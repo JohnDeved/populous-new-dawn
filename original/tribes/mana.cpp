@@ -56,8 +56,8 @@ GAME_FUNCTION i32 stored_training_mana(const Tribe *tribe) {
 // 0041b0c0
 GAME_FUNCTION void training_cost(const Object *building, i32 *cost, i32 model, i32 count) {
   const Tribe &tribe = tribe_of(building->tribe);
-  const i32 people = tribe.counts.people_by_model[model];
-  const i32 band = people > 20 ? 5 : smaller(people / 4, 4);  // the last but one is for 16 to 20 people
+  const i32 people = i16(tribe.counts.people_by_model[model]);   // with a sign in the original
+  const i32 band = people > 20 ? 5 : limited(people / 4, 0, 4);  // the last but one is for 16 to 20 people
   const PersonType &type = person_types[model];
   const i32 mana = tribe.player_type == PlayerType::human ? type.train_mana_human : type.train_mana_computer;
   *cost = share_of_256(training_cost_bands[band] * mana, count);

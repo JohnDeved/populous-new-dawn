@@ -51,7 +51,7 @@ GAME_FUNCTION void step_head_motion(Object *head) {
   }
   if (head->counter % 32 == 0) {
     play_sound(head, rumble_sound, 0);
-    if (head->counter % 32 == 0) hit_around_head(head, true);
+    hit_around_head(head, true);
   }
   part.head_offset += part.growth;
   if (rises && part.head_offset >= 0) {
@@ -205,7 +205,7 @@ GAME_FUNCTION void step_reincarnation_stone(Object *stone) {
       return;
     case StoneStep::sinks:
       if (stone->has(Flag2::step_begins)) begin_sink(*stone);
-      if (part.pitch < 256) part.pitch += 16;
+      if (u16(part.pitch) < 256) part.pitch += 16;  // no sign: a negative one stays
       stone->position.height -= 8;
       if (--part.growth == 0) delete_object(stone);
       return;

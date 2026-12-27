@@ -32,7 +32,7 @@ extern "C" {
   void clear_outcome();
   /** The end of a tribe: its ghosts and stones go, and its buildings fall one after the other. */
   void defeat_tribe(u8 tribe);
-  /** 1 when a tribe is not in the level, or was beaten at least 97 turns ago. */
+  /** 1 when a tribe is not in the level, or was beaten at least 96 turns ago. */
   i8 is_tribe_out(i32 tribe);
   /** 1 in the 96 turns after a tribe was beaten. */
   u8 is_tribe_being_defeated(i32 tribe);

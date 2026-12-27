@@ -576,6 +576,8 @@ def mix_crew(s, vehicle):
             s.flip('person', 'flags2', person, 1)
         if s.chance(6):
             s.flip('person', 'assignment', person, 0x200)
+        if s.chance(2):  # a jump that has only begun
+            s.set('person', 'flags4', person, s.get('person', 'flags4', person) | 0x400)
     # A wrong count would never end: the crew is thrown out until it is 0
     count = sum(s.get('vehicle', 'seats', vehicle, seat) != 0 for seat in range(5))
     s.set('vehicle', 'passenger_count', vehicle, count)
@@ -585,9 +587,35 @@ def mix_crew(s, vehicle):
             put(s, 'person', s.o.u32(OBJECTS + 4 * first), orders=0, model=2, order_state=0)
 
 
+def wait_for_friend(s, vehicle):
+    """Somebody walks to this vehicle, while the driver is his friend, or he is one of the driver, or both."""
+    walker, driver = s.random.sample(s.objects[PERSON], 2)
+    tribe, other = s.random.sample(range(4), 2)
+    cell, number, flies = s.cell(vehicle), s.random.randint(1, 399), s.get('vehicle', 'model', vehicle) > 2
+    for seat in range(5):
+        s.set('vehicle', 'seats', vehicle, 0 if seat else s.ident(driver), seat)
+    s.set('vehicle', 'passenger_count', vehicle, 1)
+    put(s, 'person', driver, tribe=tribe, vehicle=s.ident(vehicle))
+    put(s, 'person', walker, tribe=other, route=number, route_step=0)
+    route = s.row('routes', 'route', number)
+    put(s, 'route', route, flags=2 if flies else 1, point_count=1)
+    set_point(s, route, 0, cell, 1)
+    land = set(cells_of(s, 0, 0))
+    if places := [c for c in (s.near(cell, 9) & 0xFEFE for _ in range(60)) if c in land]:
+        place = s.one(places)
+        s.o.write(A, struct.pack('<HHh', (place & 0xFE) + 1 << 8, (place & 0xFE00) + 0x100, 100))
+        s.run('move_object', walker, A)
+    for friends, his in ((1, 0), (0, 1), (1, 1)):
+        s.set('game_state', 'alliances', STATE, 1 << tribe | friends << other, tribe)
+        s.set('game_state', 'alliances', STATE, 1 << other | his << tribe, other)
+        s.call('passenger_coming', vehicle)
+
+
 def vehicles(s):
     """All that boats and balloons do in one turn, and who gets in and out."""
     mix_vehicles(s)
+    for tribe in range(4):  # one may be a friend of another who is not his
+        s.set('game_state', 'alliances', STATE, 1 << tribe | s.below(16), tribe)
     some = s.objects[VEHICLE]
     for vehicle in some:
         mix_crew(s, vehicle)
@@ -615,6 +643,12 @@ def vehicles(s):
             make(s, 'init_vehicle', vehicle)
             s.o.set_u32(top, s.o.u32(top) - 20)
 
+        # Off with a crew that stands, walks or carries something
+        crew = [s.o.u32(OBJECTS + 4 * i) for i in (s.get('vehicle', 'seats', vehicle, seat) for seat in range(5)) if i]
+        for person in crew:
+            put(s, 'person', person, speed=s.one((0, 30)), cargo=s.one((0, 100)), model=2, state=s.one((10, 11, 24)))
+        s.set('vehicle', 'state', vehicle, 4 if s.get('vehicle', 'model', vehicle) > 2 else 3)
+        s.call('init_vehicle_state', vehicle)
         s.call('damage_vehicle', vehicle, s.random.randint(-1, 3), 50)
         s.call('init_grounded_boat', vehicle)
         for state, height in ((5, 0), (5, -185), (6, 940), (6, 950), (9, 0), (9, 200)):  # the ways to end
@@ -625,6 +659,8 @@ def vehicles(s):
         for x, y in ((79, -79), (80, 0), (0, 80), (0, 0)):
             put(s, 'vehicle', vehicle, goal_x=s.get('vehicle', 'x', vehicle) + x, goal_y=s.get('vehicle', 'y', vehicle) + y)
             s.call('step_stranded_vehicle', vehicle)
+
+    wait_for_friend(s, s.one(some))
 
     # Places, near the shore and with other vehicles around
     vehicle = s.one(some)
@@ -688,13 +724,13 @@ def mix_tribes(s):
         tribe = s.row('tribes', 'tribe', number)
         put(s, 'tribe', tribe, player_type=s.one((1, 2, 2)), mana=s.below(5000), mana_pending=s.one((0, 10, 2000, 37000, 361000, 900000)),
             mana_release_delay=s.one((0, 0, 0, 5)), mana_release_rate=s.one((0, 0, 700)),
-            mana_available=s.one((0, 3, 40, 3000, 60000, -20, -5000)), mana_rate_previous=s.one((0, 100000)),
-            defeat_timer=s.one((0, 0, 0, 0, 1, 81, 97)), active=s.one((0, 1, 1, 1)), people_count=s.one((0, 7, 90, 198, 199)),
-            index=number, flags=s.one((0, 0, 0x10000, 0x20000, 0x40000, 0x80002)),
+            mana_available=s.one((0, 3, s.below(13), s.below(13), 40, 3000, 60000, -20, -5000)),
+            mana_rate_previous=s.one((0, 100000)), defeat_timer=s.one((0, 0, 0, 0, 1, 81, 97)), active=s.one((0, 1, 1, 1)),
+            people_count=s.one((0, 7, 90, 198, 199)), index=number, flags=s.one((0, 0, 0x10000, 0x20000, 0x40000, 0x80002)),
             flags2=s.one((0, 0, 1, 0x40, 0x40, 0xC0, 0x440)), base_housing=s.below(200),
             building_count=s.below(60), plan_count=s.below(60))
         for model in range(9):
-            s.set('tribe', 'people_by_model', tribe, s.below(28), model)
+            s.set('tribe', 'people_by_model', tribe, 40000 if s.chance(12) else s.below(28), model)
         for spell in range(1, 22):
             s.set('tribe', 'spell_progress', tribe, s.one((0, 5, 3000, 40000, 400000)), spell)
         profile = s.row('profiles', 'tribe_profile', number)
@@ -726,6 +762,17 @@ def tribes(s):
     s.call('distribute_all_mana')
     for i in range(4):
         s.call('distribute_mana', s.row('tribes', 'tribe', i))
+    player, flags = s.o.u8(address('player_tribe')), s.o.u32(address('load_level_flags'))
+    s.o.set_u8(address('player_tribe'), number)
+    s.o.set_u32(address('load_level_flags'), 0)
+    for more in (0, 1):  # just as much mana as spells to charge
+        put(s, 'tribe', tribe, player_type=2, mana_pending=0, mana_rate_previous=0)
+        s.set('game_state', 'turn', STATE, s.one((1439, 1440)))
+        s.run('count_charging_spells', number, A, B, C)
+        s.set('tribe', 'mana_available', tribe, s.o.u32(A) + more)
+        s.call('distribute_mana', tribe)
+    s.o.set_u8(address('player_tribe'), player)
+    s.o.set_u32(address('load_level_flags'), flags)
     s.call('add_slow_mana', number, 700)
     for model in range(1, 9):
         put(s, 'person', person, model=model, order_state=s.one((0, 3, 17)))
@@ -830,7 +877,7 @@ def mix_scenery(s, at):
         head_offset=s.one((-700, -600, -550, -4, -3, -1, 0)), scenery_flags=s.one((0, 1, 2, 4, 0x10)),
         carrier=0, link=s.ident(s.one(s.objects[PERSON])), age=s.one((5, 10798, 10799)), reservations=s.below(12),
         reservation_timer=s.below(4), speed=s.one((2, 3, 4, 100)), shown_model=s.below(20), draw_type=s.one((4, 2)),
-        frame_time=s.below(400), pitch=s.one((0, 32, 240, 255)), tribe=s.below(4))
+        frame_time=s.below(400), pitch=s.one((0, 32, 240, 255, 256, -32)), tribe=s.below(4))
     if model == 17:
         s.o.write(at + 0x68, struct.pack('<HHi', 5, 1 + s.below(6), s.one((1, 2))))
     for flag in (4, 8, 0x2000, 0x80000, 0x100000, 0x40000000):
@@ -876,6 +923,10 @@ def scenery(s):
                 s.call(name, at)
             s.call('hit_around_head', at, s.below(2))
             s.call('worship_approach_point', at, s.point(A, 0))
+            s.run('move_object', at, s.one(s.objects.get(BUILDING, people)) + offset('object', 'x'))
+            for state in (11, 12):  # on its way, beside a building
+                put(s, 'scenery', at, state=state, substate=1, burn_timer=0, counter=s.one((31, 32)), growth=s.one((3, -3)))
+                s.call('step_head_motion', at)
     for at in some[:4]:
         for name in ('init_scenery_state', 'scenery_ground_changed', 'remove_scenery', 'reserve_wood', 'wood_is_free'):
             s.call(name, at)
