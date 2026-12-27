@@ -9,7 +9,6 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
 - **A new sky with clouds of its own.** Clouds in the style of pixel pictures, lit by the sun, with bright edges and dark undersides, drifting in layers. Sun, moon and stars. The clouds that one sees are the ones whose shadows pass over the land.
-- **Free zoom, down to a small planet.** The view goes smoothly from close up to far away, not in steps. Far out the land curves into a small round world with its hills, buildings and the sky around it. People and things become icons there, as on the round map. It is a setting of its own: on in 2D-HD, possible in every look. Without it the steps and the world view of the original stay.
 - **Speed comes first.**
 
 ## Rules
@@ -30,9 +29,8 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 | 1 | **Light:** the world in linear colours, distance and normal beside it; the sun; one shadow map; people cast their own shape; light at the edge of sprites; colour moods for each landscape | 0 |
 | 2 | **Glowing things:** a list of lights from the state of the game (shots, Lightning, Firestorm, lava, burning houses and trees, torches), glow | 1 |
 | 3 | **Sky and depth:** sky, clouds and their shadows, haze, blur, rays of the sun | 1 |
-| 4 | **Free zoom and planet:** one number for the distance, one for the curve of the land; the whole map from far away with fewer details; icons; turn it by dragging, click to fly there; wheel toward the pointer, two fingers | 3 |
-| 5 | **Water and materials:** reflections, foam, lava, wet ground, stone, trees in the wind | 1 |
-| 6 | **Day and night:** the way of the sun and moon, colours of the sky, stars, lit windows, fireflies | 1, 2, 3 |
-| 7 | **Weather:** rain, snow, mist, dark clouds that gather, dust and embers | 1, 3 |
+| 4 | **Water and materials:** reflections, foam, lava, wet ground, stone, trees in the wind | 1 |
+| 5 | **Day and night:** the way of the sun and moon, colours of the sky, stars, lit windows, fireflies | 1, 2, 3 |
+| 6 | **Weather:** rain, snow, mist, dark clouds that gather, dust and embers | 1, 3 |
 
 After each step: pictures, the price, and the owner looks.
