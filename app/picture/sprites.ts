@@ -1,8 +1,7 @@
 import type { Game } from '../../game/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
-import { shineOf } from './hd/effects.ts'
-import { LAMP } from './hd/lamps.ts'
+import { LAMP, shineOf } from './hd/effects.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
 import { AS_IT_IS, DARK, LIES, SHINES, type Sorted, STANDS } from './sorted.ts'
@@ -41,7 +40,7 @@ const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489
 /** `object.class` of what flies toward an enemy: a shot, a ball of fire. */
 const SHOT = 8
 /** The dark spot under the feet: its size and height compared with the person's width. */
-const SPOT = { width: 1.05, height: 0.42, opacity: 0.75 }
+const SPOT = { width: 0.95, height: 0.42, opacity: 0.9 }
 
 /** Group numbers: their middle, their height, and how far apart they stand. */
 const DIGIT = { middle: 4, height: 15, next: 11 }

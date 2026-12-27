@@ -24,13 +24,13 @@ import {
 import {
   BufferAttribute,
   DoubleSide,
-  DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
   LessDepth,
   Mesh,
   NodeMaterial,
+  StreamDrawUsage,
   type DataTexture,
   type Node,
 } from 'three/webgpu'
@@ -311,7 +311,7 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
       const colour = toLight(litTile(banks, paint.x, uv.xy.div(uv.z), float(32)).rgb)
       return colour.mul(hd.light(place.div(uv.z), side.xyz).add(side.w))
     })()
-    material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0))
+    material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0), true)
   } else {
     material.fragmentNode = Fn(() =>
       vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1)
@@ -346,7 +346,8 @@ export function models(stage: Stage): Layer {
     const nothing = new Float32Array(PIECE * 3 * 3)
     geometry.setAttribute('position', new BufferAttribute(nothing, 3))
     const made = new InstancedInterleavedBuffer(data, STRIDE)
-    made.setUsage(DynamicDrawUsage)
+    // A new version goes to the card once. As a dynamic one it would go again for each pass
+    made.setUsage(StreamDrawUsage)
     FIELDS.forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(made, 4, 4 * i))
     )

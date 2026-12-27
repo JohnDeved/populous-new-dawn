@@ -25,7 +25,8 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
-import { LAMP, type Lamps } from './hd/lamps.ts'
+import { LAMP } from './hd/effects.ts'
+import type { Lamps } from './hd/lamps.ts'
 import { SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -43,8 +44,8 @@ export const [FOLLOW, HEADING_FIRST, BELOW, CELL] = [1, 2, 4, 8]
 export const CUT = 250
 /** Opacity of glass. */
 export const PANE = 0xaa / 255
-/** In 2D-HD a flame is so bright, and each of its triangles throws so much light. */
-const [FLAME, FLAME_LAMP] = [2.1, 0.3]
+/** In 2D-HD a flame is so bright. From so many triangles on they are a building that burns. */
+const [FLAME, MANY] = [1.9, 14]
 /** No model reaches farther than this from its middle, in camera units. */
 const LONGEST = 1100
 /** Nearer than this in camera units, models get darker with distance. */
@@ -651,7 +652,7 @@ export class Triangles {
       list.begin(this.bucket, cell, this.step)
       const shines = bits & BRIGHT && !this.cut
       list.light(shines ? SHINES + FLAME : SIDE, depths[0]!, depths[1]!, depths[2]!)
-      if (shines && lamps) this.shineOn(lamps, triangle)
+      if (shines && lamps) this.shineOn()
       let opacity = 1
       if (!this.cut) opacity = bits & GLASS ? PANE : bits & SOFT ? 1 : 0
       const entry = list.triangle(this.tile, this.light, opacity)
@@ -663,15 +664,28 @@ export class Triangles {
         list.corner(entry, i, screen[2 * i]!, screen[2 * i + 1]!, u, v)
       }
     }
+    if (lamps) this.throwLight(lamps, at)
   }
 
+  /** Place of all flames of the record together, and how many there are. */
+  private readonly fire = new Float64Array(4)
+
   /** The triangle that was worked out last is a flame. */
-  private shineOn(lamps: Lamps, triangle: number): void {
-    const { corners: c } = this
-    const x = (c[0]! + c[3]! + c[6]!) / 1.5
-    const y = (c[2]! + c[5]! + c[8]!) / 1.5
-    const height = (c[1]! + c[4]! + c[7]!) / 3
-    lamps.add(x, y, height, LAMP.flame, FLAME_LAMP, triangle >> 1)
+  private shineOn(): void {
+    const { corners: c, fire } = this
+    for (let i = 0; i < 3; i++) fire[i]! += (c[i]! + c[i + 3]! + c[i + 6]!) / 3
+    fire[3]!++
+  }
+
+  /** One light for all flames of the record, whose number is `id`. */
+  private throwLight(lamps: Lamps, id: number): void {
+    const { fire } = this
+    const count = fire[3]!
+    if (!count) return
+    const lamp = count > MANY ? LAMP.blaze : LAMP.flame
+    const [x, height, y] = [fire[0]! / count, fire[1]! / count, fire[2]! / count]
+    lamps.add(2 * x, 2 * y, height, lamp, Math.min(count / 8, 1), id)
+    fire.fill(0)
   }
 
   /** Is the chosen record in the picture? */

@@ -22,20 +22,20 @@ import {
   HalfFloatType,
   LinearFilter,
   type Node,
-  NodeMaterial,
+  type NodeMaterial,
   OneFactor,
   type OrthographicCamera,
-  QuadMesh,
+  type QuadMesh,
   RenderTarget,
   Vector2,
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { compile } from './light.ts'
+import { compile, covering, lightFormat } from './light.ts'
 import type { Air } from './moods.ts'
 
-/** The glow is worked out from a quarter of the size down to a 32nd. */
-const [GLOW_FROM, GLOW_LEVELS] = [4, 4]
+/** Soft distance and the largest glow are worked out on a quarter of the size each way. */
+const SMALLER = 4
 /** Places around a pixel for the soft distance, evenly on a disc. */
 const DISC = Array.from({ length: 16 }, (_, i) => {
   const far = Math.sqrt((i + 0.5) / 16)
@@ -45,9 +45,10 @@ const DISC = Array.from({ length: 16 }, (_, i) => {
 
 /** 0 to 1, left above first. */
 const here = () => screenUV
-const target = () =>
+const target = (format?: object) =>
   new RenderTarget(1, 1, {
     type: HalfFloatType,
+    ...format,
     depthBuffer: false,
     magFilter: LinearFilter,
     minFilter: LinearFilter,
@@ -55,6 +56,9 @@ const target = () =>
 
 interface Pass {
   to: RenderTarget
+  /** So much smaller than the world this is, and what it reads. */
+  by: number
+  from: number
   quad: QuadMesh
   /** Size of a pixel of what it reads. */
   pixel: { value: Vector2 }
@@ -74,40 +78,53 @@ export class Film {
   private readonly passes: Pass[] = []
   private readonly blurred: RenderTarget | undefined
   private readonly shining: RenderTarget
-  /** So much smaller the soft distance is worked out, 0 for none. */
-  private readonly smaller: number
+  /** Below this part of the picture, 0 to 1 from above, nothing is soft. */
+  top = 1
   /** Height of the picture for one of its width. */
   private readonly aspect = uniform(1)
+  private readonly fitted = new Vector2()
 
-  constructor(renderer: WebGPURenderer, air: Air, world: RenderTarget, smaller: number) {
+  /** `glow`: in so many sizes. `blur`: with soft distance. */
+  constructor(
+    renderer: WebGPURenderer,
+    air: Air,
+    world: RenderTarget,
+    { glow, blur }: { glow: number; blur: boolean }
+  ) {
     this.renderer = renderer
     this.air = air
     this.world = world
-    this.smaller = smaller
-    if (smaller) {
+    if (blur) {
       const small = target()
       this.blurred = target()
-      this.add(small, pixel => this.shrunk(pixel))
-      this.add(this.blurred, () => this.spread(small))
+      this.add(small, SMALLER, 1, pixel => this.shrunk(pixel))
+      this.add(this.blurred, SMALLER, SMALLER, () => this.spread(small))
     }
-    const levels = Array.from({ length: GLOW_LEVELS }, target)
+    const levels = Array.from({ length: glow }, () => target(lightFormat(renderer)))
     this.shining = levels[0]!
-    this.add(levels[0]!, pixel => this.bright(pixel))
+    /** Each is half as large as the one before. */
+    const sizeOf = (level: number) => SMALLER << level
+    this.add(levels[0]!, SMALLER, 1, pixel => this.bright(pixel))
     for (let i = 1; i < levels.length; i++) {
-      this.add(levels[i]!, pixel => spreadOut(levels[i - 1]!, pixel, 1))
+      this.add(levels[i]!, sizeOf(i), sizeOf(i - 1), pixel => spreadOut(levels[i - 1]!, pixel, 1))
     }
     for (let i = levels.length - 1; i > 0; i--) {
-      this.add(levels[i - 1]!, pixel => spreadOut(levels[i]!, pixel, 0.9), true)
+      const wide = (pixel: Node<'vec2'>) => spreadOut(levels[i]!, pixel, 0.9)
+      this.add(levels[i - 1]!, sizeOf(i - 1), sizeOf(i), wide, true)
     }
   }
 
-  private add(to: RenderTarget, colour: (pixel: Node<'vec2'>) => Node<'vec4'>, adds = false): void {
+  private add(
+    to: RenderTarget,
+    by: number,
+    from: number,
+    colour: (pixel: Node<'vec2'>) => Node<'vec4'>,
+    adds = false
+  ): void {
     const pixel = uniform(new Vector2())
-    const material = new NodeMaterial()
-    material.depthTest = material.depthWrite = false
-    material.fragmentNode = colour(pixel)
+    const quad = covering(colour(pixel))
     if (adds) {
-      Object.assign(material, {
+      Object.assign(quad.material, {
         transparent: true,
         blending: CustomBlending,
         blendEquation: AddEquation,
@@ -115,7 +132,7 @@ export class Film {
         blendDst: OneFactor,
       })
     }
-    this.passes.push({ to, quad: new QuadMesh(material), pixel, adds })
+    this.passes.push({ to, by, from, quad, pixel, adds })
   }
 
   dispose(): void {
@@ -126,23 +143,12 @@ export class Film {
   }
 
   setSize(width: number, height: number): void {
-    const { passes, smaller } = this
-    let i = 0
-    const size = (pass: Pass, by: number, from: number) => {
-      const [wide, high] = [Math.ceil(width / by), Math.ceil(height / by)]
-      if (pass.to.width !== wide || pass.to.height !== high) pass.to.setSize(wide, high)
-      pass.pixel.value.set(from / width, from / height)
-    }
-    if (smaller) {
-      size(passes[i++]!, smaller, 1)
-      size(passes[i++]!, smaller, smaller)
-    }
-    size(passes[i++]!, GLOW_FROM, 1)
-    for (let level = 1; level < GLOW_LEVELS; level++) {
-      size(passes[i++]!, GLOW_FROM << level, GLOW_FROM << (level - 1))
-    }
-    for (let level = GLOW_LEVELS - 1; level; level--) {
-      size(passes[i++]!, GLOW_FROM << (level - 1), GLOW_FROM << level)
+    const { fitted } = this
+    if (fitted.x === width && fitted.y === height) return
+    fitted.set(width, height)
+    for (const { to, pixel, by, from } of this.passes) {
+      to.setSize(Math.ceil(width / by), Math.ceil(height / by))
+      pixel.value.set(from / width, from / height)
     }
     this.aspect.value = height / width
   }
@@ -151,14 +157,18 @@ export class Film {
     for (const { to, quad } of this.passes) await compile(this.renderer, quad, camera, to)
   }
 
-  draw(): void {
-    const { renderer, passes, smaller, soft } = this
+  draw(camera: OrthographicCamera): void {
+    const { renderer, passes, blurred, soft, top } = this
     // Without soft distance its two passes would be for nothing
-    for (let i = smaller && !soft.value ? 2 : 0; i < passes.length; i++) {
+    for (let i = blurred && !soft.value ? 2 : 0; i < passes.length; i++) {
       const { to, quad, adds } = passes[i]!
+      if (blurred && i < 2) {
+        to.scissorTest = top < 1
+        to.scissor.set(0, 0, to.width, Math.ceil(to.height * top))
+      }
       renderer.setRenderTarget(to)
       renderer.autoClear = !adds
-      quad.render(renderer)
+      renderer.render(quad, camera)
     }
     renderer.autoClear = true
   }
@@ -179,7 +189,7 @@ export class Film {
   private shrunk(pixel: Node<'vec2'>): Node<'vec4'> {
     return Fn(() => {
       const sum = vec4(0).toVar()
-      const beside = (this.smaller - 1) / 2
+      const beside = (SMALLER - 1) / 2
       for (const [x, y] of [
         [-1, -1],
         [1, -1],
@@ -261,11 +271,17 @@ function spreadOut(from: RenderTarget, pixel: Node<'vec2'>, strength: number): N
 /** Light becomes a colour of the screen: a curve as film has it, then the tints of the mood. */
 const developed = (light: Node<'vec3'>, air: Air): Node<'vec3'> => {
   const x = light.mul(air.exposure).mul(0.8)
-  const curve = x
-    .mul(x.mul(2.51).add(0.03))
-    .div(x.mul(x.mul(2.43).add(0.59)).add(0.14))
+  const peak = max(x.r, x.g, x.b, 0.0001).toVar()
+  // The last one is the brightest of the three
+  const all = vec4(x, peak).toVar()
+  const curves = all
+    .mul(all.mul(2.51).add(0.03))
+    .div(all.mul(all.mul(2.43).add(0.59)).add(0.14))
     .clamp(0, 1)
     .toVar()
+  // Each colour by itself would make every fire white. Bright ones keep their hue, and take some white
+  const kept = mix(x.mul(curves.a.div(peak)), vec3(curves.a), smoothstep(1, 9, peak).mul(0.4))
+  const curve = mix(curves.rgb, kept, smoothstep(0.7, 2.5, peak)).toVar()
   const grey = dot(curve, vec3(0.2126, 0.7152, 0.0722)).toVar()
   const strong = mix(vec3(grey), curve, air.colour).max(0)
   // Dark places take one colour, bright ones another

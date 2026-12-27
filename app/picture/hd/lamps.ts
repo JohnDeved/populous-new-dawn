@@ -24,7 +24,6 @@ import {
   BufferGeometry,
   CustomBlending,
   DoubleSide,
-  DynamicDrawUsage,
   HalfFloatType,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
@@ -37,10 +36,12 @@ import {
   type OrthographicCamera,
   RenderTarget,
   Scene,
+  StreamDrawUsage,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu'
 import { way } from '../view.ts'
+import type { Lamp } from './effects.ts'
 import { both, compile } from './light.ts'
 import type { Region } from './region.ts'
 
@@ -48,20 +49,19 @@ import type { Region } from './region.ts'
 const STRIDE = 8
 /** Texels along each side of the map. */
 const SIDE = 256
+/** Nearer than this to the camera's point, in camera units, all places are the same for a light. */
+const CLOSE = 1500
 /** Light falls to half in this height above or below its lamp, in camera units. */
 const HEIGHT = 420
-
-/** The lights of one kind: how far they reach in camera units, and their colour in linear light. */
-export interface Lamp {
-  reach: number
-  colour: readonly [red: number, green: number, blue: number]
-  /** So much of its light comes and goes, 0 to 1. */
-  flicker: number
-}
 
 export class Lamps {
   count = 0
   readonly data: Float32Array
+  /** How much each light matters: its strength over its distance. */
+  private readonly worth: Float64Array
+  /** Place of the one that matters least, and the most that a light mattered which found no room. */
+  private last = 0
+  private readonly lost = new Float64Array(1)
   private readonly most: number
   private readonly renderer: WebGPURenderer
   private readonly target: RenderTarget
@@ -81,6 +81,7 @@ export class Lamps {
     this.renderer = renderer
     this.most = most
     this.data = new Float32Array(most * STRIDE)
+    this.worth = new Float64Array(most)
     this.target = new RenderTarget(SIDE, SIDE, {
       count: 2,
       type: HalfFloatType,
@@ -101,7 +102,7 @@ export class Lamps {
     back.fragmentNode = both(vec4(0, 0, 0, sun(at)), vec4(0))
 
     this.instances = new InstancedInterleavedBuffer(this.data, STRIDE)
-    this.instances.setUsage(DynamicDrawUsage)
+    this.instances.setUsage(StreamDrawUsage)
     this.geometry.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
     ;['lamp', 'glow'].forEach((name, i) =>
       this.geometry.setAttribute(name, new InterleavedBufferAttribute(this.instances, 4, 4 * i))
@@ -126,6 +127,8 @@ export class Lamps {
       blendEquation: AddEquation,
       blendSrc: OneFactor,
       blendDst: OneFactor,
+      // Or all of them are drawn twice, backs and fronts
+      forceSinglePass: true,
     })
     this.materials = [back, light]
     for (const material of this.materials) {
@@ -150,6 +153,7 @@ export class Lamps {
   /** A new picture. `x` and `y`: the camera, in units of the map. */
   begin(x: number, y: number, tick: number): void {
     this.count = 0
+    this.lost[0] = 0
     this.camera[0] = x
     this.camera[1] = y
     this.time = tick
@@ -163,30 +167,45 @@ export class Lamps {
     const { x: middleX, y: middleZ, z: size } = region.value
     if (Math.abs(across - middleX) > size + lamp.reach) return
     if (Math.abs(down - middleZ) > size + lamp.reach) return
-    const to = this.place(across, down)
-    if (to < 0) return
+    const { reach, colour } = lamp
+    const away = (across * across + down * down) / (CLOSE * CLOSE) + 1
+    const place = this.place((Math.max(colour[0], colour[2]) * strength * reach * reach) / away)
+    if (place < 0) return
+    const to = place * STRIDE
     const shakes = 1 - lamp.flicker * noise(this.time + 7 * id)
     data[to] = across
     data[to + 1] = height
     data[to + 2] = down
-    data[to + 3] = lamp.reach
-    for (let i = 0; i < 3; i++) data[to + 4 + i] = lamp.colour[i]! * strength * shakes
+    data[to + 3] = reach
+    for (let i = 0; i < 3; i++) data[to + 4 + i] = colour[i]! * strength * shakes
   }
 
-  /** Room for a light. If there is none, the farthest one goes, or this one has none: -1. */
-  private place(x: number, z: number): number {
-    if (this.count < this.most) return this.count++ * STRIDE
-    const { data } = this
-    let far = x * x + z * z
-    let found = -1
-    for (let at = 0; at < data.length; at += STRIDE) {
-      const away = data[at]! * data[at]! + data[at + 2]! * data[at + 2]!
-      if (away > far) {
-        far = away
-        found = at
-      }
+  /** Room for a light. If there is none, the one that matters least goes, or this one has none: -1. */
+  private place(worth: number): number {
+    const { most, lost } = this
+    const all = this.worth
+    let place = this.count
+    if (place === most) {
+      place = this.last
+      lost[0] = Math.max(lost[0]!, Math.min(all[place]!, worth))
+      if (worth <= all[place]!) return -1
+    } else this.count++
+    all[place] = worth
+    if (this.count === most) {
+      for (let i = (this.last = 0); i < most; i++) if (all[i]! < all[this.last]!) this.last = i
     }
-    return found
+    return place
+  }
+
+  /** Lights that nearly found no room are weak, so none comes or goes at once. */
+  private fade(): void {
+    const { data, worth, count } = this
+    const lost = this.lost[0]!
+    if (!lost) return
+    for (let i = 0; i < count; i++) {
+      const part = Math.min((worth[i]! / lost - 1) * 2, 1)
+      for (let k = 4; k < 7; k++) data[i * STRIDE + k]! *= part
+    }
   }
 
   /** `x` and `y`: the camera in camera units. The map lies on whole texels of the land. */
@@ -236,6 +255,7 @@ export class Lamps {
 
   draw(camera: OrthographicCamera): void {
     const { renderer, instances, count, lights, target, geometry, scene } = this
+    this.fade()
     lights.visible = count > 0
     geometry.instanceCount = count
     instances.clearUpdateRanges()
@@ -251,22 +271,3 @@ const noise = (tick: number) => {
   const mixed = Math.sin(tick * 12.9898) * 43758.5453
   return mixed - Math.floor(mixed)
 }
-
-const FIRE = [1, 0.36, 0.07] as const
-const scaled = ([red, green, blue]: readonly [number, number, number], by: number) =>
-  [red * by, green * by, blue * by] as const
-
-/** The kinds. */
-export const LAMP = {
-  /** A Firewarrior's shot and other small fire that flies. */
-  shot: { reach: 520, colour: scaled(FIRE, 5), flicker: 0.2 },
-  /** One of many behind a shot. */
-  spark: { reach: 230, colour: scaled(FIRE, 0.5), flicker: 0.5 },
-  /** Fire on the ground, a torch, a burning house: for each flame. */
-  flame: { reach: 520, colour: scaled(FIRE, 2.6), flicker: 0.25 },
-  blast: { reach: 1100, colour: scaled(FIRE, 9), flicker: 0.1 },
-  lava: { reach: 560, colour: [2.6, 0.62, 0.06], flicker: 0.1 },
-  bolt: { reach: 1500, colour: [2.2, 2.7, 5], flicker: 0.4 },
-  /** Sparkles and lights of spells. */
-  magic: { reach: 380, colour: [1.1, 1, 0.75], flicker: 0.2 },
-} satisfies Record<string, Lamp>

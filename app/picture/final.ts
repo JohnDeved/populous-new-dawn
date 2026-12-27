@@ -32,6 +32,8 @@ const BESIDE = 3
 const SHOWN = 11
 /** The world is never wider or higher. Some cards have less. */
 const LARGEST = 8192
+/** On the level Low of 2D-HD the world has no more pixels than this. */
+const FEW = 2.4e6
 
 export class Final {
   private readonly game: Game
@@ -100,7 +102,8 @@ export class Final {
     this.fitted = [width, height, plain]
     const isTube = !plain && looks.tube.kind !== 'off'
     const wanted = looks.sharpness * (smooth === 'ssaa' ? 2 : 1)
-    const factor = plain ? 1 : Math.min(wanted, this.largest / Math.max(width, height))
+    const few = hd?.level === 'low' ? Math.sqrt(FEW / (width * height)) : Infinity
+    const factor = plain ? 1 : Math.min(wanted, few, this.largest / Math.max(width, height))
     const own =
       Boolean(hd) || (!plain && (factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || !isTube))
     const way = own ? Math.sign(factor - 1) : undefined

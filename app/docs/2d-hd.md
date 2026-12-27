@@ -44,36 +44,43 @@ After each step: pictures, the price, and the owner looks.
 | `moods.ts` | each mood as one row of numbers, which landscape begins with which, and the uniforms of the mood that shows |
 | `region.ts` | the circle of land that is seen, and the horizon in the picture |
 | `sun.ts` | the map of shadows |
-| `lamps.ts`, `effects.ts` | the map of lights, the kinds of lights, and which pictures of the original shine |
+| `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
+| `lamps.ts` | the map of lights |
 | `heaven.ts`, `clouds.ts` | the sky, and its pictures of clouds, made by code |
 | `film.ts` | soft distance, glow, and from light to the colours of the screen |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
 **One picture:** shadows of the sun, lights, sky, world, soft distance (2 passes), glow (7), window.
 
-- **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order.
+- **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
+- **Moods:** day, evening, purple evening, red evening, before a storm, night with a moon. The colour of the original's sky says with which a landscape begins. Fire and spells have a strength of their own in each: weak by day, strong at night.
 - **Shadows** know only the flat world (`View.worldPoint`). The map lies along the light and on whole texels of the land, so it stands still while the camera moves and turns. Leaves and fences cast with their holes. People are cards that face the sun, with their own pictures as the shape.
-- **The painted light is left out:** cells are baked for flat ground (`Painter.isFlat`), so the slopes and the shadows of buildings come from the sun. The opacity of a baked pixel says if it is land, water or lava.
-- **Lights** are not looped over. They are drawn from above into a small map of the land: the sum of their colours, and the mean way to them. A pixel reads two texels, however many lights there are. The map also holds the shadows of the high clouds.
-- **The entries of the sorted list** say where they stand and how light falls on them (`Sorted.light`): as they are, for marks and bars; upright; a face of a model; or shining.
-- **The sky** is a picture of 1024 x 256 texels around the camera's direction, painted anew each time and shown with crisp edges. A texel belongs to a direction of the world. The lowest row lies on the horizon, which is a formula: `rise - fall * sqrt(1 + s * s)`. The high clouds are the ones whose shadows pass over the land. The heaps at the horizon are too far away to throw one.
-- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him.
+- **The painted light is left out:** cells are baked for flat ground (`Painter.isFlat`), so the slopes and the shadows of buildings come from the sun. Only lava keeps its darkness: that is how it cools down.
+- **Calm ground:** the original rounds each shade of the ground to its 256 colours, so rows beside each other jump in hue. Strong light shows that as confetti. 2D-HD takes the mean of nine shades, and keeps the light and dark grain. The opacity of a baked pixel says what it is: 0 water, a half land, up to 1 hot lava.
+- **Lights** are not looped over. They are drawn from above into a small map of the land: the sum of their colours, and the mean way to them. A pixel reads two texels, however many lights there are. A burning building is one light, and so are 16 cells of lava. If there are too many, those that matter least go (strength over distance), and they are faded before. Where many lights meet their sum is limited. The map also holds the shadows of the high clouds.
+- **The entries of the sorted list** say where they stand and how light falls on them (`Sorted.light`): as they are, for marks and bars; upright; a face of a model; or shining. A person has one light for his whole card, worked out for its corners and not for its pixels. The edge toward the sun is light of its own, so it is also seen on black hair.
+- **The sky** is a picture of 1024 x 256 texels around the camera's direction, painted anew each time and shown with crisp edges. A texel belongs to a direction of the world. The lowest row lies on the horizon, which is a formula: `rise - fall * sqrt(1 + s * s)`. The high clouds are the ones whose shadows pass over the land. The heaps at the horizon are too far away to throw one. Each mission has heaps of its own, and at first the sun stands free beside one.
+- **Water:** the sky in it only on the open sea. Pools and the shore stay dark. The sparks are short dashes on the way to the sun.
+- **Haze** counts cells of land from the point that the camera looks at, the same in all views. No building loses more than 60 % of its colour.
+- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. In the normal view only the last seventh of the way to the horizon is soft, and the two passes only draw the rows down to there.
+- **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
+- **Shaders** are built before the first picture. If the player chooses 2D-HD or another level in the middle of a mission, the last picture stays until they are there.
 - **The world view, the star map and the menus** are drawn as in the other looks.
 
-**Price of High at 3600 x 1956** (7 million pixels). Counted, not measured. The time still has to be taken on real cards.
+**Price of High at 3600 x 1956** (7 million pixels). Counted and calculated, not measured. The time still has to be taken on real cards.
 
 | Effect | Passes | Size | Reads | Memory |
 | --- | ---: | --- | --- | ---: |
-| World in light, with distance and shine | 0 more | full | 4 for the shadow, 2 for the lights, on every pixel but the sky | 113 MB, and 451 MB for 4 samples. Cards that draw in tiles (Apple, phones) can keep the samples out of memory |
+| World in light, with distance and shine | 0 more | full | 4 for the shadow and 2 for the lights on each pixel of land and models. People and effects read them per corner | 84 MB, and 338 MB for 4 samples. Cards that draw in tiles (Apple, phones) can keep the samples out of memory |
 | Shadows of the sun | 1 | 2048 x 2048 | 1 per texel that is covered | 12 MB |
 | Lights and shadows of clouds | 1 | 256 x 256 | 1 | 1 MB |
 | Sky | 1 | 1024 x 256 | 9, and 1 on the screen | 3.3 MB |
-| Soft distance | 2 | half each way | 8 and 17, so 6.3 for each pixel of the screen | 28 MB |
-| Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 4.7 MB |
+| Soft distance | 2 | quarter each way | 8 and 17, so 1.6 for each pixel of the screen, and about 0.7 in the normal view | 7 MB |
+| Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
 | Last step | 0 more, it is drawn with the interface | full | 4 | |
 
-The processor has little more to do: 16 bytes more for each entry of the sorted list, up to 48 lights, and a look at the cells for lava, once per picture. Nothing is allocated per picture.
+**The processor** has more to do: 14 calls of `render` in place of 2, each with some work and garbage of Three.js, 16 bytes more for each entry of the sorted list, and up to 48 lights. The cells are searched for lava once per turn of the game. Our own code makes nearly no garbage. Buffers go to the card once per picture.
 
-**Medium:** one read for the shadow in place of four, soft distance at a quarter of the size, 32 lights. **Low:** also a map of shadows of half the size, 16 lights and no soft distance.
+**Medium:** one read for the shadow in place of four, the map of shadows only every second picture while the camera stands still, 32 lights, glow in three sizes. **Low:** also a map of shadows of half the size, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, and a world of at most 2.4 million pixels.
 
-**Not yet:** the level does not choose itself; it is High until the player changes it. Water only has the sky in it and sparks of the sun. There are no materials, no weather, and the time does not move.
+**Not yet:** the level does not choose itself; it is High until the player changes it. There are no materials, no weather, and the time does not move.

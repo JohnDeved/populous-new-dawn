@@ -61,4 +61,24 @@ export class Region {
     this.middleZ = z * along
     this.reach = STEP ** Math.ceil(Math.log(Math.max(reach, 1)) / Math.log(STEP))
   }
+
+  /**
+   * So far down the picture, 0 to 1, flat land at this distance from the eye or farther is seen anywhere,
+   * with some room for the softness around it.
+   */
+  rowOf(eyes: Eyes, distance: number): number {
+    // In wide windows the horizon at the sides is the lowest
+    const row = Math.max(this.lowest(eyes, distance), this.lowest(eyes, this.horizon))
+    return Math.min(Math.max(row + 0.02, 0.05), 1)
+  }
+
+  /** The row of land at this distance at the sides of the picture. */
+  private lowest({ zoom, middle, curvature }: Eyes, distance: number): number {
+    const away = distance - EYE
+    const side = ((1 + Math.abs(middle.value.x)) / zoom.value.x) * distance
+    const c = curvature.value
+    // `rise` is the slope of the ground and twice the bend from the eye to the middle
+    const up = (this.rise - 2 * c * EYE) * away - c * (away * away + side * side)
+    return (1 - (middle.value.y + (up / distance) * zoom.value.y)) / 2
+  }
 }
