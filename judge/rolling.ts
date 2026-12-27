@@ -69,7 +69,7 @@ const own = () =>
       const { sound_volume, sound_on, music_mode, music_volume, gamma, turns_per_second } = globals
       const { extra_turns, level_flags_2, frame_rate_limit, player_tribe } = globals
       const record = rules.address('campaign_record')
-      return JSON.stringify({
+      return {
         sound: [sound_volume, sound_on, music_mode, music_volume, gamma],
         speed: [turns_per_second, extra_turns, frame_rate_limit, game.state.frame_limiters],
         options: [level_flags_2 & mine, game.globals.level_flags & more],
@@ -77,7 +77,7 @@ const own = () =>
         campaign: rules.bytes.slice(record, record + 0x1390).join(),
         saves: saves.list(),
         kept: Object.entries(localStorage),
-      })
+      }
     },
     [SKY | NO_FOOTSTEPS | FINE_LAND, GAME_OPTIONS] as const
   )
@@ -85,7 +85,10 @@ async function menuIsBack(after: string) {
   await shows(page, MENUS, MAIN_MENU)
   await page.waitForTimeout(500)
   const now = await own()
-  if (now !== before) problems.push(`${after} has changed ${before} -> ${now}`)
+  for (const part of Object.keys(now) as (keyof typeof now)[]) {
+    const [was, is] = [before[part], now[part]].map(one => JSON.stringify(one))
+    if (was !== is) problems.push(`${after} has changed ${part}: ${was} -> ${is}`)
+  }
   await page.screenshot({ path: `${OUT}/menu-after-${after}.png` })
 }
 

@@ -15,6 +15,7 @@ function browser(refuses = false) {
       return {
         getItem: (name: string) => kept.get(name) ?? null,
         setItem: (name: string, value: string) => void kept.set(name, value),
+        removeItem: (name: string) => void kept.delete(name),
       }
     },
   })
@@ -44,7 +45,7 @@ test('a new player gets the standard, and the next visit what he has chosen', ()
   assert.deepEqual(again.told, [true])
   // The standard needs no place, and can become another one
   settings.set('one', false)
-  assert.deepEqual(store(), {})
+  assert.equal(kept.size, 0)
 })
 
 test('what does not fit gives the standard, and stays for who knows it', () => {
