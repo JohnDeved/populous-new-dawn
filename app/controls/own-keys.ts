@@ -57,6 +57,24 @@ export function createOwnKeys(game: Game, keys: Keys): OwnKeys {
     )
   }
 
+  /** Who else would hear this key. */
+  const others = (row: Row, wanted: Setting) =>
+    rows().filter(
+      one =>
+        one !== row &&
+        keys.codeOf(one) === keys.codeOf(wanted) &&
+        HELD.some(held => hears(one, held) && hears(wanted, held))
+    )
+
+  /** W, A, S and D move the camera again, so what was on them gets back what it had at first. */
+  function putBack() {
+    for (const row of rows()) {
+      const first = defaults.get(row.action)!
+      if (!keys.reaches(keys.codeOf(row)) && !others(row, first).length) Object.assign(row, first)
+    }
+    keep()
+  }
+
   // The table is fresh after the start of the program
   game.mod().hook('set_up_menus', {
     before() {
@@ -69,6 +87,7 @@ export function createOwnKeys(game: Game, keys: Keys): OwnKeys {
         Object.assign(row, saved[row.action])
       }
       keys.learn()
+      keys.switched = putBack
     },
   })
 
@@ -88,8 +107,10 @@ export function createOwnKeys(game: Game, keys: Keys): OwnKeys {
   }
 
   function keyOf(row: Row): string {
+    const code = keys.codeOf(row)
+    if (!keys.reaches(code)) return ''
     const names = rules.address('key_names')
-    const name = rules.data.getInt16(names + 2 * keys.pressed(keys.codeOf(row)), true)
+    const name = rules.data.getInt16(names + 2 * keys.pressed(code), true)
     const needed = MODIFIERS.filter((_, i) => (row.modifiers >> i) & 1)
     const word = name < 0 ? game.text(-name) : String.fromCharCode(name)
     return [...needed, capital(word)].join(' ')
@@ -100,16 +121,15 @@ export function createOwnKeys(game: Game, keys: Keys): OwnKeys {
     const letter = rules.data.getInt16(rules.address('key_names') + 2 * code, true)
     const isLetter = letter >= 97 && letter <= 122
     const before = settingOf(row)
-    // Who had this key gets the one that is free now, or it would do two things
-    const other = rows().find(
-      one => one !== row && keys.codeOf(one) === code && (one.modifiers & NEEDED) === needed
-    )
     const wanted = {
       key: isLetter ? letter : code,
       events: (row.events & ~(BY_CODE | BY_LETTER)) | (isLetter ? BY_LETTER : BY_CODE),
       modifiers: (row.modifiers & IGNORED & ~(needed << 3)) | needed,
     }
-    if (isTaken(row.action, wanted) || (other && isTaken(other.action, before))) return false
+    // Who had this key gets the one that is free now, or it would do two things
+    const [other, another] = others(row, wanted)
+    if (another || isTaken(row.action, wanted) || (other && isTaken(other.action, before)))
+      return false
     Object.assign(row, wanted)
     if (other) Object.assign(other, before)
     keep()

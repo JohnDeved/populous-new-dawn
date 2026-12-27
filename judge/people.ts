@@ -12,10 +12,10 @@ import { Sprites } from '../app/picture/sprites.ts'
 import { describe, type Drawn, type Scene, scenes, written } from './scene.ts'
 
 /**
- * Dust that comes while the original draws, in a cell that it has painted already. It shows only in
- * the next picture there.
+ * Dust and splashes that come while the original draws, in a cell that it has painted already. They
+ * show only in the next picture there.
  */
-const LATE: Record<string, number> = { 'spell-earthquake-late': 1 }
+const LATE: Record<string, number> = { 'spell-earthquake-late': 1, 'demo-5': 1 }
 
 const outside = (d: Drawn) =>
   d.x >= 640 || d.y >= 480 || d.x + d.width <= 100 || d.y + d.height <= 0

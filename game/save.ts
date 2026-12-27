@@ -3,9 +3,10 @@
  * 00427730). What it leaves out or makes anew is kept here too, so that a loaded game goes on
  * exactly like the one that was saved.
  */
+import { showsDemo } from './demo.ts'
 import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
-import { PAUSED, PLAYING, STAR_MAP } from './situation.ts'
+import { MISSIONS, PAUSED, PLAYING, QUESTION, RUNS, STAR_MAP, TUTORIAL } from './situation.ts'
 
 /**
  * What the rules change while a mission runs, besides the state and the campaign record: from, to.
@@ -76,19 +77,12 @@ const PARTS: readonly (readonly [address: number, length: number])[] = [
 /** Changes when an old save would not go on any more. Another list of parts is another form too. */
 const VERSION = 1
 
-/** `interface_state_3`: the mission runs. */
-const RUNNING = 3
-/** Bit of `load_level_flags`. */
-export const TUTORIAL = 0x4000000
-/** Bit of `session_flags`: a question waits for yes or no. */
-const QUESTION = 0x80000000
 /** Bits of the flags in the campaign record: a single mission, saved on the star map. */
 const [SINGLE, ON_MAP] = [0x100, 0x2000000]
 /** Places in the campaign record. */
 const [NAME, FLAGS, LEVEL] = [0x38, 0x1390, 0x1396]
 /** Flags of the first mission, of which bit 0 is "won", and bytes from one mission to the next. */
 const [RESULT, NEXT] = [0x60, 0xa4]
-const MISSIONS = 25
 const NO_MISSION = 99
 /** Most letters of a name. */
 const LETTERS = 31
@@ -201,8 +195,8 @@ export function saveQuietly(game: Game, slot: number): void {
 /** Whether there is something to save: a mission or the star map, but no tutorial and no demo. */
 export function canSave(game: Game): boolean {
   const { interface_state: screen, interface_state_3: phase, load_level_flags } = game.globals
-  if (load_level_flags & TUTORIAL || game.globals.demo_flags) return false
-  return (screen === PLAYING && phase === RUNNING) || screen === STAR_MAP
+  if (load_level_flags & TUTORIAL || showsDemo(game)) return false
+  return (screen === PLAYING && phase === RUNS) || screen === STAR_MAP
 }
 
 /**
@@ -213,6 +207,7 @@ export function canSave(game: Game): boolean {
 export function resume(game: Game, slot: number, { image, milliseconds }: SavedGame): void {
   const { globals, rules } = game
   rules.guarded(() => {
+    game.endDemo()
     const screen = rules.call('load_game', slot) === 2 ? STAR_MAP : PLAYING
     globals.load_level_flags &= ~TUTORIAL
     rules.call('clear_outcome')

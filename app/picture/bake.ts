@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import { FINE_LAND, NO_FOOTSTEPS } from '../../game/situation.ts'
 import type { Colours } from './colours.ts'
 import type { Footprints } from './footprints.ts'
 import { type Ground, MAP } from './ground.ts'
@@ -23,8 +24,6 @@ export const MOST_MARKS = 12
 export const MARKED = 20
 /** The picture of the water is made from this row and darkness, and shows the detail so strong (004bdcb0). */
 export const SEA = { row: GROUND_ROW, dark: 128, strength: 425 }
-/** Bits of `level_flags_2`: fine land, and no footprints. */
-const [FINE_LAND, NO_FOOTPRINTS] = [0x80000000, 0x10000]
 /** Fraction bits of a value on its way through a cell. They hold every step exactly. */
 const FRACTION = 10
 const ONE = 1 << FRACTION
@@ -88,7 +87,7 @@ export class Painter {
     const { rows, darkness, cliffs, seen, newest, footprints } = this
     const { fog } = ground
     const { level_flags_2: options } = game.globals
-    if (options & NO_FOOTPRINTS) footprints?.clear()
+    if (options & NO_FOOTSTEPS) footprints?.clear()
     if (side !== this.side) {
       this.side = side
       this.addAll()

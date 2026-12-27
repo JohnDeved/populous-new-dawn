@@ -12,7 +12,27 @@ import type { Page } from 'playwright-core'
 import type { Settings } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
 import type { Globals } from '../game/names.ts'
+import {
+  AUTOCAST,
+  FIRST_TIME,
+  FLIPPED,
+  GAME_MENU,
+  GOOD_SOUND,
+  LETS_GO,
+  LOCKED,
+  MAIN_MENU,
+  MENUS,
+  NO_FOOTSTEPS,
+  NO_HINTS,
+  OPTIONS,
+  PAUSED,
+  PLAYING,
+  ROTATES,
+  SCROLLS,
+  SKY,
+} from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
+import { shows } from './screens.ts'
 
 declare const game: Game
 declare const settings: Settings
@@ -20,10 +40,8 @@ declare const settings: Settings
 const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
 const wanted = process.argv.slice(2)
 const runs = (name: string) => !wanted.length || wanted.includes(name)
-/** `interface_state`, and menus with the row that opens the options. */
-const MENUS = 7
-const [MAIN, PAUSE, OPTIONS] = [0, 16, 13]
-const ROW_OF: Record<number, number> = { [MAIN]: 5, [PAUSE]: 4 }
+/** The row that opens the options, by the menu. */
+const ROW_OF: Record<number, number> = { [MAIN_MENU]: 5, [GAME_MENU]: 4 }
 const PAGES = ['Game', 'Controls', 'Graphics', 'Sound']
 /** Least height of what a finger presses, in CSS pixels. */
 const FINGER = 36
@@ -57,21 +75,19 @@ async function load(page: Page, mission?: number) {
   await page.waitForFunction('globalThis.drawn', undefined, { timeout: 90_000 })
   if (mission) return
   // Past the first film and the title page
-  await page.waitForTimeout(1000)
-  while ((await state(page))[1] !== MAIN) {
-    await page.keyboard.press('Enter')
-    await page.waitForTimeout(300)
-  }
+  await shows(page, MENUS)
+  await page.keyboard.press('Enter')
+  await shows(page, MENUS, MAIN_MENU)
 }
 /** The menu over the game, once the flight and the first box are over. */
 async function pause(page: Page) {
-  while (await page.evaluate(() => game.globals.level_flags_1 & 0x10000000)) {
+  while (await page.evaluate(bit => game.globals.level_flags_1 & bit, LOCKED)) {
     await page.keyboard.press('Space')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
   }
   await page.keyboard.press('Escape')
-  await until(page, PAUSE)
+  await until(page, GAME_MENU)
 }
 
 /** Clicks the row Options where the original has it. */
@@ -191,7 +207,7 @@ if (runs('sizes'))
       // The sound of a click, and the rules hear nothing of all this
       say((await state(page))[1] === OPTIONS, `${where}: the rules still wait`)
       await press(page, 'footer button', 'Back', fingers)
-      await until(page, mission ? PAUSE : MAIN)
+      await until(page, mission ? GAME_MENU : MAIN_MENU)
       await page.waitForFunction(() => !document.querySelector('.pop-window'))
       say(true, `${where}: Back`)
     }
@@ -225,19 +241,19 @@ const SHOWS: Record<string, string> = {
   'sound behind': 'settings.get("sound behind")',
 }
 const RULES: Record<string, [name: keyof Globals, bits: number]> = {
-  'stay selected': ['level_flags', 0x100000],
-  autocast: ['level_flags', 0x20000],
-  'scrolling tooltips': ['level_flags', 0x40000],
-  hints: ['session_flags_2', 8],
-  'rotation with ctrl': ['level_flags', 0x200000],
-  'flip rotation': ['level_flags', 0x80000],
-  sky: ['level_flags_2', 0x8000],
-  footprints: ['level_flags_2', 0x10000],
+  'stay selected': ['level_flags', LETS_GO],
+  autocast: ['level_flags', AUTOCAST],
+  'scrolling tooltips': ['level_flags', SCROLLS],
+  hints: ['session_flags_2', NO_HINTS],
+  'rotation with ctrl': ['level_flags', ROTATES],
+  'flip rotation': ['level_flags', FLIPPED],
+  sky: ['level_flags_2', SKY],
+  footprints: ['level_flags_2', NO_FOOTSTEPS],
   'sound on': ['sound_on', 255],
   'sound volume': ['sound_volume', 255],
   'music on': ['music_mode', 255],
   'music volume': ['music_volume', 255],
-  'good sound': ['level_flags', 0x4000000],
+  'good sound': ['level_flags', GOOD_SOUND],
 }
 const valueOf = (page: Page, name: string) => {
   const [global, bits] = RULES[name] ?? []
@@ -319,7 +335,7 @@ if (runs('values')) {
   const cues = await page.evaluate(() => (globalThis as unknown as { cues: number[] }).cues)
   say(cues.length > 20 && cues.every(cue => cue === 0x6a), 'each click has the sound of a button')
   await page.keyboard.press('Escape')
-  await until(page, PAUSE)
+  await until(page, GAME_MENU)
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => game.globals.extra_turns > 0, undefined, { timeout: 60_000 })
   say(true, 'the game runs faster', await valueOf(page, 'game speed'))
@@ -370,8 +386,8 @@ if (runs('keys')) {
   await pause(page)
   // Down to Options, as in every menu
   for (let i = 0; i < 12 && (await state(page))[1] !== OPTIONS; i++) {
-    const now = await page.evaluate(number => game.list('menus', 'menu')[number]!.chosen, PAUSE)
-    await page.keyboard.press(now === ROW_OF[PAUSE] ? 'Enter' : 'ArrowDown')
+    const now = await page.evaluate(number => game.list('menus', 'menu')[number]!.chosen, GAME_MENU)
+    await page.keyboard.press(now === ROW_OF[GAME_MENU] ? 'Enter' : 'ArrowDown')
     await page.waitForTimeout(250)
   }
   await page.waitForSelector('.pop-window')
@@ -466,7 +482,7 @@ if (runs('keys')) {
   await page.keyboard.press('Escape')
   say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
   const pauses = async (key: string) => {
-    const paused = () => page.evaluate(() => (game.globals.session_flags & 2) !== 0)
+    const paused = () => page.evaluate(bit => (game.globals.session_flags & bit) !== 0, PAUSED)
     await page.keyboard.press(key, { delay: 60 })
     await page.waitForTimeout(400)
     const now = await paused()
@@ -543,18 +559,16 @@ if (runs('front')) {
     await page.mouse.click(640, at, { delay: 60 })
     await page.waitForTimeout(400)
   }
-  const [NEW_GAME, TUTORIAL, QUESTION] = [1, 2, 2]
+  const [NEW_GAME, TUTORIAL] = [1, 2]
   await choose(NEW_GAME)
-  say((await state(page))[1] === QUESTION, 'New Game asks for the tutorial')
+  say((await state(page))[1] === FIRST_TIME, 'New Game asks for the tutorial')
   await load(page)
   await choose(TUTORIAL)
-  await page.waitForFunction(() => game.globals.interface_state === 2, undefined, {
-    timeout: 90_000,
-  })
+  await shows(page, PLAYING)
   await page.waitForFunction(() => settings.get('tutorial seen'))
   await load(page)
   await choose(NEW_GAME)
-  say((await state(page))[1] !== QUESTION, 'and not again once it was started')
+  say((await state(page))[1] !== FIRST_TIME, 'and not again once it was started')
   await page.context().close()
 }
 

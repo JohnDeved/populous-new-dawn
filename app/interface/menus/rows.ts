@@ -6,7 +6,8 @@ import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
 import { OPTIONS } from '../../../game/situation.ts'
-import { widthOf } from '../fonts.ts'
+import { HEIGHT, WIDTH } from '../../screen.ts'
+import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 
@@ -44,15 +45,11 @@ const [TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x20, 0x80]
 export const MOUSE_MODE = 0x20
 /** Numbers of texts. */
 const EMPTY = 345
-/** Of the original's screen. */
-const [WIDTH, HEIGHT] = [640, 480]
 /** Inner edge of the boxes of lists. */
 const EDGE = 6
 /** Letters that fit into the original's buffers. */
 const ROOM = 256
 const CARET = '_'
-/** Characters where a line can end. That character is lost. */
-const ENDS = ' -,.:;'
 /** Largest width and height of the letters of a font. */
 const tallest = new Map<string, { width: number; height: number }>()
 
@@ -104,7 +101,7 @@ function cut(font: string, text: string, limit: number, fromEnd = false): string
   return fromEnd ? text.slice(text.length - count) : text.slice(0, count)
 }
 
-/** Lines of a heading (004febc0). */
+/** Lines of a heading (004febc0). The character at the end of one is lost. */
 function* linesOf(font: string, text: string, limit: number): Generator<string> {
   for (let at = 0; ;) {
     let [width, end] = [sizeOf(font).width, -1]
@@ -117,13 +114,6 @@ function* linesOf(font: string, text: string, limit: number): Generator<string> 
     yield text.slice(at, end < 0 ? to : end)
     at = end < 0 ? to : end + 1
   }
-}
-
-/** A text in UTF-16, ended by 0. */
-export function wordsAt({ rules: { data } }: Game, at: number): string {
-  let text = ''
-  for (let code; at && (code = data.getUint16(at, true)); at += 2) text += String.fromCharCode(code)
-  return text
 }
 
 /** Whether the original finds the pointer in a box: its left and top edge do not count. */
@@ -171,7 +161,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
     } else if (kind === LINE) {
       const line = game.view('menu_line', at)
       const font = fontOf(line.size, 'heading')
-      const text = cut(font, wordsAt(game, line.words), WIDTH)
+      const text = cut(font, game.words(line.words), WIDTH)
       const box = place(line, widthOf(font, text), heightOf(font, text))
       yield { kind: 'text', row, text, font, state: 'heading', ...box }
     } else if (kind === OPENS || kind === BUTTON) {
@@ -213,7 +203,7 @@ function* listParts(
   for (let i = 0; i < Math.min(count, list.shown); i++, y += line) {
     const at = list.entries + bytes * (first + i)
     const typed = globals.typed_text === at
-    let text = wordsAt(game, at)
+    let text = game.words(at)
     if (flags & TYPED) text = cut(plain, text, box.width - 2 * EDGE - caret, true)
     else text = cut(plain, text, box.width - 2 * EDGE)
     if (!text && !typed && flags & TELLS_EMPTY) text = game.text(EMPTY)

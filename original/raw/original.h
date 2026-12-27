@@ -35,7 +35,8 @@ typedef long double float10;
 #define CONCAT21(h, l) ((uint32_t)(uint16_t)(h) << 8 | (uint8_t)(l))
 #define CONCAT22(h, l) ((uint32_t)(uint16_t)(h) << 16 | (uint16_t)(l))
 #define CONCAT31(h, l) ((uint32_t)(h) << 8 | (uint8_t)(l))
-#define CONCAT44(h, l) ((uint64_t)(uint32_t)(h) << 32 | (uint32_t)(l))
+// Signed, because the program divides such pairs with idiv
+#define CONCAT44(h, l) ((int64_t)((uint64_t)(uint32_t)(h) << 32 | (uint32_t)(l)))
 #define SUB41(x, n) ((uint8_t)((uint32_t)(x) >> 8 * (n)))
 #define SUB42(x, n) ((uint16_t)((uint32_t)(x) >> 8 * (n)))
 #define SUB21(x, n) ((uint8_t)((uint16_t)(x) >> 8 * (n)))
@@ -96,9 +97,10 @@ typedef struct T_pnts_related_struct T_pnts_related_struct;
 typedef struct T_polygon_drawn T_polygon_drawn;
 typedef struct T_polygon_related_8B T_polygon_related_8B;
 typedef struct T_quad_float_struct T_quad_float_struct;
-typedef struct T_rddata_chunk T_rddata_chunk;
+typedef struct T_demo_camera T_demo_camera;
+typedef struct T_demo_entry T_demo_entry;
+typedef struct T_demo_record T_demo_record;
 typedef struct T_rddata_chunk_data T_rddata_chunk_data;
-typedef struct T_rddata_hdr_3 T_rddata_hdr_3;
 typedef struct T_res_5_item T_res_5_item;
 typedef struct T_res_6_item T_res_6_item;
 typedef struct T_resource_struct T_resource_struct;
@@ -2242,13 +2244,30 @@ struct T_quad_float_struct {
   int16_t v;
 };
 _Static_assert(sizeof(T_quad_float_struct) == 0x12, "quad_float_struct");
-struct T_rddata_chunk {
-  uint32_t chunk;
-  uint16_t size;
-  uint8_t type;
-  uint8_t f1;
+struct T_demo_camera {
+  uint8_t gap_0x0[16];
+  int32_t zoom;
+  uint16_t x;
+  uint16_t y;
+  uint16_t angle;
+  uint8_t gap_0x1a[2];
+  uint8_t moves;
+  uint8_t gap_0x1d[1];
 };
-_Static_assert(sizeof(T_rddata_chunk) == 0x8, "rddata_chunk");
+_Static_assert(sizeof(T_demo_camera) == 0x1e, "demo_camera");
+struct T_demo_entry {
+  uint8_t kind;
+  int8_t number;
+  int16_t length;
+};
+_Static_assert(sizeof(T_demo_entry) == 0x4, "demo_entry");
+struct T_demo_record {
+  int32_t turn;
+  int16_t size;
+  uint8_t kind;
+  uint8_t extra;
+};
+_Static_assert(sizeof(T_demo_record) == 0x8, "demo_record");
 struct T_rddata_chunk_data {
   int16_t type;
   uint8_t field_0x2;
@@ -2259,13 +2278,6 @@ struct T_rddata_chunk_data {
   uint8_t field_0x7;
 };
 _Static_assert(sizeof(T_rddata_chunk_data) == 0x8, "rddata_chunk_data");
-struct T_rddata_hdr_3 {
-  uint32_t offset;
-  int16_t chunk_size;
-  uint8_t field_0x6;
-  uint8_t field_0x7;
-};
-_Static_assert(sizeof(T_rddata_hdr_3) == 0x8, "rddata_hdr_3");
 struct T_res_5_item {
   uint32_t position;
   int32_t next;
@@ -8883,7 +8895,18 @@ void step_box_drag(T_tribe *param_1,byte *param_2);
 void remember_closed_alert(int param_1);
 void open_pause_menu(void);
 uint32_t is_level_won(int param_1);
-void start_rolling_demo(short param_1,char param_2);
+void start_rolling_demo(short list, char start);
+int load_demo_playlist(int list);
+int play_demo(void);
+int load_demo_state(int number);
+int open_demo_camera(int number);
+void step_demo_playback(void);
+void apply_demo_camera_record(void);
+void apply_demo_camera(void);
+byte read_state_file(char *name, char *version_name, uint version);
+void update_old_state(int from, uint to);
+void restore_state(void);
+void restore_level_markers(void);
 void take_interface_order(void);
 void clear_rddata_chunk(void);
 undefined1 next_input_event(undefined1 *param_1);
@@ -9068,8 +9091,8 @@ extern uint8_t spell_shots_moved;
 extern int32_t DAT_005cd934;
 extern uint8_t DAT_00749c78;
 extern int32_t DAT_0087ca60;
-extern uint16_t DAT_0098f748;
-extern uint16_t DAT_0098f74a;
+extern int16_t demo_number;
+extern int16_t demo_list_number;
 extern int32_t _DAT_0089243b;
 extern int32_t _DAT_0089243f;
 extern int16_t _DAT_008928f9;
@@ -9111,7 +9134,15 @@ void * malloc_1(size_t param_1);
 extern uint32_t palette_global_3;
 extern uint32_t polypool_mem_end_2;
 extern uint32_t polypool_mem_ptr_2;
-extern uint32_t rddata_file_handle;
+extern uint32_t demo_order_file;
+extern uint32_t demo_camera_file;
+extern T_demo_record demo_next_order;
+extern T_demo_record demo_next_camera;
+extern T_demo_camera demo_camera;
+extern T_demo_entry demo_list[32];
+extern int8_t demo_list_place;
+extern int8_t demo_list_count;
+extern uint32_t turns_per_second_before;
 void reset_landscape_mesh_buffers(void);
 extern char s_DATA_VFRA_0_ANI_0059c920[];
 extern char s_DATA_VSTART_0_ANI_0059c930[];
@@ -9367,7 +9398,7 @@ extern int32_t people_shown;
 extern int32_t tooltips_on;
 extern int16_t hud_button_under_pointer;
 extern uint8_t modifier_keys;
-extern uint8_t DAT_0098f750;
+extern uint8_t demo_start;
 extern int32_t _DAT_0059bc10;
 void click_encyclopaedia(void);
 int player_people_protected(void);

@@ -6,9 +6,8 @@
  * original program.
  */
 import type { Game, Pointed } from '../../game/game.ts'
-import { GAME_OPTIONS } from '../../game/input.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
-import { GLOBE } from '../../game/situation.ts'
+import { GAME_OPTIONS, GLOBE, NO_HINTS } from '../../game/situation.ts'
 
 export type Start = 'campaign' | 'single'
 
@@ -74,8 +73,7 @@ export const TOLD = [
  */
 export const TOLD_BITS = [
   ['level_flags', GAME_OPTIONS],
-  // No hints
-  ['session_flags_2', 8],
+  ['session_flags_2', NO_HINTS],
 ] as const satisfies [GlobalName, number][]
 
 /** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */

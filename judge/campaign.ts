@@ -10,14 +10,23 @@
 import { createServer } from 'vite'
 import cases from '../game/campaign.json' with { type: 'json' }
 import { openBrowser } from '../tools/browser.ts'
-import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { shows } from './screens.ts'
+import {
+  CREDITS,
+  FIRST_TIME,
+  HAS_WON,
+  MAIN_MENU,
+  MENUS,
+  MISSIONS,
+  NO_CAMPAIGN,
+  PLAYING,
+  STAR_MAP,
+} from '../game/situation.ts'
 
 const last = Number(process.argv[2] ?? 25)
 /** Pixels of a unit. The original's 640 x 480 stand in the middle. */
 const [SCALE, WIDTH, HEIGHT] = [1.5, 1280, 720]
-/** The player's tribe has won, in the flags of the tribe. */
-const HAS_WON = 0x40000
-const LEVELS = 25
+/** Menus: the main one, and the question whether to play the tutorial. */
 
 const server = process.env.PAGE
   ? undefined
@@ -30,18 +39,6 @@ page.on('pageerror', error => {
   console.log(`  ${error.message}`)
 })
 
-/** A film ends with the next key. */
-const FILM = 'document.body.lastElementChild?.style.zIndex === "100"'
-async function until(what: string) {
-  for (;;) {
-    await page.waitForFunction(`${what} || ${FILM}`, undefined, { timeout: 90_000, polling: 100 })
-    if (await page.evaluate(what)) return
-    await page.keyboard.press('Shift')
-  }
-}
-/** It is on, and has had its first tick. */
-const screen = (number: number) =>
-  until(`globalThis.flow?.ready && game.globals.interface_state === ${number} && !game.begins`)
 const pause = () => page.waitForTimeout(200)
 async function click(x: number, y: number) {
   await page.mouse.move(WIDTH / 2 + (x - 320) * SCALE, y * SCALE)
@@ -57,9 +54,9 @@ const starMap = () =>
   page.evaluate<[chosen: number, next: number, open: number]>(`(() => {
     const { globals, rules } = game
     const { star_map_body, star_map_next } = globals
-    const bodies = game.list('star_map_bodies', 'star_map_body', ${LEVELS})
+    const bodies = game.list('star_map_bodies', 'star_map_body', ${MISSIONS})
     let open = 0
-    for (let level = 0; level < ${LEVELS}; level++)
+    for (let level = 0; level < ${MISSIONS}; level++)
       if (rules.bytes[rules.address('campaign_record') + 0x60 + 0xa4 * level] & 5) open |= 1 << level
     return [bodies[star_map_body].level, bodies[star_map_next].level, open]
   })()`)
@@ -76,23 +73,22 @@ function check(won: number, level: number, [chosen, next, open]: [number, number
 }
 
 await page.goto(process.env.PAGE ?? server!.resolvedUrls!.local[0]!)
-await screen(MENUS)
+await shows(page, MENUS)
 await page.evaluate(
-  `game.events.on('play_video', () => globalThis.films = (globalThis.films ?? 0) + 1)`
+  `game.events.on('play_video', () => globalThis.asked = (globalThis.asked ?? 0) + 1)`
 )
 await page.keyboard.press('Enter')
-await until('game.globals.menu === 0')
+await shows(page, MENUS, MAIN_MENU)
 await click(320, 152)
-// No, not the tutorial
-await until('game.globals.menu === 2')
+await shows(page, MENUS, FIRST_TIME)
 await click(320, 383)
-await screen(STAR_MAP)
+await shows(page, STAR_MAP)
 let won = 0
 for (let level = (await starMap())[0]; level <= last;) {
   await click(596, 448)
-  await screen(PLAYING)
+  await shows(page, PLAYING)
   const [number, how] = await page.evaluate<[number, number]>(
-    '[game.globals.level_number, game.state.game_flags & 1]'
+    `[game.globals.level_number, game.state.game_flags & ${NO_CAMPAIGN}]`
   )
   if (number !== level || how) wrong.push(`${level} started as ${number}`)
   await page.evaluate(`game.tribe(0).flags |= ${HAS_WON}`)
@@ -102,15 +98,15 @@ for (let level = (await starMap())[0]; level <= last;) {
     await page.keyboard.press('Space')
     await page.waitForTimeout(400)
   }
-  if (level === LEVELS) break
-  await screen(STAR_MAP)
+  if (level === MISSIONS) break
+  await shows(page, STAR_MAP)
   const now = await starMap()
   check(won, level, now)
   won |= 1 << (level - 1)
   level = now[0]
 }
-if (last === LEVELS) await screen(CREDITS)
-console.log(`${await page.evaluate('globalThis.films ?? 0')} films asked for`)
+if (last === MISSIONS) await shows(page, CREDITS)
+console.log(`${await page.evaluate('globalThis.asked ?? 0')} films asked for`)
 await browser.close()
 await server?.close()
 console.log(...(wrong.length ? wrong : ['All worlds open as in the original']))

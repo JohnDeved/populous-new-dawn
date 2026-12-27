@@ -370,8 +370,13 @@ export interface Sound extends Part {
 }
 
 export interface Files {
-  /** Fetch packs of game files, such as `core`, `mission 5` or `sounds 5`. */
+  /** Fetch packs of game files, such as `core`, `mission 5`, `demo 1` or `sounds c`. */
   load(...packs: string[]): Promise<void>
+  /**
+   * Let go of all other packs, but not of those that somebody waits for. They go the next time. Who
+   * loads one again gets it from the browser's cache as a rule.
+   */
+  keep(...packs: string[]): Promise<void>
   /** A file in memory, mods first. Lower case, such as `data/hfx0-0.dat`. */
   read(path: string): Uint8Array | undefined
   set(path: string, content: Uint8Array): () => void
@@ -468,6 +473,7 @@ export interface Saves {
 
 /**
  * What an element of the interface shows now. It only reads, and gives the same for the same memory.
+ * It can be the very same items: who wants to change one copies it. Hooks get copies.
  * The rules know the pointer on their own screen only. `pointer` says where it is on ours, in units,
  * once it has moved.
  */

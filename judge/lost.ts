@@ -1,29 +1,32 @@
 /**
- * Takes the graphics card away, or changes the smoothing, while missions load and while they run.
- * Each time the mission must go on and its picture must come back.
+ * Takes the graphics card away, or changes the smoothing, while missions, the menus and the star map
+ * load and while they run. Each time the game must go on and its picture must come back.
  *
  *     node judge/lost.ts [webgpu|webgl]
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/lost/.
  */
 import { mkdirSync } from 'node:fs'
-import type { Game } from '../game/game.ts'
+import type { Flow } from '../app/flow.ts'
 import type { Picture } from '../app/parts.ts'
+import type { Game } from '../game/game.ts'
+import { MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng } from './png.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
 declare const picture: Picture
-declare const play: (mission: number) => Promise<void>
+declare const flow: Flow
 
 const FOLDER = 'work/lost'
 /** When it happens, in milliseconds after the start. The last one is long after the loading. */
 const MOMENTS = [0, 50, 100, 200, 400, 700, 4000]
-/** So long the mission must go on. */
+/** So long it must go on. */
 const TICKS = 40
-/** A picture of land has more colours. It begins right of the control panel. */
-const [COLOURS, WORLD] = [1000, 100]
+/** A picture of each screen has more colours. That of the land begins right of the control panel. */
+const COLOURS: Record<number, number> = { [PLAYING]: 1000, [MENUS]: 200, [STAR_MAP]: 1000 }
+const WORLD = 100
 const LONGEST = 60_000
 
 /** In the page. Destroying the device is not reported, because the program may do it itself. */
@@ -53,44 +56,56 @@ for (const card of process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 
   await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?missions&${card}`)
   await page.waitForFunction(() => 'play' in globalThis)
   let mission = 1
-  for (const [name, deed] of Object.entries(DEEDS)) {
-    for (const moment of MOMENTS) {
-      const number = (mission++ % 25) + 1
-      // It ends when the parts have taken the mission over
-      const started = page.evaluate(one => play(one), number)
-      await page.waitForTimeout(moment)
-      const before = await page.evaluateHandle(() => picture.inside()!.renderer)
-      await page.evaluate(deed)
-      await started
-      const problem = await page
-        .waitForFunction(old => picture.inside()!.renderer !== old, before, { timeout: LONGEST })
-        .then(async () => {
-          const ticks = await page.evaluate(() => game.globals.frame_counter)
-          // Turns would not do: they wait while a message box is open
-          await page.waitForFunction(
-            ([one, until]) =>
-              game.globals.level_number === one && game.globals.frame_counter >= until,
-            [number, ticks + TICKS] as const,
-            { timeout: LONGEST }
-          )
-        })
-        .then(
-          () => page.evaluate(() => document.getElementById('message')!.textContent),
-          (error: Error) => error.message
+  for (const [name, deed] of Object.entries(DEEDS))
+    for (const moment of MOMENTS)
+      for (const screen of [PLAYING, MENUS, STAR_MAP]) {
+        const number = screen === PLAYING ? (mission++ % 25) + 1 : 0
+        // It ends when the parts have taken the screen over
+        const started = page.evaluate(
+          ([on, one]) =>
+            one
+              ? flow.play(one)
+              : flow.change(async () => {
+                  await flow.boot()
+                  game.rules.call('set_interface_state', on!, on!, 1, 0)
+                }),
+          [screen, number]
         )
-      const path = `${FOLDER}/${card}-${name.replaceAll(' ', '-')}-${moment}.png`
-      const { data, width } = readPng(await page.screenshot({ path }))
-      const seen = new Set<number>()
-      for (let i = 0; i < data.length; i += 3)
-        if ((i / 3) % width >= WORLD)
-          seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!)
-      const good = !problem && seen.size > COLOURS
-      if (!good) bad++
-      console.log(
-        `${good ? '    ' : 'BAD '}${card}, mission ${number}: ${name} after ${moment} ms; ${seen.size} colours ${problem}`
-      )
-    }
-  }
+        await page.waitForTimeout(moment)
+        const before = await page.evaluateHandle(() => picture.inside()!.renderer)
+        await page.evaluate(deed)
+        await started
+        const problem = await page
+          .waitForFunction(old => picture.inside()!.renderer !== old, before, { timeout: LONGEST })
+          .then(async () => {
+            const ticks = await page.evaluate(() => game.globals.frame_counter)
+            // Turns would not do: they wait while a message box is open
+            await page.waitForFunction(
+              ([on, one, until]) =>
+                game.globals.interface_state === on &&
+                (!one || game.globals.level_number === one) &&
+                game.globals.frame_counter >= until!,
+              [screen, number, ticks + TICKS],
+              { timeout: LONGEST }
+            )
+          })
+          .then(
+            () => page.evaluate(() => document.getElementById('message')!.textContent),
+            (error: Error) => error.message
+          )
+        const what = number ? `mission ${number}` : `screen ${screen}`
+        const path = `${FOLDER}/${card}-${name}-${moment}-${what}.png`.replaceAll(' ', '-')
+        const { data, width } = readPng(await page.screenshot({ path }))
+        const seen = new Set<number>()
+        for (let i = 0; i < data.length; i += 3)
+          if (!number || (i / 3) % width >= WORLD)
+            seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!)
+        const good = !problem && seen.size > COLOURS[screen]!
+        if (!good) bad++
+        console.log(
+          `${good ? '    ' : 'BAD '}${card}, ${what}: ${name} after ${moment} ms; ${seen.size} colours ${problem}`
+        )
+      }
   await page.close()
 }
 await browser.close()

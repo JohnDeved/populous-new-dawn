@@ -3,10 +3,10 @@
  * unit; the graphics card enlarges the result. It needs no browser, so tests run it too.
  */
 import type { Game } from '../../game/game.ts'
-import { MENUS } from '../../game/situation.ts'
+import { MENUS, TITLE_PAGE } from '../../game/situation.ts'
 import { letter } from './fonts.ts'
 import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
-import { contentOf, HOLE, type Picture, pictureOf, WALL } from './pictures.ts'
+import { contentOf, coveredPart, HOLE, type Picture, pictureOf, WALL } from './pictures.ts'
 
 /** Red, green, blue and opacity of every pixel, for the part of the screen in `box`. */
 export interface Painting {
@@ -38,7 +38,8 @@ export function paint(game: Game, all: readonly Item[], box: Box, asInMission = 
 function colours({ rules, globals }: Game, pixels: Uint8ClampedArray, asInMission: boolean): Ink {
   // Before a game the arrow and the sides have the colours of the wall
   const { interface_state: screen, menu } = globals
-  const own = screen === MENUS && !asInMission && contentOf(menu === STARTUP ? 'fepal1' : 'fepal0')
+  const own =
+    screen === MENUS && !asInMission && contentOf(menu === TITLE_PAGE ? 'fepal1' : 'fepal0')
   const palette = own || rules.bytes.subarray(globals.pal0_mem)
   const tints = rules.bytes.subarray(globals.al0_mem)
 
@@ -91,8 +92,6 @@ const WALLS = new Map([
 ])
 export const isWall = (item: Item): item is SpriteItem =>
   item.kind === 'sprite' && WALLS.has(item.file)
-/** Menu with pictures of its own. */
-const STARTUP = 20
 
 /**
  * The menus before a game, on the whole screen. The original paints them in 256 colours: shadows,
@@ -203,7 +202,8 @@ const ROUNDING = 1e-3
  * Which column (or row) of a picture each pixel shows, or HOLE.
  *
  * Two quirks of the original's textures. A mirrored picture lies one pixel further right, and
- * loses its last column. A picture repeats only by powers of two: a wider one, such as the
+ * loses the last column that is not empty: the original cuts the rest off (`empty`, columns before
+ * the first that is not). A picture repeats only by powers of two: a wider one, such as the
  * tabs' edge of 10, is cut to the power below and squeezed to half of that.
  */
 function texels(
@@ -214,7 +214,8 @@ function texels(
   length: number,
   size: number,
   repeat: number,
-  mirrored: boolean
+  mirrored: boolean,
+  empty: number
 ): void {
   let [step, period] = [(repeat * size) / length, size]
   if (repeat !== 1 && size & (size - 1)) {
@@ -222,17 +223,27 @@ function texels(
     step = (repeat * 2 * period) / length
   }
   for (let at = from; at < to; at++) {
-    const along = (at - start) * step
-    const texel = Math.floor((mirrored ? size - along : along) + ROUNDING)
-    into[at - from] = mirrored ? (texel < size ? texel : HOLE) : texel % period
+    const along = mirrored ? size - (at - start) * step : (at - start) * step
+    const texel = Math.floor(along + ROUNDING)
+    const shows = !mirrored || (texel < size && along > empty + ROUNDING)
+    into[at - from] = shows ? texel % period : HOLE
   }
 }
 
 let [columns, rows] = [new Int16Array(2048), new Int16Array(2048)]
 
+/** The parts of mirrored pictures that are not empty. They are the Shaman's, again and again. */
+const parts = new WeakMap<Picture, ReturnType<typeof coveredPart>>()
+function partOf(picture: Picture) {
+  let part = parts.get(picture)
+  if (!part) parts.set(picture, (part = coveredPart(picture)))
+  return part
+}
+const WHOLE = { x: 0, y: 0 }
+
 /** A picture in a box: stretched, or repeated as often as `repeat` says. */
 function stretch(
-  { width, height, pixels }: Picture,
+  picture: Picture,
   at: Box,
   [across, down]: [number, number] = [1, 1],
   mirror: string | undefined,
@@ -240,15 +251,18 @@ function stretch(
   view: View,
   dot: Dot
 ): void {
+  const { width, height, pixels } = picture
   if (!width || !height) return
+  const empty = mirror ? partOf(picture) : WHOLE
   const left = Math.max(at.x, view.left)
   const right = Math.min(at.x + at.width, view.right)
   const top = Math.max(at.y, view.top)
   const bottom = Math.min(at.y + at.height, view.bottom)
   if (right - left > columns.length) columns = new Int16Array(right - left)
   if (bottom - top > rows.length) rows = new Int16Array(bottom - top)
-  texels(columns, left, right, at.x, at.width, width, across, mirror === 'x' || mirror === 'b')
-  texels(rows, top, bottom, at.y, at.height, height, down, mirror === 'y' || mirror === 'b')
+  const [sideways, upside] = [mirror === 'x' || mirror === 'b', mirror === 'y' || mirror === 'b']
+  texels(columns, left, right, at.x, at.width, width, across, sideways, empty.x)
+  texels(rows, top, bottom, at.y, at.height, height, down, upside, empty.y)
   for (let y = top; y < bottom; y++) {
     const row = rows[y - top]!
     if (row === HOLE) continue

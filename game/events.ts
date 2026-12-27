@@ -75,12 +75,6 @@ export const shown = {
   // Screens, saves and films
   open_text_prompt: event('A line to type into', 'kind', 'purpose'),
   prompt_key: event('A key while that line is open', 'key', 'modifiers', 'down'),
-  stop_demo: event('A key or click ends the demo'),
-  start_demo: event(
-    'The row Rolling Demo, or nobody has touched the main menu for 3 minutes',
-    'kind'
-  ),
-  start_rolling_demo: event('Start the demo', 'unused0', 'unused1'),
   play_video: event('Play a film', 'file', 'unused1', 'unused2', 'unused3', 'volume'),
   autosave: event('The moment for an automatic save, every turn'),
   write_gam0_dat_ver: event('Save the campaign', 'slot'),
