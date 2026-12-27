@@ -388,7 +388,9 @@ function shown(game: Game) {
   const angle = (player.camera_angle * Math.PI) / 1024
   const [aheadX, aheadY] = [Math.sin(angle), Math.cos(angle)]
   const found = []
-  for (const [number, panel] of panelsOf(game).entries()) {
+  const panels = panelsOf(game)
+  for (let number = 0; number < panels.length; number++) {
+    const panel = panels[number]!
     if (!panel.used || panel.phase < 0) continue
     const object = game.object(panel.object)
     const helper = game.object(panel.panel_object)
