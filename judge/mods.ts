@@ -1,0 +1,289 @@
+/**
+ * Mods in the running page, with the example of mods/: switched on and off, added as a file, dropped, by
+ * an address, broken, with a mission of their own, in saved games, and after the graphics card was lost.
+ *
+ *     node judge/mods.ts
+ *
+ * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/mods-*.png.
+ */
+import { mkdirSync } from 'node:fs'
+import type { Page } from 'playwright-core'
+import type { Mods, Picture, Saves, Settings, Interface } from '../app/parts.ts'
+import type { Game } from '../game/game.ts'
+import { LOCKED, OPTIONS, PLAYING } from '../game/situation.ts'
+import { openBrowser } from '../tools/browser.ts'
+import { zip } from './zip.ts'
+
+declare const game: Game
+declare const mods: Mods & { running: readonly string[] }
+declare const settings: Settings
+declare const saves: Saves
+declare const interfaces: Interface
+declare const picture: Picture
+declare const flow: { ready: boolean }
+
+const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
+mkdirSync('work', { recursive: true })
+const browser = await openBrowser()
+let bad = 0
+function report(good: boolean, what: string, value: unknown = '') {
+  if (!good) bad++
+  console.log(`${good ? '     ' : 'WRONG'} ${what} ${value === '' ? '' : JSON.stringify(value)}`)
+}
+
+const context = await browser.newContext({ viewport: { width: 960, height: 540 } })
+const page = await context.newPage()
+let asked: string[] = []
+page.on('request', request => asked.push(request.url()))
+let complaints: string[] = []
+page.on('console', line => line.type() === 'error' && complaints.push(line.text()))
+page.on('pageerror', error => report(false, 'an error nobody has caught:', error.message))
+
+const load = async (address: string) => {
+  await page.goto(`${PAGE}${address}`)
+  await page.waitForFunction('globalThis.drawn && flow.ready', undefined, { timeout: 90_000 })
+}
+const message = () => page.textContent('#message')
+const running = () => page.evaluate(() => [...mods.running])
+/** What of the example is there: element, keys, settings, hooks, cue, slots of the huts. */
+const there = () =>
+  page.evaluate(() => [
+    interfaces.layouts.names().includes('feast'),
+    settings.all.some(({ name }) => name === 'example mana'),
+    game.list('building_types', 'building_type')[3]!.slots,
+  ])
+/** Our settings over the game, on the page Mods. */
+async function openList(on: Page) {
+  await on.evaluate(number => {
+    game.rules.call('open_pause_menu')
+    game.rules.call('open_menu', number)
+  }, OPTIONS)
+  await on.waitForSelector('.pop-window', { timeout: 30_000 })
+  await on.locator('nav button', { hasText: 'Mods' }).click()
+}
+const closeList = () => page.locator('footer button', { hasText: 'Back' }).click()
+const gone = () => page.waitForSelector('.pop-window', { state: 'detached' })
+const row = (name: string) => page.locator('.pop-row', { hasText: name }).first()
+
+// Without mods -------------------------------------------------------------------------------
+
+await load('?mission=1')
+const extra = asked.filter(
+  url =>
+    /\/mods\/|react|kit\.ts/.test(url) && !/refresh|jsx-dev|mods\.ts|order\.ts|ask\.ts/.test(url)
+)
+report(extra.length === 0, 'without mods nothing of them is loaded', extra)
+const plain = await there()
+report(plain[0] === false, 'nothing of the example is there', plain)
+
+// On and off ---------------------------------------------------------------------------------
+
+await openList(page)
+await row('Feast Day').locator('button').click()
+await page.waitForFunction(() => mods.running.length === 1)
+await page.waitForSelector('text=The Ring')
+await page.screenshot({ path: 'work/mods-list.png' })
+const on = await there()
+report(
+  on[0] === true && on[1] === true && on[2] === (plain[2] as number) + 1,
+  'on, in the middle of a mission',
+  on
+)
+await closeList()
+await gone()
+await load('?mission=1')
+report((await running()).join() === 'Feast Day', 'it is on after a reload', await running())
+report((await message()) === '', 'no message', await message())
+await page.waitForFunction(() => game.state.turn > 60, undefined, { timeout: 60_000 })
+await page.screenshot({ path: 'work/mods-mission.png' })
+const items = () =>
+  page.evaluate(
+    () => interfaces.layouts.get('feast')?.(game, { width: 853, height: 480 } as never).length
+  )
+const shown = await items()
+// The tour of the mission and its first box take no input
+while (await page.evaluate(bit => game.globals.level_flags_1 & bit, LOCKED)) {
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(400)
+}
+await page.keyboard.press('b')
+await page.waitForTimeout(600)
+report(shown! > 0 && (await items()) === 0, 'its key hides its element', [shown, await items()])
+
+// The graphics card goes -----------------------------------------------------------------------
+
+await page.evaluate(() => {
+  const { renderer } = picture.inside()!
+  Reflect.set(globalThis, 'before', picture.inside())
+  const { device, gl } = renderer.backend as unknown as {
+    device?: { destroy(): void }
+    gl: WebGL2RenderingContext
+  }
+  if (!device) return gl.getExtension('WEBGL_lose_context')!.loseContext()
+  // This is not reported, because the program may do it itself
+  device.destroy()
+  renderer.onDeviceLost({ api: 'WebGPU', message: 'lost', reason: 'unknown', originalEvent: {} })
+})
+await page.waitForFunction(
+  () => picture.inside() !== Reflect.get(globalThis, 'before'),
+  undefined,
+  {
+    timeout: 60_000,
+  }
+)
+await page.waitForTimeout(3000)
+await page.screenshot({ path: 'work/mods-card.png' })
+report((await running()).length === 1, 'it goes on with another graphics card (see mods-card.png)')
+
+// A mission of its own, and saved games ----------------------------------------------------------
+
+await openList(page)
+await page.locator('.pop-row', { hasText: 'The Ring' }).locator('button').click()
+await page.waitForFunction(() => flow.ready && game.globals.level_number === 200)
+await page.waitForFunction(() => game.state.turn > 40, undefined, { timeout: 60_000 })
+await page.screenshot({ path: 'work/mods-level.png' })
+const people = () => page.evaluate(() => [game.globals.interface_state, game.player.people_count])
+report(String(await people()) === `${PLAYING},7`, 'its mission plays', await people())
+await page.evaluate(() => Reflect.get(globalThis, 'restart')())
+await page.waitForFunction(() => flow.ready && game.state.turn < 30 && game.state.turn > 2)
+report((await people())[1] === 7, 'and starts again', await people())
+await page.evaluate(() => void saves.save(1, 'Ring'))
+await page.waitForFunction(async () => (await saves.file(1)) !== undefined)
+await load('?mission=2')
+await page.evaluate(() => saves.load(1))
+await page.waitForFunction(() => flow.ready && game.globals.level_number === 200, undefined, {
+  timeout: 60_000,
+})
+report((await people())[1] === 7 && (await message()) === '', 'and is loaded', await message())
+
+// Off
+await openList(page)
+await row('Feast Day').locator('button').click()
+await page.waitForFunction(() => mods.running.length === 0)
+await closeList()
+await gone()
+report(String(await there()) === String(plain), 'off: nothing of it is left', await there())
+complaints = []
+await load('?mission=1')
+report(String(await there()) === String(plain) && !(await running()).length, 'also after a reload')
+await page.evaluate(() => saves.load(1))
+await page.waitForTimeout(2500)
+report(
+  await page.evaluate(() => flow.ready && game.globals.level_number === 1),
+  'a saved game of its mission leaves on what is on',
+  complaints.splice(0).map(line => line.slice(0, 60))
+)
+
+// Files, addresses and errors ------------------------------------------------------------------
+
+const info = (id: string, name: string, more = {}) =>
+  JSON.stringify({ id, name, version: '1.0', game: 1, ...more })
+const BROKEN = `export default api => {
+  let count = 0
+  for (const name of ['add_mana', 'step_person', 'step_animations'])
+    api.hook(name, { before() { throw new Error('error ' + ++count) } })
+  api.layout.add('broken', () => [])
+}`
+const answer = (word: string) =>
+  page.locator('.pop-window footer button', { hasText: word }).last().click()
+async function pick(name: string, files: Record<string, string>) {
+  await page.locator('input[type=file][accept]').setInputFiles({
+    name: 'mod.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zip(files)),
+  })
+  await page.waitForSelector(`h2:has-text("${name}")`)
+}
+await openList(page)
+await pick('Breaks', { 'x/mod.json': info('breaks', 'Breaks'), 'x/main.js': BROKEN })
+await page.screenshot({ path: 'work/mods-ask.png' })
+await answer('No')
+report(await page.evaluate(() => mods.all.length === 1), 'a No adds nothing')
+await pick('Breaks', { 'x/mod.json': info('breaks', 'Breaks'), 'x/main.js': BROKEN })
+await answer('Add')
+await page.waitForFunction(() => mods.all.some(({ info: { name } }) => name === 'Breaks'))
+await closeList()
+await gone()
+await page.waitForFunction(() => mods.all.some(({ problem }) => problem), undefined, {
+  timeout: 30_000,
+})
+report(
+  (await message())!.startsWith('Breaks: switched off after three errors, the last one: error 3'),
+  'three errors:',
+  await message()
+)
+const turn = await page.evaluate(() => game.state.turn)
+await page.waitForFunction(from => game.state.turn > from + 10, turn)
+report(true, 'the game goes on')
+report(
+  complaints.filter(line => line.includes('Breaks')).length === 3,
+  'the console names mod and function',
+  complaints.splice(0).map(line => line.slice(0, 60))
+)
+await load('?mission=1')
+report(!(await running()).length, 'it stays off')
+
+// A file that is dropped, without any code
+await page.evaluate(
+  ([content]) => {
+    const data = new DataTransfer()
+    data.items.add(new File([Uint8Array.from(content!)], 'songs.zip'))
+    dispatchEvent(new DragEvent('drop', { dataTransfer: data }))
+  },
+  [[...zip({ 'mod.json': info('songs', 'Songs'), 'files/Data/New.dat': 'abc' })]]
+)
+await page.waitForSelector('h2:has-text("Songs")')
+report(await page.locator('text=It has no program').isVisible(), 'a mod without code says so')
+await answer('Add')
+await page.waitForFunction(() => mods.running.includes('Songs'))
+report((await page.evaluate(() => mods.all.length)) === 3, 'dropped, and on')
+
+// By an address: the player's own copy takes the place of the page's
+await openList(page)
+await page.locator('.pop-field').fill(`${PAGE}mods/example/mod.json`)
+await page.locator('button', { hasText: 'Add address' }).click()
+await page.waitForSelector('h2:has-text("Feast Day") >> nth=0')
+await answer('Add')
+await page.waitForFunction(() => mods.running.includes('Feast Day'), undefined, { timeout: 30_000 })
+report(
+  await page.evaluate(() => mods.all.find(({ info: { id } }) => id === 'example')!.added),
+  'by its address'
+)
+await page.locator('.pop-field').fill('https://localhost:1/mod.json')
+await page.locator('button', { hasText: 'Add address' }).click()
+await page.waitForSelector('text=does not answer')
+report(true, 'an address without an answer says so')
+await page.screenshot({ path: 'work/mods-address.png' })
+for (const name of ['Feast Day', 'Songs', 'Breaks'])
+  await page.locator('button', { hasText: `Remove ${name}` }).click()
+await page.waitForFunction(() => !mods.running.length)
+await load('?mission=1')
+await page.evaluate(() => mods.look())
+report(
+  (
+    await page.evaluate(() => mods.all.map(({ info: { id }, added }) => `${id} ${added}`))
+  ).join() === 'example false',
+  'removed for good, and the one of the page is back'
+)
+
+// A start that never came to its end
+await page.evaluate(() => {
+  localStorage.setItem('mods', '{"example":true}')
+  localStorage.setItem('mods start', 'yes')
+})
+await load('?mission=1')
+report(
+  !(await running()).length && /did not come to its end/.test((await message())!),
+  'after a start without an end all are off',
+  await message()
+)
+await load('?mission=1')
+report((await running()).length === 1, 'and the next one tries again')
+await load('?mission=1&mods=off')
+report(!(await running()).length, '?mods=off')
+await load('?scene=m1')
+report(!(await running()).length, 'scenes of the judge have none')
+
+await browser.close()
+process.exitCode = bad ? 1 : 0

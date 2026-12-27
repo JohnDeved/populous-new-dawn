@@ -55,7 +55,7 @@ const WATER = 256
 
 /** Land and water. */
 export function land(stage: Stage): Layer {
-  const { game, view, ground, colours, exact, looks, relief, renderer } = stage
+  const { game, view, ground, colours, exact, looks, mods, relief, renderer } = stage
   const painter = new Painter(stage.footprints)
   /** One of both: the painted ground on the card, or what makes it anew for each pixel. */
   let tiles: Tiles | undefined
@@ -127,7 +127,7 @@ export function land(stage: Stage): Layer {
             wet,
             landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
           )
-      return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
+      return vec4(mods.colour('land', colour.mul(lit.div(weight)).add(warm.div(weight))), 1)
     })()
     material.needsUpdate = true
   }
@@ -146,7 +146,7 @@ export function land(stage: Stage): Layer {
     const { landPixels, waterPixels } = looks
     painter.look(game, ground, side)
     const finest = relief.ready && looks.land === 'ultra'
-    const style = `${finest} ${side} ${landPixels} ${waterPixels}`
+    const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition}`
     const other = style !== shown
     shown = style
     if (other) {

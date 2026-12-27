@@ -1,7 +1,8 @@
 import type { Game } from '../../game/game.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { allCues } from './cues.ts'
-import { playBehind } from './mixer.ts'
+import { playBehind, RATE } from './mixer.ts'
+import { encode } from './samples.ts'
 import { openSound } from './sound.ts'
 
 /** What a browser takes as a wish to hear something. Of the keys not Escape. */
@@ -47,5 +48,15 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
     tick: () => sound?.tick(),
     draw: () => sound?.draw(),
     play: (...given) => sound?.play(...given),
+    async sample(content) {
+      if (content instanceof Float32Array) return encode([content], RATE)
+      // The browser knows WAV, MP3, OGG and more. It needs no click for this
+      const context = new OfflineAudioContext(1, 1, RATE)
+      const made = await context.decodeAudioData(content.slice().buffer)
+      const channels = Array.from({ length: Math.min(made.numberOfChannels, 2) }, (_, i) =>
+        made.getChannelData(i)
+      )
+      return encode(channels, RATE)
+    },
   }
 }

@@ -1,5 +1,4 @@
 import type { Game } from '../../game/game.ts'
-import type { Places } from '../../game/places.ts'
 import type { Pointed } from '../../game/input.ts'
 import {
   inMission,
@@ -12,7 +11,7 @@ import {
   STAR_MAP_MENU,
   STATISTICS_OPEN,
 } from '../../game/situation.ts'
-import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
+import type { Files, Interface, Picture, Screen } from '../parts.ts'
 import { cornerOf, HEIGHT, pageOf, sameScreen, WIDTH } from '../screen.ts'
 import { artOf } from './art.ts'
 import { CUT, Element, type View } from './element.ts'
@@ -25,6 +24,7 @@ import {
 } from './encyclopaedia/encyclopaedia.ts'
 import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import type { Box, Item } from './items.ts'
+import * as items from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
 import { isButton, typedAt } from './menus/rows.ts'
@@ -90,11 +90,7 @@ const larger = ({ x, y, width, height }: Box, by: number): Box => ({
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
  * element shows. Only what has changed is painted again.
  */
-export function createInterface(
-  game: Game,
-  files: Files,
-  picture: Picture
-): Interface & { layouts: Places<Layout> } {
+export function createInterface(game: Game, files: Files, picture: Picture): Interface {
   readPicturesFrom(files.read)
   const layouts = allLayouts(game.complain)
   game.answers.lay_out_message_box = () => placeButtons(game)
@@ -244,9 +240,9 @@ export function createInterface(
         const its = screenFor(name)
         const same = its.scale === screens.plain.scale
         const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
-        const items = layouts.get(name)!(game, its, at)
-        element.show(items, early, its)
-        if (name === 'pointer') system.show(items)
+        const list = layouts.get(name)!(game, its, at)
+        element.show(list, early, its)
+        if (name === 'pointer') system.show(list)
       } catch (error) {
         game.complain(error, name)
       }
@@ -327,8 +323,9 @@ export function createInterface(
     return underStarMap(game, its, at.x, at.y)
   }
 
-  const made: Interface & { layouts: Places<Layout> } = {
+  const made: Interface = {
     layouts,
+    items,
     art: artOf(game),
     mission: begin,
     async screen() {

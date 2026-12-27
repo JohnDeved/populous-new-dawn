@@ -346,6 +346,33 @@ test('no key takes a spell in hand while a mouse button would cast it', () => {
   assert.ok([...tick(), ...tick()].includes('spell'))
 })
 
+test('the key of a mod comes before the game, and its release always follows', () => {
+  const { fire, controls, globals, tick } = pretend()
+  const own = controls.actions!
+  const heard: string[] = []
+  for (const name of ['one', 'two']) own.add(name, (_, down) => void heard.push(`${name} ${down}`))
+  const undo = own.bind('one', { label: 'One', key: 'h' })
+  own.bind('two', { label: 'Two', key: 'Shift+Ctrl+F6', always: true })
+  const press = (name: string, more: object) => fire(name, { code: 'KeyH', key: 'h', ...more })
+  press('keydown', {})
+  press('keydown', { repeat: true })
+  press('keyup', {})
+  assert.deepEqual(tick().slice(1), [])
+  assert.deepEqual(heard.splice(0), ['one true', 'one false'])
+  // While the game takes no input it is the game's again, unless it is for always
+  globals.level_flags_1 = LOCKED
+  press('keydown', {})
+  press('keyup', {})
+  press('keydown', { code: 'F6', key: 'F6', ctrlKey: true, shiftKey: true })
+  fire('blur')
+  assert.deepEqual([...tick(), ...tick()].slice(1, 3), [`action ${END}`, 'forget'])
+  assert.deepEqual(heard.splice(0), ['two false'])
+  globals.level_flags_1 = 0
+  undo()
+  press('keydown', {})
+  assert.deepEqual(tick().slice(1), ['23 down'])
+})
+
 test('movement begins with the key, not with the next tick', () => {
   const { fire, controls, moves, tick, globals } = pretend()
   fire('keydown', { code: 'ArrowUp', key: 'ArrowUp' })

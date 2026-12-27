@@ -5,6 +5,7 @@ import { Band } from './band.ts'
 import { Desk } from './desk.ts'
 import { Mixer } from './mixer.ts'
 import { LEAVING, Music } from './music.ts'
+import { OWN_CUE } from './voices.ts'
 
 const random = (below: number) => Math.floor(Math.random() * below)
 
@@ -13,11 +14,13 @@ const random = (below: number) => Math.floor(Math.random() * below)
  */
 export function openSound(game: Game, files: Files, picture: Picture, cues: Sound['cues']) {
   const mixer = new Mixer(files)
+  /** Cues of mods: their numbers begin with `OWN_CUE`. */
+  const names: string[] = []
   const desk = new Desk(
     game,
     mixer,
     picture.heard,
-    (cue, object, flags) => cues.get(String(cue))?.(game, object, flags),
+    (cue, object, flags) => cues.get(names[cue - OWN_CUE] ?? String(cue))?.(game, object, flags),
     random
   )
   mixer.next = voice => desk.voices.next(voice)
@@ -73,6 +76,10 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
       band.step()
       music.step()
     },
-    play: (cue: number, object = 0, flags = 1) => void desk.voices.play(cue, object, flags),
+    play(cue: number | string, object = 0, flags = object ? 0 : 1) {
+      if (typeof cue === 'string' && !names.includes(cue)) names.push(cue)
+      const number = typeof cue === 'string' ? OWN_CUE + names.indexOf(cue) : cue
+      desk.voices.play(number, object, flags)
+    },
   }
 }

@@ -507,9 +507,12 @@ export class Game {
     this.rules.guarded(() => this.rules.call('process_cmd', number, first, second))
   }
 
-  /** A mod's own access: `remove` takes back everything it has added. */
-  mod(): Mod {
-    return new Mod(this)
+  /**
+   * A mod's own access: `remove` takes back everything it has added. `name` stands before its errors,
+   * and `failed` hears of the last one when it had too many and is gone.
+   */
+  mod(name = '', failed = (_error: unknown) => {}): Mod {
+    return new Mod(this, name, failed)
   }
 
   /** A record in memory as an object with named fields, such as `view('person', address).life`. */
@@ -620,17 +623,27 @@ export class Game {
 
 export class Mod {
   private readonly game: Game
+  private readonly name: string
+  private readonly failed: (error: unknown) => void
   private readonly undo: (() => void)[] = []
   private errors = 0
+  private gone = false
 
-  constructor(game: Game) {
+  constructor(game: Game, name: string, failed: (error: unknown) => void) {
     this.game = game
+    this.name = name
+    this.failed = failed
   }
 
   /** Reports an error of this mod. After a few of them the mod goes. */
   readonly complain = (error: unknown, name: string): void => {
-    this.game.complain(error, name)
-    if (++this.errors === TOO_MANY_ERRORS) queueMicrotask(() => this.remove())
+    this.game.complain(error, this.name ? `${this.name}: ${name}` : name)
+    // Not now: the function that has failed may still run
+    if (++this.errors === TOO_MANY_ERRORS && !this.gone)
+      queueMicrotask(() => {
+        this.remove()
+        this.failed(error)
+      })
   }
 
   /** Run something before, after or instead of a function of the game. See hooks.ts. */
@@ -643,13 +656,16 @@ export class Mod {
     return this.keep(this.game.events.on(name, listener, this.complain))
   }
 
-  /** Take back everything this mod has added. */
+  /** Take back everything this mod has added, the last thing first. */
   remove(): void {
-    for (const undo of this.undo.splice(0)) undo()
+    this.gone = true
+    for (const undo of this.undo.splice(0).toReversed()) undo()
   }
 
+  /** Takes this back with the mod. At once if the mod is gone already, but still at work. */
   keep(undo: () => void): () => void {
-    this.undo.push(undo)
+    if (this.gone) undo()
+    else this.undo.push(undo)
     return undo
   }
 }

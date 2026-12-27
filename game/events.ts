@@ -42,13 +42,12 @@ export const shown = {
   resume_music: event('Music goes on'),
   stop_all_sounds: event('No sounds any more', 'fade'),
   stop_sounds_at_once: event('All sounds that play end without a fade; the music goes on'),
-  reset_music_settings: event(
-    'Earthquake and Volcano change the music: this and the next three',
-    'settings'
-  ),
-  set_music_value: event('Second: a value', 'settings', 'value'),
-  choose_music_section: event('Third: which part plays', 'settings', 'section'),
-  set_effect_music: event('Fourth: do it', 'player', 'settings'),
+  // Earthquake and Volcano change the echo of the room, which only sound cards with EAX had. We have
+  // none, so nobody listens to these four
+  reset_music_settings: event('First: an empty list of changes', 'settings'),
+  set_music_value: event('Second, at the end: the usual echo again', 'settings', 'value'),
+  choose_music_section: event('Second, at the start: one of four echoes', 'settings', 'section'),
+  set_effect_music: event('Third: do it', 'player', 'settings'),
 
   // Land
   rebuild_globe_tile: event('The land of a cell has changed, or its light', 'cell'),

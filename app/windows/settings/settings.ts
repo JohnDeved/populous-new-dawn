@@ -5,16 +5,21 @@
  */
 import type { Game } from '../../../game/game.ts'
 import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../game/situation.ts'
-import type { OwnKeys, Part, Settings, Windows } from '../../parts.ts'
+import type { Controls, Mods, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
-export function createSettingsWindow(
-  game: Game,
-  windows: Windows,
-  settings: Settings,
-  presets: Presets,
-  ownKeys: OwnKeys
-): Part {
+export interface Needs {
+  game: Game
+  windows: Windows
+  settings: Settings
+  presets: Presets
+  controls: Pick<Controls, 'ownKeys'>
+  mods: Mods
+}
+
+export function createSettingsWindow(needs: Needs): Part {
+  const { game, windows, settings, presets, controls, mods } = needs
+  const { ownKeys } = controls
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
   let near = false
@@ -27,7 +32,7 @@ export function createSettingsWindow(
     const [{ createElement }, { SettingsPage }] = await load()
     if (gone) return
     close = windows.add('settings', () =>
-      createElement(SettingsPage, { settings, presets, ownKeys, beside, onClose: back })
+      createElement(SettingsPage, { settings, presets, ownKeys, mods, beside, onClose: back })
     )
   }
   return {

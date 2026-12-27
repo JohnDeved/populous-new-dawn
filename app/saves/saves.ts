@@ -4,7 +4,7 @@
  * Their files are here in memory, and for good in the browser. game/save.ts says what is in a save.
  */
 import type { Game } from '../../game/game.ts'
-import { writeImage } from '../../game/image.ts'
+import { type SavedMods, writeImage } from '../../game/image.ts'
 import {
   canSave,
   capture,
@@ -56,6 +56,8 @@ interface Needs {
   ready(): boolean
   /** Shows the player an error where the game has no line for it. */
   tell(error: unknown): void
+  /** What mods keep with a game. */
+  mods?: { save(): SavedMods | undefined; load(saved: SavedMods | undefined): void }
 }
 
 type Content = Uint8Array<ArrayBuffer>
@@ -64,7 +66,7 @@ interface Place extends Save {
 }
 
 export function createSaves(needs: Needs): Saves {
-  const { game, files, folder, change, ready, tell } = needs
+  const { game, files, folder, change, ready, tell, mods } = needs
   const { globals, rules } = game
   /** Their records are in `folder` too, where the menus read the names. */
   const places = new Map<number, Place>()
@@ -129,7 +131,8 @@ export function createSaves(needs: Needs): Saves {
     const state = [slot, 0].map(place => folder.files.get(statePath(place, record))).find(Boolean)!
     forgetStates(slot, record)
     const saved = capture(game, state, record)
-    const content = writeImage(saved)
+    const own = mods?.save()
+    const content = writeImage(own ? { ...saved, mods: own } : saved)
     const packed = pack(content)
     note(slot, record, saved.date, packed)
     // If the page stays, the packed one takes its place
@@ -201,6 +204,7 @@ export function createSaves(needs: Needs): Saves {
       loads = true
       try {
         resume(game, slot, saved)
+        mods?.load(saved.mods)
       } finally {
         loads = false
         forgetStates(slot, record)
@@ -214,8 +218,7 @@ export function createSaves(needs: Needs): Saves {
   function say(what: number, how: number) {
     const words = `${game.text(what)}: ${game.text(how)}`
     rules.borrow(2 * words.length + 2, at => {
-      for (let i = 0; i <= words.length; i++)
-        rules.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
+      rules.writeText(at, words)
       rules.call('show_status_text', at, NOTE, -1, 0)
     })
   }

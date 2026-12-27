@@ -8,11 +8,11 @@ A browser remake of Populous: The Beginning (1998) for desktop computers.
 
 The project is being rebuilt on the rules of the original program. They are converted to C, compiled to WebAssembly and compared with the original turn by turn.
 
-- **On this branch the game runs from the title page to the credits:** all 25 missions, menus, star map, saves, encyclopaedia and films. Mods, light and shadows are still to come.
+- **On this branch the game runs from the title page to the credits:** all 25 missions, menus, star map, saves, encyclopaedia, films and mods. Light and shadows are still to come.
 - **The link above runs the previous version**, commit `77228bbf`. It is unfinished, and its rules differ from the original. It stays online until the new version is better.
 - **Saved games and campaign progress will start fresh** with the new version.
 
-[PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together.
+[PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together, and [app/docs/mods.md](app/docs/mods.md) how to make a mod in five minutes.
 
 ## What is here
 
@@ -20,8 +20,9 @@ The project is being rebuilt on the rules of the original program. They are conv
 | --- | --- |
 | `original/` | The original program: names, records, one short document per system, and its rules in C, later in small C++ |
 | `game/` | The rules as WebAssembly, and the one connection to them |
-| `app/` | The browser part: picture, interface, controls, sound, saves |
-| `judge/` | Runs the original program in an emulator and compares it with ours |
+| `app/` | The browser part: picture, interface, controls, sound, saves, mods |
+| `mods/` | Mods that come with the page, for now one example |
+| `judge/` | Runs the original program in an emulator and compares it with ours: [all commands](judge/README.md) |
 | `tools/` | Packs the game's files, takes pictures of the page, measures speed |
 
 ## Run it
@@ -37,7 +38,9 @@ python original/build.py wasm
 pnpm run dev
 ```
 
-`pnpm run check` is the one check before a change goes in. Without the game's files it leaves out the tests that need them. `python judge/trial.py .tools/game missions` lets the original play all missions; [game/README.md](game/README.md) and [app/docs/plan.md](app/docs/plan.md) list the other comparisons.
+Then open `http://localhost:5173/`. `?mission=5` begins with a mission; [plan.md](app/docs/plan.md) has the other addresses. After a change of the rules or a pull, run `python original/build.py wasm` again.
+
+`pnpm run check` is the one check before a change goes in. Without the game's files and the built rules it leaves out the tests that need them. `pnpm run judge 5` compares mission 5 with the original.
 
 The complete previous version is at commit [`77228bbf`](https://github.com/JohnDeved/populous-new-dawn/tree/77228bbfe42eb9760fb5f545bf5588563354dd88).
 

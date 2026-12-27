@@ -1,6 +1,6 @@
 # The browser part
 
-[docs/plan.md](docs/plan.md) says how it fits together. The other pages in `docs/` have the numbers: [interface](docs/interface.md), [controls](docs/controls.md), [picture](docs/picture.md), [platform](docs/platform.md) with files, sound, saves and mods.
+[docs/plan.md](docs/plan.md) says how it fits together, and [docs/mods.md](docs/mods.md) how to make a mod. The other pages in `docs/` have the numbers: [interface](docs/interface.md), [controls](docs/controls.md), [picture](docs/picture.md), [platform](docs/platform.md) with files, sound, saves and mods.
 
 ## Extras we keep
 

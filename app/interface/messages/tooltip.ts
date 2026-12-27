@@ -102,16 +102,14 @@ function running(game: Game, original: string): Lines {
   return { width, lines: [{ words: shown, x }] }
 }
 
-/** `frame_counter` of the last step, not named in names.json. */
-const LAST_STEP = 0x684200
 /** Way of a step, 12 times in a second. */
 const [STEP, STEPS_PER_SECOND] = [5, 12]
 
 /** Where the line is in this picture, how long it still waits, and when it made its last step. */
 function nextStep(game: Game, words: string, width: number) {
-  const { globals, rules } = game
+  const { globals } = game
   const { frame_counter: now, frames_last_second: rate, tooltip_scroll: x } = globals
-  const same = { x, wait: globals.tooltip_scroll_wait, last: rules.data.getInt32(LAST_STEP, true) }
+  const same = { x, wait: globals.tooltip_scroll_wait, last: globals.tooltip_scroll_frame }
   const all = widthOf(SMALL, words)
   if (all <= width) return same
   if (same.wait > 0)
@@ -124,7 +122,7 @@ function nextStep(game: Game, words: string, width: number) {
 
 /** Once per tick, after the tooltip has been laid out. */
 export function runTooltip(game: Game): void {
-  const { globals, rules } = game
+  const { globals } = game
   const original = shownText(game)
   if (!original) return
   if (!(globals.level_flags & SCROLLS)) {
@@ -135,7 +133,7 @@ export function runTooltip(game: Game): void {
   const { x, wait, last } = nextStep(game, words, widthOf(SMALL, title))
   globals.tooltip_scroll = x
   globals.tooltip_scroll_wait = wait
-  rules.data.setInt32(LAST_STEP, last, true)
+  globals.tooltip_scroll_frame = last
 }
 
 // Place ---------------------------------------------------------------------------------------

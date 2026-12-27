@@ -1,16 +1,16 @@
 /** The first mission, for tests of the controls. Needs the built rules and the packed files. */
 import assert from 'node:assert/strict'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { BOX_OPEN, LOCKED } from '../game/situation.ts'
-import { createFiles } from '../app/files/files.ts'
+import { packedFiles } from './packs.ts'
 
 const ENTER = 0x1c
 const MIDDLE = { x: 300, y: 200 }
 
 /** Mission 1, once the player has it and the camera rests. */
 export async function begin() {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   await files.load('core', 'mission 1')
   const game = new Game(readProgram(), { readFile: files.read })
   game.boot()

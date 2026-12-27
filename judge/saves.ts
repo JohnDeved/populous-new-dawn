@@ -15,14 +15,14 @@
 import { parseArgs } from 'node:util'
 import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
-import { createFiles } from '../app/files/files.ts'
 import type { Saves } from '../app/parts.ts'
 import { AUTOMATIC, createSaves, Folder } from '../app/saves/saves.ts'
 import type { Store } from '../app/saves/store.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { MISSIONS } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
+import { packedFiles } from './packs.ts'
 import { createPlayer } from './player.ts'
 
 const { values, positionals } = parseArgs({
@@ -66,7 +66,7 @@ const TURN = 3
 const [PLACE, BEFORE] = [1, 60]
 
 const program = readProgram()
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 const globals = Object.entries(program.description.globals)
   .map(([name, [at]]) => ({ name, at }))
   .toSorted((a, b) => a.at - b.at)
