@@ -3,7 +3,7 @@
  * that the browser saves, and plays the recording in it again. The same after loading a save, after an
  * error of the rules, and when the window itself does not come.
  *
- *     node judge/report.ts [played | loaded | watch | broken | plain | title ...]      without words: all of it
+ *     node judge/report.ts [played | loaded | watch | broken | mods | plain | title ...]      without words: all of it
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Files and pictures go to work/report/.
  */
@@ -341,6 +341,25 @@ if (runs('broken')) {
   await page.waitForFunction(() => flow.ready && !document.querySelector('.pop-window'))
   const back = await page.evaluate(() => [game.state.turn, reports.stopped] as const)
   check(back[0] < before && !back[1], `the game goes on from turn ${back[0]}`)
+  await page.context().close()
+}
+
+if (runs('mods')) {
+  const page = await open('?mission=1&mods=example')
+  await play(page, 200, 2)
+  await page.evaluate(() => reports.open())
+  await window(page)
+  const about = await page.textContent('.pop-window')
+  check(Boolean(about?.includes('Feast Day 1.0')), 'the window names the mod')
+  const made = await report(page, 'mods', 'people')
+  const { mods } = await readRecording(made.path)
+  check(String(mods) === 'Feast Day 1.0' && String(made.told.mods) === String(mods), 'the file too')
+  await press(page, 'Back')
+  await breakRules(page)
+  await window(page)
+  const now = await page.textContent('.pop-window')
+  check(Boolean(now?.includes('stopped') && now.includes('?mods=off')), 'so does a crash')
+  await photo(page, 'mods-stopped')
   await page.context().close()
 }
 
