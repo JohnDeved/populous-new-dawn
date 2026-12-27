@@ -68,6 +68,8 @@ export class Sprites {
   private number = 0
   private referenceScale = 1
   private enlargement = 1
+  /** The numbers are writing, so they do not get smaller with the world. */
+  private written = 1
 
   constructor({ game, banks, view, exact, things, sorted }: Painted) {
     this.game = game
@@ -85,6 +87,7 @@ export class Sprites {
     const { things, view, game, at } = this
     const { data } = game.rules
     this.camera = camera
+    this.written = screen.seen
     this.scaled = (game.globals.level_flags_1 & SCALED) !== 0
     this.referenceScale = this.preset.sprite_reference_scale
     this.enlargement = this.preset.sprite_enlargement
@@ -216,23 +219,24 @@ export class Sprites {
   /** While their keys are held, people have the numbers of their groups over them. */
   private groups(flags: number, x: number, y: number, height: number, tribe: number): void {
     const { rules } = this.game
+    const { written } = this
     const { digits } = this.banks
     const timers = rules.address('group_number_timers')
     const colour = rules.bytes[rules.address('tribe_palette') + 5 * tribe]!
-    let top = y - DIGIT.height - (flags & 0x80 ? height : Math.trunc((height * 24) / 32))
+    let top = y - DIGIT.height * written - (flags & 0x80 ? height : Math.trunc((height * 24) / 32))
     for (let number = 6; number; number--) {
       if (!(flags & (1 << number)) || !rules.bytes[timers + number - 1]) continue
       const lines = digits[number]!
       for (let i = 0; i < lines.length; i += 3) {
         this.sorted.area(
-          x - DIGIT.middle + lines[i]!,
-          top + lines[i + 1]!,
-          lines[i + 2]!,
-          1,
+          x + (lines[i]! - DIGIT.middle) * written,
+          top + lines[i + 1]! * written,
+          lines[i + 2]! * written,
+          written,
           colour
         )
       }
-      top -= DIGIT.next
+      top -= DIGIT.next * written
     }
   }
 

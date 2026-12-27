@@ -134,6 +134,8 @@ export interface Picture extends Part {
   change(looks: Partial<Looks>): void
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
+  /** What it would come to, whatever is chosen. */
+  readonly automatic: Exclude<Smooth, 'automatic'>
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */

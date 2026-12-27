@@ -18,6 +18,7 @@ import {
   Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
+import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
 import { TubePicture } from './tube.ts'
 
@@ -27,19 +28,11 @@ const SAMPLES: Partial<Record<Smooth, number>> = { msaa2: 2, msaa4: 4, msaa8: 8 
 const BESIDE = 3
 /** The layer of the finished world. */
 const SHOWN = 11
-/** All browsers with WebGPU have textures of this size. */
+/** The world is never wider or higher. Some cards have less. */
 const LARGEST = 8192
 
-/** What a picture is made of. */
-export interface Parts {
-  /** Layers of the scene that are the world, and what lies over them. No world: undefined. */
-  world: number | undefined
-  over: readonly number[]
-  /** Pixels at the left where nothing of the world is seen. */
-  left: number
-}
-
 export class Final {
+  private readonly game: Game
   private readonly renderer: WebGPURenderer
   private readonly scene: Scene
   private readonly camera: Camera
@@ -53,19 +46,24 @@ export class Final {
   private smoothed: RenderTarget | undefined
   private whole: RenderTarget | undefined
   private tube: TubePicture | undefined
-  /** What the targets were made for. */
-  private made = ''
-  private smooth: Smooth = 'off'
+  /** The method that is there: another than the chosen one if that could not be loaded. */
+  smooth: Exclude<Smooth, 'automatic'> = 'off'
+  /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
+  private made: Smooth = 'off'
+  private way: number | undefined
+  private readonly largest: number
   private readonly from = uniform(new Vector2())
   private readonly to = uniform(new Vector2())
   /** A method that takes a moment to load. */
   private smaa: typeof import('three/addons/tsl/display/SMAANode.js') | undefined
 
-  constructor(renderer: WebGPURenderer, scene: Scene, camera: Camera, looks: Looks) {
+  constructor(game: Game, renderer: WebGPURenderer, scene: Scene, camera: Camera, looks: Looks) {
+    this.game = game
     this.renderer = renderer
     this.scene = scene
     this.camera = camera
     this.looks = looks
+    this.largest = Math.min(LARGEST, largestOf(renderer))
   }
 
   /** The world goes to the window as it is, and only the card's own four samples smooth it. */
@@ -73,10 +71,15 @@ export class Final {
     return sharpness === 1 && tube.kind === 'off' && (smooth === 'off' || smooth === 'msaa4')
   }
 
-  /** Another way to smooth edges. */
-  async restyle(smooth: Smooth): Promise<void> {
-    if (smooth === 'smaa') this.smaa ??= await import('three/addons/tsl/display/SMAANode.js')
-    this.smooth = smooth
+  /** Another way to smooth edges. Without its file the card does it. */
+  async restyle(smooth: Exclude<Smooth, 'automatic'>): Promise<void> {
+    try {
+      if (smooth === 'smaa') this.smaa ??= await import('three/addons/tsl/display/SMAANode.js')
+      this.smooth = smooth
+    } catch (error) {
+      this.smooth = 'msaa4'
+      this.game.complain(error, 'smooth edges')
+    }
   }
 
   /** Pixels of the world for one of the window. `plain`: see `isPlain`. */
@@ -84,24 +87,27 @@ export class Final {
     const { looks, smooth } = this
     const isTube = !plain && looks.tube.kind !== 'off'
     const wanted = looks.sharpness * (smooth === 'ssaa' ? 2 : 1)
-    const factor = plain ? 1 : Math.min(wanted, LARGEST / Math.max(width, height))
-    const samples = SAMPLES[smooth] ?? 0
+    const factor = plain ? 1 : Math.min(wanted, this.largest / Math.max(width, height))
     const own = !plain && (factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || !isTube)
-    const made = `${width} ${height} ${factor} ${plain} ${smooth} ${isTube}`
-    if (made === this.made) return factor
-    this.made = made
-    this.drop()
-    if (own) {
-      const [wide, high] = [Math.round(width * factor), Math.round(height * factor)]
-      this.world = target(wide, high, samples)
-      this.from.value.set(wide, high)
-      this.to.value.set(width, height)
-      this.build(this.world, factor)
+    const way = own ? Math.sign(factor - 1) : undefined
+    if (smooth !== this.made || way !== this.way || isTube !== Boolean(this.tube)) {
+      this.drop()
+      this.made = smooth
+      this.way = way
+      const samples = SAMPLES[smooth] ?? 0
+      if (way !== undefined) this.build((this.world = target(samples)), way)
+      if (isTube) {
+        this.whole = target(own ? 0 : samples)
+        this.tube = new TubePicture(this.renderer)
+      }
     }
-    if (isTube) {
-      this.whole = target(width, height, own ? 0 : samples)
-      this.tube = new TubePicture(this.renderer)
-    }
+    const wide = Math.round(width * factor)
+    const high = Math.round(height * factor)
+    this.world?.setSize(wide, high)
+    this.smoothed?.setSize(wide, high)
+    this.whole?.setSize(width, height)
+    this.from.value.set(wide, high)
+    this.to.value.set(width, height)
     return factor
   }
 
@@ -121,19 +127,19 @@ export class Final {
     this.shown = undefined
   }
 
-  private build(world: RenderTarget, factor: number): void {
+  /** `way`: the world has fewer pixels than the window (-1), as many (0) or more (1). */
+  private build(world: RenderTarget, way: number): void {
     const { smooth, smaa } = this
     let source = texture(world.texture)
     if (smooth === 'fxaa' || (smooth === 'smaa' && smaa)) {
-      const size = [world.width, world.height] as const
       const smoothed = smooth === 'fxaa' ? fxaa(source) : smaa!.smaa(source)
       if ('setSize' in smoothed) {
         // It would take the size of the window
         const { setSize } = smoothed
-        smoothed.setSize = () => setSize.call(smoothed, ...size)
+        smoothed.setSize = () => setSize.call(smoothed, world.width, world.height)
       }
       this.method = smoothed
-      this.smoothed = target(...size, 0, false)
+      this.smoothed = target(0, false)
       this.smoothing = new QuadMesh(covering(smoothed as unknown as Node<'vec4'>))
       source = texture(this.smoothed.texture)
     }
@@ -141,8 +147,8 @@ export class Final {
     // Drawn together with what lies over it: a pass of its own would miss the samples of the window
     const material = covering(
       Fn(() => {
-        if (factor === 1) return vec4(read(here()), 1)
-        return vec4(factor < 1 ? enlarged(read, this.from) : shrunk(read, this.to), 1)
+        if (!way) return vec4(read(here()), 1)
+        return vec4(way < 0 ? enlarged(read, this.from) : shrunk(read, this.to), 1)
       })()
     )
     material.vertexNode = vec4(positionGeometry.xy, 1, 1)
@@ -153,8 +159,11 @@ export class Final {
     this.scene.add(this.shown)
   }
 
-  /** Draws the picture. `fit` comes first. */
-  draw({ world: layer, over, left }: Parts, scale: number): void {
+  /**
+   * Draws the picture. `fit` comes first. `layer` is the world, if there is one, and those in `over`
+   * lie over it. Nothing of the world is seen in the first pixels, up to `left`.
+   */
+  draw(layer: number | undefined, over: readonly number[], left: number, scale: number): void {
     const { renderer, scene, camera, world, whole, smoothed, looks } = this
     const out = world ?? whole
     if (layer === undefined || (!world && !left)) {
@@ -221,8 +230,19 @@ function covering(colour: Node<'vec4'>): NodeMaterial {
   return material
 }
 
-const target = (width: number, height: number, samples: number, depthBuffer = true) =>
-  new RenderTarget(width, height, {
+/** So many pixels along one side is the most that this card can draw into. */
+function largestOf({ backend }: WebGPURenderer): number {
+  const { device, gl } = backend as { device?: GPUDevice; gl?: WebGL2RenderingContext }
+  if (device) return device.limits.maxTextureDimension2D
+  return Math.min(
+    gl!.getParameter(gl!.MAX_TEXTURE_SIZE),
+    gl!.getParameter(gl!.MAX_RENDERBUFFER_SIZE)
+  )
+}
+
+/** `fit` gives it its size. */
+const target = (samples: number, depthBuffer = true) =>
+  new RenderTarget(1, 1, {
     samples,
     depthBuffer,
     minFilter: LinearFilter,

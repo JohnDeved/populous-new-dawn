@@ -291,7 +291,7 @@ All are entries of the sorted list, with the original's buckets [T, chapter 16].
 | Selection box | 4 triangles per cell around its middle, cut at the box. 0x160 of depth before the ground, 13 buckets more on water. Along its ends and around its corners a strip of light, 8 pixels wide. The tiles lie as the original lays them: a part that is cut begins at its point with the smallest angle around its middle |
 | Beam of light | while a building is in hand or a box is dragged, the original also paints one from above the picture onto the place or the box (00474870). A plan has none. It points at the corners farthest left and right, a fan of 16 triangles, dim outside, bright in the middle. Cells whose two triangles are left of, right of or below the picture do not count, and the corners of the box are kept inside it |
 | Brackets around a person | lines of one pixel around his rectangle, at -400. They show while a click means something for him |
-| Bars of hurt people, group numbers | with the pictures of the person, while a key is held. A number begins 4 pixels left of his middle |
+| Bars of hurt people, group numbers | with the pictures of the person, while a key is held. A number begins 4 pixels left of his middle. With a wider view the numbers keep their size, as all writing does; the bars get smaller with the people |
 | White and grey models | their light, see chapter 6 |
 
 ### Pointer
@@ -416,7 +416,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 - `S` may be any number. Whole and half steps look best for people.
 - **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 960. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
-- The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`): then it goes into a target of its own first, and the interface is drawn over it at full size.
+- The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`): then it goes into a target of its own first, and the interface is drawn over it at full size. That target is never wider or higher than 8192, or than the card allows.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. So nobody may keep the canvas or a texture outside the layers.
 
@@ -444,6 +444,8 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 A choice that needs other shaders reaches the layers through `Layer.restyle`. Only a change of the card's own four samples needs a new canvas.
 
+What a choice needs may not come: a file that is gone after an update, or a bad connection. Then the console names the error, the game goes on with the original's detail or with MSAA 4x, and `Picture.about` says what is really there. The next mission, or choosing it again, tries again.
+
 ### Land
 
 The original paints a cell from its corners and four tables (chapter 5). Its highest detail, 32 texels, is all that `disp0` has: 256 x 256 numbers for 8 x 8 cells. In the normal view at 1440 lines a texel covers about 5 pixels. Half of what looks like mush are the dots from which `bigf0` mixes its colours.
@@ -469,7 +471,7 @@ That is 30 MB of the card instead of 64. It costs 4 reads of numbers and 3 of co
 
 ### Buildings and objects
 
-Their tiles are 32 x 32. **Ultra** enlarges them four times in the same way as the detail, and adds smaller copies for the distance. All 256 are 22 MB. **Pixels** shows clean squares, with Ultra half as wide. The light of a face is one number in the original's tables, so there is nothing finer to work out for a pixel.
+Their tiles are 32 x 32. **Ultra** enlarges them four times in the same way as the detail, and adds smaller copies for the distance. All 256 are 22 MB. They get the land's grain, but not those with opacity (flames, smoke, light, marks) and not the pictures of moving tiles: there it would jump from picture to picture. **Pixels** shows clean squares, with Ultra half as wide. The light of a face is one number in the original's tables, so there is nothing finer to work out for a pixel.
 
 People and effects always were clean squares; **Smooth** blends them and gives them round outlines. The sky as **Pixels** has the original's small pictures.
 
@@ -477,7 +479,7 @@ People and effects always were clean squares; **Smooth** blends them and gives t
 
 | Method | How | Looks at | Remark |
 | --- | --- | --- | --- |
-| Automatic | MSAA 4x, or nothing from 2.5 pixels per CSS pixel on | | standard |
+| Automatic | MSAA 4x. Nothing from 2.5 pixels per CSS pixel on, or with a world resolution of 150 % and more | | standard. A world of 7680 x 4320 with four samples would be 1 GB |
 | MSAA 2x, 8x | WebGL 2 only: WebGPU knows 4 | edges of triangles | |
 | MSAA 4x | by the window itself | edges of triangles | |
 | FXAA | one pass | all pixels | also softens what is fine inside the land |
@@ -490,8 +492,8 @@ None of them touches the interface. Methods that use the last pictures are not t
 
 `tube.ts` shows the finished picture, interface included, as a tube of 1998 with 480 lines did. One pass, and two on a sixteenth of the pixels for the light in the glass.
 
-- **Beams** are wider where the picture is bright. They are added as light, and their sum is as bright as the picture.
-- **No patterns:** a beam counts as wide as itself and a pixel together. Below 3 pixels for a line the gaps get weaker, below 1.8 there are none.
+- **Beams** are wider where the picture is bright. They are added as light, so the gaps take no light away. Middle tones are a little darker than without the filter, because the light of a tube grows with the power 2.4 of its signal and that of our displays with 2.2: about 5 % on land.
+- **No patterns:** a beam counts as wide as itself and a pixel together. Below 3 pixels for a line it gets two or three whole ones, so all lines look the same: 540 lines at 1080 pixels. Below 2.2 the gaps get weaker, below 1.6 there are none. On curved glass whole pixels are not possible, so there they get weaker below 3 and are gone below 1.8.
 - **The mask** is made of whole pixels of the display: strips for a monitor, holes for a television. Bright places hide it, as they do on a real one.
 - **Curved glass** bends the picture. `Picture.through` bends the pointer's place in the same way.
 

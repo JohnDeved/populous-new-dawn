@@ -14,6 +14,15 @@ function tiles(): Uint8Array {
   return out
 }
 
+test('an even tile gets no grain', () => {
+  const detail = Int8Array.from({ length: 256 * 256 }, (_, i) => (i * 7919) % 97)
+  const large = finerTiles(tiles(), SIDE, 1, detail, Uint8Array.of(1, 0))
+  const bytes = (2 * SIDE) ** 2 * 4
+  assert.ok(large.subarray(0, bytes).every((value, i) => value === (i % 4 < 3 ? 90 : 255)))
+  const bright = large.subarray(bytes).filter((_, i) => i % 4 === 0)
+  assert.ok(new Set(bright).size > 20)
+})
+
 test('an enlarged tile keeps its colours, and an edge that runs aslant has no steps', () => {
   const large = finerTiles(tiles(), SIDE, 2)
   const side = 4 * SIDE

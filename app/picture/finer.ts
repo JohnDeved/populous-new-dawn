@@ -236,13 +236,15 @@ const [ROUGH, NEXT] = [0.07, 5171]
 
 /**
  * Pictures of `size` x `size` one behind the other, red, green, blue, opacity. Twice as large each time.
- * With the land's detail they get its grain, or large ones would look as if they were painted.
+ * With the land's detail they get its grain, or large ones would look as if they were painted. Not
+ * those that `even` has a number for.
  */
 export function finerTiles(
   tiles: Uint8Array,
   size: number,
   times: number,
-  detail?: Int8Array
+  detail?: Int8Array,
+  even?: Uint8Array
 ): Uint8Array<ArrayBuffer> {
   const grain = detail && grainOf(Float32Array.from(detail))
   const bytes = size * size * 4
@@ -255,8 +257,9 @@ export function finerTiles(
     // Leaves and fences are there or not, so their edges can be even narrower
     if (values.every((value, i) => i % 4 < 3 || !value || value === 255))
       for (let i = 3; i < finer.length; i += 4) finer[i] = (finer[i]! - 128) * NARROW + 128
-    const start = (at / bytes) * NEXT
-    for (let i = 0; i < (grain ? side * side : 0); i++) {
+    const number = at / bytes
+    const start = number * NEXT
+    for (let i = 0; i < (grain && !even?.[number] ? side * side : 0); i++) {
       const place = start + Math.floor(i / side) * DETAIL + (i % side)
       const rough = 1 + ROUGH * grain![place % grain!.length]!
       for (let c = 0; c < 3; c++) finer[4 * i + c]! *= rough

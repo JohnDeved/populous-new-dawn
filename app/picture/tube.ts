@@ -2,9 +2,10 @@
  * The picture as a tube of 1998 shows it: 480 lines drawn by beams that get wider the brighter they
  * are, strips of red, green and blue, light that spreads in the glass, and the glass itself.
  *
- * Light is added as light, so on average the picture is as bright as without all this. The strips
- * are whole pixels of the display, and a beam is seen through the width of a pixel. So there are no
- * patterns: where the lines come too close together they melt into an even picture.
+ * Light is added as light, so lines and strips take none away. Only what is neither dark nor bright
+ * is a little darker than without all this, as on a tube. The strips are whole pixels of the display,
+ * and a beam is seen through the width of a pixel. So there are no patterns: where the lines come too
+ * close together they melt into an even picture.
  */
 import {
   clamp,
@@ -17,7 +18,6 @@ import {
   mod,
   screenCoordinate,
   select,
-  smoothstep,
   texture,
   uniform,
   uv,
@@ -27,6 +27,7 @@ import {
 } from 'three/tsl'
 import {
   LinearFilter,
+  MathUtils,
   type Node,
   NodeMaterial,
   QuadMesh,
@@ -42,7 +43,12 @@ const [TUBE, DISPLAY] = [2.4, 2.2]
 /** Half the width of a beam where the picture is dark, and where it is white, in lines. */
 const [THIN, WIDE] = [0.21, 0.4]
 /** Lines with fewer pixels than the first are not drawn, from the second on they are as they should. */
-const [FEWEST, ENOUGH] = [1.8, 3]
+const FADES = { flat: [1.6, 2.2], curved: [1.8, 3] } as const
+/**
+ * Below so many pixels for a line it gets two or three whole ones, so the lines are not exactly 480.
+ * Else some would be darker than others. Curved glass spoils that, so there they are weaker.
+ */
+const FEW = 3
 /** How much of the light goes through the wrong strips. */
 const LEAK = 0.25
 /** The light in the glass is worked out in a picture so much smaller. */
@@ -69,9 +75,9 @@ export class TubePicture {
   private kind: Tube['kind'] = 'off'
   private source: Texture | undefined
 
-  /** Lines down the picture, and pixels of the display for each. */
+  /** Lines down the picture, and where the first one begins. */
   private readonly lines = uniform(480)
-  private readonly pixels = uniform(1)
+  private readonly first = uniform(0)
   /** Height of the picture in its width. */
   private readonly shape = uniform(1)
   /** Pixels in a strip of the mask. */
@@ -95,7 +101,8 @@ export class TubePicture {
   }
 
   /** Shows `source` in the window. `scale`: pixels for a line of the original. */
-  show(source: Texture, { kind, ...amounts }: Tube, scale: number): void {
+  show(source: Texture, tube: Tube, scale: number): void {
+    const { kind, curve } = tube
     if (kind === 'off') return
     const { small, spreads, renderer, quad, glass } = this
     const { width, height } = source.image as { width: number; height: number }
@@ -107,21 +114,24 @@ export class TubePicture {
       this.kind = kind
       this.build(source, kind)
     }
-    this.lines.value = height / scale
-    this.pixels.value = scale
+    const high = scale < FEW ? Math.max(Math.round(scale), 2) : scale
+    this.lines.value = height / high
+    // Of two pixels one is in the middle of the line, and the other between two lines
+    this.first.value = high === 2 ? 0.25 : 0
+    const [none, all] = curve ? FADES.curved : FADES.flat
     this.shape.value = height / width
     // A television has fewer and wider ones
     this.strip.value = Math.max(Math.round(scale / (kind === 'television' ? 3 : 4.5)), 1)
     this.texel.value.set(1 / small[0].width, 1 / small[0].height)
-    bendOf({ kind, ...amounts }, this.bends.value)
-    this.amounts.lines.value = amounts.lines
-    this.amounts.mask.value = amounts.mask
-    this.amounts.glow.value = amounts.glow
-    this.amounts.curve.value = amounts.curve
-    if (amounts.glow) {
-      for (const i of [0, 1] as const) {
-        renderer.setRenderTarget(small[i])
-        quad.material = spreads[i]
+    bendOf(tube, this.bends.value)
+    this.amounts.lines.value = tube.lines * MathUtils.smoothstep(scale, none, all)
+    this.amounts.mask.value = tube.mask
+    this.amounts.glow.value = tube.glow
+    this.amounts.curve.value = curve
+    if (tube.glow) {
+      for (let i = 0; i < small.length; i++) {
+        renderer.setRenderTarget(small[i]!)
+        quad.material = spreads[i]!
         quad.render(renderer)
       }
     }
@@ -157,7 +167,7 @@ export class TubePicture {
   }
 
   private seen(source: Texture, kind: 'monitor' | 'television'): Node<'vec4'> {
-    const { lines, pixels, shape, strip, bends, small, amounts } = this
+    const { lines, first, shape, strip, bends, small, amounts } = this
     const [across, down] = APART[kind]
     return Fn(() => {
       const flat = uv().mul(2).sub(1).toVar()
@@ -166,7 +176,7 @@ export class TubePicture {
       const plain = light(texture(source, place).rgb)
 
       // The three nearest lines, each with what the picture has in its height
-      const row = place.y.mul(lines).toVar()
+      const row = place.y.mul(lines).add(first).toVar()
       const middle = floor(row).add(0.5).toVar()
       const width = fwidth(row).toVar()
       const aside = shape.mul(across).div(lines)
@@ -174,7 +184,16 @@ export class TubePicture {
       for (const next of [-1, 0, 1]) {
         const line = middle.add(next).toVar()
         const read = (way: number) =>
-          texture(source, vec2(place.x.add(aside.mul(way)), line.add(down * way).div(lines))).rgb
+          texture(
+            source,
+            vec2(
+              place.x.add(aside.mul(way)),
+              line
+                .sub(first)
+                .add(down * way)
+                .div(lines)
+            )
+          ).rgb
         const colour = light(read(1).add(read(-1)).div(2)).toVar()
         const half = mix(vec3(THIN), vec3(WIDE), colour.sqrt())
         // As wide as the beam and the pixel together
@@ -183,8 +202,7 @@ export class TubePicture {
         const beam = exp(far.mul(far).negate().div(wide.mul(2))).div(wide.mul(2 * Math.PI).sqrt())
         drawn.addAssign(colour.mul(beam))
       }
-      const enough = smoothstep(FEWEST, ENOUGH, pixels).mul(amounts.lines)
-      const lit = mix(plain, drawn, enough).toVar()
+      const lit = mix(plain, drawn, amounts.lines).toVar()
 
       // Red, green and blue side by side. White light needs all, so there less is held back
       const at = floor(screenCoordinate.xy.div(strip)).toVar()
