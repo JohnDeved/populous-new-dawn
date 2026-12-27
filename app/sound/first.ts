@@ -1,7 +1,7 @@
 import type { Game } from '../../game/game.ts'
+import { playBehind } from '../front.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { allCues } from './cues.ts'
-import { playBehind } from './mixer.ts'
 import { openSound } from './sound.ts'
 
 /** What a browser takes as a wish to hear something. Of the keys not Escape. */

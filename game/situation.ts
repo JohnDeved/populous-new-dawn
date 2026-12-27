@@ -15,6 +15,8 @@ export const [SET_UP, RUNS, LEFT] = [1, 3, 5]
 export const [MAIN_MENU, FIRST_TIME, LOAD_MENU, OPTIONS, GAME_MENU, QUIT_GAME, TITLE_PAGE] = [
   0, 2, 3, 13, 16, 19, 20,
 ]
+/** Bit of `menu_flags`: the pointer counts in menus. A key switches to the keys, a move back to it. */
+export const MOUSE_MODE = 0x20
 /** Missions of the campaign. */
 export const MISSIONS = 25
 /** `draw_mode`: on the ground, and the world view. */
