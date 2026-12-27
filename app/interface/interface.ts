@@ -113,9 +113,11 @@ export function createInterface(
   let loads = false
   /** The player uses his fingers, and there is no arrow. */
   let touched = false
+  /** Somebody else has the pointer. */
+  let guided = false
 
   function follow({ clientX, clientY, pointerType }: PointerEvent) {
-    if (!screen) return
+    if (!screen || guided) return
     last = {
       x: (clientX * screen.ratio) / screen.scale,
       y: (clientY * screen.ratio) / screen.scale,
@@ -343,7 +345,9 @@ export function createInterface(
       if (old || changed) show(moment.screen)
       whole = moment.screen
       screen = screens.plain
-      elements.get('pointer')!.hidden = system.draw(game, screen, pointer) || touched
+      elements.get('pointer')!.hidden = guided
+        ? !pointer
+        : system.draw(game, screen, pointer) || touched
       const { project } = picture
       const all: View = { game, screen, moment, project, pointer, drag }
       for (const [name, element] of elements) {
@@ -402,6 +406,10 @@ export function createInterface(
     touch(at) {
       touched = true
       pointer = at
+    },
+    guide(at) {
+      guided = true
+      pointer = last = at
     },
   }
   picture.over = (given, moment) => made.over(given, moment)

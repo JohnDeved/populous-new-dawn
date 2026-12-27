@@ -6,6 +6,7 @@
  * original program.
  */
 import type { Game, Pointed } from '../../game/game.ts'
+import { GAME_OPTIONS } from '../../game/input.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
 import { GLOBE } from '../../game/situation.ts'
 
@@ -75,6 +76,8 @@ const NEW_ROUTE = 0xb8654
 /** Orders whose `b` is never set: enter a building, guard the Shaman. */
 const WITHOUT_B = new Set([8, 0x1e])
 const MIX = 0x9e3779b1
+/** First byte of a packed file. */
+const GZIP = 0x1f
 
 /**
  * One number for the whole state of the game. Left out are bytes that the original copies from
@@ -181,10 +184,21 @@ export class Playback {
     })
   }
 
+  get over(): boolean {
+    return this.ticks >= this.recording.ticks
+  }
+
   /** Play the next tick. False: the recording is over. */
   step(): boolean {
+    if (this.over) return false
+    const turn = this.before()
+    this.game.tick({ turn, controls: () => this.during() })
+    return true
+  }
+
+  /** What comes before the next tick. True: a turn belongs to it. */
+  before(): boolean {
     const { game, recording, told } = this
-    if (this.ticks === recording.ticks) return false
     const moment = recording.moments[this.next]
     if (moment?.tick === this.ticks) {
       this.now = { ...moment, flights: moment.flights?.slice() }
@@ -193,19 +207,19 @@ export class Playback {
       const { tick, before, during } = this.now
       this.now = { tick, before: before?.filter(isPoint), during: during?.filter(isPoint) }
     }
-    const { before = [], during = [] } = this.now
+    const { before = [] } = this.now
     for (const [kind, name, ...values] of before) if (kind === 'set') told.set(name, values)
     for (const [name, values] of told) {
       const at = game.rules.address(name)
       values.forEach((value, i) => game.rules.data.setInt32(at + 4 * i, value, true))
     }
     for (const step of before) this.take(step)
-    game.tick({
-      turn: this.turns.has(this.ticks),
-      controls: () => during.forEach(step => this.take(step)),
-    })
-    this.ticks++
-    return true
+    return this.turns.has(this.ticks++)
+  }
+
+  /** Where the rules read their input. */
+  during(): void {
+    this.now.during?.forEach(step => this.take(step))
   }
 
   private take(step: Step): void {
@@ -218,10 +232,28 @@ export class Playback {
   }
 }
 
+/** The state in which the recorded mission began, as far as another start can differ from it. */
+export function setUp(game: Game, recording: Partial<Recording>): void {
+  const { globals, state } = game
+  const { milliseconds, frames, random, options } = recording
+  if (milliseconds !== undefined) game.milliseconds = milliseconds
+  if (frames !== undefined) globals.frame_counter = frames
+  if (random !== undefined) state.random = random
+  if (options !== undefined) globals.level_flags = (globals.level_flags & ~GAME_OPTIONS) | options
+}
+
 /** The recording as a file: JSON, packed. */
 export async function pack(recording: Recording): Promise<Uint8Array> {
   const packed = new Blob([JSON.stringify(recording)])
     .stream()
     .pipeThrough(new CompressionStream('gzip'))
   return new Uint8Array(await new Response(packed).arrayBuffer())
+}
+
+/** Some hosts unpack such a file themselves. */
+export async function unpack(file: Response): Promise<Recording> {
+  const content = new Uint8Array(await file.arrayBuffer())
+  if (content[0] !== GZIP) return JSON.parse(new TextDecoder().decode(content)) as Recording
+  const unpacked = new Blob([content]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return (await new Response(unpacked).json()) as Recording
 }

@@ -11,6 +11,7 @@ import { createPerformance, showPerformance } from './developer/performance.ts'
 import { createRecorder } from './developer/record.ts'
 import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
+import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
@@ -70,8 +71,11 @@ function fail(error?: unknown): void {
 async function start() {
   const files = createFiles(name => fetched(`packs/${name}`))
   const scene = address.get('scene')
+  const watched = address.get('watch')
+  const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first = Number(address.get('mission') ?? (address.has('record') ? 1 : 0))
+  const first =
+    recording?.mission ?? Number(address.get('mission') ?? (address.has('record') ? 1 : 0))
   // All at once. An error comes up where the files are needed
   if (!scene) files.load('core', first ? `mission ${first}` : 'menu').catch(() => {})
 
@@ -92,9 +96,10 @@ async function start() {
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
+  const player = recording && new Watch(game, camera, recording)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
-  const controls = test ?? createControls(game, picture, interfaces, camera)
+  const controls = test ?? player ?? createControls(game, picture, interfaces, camera)
   const films = createFilms(game, async name => {
     const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
     return (await files.film(name)).map(file => new URL(file, packs).href)
@@ -113,6 +118,7 @@ async function start() {
   function prepare() {
     if (address.get('tile') === '16') game.globals.level_flags_2 &= ~FINE_LAND
     test?.open()
+    player?.begin()
   }
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
   for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
@@ -126,7 +132,7 @@ async function start() {
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
   })
-  if (!scene && !test) parts.push(saveByItself(game, saves))
+  if (!scene && !test && !player) parts.push(saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
@@ -182,6 +188,7 @@ async function start() {
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen, loads }
     if (loads) return picture.draw!(moment)
+    player?.show(picture, interfaces, moment)
     for (const part of parts) part.draw?.(moment)
     Reflect.set(globalThis, 'drawn', true)
   }
@@ -201,7 +208,7 @@ async function start() {
   Object.assign(globalThis, forConsole)
   requestAnimationFrame(loop)
   if (scene) await show(scene)
-  else if (first) await play(first)
+  else if (first) await play(first, recording?.start)
   // With the row of missions the first click there starts something
   else if (!address.has('missions')) await flow.title(address.has('levels'))
 }
