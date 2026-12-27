@@ -215,11 +215,15 @@ export async function createPicture(
 
   /** A mission or another screen begins. */
   async function bring(step: () => Promise<void>) {
-    begin = () =>
-      step().catch((error: unknown) => {
+    const { interface_state } = game.globals
+    begin = async () => {
+      // On the way to another screen its files can still be missing. That one comes in a moment
+      if (game.globals.interface_state !== interface_state) return
+      await step().catch((error: unknown) => {
         // If the card went meanwhile, the next step does it again
         if (!stale) throw error
       })
+    }
     // Browsers also change it when the player zooms, so not in the middle of a mission
     wanted = isSmooth()
     stale ||= !stage || built !== wanted
