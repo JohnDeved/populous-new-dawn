@@ -22,7 +22,7 @@ import {
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { EYE, ramp, type View } from '../view.ts'
-import { BOUNDS, type Clouds, LARGE, type Level, LEVELS } from './clouds.ts'
+import { BOUNDS, type Clouds, LARGE, type Level, LEVELS, ROUGH, SMOOTH } from './clouds.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 
@@ -83,7 +83,12 @@ export class Sight {
     const eye = (this.eye.value = this.region.above)
     const out = (this.out = ramp(OUT, this.view.back.value))
     this.clouds.size.value = 1 + (SMALL - 1) * out
-    this.clouds.less.value = 0.22 * out
+    this.clouds.less.value = 0.25 * out
+    const [large, fine] = ROUGH.map((near, i) => near + (SMOOTH[i]! - near) * out) as [
+      number,
+      number,
+    ]
+    this.clouds.rough.value.set(large, fine)
     const [by, from, to] = FARTHER
     this.farther.value = by * Math.min(Math.max((eye - from) / (to - from), 0), 1)
   }
