@@ -37,7 +37,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: 19321bcee0ed17a93b709cb602dd070c
           VERSION: ${{ inputs.version }}
         run: |
-          wrangler() { npx --yes wrangler@4.136.1 "$@" --name populous-new-dawn; }
+          wrangler() { npx --yes wrangler@4.136.1 "$@" --name stonehead; }
           echo "On prod until now, for the way back:" | tee -a "$GITHUB_STEP_SUMMARY"
           wrangler deployments status | tee -a "$GITHUB_STEP_SUMMARY"
           by=$([[ ${#VERSION} == 40 ]] && echo version-tag || echo version-id)

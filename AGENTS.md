@@ -1,4 +1,4 @@
-# Working on Populous: New Dawn
+# Working on Populous: Stonehead
 
 The goal is a small, fast codebase that plays exactly like the original. Read [PLAN.md](PLAN.md) first. It holds the owner's decisions, the C++ rules and the current phase. If this page and the plan disagree, the plan wins.
 
