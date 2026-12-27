@@ -56,6 +56,7 @@ const ENLARGED = new Set([
   'status',
   'question',
   'countdown',
+  'demo',
   'starMap',
 ])
 /** Groups that are a page, see `pageOf`. */

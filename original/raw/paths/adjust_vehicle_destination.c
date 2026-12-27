@@ -71,7 +71,7 @@ void adjust_vehicle_destination(T_person *person,short *param_2)
         if (0 < iVar14) {
           do {
             if (((*pabVar10)[2] != 0) &&
-               (iVar13 = iVar13 + 1, *(short *)*pabVar10 == CONCAT11(bVar9,bVar8))) {
+               (iVar13 = iVar13 + 1, *(ushort *)*pabVar10 == CONCAT11(bVar9,bVar8))) {
               bVar4 = true;
               break;
             }

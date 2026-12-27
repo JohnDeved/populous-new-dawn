@@ -3,9 +3,11 @@ import type { Files } from '../parts.ts'
 /** index.json of the packs, written by tools/pack.ts. */
 export interface PackIndex {
   packs: Record<string, { file: string; files: Record<string, [start: number, length: number]> }>
-  /** The packs that a mission needs besides `core`, and those with its sounds. */
+  /** The packs that a mission, or a demo, needs besides `core`. */
   missions: Record<number, string[]>
-  sounds: Record<number, string[]>
+  demos: Record<number, string[]>
+  /** Those with the sounds of a landscape, by its number or letter. */
+  sounds: Record<string, string[]>
   /** The files of each film. */
   films: Record<string, string[]>
 }
@@ -15,12 +17,14 @@ export interface PackedFiles extends Files {
   film(name: string): Promise<string[]>
 }
 
-/** Names of packs, also for those that a mission needs. */
-const packsOf = ({ missions, sounds }: PackIndex, names: string[]) =>
-  names.flatMap(name => {
-    const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
-    return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
+/** Names of packs, also for those that a mission, a demo or a land needs. */
+function packsOf({ missions: mission, demos: demo, sounds }: PackIndex, names: string[]) {
+  const lists: Record<string, Record<string, string[]>> = { mission, demo, sounds }
+  return names.flatMap(name => {
+    const [kind, which] = name.split(' ') as [string, string]
+    return lists[kind]?.[which] ?? [name]
   })
+}
 
 /**
  * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the

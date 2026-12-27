@@ -12,7 +12,8 @@ const index: PackIndex = {
     'land c': { file: 'land-c.2.pack', files: { 'data/c.dat': [0, 1] } },
   },
   missions: { 5: ['core', 'land c'] },
-  sounds: { 5: ['core'] },
+  demos: { 1: ['core'] },
+  sounds: { c: ['core'] },
   films: { outro: ['outro-1.3.film', 'outro-2.4.film'] },
 }
 const folder: Record<string, Uint8Array<ArrayBuffer>> = {
@@ -45,7 +46,7 @@ test('packs are fetched once, a mission brings its packs, and what failed is tri
     'land-c.2.pack',
     'land-c.2.pack',
   ])
-  await files.load('sounds 5')
+  await files.load('sounds c', 'demo 1')
   assert.equal(asked.length, 5)
   await files.keep('sounds 5')
   assert.deepEqual([files.read('data/c.dat'), text(files.read('data/b.dat'))], [undefined, 'bbb'])

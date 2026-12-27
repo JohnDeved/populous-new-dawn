@@ -33,9 +33,9 @@ SIZES = dict(level_number=2, level_number_1b=1, sound_on=1, sound_volume=1, musi
              exit_requested=1, interface_state=1, interface_state_2=1, interface_state_3=1, player_tribe=1)
 POINTER_SHOWN = 0x40  # bit of menu_flags: Windows draws the arrow
 CAMPAIGN = address('campaign_record'), 5016
-# Rows that the hands leave alone: Rolling Demo, Coming Soon, the service of the network, and options that ask
+# Rows that the hands leave alone: Rolling Demo, which demo.py compares, the service of the network, and options that ask
 # Windows for the screen, the card and the music
-OTHERS = {0: (6, 8), 4: (4,), 13: (9, 10, 12, 18, 19, 31)}
+OTHERS = {0: (6,), 4: (4,), 13: (9, 10, 12, 18, 19, 31)}
 # Their values too: the size of the screen, how good the picture is, and the card
 # Lists of saved games belong to app/saves
 VALUES = {13: (12, 19, 20), 3: (1, 2), 14: (1,)}

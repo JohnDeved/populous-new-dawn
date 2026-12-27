@@ -263,8 +263,8 @@ LAB_004eb8b4:
       return;
     }
     if ((local_1d != '\x03') &&
-       ((*(char *)((int)&person->goal_x + 1) != PART(frame_1c.local_14,1,1) ||
-        (*(char *)((int)&person->goal_y + 1) != PART(frame_1c.local_14,3,1))))) {
+       ((*(byte *)((int)&person->goal_x + 1) != PART(frame_1c.local_14,1,1) ||
+        (*(byte *)((int)&person->goal_y + 1) != PART(frame_1c.local_14,3,1))))) {
       person->flags2 = uVar20 | 0x80000000;
       return;
     }

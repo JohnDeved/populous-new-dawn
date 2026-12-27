@@ -284,6 +284,13 @@ class Picture:
         self.call('set_interface_state_2_3', 2)
         self._enter()
 
+    def demo(self, number):
+        """A recorded game of the Rolling Demo, from its first turn on."""
+        self.call('start_demo', 0)
+        self.set('demo_number', number)
+        self.call('play_demo')
+        self._enter()
+
     def _enter(self):
         while self.o.u8(address('interface_state')) != 2 or self.o.u8(address('interface_state_3')) != 3:
             self.frame()

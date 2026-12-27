@@ -1,16 +1,20 @@
 // The other half of input.py: does what the player does, tick by tick, and writes the memory after each
 import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { readProgram } from '../game/built.ts'
+import { createFiles } from '../app/files/files.ts'
+import { readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import type { Pointed } from '../game/input.ts'
+import { FINE_LAND, GOOD_SOUND, MENUS, PLAYING } from '../game/situation.ts'
+import { readGameFile } from './files.ts'
 import { createHands } from './hands.ts'
 import type { Drawn } from './lists.ts'
 import type { Watch } from './sequence.ts'
 import { Listener } from './sound.ts'
 
 interface Start {
-  parts: { address: number; file: string }[]
+  /** Without them our program starts itself, from the game's files, and goes to the main menu. */
+  parts?: { address: number; file: string }[]
   data: [number, number]
   page?: 'new' | 'original'
   /** The game's folder, for sound.py. */
@@ -30,7 +34,12 @@ interface Tick {
   look?: boolean
 }
 
+/** For demo.py. The original draws these with the land, which it leaves out, or as a pointer of Windows. */
+const ON_SCREEN = /^(?!pointer$|infoPanels|brackets)/
+
+const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), {
+  readFile: path => files.read(path) ?? readGameFile(path),
   complain: error => {
     throw error
   },
@@ -64,9 +73,22 @@ for await (const line of createInterface({ input: process.stdin })) {
   try {
     if (!start) {
       start = JSON.parse(line) as Start
-      game.restore(
-        start.parts.map(({ address, file }) => ({ address, content: readFileSync(file) }))
-      )
+      if (start.parts) {
+        const image = start.parts.map(({ address, file }) => ({
+          address,
+          content: readFileSync(file),
+        }))
+        game.restore(image)
+      } else {
+        await files.load('core')
+        game.boot()
+        game.rules.call('set_interface_state', MENUS, MENUS, 1, 0)
+        game.globals.startup_page_seen = 1
+        // What the page adds, see app/sound/sound.ts and app/options.ts
+        game.globals.level_flags |= GOOD_SOUND
+        game.globals.level_flags_2 |= FINE_LAND
+        game.tick()
+      }
       game.answers.lay_out_message_box = () => {}
       game.answers.timeGetTime = () => now
       if (start.page) hands = createHands(game, start.page)
@@ -76,13 +98,25 @@ for await (const line of createInterface({ input: process.stdin })) {
       now = milliseconds
       if (listener) listener.now = now
       for (const [address, hex] of set) game.rules.bytes.set(Buffer.from(hex, 'hex'), address)
-      for (const [name, ...given] of calls) game.rules.call(name, ...given)
+      for (const [name, ...given] of calls)
+        if (name === 'write') game.rules.data.setUint16(given[0]!, given[1]!, true)
+        else game.rules.call(name, ...given)
       if (draws) {
-        watch ??= new (await import('./sequence.ts')).Watch(game)
+        watch ??= new (await import('./sequence.ts')).Watch(
+          game,
+          start.parts ? undefined : ON_SCREEN
+        )
+        watch.found = []
         watch.wanted = { draws, pointer: point.screen }
       }
       listener?.step(milliseconds, look)
-      if (hands) hands.tick(turn, point, keys)
+      // As app/flow.ts does it. The original needs a picture of its own to leave
+      const inMission = game.globals.interface_state === PLAYING
+      if (inMission && game.begins) game.open()
+      if (inMission && game.left) {
+        game.leave()
+        game.globals.frame_counter++
+      } else if (hands) hands.tick(turn, point, keys)
       else play(turn, point, keys)
       listener?.tick()
     }

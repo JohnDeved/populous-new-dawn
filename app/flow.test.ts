@@ -13,6 +13,8 @@ const skip = !isBuilt() || !isPacked()
 const [MAIN, QUIT, TITLE] = [0, 1, 20]
 const [ENTER, DOWN, UP] = [0x1c, 0xd0, 0xc8]
 const TICK = 25
+/** A tick of the Rolling Demo, and a turn. */
+const DEMO_TICK = 71
 
 /** The page without a page: it hears which screens begin, and presses keys. */
 function pretend() {
@@ -57,7 +59,17 @@ function pretend() {
   async function settled() {
     while (flow.loads) await new Promise(resolve => setImmediate(resolve))
   }
-  return { game, globals, flow, begun, errors, net, press, settled }
+  /** Ticks of a demo until `done`. The number of them. */
+  async function watch(done: () => boolean) {
+    let ticks = 0
+    for (; !done(); ticks++) {
+      flow.run((time += DEMO_TICK))
+      assert.ok(!flow.loads, 'the next demo is there in time')
+      if (!flow.ready) await new Promise(resolve => setImmediate(resolve))
+    }
+    return ticks
+  }
+  return { files, game, globals, flow, begun, errors, net, press, settled, watch }
 }
 
 test('title page, main menu, tutorial and back, again and again', { skip }, async () => {
@@ -132,4 +144,56 @@ test('only the newest wish is carried out, and nothing moves during a film', { s
   film.resolve()
   await press(0, 0)
   assert.ok(globals.frame_counter > before)
+})
+
+test('the Rolling Demo goes on by itself until a key', { skip }, async () => {
+  const { files, game, globals, flow, begun, errors, net, press, settled, watch } = pretend()
+  flow.title()
+  await settled()
+  await press(0, ENTER, 0)
+  // Nobody has touched anything for three minutes, but there is no network
+  net.works = false
+  globals.menu_idle_since -= 180_000
+  await press(0)
+  await assert.rejects(files.load('demo 1'))
+  await press(0, 0, 0)
+  assert.deepEqual([globals.interface_state, globals.menu, flow.ready], [MENUS, MAIN, true])
+  net.works = true
+  globals.menu_idle_since -= 180_000
+  await press(0)
+  await files.load('demo 1')
+  await press(0, 0)
+  assert.deepEqual([globals.interface_state, globals.demo_number], [PLAYING, 1])
+  await files.load('demo 5')
+  const { turn } = game.state
+  const ticks = await watch(() => globals.demo_number === 5 && flow.ready)
+  assert.ok(Math.abs(ticks - (1562 - turn)) < 5, `${ticks} ticks`)
+  assert.deepEqual(begun, [MENUS, PLAYING, PLAYING])
+  // The land of the one after the next cannot be loaded
+  net.works = false
+  await watch(() => globals.demo_number === 2 && flow.ready)
+  await assert.rejects(watch(() => globals.demo_number === 6))
+  await settled()
+  await press(0, 0, 0, 0)
+  assert.deepEqual([globals.interface_state, globals.menu, flow.ready], [MENUS, MAIN, true])
+  assert.deepEqual([globals.turns_per_second, errors], [12, []])
+})
+
+test('a mission takes the place of the Rolling Demo', { skip }, async () => {
+  const { game, globals, flow, press } = pretend()
+  const stands = () => {
+    const { demo_flags, demo_start, turns_per_second, level_flags_1, session_flags } = globals
+    const limits = game.state.frame_limiters
+    return [demo_flags, demo_start, turns_per_second, level_flags_1, session_flags, limits]
+  }
+  await flow.play(5)
+  await press(0, 0)
+  const alone = stands()
+  await flow.title()
+  await press(0, ENTER, UP, UP, UP, UP, ENTER)
+  assert.equal(globals.demo_number, 1)
+  assert.equal(globals.turns_per_second, 14)
+  await flow.play(5)
+  await press(0, 0)
+  assert.deepEqual([globals.level_number, ...stands()], [5, ...alone])
 })

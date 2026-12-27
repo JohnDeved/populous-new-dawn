@@ -3,6 +3,7 @@
  * sound, controls and mods. All of them use this class.
  */
 import { boot } from './boot.ts'
+import { showsDemo } from './demo.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
 import { Input, type Pointed } from './input.ts'
@@ -42,12 +43,14 @@ export type { Pointed }
 /** Copies of parts of the memory, with their addresses. */
 export type Image = { address: number; content: Uint8Array }[]
 
+/** Bit of `frame_limiters` */
+const DEMO_LIMIT = 2
 /**
  * Ticks per second by the bits of `frame_limiters`: the demo, flying rewards, script flights. The
  * first one that is set counts (0049cfe0).
  */
 const SLOW = [
-  [2, 14],
+  [DEMO_LIMIT, 14],
   [4, 20],
   [1, 24],
 ] as const
@@ -109,8 +112,8 @@ export class Game {
   readonly state: Records['game_state']
   readonly complain: (error: unknown, name: string) => void
   private readonly readFile: ReadFile
-  /** The mission that `start` is loading now. */
-  private starting: number | undefined
+  /** What is being loaded now, such as a mission. */
+  private starting: string | undefined
   private readonly input: Input
   /** The `controls` of this tick. */
   private controls = () => {}
@@ -123,7 +126,7 @@ export class Game {
       const content = readFile(path)
       // The original goes on without it, and stops much later or shows the wrong colors
       if (!content && this.starting !== undefined)
-        throw new Error(`Mission ${this.starting}: ${path} is not loaded`)
+        throw new Error(`${this.starting}: ${path} is not loaded`)
       return content
     }
     this.events = new Events(complain)
@@ -133,6 +136,10 @@ export class Game {
       deliver_input_events: handlers => {
         this.input.deliver(handlers!)
         this.controls()
+      },
+      // Between two demos the land changes while the game runs. A mission is set up later
+      load_tiled_landscape: () => {
+        if (this.globals.demo_flags) this.openTiles()
       },
       operator_new: size => this.rules.allocate(size!),
       // No texts here: button n is at (n, 0). The interface lays out the real box
@@ -189,7 +196,8 @@ export class Game {
   start(mission: number, how: 'campaign' | 'single' | 'tutorial'): void {
     if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
       throw new Error('No campaign has begun')
-    this.load(mission, () => {
+    this.load(`Mission ${mission}`, () => {
+      this.endDemo()
       this.input.start()
       if (how === 'single') {
         this.write('level_number', mission)
@@ -209,24 +217,41 @@ export class Game {
   }
 
   /**
+   * Start the Rolling Demo: recorded games, one after the other, until a key or button goes down.
+   * The files of the first one must be there, see demo.ts.
+   */
+  demo(): void {
+    this.load('Rolling Demo', () => {
+      this.input.start()
+      this.rules.call('start_demo', 0)
+      this.run('stop_music', 'set_interface_state_3_1')
+      this.setUp()
+    })
+  }
+
+  /** Another game takes the place of the Rolling Demo, which the player cannot do in the original. */
+  endDemo(): void {
+    if (!showsDemo(this)) return
+    this.run('stop_demo')
+    this.globals.turns_per_second = this.globals.turns_per_second_before
+    this.globals.demo_start = 0
+    this.rules.call('release_frame_limit', DEMO_LIMIT)
+  }
+
+  /**
    * What the original does in its first picture of a mission (004a4960). The mission stands in
    * memory: `start` has made it, a save has brought it, or it was left for a menu.
    */
   open(): void {
-    this.load(this.globals.level_number, () => {
+    this.load(`Mission ${this.globals.level_number}`, () => {
       this.input.start()
       this.setUp()
     })
   }
 
   private setUp(): void {
-    const address = (name: string) => this.rules.address(name)
     this.run('load_landscape_colors')
-    // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
-    // and flames move, and the light on all cells
-    const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
-    this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
-    this.run('reset_animated_tiles')
+    this.openTiles()
     this.write('landscape_mode', TILED_LAND)
     this.rules.call('update_cell_shading', 0, WHOLE_MAP)
     this.run('apply_view_preset')
@@ -237,12 +262,23 @@ export class Game {
   }
 
   /**
+   * From the textures of the land (004bd230, 0042af10) the rules need only how long tiles and
+   * flames move, and the light on all cells.
+   */
+  private openTiles(): void {
+    const address = (name: string) => this.rules.address(name)
+    const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+    this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
+    this.run('reset_animated_tiles')
+  }
+
+  /**
    * Restart Level of the menu over the game (004583e0), for the mission that runs. It closes the
    * menu, and there is no opening flight.
    */
   restart(): void {
     const { globals, rules } = this
-    this.load(globals.level_number, () => {
+    this.load(`Mission ${globals.level_number}`, () => {
       const place = rules.call('level_number_to_index', globals.level_number)
       rules.call('init_level_from_campaign', place)
       rules.call('change_display_setting', NEW_VIEW, 0, 1)
@@ -256,10 +292,11 @@ export class Game {
     })
   }
 
-  /** The rules set up a mission. */
-  private load(mission: number, setUp: () => void): void {
-    this.starting = mission
+  /** The rules set up a mission or a demo. */
+  private load(what: string, setUp: () => void): void {
+    this.starting = what
     this.shake = undefined
+    this.withoutPanel = false
     try {
       this.rules.guarded(setUp)
     } catch (error) {
@@ -378,6 +415,14 @@ export class Game {
     return { x, y, angle }
   }
 
+  /** The picture of this tick was drawn without the control panel. */
+  private withoutPanel = false
+
+  /** A flight can bring the panel back, but only after the picture. So it shows one tick later. */
+  get showsPanel(): boolean {
+    return !this.withoutPanel && !(this.globals.session_flags & NO_PANEL)
+  }
+
   /** Steps that the original takes while it draws. */
   private stepPictures(): void {
     if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
@@ -388,7 +433,8 @@ export class Game {
     }
     // Flights that lie behind the panel, and those in front of it
     this.rules.call('step_reward_flights', 1)
-    if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
+    this.withoutPanel = (this.globals.session_flags & NO_PANEL) !== 0
+    if (!this.withoutPanel) this.run('draw_hud')
     this.rules.call('step_reward_flights', 0)
     if (isBookOpen(this)) this.run('draw_encyclopaedia')
     this.run('draw_status_text')
@@ -552,6 +598,7 @@ export class Game {
         this.run('pause_for_message_box')
         continue
       }
+      this.run('step_demo_playback')
       if (!(this.read('session_flags') & NO_SCRIPTS)) this.run('process_tribes')
       this.run('step_countdown', 'main_loop_inner')
     }

@@ -10,7 +10,7 @@ export interface Tick {
  */
 export const SHOW_TURN = 'show turn'
 
-/** Milliseconds. The original divides 1000 by 12 and cuts off. */
+/** Milliseconds. The original divides 1000 by `turns_per_second`, normally 12, and cuts off. */
 export const TURN = 83
 /** Time that a slow or hidden page has missed beyond this is forgotten. */
 export const LONGEST = 250
@@ -20,15 +20,21 @@ export const LONGEST = 250
  * each movement is known and nothing has to be guessed.
  *
  * A turn runs in the first tick after its time, so sometimes at once and sometimes almost a
- * tick later. The shown time does not notice: SHOW_TURN comes exactly 83 ms after the last.
+ * tick later. The shown time does not notice: SHOW_TURN comes exactly a turn after the last.
  */
 export class Clock {
+  /** Length of a turn. */
+  private readonly turn: number
   private forgotten: number | undefined
   private shown = 0
   private tickBefore = 0
   private lastTick = 0
   private lastTurn = 0
   private shownTurn = 0
+
+  constructor(turn = TURN) {
+    this.turn = turn
+  }
 
   /** Way from the tick before to the last one, 0 to 1. */
   get tickPart(): number {
@@ -37,7 +43,7 @@ export class Clock {
 
   /** Way from the turn before the shown one to the shown one, 0 to 1. */
   get turnPart(): number {
-    return part(this.shown - this.shownTurn, TURN)
+    return part(this.shown - this.shownTurn, this.turn)
   }
 
   /**
@@ -49,18 +55,18 @@ export class Clock {
     if (this.forgotten === undefined) {
       this.forgotten = now
       // The first tick has a turn, and the time of the others counts from there (004a5590)
-      this.lastTurn = this.shownTurn = length - TURN
+      this.lastTurn = this.shownTurn = length - this.turn
     }
     this.forgotten = Math.max(this.forgotten, now - this.lastTick - LONGEST)
     const time = now - this.forgotten
     while (this.lastTick + length <= time) {
       this.tickBefore = this.lastTick
       this.lastTick += length
-      const turn = this.lastTick >= this.lastTurn + TURN
+      const turn = this.lastTick >= this.lastTurn + this.turn
       if (turn) {
         // A slow page has skipped it, and the next turn overwrites the memory
         if (this.shownTurn !== this.lastTurn) yield* this.showTurn()
-        this.lastTurn += TURN
+        this.lastTurn += this.turn
       }
       yield { turn }
       length = tickLength()

@@ -210,6 +210,7 @@ export function canSave(game: Game): boolean {
 export function resume(game: Game, slot: number, { image, milliseconds }: SavedGame): void {
   const { globals, rules } = game
   rules.guarded(() => {
+    game.endDemo()
     const screen = rules.call('load_game', slot) === 2 ? STAR_MAP : PLAYING
     globals.load_level_flags &= ~TUTORIAL
     rules.call('clear_outcome')
