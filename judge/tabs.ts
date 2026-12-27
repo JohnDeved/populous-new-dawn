@@ -127,7 +127,7 @@ console.log(`after closing: ${await slots(next)}`)
 // A newer version of the page takes the storage over: the old one says so
 await next.evaluate(() => {
   // A page of ours with another number
-  const opening = indexedDB.open('populous-new-dawn', 99)
+  const opening = indexedDB.open('stonehead', 99)
   return new Promise<void>((done, failed) => {
     opening.addEventListener('success', () => done(opening.result.close()))
     opening.addEventListener('error', () => failed(opening.error))

@@ -2,7 +2,7 @@
  * Where the browser keeps saved games: IndexedDB, one record for each place. All tabs of the game
  * share it, so nothing is written without a look at what is there now.
  */
-const NAME = 'populous-new-dawn'
+const NAME = 'stonehead'
 const STORE = 'saves'
 /**
  * Raise it with every change that an older version of the page could not read, or would destroy.
@@ -54,13 +54,16 @@ export async function openStore(): Promise<Store> {
   async function connect(): Promise<IDBDatabase> {
     if (outdated) throw new Error(OUTDATED)
     const opening = indexedDB.open(NAME, FORM)
+    let isNew = false
     opening.addEventListener('upgradeneeded', () => {
       const { result } = opening
-      if (!result.objectStoreNames.contains(STORE)) result.createObjectStore(STORE)
+      isNew = !result.objectStoreNames.contains(STORE)
+      if (isNew) result.createObjectStore(STORE)
     })
     const opened = await answer(opening).catch((error: DOMException) => {
       throw error.name === 'VersionError' ? new Error(OUTDATED, { cause: error }) : error
     })
+    if (isNew) await bringOver(opened).catch(console.error)
     opened.addEventListener('versionchange', ({ newVersion }) => {
       // Without a number somebody deletes everything
       if (newVersion !== null) {
@@ -152,6 +155,24 @@ export async function openStore(): Promise<Store> {
     if (!document.hidden) store.changed?.()
   })
   return store
+}
+
+/** Saves from before the game had its name lie in a base with another one. They stay there too. */
+async function bringOver(to: IDBDatabase): Promise<void> {
+  for (const { name } of (await indexedDB.databases?.()) ?? []) {
+    if (!name || name === NAME) continue
+    const from = await answer(indexedDB.open(name))
+    if (from.objectStoreNames.contains(STORE)) {
+      const saves = from.transaction(STORE).objectStore(STORE)
+      const [slots, contents] = await Promise.all([
+        answer(saves.getAllKeys()),
+        answer(saves.getAll()),
+      ])
+      const change = to.transaction(STORE, 'readwrite')
+      slots.forEach((slot, i) => change.objectStore(STORE).put(contents[i], slot))
+    }
+    from.close()
+  }
 }
 
 const answer = <T>(request: IDBRequest<T>) =>
