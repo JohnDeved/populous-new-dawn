@@ -5,6 +5,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
+import { OPTIONS } from '../../../game/situation.ts'
 import { widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
@@ -31,32 +32,18 @@ interface List extends Box {
   columns: number
   rows: number
 }
-interface Slider extends Box {
-  kind: 'slider'
-  row: number
-  handle: Box
-  held: boolean
-  lit: boolean
-}
-export type Part = Words | List | Slider
+export type Part = Words | List
 
 /** `menu_row.kind` */
 const [HEADING, LINE, OPENS, BUTTON, LIST] = [2, 3, 4, 5, 6]
-const [VALUE_BUTTON, CHOICE, ON_OFF, SLIDER] = [8, 10, 11, 13]
-/** Bits of `flags` of a row: it is not shown, it does nothing now, its values are no texts. */
-const [HIDDEN, GREY, NUMBERS] = [2, 0x10, 0x20]
-/** Of a slider, and of a list: names are typed into it, empty places say so, it has arrows. */
-const [HELD, TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x10, 0x20, 0x80]
+/** Bits of `flags` of a row: it is not shown, it does nothing now. */
+const [HIDDEN, GREY] = [2, 0x10]
+/** Of a list: names are typed into it, empty places say so, it has arrows. */
+const [TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x20, 0x80]
 /** Bit of `menu_flags`: the pointer counts, not the cursor keys. */
 export const MOUSE_MODE = 0x20
 /** Numbers of texts. */
 const EMPTY = 345
-/** Texts for on and off, by the kind of the row. */
-const SWITCHES: Record<number, [on: number, off: number]> = {
-  1: [235, 236],
-  2: [233, 234],
-  3: [265, 266],
-}
 /** Of the original's screen. */
 const [WIDTH, HEIGHT] = [640, 480]
 /** Inner edge of the boxes of lists. */
@@ -64,10 +51,6 @@ const EDGE = 6
 /** Letters that fit into the original's buffers. */
 const ROOM = 256
 const CARET = '_'
-/** From the start of an entry to what stands behind a tab in it: the key on our page of keys. */
-const COLUMN = 300
-/** The slider over a game. The one before a game is as large, but only there in memory. */
-const SLIDER_FILE = 'igmslidr'
 /** Characters where a line can end. That character is lost. */
 const ENDS = ' -,.:;'
 /** Largest width and height of the letters of a font. */
@@ -155,12 +138,14 @@ function below({ rules }: Game, placed: number): number[] {
 
 /** All that a menu shows, from back to front. The pointer lights up what it is on. */
 export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<Part> {
+  // A window of ours lies there, see app/windows/settings
+  if (number === OPTIONS) return
   const { globals, rules } = game
   const { data } = rules
   const { rows, row_count: count, chosen, list: tab } = game.list('menus', 'menu')[number]!
   const mouse = (globals.menu_flags & MOUSE_MODE) !== 0
-  const { menu_pointer_x: x, menu_pointer_y: y, slider_held: held } = globals
-  const pointed = (box: Box) => mouse && !held && holds(box, x, y)
+  const { menu_pointer_x: x, menu_pointer_y: y } = globals
+  const pointed = (box: Box) => mouse && holds(box, x, y)
   /** Rows that begin below the last line of a heading. */
   const moved = new Map<number, number>()
 
@@ -189,40 +174,18 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       const text = cut(font, wordsAt(game, line.words), WIDTH)
       const box = place(line, widthOf(font, text), heightOf(font, text))
       yield { kind: 'text', row, text, font, state: 'heading', ...box }
-    } else if ([OPENS, BUTTON, VALUE_BUTTON, CHOICE, ON_OFF].includes(kind)) {
+    } else if (kind === OPENS || kind === BUTTON) {
       const button = game.view('menu_button', at)
-      const text = game.text(button.text) + valueOf(game, kind, game.view('menu_item', at))
+      const text = game.text(button.text)
       const plain = fontOf(button.size, 'plain')
       const box = place(button, widthOf(plain, text), heightOf(plain, text), moved.get(row))
       let state: State = byKeys || pointed(box) ? 'lit' : 'plain'
-      if (button.flags & GREY && kind !== VALUE_BUTTON) state = kind === BUTTON ? 'off' : 'heading'
+      if (button.flags & GREY) state = kind === BUTTON ? 'off' : 'heading'
       yield { kind: 'text', row, text, font: fontOf(button.size, state), state, ...box }
-    } else if (kind === SLIDER) {
-      const slider = game.view('menu_slider', at)
-      const [bar, knob] = [pictureOf(SLIDER_FILE, 0), pictureOf(SLIDER_FILE, 1)]
-      const box = place(slider, bar.width, bar.height)
-      const share = Math.min(Math.max(slider.position, 0), 0x10000)
-      const way = Math.floor(((bar.width - knob.width) * share) / 0x10000)
-      const handle = { x: box.x + way, y: box.y, width: knob.width, height: knob.height }
-      const isHeld = mouse ? (slider.flags & HELD) !== 0 : byKeys
-      yield { kind: 'slider', row, ...box, handle, held: isHeld, lit: isHeld || pointed(handle) }
     } else if (kind === LIST) {
       yield* listParts(game, row, game.view('menu_list', at), fontOf, pointed, chosen === row)
     }
   }
-}
-
-function valueOf(game: Game, kind: number, item: Records['menu_item']): string {
-  let value: string
-  if (kind === VALUE_BUTTON) value = wordsAt(game, item.value)
-  else if (kind === CHOICE) {
-    const chosen = game.rules.data.getInt32(item.texts + 4 * item.choice, true)
-    value = item.flags & NUMBERS ? String(chosen) : game.text(chosen)
-  } else if (kind === ON_OFF) {
-    const [on, off] = SWITCHES[item.texts]!
-    value = game.text(item.value ? on : off)
-  } else return ''
-  return ` : <${value}>`
 }
 
 function* listParts(
@@ -259,15 +222,11 @@ function* listParts(
     const words = { kind: 'text', row, font: fontOf(size, state), state, entry: i, y } as const
     const height = heightOf(plain, text)
     const area = { x, y, width: end - x, height }
-    let behind = x
-    for (const [column, part] of text.split('\t').entries()) {
-      const [left, width] = [x + column * COLUMN, widthOf(plain, part)]
-      // Without a text there is nothing to click
-      if (part) yield { ...words, text: part, x: left, width, height, area }
-      behind = left + width
-    }
+    const width = widthOf(plain, text)
+    // Without a text there is nothing to click
+    if (text) yield { ...words, text, x, width, height, area }
     if (typed && globals.list_caret_on)
-      yield { ...words, text: CARET, x: behind, width: caret, height: heightOf(plain, CARET) }
+      yield { ...words, text: CARET, x: x + width, width: caret, height: heightOf(plain, CARET) }
   }
   if (!(flags & SCROLLS) || list.shown >= count) return
   for (const [entry, text, top] of [
@@ -304,30 +263,18 @@ export function typedAt(game: Game): number | undefined {
   return undefined
 }
 
-/** The pages of the options are one menu. Its first item keeps the number of the page. */
-const OPTIONS = 13
-export function tabOf(game: Game): number {
-  if (game.globals.menu !== OPTIONS) return 0
-  const { rows } = game.list('menus', 'menu')[OPTIONS]!
-  return game.view('menu_item', game.view('menu_row', rows).item).pointed
-}
-
 /** What of a menu is at a place of the original's screen, for `Game.point`. */
 export function under(
   parts: Iterable<Part>,
   x: number,
   y: number
-): Pick<Pointed, 'row' | 'handle' | 'entryOfList'> {
+): Pick<Pointed, 'row' | 'entryOfList'> {
   let found = {}
   for (const part of parts) {
-    if (part.kind === 'box' || (part.kind === 'text' && part.state === 'off')) continue
-    const { row } = part
-    if (part.kind === 'slider') {
-      const handle = holds(part.handle, x, y)
-      if (handle || holds(part, x, y)) found = { row, handle }
-    } else if (holds(part.area ?? part, x, y)) {
-      found = { row, ...(part.entry !== undefined && { entryOfList: part.entry }) }
-    }
+    if (part.kind === 'box' || part.state === 'off') continue
+    const { row, entry } = part
+    if (holds(part.area ?? part, x, y))
+      found = { row, ...(entry !== undefined && { entryOfList: entry }) }
   }
   return found
 }

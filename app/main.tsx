@@ -17,15 +17,23 @@ import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
-import { createOptions, FINE_LAND } from './options.ts'
+import { addSettings, takeOver } from './own-settings.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
+import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
 import { saveByItself } from './saves/auto.ts'
 import { createSaves, Folder } from './saves/saves.ts'
 import { openStore } from './saves/store.ts'
+import { createSettings } from './settings.ts'
 import { createSound } from './sound/first.ts'
+import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createWindows } from './windows/windows.ts'
+
+/** Bit of `level_flags_2`. */
+const FINE_LAND = 0x80000000
+/** Cue of a button. */
+const CLICK = 0x6a
 
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
@@ -104,8 +112,7 @@ async function start() {
     const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
     return (await files.film(name)).map(file => new URL(file, packs).href)
   })
-  const options = createOptions(game, picture, controls)
-  const parts: Part[] = [picture, interfaces, controls, sound, options]
+  const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
 
@@ -113,7 +120,35 @@ async function start() {
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   parts.push(watch)
   if (test) test.begin(watch)
-  else showPerformance(watch)
+
+  const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
+  const settings = createSettings()
+  takeOver(settings)
+  for (const setting of graphicsSettings(picture)) settings.add(setting)
+  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art
+  const wishes = address.get('set') ?? ''
+  const wanted = PRESETS[wishes] ?? Object.fromEntries(wishes.split(',').map(one => one.split(':')))
+  for (const { name, choices, range, set } of settings.all) {
+    if (!(name in wanted)) continue
+    const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
+    set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
+  }
+  const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
+  /** What the player's fingers press, 1 for the usual size. */
+  let finger = 1
+  parts.push(
+    addSettings({
+      game,
+      settings,
+      controls,
+      sound,
+      measure,
+      size: of => void (finger = of),
+      steady: Boolean(test ?? player),
+    }),
+    createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
+  )
+  if (address.has('performance')) measure(true)
 
   function prepare() {
     if (address.get('tile') === '16') game.globals.level_flags_2 &= ~FINE_LAND
@@ -175,13 +210,15 @@ async function start() {
       ratio: devicePixelRatio,
       edges: edges(),
       fingers: controls.fingers,
+      finger,
       full: offer(),
     }
     const playing = inMission(game)
+    const hidden = game.globals.session_flags & NO_PANEL || !playing
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
-      ...(playing && { size: options.size(window) }),
-      ...((game.globals.session_flags & NO_PANEL || !playing) && { panel: 0 }),
+      ...(playing && { seen: picture.looks.seen }),
+      ...(hidden && { panel: 0 }),
     })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
@@ -202,11 +239,24 @@ async function start() {
   }
 
   // For the console, and for the browser runs of the judge
-  const windows = createWindows(game)
   const { play, restart } = flow
-  const forConsole = { game, picture, interfaces, camera, windows, flow, play, restart, saves }
+  const forConsole = {
+    game,
+    picture,
+    sound,
+    interfaces,
+    camera,
+    windows,
+    settings,
+    flow,
+    play,
+    restart,
+    saves,
+  }
   Object.assign(globalThis, forConsole)
   requestAnimationFrame(loop)
+  if (address.has('parts'))
+    void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await show(scene)
   else if (first) await play(first, recording?.start)
   // With the row of missions the first click there starts something

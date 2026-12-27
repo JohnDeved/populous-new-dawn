@@ -76,6 +76,7 @@ test('fingers give the same orders as the mouse', { skip }, async context => {
       }
       return person ? { ground, person } : { ground }
     },
+    through: (x: number, y: number) => ({ x, y }),
     project: (x: number, y: number) => onScreen({ x, y }),
   }
   const interfaces = {
@@ -93,7 +94,7 @@ test('fingers give the same orders as the mouse', { skip }, async context => {
     interfaces as unknown as Interface,
     new CameraMan(game)
   )
-  const screen = { ratio: 1, scale: 1, width: 640, height: 480, panel: 100 }
+  const screen = { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: 100 }
   controls.draw!({ screen } as Moment)
   // The hooks stand in the memory too
   const start = rules.bytes.slice()

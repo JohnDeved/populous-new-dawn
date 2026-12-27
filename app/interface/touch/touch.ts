@@ -78,13 +78,13 @@ function tools({ globals, player }: Game): Name[] {
 
 function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box }> {
   const { globals, state } = game
-  const { fingers, full, edges, scale, ratio, above, below } = screen
+  const { fingers, finger = 1, full, edges, scale, ratio, above, below } = screen
   const inMenus = globals.interface_state === MENUS
   if (!fingers) {
     if (full && inMenus) yield { name: 'full', box: fullButton(screen) }
     return
   }
-  const side = Math.max(LEAST, Math.round((SIDE * ratio) / scale))
+  const side = Math.max(LEAST, Math.round((SIDE * finger * ratio) / scale))
   const right = Math.floor(screen.width) - edges.right - GAP - side
   const place = (x: number, y: number): Box => ({ x, y, width: side, height: side })
   const playing = inMission(game)

@@ -1,0 +1,178 @@
+import { useCallback, useState, useSyncExternalStore } from 'react'
+import type { OwnKeys, Setting, Settings } from '../../parts.ts'
+import { presetOf, type Presets, setPreset } from './presets.ts'
+import {
+  Button,
+  Choice,
+  Heading,
+  KeyField,
+  List,
+  Row,
+  Slider,
+  Switch,
+  Tabs,
+  Window,
+} from '../parts/parts.tsx'
+
+/** The order of our pages. Those of mods come behind them. */
+const PAGES = ['Game', 'Controls', 'Graphics', 'Sound']
+/** The page with the player's own keys at its end, and the one with the looks at its top. */
+const [, CONTROLS, GRAPHICS] = PAGES as [string, string, string]
+
+interface Given {
+  settings: Settings
+  /** The looks of the page Graphics. */
+  presets: Presets
+  ownKeys: OwnKeys
+  /** A mission runs: the window leaves the world free. */
+  beside: boolean
+  onClose(): void
+}
+
+/** The page that was open last. */
+let last = PAGES[0]!
+
+/** Everything that somebody has added to the settings, by page and heading. */
+export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Given) {
+  const [chosen, setChosen] = useState(last)
+  /** Counts the changes. Each may show or hide others, so all are drawn. */
+  const [, setCount] = useState(0)
+  const all = useSyncExternalStore(
+    useCallback(
+      tell =>
+        settings.on(() => {
+          setCount(count => count + 1)
+          tell()
+        }),
+      [settings]
+    ),
+    () => settings.all
+  )
+  const shown = all.filter(({ shown: isShown }) => !isShown || isShown(settings.get))
+  const pages = [...new Set([...PAGES, ...shown.map(({ page }) => page)])]
+  const page = pages.includes(chosen) ? chosen : pages[0]!
+  const groups = Map.groupBy(
+    shown.filter(one => one.page === page),
+    ({ group }) => group
+  )
+
+  function open(name: string) {
+    last = name
+    setChosen(name)
+  }
+  function reset(which: readonly Setting[], keys: boolean) {
+    for (const { name, standard } of which) settings.set(name, standard)
+    if (keys) ownKeys.reset()
+    setCount(count => count + 1)
+  }
+  return (
+    <Window place={beside ? 'left' : 'middle'} onClose={onClose}>
+      <Tabs pages={pages} open={page} onOpen={open} />
+      <List key={page}>
+        {page === GRAPHICS && <Look {...{ settings, presets }} />}
+        {[...groups].map(([group, members]) => (
+          <section key={group}>
+            {group && <Heading>{group}</Heading>}
+            {members.map(setting => (
+              <One key={setting.name} {...{ settings, setting }} />
+            ))}
+          </section>
+        ))}
+        {page === CONTROLS && <Keys {...{ ownKeys }} />}
+        <div className="pop-buttons">
+          <Button
+            onClick={() =>
+              reset(
+                shown.filter(one => one.page === page),
+                page === CONTROLS
+              )
+            }
+          >
+            Reset page
+          </Button>
+          <Sure onClick={() => reset(shown, true)}>Reset all</Sure>
+        </div>
+      </List>
+      <footer>
+        <Button onClick={onClose}>Back</Button>
+      </footer>
+    </Window>
+  )
+}
+
+/** Asks once more. */
+function Sure({ children, onClick }: { children: string; onClick(): void }) {
+  const [asks, setAsks] = useState(false)
+  return (
+    <span onBlur={() => setAsks(false)}>
+      <Button
+        onClick={() => {
+          if (asks) onClick()
+          setAsks(!asks)
+        }}
+      >
+        {asks ? 'Sure?' : children}
+      </Button>
+    </span>
+  )
+}
+
+function One({ settings, setting }: { settings: Settings; setting: Setting }) {
+  const { name, label, hint, choices, range } = setting
+  const missing = setting.missing?.()
+  const given = {
+    value: settings.get(name),
+    onChange: (value: unknown) => settings.set(name, value),
+    disabled: missing !== undefined,
+  }
+  return (
+    <Row {...{ label, hint, missing }}>
+      {choices ? (
+        <Choice choices={choices} {...given} />
+      ) : range ? (
+        <Slider {...range} {...given} />
+      ) : (
+        <Switch {...given} />
+      )}
+    </Row>
+  )
+}
+
+/** What the player has made himself has no name among the looks. */
+const OWN = 'Own'
+function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
+  const now = presetOf(settings, presets)
+  const names = Object.keys(presets)
+  const all = now ? names : [...names, OWN]
+  return (
+    <Row label="Look" hint="Several of the settings below at once.">
+      <Choice
+        value={now ?? OWN}
+        choices={all.map(name => [name, name] as const)}
+        onChange={name => name !== OWN && setPreset(settings, presets, name)}
+      />
+    </Row>
+  )
+}
+
+function Keys({ ownKeys }: { ownKeys: OwnKeys }) {
+  const [, setCount] = useState(0)
+  return (
+    <section>
+      <Heading>Keys</Heading>
+      {ownKeys.list().map(({ action, name, key }) => (
+        <Row key={action} label={name}>
+          <KeyField
+            value={key}
+            onKey={event => {
+              const done = ownKeys.change(action, event)
+              // Another one may have got the key that was free
+              if (done) setCount(count => count + 1)
+              return done
+            }}
+          />
+        </Row>
+      ))}
+    </section>
+  )
+}

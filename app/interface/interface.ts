@@ -6,12 +6,14 @@ import {
   isBookOpen,
   isMenuOpen,
   MENUS,
+  OPTIONS,
   STAR_MAP,
   STAR_MAP_MENU,
   STATISTICS_OPEN,
 } from '../../game/situation.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
 import { cornerOf, HEIGHT, pageOf, WIDTH } from '../screen.ts'
+import { artOf } from './art.ts'
 import { Element, type View } from './element.ts'
 import {
   forgetPages,
@@ -24,7 +26,7 @@ import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import type { Box } from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
 import { menuUnder } from './menus/menus.ts'
-import { isButton, tabOf, typedAt } from './menus/rows.ts'
+import { isButton, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
@@ -118,10 +120,9 @@ export function createInterface(
 
   function follow({ clientX, clientY, pointerType }: PointerEvent) {
     if (!screen || guided) return
-    last = {
-      x: (clientX * screen.ratio) / screen.scale,
-      y: (clientY * screen.ratio) / screen.scale,
-    }
+    const { ratio, scale } = screen
+    const at = picture.through(clientX, clientY, innerWidth, innerHeight)
+    last = { x: (at.x * ratio) / scale, y: (at.y * ratio) / scale }
     if (pointerType === 'touch') return
     touched = false
     pointer = last
@@ -165,7 +166,7 @@ export function createInterface(
     if (name === STAR_MAP_PAGE) return screens.page
     const group = name.split('.')[0]!
     if (ENLARGED.has(group)) return screens.large
-    return PAGES.has(group) ? screens.page : screens.plain
+    return PAGES.has(group) ? screens.page : screens.own
   }
 
   /** What is a page now. */
@@ -174,7 +175,8 @@ export function createInterface(
     const isMenu = inMission(game)
       ? isMenuOpen(game)
       : on === MENUS || (on === STAR_MAP && (star_map_flags & STAR_MAP_MENU) !== 0)
-    if (isMenu) return `menu ${menu} ${tabOf(game)}`
+    // Our settings scroll by themselves
+    if (isMenu) return menu === OPTIONS ? undefined : `menu ${menu}`
     if (isBookOpen(game)) return BOOK
     return inMission(game) && level_flags_1 & STATISTICS_OPEN ? 'statistics' : undefined
   }
@@ -321,6 +323,7 @@ export function createInterface(
 
   const made: Interface & { layouts: Places<Layout> } = {
     layouts,
+    art: artOf(game),
     mission: begin,
     screen: begin,
     turn() {
@@ -345,9 +348,9 @@ export function createInterface(
       if (old || changed) show(moment.screen)
       whole = moment.screen
       screen = screens.plain
-      elements.get('pointer')!.hidden = guided
-        ? !pointer
-        : system.draw(game, screen, pointer) || touched
+      const { own } = screens
+      const at = pointer && placeOn(screens, own, pointer.x, pointer.y)
+      elements.get('pointer')!.hidden = guided ? !pointer : system.draw(game, own, at) || touched
       const { project } = picture
       const all: View = { game, screen, moment, project, pointer, drag }
       for (const [name, element] of elements) {

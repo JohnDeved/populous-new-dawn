@@ -115,7 +115,7 @@ const find = (wanted: Wanted) =>
     const { rows, row_count } = game.list('menus', 'menu')[game.globals.menu]!
     const texts = Array.from({ length: row_count }, (_, i) => {
       const { kind, item } = game.view('menu_row', rows + 8 * i)
-      if (![4, 5, 8, 10, 11].includes(kind)) return ''
+      if (![4, 5].includes(kind)) return ''
       return game.text(game.view('menu_button', item).text)
     })
     const unit = 1 / Math.min(innerWidth / 640, innerHeight / 480)
@@ -260,17 +260,28 @@ await photo('main')
 
 await press('Options', { row: 'Options' })
 await until('the options', isMenu(OPTIONS))
-for (const [row, first] of [
+/** Our own window with the settings, see judge/settings.ts for all of it. */
+const inWindow = (words: string) =>
+  page.evaluate(text => {
+    const all = [...document.querySelectorAll('.pop-window button, .pop-heading')]
+    const box = all.find(({ textContent }) => textContent === text)?.getBoundingClientRect()
+    return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }, words)
+await page.waitForSelector('.pop-window')
+for (const [tab, first] of [
   ['Sound', 'Music'],
-  ['Graphics', 'Screen Resolution'],
-  ['Game', 'Tooltips'],
+  ['Graphics', 'Screen'],
+  ['Game', 'Followers'],
 ] as const) {
-  await press(`${row} of the options`, { row })
-  report(await soon(async () => !!(await find({ row: first }))), `${row} begins at its top`)
-  await photo(`options-${row}`)
+  await tap((await inWindow(tab))!)
+  await wait(400)
+  report((await inWindow(first)) !== undefined, `${tab} of the options`)
+  await photo(`options-${tab}`)
 }
-await press('Back', { row: 'Back' })
+await tap((await inWindow('Back'))!)
 await until('the main menu again', isMenu(MAIN))
+// It moves under the finger from its first picture on
+await wait(1000)
 await press('Credits', { row: 'Credits' })
 await until('the credits', now => now.screen === CREDITS && now.phase === 3)
 await wait(1500)

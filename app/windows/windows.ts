@@ -3,19 +3,27 @@
  * app/interface. React is loaded with the first window.
  */
 import type { Game } from '../../game/game.ts'
-import type { Windows } from '../parts.ts'
+import type { Art, Windows } from '../parts.ts'
 
-export function createWindows(game: Game): Windows {
+/** `click`: the sound of a button. */
+export function createWindows(game: Game, art: Art, click: () => void): Windows {
   let place: Promise<typeof import('./place.tsx')> | undefined
   const load = () =>
-    (place ??= import('./place.tsx').then(made => {
-      made.open(game)
-      return made
-    }))
+    (place ??= import('./place.tsx').then(
+      made => {
+        made.open(game, art, click)
+        return made
+      },
+      (error: unknown) => {
+        // The next one tries again
+        place = undefined
+        throw error
+      }
+    ))
   return {
     react: async () => {
-      const { useGame, React } = await load()
-      return { ...React, useGame }
+      const { useGame, parts, React } = await load()
+      return { ...React, useGame, parts }
     },
     add(name, Content) {
       let gone = false

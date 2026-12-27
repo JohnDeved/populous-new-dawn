@@ -2,6 +2,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
+import { OPTIONS } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
@@ -54,10 +55,9 @@ function lightOf(game: Game, parts: readonly Part[], pointer: Light | undefined)
   const { list, lists } = game.list('menus', 'menu')[globals.menu]!
   const listed = list === -1 ? undefined : rules.data.getInt32(lists + 4 * list, true)
   for (const part of parts) {
-    // The original takes every slider for chosen
     if (part.kind === 'text' && (part.state !== 'lit' || part.entry !== undefined)) continue
     if (part.kind === 'box' && part.row !== listed) continue
-    const { x, y, width, height } = part.kind === 'slider' ? part.handle : part
+    const { x, y, width, height } = part
     light.x = (2 * x + width) >> 1
     light.y = (2 * y + height) >> 1
   }
@@ -117,16 +117,11 @@ const menu: Layout = (game, screen, pointer) => {
   const { left, top } = cornerOf(screen)
   const at = pointer && { x: Math.floor(pointer.x) - left, y: Math.floor(pointer.y) - top }
   const light = lightOf(game, parts, at)
-  const mouse = globals.menu_flags & MOUSE_MODE
+  // Over our settings the pointer is not in the picture
+  const mouse = globals.menu_flags & MOUSE_MODE && globals.menu !== OPTIONS
   const items: Item[] = [...wall(game, screen)]
-  for (const part of parts) {
+  for (const part of parts)
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))
-    if (part.kind !== 'slider') continue
-    const { x, y, handle, held, lit } = part
-    items.push(sprite(0, x, y, { file: 'feslider', blend: 'mix' }))
-    const pushed = Number(held)
-    items.push(sprite(lit ? 2 : 1, handle.x + pushed, handle.y + pushed, { file: 'feslider' }))
-  }
   // Letters of a list have no shadow
   for (const part of parts)
     if (part.kind === 'text' && part.entry === undefined) items.push(...shadow(part, light))
@@ -159,9 +154,8 @@ const menu: Layout = (game, screen, pointer) => {
 
 /** What the pointer is on, for the rules. */
 export function menuUnder(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
-  const { slider_held, menu_flags } = game.globals
   // While the cursor keys choose, the original looks for nothing under the pointer
-  if (slider_held || !(menu_flags & MOUSE_MODE)) return {}
+  if (!(game.globals.menu_flags & MOUSE_MODE)) return {}
   const { left, top } = cornerOf(screen)
   const parts = partsOf(game, game.globals.menu, frontFont)
   return under(parts, Math.floor(x) - left, Math.floor(y) - top)
@@ -169,12 +163,6 @@ export function menuUnder(game: Game, screen: Screen, x: number, y: number): Par
 
 export function menus(layouts: Places<Layout>): void {
   layouts.add('menu', menu, {
-    instead: [
-      'draw_main_menu',
-      'draw_glyph_shadow',
-      'draw_menu_text',
-      'draw_feboxes_sprite_rects',
-      'draw_fe_slider_sprite_rects',
-    ],
+    instead: ['draw_main_menu', 'draw_glyph_shadow', 'draw_menu_text', 'draw_feboxes_sprite_rects'],
   })
 }

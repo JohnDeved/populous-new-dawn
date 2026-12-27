@@ -1,6 +1,7 @@
 import type { Game } from '../../game/game.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { allCues } from './cues.ts'
+import { playBehind } from './mixer.ts'
 import { openSound } from './sound.ts'
 
 /** What a browser takes as a wish to hear something. Of the keys not Escape. */
@@ -15,6 +16,7 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
   let sound: ReturnType<typeof openSound> | undefined
   /** A mission or another screen has begun already. */
   let began = false
+  let behind = false
 
   function wake() {
     if (sound) return sound.settle()
@@ -32,6 +34,14 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
 
   return {
     cues,
+    get behind() {
+      return behind
+    },
+    set behind(wanted) {
+      behind = wanted
+      playBehind(wanted)
+      sound?.settle()
+    },
     mission: begin,
     screen: begin,
     tick: () => sound?.tick(),

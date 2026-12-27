@@ -76,11 +76,11 @@ export const aside = ({ width, panel }: Screen): number =>
 
 /** The screen for the box: as large as the rest of the interface, if the view has the room. */
 export function screenOfBox(game: Game, screen: Screen): Screen {
-  const { zoom, width, height, panel } = screen
-  if (zoom === 1 || !game.globals.message_box_state) return enlarged(screen)
+  const { zoom, seen, width, height, panel } = screen
+  if (zoom === seen || !game.globals.message_box_state) return enlarged(screen)
   const { columns, rows } = layOut(game, panel > 0)
   const room = Math.min((width - panel) / (columns * TILE), height / (rows * TILE + TOP))
-  return enlarged(screen, Math.max(1, Math.min(zoom, room)))
+  return enlarged(screen, Math.max(seen, Math.min(zoom, room)))
 }
 
 /** Whether the open box is at a place in units. */

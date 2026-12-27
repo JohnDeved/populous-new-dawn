@@ -22,8 +22,6 @@ declare const interfaces: Interface
 const FOLDER = 'work/full-screen'
 /** Numbers of menus. */
 const [MAIN, OPTIONS, TITLE] = [0, 13, 20]
-/** The row Full Screen of the options. */
-const ROW = 22
 /** `window_is_open` */
 const ENCYCLOPAEDIA = 2
 
@@ -78,22 +76,6 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
           if (interfaces.at(x * unit, y * unit) === 'touch.full') found.push({ x, y })
       return found[found.length >> 1]
     })
-  /** The row of the options, and the page that has it. */
-  const row = () =>
-    page.evaluate(
-      ([menu, wanted]) => {
-        const { rows } = game.list('menus', 'menu')[menu!]!
-        const { item } = game.view('menu_row', rows + wanted! * game.sizeOf('menu_row'))
-        const { value, flags } = game.view('menu_item', item)
-        return { value, shows: (flags & 3) === 0 }
-      },
-      [OPTIONS, ROW]
-    )
-  const showOptions = () =>
-    page.evaluate(number => {
-      game.rules.call('open_menu', number)
-      game.rules.call('show_direct3d_options')
-    }, OPTIONS)
   /** The picture can take its time. */
   async function isGone() {
     for (let i = 0; i < 50 && (await button()); i++) await page.waitForTimeout(200)
@@ -102,7 +84,7 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
   const photo = (what: string) => page.screenshot({ path: `${FOLDER}/${name}-${what}.png` })
   /** As Esc, F11 or a gesture of the phone do it. */
   const leave = () => page.evaluate(() => document.exitFullscreen())
-  return { page, say, state, until, button, isGone, row, showOptions, photo, leave }
+  return { page, say, state, until, button, isGone, photo, leave }
 }
 const isMenu = (number: number) => (now: { ready: boolean; screen: number; menu: number }) =>
   now.ready && now.screen === MENUS && now.menu === number
@@ -126,7 +108,7 @@ function count() {
 }
 
 async function desktop() {
-  const { page, say, state, until, button, isGone, row, showOptions, photo, leave } = await open(
+  const { page, say, state, until, button, isGone, photo, leave } = await open(
     'desktop',
     { viewport: { width: 1280, height: 720 } },
     count
@@ -180,12 +162,14 @@ async function desktop() {
     await page.waitForTimeout(500)
     say(!(await state()).full, `the ${other} mouse button does not press it`)
   }
-  await showOptions()
+  await page.evaluate(number => game.rules.call('open_menu', number), OPTIONS)
   await until('options', isMenu(OPTIONS))
-  for (const full of [1, 0]) {
+  await page.click('.pop-tabs button:has-text("Graphics")')
+  for (const full of ['On', 'Off']) {
     await page.keyboard.press('KeyF')
     await page.waitForTimeout(700)
-    const shown = (await row()).value
+    const row = page.locator('.pop-row', { hasText: 'Full screen' })
+    const shown = await row.locator('.pop-switch').textContent()
     say(shown === full, 'the row of the options agrees', shown)
   }
 
@@ -304,7 +288,7 @@ function forget() {
 }
 
 async function iPhone() {
-  const { page, say, state, until, button, isGone, row, showOptions, photo } = await open(
+  const { page, say, state, until, button, isGone, photo } = await open(
     'iphone',
     {
       viewport: { width: 667, height: 331 },
@@ -329,11 +313,6 @@ async function iPhone() {
   await until('the next tap goes on', isMenu(MAIN))
   await page.waitForTimeout(700)
   await photo('main')
-  await showOptions()
-  await until('options', isMenu(OPTIONS))
-  await page.waitForTimeout(500)
-  await photo('options')
-  say(!(await row()).shows, 'the options have no row that could do nothing')
   await page.evaluate(() => Object.assign(navigator, { standalone: true }))
   say(await isGone(), 'from the home screen there is no button')
   await page.context().close()

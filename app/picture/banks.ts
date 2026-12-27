@@ -1,8 +1,10 @@
+import { int, texture } from 'three/tsl'
 import {
   DataArrayTexture,
   DataTexture,
   FloatType,
   LinearFilter,
+  type Node,
   RedFormat,
   RepeatWrapping,
   RGBAFormat,
@@ -10,8 +12,10 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { RecordName, Records } from '../../game/names.ts'
-import type { Files } from '../parts.ts'
+import type { Files, Looks } from '../parts.ts'
 import { type Colours, needed } from './colours.ts'
+import { crisp, Slope, withCopies } from './crisp.ts'
+import { finer } from './relief.ts'
 import { readPng } from './png.ts'
 import { STEP } from './view.ts'
 
@@ -155,7 +159,10 @@ export class Banks {
    * opacity in the low half.
    */
   readonly colours = new DataTexture(new Uint8Array(256 * 2 * 4), 256, 2)
-  readonly tiles = new DataArrayTexture(new Uint8Array(TILES * TILE * TILE * 4), TILE, TILE, TILES)
+  /** Colour and opacity of the model tiles, one behind the other. */
+  private readonly texels = new Uint8Array(TILES * TILE * TILE * 4)
+  /** The same for the card, as the player wants them. `scale` 1 is the original's size. */
+  tiles = { texture: tileTexture(this.texels), scale: 1, pixels: false }
   /** Which tile is shown for a tile now: flames move. */
   readonly shownTiles = new DataTexture(new Float32Array(TILES), TILES, 1, RedFormat, FloatType)
   /** Light of a face by its direction: 32 steps around, 32 up and down. From the sun, from below. */
@@ -181,8 +188,6 @@ export class Banks {
     this.landscape = landscape
     this.exact = exact
     this.store.format = RGFormat
-    this.tiles.magFilter = this.tiles.minFilter = LinearFilter
-    this.tiles.wrapS = this.tiles.wrapT = RepeatWrapping
   }
 
   /** Read what the mission in memory needs. The textures stay the same, so the shaders do too. */
@@ -300,7 +305,7 @@ export class Banks {
     const alpha = rules.address('tile_is_alpha')
     // Whole pixels: opacity is in the highest byte
     const colours = new Uint32Array((this.colours.image.data as Uint8Array).buffer)
-    const out = new Uint32Array((this.tiles.image.data as Uint8Array).buffer).fill(0)
+    const out = new Uint32Array(this.texels.buffer).fill(0)
     const filled = new Uint8Array(TILE * TILE)
     for (let tile = 0; tile < TILES; tile++) {
       const row = rules.data.getUint32(alpha + 4 * tile, true) ? 256 : 0
@@ -316,7 +321,50 @@ export class Banks {
         if (near >= 0) out[start + i] = out[start + near]! & 0xffffff
       }
     }
-    this.tiles.needsUpdate = true
+    if (this.tiles.scale === 1) this.tiles.texture.needsUpdate = true
+  }
+
+  /**
+   * Makes the tiles for the card as the player wants them. True if they are another texture now: then
+   * all shaders with tiles are old. Finer ones take a while the first time in a landscape.
+   */
+  async restyle({ models, modelPixels: pixels }: Looks): Promise<boolean> {
+    const { texels, landscape, tiles } = this
+    // Clean squares half as wide, or four times as much for smooth ones
+    const times = models === 'high' ? 0 : pixels ? 1 : 2
+    const scale = 2 ** times
+    const same = scale === tiles.scale && pixels === tiles.pixels
+    const names = ['bl320', 'pal0', 'al0', 'disp0'].map(landscape.pathOf)
+    // Always asked, because it remembers them
+    if (!this.changed(5, ...names) && same) return false
+    let content = texels
+    if (times) {
+      const { buffer, byteOffset, length } = landscape.file('disp0')
+      const detail = pixels ? undefined : new Int8Array(buffer, byteOffset, length)
+      content = (await finer({ tiles: [texels, TILE, times, detail] })).tiles!
+    }
+    if (same) tiles.texture.image.data = content
+    else {
+      tiles.texture.dispose()
+      const made = tileTexture(content, TILE * scale)
+      this.tiles = { texture: times || pixels ? withCopies(made) : made, scale, pixels }
+    }
+    this.tiles.texture.needsUpdate = true
+    return !same
+  }
+
+  /** Reads a tile. `place` is 0 to 1 across it. The original leaves out half a texel at each edge. */
+  tile(place: Node<'vec2'>, number: Node<'int'>): Node<'vec4'> {
+    const { texture: tiles, scale, pixels } = this.tiles
+    const inside = place.mul((TILE - 1) / TILE).add(0.5 / TILE)
+    if (scale === 1 && !pixels) return texture(tiles, inside).depth(number).level(int(0))
+    const size = TILE * scale
+    const slope = new Slope(inside)
+    // The first of the finer texels stands where the original's stood
+    const texel = inside.mul(size).sub((scale - 1) / 2)
+    return texture(tiles, (pixels ? crisp(texel) : texel).div(size))
+      .depth(number)
+      .grad(slope.across, slope.down)
   }
 
   private changed(from: number, ...paths: string[]): boolean {
@@ -325,6 +373,13 @@ export class Banks {
     this.read.splice(from, now.length, ...now)
     return !same
   }
+}
+
+function tileTexture(texels: Uint8Array<ArrayBuffer>, side = TILE): DataArrayTexture {
+  const made = new DataArrayTexture(texels, side, side, TILES)
+  made.magFilter = made.minFilter = LinearFilter
+  made.wrapS = made.wrapT = RepeatWrapping
+  return made
 }
 
 /** Around a texel, in the original's order. */

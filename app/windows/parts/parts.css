@@ -1,0 +1,357 @@
+/* The look of the original for new windows. A unit, --u, is a pixel of the original at 640 x 480. art.ts
+   sets it, and makes the fonts and the pictures out of the files of the game. */
+
+#windows {
+  --row: calc(26 * var(--u));
+  --cream: #f0e4c0;
+  font:
+    calc(16 * var(--u)) / 1.1875 Populous,
+    sans-serif;
+  color: var(--cream);
+  text-rendering: geometricPrecision;
+}
+
+/* With fingers everything is as high as one needs */
+@media (pointer: coarse) {
+  #windows {
+    --row: max(26 * var(--u), 42px);
+  }
+}
+
+@font-palette-values --gold {
+  font-family: Populous, 'Populous Large';
+  base-palette: 1;
+}
+
+.pop-over {
+  --width: calc(480 * var(--u));
+  --dark: 0.5;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  cursor: inherit !important;
+}
+
+.pop-window {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  width: min(100%, var(--width));
+  /* Below the title of the menus, if there is room for both */
+  height: clamp(min(100%, 350 * var(--u)), 100% - 122 * var(--u), 560 * var(--u));
+  padding: 0 max(calc(4 * var(--u)), env(safe-area-inset-right)) 0
+    max(calc(4 * var(--u)), env(safe-area-inset-left));
+  border: calc(12 * var(--u)) solid transparent;
+  border-image: var(--glass) 18.75% fill / calc(12 * var(--u)) / 0 round;
+  background: rgb(32 16 4 / var(--dark)) border-box;
+  outline: none;
+
+  h1 {
+    margin: 0;
+    font:
+      calc(16 * var(--u)) / 1.75 'Populous Large',
+      sans-serif;
+    text-align: center;
+  }
+  footer {
+    display: flex;
+    gap: calc(6 * var(--u));
+    justify-content: center;
+  }
+}
+.pop-buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(12 * var(--u));
+}
+/* Over the world: at the side, so that one sees at once what a setting does */
+.pop-left {
+  --width: clamp(346 * var(--u), 40%, 400 * var(--u));
+  --dark: 0.66;
+  justify-content: flex-start;
+  background: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.5) var(--width),
+    transparent calc(var(--width) + 120 * var(--u))
+  );
+  .pop-window {
+    height: 100%;
+  }
+}
+
+@media (max-aspect-ratio: 1) {
+  /* The menus are as wide as the window then, and stand in its middle */
+  .pop-window {
+    height: calc(50% + 19vw);
+  }
+  .pop-left {
+    background: none;
+    .pop-window {
+      width: 100%;
+      height: 60%;
+    }
+  }
+}
+
+.pop-text {
+  margin: calc(4 * var(--u)) 0;
+}
+.pop-small,
+.pop-row small {
+  display: block;
+  font:
+    calc(16 * var(--u)) / 0.6875 'Populous Small',
+    sans-serif;
+  opacity: 0.8;
+}
+
+.pop-heading {
+  margin: calc(8 * var(--u)) 0 calc(2 * var(--u));
+  font: inherit;
+  font-palette: --gold;
+}
+.pop-list > div > .pop-heading:first-child {
+  margin-top: 0;
+}
+
+.pop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: calc(8 * var(--u));
+  align-items: center;
+  grid-auto-rows: minmax(var(--row), auto);
+  padding-bottom: calc(2 * var(--u));
+
+  small {
+    grid-column: 1 / -1;
+    margin-bottom: calc(6 * var(--u));
+  }
+  &:has(small) {
+    grid-auto-rows: minmax(var(--row), auto) auto;
+  }
+}
+.pop-missing > * {
+  opacity: 0.5;
+}
+
+.pop-choice,
+.pop-slider,
+.pop-row > :is(.pop-key, .pop-button) {
+  width: calc(150 * var(--u));
+}
+
+/* Buttons */
+#windows button {
+  font: inherit;
+  color: inherit;
+  cursor: inherit;
+  padding: 0;
+}
+/* A press counts for the row. Browsers differ in what a grey part tells of it */
+.pop-window :disabled {
+  pointer-events: none;
+}
+
+.pop-button,
+.pop-key {
+  min-width: calc(24 * var(--u));
+  min-height: calc(var(--row) - 4 * var(--u));
+  border: calc(8 * var(--u)) solid transparent;
+  border-width: calc(3 * var(--u)) calc(8 * var(--u));
+  border-image: var(--button) 33.333% fill / calc(8 * var(--u));
+  background: none;
+}
+@media (hover: hover) {
+  .pop-button:hover,
+  .pop-key:hover {
+    border-image-source: var(--button-lit);
+  }
+}
+.pop-button:focus-visible,
+.pop-key:focus-visible,
+.pop-waits {
+  border-image-source: var(--button-lit);
+  outline: none;
+}
+.pop-button:active:not(:disabled) {
+  border-image-source: var(--button-held);
+}
+
+/* The bar and the knob of the original's sliders. A switch is a short one */
+.pop-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(8 * var(--u));
+  height: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+
+  i {
+    display: flex;
+    align-items: center;
+    width: calc(50 * var(--u));
+    height: calc(19 * var(--u));
+    border: 0 solid transparent;
+    border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+  }
+  i::after {
+    content: '';
+    width: calc(23 * var(--u));
+    height: calc(22 * var(--u));
+    background: var(--knob) center / 100% 100%;
+  }
+  &.pop-on i {
+    justify-content: flex-end;
+  }
+  &:is(:hover, :focus-visible) i::after {
+    background-image: var(--knob-lit);
+  }
+}
+
+.pop-choice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  outline: none;
+
+  span {
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+  &:focus-visible > .pop-button {
+    border-image-source: var(--button-lit);
+  }
+}
+
+.pop-slider {
+  display: grid;
+  grid-template-columns: 1fr calc(56 * var(--u));
+  gap: calc(6 * var(--u));
+  align-items: center;
+  height: 100%;
+
+  span {
+    text-align: right;
+  }
+  input {
+    appearance: none;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: none;
+    cursor: inherit;
+    outline: none;
+  }
+}
+/* A browser drops a whole rule with a part that it does not know, so each has its own */
+.pop-slider input::-webkit-slider-runnable-track {
+  height: calc(19 * var(--u));
+  border: 0 solid transparent;
+  border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+}
+.pop-slider input::-moz-range-track {
+  height: calc(19 * var(--u));
+  border: 0 solid transparent;
+  border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+}
+.pop-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(23 * var(--u));
+  height: calc(22 * var(--u));
+  margin-top: calc(-1.5 * var(--u));
+  background: var(--knob) center / 100% 100%;
+}
+.pop-slider input::-moz-range-thumb {
+  width: calc(23 * var(--u));
+  height: calc(22 * var(--u));
+  border: 0;
+  border-radius: 0;
+  background: var(--knob) center / 100% 100%;
+}
+.pop-slider input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+  background-image: var(--knob-lit);
+}
+.pop-slider input:is(:hover, :focus-visible, :active)::-moz-range-thumb {
+  background-image: var(--knob-lit);
+}
+
+/* As the tabs of the control panel */
+.pop-tabs {
+  display: flex;
+
+  button {
+    flex: 1;
+    min-height: var(--row);
+    border: calc(8 * var(--u)) solid transparent;
+    border-width: calc(4 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u));
+    border-image: var(--tab) 33.333% 41.667% fill / calc(8 * var(--u)) calc(10 * var(--u));
+    background: none;
+    outline: none;
+  }
+  button:is(:hover, :focus-visible) {
+    border-image-source: var(--tab-lit);
+  }
+  .pop-open,
+  .pop-open:hover {
+    border-image-source: var(--tab-open);
+  }
+}
+
+.pop-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: calc(6 * var(--u));
+
+  > div {
+    flex: 1;
+    overflow: hidden auto;
+    scrollbar-width: none;
+    /* Fingers scroll here, and only here */
+    touch-action: pan-y;
+  }
+  > aside {
+    position: relative;
+    width: calc(24 * var(--u));
+    background: rgb(0 0 0 / 0.25);
+
+    &[hidden] {
+      display: none;
+    }
+    > div {
+      position: absolute;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: calc(36 * var(--u));
+      border: 0 solid transparent;
+      border-width: calc(10 * var(--u)) 0 calc(12 * var(--u));
+      border-image: var(--handle) 41.667% 0 50% fill;
+      touch-action: none;
+    }
+    > div:is(:hover, :active) {
+      border-image-source: var(--handle-lit);
+    }
+  }
+}
+
+/* On a phone the last row stands beside the tabs */
+@media (max-height: 320px) {
+  .pop-left {
+    --width: calc(400 * var(--u));
+  }
+  .pop-window:has(> .pop-tabs) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    > .pop-list {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+}

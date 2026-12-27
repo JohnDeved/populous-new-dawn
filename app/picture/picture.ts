@@ -9,16 +9,18 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import { PLAYING } from '../../game/situation.ts'
-import type { Files, Inside, Part, Picture, Screen } from '../parts.ts'
+import type { Files, Inside, Looks, Moment, Picture, Screen, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
 import { originalPart } from './exact.ts'
+import { Final } from './final.ts'
 import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { Look } from './heard.ts'
 import { land } from './land.ts'
+import { describe, STANDARD, styleOf } from './looks.ts'
 import { map } from './map.ts'
 import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
@@ -26,13 +28,15 @@ import { Over } from './over.ts'
 import { overlays } from './overlays.ts'
 import { Pointer } from './pick.ts'
 import { Records } from './records.ts'
+import { Relief } from './relief.ts'
 import { shadows } from './shadows.ts'
 import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
 import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { type Layer, ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { throughGlass } from './tube.ts'
 import { View } from './view.ts'
 
 /**
@@ -91,16 +95,31 @@ export async function createPicture(
   /** Only here, so they outlive a lost card. */
   const footprints = new Footprints(game)
   let stage: Stage | undefined
-  let layers: Part[] = []
+  let layers: Layer[] = []
   let inside: Inside | undefined
   /** What the layers were told last, for the case that the card is lost. */
   let begin: (() => Promise<void>) | undefined
   let pointer: Pointer | undefined
   let over: Over | undefined
-  /** The player's wish, what follows from it, and what there is. */
-  let wish: boolean | undefined
-  const isSmooth = () => !exact && (wish ?? devicePixelRatio < FINE)
-  let wanted = isSmooth()
+  let final: Final | undefined
+  const looks: Looks = { ...STANDARD }
+  let style = ''
+
+  function offers(smooth: Smooth): boolean {
+    if (smooth !== 'msaa2' && smooth !== 'msaa8') return true
+    const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
+    return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
+  }
+  function smoothNow(): Exclude<Smooth, 'automatic'> {
+    if (exact) return 'off'
+    const { smooth } = looks
+    if (smooth === 'automatic') return devicePixelRatio < FINE ? 'msaa4' : 'off'
+    return offers(smooth) ? smooth : 'msaa4'
+  }
+  let smooth = smoothNow()
+  /** The card draws into the window and smooths it by itself. That cannot change later. */
+  const isPlain = () => Final.isPlain(looks, smooth)
+  const wanted = () => isPlain() && smooth === 'msaa4'
   let built = false
   /** All shaders are there. */
   let prepared = false
@@ -108,8 +127,9 @@ export async function createPicture(
   let stale = false
 
   async function build() {
-    built = wanted
+    built = wanted()
     prepared = stale = false
+    style = styleOf(STANDARD)
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
@@ -135,12 +155,14 @@ export async function createPicture(
       renderer,
       scene,
       exact,
+      looks,
       view: new View(exact),
       disc: new Disc(exact),
       mapAt: MAP_AT,
       colours,
       ground: new Ground(game, files),
       footprints,
+      relief: new Relief(renderer),
       banks,
       things,
       records: new Records(game, banks, things),
@@ -152,6 +174,8 @@ export async function createPicture(
     inside = { renderer, timer: new GPUTimer(renderer), layers: named }
     pointer = new Pointer(made)
     over = new Over(made)
+    final = new Final(renderer, scene, camera, looks)
+    await final.restyle(smooth)
   }
 
   /**
@@ -190,7 +214,8 @@ export async function createPicture(
       colours.mission()
       ground.mission()
       await Promise.all(layers.map(layer => layer.mission?.()))
-      if (!prepared) await prepare(stage)
+      await dress(stage)
+      if (!prepared) await final!.prepare()
       prepared = true
     } catch (error) {
       // If the card went meanwhile, the next step does it again
@@ -198,11 +223,15 @@ export async function createPicture(
     }
   }
 
-  /** Builds the shaders. Else the first picture that needs one would wait for it. */
-  async function prepare({ renderer, scene }: Stage) {
-    camera.layers.enableAll()
-    for (const mesh of scene.children) mesh.visible = true
-    await renderer.compileAsync(scene, camera)
+  /** Every layer draws as the player wants it now. */
+  async function dress({ banks }: Stage) {
+    const newTiles = await banks.restyle(looks)
+    const now = styleOf(looks)
+    if (!newTiles && now === style) return
+    style = now
+    // One after the other: the globe takes what the land has made
+    for (const layer of layers) await layer.restyle?.()
+    if (newTiles) over?.restyle()
   }
 
   const onScreen = () => {
@@ -218,8 +247,8 @@ export async function createPicture(
   async function bring(step: () => Promise<void>) {
     begin = step
     // Browsers also change it when the player zooms, so not in the middle of a mission
-    wanted = isSmooth()
-    stale ||= !stage || built !== wanted
+    smooth = smoothNow()
+    stale ||= !stage || built !== wanted()
     await next(() => (stale ? rebuild() : step()))
     // The card may have gone meanwhile
     await work
@@ -255,29 +284,43 @@ export async function createPicture(
       stage?.ground.turn()
       layers.forEach(layer => layer.turn?.())
     },
-    get smooth(): boolean {
-      return wanted
+    looks,
+    get smooth() {
+      return smooth
     },
-    set smooth(given: boolean | undefined) {
-      wish = given
-      if (isSmooth() === wanted) return
-      wanted = isSmooth()
-      renew()
+    offers,
+    about: () => describe(looks, smooth),
+    change(given) {
+      if (exact) return
+      Object.assign(looks, given)
+      smooth = smoothNow()
+      // What the window itself does can only be chosen when it is made
+      if (isPlain() && built !== wanted()) return renew()
+      next(async () => {
+        await final?.restyle(smooth)
+        if (stage && prepared) await dress(stage)
+      }).catch((error: unknown) => game.complain(error, 'picture'))
+    },
+    through(x, y, width, height) {
+      const { tube } = looks
+      if (tube.kind === 'off' || !tube.curve) return { x, y }
+      const place = throughGlass(tube, x / width, y / height)
+      return { x: place.x * width, y: place.y * height }
     },
     draw(moment) {
-      if (!stage || stale) return
-      const { renderer, view, ground, scene } = stage
+      if (!stage || !final || stale) return
+      const { renderer, view, ground } = stage
       fit(renderer, moment.screen)
+      const factor = final.fit(canvas.width, canvas.height, isPlain())
+      const world = scaled(moment, factor)
+      const line = moment.screen.scale * moment.screen.seen
       if (moment.loads || game.globals.interface_state !== PLAYING) {
         renderer.setClearColor(empty.setRGB(0, 0, 0), 1)
-        camera.layers.disableAll()
-        if (!moment.loads) {
-          onScreen().forEach(layer => layer.draw?.(moment))
-          camera.layers.set(game.globals.interface_state)
-        }
+        const drawn = moment.loads ? [] : onScreen()
+        drawn.forEach(layer => layer.draw?.(world))
         over?.look(moment, picture.over)
-        camera.layers.enable(OVER)
-        renderer.render(scene, camera)
+        const shown = drawn.length ? game.globals.interface_state : undefined
+        final.draw({ world: shown, over: [OVER], left: 0 }, line)
         return
       }
       clear(stage)
@@ -286,26 +329,17 @@ export async function createPicture(
       ground.part.value = moment.turnPart
       const onGlobe = moment.camera.globe > 0
       layers.forEach((layer, i) => {
-        if (!onGlobe || EVERYWHERE.includes(LAYERS[i])) layer.draw?.(moment)
+        if (onGlobe && !EVERYWHERE.includes(LAYERS[i])) return
+        // The round map belongs to the control panel
+        layer.draw?.(LAYERS[i] === map ? moment : world)
       })
       pointer?.look(moment)
       over?.look(moment, picture.over)
       // The control panel hides the world behind it. Only its round map is drawn there,
       // together with the interface
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
-      renderer.setScissor(left, 0, canvas.width - left, canvas.height)
-      renderer.setScissorTest(left > 0)
-      camera.layers.set(onGlobe ? ON_GLOBE : 0)
-      if (!left) camera.layers.enable(OVER)
-      renderer.render(scene, camera)
-      if (left) {
-        renderer.setScissorTest(false)
-        renderer.autoClear = false
-        camera.layers.set(ON_PANEL)
-        camera.layers.enable(OVER)
-        renderer.render(scene, camera)
-        renderer.autoClear = true
-      }
+      const panel = left ? [ON_PANEL, OVER] : [OVER]
+      final.draw({ world: onGlobe ? ON_GLOBE : 0, over: panel, left }, line)
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
@@ -317,3 +351,9 @@ export async function createPicture(
 
 /** The camera's rotation starts the record of the tribe. */
 const matrixOf = (game: Game) => new Int32Array(game.rules.memory.buffer, game.player.address, 9)
+
+/** The same moment for what is drawn with more or fewer pixels than the window has. */
+const scaled = (moment: Moment, factor: number): Moment =>
+  factor === 1
+    ? moment
+    : { ...moment, screen: { ...moment.screen, scale: moment.screen.scale * factor } }

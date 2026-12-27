@@ -3,7 +3,8 @@
 python judge/menus.py .tools/game [--ticks 1500] [--seed 1] [--show]
 
 Both begin with the title page at the start of the program. The original finds by itself what the
-pointer is on, ours with its own layout (app/interface/menus). After every tick the open menu, all rows
+pointer is on, ours with its own layout (app/interface/menus). Left out are the options: we have settings of
+our own there. After every tick the open menu, all rows
 with their values, the lists, the options, the text that is typed and what the menus ask for must agree.
 When they leave for another screen, both go back to the main menu. Build first with original/build.py wasm.
 """
@@ -24,7 +25,7 @@ FIRST = 0x580000
 FRAME = 25  # milliseconds
 LEFT, RIGHT = 0xF0, 0xF1
 MENUS, RUNNING = 7, 3  # interface_state, interface_state_3
-HEADING, LINE, OPENS, BUTTON, LIST, VALUE, CHOICE, SWITCH, SLIDER = 2, 3, 4, 5, 6, 8, 10, 11, 13
+HEADING, LINE, OPENS, BUTTON, LIST = 2, 3, 4, 5, 6
 NAMES = """menu menu_key_pressed slider_held interface_state interface_state_2 interface_state_3
     level_flags level_flags_2 load_level_flags level_number level_number_1b sound_on sound_volume music_mode
     music_volume gamma exit_requested startup_page_seen fecursor_sprite_counter list_caret_on menu_pointer_x
@@ -33,12 +34,10 @@ SIZES = dict(level_number=2, level_number_1b=1, sound_on=1, sound_volume=1, musi
              exit_requested=1, interface_state=1, interface_state_2=1, interface_state_3=1, player_tribe=1)
 POINTER_SHOWN = 0x40  # bit of menu_flags: Windows draws the arrow
 CAMPAIGN = address('campaign_record'), 5016
-# Rows that the hands leave alone: Rolling Demo, Coming Soon, the service of the network, and options that ask
-# Windows for the screen, the card and the music
-OTHERS = {0: (6, 8), 4: (4,), 13: (9, 10, 12, 18, 19, 31)}
-# Their values too: the size of the screen, how good the picture is, and the card
+# Rows that the hands leave alone: Options, Rolling Demo, Coming Soon and the service of the network
+OTHERS = {0: (5, 6, 8), 4: (4,)}
 # Lists of saved games belong to app/saves
-VALUES = {13: (12, 19, 20), 3: (1, 2), 14: (1,)}
+VALUES = {3: (1, 2), 14: (1,)}
 TYPES = {KEYS[letter]: letter for letter in 'abcdefghijklmnopqrstuvwxyz0123456789'} | {KEYS['space']: ' '}
 
 
@@ -68,8 +67,8 @@ class Memory:
         found['typed'] = self.words(self.number(address('typed_text')))
         found['menu over the star map'] = self.number(address('star_map_flags')) >> 8 & 1
         for number in range(22):
-            # Menus 5 to 12 are for the network. The options read their values when they open
-            if 5 <= number <= 12 or number == 13 != found['menu']:
+            # Menus 5 to 12 are for the network, 13 has the options
+            if 5 <= number <= 13:
                 continue
             at = address('menus') + size('menu') * number
             found[f'menu {number}'] = [self.number(at + offset('menu', field), signed=True)
@@ -97,12 +96,6 @@ class Memory:
             return flags, self.number(at + offset('menu_heading', 'text'))
         if kind == OPENS or kind == BUTTON:
             return flags, field('text')
-        if kind == SWITCH:
-            return flags, field('value'), field('texts')
-        if kind == CHOICE:
-            return flags, field('value'), field('choice')
-        if kind == SLIDER:
-            return flags, field('position')
         return flags
 
 
@@ -170,7 +163,7 @@ class Hands:
         if r.random() < .15:
             return r.randrange(640), r.randrange(480)
         rows = [(row, kind, at) for row, (kind, at) in enumerate(memory.rows(number))
-                if kind in (OPENS, BUTTON, LIST, VALUE, CHOICE, SWITCH, SLIDER) and not memory.number(at) & 3
+                if kind in (OPENS, BUTTON, LIST) and not memory.number(at) & 3
                 and row not in OTHERS.get(number, ())]
         if not rows:
             return r.randrange(640), r.randrange(480)

@@ -62,6 +62,9 @@ const WINDOWS = [
   [757, 248, true],
   [844, 390, true],
   [390, 844, true],
+  // Where the player sees more of the world
+  [1280, 720, false, 2],
+  [844, 390, true, 1.6],
 ] as const
 
 for (const mission of [5, 12]) {
@@ -69,9 +72,9 @@ for (const mission of [5, 12]) {
     const game = await openedBox(mission)
     const opened = game.rules.bytes.slice()
     const { turn } = game.state
-    for (const [width, height, fingers = false] of WINDOWS) {
+    for (const [width, height, fingers = false, seen = 1] of WINDOWS) {
       game.rules.bytes.set(opened)
-      const screens = screensOf(game, screenOf({ width, height, ratio: 1, fingers }))
+      const screens = screensOf(game, screenOf({ width, height, ratio: 1, fingers }, { seen }))
       const click = (x: number, y: number) => {
         game.point({ screen: { x, y }, ...placeInRules(game, screens, x, y) })
         for (const down of [true, false])

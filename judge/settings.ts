@@ -1,0 +1,563 @@
+/**
+ * Our settings in the running page, with real hands: at five sizes with the mouse, with fingers and with
+ * the keys, before a game and in a mission. Every setting must change what it is for, at once and after
+ * the page was loaded again.
+ *
+ *     node judge/settings.ts [sizes | values | keys | slow | front ...]      without words: all of it
+ *
+ * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/settings-*.png.
+ */
+import { mkdirSync } from 'node:fs'
+import type { Page } from 'playwright-core'
+import type { Settings } from '../app/parts.ts'
+import type { Game } from '../game/game.ts'
+import type { Globals } from '../game/names.ts'
+import { openBrowser } from '../tools/browser.ts'
+
+declare const game: Game
+declare const settings: Settings
+
+const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
+const wanted = process.argv.slice(2)
+const runs = (name: string) => !wanted.length || wanted.includes(name)
+/** `interface_state`, and menus with the row that opens the options. */
+const MENUS = 7
+const [MAIN, PAUSE, OPTIONS] = [0, 16, 13]
+const ROW_OF: Record<number, number> = { [MAIN]: 5, [PAUSE]: 4 }
+const PAGES = ['Game', 'Controls', 'Graphics', 'Sound']
+/** Least height of what a finger presses, in CSS pixels. */
+const FINGER = 36
+
+mkdirSync('work', { recursive: true })
+const browser = await openBrowser()
+let bad = 0
+function say(good: boolean, text: string, more: unknown = '') {
+  if (!good) bad++
+  console.log(`${good ? 'good' : 'BAD '} ${text} ${more === '' ? '' : JSON.stringify(more)}`)
+}
+
+const state = (page: Page) => page.evaluate(() => [game.globals.interface_state, game.globals.menu])
+const until = (page: Page, menu: number) =>
+  page.waitForFunction(number => game.globals.menu === number, menu, { timeout: 30_000 })
+
+async function open(size: [width: number, height: number], fingers: boolean) {
+  const [width, height] = size
+  const context = await browser.newContext({
+    viewport: { width, height },
+    hasTouch: fingers,
+    isMobile: fingers,
+  })
+  const page = await context.newPage()
+  page.on('pageerror', error => say(false, error.message))
+  page.on('console', message => message.type() === 'error' && say(false, message.text()))
+  return page
+}
+async function load(page: Page, mission?: number) {
+  await page.goto(`${PAGE}?webgl${mission ? `&mission=${mission}` : ''}`)
+  await page.waitForFunction('globalThis.drawn', undefined, { timeout: 90_000 })
+  if (mission) return
+  // Past the first film and the title page
+  await page.waitForTimeout(1000)
+  while ((await state(page))[1] !== MAIN) {
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(300)
+  }
+}
+/** The menu over the game, once the flight and the first box are over. */
+async function pause(page: Page) {
+  while (await page.evaluate(() => game.globals.level_flags_1 & 0x10000000)) {
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+  }
+  await page.keyboard.press('Escape')
+  await until(page, PAUSE)
+}
+
+/** Clicks the row Options where the original has it. */
+async function openOptions(page: Page, fingers: boolean) {
+  const [, menu] = await state(page)
+  const { x, y } = await page.evaluate(
+    ([number, row]) => {
+      const { rows } = game.list('menus', 'menu')[number!]!
+      const item = game.view('menu_item', game.view('menu_row', rows + 8 * row!).item)
+      return { x: 320, y: ((item.y * 480) >> 16) + 12 }
+    },
+    [menu!, ROW_OF[menu!]!]
+  )
+  const { width, height } = page.viewportSize()!
+  const fit = Math.min(width / 640, height / 480)
+  const unit = fingers && fit < 0.7 ? Math.min(1, width / 640) : fit
+  // A page that is larger than the window begins at its top before a game, and else in the middle
+  const inMission = (await state(page))[0] !== MENUS
+  const high = 480 * unit > height && !inMission ? 0 : (height - 480 * unit) / 2
+  const [atX, atY] = [width / 2 + (x - 320) * unit, high + y * unit]
+  if (fingers) await page.touchscreen.tap(atX, atY)
+  else {
+    await page.mouse.move(atX, atY)
+    await page.waitForTimeout(150)
+    await page.mouse.click(atX, atY, { delay: 60 })
+  }
+  await page.waitForSelector('.pop-window', { timeout: 30_000 })
+}
+const press = async (page: Page, what: string, text: string, fingers: boolean) => {
+  const at = page.locator(what, { hasText: text }).first()
+  await (fingers ? at.tap() : at.click())
+}
+
+/** What is wrong with the page that is open: things beside the window or over each other, or too small. */
+const faults = (page: Page, finger: number) =>
+  page.evaluate(least => {
+    const found: string[] = []
+    const frame = document.querySelector('.pop-window')!.getBoundingClientRect()
+    const list = document.querySelector('.pop-list > div')!
+    if (list.scrollWidth > list.clientWidth + 1) found.push('the list is too wide')
+    if (frame.right > innerWidth + 1 || frame.bottom > innerHeight + 1 || frame.top < -1)
+      found.push('the window is larger than the screen')
+    if (list.clientHeight < 2.5 * 36) found.push(`the list has only ${list.clientHeight} pixels`)
+    for (const row of document.querySelectorAll('.pop-row')) {
+      const [label, part] = [...row.children].map(one => one.getBoundingClientRect())
+      const name = row.children[0]!.textContent
+      if (part!.right > frame.right) found.push(`${name} leaves the window`)
+      const text = document.createRange()
+      text.selectNodeContents(row.children[0]!)
+      if (text.getBoundingClientRect().right > part!.left + 1)
+        found.push(`${name} lies under its part`)
+      if (label!.width < 40) found.push(`${name} has no room`)
+    }
+    for (const button of document.querySelectorAll('.pop-window button')) {
+      const { height } = button.getBoundingClientRect()
+      if (height < least) found.push(`${button.textContent} is ${height} high`)
+    }
+    return found
+  }, finger)
+
+/** To the end of the list in the way of the hands. */
+async function scrollDown(page: Page, fingers: boolean): Promise<boolean> {
+  const list = page.locator('.pop-list > div')
+  const { x, y, width, height } = (await list.boundingBox())!
+  const left = () =>
+    list.evaluate(at => Math.round(at.scrollHeight - at.clientHeight - at.scrollTop))
+  let before = await left()
+  if (before <= 1) return true
+  const hand = fingers ? await page.context().newCDPSession(page) : undefined
+  for (let i = 0; i < 60 && before > 1; i++) {
+    if (hand) {
+      const at = (way: number) => [{ x: x + width / 4, y: y + height * way }]
+      await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.9) })
+      for (const way of [0.7, 0.4, 0.1])
+        await hand.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(way) })
+      await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else {
+      await page.mouse.move(x + width / 4, y + height / 2)
+      await page.mouse.wheel(0, height)
+    }
+    await page.waitForTimeout(80)
+    before = await left()
+  }
+  return before <= 1
+}
+
+// Five sizes ----------------------------------------------------------------------------------
+
+const SIZES: [name: string, size: [number, number], fingers: boolean][] = [
+  ['small', [640, 480], false],
+  ['wide', [1280, 720], false],
+  ['large', [3840, 2160], false],
+  ['phone', [757, 248], true],
+  ['upright', [390, 844], true],
+]
+if (runs('sizes'))
+  for (const [name, size, fingers] of SIZES) {
+    const page = await open(size, fingers)
+    for (const mission of [undefined, 1]) {
+      const where = `${name} ${mission ? 'mission' : 'front'}`
+      await load(page, mission)
+      if (mission) await pause(page)
+      await openOptions(page, fingers)
+      for (const tab of PAGES) {
+        await press(page, '.pop-tabs button', tab, fingers)
+        await page.waitForTimeout(300)
+        const file = `work/settings-${where.replace(' ', '-')}-${tab.toLowerCase()}.png`
+        await page.screenshot({ path: file })
+        const found = await faults(page, fingers ? FINGER : 0)
+        say(!found.length, `${where}: ${tab}`, found.length ? found : '')
+        say(await scrollDown(page, fingers), `${where}: ${tab} scrolls to its end`)
+      }
+      if (mission && size[0] > size[1]) {
+        const { width } = (await page.locator('.pop-window').boundingBox())!
+        say(width < 0.56 * size[0], `${where}: the world is free on`, 1 - width / size[0])
+      }
+      // The sound of a click, and the rules hear nothing of all this
+      say((await state(page))[1] === OPTIONS, `${where}: the rules still wait`)
+      await press(page, 'footer button', 'Back', fingers)
+      await until(page, mission ? PAUSE : MAIN)
+      await page.waitForFunction(() => !document.querySelector('.pop-window'))
+      say(true, `${where}: Back`)
+    }
+    await page.context().close()
+  }
+
+// Every value ---------------------------------------------------------------------------------
+
+/** The settings that others carry out, and how one sees it. All others are bits and numbers of the rules. */
+const SHOWS: Record<string, string> = {
+  'original keys': 'settings.get("original keys")',
+  'edge scrolling': 'settings.get("edge scrolling")',
+  'game speed': 'game.globals.extra_turns',
+  'world seen': 'picture.looks.seen',
+  'land detail': 'picture.looks.land',
+  'land style': 'picture.looks.landPixels',
+  'water style': 'picture.looks.waterPixels',
+  'model detail': 'picture.looks.models',
+  'model style': 'picture.looks.modelPixels',
+  'people style': 'picture.looks.spritePixels',
+  'sky style': 'picture.looks.skyPixels',
+  'smooth edges': 'picture.looks.smooth',
+  'world resolution': 'picture.looks.sharpness',
+  tube: 'picture.looks.tube.kind',
+  'tube lines': 'picture.looks.tube.lines',
+  'tube mask': 'picture.looks.tube.mask',
+  'tube glow': 'picture.looks.tube.glow',
+  'tube curve': 'picture.looks.tube.curve',
+  performance: 'Boolean(document.querySelector("canvas:not(body > canvas)"))',
+  'full screen': 'Boolean(document.fullscreenElement)',
+  'sound behind': 'settings.get("sound behind")',
+}
+const RULES: Record<string, [name: keyof Globals, bits: number]> = {
+  'stay selected': ['level_flags', 0x100000],
+  autocast: ['level_flags', 0x20000],
+  'scrolling tooltips': ['level_flags', 0x40000],
+  hints: ['session_flags_2', 8],
+  'rotation with ctrl': ['level_flags', 0x200000],
+  'flip rotation': ['level_flags', 0x80000],
+  sky: ['level_flags_2', 0x8000],
+  footprints: ['level_flags_2', 0x10000],
+  'sound on': ['sound_on', 255],
+  'sound volume': ['sound_volume', 255],
+  'music on': ['music_mode', 255],
+  'music volume': ['music_volume', 255],
+  'good sound': ['level_flags', 0x4000000],
+}
+const valueOf = (page: Page, name: string) => {
+  const [global, bits] = RULES[name] ?? []
+  return page.evaluate(
+    global ? `(game.globals.${global} & ${bits}) >>> 0` : (SHOWS[name] ?? `settings.get('${name}')`)
+  )
+}
+const chosen = (page: Page, name: string): Promise<unknown> =>
+  page.evaluate(one => settings.get(one), name)
+const shownOn = (page: Page, tab: string) =>
+  page.evaluate(
+    on =>
+      settings.all
+        .filter(one => one.page === on && (!one.shown || one.shown(settings.get)))
+        .map(({ name, label, group, missing }) => ({ name, label, group, gone: missing?.() })),
+    tab
+  )
+const partOf = (page: Page, group: string | undefined, label: string) =>
+  page
+    .locator('.pop-list section', { has: page.locator('.pop-heading', { hasText: group ?? '' }) })
+    .locator('.pop-row', { has: page.getByText(label, { exact: true }) })
+    .locator('> :nth-child(2)')
+    .first()
+
+/** Changes one with the mouse: the next choice, the other side of a switch, a fifth of a slider. */
+async function change(page: Page, group: string | undefined, label: string) {
+  const part = partOf(page, group, label)
+  await part.scrollIntoViewIfNeeded()
+  const bar = part.locator('input')
+  if (!(await bar.count())) {
+    const next = part.locator('.pop-button').last()
+    return (await next.count()) ? next.click() : part.click()
+  }
+  const { x, y, width, height } = (await bar.boundingBox())!
+  await page.mouse.move(x + width * 0.2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 0.55, y + height / 2, { steps: 4 })
+  await page.mouse.up()
+}
+
+if (runs('values')) {
+  const page = await open([1280, 960], false)
+  await load(page, 1)
+  await pause(page)
+  await openOptions(page, false)
+  await page.evaluate(() => {
+    const cues: number[] = []
+    Object.assign(globalThis, { cues })
+    const { sound } = globalThis as unknown as { sound: { play(cue: number): void } }
+    const { play } = sound
+    sound.play = (...given) => {
+      cues.push(given[0])
+      play(...given)
+    }
+  })
+  const left: [name: string, value: unknown][] = []
+  for (const tab of PAGES) {
+    await press(page, '.pop-tabs button', tab, false)
+    for (const { name, label, group, gone } of await shownOn(page, tab)) {
+      if (gone) {
+        const grey = await partOf(page, group, label).locator(':disabled').count()
+        say(grey > 0, `${name} is grey:`, gone)
+        continue
+      }
+      const before = [await valueOf(page, name), await chosen(page, name)]
+      await change(page, group, label)
+      // The picture is built anew
+      await page.waitForTimeout(name === 'smooth edges' ? 2500 : 300)
+      const after = [await valueOf(page, name), await chosen(page, name)]
+      const late = name === 'game speed'
+      const good = before[1] !== after[1] && (late || before[0] !== after[0])
+      say(good, `${name}: ${before.join(' ')} -> ${after.join(' ')}`)
+      if (name !== 'full screen') left.push([name, after[1]])
+      if (name === 'full screen') await change(page, group, label)
+      if (name === 'performance') await page.keyboard.press('F3')
+      if (name === 'performance') left.pop()
+    }
+  }
+  const cues = await page.evaluate(() => (globalThis as unknown as { cues: number[] }).cues)
+  say(cues.length > 20 && cues.every(cue => cue === 0x6a), 'each click has the sound of a button')
+  await page.keyboard.press('Escape')
+  await until(page, PAUSE)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => game.globals.extra_turns > 0, undefined, { timeout: 60_000 })
+  say(true, 'the game runs faster', await valueOf(page, 'game speed'))
+
+  await load(page, 1)
+  const kept: string[] = []
+  for (const [name, value] of left) if ((await chosen(page, name)) !== value) kept.push(name)
+  say(!kept.length, `${left.length} values are the same after a reload`, kept)
+  const memory = await page.evaluate(
+    names =>
+      names.filter(
+        ([name, global, bits]) =>
+          Boolean(game.globals[global as keyof Globals] & Number(bits)) !==
+          Boolean(settings.get(String(name)))
+      ),
+    Object.entries(RULES).map(([name, [global, bits]]) => [name, global, bits])
+  )
+  // For these a bit means that it is off
+  const off = memory.map(([name]) => name).toSorted()
+  say(off.join() === 'footprints,hints,stay selected', 'the rules have them too', off)
+
+  await pause(page)
+  await openOptions(page, false)
+  await press(page, '.pop-tabs button', 'Game', false)
+  await press(page, '.pop-buttons button', 'Reset page', false)
+  const standards = (tab?: string) =>
+    page.evaluate(
+      on =>
+        settings.all
+          .filter(one => (!on || one.page === on) && settings.get(one.name) !== one.standard)
+          .map(({ name }) => name),
+      tab
+    )
+  say(!(await standards('Game')).length, 'Reset page', await standards('Game'))
+  say((await standards('Sound')).length > 0, 'and only that page')
+  await press(page, '.pop-buttons button', 'Reset all', false)
+  say((await standards()).length > 0, 'Reset all asks')
+  await press(page, '.pop-buttons button', 'Sure?', false)
+  say(!(await standards()).length, 'Reset all', await standards())
+  await page.context().close()
+}
+
+// The keys ------------------------------------------------------------------------------------
+
+if (runs('keys')) {
+  const page = await open([1280, 720], false)
+  await load(page, 1)
+  await pause(page)
+  // Down to Options, as in every menu
+  for (let i = 0; i < 12 && (await state(page))[1] !== OPTIONS; i++) {
+    const now = await page.evaluate(number => game.list('menus', 'menu')[number]!.chosen, PAUSE)
+    await page.keyboard.press(now === ROW_OF[PAUSE] ? 'Enter' : 'ArrowDown')
+    await page.waitForTimeout(250)
+  }
+  await page.waitForSelector('.pop-window')
+  await page.waitForTimeout(300)
+  const lit = () => page.evaluate(() => document.activeElement!.textContent)
+  /** Name of the row that has the keys. */
+  const row = () =>
+    page.evaluate(() => {
+      const at = document.activeElement!
+      return at.closest('.pop-row')?.firstElementChild!.textContent ?? at.textContent
+    })
+  await page.keyboard.press('ArrowDown')
+  say((await lit()) === 'Game', 'the first key goes to the tabs', await lit())
+  await page.keyboard.press('ArrowRight')
+  say((await lit()) === 'Controls', 'right opens the next page', await lit())
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowLeft')
+  say(!(await page.evaluate(() => settings.get('stay selected'))), 'left switches off')
+  await page.keyboard.press('Enter')
+  say(await page.evaluate(() => settings.get('stay selected')), 'Enter switches on again')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  say((await page.evaluate(() => settings.get('game speed'))) === 3, 'right moves a slider')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.screenshot({ path: 'work/settings-by-keys.png' })
+  for (let i = 0; i < 40 && (await lit()) !== 'Back'; i++) await page.keyboard.press('ArrowDown')
+  say((await lit()) === 'Back', 'down goes on to the end')
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => settings.get('full screen'))
+  say(true, 'F is the full screen here too, and the page knows')
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => !settings.get('full screen'))
+
+  // The mouse and the keys together
+  await press(page, '.pop-tabs button', 'Controls', false)
+  const edge = page.locator('.pop-row', { hasText: 'Edge scrolling' })
+  const scrolling = () => page.evaluate(() => settings.get('edge scrolling'))
+  await edge.locator('button').last().click()
+  await edge.locator('button').first().click()
+  await page.keyboard.press('Enter')
+  say((await scrolling()) === 'full', 'Enter goes forward after a click on an arrow')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowUp')
+  say((await row()) === 'Flip rotation', 'and up to the row before', await row())
+  await edge.locator('div').first().click()
+  await page.keyboard.press('Tab')
+  say((await row()) === 'Edge scrolling', 'after a click on a name to its part', await row())
+  await page.locator('.pop-row', { hasText: 'Size of buttons' }).locator('input').click({
+    force: true,
+  })
+  await page.keyboard.press('ArrowUp')
+  say((await row()) === 'Edge scrolling', 'from a grey one to the row before', await row())
+
+  // The scroll bar
+  const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
+  const handle = (await page.locator('.pop-list aside > div').boundingBox())!
+  const middle = handle.x + handle.width / 2
+  const tops = [await top()]
+  await page.keyboard.press('PageDown')
+  tops.push(await top())
+  await page.keyboard.press('PageUp')
+  tops.push(await top())
+  await page.mouse.click(middle, handle.y + handle.height + 20)
+  tops.push(await top())
+  await page.keyboard.press('PageUp')
+  await page.mouse.move(middle, handle.y + handle.height - 6)
+  await page.mouse.down()
+  await page.waitForTimeout(200)
+  tops.push(await top())
+  await page.mouse.up()
+  await page.waitForTimeout(100)
+  const rests = await top()
+  await page.waitForTimeout(200)
+  const good = tops[1]! > 50 && !tops[2] && tops[3]! > 50 && tops[4]! > 20
+  say(good && rests === (await top()), 'pages, and an arrow scrolls while it is held', tops)
+  await page.keyboard.press('PageUp')
+
+  // Own keys: Pause gets U, and keeps it
+  const field = (name: string) =>
+    page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('button')
+  await field('Pause').click()
+  say((await field('Pause').textContent()) === 'Press a key', 'a key field waits')
+  await page.keyboard.press('ArrowUp')
+  say((await field('Pause').textContent()) === 'Taken', 'the camera keeps its keys')
+  await page.keyboard.press('u')
+  say((await field('Pause').textContent()) === 'U', 'U can be had')
+  await page.screenshot({ path: 'work/settings-own-keys.png' })
+  await field('Pause').click()
+  await page.keyboard.press('Escape')
+  say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
+  const pauses = async (key: string) => {
+    const paused = () => page.evaluate(() => (game.globals.session_flags & 2) !== 0)
+    await page.keyboard.press(key, { delay: 60 })
+    await page.waitForTimeout(400)
+    const now = await paused()
+    if (now) await page.keyboard.press(key, { delay: 60 })
+    await page.waitForTimeout(400)
+    return now
+  }
+  const close = async () => {
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(400)
+    }
+  }
+  await close()
+  say((await pauses('u')) && !(await pauses('p')), 'Pause is on U')
+  await load(page, 1)
+  await pause(page)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+  say(await pauses('u'), 'Pause is on U after a reload')
+  await pause(page)
+  await openOptions(page, false)
+  await press(page, '.pop-tabs button', 'Controls', false)
+  await press(page, '.pop-buttons button', 'Reset page', false)
+  say((await field('Pause').textContent()) === 'P', 'Reset gives it back')
+  await close()
+  say((await pauses('p')) && !(await pauses('u')), 'Pause is on P')
+  await page.context().close()
+}
+
+// Slowly loaded -------------------------------------------------------------------------------
+
+if (runs('slow')) {
+  const page = await open([1280, 720], false)
+  // The first time it is asked for there is no network
+  let asked = 0
+  await page.route(/(?:page|place)\.tsx/, async route => {
+    if (asked++ < 2) return route.abort()
+    await new Promise(done => setTimeout(done, 3000))
+    return route.continue()
+  })
+  page.removeAllListeners('console')
+  await load(page, 1)
+  await pause(page)
+  await page.evaluate(number => void game.rules.call('open_menu', number), OPTIONS)
+  await until(page, OPTIONS)
+  const flags = () => page.evaluate(() => [game.globals.level_flags, game.globals.level_flags_2])
+  const before = String(await flags())
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('ArrowDown', { delay: 40 })
+    await page.keyboard.press('Enter', { delay: 40 })
+  }
+  const early = await page.locator('.pop-window').count()
+  say(!early && String(await flags()) === before, 'until the page is there the keys change nothing')
+  await page.waitForSelector('.pop-window', { timeout: 30_000 })
+  say(asked > 2, 'and a page that did not come is asked for again', asked)
+  await page.context().close()
+}
+
+// Before a game -------------------------------------------------------------------------------
+
+if (runs('front')) {
+  const page = await open([1280, 960], false)
+  await load(page)
+  const choose = async (row: number) => {
+    const at = await page.evaluate(number => {
+      const { menu } = game.globals
+      const { rows } = game.list('menus', 'menu')[menu]!
+      const item = game.view('menu_item', game.view('menu_row', rows + 8 * number).item)
+      return ((item.y * 960) >> 16) + 24
+    }, row)
+    await page.mouse.move(640, at)
+    await page.waitForTimeout(200)
+    await page.mouse.click(640, at, { delay: 60 })
+    await page.waitForTimeout(400)
+  }
+  const [NEW_GAME, TUTORIAL, QUESTION] = [1, 2, 2]
+  await choose(NEW_GAME)
+  say((await state(page))[1] === QUESTION, 'New Game asks for the tutorial')
+  await load(page)
+  await choose(TUTORIAL)
+  await page.waitForFunction(() => game.globals.interface_state === 2, undefined, {
+    timeout: 90_000,
+  })
+  await page.waitForFunction(() => settings.get('tutorial seen'))
+  await load(page)
+  await choose(NEW_GAME)
+  say((await state(page))[1] !== QUESTION, 'and not again once it was started')
+  await page.context().close()
+}
+
+await browser.close()
+console.log(bad ? `${bad} BAD` : 'all good')
+process.exitCode = bad ? 1 : 0

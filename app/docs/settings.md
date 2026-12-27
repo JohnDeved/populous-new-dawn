@@ -1,0 +1,120 @@
+# Settings and windows of our own
+
+What the player can set stands on one page of our own. The original's options are not shown any more, because most of them mean something else in a browser. All other menus stay as they are.
+
+## 1. How it fits together
+
+| File | Holds |
+| --- | --- |
+| `app/parts.ts` | the types `Setting`, `Settings`, `OwnKeys`, `Art` |
+| `app/settings.ts` | the store: adds, keeps and carries out |
+| `app/own-settings.ts` | the settings of the game, the controls and the sound, and what players had before |
+| `app/picture/settings.ts` | those of the picture, and the looks (`PRESETS`) |
+| `app/windows/settings/` | the page: it shows whatever the store has |
+| `app/windows/parts/` | the parts that windows are made of |
+
+**A setting is one record.** It says where it stands, what there is to choose, what a new player gets, and how it is carried out. The page needs no change for a new one. `choices` gives a choice, `range` a slider, neither of them a switch. `missing` makes it grey and says why. `shown` hides it while it is of no use.
+
+**The store** is the entry `settings` in `localStorage`: one object with the values by name.
+
+- What is the standard is not kept. So a new standard reaches everybody who has not chosen.
+- A value that does not fit gives the standard, and stays in the store until the player chooses another. So does the value of a setting that nobody has added: a mod can come back.
+- Before each write the store is read again, and only the one value is exchanged. So two tabs do no harm to each other. A tab does not take over what the other one changes.
+- If the browser keeps nothing, values last until the page closes.
+- What earlier versions kept (`options`, `original keys`, `performance`) is taken over once and then removed. The player's own keys have their own entry, `own keys`.
+
+**The rules hold some of them.** The original has bits and numbers for them, in `HELD` of `own-settings.ts`. They get their values right after `apply_default_options`, where the original reads its file `config00.dat`, and again at the start of each mission, because a new level sets some back. Loading a game and Restart Level leave them alone. A scene of the judge never starts the program, so nothing is written there. After each tick we look whether the rules have changed one, for example with Shift+L, and then the setting follows.
+
+- **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test always plays at 1.
+- **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show. The start of the tutorial sets it, so we read it before we write the others.
+- **Recordings** (`?record`) hold the settings among the bits of `level_flags` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the rules change there themselves is not told, so a comparison finds it.
+
+## 2. The page
+
+The row Options of the menus opens it. For the rules their menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for that menu, and the window lies there. `showsOptions` in `game/situation.ts` says when. Of the keys that this menu gets, only Esc counts, because nobody sees its rows. The page is loaded as soon as a menu is open that can lead to it.
+
+Before a game it stands below the title. During a mission it stands on the left and the world goes on being drawn beside it, so one sees at once what a setting does. On an upright phone it takes the lower part.
+
+**Looks** at the top of Graphics change several settings at once. One also takes back what only the others change. If the values are those of none of them, the look is called Own.
+
+**The original's options here:**
+
+| Original | Here |
+| --- | --- |
+| Tooltips, Rotation, Flip Rotation, Stay Selected, Autocast Spell | the same, on Game and Controls |
+| Sound, Music, both volumes, Sound quality | the same. Sound quality is called Wind and waves, because that is all it changes |
+| Sky, Footsteps, Landscape Detail | on Graphics |
+| Screen Resolution | how much of the world one sees |
+| Quick Defaults | the looks |
+| Direct3D Options | gone |
+| No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
+
+## 3. Parts for windows
+
+New windows are made with React, which is loaded with the first one. The parts look like the original and work with the mouse, the wheel, fingers and the keys. `&parts` in the address shows all of them, for example `?scene=m1&parts`.
+
+| Part | Is |
+| --- | --- |
+| `Window` | a window over everything, in the middle or on the left. No key and no click reaches the game. Esc calls `onClose`, up and down go through its parts, from the one that was used or pressed last, F is the full screen |
+| `Tabs` | pages, as the tabs of the control panel |
+| `List` | everything in it scrolls, with the bar of the encyclopaedia: its handle can be drawn, the arrows on it scroll while they are held, and a click beside it or Page Up and Page Down go a page |
+| `Heading`, `Text` | words. `<Text small>` for hints |
+| `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
+| `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
+| `KeyField` | waits for a key after a click |
+
+**Sizes.** `--u` in CSS is a unit of the interface: a pixel of the original at 640 x 480. Write lengths as `calc(8 * var(--u))`. Where a unit would be smaller than 0.7 CSS pixels it is 1, as on the pages of the menus.
+
+**Letters** are fonts. `font.ts` makes them out of the letter pictures of the game when the first window opens, with a shape for each colour of a letter (the tables COLR and CPAL). So text in a window is ordinary text: it wraps, it is sharp at every size, and `font-family: Populous` is all that a window needs. There are `Populous`, `Populous Small` and `Populous Large`, each with a golden palette: `font-palette: --gold`. Nothing of the original's artwork is in the repository.
+
+**Pictures** are variables of CSS: `--glass`, `--button`, `--button-lit`, `--button-held`, `--tab`, `--tab-open`, `--tab-lit`, `--bar`, `--knob`, `--knob-lit`, `--handle`, `--handle-lit`. The painter of the interface makes them, enlarged to the next whole size. Use them with `border-image`, as `parts.css` does. They are made anew when a mission brings other colours, a mod other files, or the window another size.
+
+A window that is no `Window` works as well: beside it every click is the game's, and buttons give the keys back.
+
+## 4. A mod with a setting and a window
+
+```js
+// A setting: it stands on its own page, and the browser keeps it
+let share = 1
+api.settings.add({
+  name: 'my mod mana',
+  page: 'My mod',
+  group: 'Mana',
+  label: 'More mana',
+  range: { from: 1, to: 5, step: 1, show: value => `${value} x` },
+  standard: 1,
+  set: value => (share = value),
+})
+api.hook('add_mana', { before: call => (call.args[1] *= share) })
+
+// A window, opened and closed with a function of the mod
+const { createElement, useGame, parts } = await api.windows.react()
+const { Window, Heading, Text, Button } = parts
+
+function Counter({ onClose }) {
+  // Drawn anew only when the number is another one
+  const turn = useGame(game => game.state.turn)
+  return createElement(
+    Window,
+    { title: 'My mod', onClose },
+    createElement(Heading, null, 'Turns'),
+    createElement(Text, null, `So far ${turn}.`),
+    createElement(Button, { onClick: onClose }, 'Back')
+  )
+}
+const close = api.windows.add('my mod', () => createElement(Counter, { onClose: () => close() }))
+```
+
+Names of settings are for all mods together, so begin with the name of the mod. `settings.add` answers with a function that takes the setting away; its value stays in the store.
+
+Until mods can be loaded, the console has `settings`, `windows` and `game` for trying this.
+
+## 5. Checks
+
+| Command | Checks |
+| --- | --- |
+| `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the rules hear, what they change, what earlier versions kept |
+| `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
+| `node judge/windows.ts` | windows without `Window`: what they keep and what the game gets |
+
+Not tried: Safari and Firefox, and a real touch screen.

@@ -224,7 +224,7 @@ export class Mixer implements Output {
   }
   private paused = false
 
-  /** Sound needs a click or key first, and nobody wants it from a hidden page. */
+  /** Sound needs a click or key first, and stops with the game while the player does something else. */
   settle(): void {
     settle(this.context, !this.paused)
   }
@@ -312,9 +312,14 @@ export function toBuffer(file: Uint8Array): AudioBuffer {
   return buffer
 }
 
+/** It is also heard while another window is in front, if some of the page is still seen. */
+let behind = false
+export const playBehind = (wanted: boolean): void => void (behind = wanted)
+
 export function settle(context: AudioContext, wanted: boolean): void {
   // Without a click so far it refuses, and is asked again with the first one
-  const change = wanted && !document.hidden ? context.resume() : context.suspend()
+  const heard = !document.hidden && (behind || document.hasFocus())
+  const change = wanted && heard ? context.resume() : context.suspend()
   change.catch(() => {})
 }
 

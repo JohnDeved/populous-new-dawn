@@ -6,7 +6,9 @@ import { test } from 'node:test'
 /** The parts of the app never import each other. What they share is in these files. */
 const SHARED = ['app/parts.ts', 'app/screen.ts', 'app/full-screen.ts']
 /** Files that put the parts together. */
-const TOP = ['app/main.tsx', 'app/parts.ts', 'app/flow.test.ts', 'app/imports.test.ts']
+const TOP = ['app/main.tsx', 'app/parts.ts', 'app/imports.test.ts']
+/** And their tests. */
+const TESTS = ['app/flow.test.ts', 'app/settings.test.ts', 'app/own-settings.test.ts']
 /** Packages and who may use them. */
 const PACKAGES: Record<string, string[]> = {
   react: ['app/windows/', 'app/developer/scenes.tsx'],
@@ -23,7 +25,7 @@ test('parts import only game/, what is shared, and themselves', () => {
   )
   const wrong: string[] = []
   for (const file of files) {
-    if (TOP.includes(file)) continue
+    if (TOP.includes(file) || TESTS.includes(file)) continue
     const imports = readFileSync(file, 'utf8').matchAll(
       /^(?:import|export) (?:.*? from )?'(.+?)'/gms
     )

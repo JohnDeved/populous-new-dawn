@@ -1,6 +1,6 @@
 import type { Scene, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files, Picture } from '../parts.ts'
+import type { Files, Looks, Part, Picture } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
@@ -8,6 +8,7 @@ import type { Footprints } from './footprints.ts'
 import type { Ground } from './ground.ts'
 import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
+import type { Relief } from './relief.ts'
 import type { Sorted } from './sorted.ts'
 import type { View } from './view.ts'
 
@@ -23,6 +24,8 @@ export interface Stage {
    * cloud pictures, hard edges. For comparing at 640 x 480.
    */
   exact: boolean
+  /** What the player has chosen. The same object for good. */
+  looks: Looks
   view: View
   /** The same for the world view. */
   disc: Disc
@@ -31,6 +34,8 @@ export interface Stage {
   colours: Colours
   ground: Ground
   footprints: Footprints
+  /** The land in finer detail than the original's files have. */
+  relief: Relief
   /** Pictures, models and tiles of the original. */
   banks: Banks
   /** The objects around the camera, and where they are between two turns. */
@@ -39,6 +44,12 @@ export interface Stage {
   records: Records
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
+}
+
+/** A layer of the picture. */
+export interface Layer extends Part {
+  /** Something in `looks` is different. Only what this layer draws has to change. */
+  restyle?(): void | Promise<void>
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   type Recording,
   type Step,
   TOLD,
+  TOLD_BITS,
 } from './recording.ts'
 
 /** Turns between two checksums. */
@@ -33,6 +34,8 @@ export class Recorder {
   /** What a tick is in which nothing changes. */
   private rest = ''
   private readonly told = new Map<string, string>()
+  /** `TOLD_BITS` after the last tick. */
+  private bits: number[] = []
   private sinceTurn = 0
   private untilSum = SUM_EVERY
   /** The rules read their input: what is called now comes from the player. */
@@ -116,6 +119,7 @@ export class Recorder {
     this.now = { tick: 0 }
     this.rest = ''
     this.told.clear()
+    this.bits = []
     this.sinceTurn = 0
     this.untilSum = SUM_EVERY
     this.recording = {
@@ -192,11 +196,20 @@ export class Recorder {
       this.told.set(name, text)
       steps.push(['set', name, ...values])
     }
+    this.readBits().forEach((value, i) => {
+      if (value !== this.bits[i]) steps.push(['bits', ...TOLD_BITS[i]!, value])
+    })
     if (steps.length) this.now.before = [...steps, ...(this.now.before ?? [])]
+  }
+
+  private readBits(): number[] {
+    const { globals } = this.game
+    return TOLD_BITS.map(([name, mask]) => globals[name] & mask)
   }
 
   private finish(turn: boolean): void {
     const { now, recording } = this
+    this.bits = this.readBits()
     this.now = { tick: now.tick + 1 }
     if (!recording || this.over) return
     recording.ticks++
