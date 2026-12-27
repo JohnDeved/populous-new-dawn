@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import {
   isBookOpen,
@@ -16,10 +16,10 @@ import {
   STAR_MAP,
   WON,
 } from '../game/situation.ts'
-import { createFiles } from '../app/files/files.ts'
 import { AUTOMATIC, createSaves, Folder, QUICK } from '../app/saves/saves.ts'
 import type { Saves } from '../app/parts.ts'
 import type { Content } from '../app/saves/store.ts'
+import { packedFiles } from './packs.ts'
 import { Storage } from './storage.ts'
 
 /** Actions of F9, F8 and of the answer. */
@@ -37,7 +37,7 @@ const line = ({ globals, rules, view }: Game) => {
 }
 
 const skip = !isBuilt() || !isPacked()
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 const program = skip ? undefined! : readProgram()
 
 const won = ({ rules }: Game) => [1, 2].map(mission => rules.call('is_level_won', mission))

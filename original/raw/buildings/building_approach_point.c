@@ -19,7 +19,7 @@ void building_approach_point(T_building *building,T_position *from,T_position *p
   uint uVar7;
   struct __attribute__((packed)) { undefined1 local_18[6]; ushort uStack_12; undefined1 local_10[6]; ushort uStack_a; T_position local_8; ushort uStack_2; } frame_18;
 
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   PART(frame_18.local_18,2,2) =
@@ -28,7 +28,7 @@ void building_approach_point(T_building *building,T_position *from,T_position *p
   PART(frame_18.local_18,0,2) =
        building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100 + shapes[sVar1].outside_x * 0x40
   ;
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   frame_18.uStack_12 = building->anchor_y + (ushort)shapes[sVar1].origin_y * -0x100 +

@@ -12,6 +12,6 @@ short start_sitting_animation(T_person *person)
   set_person_animation(person,(ushort)bVar1);
   person->frame = 0;
   person->frame_time = 1;
-  return (byte)(vstart_related[(short)person_animations[(uint)(ushort)bVar1 * 2]].frame_count *
+  return (byte)(animation_directions[(short)person_animations[(uint)(ushort)bVar1 * 2]].frame_count *
                 (draw_types[person->draw_type].step + 1));
 }

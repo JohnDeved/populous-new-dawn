@@ -47,10 +47,9 @@ export function cream(game: Game): string {
   return colour(game, rules.bytes[globals.al0_mem + 0x2f82]!)
 }
 
-/** Table of frames, nine pictures of HFX each. */
-const FRAMES = 0x5ca9b0
+/** Bytes of a row of `frame_pictures`. */
 const FRAME_SIZE = 24
-/** Rows of the table. Buttons have three: normal, held or open, and under the pointer. */
+/** Rows of that table. Buttons have three: normal, held or open, and under the pointer. */
 export const METER = 2
 export const LOWER_PANEL = 6
 export const TOOLTIP = 13
@@ -84,4 +83,4 @@ function readFrame(data: DataView, address: number): number[] {
 
 /** A row of the table of frames. */
 export const frameRow = (game: Game, row: number): number[] =>
-  framePictures(game, FRAMES + row * FRAME_SIZE)
+  framePictures(game, game.rules.address('frame_pictures') + row * FRAME_SIZE)

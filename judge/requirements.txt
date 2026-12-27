@@ -2,3 +2,6 @@ binary-refinery==0.10.11
 unicorn==2.1.4
 numpy==2.5.5
 pillow==11.3.0
+pyvex==10.0.10
+archinfo==10.0.10
+z3-solver==5.5.0.0

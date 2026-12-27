@@ -20,6 +20,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
+import type { Own } from './own.ts'
 import { TubePicture } from './tube.ts'
 
 /** How often a card looks at each pixel for edges. */
@@ -37,6 +38,7 @@ export class Final {
   private readonly scene: Scene
   private readonly camera: Camera
   private readonly looks: Looks
+  private readonly mods: Own
   /** Smooths the edges of the world, and shows it behind all that lies over it. */
   private smoothing: QuadMesh | undefined
   private method: { dispose(): void } | undefined
@@ -51,14 +53,23 @@ export class Final {
   /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
   private made: Smooth = 'off'
   private way: number | undefined
+  private edition = 0
   private readonly largest: number
   private readonly from = uniform(new Vector2())
   private readonly to = uniform(new Vector2())
   /** A method that takes a moment to load. */
   private smaa: typeof import('three/addons/tsl/display/SMAANode.js') | undefined
 
-  constructor(game: Game, renderer: WebGPURenderer, scene: Scene, camera: Camera, looks: Looks) {
+  constructor(
+    game: Game,
+    renderer: WebGPURenderer,
+    scene: Scene,
+    camera: Camera,
+    looks: Looks,
+    mods: Own
+  ) {
     this.game = game
+    this.mods = mods
     this.renderer = renderer
     this.scene = scene
     this.camera = camera
@@ -67,7 +78,8 @@ export class Final {
   }
 
   /** The world goes to the window as it is, and only the card's own four samples smooth it. */
-  static isPlain({ sharpness, tube }: Looks, smooth: Smooth): boolean {
+  static isPlain({ sharpness, tube }: Looks, smooth: Smooth, mods: Own): boolean {
+    if (mods.shaded('world')) return false
     return sharpness === 1 && tube.kind === 'off' && (smooth === 'off' || smooth === 'msaa4')
   }
 
@@ -85,13 +97,18 @@ export class Final {
   /** Pixels of the world for one of the window. `plain`: see `isPlain`. */
   fit(width: number, height: number, plain: boolean): number {
     const { looks, smooth } = this
+    const { edition } = this.mods
+    const isShaded = this.mods.shaded('world')
     const isTube = !plain && looks.tube.kind !== 'off'
     const wanted = looks.sharpness * (smooth === 'ssaa' ? 2 : 1)
     const factor = plain ? 1 : Math.min(wanted, this.largest / Math.max(width, height))
-    const own = !plain && (factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || !isTube)
+    const own =
+      !plain && (factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || isShaded || !isTube)
     const way = own ? Math.sign(factor - 1) : undefined
-    if (smooth !== this.made || way !== this.way || isTube !== Boolean(this.tube)) {
+    const other = way !== this.way || edition !== this.edition
+    if (smooth !== this.made || other || isTube !== Boolean(this.tube)) {
       this.drop()
+      this.edition = edition
       this.made = smooth
       this.way = way
       const samples = SAMPLES[smooth] ?? 0
@@ -147,8 +164,12 @@ export class Final {
     // Drawn together with what lies over it: a pass of its own would miss the samples of the window
     const material = covering(
       Fn(() => {
-        if (!way) return vec4(read(here()), 1)
-        return vec4(way < 0 ? enlarged(read, this.from) : shrunk(read, this.to), 1)
+        const seen = !way
+          ? read(here())
+          : way < 0
+            ? enlarged(read, this.from)
+            : shrunk(read, this.to)
+        return vec4(this.mods.colour('world', seen), 1)
       })()
     )
     material.vertexNode = vec4(positionGeometry.xy, 1, 1)

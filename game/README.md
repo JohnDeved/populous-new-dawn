@@ -32,6 +32,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
 | `library.ts` | Files, texts and memory for the rules |
+| `shared.ts` | Two routines of the original that several parts of the page need: headings, and the rows of pictures |
 | `views.ts` | Records in memory as objects with named fields |
 | `rules.ts` | The WebAssembly module, its memory and its slots |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
@@ -69,6 +70,8 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
 
 ## A mod
+
+[app/docs/mods.md](../app/docs/mods.md) is the page for makers of mods. In a mod `api.hook` and `api.on` do what is here `mod.hook` and `mod.on`.
 
     const mod = game.mod()
 

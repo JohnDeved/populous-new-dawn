@@ -30,8 +30,6 @@ const [COMPLETED, FAILED, ON_GOING] = [736, 737, 738]
 const TIME_TAKEN = 740
 const PRESS_SPACE = 250
 
-/** Rows of numbers: text i16, number of the statistic i8, a gap before it i8. Text 0 ends it. */
-const ROWS = 0x5add30
 /** Heights of a line and of a gap between groups of them. */
 const [LINE, GROUP] = [18, 7]
 /** Lines of heading and time, over the rows. */
@@ -63,7 +61,11 @@ interface Row {
 function rowsOf(game: Game): Row[] {
   const { data } = game.rules
   const rows: Row[] = []
-  for (let at = ROWS, number; (number = data.getInt16(at, true)); at += 4) {
+  for (
+    let at = game.rules.address('statistics_rows'), number;
+    (number = data.getInt16(at, true));
+    at += 4
+  ) {
     const gap = data.getInt8(at + 3) ? GROUP : 0
     rows.push({ words: game.text(number), statistic: data.getInt8(at + 2), gap })
   }

@@ -67,17 +67,17 @@ LAB_00419b51:
   if (bVar1) {
     if ((PART(game_state,838943,1) & 2) != 0) {
       bVar1 = true;
-      if ((((DAT_0089bc17 != '\0') && (PART(game_state,838926,2) == DAT_0089bbff)) &&
-          (PART(game_state,838928,2) == DAT_0089bc01)) && (cam_1_angle_related == -1)) {
+      if ((((camera_glides != '\0') && (PART(game_state,838926,2) == camera_goal_x)) &&
+          (PART(game_state,838928,2) == camera_goal_y)) && (camera_goal_angle == -1)) {
         bVar1 = false;
       }
       if (bVar1) {
-        DAT_0089bc17 = '\0';
+        camera_glides = '\0';
         plan_camera_motion(0x969e86,0xffffffff);
       }
       cancel_flyby();
       PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-      DAT_0089c6e3 = 0;
+      camera_spin = 0;
     }
     PART(game_state,838940,1) = 0;
     PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;

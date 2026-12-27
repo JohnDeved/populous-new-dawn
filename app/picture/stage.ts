@@ -6,6 +6,7 @@ import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
 import type { Footprints } from './footprints.ts'
 import type { Ground } from './ground.ts'
+import type { Own } from './own.ts'
 import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
 import type { Relief } from './relief.ts'
@@ -44,6 +45,8 @@ export interface Stage {
   records: Records
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
+  /** What mods add. */
+  mods: Own
 }
 
 /** A layer of the picture. */

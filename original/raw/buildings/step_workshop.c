@@ -106,7 +106,7 @@ void step_workshop(T_building *building)
           frame_38c.local_368 = 0x500;
           frame_38c.local_364 = building->angle - 0x200 & 0x7ff;
         }
-        sVar2 = objs0_mem[(short)building->sprite].shapes
+        sVar2 = models[(short)building->sprite].shapes
                 [(short)((int)((int)(short)building->angle +
                               ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
         frame_38c.local_348.y = ((short)shapes[sVar2].inside_y + (ushort)shapes[sVar2].origin_y * -4) * 0x40 +
@@ -137,7 +137,7 @@ void step_workshop(T_building *building)
     if ((-1 < local_390) &&
        ((short)vehicle_types[building_types[building->model].product].wood <=
         building->progress)) {
-      iVar9 = (int)objs0_mem[(short)building->sprite].shapes
+      iVar9 = (int)models[(short)building->sprite].shapes
                    [(short)((int)((int)(short)building->angle +
                                  ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
       uVar7 = CONCAT11((char)(building->anchor_y >> 8),(char)(building->anchor_x >> 8));
@@ -175,7 +175,7 @@ void step_workshop(T_building *building)
             frame_38c.local_35c = 0x500;
             frame_38c.local_360 = building->angle - 0x200 & 0x7ff;
           }
-          sVar2 = objs0_mem[(short)building->sprite].shapes
+          sVar2 = models[(short)building->sprite].shapes
                   [(short)((int)((int)(short)building->angle +
                                 ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
           frame_38c.local_340.y = ((short)shapes[sVar2].inside_y + (ushort)shapes[sVar2].origin_y * -4) * 0x40

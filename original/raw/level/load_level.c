@@ -20,7 +20,7 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
   T_tribe_profile *ptVar9;
 
   bVar1 = false;
-  puVar6 = &DAT_0064f480;
+  puVar6 = &person_path_searches;
   for (iVar3 = 8; iVar3 != 0; iVar3 = iVar3 + -1) {
     *puVar6 = 0;
     puVar6 = puVar6 + 1;

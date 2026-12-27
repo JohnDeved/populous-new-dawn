@@ -86,7 +86,7 @@ LAB_0047997d:
 LAB_00479a1d:
     if (poVar6 == (T_object *)0x0) goto LAB_00479a37;
   }
-  objs0_mem[(short)poVar6->sprite].depth_bias = 10;
+  models[(short)poVar6->sprite].depth_bias = 10;
 LAB_00479a37:
   if ((object->counter & 3) == 0) {
     play_sound(object,0xc5,0);
@@ -187,7 +187,7 @@ LAB_00479a37:
     }
     if (poVar6 != (T_object *)0x0) {
       *(undefined2 *)&poVar6->field_0x7c = 1;
-      objs0_mem[(short)poVar6->sprite].depth_bias = 5;
+      models[(short)poVar6->sprite].depth_bias = 5;
     }
     delete_object(object);
   }

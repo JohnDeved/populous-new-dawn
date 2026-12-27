@@ -117,7 +117,7 @@ LAB_0051a27c:
           }
           *(byte *)&person->assignment = (byte)person->assignment | 0x80;
           person->order_phase =
-               vstart_related[(short)person_animations[(uint)bVar3 * 2]].frame_count *
+               animation_directions[(short)person_animations[(uint)bVar3 * 2]].frame_count *
                (draw_types[person->draw_type].step + 1);
         }
         bVar3 = person->order_phase - 1;

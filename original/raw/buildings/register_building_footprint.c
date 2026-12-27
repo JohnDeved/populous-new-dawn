@@ -42,7 +42,7 @@ void register_building_footprint(T_building *object,char mode)
   }
   bVar6 = true;
 LAB_00403a7a:
-  psVar13 = shapes + objs0_mem[(short)object->sprite].shapes
+  psVar13 = shapes + models[(short)object->sprite].shapes
                      [(short)((int)((int)(short)object->angle +
                                    ((int)(short)object->angle >> 0x1f & 0x1ffU)) >> 9)];
   local_18 = (CONCAT11((char)(object->anchor_y >> 8),(char)(object->anchor_x >> 8)) & 0xfffe) &

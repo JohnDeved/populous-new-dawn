@@ -4,7 +4,7 @@
  */
 export const HEADER = 40
 /** Bits of the header's flags. */
-const [STEREO, SILENT] = [1, 0x80]
+const [STEREO, PCM, SILENT] = [1, 2, 0x80]
 
 export interface Sample {
   rate: number
@@ -39,6 +39,25 @@ export function decode(file: Uint8Array, channel: number): Float32Array<ArrayBuf
     samples[i] = data.getInt16(2 * (i * channels + channel), true) / 32768
   }
   return samples
+}
+
+/** The other way: a file for these numbers, one list for each side. */
+export function encode(channels: readonly Float32Array[], rate: number): Uint8Array {
+  const count = channels.length
+  const { length } = channels[0]!
+  const file = new Uint8Array(HEADER + 2 * count * length)
+  const data = new DataView(file.buffer)
+  data.setUint32(0, HEADER, true)
+  data.setUint32(4, 2 * count * length, true)
+  data.setUint16(24, rate, true)
+  data.setUint8(26, 16)
+  data.setUint8(27, PCM | (count === 2 ? STEREO : 0))
+  for (const [channel, numbers] of channels.entries())
+    for (let i = 0; i < length; i++) {
+      const value = Math.min(Math.max(numbers[i]!, -1), 1) * 32767
+      data.setInt16(HEADER + 2 * (i * count + channel), value, true)
+    }
+  return file
 }
 
 /** A sample of a bank by its number, from 1. */
