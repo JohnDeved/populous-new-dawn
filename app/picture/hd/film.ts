@@ -537,8 +537,8 @@ export class Film {
       colour.assign(mix(all.rgb.div(all.a.max(0.0005)), colour, isSharp))
     }
     if (rays) colour.addAssign(rays.light(at, second.xy))
-    // What shines keeps its own colours: the glow lies around it
-    const around = smoothstep(0, 0.6, second.y).mul(0.9).oneMinus()
+    // What shines keeps its own colours: the glow lies around it. Where it is soft it has no outline either
+    const around = smoothstep(0, 0.6, second.y).mul(0.9).mul(isSharp).oneMinus()
     colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow).mul(around))
     // Darker toward the corners, a little
     const aside = at.sub(0.5)
