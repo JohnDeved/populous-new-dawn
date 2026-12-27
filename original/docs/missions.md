@@ -259,12 +259,12 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 
 ### Routes to try for a win
 
-**Not tried in the original.** They worked in an inexact copy of the game, so fights and enemies may go differently.
+**Not tried in the original,** but for the first two. They worked in an inexact copy of the game, so fights and enemies may go differently. Single tricks stand in [tactics](tactics.md).
 
 | No. | What the player does |
 | ---: | --- |
-| 1 | A Brave prays at the southern head for Land Bridge. The Shaman bridges north, Blasts the lone Dakini guard and learns the Warrior Hut at the Vault. A follower earns 4 Lightnings. Build the hut, train Warriors, bridge to the Dakini, Lightning on their Shaman, kill everybody. |
-| 2 | Build a Warrior Hut and two huts. The Shaman prays at the Totem for the bridge, then with a Brave at the Tornado head. Train about 24 Warriors. Three Tornadoes on the Matak village, then the Warriors kill people and buildings. |
+| 1 | A Brave prays at the southern head for Land Bridge. The Shaman bridges north, Blasts the lone Dakini guard and learns the Warrior Hut at the Vault. A follower earns 4 Lightnings. Build the hut, train Warriors, bridge to the Dakini, Lightning on their Shaman, kill everybody.<br>**In under a minute** (`judge/speedrun.ts`): no building at all. Two Land Bridges from the first head, one Blast drowns the Warrior at the shore, the next one at their Shaman calls the others out of the hut, and Blasts throw them into the sea. |
+| 2 | Build a Warrior Hut and two huts. The Shaman prays at the Totem for the bridge, then with a Brave at the Tornado head. Train about 24 Warriors. Three Tornadoes on the Matak village, then the Warriors kill people and buildings.<br>**Shorter** (`judge/wins.ts`): one Brave prays at the Totem, two at the head. A Warrior camp and one more hut. Eight Warriors leave after 3.6 minutes, the Shaman behind them with Blast and Tornado. |
 | 3 | The Shaman learns the Temple. Build it and train 5 Braves as Preachers. Swarm and Blast against the Chumara Preachers. The Preachers pray at the Erode Totem and cross. Then huts, a Warrior Hut and waves of about 9 Warriors, enemy Preachers first. |
 | 4 | The Shaman earns 4 Converts and turns a wild man into a Brave, learns the Tower at a Vault, has one built and manned. Then she and all Braves attack the Matak one after the other. |
 | 5 | A Warrior earns Convert. The Shaman casts it from the Tower at a wild man near the cut-off Boat head; he earns the Boat. Six followers pray at one Totem, the Shaman at the other. She Blasts her way to the Angel site. The Angel kills the Dakini Shaman, and the special rule wins. |
@@ -285,4 +285,8 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 - `rdNNNgm.dat` is a whole state block (0xd1964 bytes; like in a save, some pointers are stored as numbers, see [state](state.md)), `rdNNNgp.dat` the player's orders, `rdNNNcp.dat` the camera. `rdmn001.dat` plays 1, 5, 2, 6, 3 and starts over; 4 is commented out. Playback runs at **14** turns per second.
 - The land shows the source: demos 1, 2, 3 are mission 4, demo 4 is mission 10, 5 is mission 13, 6 is mission 23.
 - Both streams: i32 turn, i16 size, u8 type, u8 extra, data. Turn -1 ends them; two u32 follow, first and last turn. Orders are 18 bytes: u32 checksum, then order turn, two arguments, command. Camera type 10 is x, y, zoom, angle.
-- The checksum (004439d0) covers random number, people and building counts and the free-object lists. A mismatch is ignored. In the emulated original demos 1, 3 and 4 match for the first 2, 5 and 4 orders and then drift. The files have version 106, the program 107. Do not use them as a test of exactness.
+- The checksum (004439d0) covers random number, people and building counts and the free-object lists. A mismatch is ignored. In the emulated original demos 1, 3 and 4 match for the first 2, 5 and 4 orders and then drift. The files have version 106, the program 107. So nobody sees today what was recorded.
+- Version 106 has another cell: the light is a byte of its own, and `cliff`, `site_and_towers` and `category` lie one byte earlier. `read_state_file` (00428210) changes it. The `.ver` file beside a state says which version it is.
+- The next demo is loaded in the middle of a turn, and the turn goes on with it. Camera and orders of a turn come before the scripts and the rules (004b3920). The camera file of 3 and 5 ends about 80 turns before the orders. The camera then stands still, and a flight to the control panel, as in 5, brings the panel back.
+- `demo_flags` (0098f746): 4 the line shows and a key ends it, 8 the camera file runs, 0x10 the orders run, 0x20 the list runs, 0x4000 it has ended in this picture. While 0x10 is set no other order counts, no hint and no script flight comes, and spells and splashes behave as in a network game.
+- Demos start from the menu (kind 2), or with a key for cheats in a mission (kind 1). After kind 1 the player goes on in the recorded game.

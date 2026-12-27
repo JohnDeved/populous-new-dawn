@@ -1,0 +1,79 @@
+import type { Scene, WebGPURenderer } from 'three/webgpu'
+import type { Game } from '../../game/game.ts'
+import type { Files, Looks, Part, Picture } from '../parts.ts'
+import type { Banks } from './banks.ts'
+import type { Colours } from './colours.ts'
+import type { Disc } from './disc.ts'
+import type { Footprints } from './footprints.ts'
+import type { Ground } from './ground.ts'
+import type { Things } from './objects.ts'
+import type { Records } from './records.ts'
+import type { Relief } from './relief.ts'
+import type { Sorted } from './sorted.ts'
+import type { View } from './view.ts'
+
+/** What all layers of the picture share. */
+export interface Stage {
+  game: Game
+  files: Files
+  renderer: WebGPURenderer
+  /** The world. `renderOrder` of a mesh is its number in PASS. */
+  scene: Scene
+  /**
+   * Draw like the original with its card: whole numbers, no perspective inside triangles, small
+   * cloud pictures, hard edges. For comparing at 640 x 480.
+   */
+  exact: boolean
+  /** What the player has chosen. The same object for good. */
+  looks: Looks
+  view: View
+  /** The same for the world view. */
+  disc: Disc
+  /** Place of the round map, see `Picture`. */
+  mapAt: NonNullable<Picture['mapAt']>
+  colours: Colours
+  ground: Ground
+  footprints: Footprints
+  /** The land in finer detail than the original's files have. */
+  relief: Relief
+  /** Pictures, models and tiles of the original. */
+  banks: Banks
+  /** The objects around the camera, and where they are between two turns. */
+  things: Things
+  /** What is known of each model among them. */
+  records: Records
+  /** Everything half transparent. Each layer adds to it in `draw`. */
+  sorted: Sorted
+}
+
+/** A layer of the picture. */
+export interface Layer extends Part {
+  /** Something in `looks` is different. Only what this layer draws has to change. */
+  restyle?(): void | Promise<void>
+}
+
+/**
+ * The world is drawn from two sides. Meshes for the world view need `layers.set(ON_GLOBE)`, others
+ * are only on the ground.
+ */
+export const [ON_GROUND, ON_GLOBE] = [0, 1]
+/** The round map, the only thing behind the control panel. */
+export const ON_PANEL = 2
+/** The interface and what flies over it, in all views. */
+export const OVER = 4
+
+/** Order of the meshes. All share one depth buffer, see `paint` in view.ts. */
+export const PASS = {
+  /** Behind everything. No depth. */
+  sky: 1,
+  /** Tests and writes depth. */
+  land: 2,
+  /** Closed faces of models. Tests and writes depth. */
+  models: 3,
+  /** Marks on the land. From here on depth is only tested. */
+  marks: 4,
+  /** Everything half transparent, sorted by the processor. */
+  sorted: 5,
+  /** Over all. No depth. Behind it come the map, and from 10 more on what is OVER. */
+  over: 6,
+}

@@ -1,0 +1,51 @@
+import type { Game } from '../../game/game.ts'
+import type { Files, Picture, Sound } from '../parts.ts'
+import { allCues } from './cues.ts'
+import { playBehind } from './mixer.ts'
+import { openSound } from './sound.ts'
+
+/** What a browser takes as a wish to hear something. Of the keys not Escape. */
+const WISHES = ['pointerup', 'mousedown', 'keydown'] as const
+
+/**
+ * Browsers play nothing before the first click or key, and write a warning for each try. So the
+ * sound begins with the first one. Later ones bring it back if the system has taken it away.
+ */
+export function createSound(game: Game, files: Files, picture: Picture): Sound {
+  const cues = allCues(game, below => Math.floor(Math.random() * below), game.complain)
+  let sound: ReturnType<typeof openSound> | undefined
+  /** A mission or another screen has begun already. */
+  let began = false
+  let behind = false
+
+  function wake() {
+    if (sound) return sound.settle()
+    if (navigator.userActivation?.hasBeenActive === false) return
+    sound = openSound(game, files, picture, cues)
+    if (began) sound.begin()
+  }
+  function begin() {
+    began = true
+    sound?.begin()
+  }
+  // The rules switch it off while they save, also before the first click
+  game.events.on('turn_sound_on', () => (game.globals.sound_on = 1))
+  for (const wish of WISHES) addEventListener(wish, wake, true)
+
+  return {
+    cues,
+    get behind() {
+      return behind
+    },
+    set behind(wanted) {
+      behind = wanted
+      playBehind(wanted)
+      sound?.settle()
+    },
+    mission: begin,
+    screen: begin,
+    tick: () => sound?.tick(),
+    draw: () => sound?.draw(),
+    play: (...given) => sound?.play(...given),
+  }
+}
