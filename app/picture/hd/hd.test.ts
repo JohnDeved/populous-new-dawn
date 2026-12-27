@@ -7,8 +7,7 @@ import { madeOf, Painter, sandOf } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
-import { unwrapped } from '../ball.ts'
-import { Clouds, LOW, paintHeaps, SPAN } from './clouds.ts'
+import { BOUNDS, Clouds, LEVELS, paintHeaps, SPAN, VARIES } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { forceOf, treads } from './forces.ts'
@@ -16,6 +15,7 @@ import { paintRelief } from './ground.ts'
 import { Lamps } from './lamps.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
+import { NEAR, VEIL } from './sight.ts'
 import { snapped } from './sun.ts'
 
 /** The original's normal view, seen from high above, and close up. */
@@ -276,14 +276,15 @@ test('the pictures of the ground are flat on average, and fit to themselves at t
 
 test('a cloud stands still in the world while the camera moves, also where the map comes around', () => {
   const clouds = new Clouds(new Air())
-  // This place of the map, as each camera sees it, lies at one place among the clouds
+  // This place of the map, as each camera sees it, lies at one place among the clouds of each level
   const place = [65530, 40] as const
   const seen = [new Vector2(65500, 100), new Vector2(20, 65480), new Vector2(3000, 62000)].map(
     camera => {
       clouds.look(camera, 0)
-      const { x, z } = clouds.at.value
-      return [place[0] - camera.x, place[1] - camera.y].map(
-        (way, i) => (((way / 2 + (i ? z : x)) % SPAN) + SPAN) % SPAN
+      return clouds.at.map(({ value: { x, z } }) =>
+        [place[0] - camera.x, place[1] - camera.y].map(
+          (way, i) => (((way / 2 + (i ? z : x)) % SPAN) + SPAN) % SPAN
+        )
       )
     }
   )
@@ -291,23 +292,26 @@ test('a cloud stands still in the world while the camera moves, also where the m
   assert.deepEqual(seen[2], seen[0])
 })
 
-test('the clouds are above the eye in the normal view and in closer ones', () => {
-  const eye = new Float64Array(3)
-  for (const camera of [VIEWS[0]!, VIEWS[2]!]) {
-    for (const angle of [0, 300, 900, 1500]) {
-      const { view } = lookFrom(camera, 1140, angle)
-      const { x, y, z } = view.ahead.value
-      unwrapped(-EYE * x, -EYE * y, -EYE * z, view.radius.value, eye)
-      assert.ok(eye[1]! < LOW - 500, String(eye[1]))
-    }
-  }
+test('the levels of the clouds do not touch, and what one plays on is behind veils at most', () => {
+  LEVELS.forEach(({ foot, thick }, i) => {
+    assert.ok(foot - VARIES >= BOUNDS[i]! && foot + thick + VARIES <= BOUNDS[i + 1]!, `level ${i}`)
+  })
+  // The camera looks at a place that is EYE away in all views of the game
+  assert.ok(VEIL < 0.1 && EYE < NEAR[2])
 })
 
 test('clouds are the same each time, and much of the sky is free', () => {
   const heaps = paintHeaps()
   assert.deepEqual(heaps, paintHeaps())
-  const covered = heaps.filter(high => high > 0).length / heaps.length
-  assert.ok(covered > 0.15 && covered < 0.45, String(covered))
+  for (const [level, [least, most]] of [
+    [0.02, 0.15],
+    [0.04, 0.2],
+    [0.1, 0.35],
+  ].entries()) {
+    const covered =
+      heaps.filter((high, i) => i % 4 === level && high > 0).length / (heaps.length / 4)
+    assert.ok(covered > least! && covered < most!, `${level}: ${covered}`)
+  }
 })
 
 test('fire shines, smoke does not', () => {
