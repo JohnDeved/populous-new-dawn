@@ -532,7 +532,7 @@ Examples [E]: Brave: health 255,137 6 x 29 and order 261,137 23 x 29, stem at 26
 | "Flyby mode" 271 | right edge - width, bottom - 19 | f3 | input locked by a script (`0089c6b1 & 0xce`) |
 | Question, `"%s. %s"`: "Quit Game", "Quick Load" or "Quick Save" (251, 229, 230), then "Sure" (252) | 2, bottom - 19 | f3 | session flag 0x80000000, blinking 00897989; Y or keypad Enter, N or Esc |
 | Won 248 "Level Complete" / Lost 249 "Level Failed", then 250 "Press Space Bar" | centred in the view; y = 7/8 of (view height - 19) = 403, next line at 422 [E] | f3 | after the decision, blinking 0089798b |
-| "Rolling Demo" 334 | right edge - width, bottom - 19 | f3 | `demo_flags` 4, blinking 00897989. Not built: we have no demos |
+| "Rolling Demo" 334 | right edge - width, bottom - 19 | f3 | `demo_flags` 4, blinking 00897989 |
 | "Forge World" 288 and a time, `%s: %2.2d` | view left, 0 | f3 | `game_flags` 0x20, land shaping, blinking 00897986 in the last 120 turns. Not built: only network games have it |
 | Countdown `%02d:%02d` | right edge - width - 11, y 9 | f3 | `game_state` +0xcd6e8 bit 2, value +0xcd6e4 in turns |
 
@@ -628,8 +628,9 @@ Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because
 - Box: `feboxes`, only its pictures 0 to 10, all 16 x 16: corners TL 1, TR 4, BL 6, BR 9; top 2 in odd columns, 3 in even; bottom 7 / 8; left 10, right 5, middle 0. Row height `(16 * rows - 12) / count`, first row 6 below the top, text 6 from the left. Drawn as mask, so the wall shows through and the frame looks carved.
 - Slider: bar 308 x 19 (mask), knob picture 1 (23 x 22), picture 2 when held or hovered; held also moves 1 right and down. Knob x = left + (308 - 23) * value. If the window loses the focus while the knob is held, the release is lost and the knob follows the pointer until the next click, in the original too.
 - Text entry (names of saves): caret `_` behind the text, 250 ms on and off, at most 31 letters.
-- Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo. We have none yet.
-- Not available with us, in the colour of `feti33we`: Rolling Demo, Coming Soon, Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
+- Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
+- Not available with us, in the colour of `feti33we`: Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
+- Rolling Demo: the rules play it (`original/raw/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over.
 - Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]
 

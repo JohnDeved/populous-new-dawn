@@ -1,7 +1,6 @@
 import { LONGEST } from '../game/clock.ts'
 import { Game, PLAYING, type Program, STAR_MAP } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
-import { NO_PANEL } from '../game/input.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
@@ -145,7 +144,8 @@ async function start() {
       if (on !== PLAYING) return
       // The original takes the next step of the globe, or of splashes and wobble, while it draws
       game.rules.call(game.globals.draw_mode === GLOBE ? 'draw_globe' : 'draw_land')
-      await files.load('core', `mission ${game.globals.level_number}`)
+      const { demo_flags, demo_number, level_number } = game.globals
+      await files.load('core', demo_flags ? `demo ${demo_number}` : `mission ${level_number}`)
     })
 
   let last = performance.now()
@@ -163,13 +163,13 @@ async function start() {
       flow.run(time)
     }
     if (!flow.ready && !flow.loads) return
-    const { interface_state, session_flags } = game.globals
+    const { interface_state } = game.globals
     const window = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }
     const inMission = interface_state === PLAYING
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(inMission && { size: options.size(window) }),
-      ...((session_flags & NO_PANEL || !inMission) && { panel: 0 }),
+      ...((!inMission || !game.showsPanel) && { panel: 0 }),
     })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)

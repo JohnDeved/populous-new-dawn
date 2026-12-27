@@ -17,6 +17,7 @@
  */
 import { Clock, SHOW_TURN, type Tick } from '../game/clock.ts'
 import { type Game, MENUS, PLAYING } from '../game/game.ts'
+import { demoEnds, FIRST_DEMO, nextDemo } from '../game/demo.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -27,15 +28,8 @@ const PACKS: Record<number, string[]> = {
 }
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
-/**
- * Menu and row of what means nothing in a page: the demo, the trailer of another game, and a service
- * that is gone. They have the original's colour for what is not available.
- */
-const GONE = [
-  [0, 6],
-  [0, 8],
-  [4, 4],
-] as const
+/** Menu and row of a service that is gone. It has the original's colour for what is not available. */
+const GONE = [4, 4] as const
 /** Bit of `menu_item.flags`. */
 const GREY = 0x10
 /** Number of the tutorial. */
@@ -106,16 +100,20 @@ export function createFlow(needs: Needs): Flow {
   let failed: (() => void | Promise<void>) | undefined
   /** Films and the like that run now. */
   let waits = 0
-  /** We start a mission now, and its files are there. */
+  /** We start a mission or the demo now, and its files are there. */
   let starts = false
   /** The rules want to start one. It begins after the tick, once its files are there. */
-  let wanted: { mission: number; how: How } | undefined
+  let wanted: (() => void) | undefined
+  /** The state of another demo has come into memory. */
+  let another = false
+  /** The files of the demo after this one are there. */
+  let ahead = true
 
   const ask = (how: How, number: (given: number[]) => number) => ({
     replace(original: (...given: number[]) => number, ...given: number[]) {
       const mission = number(given)
       if (starts || mission === NO_MISSION) return original(...given)
-      wanted = { mission, how }
+      wanted = () => void play(mission, how)
       return 0
     },
     priority: -1,
@@ -132,6 +130,15 @@ export function createFlow(needs: Needs): Flow {
     'start_tutorial',
     ask('tutorial', () => TUTORIAL)
   )
+  game.hooks.add('start_demo', {
+    replace(original, item) {
+      if (starts) original(item!)
+      else wanted = () => void demo()
+      return 0
+    },
+    priority: -1,
+  })
+  game.hooks.add('load_demo_state', { after: () => void (another = true) })
   game.events.on('restart_level', () => void restart())
   // The camera is on its way into a planet: time enough for most of its files
   game.hooks.add('launch_level', {
@@ -147,10 +154,9 @@ export function createFlow(needs: Needs): Flow {
     if (booted) return
     game.boot()
     const menus = game.list('menus', 'menu')
-    for (const [menu, row] of GONE) {
-      const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
-      game.view('menu_item', item).flags |= GREY
-    }
+    const [menu, row] = GONE
+    const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
+    game.view('menu_item', item).flags |= GREY
     booted = true
   }
 
@@ -168,14 +174,16 @@ export function createFlow(needs: Needs): Flow {
       await files.load('core', ...PACKS[globals.interface_state]!)
       await Promise.all(parts.map(part => part.screen?.()))
     }
-    clock = new Clock()
+    another = false
+    clock = new Clock(Math.floor(1000 / globals.turns_per_second))
   }
 
-  function change(setUp: () => void | Promise<void>): Promise<void> {
+  /** `quiet`: all is in memory already, so the last picture stays until the parts have taken it over. */
+  function change(setUp: () => void | Promise<void>, quiet = false): Promise<void> {
     const own = ++changes
     wanted = failed = undefined
     ready = false
-    loads = true
+    loads = !quiet
     fail()
     // One after the other, because the parts need time to take something over
     busy = busy.then(async () => {
@@ -222,6 +230,27 @@ export function createFlow(needs: Needs): Flow {
       }
     })
 
+  const demo = () =>
+    change(async () => {
+      await boot()
+      await files.load(`demo ${FIRST_DEMO}`)
+      starts = true
+      try {
+        game.demo()
+      } finally {
+        starts = false
+      }
+      loadNext()
+    })
+
+  /** The next demo comes while this one plays, so nothing has to wait for it. */
+  function loadNext() {
+    ahead = false
+    const own = changes
+    const done = () => (ahead ||= own === changes)
+    files.load(`demo ${nextDemo(game)}`).then(done, () => {})
+  }
+
   /** While no mission runs there is nothing to restart. */
   const restart = () =>
     ready && globals.interface_state === PLAYING ? change(() => game.restart()) : busy
@@ -254,12 +283,17 @@ export function createFlow(needs: Needs): Flow {
       if (!ready || waits) return
       for (const due of clock.advance(time, () => game.tickLength)) {
         const inMission = globals.interface_state === PLAYING
+        if (!ahead && demoEnds(game)) {
+          // They have not come in time
+          void change(() => files.load(`demo ${nextDemo(game)}`).then(() => void (ahead = true)))
+          return
+        }
         if (due === SHOW_TURN) {
           if (inMission) for (const part of parts) part.turn?.()
           continue
         }
         tick(inMission ? due : { turn: false })
-        if (wanted) void play(wanted.mission, wanted.how)
+        if (wanted) wanted()
         else if (globals.exit_requested) {
           // A page cannot close itself
           globals.exit_requested = 0
@@ -267,6 +301,7 @@ export function createFlow(needs: Needs): Flow {
         } else if (ready) {
           if (game.left && globals.interface_state === PLAYING) game.leave()
           if (game.begins) void change(() => {})
+          else if (another) void change(loadNext, true)
         }
         // Somebody can also have asked for something else on the way
         if (!ready || waits) return

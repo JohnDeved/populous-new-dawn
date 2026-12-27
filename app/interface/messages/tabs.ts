@@ -1,6 +1,5 @@
 /** Message tabs: they fall down the left edge of the view and lie on top of each other. */
 import type { Game } from '../../../game/game.ts'
-import { NO_PANEL } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, PANEL } from '../../screen.ts'
@@ -50,8 +49,8 @@ export const tabBox = (screen: Screen, message: Message): Box => ({
 
 /** The messages from the top to the bottom, as the original draws them. */
 function* shownMessages(game: Game): Generator<Message> {
-  const { session_flags, message_count, youngest_message } = game.globals
-  if (session_flags & NO_PANEL || !message_count) return
+  const { message_count, youngest_message } = game.globals
+  if (!game.showsPanel || !message_count) return
   for (let at = youngest_message; at;) {
     const message = game.view('message', at)
     yield message

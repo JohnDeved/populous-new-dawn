@@ -3,7 +3,7 @@ import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { aside, isInBox, messageBox } from './box.ts'
-import { countdown, question, resultLine, status } from './lines.ts'
+import { countdown, demo, question, resultLine, status } from './lines.ts'
 import { lower, messageTabs, tabAt } from './tabs.ts'
 import { tooltip } from './tooltip.ts'
 
@@ -18,6 +18,7 @@ export function messages(layouts: Places<Layout>): void {
   add('messageTabs', messageTabs, 'draw_message_tab')
   add('tooltip', tooltip, 'draw_tooltip', 'draw_tooltip_window')
   add('resultLine', resultLine, 'render_some_text_5')
+  add('demo', demo, 'render_some_text_4')
   add('status', status, 'draw_status_text')
   add('question', question, 'render_resync_text')
   add('messageBox', messageBox, 'some_text_rendering_2')

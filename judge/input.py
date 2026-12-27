@@ -174,7 +174,7 @@ class Pair:
     def __init__(self, game, mission, opening=False):
         self.picture = Picture(game)
         self.picture.answer(FUNCTION['measure_frame_rate'], 0)
-        start = mission if str(mission).startswith('campaign') else f'mission {mission}'
+        start = mission if str(mission).startswith(('campaign', 'menu')) else f'mission {mission}'
         self.picture.do(start + ('' if opening else '; intro'))
         self.o = self.picture.o
         self.scratch = self.o.allocate(OBJECT_SIZE)  # a reward without an object behind it
@@ -257,7 +257,10 @@ class Pair:
         if link:
             message['point']['link'] = link
         for name, *given in calls:
-            o.call(FUNCTION[name], *given)
+            if name == 'write':
+                o.set_u16(*given)
+            else:
+                o.call(FUNCTION[name], *given)
         picture.turning, self.before = True, {}
         picture.frame(FRAME)
         message['turn'] = bool(o.u8(TURN_PLAYED))

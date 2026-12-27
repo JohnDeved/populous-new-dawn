@@ -8,6 +8,7 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
     python judge/menus.py .tools/game --seed 1                           the menus before a game, from the start of the program
+    python judge/demo.py .tools/game                                     the Rolling Demo, every turn of all recorded games
     node judge/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
     pnpm exec vite build --mode game                                     dist/: the page with rules and packs, for any folder of a static host
     node judge/games.ts                                                  plays whole games as a player would, and writes them to judge/recordings/
@@ -22,6 +23,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | --- | --- |
 | `game.ts` | Start of a mission, turns, ticks, orders, reading and writing the state, mods |
 | `boot.ts` | What the program does before the main menu |
+| `demo.ts` | What the page has to know of the Rolling Demo in advance |
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
 | `input.ts` | Pointer, keys and mouse buttons for the rules |
@@ -41,7 +43,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 
 ## One second
 
-The original draws at most 40 pictures and plays 12 turns per second. Parts of the interface, the camera, trees and effects count in pictures. Each of these pictures is a tick here. `clock.ts` says when a tick is due and if it has a turn, and faster screens blend between two ticks.
+The original draws at most 40 pictures and plays 12 turns per second, in the Rolling Demo 14 of both. Parts of the interface, the camera, trees and effects count in pictures. Each of these pictures is a tick here. `clock.ts` says when a tick is due and if it has a turn, and faster screens blend between two ticks.
 
     game.point({ screen: { x: 320, y: 200 }, ground: { x, y }, person: 12 })
     game.tick({
@@ -102,7 +104,7 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 1. **The tables of the program,** from `start.bin`. `tools/pack.ts` cuts them out of `d3dpoptb.exe`: the sections `.rdata` and `.data`, and two small tables that lie between the code. No code of the program is in it.
 2. **The original's own start,** converted: options (`apply_default_options`), texts (`init_lang`) and everything else (`init_all`). As in the original, mission 1 is started once on the way, unseen. That leaves traces: without it, the computer tribes keep a spell in the first campaign mission that they should lose.
 
-`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. `start` throws an error with the name of the first file that is missing; load the packs and call it again. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one. `restart()` is Restart Level of the menu over the game, for the mission that runs.
+`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. `start` throws an error with the name of the first file that is missing; load the packs and call it again. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one. `restart()` is Restart Level of the menu over the game, for the mission that runs. `demo()` starts the Rolling Demo; `demo 1` stands for the packs of its first game.
 
 Compare a start without any help of the emulator with the original:
 
