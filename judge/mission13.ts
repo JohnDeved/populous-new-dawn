@@ -4,11 +4,13 @@ import { cell, near, type Quick, type Thing } from './quick.ts'
 
 const [BLUE, CHUMARA, MATAK] = [0, 2, 3]
 const [WILD, BRAVE, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 4, 6, 7]
-const PREACHER_BUTTON = 5
-const [BUILDING, SCENERY, PLAN] = [2, 5, 9]
+const [FIREWARRIOR_BUTTON, PREACHER_BUTTON] = [4, 5]
+const [BUILDING, VEHICLE, SCENERY, PLAN] = [2, 4, 5, 9]
 const [TOWER, TEMPLE, FINISHED] = [4, 5, 2]
 const [BLAST, SWARM, LAND_BRIDGE, EARTHQUAKE, CONVERT] = [2, 5, 12, 14, 17]
-const [SWIMS, DYING, HOUSED, CASTS, LISTENS, BURNING, STRUCK] = [2, 3, 21, 22, 23, 31, 44]
+const [SWIMS, DYING, HOUSED, CASTS, LISTENS, ABOARD, BURNING, STRUCK] = [
+  2, 3, 21, 22, 23, 30, 31, 44,
+]
 const INVISIBLE = 0x1000
 const CTRL = 0x1d
 const spread = (a: number, b: number) => Math.abs(((a - b) << 16) >> 16)
@@ -166,12 +168,72 @@ export function winThirteen(p: Quick, show = false): void {
   by(2020)
   look(south)
   by(2070)
-  // Defeating the Matak starts charging Earthquake. Keep the new Braves
-  // marching while the second Land Bridge charges or they turn for home.
-  p.charge(EARTHQUAKE, false)
+  // Defeating the Matak starts charging Earthquake. If it is still locked,
+  // circle their village for any last defenders before crossing the strait.
+  const delayed = !p.charge(EARTHQUAKE, false)
+  const exposed = (tribe: number) =>
+    p
+      .people(tribe)
+      .filter(
+        o =>
+          ![SWIMS, DYING, HOUSED, LISTENS, BURNING, STRUCK].includes(o.state) &&
+          !(o.flags4 & INVISIBLE) &&
+          p.visible(o)
+      )
+  const preaching = (tribe: number) =>
+    p.people(tribe).some(o => o.state === LISTENS && p.visible(o))
+  if (delayed) {
+    const village = [
+      cell(99, 90),
+      cell(95, 99),
+      cell(89, 93),
+      cell(103, 87),
+      cell(105, 93),
+      cell(97, 94),
+      cell(92, 88),
+    ]
+    let next = 0
+    while (!done() && p.turn < 3150 && !p.charge(EARTHQUAKE, false)) {
+      if (p.shots(LAND_BRIDGE)) {
+        p.charge(SWARM, true)
+        p.charge(LAND_BRIDGE, false)
+      }
+      const point = village[next++ % village.length]!
+      look(point)
+      const troops = exposed(MATAK)
+      const target =
+        troops.find(o => o.model === SHAMAN) ?? hut(point, MATAK) ?? near(troops, point)[0]
+      if (!target) {
+        by(p.turn + 10)
+        continue
+      }
+      say('Clear the last Matak defenders')
+      p.kind(BRAVE)
+      if (p.visible(target)) p.order(p.on(target), 6)
+      const she = p.shaman()
+      if (
+        she &&
+        target.model === SHAMAN &&
+        apart(she, target) < 12 * 512 &&
+        p.shots(BLAST) &&
+        p.visible(target)
+      ) {
+        p.cast(BLAST, p.on(target), 5)
+        p.drop()
+      }
+      if (!preaching(MATAK)) {
+        p.kind(PREACHER_BUTTON)
+        if (p.visible(target)) p.order(p.on(target), 6)
+      }
+      by(p.turn + 82)
+    }
+    send(SHAMAN, shoal)
+  }
+  // Keep the new Braves marching while the second Land Bridge charges
+  // or they turn for home.
   send(PREACHER, shoal)
   send(BRAVE, cell(93, 87), shoal)
-  while (!p.shots(LAND_BRIDGE) && p.turn < 3200 && !done()) {
+  while (!p.shots(LAND_BRIDGE) && p.turn < 3700 && !done()) {
     p.charge(EARTHQUAKE, false)
     const next = p.turn + 41
     p.until(() => p.shots(LAND_BRIDGE) || p.turn >= next || done())
@@ -179,6 +241,12 @@ export function winThirteen(p: Quick, show = false): void {
   if (!p.shots(LAND_BRIDGE)) return
   p.charge(SWARM, true)
   p.charge(LAND_BRIDGE, false)
+  if (delayed) {
+    const t = p.turn
+    p.until(
+      () => p.turn >= t + 150 || p.people(BLUE, PREACHER).some(o => apart(o, shoal) < 3 * 512)
+    )
+  }
   cast(LAND_BRIDGE, cell(73.5, 92.5))
   const gate = cell(68.5, 90.5)
   send(PREACHER, gate)
@@ -188,15 +256,7 @@ export function winThirteen(p: Quick, show = false): void {
 
   // Avoid the listeners. Blast Firewarriors before they reach the Preachers,
   // then use Swarm to drive the last few defenders out of their huts.
-  const foes = () =>
-    p
-      .people(CHUMARA)
-      .filter(
-        o =>
-          ![SWIMS, DYING, HOUSED, LISTENS, BURNING, STRUCK].includes(o.state) &&
-          !(o.flags4 & INVISIBLE) &&
-          p.visible(o)
-      )
+  const foes = () => exposed(CHUMARA)
   const strike = (spell: number, target: Thing) => {
     if (!p.shots(spell) || !p.visible(target)) return
     p.cast(spell, p.on(target), 5)
@@ -215,33 +275,52 @@ export function winThirteen(p: Quick, show = false): void {
     cell(53, 90),
     cell(51, 98),
   ]
+  const busy = () => delayed && preaching(CHUMARA)
   const start = p.turn
-  for (let i = 0; start + i * 48 < 4400; i++) {
+  for (let i = 0; start + i * 48 < (delayed ? 6600 : 4400); i++) {
     by(start + i * 48)
     if (done()) return
+    if (delayed) p.charge(EARTHQUAKE, false)
     if (p.shots(BLAST) < 2) p.charge(BLAST, true)
     if (p.shots(BLAST) >= 3) p.charge(BLAST, false)
-    if (i === 2) send(PREACHER, cell(63, 90))
+    if (i === 2 && !busy()) send(PREACHER, cell(63, 90))
     if (i === 4) send(SHAMAN, cell(65, 91))
     if (i === 7) {
-      send(PREACHER, cell(60, 89))
+      if (!busy()) send(PREACHER, cell(60, 89))
       send(BRAVE, cell(58, 91))
     }
     const point = places[Math.max(0, i - 7) % places.length]!
     look(point)
     const she = p.shaman()
+    // A longer battle with the Matak gives the Chumara time to fill
+    // balloons. Hit them with Blast and let the Braves finish each hut.
+    const siege = delayed && i >= 10
+    const passenger = siege && foes().find(o => o.state === ABOARD)
+    const balloon =
+      passenger && p.things(VEHICLE).find(o => o.id === passenger.vehicle && p.visible(o))
     const defender = foes().find(o => o.model === SHAMAN || o.model === FIREWARRIOR)
     const house = hut(point, CHUMARA)
     if (she) {
-      if (defender && apart(she, defender) < 11 * 512) strike(BLAST, defender)
+      if (passenger && p.shots(BLAST)) strike(BLAST, balloon || passenger)
+      else if (defender && apart(she, defender) < 11 * 512) strike(BLAST, defender)
       else if (house) strike(SWARM, house)
     }
-    if (i < 9) continue
-    const target = defender ?? house ?? near(foes(), she ?? point)[0]
+    if (i < 9 || (siege && i % 5 !== 0)) continue
+    const target = siege
+      ? (house ??
+        near(
+          foes().filter(o => o.state !== ABOARD),
+          she ?? point
+        )[0])
+      : (defender ?? house ?? near(foes(), she ?? point)[0])
     if (!target || !p.visible(target)) continue
     p.kind(BRAVE)
     p.order(p.on(target), 6)
-    if (i >= 11) {
+    if (delayed && p.people(BLUE, FIREWARRIOR).length) {
+      p.kind(FIREWARRIOR_BUTTON)
+      if (p.visible(target)) p.order(p.on(target), 6)
+    }
+    if (i >= 11 && !busy() && (!delayed || i % 4 === 0)) {
       p.kind(PREACHER_BUTTON)
       p.order(p.on(target), 6)
     }
