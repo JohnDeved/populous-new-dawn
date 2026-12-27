@@ -1,12 +1,5 @@
 #include "../original.h"
 
-// A morph: the model it changes, and its parts, each from one model to another
-typedef struct {
-  int model, parts, unused[20], lengths[20];
-  struct { uint16_t from, to, length, first, last; } part[20];
-} Morph;
-_Static_assert(sizeof(Morph) == 4 * sizeof(T_morph0_struct), "morph");
-
 // Bits of render_flags
 enum { HELD = 0x400, RUNS_ON = 0x800, ONCE = 0x1000 };
 
@@ -14,7 +7,7 @@ enum { HELD = 0x400, RUNS_ON = 0x800, ONCE = 0x1000 };
 /* Write the present shape of an object into its model. All objects with that model share it */
 void morph_model(T_object *object)
 {
-  Morph *morph = (Morph *)morphs + object->morph;
+  T_morph *morph = &morphs[object->morph];
   T_model *model = models + morph->model;
   short *way = (short *)&object->field_0x74;  // from one model to another
   if (object->render_flags & ONCE) {
@@ -23,7 +16,7 @@ void morph_model(T_object *object)
     return;
   }
 
-  int step = ((ushort)object->frame_time >> 2) % (morph->part[morph->parts - 1].last + 1);
+  int step = ((ushort)object->frame_time >> 2) % (morph->parts[morph->part_count - 1].last + 1);
   if (object->render_flags & RUNS_ON) {
     // The frame before the one where it stops
     if (object->field_0x70 - step == 1) object->render_flags &= ~RUNS_ON;
@@ -31,8 +24,8 @@ void morph_model(T_object *object)
     step = object->field_0x70;
   }
   int i = 0;
-  while (i < morph->parts && !(morph->part[i].first <= step && step <= morph->part[i].last)) i++;
-  way[0] = morph->part[i].from;
-  morph_points(model, models + morph->part[i].from, models + morph->part[i].to,
-               step - morph->part[i].first, morph->lengths[i] + 1);
+  while (i < morph->part_count && !(morph->parts[i].first <= step && step <= morph->parts[i].last)) i++;
+  way[0] = morph->parts[i].from;
+  morph_points(model, models + morph->parts[i].from, models + morph->parts[i].to,
+               step - morph->parts[i].first, morph->lengths[i] + 1);
 }

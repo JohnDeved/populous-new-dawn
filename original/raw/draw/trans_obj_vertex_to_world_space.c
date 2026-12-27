@@ -25,7 +25,7 @@ trans_obj_vertex_to_world_space(T_object *object,T_coords_short_3 *out_coords,in
     uVar9 = (uint)(short)object->sprite;
   }
   else {
-    uVar9 = (uint)morphs[object->morph * 4 + 1].obj_index_2;
+    uVar9 = (uint)morphs[object->morph].parts[0].from;
   }
   uVar2 = object->angle;
   uVar4 = object->x;

@@ -58,7 +58,7 @@ enum class Flag2 : u32 {
   plans_routes = 0x2000000,  // else he walks straight
   has_light = 0x4000000,
   forgets_orders_on_landing = 0x8000000,
-  unknown_10000000 = 0x10000000,  // set for lights, triggers and most effects, but nothing reads it
+  unknown_10000000 = 0x10000000,  // set for lights, triggers and most effects, but no rule reads it
   leaves_building = 0x20000000,
   step_begins = 0x40000000,  // first turn of this substate
   needs_route = 0x80000000,

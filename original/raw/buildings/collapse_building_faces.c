@@ -48,7 +48,7 @@ int collapse_building_faces
     uVar8 = (uint)*(short *)(param_1 + 0x33);
   }
   else {
-    uVar8 = (uint)morphs[*(char *)(param_1 + 0x3b) * 4 + 1].obj_index_2;
+    uVar8 = (uint)morphs[*(char *)(param_1 + 0x3b)].parts[0].from;
   }
   sVar1 = *(short *)(param_1 + 0x26);
   uVar7 = models[uVar8].scale;

@@ -35,9 +35,13 @@ extern "C" {
   u8 terrain_supports_person(const MapPoint *point);
   /** Whether water or coast lies in a square around a cell. */
   u8 has_non_land(PackedCell cell, i16 radius);
-  /** Average height in a rectangle of wrapped_cell_rectangle. */
-  i16 average_height(const u8 *rectangle);
+  /** Rectangle between two corners, the shorter way round the world: x, y, width and depth in half cells. */
+  void wrapped_cell_rectangle(u32 *rectangle, PackedCell a, PackedCell b);
+  /** Average height in such a rectangle. */
+  i16 average_height(const u32 *rectangle);
 
+  /** Mark the cells around this PackedCell. When too many wait, all are worked off at once. */
+  void queue_terrain_update(u32 cell, u32 radius, u32 redraws);
   /** Work off all marked cells: split lines, flags, coasts and pictures. */
   void process_terrain_updates();
   /** Set the cell flags that tell what scenery stands in this PackedCell. */

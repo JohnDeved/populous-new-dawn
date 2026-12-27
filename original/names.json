@@ -569,7 +569,7 @@
    ["0x6c", "u16", "pitch", "grows while sinking"],
    ["0x6e", "u16", "roll", "leans in turns, tips over on land"],
    ["0x7a", "u16[5]", "seats"],
-   ["0x92", "u32", "navigation_flags", "1 slides to its landing cell, 2 passengers must move with it, 8 << tribe picked for parking, 0x80 new, 0x100 in the landing cell, 0x200 parked by a computer tribe, 0x400 << tribe picked to be fetched, 0x4000 look whether people can board here, 0x8000 settle it again, 0x10000 breaks, 0x20000 no aging, 0x40000 drifts with the slope, 0x100000 people can get off here, 0x200000 stays where it is made, 0x400000 breaks with fire"],
+   ["0x92", "u32", "navigation_flags", "1 slides to its landing cell, 2 passengers must move with it, 8 << tribe picked for parking, 0x80 new, 0x100 in the landing cell, 0x200 parked by a computer tribe, 0x400 << tribe picked to be fetched, 0x4000 look whether people can board here, 0x8000 settle it again, 0x10000 breaks, 0x20000 no aging, 0x40000 drifts with the slope, 0x100000 people can get off here, 0x200000 stays where it is made, 0x400000 broke on land"],
    ["0x98", "i16", "life", "turns left when idle and empty; 0 stops the timer"],
    ["0x9a", "i16", "hold_timer", "turns before it may leave; falls twice as fast with a driver ready to go"],
    ["0x9c", "i16", "avoid_turn", "boat: turn per turn while avoiding; balloon: bounce heading"],

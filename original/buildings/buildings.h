@@ -52,4 +52,11 @@ extern "C" {
   void scan_order_area(Object *guard);
   /** Lean one step toward one of eight directions, up to a limit. */
   void tilt_toward_sector(u16 direction, u16 *pitch, u16 *roll);
+  /**
+   * Let faces of a 3D object fly away as debris, and count them. `stage` 0 to 3 takes those that are lost with
+   * that stage, 255 takes all. A Tornado can carry them. `gently`: slower, and with a spin at random.
+   * `most` and `after` pick a part of the faces, by their number. -1 takes all.
+   */
+  i32 collapse_building_faces(Object *object, i8 gains_stage, i8 is_building, u8 stage, const Object *tornado,
+                              i8 gently, i32 most, i32 after, i8 for_statue);
 }
