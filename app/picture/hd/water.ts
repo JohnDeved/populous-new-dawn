@@ -244,6 +244,12 @@ export class Water {
     return { shore: away.mul(6).sub(0.5).clamp(0, 1), net }
   }
 
+  /** For the vertex shader: 0 at a corner that is wet because it has just come out of the sea, 1 where it is dry. */
+  drained(corner: Node<'vec2'>): Node<'float'> {
+    const damp = texture(this.shore.map, this.shore.placeOf(corner, 1)).level(float(0)).y
+    return smoothstep(0, 0.3, damp).oneMinus()
+  }
+
   /** 0 where water still stands on new land, 1 on all other ground. */
   dry(cells: Node<'vec2'>): Node<'float'> {
     return Fn(() => {
@@ -395,8 +401,8 @@ export class Water {
   ): void {
     const damp = flood.y.toVar()
     const high = point.y.div(1100).add(bump.div(380)).mul(damp.oneMinus())
-    const soaked = damp.mul(1.5).sub(high).clamp(0, 1).toVar()
-    const dark = ground.mul(soaked.mul(0.52).oneMinus()).toVar()
+    const soaked = damp.mul(2.2).sub(high).clamp(0, 1).toVar()
+    const dark = ground.mul(soaked.mul(0.6).oneMinus()).toVar()
     // The way down, from the heights over two cells
     const row = (x: number, y: number) =>
       texture(this.shore.map, this.shore.placeOf(at.add(vec2(x, y)))).level(float(0)).x
@@ -412,12 +418,12 @@ export class Water {
         .level(float(0))
         .a.mul(255)
         .sub(128)
-    const low = bump.add(besides(3)).add(besides(-3)).div(3)
+    const low = bump.add(besides(3)).add(besides(-3)).add(besides(7)).add(besides(-7)).div(5)
     const film = smoothstep(0.55, 1, damp)
       .mul(smoothstep(0, 0.3, flood.x))
       .mul(26)
     const reach = mix(-70, 6, damp.mul(damp)).add(film).sub(point.y.div(60))
-    const stream = smoothstep(-9, 9, reach.sub(low))
+    const stream = smoothstep(-14, 10, reach.sub(low))
       .mul(damp.mul(6).min(1))
       .mul(wet.oneMinus())
       .toVar()
@@ -442,12 +448,19 @@ export class Water {
       .toVar()
     const [one, two] = [turn.fract().toVar(), turn.add(0.5).fract().toVar()]
     const share = two.mul(2).sub(1).abs()
-    const shines = smoothstep(0.5, 0.78, mix(streaks(two, 0.37), streaks(one, 0), share)).toVar()
-    const water = mix(dark.mul(0.82), seen, 0.16)
-    const sheen = light.mul(vec3(0.66, 0.78, 0.86)).mul(shines.mul(0.2).add(0.05))
-    ground.assign(mix(dark, water.add(sheen), stream))
+    const streak = mix(streaks(two, 0.37), streaks(one, 0), share).toVar()
+    // Thin water is clear: the ground is darker and richer in it, and only narrow glints are bright
+    const water = dark
+      .mul(mix(vec3(1), this.hue, 0.3))
+      .mul(streak.mul(0.3).add(0.5))
+      .add(seen.mul(0.06))
+    const glint = smoothstep(0.74, 0.86, streak).mul(moves).mul(0.4)
+    ground.assign(mix(dark, water.add(light.mul(glint)), stream))
     // A little foam where a stream comes into the sea
-    const mouth = smoothstep(-9, -1, away).mul(shines).mul(stream).mul(moves)
+    const mouth = smoothstep(-9, -1, away)
+      .mul(smoothstep(0.5, 0.78, streak))
+      .mul(stream)
+      .mul(moves)
     ground.assign(mix(ground, this.foam.mul(light), mouth.mul(0.6)))
   }
 

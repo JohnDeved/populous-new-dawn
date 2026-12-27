@@ -7,7 +7,7 @@ import { MAP } from '../ground.ts'
 
 const CELLS = MAP * MAP
 /** Turns until the water has run off new land, until that is dry, and until the sea over sunken land is calm. */
-export const [RUNS_OFF, DRIES, CALMS] = [46, 170, 40]
+export const [RUNS_OFF, DRIES, CALMS] = [46, 120, 40]
 
 export class Floods {
   /**
