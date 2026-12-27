@@ -13,16 +13,22 @@ enum class HelperModel : u8 {
   fight,
   melee_encounter,
   guard,
-  body = 12,
+  unused_11,  // removed too, like all others called so
+  body,
   tower_beacon,
-  guard_post = 16,
-  wood_deliveries = 18,
+  unused_14,
+  unused_15,
+  guard_post,
+  unused_17,
+  wood_deliveries,
   sinking_building,
 };
 
 enum class HelperState : u8 {
   formation = 1,
-  panel_figure = 3,
+  beacon,
+  panel_figure,
+  unused_soul,
   menu_figure = 5,
   debris = 7,
   fight,
@@ -81,6 +87,12 @@ struct GuardHelperPart {
   u8 unknown_7b[0xb3 - 0x7b];
 };
 static_assert(sizeof(GuardHelperPart) == 0xb3 - 0x68);
+
+struct PanelFigurePart {
+  i16 panel;  // number of the info panel
+  u8 unknown_6a[0xb3 - 0x6a];
+};
+static_assert(sizeof(PanelFigurePart) == 0xb3 - 0x68);
 
 struct WoodSite {
   ObjectId object;
