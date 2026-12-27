@@ -20,7 +20,7 @@ import {
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { EYE, type View } from '../view.ts'
-import { type Clouds, HIGH, high, LOW } from './clouds.ts'
+import { type Clouds, HIGH, high, LIFT, lift, LOW, RISES } from './clouds.ts'
 import type { Air } from './moods.ts'
 
 /** How exactly to look. */
@@ -34,11 +34,14 @@ export interface Care {
 
 /** Far clouds take the colour of the air. A third of their own is left here, in camera units. */
 const AIR = 22_000
+/** In the picture of any view the near part of the layer ends before this distance, and the far one begins. */
+const BETWEEN = 8300
 /**
- * Nearer than the second distance clouds become more and more transparent. At the first only this part of
- * them is left: so one sees that a cloud is there, and plays through it. Its shadow stays.
+ * If the camera goes so high that clouds lie below it, these near ones are thin veils: this part of them, and
+ * nothing right before the eye. At the last distance they are full. A veil is as bright as a cloud in the
+ * sun, or it would look like smoke.
  */
-const [NEAR, VEIL] = [[3000, 7200], 0.2] as const
+const [NEAR, VEIL] = [[300, 2500, 9000], 0.1] as const
 /** In a veil steps are so much larger, in units. */
 const LARGER = 35
 /** Units to the next cloud where `Clouds.inside` is -1. */
@@ -59,12 +62,17 @@ export class Sight {
     this.clouds = clouds
   }
 
-  /** The place on the flat map at this distance from the eye: `View.unbend`. */
+  /** The place on the flat map at this distance from the eye: `View.unbend`, and lower by `lift`. */
   private placeAt(slope: Node<'vec2'>, far: Node<'float'>): Node<'vec3'> {
     const { view } = this
     const [x, z] = [slope.x.mul(far).toVar(), far.sub(EYE).toVar()]
     const above = slope.y.mul(far).add(x.mul(x).add(z.mul(z)).mul(view.curvature))
-    return view.right.mul(x).add(view.up.mul(above)).add(view.ahead.mul(z))
+    // As if the layer were even
+    return view.right
+      .mul(x)
+      .add(view.up.mul(above))
+      .add(view.ahead.mul(z))
+      .sub(vec3(0, lift(far), 0))
   }
 
   /** Where the line comes down to a height, and where it comes up to it again. Both are 0 if it never does. */
@@ -112,7 +120,9 @@ export class Sight {
     const at = this.meets(slope)
     const [top, foot] = [at(HIGH), at(LOW)]
     const last = top.up.min(land).toVar()
-    const far = top.down.toVar()
+    // Only an eye above the layer sees the near part of it, from above
+    const [first, end] = [at(HIGH + LIFT).down, at(LOW + LIFT).down]
+    const far = select(first.greaterThan(0), first, BETWEEN).toVar()
     const left = float(1).toVar()
     const hidden = float(0).toVar()
     const sum = vec3(0).toVar()
@@ -121,12 +131,17 @@ export class Sight {
       const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
       Loop(steps, () => {
         // Below the layer there is nothing
-        If(far.greaterThan(foot.down).and(far.lessThan(foot.up)), () => void far.assign(foot.up))
+        If(far.greaterThan(end).and(far.lessThan(BETWEEN)), () => void far.assign(BETWEEN))
+        If(
+          far.greaterThan(foot.down.max(RISES[1])).and(far.lessThan(foot.up)),
+          () => void far.assign(foot.up)
+        )
         If(far.greaterThanEqual(last).or(left.lessThan(0.02)), () => void Break())
         const place = this.placeAt(slope, far).toVar()
-        const full = mix(VEIL, 1, smoothstep(NEAR[0], NEAR[1], far)).toVar()
+        const clear = smoothstep(NEAR[1], NEAR[2], far).toVar()
+        const full = mix(smoothstep(NEAR[0], NEAR[1], far).mul(VEIL), 1, clear).toVar()
         const inside = clouds.inside(place, true).toVar()
-        const step = far.mul(finest).add(full.oneMinus().mul(LARGER)).toVar()
+        const step = far.mul(finest).add(clear.oneMinus().mul(LARGER)).toVar()
         If(inside.greaterThan(0), () => {
           const seen = exp(inside.mul(9).min(1).mul(step).div(-THICK)).toVar()
           const share = left.mul(seen.oneMinus()).mul(full).toVar()
@@ -137,7 +152,8 @@ export class Sight {
             tone.x.mul(2).sub(1).max(0)
           ).add(light.mul(tone.y))
           const thin = far.div(AIR).toVar()
-          sum.addAssign(mix(air.low, painted, exp(thin.mul(thin).negate())).mul(share))
+          const own = mix(air.bright, painted, clear.mul(0.8).add(0.2))
+          sum.addAssign(mix(air.low, own, exp(thin.mul(thin).negate())).mul(share))
           this.far.addAssign(far.mul(share))
           left.mulAssign(seen)
           hidden.addAssign(share)
