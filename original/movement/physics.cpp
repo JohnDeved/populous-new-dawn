@@ -7,6 +7,9 @@
 #include "sound/sound.h"
 #include "vehicles/vehicles.h"
 
+// The original calls limit_walk_velocity, limit_push_velocity and add_velocity_to_position only in some places, and
+// repeats their code in the others. A mod can hook the calls. So a call stays a call, and the rest uses the helpers here.
+
 constexpr i32 air_friction = 2;
 
 static void add_push(const Object &object, Position &place) {
@@ -23,10 +26,7 @@ static void slow_down(Object &object, i32 friction) {
 }
 
 static void limit_to_walking(Object &object) {
-  const i32 most = movement_of(object).walk_limit, most_height = movement_of(object).climb_limit;
-  object.push_x = limited(object.push_x, -most, most);
-  object.push_y = limited(object.push_y, -most, most);
-  object.push_height = limited(object.push_height, -most_height, most_height);
+  limit_velocity(&object.push_x, movement_of(object).walk_limit, movement_of(object).climb_limit);
 }
 
 /** Up to the ground, if the object does not sink into it on purpose. */
@@ -46,10 +46,7 @@ static void finish_push(Object &object, Position &place) {
 GAME_FUNCTION void step_push(Object *object, Position *place) {
   if (!object->has(Flag2::is_pushed)) return;
   const MovementType &movement = movement_of(*object);
-  const i32 most = movement.push_limit, most_height = movement.push_height_limit;
-  object->push_x = limited(object->push_x, -most, most);
-  object->push_y = limited(object->push_y, -most, most);
-  object->push_height = limited(object->push_height, -most_height, most_height);
+  limit_velocity(&object->push_x, movement.push_limit, movement.push_height_limit);
   add_push(*object, *place);
   fall_faster(*object);
   if (!movement.has(MovementFlag::passes_obstacles)) bounce_off_obstacle(object, place, false);
@@ -185,6 +182,7 @@ static void step_on_foot(Object &object, Position &place) {
 }
 
 static void cry_when_thrown(const Object &person) {
+  // Creatures and wood have a model of their own in this byte. The original reads it all the same
   constexpr u16 own_shaman = 0x1a, other_shaman = 0x89, anybody = 0xc4;
   if (person.person_model == PersonModel::shaman)
     play_sound(&person, person.tribe == player_tribe ? own_shaman : other_shaman, 0);
@@ -205,6 +203,7 @@ static void hit_ground(Object &object, const Position &place) {
   constexpr u16 shaman_sound = 0x1b, person_sound = 9;
   const bool on_water = terrain_of(cell_at(place.point().half_cell())).is(Terrain::water);
   if (object.push_height < -99 && !on_water) {
+    // Creatures and wood have something else in the bytes for life and model. The original reads them all the same
     if (object.push_height < -199) damage_person(&object, i8(TribeId::nobody), fall_damage, true);
     if (object.as_person.life > 0 && object.person_model != PersonModel::wild)
       play_sound(&object, object.person_model == PersonModel::shaman ? shaman_sound : person_sound, 0);

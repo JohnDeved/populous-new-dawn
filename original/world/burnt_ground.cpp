@@ -25,7 +25,7 @@ GAME_FUNCTION void add_burnt_ground(BurntKind kind, PackedCell cell, u8 shape, u
   game_state.burnt_ground_count++;
 }
 
-/** Whether a cell still burns after this. */
+/** Whether a cell still burnt before this step. So the last step, which takes the flag away, counts too. */
 static bool fade(Cell &cell, Fading how) {
   if (how != Fading::step) {
     cell.clear(CellFlag::burnt);

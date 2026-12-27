@@ -51,7 +51,10 @@ GAME_FUNCTION void clear_terrain_queue() {
 
 static i32 height_at(HalfCell place) { return cell_at(place).height; }
 
-/** The two triangles meet at the corners that are furthest from the average height. */
+/**
+ * Whether the two triangles meet on the line from the +x to the +y corner. They meet at the corners that are nearest to
+ * the average height. The one that sticks out most is the tip of a triangle.
+ */
 static bool splits_across(const CornerHeights &corners) {
   const auto [own, plus_y, plus_xy, plus_x] = corners;
   const i32 average = (own + plus_y + plus_xy + plus_x) >> 2;
@@ -63,7 +66,7 @@ static bool splits_across(const CornerHeights &corners) {
 /** Highest and lowest of the nine corners around the cell's own one. */
 struct Surroundings {
   i32 highest, lowest;
-  int lowest_at;  // row of around_corner
+  int lowest_at;  // number for corner_around
 };
 
 static Surroundings look_around(HalfCell place) {
@@ -104,6 +107,7 @@ static void update_shape(HalfCell place) {
   cell.object_shadow = (cell.object_shadow & 0xf) | lowest_at << 4;
   // On burnt ground the byte holds the heat
   if (!cell.has(CellFlag::burnt)) cell.cliff = highest == 0 ? 0 : limited((highest - lowest) >> 3, 1, 127);
+  // A cell that sinks to 0 with all its corners keeps the flag it had
   if (highest != 0) set_to(cell, CellFlag::dry_and_low, lowest >= 1 && highest <= 511);
   set_to(cell, CellFlag::flat_beach, is_flat_beach(place));
 }
