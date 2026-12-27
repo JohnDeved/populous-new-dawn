@@ -37,6 +37,7 @@ import type { Stage } from '../stage.ts'
 import type { Tiles } from '../tiles.ts'
 import { EYE } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
+import { Daytime } from './daytime.ts'
 import { Film } from './film.ts'
 import { Grass } from './grass.ts'
 import { Forces } from './forces.ts'
@@ -170,6 +171,7 @@ export class Hd {
   readonly wind = new Wind()
   private readonly stage: Stage
   private readonly air = new Air()
+  private readonly day = new Daytime()
   private readonly region = new Region()
   private readonly clouds: Clouds
   private readonly sight: Sight
@@ -231,7 +233,10 @@ export class Hd {
     this.forces?.mission()
     const { game, files, colours } = this.stage
     this.clouds.mission(game.globals.level_number + 1)
-    this.heaven.dye(await huesOf(files, colours))
+    const hues = await huesOf(files, colours)
+    this.air.show(PLAIN)
+    this.heaven.dye(hues)
+    this.day.mission(hues)
   }
 
   /** The mesh of the sky, for the scene of the world. */
@@ -307,15 +312,17 @@ export class Hd {
     const { camera, screen, dt, turnPart } = moment
     const { stage, air, region, shadow, lamps, heaven, film, depth } = this
     const { view, game } = stage
+    const { frame_counter: tick } = game.globals
+    const seconds = (tick + moment.tickPart) / 40
+    this.day.look(seconds, stage.sky, air, heaven)
     region.look(view)
     const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
     const { x, y } = view.camera.value
     shadow.look(region, x / 2, y / 2, view.right.value)
     lamps.look(region, x / 2, y / 2)
-    const { frame_counter: tick } = game.globals
     lamps.begin(x, y, tick)
-    this.wind.look((tick + moment.tickPart) / 40, view.right.value)
+    this.wind.look(seconds, view.right.value)
     // How close the camera is: 0 in the normal view, 1 twice as close
     const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
     this.water.look(turns, view.right.value, close)

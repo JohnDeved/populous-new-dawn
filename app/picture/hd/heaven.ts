@@ -239,8 +239,8 @@ export class Heaven {
   look(camera: Camera, { rise, fall }: Region, dt: number, sharpest = Infinity): void {
     const { own, used, from, view } = this
     this.stars.look(view.camera.value, dt)
-    const { around, toSun } = this.air
-    this.sun.value.set(around, Math.asin(toSun.value.y))
+    const { around, rise: high } = this.air
+    this.sun.value.set(around, high)
     this.horizon.value.set(rise, fall)
     const { middle, zoom } = view
     const left = Math.atan((-1 - middle.value.x) / zoom.value.x)
