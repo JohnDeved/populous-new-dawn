@@ -76,6 +76,53 @@ const [ENEMY_VIEW, PREACHES] = [0x400, 0x500]
 /** The ring around a spell pulses about twice a second, 2048 is once around. */
 const PULSE = 4000
 
+/** The picture of a building over it, see `Marks.icon`. */
+interface Icon {
+  id: number
+  picture: number
+  x: number
+  y: number
+  width: number
+  height: number
+  colour: number
+  rank: number
+}
+const NO_ICON: Icon = {
+  id: 0,
+  picture: 0,
+  x: 0,
+  y: 0,
+  width: 0,
+  height: 0,
+  colour: 0,
+  rank: 0,
+}
+/** Where it can go when another one is there, in parts of its size. */
+const ASIDE = [
+  [0, 0],
+  [0.6, 0],
+  [-0.6, 0],
+  [0, -0.7],
+  [0, 0.7],
+  [0.6, -0.6],
+  [-0.6, -0.6],
+] as const
+/** Two are apart if their middles are farther from each other than this part of their sizes. */
+const TOUCH = 0.86
+/** Seconds to 1/e in which one comes or goes. */
+const COMES = 0.12
+/** The edge in the colour of the tribe, in units. */
+const EDGES = [
+  [-1.3, 0],
+  [1.3, 0],
+  [0, -1.3],
+  [0, 1.3],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const
+
 /** The world view, or the ball of 2D-HD. Places on the screen are units, and good until the next one is asked for. */
 export interface OnScreen {
   /** Point of the map in the middle, and cells from there to the edge. */
@@ -88,6 +135,8 @@ export interface OnScreen {
   readonly flat: number
   shows(x: number, y: number): boolean
   locate(x: number, y: number): { x: number; y: number }
+  /** Where the picture of what stands there has its middle, if that is not on it. */
+  above?(x: number, y: number): { x: number; y: number }
   /** The corner of a cell, that may lie beyond the edge. */
   clamped(x: number, y: number): { x: number; y: number }
 }
@@ -126,6 +175,10 @@ export class Marks {
   /** Buildings with a cell on the globe that may be seen, by id. */
   private readonly standing = new Uint8Array(2048)
   private turnPart = 1
+  /** Pictures over what they mean, and by id how much of each shows. */
+  private readonly icons: Icon[] = []
+  private iconCount = 0
+  private readonly shares = new Float32Array(IDS + 48)
   /** So much of the marks shows, and whether one sees how far Towers and spells reach. */
   fades = { people: 1, buildings: 1, ranges: true }
   /** Asked for each object, so found once per picture. */
@@ -201,9 +254,12 @@ export class Marks {
     this.standing.fill(0)
     flat.fade = fades.buildings
     this.cells()
+    this.iconCount = 0
     if (fades.buildings) this.pictures()
     flat.fade = fades.people
     this.collected()
+    flat.fade = fades.buildings
+    if (this.iconCount) this.arrange(dt)
   }
 
   /** Towers with their view, and how far a spell in hand reaches (0041d730). */
@@ -444,7 +500,12 @@ export class Marks {
         continue
       this.locate(object)
       if (fog && !this.seen(this.x, this.y)) continue
-      if (data.getUint8(object + at.class) !== BUILDING && !disc.shows(this.x, this.y)) continue
+      const isBuilding = data.getUint8(object + at.class) === BUILDING
+      if ((!isBuilding || disc.above) && !disc.shows(this.x, this.y)) continue
+      if (disc.above) {
+        this.icon(object, picture, isBuilding)
+        continue
+      }
       const { x, y } = this.placed()
       let [width, height] = [widths[picture]!, heights[picture]!]
       const [right, down] = [width >> 1, height >> 1]
@@ -459,6 +520,60 @@ export class Marks {
         top = y - (exact ? height >> 1 : height / 2)
       }
       flat.picture(picture, left, top, 1, PICTURE, 0xffffff, width, height)
+    }
+  }
+
+  /**
+   * On the ball of 2D-HD a picture stands over what it means, in its own size and with an edge in the colour of the
+   * tribe. Where several would lie on each other they move aside, or the most important one stays.
+   */
+  private icon(object: number, picture: number, isBuilding: boolean): void {
+    const { game, at, disc, icons, banks } = this
+    const { data, bytes } = game.rules
+    const id = data.getUint16(object + at.id, true)
+    const tribe = data.getInt8(object + at.tribe)
+    const { x, y } = disc.above!(this.x, this.y)
+    const icon = (icons[this.iconCount++] ??= { ...NO_ICON })
+    icon.id = id
+    icon.picture = picture
+    icon.x = x
+    icon.y = y
+    icon.width = banks.pictures[EFFECTS]!.width[picture]!
+    icon.height = banks.pictures[EFFECTS]!.height[picture]!
+    // Vehicles have a picture for each tribe, and Heads belong to nobody
+    icon.colour = isBuilding && tribe >= 0 ? this.tribeColour(tribe) : -1
+    const model = bytes[object + at.model]!
+    icon.rank = (isBuilding ? (model <= HUTS ? model : model === TOWER ? 0 : 5) : 4) * IDS + id
+  }
+
+  private arrange(dt: number): void {
+    const { flat, icons, iconCount, shares, pixels } = this
+    const share = 1 - Math.exp(-dt / COMES)
+    const placed: Icon[] = []
+    for (const icon of icons.slice(0, iconCount).toSorted((a, b) => b.rank - a.rank)) {
+      const { x, y, width, height, id, picture, colour } = icon
+      let isFree = false
+      for (const [right, down] of ASIDE) {
+        icon.x = x + right * width
+        icon.y = y + down * height
+        isFree = placed.every(
+          other =>
+            Math.abs(other.x - icon.x) > ((other.width + width) / 2) * TOUCH ||
+            Math.abs(other.y - icon.y) > ((other.height + height) / 2) * TOUCH
+        )
+        if (isFree) break
+      }
+      if (isFree) placed.push(icon)
+      else [icon.x, icon.y] = [x, y]
+      const shown = (shares[id]! += (Number(isFree) - shares[id]!) * share)
+      if (shown < 0.02) continue
+      let [left, top] = [icon.x - width / 2, icon.y - height / 2]
+      if (pixels)
+        [left, top] = [left, top].map(one => Math.round(one * pixels) / pixels) as [number, number]
+      if (colour >= 0)
+        for (const [right, down] of EDGES)
+          flat.picture(picture, left + right, top + down, shown, SHAPE, colour)
+      flat.picture(picture, left, top, shown)
     }
   }
 
@@ -682,6 +797,11 @@ export class Marks {
     const object = id && rules.data.getUint32(globals.object_by_id + 4 * id, true)
     if (!object || rules.data.getUint32(object + this.at.flags2, true) & 1) return 0
     return rules.bytes[object + this.at.class] ? object : 0
+  }
+
+  private tribeColour(tribe: number): number {
+    const { rules, globals } = this.game
+    return this.colour(rules.bytes[globals.tribe_icon_offset - 2 + 4 * tribe]!)
   }
 
   private colour(number: number): number {
