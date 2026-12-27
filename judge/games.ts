@@ -3,16 +3,17 @@
  *
  *     node judge/games.ts [NAME ...] [--out FOLDER] [--show]
  *
- * Without names it plays all of them. The files go to judge/recordings/. The same rules always give
- * the same files. After a change of the rules play them again, and judge/replay.py against the original.
+ * Without names it plays those that have no file yet. The files go to judge/recordings/. The original
+ * then plays them once and confirms them, see judge/all.py. After that they stay as they are.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { pack, type Start } from '../app/developer/recording.ts'
-import { WON } from '../game/situation.ts'
+import { LOST, WON } from '../game/situation.ts'
 import { BUILDING, distance, PERSON, Person, type Place, PLAN, SCENERY, VEHICLE } from './person.ts'
+import { createPlayer } from './player.ts'
 import { begin } from './replay.ts'
 
 const { values, positionals } = parseArgs({
@@ -186,6 +187,33 @@ function play(person: Person, say: Say) {
   }
 }
 
+/** Random orders, buildings, keys and spells of all kinds, also for people in boats and balloons. */
+function wander(person: Person, say: Say) {
+  const { game } = person
+  person.begin()
+  say('it begins')
+  const act = createPlayer(game, SEEDS[game.globals.level_number] ?? 1, true)
+  const { pressButton } = game
+  const pressed: number[] = []
+  person.also = () => {
+    for (const spell of game.state.turn % 100 ? [] : SPELLS)
+      game.rules.call('set_spell_stock', person.me, spell, 2)
+    // The page presses a button between two ticks
+    game.pressButton = id => void pressed.push(id)
+    act()
+    game.pressButton = pressButton
+  }
+  const end = game.state.turn + 1200
+  while (game.state.turn < end && !(game.globals.session_flags & (WON | LOST))) {
+    pressed.splice(0).forEach(id => game.pressButton(id))
+    person.wait()
+    if (game.state.turn % 300 === 0) say('')
+  }
+}
+
+const MISSIONS = 25
+/** With these the player of `wander` lives for about 1000 turns or longer, elsewhere with 1. */
+const SEEDS: Record<number, number> = { 1: 8, 5: 3, 7: 2, 8: 3, 9: 2, 10: 3, 18: 3, 22: 5 }
 const GAMES: Record<
   string,
   { mission: number; start?: Start; play(person: Person, say: Say): void }
@@ -195,9 +223,17 @@ const GAMES: Record<
   'mission-5': { mission: 5, play },
   'mission-9': { mission: 9, play, start: 'campaign' },
   'mission-12': { mission: 12, play },
+  ...Object.fromEntries(
+    Array.from({ length: MISSIONS }, (_, i) => [
+      `random-${i + 1}`,
+      { mission: i + 1, play: wander },
+    ])
+  ),
 }
 
-const wanted = positionals.length ? positionals : Object.keys(GAMES)
+const wanted = positionals.length
+  ? positionals
+  : Object.keys(GAMES).filter(name => !existsSync(`${values.out}/${name}.gz`))
 mkdirSync(values.out, { recursive: true })
 for (const name of wanted) {
   const { mission, start = 'single', play: strategy } = GAMES[name]!
