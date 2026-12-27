@@ -98,6 +98,24 @@ test(
   }
 )
 
+test('the speedrun helper clicks the follower button for each model', { skip }, async () => {
+  const { buttonAt } = await import('../app/interface/panel/buttons.ts')
+  const { Quick } = await import('./quick.ts')
+  const p = await Quick.start(1)
+  assert.ok(p.until(() => p.free))
+  for (const model of [2, 3, 4, 5, 6]) {
+    p.kind(model)
+    const point = p
+      .recorder!.result!.moments.flatMap(m => m.before ?? [])
+      .findLast(step => step[0] === 'point')
+    assert.ok(point)
+    const { x, y } = point[1].screen
+    const button = buttonAt(p.game, x, y)
+    assert.equal(button?.on_left, p.game.rules.address('click_follower_button'))
+    assert.equal(button?.key, model)
+  }
+})
+
 test('a speedrun can use mana while Blast is full', { skip }, async () => {
   const { Quick } = await import('./quick.ts')
   const { replay } = await import('./replay.ts')
