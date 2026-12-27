@@ -51,7 +51,7 @@ const ASIDE = 0.21
 /** The billows repeat after so many units, which fit into the map: large ones, and those of the edges. */
 const [BILLOW, FINE] = [2048, 512]
 /** So much they take away from the thickness, near and from far out. */
-export const [ROUGH, SMOOTH] = [[0.42, 0.16] as const, [0.3, 0] as const]
+export const [ROUGH, SMOOTH] = [[0.42, 0.16] as const, [0.2, 0.03] as const]
 /** Units that their billows rise in a second. */
 const RISE = 10
 
