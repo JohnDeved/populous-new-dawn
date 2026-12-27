@@ -195,7 +195,7 @@ export class Hd {
     this.stage = stage
     this.level = level
     this.camera.matrixWorldAutoUpdate = false
-    this.depth = new Depth(own.relief)
+    this.depth = new Depth(own.relief, this.eye, this.air.toSun)
     this.shadow = new SunShadow(renderer, this.air, own)
     this.water = new Water(this.air, level, this.eye, this.horizon.mul(EYE))
     this.clouds = new Clouds(this.air)
@@ -440,7 +440,7 @@ export class Hd {
     const counts = max(toSun.smoothstep(TURNED, STRAIGHT), cast.y.smoothstep(OWN, OTHER))
     // Leaves are thin: light from behind comes through
     const thin = relief.w.mul(THIN).toVar()
-    const reached = mix(1, cast.x, counts).max(thin).mul(near.a)
+    const reached = mix(1, cast.x, counts).max(thin).mul(near.a).mul(skin.sun)
     // It fades without a step where the shade begins
     const facing = toSun
       .add(AROUND)
@@ -455,7 +455,8 @@ export class Hd {
       .mul(tilt.y.mul(UPWARD).add(1).max(0.3))
       .mul(ALL)
     const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
-    return air.light.mul(sun).add(this.open(normal).mul(open)).add(this.tamed(near.rgb))
+    const all = air.light.mul(sun).add(this.open(normal).mul(open)).add(this.tamed(near.rgb))
+    return all.mul(skin.shade)
   }
 
   /**
@@ -494,7 +495,11 @@ export class Hd {
   }
 
   /** People, effects and all else in the sorted list. `seen` is its colour multiplied by its opacity. */
-  readonly sorted = (seen: Node<'vec4'>, kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
+  readonly sorted = (
+    seen: (skin: Skin) => Node<'vec4'>,
+    kind: Node<'float'>,
+    entry: Entry
+  ): Node<'vec4'> => {
     const { air, front } = this
     const { point, stood, high, distance, rim, isSmoke, skin } = entry
     const strength = kind.sub(SHINES)
@@ -505,7 +510,7 @@ export class Hd {
       const down = vec3(dFdy(point)).toVar()
       const face = skin()
       const turned = face.once(entry.turned).toVar()
-      const plain = seen.toVar()
+      const plain = seen(face).toVar()
       const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
       const shown = colour.toVar()
       If(kind.greaterThanEqual(SHINES), () => {

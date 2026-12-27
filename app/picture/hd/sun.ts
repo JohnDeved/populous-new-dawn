@@ -75,6 +75,11 @@ const [STEP, SHORT, LONG] = [6, 0.6, 1.3]
 const EVEN = 10
 /** So much of a soft shadow is no shadow: light that comes through where several things cast. */
 const LEAK = 0.12
+/**
+ * In the sharp map the land lies so many units farther from the sun than it is. So no slope has a sharp
+ * shadow of itself, which would show its few triangles: only the soft map knows the shadow of a hill.
+ */
+const BEHIND = 600
 /** Up to this height above the ground a thing has a sharp shadow, and a soft one from the second on. */
 const [NEAR, FAR] = [40, 260]
 
@@ -223,11 +228,11 @@ export class SunShadow {
     return vec3(at.xy, at.z.mul(-0.5).add(0.5))
   }
 
-  /** For the vertices of what casts. */
-  clip(point: Node<'vec3'>): Node<'vec4'> {
+  /** For the vertices of what casts, see `BEHIND`. */
+  clip(point: Node<'vec3'>, isLand = false): Node<'vec4'> {
     const at = this.place(point).toVar()
     // What stands far toward the sun still casts
-    const depth = at.z.clamp(0.0001, 1)
+    const depth = at.z.add(this.size.z.mul(isLand ? BEHIND / 2 : 0)).clamp(0.0001, 0.9999)
     return vec4(at.xy, this.webgl ? depth.mul(2).sub(1) : depth, 1)
   }
 

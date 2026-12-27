@@ -391,8 +391,11 @@ export class Banks {
     return even
   }
 
-  /** Reads a tile. `place` is 0 to 1 across it. The original leaves out half a texel at each edge. */
-  tile(place: Node<'vec2'>, number: Node<'int'>): Node<'vec4'> {
+  /**
+   * Reads a tile. `place` is 0 to 1 across it. The original leaves out half a texel at each edge. `seen`:
+   * another place, in texels of the finer tile, that is seen here.
+   */
+  tile(place: Node<'vec2'>, number: Node<'int'>, seen?: Node<'vec2'>): Node<'vec4'> {
     const { texture: tiles, scale, pixels } = this.tiles
     const inside = place.mul((TILE - 1) / TILE).add(0.5 / TILE)
     if (scale === 1 && !pixels) return texture(tiles, inside).depth(number).level(int(0))
@@ -400,7 +403,7 @@ export class Banks {
     const slope = new Slope(inside)
     // The first of the finer texels stands where the original's stood
     const texel = inside.mul(size).sub((scale - 1) / 2)
-    return texture(tiles, (pixels ? crisp(texel) : texel).div(size))
+    return texture(tiles, (seen ?? (pixels ? crisp(texel) : texel)).div(size))
       .depth(number)
       .grad(slope.across, slope.down)
   }
