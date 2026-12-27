@@ -5,6 +5,7 @@ import type { Game } from '../../game/game.ts'
 import {
   BUILDING_IN_HAND,
   LOCKED,
+  MENU_OPEN,
   SPELL_IN_HAND,
   STATISTICS_OPEN,
   WON,
@@ -137,6 +138,7 @@ function pretend(context: TestContext) {
       timeStamp: time,
     })
   return {
+    browser,
     globals,
     player,
     controls,
@@ -430,7 +432,7 @@ test('three fingers that tap let nobody go', context => {
 
 test('a page that is larger than the window moves under the finger, and a tap takes a row', context => {
   const { globals, page, down, move, up, listen } = pretend(context)
-  globals.level_flags_1 = 0x80000000
+  globals.level_flags_1 = MENU_OPEN
   page.larger = true
   down(300, 250)
   move(300, 220)
@@ -457,6 +459,49 @@ test('the page fills the screen if a finger has gone down on that button', conte
   up(620, 450)
   assert.equal(times, 1)
   assert.deepEqual(listen(), [])
+})
+
+test('browsers make no click of a finger, but one of a pen', context => {
+  const { browser, down, up, listen } = pretend(context)
+  const cancelled = () => {
+    const before = browser.prevented()
+    for (const name of ['touchstart', 'touchend']) browser.fire(name)
+    return browser.prevented() - before
+  }
+  down(400, 250)
+  up(400, 250)
+  assert.equal(cancelled(), 2)
+  listen()
+  browser.fire('pointerdown', { pointerType: 'pen', clientX: 400, clientY: 270 })
+  assert.equal(cancelled(), 0)
+  for (const name of ['mousedown', 'mouseup']) browser.fire(name, { button: LEFT })
+  const clicks = listen()
+  assert.deepEqual(words(clicks), ['f0 down', 'f0 up'])
+  assert.equal(clicks[0]!.at, '400 270')
+})
+
+test('the field for the keyboard on the glass goes once a mouse moves', context => {
+  const { globals, down, up, mouse, listen } = pretend(context)
+  let fields = 0
+  Object.assign(document, {
+    body: { append: () => fields++ },
+    createElement: () => ({
+      style: {},
+      setAttribute() {},
+      addEventListener() {},
+      focus() {},
+      blur() {},
+      remove: () => fields--,
+    }),
+  })
+  globals.typed_text = 1
+  down(400, 250)
+  up(400, 250)
+  listen()
+  assert.equal(fields, 1)
+  mouse('move', 300, 60)
+  listen()
+  assert.equal(fields, 0)
 })
 
 test('a tap goes on after the end of a mission', context => {

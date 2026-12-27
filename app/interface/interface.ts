@@ -112,14 +112,17 @@ export function createInterface(
   /** The player uses his fingers, and there is no arrow. */
   let touched = false
 
-  addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
+  function follow({ clientX, clientY, pointerType }: PointerEvent) {
     if (!screen || pointerType === 'touch') return
     touched = false
     pointer = {
       x: (clientX * screen.ratio) / screen.scale,
       y: (clientY * screen.ratio) / screen.scale,
     }
-  })
+  }
+  addEventListener('pointermove', follow)
+  // A pen can touch the glass without a movement before
+  addEventListener('pointerdown', follow)
   document.documentElement.addEventListener('pointerleave', () => (pointer = undefined))
   game.answers.draw_info_panel = (...given) => {
     const [panel, object, , , , , measures] = given as [number, number, ...number[]]
