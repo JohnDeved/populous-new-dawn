@@ -1,11 +1,14 @@
 import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
-import { cell, near, type Quick } from './quick.ts'
+import { cell, near, type Quick, type Thing } from './quick.ts'
 
 const [BUILDING, VEHICLE, SCENERY] = [2, 4, 5]
 const [BOAT, BOAT_HOUSE, TOTEM] = [1, 13, 9]
 const [BLAST, INVISIBILITY, CONVERT] = [2, 6, 17]
-const [BRAVE, PREACHER] = [2, 4]
+const [BRAVE, PREACHER, SHAMAN] = [2, 4, 7]
+const TOWER = 4
+const [DROWNING, DYING, HOUSED, LISTENING] = [2, 3, 21, 23]
+const SINKING = 12
 // The portraits on the panel put Firewarriors before Preachers.
 const [WARRIORS, FIREWARRIORS, PREACHERS] = [3, 4, 5]
 const MATAK = 3
@@ -159,17 +162,36 @@ export function winTen(p: Quick, show = false): void {
     p.wait(5)
     p.drop()
   }
-  advance(540, WARRIORS)
-  by(562)
+  // Some workshops finish early. Unload before the Firewarriors can target a moored boat.
+  const landing = sailed < 400 ? sailed + 115 : 540
+  advance(landing, WARRIORS)
+  by(landing + 22)
   p.go(cell(1.5, 124.5), 1000)
-  advance(572, BRAVE)
-  advance(584, PREACHERS)
+  advance(landing + 32, BRAVE)
+  advance(landing + 44, PREACHERS)
 
   by(619)
   p.go(last, 1400)
-  const head = () => p.things(SCENERY, TOTEM).find(o => p.visible(o) && apart(o, last) < 3 * 512)
+  const head = (site = last) =>
+    p.things(SCENERY, TOTEM).find(o => p.visible(o) && apart(o, site) < 3 * 512)
   p.until(() => p.free && head(), 960)
   p.go(last, 1200)
+  const delayed = !head()
+  if (delayed) {
+    // When the second site is late, her original order may have left the
+    // Shaman aboard. Send her ashore to finish with a free Preacher.
+    p.go(first, 850)
+    const target = head(first)
+    if (target && target.state !== SINKING) {
+      shaman()
+      p.wait(4)
+      p.click(p.on(target), 6)
+      p.wait(6)
+      p.drop()
+      by(p.turn + 346)
+    }
+    p.go(last, 950)
+  }
   const totem = head()
   if (!totem) return
   say('The second Totem appears')
@@ -222,8 +244,21 @@ export function winTen(p: Quick, show = false): void {
   p.drop()
   say('The Shaman sails north')
 
-  // Get a Firewarrior up the ridge to catch anyone who makes it to dry land.
+  // In a late crossing, redirect fresh converts to the second site until it sinks.
   by(1580)
+  const late = delayed || !p.shaman()?.vehicle
+  if (late) {
+    p.go(last, 1000)
+    for (let tries = 0; tries < 5; tries++) {
+      const current = head()
+      if (!current || current.state === SINKING || done()) break
+      pray(p.turn, WARRIORS)
+      pray(p.turn, FIREWARRIORS)
+      by(p.turn + 160)
+    }
+  }
+
+  // Get a Firewarrior up the ridge to catch anyone who makes it to dry land.
   const ridge = cell(1, 108)
   p.go(ridge, 1200)
   p.kind(FIREWARRIORS)
@@ -231,29 +266,66 @@ export function winTen(p: Quick, show = false): void {
   p.click(p.at(ridge, 380), 6, SHIFT)
   p.wait(6)
   p.drop()
-  by(1640)
+  by(late ? p.turn + 60 : 1640)
   p.go(cell(1, 120), 1200)
-  by(1690)
+  by(late ? p.turn + 50 : 1690)
   const shelf = cell(9, 99)
   p.go(shelf, 1200)
-  const braves = () =>
-    p.people(MATAK, BRAVE).filter(o => p.visible(o) && ![2, 3, 21].includes(o.state))
-  if (braves().some(o => apart(o, shelf) < 3 * 512)) {
+  const survivors = (kind?: number) =>
+    p.people(MATAK, kind).filter(o => p.visible(o) && ![DROWNING, DYING, HOUSED].includes(o.state))
+  if (survivors(BRAVE).some(o => apart(o, shelf) < 3 * 512)) {
     p.cast(BLAST, p.at(cell(10, 99.5), 166), 6)
     p.drop()
     say('Aim Blast beside the eastern shelf')
   }
-  by(1710)
+  by(late ? p.turn + 20 : 1710)
   const pass = cell(1, 105)
   p.go(pass, 1200)
   p.kind(FIREWARRIORS)
   p.wait(4)
-  const [runner] = near(braves(), pass)
+  const [runner] = near(survivors(BRAVE), pass)
   if (runner) {
     p.click(p.on(runner), 6)
     say('Catch the last Brave on the pass')
   }
   p.wait(6)
   p.drop()
-  by(2050)
+  by(p.turn + 160)
+  if (done()) return
+
+  // The Matak Shaman can be stranded on the eastern shelf or back on the south beach.
+  // Leave enemies listening to sermons alone. They can still join the attack.
+  const fire = (target: Thing) => {
+    p.kind(FIREWARRIORS)
+    p.wait(4)
+    if (p.selected().length) p.click(p.on(target), 6)
+    p.wait(6)
+    p.drop()
+  }
+  const shore = cell(6, 2)
+  for (const point of [cell(9, 109), cell(1, 111), cell(5, 120), shore, cell(8, 101), shore]) {
+    if (done()) return
+    p.go(point, 1050)
+    const [survivor] = near(
+      survivors().filter(o => o.state !== LISTENING && p.on(o)()),
+      point
+    )
+    if (!survivor) continue
+    if (survivor.model === SHAMAN) fire(survivor)
+    const her = p.shaman()
+    if (her && apart(her, survivor) < 16 * 512 && p.shots(BLAST)) p.cast(BLAST, p.on(survivor), 6)
+    p.drop()
+    by(p.turn + 128)
+  }
+
+  // The western tower can shelter a Preacher even after the flood.
+  if (done()) return
+  const west = cell(121, 124)
+  p.go(west, 800)
+  const [tower] = near(
+    p.things(BUILDING, TOWER, MATAK).filter(o => p.visible(o) && p.on(o)()),
+    west
+  )
+  if (tower) fire(tower)
+  by(p.turn + 660)
 }
