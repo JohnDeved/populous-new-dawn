@@ -19,7 +19,7 @@ import { createInterface } from './interface/interface.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
-import { graphicsSettings } from './picture/settings.ts'
+import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
 import { saveByItself } from './saves/auto.ts'
 import { createSaves, Folder } from './saves/saves.ts'
@@ -124,7 +124,7 @@ async function start() {
   let finger = 1
   parts.push(
     addSettings({ game, settings, controls, sound, measure, size: of => void (finger = of) }),
-    createSettingsWindow(game, windows, settings, controls.ownKeys)
+    createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
   )
   if (address.has('performance')) measure(true)
 

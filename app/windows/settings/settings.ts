@@ -6,11 +6,13 @@
 import type { Game } from '../../../game/game.ts'
 import { inMission, showsOptions } from '../../../game/situation.ts'
 import type { OwnKeys, Part, Settings, Windows } from '../../parts.ts'
+import type { Presets } from './presets.ts'
 
 export function createSettingsWindow(
   game: Game,
   windows: Windows,
   settings: Settings,
+  presets: Presets,
   ownKeys: OwnKeys
 ): Part {
   let close: (() => void) | undefined
@@ -25,7 +27,7 @@ export function createSettingsWindow(
     ])
     if (gone) return
     close = windows.add('settings', () =>
-      createElement(SettingsPage, { settings, ownKeys, beside, onClose: back })
+      createElement(SettingsPage, { settings, presets, ownKeys, beside, onClose: back })
     )
   }
   return {

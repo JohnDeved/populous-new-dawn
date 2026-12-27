@@ -9,8 +9,8 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/parts.ts` | the types `Setting`, `Settings`, `OwnKeys`, `Art` |
 | `app/settings.ts` | the store: adds, keeps and carries out |
 | `app/own-settings.ts` | the settings of the game, the controls and the sound, and what players had before |
-| `app/picture/settings.ts` | those of the picture |
-| `app/windows/settings/` | the page: it shows whatever the store has. `presets.ts` has the looks |
+| `app/picture/settings.ts` | those of the picture, and the looks (`PRESETS`) |
+| `app/windows/settings/` | the page: it shows whatever the store has |
 | `app/windows/parts/` | the parts that windows are made of |
 
 **A setting is one record.** It says where it stands, what there is to choose, what a new player gets, and how it is carried out. The page needs no change for a new one. `choices` gives a choice, `range` a slider, neither of them a switch. `missing` makes it grey and says why. `shown` hides it while it is of no use.
@@ -35,7 +35,7 @@ The row Options of the menus opens it. For the rules their menu 13 is open: the 
 
 Before a game it stands below the title. During a mission it stands on the left and the world goes on being drawn beside it, so one sees at once what a setting does. On an upright phone it takes the lower part.
 
-**Looks** at the top of Graphics change all of that page: Original is all standards, Sharp and Pixels are for the land and the objects, Fast is for a weak card. If the player has changed something himself the look is called Own.
+**Looks** at the top of Graphics change several settings at once. One also takes back what only the others change. If the values are those of none of them, the look is called Own.
 
 **The original's options here:**
 
