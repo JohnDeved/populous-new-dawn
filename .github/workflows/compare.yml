@@ -4,7 +4,15 @@ name: Compare
 # mission, and single calls of every function. judge/all.py says what runs. Nothing is published.
 on:
   pull_request:
-    paths: ['original/**', '!original/**.md', 'judge/**.py', 'judge/recordings/**', 'game/**', .github/workflows/compare.yml]
+    paths:
+      [
+        'original/**',
+        '!original/**.md',
+        'judge/**.py',
+        'judge/recordings/**',
+        'game/**',
+        .github/workflows/compare.yml,
+      ]
 
 permissions:
   contents: read
@@ -88,6 +96,14 @@ jobs:
           node tools/types.ts
       - name: Compare
         run: .venv/bin/python -u judge/all.py .tools/game --share ${{ matrix.share }}/10 --at-once 4
+      # New recordings with the sums of the original, to be committed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: confirmed-${{ matrix.share }}
+          path: work/confirmed
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

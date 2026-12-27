@@ -4,7 +4,8 @@ python judge/all.py GAME_FOLDER [recordings|demos|missions|calls ...] [--share 1
 
 recordings  every recorded game from start to end. The original plays a new one once (replay.py). It never
             changes, so from then on ours only has to reach the same sums, which takes seconds (replay.ts).
-            recordings/confirmed.json holds the hashes of those that it has played. --again plays all in it
+            Copies with the sums of the original go to work/confirmed/, to take the place of the new ones.
+            --again plays all recordings in the original
 demos       every demo of the Rolling Demo (demo.py)
 missions    random orders in each mission, once with our functions in the original (swap.py), once with
             the rules of the browser (browser.py)
@@ -16,7 +17,6 @@ tools/types.ts and tools/pack.ts. What each run says goes to work/all/.
 """
 import argparse
 import gzip
-import hashlib
 import json
 import subprocess
 import sys
@@ -26,25 +26,21 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 OUT = HERE.parent / 'work/all'
-CONFIRMED = HERE / 'recordings/confirmed.json'
+CONFIRMED = HERE.parent / 'work/confirmed'
 MISSIONS = range(1, 26)
 FROM_GAMES = (1, 5, 9, 14, 20, 24)  # missions whose calls are compared: other tribes, vehicles, spells and lands
 DEMOS = (1, 2, 3, 4, 5, 6)
 LAST = 25  # lines of a run that differs
 
 
-def digest(file):
-    return hashlib.sha256(file.read_bytes()).hexdigest()
-
-
 def recordings(again):
-    known = {} if again else json.loads(CONFIRMED.read_text())
     for file in sorted(HERE.glob('recordings/*.gz')):
         recording = json.loads(gzip.decompress(file.read_bytes()))
-        if known.get(file.name) == digest(file):
+        if recording.get('confirmed') and not again:
             yield 1 + recording['ticks'] // 2000, 'replay.ts', file
         else:
-            yield recording['ticks'] // (14 if recording['land'] else 45), 'replay.py', file, '--every', 10
+            length = recording['ticks'] // (14 if recording['land'] else 45)
+            yield length, 'replay.py', file, '--every', 10, '--confirm', CONFIRMED
 
 
 def demos(_):
@@ -113,9 +109,6 @@ def main():
             name, seconds, code, said = done.result()
             different += bool(code)
             print(f'{"DIFFERS" if code else "same"} {seconds:4.0f} s  {name}', flush=True)
-            if not code and name.startswith('replay.py'):
-                file = name.split()[1]
-                print(f'    for recordings/confirmed.json: "{file}": "{digest(HERE / "recordings" / file)}"')
             if code:
                 print(*(f'    {line[:300]}' for line in said.strip().split('\n')[-LAST:]), sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ')
