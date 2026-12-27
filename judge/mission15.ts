@@ -1,13 +1,15 @@
 import { LOST } from '../game/situation.ts'
 import { apart, type Place } from './eye.ts'
-import { cell, near, type Quick, type Thing } from './quick.ts'
+import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
 const [BLAST, LIGHTNING, VOLCANO, CONVERT] = [2, 3, 16, 17]
 const [BRAVE, WARRIOR, PREACHER] = [2, 3, 4]
-const [BUILDING, BOAT, SCENERY] = [2, 4, 5]
+const [PERSON, BUILDING, VEHICLE, SCENERY] = [1, 2, 4, 5]
 const [TEMPLE, CAMP, BOAT_HUT] = [5, 7, 13]
 const [CHUMARA, OBELISK, CAPTIVE] = [2, 9, 42]
 const [MOORED, FINISHED] = [1, 2]
+const [DYING, HOUSED, STRUCK] = [3, 21, 44]
+const INVISIBLE = 0x1000
 
 /** Incarcerated. Land two Preachers behind the towers. Let the converts free the Shaman. */
 export function winFifteen(p: Quick, show = false): void {
@@ -55,8 +57,7 @@ export function winFifteen(p: Quick, show = false): void {
 
   // The pilot's first stop is too far offshore to board. Bring him to the bank.
   p.go(cell(104, 16), 1400)
-  const ferry = () =>
-    p.things(BOAT, undefined, 0).find(one => one.state === MOORED && p.visible(one))
+  const ferry = () => p.things(VEHICLE, 1, 0).find(one => one.state === MOORED && p.visible(one))
   p.until(ferry, 400)
   const boat = ferry()
   if (!boat) return
@@ -88,22 +89,32 @@ export function winFifteen(p: Quick, show = false): void {
       p.things(BUILDING, undefined, CHUMARA).filter(one => p.visible(one)),
       at
     )[0]
-    if (!target || apart(target, at) > 2 * 512 || target.state !== FINISHED) return
+    if (!target) return
+    const standing = () =>
+      target.class === BUILDING &&
+      target.tribe === CHUMARA &&
+      target.state === FINISHED &&
+      apart(target, at) < 2 * 512 &&
+      p.visible(target)
+    if (!standing()) return
     p.kind(WARRIOR)
     if (!p.until(() => p.selected().length, 12)) return
-    p.insist(p.on(target), 8)
-    p.until(() => target.class !== BUILDING || target.state !== FINISHED, ticks)
+    p.insist(() => (standing() ? p.on(target)() : undefined), 8)
+    if (ticks) p.until(() => !standing() || !playing(), ticks)
     const nearby = p.people(0, WARRIOR).filter(one => apart(one, at) < 16 * 512)
     say(`${nearby.length} Warriors on the far shore`)
   }
   attack(cell(61, 4))
   attack(cell(61, 14))
-  attack(cell(54, 9))
-  // Let the last group close on the Firewarrior before turning on the Prison.
-  if (!reach(p.turn + 12)) return
   attack(cell(58.5, 9.5), 3000)
-  if (!p.until(() => p.shaman()?.state !== CAPTIVE, 250) || !p.shaman()) return
+  const rescued = () => {
+    const she = p.shaman()
+    return she && she.state !== CAPTIVE && she.state !== DYING
+  }
+  if (!p.until(rescued, 250) || !playing()) return
 
+  // Attack the west Tower while the Shaman walks past it to the Obelisk.
+  attack(cell(54, 9), 0)
   p.drop()
   p.her()
   p.until(() => p.selected().length, 10)
@@ -117,24 +128,30 @@ export function winFifteen(p: Quick, show = false): void {
   // Check for repairs at the towers first. The out-of-range order takes the Shaman
   // to the high ridge. The eruption also triggers the mission's Erode Totem.
   p.go(cell(57, 9), 1400)
-  p.go(cell(37, 8), 1400)
-  p.cast(VOLCANO, p.at(cell(37, 8), 450))
+  p.go(cell(37, 9), 1400)
+  p.cast(VOLCANO, p.at(cell(37, 9), 450))
   if (!p.until(() => !p.shots(VOLCANO) || !playing(), 600) || !playing()) return
   say('Volcano from the ridge')
   if (!reach(p.turn + 20)) return
 
-  // Stop the two repair parties closest to the ridge. The second may be just
-  // out of range, so let her move until the shot leaves.
+  // Strike the repair parties. The Warriors can handle the west Tower.
+  // Let the Shaman walk back into range before asking for the next shot.
   const strike = (at: Place) => {
     p.go(at, 1400)
-    const site = near(
-      p.people(CHUMARA, BRAVE).filter(one => p.visible(one) && ![3, 21].includes(one.state)),
-      at
-    )
-    const target = site.find(one => apart(one, at) < 5 * 512 && p.on(one)())
+    const exposed = (one: Someone) =>
+      one.class === PERSON &&
+      one.tribe === CHUMARA &&
+      one.model === BRAVE &&
+      ![DYING, HOUSED, STRUCK].includes(one.state) &&
+      !(one.flags4 & INVISIBLE) &&
+      apart(one, at) < 5 * 512 &&
+      p.visible(one)
+    const site = near(p.people(CHUMARA, BRAVE).filter(exposed), at)
+    const target = site.find(one => p.on(one)())
     const stock = p.shots(LIGHTNING)
     if (!target || !stock) return
-    const cast = p.cast(LIGHTNING, p.on(target), 12)
+    const aim = () => (exposed(target) ? p.on(target)() : undefined)
+    const cast = p.cast(LIGHTNING, aim, 12)
     p.drop()
     if (!cast) p.until(() => p.shots(LIGHTNING) < stock || !playing(), 250)
     if (p.shots(LIGHTNING) < stock) say('Lightning at the tower')
@@ -142,7 +159,6 @@ export function winFifteen(p: Quick, show = false): void {
   }
   strike(cell(53, 9))
   strike(cell(60, 14))
-  // Return to the Prison to follow the Warriors while the village floods.
-  p.go(cell(60, 4), 1400)
+  strike(cell(60, 4))
   reach(p.turn + 1200)
 }
