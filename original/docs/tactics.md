@@ -12,7 +12,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 | Mission | Watch | Starting seed | Win turn | Game seconds | Wins on two sets of six starts |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | `?watch=speedrun-1` | 1585815265 | 432 | 35.856 | 4 and 0 |
+| 1 | `?watch=speedrun-1` | 1585815265 | 432 | 35.856 | 5 and 4 |
 | 2 | `?watch=speedrun-2` | 2630500336 | 1696 | 140.768 | 6 and 6 |
 | 3 | `?watch=speedrun-3` | 2702325425 | 480 | 39.840 | 4 and 5 |
 | 4 | `?watch=speedrun-4` | 3284084999 | 944 | 78.352 | 6 and 4 |
@@ -64,6 +64,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 - **Throw a Brave across a channel.** Blast [pushes friends on its last wave](combat.md#blast-wave) without hurting them. Water can still kill them. In Mission 1 send one Brave alone to (4.5,115.5). Aim just behind his heels at (4.5,115.35). He lands four cells ahead, clear of the Vault guard. In the 448-turn run he began praying for Lightning on turn 200, seven turns before the first Land Bridge was ready. [R, M]
 - **Give the first worshipper a push too.** Order one Brave to the Land Bridge head, then aim behind where he will be when Blast reaches him. The shot on turn 30 brought both bridge casts forward 13 turns, to 198 and 310. The other Brave now starts praying for Lightning on 226. [R, M]
 - **Draw them out.** On the second bridge of Mission 1, Blast between the runner and the patrol. The same wave knocks the Warrior into the water and sends the runner to the hut. His attack draws out two Braves and a Warrior. Aim at the ground by the door as they come out. The Blast on turn 391 caught all three. Lightning on 404 took their Shaman. [R, M]
+- **The runner can come out through the side of a hut.** He can fight on its ground without taking a place inside. In the 448-turn run a resident met him on turn 404. The fight was pushing him towards the door when Blast lifted him on 416. He turned in the air, so the next push sent him left. He crossed the side on 424. The original program matched all 1,448 ticks of that recording and all 1,341 of the 432-turn run. Check the latter with `python judge/replay.py GAME_FOLDER judge/recordings/speedrun-1.gz --every 1`. [O, M]
 - **Leave the runner a landing place.** Aiming at (2.16,11.86) by the door saved him. One pixel higher in this view, he went into the water. Both runs won on turn 432, but in the second he drowned while the others cheered. Compare the survivors with `node judge/speedrun.ts --try 10`. [R, M]
 - **It is a weapon of the shore.** A Blast takes only 100 to 200 life, but it throws people about two cells, and deep water kills anybody. Stand so that the victim is between the Shaman and the sea, or throw him along the shore. One Blast drowned a Warrior with 1,438 life. [O]
 - **Do not hit somebody again who already swims.** The second Blast can throw him back onto land. This cost three Blasts in one run. [R]
@@ -72,6 +73,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Lightning
 
+- **Check Blast while waiting for the next Lightning.** If the first attack in Mission 1 leaves anyone on the shore, use the next charge on someone still in sight. On seed 17 a Blast on turn 468 kept the Shaman alive to fire Lightning on 509. This won nine of the twelve other starts, up from four. [R, M]
 - **It empties a hut as well.** On a hut with three Braves and a Warrior in it, it drove them out. They then stood together for a Blast. [R, M]
 
 ## War

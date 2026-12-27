@@ -6,6 +6,7 @@
  *     node judge/speedrun.ts --starts      try twelve other starts without writing a file
  */
 import { parseArgs } from 'node:util'
+import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, Quick, runRoute, type Someone } from './quick.ts'
 
@@ -13,7 +14,7 @@ const [BLAST, LIGHTNING, LAND_BRIDGE] = [2, 3, 12]
 const [BRAVE, WARRIOR, SHAMAN] = [2, 3, 7]
 const [PERSON, BUILDING, SCENERY] = [1, 2, 5]
 const [LARGE_HUT, HEAD] = [3, 9]
-const [SWIMS, DYING, WALKS, RESTS, CASTS] = [2, 3, 10, 19, 22]
+const [SWIMS, DYING, WALKS, RESTS, HOUSED, CASTS, STRUCK] = [2, 3, 10, 19, 21, 22, 44]
 /** Group keys. */
 const [CREW, RUNNER, PRIEST] = [1, 2, 3]
 const DOOR = [2.16, 11.86] as const
@@ -182,13 +183,26 @@ export function winOne(p: Quick, show = false, door = cell(...DOOR)) {
   if (enemy && p.shots(LIGHTNING) && p.cast(LIGHTNING, p.on(enemy), 2))
     say('Lightning at the enemy Shaman')
 
-  // A second Lightning from the far head can finish a survivor on other starts.
-  if (p.until(() => p.won || p.shots(LIGHTNING), 330) && !p.won && p.shaman()) {
-    const survivor = p
-      .people(1)
-      .find(one => p.visible(one) && one.state !== SWIMS && one.state !== DYING)
-    if (survivor && p.cast(LIGHTNING, p.on(survivor), 5)) say('Lightning at the survivor')
-    p.until(() => p.won, 320)
+  // On slower starts Blast can recharge before the second Lightning arrives.
+  const exposed = (one: Someone) =>
+    one.class === PERSON &&
+    one.tribe === 1 &&
+    ![SWIMS, DYING, HOUSED, STRUCK].includes(one.state) &&
+    p.visible(one)
+  const done = () => p.won || Boolean(game.globals.session_flags & LOST) || p.turn >= 950
+  while (!done()) {
+    const spell = p.shots(LIGHTNING) ? LIGHTNING : BLAST
+    if (!p.shots(spell) || !p.shaman()) {
+      p.wait()
+      continue
+    }
+    const target = p.people(1).find(exposed)
+    if (target) {
+      const aim = () => (!done() && exposed(target) ? p.on(target)() : undefined)
+      if (p.cast(spell, aim, 5))
+        say(spell === BLAST ? 'Blast at a survivor' : 'Lightning at a survivor')
+    }
+    p.until(done, 30) // Give the shot time to land before picking the next target.
   }
 }
 
