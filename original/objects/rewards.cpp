@@ -134,8 +134,9 @@ static void award_building(const RewardPart &reward) {
 }
 
 static void award_mana(const RewardPart &reward) {
+  Tribe &winner = tribe_at(u8(reward.winner));
   add_slow_mana(reward.winner, reward.mana);
-  tribe_at(u8(reward.winner)).mana_release_delay = 0;
+  winner.mana_release_delay = 0;
 }
 
 static void award_spell(const RewardPart &reward) {
@@ -149,17 +150,19 @@ static void award_spell(const RewardPart &reward) {
   }
 }
 
+/** No level has a reward of another kind. The original counts a lasting one of those under a number left by chance. */
 static void award(const RewardPart &reward) {
-  const bool lasts = reward.mode == RewardMode::lasting;
   switch (reward.kind) {
     case RewardKind::mana: return award_mana(reward);
     case RewardKind::building:
       award_building(reward);
-      if (lasts) count_permanent_reward(reward.winner, Statistic::buildings_taught, reward.model);
+      if (reward.mode == RewardMode::lasting)
+        count_permanent_reward(reward.winner, Statistic::buildings_taught, reward.model);
       return;
     case RewardKind::spell:
       award_spell(reward);
-      if (lasts) count_permanent_reward(reward.winner, Statistic::spells_taught, reward.model);
+      if (reward.mode == RewardMode::lasting)
+        count_permanent_reward(reward.winner, Statistic::spells_taught, reward.model);
       return;
   }
 }

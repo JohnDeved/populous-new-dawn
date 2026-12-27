@@ -68,8 +68,10 @@ enum class Flag3 : u32 {
   may_be_taken_again = 0x1,  // he only walks somewhere to keep busy
   set_up = 0x4,
   hit_by_push = 0x8,
-  visited = 0x10,               // mark for the walk of one function over a list
-  already_released = 0x40,      // a building that was a template: it has left the map before
+  visited = 0x10,  // mark for the walk of one function over a list
+  // A building that lets nobody else in: too many are on their way, or it goes now because it was a template
+  // or hypnosis has replaced it. However it ends, release_building is then left out
+  closed = 0x40,
   measures_velocity = 0x100,    // velocity is the way of the last move
   measures_whole_turn = 0x200,  // its step function measures it instead of move_object
   has_depth_bias = 0x400,       // in `morph`

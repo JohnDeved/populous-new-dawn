@@ -58,7 +58,7 @@ static void init_sinking_building(Object &helper) {
   helper.draw_type = building.draw_type;
   helper.morph = building.morph;
   helper.palette = building.palette;
-  helper.as_building = building.as_building;
+  helper.as_building = building.as_building;  // the original leaves out the last three bytes, which no building uses
   helper.set(Flag3::makes_splashes);
   helper.clear(RenderFlag::stays_level);
   helper.clear(RenderFlag::can_be_picked);
