@@ -354,8 +354,9 @@ def build(sources):
     run('clang', *C, '-c', '-o', PARTS / 'runtime.o', HERE / 'raw/runtime.c')
     compiler.connect()
     slots = [f'slot_{n}' for n, (parameters, _) in compiler.functions.items() if '...' not in parameters]
-    (PARTS / 'exports.txt').write_text('\n'.join(f'--export={n}' for n in [*compiler.own, *slots, *EXPORTS]))
-    if warnings := run('wasm-ld', *LINK, f'@{PARTS / "exports.txt"}', '-o', OUT / 'rules.wasm', *PARTS.glob('*.o')):
+    (PARTS / 'exports.txt').write_text('\n'.join(f'--export={n}' for n in [*sorted(compiler.own), *slots, *EXPORTS]))
+    objects = sorted(PARTS.glob('*.o'))  # always in the same order, so that the same source makes the same file
+    if warnings := run('wasm-ld', *LINK, f'@{PARTS / "exports.txt"}', '-o', OUT / 'rules.wasm', *objects):
         raise SystemExit(warnings[:3000])  # such as a function that a caller declares differently
     (OUT / 'rules.json').write_text(json.dumps(compiler.describe(), separators=(',', ':')))
     print(f'{len(compiler.own)} functions built, {len(compiler.functions.keys() - compiler.own)} answered outside, '
