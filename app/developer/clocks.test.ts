@@ -51,3 +51,33 @@ test('the clocks measure every part, and leave nothing behind', async () => {
   assert.equal(picture.draw, draw)
   assert.equal(layer.draw, plain.draw)
 })
+
+test('a picture that draws another one on its way is measured once', () => {
+  const begun: boolean[] = []
+  let active = false
+  const timer = {
+    begin() {
+      assert.ok(!active, 'the timer runs already')
+      begun.push((active = true))
+    },
+    end: async () => ((active = false), null),
+  }
+  let within = 0
+  const renderer = {
+    render() {
+      if (within++ < 2) renderer.render()
+      if (within > 5) throw new Error('broken')
+    },
+  }
+  const picture = { inside: () => ({ renderer, timer, layers: {} }) }
+  const clocks = new Clocks(
+    { tick() {} } as unknown as Game,
+    { picture } as unknown as Watched,
+    new Meter(() => 0)
+  )
+  clocks.put()
+  for (let i = 0; i < 3; i++) renderer.render()
+  assert.throws(() => renderer.render(), /broken/)
+  assert.throws(() => renderer.render(), /broken/)
+  assert.equal(begun.length, 5)
+})

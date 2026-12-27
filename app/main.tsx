@@ -1,3 +1,5 @@
+// oxlint-disable-next-line import/no-unassigned-import -- it stops all that comes after it
+import './too-old.ts'
 import { LONGEST } from '../game/clock.ts'
 import { showsDemo } from '../game/demo.ts'
 import { Game, type Program } from '../game/game.ts'
@@ -152,7 +154,7 @@ async function start() {
       steady: Boolean(test ?? player),
     })
   )
-  const page = createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
+  const page = createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys, notes.fail)
   add('settings window', page)
   if (address.has('performance')) measure(true)
 
@@ -255,13 +257,13 @@ async function start() {
       full: offer(),
     }
     const playing = inMission(game)
-    const screen = screenOf(window, {
-      // The other screens are always as large as they can be, as in the original
-      ...(playing && { seen: picture.looks.seen }),
-      ...((!playing || !game.showsPanel) && { panel: 0 }),
-    })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
+    const screen = screenOf(window, {
+      // The other screens are always as large as they can be, as in the original
+      ...(playing && { seen: camera.widen(picture.looks.seen, innerHeight / innerWidth) }),
+      ...((!playing || !game.showsPanel) && { panel: 0 }),
+    })
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen, loads }
     if (loads) return parts[0]!.draw!(moment)

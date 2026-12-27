@@ -325,7 +325,7 @@ Where a corner of the box or a crossing lies close to the border of a cell, the 
 
 - One mesh and one draw for backdrop, both layers and the flash. The shader mixes them.
 - The original stretches the sky over the whole screen, also behind the control panel. We place it the same way, but draw nothing of the world behind the panel. The round map there has its own pass.
-- **More of the world** (`screen.seen`): the sky grows with it, as the original stretches it over 1024 x 768. Its horizon keeps its distance from the middle of the picture. [T]
+- **More of the world** (`screen.seen`): the sky grows with it, as the original stretches it over 1024 x 768. Its horizon comes from the record of that resolution and counts from the middle of the picture. [T]
 - **It moves** like the original's: 110 ticks of turning and walking, compared step by step, end within 0.3 % of a cloud picture. [T]
 - **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward: `1/b(r)` is close to a straight line. These rows shrink with the horizon like all others, so they reach far up, or a gap shows above them while the view changes to the high one. The backdrop is mirrored at its sides, and its first row goes on above.
 - **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
@@ -425,10 +425,10 @@ S = min(view width / 540, view height / 480)          view = screen without the 
 
 The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains shows more world at the sides, or more sky and ground above and below.
 
-**This differs from the original on purpose.** Its large modes keep people and huts at the same number of pixels and show far more land; at 1920 x 1080 this leaves black areas at the sides of the land [T, `draw/b80.png`]. Pictures for 1280 x 1024 have their own presets. We take the 640 x 480 record for all sizes, so the game looks and plays as the owner knows it, only sharper. A "see more" slider is simply a smaller S.
+**This differs from the original on purpose.** Its large modes keep people and huts at the same number of pixels and show far more land; at 1920 x 1080 this leaves black areas at the sides of the land [T, `draw/b80.png`]. So the size of the window changes nothing: at 100 % the record of 640 x 480 counts, and the game looks and plays as the owner knows it, only sharper.
 
 - `S` may be any number. Whole and half steps look best for people.
-- **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 960. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
+- **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 1024. For each of them the original has its own records of the views, with less sky and flatter land than 640 x 480 would give, and between them they are blended (`app/controls/views.ts`, `controls.md` 2.6). At 640, 800, 1024 and 1280 pixels the land is where the original draws it, in the normal, near and high view [T]. In a tall window the high view shows only as much as there is land. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
 - The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`): then it goes into a target of its own first, and the interface is drawn over it at full size. That target is never wider or higher than 8192, or than the card allows.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - **Shaders** are built while a screen loads, for a mission, the star map and the menus (`prepare` in `picture.ts`). Else the first picture that needs one would wait.
@@ -594,7 +594,7 @@ In drawing.md with the corrections of chapter 2. In short [T]:
 | `bigf0`, `cliff0`, `disp0`, `fade0`, `al0`, `watdisp` | plain byte tables |
 | `skylens.dat` | 26 x 81 x {i32 x, i32 y} |
 | `dsky0-Xb`, `X1`, `X2` | PNG: 128 x 128 without, 512 x 512 with opacity |
-| `vconfig0.dat` | 50 x 94 bytes. We use the five records of 640 x 480 |
+| `vconfig0.dat` | 50 x 94 bytes, five for each of ten resolutions: normal, one that is not used, high, near, toward the globe. We use those of 640, 800, 1024 and 1280 |
 
 Models turn by `x' = x cos + z sin`, `z' = z cos - x sin` with the object's angle. [T]
 
