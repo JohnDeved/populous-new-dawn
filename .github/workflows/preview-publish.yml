@@ -3,7 +3,7 @@ name: Preview publish
 # Uploads the page that "Preview" has built for a pull request and shows its address there.
 # GitHub builds, Cloudflare only gets the finished files. This runs from main, the only branch
 # that may use the token. Nothing from the pull request runs here, its page is only copied.
-# The live site keeps its version: "versions upload" never moves visitors.
+# Prod keeps its version: "versions upload" never moves visitors.
 on:
   workflow_run:
     workflows: [Preview]

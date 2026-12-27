@@ -25,7 +25,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
 | Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
-| Live site | Today's version is deployed once and stays until the new core beats it. |
+| Prod | Prod keeps the old version until two open tabs and visitors of the old version cannot lose saves in the new one. Then the workflow "Prod" moves it to a merged commit, each time by the owner's word. |
 | Git | History stays. Old branches are deleted. |
 | Speed | 144 fps at 1440p on a mid-range PC and 60 fps on an older laptop, in a full battle. One turn in under 2 ms. |
 | Team | One lead and as many agents as the work can use. Reading and checking fan out widely. Emulator, build and browser runs are limited by this machine's 4 cores. The owner decides at the end of each phase. |
@@ -70,7 +70,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 ### 1. Safe point and judge trial (done)
 
-- The live site runs commit `77228bbf`, checked in a browser.
+- Prod runs commit `77228bbf`, checked in a browser.
 - The emulated original starts in about a second and plays 70 to 700 turns per second, depending on the mission. The game itself needs 12.
 - All 25 missions load and run 500 turns; the regular trial plays 100. 1,000 turns of Mission 1 repeat exactly, with and without player orders. A changed byte is found at the right turn, object and field.
 - The original moves people's animation once per turn, and trees and effects once per frame. Extra frames change neither people nor random numbers, in runs without fights or spells.
@@ -83,7 +83,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
 - `original/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
 - The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
-- One GitHub workflow remains: check. Nothing publishes to the live site by itself any more. Preview links return in phase 3, and production in phase 6, each with a workflow the owner approves.
+- One GitHub workflow remains: check. Nothing publishes to prod by itself any more. Preview links return in phase 3, and prod with the workflow "Prod", both approved by the owner.
 
 ### 3. Playable in the browser
 
@@ -101,7 +101,7 @@ The owner put this first: a rule that works is good enough to play with, clean o
 - **Reference:** the hardware renderer, that is the Direct3D program `d3dpoptb.exe`, never the software version `poptb.exe`. It runs as on a good card of its time: smooth texture filtering for the world, unfiltered interface pictures, and the original's own high landscape detail. Colour steps from 16-bit textures and screens are a limit of old cards. We draw in full colour and allow for them when comparing.
 - **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state. An element is done when it matches at 640 x 480; then it is scaled and placed for larger screens.
 - **Reuse:** code of the old version (`77228bbf`) may come back only where it passes the comparison with the original.
-- **Preview links** for the owner, separate from the live site.
+- **Preview links** for the owner, separate from prod.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
 First steps, each one visible in the browser:
@@ -136,7 +136,7 @@ Runs on the side from now on, whenever it does not hold up phases 3 and 4. The g
 
 - Speed test on the owner's PC, then fix the slowest parts.
 - Fixes for original bugs, written in the C++ behind the classic switch, each with its own entry.
-- Replace the live site, delete leftovers, final size count.
+- Delete leftovers, final size count.
 
 **Done when** the speed goal is met on real hardware and the owner approves the switch.
 
@@ -176,7 +176,7 @@ Next to it there are only a few tests: build and types, one browser run per main
 | Risk | Answer |
 | --- | --- |
 | The original cannot run whole turns in the emulator | Phase 1 finds out before anything is deleted |
-| Main is not playable for a long stretch | The live site keeps today's version; commit `77228bbf` restores it |
+| Main is not playable for a long stretch | Prod keeps the old version; commit `77228bbf` restores it |
 | Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
 | A rights holder objects to the public code | The owner chose to accept this. A private repo is the fallback |
 | The one server with the original game goes away | The owner keeps a private copy of the archive |
