@@ -60,7 +60,7 @@ export interface Held {
   height: number
 }
 
-type Field = Exclude<keyof Changing, 'preset' | 'shake' | 'back' | 'radius' | 'raise'>
+type Field = Exclude<keyof Changing, 'preset' | 'shake' | 'back' | 'far' | 'radius' | 'raise'>
 const VIEW = [
   'curvature',
   'scale',

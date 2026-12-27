@@ -81,7 +81,7 @@ export class Sight {
   /** A new picture. */
   look(): void {
     const eye = (this.eye.value = this.region.above)
-    const out = (this.out = ramp(OUT, this.view.back.value))
+    const out = (this.out = ramp(OUT, this.view.out))
     this.clouds.size.value = 1 + (SMALL - 1) * out
     this.clouds.less.value = 0.28 * out
     const [large, fine] = ROUGH.map((near, i) => near + (SMOOTH[i]! - near) * out) as [

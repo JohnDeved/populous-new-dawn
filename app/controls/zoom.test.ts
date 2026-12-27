@@ -98,3 +98,19 @@ test('it finds the place at which the rules look down like this', () => {
   ])
     assert.ok(Math.abs(zoom.placeOf(pitch!) - place!) < 1e-9, `${pitch}: ${zoom.placeOf(pitch!)}`)
 })
+
+test('the whole world is as large, and seen from right above, however much a view shows', () => {
+  const [lines, wide] = [480, 780]
+  for (const seen of [1, 1.25, 1.6, 2]) {
+    const zoom = new Zoom()
+    zoom.fit(wide * seen, lines * seen, NORMAL_VIEW.scale)
+    zoom.go(Infinity, 0)
+    const camera = {} as Required<Camera>
+    zoom.show(camera, { ...NORMAL_VIEW, seen })
+    const sine = camera.radius / (camera.radius + camera.back)
+    const radius = ((sine / Math.sqrt(1 - sine ** 2)) * camera.scale) / 32
+    assert.ok(Math.abs(radius / (lines * seen) - 0.45) < 0.001, `${seen}: ${radius}`)
+    assert.equal(camera.pitch, 1536)
+    assert.ok(camera.far > 6 * 6500)
+  }
+})

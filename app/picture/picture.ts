@@ -533,7 +533,7 @@ export async function createPicture(
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: new Look(game, files),
     get far() {
-      return stage?.hd ? ramp(LEAVES, stage.view.back.value) : 0
+      return stage?.hd ? ramp(LEAVES, stage.view.out) : 0
     },
     inside: () => inside,
   }

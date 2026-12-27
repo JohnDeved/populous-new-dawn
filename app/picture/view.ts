@@ -115,6 +115,8 @@ export const ramp = ([from, to]: readonly [number, number], back: number): numbe
 }
 
 export class View {
+  /** See `Camera.far`: for `ramp`. */
+  out = EYE
   /** Point under the camera, in units of the map. */
   readonly camera = uniform(new Vector2())
   readonly right = uniform(new Vector3())
@@ -196,6 +198,7 @@ export class View {
     this.round.value = Number(this.isRound)
     this.radius.value = camera.radius ?? RADIUS
     this.back.value = EYE
+    this.out = camera.far ?? camera.back ?? EYE
     this.raise.value = this.isRound ? (camera.raise ?? 0) : 0
     // Without the ball a smaller picture stands for an eye farther away
     if (this.isRound) this.back.value = camera.back ?? EYE

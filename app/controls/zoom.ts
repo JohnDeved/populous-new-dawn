@@ -79,6 +79,8 @@ export class Zoom {
   target = NORMAL
   /** The whole world is in the picture. */
   most = 3
+  /** There the eye is so many octaves farther away than in the normal view. A view that shows more needs less. */
+  private end = 3
   /** The last place among the views of the rules that the player has wanted. */
   ground = NORMAL
   /** How far the player has tilted the view, in degrees. */
@@ -109,7 +111,8 @@ export class Zoom {
     const slope = (FILLS * lines * 32) / scale
     const radius = SIZES.at(-1)! * CELL
     const back = radius * (Math.sqrt(1 + 1 / slope ** 2) - 1)
-    this.most = Math.max(Math.log2(back / EYE), HIGH)
+    this.end = Math.max(Math.log2(back / EYE), HIGH)
+    this.most = Math.max(this.end, PLACES.at(-1)!)
     if (wasOut || this.target > this.most) this.target = this.most
   }
 
@@ -202,7 +205,9 @@ export class Zoom {
     camera.curvature = normal.curvature
     camera.centreX = 0
     camera.centreY = this.lower.of(z) * normal.seen
-    camera.back = EYE * 2 ** z
+    const beyond = Math.max(z - HIGH, 0) / (this.most - HIGH)
+    camera.back = EYE * 2 ** (Math.min(z, HIGH) + beyond * (this.end - HIGH))
+    camera.far = EYE * 2 ** z
     camera.radius = this.radius.of(z) * CELL
   }
 }
