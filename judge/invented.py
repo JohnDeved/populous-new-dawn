@@ -514,6 +514,13 @@ def in_middle(s, at):
         s.set('object', name, at, s.get('object', name, at) & 0xFE00 | 0x100)
 
 
+@cache
+def cells_of(s, first, last):
+    """All cells with a terrain category in this range: 0 is land, 1 water, 2 to 15 are coasts."""
+    rows = ((i, s.get('cell', 'category', s.row('cells', 'cell', i)) & 15) for i in range(16384))
+    return [(i % 128) * 2 | (i // 128) << 9 for i, category in rows if first <= category <= last]
+
+
 def mix_crew(s, vehicle):
     """Every state of a vehicle, and passengers who jump, have orders or are dead."""
     flies = s.get('vehicle', 'model', vehicle) > 2
@@ -533,8 +540,16 @@ def mix_crew(s, vehicle):
         s.flip('vehicle', 'flags3', vehicle, 0x200)
     if s.chance(3):
         s.flip('vehicle', 'flags4', vehicle, 0x10)
+    put(s, 'vehicle', vehicle, velocity_x=3, velocity_y=-4, velocity_height=5)
+    if s.chance(5):  # a boat on dry land, a balloon anywhere
+        s.point(vehicle + offset('object', 'x'), s.cell(s.one(s.objects[PERSON])))
+    elif s.chance(3):
+        s.point(vehicle + offset('object', 'x'), s.one(cells_of(s, *s.one(((1, 1), (2, 15))))))
     if not s.chance(4):
         in_middle(s, vehicle)
+        if s.chance(2):  # nearly there
+            put(s, 'vehicle', vehicle, x=s.get('vehicle', 'x', vehicle) + s.one((0, 12, 13, -5)),
+                y=s.get('vehicle', 'y', vehicle) + s.one((0, -12, 13, 7)))
     count = s.one((0, 0, 1, 2, 5))
     for seat in range(5):
         person = s.one(s.objects[PERSON])
@@ -544,7 +559,7 @@ def mix_crew(s, vehicle):
             continue
         put(s, 'person', person, vehicle=s.ident(vehicle), animation_turns=s.one((0, 0, 1, 2, 3, 4, 5)), order_cursor=0,
             order_state=s.one((22, 3)), target=s.one((s.ident(vehicle), 1)), speed=s.one((0, 0, 30, 48)),
-            model=s.one((2, 2, 5, 7)), state=s.one((10, 38)), cargo=s.one((0, 100)),
+            model=s.one((2, 2, 5, 7)), state=s.one((10, 38)), cargo=s.one((0, 100)), route=s.one((0, 5)),
             waypoint_x=s.below(0x10000), waypoint_y=s.below(0x10000))
         s.set('person', 'orders', person, s.below(2))
         for flag in (0x80, 0x8000, 0x80000000):
@@ -557,6 +572,8 @@ def mix_crew(s, vehicle):
     s.set('vehicle', 'passenger_count', vehicle, count)
     if count:
         s.run('choose_vehicle_driver', vehicle)  # somebody sits in the first seat
+        if (first := s.get('vehicle', 'seats', vehicle)) and s.chance(2):  # who wants nothing, so another one drives
+            put(s, 'person', s.o.u32(OBJECTS + 4 * first), orders=0, model=2, order_state=0)
 
 
 def vehicles(s):
@@ -587,6 +604,17 @@ def vehicles(s):
             s.call('init_vehicle', vehicle)
             s.o.set_u32(top, s.o.u32(top) - 20)
 
+        s.call('damage_vehicle', vehicle, s.random.randint(-1, 3), 50)
+        s.call('init_grounded_boat', vehicle)
+        for state, height in ((5, 0), (5, -185), (6, 940), (6, 950), (9, 0), (9, 200)):  # the ways to end
+            put(s, 'vehicle', vehicle, state=state, height=height, hold_timer=s.one((1, 2, 9)))
+            s.call('step_vehicle', vehicle)
+        s.call('step_tumbling_vehicle', vehicle)
+        put(s, 'vehicle', vehicle, state=7, passenger_count=0, substate=1, hold_timer=9, speed=5)
+        for x, y in ((79, -79), (80, 0), (0, 80), (0, 0)):
+            put(s, 'vehicle', vehicle, goal_x=s.get('vehicle', 'x', vehicle) + x, goal_y=s.get('vehicle', 'y', vehicle) + y)
+            s.call('step_stranded_vehicle', vehicle)
+
     # Places, near the shore and with other vehicles around
     vehicle = s.one(some)
     for _ in range(4):
@@ -599,6 +627,11 @@ def vehicles(s):
         s.call('vehicle_can_land', vehicle, A)
         s.call('find_vehicle_landing', vehicle, A, B, s.one((0, s.one(s.objects[PERSON]))))
         s.call('coast_heading', A, s.below(4096))
+        s.call('shore_direction', A)
+        s.call('vehicle_cell_free', place & 0xFEFE, s.one((vehicle, s.one(some))))
+        s.o.set_u16(A + 4, s.one((0, 100, 900)))
+        s.call('balloon_height', vehicle, A)
+        s.call('raise_vehicle_to_ground', A)
 
     # People
     person, tribe = s.one(s.objects[PERSON]), s.below(4)
@@ -642,25 +675,25 @@ def mix_tribes(s):
         tribe_count=s.random.randint(2, 4))
     for number in range(4):
         tribe = s.row('tribes', 'tribe', number)
-        put(s, 'tribe', tribe, player_type=s.one((1, 2, 2)), mana=s.below(5000), mana_pending=s.one((0, 10, 2000, 50000, 900000)),
+        put(s, 'tribe', tribe, player_type=s.one((1, 2, 2)), mana=s.below(5000), mana_pending=s.one((0, 10, 2000, 37000, 361000, 900000)),
             mana_release_delay=s.one((0, 0, 0, 5)), mana_release_rate=s.one((0, 0, 700)),
             mana_available=s.one((0, 3, 40, 3000, 60000, -20, -5000)), mana_rate_previous=s.one((0, 100000)),
             defeat_timer=s.one((0, 0, 0, 0, 1, 81, 97)), active=s.one((0, 1, 1, 1)), people_count=s.one((0, 7, 90, 198, 199)),
-            index=number, flags=s.one((0, 0, 0x10000, 0x20000, 0x40000, 2)),
+            index=number, flags=s.one((0, 0, 0x10000, 0x20000, 0x40000, 0x80002)),
             flags2=s.one((0, 0, 1, 0x40, 0x40, 0xC0, 0x440)), base_housing=s.below(200),
             building_count=s.below(60), plan_count=s.below(60))
         for model in range(9):
             s.set('tribe', 'people_by_model', tribe, s.below(28), model)
         for spell in range(1, 22):
-            s.set('tribe', 'spell_progress', tribe, s.one((0, 5, 3000, 40000)), spell)
+            s.set('tribe', 'spell_progress', tribe, s.one((0, 5, 3000, 40000, 400000)), spell)
         profile = s.row('profiles', 'tribe_profile', number)
-        put(s, 'tribe_profile', profile, spells=s.one((0, 2 << s.below(4), s.below(1 << 22))),
-            paused_spells=s.one((0, 0xFFFFFFFF, s.below(1 << 22))))
+        put(s, 'tribe_profile', profile, spells=s.one((0, 0x3FFFFE, 0x3FFFFE, 2 << s.below(4), s.below(1 << 22))),
+            paused_spells=s.one((0, 0, 0xFFFFFFFF, s.below(1 << 22))))
         for spell in range(32):
             s.set('tribe_profile', 'spell_stock', profile, s.one((0, 0, 1, 4, 0x24)), spell)
         s.set('game_state', 'alliances', STATE, s.one((0, 15, s.below(16))), number)
     for house in s.objects.get(BUILDING, ()):  # schools, most of them at work
-        put(s, 'building', house, model=s.one((1, 5, 6, 7, 8)), stored_mana=s.one((0, 50, 900, 2000)),
+        put(s, 'building', house, model=s.one((1, 5, 6, 7, 8)), stored_mana=s.one((0, 50, 795, 1990, 2000)),
             training_cost=s.one((800, 2000, 5000)), building_flags=s.one((0, 0x80, 0x80)))
 
 
@@ -682,11 +715,21 @@ def tribes(s):
     s.call('distribute_all_mana')
     for i in range(4):
         s.call('distribute_mana', s.row('tribes', 'tribe', i))
+    s.call('add_slow_mana', number, 700)
+    for model in range(1, 9):
+        put(s, 'person', person, model=model, order_state=s.one((0, 3, 17)))
+        s.call('person_mana', person, A)
     s.call('fill_spells', tribe)
     s.call('count_charging_spells', number, A, B, C)
     s.call('stored_training_mana', tribe)
-    s.call('process_outcome')
-    s.call('refresh_result_flags')
+    for _ in range(4):
+        s.o.set_u32(address('session_flags'), s.one((0, 8, 8)) | s.one((0, 0, 0x2000000)))
+        s.set('game_state', 'turn', STATE, s.one((32, 48, 64, 33)))
+        for i in range(4):
+            put(s, 'tribe', s.row('tribes', 'tribe', i), defeat_timer=s.one((0, 0, 0, 1, 97)), people_count=s.one((0, 5, 5)))
+            s.set('game_state', 'alliances', STATE, s.one((15, 15, s.below(16))), i)
+        s.call('process_outcome')
+        s.call('refresh_result_flags')
     s.call('count_living_tribes')
     for name in ('birth_allowed', 'birth_work_needed'):
         s.call(name, number, s.below(2) if name == 'birth_allowed' else 1 + s.below(3))
@@ -695,7 +738,11 @@ def tribes(s):
     for name in ('is_tribe_out', 'is_tribe_being_defeated', 'init_tribe', 'clear_tribe_statistics', 'defeat_tribe',
                  'tribe_can_build_more'):
         s.call(name, number)
+    s.o.set_u32(address('screen_coord_3_x'), 100 + s.below(300))
+    s.o.set_u32(address('screen_coord_3_y'), 100 + s.below(300))
     s.call('store_camera_position', A)
+    s.call('leave_result')
+    s.call('clear_outcome')
 
     # People of the tribe in all sorts of states
     own = [p for p in s.objects[PERSON] if s.get('person', 'tribe', p) == number]
@@ -729,9 +776,16 @@ def tribes(s):
         s.call(name, tribe)
     s.call('set_shamanless_casting', tribe, s.below(2))
     s.call('begin_land_shaping')
+    s.o.write(STATE + offset('game_state', 'tribe_names'), bytes(4 * 34))
+    s.call('reset_tribe_names')
     s.flip('game_state', 'game_flags', STATE, 0x20)
     s.set('game_state', 'land_shaping_end_turn', STATE, s.get('game_state', 'turn', STATE) + s.one((0, 11, 12, 500)))
     s.call('step_land_shaping')
+    if (own := s.o.u32(player + offset('tribe', 'shaman'))) and s.chance(2):  # the camera is on its way to her
+        s.o.set_u8(address('camera_glides'), 1)
+        for axis in 'xy':
+            s.o.set_u16(address(f'camera_goal_{axis}'), s.get('object', axis, own) + s.one((0, 0, 0, 1)))
+        s.o.set_u16(address('camera_goal_angle'), 0xFFFF)
     s.call('end_land_shaping')
     s.call('reset_tribe_camera', tribe)
 
@@ -763,8 +817,15 @@ def mix_scenery(s, at):
     for flag in (0x10, 0x100000, 0x400):
         if s.chance(5):
             s.flip('scenery', 'flags4', at, flag)
+    if s.chance(2):
+        s.set('scenery', 'flags3', at, s.get('scenery', 'flags3', at) | 0x200)
     if s.chance(3):
         s.set('scenery', 'height', at, s.get('scenery', 'height', at) + s.one((79, 80, 81, -600, 300)))
+
+
+STEPS = {1: 'step_standing_scenery', 2: 'step_sinking_scenery', 3: 'step_scenery_fire', 4: 'step_loose_wood',
+         5: 'step_burning_tree', 6: 'step_reincarnation_stone', 9: 'step_replant'}
+MAKERS = {10: 'create_scenery_fire', 11: 'drop_loose_wood', 12: 'init_reincarnation_stone', 1: 'init_standing_scenery'}
 
 
 def scenery(s):
@@ -786,6 +847,8 @@ def scenery(s):
         mix_scenery(s, at)
     for at in some:
         s.call('step_scenery', at)
+        if name := STEPS.get(s.get('scenery', 'state', at)):
+            s.call(name, at)
         if s.get('scenery', 'model', at) == 9:
             for name in ('step_worship_head', 'step_head_motion', 'init_head_motion', 'level_cell_ground'):
                 s.call(name, at)
@@ -805,10 +868,39 @@ def scenery(s):
         if (model := s.get('scenery', 'model', at)) in (10, 17):
             give(s, at, *((s.below(2), s.below(2), s.one((8, 32)), s.below(2)) if model == 10 else (5, 2, 9)))
             s.call('init_scenery', at)
+            if model == 10:
+                s.call('create_scenery_fire', at)
             top = address('creation_args_top')
             s.o.set_u32(top, s.o.u32(top) - 20)
             s.flip('scenery', 'flags2', at, 0x400)
         s.call('init_scenery', at)
+        if name := MAKERS.get(model):
+            s.call(name, at)
+
+    for number in range(4):
+        s.set('game_state', 'start_ground_changed', STATE, 0, number)
+    for model in (1, 7, 14):  # seen through the fog, or not
+        s.flip('scenery_type', 'flags', address('scenery_types') + model * size('scenery_type'), s.one((0, 0x20000)))
+    # Two Heads in one cell, or near the start of a tribe
+    for at in some[4:6]:
+        s.o.write(A, struct.pack('<HHh', s.get('object', 'x', some[4]), s.get('object', 'y', some[4]), 50))
+        s.run('move_object', at, A)
+        put(s, 'scenery', at, model=9, state=1, flags2=0)
+    s.call('remove_scenery', some[4])
+    for at in some[6:9]:
+        for number in range(4):
+            tribe = s.row('tribes', 'tribe', number)
+            put(s, 'tribe', tribe, active=1, defeat_timer=s.one((0, 0, 1)),
+                start_x=(s.get('object', 'x', at) & 0xFE00) + 0x100 + s.one((0, 0xDFF, -0xE00, 0xE00)),
+                start_y=(s.get('object', 'y', at) & 0xFE00) + 0x100 + s.one((0, 0xDFF, -0xDFF, 0x1500)))
+        put(s, 'scenery', at, model=s.one((1, 2, 7, 13, 13, 14, 16, 18)), flags2=0, state=1, counter=s.one((16, 32, 3)),
+            burn_timer=s.one((0, 1, 2)), wood=s.one((0, 120, 400)))
+        s.call('step_standing_scenery', at)
+        s.call('init_standing_scenery', at)
+        s.call('init_scenery', at)
+        s.point(at + offset('object', 'x'), s.one(cells_of(s, *s.one(((1, 1), (2, 15), (0, 0))))))
+        s.set('scenery', 'height', at, s.one((0, -100, -545, -560)))
+        s.call('step_sinking_scenery', at)
 
     for _ in range(3):
         place = s.near(s.one((near, s.any_cell())), 6)

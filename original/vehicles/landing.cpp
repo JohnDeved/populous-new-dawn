@@ -116,19 +116,19 @@ static bool can_reach(Object &person, const Object &vehicle, MapPoint place) {
   return route != 0;
 }
 
-/** Search around a place that is not good itself. */
+/** Look for the nearest other cell where a vehicle can land. */
 static bool find_land(const Object &vehicle, MapPoint &place, Object *person) {
   const u8 search = start_cell_search(SearchType::rings, 0, 0, search_rings);
   if (search == 0) return false;
   const HalfCell middle = place.half_cell().corner();
-  const bool may_be_far = type_of_vehicle(vehicle).flies() || !person;
+  const bool needs_way = person && !type_of_vehicle(vehicle).flies();
   bool is_found = false;
   int tries = 4;
   i32 x, y;
   while (!is_found && tries > 0 && next_search_cell(search, &x, &y)) {
     const MapPoint candidate = centre_of_cell(middle.moved(2 * x, 2 * y));
     if (!vehicle_can_land(&vehicle, &candidate)) continue;
-    is_found = may_be_far || can_reach(*person, vehicle, candidate);
+    is_found = !needs_way || can_reach(*person, vehicle, candidate);
     if (is_found) place = candidate;
     tries--;
   }
