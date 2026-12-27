@@ -775,7 +775,7 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 
 **Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `api.layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `api.layout.add`. Pictures and tables are read from files and memory each time, so a mod changes them there.
 
-**State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `unit_type_array_building` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `original/names.json`, not from this page.
+**State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `building_types` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `original/names.json`, not from this page.
 
 ## 15. Files
 

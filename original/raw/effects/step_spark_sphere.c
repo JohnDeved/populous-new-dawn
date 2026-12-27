@@ -31,8 +31,8 @@ void step_spark_sphere(T_object *object)
             empty_unit_function(poVar3);
             poVar3->state = 0xb;
           }
-          poVar3->turn_x = (ushort)uVar6;
-          poVar3->turn_y = ((ushort)iVar8 & 1) * 0x5b;
+          poVar3->turn_to_x = (ushort)uVar6;
+          poVar3->turn_to_y = ((ushort)iVar8 & 1) * 0x5b;
           poVar3->heading = 0x9f;
           *(ushort *)&local_10->field_0x6e = poVar3->id;
           local_10 = poVar3;
@@ -53,16 +53,16 @@ void step_spark_sphere(T_object *object)
       frame_8.local_8.height = object->height;
       frame_8.local_8.x = object->x;
       frame_8.local_8.y = object->y;
-      move_by_angle(&frame_8.local_8,poVar3->turn_x,*(short *)&object->field_0x74);
+      move_by_angle(&frame_8.local_8,poVar3->turn_to_x,*(short *)&object->field_0x74);
       iVar8 = *(short *)&object->field_0x76 * 10;
       iVar7 = *(short *)&poVar3->field_0x70 * 0x20;
       move_by_pitch_and_heading_split
-                (&frame_8.local_8,poVar3->turn_x,poVar3->turn_y,
+                (&frame_8.local_8,poVar3->turn_to_x,poVar3->turn_to_y,
                  iVar7 + ((int)(iVar8 + (iVar8 >> 0x1f & 3U)) >> 2),
                  iVar7 + *(short *)&object->field_0x76);
       move_object(poVar3,&frame_8.local_8);
-      poVar3->turn_x = poVar3->turn_x + 0x4f & 0x7ff;
-      poVar3->turn_y = poVar3->heading + poVar3->turn_y & 0x7ff;
+      poVar3->turn_to_x = poVar3->turn_to_x + 0x4f & 0x7ff;
+      poVar3->turn_to_y = poVar3->heading + poVar3->turn_to_y & 0x7ff;
       if (poVar3->field_0x73 == '\0') {
         uVar5 = game_state.random * 0x24a1 + 0x24df;
         uVar6 = uVar5 >> 0xd;

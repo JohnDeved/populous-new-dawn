@@ -11,7 +11,7 @@ int cell_name(ushort at, char owner, uint8_t *with_tribe, uint8_t *tribe)
   if (level_flags & 4) return cell->flags & 8 ? 0 : 0x349;
   if (cell->flags & 0x400) {
     const T_object *plan = object_by_id[cell->building & 0x3ff];
-    return plan->tribe == player_tribe ? unit_type_array_building[plan->field_0x9e].plan_tooltip : 0;
+    return plan->tribe == player_tribe ? building_types[plan->field_0x9e].plan_tooltip : 0;
   }
   if (cell->flags & 0x10000) {
     *tribe = (cell->site_and_towers & 15) - 1;

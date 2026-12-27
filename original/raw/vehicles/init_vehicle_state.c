@@ -39,7 +39,7 @@ void init_vehicle_state(T_vehicle *vehicle)
     vehicle->speed = 0;
     vehicle->collision_timer = 0;
     iVar7 = calc_point_height(vehicle->x,vehicle->y);
-    vehicle->height = unit_type_array_vehicle[vehicle->model].height + (short)iVar7;
+    vehicle->height = vehicle_types[vehicle->model].height + (short)iVar7;
     refresh_passenger_poses(vehicle);
     vehicle->velocity_x = 0;
     vehicle->velocity_height = 0;
@@ -64,7 +64,7 @@ void init_vehicle_state(T_vehicle *vehicle)
   case 4:
     vehicle->render_flags = uVar3 | 0x20;
     vehicle->heading = vehicle->angle;
-    iVar7 = (int)unit_type_array_vehicle[vehicle->model].seats;
+    iVar7 = (int)vehicle_types[vehicle->model].seats;
     if ((vehicle->passenger_count != 0) && (0 < iVar7)) {
       puVar6 = vehicle->seats;
       do {
@@ -134,7 +134,7 @@ void init_vehicle_state(T_vehicle *vehicle)
     uVar2 = vehicle->navigation_flags;
     vehicle->navigation_flags = uVar2 | 0x10000;
     vehicle->navigation_flags = uVar2 | 0x30000;
-    uVar3 = unit_type_array_vehicle[vehicle->model].flags;
+    uVar3 = vehicle_types[vehicle->model].flags;
     vehicle->hold_timer = 10;
     if ((uVar3 & 1) != 0) {
       vehicle->hold_timer = 2;

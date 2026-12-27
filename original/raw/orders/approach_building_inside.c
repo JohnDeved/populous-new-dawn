@@ -46,7 +46,7 @@ undefined1 approach_building_inside(T_person *person)
     uVar2 = calc_angle(uVar3,-uVar4);
     uVar2 = uVar2 & 0x7ff;
     if ((person->flags2 & 0x80) != 0) {
-      person->turn_x = uVar2;
+      person->turn_to_x = uVar2;
     }
     person->heading = uVar2;
     if ((person->flags2 & 0x8000) != 0) {

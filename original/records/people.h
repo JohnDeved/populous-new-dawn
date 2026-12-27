@@ -75,16 +75,16 @@ static_assert(sizeof(AngelPart) == sizeof(PersonPart) && offsetof(AngelPart, ang
 
 enum class PersonTypeFlag : u16 { preferred_target = 0x1000 };
 
-struct UnitTypePerson {
+struct PersonType {
   u8 unknown_0[0x30];
   u16 flags;
 
   bool has(PersonTypeFlag flag) const { return flags & u16(flag); }
 };
-static_assert(sizeof(UnitTypePerson) == 0x32);
+static_assert(sizeof(PersonType) == 0x32);
 
 #pragma pack(pop)
 
 extern "C" {
-  extern const UnitTypePerson person_types[person_models];
+  extern const PersonType person_types[person_models];
 }

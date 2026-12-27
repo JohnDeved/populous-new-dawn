@@ -11,8 +11,8 @@ void step_view_transition(void)
   int iVar2;
   ushort uVar3;
   int iVar4;
-  T_vconfig_struct *pvVar5;
-  T_vconfig_struct *pvVar6;
+  T_view_settings *pvVar5;
+  T_view_settings *pvVar6;
 
   if (view_change_left != '\0') {
     transition_pictures = (byte)((int)(frames_last_second * 3 +
@@ -118,8 +118,8 @@ void step_view_transition(void)
       pvVar6 = &vconfig_struct_0088f004;
       for (iVar2 = 0x17; iVar2 != 0; iVar2 = iVar2 + -1) {
         pvVar6->curvature = pvVar5->curvature;
-        pvVar5 = (T_vconfig_struct *)&pvVar5->draw_diameter;
-        pvVar6 = (T_vconfig_struct *)&pvVar6->draw_diameter;
+        pvVar5 = (T_view_settings *)&pvVar5->draw_diameter;
+        pvVar6 = (T_view_settings *)&pvVar6->draw_diameter;
       }
       *(short *)&pvVar6->curvature = (short)pvVar5->curvature;
       set_camera_zoom(vconfig_struct_0088f004.scale);

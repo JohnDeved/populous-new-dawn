@@ -536,7 +536,7 @@ LAB_00437f7b:
               poVar4 = poVar1;
             }
             if (((poVar4 == (T_object *)0x0) || (poVar4->class != 2)) ||
-               ((unit_type_array_building[poVar4->model].flags & 1) == 0)) {
+               ((building_types[poVar4->model].flags & 1) == 0)) {
               uVar5 = 0x13;
               if ((poVar4 != (T_object *)0x0) && (poVar4->tribe == player_tribe)) {
                 uVar5 = 3;

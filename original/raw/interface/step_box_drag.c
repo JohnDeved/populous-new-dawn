@@ -79,11 +79,11 @@ void step_box_drag(T_tribe *param_1,byte *param_2)
   uVar4 = calc_angle(uVar9,-uVar6);
   iVar7 = calc_distance_toroidal((short *)&param_1->field_0x8b3,(short *)&param_1->field_0x8b7);
   uVar9 = ((uVar4 & 0x7ff) - (int)(short)uVar5) - 0x200 & 0x7ff;
-  uVar6 = (uint)((longlong)iVar7 * (longlong)*(int *)(maybe_cos + uVar9 * 4)) >> 0x10 |
-          (int)((ulonglong)((longlong)iVar7 * (longlong)*(int *)(maybe_cos + uVar9 * 4)) >> 0x20) <<
+  uVar6 = (uint)((longlong)iVar7 * (longlong)*(int *)(cosine_table + uVar9 * 4)) >> 0x10 |
+          (int)((ulonglong)((longlong)iVar7 * (longlong)*(int *)(cosine_table + uVar9 * 4)) >> 0x20) <<
           0x10;
-  uVar8 = (uint)((longlong)iVar7 * (longlong)*(int *)(maybe_sin + uVar9 * 4)) >> 0x10 |
-          (int)((ulonglong)((longlong)iVar7 * (longlong)*(int *)(maybe_sin + uVar9 * 4)) >> 0x20) <<
+  uVar8 = (uint)((longlong)iVar7 * (longlong)*(int *)(sine_table + uVar9 * 4)) >> 0x10 |
+          (int)((ulonglong)((longlong)iVar7 * (longlong)*(int *)(sine_table + uVar9 * 4)) >> 0x20) <<
           0x10;
   uVar9 = uVar6;
   if ((int)uVar6 < 0) {

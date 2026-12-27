@@ -20,7 +20,7 @@ char find_vehicle_landing(T_object *object,uint *param_2,uint *param_3,int param
   iVar6 = 0;
   frame_20.local_20 = *param_2;
   local_27 = '\0';
-  uVar1 = unit_type_array_vehicle[object->model].flags;
+  uVar1 = vehicle_types[object->model].flags;
   cVar3 = vehicle_can_land(object,&frame_20.local_20);
   if (cVar3 == '\0') {
     bVar4 = start_cell_search('\x02',0,0,0x10);
@@ -45,8 +45,8 @@ LAB_00464c86:
           break;
         }
         frame_20.local_14 = frame_20.local_18;
-        move_point_inland(&frame_20.local_14,0xa2);
-        move_point_inland(&frame_20.local_14,0x200);
+        move_point_to_water(&frame_20.local_14,0xa2);
+        move_point_to_water(&frame_20.local_14,0x200);
         frame_20.local_c = (undefined1)(object->x >> 8);
         frame_20.local_b = (undefined1)(object->y >> 8);
         frame_20.local_1c = CONCAT11((char)(frame_20.local_14 >> 0x18),(char)(frame_20.local_14 >> 8));
@@ -63,7 +63,7 @@ LAB_00464c93:
     local_27 = '\x01';
   }
   if ((local_27 != '\0') && ((uVar1 & 1) == 0)) {
-    move_point_inland(&frame_20.local_20,0xa2);
+    move_point_to_water(&frame_20.local_20,0xa2);
   }
   *param_3 = frame_20.local_20;
   return local_27;

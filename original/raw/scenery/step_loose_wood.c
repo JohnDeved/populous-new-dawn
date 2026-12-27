@@ -3,7 +3,7 @@
 // 004a73d0
 /* Turn of a log on the ground: fall, fly with a Tornado, sink on water */
 
-void step_loose_timber(T_scenery *scenery)
+void step_loose_wood(T_scenery *scenery)
 
 {
   char cVar1;
@@ -18,7 +18,7 @@ void step_loose_timber(T_scenery *scenery)
         scenery->height = (short)iVar2;
       }
     }
-    if ((unit_type_array_scenery[scenery->model].flags & 0x800000) == 0) {
+    if ((scenery_types[scenery->model].flags & 0x800000) == 0) {
       cVar1 = terrain_supports_person(&scenery->x);
       if ((cVar1 == '\0') && ((scenery->flags2 & 0x100000) == 0)) {
         empty_unit_function(scenery);
@@ -36,7 +36,7 @@ void step_loose_timber(T_scenery *scenery)
     }
     step_physics((T_person *)scenery);
     if (((scenery->flags4 & 0x400) == 0) &&
-       (scenery->substate = 0, (unit_type_array_scenery[scenery->model].flags & 0x800000) == 0)) {
+       (scenery->substate = 0, (scenery_types[scenery->model].flags & 0x800000) == 0)) {
       cVar1 = terrain_supports_person(&scenery->x);
       if ((cVar1 == '\0') && ((scenery->flags2 & 0x100000) == 0)) {
         empty_unit_function(scenery);

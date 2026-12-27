@@ -3,7 +3,7 @@
 // 004a8e20
 /* Reserve wood for a carrier */
 
-void reserve_timber(int param_1)
+void reserve_wood(int param_1)
 
 {
   short sVar1;

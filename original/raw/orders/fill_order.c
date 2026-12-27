@@ -54,7 +54,7 @@ void fill_order(short order_index,byte command,uint *target,byte flags)
       local_10 = local_10 & 0xfefe;
       frame_8.local_8 = ((uVar4 & 0xfe) + 1) * 0x100;
       frame_8.local_6 = ((local_10 >> 8) + 1) * 0x100;
-      move_point_inland(&frame_8.local_8,0x200);
+      move_point_to_water(&frame_8.local_8,0x200);
       local_e = frame_8.local_6;
       local_10 = frame_8.local_8;
     }

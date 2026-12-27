@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x00439305) */
 /* Walk to the targeted tree or log: 1 on arrival, 2 if it is gone */
 
-byte approach_timber(T_person *person)
+byte approach_wood(T_person *person)
 
 {
   ushort *puVar1;
@@ -38,7 +38,7 @@ byte approach_timber(T_person *person)
     }
     uVar2 = calc_angle(uVar8,-uVar3) & 0x7ff;
     if ((person->flags2 & 0x80) != 0) {
-      person->turn_x = uVar2;
+      person->turn_to_x = uVar2;
     }
     person->heading = uVar2;
     if ((person->flags2 & 0x8000) != 0) {

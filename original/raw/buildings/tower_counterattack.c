@@ -47,8 +47,8 @@ void tower_counterattack(T_building *building)
       if ((ppVar17 != (T_person *)0x0) && (ppVar17->model == 3)) {
         local_10 = 0;
         PART(local_10,0,1) = 0;
-        if ((sVar1 != 0) && (unit_type_array_building[4].slots != 0)) {
-          uVar13 = (uint)unit_type_array_building[4].slots;
+        if ((sVar1 != 0) && (building_types[4].slots != 0)) {
+          uVar13 = (uint)building_types[4].slots;
           do {
             poVar14 = (T_object *)0x0;
             if (((*puVar15 != 0) && (poVar4 = object_by_id[*puVar15], (poVar4->flags2 & 1) == 0)) &&
@@ -146,7 +146,7 @@ LAB_0040bff1:
                 if (((uVar10 != 0) &&
                     ((*(byte *)((int)&game_state.cells[0].flags + uVar13 * 4 + 1) & 2) != 0)) &&
                    ((poVar14 = object_by_id[uVar10], poVar14 != (T_object *)0x0 &&
-                    (((unit_type_array_building[poVar14->model].flags & 0x400) != 0 &&
+                    (((building_types[poVar14->model].flags & 0x400) != 0 &&
                      (poVar14->tribe == sVar1)))))) {
                   poVar14->flags3 = poVar14->flags3 | 0x10;
                 }
@@ -159,7 +159,7 @@ LAB_0040bff1:
                   pbVar5 = (T_building *)pbVar5->next_in_list) {
                 if ((pbVar5->flags3 & 0x10) != 0) {
                   pbVar5->flags3 = pbVar5->flags3 & 0xffffffef;
-                  uVar13 = (uint)unit_type_array_building[pbVar5->model].slots;
+                  uVar13 = (uint)building_types[pbVar5->model].slots;
                   if (uVar13 != 0) {
                     puVar15 = pbVar5->occupants;
                     do {

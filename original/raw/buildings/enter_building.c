@@ -22,9 +22,9 @@ void enter_building(T_person *person,T_building *building)
   local_11 = 0;
   bVar4 = building->model;
   if (((person->tribe == building->tribe) ||
-      ((unit_type_array_building[bVar4].flags & 0x100000) != 0)) &&
+      ((building_types[bVar4].flags & 0x100000) != 0)) &&
      ((building->building_flags & 8) != 0)) {
-    if ((int)(uint)unit_type_array_building[bVar4].slots <= (int)building->inside) {
+    if ((int)(uint)building_types[bVar4].slots <= (int)building->inside) {
       if (person->model == 7) {
         leave_building_slot((T_object *)building,0);
       }
@@ -43,8 +43,8 @@ void enter_building(T_person *person,T_building *building)
       } while (iVar7 < 6);
       if (iVar7 < 6) {
         local_11 = 1;
-        if ((unit_type_array_building[bVar4].flags & 0x40) == 0) {
-          bVar4 = ((unit_type_array_building[bVar4].flags & 1) == 0) - 1U & 3;
+        if ((building_types[bVar4].flags & 0x40) == 0) {
+          bVar4 = ((building_types[bVar4].flags & 1) == 0) - 1U & 3;
         }
         else {
           bVar4 = 3;
@@ -58,14 +58,14 @@ void enter_building(T_person *person,T_building *building)
         }
         uVar6 = (uint)building->model;
         frame_10.local_c = uVar6 * 0x4c;
-        if ((unit_type_array_building[uVar6].flags & 1) != 0) {
+        if ((building_types[uVar6].flags & 1) != 0) {
           building->flags3 = building->flags3 & 0xffffefff;
           building->training_timer = 0;
           frame_10.local_4 = 0;
           frame_10.local_8 = 0;
           if (building->inside != 0) {
-            if (unit_type_array_building[uVar6].slots != 0) {
-              frame_10.local_10 = (uint)unit_type_array_building[uVar6].slots;
+            if (building_types[uVar6].slots != 0) {
+              frame_10.local_10 = (uint)building_types[uVar6].slots;
               puVar5 = puVar9;
               do {
                 poVar8 = (T_object *)0x0;
@@ -74,14 +74,14 @@ void enter_building(T_person *person,T_building *building)
                   poVar8 = poVar2;
                 }
                 if ((poVar8 != (T_object *)0x0) &&
-                   (unit_type_array_building[uVar6].product != poVar8->model)) {
+                   (building_types[uVar6].product != poVar8->model)) {
                   frame_10.local_8 = frame_10.local_8 + (short)person_types[poVar8->model].population_value;
                 }
                 puVar5 = puVar5 + 1;
                 frame_10.local_10 = frame_10.local_10 - 1;
               } while (frame_10.local_10 != 0);
             }
-            if ((short)person_types[unit_type_array_building[uVar6].product].population_value <=
+            if ((short)person_types[building_types[uVar6].product].population_value <=
                 frame_10.local_8) {
               frame_10.local_4 = frame_10.local_8;
             }
@@ -89,7 +89,7 @@ void enter_building(T_person *person,T_building *building)
           if (frame_10.local_4 == 0) {
             iVar7 = 0;
             building->building_flags = building->building_flags & 0xff7f;
-            if (unit_type_array_building[uVar6].slots != 0) {
+            if (building_types[uVar6].slots != 0) {
               do {
                 poVar8 = (T_object *)0x0;
                 if (((*puVar9 != 0) && (poVar2 = object_by_id[*puVar9], (poVar2->flags2 & 1) == 0))
@@ -101,22 +101,22 @@ void enter_building(T_person *person,T_building *building)
                 }
                 puVar9 = puVar9 + 1;
                 iVar7 = iVar7 + 1;
-              } while (iVar7 < (int)(uint)unit_type_array_building[building->model].slots);
+              } while (iVar7 < (int)(uint)building_types[building->model].slots);
             }
           }
           else {
             *(byte *)&building->building_flags = (byte)building->building_flags | 0x80;
             frame_10.local_10 = 0;
-            uVar1 = person_types[unit_type_array_building[uVar6].product].population_value;
+            uVar1 = person_types[building_types[uVar6].product].population_value;
             iVar7 = training_occupant_weight(building);
-            training_cost(building,&frame_10.local_10,unit_type_array_building[uVar6].product,
+            training_cost(building,&frame_10.local_10,building_types[uVar6].product,
                           iVar7 / (int)(short)uVar1);
             if (0xffff < (int)frame_10.local_10) {
               frame_10.local_10 = 0xffff;
             }
             iVar7 = 0;
             building->training_cost = (ushort)frame_10.local_10;
-            if (unit_type_array_building[building->model].slots != 0) {
+            if (building_types[building->model].slots != 0) {
               do {
                 poVar8 = (T_object *)0x0;
                 if (((*puVar9 != 0) && (poVar2 = object_by_id[*puVar9], (poVar2->flags2 & 1) == 0))
@@ -128,7 +128,7 @@ void enter_building(T_person *person,T_building *building)
                 }
                 puVar9 = puVar9 + 1;
                 iVar7 = iVar7 + 1;
-              } while (iVar7 < (int)(uint)unit_type_array_building[building->model].slots);
+              } while (iVar7 < (int)(uint)building_types[building->model].slots);
             }
           }
         }

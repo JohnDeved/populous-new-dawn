@@ -41,7 +41,7 @@ void ensure_repair_plan(T_building *building)
   if (poVar1 != (T_object *)0x0) {
     building->plan = poVar1->id;
     *(ushort *)&poVar1->field_0x92 = building->id;
-    *(ushort *)&poVar1->field_0x96 = unit_type_array_building[building->model].wood_cost;
+    *(ushort *)&poVar1->field_0x96 = building_types[building->model].wood_cost;
     if ((poVar1->flags2 & 0x100000) == 0) {
       empty_unit_function(poVar1);
       poVar1->state = 2;

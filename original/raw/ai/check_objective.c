@@ -109,7 +109,7 @@ void check_objective(ushort *param_1,int param_2,int param_3,int param_4)
             if (pbVar1->model == 4) {
               DAT_0089cf13 = true;
             }
-            _DAT_0089c691 = _DAT_0089c691 + (uint)unit_type_array_building[pbVar1->model].slots;
+            _DAT_0089c691 = _DAT_0089c691 + (uint)building_types[pbVar1->model].slots;
           }
         }
       }

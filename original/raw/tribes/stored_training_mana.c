@@ -12,7 +12,7 @@ int stored_training_mana(T_tribe *tribe)
   iVar2 = 0;
   for (pbVar1 = tribe->buildings; pbVar1 != (T_building *)0x0;
       pbVar1 = (T_building *)pbVar1->next_in_list) {
-    if ((unit_type_array_building[pbVar1->model].flags & 1) != 0) {
+    if ((building_types[pbVar1->model].flags & 1) != 0) {
       iVar2 = iVar2 + (uint)pbVar1->stored_mana;
     }
   }

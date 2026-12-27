@@ -32,7 +32,7 @@ void step_internal_object(T_person *object)
   case 0x11:
     if (object->motion_mode != 0) {
       object->motion_mode = 0;
-      plan_timber_deliveries(object);
+      plan_wood_deliveries(object);
     }
     puVar6 = &object->anchor_x;
     iVar5 = 0x10;

@@ -39,7 +39,7 @@ void step_building(T_building *object)
       if ((uVar2 & 8) != 0) {
         bVar5 = object->attacker;
         object->flags2 = uVar2 & 0xfffffff7;
-        if (((unit_type_array_building[object->model].flags & 0x10000) == 0) && (object->state != 4)
+        if (((building_types[object->model].flags & 0x10000) == 0) && (object->state != 4)
            ) {
           if ((uVar2 & 0x100000) == 0) {
             empty_unit_function(object);
@@ -92,7 +92,7 @@ void step_building(T_building *object)
     process_building_damage(object);
     step_flame_frame(object);
     if ((object->flags2 & 1) == 0) {
-      if ((unit_type_array_building[object->model].flags & 0x800) != 0) {
+      if ((building_types[object->model].flags & 0x800) != 0) {
         person = (T_person *)0x0;
         if (((object->queue_head != 0) &&
             (ppVar3 = (T_person *)object_by_id[object->queue_head], (ppVar3->flags2 & 1) == 0)) &&
@@ -120,7 +120,7 @@ void step_building(T_building *object)
       switch(object->state) {
       case 2:
         if (((byte)game_state.game_flags & 0x20) == 0) {
-          uVar2 = unit_type_array_building[object->model].flags;
+          uVar2 = building_types[object->model].flags;
           if ((uVar2 & 0x20) == 0) {
             if ((uVar2 & 1) == 0) {
               if ((uVar2 & 0x40) != 0) {

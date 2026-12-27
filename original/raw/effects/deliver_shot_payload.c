@@ -34,8 +34,8 @@ void deliver_shot_payload(int param_1)
     poVar2 = create_object(unit_class,unit_type,tribe_index,(T_position *)(param_1 + 0x76));
     if (poVar2 != (T_object *)0x0) {
       uVar1 = *(undefined4 *)(param_1 + 0x57);
-      poVar2->turn_x = (short)uVar1;
-      poVar2->turn_y = (short)((uint)uVar1 >> 0x10);
+      poVar2->turn_to_x = (short)uVar1;
+      poVar2->turn_to_y = (short)((uint)uVar1 >> 0x10);
       *(undefined2 *)&poVar2->field_0x5b = *(undefined2 *)(param_1 + 0x5b);
       step_effect(poVar2);
     }

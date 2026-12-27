@@ -3,7 +3,7 @@
 // 0046e510
 /* The same for the rotated quadrilateral */
 
-void quad_land_bounds(T_vconfig_struct *param_1)
+void quad_land_bounds(T_view_settings *param_1)
 
 {
   short sVar1;
@@ -40,8 +40,8 @@ void quad_land_bounds(T_vconfig_struct *param_1)
   }
   else {
     iVar2 = (-(int)(short)tribe_ptr->camera_angle & 0x7ffU) * 4;
-    iVar4 = *(int *)(maybe_sin + iVar2);
-    iVar2 = *(int *)(maybe_cos + iVar2);
+    iVar4 = *(int *)(sine_table + iVar2);
+    iVar2 = *(int *)(cosine_table + iVar2);
     piVar3 = &frame_18.local_18;
     do {
       iVar8 = *piVar3;

@@ -82,7 +82,7 @@ void init_person(T_person *param_1)
     game_state.random = uVar6 | uVar7 * 0x80000;
     uVar9 = (ushort)uVar6 & 0x7ff;
     if ((param_1->flags2 & 0x80) != 0) {
-      param_1->turn_x = uVar9;
+      param_1->turn_to_x = uVar9;
     }
     param_1->heading = uVar9;
     if ((param_1->flags2 & 0x8000) != 0) {

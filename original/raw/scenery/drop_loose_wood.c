@@ -3,7 +3,7 @@
 // 004a6cc0
 /* Set up one log on the ground near a point */
 
-void drop_loose_timber(T_object *param_1)
+void drop_loose_wood(T_object *param_1)
 
 {
   ushort *point;
@@ -33,9 +33,9 @@ void drop_loose_timber(T_object *param_1)
   uVar1 = param_1->flags3;
   param_1->flags3 = uVar1 | 0x100;
   param_1->flags3 = uVar1 | 0x300;
-  set_scenery_model(param_1,(byte)unit_type_array_scenery[param_1->model].draw_type,
-                    unit_type_array_scenery[param_1->model].model);
+  set_scenery_model(param_1,(byte)scenery_types[param_1->model].draw_type,
+                    scenery_types[param_1->model].model);
   param_1->support_height = -0x20;
-  take_timber(param_1,(int)unit_type_array_scenery[param_1->model].wood,-1);
+  take_wood(param_1,(int)scenery_types[param_1->model].wood,-1);
   return;
 }

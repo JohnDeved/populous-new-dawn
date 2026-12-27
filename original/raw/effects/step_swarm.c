@@ -88,7 +88,7 @@ void step_swarm(T_object *object)
       uVar21 = (uint)(ushort)((sVar13 + ((ushort)uVar5 & 0x7f)) - 0x40);
 LAB_005102d4:
       object->flags2 = object->flags2 | 0x1000;
-      object->turn_x = (ushort)uVar21 & 0x7ff;
+      object->turn_to_x = (ushort)uVar21 & 0x7ff;
     }
     if ((object->field_0x6c & 0x3f) == 0) {
       frame_28.local_10 = 1;
@@ -354,7 +354,7 @@ switchD_0051014f_default:
       uVar12 = uVar12 & 0x7ff;
     }
     else {
-      uVar12 = object->turn_x;
+      uVar12 = object->turn_to_x;
     }
     frame_28.local_8.height = object->height;
     frame_28.local_8.x = object->x;

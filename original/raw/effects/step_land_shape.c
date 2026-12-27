@@ -44,7 +44,7 @@ void step_land_shape(T_object *object)
       uVar6 = (CONCAT11(cVar2,local_6) & 0xfe) * 2 | CONCAT11(cVar2,local_6) & 0xfe00;
       uVar7 = cell_distance(local_a,CONCAT22(uStack_4,CONCAT11(cVar2,local_6)));
       if ((int)uVar7 < iVar10) {
-        iVar8 = *(int *)(maybe_cos + ((int)(uVar7 << 9) / iVar10) * 4) *
+        iVar8 = *(int *)(cosine_table + ((int)(uVar7 << 9) / iVar10) * 4) *
                 (uint)*(ushort *)&object->field_0x76;
         sVar5 = (short)(CONCAT44(iVar8 >> 0x1f,iVar8 >> 0x10) / 0x1e) *
                 (short)(char)object->field_0x74 + (&game_state.cells[0].height)[uVar6 * 2];

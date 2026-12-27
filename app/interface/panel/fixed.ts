@@ -184,7 +184,7 @@ const HUTS = [1, 2, 3]
 function roomFor(game: Game): number {
   const { player, globals } = game
   const room = HUTS.reduce((sum, hut) => {
-    const type = rowOf(game, globals.unit_type_array_building, 'unit_type_building', hut)
+    const type = rowOf(game, globals.building_types, 'building_type', hut)
     return sum + counter(game, player.completed_buildings_by_model, hut) * type.population
   }, player.base_housing)
   return Math.min(MOST_PEOPLE, room)
@@ -194,7 +194,7 @@ function roomFor(game: Game): number {
 function peopleIn(game: Game): number {
   const { player, globals } = game
   return FOLLOWERS.reduce((sum, model) => {
-    const type = rowOf(game, globals.person_types, 'unit_type_person', model)
+    const type = rowOf(game, globals.person_types, 'person_type', model)
     return sum + counter(game, player.people_by_model, model) * type.population_value
   }, 1)
 }

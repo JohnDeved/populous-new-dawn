@@ -138,7 +138,7 @@ LAB_00445178:
           poVar10 = poVar3;
         }
         if (((poVar10 != (T_object *)0x0) && (poVar10->field_0x9e != '\0')) &&
-           (iVar14 = (int)unit_type_array_vehicle[poVar10->model].seats, 0 < iVar14)) {
+           (iVar14 = (int)vehicle_types[poVar10->model].seats, 0 < iVar14)) {
           puVar11 = (ushort *)&poVar10->field_0x7a;
           do {
             ppVar15 = (T_person *)0x0;

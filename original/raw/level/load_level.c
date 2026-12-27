@@ -44,7 +44,7 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
   apply_fog_option();
   clear_level_interface();
   game_state.wild_people_at_start = 0;
-  reset_timber_searches();
+  reset_wood_searches();
   game_state.game_flags = game_state.game_flags & 0xfffffe01;
   puVar8 = &game_state.burnt_ground_count;
   for (iVar3 = 200; iVar3 != 0; iVar3 = iVar3 + -1) {

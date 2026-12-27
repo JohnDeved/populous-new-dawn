@@ -31,7 +31,7 @@ void face_player_camera(T_object *object)
   uVar1 = uVar1 & 0x7ff;
   if ((((byte)session_flags & 8) == 0) && (((byte)demo_flags & 0x10) == 0)) {
     if ((object->flags2 & 0x80) != 0) {
-      object->turn_x = uVar1;
+      object->turn_to_x = uVar1;
     }
     object->heading = uVar1;
     if ((object->flags2 & 0x8000) == 0) {

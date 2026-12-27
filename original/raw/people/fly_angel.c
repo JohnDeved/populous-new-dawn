@@ -81,7 +81,7 @@ void fly_angel(T_person *person)
         uVar19 = person->flags2;
         person->flags2 = uVar19 | 0x80;
         person->flags2 = uVar19 | 0x1080;
-        person->turn_x = (ushort)uVar15 & 0x7ff;
+        person->turn_to_x = (ushort)uVar15 & 0x7ff;
       }
       uVar19 = game_state.random * 0x24a1 + 0x24df;
       uVar15 = uVar19 >> 0xd;
@@ -119,9 +119,9 @@ void fly_angel(T_person *person)
     break;
   case 4:
     uVar15 = (uint)uVar5;
-    if (person->turn_x != person->heading) {
+    if (person->turn_to_x != person->heading) {
       bVar10 = true;
-      local_c = turn_direction(person->heading,person->turn_x);
+      local_c = turn_direction(person->heading,person->turn_to_x);
       uVar15 = (uint)uVar5;
     }
     break;
@@ -167,8 +167,8 @@ LAB_004dde42:
     sVar13 = person->speed;
     if (sVar13 != 0) {
       if ((person->flags2 & 0x80) == 0) {
-        uVar19 = (uint)(ushort)(person->turn_x - person->x);
-        uVar21 = (uint)(ushort)(person->turn_y - person->y);
+        uVar19 = (uint)(ushort)(person->turn_to_x - person->x);
+        uVar21 = (uint)(ushort)(person->turn_to_y - person->y);
         if (0x7fff < uVar19) {
           uVar19 = uVar19 - 0x10000;
         }
@@ -179,7 +179,7 @@ LAB_004dde42:
         uVar11 = uVar11 & 0x7ff;
       }
       else {
-        uVar11 = person->turn_x;
+        uVar11 = person->turn_to_x;
       }
       person->heading = uVar11;
       if ((person->flags2 & 0x20) == 0) {

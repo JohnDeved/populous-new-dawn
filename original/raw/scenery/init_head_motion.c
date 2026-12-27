@@ -20,7 +20,7 @@ void init_head_motion(T_object *object)
     *(undefined2 *)&object->field_0x7c = 0;
   }
   if (object->state == 0xb) {
-    *(short *)&object->field_0x86 = -unit_type_array_scenery[bVar1].sink_step;
+    *(short *)&object->field_0x86 = -scenery_types[bVar1].sink_step;
     if (bVar1 == 9) {
       switch(object->field_0x97) {
       case 1:
@@ -40,12 +40,12 @@ void init_head_motion(T_object *object)
       }
     }
     else {
-      sVar2 = unit_type_array_scenery[bVar1].sink_depth;
+      sVar2 = scenery_types[bVar1].sink_depth;
     }
     *(short *)&object->field_0x93 = sVar2;
   }
   else {
-    *(short *)&object->field_0x86 = unit_type_array_scenery[bVar1].sink_step;
+    *(short *)&object->field_0x86 = scenery_types[bVar1].sink_step;
     *(undefined2 *)&object->field_0x93 = 0;
   }
   iVar3 = calc_point_height(object->x,object->y);

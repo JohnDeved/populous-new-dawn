@@ -140,7 +140,7 @@ LAB_00438264:
         if (poVar7 == (T_object *)0x0) {
           click_argument = 0;
         }
-        else if ((unit_type_array_scenery[poVar7->model].flags & 0x10) == 0) {
+        else if ((scenery_types[poVar7->model].flags & 0x10) == 0) {
           click_argument = 2;
         }
         else {

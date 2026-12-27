@@ -22,9 +22,9 @@ void place_in_tornado(T_object *object,short *param_2,int param_3)
           (short)((uint)(param_3 * 0x4bca) >> 8) + -0x25;
   param_2[2] = sVar4;
   iVar3 = ((param_3 * 0x4bca >> 8) * 0xff) / 0x5a0;
-  sVar7 = (short)((uint)(*(int *)(maybe_cos + uVar6 * 4) * iVar3) >> 0x10);
+  sVar7 = (short)((uint)(*(int *)(cosine_table + uVar6 * 4) * iVar3) >> 0x10);
   *param_2 = sVar7;
-  sVar5 = (short)((uint)(*(int *)(maybe_sin + uVar6 * 4) * iVar3) >> 0x10);
+  sVar5 = (short)((uint)(*(int *)(sine_table + uVar6 * 4) * iVar3) >> 0x10);
   param_2[1] = sVar5;
   sVar4 = object->height + sVar4;
   param_2[2] = sVar4;

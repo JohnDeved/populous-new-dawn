@@ -30,13 +30,13 @@ selection_box_corners(T_line_wide *param_out,T_coords_xy *pos_in,int angle_1,int
   param_out->end_y = frame_38.local_38.y;
   uVar8 = (angle_2 - angle_1) - 0x200U & 0x7ff;
   uVar7 = 0x200U - angle_1 & 0x7ff;
-  iVar2 = *(int *)(maybe_sin + uVar7 * 4);
-  iVar3 = *(int *)(maybe_cos + uVar7 * 4);
-  uVar7 = (uint)((longlong)distance * (longlong)*(int *)(maybe_cos + uVar8 * 4)) >> 0x10 |
-          (int)((ulonglong)((longlong)distance * (longlong)*(int *)(maybe_cos + uVar8 * 4)) >> 0x20)
+  iVar2 = *(int *)(sine_table + uVar7 * 4);
+  iVar3 = *(int *)(cosine_table + uVar7 * 4);
+  uVar7 = (uint)((longlong)distance * (longlong)*(int *)(cosine_table + uVar8 * 4)) >> 0x10 |
+          (int)((ulonglong)((longlong)distance * (longlong)*(int *)(cosine_table + uVar8 * 4)) >> 0x20)
           << 0x10;
-  uVar8 = (uint)((longlong)distance * (longlong)*(int *)(maybe_sin + uVar8 * 4)) >> 0x10 |
-          (int)((ulonglong)((longlong)distance * (longlong)*(int *)(maybe_sin + uVar8 * 4)) >> 0x20)
+  uVar8 = (uint)((longlong)distance * (longlong)*(int *)(sine_table + uVar8 * 4)) >> 0x10 |
+          (int)((ulonglong)((longlong)distance * (longlong)*(int *)(sine_table + uVar8 * 4)) >> 0x20)
           << 0x10;
   local_70 = (short)((ulonglong)((longlong)(int)uVar7 * (longlong)iVar2) >> 0x10);
   param_out->width_p_x = local_70 + param_out->base_x;

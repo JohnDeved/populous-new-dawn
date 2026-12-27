@@ -73,7 +73,7 @@ void apply_firewarrior_hit(T_object *object)
         else if (bVar1 == 4) {
           damage_vehicle(person,object->tribe,100);
         }
-        else if (((bVar1 == 5) && ((unit_type_array_scenery[person->model].flags & 0x40000) != 0))
+        else if (((bVar1 == 5) && ((scenery_types[person->model].flags & 0x40000) != 0))
                 && (person->recovery_counter == 0)) {
           person->recovery_counter = 1;
           person->motion_timer = uVar7;

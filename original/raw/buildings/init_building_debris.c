@@ -24,8 +24,8 @@ void init_building_debris(T_building *building)
   uVar4 = game_state.random * 0x24a1 + 0x24df;
   uVar3 = uVar4 >> 0xd;
   game_state.random = uVar3 | uVar4 * 0x80000;
-  building->turn_y = 0x200;
-  building->turn_x = (ushort)uVar3 & 0x7ff;
+  building->turn_to_y = 0x200;
+  building->turn_to_x = (ushort)uVar3 & 0x7ff;
   uVar4 = game_state.random * 0x24a1 + 0x24df;
   uVar3 = uVar4 >> 0xd;
   game_state.random = uVar3 | uVar4 * 0x80000;

@@ -337,8 +337,8 @@ LAB_004efc3d:
           ppVar34->x = poVar5->x;
           ppVar34->y = uVar23;
           if (bVar9) {
-            iVar26 = *(int *)(maybe_sin + uVar28 * 4) * local_3cc;
-            iVar30 = *(int *)(maybe_cos + uVar28 * 4) * local_3cc;
+            iVar26 = *(int *)(sine_table + uVar28 * 4) * local_3cc;
+            iVar30 = *(int *)(cosine_table + uVar28 * 4) * local_3cc;
 LAB_004f0246:
             iVar31 = iVar30 >> 0x10;
             iVar32 = iVar26 >> 0x10;
@@ -348,14 +348,14 @@ LAB_004f0246:
             local_3cc = frame_3a0.aiStack_378[iVar26];
             iVar30 = frame_3a0.aiStack_378[iVar26 + 1U & 3];
             if (iVar30 == local_3cc) {
-              iVar26 = *(int *)(maybe_sin + uVar28 * 4) * local_3cc;
-              iVar30 = *(int *)(maybe_cos + uVar28 * 4) * local_3cc;
+              iVar26 = *(int *)(sine_table + uVar28 * 4) * local_3cc;
+              iVar30 = *(int *)(cosine_table + uVar28 * 4) * local_3cc;
               goto LAB_004f0246;
             }
             iVar31 = (iVar30 - local_3cc) * (uVar25 & 0x1ff);
             iVar27 = ((int)(iVar31 + (iVar31 >> 0x1f & 0x1ffU)) >> 9) + local_3cc;
-            iVar32 = *(int *)(maybe_sin + uVar28 * 4) * iVar27 >> 0x10;
-            iVar31 = *(int *)(maybe_cos + uVar28 * 4) * iVar27 >> 0x10;
+            iVar32 = *(int *)(sine_table + uVar28 * 4) * iVar27 >> 0x10;
+            iVar31 = *(int *)(cosine_table + uVar28 * 4) * iVar27 >> 0x10;
             if (local_3cc <= iVar30) {
               iVar30 = local_3cc;
             }

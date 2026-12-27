@@ -104,7 +104,7 @@ byte step_special_battle_person(T_person *person)
         }
         uVar3 = calc_angle(uVar7,-uVar4);
         release_route((T_object *)person);
-        person->turn_x = uVar3 & 0x7ff;
+        person->turn_to_x = uVar3 & 0x7ff;
         uVar7 = person->flags2;
         person->flags2 = uVar7 | 0x80;
         uVar7 = uVar7 | 0x1080;
@@ -168,7 +168,7 @@ byte step_special_battle_person(T_person *person)
       uVar7 = person->flags2;
       uVar3 = uVar3 & 0x7ff;
       if ((uVar7 & 0x80) != 0) {
-        person->turn_x = uVar3;
+        person->turn_to_x = uVar3;
       }
       person->heading = uVar3;
       uVar6 = (uint3)(uVar7 >> 8);
@@ -198,7 +198,7 @@ byte step_special_battle_person(T_person *person)
       uVar3 = calc_angle(uVar7,-uVar4);
       uVar3 = uVar3 & 0x7ff;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = uVar3;
+        person->turn_to_x = uVar3;
       }
       person->heading = uVar3;
       if ((person->flags2 & 0x8000) != 0) {

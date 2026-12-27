@@ -61,7 +61,7 @@ void find_idle_work(T_person *person)
           if ((poVar5->class == 9) && ((int)poVar5->tribe == (int)sVar1)) {
             bVar7 = true;
             if ((ushort)(byte)poVar5->field_0x9a <
-                unit_type_array_building[(byte)poVar5->field_0x9e].builders_wanted) {
+                building_types[(byte)poVar5->field_0x9e].builders_wanted) {
               poVar13 = (T_object *)0x0;
               if (((*(ushort *)&poVar5->field_0x92 != 0) &&
                   (poVar4 = object_by_id[*(ushort *)&poVar5->field_0x92], (poVar4->flags2 & 1) == 0)
@@ -106,8 +106,8 @@ LAB_004d9d75:
         for (pbVar6 = game_state.tribes[person->tribe].buildings; pbVar15 = (T_building *)0x0,
             pbVar6 != (T_building *)0x0; pbVar6 = (T_building *)pbVar6->next_in_list) {
           bVar10 = pbVar6->model;
-          if ((((unit_type_array_building[bVar10].flags & 0x20) != 0) &&
-              ((int)pbVar6->inside < (int)(uint)unit_type_array_building[bVar10].slots)) &&
+          if ((((building_types[bVar10].flags & 0x20) != 0) &&
+              ((int)pbVar6->inside < (int)(uint)building_types[bVar10].slots)) &&
              ((bVar10 != 4 &&
               ((pbVar6->state == 2 &&
                (iVar14 = cell_distance_squared

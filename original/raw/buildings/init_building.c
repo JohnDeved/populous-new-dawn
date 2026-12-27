@@ -69,7 +69,7 @@ void init_building(T_building *building)
     }
     building->flags2 = building->flags2 | 0x100000;
     set_object_model(&building->sprite,
-                     (byte)*(undefined2 *)&unit_type_array_building[building->model].draw_type,0x9a)
+                     (byte)*(undefined2 *)&building_types[building->model].draw_type,0x9a)
     ;
     break;
   case 0x13:

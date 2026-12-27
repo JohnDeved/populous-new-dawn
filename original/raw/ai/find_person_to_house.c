@@ -38,7 +38,7 @@ T_person * find_person_to_house(T_tribe *tribe)
         }
         if (((poVar6 != (T_object *)0x0) && (poVar6->class == 2)) &&
            ((bVar1 = poVar6->model, bVar1 != 4 &&
-            ((unit_type_array_building[bVar1].flags & 0x20) != 0)))) {
+            ((building_types[bVar1].flags & 0x20) != 0)))) {
           if (bVar1 == 3) {
             return ppVar4;
           }

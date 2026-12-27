@@ -143,15 +143,15 @@ LAB_004c1fe4:
               }
               PART(frame_18.local_8,0,4) = *puVar8;
               frame_18.local_8.height = *(short *)(puVar8 + 1);
-              puVar9 = &object->turn_x;
+              puVar9 = &object->turn_to_x;
             }
             frame_18.local_10 = *(undefined4 *)puVar9;
             frame_18.local_c = puVar9[2];
             poVar13 = create_object(7,*(byte *)(uVar7 * 0x3e + 0x5a80f8 + iVar11),tribe_index,
                                     &frame_18.local_8);
             if (poVar13 != (T_object *)0x0) {
-              poVar13->turn_x = (undefined2)frame_18.local_10;
-              poVar13->turn_y = PART(frame_18.local_10,2,2);
+              poVar13->turn_to_x = (undefined2)frame_18.local_10;
+              poVar13->turn_to_y = PART(frame_18.local_10,2,2);
               *(undefined2 *)&poVar13->field_0x5b = frame_18.local_c;
             }
           }

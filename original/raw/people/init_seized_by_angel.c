@@ -43,7 +43,7 @@ void init_seized_by_angel(T_person *person)
              ];
     leave_building_slot(poVar4,(int)person);
     poVar4->field_0xaf = poVar3->tribe;
-    *(ushort *)&poVar4->field_0x9e = unit_type_array_building[poVar4->model].damage_per_log + 0x10;
+    *(ushort *)&poVar4->field_0x9e = building_types[poVar4->model].damage_per_log + 0x10;
     person->support_height = 0;
   }
   uVar1 = person->flags2;

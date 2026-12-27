@@ -14,12 +14,12 @@ void step_standing_scenery(T_scenery *scenery)
   }
   scenery_ground_changed(scenery);
   if (((scenery->counter & 0xf) == 0) &&
-     (bVar1 = scenery->model, (unit_type_array_scenery[bVar1].flags & 5) != 0)) {
-    if (scenery->wood < unit_type_array_scenery[bVar1].wood) {
-      take_timber((T_object *)scenery,(int)scenery->growth,-1);
+     (bVar1 = scenery->model, (scenery_types[bVar1].flags & 5) != 0)) {
+    if (scenery->wood < scenery_types[bVar1].wood) {
+      take_wood((T_object *)scenery,(int)scenery->growth,-1);
     }
     else {
-      scenery->growth = unit_type_array_scenery[bVar1].growth;
+      scenery->growth = scenery_types[bVar1].growth;
     }
   }
   if ((scenery->burn_timer != 0) &&

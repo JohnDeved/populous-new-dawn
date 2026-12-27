@@ -8,29 +8,29 @@
 enum class GameFlag : u32 { final_battle = 0x2, land_shaping = 0x20 };
 
 constexpr int most_routes = 400;  // with number 0, which is no route
-constexpr int most_timber_searches = 120;
-constexpr int most_timber_candidates = 7680;
+constexpr int most_wood_searches = 120;
+constexpr int most_wood_candidates = 7680;
 constexpr int most_failed_routes = 8;
 constexpr int most_landing_reservations = 16;
 
 #pragma pack(push, 1)
 
 /** How far the searches for wood are, and how fast they go on. */
-struct TimberPlan {
-  i32 timber_search_count;
-  i32 timber_expanding_count;
-  i32 timber_unchecked_count;
-  i32 timber_expand_interval;
-  i32 timber_check_interval;
-  i32 timber_expands_per_round;
-  i32 timber_checks_per_round;
-  i32 timber_expand_wait;
-  i32 timber_check_wait;
-  i32 timber_expand_next;
-  i32 timber_check_next;
+struct WoodPlan {
+  i32 wood_search_count;
+  i32 wood_expanding_count;
+  i32 wood_unchecked_count;
+  i32 wood_expand_interval;
+  i32 wood_check_interval;
+  i32 wood_expands_per_round;
+  i32 wood_checks_per_round;
+  i32 wood_expand_wait;
+  i32 wood_check_wait;
+  i32 wood_expand_next;
+  i32 wood_check_next;
   u8 unknown_9d624[0x9d628 - 0x9d624];
-  TimberSearch timber_searches[most_timber_searches];
-  TimberCandidate timber_candidates[most_timber_candidates];
+  WoodSearch wood_searches[most_wood_searches];
+  WoodCandidate wood_candidates[most_wood_candidates];
 };
 
 /** The length of a found path, for wood searches. */
@@ -54,7 +54,7 @@ struct GameState {
   u8 wild_people_by_area[8][8];  // [y][x], areas of 16 x 16 cells
   u8 unknown_432ac[0x9b6b8 - 0x432ac];
   Order orders[800];
-  TimberPlan timber;
+  WoodPlan wood;
   u8 unknown_b8568[0xb862c - 0xb8568];
   RouteMeasure route_measure;
   i16 newest_route;
@@ -95,7 +95,7 @@ struct GameState {
 };
 static_assert(sizeof(GameState) == 0xd1964);
 static_assert(offsetof(GameState, tribes) == 0x50 && offsetof(GameState, cells) == 0x326c);
-static_assert(offsetof(GameState, orders) == 0x9b6b8 && offsetof(GameState, timber.timber_searches) == 0x9d628);
+static_assert(offsetof(GameState, orders) == 0x9b6b8 && offsetof(GameState, wood.wood_searches) == 0x9d628);
 static_assert(offsetof(GameState, found_route) == 0xb8658 && offsetof(GameState, routes) == 0xb8ab1);
 
 #pragma pack(pop)

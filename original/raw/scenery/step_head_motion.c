@@ -40,7 +40,7 @@ void step_head_motion(T_object *param_1)
       *(undefined2 *)&param_1->field_0x93 = 0;
       param_1->flags2 = param_1->flags2 & 0xffefffff;
       hit_around_head(param_1,'\0');
-      bVar1 = unit_type_array_scenery[param_1->model].first_state;
+      bVar1 = scenery_types[param_1->model].first_state;
       if ((param_1->flags2 & 0x100000) == 0) {
         empty_unit_function(param_1);
         param_1->state = bVar1;
@@ -68,7 +68,7 @@ void step_head_motion(T_object *param_1)
       }
     }
     else {
-      sVar5 = unit_type_array_scenery[param_1->model].sink_depth;
+      sVar5 = scenery_types[param_1->model].sink_depth;
     }
     if (sVar3 <= sVar5) {
       param_1->flags3 = param_1->flags3 & 0xffbfffff;

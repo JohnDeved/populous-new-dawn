@@ -12,7 +12,7 @@ void dip_vehicle(T_object *object)
     *(uint *)&object->field_0x92 = *(uint *)&object->field_0x92 | 0x8000;
     cVar1 = object->field_0xa0 + '\x01';
     object->field_0xa0 = cVar1;
-    if (((cVar1 == '\x04') && ((unit_type_array_vehicle[object->model].flags & 1) == 0)) &&
+    if (((cVar1 == '\x04') && ((vehicle_types[object->model].flags & 1) == 0)) &&
        (object->height < 1)) {
       create_object(7,0x41,0xff,(T_position *)&object->x);
     }

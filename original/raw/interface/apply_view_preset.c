@@ -8,16 +8,16 @@ void apply_view_preset(void)
 
 {
   int iVar1;
-  T_vconfig_struct *pvVar2;
+  T_view_settings *pvVar2;
   ushort uVar3;
-  T_vconfig_struct *pvVar4;
+  T_view_settings *pvVar4;
 
   pvVar2 = vconfig_dat_mem + vconfig_index * 5 + (int)vconfig_index_start;
   pvVar4 = &vconfig_struct_0088f004;
   for (iVar1 = 0x17; iVar1 != 0; iVar1 = iVar1 + -1) {
     pvVar4->curvature = pvVar2->curvature;
-    pvVar2 = (T_vconfig_struct *)&pvVar2->draw_diameter;
-    pvVar4 = (T_vconfig_struct *)&pvVar4->draw_diameter;
+    pvVar2 = (T_view_settings *)&pvVar2->draw_diameter;
+    pvVar4 = (T_view_settings *)&pvVar4->draw_diameter;
   }
   *(short *)&pvVar4->curvature = (short)pvVar2->curvature;
   set_camera_zoom(vconfig_struct_0088f004.scale);

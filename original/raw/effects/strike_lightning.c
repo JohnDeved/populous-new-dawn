@@ -31,14 +31,14 @@ void strike_lightning(T_object *object)
   }
   poVar6 = create_object(7,0x1e,object->tribe,(T_position *)&object->x);
   if (poVar6 != (T_object *)0x0) {
-    uVar5 = object->turn_y;
-    poVar6->turn_x = object->turn_x;
-    poVar6->turn_y = uVar5;
+    uVar5 = object->turn_to_y;
+    poVar6->turn_to_x = object->turn_to_x;
+    poVar6->turn_to_y = uVar5;
     *(undefined2 *)&poVar6->field_0x5b = *(undefined2 *)&object->field_0x5b;
     if ((PTR_008922e8 != (T_object *)0x0) && (object->tribe != player_tribe)) {
       bVar4 = true;
     }
-    local_6 = CONCAT11((char)(poVar6->turn_y >> 8),(char)(poVar6->turn_x >> 8));
+    local_6 = CONCAT11((char)(poVar6->turn_to_y >> 8),(char)(poVar6->turn_to_x >> 8));
     iVar7 = 0;
     poVar6 = object_by_id
              [(short)(&game_state.cells[0].first_object)

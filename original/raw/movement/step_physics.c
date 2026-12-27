@@ -85,14 +85,14 @@ void step_physics(T_person *person)
     uVar15 = person->flags2;
     if (((uVar15 & 0x1000) != 0) && ((uVar15 & 0x800) == 0)) {
       if ((uVar15 & 0x80) == 0) {
-        PART(iVar12,0,2) = person->turn_x;
-        PART(iVar12,2,2) = person->turn_y;
+        PART(iVar12,0,2) = person->turn_to_x;
+        PART(iVar12,2,2) = person->turn_to_y;
         if (iVar12 == CONCAT13(PART(frame_1c.local_1c.y,1,1),CONCAT12((undefined1)frame_1c.local_1c.y,uVar5))) {
           uVar8 = person->heading;
         }
         else {
-          uVar15 = (uint)(ushort)(person->turn_x - person->x);
-          uVar11 = (uint)(ushort)(person->turn_y - person->y);
+          uVar15 = (uint)(ushort)(person->turn_to_x - person->x);
+          uVar11 = (uint)(ushort)(person->turn_to_y - person->y);
           if (0x7fff < uVar15) {
             uVar15 = uVar15 - 0x10000;
           }
@@ -106,7 +106,7 @@ void step_physics(T_person *person)
         }
       }
       else {
-        uVar8 = person->turn_x;
+        uVar8 = person->turn_to_x;
       }
       if (person->animation_turns == 0) {
         if ((person->flags2 & 0x200800) == 0) {
@@ -267,10 +267,10 @@ void step_physics(T_person *person)
       person->flags4 = person->flags4 & 0xfffffbff;
       frame_1c.local_14 = (uint)person->speed;
       if (((person->flags2 & 0x200) != 0) && ((person->flags2 & 0x80) == 0)) {
-        cVar7 = positions_overlap((short *)&person->x,0x38,(short *)&person->turn_x,0x400);
+        cVar7 = positions_overlap((short *)&person->x,0x38,(short *)&person->turn_to_x,0x400);
         if (cVar7 != '\0') {
           iVar12 = calc_squared_distance_toroidal
-                             ((T_position *)&person->turn_x,(T_position *)&person->x);
+                             ((T_position *)&person->turn_to_x,(T_position *)&person->x);
           iVar16 = (int)person->speed * (int)person->speed;
           if (iVar16 - iVar12 != 0 && iVar12 <= iVar16) {
             frame_1c.local_14 = isqrt(iVar12);
@@ -523,7 +523,7 @@ LAB_004e76d8:
     PART(frame_1c.local_14,0,2) = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
     uVar11 = ((ushort)frame_1c.local_14 & 0xfe) * 2 | (ushort)frame_1c.local_14 & 0xfe00;
     if (((*(byte *)((int)&game_state.cells[0].flags + uVar11 * 4 + 1) & 2) == 0) ||
-       (unit_type_array_building
+       (building_types
         [object_by_id[(&game_state.cells[0].building)[uVar11 * 2] & 0x3ff]->model].platform_height
         == 0)) {
       person->support_height = 0;
@@ -537,8 +537,8 @@ LAB_004e76d8:
     PART(uVar15,2,2) = person->y;
     frame_1c.local_10 = person->height;
     iVar16 = (person->heading & 0x7ff) * 4;
-    uVar14 = (*(int *)(maybe_sin + iVar16) << 9) >> 0x10;
-    iVar13 = (*(int *)(maybe_cos + iVar16) << 9) >> 0x10;
+    uVar14 = (*(int *)(sine_table + iVar16) << 9) >> 0x10;
+    iVar13 = (*(int *)(cosine_table + iVar16) << 9) >> 0x10;
     frame_1c.local_14 = uVar15;
     do {
       PART(frame_1c.local_14,0,2) =
@@ -548,10 +548,10 @@ LAB_004e76d8:
         frame_1c.local_8 = (short *)CONCAT31((int3)uVar11,1);
         break;
       }
-      PART(frame_1c.local_c,0,2) = (short)((uint)(*(int *)(maybe_sin + iVar16) << 9) >> 0x10);
+      PART(frame_1c.local_c,0,2) = (short)((uint)(*(int *)(sine_table + iVar16) << 9) >> 0x10);
       PART(uVar15,0,2) = (short)uVar15 + (short)frame_1c.local_c;
       iVar12 = iVar12 + 1;
-      PART(frame_1c.local_4,0,2) = (short)((uint)(*(int *)(maybe_cos + iVar16) << 9) >> 0x10);
+      PART(frame_1c.local_4,0,2) = (short)((uint)(*(int *)(cosine_table + iVar16) << 9) >> 0x10);
       PART(uVar15,2,2) = PART(uVar15,2,2) + (short)frame_1c.local_4;
     } while (iVar12 < 5);
     frame_1c.local_c = uVar14;

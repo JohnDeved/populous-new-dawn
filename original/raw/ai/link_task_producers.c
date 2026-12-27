@@ -54,7 +54,7 @@ void link_task_producers(void)
             *puVar3 = request_converted_return;
             break;
           case 0xb:
-            *puVar3 = request_timber;
+            *puVar3 = request_wood;
           }
           puVar3 = puVar3 + 5;
           iVar1 = iVar1 + -1;

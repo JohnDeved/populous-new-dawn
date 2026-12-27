@@ -339,7 +339,7 @@ void step_park_vehicle_task(T_tribe *tribe,int task_index)
       return;
     }
     count = 0;
-    if (0 < unit_type_array_vehicle[vehicle->model].seats) {
+    if (0 < vehicle_types[vehicle->model].seats) {
       next_passenger = (ushort *)&vehicle->field_0x7a;
       do {
         if (*next_passenger != 0) {
@@ -357,7 +357,7 @@ void step_park_vehicle_task(T_tribe *tribe,int task_index)
         }
         next_passenger = next_passenger + 1;
         count = count + 1;
-      } while (count < (int)unit_type_array_vehicle[vehicle->model].seats);
+      } while (count < (int)vehicle_types[vehicle->model].seats);
     }
     task->phase = 10;
     return;

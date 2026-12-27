@@ -6,7 +6,7 @@
 void step_training_conversion(T_building *building)
 
 {
-  T_unit_type_building *kind;
+  T_building_type *kind;
   T_shape_entry *shape;
   T_object *first;
   T_object *waiting;
@@ -35,7 +35,7 @@ void step_training_conversion(T_building *building)
   T_position start;
   T_position step;
 
-  kind = unit_type_array_building + building->model;
+  kind = building_types + building->model;
   product = kind->product;
   cost_is_fresh = false;
   if ((building->building_flags & 0x80) == 0) {

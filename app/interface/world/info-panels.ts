@@ -370,7 +370,7 @@ function isDrawn(game: Game, helper: Thing, depth: number): boolean {
     if (helper.render_flags & HIDDEN || helper.flags4 & UNSEEN) return false
     return rules.call('can_show_unit_icon', helper.address, cell.address) !== 0
   }
-  const { bounds_kind } = view('vconfig_struct', rules.address('current_view'))
+  const { bounds_kind } = view('view_settings', rules.address('current_view'))
   if (depth > (landEnd(game) - (bounds_kind ? 1 : 1.5)) * CELL) return false
   return !(globals.level_flags & FOG) || (cell.flags & SEEN) !== 0
 }

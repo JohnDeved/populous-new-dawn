@@ -30,7 +30,7 @@ void init_drifting_trail(T_object *param_1)
   uVar3 = param_1->flags2;
   param_1->speed = 0x14;
   param_1->flags4 = param_1->flags4 | 0x100;
-  param_1->turn_y = 0;
+  param_1->turn_to_y = 0;
   param_1->flags2 = uVar3 | 0x80;
   param_1->flags2 = uVar3 | 0x40080;
   param_1->flags2 = uVar3 & 0xefffffff | 0x40080;

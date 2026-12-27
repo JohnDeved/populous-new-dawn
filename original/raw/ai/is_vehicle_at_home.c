@@ -18,7 +18,7 @@ uint is_vehicle_at_home(T_tribe *tribe,T_object *object)
     return 0;
   }
   local_4 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-  if ((unit_type_array_vehicle[object->model].flags & 1) != 0) {
+  if ((vehicle_types[object->model].flags & 1) != 0) {
     uVar4 = (local_4 & 0xfe) * 2 | local_4 & 0xfe00;
     if ((terrain_categories[(&game_state.cells[0].category)[uVar4 * 4] & 0xf].kind & 0x3e) != 0) {
       return 0;

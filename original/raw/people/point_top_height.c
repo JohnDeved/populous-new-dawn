@@ -76,7 +76,7 @@ ushort point_top_height(ushort x,ushort y,byte *passable_out)
     poVar4 = object_by_id[uVar13];
     while (uVar9 = (undefined2)(uVar13 >> 0x10), poVar4 != (T_object *)0x0) {
       if (poVar4->class == 5) {
-        if ((unit_type_array_scenery[poVar4->model].flags & 2) != 0) {
+        if ((scenery_types[poVar4->model].flags & 2) != 0) {
           *passable_out = 1;
         }
         iVar7 = (int)objs0_mem[(short)poVar4->sprite].bounds_max[1] / 2;

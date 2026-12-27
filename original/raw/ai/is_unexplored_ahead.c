@@ -23,10 +23,10 @@ byte is_unexplored_ahead(T_object *object)
     if (((&game_state.cells[0].flags)[(local_c & 0xfe) * 2 | local_c & 0xfe00] & 8) == 0) {
       return 1;
     }
-    local_4 = (short)((uint)(*(int *)(maybe_sin + iVar3) << 9) >> 0x10);
+    local_4 = (short)((uint)(*(int *)(sine_table + iVar3) << 9) >> 0x10);
     sVar1 = sVar1 + local_4;
     iVar4 = iVar4 + 1;
-    sVar2 = sVar2 + (short)((uint)(*(int *)(maybe_cos + iVar3) << 9) >> 0x10);
+    sVar2 = sVar2 + (short)((uint)(*(int *)(cosine_table + iVar3) << 9) >> 0x10);
   } while (iVar4 < 5);
   return 0;
 }

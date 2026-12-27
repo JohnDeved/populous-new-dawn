@@ -19,7 +19,7 @@ void cancel_plans_in_way(undefined4 cell,char model,char quarter_turn,undefined4
   int count;
   struct { T_cell *cell; ushort at; ushort mask; } cells [100];
 
-  shape = (int)objs0_mem[unit_type_array_building[model].first_model].shapes[quarter_turn];
+  shape = (int)objs0_mem[building_types[model].first_model].shapes[quarter_turn];
   corner = CONCAT11((char)(cell >> 8) - shapes[shape].origin_y,(char)cell - shapes[shape].origin_x);
   if (all == '\0') {
     footprint_cells(shape,corner,cells,&count);

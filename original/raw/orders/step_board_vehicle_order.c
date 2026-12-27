@@ -46,7 +46,7 @@ LAB_0043552b:
       cVar9 = '\x01';
     }
     if (cVar9 != '\0') goto LAB_00435531;
-    uVar4 = unit_type_array_vehicle[vehicle->model].flags;
+    uVar4 = vehicle_types[vehicle->model].flags;
     cVar3 = vehicle_can_board((int)vehicle,(T_object *)person);
     if (cVar3 == '\0') goto LAB_0043552b;
     if ((person->flags2 & 0x40000000) != 0) {
@@ -71,7 +71,7 @@ LAB_0043530a:
       bVar2 = true;
     }
     else {
-      iVar6 = *(short *)&unit_type_array_vehicle[vehicle->model].field_0x11 + 0x38;
+      iVar6 = *(short *)&vehicle_types[vehicle->model].field_0x11 + 0x38;
       uVar7 = (int)(short)vehicle->x - (int)(short)person->x;
       uVar8 = (int)uVar7 >> 0x1f;
       if (((int)((uVar7 ^ uVar8) - uVar8) < iVar6) &&

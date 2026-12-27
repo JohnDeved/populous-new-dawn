@@ -3,7 +3,7 @@
 // 005034e0
 /* Next building a carrier brings wood to; raises its carrier count */
 
-T_object * next_timber_recipient(int param_1)
+T_object * next_wood_recipient(int param_1)
 
 {
   char cVar1;

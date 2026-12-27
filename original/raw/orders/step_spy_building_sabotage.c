@@ -93,7 +93,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
         uVar8 = calc_angle(uVar7,-uVar5);
         uVar8 = (uVar8 & 0x7ff) + 0x155 + (-(ushort)((person->counter & 4) == 0) & 0xfd56) & 0x7ff;
         if ((person->flags2 & 0x80) != 0) {
-          person->turn_x = uVar8;
+          person->turn_to_x = uVar8;
         }
         person->heading = uVar8;
         if ((person->flags2 & 0x8000) == 0) {
@@ -103,7 +103,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
           person->angle = uVar8 + 0x400 & 0x7ff;
         }
         release_route((T_object *)person);
-        person->turn_x = uVar8;
+        person->turn_to_x = uVar8;
         uVar7 = person->flags2;
         person->flags2 = uVar7 | 0x80;
         person->flags2 = uVar7 | 0x1080;
@@ -172,7 +172,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
         start_walking(person);
         uVar8 = person->heading;
         release_route((T_object *)person);
-        person->turn_x = uVar8 + 0x400 & 0x7ff;
+        person->turn_to_x = uVar8 + 0x400 & 0x7ff;
         uVar7 = person->flags2;
         person->flags2 = uVar7 | 0x80;
         uVar7 = uVar7 | 0x1080;
@@ -188,7 +188,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
         uVar7 = uVar5 & 0xffff7fff;
         person->flags2 = uVar7;
         if ((uVar5 & 0x80) != 0) {
-          person->turn_x = uVar8;
+          person->turn_to_x = uVar8;
         }
         person->heading = uVar8;
         bVar3 = true;

@@ -29,7 +29,7 @@ void step_scenery(T_object *object)
     step_scenery_fire(object);
     break;
   case 4:
-    step_loose_timber((T_scenery *)object);
+    step_loose_wood((T_scenery *)object);
     break;
   case 5:
     step_burning_tree((T_scenery *)object);
@@ -43,7 +43,7 @@ void step_scenery(T_object *object)
     uVar2 = object->flags2;
     object->sprite =
          (((short)object->y >> 6) + ((short)object->x >> 6) & 3U) +
-         unit_type_array_scenery[object->model].model;
+         scenery_types[object->model].model;
     if ((((uVar2 & 0x80000) == 0) && ((object->flags4 & 0x400) == 0)) &&
        (iVar4 = object->speed * 0x16, sVar3 = (short)((int)(iVar4 + (iVar4 >> 0x1f & 0x1fU)) >> 5),
        object->speed = sVar3, sVar3 < 3)) {
@@ -76,7 +76,7 @@ void step_scenery(T_object *object)
     object->velocity_y = object->y - PART(local_8,2,2);
     object->velocity_height = object->height - local_4;
   }
-  if (((unit_type_array_scenery[object->model].flags & 4) != 0) &&
+  if (((scenery_types[object->model].flags & 4) != 0) &&
      (bVar1 = object->reaction_duration, bVar1 != 0)) {
     if (bVar1 < 2) {
       if (object->reaction_timer == 0) {

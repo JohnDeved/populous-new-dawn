@@ -81,13 +81,13 @@ LAB_005151f4:
     person_vehicle_event(person,'\x01');
     iVar9 = 0;
     poVar2->field_0x9e = poVar2->field_0x9e + -1;
-    if (0 < unit_type_array_vehicle[poVar2->model].seats) {
+    if (0 < vehicle_types[poVar2->model].seats) {
       puVar10 = (ushort *)&poVar2->field_0x7a;
       do {
         if (*puVar10 == person->id) break;
         puVar10 = puVar10 + 1;
         iVar9 = iVar9 + 1;
-      } while (iVar9 < unit_type_array_vehicle[poVar2->model].seats);
+      } while (iVar9 < vehicle_types[poVar2->model].seats);
     }
     *(undefined2 *)(&poVar2->field_0x7a + iVar9 * 2) = 0;
     *(uint *)&poVar2->field_0x92 = *(uint *)&poVar2->field_0x92 | 2;
@@ -145,7 +145,7 @@ LAB_005154ce:
   uVar7 = person->flags2;
   person->flags2 = uVar7 | 0x80;
   person->flags2 = uVar7 | 0x1080;
-  person->turn_x = uVar1;
+  person->turn_to_x = uVar1;
   local_2a = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8)) & 0xfefe;
   for (vehicle = (T_vehicle *)
                  object_by_id
@@ -159,7 +159,7 @@ LAB_005154ce:
         goto LAB_005155fc;
       }
       iVar9 = 0;
-      frame_24.local_18 = unit_type_array_vehicle[vehicle->model].seats;
+      frame_24.local_18 = vehicle_types[vehicle->model].seats;
       if (frame_24.local_18 < 1) goto LAB_005155fc;
       puVar10 = vehicle->seats;
       goto LAB_005155cd;

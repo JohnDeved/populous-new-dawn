@@ -19,11 +19,11 @@ void build_sunlight_tables(void)
 
   uVar8 = 0;
   do {
-    lVar1 = (longlong)*(int *)(maybe_cos + (uVar8 & 0x1f) * 0x100) *
-            (longlong)*(int *)(maybe_cos + (uVar8 & 0xffffffe0) * 8);
-    lVar2 = (longlong)*(int *)(maybe_sin + (uVar8 & 0x1f) * 0x100) *
-            (longlong)*(int *)(maybe_cos + (uVar8 & 0xffffffe0) * 8);
-    iVar5 = (int)(short)(*(int *)(maybe_sin + (uVar8 & 0xffffffe0) * 8) >> 2);
+    lVar1 = (longlong)*(int *)(cosine_table + (uVar8 & 0x1f) * 0x100) *
+            (longlong)*(int *)(cosine_table + (uVar8 & 0xffffffe0) * 8);
+    lVar2 = (longlong)*(int *)(sine_table + (uVar8 & 0x1f) * 0x100) *
+            (longlong)*(int *)(cosine_table + (uVar8 & 0xffffffe0) * 8);
+    iVar5 = (int)(short)(*(int *)(sine_table + (uVar8 & 0xffffffe0) * 8) >> 2);
     iVar7 = (int)(short)((int)((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) >> 2);
     iVar6 = (int)(short)((int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) >> 2);
     iVar4 = iVar6 * iVar6 + iVar5 * iVar5 + iVar7 * iVar7;

@@ -306,7 +306,7 @@ void step_person(T_person *person)
       uVar11 = person->flags2;
       person->flags2 = uVar11 | 0x80;
       person->flags2 = uVar11 | 0x1080;
-      person->turn_x = uVar8;
+      person->turn_to_x = uVar8;
       sVar9 = person->timer + -1;
       person->timer = sVar9;
       if ((sVar9 < 1) || ((uVar11 & 0x2004) != 0)) {

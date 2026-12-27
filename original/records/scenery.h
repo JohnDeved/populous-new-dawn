@@ -15,16 +15,16 @@ struct SceneryPart {
 };
 static_assert(sizeof(SceneryPart) == 0xb3 - 0x68 && offsetof(SceneryPart, wood) == 0x84 - 0x68);
 
-struct UnitTypeScenery {
+struct SceneryType {
   u8 unknown_0[0x14];
   u32 flags;
 
   bool has_wood() const { return flags & 4; }
 };
-static_assert(sizeof(UnitTypeScenery) == 0x18);
+static_assert(sizeof(SceneryType) == 0x18);
 
 #pragma pack(pop)
 
 extern "C" {
-  extern const UnitTypeScenery unit_type_array_scenery[20];
+  extern const SceneryType scenery_types[20];
 }

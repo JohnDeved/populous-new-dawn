@@ -22,10 +22,10 @@ void step_land_bridge(T_object *object)
     PART(uVar2,0,2) = object->x;
     PART(uVar2,2,2) = object->y;
     *(undefined4 *)&object->field_0x72 = uVar2;
-    *(undefined4 *)&object->field_0x76 = *(undefined4 *)&object->turn_x;
+    *(undefined4 *)&object->field_0x76 = *(undefined4 *)&object->turn_to_x;
     local_4 = CONCAT11((char)(object->y >> 8),(char)((ushort)(undefined2)uVar2 >> 8)) & 0xfefe;
     *(ushort *)&object->field_0x8a = local_4;
-    local_4 = CONCAT11((char)(object->turn_y >> 8),(char)(object->turn_x >> 8)) & 0xfefe;
+    local_4 = CONCAT11((char)(object->turn_to_y >> 8),(char)(object->turn_to_x >> 8)) & 0xfefe;
     *(ushort *)&object->field_0x8c = local_4;
     uVar5 = (uint)(byte)object->field_0x8c - (uint)(byte)object->field_0x8a;
     if (0x80 < (int)uVar5) {

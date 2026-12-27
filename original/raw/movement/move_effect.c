@@ -51,23 +51,23 @@ void move_effect(T_object *object)
     }
     if (-1 < object->speed) {
       if ((object->flags2 & 0x80) == 0) {
-        direction_to_3d(&frame_1c.local_1a,&frame_1c.local_1c,&frame_1c.local_18,&object->turn_x);
+        direction_to_3d(&frame_1c.local_1a,&frame_1c.local_1c,&frame_1c.local_18,&object->turn_to_x);
       }
       else {
-        frame_1c.local_1a = object->turn_x;
-        frame_1c.local_1c = object->turn_y;
+        frame_1c.local_1a = object->turn_to_x;
+        frame_1c.local_1c = object->turn_to_y;
       }
       frame_1c.local_8 = 0;
       frame_1c.local_4 = 0;
       iVar10 = (int)object->speed;
       if (iVar10 != 0) {
         iVar6 = (frame_1c.local_1c & 0x7ff) * 4;
-        frame_1c.local_4 = (short)((uint)(*(int *)(maybe_cos + iVar6) * (iVar10 >> 1)) >> 0x10);
-        iVar10 = *(int *)(maybe_sin + iVar6) * iVar10 >> 0x10;
+        frame_1c.local_4 = (short)((uint)(*(int *)(cosine_table + iVar6) * (iVar10 >> 1)) >> 0x10);
+        iVar10 = *(int *)(sine_table + iVar6) * iVar10 >> 0x10;
         if (iVar10 != 0) {
           iVar6 = (frame_1c.local_1a & 0x7ff) * 4;
-          frame_1c.local_8 = CONCAT22((short)((uint)(*(int *)(maybe_cos + iVar6) * iVar10) >> 0x10),
-                             (short)((uint)(*(int *)(maybe_sin + iVar6) * iVar10) >> 0x10));
+          frame_1c.local_8 = CONCAT22((short)((uint)(*(int *)(cosine_table + iVar6) * iVar10) >> 0x10),
+                             (short)((uint)(*(int *)(sine_table + iVar6) * iVar10) >> 0x10));
         }
       }
       psVar1 = &object->push_height;

@@ -80,7 +80,7 @@ byte step_builder_hammer(T_person *person)
         }
         uVar3 = calc_angle(uVar4,-uVar5);
         if ((person->flags2 & 0x80) != 0) {
-          person->turn_x = uVar3 & 0xff;
+          person->turn_to_x = uVar3 & 0xff;
         }
         uVar3 = uVar3 & 0xff;
         person->heading = uVar3;
@@ -116,7 +116,7 @@ byte step_builder_hammer(T_person *person)
       uVar5 = game_state.random * 0x24a1 + 0x24df;
       uVar4 = uVar5 >> 0xd;
       game_state.random = uVar4 | uVar5 * 0x80000;
-      uVar3 = unit_type_array_building[plan->building_model].site_radius;
+      uVar3 = building_types[plan->building_model].site_radius;
       if (plan->building == 0) {
         uVar3 = (ushort)((int)(uint)uVar3 >> 1);
       }
@@ -134,7 +134,7 @@ byte step_builder_hammer(T_person *person)
       uVar3 = calc_angle(uVar4,-uVar5);
       uVar3 = uVar3 & 0x7ff;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = uVar3;
+        person->turn_to_x = uVar3;
       }
       person->heading = uVar3;
       if ((person->flags2 & 0x8000) != 0) {

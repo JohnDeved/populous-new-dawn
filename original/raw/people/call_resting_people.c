@@ -64,7 +64,7 @@ void call_resting_people(T_object *shaman,int limit)
           flags = object->flags2;
           object->flags2 = flags | 0x80;
           object->flags2 = flags | 0x1080;
-          object->turn_x = angle & 0x7ff;
+          object->turn_to_x = angle & 0x7ff;
           if (limit <= called) break;
         }
       }

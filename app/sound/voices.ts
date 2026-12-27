@@ -163,8 +163,8 @@ export class Voices {
     this.cueSize = game.sizeOf('sound_cue')
     this.tribes = game.state.tribes
     this.tribeSize = game.sizeOf('tribe')
-    this.sine = game.rules.address('maybe_sin')
-    this.cosine = game.rules.address('maybe_cos')
+    this.sine = game.rules.address('sine_table')
+    this.cosine = game.rules.address('cosine_table')
   }
 
   /** In the world view, or on the way to it. */

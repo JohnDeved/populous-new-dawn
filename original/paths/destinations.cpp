@@ -161,7 +161,7 @@ GAME_FUNCTION void step_landing_reservations() {
 
 // 004ec630
 /** Move a point on the coast along its shore_direction. */
-GAME_FUNCTION void move_point_inland(MapPoint *point, i16 distance) {
+GAME_FUNCTION void move_point_to_water(MapPoint *point, i16 distance) {
   const u32 angle = (shore_direction(point) & 7) * 256;
   *point = point->moved(sine(angle) * distance >> 16, cosine(angle) * distance >> 16);
 }

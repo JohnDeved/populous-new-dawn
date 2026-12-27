@@ -51,10 +51,10 @@ void step_vehicle_attack(T_tribe *param_1,int param_2)
     puVar1 = &task->field_0x29;
     iVar13 = attack_keeps_driver(param_1,task);
     if (iVar13 == 0) {
-      iVar13 = (int)unit_type_array_vehicle[(byte)*puVar1].seats;
+      iVar13 = (int)vehicle_types[(byte)*puVar1].seats;
     }
     else {
-      iVar13 = unit_type_array_vehicle[(byte)*puVar1].seats + -1;
+      iVar13 = vehicle_types[(byte)*puVar1].seats + -1;
     }
     uVar8 = (ushort)task->requested;
     *(ushort *)&task->field_0x14 = uVar8;
@@ -134,10 +134,10 @@ void step_vehicle_attack(T_tribe *param_1,int param_2)
         if ((int)(uint)(byte)task->field_0x24 <= frame_b4.local_ac) {
           iVar13 = attack_keeps_driver(param_1,task);
           if (iVar13 == 0) {
-            iVar13 = (int)unit_type_array_vehicle[(byte)task->field_0x29].seats;
+            iVar13 = (int)vehicle_types[(byte)task->field_0x29].seats;
           }
           else {
-            iVar13 = unit_type_array_vehicle[(byte)task->field_0x29].seats + -1;
+            iVar13 = vehicle_types[(byte)task->field_0x29].seats + -1;
           }
           if (iVar13 * frame_b4.local_ac < (int)(uint)*(ushort *)&task->field_0x14) {
             *(short *)&task->field_0x14 = (short)(iVar13 * frame_b4.local_ac);

@@ -12,7 +12,7 @@ GAME_FUNCTION void set_identity_matrix(Matrix3x3 *matrix) {
 
 // 0047f7b0
 /** `out` must not be one of the other two. */
-GAME_FUNCTION void matrix3x3_mul(Matrix3x3 *out, const Matrix3x3 *left, const Matrix3x3 *right) {
+GAME_FUNCTION void multiply_matrices(Matrix3x3 *out, const Matrix3x3 *left, const Matrix3x3 *right) {
   for (int row = 0; row < 3; row++) {
     const i32 *const from = left->rows[row];
     for (int column = 0; column < 3; column++) {
@@ -25,7 +25,7 @@ GAME_FUNCTION void matrix3x3_mul(Matrix3x3 *out, const Matrix3x3 *left, const Ma
 
 // 0047f750
 /** Without the shift back, so the result is 0x4000 times too large. */
-GAME_FUNCTION void mul_matrix_vector(i32 *out, const Matrix3x3 *matrix, const i32 *vector) {
+GAME_FUNCTION void multiply_matrix_vector(i32 *out, const Matrix3x3 *matrix, const i32 *vector) {
   for (int i = 0; i < 3; i++) {
     const i32 *const row = matrix->rows[i];
     out[i] = row[0] * vector[0] + row[1] * vector[1] + row[2] * vector[2];
@@ -34,7 +34,7 @@ GAME_FUNCTION void mul_matrix_vector(i32 *out, const Matrix3x3 *matrix, const i3
 
 static void turn_by(Matrix3x3 &matrix, const Matrix3x3 &rotation) {
   const Matrix3x3 before = matrix;
-  matrix3x3_mul(&matrix, &rotation, &before);
+  multiply_matrices(&matrix, &rotation, &before);
 }
 
 // 0047f930
@@ -74,7 +74,7 @@ static Matrix3x3 rotation_around(const i32 *axis, u16 angle) {
 static void turn_row(i32 *row, const Matrix3x3 &rotation) {
   const i32 before[3] = {row[0], row[1], row[2]};
   i32 after[3];
-  mul_matrix_vector(after, &rotation, before);
+  multiply_matrix_vector(after, &rotation, before);
   for (int i = 0; i < 3; i++) row[i] = after[i] >> 14;
 }
 

@@ -6,7 +6,7 @@
 void step_hut_upgrade(T_building *building)
 
 {
-  T_unit_type_building *kind;
+  T_building_type *kind;
   T_building *next;
   T_building_plan *plan;
   T_person *person;
@@ -26,7 +26,7 @@ void step_hut_upgrade(T_building *building)
   ushort occupants [6];
 
   ready = false;
-  kind = unit_type_array_building + building->model;
+  kind = building_types + building->model;
   if (((building->counter & 0xf) != 0) || (kind->next_hut == 0)) {
     return;
   }
@@ -69,8 +69,8 @@ void step_hut_upgrade(T_building *building)
     remove_object((T_object *)building);
     ensure_repair_plan(next);
     plan = (T_building_plan *)object_by_id[(short)next->plan];
-    plan->timber = 0;
-    change_plan_timber(plan,100);
+    plan->wood = 0;
+    change_plan_wood(plan,100);
     order = allocate_person_order();
     if (order == 0) {
       return;
@@ -121,21 +121,21 @@ void step_hut_upgrade(T_building *building)
                   (ushort)((shape->outside_x - shape->origin_x * 4) * 0x40 + building->anchor_x) >> 8)
          & 0xfefe;
   search = &building->wood_search;
-  refresh_timber_search(search,cell,building->angle,carrier);
+  refresh_wood_search(search,cell,building->angle,carrier);
   if (*search == -1) {
     return;
   }
-  answer = timber_available(*search,1);
+  answer = wood_available(*search,1);
   if (answer == 0) {
     building->flags3 |= 0x1000;
     return;
   }
-  keep_timber_search(*search);
-  answer = timber_routes_checked(*search);
+  keep_wood_search(*search);
+  answer = wood_routes_checked(*search);
   if (answer == 0) {
     return;
   }
-  answer = query_timber_search(*search,&wood,carrier,1,1);
+  answer = query_wood_search(*search,&wood,carrier,1,1);
   if (answer == 0) {
     order = allocate_person_order();
     if (order == 0) {

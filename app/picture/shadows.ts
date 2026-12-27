@@ -72,7 +72,7 @@ export class Shadows {
     this.ground = stage.ground
     this.at = offsets(stage.game, 'object')
     this.cell = offsets(stage.game, 'cell')
-    this.preset = stage.game.view('vconfig_struct', stage.game.rules.address('current_view'))
+    this.preset = stage.game.view('view_settings', stage.game.rules.address('current_view'))
   }
 
   mission(): void {

@@ -48,7 +48,7 @@ void defeat_tribe(byte param_1)
       if (bVar1 == 2) {
         poVar3->field_0x9c = poVar3->field_0x9c | 0x40;
         *(ushort *)&poVar3->field_0x9e =
-             unit_type_array_building[poVar3->model].damage_per_log + (poVar3->id & 0xf) * -0x10;
+             building_types[poVar3->model].damage_per_log + (poVar3->id & 0xf) * -0x10;
       }
       else if (((bVar1 == 10) && (poVar3->model == 0xc)) && (poVar3->field_0x75 == '\a')) {
 LAB_0041b9dc:

@@ -14,7 +14,7 @@ T_object * fill_driver_seat(int param_1)
   poVar2 = (T_object *)0x0;
   if (*(char *)(param_1 + 0x9e) != '\0') {
     if ((*(short *)(param_1 + 0x7a) == 0) &&
-       (iVar4 = 1, 1 < unit_type_array_vehicle[*(byte *)(param_1 + 0x2b)].seats)) {
+       (iVar4 = 1, 1 < vehicle_types[*(byte *)(param_1 + 0x2b)].seats)) {
       psVar3 = (short *)(param_1 + 0x7c);
       do {
         if (*psVar3 != 0) {
@@ -25,7 +25,7 @@ T_object * fill_driver_seat(int param_1)
         }
         psVar3 = psVar3 + 1;
         iVar4 = iVar4 + 1;
-      } while (iVar4 < unit_type_array_vehicle[*(byte *)(param_1 + 0x2b)].seats);
+      } while (iVar4 < vehicle_types[*(byte *)(param_1 + 0x2b)].seats);
     }
     poVar2 = object_by_id[*(ushort *)(param_1 + 0x7a)];
   }

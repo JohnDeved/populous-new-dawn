@@ -568,7 +568,7 @@ LAB_004dc4bb:
             person->anchor_x = person->speed / 2;
           }
           release_route((T_object *)person);
-          person->turn_x = uVar22;
+          person->turn_to_x = uVar22;
           uVar33 = person->flags2;
           person->flags2 = uVar33 | 0x80;
           uVar33 = uVar33 | 0x1080;
@@ -584,7 +584,7 @@ LAB_004dc4bb:
           uVar33 = angel_climb_clear((T_object *)person,uVar22 & 0x7ff);
           if ((char)uVar33 != '\0') {
             release_route((T_object *)person);
-            person->turn_x = uVar22 & 0x7ff;
+            person->turn_to_x = uVar22 & 0x7ff;
             uVar33 = person->flags2;
             person->flags2 = uVar33 | 0x80;
             uVar33 = uVar33 | 0x1080;
@@ -759,7 +759,7 @@ LAB_004dcadb:
       person->route_step = 5;
       uVar22 = tribe_camera_heading(player_tribe,(T_position *)&person->x);
       release_route((T_object *)person);
-      person->turn_x = uVar22;
+      person->turn_to_x = uVar22;
       uVar33 = person->flags2;
       person->flags2 = uVar33 | 0x80;
       person->flags2 = uVar33 | 0x1080;
@@ -784,7 +784,7 @@ LAB_004dcadb:
           uVar37 = uVar37 + 0x555;
         }
         release_route((T_object *)person);
-        person->turn_x = uVar37 & 0x7ff;
+        person->turn_to_x = uVar37 & 0x7ff;
         uVar33 = person->flags2;
         person->flags2 = uVar33 | 0x80;
         person->flags2 = uVar33 | 0x1080;
@@ -999,7 +999,7 @@ LAB_004dcadb:
       else if ((short)uVar22 < 1) {
         uVar22 = person->angle;
         release_route((T_object *)person);
-        person->turn_x = uVar22 + 0x200 & 0x7ff;
+        person->turn_to_x = uVar22 + 0x200 & 0x7ff;
         person->substate = 4;
         uVar33 = person->flags2;
         person->flags2 = uVar33 | 0x80;
@@ -1052,7 +1052,7 @@ LAB_004dcadb:
       game_state.random = mixed | uVar33 * 0x80000;
       release_route((T_object *)person);
       uVar33 = person->flags2;
-      person->turn_x = (ushort)mixed & 0x7ff;
+      person->turn_to_x = (ushort)mixed & 0x7ff;
       person->substate = 4;
       person->flags2 = uVar33 | 0x80;
       person->flags2 = uVar33 | 0x1080;
@@ -1109,8 +1109,8 @@ LAB_004dd482:
       if (object != (T_object *)0x0) {
         object->speed = person->speed + 0x28;
         sVar23 = body->max_life;
-        object->turn_x = person->angle;
-        object->turn_y = sVar23 + 0x293U & 0x7ff;
+        object->turn_to_x = person->angle;
+        object->turn_to_y = sVar23 + 0x293U & 0x7ff;
         uVar33 = object->flags2;
         object->flags2 = uVar33 | 0x1000;
         object->flags2 = uVar33 | 0x1080;

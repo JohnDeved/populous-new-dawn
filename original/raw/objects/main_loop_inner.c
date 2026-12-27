@@ -51,7 +51,7 @@ void main_loop_inner(void)
     empty_41b230();
     iVar8 = 4;
     cancel_invalid_orders();
-    step_timber_searches();
+    step_wood_searches();
     step_landing_reservations();
     do {
       ppVar2 = *(T_person **)(iVar9 + 0x88d);

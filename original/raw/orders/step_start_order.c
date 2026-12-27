@@ -230,7 +230,7 @@ LAB_00433bbb:
       uVar11 = calc_angle(uVar15,-uVar13);
       uVar11 = uVar11 & 0x7ff;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = uVar11;
+        person->turn_to_x = uVar11;
       }
       person->heading = uVar11;
       if ((person->flags2 & 0x8000) != 0) {

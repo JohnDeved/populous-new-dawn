@@ -3,7 +3,7 @@
 // 00416e50
 /* Select resolution-specific landscape mesh bounds */
 
-void set_vconfig_from_resolution(T_vconfig_struct *param_1)
+void set_vconfig_from_resolution(T_view_settings *param_1)
 
 {
   ushort uVar1;

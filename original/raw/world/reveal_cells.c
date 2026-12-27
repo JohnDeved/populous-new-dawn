@@ -42,13 +42,13 @@ void reveal_cells(int param_1,ushort param_2)
         poVar8 = object_by_id[(short)pcVar5->first_object];
         while ((poVar7 = (T_object *)0x0, poVar8 != (T_object *)0x0 &&
                ((poVar8->class != 5 ||
-                (poVar7 = poVar8, (unit_type_array_scenery[poVar8->model].flags & 4) == 0))))) {
+                (poVar7 = poVar8, (scenery_types[poVar8->model].flags & 4) == 0))))) {
           poVar8 = object_by_id[poVar8->cell_next];
         }
       }
       pcVar5->flags = pcVar5->flags | 8;
       if (poVar7 != (T_object *)0x0) {
-        add_timber_to_searches(poVar7);
+        add_wood_to_searches(poVar7);
       }
       pcVar5 = pcVar5 + 1;
       iVar9 = iVar9 + -1;
@@ -81,12 +81,12 @@ void reveal_cells(int param_1,ushort param_2)
           poVar7 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar6 * 2]];
           while ((poVar8 = (T_object *)0x0, poVar7 != (T_object *)0x0 &&
                  ((poVar7->class != 5 ||
-                  (poVar8 = poVar7, (unit_type_array_scenery[poVar7->model].flags & 4) == 0))))) {
+                  (poVar8 = poVar7, (scenery_types[poVar7->model].flags & 4) == 0))))) {
             poVar7 = object_by_id[poVar7->cell_next];
           }
           *puVar1 = uVar2 | 8;
           if (poVar8 != (T_object *)0x0) {
-            add_timber_to_searches(poVar8);
+            add_wood_to_searches(poVar8);
           }
           if ((param_1 == 2) && (landscape_mode == 3)) {
             update_cell_shading(CONCAT11(cStack_b,local_c),1);
@@ -107,13 +107,13 @@ void reveal_cells(int param_1,ushort param_2)
       poVar8 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar6 * 2]];
       while ((poVar7 = (T_object *)0x0, poVar8 != (T_object *)0x0 &&
              ((poVar8->class != 5 ||
-              (poVar7 = poVar8, (unit_type_array_scenery[poVar8->model].flags & 4) == 0))))) {
+              (poVar7 = poVar8, (scenery_types[poVar8->model].flags & 4) == 0))))) {
         poVar8 = object_by_id[poVar8->cell_next];
       }
     }
     (&game_state.cells[0].flags)[uVar6] = uVar2 | 8;
     if (poVar7 != (T_object *)0x0) {
-      add_timber_to_searches(poVar7);
+      add_wood_to_searches(poVar7);
     }
     if ((param_1 != 4) && (landscape_mode == 3)) {
       update_cell_shading(param_2,1);

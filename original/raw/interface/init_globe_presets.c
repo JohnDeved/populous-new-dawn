@@ -6,7 +6,7 @@
 void init_globe_presets(void)
 
 {
-  T_vconfig_struct *preset;
+  T_view_settings *preset;
 
   for (preset = vconfig_dat_mem + 4; preset < vconfig_dat_mem + 50; preset = preset + 5) {
     preset->draw_diameter = 50;

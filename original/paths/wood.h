@@ -3,42 +3,42 @@
 #include "../records/state.h"
 
 /** A cell of a block, and how far away it is. */
-struct TimberCell {
+struct WoodCell {
   i16 distance;
   PackedCell cell;
 };
 
-/** What query_timber_search returns. */
-enum class TimberAnswer : u8 { found = 0, wait = 1, no_search = 2, none = 3 };
-/** What measure_timber_route returns. */
-enum class TimberRoute : u32 { free = 0, none = 1, over_foreign_land = 2 };
+/** What query_wood_search returns. */
+enum class WoodAnswer : u8 { found = 0, wait = 1, no_search = 2, none = 3 };
+/** What measure_wood_route returns. */
+enum class WoodRoute : u32 { free = 0, none = 1, over_foreign_land = 2 };
 
 extern "C" {
   // The searches, wood_searches.cpp
-  void reset_timber_searches();
-  void refresh_timber_search(i8 *search, PackedCell entrance, u16 angle, const Object *person);
-  void keep_timber_search(i8 search);
-  void end_timber_search(i8 *search, PackedCell entrance);
-  void step_timber_searches();
-  void expand_timber_search(TimberSearch *search);
-  i32 check_timber_routes(i32 next, i32 left);
-  TimberAnswer query_timber_search(i32 search, Object **wood, const Object *person, u8 wait_until_done,
+  void reset_wood_searches();
+  void refresh_wood_search(i8 *search, PackedCell entrance, u16 angle, const Object *person);
+  void keep_wood_search(i8 search);
+  void end_wood_search(i8 *search, PackedCell entrance);
+  void step_wood_searches();
+  void expand_wood_search(WoodSearch *search);
+  i32 check_wood_routes(i32 next, i32 left);
+  WoodAnswer query_wood_search(i32 search, Object **wood, const Object *person, u8 wait_until_done,
                                    u8 skip_entrance);
-  u8 timber_routes_checked(i8 search);
-  u8 timber_available(i8 search, i8 outside);
-  void update_timber_availability(TimberSearch *search);
-  void add_timber_to_searches(const Object *wood);
-  void invalidate_timber_routes(PackedCell cell, i16 radius);
-  void convert_timber_links(i8 to_numbers);
+  u8 wood_routes_checked(i8 search);
+  u8 wood_available(i8 search, i8 outside);
+  void update_wood_availability(WoodSearch *search);
+  void add_wood_to_searches(const Object *wood);
+  void invalidate_wood_routes(PackedCell cell, i16 radius);
+  void convert_wood_links(i8 to_numbers);
 
   // What lies in a cell or block, wood_cells.cpp
-  Object *first_timber_in_cell(const Cell *cell, TribeId tribe);
-  u32 block_has_timber(PackedCell block, TribeId tribe);
-  void ordered_timber_cells(TimberCell *cells, PackedCell from, PackedCell block);
-  Object *choose_timber_in_block(const TimberSearch *search, const TimberCandidate *candidate, u8 skip_entrance,
+  Object *first_wood_in_cell(const Cell *cell, TribeId tribe);
+  u32 block_has_wood(PackedCell block, TribeId tribe);
+  void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCell block);
+  Object *choose_wood_in_block(const WoodSearch *search, const WoodCandidate *candidate, u8 skip_entrance,
                                  u8 skip_needed);
-  bool timber_needed_by_neighbors(PackedCell cell, TribeId tribe);
-  TimberRoute measure_timber_route(PackedCell from, PackedCell block, Object *person, i16 *length, TribeId tribe);
+  bool wood_needed_by_neighbors(PackedCell cell, TribeId tribe);
+  WoodRoute measure_wood_route(PackedCell from, PackedCell block, Object *person, i16 *length, TribeId tribe);
 }
 
 /** One of the four cells of a block, from its corner on. */
@@ -48,7 +48,7 @@ inline HalfCell cell_of_block(HalfCell corner, int number) {
 }
 
 inline bool is_wood(const Object &object) {
-  return object.kind == Kind::scenery && unit_type_array_scenery[object.model].has_wood();
+  return object.kind == Kind::scenery && scenery_types[object.model].has_wood();
 }
 
 /** The first tree or log in a cell that this tribe knows, or none. */

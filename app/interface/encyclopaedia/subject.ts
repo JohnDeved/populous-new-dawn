@@ -55,14 +55,14 @@ export function subject(game: Game, pane: Box): Item[] {
       return person(game, number, middle, pane.y + (pane.height >> 1))
     case BUILDING:
       return model(
-        rowOf(game, globals.unit_type_array_building, 'unit_type_building', number).first_model
+        rowOf(game, globals.building_types, 'building_type', number).first_model
       )
     case VEHICLE:
-      return model(rowOf(game, globals.unit_type_array_vehicle, 'unit_type_vehicle', number).mesh)
+      return model(rowOf(game, globals.vehicle_types, 'vehicle_type', number).mesh)
     case SCENERY: {
       if (number === WORSHIPPED) return model(other)
       const which = number === TREE ? 1 + rules.data.getInt32(SHOWN_TREE, true) : number
-      return model(rowOf(game, globals.unit_type_array_scenery, 'unit_type_scenery', which).model)
+      return model(rowOf(game, globals.scenery_types, 'scenery_type', which).model)
     }
     case SPELL:
       return spell(game, number, pane)

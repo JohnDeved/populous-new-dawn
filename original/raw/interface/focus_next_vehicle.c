@@ -25,7 +25,7 @@ void focus_next_vehicle(char param_1,char param_2)
   int iStack_4;
 
   uVar7 = (uint)param_1;
-  if ((unit_type_array_vehicle[uVar7].flags & 1) == 0) {
+  if ((vehicle_types[uVar7].flags & 1) == 0) {
     iStack_4 = 0x899f67;
     poVar10 = boats;
   }
@@ -53,7 +53,7 @@ LAB_004decb3:
       }
       else {
         iVar4 = 0;
-        if (0 < unit_type_array_vehicle[poStack_c->model].seats) {
+        if (0 < vehicle_types[poStack_c->model].seats) {
           puVar6 = (ushort *)&poStack_c->field_0x7a;
           do {
             if (bVar2) goto LAB_004dec77;
@@ -67,7 +67,7 @@ LAB_004decb3:
             }
             puVar6 = puVar6 + 1;
             iVar4 = iVar4 + 1;
-          } while (iVar4 < unit_type_array_vehicle[poStack_c->model].seats);
+          } while (iVar4 < vehicle_types[poStack_c->model].seats);
         }
       }
     }
@@ -99,7 +99,7 @@ LAB_004dec77:
           }
           else {
             iVar4 = 0;
-            if (0 < unit_type_array_vehicle[poVar5->model].seats) {
+            if (0 < vehicle_types[poVar5->model].seats) {
               puVar6 = (ushort *)&poVar5->field_0x7a;
               do {
                 if (bVar2) goto LAB_004ded90;
@@ -113,7 +113,7 @@ LAB_004dec77:
                 }
                 puVar6 = puVar6 + 1;
                 iVar4 = iVar4 + 1;
-              } while (iVar4 < unit_type_array_vehicle[poVar5->model].seats);
+              } while (iVar4 < vehicle_types[poVar5->model].seats);
             }
           }
         }
@@ -141,7 +141,7 @@ LAB_004ded90:
           }
           else {
             iVar4 = 0;
-            if (0 < unit_type_array_vehicle[poVar10->model].seats) {
+            if (0 < vehicle_types[poVar10->model].seats) {
               puVar6 = (ushort *)&poVar10->field_0x7a;
               do {
                 if (bVar2) goto LAB_004dee7d;
@@ -155,7 +155,7 @@ LAB_004ded90:
                 }
                 puVar6 = puVar6 + 1;
                 iVar4 = iVar4 + 1;
-              } while (iVar4 < unit_type_array_vehicle[poVar10->model].seats);
+              } while (iVar4 < vehicle_types[poVar10->model].seats);
             }
           }
         }

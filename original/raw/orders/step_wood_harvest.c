@@ -3,7 +3,7 @@
 // 004340a0
 /* Order 7: walk to a tree or log, harvest and carry */
 
-char step_timber_harvest(T_person *person,T_order *order)
+char step_wood_harvest(T_person *person,T_order *order)
 
 {
   byte search_flags;
@@ -57,11 +57,11 @@ LAB_00434149:
         if ((search_flags & 4) != 0) goto LAB_00434160;
         found = 2;
       }
-      found = search_timber_route(person,&order->a,0,8,found);
+      found = search_wood_route(person,&order->a,0,8,found);
     }
 LAB_00434160:
     if ((found == 0) &&
-       (found = search_timber_route(person,&order->a,0,8,0), found == 0)) {
+       (found = search_wood_route(person,&order->a,0,8,0), found == 0)) {
       done = '\x01';
       person->target = 0;
     }
@@ -137,7 +137,7 @@ LAB_00434160:
       play_sound(person,10,0);
       return done;
     }
-    timber_transfer((int)wood,(T_object *)person,(int)(short)person_types[person->model].wood);
+    wood_transfer((int)wood,(T_object *)person,(int)(short)person_types[person->model].wood);
     bVar5 = false;
     uVar8 = (uint)person->order_cursor;
     puVar13 = person->orders + uVar8 + 1;
@@ -176,7 +176,7 @@ LAB_00434160:
         wood = candidate;
       }
       if ((wood == (T_object *)0x0) ||
-         (site = (T_building *)next_timber_recipient((int)wood), site == (T_building *)0x0))
+         (site = (T_building *)next_wood_recipient((int)wood), site == (T_building *)0x0))
       {
         done = '\x01';
       }
@@ -241,7 +241,7 @@ LAB_00434160:
   case 3:
     if ((person->flags2 & 0x40000000) != 0) {
       person->flags2 = person->flags2 & 0xbfffffff;
-      drop_carried_timber(person,'\0');
+      drop_carried_wood(person,'\0');
       set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
       site = (T_building *)0x0;
       if (((person->target != 0) &&

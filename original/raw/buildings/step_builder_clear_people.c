@@ -57,7 +57,7 @@ LAB_004966ff:
       uVar9 = person->flags2;
       person->flags2 = uVar9 | 0x80;
       person->flags2 = uVar9 | 0x1080;
-      person->turn_x = (ushort)frame_348.local_344 & 0x7ff;
+      person->turn_to_x = (ushort)frame_348.local_344 & 0x7ff;
     }
     cVar8 = step_person_wait(person);
     if (cVar8 == '\0') {

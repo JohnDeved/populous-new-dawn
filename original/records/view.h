@@ -4,7 +4,7 @@
 
 #pragma pack(push, 1)
 
-struct VconfigStruct {
+struct ViewSettings {
   i32 curvature;
   i32 draw_diameter;
   i32 scale;
@@ -12,10 +12,10 @@ struct VconfigStruct {
   i16 pitch;
   u8 unknown_22[0x5e - 0x22];
 };
-static_assert(sizeof(VconfigStruct) == 0x5e && offsetof(VconfigStruct, pitch) == 0x20);
+static_assert(sizeof(ViewSettings) == 0x5e && offsetof(ViewSettings, pitch) == 0x20);
 
 #pragma pack(pop)
 
 extern "C" {
-  extern VconfigStruct current_view;
+  extern ViewSettings current_view;
 }

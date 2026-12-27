@@ -6,10 +6,10 @@
 extern "C" bool wood_is_free(const Object *wood);
 
 // 00493f10
-GAME_FUNCTION Object *first_timber_in_cell(const Cell *cell, TribeId tribe) { return find_wood(*cell, tribe); }
+GAME_FUNCTION Object *first_wood_in_cell(const Cell *cell, TribeId tribe) { return find_wood(*cell, tribe); }
 
 // 00493d50
-GAME_FUNCTION u32 block_has_timber(PackedCell block, TribeId tribe) {
+GAME_FUNCTION u32 block_has_wood(PackedCell block, TribeId tribe) {
   for (int i = 0; i < 4; i++)
     if (find_wood(cell_at(cell_of_block(unpacked(block), i)), tribe)) return true;
   return false;
@@ -17,7 +17,7 @@ GAME_FUNCTION u32 block_has_timber(PackedCell block, TribeId tribe) {
 
 // 00494720
 /** The four cells of a block, the nearest to a place first. */
-GAME_FUNCTION void ordered_timber_cells(TimberCell *cells, PackedCell from, PackedCell block) {
+GAME_FUNCTION void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCell block) {
   for (int i = 0; i < 4; i++) {
     const HalfCell cell = cell_of_block(unpacked(block), i);
     cells[i] = {i16(rough_distance(cell, unpacked(from))), cell.packed()};
@@ -25,7 +25,7 @@ GAME_FUNCTION void ordered_timber_cells(TimberCell *cells, PackedCell from, Pack
   for (int end = 3; end > 0; end--) {
     for (int i = 0; i < end; i++) {
       if (cells[i + 1].distance >= cells[i].distance) continue;
-      const TimberCell further = cells[i];
+      const WoodCell further = cells[i];
       cells[i] = cells[i + 1];
       cells[i + 1] = further;
     }
@@ -34,13 +34,13 @@ GAME_FUNCTION void ordered_timber_cells(TimberCell *cells, PackedCell from, Pack
 
 // 00494360
 /** The first free tree or log of a block, from the nearest cell on. */
-GAME_FUNCTION Object *choose_timber_in_block(const TimberSearch *search, const TimberCandidate *candidate,
+GAME_FUNCTION Object *choose_wood_in_block(const WoodSearch *search, const WoodCandidate *candidate,
                                              u8 skip_entrance, u8 skip_needed) {
-  TimberCell cells[4];
-  ordered_timber_cells(cells, search->cell, candidate->cell);
-  for (const TimberCell &place : cells) {
+  WoodCell cells[4];
+  ordered_wood_cells(cells, search->cell, candidate->cell);
+  for (const WoodCell &place : cells) {
     if (skip_entrance && place.cell == search->cell) continue;
-    if (skip_needed && timber_needed_by_neighbors(place.cell, search->tribe)) continue;
+    if (skip_needed && wood_needed_by_neighbors(place.cell, search->tribe)) continue;
     for (Object *wood = find_wood(cell_at(place.cell), search->tribe); wood; wood = next_in_cell(*wood))
       if (is_wood(*wood) && wood_is_free(wood)) return wood;
   }
@@ -61,7 +61,7 @@ static i32 wood_needed_at(const Object &building, PackedCell cell) {
 
 // 00494490
 /** Whether the buildings around with their door here need all the free wood in this cell. */
-GAME_FUNCTION bool timber_needed_by_neighbors(PackedCell cell_number, TribeId tribe) {
+GAME_FUNCTION bool wood_needed_by_neighbors(PackedCell cell_number, TribeId tribe) {
   const HalfCell place = unpacked(cell_number);
   const ObjectId buildings[4] = {cell_at(place.moved(2, 0)).building_id(), cell_at(place.moved(-2, 0)).building_id(),
                                  cell_at(place.moved(0, 2)).building_id(), cell_at(place.moved(0, -2)).building_id()};
@@ -80,12 +80,12 @@ GAME_FUNCTION bool timber_needed_by_neighbors(PackedCell cell_number, TribeId tr
 
 // 00494d10
 /** Length of the route to the wood in a block. Only the first cell counts to which there is a route. */
-GAME_FUNCTION TimberRoute measure_timber_route(PackedCell from, PackedCell block, Object *person, i16 *length,
+GAME_FUNCTION WoodRoute measure_wood_route(PackedCell from, PackedCell block, Object *person, i16 *length,
                                                TribeId tribe) {
-  TimberCell cells[4];
-  ordered_timber_cells(cells, from, block);
+  WoodCell cells[4];
+  ordered_wood_cells(cells, from, block);
   RouteMeasure &measure = game_state.route_measure;
-  for (const TimberCell &place : cells) {
+  for (const WoodCell &place : cells) {
     const MapPoint centre = centre_of_cell(unpacked(place.cell));
     const Position position{centre.x, centre.y, calc_point_height(centre.x, centre.y)};
     if (person_step_collision(person, &position) || !find_wood(cell_at(place.cell), tribe)) continue;
@@ -103,7 +103,7 @@ GAME_FUNCTION TimberRoute measure_timber_route(PackedCell from, PackedCell block
     if (result == 1) continue;
     *length = measure.probed_route_length;
     const u32 foreign = measure.route_territories & ~(1 << (u8(person->tribe) & 31));
-    return foreign ? TimberRoute::over_foreign_land : TimberRoute::free;
+    return foreign ? WoodRoute::over_foreign_land : WoodRoute::free;
   }
-  return TimberRoute::none;
+  return WoodRoute::none;
 }

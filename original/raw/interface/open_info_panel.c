@@ -128,7 +128,7 @@ LAB_005041cc:
           if (bVar1 == 2) {
             start_tooltip_wait();
             piVar10->stay_frames = 0x10;
-            if (((unit_type_array_building[building->model].flags & 0x20) != 0) &&
+            if (((building_types[building->model].flags & 0x20) != 0) &&
                (building->model != 4)) {
               game_state.tribes[0].flags = game_state.tribes[0].flags | 0x2000;
             }
@@ -158,7 +158,7 @@ LAB_00504335:
             }
             break;
           case 5:
-            uVar7 = sum_timber_in_cell((T_position *)&poVar11->x);
+            uVar7 = sum_wood_in_cell((T_position *)&poVar11->x);
             *(undefined2 *)&poVar11->field_0x6a = uVar7;
             break;
           case 10:
@@ -183,13 +183,13 @@ LAB_00504335:
               if (building->state == 1) {
                 poVar11->field_0x70 = 8;
               }
-              else if ((unit_type_array_building[uVar9].flags & 1) == 0) {
-                if ((unit_type_array_building[uVar9].flags & 0x40) == 0) {
+              else if ((building_types[uVar9].flags & 1) == 0) {
+                if ((building_types[uVar9].flags & 0x40) == 0) {
                   poVar11->field_0x70 = 7;
-                  if (unit_type_array_building[uVar9].next_hut != 0) {
+                  if (building_types[uVar9].next_hut != 0) {
                     poVar11->field_0x71 = poVar11->field_0x71 | 1;
                   }
-                  if ((unit_type_array_building[uVar9].flags & 0x400) != 0) {
+                  if ((building_types[uVar9].flags & 0x400) != 0) {
                     poVar11->field_0x71 = poVar11->field_0x71 | 2;
                   }
                 }

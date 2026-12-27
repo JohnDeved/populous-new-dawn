@@ -114,13 +114,13 @@ LAB_0043be49:
       return local_23;
     }
     frame_10.local_8 = (int)(short)person->x;
-    uVar8 = person->turn_x;
+    uVar8 = person->turn_to_x;
     uVar12 = (short)uVar8 - frame_10.local_8 >> 0x1f;
     if (0x437 < (int)(((short)uVar8 - frame_10.local_8 ^ uVar12) - uVar12)) {
       return local_23;
     }
     frame_10.local_c = (int)(short)person->y;
-    uVar2 = person->turn_y;
+    uVar2 = person->turn_to_y;
     uVar12 = (short)uVar2 - frame_10.local_c >> 0x1f;
     if (0x437 < (int)(((short)uVar2 - frame_10.local_c ^ uVar12) - uVar12)) {
       return local_23;
@@ -186,7 +186,7 @@ LAB_0043bf7a:
         if (local_23 == '\0') {
           person->substate = 2;
           person->flags2 = person->flags2 | 0x40000000;
-          move_object((T_object *)person,(T_position *)&person->turn_x);
+          move_object((T_object *)person,(T_position *)&person->turn_to_x);
           iVar10 = calc_point_height(person->x,person->y);
           person->height = (short)iVar10;
           person->velocity_x = 0;
@@ -205,7 +205,7 @@ LAB_0043bf7a:
           }
           uVar8 = calc_angle(uVar9,-uVar12);
           release_route((T_object *)person);
-          person->turn_x = uVar8 & 0x7ff;
+          person->turn_to_x = uVar8 & 0x7ff;
           uVar9 = person->flags2;
           person->flags2 = uVar9 | 0x80;
           person->flags2 = uVar9 | 0x1080;

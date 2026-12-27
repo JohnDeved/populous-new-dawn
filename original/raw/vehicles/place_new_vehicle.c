@@ -34,9 +34,9 @@ void place_new_vehicle(T_object *param_1)
                       4U & 7) << 8);
   }
   param_1->angle = uVar2;
-  set_object_model(&param_1->sprite,2,unit_type_array_vehicle[param_1->model].mesh);
+  set_object_model(&param_1->sprite,2,vehicle_types[param_1->model].mesh);
   *(uint *)&param_1->field_0x92 = *(uint *)&param_1->field_0x92 | 0x80;
-  uVar1 = unit_type_array_vehicle[param_1->model].life;
+  uVar1 = vehicle_types[param_1->model].life;
   *(byte *)&param_1->render_flags = (byte)param_1->render_flags | 0x80;
   *(short *)&param_1->field_0x98 = (short)uVar1;
   return;

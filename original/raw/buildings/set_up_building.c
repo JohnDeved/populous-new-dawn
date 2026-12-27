@@ -60,11 +60,11 @@ void set_up_building(T_building *object)
     iVar5 = *(int *)&pcVar6->field_0x10;
   }
   object->damage = 0;
-  if ((unit_type_array_building[object->model].flags & 0x8000) != 0) {
+  if ((building_types[object->model].flags & 0x8000) != 0) {
     object->flags3 = object->flags3 | 0x80;
   }
   if (iVar5 == 0) {
-    if (unit_type_array_building[object->model].annex_allowed != 0) {
+    if (building_types[object->model].annex_allowed != 0) {
       uVar3 = game_state.random * 0x24a1 + 0x24df;
       uVar2 = uVar3 >> 0xd;
       game_state.random = uVar2 | uVar3 * 0x80000;

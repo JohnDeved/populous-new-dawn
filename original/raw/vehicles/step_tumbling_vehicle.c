@@ -10,7 +10,7 @@ void step_tumbling_vehicle(T_building *building)
   uint uVar2;
   T_object *poVar3;
 
-  uVar1 = unit_type_array_vehicle[building->model].flags;
+  uVar1 = vehicle_types[building->model].flags;
   building->render_flags = building->render_flags & 0xffdf;
   uVar2 = uVar1 & 0xffffff01;
   if ((char)uVar2 == '\0') {
@@ -33,7 +33,7 @@ void step_tumbling_vehicle(T_building *building)
       set_blast_parameters(poVar3,3,2,5,0x62,0x8c,1,0);
     }
     delete_object(building);
-    if ((unit_type_array_vehicle[building->model].flags & 1) == 0) {
+    if ((vehicle_types[building->model].flags & 1) == 0) {
       play_sound(poVar3,0x4d,0);
       return;
     }

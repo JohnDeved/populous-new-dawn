@@ -21,7 +21,7 @@ void step_workpiece(T_object *object)
     local_2 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8));
     uVar6 = (local_2 & 0xfe) * 2 | local_2 & 0xfe00;
     if ((*(byte *)((int)&game_state.cells[0].flags + uVar6 * 4 + 1) & 2) != 0) {
-      uVar4 = unit_type_array_building
+      uVar4 = building_types
               [object_by_id[(&game_state.cells[0].building)[uVar6 * 2] & 0x3ff]->model].
               platform_height;
       iVar5 = calc_point_height(object->x,object->y);
@@ -47,8 +47,8 @@ void step_workpiece(T_object *object)
         }
         else {
           bVar3 = (byte)((*(short *)&poVar7->field_0xa4 * 4 + -1) /
-                        ((short)unit_type_array_vehicle
-                                [unit_type_array_building[poVar7->model].product].wood + -1));
+                        ((short)vehicle_types
+                                [building_types[poVar7->model].product].wood + -1));
           object->draw_stage = bVar3;
           if ((char)bVar3 < '\0') {
             object->draw_stage = 0;

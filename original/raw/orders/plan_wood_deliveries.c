@@ -4,7 +4,7 @@
 /* List up to 16 building sites near an order-7 helper and how many carriers each needs (keeps only
    the low byte of the need) */
 
-void plan_timber_deliveries(T_person *person)
+void plan_wood_deliveries(T_person *person)
 
 {
   short sVar1;

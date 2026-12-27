@@ -9,10 +9,10 @@ void camera_config(int param_1,int param_2)
 {
   int iVar1;
   int iVar2;
-  T_vconfig_struct *pvVar3;
+  T_view_settings *pvVar3;
   ushort uVar4;
   int iVar5;
-  T_vconfig_struct *pvVar6;
+  T_view_settings *pvVar6;
 
   if (param_1 != 0) {
     iVar2 = param_1;
@@ -70,8 +70,8 @@ void camera_config(int param_1,int param_2)
   pvVar6 = &vconfig_struct_0088f004;
   for (iVar2 = 0x17; iVar2 != 0; iVar2 = iVar2 + -1) {
     pvVar6->curvature = pvVar3->curvature;
-    pvVar3 = (T_vconfig_struct *)&pvVar3->draw_diameter;
-    pvVar6 = (T_vconfig_struct *)&pvVar6->draw_diameter;
+    pvVar3 = (T_view_settings *)&pvVar3->draw_diameter;
+    pvVar6 = (T_view_settings *)&pvVar6->draw_diameter;
   }
   *(short *)&pvVar6->curvature = (short)pvVar3->curvature;
   set_camera_zoom(vconfig_struct_0088f004.scale);

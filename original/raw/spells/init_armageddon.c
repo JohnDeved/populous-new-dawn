@@ -75,8 +75,8 @@ void init_armageddon(T_object *object)
     do {
       poVar1 = object_by_id[iVar5];
       if (poVar1->class == 2) {
-        iVar5 = (int)(char)unit_type_array_building[poVar1->model].field_0x40;
-        unit_type = unit_type_array_building[poVar1->model].field_0x41;
+        iVar5 = (int)(char)building_types[poVar1->model].field_0x40;
+        unit_type = building_types[poVar1->model].field_0x41;
         iVar7 = iVar5;
         if (0 < iVar5) {
           do {
