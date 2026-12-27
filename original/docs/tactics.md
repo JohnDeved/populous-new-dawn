@@ -17,7 +17,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 3 | `?watch=speedrun-3` | 2702325425 | 480 | 39.840 | 4 and 5 |
 | 4 | `?watch=speedrun-4` | 3284084999 | 944 | 78.352 | 6 and 4 |
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
-| 6 | `?watch=speedrun-6` | 2489962030 | 2752 | 228.416 | 0 and 0 |
+| 6 | `?watch=speedrun-6` | 2489962030 | 2736 | 227.088 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -79,7 +79,7 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 ## Blast
 
-- **Click the stationary Brave himself.** In Mission 6 Blast the guard off the island with shots at (58.10,59.65) and (58.10,59.44). Send the runner for Firestorm. When the remaining Brave settles at (61.5,66.5), click Blast on him. A direct hit makes `calc_angle(0,0)` return 0. `step_blast_wave` adds half a rotation, so `ground_velocity` pushes him towards lower y regardless of where the Shaman stands. The shot on turn 1210 sent him five cells to (61.5,61.5). He took the order to pray on 1249. Aiming at (61.58,66.84) left him in the water. [R, M]
+- **Click the stationary Brave himself.** In Mission 6 Blast the guard off the island with shots at (58.10,59.65) and (58.10,59.44). Send the runner for Firestorm. When the remaining Brave settles at (61.5,66.5), click Blast on him. A direct hit makes `calc_angle(0,0)` return 0. `step_blast_wave` adds half a rotation, so `ground_velocity` pushes him towards lower y regardless of where the Shaman stands. The shot on turn 1210 sent him five cells to (61.5,61.5). He took the order to pray on 1249. His last steps still matter. Even a resting Brave keeps the sideways speed of his last step. On another approach he started at the same spot but landed in the channel near (63.04,62.78). [R, M]
 - **Split the pursuit.** In Mission 7 Blast the builders by the pond on turns 1437 and 1473. Hit their Shaman near (57,39) on 1513 and move to (60,40) to intercept her. The fourth Blast went off on 1563. Send the Braves after the defender nearest (61,39) to keep them by the tower. The last enemy fell on 1598, in time to win on 1600. [O, M]
 - **Catch a woodcutter on the way out.** In Mission 4 send the Braves south of the lake and the Shaman north. Blast the Matak crossing her path on turn 583. Then order a Blast at the tower on 612. She walks into range and fires on 638. Letting the woodcutter past cost 336 turns in a repeat of the same route. [R, M]
 - **Throw a Brave across a channel.** Blast [pushes friends on its last wave](combat.md#blast-wave) without hurting them. Water can still kill them. In Mission 1 send one Brave alone to (4.5,115.5). Aim just behind his heels at (4.5,115.35). He lands four cells ahead, clear of the Vault guard. In the 448-turn run he began praying for Lightning on turn 200, seven turns before the first Land Bridge was ready. [R, M]
@@ -99,7 +99,8 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 ## War
 
-- **Attack both villages at once.** In Mission 6 send the Warriors across the bridge via (85,92) and (95,83). Aim Firestorm at the standing hut near (79.5,99.5). Send the Braves south while the Shaman walks into range. She cast it on 2187. Aiming at the unfinished Warrior Hut left seven Chumara alive in an earlier run. After the Blasts on 2414 and 2587 look east at once. The Warriors took the order near (104,72) on 2626. Waiting until 2674 cost 16 turns. Left to finish by themselves, they won on 2768. Calling them again on 2638 to chase the worker nearest (95,71) brought the win forward to 2752. [R, M]
+- **Attack both villages at once.** In Mission 6 send the Warriors across the bridge via (85,92) and (95,83). Aim Firestorm at the standing hut near (79.5,99.5). Send the Braves south while the Shaman walks into range. She cast it on 2187. Aiming at the unfinished Warrior Hut left seven Chumara alive in an earlier run. [R, M]
+- **Turn the Warriors back west.** In Mission 6 look east after the Blasts on 2414 and 2587. Order the Warriors to attack near (104,72) on 2626. Waiting until 2674 cost 16 turns. Leaving them to finish on their own won on 2768. On 2638 pan west and Shift-click the Warriors again. Panning to (95,71) and clicking the nearest Brave won on 2752. Stopping at (97,71) picked a different Brave four ticks sooner. The last Matak died on 2728 and the last Chumara on 2732. Blue won on 2736 with all nine Warriors alive. [R, M]
 - **Meet them at the edge of their village.** The defenders do not come together, they come out one after the other. Eight to fourteen Warriors in one group beat 27 Matak that way, six of them Warriors. Ten fell before the army stood in the village. [R, M]
 - **Send all Warriors at the same goal,** the nearest enemy outside, then the nearest building. [O]
 - **The Shaman is not needed for the win, but she saves time.** Without her the last enemies sit in their huts, and Warriors need minutes to pull those down. [R, M]

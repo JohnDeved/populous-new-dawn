@@ -300,7 +300,7 @@ export function winSix(p: Quick, show = false): void {
   strike(BLAST)
   for (const [turn, tribe, x, y] of [
     [2590, MATAK, 104, 72],
-    [2638, MATAK, 95, 71],
+    [2638, MATAK, 97, 71],
     [2800, CHUMARA, 79, 100],
     [2880, MATAK, 104, 73],
     [3020, CHUMARA, 72, 92],
