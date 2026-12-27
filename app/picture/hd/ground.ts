@@ -43,6 +43,7 @@ import {
   ramp,
   ROWS,
   STEPS,
+  WANDER,
   WATERY,
 } from '../bake.ts'
 import { CellTexture } from '../cells.ts'
@@ -53,6 +54,7 @@ import type { Stage } from '../stage.ts'
 import type { Tiles } from '../tiles.ts'
 import { byteOf, CHANCE, CRUST, PICTURES, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
 import { toLight } from './light.ts'
+import { patches } from './patches.ts'
 import { closeUp, sunk } from './sunk.ts'
 import type { Air } from './moods.ts'
 import type { Trails } from './trails.ts'
@@ -325,6 +327,7 @@ export class Materials {
     const [sandA, sandB, sandC, sandD] = [cell, b, c, d].map(corner => painter.sandAt(corner))
     // The shore is known once there are colours
     painter.calmOf(0, EVEN)
+    const wanders = patches()
     const { shore } = painter
     const { onPixels } = this.stage.footprints
     let isTrodden = false
@@ -368,11 +371,21 @@ export class Materials {
       const bare = isLava ? 0 : 1 - rock
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
       const worn = isTrodden ? this.wornAt(cell, x, y) : 0
-      const beach = isCoast
-        ? ramp(-0.18, 0.18, sandA! * ka + sandB! * kb + sandC! * kc + sandD! * kd)
-        : 0
+      // As the painter does it, see `Painter.shored`
+      const wander =
+        wanders[
+          (((cell >> 7) * FINE + y * step + 2) & 255) * 256 +
+            (((cell & 7) * FINE + x * step + 2) & 255)
+        ]!
+      const sand = isCoast
+        ? sandA! * ka + sandB! * kb + sandC! * kc + sandD! * kd + wander * WANDER
+        : -1
+      const beach = ramp(-0.12, 0.12, sand)
       const grown =
-        Math.max(plants / 4, 160 * wet) * bare * (1 - ramp(0.25, 0.75, worn)) * (1 - beach)
+        Math.max(plants / 4, 160 * wet) *
+        bare *
+        (1 - ramp(0.25, 0.75, worn)) *
+        (1 - ramp(-0.9, 0.05, sand))
       const to = 4 * (y * width + at + x)
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
       colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach

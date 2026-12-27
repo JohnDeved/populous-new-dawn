@@ -3,6 +3,7 @@ import { FINE_LAND, NO_FOOTSTEPS } from '../../game/situation.ts'
 import type { Colours } from './colours.ts'
 import type { Footprints } from './footprints.ts'
 import { type Ground, MAP } from './ground.ts'
+import { patches } from './hd/patches.ts'
 
 /** Pixels along each side of a cell: fine and coarse. The option "Landscape Detail" chooses. */
 export const [FINE, COARSE] = [32, 16]
@@ -46,9 +47,16 @@ const DAMPED = [0.19, 0.22, 0.28] as const
 /** Sand so bright has such paths, and from the second one on no others. */
 const DAZZLING = [150, 185] as const
 /** Cells from it that are sand on flat land, and how much the detail moves their border, in cells. */
-const [SANDY, RAGGED] = [1.65, 0.009]
-/** So wide the grains of the shore and the ground behind it lie between each other, in cells. */
-const BLOWN = 1
+const [SANDY, RAGGED] = [1.65, 0.005]
+/** So far, in cells, the border wanders in bays, tongues and islands, and so wide loose grains lie on it. */
+export const [WANDER, LOOSE] = [1.8, 0.06]
+/** Ground beside sand has some of it, in steps: so near to it, in cells, and how much. Then a rim, that is so dark. */
+const BESIDE = [
+  [0.22, 0.6],
+  [0.5, 0.36],
+  [0.9, 0.18],
+] as const
+const RIM = { wide: 0.045, dark: 0.84, bright: 1.05 }
 /** Where the land rises so much from corner to corner it has less sand, and from the second one on none. */
 const SHEER = [140, 330] as const
 /** The same for the steepest cliff beside a corner. */
@@ -262,6 +270,7 @@ export class Painter {
     const [sandA, sandB, sandC, sandD] = [a, b, c, d].map(corner =>
       isCoast ? this.sandAt(corner) : 0
     )
+    const wanders = isCoast ? patches() : undefined
     const grain = DETAIL / texels
     const part = ONE / texels
     // Value at the left edge, y pixels down
@@ -313,7 +322,7 @@ export class Painter {
                 bright,
                 brighter,
                 one,
-                sand
+                sand + wanders![here + detailX + x * grain]! * WANDER
               )
             : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
         } else {
@@ -336,8 +345,8 @@ export class Painter {
 
   /**
    * A pixel at the coast for 2D-HD: water, sand or ground. The shore is a calm line, and beside it lies sand.
-   * `flat` is its row without the detail, `rise` what that adds, `one` its place in `sands`, and `sandy` more
-   * than 0 where there is sand.
+   * `flat` is its row without the detail, `rise` what that adds, `one` its place in `sands`, and `sandy` how far
+   * it is from the end of the sand, in cells, and less than 0 beyond it. Sand fills the low places first.
    */
   private shored(
     flat: number,
@@ -362,11 +371,23 @@ export class Painter {
     }
     // No holes with water in the land
     const row = Math.max(flat + rise, this.shore.land)
-    if (sandy < rise * RAGGED + (this.sands[one + 1]! - 0.5) * BLOWN)
-      return this.calmed(row, cliff, shade, sloped, fade, trodden, one)
+    const chance = this.sands[one + 1]!
+    const left = sandy - rise * RAGGED + (chance - 0.5) * LOOSE
+    const isLost = left > -3 * LOOSE && chance > 0.96
+    if (left < 0 && !isLost) {
+      const ground = this.calmed(row, cliff, shade, sloped, fade, trodden, one)
+      const step = BESIDE.find(([far]) => left > -far - (chance - 0.5) * 0.02)
+      if (!step || cliff >= LAVA) return ground
+      const [own, more] = [left > -RIM.wide ? RIM.dark : 1, step[1] * this.gains[fade]! * 0.85]
+      const [red, green, blue] = [0, 1, 2].map(
+        part => (((ground >>> (8 * part)) & 255) * (1 - step[1]) + sand[part]! * more) * own
+      )
+      return pixelOf(red!, green!, blue!, LAND)
+    }
     const light =
       this.grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * this.gains[fade]!
-    const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]!
+    const rim = left < RIM.wide ? RIM.bright : 1
+    const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]! * rim
     const [red, green, blue] = DAMPED.map(part => tone * (1 - (part * trodden) / MOST_MARKS))
     return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, BEACH)
   }
