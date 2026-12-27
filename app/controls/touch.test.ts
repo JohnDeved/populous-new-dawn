@@ -12,7 +12,7 @@ import {
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
-import { pretendPage } from './pretend.ts'
+import { pretendFull, pretendPage } from './pretend.ts'
 
 const [LEFT, RIGHT] = [0, 2]
 const HELD = 1000
@@ -445,14 +445,13 @@ test('a page that is larger than the window moves under the finger, and a tap ta
 
 test('the page fills the screen if a finger has gone down on that button', context => {
   const { down, up, listen } = pretend(context)
-  let times = 0
-  Object.assign(document.documentElement, { requestFullscreen: async () => times++ })
+  const { asked } = pretendFull()
   // A film was here when it went down, and the film has kept that
   up(620, 450)
-  assert.equal(times, 0)
+  assert.deepEqual(asked, [])
   down(620, 450)
   up(620, 450)
-  assert.equal(times, 1)
+  assert.deepEqual(asked, ['in'])
   assert.deepEqual(listen(), [])
 })
 

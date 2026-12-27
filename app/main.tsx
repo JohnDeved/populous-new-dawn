@@ -13,6 +13,7 @@ import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
+import { offer } from './full-screen.ts'
 import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { createOptions, FINE_LAND } from './options.ts'
@@ -167,6 +168,7 @@ async function start() {
       ratio: devicePixelRatio,
       edges: edges(),
       fingers: controls.fingers,
+      full: offer(),
     }
     const playing = inMission(game)
     const screen = screenOf(window, {

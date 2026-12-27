@@ -1,6 +1,6 @@
 /** For elements that are larger than the world, on small windows: see `screenOf` in app/screen.ts. */
 import type { Game } from '../../game/game.ts'
-import { STAR_MAP } from '../../game/situation.ts'
+import { inMission } from '../../game/situation.ts'
 import type { Card, Moment, Screen } from '../parts.ts'
 import { enlarged, pageOf, PANEL, widened } from '../screen.ts'
 import type { View } from './element.ts'
@@ -10,7 +10,7 @@ import { screenOfBox } from './messages/box.ts'
 export interface Screens {
   /** For what covers the whole window, and what belongs to the world. The panel is the original's. */
   plain: Screen
-  /** For what a mission shows over the world, and for the panel of the star map. */
+  /** For what a mission shows over the world, for the panel of the star map, and for our buttons. */
   large: Screen
   /** For the message box, which may have less room. */
   box: Screen
@@ -24,7 +24,7 @@ export function screensOf(game: Game, screen: Screen, above?: number, types = fa
   if (page === screen && screen.zoom === 1 && screen.panel <= PANEL)
     return { plain: screen, large: screen, box: screen, page }
   const plain = { ...screen, panel: Math.min(screen.panel, PANEL) }
-  const over = game.globals.interface_state === STAR_MAP ? widened(screen) : enlarged(screen)
+  const over = inMission(game) ? enlarged(screen) : widened(screen)
   const large = { ...over, above: page.above, below: page.below }
   return {
     plain,

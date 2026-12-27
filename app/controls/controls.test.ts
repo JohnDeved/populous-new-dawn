@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game, Pointed } from '../../game/game.ts'
-import { LOCKED, MENU_OPEN } from '../../game/situation.ts'
+import { LOCKED, MENU_OPEN, MENUS } from '../../game/situation.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
-import { Field, pretendPage } from './pretend.ts'
+import { Field, pretendFull, pretendPage } from './pretend.ts'
 
 const [START, END, INSPECTED, NEARER, HIGHER, HOME] = [0x99, 0x9a, 0x73, 0x2a, 0x2b, 0x96]
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
@@ -19,7 +19,8 @@ const row = (key: string) => ({ key: key.charCodeAt(0), events: 0x11, gate: 0 })
 
 /** A page, and as much of the rules as the controls touch. */
 function pretend(size = { width: 640, height: 480 }, refuses = false) {
-  const page = pretendPage(refuses)
+  const browser = pretendPage(refuses)
+  const page = pretendFull()
   Object.assign(globalThis, { innerWidth: size.width, innerHeight: size.height })
   const globals = {
     level_flags_1: 0,
@@ -32,6 +33,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     interface_state: 2,
     interface_state_3: 3,
     typed_text: 0,
+    menu: 0,
   }
   const hooks: Record<string, (call: object) => void> = {}
   const told: Record<string, (...given: number[]) => void> = {}
@@ -78,7 +80,9 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     game as unknown as Game,
     { pick: (x: number) => ({ person: x }) } as unknown as Picture,
     {
-      at: (x: number) => (x < 100 ? 'panel' : undefined),
+      at: (x: number) => (x < 100 ? 'panel' : x > 610 && x < 640 ? 'touch.full' : undefined),
+      near: () => undefined,
+      touch() {},
       inPanel: () => undefined,
       under: () => ({}),
       wheel: (by: number) => book.open && heard.push(`scroll ${by}`) > 0,
@@ -91,15 +95,16 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
   controls.mission!()
   controls.draw!({ screen: { ratio: 1, scale: 1, ...size } } as Moment)
   return {
-    ...page,
+    ...browser,
+    page,
     book,
     globals,
     controls,
     told: (name: string, ...given: number[]) => told[name]!(...given),
-    at: (x: number, y: number) => page.fire('pointermove', { clientX: x, clientY: y }),
+    at: (x: number, y: number) => browser.fire('pointermove', { clientX: x, clientY: y }),
     key(code: string, key: string, more: object = {}) {
-      page.fire('keydown', { code, key, ...more })
-      page.fire('keyup', { code, key, ...more })
+      browser.fire('keydown', { code, key, ...more })
+      browser.fire('keyup', { code, key, ...more })
     },
     /** One picture with a tick. Gives what the rules hear in it, first the place. */
     tick() {
@@ -169,14 +174,11 @@ test('keys go by letter, those that move by place', () => {
   assert.equal(heard('KeyH', 'η'), '23')
   assert.equal(heard('KeyI', 'ι'), '1f')
   assert.equal(heard('KeyR', 'ρ'), '20')
-  key('KeyF', 'φ')
+  key('KeyT', 'τ')
   assert.deepEqual(actions(tick()), [HOME])
   tick()
-  // Colemak: F lies on the place of E, which turns the camera
-  key('KeyE', 'f')
-  assert.deepEqual(actions(tick()), [])
-  tick()
-  key('KeyF', 't')
+  // Dvorak
+  key('KeyK', 't')
   assert.deepEqual(actions(tick()), [HOME])
   tick()
   assert.equal(heard('Tab', 'Tab'), undefined)
@@ -200,6 +202,81 @@ test('the browser keeps its own keys, and those that the player needs are ours',
   key('Space', ' ')
   // Going down and coming up
   assert.deepEqual([before, prevented() - before], [1, 5])
+})
+
+test('F is the full screen on every keyboard, and nobody else hears of it', () => {
+  const { fire, key, tick, globals, page, media } = pretend()
+  let film = 0
+  addEventListener('keydown', () => film++, true)
+  key('KeyF', 'f')
+  assert.deepEqual([page.asked, film], [['in'], 0])
+  key('KeyF', 'F')
+  // Russian, Greek and Dvorak
+  key('KeyF', 'а')
+  key('KeyF', 'φ')
+  key('KeyY', 'f')
+  assert.deepEqual(page.asked, ['in', 'out', 'in', 'out', 'in'])
+  globals.level_flags_1 = LOCKED
+  key('KeyF', 'f')
+  assert.equal(page.asked.length, 6)
+  // The browser searches, a held key repeats, and a text is typed
+  key('KeyF', 'f', { ctrlKey: true })
+  key('KeyF', 'f', { altKey: true })
+  key('KeyF', 'f', { metaKey: true })
+  key('KeyF', 'f', { repeat: true })
+  fire('keydown', { code: 'KeyF', key: 'f', target: new Field('input') })
+  globals.typed_text = 1
+  key('KeyF', 'f')
+  assert.equal(page.asked.length, 6)
+  // On its own F11 the browser does not let us out, so F goes in
+  globals.typed_text = 0
+  media.matches = true
+  key('KeyF', 'f')
+  assert.equal(page.asked.at(-1), 'in')
+  tick()
+})
+
+test('the button of the full screen takes the mouse, and the rules hear nothing', () => {
+  const { fire, at, tick, page } = pretend()
+  const click = (from: number, to: number) => {
+    at(from, 200)
+    fire('pointerdown', { pointerId: 1, clientX: from, clientY: 200 })
+    fire('mousedown', { button: LEFT })
+    at(to, 200)
+    fire('pointerup', { pointerId: 1, clientX: to, clientY: 200 })
+    fire('mouseup', { button: LEFT })
+    return [...tick(), ...tick()].filter(one => typeof one === 'string')
+  }
+  assert.deepEqual([click(625, 625), page.asked], [[], ['in']])
+  // It slides away, or on to it
+  assert.deepEqual([click(625, 300), page.asked], [[], ['in']])
+  assert.deepEqual([click(300, 625), page.asked], [['f0 down', 'f0 up'], ['in']])
+})
+
+test('the first tap on the title page of a phone fills the screen, once in a visit', () => {
+  const { fire, page, globals } = pretend()
+  Object.assign(globals, { interface_state: MENUS, menu: 20 })
+  const tap = (pointerType = 'touch') => {
+    const finger = { pointerId: 1, pointerType, clientX: 300, clientY: 200 }
+    fire('pointerdown', finger)
+    fire('pointerup', finger)
+  }
+  tap()
+  Object.assign(globalThis, { screen: { width: 390, height: 844 } })
+  tap('mouse')
+  globals.menu = 0
+  tap()
+  assert.deepEqual(page.asked, [])
+  globals.menu = 20
+  // A film was here when the finger went down
+  fire('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 300, clientY: 200 })
+  assert.deepEqual(page.asked, [])
+  tap()
+  assert.deepEqual(page.asked, ['in'])
+  // The player leaves it by a gesture
+  Object.assign(document, { fullscreenElement: null })
+  tap()
+  assert.deepEqual(page.asked, ['in'])
 })
 
 test('keys belong to the text that is typed', () => {
