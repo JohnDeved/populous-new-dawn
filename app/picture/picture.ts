@@ -165,6 +165,8 @@ export async function createPicture(
     scene.matrixWorldAutoUpdate = false
     final = new Final(game, renderer, scene, camera, looks)
     await final.restyle(smooth)
+    // If it does not come, `dressHd` says so
+    if (looks.hd !== 'off') hdFile ??= await import('./hd/hd.ts').catch(() => undefined)
     // From here on without a pause, or a picture is drawn before anything is loaded
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact)
@@ -299,6 +301,9 @@ export async function createPicture(
     if (newTiles) over?.restyle()
   }
 
+  /** The file of 2D-HD, once it was needed. */
+  let hdFile: typeof import('./hd/hd.ts') | undefined
+
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
   async function dressHd(on: Stage) {
     const level = exact ? 'off' : looks.hd
@@ -308,8 +313,8 @@ export async function createPicture(
     on.hd = undefined
     if (level !== 'off') {
       try {
-        const { Hd } = await import('./hd/hd.ts')
-        on.hd = new Hd(on, level)
+        hdFile ??= await import('./hd/hd.ts')
+        on.hd = new hdFile.Hd(on, level)
         on.scene.add(on.hd.sky)
       } catch (error) {
         game.complain(error, '2D-HD')
