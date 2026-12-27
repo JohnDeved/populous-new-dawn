@@ -6,7 +6,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 
 - **Colours:** those of the original. The first form with bold, cinematic moods did not work: sand was no longer sand. Light, shadows and glow are new, the colours of land, people and sky stay those of each landscape. The owner chose the plainest of three trials.
 - **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, 10 minutes of play for a day, six and a half of them for the sun. Nights are bright enough to play. A setting stops the time, which is the standard until the hours have been tried in some missions.
-- **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
+- **Blur:** that of a real lens. In the normal view the far land and the sky are soft, close up it gets stronger, for the look of a model world, and high up there is none. What is near the camera stays nearly sharp. Lights out of focus are discs. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
 - **Real clouds over the world.** The sky has none of its own. They are bodies in the world, puffy and billowing, at three heights: small ones low over the land, large ones high above. They stand still in the world and only drift. What one plays on lies behind a light veil at most. They cast plain shadows on land, water, houses and people. No star of beams around the sun, and no disc that sticks to the view: the sun stands where its light comes from.
 - **Soft shadows on buildings:** no hard edges at their corners or across their walls, or the small painted models look worse than in the original.
@@ -71,10 +71,10 @@ After each step: pictures, the price, and the owner looks.
 | `weather.ts` | the weather as a few numbers that change softly |
 | `falls.ts` | rain, snow, ash and dust |
 | `wet.ts` | wet ground, puddles and fresh snow |
-| `film.ts` | soft distance, glow, and from light to the colours of the screen |
+| `film.ts` | soft distance, discs of light, hot air, glow, and from light to the colours of the screen |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
-**One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (2 passes), glow (7), window.
+**One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (3 passes) and its discs of light (5), glow (7), window.
 
 - **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
 - **An hour of the day** (`daytime.ts`, `Picture.sky`): each hour has a row of numbers for light, sky and clouds, and between them all runs smoothly. At 9 the sun, and at 21:22 the moon, stands where the light of a mission comes from. A sky that is red or dark in the original gets one of the day at noon. Sun and moon change places at 5:36 and 18:24, while neither gives light and no cloud casts a shadow. The light on the land is never flatter than 16 degrees, only the disc sinks to the horizon.
@@ -125,7 +125,9 @@ After each step: pictures, the price, and the owner looks.
 - **Light in the air** (`rays.ts`): the haze is brighter where the sun comes in, and stays clear behind towers, trees and hills and below clouds. A few places on the way from the eye are looked up in the map of shadows and that of the clouds, on a fifth of the size each way. Nothing lies before what is near the camera. It follows the height of the sun. **It is switched off:** `RAYS` in `rays.ts` is 0, and then nothing of it is built. With the sun at 38 degrees it only makes far buildings paler, and shows no shafts. It is meant for a low sun, when the time of the day moves.
 - **Water:** see its own chapter below.
 - **Haze** counts cells of land from the point that the camera looks at, the same in all views. No building loses more than 60 % of its colour.
-- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. In the normal view only the last seventh of the way to the horizon is soft, and the two passes only draw the rows down to there.
+- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. Each place gathers 42 others on its disc, and the larger the disc, the smaller is the copy of the picture that it reads. So there are no rings, and nothing flickers. Water with its mirror and the clouds are drawn into the small picture first, and are soft with all else. The passes only draw the rows down to where something is soft.
+- **Discs of light:** what shines is far too bright and small for that. The picture is cut into small tiles. Each adds up its light, moves toward the light of the tiles beside it, so that one flame becomes one disc, and draws one disc there with the size of its softness and its light divided by its area. The middle is the mean of the light, so a disc moves as its flame does. The glow then comes from the discs. Stars are small, faint ones.
+- **Hot air** moves the place that the last step reads by one or two pixels: far away in blazing sun, and over fire and lava, which the glow below a pixel tells.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
 - **Shaders** are built before the first picture. If the player chooses 2D-HD or another level in the middle of a mission, the last picture stays until they are there.
 - **The star map and the menus** are drawn as in the other looks.
@@ -215,7 +217,8 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
 | Clouds | 1 | a third each way, far out up to 1.8 million pixels | 30, high up 52, far out 23 | 7.7 MB |
-| Soft distance | 2 | quarter each way | 8 and 17, so 1.6 for each pixel of the screen, and about 0.7 in the normal view | 7 MB |
+| Soft distance | 3 | half each way | 10, 43 and 9, so about 16 for each soft pixel of the screen, and less than half of it in the normal view | 54 MB |
+| Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for each pixel of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc | 11 MB |
 | Ground | 0 more | full | for each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 5, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
 | Grass | 0 more | full | at most about 130,000 triangles, in a meadow without end. 14 reads for a corner, none for a pixel | 0.2 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |

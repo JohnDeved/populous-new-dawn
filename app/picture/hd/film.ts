@@ -83,7 +83,7 @@ const LAMPS = 12
 /** Light above this is too bright for the film, wherever it is from, and gets a disc as well. */
 const BRIGHT = 2.2
 /** Discs over each other come ever closer to this, so that fire keeps its colour. None fainter than the second is drawn. */
-const [MOST_LIGHT, LEAST_LIGHT] = [1.1, 0.01]
+const [MOST_LIGHT, LEAST_LIGHT] = [0.95, 0.01]
 /** Discs of light are larger than those of all else by this part of the height, or they were lost in the normal view. */
 const LARGER = 0.005
 /** Stars: so much brighter than the sky beside them, how much light they throw, and how large their discs are. */
@@ -91,7 +91,7 @@ const STARS = { above: 0.03, light: 9, size: 0.3 }
 /** The middle of a disc, and how much brighter its rim is. */
 const [MIDDLE, RIM] = [0.8, 0.55]
 /** So much of the light of the discs is in the glow. */
-const GLOWS = 1.2
+const GLOWS = 0.9
 /**
  * Each tile of the picture throws one disc. A tile is so high, as a part of the largest radius, and at least
  * this part of the picture.
@@ -112,9 +112,9 @@ const MOST_NEAR = 0.15
  */
 const [DRAWN, NEIGHBOURS, TOGETHER] = [3, 3, 1.4]
 /** So much of the colour of what shines is taken from the soft picture, because its disc has it. */
-const TAKEN = 0.6
+const TAKEN = 0.75
 /** What shines is so much stronger where it is only a little soft and has no disc yet. */
-const SPREAD = 1.5
+const SPREAD = 0.6
 /** Hot air moves the picture so far, as a part of the height: over far ground, and over fire, which is so far below. */
 const [OVER_GROUND, OVER_FIRE, RISES] = [0.0015, 0.0018, 0.02]
 /** Passes of the soft distance. */
@@ -589,7 +589,10 @@ export class Film {
   /** The light of all discs at a place. */
   private lit(place: Node<'vec2'>): Node<'vec3'> {
     const light = texture(this.lights!.texture, place).level(float(0)).rgb.toVar()
-    return light.div(peakOf(light).div(MOST_LIGHT).add(1))
+    const peak = peakOf(light).toVar()
+    // Its colour gets deeper, because the last step makes all that is bright paler
+    const hue = light.div(peak.max(0.0001)).toVar()
+    return hue.pow(1.25).mul(peak).div(peak.div(MOST_LIGHT).add(1))
   }
 
   /** Only what shines by itself. */
