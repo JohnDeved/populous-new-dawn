@@ -46,7 +46,7 @@ enum class Flag2 : u32 {
   restarts_state = 0x10,
   turns_to_angle = 0x80,  // turn_to.x is an angle and not a point
   turns_now = 0x1000,
-  frozen = 0x4000,  // in a seat
+  frozen = 0x4000,         // in a seat
   out_of_reach = 0x10000,  // dying or busy in a Vault
   airborne = 0x80000,
   indoors = 0x800000,
@@ -63,8 +63,8 @@ enum class Flag3 : u32 {
 };
 
 enum class Flag4 : u32 {
-  may_enter_building = 0x10007,  // any of four reasons to walk into a building
-  stays_ashore = 0x8,            // guards
+  may_enter_building = 0x10007,   // any of four reasons to walk into a building
+  stays_ashore = 0x8,             // guards
   ordered_without_shift = 0x200,  // by a human player
   ghost = 0x800,
   invisible = 0x1000,

@@ -21,8 +21,7 @@ inline bool is_open_enemy(const Object &attacker, const Object &person) {
 inline bool model_may_attack(PersonModel attacker, PersonModel target) {
   const bool final_battle = game_state.has(GameFlag::final_battle);
   switch (attacker) {
-    case PersonModel::preacher:
-      return final_battle || target == PersonModel::preacher || target == PersonModel::shaman;
+    case PersonModel::preacher: return final_battle || target == PersonModel::preacher || target == PersonModel::shaman;
     case PersonModel::firewarrior: return !final_battle || target != PersonModel::shaman;
     case PersonModel::angel: return true;
     default: return target != PersonModel::angel;

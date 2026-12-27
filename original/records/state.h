@@ -125,9 +125,7 @@ inline const TerrainCategory &terrain_of(const Cell &cell) { return terrain_cate
 inline Tribe &tribe_of(TribeId tribe) { return game_state.tribes[i32(tribe)]; }
 
 /** Whether `tribe` counts `other` as an ally. The other side may see it differently. */
-inline bool has_ally(TribeId tribe, TribeId other) {
-  return game_state.alliances[i32(tribe)] & 1 << (u8(other) & 31);
-}
+inline bool has_ally(TribeId tribe, TribeId other) { return game_state.alliances[i32(tribe)] & 1 << (u8(other) & 31); }
 
 /** Own, allied, or one of the two belongs to nobody. */
 inline bool is_friend(TribeId tribe, TribeId other) {
@@ -136,7 +134,8 @@ inline bool is_friend(TribeId tribe, TribeId other) {
 
 /** The player's own people do not know what the fog hides. Computer tribes see everything. */
 inline bool is_known_to(TribeId tribe, const Cell &cell) {
-  return has(SessionFlag::network_game) || tribe != player_tribe || !has(LevelFlag::fog) || cell.has(CellFlag::explored);
+  return has(SessionFlag::network_game) || tribe != player_tribe || !has(LevelFlag::fog) ||
+         cell.has(CellFlag::explored);
 }
 
 /** Heights of a cell's four corners. */
