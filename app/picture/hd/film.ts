@@ -6,6 +6,7 @@ import {
   dot,
   float,
   Fn,
+  If,
   max,
   mix,
   screenUV,
@@ -31,7 +32,7 @@ import {
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { compile, covering, lightFormat } from './light.ts'
+import { compile, covering, isSky, lightFormat } from './light.ts'
 import type { Mirror } from './mirror.ts'
 import type { Air } from './moods.ts'
 import type { Flock } from './flock.ts'
@@ -45,6 +46,12 @@ const DISC = Array.from({ length: 16 }, (_, i) => {
   const angle = i * 2.39996
   return [Math.cos(angle) * far, Math.sin(angle) * far] as const
 })
+
+/**
+ * The sky counts so much in the soft distance. It is smooth by itself, so its stars stay clear, but the
+ * edges of soft things before it run into it.
+ */
+const SKY = 0.5
 
 /** 0 to 1, left above first. */
 const here = () => screenUV
@@ -189,12 +196,30 @@ export class Film {
   /** Distance from the eye in EYE, and how much a pixel shines. See `isSky`. */
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
+  /** How much a pixel counts in the soft distance, by its second picture. */
+  private share(second: Node<'vec4'>): Node<'float'> {
+    return isSky(second.y).select(SKY, this.softness(second.x).max(0.001))
+  }
+
   /** How soft a distance is, 0 to 1. Beside the world there is no distance, and nothing soft. */
   private softness(distance: Node<'float'>): Node<'float'> {
-    const { x: before, y: from, z: to, w: behind } = this.sharp
-    const far = smoothstep(to, behind, distance)
-    const near = smoothstep(before, from, distance).oneMinus()
-    return max(far, near.mul(distance.greaterThan(0.001).select(1, 0)))
+    const { z: to, w: behind } = this.sharp
+    return max(smoothstep(to, behind, distance), this.nearness(distance))
+  }
+  /** The same only for what stands close before the camera. */
+  private nearness(distance: Node<'float'>): Node<'float'> {
+    const near = smoothstep(this.sharp.x, this.sharp.y, distance).oneMinus()
+    return near.mul(distance.greaterThan(0.001).select(1, 0))
+  }
+
+  /** How much of a sharp place is covered by the soft edge of something close before the camera. */
+  private covered(at: Node<'vec2'>): Node<'float'> {
+    const sum = float(0).toVar()
+    const radius = vec2(this.aspect, 1).mul(this.soft)
+    for (const [x, y] of DISC.filter((_, i) => i % 2)) {
+      sum.addAssign(this.nearness(this.second(at.add(vec2(x, y).mul(radius))).x))
+    }
+    return smoothstep(0, 0.5, sum.div(DISC.length / 2))
   }
 
   /** Each colour counts as much as it is soft. So nothing of a sharp person gets into the background. */
@@ -209,7 +234,7 @@ export class Film {
         [1, 1],
       ] as const) {
         const at = here().add(vec2(x, y).mul(pixel).mul(beside)).toVar()
-        const soft = this.softness(this.second(at).x).max(0.001)
+        const soft = this.share(this.second(at).toVar())
         sum.addAssign(vec4(this.colour(at).rgb.min(12), 1).mul(soft))
       }
       return sum.div(4)
@@ -221,7 +246,7 @@ export class Film {
       const at = here()
       const own = texture(small.texture, at).level(float(0)).toVar()
       const sum = own.toVar()
-      const radius = vec2(this.aspect, 1).mul(this.soft).mul(own.a.max(0.35))
+      const radius = vec2(this.aspect, 1).mul(this.soft).mul(own.a.mul(1.6).clamp(0.35, 1))
       for (const [x, y] of DISC) {
         sum.addAssign(texture(small.texture, at.add(vec2(x, y).mul(radius))).level(float(0)))
       }
@@ -253,13 +278,22 @@ export class Film {
     const { air, blurred, shining, glow, rays } = this
     const at = here()
     const second = this.second(at).toVar()
-    const colour = this.mirror.over(this.colour(at).rgb, second.xy, at).toVar()
+    const colour = this.colour(at).rgb.toVar()
     if (blurred) {
       const soft = this.softness(second.x).toVar()
-      const all = texture(blurred.texture, at).level(float(0))
-      const mixed = smoothstep(0, 0.45, soft).mul(this.soft.greaterThan(0).select(1, 0))
+      const all = texture(blurred.texture, at).level(float(0)).toVar()
+      // The sky only where something soft is beside it
+      const beside = smoothstep(SKY + 0.02, SKY + 0.2, all.a)
+      const mixed = isSky(second.y)
+        .select(beside, smoothstep(0, 0.45, soft))
+        .toVar()
+      const isBeside = this.sharp.y.greaterThan(0).and(all.a.greaterThan(0.02))
+      If(isBeside.and(mixed.lessThan(1)), () => void mixed.assign(max(mixed, this.covered(at))))
+      mixed.mulAssign(this.soft.greaterThan(0).select(1, 0))
       colour.assign(mix(colour, all.rgb.div(all.a.max(0.0005)), mixed))
     }
+    // After the soft distance, or far water would mirror nothing
+    colour.assign(this.mirror.over(colour, second.xy, at))
     colour.assign(this.flock.over(colour, at))
     if (rays) colour.addAssign(rays.light(at, second.xy))
     // What shines keeps its own colours: the glow lies around it
