@@ -248,8 +248,8 @@ export function createControls(
    * The first tap of a player on a phone only leaves the title page, and the bars of the browser take a
    * third of his window. So it fills the screen too.
    */
-  const opensPhone = ({ pointerType }: PointerEvent) =>
-    pointerType === 'touch' &&
+  const opensPhone = () =>
+    touch.used &&
     Math.min(screen.width, screen.height) < PHONE &&
     globals.interface_state === MENUS &&
     globals.menu === TITLE_PAGE &&
@@ -404,7 +404,7 @@ export function createControls(
   addEventListener('contextmenu', event => event.preventDefault())
 
   function follow(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
+    if (event.pointerType === 'touch' || touch.used) return
     none = false
     const { x, y } = placeOf(event)
     if (drags) {
@@ -429,7 +429,7 @@ export function createControls(
     if (target instanceof Element && pointerType !== 'touch') target.setPointerCapture(pointerId)
     const onButton = button === FIRST && isOnFull(event)
     if (!onButton) hideAdvice()
-    fills = onButton || opensPhone(event) ? { pointerId, onButton } : undefined
+    fills = onButton || opensPhone() ? { pointerId, onButton } : undefined
   })
   addEventListener('pointerup', event => {
     if (event.pointerId !== fills?.pointerId) return
@@ -439,7 +439,8 @@ export function createControls(
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
     const { button, shiftKey, ctrlKey, altKey } = event
-    if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton) return
+    // A pen like a finger makes clicks too
+    if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton || touch.used) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
     buttons.add(button)
@@ -514,7 +515,7 @@ export function createControls(
     },
     ownKeys,
     get fingers() {
-      return touch.used
+      return touch.page
     },
     get away() {
       return away && !(globals.session_flags & NETWORK)

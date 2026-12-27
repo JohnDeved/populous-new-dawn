@@ -123,6 +123,15 @@ export function graphicsSettings(picture: Picture): Setting[] {
     },
     style('sky style', 'skyPixels', 'Sky style'),
     {
+      name: 'whole feet',
+      page: PAGE,
+      group: WORLD,
+      label: 'Close holes at the ground',
+      hint: 'The original sometimes paints ground over the foot of a Stone Head or a building.',
+      standard: true,
+      set: whole => void (picture.wholeFeet = whole),
+    },
+    {
       name: 'smooth edges',
       page: PAGE,
       group: EDGES,

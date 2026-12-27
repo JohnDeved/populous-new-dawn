@@ -28,12 +28,20 @@ const [LINE, EDGE] = [250, 8]
 /** A phone that stands upright has room above the page, and there all is smaller. */
 const isLarge = ({ height }: Screen) => height > 1.5 * HEIGHT
 
-/** Where it is, in the upper right corner. For fingers `side` is as wide as one. */
-export function fullButton(screen: Screen, side = MENU_SIDE, gap = 0): Box {
-  const { fingers, edges, above } = screen
-  const [icon, font] = isLarge(screen) ? [LARGE_ICON, LARGE_FONT] : [ICON, FONT]
+/** The words beside the corners, if they show. */
+function wordsOf(screen: Screen): [font: string, words: string] | undefined {
+  const [plain, lit] = isLarge(screen) ? [LARGE_FONT, LARGE_LIT_FONT] : [FONT, LIT_FONT]
   // Once the page has moved, the word would lie on one of its rows
-  const width = fingers && !above ? widthOf(font, WORD) + GAP + ((side + icon) >> 1) : side
+  if (screen.fingers) return screen.above ? undefined : [plain, WORD]
+  return screen.full === 'lit' ? [lit, WORD_AND_KEY] : undefined
+}
+
+/** Where it is with its words, in the upper right corner. For fingers `side` is as wide as one. */
+export function fullButton(screen: Screen, side = MENU_SIDE, gap = 0): Box {
+  const { edges } = screen
+  const icon = isLarge(screen) ? LARGE_ICON : ICON
+  const words = wordsOf(screen)
+  const width = words ? widthOf(...words) + GAP + ((side + icon) >> 1) : side
   const x = Math.floor(screen.width) - edges.right - gap - width
   return { x, y: edges.top + gap, width, height: side }
 }
@@ -55,22 +63,17 @@ export function* corners(
 }
 
 export function* fullInMenus({ x, y, width, height }: Box, screen: Screen): Generator<Item> {
-  const { fingers, full } = screen
-  const [size, plain, lit] = isLarge(screen)
-    ? [LARGE_ICON, LARGE_FONT, LARGE_LIT_FONT]
-    : [ICON, FONT, LIT_FONT]
+  const size = isLarge(screen) ? LARGE_ICON : ICON
   const inner = (height - size) >> 1
   const at = { x: x + width - inner - size, y: y + inner, width: size, height: size }
   for (const item of corners({ ...at, x: at.x + 2, y: at.y + 2 }, [SHADOW, SHADOW]))
     yield { ...item, ...DARK }
   yield* corners(at)
-  // A page that has moved up leaves no room for the word
-  if (fingers ? width === height : full !== 'lit') return
-  const [font, words] = fingers ? [plain, WORD] : [lit, WORD_AND_KEY]
-  const start = at.x - GAP - widthOf(font, words)
-  const row = y + ((height - lineHeight(font)) >> 1)
-  yield text(font, words, start + 2, row + 2, { shape_only: true, colour: SHADOW, ...DARK })
-  yield text(font, words, start, row)
+  const words = wordsOf(screen)
+  if (!words) return
+  const row = y + ((height - lineHeight(words[0])) >> 1)
+  yield text(...words, x + 2, row + 2, { shape_only: true, colour: SHADOW, ...DARK })
+  yield text(...words, x, row)
 }
 
 /** Below the button. */

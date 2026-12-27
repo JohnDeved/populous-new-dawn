@@ -221,7 +221,7 @@ export async function createPicture(
     const { colours, ground } = stage
     try {
       colours.mission()
-      ground.mission()
+      ground.mission(picture.wholeFeet && !exact)
       await Promise.all(layers.map(layer => layer.mission?.()))
       await final!.restyle(smooth)
       await dress(stage)
@@ -290,6 +290,7 @@ export async function createPicture(
 
   await build()
   const picture: Picture = {
+    wholeFeet: true,
     mission() {
       footprints.mission()
       return bring(mission)
@@ -300,7 +301,7 @@ export async function createPicture(
       all.forEach(layer => layer.tick?.(tick))
     },
     turn() {
-      stage?.ground.turn()
+      stage?.ground.turn(picture.wholeFeet && !exact)
       layers.forEach(layer => layer.turn?.())
     },
     looks,

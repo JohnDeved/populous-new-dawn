@@ -22,6 +22,8 @@ declare const interfaces: Interface
 const FOLDER = 'work/full-screen'
 /** Numbers of menus. */
 const [MAIN, OPTIONS, TITLE] = [0, 13, 20]
+/** CSS pixels from the corners of the button to its words. */
+const TO_WORDS = 100
 /** `window_is_open` */
 const ENCYCLOPAEDIA = 2
 
@@ -162,6 +164,15 @@ async function desktop() {
     await page.waitForTimeout(500)
     say(!(await state()).full, `the ${other} mouse button does not press it`)
   }
+  const words = { x: at.x - TO_WORDS, y: at.y }
+  await page.mouse.move(words.x, words.y)
+  await page.waitForTimeout(500)
+  await photo('lit-words')
+  await page.mouse.click(words.x, words.y)
+  await until('its words, once lit, are part of the button', now => now.full)
+  say(isMenu(MAIN)(await state()), 'and the main menu stays')
+  await leave()
+  await page.waitForTimeout(500)
   await page.evaluate(number => game.rules.call('open_menu', number), OPTIONS)
   await until('options', isMenu(OPTIONS))
   await page.click('.pop-tabs button:has-text("Graphics")')

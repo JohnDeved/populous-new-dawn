@@ -503,11 +503,12 @@ async function missionOne() {
     await put(1, middle)
     await glide(1, { x: middle.x + 60, y: middle.y + 30 })
     await wait(300)
-    const quarters = [await turnOfPlan()]
+    const quarter = await turnOfPlan()
     await Promise.all([put(2, { x: middle.x - 60, y: middle.y }), lift(2)])
-    await wait(300)
-    quarters.push(await turnOfPlan())
-    report(quarters[1] === ((quarters[0]! + 1) & 3), 'another finger turns it', quarters)
+    let next = quarter
+    for (const end = Date.now() + 10_000; next === quarter && Date.now() < end; await wait(50))
+      next = await turnOfPlan()
+    report(next === ((quarter + 1) & 3), 'another finger turns it', [quarter, next])
   }
   const spot = await freeGround()
   await photo('hut')
