@@ -2,11 +2,11 @@
  * The encyclopaedia (0045e730): topics, a picture and the text of a page, each on glass. The
  * rules know the topic, the history and the scrolling, and what a click does.
  */
-import type { Game, Pointed } from '../../../game/game.ts'
+import { ENCYCLOPAEDIA, type Game, PLAYING, type Pointed } from '../../../game/game.ts'
 import { MOUSE } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { HEIGHT, WIDTH } from '../../screen.ts'
+import { HEIGHT, middleOf, WIDTH } from '../../screen.ts'
 import {
   type Box,
   frame,
@@ -25,8 +25,6 @@ import { pictureOf } from '../pictures.ts'
 import { layOut, type Page, type Piece } from './text.ts'
 import { stepSubject, subject } from './subject.ts'
 
-/** Number of its window, and `interface_state` in a mission. */
-const [WINDOW, IN_MISSION] = [2, 2]
 /** Text number of the list of topics. Links count from here. */
 const CONTENTS = 983
 /** Pictures of HFX that stand in texts, four bytes for each number. */
@@ -37,9 +35,9 @@ const [LINK, POINTED] = ['f00t10-0', 'f00t11-0']
 const ASIDE = 16
 
 export const isBookOpen = (game: Game): boolean =>
-  game.globals.interface_state === IN_MISSION && game.rules.call('window_is_open', WINDOW) !== 0
+  game.globals.interface_state === PLAYING && game.rules.call('window_is_open', ENCYCLOPAEDIA) !== 0
 
-// Places. All of them count in the original's picture, and `corner` leads to ours ---------------
+// Places. All of them count in the original's picture, and `middleOf` leads to ours ---------------
 
 /** The three panes. The tiles of the left ones are half of all, so nothing is left at the right. */
 function panesOf(panel: number) {
@@ -63,12 +61,6 @@ type Panes = ReturnType<typeof panesOf>
 
 const insideOf = ({ x, y, columns, rows }: Panes['page']): Box =>
   inset({ x, y, width: columns * TILE, height: rows * TILE }, TILE)
-
-/** The book stands in the middle of the view. */
-const corner = ({ width, height }: Screen) => ({
-  x: Math.trunc((Math.floor(width) - WIDTH) / 2),
-  y: Math.trunc((Math.floor(height) - HEIGHT) / 2),
-})
 
 // Buttons -------------------------------------------------------------------------------------
 
@@ -272,7 +264,7 @@ const NOTHING = 1
 /** Whether the open book or its handle is at a place in units. */
 export function isInBook(game: Game, screen: Screen, x: number, y: number): boolean {
   if (!isBookOpen(game)) return false
-  const { x: right, y: down } = corner(screen)
+  const { x: right, y: down } = middleOf(screen)
   const panes = panesOf(screen.panel)
   if (isIn(panes.all, x - right, y - down)) return true
   const pane = insideOf(panes.page)
@@ -283,7 +275,7 @@ export function isInBook(game: Game, screen: Screen, x: number, y: number): bool
 /** What the rules want to know of a place while the book is open. */
 export function pointedInBook(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
   const { globals } = game
-  const { x: right, y: down } = corner(screen)
+  const { x: right, y: down } = middleOf(screen)
   // A drag at height 0 would be no drag for the rules
   const there = { x: x - right, y: globals.help_drag_y ? y - down || 1 : y - down }
   const panes = panesOf(screen.panel)
@@ -309,7 +301,7 @@ export function pointedInBook(game: Game, screen: Screen, x: number, y: number):
 // Elements ------------------------------------------------------------------------------------
 
 /** Moves items from the original's picture to their place on the screen. */
-function moved(items: Item[], { x: right, y: down }: ReturnType<typeof corner>): Item[] {
+function moved(items: Item[], { x: right, y: down }: ReturnType<typeof middleOf>): Item[] {
   if (!right && !down) return items
   return items.map(item => {
     if (!('x' in item)) return item
@@ -329,7 +321,7 @@ export function encyclopaedia(layouts: Places<Layout>): void {
     layouts.add(
       `encyclopaedia.${name}`,
       (game, screen) =>
-        isBookOpen(game) ? moved(draw(game, panesOf(screen.panel)), corner(screen)) : [],
+        isBookOpen(game) ? moved(draw(game, panesOf(screen.panel)), middleOf(screen)) : [],
       { instead }
     )
   add(

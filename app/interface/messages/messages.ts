@@ -1,4 +1,4 @@
-import type { Game, Pointed } from '../../../game/game.ts'
+import { type Game, GLOBE, PLAYING, type Pointed } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
@@ -7,9 +7,8 @@ import { countdown, question, resultLine, status } from './lines.ts'
 import { lower, messageTabs, tabAt } from './tabs.ts'
 import { tooltip } from './tooltip.ts'
 
-/** `interface_state`. In menus the memory still holds the messages of the last mission. */
-const IN_MISSION = 2
-const inMission = ({ globals }: Game) => globals.interface_state === IN_MISSION
+/** In menus the memory still holds the messages of the last mission. */
+const inMission = ({ globals }: Game) => globals.interface_state === PLAYING
 
 /** Message tabs and box, tooltips, and the lines of text over the picture. */
 export function messages(layouts: Places<Layout>): void {
@@ -24,8 +23,6 @@ export function messages(layouts: Places<Layout>): void {
   add('countdown', countdown, 'draw_countdown')
 }
 
-/** `draw_mode` in the world view. */
-const GLOBE = 2
 /** The player turns the globe. The way of the pointer counts then, whatever lies under it. */
 const turnsGlobe = ({ globals, rules, view }: Game) =>
   globals.draw_mode === GLOBE &&

@@ -3,15 +3,15 @@
  * and count in the original's 640 x 480 picture.
  */
 import type { Game } from '../../../game/game.ts'
+import { PAUSED } from '../../../game/input.ts'
 import type { Layout, Screen } from '../../parts.ts'
+import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { landEnd } from '../horizon.ts'
 import { GLASS, HFX, sprite, type SpriteItem } from '../items.ts'
 import { coveredPart, pictureOf } from '../pictures.ts'
 import { modelOf } from './model.ts'
 import { rowOf } from './parts.ts'
 
-/** The original's picture, and the control panel at its left. */
-const [WIDTH, HEIGHT, PANEL] = [640, 480, 100]
 /** From the panel to the middle of the world. */
 const TO_MIDDLE = (WIDTH - PANEL) / 2
 
@@ -146,8 +146,6 @@ const spellReward: Layout = (game, screen) => {
 const [TURNS, ARRIVES] = [5, 6]
 /** It is still whole in the first pictures of the second. */
 const STILL_WHOLE = 12
-/** Bit of `session_flags` */
-const PAUSED = 2
 
 /** The building breaks into its faces, joins, and leaves in pieces. */
 const buildingReward: Layout = (game, screen) => {

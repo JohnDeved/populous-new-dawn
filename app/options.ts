@@ -7,7 +7,7 @@
  */
 import type { Game } from '../game/game.ts'
 import type { EventName } from '../game/events.ts'
-import { GAME_OPTIONS } from '../game/input.ts'
+import { GAME_OPTIONS, GOOD_SOUND } from '../game/input.ts'
 import type { Globals, Records } from '../game/names.ts'
 import type { Controls, Part, Picture } from './parts.ts'
 import { HEIGHT, WIDTH } from './screen.ts'
@@ -18,8 +18,6 @@ const PLACE = 'options'
 /** Bits of `level_flags_2`: sky, no footsteps, fine land. */
 const [SKY, NO_FOOTSTEPS] = [0x8000, 0x10000]
 export const FINE_LAND = 0x80000000
-/** Bit of `level_flags`: the good quality of the sound. */
-const GOOD_SOUND = 0x4000000
 /** What of a global is kept: these bits, or all of it. */
 const KEPT = {
   level_flags: GAME_OPTIONS | GOOD_SOUND,

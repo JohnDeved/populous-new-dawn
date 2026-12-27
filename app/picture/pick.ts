@@ -3,7 +3,7 @@
  * replaces what it found before (004673b0). So we find everything that is painted under the
  * pointer, bring it into the order of painting, and go through it in the same way.
  */
-import type { Pointed } from '../../game/game.ts'
+import { GLOBE, type Pointed } from '../../game/game.ts'
 import type { Moment } from '../parts.ts'
 import { offsets } from './banks.ts'
 import { Facet, HALVES, side } from './facet.ts'
@@ -13,8 +13,6 @@ import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, cellOf, EYE, REACH } from './view.ts'
 
-/** `draw_mode` in the world view. */
-const GLOBE = 2
 /** The disc of the world view: 40 % of the original's 480 rows, and cells from its middle to its edge. */
 const [RADIUS, EDGE] = [192, 40]
 /** `object.render_flags`: the pointer can be on it. */
@@ -230,17 +228,18 @@ export class Pointer {
     const { view } = stage
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
     // The original begins there, so all boxes before the camera's point are at the same depth
-    this.deepest = -1
+    let deepest = -1
     for (let i = 0; i < count; i++) {
       points.take(i)
-      if (!view.locate(points.x, points.y, points.height)) continue
-      const { found } = view
-      left = Math.min(left, found.x)
-      right = Math.max(right, found.x)
-      top = Math.min(top, found.y)
-      bottom = Math.max(bottom, found.y)
-      this.deepest = Math.max(this.deepest, found.depth)
+      if (!view.locateAt(points.now)) continue
+      const { x, y, depth } = view.found
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+      deepest = Math.max(deepest, depth)
     }
+    this.deepest = deepest
     const { x, y } = this
     return (
       this.round(this.onScreenX(left)) <= x &&

@@ -257,6 +257,15 @@ export class View {
     return this.project()
   }
 
+  /** The same for a place that lies in an array: x, y and height. */
+  locateAt(place: Float64Array): boolean {
+    const { map } = this
+    map[0] = place[0]!
+    map[1] = place[1]!
+    map[2] = place[2]!
+    return this.project()
+  }
+
   private readonly map = new Float64Array(3)
 
   private project(): boolean {

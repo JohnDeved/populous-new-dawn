@@ -5,7 +5,7 @@
  * The page writes one (record.ts), judge/replay.ts plays it in Node and judge/replay.py in the
  * original program.
  */
-import type { Game, Pointed } from '../../game/game.ts'
+import { type Game, GLOBE, type Pointed } from '../../game/game.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
 
 export type Start = 'campaign' | 'single'
@@ -76,8 +76,6 @@ const NEW_ROUTE = 0xb8654
 /** Orders whose `b` is never set: enter a building, guard the Shaman. */
 const WITHOUT_B = new Set([8, 0x1e])
 const MIX = 0x9e3779b1
-/** `draw_mode` in the world view. */
-const GLOBE = 2
 
 /**
  * One number for the whole state of the game. Left out are bytes that the original copies from

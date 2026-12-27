@@ -2,6 +2,7 @@ import type { Game, Pointed } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
+import { HEIGHT, middleOf, WIDTH } from '../../screen.ts'
 import { lineHeight, widthOf } from '../fonts.ts'
 import { area, type Item, sprite, text } from '../items.ts'
 import { frontFont } from '../menus/menus.ts'
@@ -21,16 +22,10 @@ const TITLE_SIZE = 512
 /** Milliseconds until a tooltip shows. */
 const TOOLTIP_WAIT = 500
 
-const half = (value: number) => Math.trunc(value / 2)
-
 /** Where the original's screen lies in ours. The panel is at the bottom, the menu in the middle. */
 const starMapCorner = ({ width, height }: Screen) => ({
-  x: half(Math.floor(width) - 640),
-  y: Math.floor(height) - 480,
-})
-const menuCorner = ({ width, height }: Screen) => ({
-  x: half(Math.floor(width) - 640),
-  y: half(Math.floor(height) - 480),
+  x: middleOf({ width, height }).x,
+  y: Math.floor(height) - HEIGHT,
 })
 const isMenuOpen = ({ globals }: Game) => (globals.star_map_flags & MENU_OPEN) !== 0
 
@@ -52,7 +47,7 @@ const panel: Layout = (game, screen) => {
   const stone = sprite(0, x + 1, y + 419, { file: PANEL })
   // It hides space also where its picture is empty, in ten pieces of 64 units
   const { x: left, y: top } = stone
-  const behind = { x: left, y: top, width: 640, height: Math.ceil(screen.height) - top }
+  const behind = { x: left, y: top, width: WIDTH, height: Math.ceil(screen.height) - top }
   const items: Item[] = [area('#000000', behind), stone]
   const record = rules.address('campaign_record') + FIRST_RECORD
   game
@@ -92,7 +87,7 @@ const tooltip: Layout = game => {
 /** The menu has the letters of the menus before a game, but no wall and no shadows. Lists stand on amber glass. */
 const menu: Layout = (game, screen) => {
   if (!isMenuOpen(game)) return []
-  const { x, y } = menuCorner(screen)
+  const { x, y } = middleOf(screen)
   const items: Item[] = []
   for (const part of partsOf(game, game.globals.menu, frontFont)) {
     const place = { ...part, x: x + part.x, y: y + part.y }
@@ -109,7 +104,7 @@ export function underStarMap(
   atX: number,
   atY: number
 ): Partial<Pointed> {
-  const { x, y } = isMenuOpen(game) ? menuCorner(screen) : starMapCorner(screen)
+  const { x, y } = isMenuOpen(game) ? middleOf(screen) : starMapCorner(screen)
   const at = { x: Math.floor(atX) - x, y: Math.floor(atY) - y }
   if (!isMenuOpen(game)) return { screen: at }
   return { screen: at, ...under(partsOf(game, game.globals.menu, frontFont), at.x, at.y) }

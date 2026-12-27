@@ -6,6 +6,12 @@ export const HEIGHT = 480
 /** Width of the control panel. */
 export const PANEL = 100
 
+/** Where the original's screen begins if it stands in the middle of ours. */
+export const middleOf = ({ width, height }: Pick<Screen, 'width' | 'height'>) => ({
+  x: Math.floor((width - WIDTH) / 2),
+  y: Math.floor((height - HEIGHT) / 2),
+})
+
 /** Without the rounding error that would make 479.99999999999994 of 480. */
 const units = (value: number) => Math.round(value * 1e6) / 1e6
 

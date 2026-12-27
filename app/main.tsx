@@ -1,5 +1,5 @@
 import { LONGEST } from '../game/clock.ts'
-import { Game, PLAYING, type Program, STAR_MAP } from '../game/game.ts'
+import { Game, GLOBE, PLAYING, type Program, STAR_MAP } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { NO_PANEL } from '../game/input.ts'
 import { CameraMan } from './controls/camera.ts'
@@ -24,9 +24,6 @@ import { createSaves, Folder } from './saves/saves.ts'
 import { openStore } from './saves/store.ts'
 import { createSound } from './sound/first.ts'
 import { createWindows } from './windows/windows.ts'
-
-/** `draw_mode`: the world view. */
-const GLOBE = 2
 
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
@@ -193,7 +190,7 @@ async function start() {
   // For the console, and for the browser runs of the judge
   const windows = createWindows(game)
   const { play, restart } = flow
-  Object.assign(globalThis, { game, picture, camera, windows, flow, play, restart, saves })
+  Object.assign(globalThis, { game, picture, camera, windows, films, flow, play, restart, saves })
   requestAnimationFrame(loop)
   if (scene) await show(scene)
   else if (first) await play(first)
