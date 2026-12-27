@@ -3,6 +3,7 @@ import type { Places } from '../../game/places.ts'
 import type { Pointed } from '../../game/input.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
 import { Element, type View } from './element.ts'
+import type { Item } from './items.ts'
 import { isOpen, stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
 import { menuUnder } from './menus/menus.ts'
@@ -28,6 +29,7 @@ import {
 
 /** `draw_mode` */
 const ON_GROUND = 0
+const NOTHING: Item[] = []
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
@@ -103,9 +105,11 @@ export function createInterface(
     }
     // A screen has its palette only after its first tick
     const begins = !loads && game.begins
-    for (const [name, element] of elements) {
-      if (begins || !belongsTo(name, game.globals.interface_state, loads)) {
-        element.show([], early, on)
+    const { interface_state } = game.globals
+    for (const element of elements.values()) {
+      const { name } = element
+      if (begins || !belongsTo(name, interface_state, loads)) {
+        element.show(NOTHING, early, on)
         continue
       }
       try {
@@ -181,8 +185,9 @@ export function createInterface(
     over(card, moment) {
       const changed = loads !== Boolean(moment.loads) || !sameScreen(moment.screen)
       ;({ loads = false } = moment)
-      if (old || changed) show(moment.screen)
-      ;({ screen } = moment)
+      // The same one, as long as it is, or everything would be laid out anew
+      if (changed || !screen) ({ screen } = moment)
+      if (old || changed) show(screen)
       elements.get('pointer')!.hidden = system.draw(game, screen, pointer)
       const { project } = picture
       const view: View = { game, screen, moment, project, pointer, drag }

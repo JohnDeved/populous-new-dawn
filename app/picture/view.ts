@@ -292,21 +292,29 @@ export class View {
     return true
   }
 
-  /** The place found by `reach`, in units of the map. */
-  readonly reached = { x: 0, y: 0, height: 0 }
+  /** The place found by `reach`: x, y and height, in units of the map. */
+  readonly reached = new Float64Array(3)
+  /** The place of the screen for `reach`, from the middle. */
+  private readonly aimed = new Float64Array(2)
 
-  /** The other way around: what stands at this place of the screen in this depth. */
-  reach(x: number, y: number, depth: number): void {
-    const { reached, camera, right, up, ahead } = this
+  /** Choose a place of the screen for `reach`. */
+  aim(x: number, y: number): void {
+    this.aimed[0] = x - this.centre.x
+    this.aimed[1] = this.centre.y - y
+  }
+
+  /** The other way around: what stands at the chosen place of the screen in this depth. */
+  reach(depth: number): void {
+    const { reached, aimed, camera, right, up, ahead } = this
     const unit = (depth + EYE) / this.scale
-    const across = (x - this.centre.x) * unit
+    const across = aimed[0]! * unit
     const drop = (across * across + depth * depth) * this.curvature.value
-    const above = (this.centre.y - y) * unit + drop
+    const above = aimed[1]! * unit + drop
     const wayX = across * right.value.x + above * up.value.x + depth * ahead.value.x
     const wayY = across * right.value.z + above * up.value.z + depth * ahead.value.z
-    reached.x = camera.value.x + 2 * wayX
-    reached.y = camera.value.y + 2 * wayY
-    reached.height = above * up.value.y + depth * ahead.value.y
+    reached[0] = camera.value.x + 2 * wayX
+    reached[1] = camera.value.y + 2 * wayY
+    reached[2] = above * up.value.y + depth * ahead.value.y
   }
 
   /** The original divides once per point, and its places are whole sixteenths of a pixel. */
