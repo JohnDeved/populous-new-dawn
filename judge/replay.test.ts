@@ -23,7 +23,10 @@ const KEEP_PLACE = 0x20
 
 const skip = !isBuilt() || !isPacked()
 // First winning turn for each route recorded with the terrain effects of Watch.
-const WITH_LAND = new Map([[15, 2896]])
+const WITH_LAND = new Map([
+  [14, 9264],
+  [15, 2896],
+])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
 test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {

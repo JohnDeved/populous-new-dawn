@@ -8,7 +8,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 Run `node judge/wins.ts --show` to play and save all the routes, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
-Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. Mission 15 records them as Watch does. Campaign unlocks are untested. [R]
+Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. Missions 14 and 15 record them as Watch does. Campaign unlocks are untested. [R]
 
 | Mission | Watch | Starting seed | Win turn | Game seconds | Wins on two sets of six starts |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -19,6 +19,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 | 6 | `?watch=speedrun-6` | 2489962030 | 2736 | 227.088 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
+| 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -39,6 +40,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Growing
 
+- **Send new recruits for the second tree.** In Mission 14 Ctrl-click the tree at (44.5,10.5) before the Warrior Hut near (47,18). Cast Convert at (48.5,17.5) and (46.5,31.5). Box the new Braves by the second site and queue the tree at (44.5,28.5) before the same plan. Calling everyone back for that tree interrupted the first wood run. With four Converts there were eighteen Braves and the training orders were in by turn 582. [R, M]
 - **Take wood on the way.** In Mission 2 select all Braves, Ctrl-click the tree near (89,48), then click the plan at (87,51). When the last logs are on the way, send two empty-handed builders to the Tornado head. The camp finished on turn 592. Drag a box round the remaining builders, Ctrl-click the camp and click the inlet. Five Braves got both orders without interrupting the prayer. [R, M]
 - **Send the Warriors straight from training.** In Mission 6 queue the tree at (35.5,22.5) before the Warrior Hut plan. While the Shaman prays for Convert, select all ten builders again as soon as the hut opens. Ctrl-click the hut, (30,48), (38,70) and (60,85), then click (69,107). The first two Warriors were out on turns 645 and 809. Sending the ten untrained Braves ahead cost all ten by turn 1400. [R, M]
 - **Count what a camp can send in time.** In Mission 3 even with all twelve Braves on the plan the first Warrior came on turn 929. The same twelve could reach the pass and stop Convert. With three on the Shaman and nine on the builders, all thirteen Blue people survived. [R, M]
@@ -55,6 +57,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Land Bridge
 
+- **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
 - **Rally on the march.** An active Brave earns 15 base mana per payout, an idle one 4 (`person_mana`, 0041af80). In Mission 7 pause Blast at the start. With two shots of Convert ready, switch charging to Land Bridge on turn 172. Cast Convert at (79.5,80.5) and (63.5,79.5) to bring the six starting Braves up to twenty. Shift-click their row, Ctrl-click (74,94) and click (41.5,66.5). Land Bridge was ready on turn 1096. Turning back at (64,84) left the rear group closer but delayed the spell to 1268. [R, M]
@@ -105,6 +108,8 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 - **Attack both villages at once.** In Mission 6 send the Warriors across the bridge via (85,92) and (95,83). Aim Firestorm at the standing hut near (79.5,99.5). Send the Braves south while the Shaman walks into range. She cast it on 2187. Aiming at the unfinished Warrior Hut left seven Chumara alive in an earlier run. [R, M]
 - **Turn the Warriors back west.** In Mission 6 look east after the Blasts on 2414 and 2587. Order the Warriors to attack near (104,72) on 2626. Waiting until 2674 cost 16 turns. Leaving them to finish on their own won on 2768. On 2638 pan west and Shift-click the Warriors again. Panning to (95,71) and clicking the nearest Brave won on 2752. Stopping at (97,71) picked a different Brave four ticks sooner. The last Matak died on 2728 and the last Chumara on 2732. Blue won on 2736 with all nine Warriors alive. [R, M]
+- **Follow the builders to the Temple.** In Mission 14 use the point near (36,118) to reach (42.5,109.5) with a single Land Bridge. Order the Warriors to the Chumara builders by (31,78), then the Boat Hut. Going straight to the village centre left 28 Chumara on turn 3100. Attacking the builders first cleared them before 2900. March west through (13,25) and across the map edge to (114,44) to catch the Dakini Shaman. [R, M]
+- **Keep moving while the Angel fights.** In Mission 14 cast the Angel on 7094 and pan towards the Matak village. Move the Warriors from (68,20) to (73,32) on 7630. Waiting there lost ten Warriors. Lightning struck one on 7946 and a Swamp caught nine on 7964. Attack the east side of the village to stay clear of a Preacher in the west. [R, M]
 - **Meet them at the edge of their village.** The defenders do not come together, they come out one after the other. Eight to fourteen Warriors in one group beat 27 Matak that way, six of them Warriors. Ten fell before the army stood in the village. [R, M]
 - **Send all Warriors at the same goal,** the nearest enemy outside, then the nearest building. [O]
 - **The Shaman is not needed for the win, but she saves time.** Without her the last enemies sit in their huts, and Warriors need minutes to pull those down. [R, M]
