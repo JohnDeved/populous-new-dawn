@@ -23,7 +23,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | 4 and 6 |
 | 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | 2 and 4 |
 | 11 | `?watch=speedrun-11` | 1054728914 | 4320 | 358.560 | Pending |
-| 13 | `?watch=speedrun-13` | 1996194725 | 4144 | 343.952 | Pending |
+| 13 | `?watch=speedrun-13` | 1996194725 | 3312 | 274.896 | Pending |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. Retry particular starts with `node judge/wins.ts 10 --seed 17,7605666 --show`. This prints the orders and the mana left over without replacing the Watch recording. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -57,7 +57,7 @@ The recordings from Mission 8 onwards keep the page's terrain effects. A splash 
 ### 13. Aerial Bombardment
 
 - **Split the woodcutters.** Queue the tree at (118.5,30.5) and the Temple for all the Braves. Ctrl-click their portrait to send five to the tree at (118.5,26.5) and back to the same plan. Send the Shaman ahead to Convert. Queue the pass at (126.5,81) before the village to avoid the cliff. [R,M]
-- **Use the shoal.** Take the two Matak huts and walk the Shaman to (87.5,93.5). Cast Land Bridge to (80.5,96.5). After the Matak fall, pause the newly unlocked Earthquake so the second bridge charges sooner. Rally the converts on the shoal before they walk home. Bridge to (73.5,92.5) and send the Preachers first. [R,M]
+- **Use the shoal.** Start charging Land Bridge with one Convert in reserve. Leave Blast paused until both crossings. Take the two Matak huts and walk the Shaman to (87.5,93.5). Cast Land Bridge to (80.5,96.5). After the Matak fall, pause the newly unlocked Earthquake so the second bridge charges sooner. Rally the converts on the shoal before they walk home. Bridge to (73.5,92.5) and send the Preachers first. [R,M]
 - **Leave the listeners alone.** Blast the Shaman and the Firewarriors threatening the Preachers. Use Swarm on huts to bring the last defenders outside. [R,M]
 
 ## Time
