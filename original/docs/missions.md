@@ -260,7 +260,7 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 
 ### Routes to try for a win
 
-The first seven are recorded single missions. See [tactics](tactics.md) for the times, how to repeat them and which tricks were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently.
+The missions with [recorded times](tactics.md#recorded-wins) start as single levels. See [tactics](tactics.md) for how to repeat them and which tricks were checked in the original program. The other routes were tried in an inexact copy, so fights may go differently.
 
 | No. | What the player does |
 | ---: | --- |
@@ -271,6 +271,8 @@ The first seven are recorded single missions. See [tactics](tactics.md) for the 
 | 5 | Send a Warrior to earn Convert and the Shaman to the Tower. Cast Convert across the strait. A new Brave prays for a Boat and sails back to pick up the Shaman. Queue open water west of the small island before the Angel statue. Swarm the patrol from the Boat. Shift-click the statue as soon as the beach is clear and cover the climb with two more Swarms. |
 | 6 | Queue wood, construction, training and the march south while the Shaman learns Convert. Recruit the wild people on the way. Blast the guard off the island. Send one new Brave for Firestorm and Blast another to the Totem to make the bridge. Send the Warriors across to the Matak while the Shaman and the Braves fight the Chumara. Hit the standing hut with Firestorm. |
 | 7 | Convert the two groups along the shore. Keep the Braves walking to charge Land Bridge. Cast at the west tip and send the Braves to the pond as the land rises. Share mana between Blast and Convert. Recruit three more Braves below the hill on the far bank. Blast clusters of defenders clear of the fight. |
+| 14 | Queue the tree near (44,10) before the Warrior Hut. Convert along the way and send the new Braves for a second load of wood. Cross south to the Chumara, attack the Temple builders and march west to the Dakini. Recruit on the way back. Use two Land Bridges to reach the Angel head. Take the east side of the Matak village while the Angel fights. |
+| 15 | Send the builders to a tree and then the Boat Hut. Send five Braves to each school. Bring the first Boat back to the bank and board two of each. Land at (66,10). Let the Preachers turn the guards. Attack two towers, then the Prison. Send the Warriors to the west tower while the freed Shaman prays at the Obelisk. Cast Volcano at (37,9) and use Lightning on the repair crews. |
 | 17 | Blue has only the Shaman, and there are 200 wild people. Convert them, build an army larger than any enemy's, earn Armageddon and cast it. |
 | 21 | Pause all spells but Convert, convert the wild people nearby and send three followers to the Flatten head before turn 1951. That seals the first fault. No full win known. |
 | 22 | The Shaman takes the empty Red boat to the 600,000 mana gift, builds her way to the empty Yellow balloon, flies to the 1,000,000 mana head and back. No full win known. |

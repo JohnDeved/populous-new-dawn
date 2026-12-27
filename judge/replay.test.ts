@@ -30,6 +30,8 @@ const WITH_LAND = new Map([
   [8, 1968],
   [9, 2304],
   [10, 1776],
+  [14, 9264],
+  [15, 2896],
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
@@ -43,6 +45,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
     const recording = await loadRecording(name)
     assert.equal(recording.mission, mission)
     assert.equal(recording.start, 'single')
+    assert.equal(recording.land, WITH_LAND.has(mission))
     assert.equal(recording.campaign, undefined)
     assert.equal(recording.land, WITH_LAND.has(mission))
     for (const { before = [], during = [] } of recording.moments) {
@@ -73,10 +76,8 @@ test('each speedrun wins from the usual start on the page clock', { skip }, asyn
     const { game, difference, won, blastFull } = await replay(file, true)
     assert.equal(difference, undefined)
     assert.ok(won && won < game.state.turn, 'the celebration does not count')
-    if (WITH_LAND.has(mission)) {
-      assert.equal(won, WITH_LAND.get(mission))
-      assert.equal(blastFull, 0)
-    }
+    if (WITH_LAND.has(mission)) assert.equal(won, WITH_LAND.get(mission))
+    if (mission >= 8 && mission <= 10) assert.equal(blastFull, 0)
   }
 })
 
@@ -142,6 +143,24 @@ test(
     }
   }
 )
+
+test('the speedrun helper clicks the follower button for each model', { skip }, async () => {
+  const { buttonAt } = await import('../app/interface/panel/buttons.ts')
+  const { Quick } = await import('./quick.ts')
+  const p = await Quick.start(1)
+  assert.ok(p.until(() => p.free))
+  for (const model of [2, 3, 4, 5, 6]) {
+    p.kind(model)
+    const point = p
+      .recorder!.result!.moments.flatMap(m => m.before ?? [])
+      .findLast(step => step[0] === 'point')
+    assert.ok(point)
+    const { x, y } = point[1].screen
+    const button = buttonAt(p.game, x, y)
+    assert.equal(button?.on_left, p.game.rules.address('click_follower_button'))
+    assert.equal(button?.key, model)
+  }
+})
 
 test('a speedrun can use mana while Blast is full', { skip }, async () => {
   const { Quick } = await import('./quick.ts')
