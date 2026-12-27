@@ -22,7 +22,7 @@ import type { Layout, Screen } from '../../parts.ts'
 import { area, type Box, frame, HFX, inset, isIn, type Item, outline, sprite } from '../items.ts'
 import { frameRow, SMALL_BUTTON } from '../looks.ts'
 import { pictureOf } from '../pictures.ts'
-import { advice, fullButton, fullInMenus } from './full.ts'
+import { advice, corners, fullButton, fullInMenus } from './full.ts'
 
 /**
  * `add` is Ctrl: more people, one more order, the same building again. `guard` is Ctrl and Alt,
@@ -42,7 +42,6 @@ const LINE = 26
 const POINTERS = 'point0-0'
 const PICTURES: Partial<Record<Name, [file: string, picture: number]>> = {
   menu: [HFX, 472],
-  full: [POINTERS, 28],
   away: [HFX, 449],
   turn: [POINTERS, 29],
   add: [HFX, 416],
@@ -58,6 +57,8 @@ const [CTRL, ALT] = [0x1d, 0x38]
 const CLOSING_IN = 4
 /** Of the buttons on a page: every menu has a palette of its own. */
 const [INK, SHADE] = ['#f0dc98', '#000000']
+/** Behind the corners of a screen in a mission: the wood of the original's pictures. */
+const WOOD = '#3a2c20'
 
 /** For the thumb of the right hand, from below. */
 function tools({ globals, player }: Game): Name[] {
@@ -79,7 +80,7 @@ function tools({ globals, player }: Game): Name[] {
 function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box }> {
   const { globals, state } = game
   const { fingers, full, edges, scale, ratio, above, below } = screen
-  const [onStarMap, inMenus] = [STAR_MAP, MENUS].map(one => globals.interface_state === one)
+  const inMenus = globals.interface_state === MENUS
   if (!fingers) {
     if (full && inMenus) yield { name: 'full', box: fullButton(screen) }
     return
@@ -93,6 +94,7 @@ function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box 
   if (below) yield { name: 'down', box: place(right, bottom - side - GAP) }
   if (playing && (globals.message_box_state || isCovered(game))) return
   const top = edges.top + GAP + (playing && state.countdown_flags & COUNTS ? LINE : 0)
+  const onStarMap = globals.interface_state === STAR_MAP
   const hasMenu = playing || (onStarMap && !(globals.star_map_flags & (CLOSING_IN | STAR_MAP_MENU)))
   if (hasMenu) yield { name: 'menu', box: place(right, top) }
   if (full && inMenus) yield { name: 'full', box: fullButton(screen, side, GAP) }
@@ -105,10 +107,12 @@ function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box 
   }
 }
 
-/** On a page: an arrow, the rows of a menu, or the corners of a screen. */
+/** On a page: the corners of a screen, the rows of a menu, or an arrow. */
 function onPage(name: Name, box: Box): Item[] {
   const items = [area(SHADE, box, { opacity: 0.4 }), ...outline(INK, box, { opacity: 0.5 })]
-  const { x, y, width } = inset(box, box.width >> 2)
+  const inside = inset(box, box.width >> 2)
+  if (name === 'full') return [...items, ...corners(inside)]
+  const { x, y, width } = inside
   const thick = Math.max(2, width >> 3)
   if (name === 'menu') {
     const step = (width - thick) >> 1
@@ -116,28 +120,13 @@ function onPage(name: Name, box: Box): Item[] {
       items.push(area(INK, { x, y: y + row * step, width, height: thick }))
     return items
   }
-  if (name !== 'full') {
-    const half = width >> 1
-    // From its tip on it gets wider
-    for (let row = 0; row < half; row++) {
-      const away = row + (half >> 1)
-      const line = { x: x + half - row, y: name === 'up' ? y + away : y + width - away }
-      items.push(area(INK, { ...line, width: 2 * row + 1, height: 1 }))
-    }
-    return items
+  const half = width >> 1
+  // From its tip on it gets wider
+  for (let row = 0; row < half; row++) {
+    const away = row + (half >> 1)
+    const line = { x: x + half - row, y: name === 'up' ? y + away : y + width - away }
+    items.push(area(INK, { ...line, width: 2 * row + 1, height: 1 }))
   }
-  const long = Math.ceil(width / 3)
-  for (const right of [0, 1])
-    for (const low of [0, 1]) {
-      const corner = (across: number, down: number) =>
-        area(INK, {
-          x: x + right * (width - across),
-          y: y + low * (width - down),
-          width: across,
-          height: down,
-        })
-      items.push(corner(long, thick), corner(thick, long))
-    }
   return items
 }
 
@@ -161,6 +150,11 @@ const buttonsOfFingers: Layout = (game, screen) => {
       bytes[held + CTRL] &&
       (name === 'add' ? !bytes[held + ALT] : name === 'guard' && bytes[held + ALT])
     items.push(frame(frameRow(game, SMALL_BUTTON + (presses ? 1 : 0)), box))
+    if (name === 'full') {
+      const plate = inset(box, box.width >> 3)
+      items.push(area(WOOD, plate), ...corners(inset(plate, plate.width >> 3)))
+      continue
+    }
     const [file, number] = PICTURES[name]!
     const { width, height } = pictureOf(file, number)
     const times = Math.max(1, Math.floor((box.width * FILLED) / Math.max(width, height)))

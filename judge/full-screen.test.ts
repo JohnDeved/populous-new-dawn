@@ -7,6 +7,8 @@ import type { Game } from '../game/game.ts'
 import { MENUS } from '../game/situation.ts'
 import { cornerOf, screenOf } from '../app/screen.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
+import type { Box } from '../app/interface/items.ts'
+import { allLayouts } from '../app/interface/layouts.ts'
 import { screensOf } from '../app/interface/zoom.ts'
 import { touchButtonAt } from '../app/interface/touch/touch.ts'
 
@@ -30,7 +32,9 @@ test('it stands beside the title, at every size', { skip: !isPacked() }, async (
   const files = createFiles(async name => new Response(readPack(name)))
   await files.load('core', 'menu')
   readPicturesFrom(files.read)
-  const game = { globals: { interface_state: MENUS }, state: {} } as unknown as Game
+  const rules = { bytes: [], address: () => 0 }
+  const game = { globals: { interface_state: MENUS }, state: {}, rules } as unknown as Game
+  const layout = allLayouts(assert.fail).get('touch')!
   for (const [width, height] of SIZES)
     for (const fingers of [false, true]) {
       const plain = screenOf({ width, height, ratio: 1, fingers, full: 'button' }, { panel: 0 })
@@ -48,6 +52,13 @@ test('it stands beside the title, at every size', { skip: !isPacked() }, async (
       // At least 43 CSS pixels for a finger, and for a mouse as many units as the rows are high
       const side = fingers ? 43 / large.scale : 30
       assert.ok(found * 4 >= side ** 2, words)
+      // Also with the words that a mouse on it brings
+      for (const item of layout(game, { ...large, full: fingers ? 'button' : 'lit' })) {
+        const box = item as Box
+        const isArrow = box.y - top > ROWS
+        assert.ok(isArrow || box.x - left > TITLE || box.y < top, `${words}: ${box.x} ${box.y}`)
+        assert.ok(box.x >= 0 && box.x + box.width <= large.width, words)
+      }
       const none = { ...large, full: undefined }
       assert.equal(touchButtonAt(game, none, large.width - 20, 20), undefined)
     }

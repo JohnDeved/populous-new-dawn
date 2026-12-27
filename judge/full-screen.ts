@@ -78,10 +78,31 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
           if (interfaces.at(x * unit, y * unit) === 'touch.full') found.push({ x, y })
       return found[found.length >> 1]
     })
+  /** The row of the options, and the page that has it. */
+  const row = () =>
+    page.evaluate(
+      ([menu, wanted]) => {
+        const { rows } = game.list('menus', 'menu')[menu!]!
+        const { item } = game.view('menu_row', rows + wanted! * game.sizeOf('menu_row'))
+        const { value, flags } = game.view('menu_item', item)
+        return { value, shows: (flags & 3) === 0 }
+      },
+      [OPTIONS, ROW]
+    )
+  const showOptions = () =>
+    page.evaluate(number => {
+      game.rules.call('open_menu', number)
+      game.rules.call('show_direct3d_options')
+    }, OPTIONS)
+  /** The picture can take its time. */
+  async function isGone() {
+    for (let i = 0; i < 50 && (await button()); i++) await page.waitForTimeout(200)
+    return !(await button())
+  }
   const photo = (what: string) => page.screenshot({ path: `${FOLDER}/${name}-${what}.png` })
   /** As Esc, F11 or a gesture of the phone do it. */
   const leave = () => page.evaluate(() => document.exitFullscreen())
-  return { page, say, state, until, button, photo, leave }
+  return { page, say, state, until, button, isGone, row, showOptions, photo, leave }
 }
 const isMenu = (number: number) => (now: { ready: boolean; screen: number; menu: number }) =>
   now.ready && now.screen === MENUS && now.menu === number
@@ -93,10 +114,23 @@ await browser.close()
 console.log(bad ? `${bad} problems` : 'The full screen is there for everybody')
 process.exitCode = bad ? 1 : 0
 
+/** Counts what plays the sound. */
+function count() {
+  Object.assign(globalThis, { players: 0 })
+  globalThis.AudioContext = class extends AudioContext {
+    constructor(options?: AudioContextOptions) {
+      super(options)
+      Reflect.set(globalThis, 'players', Reflect.get(globalThis, 'players') + 1)
+    }
+  }
+}
+
 async function desktop() {
-  const { page, say, state, until, button, photo, leave } = await open('desktop', {
-    viewport: { width: 1280, height: 720 },
-  })
+  const { page, say, state, until, button, isGone, row, showOptions, photo, leave } = await open(
+    'desktop',
+    { viewport: { width: 1280, height: 720 } },
+    count
+  )
   /** In and out, and nothing else has happened. */
   async function toggles(where: string) {
     const before = await state()
@@ -111,6 +145,8 @@ async function desktop() {
 
   await until('a film', now => now.film)
   await toggles('film')
+  const players = await page.evaluate(() => Reflect.get(globalThis, 'players'))
+  say(players > 0, 'the sound has begun with F, the first key of the visit', players)
   while ((await state()).film) {
     await page.keyboard.press('KeyX')
     await page.waitForTimeout(500)
@@ -120,11 +156,14 @@ async function desktop() {
   await toggles('title page')
   await photo('title')
   const at = (await button())!
+  await page.mouse.move(at.x, at.y)
+  await page.waitForTimeout(500)
+  await photo('lit')
   await page.mouse.click(at.x, at.y)
   await until('the button fills the screen', now => now.full)
   await page.waitForTimeout(500)
   say(isMenu(TITLE)(await state()), 'and the title page stays')
-  say((await button()) === undefined, 'the button is gone')
+  say(await isGone(), 'the button is gone')
   await page.keyboard.press('Control+KeyF')
   say((await state()).full, 'Ctrl+F is not ours')
   await leave()
@@ -136,24 +175,17 @@ async function desktop() {
   await toggles('main menu')
   await page.waitForTimeout(500)
   await photo('main')
-  const row = () =>
-    page.evaluate(
-      ([options, wanted]) => {
-        const { rows } = game.list('menus', 'menu')[options!]!
-        const { item } = game.view('menu_row', rows + wanted! * game.sizeOf('menu_row'))
-        return game.view('menu_item', item).value
-      },
-      [OPTIONS, ROW]
-    )
-  await page.evaluate(number => {
-    game.rules.call('open_menu', number)
-    game.rules.call('show_direct3d_options')
-  }, OPTIONS)
+  for (const other of ['right', 'middle'] as const) {
+    await page.mouse.click(at.x, at.y, { button: other })
+    await page.waitForTimeout(500)
+    say(!(await state()).full, `the ${other} mouse button does not press it`)
+  }
+  await showOptions()
   await until('options', isMenu(OPTIONS))
   for (const full of [1, 0]) {
     await page.keyboard.press('KeyF')
     await page.waitForTimeout(700)
-    const shown = await row()
+    const shown = (await row()).value
     say(shown === full, 'the row of the options agrees', shown)
   }
 
@@ -205,7 +237,7 @@ function listen() {
 }
 
 async function phone() {
-  const { page, say, state, until, button, photo, leave } = await open(
+  const { page, say, state, until, button, isGone, photo, leave } = await open(
     'phone',
     {
       viewport: { width: 844, height: 340 },
@@ -260,8 +292,7 @@ async function phone() {
   say(there !== undefined, 'the button is there too', there)
   if (there) await page.touchscreen.tap(there.x, there.y)
   await until('and works', now => now.full)
-  await page.waitForTimeout(700)
-  say((await button()) === undefined, 'then it is gone')
+  say(await isGone(), 'then it is gone')
   await page.context().close()
 }
 
@@ -273,7 +304,7 @@ function forget() {
 }
 
 async function iPhone() {
-  const { page, say, state, until, button, photo } = await open(
+  const { page, say, state, until, button, isGone, row, showOptions, photo } = await open(
     'iphone',
     {
       viewport: { width: 667, height: 331 },
@@ -298,8 +329,12 @@ async function iPhone() {
   await until('the next tap goes on', isMenu(MAIN))
   await page.waitForTimeout(700)
   await photo('main')
-  await page.evaluate(() => Object.assign(navigator, { standalone: true }))
+  await showOptions()
+  await until('options', isMenu(OPTIONS))
   await page.waitForTimeout(500)
-  say((await button()) === undefined, 'from the home screen there is no button')
+  await photo('options')
+  say(!(await row()).shows, 'the options have no row that could do nothing')
+  await page.evaluate(() => Object.assign(navigator, { standalone: true }))
+  say(await isGone(), 'from the home screen there is no button')
   await page.context().close()
 }

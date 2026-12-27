@@ -9,7 +9,7 @@ import type { Game } from '../game/game.ts'
 import type { EventName } from '../game/events.ts'
 import { GAME_OPTIONS } from '../game/input.ts'
 import type { Globals, Records } from '../game/names.ts'
-import { isFull, setFull } from './full-screen.ts'
+import { canFill, isFull, setFull } from './full-screen.ts'
 import type { Controls, Part, Picture } from './parts.ts'
 import { HEIGHT, WIDTH } from './screen.ts'
 
@@ -174,10 +174,7 @@ export function createOptions(
   onRow('show_reduced_screen_row', item => (item.value = Number(!controls.originalKeys)))
   onRow('take_reduced_screen_row', item => (controls.originalKeys = item.value === 0))
   onRow('show_sky_detail_row', item => (item.value = Number(isFull())))
-  onRow('take_sky_detail_row', item => {
-    // Where a page may not have the full screen the row goes back
-    void setFull(item.value !== 0)
-  })
+  onRow('take_sky_detail_row', item => void setFull(item.value !== 0))
 
   game.hooks.add('set_up_menus', {
     before() {
@@ -208,10 +205,14 @@ export function createOptions(
       rules.writeText(resolution.value, SIZES[shown()]!.join(' x '))
       if (itemOf(0).pointed !== DIRECT3D) return
       itemOf(FILTERING).flags |= HIDDEN
-      for (const [place, row] of OUR_ROWS.entries()) {
+      let y = TOP
+      for (const row of OUR_ROWS) {
+        // An iPhone has the button, which says how to get there
+        if (row === SKY_DETAIL && !canFill()) continue
         const item = itemOf(row)
         item.flags &= ~HIDDEN
-        item.y = ((TOP + STEP * place) * 0x10000) / HEIGHT
+        item.y = (y * 0x10000) / HEIGHT
+        y += STEP
       }
       // The browser can leave it at any time
       itemOf(SKY_DETAIL).value = Number(isFull())

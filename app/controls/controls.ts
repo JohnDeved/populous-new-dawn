@@ -400,9 +400,9 @@ export function createControls(
   addEventListener('pointerdown', event => {
     // Not every phone says that the window is in front again
     away = false
-    const { target, pointerId, pointerType } = event
+    const { target, pointerId, pointerType, button } = event
     if (target instanceof Element && pointerType !== 'touch') target.setPointerCapture(pointerId)
-    const onButton = isOnFull(event)
+    const onButton = button === FIRST && isOnFull(event)
     if (!onButton) hideAdvice()
     fills = onButton || opensPhone(event) ? { pointerId, onButton } : undefined
   })

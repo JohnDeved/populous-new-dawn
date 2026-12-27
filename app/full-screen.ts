@@ -19,6 +19,9 @@ const PLACE = 'full screen'
 let [fills, isApp]: MediaQueryList[] = []
 let explains = false
 
+/** Whether the browser gives it to a page at all. */
+export const canFill = () => Boolean(document.fullscreenEnabled)
+
 /** By us, by the browser's own key, or because the home screen has opened the page like this. */
 export function isFull(): boolean {
   fills ??= matchMedia('(display-mode: fullscreen)')
@@ -29,7 +32,7 @@ export function isFull(): boolean {
 export function offer(): Screen['full'] {
   isApp ??= matchMedia('(display-mode: standalone)')
   if (isFull() || isApp.matches || more().standalone) return undefined
-  if (document.fullscreenEnabled) return 'button'
+  if (canFill()) return 'button'
   // An iPhone only gives it to pages on its home screen
   if (more().standalone === undefined) return undefined
   return explains ? 'advice' : 'button'
@@ -56,7 +59,7 @@ export async function setFull(wanted: boolean): Promise<void> {
 
 /** In or out. Where the browser cannot do it, the button says how to get there. */
 export function toggleFull(): void {
-  if (document.fullscreenEnabled) void setFull(!document.fullscreenElement)
+  if (canFill()) void setFull(!document.fullscreenElement)
   else explains = !explains
 }
 
@@ -66,7 +69,7 @@ export function hideAdvice(): void {
 
 /** The page may fill the screen without being asked: not twice in a visit, or a player who has left it is back in it. */
 export function mayFill(): boolean {
-  if (!document.fullscreenEnabled || offer() !== 'button') return false
+  if (!canFill() || offer() !== 'button') return false
   try {
     return sessionStorage.getItem(PLACE) === null
   } catch {

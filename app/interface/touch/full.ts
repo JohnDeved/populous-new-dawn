@@ -1,16 +1,18 @@
 /**
- * The button for the full screen in the menus before a game: the corners of a screen, and for fingers
- * with a word. It looks like a row of these menus. And how an iPhone gets there, which has no such button.
+ * The button for the full screen: the corners of a screen. In the menus before a game it looks like a
+ * row of them, for fingers with a word, for the mouse with word and key while it is on it. And how an
+ * iPhone gets there, which has no full screen for pages.
  */
 import type { Screen } from '../../parts.ts'
 import { HEIGHT } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf, wrap } from '../fonts.ts'
 import { area, type Box, type Item, outline, text } from '../items.ts'
 
-const WORD = 'Full Screen'
+const [WORD, WORD_AND_KEY] = ['Full Screen', 'Full Screen (F)']
 const ADVICE = 'To fill the screen, tap Share and then Add to Home Screen.'
 /** Golden, because the corner of the wall is dark. */
 const [FONT, LARGE_FONT] = ['felo20we', 'felo33we']
+const [LIT_FONT, LARGE_LIT_FONT] = ['fehi20we', 'fehi33we']
 /** Side of the button for a mouse. */
 const MENU_SIDE = 32
 /** Of the corners. */
@@ -36,8 +38,12 @@ export function fullButton(screen: Screen, side = MENU_SIDE, gap = 0): Box {
   return { x, y: edges.top + gap, width, height: side }
 }
 
-function* corners(x: number, y: number, size: number, colours: readonly string[]): Generator<Item> {
-  const [thick, long] = [size >> 3, Math.ceil(size / 3)]
+/** They fill the box. */
+export function* corners(
+  { x, y, width: size }: Box,
+  colours: readonly string[] = GOLD
+): Generator<Item> {
+  const [thick, long] = [Math.max(2, size >> 3), Math.ceil(size / 3)]
   for (const [low, down] of [0, size - thick].entries())
     for (const right of [0, 1]) {
       const [light, dark] = low ? colours.slice(-2) : colours
@@ -49,15 +55,22 @@ function* corners(x: number, y: number, size: number, colours: readonly string[]
 }
 
 export function* fullInMenus({ x, y, width, height }: Box, screen: Screen): Generator<Item> {
-  const [size, font] = isLarge(screen) ? [LARGE_ICON, LARGE_FONT] : [ICON, FONT]
+  const { fingers, full } = screen
+  const [size, plain, lit] = isLarge(screen)
+    ? [LARGE_ICON, LARGE_FONT, LARGE_LIT_FONT]
+    : [ICON, FONT, LIT_FONT]
   const inner = (height - size) >> 1
-  const at = { x: x + width - inner - size, y: y + inner }
-  for (const item of corners(at.x + 2, at.y + 2, size, [SHADOW, SHADOW])) yield { ...item, ...DARK }
-  yield* corners(at.x, at.y, size, GOLD)
-  if (width === height) return
+  const at = { x: x + width - inner - size, y: y + inner, width: size, height: size }
+  for (const item of corners({ ...at, x: at.x + 2, y: at.y + 2 }, [SHADOW, SHADOW]))
+    yield { ...item, ...DARK }
+  yield* corners(at)
+  // A page that has moved up leaves no room for the word
+  if (fingers ? width === height : full !== 'lit') return
+  const [font, words] = fingers ? [plain, WORD] : [lit, WORD_AND_KEY]
+  const start = at.x - GAP - widthOf(font, words)
   const row = y + ((height - lineHeight(font)) >> 1)
-  yield text(font, WORD, x + 2, row + 2, { shape_only: true, colour: SHADOW, ...DARK })
-  yield text(font, WORD, x, row)
+  yield text(font, words, start + 2, row + 2, { shape_only: true, colour: SHADOW, ...DARK })
+  yield text(font, words, start, row)
 }
 
 /** Below the button. */

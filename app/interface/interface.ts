@@ -195,6 +195,11 @@ export function createInterface(
   function show(on: Screen) {
     if (!loads) findPage(on)
     screens = screensOf(game, on, above, types)
+    if (pointer && !on.fingers) {
+      const { large } = screens
+      const at = placeOn(screens, large, pointer.x, pointer.y)
+      if (touchButtonAt(game, large, at.x, at.y)) screens.large = { ...large, full: 'lit' }
+    }
     if (forgetOldFiles()) forget()
     if (names !== layouts.names()) {
       names = layouts.names()

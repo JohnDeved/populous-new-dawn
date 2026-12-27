@@ -448,12 +448,12 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 `app/full-screen.ts` is the only place that asks the browser for it. The key, the button, the first tap and the row of the options call it. Nobody keeps the state: Esc, F11 or a gesture of the phone can end it at any time, so the button, the row and the edge scrolling ask the browser each time (`isFull`).
 
-- **F** toggles it everywhere: in menus, on the star map, in a mission, in the encyclopaedia, during films and while the input is locked. Neither the rules nor a film hear of the key. It goes by the rule of 5.1, so it is the same key on German, French and Russian keyboards. With Ctrl, Alt or Command it belongs to the browser, and while a text is typed it is a letter. On Colemak the letter F lies on the place of E and turns the view.
-- **The button** stands in the upper right corner of all menus before a game, beside the title, where the original has nothing. For a mouse it is 32 units with only the corners of a screen, for fingers it is 44 CSS pixels high and has the words. A page that has moved up shows only the corners, because its rows pass there. In a mission and on the star map only players with fingers have it, beside the button of the menu (chapter 8). It is gone while the page is full, on the home screen, and where the browser cannot do it.
+- **F** toggles it everywhere: in menus, on the star map, in a mission, in the encyclopaedia, during films and while the input is locked. Neither the rules nor a film hear of the key. It goes by the rule of 5.1, so it is the same key on German, French and Russian keyboards. With Ctrl, Alt or Command it belongs to the browser, and while a text is typed it is a letter. On Colemak the letter F lies on the place of E and turns the view, so there F works only with the original keys; the button and the row always do.
+- **The button** stands in the upper right corner of all menus before a game, beside the title, where the original has nothing. For a mouse it is 32 units with only the corners of a screen; under the pointer the words Full Screen (F) light up beside them, which also tells of the key. Only the left button presses it. For fingers it is 44 CSS pixels high and has the words. A page that has moved up shows only the corners, because its rows pass there. In a mission and on the star map only players with fingers have it, beside the button of the menu (chapter 8), with the same corners. It is gone while the page is full, on the home screen, and where the browser cannot do it.
 - **The first tap on the title page of a phone** fills the screen by itself. That tap means nothing but "go on", the bars of the browser take up to a third of a phone that lies on its side, and the picture needs all of it. A phone is what has a shorter side of less than 600 CSS pixels. It happens once in a visit, until the tab closes, so a player who has left the full screen stays outside.
 - **With it** the page asks for Esc (`navigator.keyboard.lock`, only Chromium), so that Esc still opens the menu; there a long press leaves. It also asks for landscape (`screen.orientation.lock`), which works on Android.
 - **F11:** the browser does not let a page end what its own key has begun. F then asks for the page's own full screen and back.
-- **An iPhone** has no full screen for pages. Its button says how to put the game on the home screen, until the next tap. `public/manifest.webmanifest` makes that a program that starts full and lies on its side. Its icon is our own drawing.
+- **An iPhone** has no full screen for pages. Its button says how to put the game on the home screen, until the next tap. The row of the options is not there. `public/manifest.webmanifest` makes that a program that starts full and lies on its side. Its icon is our own drawing.
 
 ## 8. Touch
 
@@ -471,7 +471,7 @@ Everything ends in the clicks, keys and movements of chapters 2 to 6, so the rul
 
 **With a spell or building in hand** one finger aims: it moves the target or the building, and **letting go casts or places**. What is in hand rises up to 44 pixels above the finger as soon as that moves, so it can be seen; a tap without a movement means its own place. A tap of another finger turns the building. Back on the control panel the finger puts it away. Two fingers that come together look around as always. The finger can also go straight from the button to the land. A building stays where the last finger has left it; the first time it stands in the middle of the view.
 
-**Buttons.** They show at the right edge, only for a player with fingers and only while they do something. The pictures are the original's.
+**Buttons.** They show at the right edge, only for a player with fingers and only while they do something. The pictures are the original's, except the corners for the full screen.
 
 | Button | Is | Shows |
 | --- | --- | --- |
