@@ -9,6 +9,7 @@ import { Banks } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Disc } from '../app/picture/disc.ts'
 import { originalPart } from '../app/picture/exact.ts'
+import { STANDARD } from '../app/picture/looks.ts'
 import { Ground } from '../app/picture/ground.ts'
 import { FRAME, Things } from '../app/picture/objects.ts'
 import { Pointer } from '../app/picture/pick.ts'
@@ -96,6 +97,7 @@ export class Eye {
       sorted,
       disc,
       exact,
+      looks: STANDARD,
     }
     this.sprites = new Sprites(stage)
     this.pointer = new Pointer(stage)

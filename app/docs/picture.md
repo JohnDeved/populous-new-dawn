@@ -445,7 +445,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 A choice that needs other shaders reaches the layers through `Layer.restyle`. Only a change of the card's own four samples needs a new canvas.
 
-What a choice needs may not come: a file that is gone after an update, or a bad connection. Then the console names the error, the game goes on with the original's detail or with MSAA 4x, and `Picture.about` says what is really there. The next mission, or choosing it again, tries again.
+What a choice needs may not come: a file that is gone after an update, or a bad connection. Then the console names the error, the game goes on with the original's detail or with MSAA 4x, and `Picture.about` says what is really there. The next mission tries again, or choosing something else and then this once more.
 
 ### Land
 

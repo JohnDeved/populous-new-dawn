@@ -56,7 +56,9 @@ export function Window({
   useLayoutEffect(() => frame.current!.focus(), [])
   // The part that had the keys may be gone
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) frame.current!.focus()
+    const now = document.activeElement
+    // Nor does one that has turned grey
+    if (now === document.body || now?.matches(':disabled')) frame.current!.focus()
   })
 
   function go(down: boolean) {
@@ -324,7 +326,9 @@ export function List({ children }: { children: ReactNode }) {
   function hold(event: PointerEvent) {
     // The keys stay where they are
     event.stopPropagation()
-    const { clientY: y, pointerId } = event
+    const { clientY: y, pointerId, button } = event
+    // One hand and its first button. A second finger would leave the list running for ever
+    if (button || held.current !== undefined || scrolls.current !== undefined) return
     const at = handle.current!
     const { top, bottom } = at.getBoundingClientRect()
     if (y < top || y >= bottom) return scrollPage(pane.current, y < top ? -1 : 1)
@@ -346,6 +350,7 @@ export function List({ children }: { children: ReactNode }) {
   function drop() {
     held.current = undefined
     clearInterval(scrolls.current)
+    scrolls.current = undefined
   }
   useEffect(() => () => clearInterval(scrolls.current), [])
   return (

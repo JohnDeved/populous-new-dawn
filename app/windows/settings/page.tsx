@@ -71,7 +71,7 @@ export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Gi
       <List key={page}>
         {page === GRAPHICS && <Look {...{ settings, presets }} />}
         {[...groups].map(([group, members]) => (
-          <section key={group}>
+          <section key={group ?? ''}>
             {group && <Heading>{group}</Heading>}
             {members.map(setting => (
               <One key={setting.name} {...{ settings, setting }} />
