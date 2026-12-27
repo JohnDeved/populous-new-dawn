@@ -228,7 +228,7 @@
 
 .pop-slider {
   display: grid;
-  grid-template-columns: 1fr calc(48 * var(--u));
+  grid-template-columns: 1fr calc(56 * var(--u));
   gap: calc(6 * var(--u));
   align-items: center;
   height: 100%;
