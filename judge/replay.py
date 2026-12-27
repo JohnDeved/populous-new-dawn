@@ -42,6 +42,7 @@ SLIDER = 13  # kind of row in a menu
 OPTIONS = 0x3E0000  # bits of level_flags, GAME_OPTIONS in game/input.ts
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
+ATTACK = 0x1C  # the order "attack an object"
 NEW_ROUTE = 0xB8654  # the route that is being built
 REWARD = 6, 2  # class and model. The drawing notes there where it is on the screen (0046f080)
 REWARD_PLACE = range(0x68, 0x6C)
@@ -78,13 +79,14 @@ def checksum(state):
 
 
 def never_set(state):
-    """Places that the original fills with what lies in its memory by chance, see swap.filler."""
+    """Places that the original fills with what lies in its memory by chance, see swap.filler. In this program
+    host.py sets those of ATTACK, but the page leaves them out of its sums."""
     tables = ('orders', 'order', 800, (8, 9)), ('routes', 'route', 401, (7, 11)), \
         ('failed_routes', 'failed_route', 8, (4, 5, 8, 9))
     for name, record, count, places in tables:
         start = offset('game_state', name)
         for at in range(start, start + count * size(record), size(record)):
-            yield from (at + i for i in places if filler(at + i, state))
+            yield from (at + i for i in places if filler(at + i, state) or name == 'orders' and state[at] == ATTACK)
     yield from (NEW_ROUTE + 7, NEW_ROUTE + 11)
 
 
@@ -159,6 +161,7 @@ class Replay(Pair):
                          FUNCTION['step_pointer_input']: self._start_drag,
                          FUNCTION['step_camera_input']: self._keep_camera, CAMERA_MOVED: self._move_camera,
                          FUNCTION['reward_flight_start_point']: self._start_flight,
+                         FUNCTION['step_reward_flights']: self._reward_flights,
                          FUNCTION['main_loop_outer']: self._turn,
                          FIRST_STEP: self._stop, FUNCTION['deliver_input_events']: self._stop}.items():
             o.cpu.hook_add(UC_HOOK_CODE, hook, begin=at, end=at)
