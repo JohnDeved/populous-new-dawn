@@ -186,7 +186,18 @@ class Pair:
         self.o.cpu.hook_add(UC_HOOK_CODE, self._move_pointer, begin=moved, end=moved)
         shown = FUNCTION['apply_pointer_move_request']
         self.o.cpu.hook_add(UC_HOOK_CODE, self._keep, begin=shown, end=shown)
+        flights = FUNCTION['step_reward_flights']
+        self.o.cpu.hook_add(UC_HOOK_CODE, self._reward_flights, begin=flights, end=flights)
         self.o.cpu.ctl_flush_tb()  # the emulator has translated the function already
+
+    def _reward_flights(self, cpu, *_):
+        """It runs once before the control panel is drawn, and once after it. In between a spell that charges
+        takes random numbers for its glitter, which are no rules. So the flights get what was there before."""
+        at = address('cosmetic_random')
+        if self.o.u8(cpu.reg_read(UC_X86_REG_ESP) + 4):
+            self.random = self.o.read(at, 4)
+        else:
+            self.o.write(at, self.random)
 
     def _keep(self, *_):
         """Drawing marks the tooltip and message tabs as shown, moves the message box, and centres the

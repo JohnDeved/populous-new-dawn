@@ -102,7 +102,7 @@ The same test is copied inline into about ten functions. A target person must ha
 | 10, 11 | Shoot a person / building. Modes 0x2c firing (5 turns on foot, both shots leave on the first), 0x28 stand still until the shot is gone, 6 turns at most, 0x2d reloading, 32 turns at most. Then back to step 0; an automatic order ends after each volley and must be triggered again |
 | 12 | Chosen target (order 28) cannot be reached now: wait 8 turns |
 
-During steps 1 to 11 an automatic order searches the person's own cell again every 4th turn and switches to what it finds. Up to eight attack marches (not Firewarriors) that are more than 0xa00 units from their goal are grouped by payload in the table at 00afc288. When a group gets within 0x600 units, `announce_combat_marches` plays a voice for 1, 2, 3 or more people.
+During steps 1 to 11 an automatic order searches the person's own cell again every 4th turn and switches to what it finds. Up to eight attack marches (not Firewarriors) that are more than 0xa00 units from their goal are grouped by payload in the table at 00afc288. When a group gets within 0x600 units, `announce_combat_marches` plays a voice for 1, 2, 3 or more people. **Original bug:** `order_attack_object` (0043b670) and `order_forced_attack` (0041cc20) set only half of the payload. The rest is what lay on their stack, so people with the same goal can count as several groups.
 
 ## Meetings and fights
 
