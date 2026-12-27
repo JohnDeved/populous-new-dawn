@@ -65,7 +65,7 @@ void initialize_special_battle(T_person *person)
   uVar1 = calc_angle(uVar4,-uVar3);
   *puVar5 = *puVar5 & 0xffffbfff;
   release_route((T_object *)person);
-  person->turn_x = uVar1 & 0x7ff;
+  person->turn_to_x = uVar1 & 0x7ff;
   person->speed = 0;
   uVar4 = *puVar5;
   *puVar5 = uVar4 | 0x80;

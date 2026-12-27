@@ -40,7 +40,7 @@ byte step_combat_pursuit(T_person *person,int distance)
     uVar5 = uVar5 & 0x7ff;
     uVar6 = person->flags2;
     if ((uVar6 & 0x80) != 0) {
-      person->turn_x = uVar5;
+      person->turn_to_x = uVar5;
     }
     person->heading = uVar5;
     if ((uVar6 & 0x8000) != 0) {

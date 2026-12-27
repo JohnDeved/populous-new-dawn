@@ -17,7 +17,7 @@ void step_hut_birth(T_building *building)
   T_position place;
 
   allowed = 0;
-  if ((unit_type_array_building[building->model].flags & 0x400) == 0) {
+  if ((building_types[building->model].flags & 0x400) == 0) {
     return;
   }
   if ((building->counter & 3) == 0) {

@@ -84,7 +84,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 uVar8 = person_00->flags2;
                 person_00->flags2 = uVar8 | 0x80;
                 person_00->flags2 = uVar8 | 0x1080;
-                person_00->turn_x = uVar6 & 0x7ff;
+                person_00->turn_to_x = uVar6 & 0x7ff;
               }
               step_person_idle_gesture(person_00,8);
               if (person_00->timer < 1) goto LAB_00518f33;
@@ -140,7 +140,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 uVar6 = calc_angle(uVar8,-uVar10);
                 uVar6 = uVar6 & 0x7ff;
                 if ((person_00->flags2 & 0x80) != 0) {
-                  person_00->turn_x = uVar6;
+                  person_00->turn_to_x = uVar6;
                 }
                 person_00->heading = uVar6;
                 if ((person_00->flags2 & 0x8000) == 0) {
@@ -153,7 +153,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 uVar8 = person_00->flags2;
                 person_00->flags2 = uVar8 | 0x80;
                 person_00->flags2 = uVar8 | 0x1080;
-                person_00->turn_x = uVar6;
+                person_00->turn_to_x = uVar6;
               }
               sVar7 = person_00->timer + -1;
               person_00->timer = sVar7;
@@ -188,7 +188,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 uVar6 = calc_angle(uVar8,-uVar10);
                 uVar11 = (ushort)(uVar6 & 0x7ff);
                 if ((person_00->flags2 & 0x80) != 0) {
-                  person_00->turn_x = uVar11;
+                  person_00->turn_to_x = uVar11;
                 }
                 person_00->heading = uVar11;
                 if ((person_00->flags2 & 0x8000) == 0) {
@@ -201,7 +201,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 uVar8 = person_00->flags2;
                 person_00->flags2 = uVar8 | 0x80;
                 person_00->flags2 = uVar8 | 0x1080;
-                person_00->turn_x = uVar11;
+                person_00->turn_to_x = uVar11;
                 uVar8 = game_state.random * 0x24a1 + 0x24df;
                 frame_1c.local_14 = uVar8 >> 0xd | uVar8 * 0x80000;
                 uVar8 = frame_1c.local_14 * 0x24a1 + 0x24df;
@@ -302,7 +302,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 uVar6 = calc_angle(uVar8,-uVar10);
                 uVar6 = uVar6 & 0x7ff;
                 if ((ppVar13->flags2 & 0x80) != 0) {
-                  ppVar13->turn_x = uVar6;
+                  ppVar13->turn_to_x = uVar6;
                 }
                 ppVar13->heading = uVar6;
                 if ((ppVar13->flags2 & 0x8000) != 0) {

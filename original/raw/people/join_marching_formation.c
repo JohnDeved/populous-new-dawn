@@ -37,10 +37,10 @@ void join_marching_formation(T_person *object)
              person != (T_person *)0x0)) {
             uVar3 = leader->waypoint_x;
             uVar4 = leader->waypoint_y;
-            person->turn_x = uVar3;
-            person->turn_y = uVar4;
+            person->turn_to_x = uVar3;
+            person->turn_to_y = uVar4;
             uVar10 = (uint)(ushort)(uVar3 - person->x);
-            uVar7 = (uint)(ushort)(person->turn_y - person->y);
+            uVar7 = (uint)(ushort)(person->turn_to_y - person->y);
             if (0x7fff < uVar10) {
               uVar10 = uVar10 - 0x10000;
             }

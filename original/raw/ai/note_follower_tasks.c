@@ -53,14 +53,14 @@ LAB_004f43a3:
         }
         if ((poVar8 != (T_object *)0x0) && (poVar8->class == 2)) {
           bVar1 = poVar8->model;
-          if ((unit_type_array_building[bVar1].flags & 1) == 0) {
-            if ((unit_type_array_building[bVar1].flags & 0x20) == 0) goto LAB_004f4496;
+          if ((building_types[bVar1].flags & 1) == 0) {
+            if ((building_types[bVar1].flags & 0x20) == 0) goto LAB_004f4496;
             if (bVar1 == 3) {
               uVar4 = ppVar2->assignment & 0x8fff;
               ppVar2->assignment = uVar4;
               uVar4 = uVar4 | 0x2000;
             }
-            else if ((uint)unit_type_array_building[bVar1].slots == (int)(char)poVar8->field_0xa6) {
+            else if ((uint)building_types[bVar1].slots == (int)(char)poVar8->field_0xa6) {
               uVar4 = ppVar2->assignment & 0x8fff;
               ppVar2->assignment = uVar4;
               uVar4 = uVar4 | 0x4000;

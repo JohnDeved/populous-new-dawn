@@ -45,7 +45,7 @@ struct VehiclePart {
 static_assert(sizeof(VehiclePart) == 0xb3 - 0x68 && offsetof(VehiclePart, navigation_flags) == 0x92 - 0x68);
 static_assert(offsetof(VehiclePart, crew_tribe) == 0xa1 - 0x68 && offsetof(VehiclePart, replan_delay) == 0xa6 - 0x68);
 
-struct UnitTypeVehicle {
+struct VehicleType {
   u32 life;
   u16 mesh;
   u8 unknown_6[0x8 - 0x6];
@@ -55,10 +55,10 @@ struct UnitTypeVehicle {
 
   bool flies() const { return flags & 1; }
 };
-static_assert(sizeof(UnitTypeVehicle) == 0x17 && offsetof(UnitTypeVehicle, flags) == 0x15);
+static_assert(sizeof(VehicleType) == 0x17 && offsetof(VehicleType, flags) == 0x15);
 
 #pragma pack(pop)
 
 extern "C" {
-  extern const UnitTypeVehicle unit_type_array_vehicle[vehicle_models];
+  extern const VehicleType vehicle_types[vehicle_models];
 }

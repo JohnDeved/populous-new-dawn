@@ -45,9 +45,9 @@ void step_balloon_physics(T_object *param_1)
         if (sVar5 != 0) {
           uVar11 = (uint)(param_1->heading & 0x7ff);
           frame_10.local_10.y = frame_10.local_10.y +
-                       (short)((uint)(*(int *)(maybe_cos + uVar11 * 4) * (int)sVar5) >> 0x10);
+                       (short)((uint)(*(int *)(cosine_table + uVar11 * 4) * (int)sVar5) >> 0x10);
           frame_10.local_10.x = frame_10.local_10.x +
-                       (short)((uint)(*(int *)(maybe_sin + uVar11 * 4) * (int)sVar5) >> 0x10);
+                       (short)((uint)(*(int *)(sine_table + uVar11 * 4) * (int)sVar5) >> 0x10);
         }
         cVar3 = vehicle_can_land(param_1,&frame_10.local_10);
         if (cVar3 == '\0') {
@@ -73,9 +73,9 @@ void step_balloon_physics(T_object *param_1)
             if (sVar5 != 0) {
               iVar7 = (uint)(param_1->heading & 0x7ff) * 4;
               frame_10.local_10.y = frame_10.local_10.y +
-                           (short)((uint)(*(int *)(maybe_cos + iVar7) * (int)sVar5) >> 0x10);
+                           (short)((uint)(*(int *)(cosine_table + iVar7) * (int)sVar5) >> 0x10);
               frame_10.local_10.x = frame_10.local_10.x +
-                           (short)((uint)(*(int *)(maybe_sin + iVar7) * (int)sVar5) >> 0x10);
+                           (short)((uint)(*(int *)(sine_table + iVar7) * (int)sVar5) >> 0x10);
             }
             cVar3 = balloon_step_blocked(param_1,&frame_10.local_10);
             if (cVar3 != '\0') {
@@ -135,7 +135,7 @@ void step_balloon_physics(T_object *param_1)
                 poVar1 != (T_object *)0x0; poVar1 = object_by_id[poVar1->cell_next]) {
               if (((poVar1->class == 4) && (poVar1 != param_1)) &&
                  ((poVar1->field_0x9f == '\0' &&
-                  ((unit_type_array_vehicle[poVar1->model].flags & 1) != 0)))) {
+                  ((vehicle_types[poVar1->model].flags & 1) != 0)))) {
                 bVar2 = true;
                 break;
               }
@@ -173,9 +173,9 @@ void step_balloon_physics(T_object *param_1)
           if (sVar5 != 0) {
             iVar7 = (uint)(*(ushort *)&param_1->field_0x9c & 0x7ff) * 4;
             frame_10.local_10.y = frame_10.local_10.y +
-                         (short)((uint)(*(int *)(maybe_cos + iVar7) * (int)sVar5) >> 0x10);
+                         (short)((uint)(*(int *)(cosine_table + iVar7) * (int)sVar5) >> 0x10);
             frame_10.local_10.x = frame_10.local_10.x +
-                         (short)((uint)(*(int *)(maybe_sin + iVar7) * (int)sVar5) >> 0x10);
+                         (short)((uint)(*(int *)(sine_table + iVar7) * (int)sVar5) >> 0x10);
           }
           move_object(param_1,&frame_10.local_10);
         }
@@ -195,9 +195,9 @@ void step_balloon_physics(T_object *param_1)
               bVar2 = true;
               break;
             }
-            sVar5 = sVar5 + (short)((uint)(*(int *)(maybe_sin + iVar7) << 9) >> 0x10);
+            sVar5 = sVar5 + (short)((uint)(*(int *)(sine_table + iVar7) << 9) >> 0x10);
             iVar10 = iVar10 + 1;
-            local_14 = (short)((uint)(*(int *)(maybe_cos + iVar7) << 9) >> 0x10);
+            local_14 = (short)((uint)(*(int *)(cosine_table + iVar7) << 9) >> 0x10);
             sVar9 = sVar9 + local_14;
           } while (iVar10 < 5);
           if (bVar2) {

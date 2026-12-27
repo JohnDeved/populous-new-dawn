@@ -3,7 +3,7 @@
 // 004a79f0
 /* Change the wood of a tree or log; remove it below 100 and plan its return */
 
-void take_timber(T_object *object,int param_2,int param_3)
+void take_wood(T_object *object,int param_2,int param_3)
 
 {
   bool bVar1;
@@ -20,8 +20,8 @@ void take_timber(T_object *object,int param_2,int param_3)
     iVar6 = 0;
   }
   uVar3 = (uint)object->model;
-  if (unit_type_array_scenery[uVar3].wood < iVar6) {
-    iVar6 = (int)unit_type_array_scenery[uVar3].wood;
+  if (scenery_types[uVar3].wood < iVar6) {
+    iVar6 = (int)scenery_types[uVar3].wood;
   }
   *(short *)&object->field_0x84 = (short)iVar6;
   if (param_2 < 0) {
@@ -31,13 +31,13 @@ void take_timber(T_object *object,int param_2,int param_3)
     }
   }
   if (iVar6 < 100) {
-    if ((uVar3 != 0xb) && (unit_type_array_scenery[uVar3].return_turns != 0)) {
+    if ((uVar3 != 0xb) && (scenery_types[uVar3].return_turns != 0)) {
       bVar1 = true;
     }
     bVar2 = true;
   }
   if (bVar1) {
-    poVar5 = (T_object *)(int)unit_type_array_scenery[uVar3].return_turns;
+    poVar5 = (T_object *)(int)scenery_types[uVar3].return_turns;
     if ((param_3 != -1) && (game_state.tribes[param_3].player_type == 1)) {
       poVar5 = (T_object *)(((uint)poVar5 >> 1) + ((uint)poVar5 >> 3));
     }
@@ -54,7 +54,7 @@ void take_timber(T_object *object,int param_2,int param_3)
     iVar4 = (int)objs0_mem[(short)object->sprite].scale / 6;
     *(int *)&object->field_0x68 =
          (int)((objs0_mem[(short)object->sprite].scale - iVar4) * iVar6) /
-         (int)unit_type_array_scenery[object->model].wood + iVar4;
+         (int)scenery_types[object->model].wood + iVar4;
     return;
   }
   delete_object(object);

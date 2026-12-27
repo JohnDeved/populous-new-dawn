@@ -25,7 +25,7 @@ void finish_building(T_building *building)
   building->stage = 4;
   poVar8 = (T_object *)0x0;
   *(byte *)&building->building_flags = (byte)building->building_flags | 8;
-  set_object_model(obj,(byte)*(undefined2 *)&unit_type_array_building[building->model].draw_type,
+  set_object_model(obj,(byte)*(undefined2 *)&building_types[building->model].draw_type,
                    building->finished_model);
   if (((building->annex != 0) && (poVar3 = object_by_id[building->annex], (poVar3->flags2 & 1) == 0)
       ) && (poVar3->class != 0)) {
@@ -52,7 +52,7 @@ void finish_building(T_building *building)
                                                 (ushort)shapes[sVar1].origin_y * -4) * 0x40 +
                                                building->anchor_y) >> 8),(undefined1)frame_324.local_320)) &
               0xfffffeff;
-  end_timber_search(&building->wood_search,frame_324.local_320);
+  end_wood_search(&building->wood_search,frame_324.local_320);
   bVar2 = building->model;
   if (((bVar2 != 4) && (0xc < bVar2)) && (bVar2 < 0xf)) {
     iVar9 = (int)(short)((int)((int)(short)building->angle +
@@ -74,7 +74,7 @@ void finish_building(T_building *building)
   end_site_smoke((T_person *)building);
   register_building_footprint(building,'\x01');
   building->growth = 0;
-  uVar4 = unit_type_array_building[building->model].flags;
+  uVar4 = building_types[building->model].flags;
   if ((uVar4 & 0x400) != 0) {
     sVar7 = birth_work_needed(CONCAT31((int3)(uVar4 >> 8),building->tribe),building->model);
     building->progress = sVar7 + -0x36;

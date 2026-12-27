@@ -66,7 +66,7 @@ void order_shaman_guard(char param_1,char param_2)
                   poVar8 = poVar3;
                 }
                 if (((poVar8 != (T_object *)0x0) && (poVar8->field_0x9e != '\0')) &&
-                   (iVar7 = (int)unit_type_array_vehicle[poVar8->model].seats, 0 < iVar7)) {
+                   (iVar7 = (int)vehicle_types[poVar8->model].seats, 0 < iVar7)) {
                   puVar9 = (ushort *)&poVar8->field_0x7a;
                   do {
                     ppVar5 = (T_person *)0x0;

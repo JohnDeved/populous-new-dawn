@@ -54,14 +54,14 @@ void raise_lower_land(T_object *param_1)
       if (iVar6 < 0x401) {
         uVar8 = (CONCAT11(cStack_5,cStack_6) & 0xfe) * 2 | CONCAT11(cStack_5,cStack_6) & 0xfe00;
         if (bVar11) {
-          iVar6 = 0x400 - (*(int *)(maybe_cos +
+          iVar6 = 0x400 - (*(int *)(cosine_table +
                                    (iVar6 * 0x200 + (iVar6 * 0x200 >> 0x1f & 0x3ffU) >> 10 & 0x7ff)
                                    * 4) * (0x400 - iVar7) >> 0x10);
           bVar2 = true;
           if ((&game_state.cells[0].height)[uVar8 * 2] <= iVar6) goto LAB_00513e82;
         }
         else {
-          iVar6 = *(int *)(maybe_cos +
+          iVar6 = *(int *)(cosine_table +
                           (iVar6 * 0x200 + (iVar6 * 0x200 >> 0x1f & 0x3ffU) >> 10 & 0x7ff) * 4) *
                   iVar7 >> 0x10;
           bVar2 = true;

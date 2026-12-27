@@ -8,7 +8,7 @@ void process_video_commands_inner(T_rddata_chunk_data *param_1)
 {
   ushort *puVar1;
   undefined1 *puVar2;
-  T_vconfig_struct *pvVar3;
+  T_view_settings *pvVar3;
   char cVar4;
   byte bVar5;
   short sVar6;

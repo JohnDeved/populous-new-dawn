@@ -64,7 +64,7 @@ function shot(game: Game) {
   const globe = game.view('tex_struct_1', rules.address('globe_tex_struct'))
   return {
     place: [player.camera_x, player.camera_y, player.camera_angle],
-    view: Buffer.from(rules.bytes.subarray(view, view + game.sizeOf('vconfig_struct'))).toString(
+    view: Buffer.from(rules.bytes.subarray(view, view + game.sizeOf('view_settings'))).toString(
       'hex'
     ),
     preset: globals.vconfig_index_start,

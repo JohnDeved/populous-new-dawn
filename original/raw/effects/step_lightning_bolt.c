@@ -36,8 +36,8 @@ void step_lightning_bolt(T_object *object)
   *(short *)&object->field_0x6c = sVar3;
   bVar2 = false;
   if (sVar3 == 1) {
-    frame_10.local_10.x = object->turn_x;
-    frame_10.local_10.y = object->turn_y;
+    frame_10.local_10.x = object->turn_to_x;
+    frame_10.local_10.y = object->turn_to_y;
     frame_10.local_10.height = *(short *)&object->field_0x5b;
     local_42 = CONCAT11((char)(frame_10.local_10.y >> 8),(char)(frame_10.local_10.x >> 8)) & 0xfefe;
     uVar6 = (local_42 & 0xfe) * 2 | local_42 & 0xfe00;
@@ -48,7 +48,7 @@ void step_lightning_bolt(T_object *object)
     for (poVar7 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar6 * 2]];
         poVar7 != (T_object *)0x0; poVar7 = object_by_id[poVar7->cell_next]) {
       if (((poVar7->class == 5) && ((poVar7->field_0x90 & 4) == 0)) &&
-         ((unit_type_array_scenery[poVar7->model].flags & 0x20) != 0)) {
+         ((scenery_types[poVar7->model].flags & 0x20) != 0)) {
         bVar2 = true;
         ignite_scenery(poVar7,'\0',0);
       }
@@ -74,8 +74,8 @@ void step_lightning_bolt(T_object *object)
   iVar8 = calc_point_height(object->x,object->y);
   local_30 = 0;
   iVar9 = (int)(0x400 / (longlong)(int)((byte)object->field_0x76 - 1));
-  uVar6 = (uint)(ushort)(object->turn_x - object->x);
-  uVar10 = (uint)(ushort)(object->turn_y - object->y);
+  uVar6 = (uint)(ushort)(object->turn_to_x - object->x);
+  uVar10 = (uint)(ushort)(object->turn_to_y - object->y);
   if (0x7fff < uVar6) {
     uVar6 = uVar6 - 0x10000;
   }
@@ -83,7 +83,7 @@ void step_lightning_bolt(T_object *object)
     uVar10 = uVar10 - 0x10000;
   }
   uVar4 = calc_angle(uVar6,-uVar10);
-  iVar11 = calc_distance_toroidal((short *)&object->x,(short *)&object->turn_x);
+  iVar11 = calc_distance_toroidal((short *)&object->x,(short *)&object->turn_to_x);
   bVar1 = object->field_0x76;
   local_40 = 0;
   if (object->field_0x76 != '\0') {
@@ -107,10 +107,10 @@ void step_lightning_bolt(T_object *object)
       move_by_angle(ppVar13,uVar4 & 0x7ff,sVar3);
       local_40 = local_40 + 1;
       ppVar13->x = ppVar13->x +
-                   (short)((uint)(*(int *)(maybe_cos + (uVar6 & 0x7ff) * 4) * iVar12) >> 0x10);
+                   (short)((uint)(*(int *)(cosine_table + (uVar6 & 0x7ff) * 4) * iVar12) >> 0x10);
       local_28 = local_28 + iVar9 * -200;
       ppVar13->y = ppVar13->y +
-                   (short)((uint)(*(int *)(maybe_sin + (uVar6 & 0x7ff) * 4) * iVar12) >> 0x10);
+                   (short)((uint)(*(int *)(sine_table + (uVar6 & 0x7ff) * 4) * iVar12) >> 0x10);
       sVar5 = (short)iVar8 - (short)local_30;
       local_30 = local_30 + iVar9;
       ppVar13->height = sVar5 + 0x400;

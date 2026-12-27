@@ -24,8 +24,8 @@ void init_reincarnation_stone(T_scenery *scenery)
   insert_object_in_cell((T_object *)scenery,pos);
   *pos = (*pos & 0xfe00) + 0x100;
   scenery->y = (scenery->y & 0xfe00) + 0x100;
-  set_scenery_model((T_object *)scenery,(byte)unit_type_array_scenery[scenery->model].draw_type,
-                    unit_type_array_scenery[scenery->model].model);
+  set_scenery_model((T_object *)scenery,(byte)scenery_types[scenery->model].draw_type,
+                    scenery_types[scenery->model].model);
   uVar4 = (uint)(ushort)(*pos - game_state.tribes[sVar1].start_x);
   uVar3 = (uint)(ushort)(scenery->y - game_state.tribes[sVar1].start_y);
   if (0x7fff < uVar4) {

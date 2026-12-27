@@ -29,7 +29,7 @@ void face_building_inside(T_object *object,T_building *building)
   uVar2 = calc_angle(uVar4,-uVar3);
   uVar2 = uVar2 & 0x7ff;
   if ((object->flags2 & 0x80) != 0) {
-    object->turn_x = uVar2;
+    object->turn_to_x = uVar2;
   }
   object->heading = uVar2;
   if ((object->flags2 & 0x8000) == 0) {
@@ -39,7 +39,7 @@ void face_building_inside(T_object *object,T_building *building)
     object->angle = uVar2 + 0x400 & 0x7ff;
   }
   release_route(object);
-  object->turn_x = uVar2;
+  object->turn_to_x = uVar2;
   uVar4 = object->flags2;
   object->flags2 = uVar4 | 0x80;
   object->flags2 = uVar4 | 0x1080;

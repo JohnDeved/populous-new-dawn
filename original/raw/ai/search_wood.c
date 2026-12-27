@@ -3,7 +3,7 @@
 // 004f89d0
 /* Next spiral cells: a tree, or an idle person carrying wood */
 
-undefined4 search_timber(T_tribe *tribe,ushort *param_2)
+undefined4 search_wood(T_tribe *tribe,ushort *param_2)
 
 {
   T_object *poVar1;
@@ -34,7 +34,7 @@ undefined4 search_timber(T_tribe *tribe,ushort *param_2)
             }
           }
           else if (((poVar1->class == 5) &&
-                   ((unit_type_array_scenery[poVar1->model].flags & 4) != 0)) &&
+                   ((scenery_types[poVar1->model].flags & 4) != 0)) &&
                   (cVar2 = standing_collision(&poVar1->x,'\x01'), cVar2 == '\0')) {
             *param_2 = uVar3;
             return 3;

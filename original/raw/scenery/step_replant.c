@@ -24,9 +24,9 @@ void step_replant(T_object *object)
       object_00 = create_object((byte)*(undefined2 *)&object->field_0x68,
                                 (byte)*(undefined2 *)&object->field_0x6a,object->tribe,&frame_c.local_8);
       if (object_00 != (T_object *)0x0) {
-        *(short *)&object_00->field_0x86 = unit_type_array_scenery[object_00->model].growth;
+        *(short *)&object_00->field_0x86 = scenery_types[object_00->model].growth;
         *(undefined2 *)&object_00->field_0x84 = 0;
-        take_timber(object_00,100,-1);
+        take_wood(object_00,100,-1);
         remove_object(object);
         return;
       }

@@ -3,7 +3,7 @@
 // 004ba2c0
 /* Add wood to a plan or take it, and update the T_building stage; finishes it when full. */
 
-uint change_plan_timber(T_building_plan *plan,int amount)
+uint change_plan_wood(T_building_plan *plan,int amount)
 
 {
   sbyte sVar1;
@@ -20,8 +20,8 @@ uint change_plan_timber(T_building_plan *plan,int amount)
   local_1 = 0;
   bVar4 = false;
   if (amount != 0) {
-    sVar7 = plan->timber + (short)amount;
-    plan->timber = sVar7;
+    sVar7 = plan->wood + (short)amount;
+    plan->wood = sVar7;
     if (((plan->building != 0) &&
         (pbVar2 = (T_building *)object_by_id[plan->building], (pbVar2->flags2 & 1) == 0)) &&
        (pbVar2->class != 0)) {
@@ -29,14 +29,14 @@ uint change_plan_timber(T_building_plan *plan,int amount)
     }
     if (object != (T_building *)0x0) {
       sVar1 = object->stage;
-      if ((int)sVar7 < (int)(uint)unit_type_array_building[object->model].wood_cost) {
+      if ((int)sVar7 < (int)(uint)building_types[object->model].wood_cost) {
         if (sVar7 < 1) {
           bVar4 = true;
           object->stage = 0;
         }
         else {
           sVar5 = (sbyte)((sVar7 * 4 + -1) /
-                         (int)(unit_type_array_building[object->model].wood_cost - 1));
+                         (int)(building_types[object->model].wood_cost - 1));
           object->stage = sVar5;
           if (sVar5 < 0) {
             object->stage = 0;

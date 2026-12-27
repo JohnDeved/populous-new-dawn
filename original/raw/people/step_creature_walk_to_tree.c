@@ -46,7 +46,7 @@ undefined1 step_creature_walk_to_tree(T_object *object)
                   (uint)((int)(uint)*(ushort *)
                                      &unit_type_creature_ARRAY_005a7848[object->model].field_0xa >>
                         1));
-      take_timber(object_00,
+      take_wood(object_00,
                   (uint)(byte)unit_type_creature_ARRAY_005a7848[object->model].field_0x14 * -4,-1);
       if (0 < *(short *)&object_00->field_0x84) {
         *(undefined2 *)&object->field_0x86 = 0;

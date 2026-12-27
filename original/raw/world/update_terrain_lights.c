@@ -26,11 +26,11 @@ void update_terrain_lights(void)
   if (((PART(level_flags_2,1,1) & 8) != 0) && (((byte)game_state.turn & 7) == 7)) {
     game_state.sun_angle = game_state.sun_angle + 1;
     game_state.sun_direction[0] =
-         (short)(*(int *)(maybe_cos + (uint)game_state.sun_angle * 0x10) +
-                 (*(int *)(maybe_cos + (uint)game_state.sun_angle * 0x10) >> 0x1f & 0xffU) >> 8);
+         (short)(*(int *)(cosine_table + (uint)game_state.sun_angle * 0x10) +
+                 (*(int *)(cosine_table + (uint)game_state.sun_angle * 0x10) >> 0x1f & 0xffU) >> 8);
     game_state.sun_direction[2] =
-         (short)(*(int *)(maybe_sin + (uint)game_state.sun_angle * 0x10) +
-                 (*(int *)(maybe_sin + (uint)game_state.sun_angle * 0x10) >> 0x1f & 0xffU) >> 8);
+         (short)(*(int *)(sine_table + (uint)game_state.sun_angle * 0x10) +
+                 (*(int *)(sine_table + (uint)game_state.sun_angle * 0x10) >> 0x1f & 0xffU) >> 8);
     build_sunlight_tables();
     update_cell_shading(0,0x40);
   }

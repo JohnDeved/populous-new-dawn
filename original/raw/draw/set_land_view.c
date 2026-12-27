@@ -4,7 +4,7 @@
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Copy the view preset into the projection */
 
-void set_land_view(T_vconfig_struct *param_1)
+void set_land_view(T_view_settings *param_1)
 
 {
   int iVar1;

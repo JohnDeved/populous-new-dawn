@@ -35,12 +35,12 @@ void step_beam_light(T_object *object)
       iVar9 = *(ushort *)&object->field_0x7a + 0x600;
     }
     iVar10 = (uint)*(ushort *)&object->draw_stage * 4;
-    iVar11 = (int)(*(int *)(maybe_cos + iVar9 * 4) * (uint)*(ushort *)&object->field_0x76) >> 0x10;
-    frame_8.local_8.x = uVar2 + (short)((uint)(*(int *)(maybe_cos + iVar10) * iVar11) >> 0x10);
-    frame_8.local_8.y = uVar5 + (short)((uint)(*(int *)(maybe_sin + iVar10) * iVar11) >> 0x10);
+    iVar11 = (int)(*(int *)(cosine_table + iVar9 * 4) * (uint)*(ushort *)&object->field_0x76) >> 0x10;
+    frame_8.local_8.x = uVar2 + (short)((uint)(*(int *)(cosine_table + iVar10) * iVar11) >> 0x10);
+    frame_8.local_8.y = uVar5 + (short)((uint)(*(int *)(sine_table + iVar10) * iVar11) >> 0x10);
     frame_8.local_8.height =
          poVar13->height +
-         (short)((int)(*(int *)(maybe_sin + iVar9 * 4) * (uint)*(ushort *)&object->field_0x76) >>
+         (short)((int)(*(int *)(sine_table + iVar9 * 4) * (uint)*(ushort *)&object->field_0x76) >>
                 0x11);
     move_object(object,&frame_8.local_8);
     uVar8 = *(short *)&object->field_0x74 + *(short *)&object->draw_stage;
@@ -62,8 +62,8 @@ void step_beam_light(T_object *object)
     uVar8 = (ushort)uVar7 & 0x7ff;
     object->heading = uVar8;
     iVar9 = (short)uVar8 * 4;
-    object->push_x = (short)((uint)(*(int *)(maybe_sin + iVar9) * (int)object->speed) >> 0x10);
-    object->push_y = (short)((uint)(*(int *)(maybe_cos + iVar9) * (int)object->speed) >> 0x10);
+    object->push_x = (short)((uint)(*(int *)(sine_table + iVar9) * (int)object->speed) >> 0x10);
+    object->push_y = (short)((uint)(*(int *)(cosine_table + iVar9) * (int)object->speed) >> 0x10);
     uVar12 = game_state.random * 0x24a1 + 0x24df;
     uVar7 = uVar12 >> 0xd;
     game_state.random = uVar7 | uVar12 * 0x80000;

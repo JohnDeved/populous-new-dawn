@@ -158,7 +158,7 @@ LAB_004d8867:
       }
       uVar10 = calc_angle(uVar11,-uVar13);
       release_route((T_object *)person);
-      person->turn_x = uVar10 & 0x7ff;
+      person->turn_to_x = uVar10 & 0x7ff;
       uVar11 = person->flags2;
       person->flags2 = uVar11 | 0x80;
       person->flags2 = uVar11 | 0x1080;

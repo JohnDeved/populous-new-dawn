@@ -6,5 +6,5 @@
 short workshop_platform_height(T_object *object)
 
 {
-  return (int)(short)unit_type_array_building[object->model].platform_height;
+  return (int)(short)building_types[object->model].platform_height;
 }

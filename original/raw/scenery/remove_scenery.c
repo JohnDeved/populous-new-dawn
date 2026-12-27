@@ -37,7 +37,7 @@ void remove_scenery(T_object *param_1)
     refresh_scenery_flags
               (CONCAT22(unaff_retaddr,CONCAT11((char)(param_1->y >> 8),(char)(param_1->x >> 8))) &
                0xfffffefe);
-    if ((unit_type_array_scenery[param_1->model].flags & 0x100) != 0) {
+    if ((scenery_types[param_1->model].flags & 0x100) != 0) {
       refresh_scenery_shadow(param_1);
     }
   }

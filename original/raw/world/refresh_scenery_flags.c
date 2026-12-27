@@ -23,8 +23,8 @@ void refresh_scenery_flags(uint param_1)
     if (bVar5) goto LAB_0044fb8c;
     bVar5 = false;
     if (poVar3->class == 5) {
-      bVar5 = (unit_type_array_scenery[poVar3->model].flags & 0x80000) != 0;
-      if (((unit_type_array_scenery[poVar3->model].flags & 0x100000) != 0) &&
+      bVar5 = (scenery_types[poVar3->model].flags & 0x80000) != 0;
+      if (((scenery_types[poVar3->model].flags & 0x100000) != 0) &&
          ((poVar3->model != 0xe || (poVar3->field_0x88 != '\x01')))) {
         local_1 = '\x01';
       }

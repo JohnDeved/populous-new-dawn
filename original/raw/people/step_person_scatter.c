@@ -29,7 +29,7 @@ byte step_person_scatter(T_person *person)
     uVar2 = person->flags2;
     person->flags2 = uVar2 | 0x80;
     person->flags2 = uVar2 | 0x1080;
-    person->turn_x = (ushort)frame_c.local_4 & 0x7ff;
+    person->turn_to_x = (ushort)frame_c.local_4 & 0x7ff;
     uVar2 = (int)movement_types[person->physics].speed >> 2;
     if (uVar2 == 0) {
       uVar2 = 1;

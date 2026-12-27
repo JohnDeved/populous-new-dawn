@@ -38,7 +38,7 @@ void select_person_and_crew(T_person *person,char param_2,uint param_3)
       poVar5 = poVar1;
     }
     if ((poVar5 != (T_object *)0x0) && (poVar5->field_0x9e != '\0')) {
-      iVar3 = (int)unit_type_array_vehicle[poVar5->model].seats;
+      iVar3 = (int)vehicle_types[poVar5->model].seats;
       if (0 < iVar3) {
         puVar6 = (ushort *)&poVar5->field_0x7a;
         do {

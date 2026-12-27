@@ -23,7 +23,7 @@ void move_passengers(T_vehicle *vehicle)
   frame_20.local_14 = 0;
   angle = vehicle->angle;
   frame_20.local_c = vehicle->seats;
-  frame_20.local_8 = (int)unit_type_array_vehicle[vehicle->model].seats;
+  frame_20.local_8 = (int)vehicle_types[vehicle->model].seats;
   frame_20.local_4 = (int)(short)angle + 0x200U & 0x7ff;
   if (0 < frame_20.local_8) {
     do {
@@ -33,7 +33,7 @@ void move_passengers(T_vehicle *vehicle)
         object = poVar1;
       }
       if (object != (T_object *)0x0) {
-        iVar8 = frame_20.local_14 + (char)unit_type_array_vehicle[vehicle->model].seat_layout * 0xc;
+        iVar8 = frame_20.local_14 + (char)vehicle_types[vehicle->model].seat_layout * 0xc;
         frame_20.local_20.x = vehicle->x;
         frame_20.local_20.y = vehicle->y;
         frame_20.local_20.height = vehicle->height;
@@ -43,7 +43,7 @@ void move_passengers(T_vehicle *vehicle)
         if (object->field_0x7e == '\0') {
           if ((object->field_0x77 & 2) == 0) {
             if ((object->flags2 & 0x80) != 0) {
-              object->turn_x = angle;
+              object->turn_to_x = angle;
             }
             object->heading = angle;
             if ((object->flags2 & 0x8000) == 0) {
@@ -91,7 +91,7 @@ void move_passengers(T_vehicle *vehicle)
           frame_20.local_18 = (uint)(byte)object->field_0x7e;
           uVar2 = (short)((int)sVar3 / (int)frame_20.local_18) * sVar4 + object->heading & 0x7ff;
           if ((object->flags2 & 0x80) != 0) {
-            object->turn_x = uVar2;
+            object->turn_to_x = uVar2;
           }
           object->heading = uVar2;
           if ((object->flags2 & 0x8000) != 0) {

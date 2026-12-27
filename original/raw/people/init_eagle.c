@@ -21,8 +21,8 @@ void init_eagle(T_object *object)
   object->height = object->height + 100;
   uVar2 = object->x;
   uVar3 = object->y;
-  object->turn_x = uVar2;
-  object->turn_y = uVar3;
+  object->turn_to_x = uVar2;
+  object->turn_to_y = uVar3;
   object->waypoint_x = uVar2;
   object->waypoint_y = uVar3;
   object->goal_x = uVar2;

@@ -26,7 +26,7 @@ undefined1 passenger_coming(T_vehicle *vehicle)
 
   local_11 = 0;
   bVar1 = vehicle->passenger_count;
-  if ((char)bVar1 < unit_type_array_vehicle[vehicle->model].seats) {
+  if ((char)bVar1 < vehicle_types[vehicle->model].seats) {
     if (bVar1 != 0) {
       local_13 = object_by_id[vehicle->seats[0]]->tribe;
     }
@@ -57,7 +57,7 @@ undefined1 passenger_coming(T_vehicle *vehicle)
 LAB_00465dbc:
               if (poVar2->route != 0) {
                 iVar6 = (int)poVar2->route;
-                if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+                if ((vehicle_types[vehicle->model].flags & 1) == 0) {
                   if ((game_state.routes[iVar6].flags & 1) != 0) {
                     iVar8 = (int)(char)poVar2->route_step;
                     pbVar9 = (byte *)(iVar6 * 0x6d + 0x955c35 + iVar8 * 4);

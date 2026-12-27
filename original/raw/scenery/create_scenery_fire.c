@@ -46,8 +46,8 @@ void create_scenery_fire(T_object *object)
   refresh_scenery_flags
             (CONCAT22(uStack_8,CONCAT11((char)(object->y >> 8),(char)(object->x >> 8))) & 0xfffffefe
             );
-  set_scenery_model(object,(byte)unit_type_array_scenery[object->model].draw_type,
-                    unit_type_array_scenery[object->model].model);
+  set_scenery_model(object,(byte)scenery_types[object->model].draw_type,
+                    scenery_types[object->model].model);
   if (iVar5 != 0) {
     add_terrain_light(object,3,4,0);
   }

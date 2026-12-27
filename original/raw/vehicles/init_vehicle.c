@@ -33,7 +33,7 @@ void init_vehicle(T_vehicle *object)
     object->physics = 0xc;
     pbVar1 = (byte *)((int)&object->render_flags + 1);
     *pbVar1 = *pbVar1 | 0x80;
-    bVar2 = unit_type_array_vehicle[object->model].rest_state;
+    bVar2 = vehicle_types[object->model].rest_state;
     if ((object->flags2 & 0x100000) == 0) {
       empty_unit_function(object);
       object->state = bVar2;
@@ -47,7 +47,7 @@ void init_vehicle(T_vehicle *object)
     object->physics = 0xc;
     pbVar1 = (byte *)((int)&object->render_flags + 1);
     *pbVar1 = *pbVar1 | 0x80;
-    bVar2 = unit_type_array_vehicle[object->model].rest_state;
+    bVar2 = vehicle_types[object->model].rest_state;
     if ((object->flags2 & 0x100000) == 0) {
       empty_unit_function(object);
       object->state = bVar2;
@@ -62,7 +62,7 @@ void init_vehicle(T_vehicle *object)
     object->physics = 0xd;
     pbVar1 = (byte *)((int)&object->render_flags + 1);
     *pbVar1 = *pbVar1 | 0x80;
-    bVar2 = unit_type_array_vehicle[object->model].rest_state;
+    bVar2 = vehicle_types[object->model].rest_state;
     if ((object->flags2 & 0x100000) == 0) {
       empty_unit_function(object);
       object->state = bVar2;
@@ -77,7 +77,7 @@ void init_vehicle(T_vehicle *object)
     object->physics = 0xd;
     pbVar1 = (byte *)((int)&object->render_flags + 1);
     *pbVar1 = *pbVar1 | 0x80;
-    bVar2 = unit_type_array_vehicle[object->model].rest_state;
+    bVar2 = vehicle_types[object->model].rest_state;
     if ((object->flags2 & 0x100000) == 0) {
       empty_unit_function(object);
       object->state = bVar2;

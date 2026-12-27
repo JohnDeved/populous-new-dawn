@@ -3,7 +3,7 @@
 // 004c7a60
 /* Computer task: gather wood */
 
-void step_timber_task(T_tribe *tribe,int task_index)
+void step_wood_task(T_tribe *tribe,int task_index)
 
 {
   char *pcVar1;
@@ -17,7 +17,7 @@ void step_timber_task(T_tribe *tribe,int task_index)
   ushort *builder;
   int slot;
   ushort point [2];
-  ushort timber_cell;
+  ushort wood_cell;
   int nobody_found;
   int tries;
 
@@ -35,7 +35,7 @@ void step_timber_task(T_tribe *tribe,int task_index)
     *(short *)&task->selected = (short)task->extra;
     *(undefined1 *)((int)&task->remaining + 2) = 0x28;
   case 2:
-    result = search_timber(tribe,(ushort *)task);
+    result = search_wood(tribe,(ushort *)task);
     if (result == 2) {
       task->phase = 3;
       return;
@@ -87,7 +87,7 @@ void step_timber_task(T_tribe *tribe,int task_index)
   case 7:
     uVar4 = (ushort)task->scratch & 0xfefe;
     tries = 0;
-    timber_cell = CONCAT11((uVar4 >> 8) + 1,(uVar4 & 0xff) + 1);
+    wood_cell = CONCAT11((uVar4 >> 8) + 1,(uVar4 & 0xff) + 1);
     do {
       if (task->phase != 7) break;
       if (*(char *)((int)&task->remaining + 3) < '\x02') {
@@ -110,7 +110,7 @@ void step_timber_task(T_tribe *tribe,int task_index)
                   poVar5 = poVar2;
                 }
                 if (((poVar5 != (T_object *)0x0) && (poVar5->state != 0xe)) &&
-                   (result = can_walk_to(poVar5,&timber_cell), result != 0)) {
+                   (result = can_walk_to(poVar5,&wood_cell), result != 0)) {
                   pcVar1 = (char *)((int)&task->remaining + 3);
                   *pcVar1 = *pcVar1 + '\x01';
                   if ((poVar5->flags2 & 0x100000) == 0) {
@@ -140,7 +140,7 @@ void step_timber_task(T_tribe *tribe,int task_index)
           }
         }
         else {
-          result = can_walk_to(poVar5,&timber_cell);
+          result = can_walk_to(poVar5,&wood_cell);
           if (result == 0) {
             poVar5->flags4 = poVar5->flags4 & 0xefffffff;
           }

@@ -3,7 +3,7 @@
 // 004d58c0
 /* Turn carried wood into log piles on the ground, one per 100. */
 
-void drop_carried_timber(T_person *person,char at_person)
+void drop_carried_wood(T_person *person,char at_person)
 
 {
   T_object *object;

@@ -14,9 +14,9 @@ int tower_view_radius(T_building *building)
   ushort *puVar5;
 
   iVar2 = 0;
-  if ((building->inside != 0) && (unit_type_array_building[4].slots != 0)) {
+  if ((building->inside != 0) && (building_types[4].slots != 0)) {
     puVar5 = building->occupants;
-    uVar4 = (uint)unit_type_array_building[4].slots;
+    uVar4 = (uint)building_types[4].slots;
     do {
       poVar3 = (T_object *)0x0;
       if (((*puVar5 != 0) && (poVar1 = object_by_id[*puVar5], (poVar1->flags2 & 1) == 0)) &&

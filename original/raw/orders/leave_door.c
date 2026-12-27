@@ -20,7 +20,7 @@ bool leave_door(T_person *person)
     uVar2 = person->heading;
     release_route((T_object *)person);
     uVar4 = person->flags2;
-    person->turn_x = (uVar2 + ((ushort)uVar3 & 0x1ff)) - 0x100 & 0x7ff;
+    person->turn_to_x = (uVar2 + ((ushort)uVar3 & 0x1ff)) - 0x100 & 0x7ff;
     person->flags2 = uVar4 | 0x80;
     person->flags2 = uVar4 | 0x1080;
     start_walking(person);

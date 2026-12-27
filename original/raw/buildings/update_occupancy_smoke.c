@@ -19,11 +19,11 @@ void update_occupancy_smoke(T_building *building)
   if (building->tribe != player_tribe) {
     return;
   }
-  if ((unit_type_array_building[building->model].flags & 0x1000) == 0) {
+  if ((building_types[building->model].flags & 0x1000) == 0) {
     return;
   }
   bVar2 = false;
-  uVar6 = (uint)unit_type_array_building[building->model].slots;
+  uVar6 = (uint)building_types[building->model].slots;
   uVar7 = (uint)building->inside;
   if (building->smoke == 0) goto LAB_0040c58b;
   poVar4 = object_by_id[building->smoke];

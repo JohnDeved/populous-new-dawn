@@ -59,7 +59,7 @@ LAB_00448d9f:
     uVar4 = object->flags2;
     object->flags2 = uVar4 | 0x80;
     object->flags2 = uVar4 | 0x1080;
-    object->turn_x = (ushort)uVar1 & 0x7ff;
+    object->turn_to_x = (ushort)uVar1 & 0x7ff;
   }
   return '\0';
 }

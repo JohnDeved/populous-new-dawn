@@ -42,7 +42,7 @@ void clear_arena_objects(T_object *object)
     case 5:
       bVar4 = true;
       bVar1 = poVar6->model;
-      if ((((unit_type_array_scenery[bVar1].flags & 0x10) == 0) && (bVar1 != 10)) && (bVar1 != 0xc))
+      if ((((scenery_types[bVar1].flags & 0x10) == 0) && (bVar1 != 10)) && (bVar1 != 0xc))
       {
         bVar5 = true;
       }

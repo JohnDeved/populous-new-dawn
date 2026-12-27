@@ -16,7 +16,7 @@ void scenery_ground_changed(T_object *param_1)
   }
   if ((uVar1 & 4) != 0) {
     param_1->flags2 = uVar1 & 0xfffffffb;
-    if ((unit_type_array_scenery[param_1->model].flags & 0x800) != 0) {
+    if ((scenery_types[param_1->model].flags & 0x800) != 0) {
       cVar2 = fall_if_unsupported(param_1);
       if (cVar2 != '\0') {
         uVar1 = param_1->flags2;
@@ -38,7 +38,7 @@ LAB_004a813a:
   uVar1 = param_1->flags2;
   if ((uVar1 & 8) != 0) {
     param_1->flags2 = uVar1 & 0xfffffff7;
-    if (((unit_type_array_scenery[param_1->model].flags & 0x20) != 0) && (param_1->class == 5)) {
+    if (((scenery_types[param_1->model].flags & 0x20) != 0) && (param_1->class == 5)) {
       if (param_1->model == 10) {
         param_1->field_0x90 = param_1->field_0x90 | 4;
         *(undefined2 *)&param_1->field_0x7c = 0;
@@ -61,7 +61,7 @@ LAB_004a813a:
     }
   }
   if (((((param_1->flags4 & 0x400) == 0) &&
-       ((unit_type_array_scenery[param_1->model].flags & 0x800000) == 0)) &&
+       ((scenery_types[param_1->model].flags & 0x800000) == 0)) &&
       (cVar2 = terrain_supports_person(&param_1->x), cVar2 == '\0')) &&
      ((param_1->flags2 & 0x100000) == 0)) {
     empty_unit_function(param_1);

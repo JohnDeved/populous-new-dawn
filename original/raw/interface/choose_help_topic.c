@@ -5,7 +5,7 @@ SMALL int topic_of_object(const T_object *object)
   switch (object->class) {
   case 1: return help_topics_of_people[object->model];
   case 2: return help_topics_of_buildings[object->model];
-  case 4: return unit_type_array_vehicle[object->model].flags & 1 ? 994 : 993;
+  case 4: return vehicle_types[object->model].flags & 1 ? 994 : 993;
   case 5:
     if ((object->model >= 1 && object->model <= 6) || object->model == 11) return 986;  // trees, logs
     if (object->model == 9) {

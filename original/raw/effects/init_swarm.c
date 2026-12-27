@@ -26,7 +26,7 @@ void init_swarm(T_object *object)
   uVar3 = game_state.random * 0x24a1 + 0x24df;
   uVar1 = uVar3 >> 0xd;
   game_state.random = uVar1 | uVar3 * 0x80000;
-  object->turn_x = (ushort)uVar1 & 0x7ff;
+  object->turn_to_x = (ushort)uVar1 & 0x7ff;
   uVar3 = game_state.random * 0x24a1 + 0x24df;
   uVar1 = uVar3 >> 0xd;
   game_state.random = uVar1 | uVar3 * 0x80000;

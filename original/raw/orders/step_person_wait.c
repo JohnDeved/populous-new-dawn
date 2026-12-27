@@ -22,7 +22,7 @@ bool step_person_wait(T_person *person)
     uVar3 = person->flags2;
     person->flags2 = uVar3 | 0x80;
     person->flags2 = uVar3 | 0x1080;
-    person->turn_x = (ushort)uVar2 & 0x7ff;
+    person->turn_to_x = (ushort)uVar2 & 0x7ff;
   }
   psVar1 = &person->timer;
   *psVar1 = *psVar1 + -1;

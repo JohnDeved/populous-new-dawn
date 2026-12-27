@@ -78,7 +78,7 @@ export class Sprites {
     this.sorted = sorted
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
     this.type = offsets(game, 'draw_type')
-    this.preset = game.view('vconfig_struct', game.rules.address('current_view'))
+    this.preset = game.view('view_settings', game.rules.address('current_view'))
   }
 
   draw({ camera, screen, turnPart }: Moment): void {

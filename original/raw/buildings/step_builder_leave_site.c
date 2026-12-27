@@ -92,7 +92,7 @@ byte step_builder_leave_site(T_person *person)
       uVar1 = (ulonglong)game_state.random;
       uVar2 = person->heading;
       release_route((T_object *)person);
-      person->turn_x = (uVar2 + (short)(uVar1 % 0x31c)) - 0x18e & 0x7ff;
+      person->turn_to_x = (uVar2 + (short)(uVar1 % 0x31c)) - 0x18e & 0x7ff;
       uVar3 = person->flags2;
       person->flags2 = uVar3 | 0x80;
       person->flags2 = uVar3 | 0x1080;
@@ -127,7 +127,7 @@ byte step_builder_leave_site(T_person *person)
       uVar2 = calc_angle(uVar3,-uVar4);
       uVar2 = uVar2 & 0x7ff;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = uVar2;
+        person->turn_to_x = uVar2;
       }
       person->heading = uVar2;
       if ((person->flags2 & 0x8000) != 0) {

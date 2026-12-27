@@ -31,7 +31,7 @@ byte step_wild_converting(T_person *person)
              (CONCAT22((short)((uint)iVar2 >> 0x10),(short)iVar2 + person->angle) & 0xffff07ff);
     uVar1 = (ushort)poVar3;
     if ((person->flags2 & 0x80) != 0) {
-      person->turn_x = uVar1;
+      person->turn_to_x = uVar1;
     }
     person->heading = uVar1;
     if ((person->flags2 & 0x8000) != 0) {

@@ -91,10 +91,10 @@ undefined1 step_workshop_worker(T_person *person)
         game_state.random = uVar8 | uVar9 * 0x80000;
         uVar7 = (ushort)uVar8 & 0x7ff;
         frame_c.local_4 = game_state.random;
-        move_by_angle(&frame_c.local_c,uVar7,unit_type_array_building[building->model].workshop_radius);
+        move_by_angle(&frame_c.local_c,uVar7,building_types[building->model].workshop_radius);
         set_direct_person_destination(person,(uint *)&frame_c.local_c);
         if ((person->flags2 & 0x80) != 0) {
-          person->turn_x = uVar7;
+          person->turn_to_x = uVar7;
         }
         person->heading = uVar7;
         if ((person->flags2 & 0x8000) != 0) {

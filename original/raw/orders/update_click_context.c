@@ -151,7 +151,7 @@ joined_r0x0043726f:
       }
       else if (person->class == 5) {
         kind = person->model;
-        if ((unit_type_array_scenery[kind].flags & 4) == 0) {
+        if ((scenery_types[kind].flags & 4) == 0) {
           if ((kind == 0xe) && (((T_object *)person)->field_0x88 == 1)) {
             click_cell_object = (uint)person->id;
             click_context = click_context | 0x200;
@@ -191,7 +191,7 @@ LAB_004374d5:
   if (model_id != 0) {
     object = object_by_id[model_id];
     if (object->class == 5) {
-      if ((unit_type_array_scenery[object->model].flags & 4) != 0) {
+      if ((scenery_types[object->model].flags & 4) != 0) {
         click_context = click_context | 8;
         click_pointed_object = model_id;
       }
@@ -223,7 +223,7 @@ LAB_004374d5:
       }
     }
     else if (kind == 5) {
-      if ((unit_type_array_scenery[object->model].flags & 4) != 0) {
+      if ((scenery_types[object->model].flags & 4) != 0) {
         click_context = click_context | 8;
         click_pointed_object = person_id;
       }

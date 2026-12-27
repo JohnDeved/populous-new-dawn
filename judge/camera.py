@@ -86,7 +86,7 @@ class Recorder(Picture):
         tribe = address('game_state') + offset('game_state', 'tribes') + o.u8(address('player_tribe')) * size('tribe')
         globe = address('globe_tex_struct') + offset('tex_struct_1', 'x')
         return dict(place=[o.u16(tribe + offset('tribe', f'camera_{field}')) for field in ('x', 'y', 'angle')],
-                    view=o.read(address('current_view'), size('vconfig_struct')).hex(),
+                    view=o.read(address('current_view'), size('view_settings')).hex(),
                     preset=o.u8(address('vconfig_index_start')), mode=o.u16(address('draw_mode')),
                     globe=struct.unpack('<2i', o.read(globe, 8)), flat=o.u32(address('globe_flat')),
                     steps=o.u8(address('view_change_left')), world=o.u8(address('world_view_step')))

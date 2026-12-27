@@ -65,7 +65,7 @@ extern "C" {
   void mark_orders_end_at_landing(Object *person);
   void adjust_vehicle_destination(Object *person, MapPoint *destination);
   void step_landing_reservations();
-  void move_point_inland(MapPoint *point, i16 distance);
+  void move_point_to_water(MapPoint *point, i16 distance);
   void advance_route(Object *person);
   void arrive_with_vehicle(Object *vehicle, Object *person);
   u8 route_vehicle_available(const Object *person);

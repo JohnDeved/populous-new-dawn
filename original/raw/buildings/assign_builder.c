@@ -14,7 +14,7 @@ byte assign_builder(T_person *person,T_building_plan *plan)
 
   uVar2 = 0;
   iVar3 = 0;
-  uVar5 = (uint)unit_type_array_building[plan->building_model].builders_maximum;
+  uVar5 = (uint)building_types[plan->building_model].builders_maximum;
   if (uVar5 != 0) {
     puVar4 = plan->builders;
     do {

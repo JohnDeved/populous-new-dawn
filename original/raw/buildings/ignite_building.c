@@ -6,7 +6,7 @@
 void ignite_building(T_building *building,char param_2)
 
 {
-  if (((unit_type_array_building[building->model].flags & 0x10000) == 0) && (building->state != 4))
+  if (((building_types[building->model].flags & 0x10000) == 0) && (building->state != 4))
   {
     if ((building->flags2 & 0x100000) == 0) {
       empty_unit_function(building);

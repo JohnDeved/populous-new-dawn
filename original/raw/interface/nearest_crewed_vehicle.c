@@ -27,7 +27,7 @@ T_object * nearest_crewed_vehicle(int param_1,int param_2,uint param_3,ushort *p
     }
     frame_c.local_4 = 0xfffffff;
     poVar3 = boats;
-    if ((unit_type_array_vehicle[param_2].flags & 1) != 0) {
+    if ((vehicle_types[param_2].flags & 1) != 0) {
       poVar3 = balloons;
     }
     for (; poVar3 != (T_object *)0x0; poVar3 = poVar3->next_in_list) {
@@ -59,7 +59,7 @@ LAB_00451602:
           if (bVar2) {
             iVar4 = 0;
             bVar2 = false;
-            if (0 < unit_type_array_vehicle[poVar3->model].seats) {
+            if (0 < vehicle_types[poVar3->model].seats) {
               puVar5 = (ushort *)&poVar3->field_0x7a;
               do {
                 if (bVar2) goto LAB_004516d2;
@@ -75,7 +75,7 @@ LAB_00451602:
                 }
                 puVar5 = puVar5 + 1;
                 iVar4 = iVar4 + 1;
-              } while (iVar4 < unit_type_array_vehicle[poVar3->model].seats);
+              } while (iVar4 < vehicle_types[poVar3->model].seats);
             }
             if (bVar2) {
 LAB_004516d2:

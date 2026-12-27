@@ -26,7 +26,7 @@ byte resting_cell_available(T_cell *cell)
         iVar3 = has_active_order(person,0x18);
         if (iVar3 != 0) goto LAB_004d5623;
       }
-      else if ((person->class == 4) && ((unit_type_array_vehicle[person->model].flags & 1) == 0)) {
+      else if ((person->class == 4) && ((vehicle_types[person->model].flags & 1) == 0)) {
 LAB_004d5623:
         bVar1 = true;
       }

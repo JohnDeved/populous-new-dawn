@@ -17,21 +17,21 @@ void reprice_training(T_building *building)
 
   bVar1 = building->model;
   frame_c.local_c = 0;
-  frame_c.local_4 = (uint)unit_type_array_building[bVar1].product;
+  frame_c.local_4 = (uint)building_types[bVar1].product;
   frame_c.local_8 = (int)(short)person_types[frame_c.local_4].population_value;
   iVar4 = 0;
   iVar3 = 0;
   if (building->inside != 0) {
-    if (unit_type_array_building[bVar1].slots != 0) {
+    if (building_types[bVar1].slots != 0) {
       puVar6 = building->occupants;
-      uVar5 = (uint)unit_type_array_building[bVar1].slots;
+      uVar5 = (uint)building_types[bVar1].slots;
       do {
         poVar7 = (T_object *)0x0;
         if (((*puVar6 != 0) && (poVar2 = object_by_id[*puVar6], (poVar2->flags2 & 1) == 0)) &&
            (poVar2->class != 0)) {
           poVar7 = poVar2;
         }
-        if ((poVar7 != (T_object *)0x0) && (poVar7->model != unit_type_array_building[bVar1].product))
+        if ((poVar7 != (T_object *)0x0) && (poVar7->model != building_types[bVar1].product))
         {
           iVar4 = iVar4 + (short)person_types[poVar7->model].population_value;
         }

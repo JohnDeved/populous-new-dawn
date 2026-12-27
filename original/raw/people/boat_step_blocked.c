@@ -40,7 +40,7 @@ char boat_step_blocked(T_object *boat,ushort *point)
                          [((cell & 0xfe) * 2 | cell & 0xfe00) * 2]];
         other != (T_object *)0x0; other = object_by_id[other->cell_next]) {
       if ((((other->class == 4) && (boat != other)) && (other->field_0x9f == '\0')) &&
-         (((1 < other->speed && ((unit_type_array_vehicle[other->model].flags & 1) == 0)) &&
+         (((1 < other->speed && ((vehicle_types[other->model].flags & 1) == 0)) &&
           (calc_squared_distance_toroidal(&position,(T_position *)&other->x) < 0x24001)))) {
         blocked = 6;
         break;

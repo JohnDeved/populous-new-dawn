@@ -4,7 +4,7 @@
 /* Find the nearest tree or log around a point and start a route to it. */
 
 T_object * __cdecl
-search_timber_route(T_person *person,ushort *point,byte first_ring,byte last_ring,int kind)
+search_wood_route(T_person *person,ushort *point,byte first_ring,byte last_ring,int kind)
 
 {
   T_object *poVar1;
@@ -50,8 +50,8 @@ search_timber_route(T_person *person,ushort *point,byte first_ring,byte last_rin
         if (poVar1->class == 5) {
           bVar2 = false;
           iVar6 = frame_20.local_18;
-          if ((((unit_type_array_scenery[poVar1->model].flags & 0x10) != 0) ||
-              (iVar6 = iVar8, (unit_type_array_scenery[poVar1->model].flags & 4) != 0)) &&
+          if ((((scenery_types[poVar1->model].flags & 0x10) != 0) ||
+              (iVar6 = iVar8, (scenery_types[poVar1->model].flags & 4) != 0)) &&
              (iVar6 != 0)) {
             bVar2 = true;
           }

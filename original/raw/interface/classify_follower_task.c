@@ -35,7 +35,7 @@ int classify_follower_task(T_person *person)
         poVar5 = poVar1;
       }
       if (poVar5 != (T_object *)0x0) {
-        iVar6 = (int)(char)unit_type_array_building[poVar5->model].field_0x32;
+        iVar6 = (int)(char)building_types[poVar5->model].field_0x32;
         goto LAB_0045149e;
       }
     }

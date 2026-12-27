@@ -26,11 +26,11 @@ undefined4 is_in_full_workshop(T_object *object)
     uVar3 = 0;
   }
   else {
-    if ((unit_type_array_building[poVar4->model].flags & 0x40) == 0) {
+    if ((building_types[poVar4->model].flags & 0x40) == 0) {
       return 0;
     }
     uVar3 = 1;
-    if ((int)(char)poVar4->field_0xa6 < (int)(uint)unit_type_array_building[poVar4->model].slots) {
+    if ((int)(char)poVar4->field_0xa6 < (int)(uint)building_types[poVar4->model].slots) {
       return 0;
     }
   }

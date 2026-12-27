@@ -20,7 +20,7 @@ void init_wild_at_shore(T_person *person)
           [(&game_state.cells[0].category)[((local_6 & 0xfe) * 2 | local_6 & 0xfe00) * 4] & 0xf].
           shore_direction * 0x100;
   if ((person->flags2 & 0x80) != 0) {
-    person->turn_x = uVar1;
+    person->turn_to_x = uVar1;
   }
   person->heading = uVar1;
   if ((person->flags2 & 0x8000) != 0) {

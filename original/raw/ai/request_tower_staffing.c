@@ -20,7 +20,7 @@ void request_tower_staffing(T_tribe *param_1,uint param_2,undefined1 param_3,und
     poVar2 = find_tower_near(param_1,uStack_2);
     if (poVar2 != (T_object *)0x0) {
       iVar5 = 0;
-      if (unit_type_array_building[4].slots != 0) {
+      if (building_types[4].slots != 0) {
         puVar3 = (ushort *)&poVar2->field_0x86;
         do {
           poVar4 = (T_object *)0x0;
@@ -38,7 +38,7 @@ void request_tower_staffing(T_tribe *param_1,uint param_2,undefined1 param_3,und
           }
           puVar3 = puVar3 + 1;
           iVar5 = iVar5 + 1;
-        } while (iVar5 < (int)(uint)unit_type_array_building[4].slots);
+        } while (iVar5 < (int)(uint)building_types[4].slots);
       }
       set_task(param_1,index,7,(uint)poVar2->id,param_2,0,0);
     }

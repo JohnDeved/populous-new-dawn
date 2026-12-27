@@ -38,7 +38,7 @@ void step_flatten(T_object *object)
         if (iVar4 % 5 == 0) {
           add_terrain_light(poVar1,1,1,0);
         }
-        poVar1->turn_x = uVar7;
+        poVar1->turn_to_x = uVar7;
         *(ushort *)&local_334->field_0x6e = poVar1->id;
         local_334 = poVar1;
       }
@@ -85,15 +85,15 @@ void step_flatten(T_object *object)
       poVar3 = create_object(7,0x3d,object->tribe,(T_position *)&poVar1->x);
       if (poVar3 != (T_object *)0x0) {
         poVar3->speed = 0x30;
-        poVar3->turn_x = poVar1->turn_x;
+        poVar3->turn_to_x = poVar1->turn_to_x;
       }
       frame_330.local_330.x = object->x;
       frame_330.local_330.y = object->y;
       frame_330.local_330.height = object->height;
-      move_by_angle(&frame_330.local_330,poVar1->turn_x,*(short *)&object->field_0x74);
+      move_by_angle(&frame_330.local_330,poVar1->turn_to_x,*(short *)&object->field_0x74);
       move_object(poVar1,&frame_330.local_330);
-      poVar1->turn_x = poVar1->turn_x + 0x5b & 0x7ff;
-      poVar1->turn_y = poVar1->turn_y + 0xd8 & 0x7ff;
+      poVar1->turn_to_x = poVar1->turn_to_x + 0x5b & 0x7ff;
+      poVar1->turn_to_y = poVar1->turn_to_y + 0xd8 & 0x7ff;
       poVar1 = object_by_id[*(ushort *)&poVar1->field_0x6e];
     } while (object_by_id[0] < poVar1);
   }

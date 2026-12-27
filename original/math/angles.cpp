@@ -20,8 +20,8 @@ GAME_FUNCTION u16 calc_angle(i32 x, i32 y) {
 /** Place of one of `steps` points on a circle, from its middle. */
 GAME_FUNCTION void circle_point(i32 radius, i32 steps, i32 index, i32 *x, i32 *y) {
   const i32 angle = index * 2048 / steps;
-  *x = maybe_cos[angle] * radius >> 16;
-  *y = maybe_sin[angle] * radius >> 16;
+  *x = cosine_table[angle] * radius >> 16;
+  *y = sine_table[angle] * radius >> 16;
 }
 
 // 00586000

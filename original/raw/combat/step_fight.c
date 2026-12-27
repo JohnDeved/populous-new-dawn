@@ -134,7 +134,7 @@ void step_fight(T_fight *fight)
               uVar7 = calc_angle(uVar9,-uVar8);
               uVar7 = uVar7 & 0x7ff;
               if ((person->flags2 & 0x80) != 0) {
-                person->turn_x = uVar7;
+                person->turn_to_x = uVar7;
               }
               person->heading = uVar7;
               if ((person->flags2 & 0x8000) == 0) {
@@ -147,7 +147,7 @@ void step_fight(T_fight *fight)
               uVar9 = person->flags2;
               person->flags2 = uVar9 | 0x80;
               person->flags2 = uVar9 | 0x1080;
-              person->turn_x = uVar7;
+              person->turn_to_x = uVar7;
             }
           }
           fight_place((ushort *)&frame_4b.local_48,(T_person *)fight,(char)PART(frame_4b.local_48,4,4));
@@ -264,7 +264,7 @@ LAB_0051947e:
                   uVar9 = ppVar14->flags2;
                   ppVar14->flags2 = uVar9 | 0x40000000;
                   if ((uVar9 & 0x80) != 0) {
-                    ppVar14->turn_x = uVar7;
+                    ppVar14->turn_to_x = uVar7;
                   }
                   ppVar14->heading = uVar7;
                   if ((ppVar14->flags2 & 0x8000) == 0) {
@@ -277,11 +277,11 @@ LAB_0051947e:
                   uVar9 = ppVar14->flags2;
                   ppVar14->flags2 = uVar9 | 0x80;
                   ppVar14->flags2 = uVar9 | 0x1080;
-                  ppVar14->turn_x = uVar7;
+                  ppVar14->turn_to_x = uVar7;
                 }
                 uVar7 = uVar7 + 0x400 & 0x7ff;
                 if ((person->flags2 & 0x80) != 0) {
-                  person->turn_x = uVar7;
+                  person->turn_to_x = uVar7;
                 }
                 person->heading = uVar7;
                 if ((person->flags2 & 0x8000) == 0) {
@@ -294,7 +294,7 @@ LAB_0051947e:
                 uVar9 = person->flags2;
                 person->flags2 = uVar9 | 0x80;
                 person->flags2 = uVar9 | 0x1080;
-                person->turn_x = uVar7;
+                person->turn_to_x = uVar7;
               }
             }
             sVar13 = person->timer + -1;

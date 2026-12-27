@@ -15,7 +15,7 @@ int select_transport_passengers(T_vehicle *vehicle,char select,T_person **first)
 
   iVar3 = 0;
   local_4 = (T_person *)0x0;
-  iVar5 = (int)unit_type_array_vehicle[vehicle->model].seats;
+  iVar5 = (int)vehicle_types[vehicle->model].seats;
   if (0 < iVar5) {
     puVar2 = vehicle->seats;
     do {

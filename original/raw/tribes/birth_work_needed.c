@@ -26,6 +26,6 @@ int birth_work_needed(char param_1,char param_2)
   if (0x13 < iVar1) {
     iVar1 = 0x13;
   }
-  iVar1 = birth_work_bands[iVar1] * (int)(short)unit_type_array_building[param_2].birth_work;
+  iVar1 = birth_work_bands[iVar1] * (int)(short)building_types[param_2].birth_work;
   return (int)(iVar1 + (iVar1 >> 0x1f & 0xffU)) >> 8;
 }

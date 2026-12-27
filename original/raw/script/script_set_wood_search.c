@@ -3,7 +3,7 @@
 // 00491490
 /* Command 1166: read inner and outer radius and centre x, y of the tribe's wood search */
 
-void script_set_timber_search(T_tribe *param_1,T_tribe_spscr *param_2)
+void script_set_wood_search(T_tribe *param_1,T_tribe_spscr *param_2)
 
 {
   ushort *puVar1;
@@ -25,6 +25,6 @@ void script_set_timber_search(T_tribe *param_1,T_tribe_spscr *param_2)
   param_2->code_position = puVar1 + 1;
   uVar5 = script_read_value(param_1,param_2,&param_2->field_base[puVar1[1]].kind);
   param_2->code_position = param_2->code_position + 1;
-  set_timber_search(param_1,uVar2,uVar3,uVar4,uVar5);
+  set_wood_search(param_1,uVar2,uVar3,uVar4,uVar5);
   return;
 }

@@ -203,7 +203,7 @@ LAB_0043a6ed:
           else if ((person->counter & 7) == 0) {
             uVar1 = person->heading;
             release_route((T_object *)person);
-            person->turn_x = uVar1 + 0x18 & 0x7ff;
+            person->turn_to_x = uVar1 + 0x18 & 0x7ff;
             uVar12 = person->flags2;
             person->flags2 = uVar12 | 0x80;
             person->flags2 = uVar12 | 0x1080;
@@ -219,7 +219,7 @@ LAB_0043a6ed:
           person->flags2 = uVar12 | 0x80;
           person->flags2 = uVar12 | 0x1080;
           *(byte *)&person->assignment = (byte)person->assignment | 0x10;
-          person->turn_x = (ushort)uVar10 & 0x7ff;
+          person->turn_to_x = (ushort)uVar10 & 0x7ff;
         }
       }
       goto switchD_0043a55d_default;
@@ -279,7 +279,7 @@ switchD_0043a55d_default:
       lose_invisibility((T_object *)person);
       if ((person->disguise & 2) != 0) {
         release_route((T_object *)person);
-        person->turn_x = frame_10.local_c[0];
+        person->turn_to_x = frame_10.local_c[0];
         uVar12 = person->flags2;
         person->flags2 = uVar12 | 0x80;
         person->flags2 = uVar12 | 0x1080;

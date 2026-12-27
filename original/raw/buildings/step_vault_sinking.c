@@ -45,7 +45,7 @@ void step_vault_sinking(T_building *building)
     if ((char)(sVar1 + -1) < 1) {
       building->phase_timer = 0x40;
       set_object_model(&building->sprite,
-                       (byte)*(undefined2 *)&unit_type_array_building[building->model].draw_type,
+                       (byte)*(undefined2 *)&building_types[building->model].draw_type,
                        0x9b);
     }
   }

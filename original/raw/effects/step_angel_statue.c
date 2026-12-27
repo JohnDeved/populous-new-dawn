@@ -65,7 +65,7 @@ LAB_0047997d:
     if (poVar8 != (T_object *)0x0) {
       uVar7 = uVar7 + 0x400 & 0x7ff;
       if ((poVar8->flags2 & 0x80) != 0) {
-        poVar8->turn_x = uVar7;
+        poVar8->turn_to_x = uVar7;
       }
       poVar8->heading = uVar7;
       if ((poVar8->flags2 & 0x8000) != 0) {

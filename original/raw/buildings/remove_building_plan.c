@@ -52,7 +52,7 @@ LAB_004ba50a:
   building_plan_outside_point(building,&frame_a.local_4);
   frame_a.local_a = CONCAT31(((B3 *)((uint8_t *)&(frame_a.local_a) + 1))->v,frame_a.uStack_3) & 0xfffffffe;
   frame_a.local_a = CONCAT22(PART(frame_a.local_a,2,2),CONCAT11(PART(frame_a.local_2,1,1),(undefined1)frame_a.local_a)) & 0xfffffeff;
-  end_timber_search(&building->wood_search,frame_a.local_a);
+  end_wood_search(&building->wood_search,frame_a.local_a);
   remove_object((T_object *)building);
   return;
 }

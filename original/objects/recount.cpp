@@ -126,7 +126,7 @@ static void count_building(Object &building) {
 
 /** The vehicles tab of the panel: one more for all, and for each model of person aboard. */
 static void count_passengers(const Object &vehicle, Tribe &tribe, const Recount &recount) {
-  const UnitTypeVehicle &type = type_of_vehicle(vehicle);
+  const VehicleType &type = type_of_vehicle(vehicle);
   const bool is_near = recount.sees(vehicle);
   u32 models_aboard = 1;  // bit 0 stands for the vehicle itself
   for (i32 seat = 0; seat < type.seats; seat++)

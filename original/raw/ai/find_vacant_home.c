@@ -27,8 +27,8 @@ undefined4 find_vacant_home(T_tribe *tribe,T_computer_task *task)
   for (; pbVar3 != (T_building *)0x0; pbVar3 = (T_building *)pbVar3->next_in_list) {
     if (pbVar3->state == 2) {
       bVar1 = pbVar3->model;
-      if ((((unit_type_array_building[bVar1].flags & 0x20) != 0) && (bVar1 != 4)) &&
-         (sVar2 = pbVar3->inside, (int)sVar2 < (int)(uint)unit_type_array_building[bVar1].slots)) {
+      if ((((building_types[bVar1].flags & 0x20) != 0) && (bVar1 != 4)) &&
+         (sVar2 = pbVar3->inside, (int)sVar2 < (int)(uint)building_types[bVar1].slots)) {
         iVar4 = cell_distance_squared
                           (CONCAT22(uStack_10,
                                     CONCAT11((char)(pbVar3->y >> 8),(char)(pbVar3->x >> 8))) &
@@ -39,7 +39,7 @@ undefined4 find_vacant_home(T_tribe *tribe,T_computer_task *task)
         }
         local_8 = pbVar3;
         if (((iVar4 < 0x65) && (pbVar3->model != 3)) &&
-           (local_c = pbVar3, (uint)unit_type_array_building[pbVar3->model].slots - (int)sVar2 == 1)
+           (local_c = pbVar3, (uint)building_types[pbVar3->model].slots - (int)sVar2 == 1)
            ) {
           uStack_10 = SUB42(pbVar3,0);
           uStack_e = (undefined2)((uint)pbVar3 >> 0x10);

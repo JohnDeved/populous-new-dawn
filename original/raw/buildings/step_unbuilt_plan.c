@@ -68,11 +68,11 @@ void step_unbuilt_plan(T_building_plan *param_3)
     bVar6 = param_3->building_model;
     uVar17 = (uint)param_3->worker_count;
     piVar14 = (int *)0x0;
-    uVar1 = unit_type_array_building[bVar6].builders_minimum;
-    frame_724.local_70c = (uint)unit_type_array_building[bVar6].builders_wanted;
+    uVar1 = building_types[bVar6].builders_minimum;
+    frame_724.local_70c = (uint)building_types[bVar6].builders_wanted;
     if (uVar17 != 0) {
       iVar16 = 0;
-      frame_724.local_71c = (uint)unit_type_array_building[bVar6].wood_to_start;
+      frame_724.local_71c = (uint)building_types[bVar6].wood_to_start;
       frame_724.local_718 = (uint)param_3->tribe;
       puVar11 = param_3->builders;
       piVar14 = frame_724.local_6e0;
@@ -134,7 +134,7 @@ void step_unbuilt_plan(T_building_plan *param_3)
           site_needs[2] = !bVar2;
         }
         frame_724.local_720 = frame_724.local_720 & 0xffffff00;
-        site_needs[0] = (int)param_3->timber < (int)frame_724.local_71c;
+        site_needs[0] = (int)param_3->wood < (int)frame_724.local_71c;
         if (0 < (int)frame_724.local_724) {
           piVar14 = &frame_724.local_320;
           frame_724.local_640[0] = frame_724.local_724;
@@ -173,7 +173,7 @@ void step_unbuilt_plan(T_building_plan *param_3)
               }
               else if ((bVar6 == 5) &&
                       (site_needs[4] = site_needs[4] + 1,
-                      (unit_type_array_scenery[poVar10->model].flags & 0x10) != 0)) {
+                      (scenery_types[poVar10->model].flags & 0x10) != 0)) {
                 uVar9 = frame_724.local_720 >> 8;
                 frame_724.local_720 = CONCAT31((int3)uVar9,1);
               }
@@ -221,10 +221,10 @@ LAB_004b8855:
           do {
             if (frame_724.local_708[2] == 0) break;
             if (pbVar18 == site_needs + 3) {
-              uVar9 = (uint)unit_type_array_building[param_3->building_model].levelers_maximum;
+              uVar9 = (uint)building_types[param_3->building_model].levelers_maximum;
             }
             else if ((pbVar18 == site_needs + 5) && ((char)frame_724.local_720 != '\0')) {
-              uVar9 = (uint)(unit_type_array_building[param_3->building_model].levelers_maximum >> 1
+              uVar9 = (uint)(building_types[param_3->building_model].levelers_maximum >> 1
                             );
             }
             else {

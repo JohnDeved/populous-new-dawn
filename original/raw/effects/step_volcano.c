@@ -47,7 +47,7 @@ void step_volcano(T_object *object)
   if (0x50 < phase) {
     phase = 0xa0 - phase;
   }
-  shake = (((int *)maybe_sin)[(phase << 9) / 0xa0] << 7) >> 0x10;
+  shake = (((int *)sine_table)[(phase << 9) / 0xa0] << 7) >> 0x10;
   if (camera_shake < shake) {
     camera_shake = (byte)shake;
   }
@@ -75,7 +75,7 @@ void step_volcano(T_object *object)
         if (distance < 0) {
           wanted = 1;
           if (-distance <= 0x280) {
-            wanted = (((int *)maybe_cos)[(-distance << 10) / 0x500] << 10) >> 0x10;
+            wanted = (((int *)cosine_table)[(-distance << 10) / 0x500] << 10) >> 0x10;
           }
           if (wanted != cell->height) {
             cell->height = cell->height + (short)((wanted - cell->height) / (0x3c - age));

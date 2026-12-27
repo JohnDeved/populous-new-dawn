@@ -14,5 +14,5 @@ void convert_state_for_file(char for_file)
   if ((session_flags & 2) == 0) {
     swap_clock_form();
   }
-  convert_timber_links(for_file);
+  convert_wood_links(for_file);
 }

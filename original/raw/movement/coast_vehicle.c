@@ -17,10 +17,10 @@ void coast_vehicle(T_object *vehicle)
   step = vehicle->speed;
   if (step != 0) {
     heading_offset = (uint)(vehicle->heading & 0x7ff) * 4;
-    next.y = next.y + (short)((uint)(*(int *)(maybe_cos + heading_offset) * (int)step) >> 0x10);
-    next.x = next.x + (short)((uint)(*(int *)(maybe_sin + heading_offset) * (int)step) >> 0x10);
+    next.y = next.y + (short)((uint)(*(int *)(cosine_table + heading_offset) * (int)step) >> 0x10);
+    next.x = next.x + (short)((uint)(*(int *)(sine_table + heading_offset) * (int)step) >> 0x10);
   }
-  if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+  if ((vehicle_types[vehicle->model].flags & 1) == 0) {
     blocked = boat_step_blocked(vehicle,(ushort *)&next);
   }
   else {

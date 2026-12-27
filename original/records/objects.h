@@ -230,7 +230,7 @@ inline void add_to(Object *&list, Object &object) {
   list = &object;
 }
 
-inline const UnitTypeVehicle &type_of_vehicle(const Object &vehicle) { return unit_type_array_vehicle[vehicle.model]; }
+inline const VehicleType &type_of_vehicle(const Object &vehicle) { return vehicle_types[vehicle.model]; }
 
 /** In a seat, not still on the jump into the vehicle. */
 inline bool is_aboard(const Object &person) {

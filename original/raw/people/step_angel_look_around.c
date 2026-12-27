@@ -22,7 +22,7 @@ byte step_angel_look_around(T_person *person)
     uVar1 = person->heading;
     person->anchor_y = person->order_cell + sVar3;
     release_route((T_object *)person);
-    person->turn_x = uVar1;
+    person->turn_to_x = uVar1;
     uVar2 = person->flags2;
     person->flags2 = uVar2 | 0x80;
     person->flags2 = uVar2 | 0x1080;

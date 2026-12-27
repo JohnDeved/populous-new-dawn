@@ -3,7 +3,7 @@
 // 004a7860
 /* Move wood between person, tree, log, plan and workshop */
 
-void timber_transfer(int param_1,T_object *object,int param_3)
+void wood_transfer(int param_1,T_object *object,int param_3)
 
 {
   char cVar1;
@@ -36,15 +36,15 @@ void timber_transfer(int param_1,T_object *object,int param_3)
   }
   else {
     if (bVar2 == 2) {
-      if ((unit_type_array_building[object->model].flags & 0x40) != 0) {
+      if ((building_types[object->model].flags & 0x40) != 0) {
         local_4 = (int)*(short *)&object->field_0xa4;
-        uVar3 = (uint)(short)unit_type_array_vehicle
-                             [unit_type_array_building[object->model].product].wood;
+        uVar3 = (uint)(short)vehicle_types
+                             [building_types[object->model].product].wood;
       }
       goto LAB_004a7950;
     }
     if (bVar2 != 9) goto LAB_004a7950;
-    uVar3 = (uint)unit_type_array_building[(byte)object->field_0x9e].wood_cost;
+    uVar3 = (uint)building_types[(byte)object->field_0x9e].wood_cost;
     sVar4 = *(short *)&object->field_0x96;
   }
   local_4 = (int)sVar4;
@@ -58,10 +58,10 @@ LAB_004a7950:
       *(short *)(param_1 + 0x78) = *(short *)(param_1 + 0x78) - sVar4;
     }
     else if (cVar1 == '\x05') {
-      take_timber((T_object *)param_1,-amount,(int)object->tribe);
+      take_wood((T_object *)param_1,-amount,(int)object->tribe);
     }
     else if (cVar1 == '\t') {
-      change_plan_timber((T_building_plan *)param_1,-amount);
+      change_plan_wood((T_building_plan *)param_1,-amount);
     }
     bVar2 = object->class;
     if (bVar2 == 1) {
@@ -75,7 +75,7 @@ LAB_004a7950:
     if (bVar2 != 9) {
       return;
     }
-    change_plan_timber((T_building_plan *)object,amount);
+    change_plan_wood((T_building_plan *)object,amount);
   }
   return;
 }

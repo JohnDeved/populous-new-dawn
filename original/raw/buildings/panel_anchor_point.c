@@ -57,7 +57,7 @@ LAB_005091d6:
       goto LAB_005091c9;
     }
   }
-  iVar7 = building_socket_point(building,unit_type_array_building[building->model].socket,&frame_c.local_c);
+  iVar7 = building_socket_point(building,building_types[building->model].socket,&frame_c.local_c);
   if (iVar7 == 0) {
     building_inside_point(building,(short *)&frame_c.local_4);
     frame_c.local_c.height = 0;

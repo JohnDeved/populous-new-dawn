@@ -5,7 +5,7 @@
    drawing sets both the flag and the place */
 int reward_flight_start_point(int16_t *place, T_object *reward)
 {
-  const T_vconfig_struct *view = &vconfig_struct_0088f004;
+  const T_view_settings *view = &vconfig_struct_0088f004;
   int x = PART(*reward, 0x68, 2), y = PART(*reward, 0x6a, 2);
   x = (int16_t)x, y = (int16_t)y;
   if (reward->render_flags & 1 && x > view->view_x && x < view->view_x + view->view_width && y > view->view_y &&

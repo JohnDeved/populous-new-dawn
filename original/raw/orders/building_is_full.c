@@ -7,8 +7,8 @@ byte building_is_full(T_building *building)
 
 {
   if (building->queue_head == 0) {
-    if ((int)building->inside < (int)(uint)unit_type_array_building[building->model].slots) {
-      if ((int)building->entering < (int)(uint)unit_type_array_building[building->model].slots) {
+    if ((int)building->inside < (int)(uint)building_types[building->model].slots) {
+      if ((int)building->entering < (int)(uint)building_types[building->model].slots) {
         return 0;
       }
     }

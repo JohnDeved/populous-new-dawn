@@ -20,7 +20,7 @@ void knock_out_logs(T_building *param_1,int param_2)
     plan = pbVar1;
   }
   if (plan != (T_building_plan *)0x0) {
-    iVar3 = (int)plan->timber;
+    iVar3 = (int)plan->wood;
     iVar4 = 0;
     if (0 < param_2) {
       do {
@@ -28,12 +28,12 @@ void knock_out_logs(T_building *param_1,int param_2)
         poVar2 = create_object(5,0xb,0xff,(T_position *)&param_1->x);
         if (poVar2 != (T_object *)0x0) {
           iVar3 = iVar3 + -100;
-          change_plan_timber(plan,-100);
+          change_plan_wood(plan,-100);
         }
         iVar4 = iVar4 + 1;
       } while (iVar4 < param_2);
     }
-    if (plan->timber < 1) {
+    if (plan->wood < 1) {
       destroy_plan_and_building((int)plan,(T_object *)param_1);
     }
   }
