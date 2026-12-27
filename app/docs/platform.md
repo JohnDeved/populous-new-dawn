@@ -59,7 +59,7 @@ Bank of each mission (header byte 96):
 
 ### What is not needed
 
-- Programs and libraries, `goggame.dll`, icons, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
+- Programs and libraries, but for the icon of `d3dpoptb.exe`, which `tools/icons.ts` turns into those of the page and the app. `goggame.dll`, icons of the shop, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
 - 15 landscape banks no mission uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
 - Menu files for other alphabets (`*ee.spr`, `*ru.spr`, `font*j.fon`) and other languages. `lang01` to `lang11` are empty here.
 - `soundd2low.sdt` (low quality) and `popfight.sf2` (only for a sound card with its own memory).

@@ -1,6 +1,6 @@
 // Who is told about the full screen, and what the browser is asked for.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { beforeEach, test } from 'node:test'
 import { hideAdvice, isFull, mayFill, offer, setFull, toggleFull } from './full-screen.ts'
 
@@ -79,9 +79,10 @@ test('the page can be put on the home screen, and starts full there', () => {
     readFileSync('public/manifest.webmanifest', 'utf8')
   ) as Record<string, unknown> & { icons: { src: string; sizes: string }[] }
   assert.deepEqual([display, orientation], ['fullscreen', 'landscape'])
-  for (const { src, sizes } of icons) {
-    const file = readFileSync(`public/${src}`)
-    if (!src.endsWith('.png')) continue
+  assert.equal(icons.length, 2)
+  // tools/pack.ts makes them of the original program
+  for (const { src, sizes } of icons.filter(icon => existsSync(icon.src))) {
+    const file = readFileSync(src)
     assert.equal(sizes, `${file.readUInt32BE(16)}x${file.readUInt32BE(20)}`)
   }
 })

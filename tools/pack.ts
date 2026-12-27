@@ -8,7 +8,7 @@
  * says where each file lies, and which packs a mission needs. The effects and the drones come apart,
  * one file for each sample such as `sound/effects/46`, so that nobody loads the sounds of another
  * land, and no pack is too large for a host. The films are no packs, but come in a few files that are
- * played while they load.
+ * played while they load. The icon of the program lies beside them.
  */
 import { createHash } from 'node:crypto'
 import {
@@ -27,6 +27,7 @@ import { writeImage } from '../game/image.ts'
 import type { PackIndex } from '../app/files/files.ts'
 import wantedFiles from './files.json' with { type: 'json' }
 import { cutFilm } from './films.ts'
+import { iconsOf } from './icons.ts'
 
 const PROGRAM = 'd3dpoptb.exe'
 const PROGRAM_HASH = '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
@@ -209,8 +210,13 @@ function main(folder = '.tools/game', target = 'packs') {
     })
   }
   writeFileSync(join(target, 'index.json'), JSON.stringify(index))
+  const { address, place, size } = sectionsOf(program).find(({ name }) => name === '.rsrc')!
+  const base = program.readUInt32LE(program.readUInt32LE(60) + 52)
+  const icons = Object.entries(iconsOf(program.subarray(place, place + size), address - base))
+  for (const [name, content] of icons) writeFileSync(join(target, name), content)
   const kept = new Set([
     'index.json',
+    ...icons.map(([name]) => name),
     ...Object.values(index.packs).map(({ file }) => file),
     ...Object.values(index.films).flat(),
   ])
