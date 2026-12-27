@@ -44,8 +44,10 @@ const CALMER = 0.2
 const DETAIL = { grows: 3, less: 64, least: 320, most: 1024 }
 /** The sand shows through the water up to so many texels from the shore. */
 const SHALLOW = 80
-/** Turns of the game between two waves, texels from the shore where they begin, and how far they run up. */
-const [EVERY, COMES, RUNS] = [66, 88, 10]
+/** Turns of the game between two waves, the texels between them, and how far they run up. */
+const [EVERY, APART, RUNS] = [66, 88, 10]
+/** A wave begins as a low swell so many texels from the shore, and there it has its first foam. */
+const [SWELL, CRESTED, COAST] = [230, 104, 40]
 /** Turns of the game that count, so that numbers stay small. */
 const PERIOD = EVERY * 1024
 /** The picture of the small waves covers four cells. */
@@ -57,7 +59,9 @@ const DRIFT = [
   [0.018, 0.006],
   [-0.011, 0.014],
 ] as const
-/** Dashes that the sun makes: so many rows of them in a cell, and how much longer than high each is. */
+/** Grids of places for dashes over each other, places along a cell in each, and how many of them shine. */
+const [LAYERS, PLACES, MANY] = [5, 5, 0.42]
+/** Dashes that the sun makes: so many would lie over each other in a cell, and how much longer than high each is. */
 const [ROWS, LONGER] = [30, 5]
 /** In the normal view, which is flatter, only this much of their length is seen, or they look stretched. */
 const SHORT = 0.6
@@ -174,7 +178,7 @@ export class Water {
   look(turns: number, right: { x: number; z: number }, close: number): void {
     const now = turns % PERIOD
     this.tide.value = now / EVERY
-    this.beat.value = now / 2
+    this.beat.value = now / 7
     this.long.value = SHORT + (1 - SHORT) * close
     this.across.value.set(right.x, right.z)
     this.sunward.value.set(Math.sin(this.air.around), Math.cos(this.air.around))
@@ -217,7 +221,7 @@ export class Water {
       const wet = (pixel.wet ?? float(1)).toVar()
       const [beach, deep, foam] = [float(0).toVar(), float(1).toVar(), float(0).toVar()]
       // Most of the sea is too far out for all this
-      If(far.lessThan(COMES + 8), () => {
+      If(far.lessThan(SWELL + 8), () => {
         const { grows, less, least, most } = DETAIL
         const rough = shore.x.mul(grows).sub(less).clamp(least, most).div(1024)
         const above = this.land.sub(shore.x).div(RISES).toVar()
@@ -254,7 +258,12 @@ export class Water {
       const share = mix(0.28, 0.58, flat.pow(4))
         .mul(wet)
         .mul(foam.oneMinus())
-        .mul(smoothstep(-1, 60, away))
+        .mul(
+          smoothstep(-1, 110, away)
+            .mul(0.5)
+            .add(0.5)
+            .mul(smoothstep(-1, 12, away))
+        )
       const said = select(molten.add(this.foggy).greaterThan(0), glows, mirrors(share))
       const shine = select(wet.max(foam).greaterThan(0.5), said, pixel.shine)
       // In the fog the painted ground knows how dark it is
@@ -301,21 +310,42 @@ export class Water {
     return shown
   }
 
-  /** Short flat dashes that lie across the view. */
+  /**
+   * Short flat dashes that lie level in the picture. Each has a place of its own on the map, in one of several
+   * grids over each other, and only turns around its middle with the view.
+   */
   private dashes(cells: Node<'vec2'>, path: Node<'float'>): Node<'float'> {
     const { across, beat, long } = this
-    const right = dot(cells, across).mul(ROWS / LONGER)
-    const down = cells.x.mul(across.y).sub(cells.y.mul(across.x)).mul(ROWS)
-    const at = vec2(right, down).floor().toVar()
-    const change = beat.add(at.x.mul(0.37)).add(at.y.mul(0.73)).floor()
-    const seed = sin(at.x.mul(12.9898).add(at.y.mul(78.233)).add(change.mul(3.7)))
-      .mul(43758.5453)
-      .fract()
-    // The more there are, the more of them are weak
-    const share = path.mul(0.3).max(0.0001)
-    const isLong = right.fract().sub(0.5).abs().lessThan(long.mul(0.5))
-    const bright = seed.sub(share.oneMinus()).div(share).max(0).mul(path.add(0.1))
-    return select(isLong, bright, 0)
+    const share = path.mul(MANY).max(0.0001).toVar()
+    const all = float(0).toVar()
+    for (let layer = 0; layer < LAYERS; layer++) {
+      const grid = cells
+        .mul(PLACES)
+        .add(vec2(layer * 0.37, layer * 0.71))
+        .toVar()
+      const at = grid.floor().toVar()
+      const number = at.x
+        .mul(12.9898)
+        .add(at.y.mul(78.233))
+        .add(layer * 31.7)
+        .toVar()
+      const time = beat.add(number.sin().mul(43.7).fract()).toVar()
+      const seed = sin(number.add(time.floor().mul(3.7)))
+        .mul(43758.5453)
+        .fract()
+      const off = grid.sub(at).sub(0.5).div(PLACES).toVar()
+      const aside = dot(off, across)
+        .abs()
+        .mul(ROWS / LONGER)
+      const above = off.x.mul(across.y).sub(off.y.mul(across.x)).abs().mul(ROWS)
+      const isIn = aside.lessThan(long.mul(0.5)).and(above.lessThan(0.5))
+      // They come and go softly. The more there are, the more of them are weak
+      const part = time.fract().toVar()
+      const fades = smoothstep(0, 0.3, part).mul(smoothstep(0.7, 1, part).oneMinus())
+      const bright = seed.sub(share.oneMinus()).div(share).max(0).mul(fades)
+      all.assign(all.max(select(isIn, bright, 0)))
+    }
+    return all.mul(path.add(0.1)).mul(1.3)
   }
 
   /** The waves at a place: how far the present one has come, its number, and how strong each is there. */
@@ -381,36 +411,56 @@ export class Water {
     const shore = line.add(second.z.sub(0.5).mul(6)).toVar()
     const lace = first.z
 
-    // The wave that comes: a dark hollow, the bright crest, and foam that it leaves behind
-    const comes = strong(wave).toVar()
-    const behind = shore.sub(part.oneMinus().mul(COMES)).toVar()
+    // The nearest of the waves that come, one behind the other: how far it has passed this place, and how far
+    // it still is from the shore
+    const along = shore.div(APART).add(part).sub(1).toVar()
+    const isNext = along.fract().greaterThan(0.5).toVar()
+    const number = along
+      .floor()
+      .add(select(isNext, 1, 0))
+      .toVar()
+    const behind = along.sub(number).mul(APART).toVar()
+    const from = shore.sub(behind).toVar()
+    const comes = strong(wave.add(number))
+      .mul(smoothstep(CRESTED, SWELL, from).oneMinus())
+      .mul(select(number.lessThan(0), 0, 1))
+      .toVar()
+    // Far out a soft line of light and shade, no more than a swell
+    const near = smoothstep(COAST, CRESTED, from).oneMinus().toVar()
+    const soft = (middle: number, wide: number) =>
+      behind.sub(middle).div(wide).pow(2).mul(-0.5).exp()
+    const swell = soft(4, 8).mul(0.34).sub(soft(-11, 9).mul(0.26)).mul(near.mul(0.6).oneMinus())
+    // Then it rises: a dark hollow, the bright crest with its first foam, and at last it breaks
     const passed = behind.add(0.5).clamp(0, 1).toVar()
-    const crest = passed.mul(part.mul(3).add(2.5).sub(behind).clamp(0, 1))
+    const crest = passed.mul(near.mul(3).add(2.5).sub(behind).clamp(0, 1))
     const hollow = passed.oneMinus().mul(smoothstep(-5, -1, behind))
-    const rises = smoothstep(0, 0.4, part).mul(comes).mul(wet)
-    all.mulAssign(crest.mul(0.55).sub(hollow.mul(0.22)).mul(rises).add(1))
-    const breaks = smoothstep(0.5, 0.82, part).mul(comes).toVar()
+    const steep = crest.mul(0.55).sub(hollow.mul(0.22)).mul(near)
+    all.mulAssign(steep.add(swell).mul(comes).mul(wet).add(1))
+    const thin = crest.mul(lace.add(near.mul(0.6)).sub(1.1).mul(8).clamp(0, 1))
+    foam.assign(foam.max(thin.mul(comes.mul(2).min(1)).mul(wet).mul(0.9)))
+    const breaks = smoothstep(0.5, 0.82, from.div(APART).oneMinus()).mul(comes).toVar()
     // Where a wave is weak it has more holes
     const gaps = smoothstep(0.05, 0.4, breaks).oneMinus().add(0.12)
     const trail = lace.sub(behind.div(breaks.mul(27).add(4))).sub(gaps)
     const breaking = passed.mul(trail.mul(8).add(0.5).clamp(0, 1))
     foam.assign(foam.max(breaking.mul(wet).mul(0.9)))
-
-    // The wave before it: up the sand and back
-    const before = strong(wave.sub(1)).toVar()
-    const up = part.div(0.24).oneMinus().max(0)
-    const back = smoothstep(0.3, 0.85, part).toVar()
-    const reach = up.mul(up).oneMinus().mul(back.oneMinus()).mul(before).mul(RUNS)
-    const inside = shore.add(reach).toVar()
-    const covered = inside.add(0.5).clamp(0, 1).toVar()
-    const dry = wet.oneMinus().mul(before.mul(3).min(1)).toVar()
-    const film = covered.mul(back.oneMinus()).mul(dry)
-    all.assign(mix(all, seen.mul(0.55).add(land.mul(0.3)), film.mul(0.75)))
-    // Its foam is a net at first. That tears while the water goes back, and the edge goes last
-    const net = inside.div(15).add(part.mul(0.85)).sub(0.12)
-    const rim = inside.div(2.6).add(back.mul(1.1)).sub(0.62)
-    const most = lace.sub(net.min(rim)).sub(before.mul(3).oneMinus().max(0))
-    foam.assign(foam.max(covered.mul(most.mul(8).add(0.5).clamp(0, 1)).mul(0.94)))
+    If(shore.lessThan(2 * RUNS + 24), () => {
+      // The wave before it: up the sand and back
+      const before = strong(wave.sub(1)).toVar()
+      const up = part.div(0.24).oneMinus().max(0)
+      const back = smoothstep(0.3, 0.85, part).toVar()
+      const reach = up.mul(up).oneMinus().mul(back.oneMinus()).mul(before).mul(RUNS)
+      const inside = shore.add(reach).toVar()
+      const covered = inside.add(0.5).clamp(0, 1).toVar()
+      const dry = wet.oneMinus().mul(before.mul(3).min(1)).toVar()
+      const film = covered.mul(back.oneMinus()).mul(dry)
+      all.assign(mix(all, seen.mul(0.55).add(land.mul(0.3)), film.mul(0.75)))
+      // Its foam is a net at first. That tears while the water goes back, and the edge goes last
+      const net = inside.div(15).add(part.mul(0.85)).sub(0.12)
+      const rim = inside.div(2.6).add(back.mul(1.1)).sub(0.62)
+      const most = lace.sub(net.min(rim)).sub(before.mul(3).oneMinus().max(0))
+      foam.assign(foam.max(covered.mul(most.mul(8).add(0.5).clamp(0, 1)).mul(0.94)))
+    })
   }
 }
 
