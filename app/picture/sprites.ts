@@ -2,6 +2,7 @@ import type { Game } from '../../game/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
+import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
 import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
@@ -24,6 +25,8 @@ const SUNK = 0x518
 const [NORMAL, NEVER] = [-16, 16]
 /** Fields without a name in the record `object`: a part of a column has its own width and height. */
 const [OWN_WIDTH, OWN_HEIGHT] = [0x68, 0x6a]
+/** Turns that smoke has left. A puff has so many. */
+const [LEFT, PUFF_TURNS] = [0x6c, 16]
 const [SHAMAN, ANGLE_OF_VIEW] = [7, 0x380]
 
 /** `object.render_flags` */
@@ -149,11 +152,33 @@ export class Sprites {
     const top = place[1]! - (sprite === SUNK ? size.cut((height * 20) / 32) : height)
     this.painted(left, top, width, height)
     if (palette >= NEVER) return
+    if (sorted.lit && this.plume(address, sprite, column)) return
     const alpha = palette > NORMAL
     const opacity = !alpha && flags & SEE_THROUGH ? GHOST : 1
     const tint = alpha ? this.banks.tint(palette) : undefined
     if (sorted.lit) this.shine(address, number)
     sorted.picture(EFFECTS, number, left, top, width, height, false, opacity, alpha, tint)
+  }
+
+  /** In 2D-HD the smoke of buildings is a plume. False: this is none. */
+  private plume(address: number, sprite: number, column: boolean): boolean {
+    const kind = plumeOf(sprite)
+    if (kind < 0) return false
+    const { sorted, place, size } = this
+    const { data } = this.game.rules
+    // Its last turns, and how large it is
+    const left = data.getInt16(address + LEFT, true)
+    const full = column ? data.getInt16(address + OWN_HEIGHT, true) / 256 : 1
+    const [wide, high] = kind === HEAVY ? HEAVY_CARD : LIGHT_CARD
+    const width = size.of(wide) * full
+    const height = size.of(high) * full
+    const code = plumeCode(
+      kind,
+      kind === PUFF ? 1 - left / PUFF_TURNS : 0,
+      this.things.id[this.number]!
+    )
+    sorted.plume(place[0]! - width / 2, place[1]! - height, width, height, wide, high, code)
+    return true
   }
 
   /** An effect that shines by itself also throws light. */
