@@ -53,11 +53,11 @@ const ANGEL = 8
 /** By the model of an effect. */
 const EFFECTS = new Map<number, Force>([
   // The blast itself, of the spell, of rocks and of buildings that fall, and how a Shaman comes back
-  [1, [RING, 0.9, 4]],
-  [78, [RING, 1, 5]],
+  [1, [RING, 1.4, 4]],
+  [78, [RING, 1.8, 5]],
   [8, [RING, 0.6, 3]],
   // Lightning
-  [17, [RING, 0.9, 4]],
+  [17, [RING, 1.4, 4]],
   // Tornado, Swarm, Earthquake
   [20, [WHIRL, 1, 3.5]],
   [21, [SHAKES, 0.35, 2]],
@@ -65,13 +65,13 @@ const EFFECTS = new Map<number, Force>([
 ])
 /** By the model of a shot: fire of Blast and Firestorm, of Firewarriors, and rocks of a volcano. */
 const SHOTS = new Map<number, Force>([
-  [4, [WAKE, 0.7, 0.8]],
-  [6, [WAKE, 0.5, 0.5]],
+  [4, [WAKE, 1, 0.8]],
+  [6, [WAKE, 0.8, 0.5]],
   [7, [WAKE, 0.8, 0.8]],
   [8, [WAKE, 0.8, 0.8]],
 ])
 /** Where a shot hits. */
-const HIT: Force = [RING, 0.45, 1.6]
+const HIT: Force = [RING, 0.8, 1.6]
 const STEPS: Force = [SHAKES, 0.4, 2.5]
 const AIR: Force = [WASH, 0.35, 1.8]
 
@@ -93,7 +93,7 @@ const [HALF, TEXELS] = [24, 4]
 /** Turns of the game in a second, and after so many a force that has ended is forgotten. */
 const [SECOND, LASTS] = [12, 22]
 /** A ring and a shot run so many cells in a second. */
-const [RUNS, FLIES] = [15, 12]
+const [RUNS, FLIES] = [12, 12]
 /** Who flies higher than this does not reach the ground. */
 const HIGH = 700
 const IDS = 2048
@@ -382,7 +382,7 @@ export class Forces {
 /** Something that is hit springs back, past where it stood, and rests. `time` since then in seconds. */
 const springs = (time: Node<'float'>) =>
   time
-    .mul(-2.8)
+    .mul(-2)
     .exp()
-    .mul(cos(time.mul(8.5)))
-    .mul(time.mul(14).clamp(0, 1))
+    .mul(cos(time.mul(6.2)))
+    .mul(time.mul(11).clamp(0, 1))

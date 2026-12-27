@@ -55,7 +55,7 @@ const [RISES, FORGETS, FILLS] = [20, 60, 1200]
 /** People in a picture, and numbers of each: where he comes from, where he is, how wide, and how deep in snow. */
 const [ROOM, STRIDE] = [2048, 6]
 /** Half the way that a person clears, in cells, and how deep one treads into the snow. */
-const [WIDE, DEEP] = [0.3, 0.3]
+const [WIDE, DEEP] = [0.3, 0.5]
 /** The same for boulders and vehicles. */
 const LARGE = 0.55
 /** Who is so much above the ground does not touch it. */
@@ -198,6 +198,11 @@ export class Trails {
       }
       if (!across && column >= 1 && column <= MAP - 1) break
     }
+  }
+
+  /** So far snow is trodden down at a place, in cells: 0 to 1. */
+  trodden(place: Node<'vec2'>): Node<'float'> {
+    return texture(this.target.texture, place.div(MAP)).level(float(0)).a
   }
 
   /** Steps of just now, for the ground: less than an old path. `place` in cells. */
