@@ -1,8 +1,9 @@
 /**
- * Play and record the early missions with keys and clicks. See original/docs/tactics.md.
+ * Play and record the missions with keys and clicks. See original/docs/tactics.md.
  *
  *     node judge/wins.ts [MISSION ...] [--show]    play and verify the recordings
  *     node judge/wins.ts [MISSION ...] --starts    test twelve seeds without saving
+ *     node judge/wins.ts 10 --seed 17,7605666     retry particular seeds without saving
  */
 import { parseArgs } from 'node:util'
 import { LOST } from '../game/situation.ts'
@@ -369,7 +370,12 @@ export function winTwo(p: Quick, show = false): void {
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { show: { type: 'boolean' }, starts: { type: 'boolean' } },
+    options: { show: { type: 'boolean' }, starts: { type: 'boolean' }, seed: { type: 'string' } },
+  })
+  if (values.starts && values.seed !== undefined) throw new Error('Choose --starts or --seed')
+  const seeds = values.seed?.split(',').map(text => {
+    if (!/^\d+$/.test(text) || Number(text) > 0xffffffff) throw new Error(`Invalid seed "${text}"`)
+    return Number(text)
   })
   const withLand = { 8: winEight, 9: winNine, 10: winTen }
   const wins: Record<string, (p: Quick, show: boolean) => void> = {
@@ -386,7 +392,8 @@ if (import.meta.main) {
     if (!Object.hasOwn(wins, mission)) throw new Error(`No route for mission ${mission}`)
   for (const mission of positionals.length ? positionals : Object.keys(wins))
     await runRoute(Number(mission), wins[mission]!, {
-      ...values,
+      show: values.show,
+      starts: seeds ?? values.starts,
       land: Object.hasOwn(withLand, mission),
     })
 }

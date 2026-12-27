@@ -23,7 +23,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | 4 and 6 |
 | 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | 2 and 4 |
 
-`node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
+`node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. Retry particular starts with `node judge/wins.ts 10 --seed 17,7605666 --show`. This prints the orders and the mana left over without replacing the Watch recording. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
 Missions 8 to 10 keep the page's terrain effects. A splash can take an object number that a later click needs. Run `node --test --test-concurrency=1 judge/replay.test.ts` with the packs and built rules to check the timing, panel, keys and clicks. These three routes have been tried in Watch and the converted rules only. [R]
 

@@ -522,15 +522,25 @@ export class Quick {
 
 const short = (way: number) => (way << 16) >> 16
 
-/** One recorded win, or two sets of six starts without replacing the file. */
+/** Only the usual start writes the Watch recording. Replay every win on trial starts too. */
 export async function runRoute(
   mission: number,
   play: (p: Quick, show: boolean) => void,
-  { show = false, starts = false, land = false } = {}
+  {
+    show = false,
+    starts = false,
+    land = false,
+  }: {
+    show?: boolean
+    starts?: boolean | number[]
+    land?: boolean
+  } = {}
 ) {
-  const seeds = starts
-    ? [0x1234567, 0x13579b].flatMap(step => Array.from({ length: 6 }, (_, i) => (i + 1) * step))
-    : [undefined]
+  const seeds = Array.isArray(starts)
+    ? starts
+    : starts
+      ? [0x1234567, 0x13579b].flatMap(step => Array.from({ length: 6 }, (_, i) => (i + 1) * step))
+      : [undefined]
   for (const seed of seeds) {
     const p = await Quick.start(mission, seed, true, land)
     const label = `Mission ${mission}, seed ${p.game.state.random}`
@@ -544,10 +554,11 @@ export async function runRoute(
     if (!starts) p.wait(60) // Show the celebration in Watch
     const recording = p.recorder?.result
     if (!recording) throw new Error('No recording')
-    const { difference, won } = await replay(recording, true)
+    const { difference, won, blastFull, unusedMana } = await replay(recording, true)
     if (difference || won !== p.wonAt) throw new Error(difference ?? 'Victory turn changed')
     const seconds = ((won * TURN) / 1000).toFixed(3)
     console.log(`${label}: won on turn ${won} (${seconds} s), ${recording.sums.length} checks`)
+    if (show) console.log(`Blast full for ${blastFull} turns, ${unusedMana} unused mana`)
     if (starts) continue
     const name = `speedrun-${mission}`
     const file = await pack(recording)
