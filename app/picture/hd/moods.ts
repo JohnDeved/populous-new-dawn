@@ -12,8 +12,8 @@ export interface Mood {
   light: [colour: string, strength: number]
   /** Light of the sky from above, light that comes back from the ground, and how strong both are. */
   sky: [above: string, below: string, strength: number]
-  /** So much of the sky the clouds cover, 0 to 1, and how dark their shadows are. */
-  cover: [amount: number, shadow: number]
+  /** Units that the clouds are wider at each side, and how much of the sun they take, 0 to 1. */
+  cover: [wider: number, shadow: number]
   /** The far land takes the colour of the sky at the horizon, so much there, 0 to 1. */
   haze: number
   /** How strong fire and spells are beside the light of the sky. */
@@ -27,7 +27,7 @@ export const PLAIN: Mood = {
   sun: [45, 38],
   light: ['#fff8ee', 1.15],
   sky: ['#e2e8ff', '#ece6dc', 0.38],
-  cover: [0.46, 0.95],
+  cover: [0, 0],
   haze: 0.4,
   lamps: 0.35,
   exposure: 1,
@@ -49,7 +49,7 @@ export class Air {
   readonly bright = tone()
   readonly body = tone()
   readonly dark = tone()
-  /** Amount of clouds, darkness of their shadows. */
+  /** How much wider the clouds are, darkness of their shadows. */
   readonly cover = uniform(new Vector2())
   readonly haze = tone()
   readonly hazy = uniform(0)

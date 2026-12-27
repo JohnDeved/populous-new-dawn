@@ -1,22 +1,27 @@
 /**
- * Looking through the field of clouds. A line of sight runs through the same bent world as the land: on
- * the flat map, where the clouds have their places, it is a curve that comes down, turns at the horizon,
- * and rises behind it. So clouds come up from there, pass over the camera, and go down on the other side.
+ * The way of a look through the clouds. A line of sight runs through the same bent world as the land: on the
+ * flat map it is a curve that comes down, turns at the horizon, and rises behind it. So it goes through the
+ * layer of the clouds up to twice, and formulas say where.
  */
-import { Break, exp, float, If, Loop, max, mix, smoothstep, vec2, vec3, vec4 } from 'three/tsl'
+import {
+  Break,
+  exp,
+  float,
+  If,
+  Loop,
+  max,
+  mix,
+  property,
+  select,
+  smoothstep,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { EYE, type View } from '../view.ts'
-import { type Clouds, FOOT, high, TOP } from './clouds.ts'
+import { type Clouds, HIGH, high, LOW } from './clouds.ts'
 import type { Air } from './moods.ts'
-
-/** Far clouds take the colour of the air. A third of their own is left here. */
-const AIR = 60_000
-/** Clouds nearer than this become thin, and are gone at the second: so the eye can fly through them. */
-const NEAR = [2600, 300] as const
-/** Units to the next cloud for each unit of `Clouds.inside`, and the largest step as a part of the way. */
-const [ROOM, WIDEST] = [220, 0.12]
-/** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
-const [THICK, SHADE] = [240, 320]
 
 /** How exactly to look. */
 export interface Care {
@@ -25,14 +30,26 @@ export interface Care {
   finest: number
   /** Places toward the sun in a cloud, in units from a step. */
   toSun: number[]
-  /** With the small billows at the edges. */
-  fine: boolean
 }
+
+/** Far clouds take the colour of the air. A third of their own is left here, in camera units. */
+const AIR = 15_000
+/**
+ * Clouds become smaller as they come nearer than this, and are gone at the second. So none is ever before
+ * the island on which the player works. Its shadow stays.
+ */
+export const NEAR = [5500, 7000] as const
+/** Units to the next cloud where `Clouds.inside` is -1. */
+const ROOM = 230
+/** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
+const [THICK, SHADE] = [55, 130]
 
 export class Sight {
   private readonly air: Air
   private readonly view: View
   private readonly clouds: Clouds
+  /** After `clouded`, in the same shader: how far away what it has seen is, as much as there is of it. */
+  readonly far = property('float')
 
   constructor(air: Air, view: View, clouds: Clouds) {
     this.air = air
@@ -40,26 +57,20 @@ export class Sight {
     this.clouds = clouds
   }
 
-  /** The place in the field at this distance from the eye: `View.unbend`. `slope`: right and up from ahead. */
+  /** The place on the flat map at this distance from the eye: `View.unbend`. */
   private placeAt(slope: Node<'vec2'>, far: Node<'float'>): Node<'vec3'> {
-    const { view, clouds } = this
+    const { view } = this
     const [x, z] = [slope.x.mul(far).toVar(), far.sub(EYE).toVar()]
     const above = slope.y.mul(far).add(x.mul(x).add(z.mul(z)).mul(view.curvature))
-    return view.right
-      .mul(x)
-      .add(view.up.mul(above))
-      .add(view.ahead.mul(z))
-      .add(vec3(clouds.at.x, 0, clouds.at.z))
+    return view.right.mul(x).add(view.up.mul(above)).add(view.ahead.mul(z))
   }
 
-  /**
-   * The height over the flat map on this line is `a` * far * far + `b` * far + `c`. It gives where the line
-   * comes down to a height and where it comes up to it again, or if it never does, its lowest place.
-   */
-  private curve(
+  /** Where the line comes down to a height, and where it comes up to it again. Both are 0 if it never does. */
+  private meets(
     slope: Node<'vec2'>
   ): (level: number) => { down: Node<'float'>; up: Node<'float'> } {
     const { view } = this
+    // The height on this line is a * far * far + b * far + c
     const bend = view.up.y.mul(view.curvature).toVar()
     const a = slope.x.mul(slope.x).add(1).mul(bend).max(1e-9).toVar()
     const b = view.up.y
@@ -71,88 +82,65 @@ export class Sight {
       .mul(EYE * EYE)
       .sub(view.ahead.y.mul(EYE))
       .toVar()
-    const turns = b.div(a.mul(-2)).max(0).toVar()
     return level => {
       const over = c.sub(level).toVar()
-      const root = b.mul(b).sub(a.mul(over).mul(4)).max(0).sqrt().toVar()
+      const inside = b.mul(b).sub(a.mul(over).mul(4)).toVar()
+      const root = inside.max(0).sqrt().toVar()
+      const isThere = inside.greaterThan(0).and(root.sub(b).greaterThan(0))
       // The first is written so that it also holds for a flat world, where `a` is next to nothing
-      const down = over.mul(2).div(root.sub(b).max(0.0001))
+      const down = over.mul(2).div(root.sub(b).max(0.0001)).max(0)
       return {
-        down: over.lessThan(0).select(0, down).min(turns).toVar(),
-        up: root.sub(b).div(a.mul(2)).max(turns).toVar(),
+        down: select(isThere, down, 0).toVar(),
+        up: select(isThere, root.sub(b).div(a.mul(2)), 0).toVar(),
       }
     }
   }
 
-  /** Clouds between the land and an eye above them. */
-  below(slope: Node<'vec2'>, away: Node<'float'>, care: Care): Node<'vec4'> {
-    const at = this.curve(slope)
-    return this.walk(slope, at(TOP).down, at(FOOT).down, away, this.air.low, care)
-  }
-
-  /** Clouds before the sky, behind which there is only its colour, `behind`. */
-  over(slope: Node<'vec2'>, away: Node<'float'>, behind: Node<'vec3'>, care: Care): Node<'vec4'> {
-    const at = this.curve(slope)
-    return this.walk(slope, at(FOOT).up, at(TOP).up, away, behind, care)
-  }
-
-  private walk(
+  /**
+   * The clouds in a direction, right and up from ahead: their light, and how much is seen of what is behind.
+   * `land`: nothing is seen farther away. `away`: how far around from the sun, in radians.
+   */
+  clouded(
     slope: Node<'vec2'>,
-    first: Node<'float'>,
-    end: Node<'float'>,
+    land: Node<'float'>,
     away: Node<'float'>,
-    behind: Node<'vec3'>,
-    care: Care
+    { steps, finest, toSun }: Care
   ): Node<'vec4'> {
     const { air, clouds } = this
-    const { steps, finest, fine } = care
-    const last = end.toVar()
-    const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
+    const at = this.meets(slope)
+    const [top, foot] = [at(HIGH), at(LOW)]
+    const last = top.up.min(land).toVar()
+    const far = top.down.max(NEAR[0]).toVar()
     const left = float(1).toVar()
     const sum = vec3(0).toVar()
-    const far = first.toVar()
-    const before = float(-1).toVar()
+    this.far.assign(0)
     If(far.lessThan(last), () => {
-      before.assign(clouds.inside(this.placeAt(slope, far), false))
+      const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
       Loop(steps, () => {
-        // Large steps where no cloud is near. The others grow with the distance, as all does that is seen
-        const step = before
-          .mul(-ROOM)
-          .clamp(far.mul(finest), far.mul(WIDEST))
-          .min(last.sub(far))
-          .toVar()
-        const next = far.add(step).toVar()
-        const inside = clouds.inside(this.placeAt(slope, next), fine).toVar()
-        // The way inside, as if it were even between two steps. So no steps are seen
-        If(max(inside, before).greaterThan(0), () => {
-          const change = inside.sub(before).abs().max(0.001).toVar()
-          const enters = before.negate().div(change).clamp(0, 1)
-          const mean = max(inside, 0).add(max(before, 0)).mul(0.5)
-          const crossing = max(inside, before).div(change).min(1)
-          const place = far.add(step.mul(enters.mul(0.7).add(0.3))).toVar()
-          const depth = mean
-            .mul(crossing)
-            .mul(4)
-            .min(1)
-            .mul(step.div(THICK))
-            .mul(smoothstep(NEAR[1], NEAR[0], place))
-          const seen = exp(depth.negate()).toVar()
+        // Below the layer there is nothing
+        If(far.greaterThan(foot.down).and(far.lessThan(foot.up)), () => void far.assign(foot.up))
+        If(far.greaterThanEqual(last).or(left.lessThan(0.02)), () => void Break())
+        const place = this.placeAt(slope, far).toVar()
+        const small = smoothstep(NEAR[0], NEAR[1], far).oneMinus()
+        const inside = clouds.inside(place, true).sub(small).toVar()
+        const step = far.mul(finest).toVar()
+        If(inside.greaterThan(0), () => {
+          const seen = exp(inside.mul(9).min(1).mul(step).div(-THICK)).toVar()
           const share = left.mul(seen.oneMinus()).toVar()
-          const tone = this.lit(this.placeAt(slope, place), away, care.toSun).toVar()
+          const tone = this.lit(place, away, toSun).toVar()
           const painted = mix(
             mix(air.dark, air.body, tone.x.mul(2).min(1)),
             air.bright,
             tone.x.mul(2).sub(1).max(0)
           ).add(light.mul(tone.y))
-          const thin = place.div(AIR).toVar()
-          sum.addAssign(mix(behind, painted, exp(thin.mul(thin).negate())).mul(share))
+          const thin = far.div(AIR).toVar()
+          sum.addAssign(mix(air.low, painted, exp(thin.mul(thin).negate())).mul(share))
+          this.far.addAssign(far.mul(share))
           left.mulAssign(seen)
         })
-        If(left.lessThan(0.02).or(next.greaterThanEqual(last)), () => {
-          Break()
-        })
-        before.assign(inside)
-        far.assign(next)
+        // Outside the heaps go on as curves, so a root says how far it is to the next one
+        const free = inside.mul(-1.5).max(0).add(1).sqrt().sub(1).mul(ROOM)
+        far.addAssign(max(free, step))
       })
     })
     return vec4(sum, smoothstep(0.02, 0.1, left).mul(left))
@@ -161,29 +149,30 @@ export class Sight {
   /** Light on a place in a cloud, 0 to 1, and the bright edge that it has before the sun. */
   private lit(place: Node<'vec3'>, away: Node<'float'>, toSun: number[]): Node<'vec2'> {
     const { air, clouds } = this
-    const at = place.toVar()
     const depth = toSun
       .map((far, i) =>
-        max(clouds.inside(at.add(air.toSun.mul(far)), false).add(0.1), 0).mul(
-          far - (toSun[i - 1] ?? 0)
-        )
+        clouds
+          .inside(place.add(air.toSun.mul(far)), false)
+          .mul(6)
+          .clamp(0, 1)
+          .mul(far - (toSun[i - 1] ?? 0))
       )
       .reduce((one, two) => one.add(two))
       .div(SHADE)
       .toVar()
-    const up = high(at.y).clamp(0, 1)
+    const up = high(place.y).clamp(0, 1).toVar()
     // Light also comes around corners, so the shade is never even
-    const sun = exp(depth.mul(-2.2))
-      .mul(0.7)
-      .add(exp(depth.mul(-0.5)).mul(0.3))
+    const sun = exp(depth.mul(-1.6))
+      .mul(0.65)
+      .add(exp(depth.mul(-0.4)).mul(0.35))
     // The underside is dark, whatever comes from the side
     const tone = sun
-      .mul(0.72)
-      .add(up.mul(0.28))
-      .mul(smoothstep(-0.1, 0.3, up).mul(0.6).add(0.4))
-    const edge = exp(away.mul(-5))
+      .mul(0.75)
+      .add(up.mul(0.3))
+      .mul(smoothstep(0, 0.35, up).mul(0.6).add(0.4))
+    const rim = exp(away.mul(-3))
       .mul(exp(depth.mul(-3)))
-      .mul(0.55)
-    return vec2(smoothstep(0.06, 0.94, tone), edge)
+      .mul(0.35)
+    return vec2(smoothstep(0.08, 0.95, tone), rim)
   }
 }

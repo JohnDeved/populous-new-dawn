@@ -6,6 +6,10 @@ import type { Files } from '../../parts.ts'
 
 /** Rows of the backdrop, from the horizon up. */
 export const ROWS = 32
+/** The land of the original hides the backdrop below this part of it, in the normal view. */
+const SEEN = 0.785
+/** Opacity that its clouds lose from the top to the foot of the backdrop, as in sky.ts. */
+const THINNER = 160 / 255
 /** The first colour of the single sky without a backdrop, as in sky.ts. */
 const SINGLE = 112
 
@@ -33,21 +37,34 @@ export async function huesOf(files: Files, colours: Colours): Promise<Hues> {
   }
   const [one, two] = await Promise.all([picture('1'), picture('2')])
   const layers = [one, two].filter(layer => layer !== undefined)
-  return { rows: rowsOf(back), clouds: cloudsOf(layers), isClosed: false }
+  return { rows: rowsOf(back, layers), clouds: cloudsOf(layers), isClosed: false }
 }
 
-/** The glow at the foot of the picture stands in the middle. Its sides are the sky without it. */
-function rowsOf({ width, height, data }: Pixels): Float32Array {
+/**
+ * The sky as it is seen, not the bare backdrop: thin clouds lie over all of it, thinner toward the horizon.
+ * So each row takes some of their mean colour. The glow at the foot of the picture stands in the middle. Its
+ * sides are the sky without it.
+ */
+function rowsOf({ width, height, data }: Pixels, layers: Pixels[]): Float32Array {
+  const veils = layers.map(veilOf)
   const rows = new Float32Array(ROWS * 6)
-  const [high, wide] = [height / ROWS, width / 8]
+  const [high, wide] = [(height * SEEN) / ROWS, width / 8]
+  const lines = Math.ceil(high)
   const mean = (from: number, row: number, to: number) => {
     const sum = [0, 0, 0]
-    for (let y = row * high; y < (row + 1) * high; y++) {
+    for (let i = 0; i < lines; i++) {
+      const y = Math.floor((row + (i + 0.5) / lines) * high)
       for (let x = from; x < from + wide; x++) {
-        for (let i = 0; i < 3; i++) sum[i]! += data[(y * width + x) * 4 + i]!
+        for (let k = 0; k < 3; k++) sum[k]! += data[(y * width + x) * 4 + k]!
       }
     }
-    const [red, green, blue] = sum.map(all => all / high / wide / 255) as [number, number, number]
+    const opacity = 1 - ((row + 0.5) / ROWS) * SEEN * THINNER
+    const [red, green, blue] = sum.map((all, i) =>
+      veils.reduce(
+        (under, veil) => under + (veil[i]! - under) * veil[3]! * opacity,
+        all / lines / wide / 255
+      )
+    ) as [number, number, number]
     new Color().setRGB(red, green, blue, 'srgb').toArray(rows, to)
   }
   for (let row = 0; row < ROWS; row++) {
@@ -56,6 +73,18 @@ function rowsOf({ width, height, data }: Pixels): Float32Array {
     mean((width - wide) / 2, row, to + 3)
   }
   return rows
+}
+
+/** The mean colour of a layer of clouds, and its mean opacity, all from 0 to 1. */
+function veilOf({ data }: Pixels): number[] {
+  const sum = [0, 0, 0, 0]
+  for (let i = 0; i < data.length; i += 4) {
+    const seen = data[i + 3]!
+    for (let k = 0; k < 3; k++) sum[k]! += (data[i + k]! * seen) / 255
+    sum[3]! += seen
+  }
+  const all = sum[3]! || 1
+  return sum.map((one, i) => (i < 3 ? one / all : (one * 4) / data.length / 255))
 }
 
 /** Bright and dark places of the clouds, each the mean of many texels. */

@@ -294,7 +294,7 @@ export class Film {
     }
     // After the soft distance, or far water would mirror nothing
     colour.assign(this.mirror.over(colour, second.xy, at))
-    colour.assign(this.flock.over(colour, at))
+    colour.assign(this.flock.over(colour, at, second.xy))
     if (rays) colour.addAssign(rays.light(at, second.xy))
     // What shines keeps its own colours: the glow lies around it
     const around = smoothstep(0, 0.6, second.y).mul(0.9).oneMinus()
