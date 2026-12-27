@@ -282,10 +282,21 @@
   background-image: var(--knob-lit);
 }
 
-/* As the tabs of the control panel */
+/* As the tabs of the control panel. They stand on a ledge from edge to edge, in the colour of the open
+   one, which goes over into it */
 .pop-tabs {
+  position: relative;
   display: flex;
+  padding-bottom: calc(3 * var(--u));
 
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto calc(-8 * var(--u)) 0;
+    height: calc(5 * var(--u));
+    background: linear-gradient(#f7d77b 20%, #e7b33f 20% 80%, #8b541b 80%);
+    box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.6);
+  }
   button {
     flex: 1;
     min-height: var(--row);
@@ -300,6 +311,9 @@
   }
   .pop-open,
   .pop-open:hover {
+    z-index: 1;
+    margin-bottom: calc(-2 * var(--u));
+    padding-bottom: calc(2 * var(--u));
     border-image-source: var(--tab-open);
   }
 }
