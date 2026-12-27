@@ -24,7 +24,6 @@ import {
 } from 'three/tsl'
 import {
   DataArrayTexture,
-  DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
   type Node,
@@ -142,14 +141,16 @@ export class Materials {
   readonly plants = new Uint8Array(CELLS)
   private readonly stage: Stage
   private readonly air: Air
-  /** Slope to the right and down, and height. */
-  private readonly relief = new DataTexture(new Uint8Array(4 * RELIEF * RELIEF), RELIEF, RELIEF)
-  /** The pictures of `details.ts`, flat until they are there. */
+  /**
+   * The pictures of `details.ts`, flat until they are there, and then the relief of the landscape: slope to the
+   * right and down, and height. All in one, because a shader reads at most 16 textures, and that of the land
+   * needs all of them.
+   */
   private readonly details = new DataArrayTexture(
-    new Uint8Array(4 * SIDE * SIDE * PICTURES).fill(128),
+    new Uint8Array(4 * SIDE * SIDE * (PICTURES + 1)).fill(128),
     SIDE,
     SIDE,
-    PICTURES
+    PICTURES + 1
   )
   /** The details are painted. */
   readonly ready: Promise<void>
@@ -182,18 +183,16 @@ export class Materials {
     this.air = air
     this.colour = new CellTexture(stage.renderer, PARTS, 4, true)
     this.made = new CellTexture(stage.renderer, PARTS, 4, true)
-    const { relief, details } = this
-    for (const one of [relief, details]) {
-      one.magFilter = LinearFilter
-      one.minFilter = LinearMipmapLinearFilter
-      one.generateMipmaps = true
-      one.anisotropy = 4
-      one.wrapS = one.wrapT = RepeatWrapping
-    }
+    const { details: one } = this
+    one.magFilter = LinearFilter
+    one.minFilter = LinearMipmapLinearFilter
+    one.generateMipmaps = true
+    one.anisotropy = 4
+    one.wrapS = one.wrapT = RepeatWrapping
     this.ready = pictures().then(
       bytes => {
-        details.image.data = bytes
-        details.needsUpdate = true
+        ;(one.image.data as Uint8Array).set(bytes)
+        one.needsUpdate = true
       },
       (error: unknown) => stage.game.complain(error, '2D-HD')
     )
@@ -202,7 +201,6 @@ export class Materials {
   dispose(): void {
     this.colour.dispose()
     this.made.dispose()
-    this.relief.dispose()
     this.details.dispose()
   }
 
@@ -260,9 +258,12 @@ export class Materials {
     }
     this.snowy.value = Number(cold > COLD_ROWS)
     this.detail = colours.file('disp0')
-    paintRelief(this.detail, this.relief.image.data as Uint8Array)
+    paintRelief(
+      this.detail,
+      (this.details.image.data as Uint8Array).subarray(4 * SIDE * SIDE * PICTURES)
+    )
     this.dunes.value.set(...(DUNES[colours.bank] ?? DUNE))
-    this.relief.needsUpdate = true
+    this.details.needsUpdate = true
     for (let cell = 0; cell < CELLS; cell++) this.add(cell)
   }
 
@@ -437,9 +438,7 @@ export class Materials {
     const slope = new Slope(cells)
     // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
     const place = crisp(cells.mul(FINE)).div(FINE).toVar()
-    const relief = signed(
-      texture(this.relief, place.div(TILE)).grad(slope.across.div(TILE), slope.down.div(TILE))
-    ).toVar()
+    const relief = this.look(PICTURES, place, slope)
     const made = texture(this.made.texture, place.div(MAP))
       .grad(slope.across.div(MAP), slope.down.div(MAP))
       .toVar()
