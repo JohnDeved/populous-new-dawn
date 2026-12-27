@@ -58,7 +58,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Blast
 
-- **Throw a Brave across a channel.** In Mission 1 send one alone to the water. Aim just behind him, leaving the rest back on the beach. He can start praying for Lightning before the first Land Bridge is ready. [R, M]
+- **Throw a Brave across a channel.** Blast [pushes friends on its last wave](combat.md#blast-wave) without hurting them. Water can still kill them. In Mission 1 leave the others back and send one Brave to (4.5,115.5). Aim at the ground just behind his heels, near (4.5,115.35). He lands four cells ahead, clear of the Vault guard. In one run he began praying for Lightning on turn 200, seven turns before the first Land Bridge was ready. [R, M]
 - **Aim where they will be.** At the second bridge in Mission 1, Blast between the runner and the patrol. This pushes the Warrior sideways and the runner towards the hut. Blast at the door on turn 404 as the defenders come out, then use Lightning on the Shaman on 417. Aiming at the Warrior instead cost 16 turns. Try nearby aims with `node judge/speedrun.ts --try 10`. [R, M]
 - **It is a weapon of the shore.** A Blast takes only 100 to 200 life, but it throws people about two cells, and deep water kills anybody. Stand so that the victim is between the Shaman and the sea, or throw him along the shore. One Blast drowned a Warrior with 1,438 life. [O]
 - **Do not hit somebody again who already swims.** The second Blast can throw him back onto land. This cost three Blasts in one run. [R]
