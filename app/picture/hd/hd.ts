@@ -104,9 +104,9 @@ const LEVELS = {
   },
 } satisfies Record<HdLevel, object>
 /** Radius of soft distance as a part of the height: in the normal view, and close up. */
-const [FAR, CLOSE] = [0.0045, 0.02]
+const [FAR, CLOSE] = [0.01, 0.036]
 /** So far behind what the camera looks at all is sharp, in EYE: in the normal view, and close up. */
-const SHARP = [1.12, 1.06] as const
+const SHARP = [1.1, 1.05] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
 const HAZE = [6, 13.5] as const
 /** No building or tree fades more than this in the haze. */
