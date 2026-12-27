@@ -49,7 +49,7 @@ import {
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
 import { toLight } from './hd/light.ts'
-import { BARK, CROWN, HANGING, PALM, WAY } from './hd/wind.ts'
+import { BARK, CROWN, HANGING, PALM } from './hd/wind.ts'
 import {
   BELOW,
   CELL,
@@ -141,8 +141,6 @@ function createMaterial(
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
-  /** Of leaves: 1 and how strong the wind is. */
-  const blows = varying(float(0))
 
   const body = field('body')
   const shape = field('shape')
@@ -279,11 +277,10 @@ function createMaterial(
           If(isLeaf.and(sway.w.greaterThan(0.5)), () => {
             const way = point.xz.sub(near.xz).toVar()
             const cells = now.xy.add(way.mul(2)).div(512).toVar()
-            blows.assign(hd!.wind.gust(cells).add(1))
-            If(tile.notEqual(PALM), () => {
-              const lean = hd!.wind.leans(cells, way.length())
-              point.addAssign(vec3(lean.mul(WAY[0]), 0, lean.mul(WAY[1])))
-            })
+            const low = select(hangs, pick(sources.xy, sources.zw, more.xy).y, 0)
+            const over = point.y.sub(now.z).toVar()
+            const palm = tile.equal(PALM)
+            point.addAssign(hd!.wind.sways(cells, over, way, stands.z, low, palm))
           })
           high.assign(hd!.shadow.height(point))
           out.assign(hd!.shadow.clip(point))
@@ -335,8 +332,7 @@ function createMaterial(
   material.side = DoubleSide
   if (casts) {
     material.fragmentNode = Fn(() => {
-      const by = hd!.wind.slips(paint.x, uv.xy, blows).toVar()
-      litTile(banks, paint.x, uv.xy, paint.y, by).a.lessThan(0.5).discard()
+      litTile(banks, paint.x, uv.xy, paint.y).a.lessThan(0.5).discard()
       return high
     })()
     return material

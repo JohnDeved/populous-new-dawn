@@ -27,7 +27,7 @@ import {
 import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Lamps } from './hd/lamps.ts'
-import { isLeaf, PALM, type Wind, WAY } from './hd/wind.ts'
+import { HANGING, isLeaf, PALM, type Wind } from './hd/wind.ts'
 import { faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -568,14 +568,6 @@ const down = (value: number, exact: boolean) => (exact ? Math.floor(value + 0.00
 const cellAt = (column: number, row: number) => 16 * ((row & 127) * 128 + (column & 127))
 const HEIGHT = 4
 
-/** The wind moves a corner of leaves, the more the farther it is from the trunk. See `Points.now`. */
-function blown(now: Float64Array, wind: Wind): void {
-  const far = Math.hypot(now[0]! - now[3]!, now[1]! - now[4]!) / 2
-  const lean = wind.leansAt(now[0]! / 512, now[1]! / 512, far)
-  now[0]! += 2 * lean * WAY[0]
-  now[1]! += 2 * lean * WAY[1]
-}
-
 /** One triangle at a time as the vertex shader has it, for the sorted list and the pointer. */
 export class Triangles {
   /** Places of the three corners on the screen, in units. */
@@ -633,12 +625,16 @@ export class Triangles {
     const stage = data[at + 18]!
     this.cut = stage >= 0 && ((stages >> (stage + 4)) & 1) !== 0
     if (stage >= 0 && !((stages >> stage) & 1)) return false
-    const isPalm = (triangles[t + 3]! & 255) === PALM
+    const kind = triangles[t + 3]! & 255
     this.leaf = this.wind !== undefined && data[at + 27] === 1 && this.isLeaf(t)
     let sum = 0
     for (let i = 0; i < 3; i++) {
       points.take(triangles[t + i]! | 0)
-      if (this.leaf && this.wind && !isPalm) blown(points.now, this.wind)
+      if (this.leaf) {
+        const { now } = points
+        const low = kind === HANGING ? triangles[t + 5 + 2 * i]! : 0
+        this.wind!.swayAt(now, now[3]!, now[4]!, now[5]!, now[12]!, low, kind === PALM)
+      }
       if (!view.locateAt(points.now)) return false
       corners[3 * i] = points.x / 2
       corners[3 * i + 1] = points.height
@@ -693,7 +689,7 @@ export class Triangles {
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
       const shines = bits & BRIGHT && !this.cut
-      const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle, this.leaf)
+      const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
       list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
       if (shines && lamps) this.shineOn()
       let opacity = 1
