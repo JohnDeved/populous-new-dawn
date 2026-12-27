@@ -37,9 +37,9 @@ import type { Air } from './moods.ts'
  * wide. `wind`: units that they drift in a second, east and south on the map.
  */
 export const LEVELS = [
-  { foot: 1500, thick: 520, count: 95, wide: [380, 900], wind: [88, 22] },
-  { foot: 2600, thick: 1150, count: 60, wide: [650, 1700], wind: [62, 50] },
-  { foot: 4400, thick: 2700, count: 110, wide: [750, 2900], wind: [40, 34] },
+  { foot: 1500, thick: 600, count: 210, wide: [420, 1600], wind: [88, 22] },
+  { foot: 2600, thick: 1150, count: 55, wide: [650, 1700], wind: [62, 50] },
+  { foot: 4400, thick: 2700, count: 78, wide: [750, 2900], wind: [40, 34] },
 ] as const
 export const VARIES = 200
 /** Heights that no cloud reaches over or under: the lowest, between the levels, and the highest. */
@@ -212,6 +212,8 @@ export class Clouds {
    * `Sight` and `sunlit` know that: a place counts as if it were 1.
    */
   readonly size = uniform(1)
+  /** So much lower all heaps are, as a part of the thickness: seen from far out clouds are smaller. */
+  readonly less = uniform(0)
   /** How far the wind has taken each, and the billows. */
   private readonly wind = new Float64Array(2 * LEVELS.length)
   private risen = 0
@@ -280,7 +282,7 @@ export class Clouds {
   private heap(place: Node<'vec2'>, { at, mask }: Pick<Level, 'at' | 'mask'>): Node<'float'> {
     const seen = texture(this.heaps, place.add(at.xz).div(SPAN)).level(float(0))
     // Where the sky is closed they are all larger
-    return seen.rgb.dot(mask).add(this.air.cover.x).add(this.air.overcast.mul(mask.z))
+    return seen.rgb.dot(mask).add(this.air.cover.x).add(this.air.overcast.mul(mask.z)).sub(this.less)
   }
 
   /** A height in the clouds of a level: 0 at their feet, 1 at the highest top. */
