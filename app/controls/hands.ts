@@ -12,6 +12,11 @@ const FASTER = 4
 /** Units per pixel of the 640 x 480 picture while the middle button pans. */
 const PAN = 12
 
+/** Up to so many times as far away as in the normal view keys keep their speed on the screen. */
+const WIDE = 2
+/** Seconds to 1/e in which a key gets its speed and loses it, and units per second that are nothing. */
+const [SOFT, STILL] = [0.07, 2]
+
 /** The original's bits for a movement (merge_camera_input). */
 export const [FORWARD, BACK, LEFT, RIGHT, TURN_LEFT, TURN_RIGHT, FAST] = [1, 2, 4, 8, 16, 32, 64]
 /** Bits of two movements together. The same direction asked twice is fast. */
@@ -96,6 +101,10 @@ export class Hands {
   keep = 0.59375
   /** So much farther away than in the normal view is the eye. */
   far = 1
+  /** With the free zoom keys start and stop softly, in place of the original's sudden start and its glide. */
+  isSoft = false
+  /** How fast keys move now: forward, to the left, and turning, per second. */
+  private readonly speeds = new Float64Array(3)
   private readonly forward = new Glide()
   private readonly left = new Glide()
   private readonly turn = new Glide()
@@ -107,20 +116,21 @@ export class Hands {
   move(dt: number, heading: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
     if (dt <= 0) return
     const { keep, far } = this
-    // Over the whole world as fast as it is still easy to stop
-    const move = (bits & FAST ? MOVE * FASTER : MOVE) * Math.sqrt(far)
+    // The same part of the picture in a second, and over the whole world a little less
+    const wide = far > WIDE ? WIDE * (far / WIDE) ** 0.6 : far
+    const move = (bits & FAST ? MOVE * FASTER : MOVE) * wide
     let forward, left
     if (drag === PANS) {
       forward = this.forward.drag(dt, dy * PAN * far, keep)
       left = this.left.drag(dt, dx * PAN * far, keep)
     } else {
-      forward = this.forward.step(dt, side(bits, FORWARD, BACK) * move, keep)
-      left = this.left.step(dt, side(bits, LEFT, RIGHT) * move, keep)
+      forward = this.held(0, this.forward, dt, side(bits, FORWARD, BACK) * move)
+      left = this.held(1, this.left, dt, side(bits, LEFT, RIGHT) * move)
     }
     const turn =
       drag === TURNS_VIEW
         ? this.turn.drag(dt, dx, keep)
-        : this.turn.step(dt, side(bits, TURN_RIGHT, TURN_LEFT) * SPIN, keep)
+        : this.held(2, this.turn, dt, side(bits, TURN_RIGHT, TURN_LEFT) * SPIN)
     // The original turns first and then moves along the new angle: it leads by half a tick
     const along = ((heading + turn * (0.5 + TICK / (2 * dt))) * Math.PI) / 1024
     const sin = Math.sin(along)
@@ -128,6 +138,18 @@ export class Hands {
     this.x += forward * sin - left * cos
     this.y += forward * cos + left * sin
     this.angle += turn
+  }
+
+  /** The way of a key that asks for this speed. What glides on after a drag is added. */
+  private held(axis: number, glide: Glide, dt: number, wanted: number): number {
+    const { keep, speeds, isSoft } = this
+    if (!isSoft) return glide.step(dt, wanted, keep)
+    // The mean speed of this picture on its way to the wanted one
+    const stays = Math.exp(-dt / SOFT)
+    const before = speeds[axis]! - wanted
+    speeds[axis] = wanted + before * stays
+    if (!wanted && Math.abs(speeds[axis]!) < STILL) speeds[axis] = 0
+    return wanted * dt + before * SOFT * (1 - stays) + glide.step(dt, 0, keep)
   }
 
   /**
@@ -154,6 +176,7 @@ export class Hands {
     this.forward.stop()
     this.left.stop()
     this.turn.stop()
+    this.speeds.fill(0)
   }
 }
 
