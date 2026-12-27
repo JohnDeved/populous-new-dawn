@@ -465,7 +465,10 @@ def mix_cells(s, places, many):
         if s.chance(3):
             s.set('cell', 'cliff', row, s.one((0, 30, 91, 92, 93, 94, 127, 128, 159, 160, 170, 171, 197, 230, 255)))
         if s.chance(3):
-            s.set('cell', 'object_shadow', row, s.below(9) << 4)
+            s.set('cell', 'object_shadow', row, s.below(9) << 4 | s.below(16))
+        if s.chance(3):
+            s.set('cell', 'site_and_towers', row, s.below(256))
+            s.set('cell', 'territory', row, s.below(256))
         if s.chance(4) and BUILDING in s.objects:
             s.set('cell', 'building', row, s.ident(s.one(s.objects[BUILDING] + s.objects.get(PLAN, []))))
         s.o.write(STATE + offset('game_state', 'steep_walk_mask') + ((cell | s.below(2) << 8) >> 3), s.random.randbytes(1))
@@ -494,9 +497,9 @@ def mix_movers(s, movers):
             s.set('person', 'physics', at, 11)
         s.set('person', 'heading', at, s.below(2048))
         s.set('person', 'height', at, s.get('person', 'height', at) + s.one((0, 0, 0, 1, 40, 300, -30)))
-        if s.chance(2):  # the goal is near
-            s.o.write(at + offset('person', 'turn_to_x'), struct.pack(
-                '<HH', *((s.get('person', axis, at) + s.random.randint(-80, 80)) & 0xFFFF for axis in 'xy')))
+        if s.chance(2):  # the goal is near, or he is there
+            s.o.write(at + offset('person', 'turn_to_x'), struct.pack('<HH', *(
+                (s.get('person', axis, at) + s.random.randint(-80, 80) * s.one((0, 1, 1))) & 0xFFFF for axis in 'xy')))
         if s.chance(3) and s.get('person', 'class', at) == PERSON:
             s.set('person', 'model', at, 1 + s.below(7))
             s.set('person', 'target', at, s.ident(s.one(s.objects[PERSON])))
@@ -505,8 +508,13 @@ def mix_movers(s, movers):
 
 
 def begin_ground(s):
-    """Some people stand in buildings, and some things at the edge of the map."""
+    """Some people stand in buildings, some things at the edge of the map, and there are searches for wood."""
     s.begin()
+    for _ in range(6):
+        s.o.set_u8(B, 0xFF)
+        s.run('refresh_wood_search', B, s.near(s.cell(s.one(s.objects[SCENERY])), 6), 0, s.one(s.objects[PERSON]))
+    for _ in range(9):
+        s.run('step_wood_searches')
     for house in s.objects.get(BUILDING, [])[:6]:
         for _ in range(3):
             s.point(A, s.cell(house))
@@ -528,15 +536,14 @@ def ground(s):
     s.flip('game_state', 'game_flags', STATE, s.one((0, 2)))
     s.o.set_u32(address('level_flags'), s.o.u32(address('level_flags')) ^ s.one((0, 4)))
     s.o.set_u32(address('level_flags_2'), s.o.u32(address('level_flags_2')) ^ s.one((0, 0x800, 0x1000, 0x1800)))
-    s.o.set_u32(address('session_flags'), s.o.u32(address('session_flags')) & ~2 ^ s.one((0, 0, 8, 0x80)))
+    s.o.set_u32(address('session_flags'), s.o.u32(address('session_flags')) ^ s.one((0, 0, 0, 2, 8, 0x80)))
     mover, thing, near = s.one(people), s.one(things), s.one(s.one((everything, houses, vehicles)))
     mix_cells(s, [mover, thing, near, near, s.one(vehicles)], 60)
     mix_movers(s, [mover, thing])
     house = s.one(houses)
     s.set('building', 'state', house, 1 + s.below(2))
     s.set('building', 'stage', house, s.below(5))
-    house = s.cell(house)
-    s.call('building_blocks_person', mover, s.row('cells', 'cell', (house >> 9) * 128 + (house & 0xFF) // 2))
+    enter_building(s, house)
     for name in ('fall_if_unsupported', 'mark_person_airborne', 'cancel_obstacle_steering', 'step_obstacle_steering',
                  'clear_push_velocity', 'step_physics'):
         s.call(name, mover)
@@ -575,32 +582,67 @@ def ground(s):
     s.call('direction_to_3d', C, C + 8, A, B)
     s.call('positions_overlap', A, s.below(900), B, s.below(900))
     more_ground(s, near, cell)
+    leave_building(s, mover, s.one(houses))
     move_vehicles(s, houses)
+
+
+def enter_building(s, house):
+    """A person with each of the four reasons to go in."""
+    person, target, cell = s.one(s.objects[PERSON]), s.one(s.objects[PERSON]), s.cell(house)
+    row = s.row('cells', 'cell', (cell >> 9) * 128 + (cell & 0xFF) // 2)
+    s.set('cell', 'building', row, s.ident(house))
+    s.set('cell', 'flags', row, 0x200)
+    s.o.write(target + offset('person', 'x'), s.o.read(s.one((house, person)) + offset('person', 'x'), 4))
+    s.set('person', 'target', person, s.ident(target))
+    s.point(A, cell)
+    for reason in (1, 2, 4, 0x10000):
+        s.set('person', 'flags4', person, reason)
+        s.set('person', 'work_target', person, s.one((0, s.ident(house), s.ident(s.one(s.objects.get(PLAN, [house]))))))
+        s.call('building_blocks_person', person, row)
+        s.call('person_step_collision', person, A)
+
+
+def leave_building(s, person, house):
+    """He walks around in a house, or stands near the line through its door."""
+    s.point(A, s.cell(house))
+    s.run('building_approach_point', house, person + offset('person', 'x'), A)
+    at = [(s.o.u16(A + 2 * i) + s.random.randint(-130, 130)) & 0xFFFF for i in range(2)]
+    if s.chance(3):
+        at = s.get('object', 'x', house), s.get('object', 'y', house)
+    s.o.write(person + offset('person', 'x'), struct.pack('<HH', *at))
+    s.set('person', 'flags2', person, 0x20020800)
+    s.set('person', 'flags4', person, s.one((0, 0, 4)))
+    s.set('person', 'motion_timer', person, s.one((0, 0, 1, 2)))
+    s.set('person', 'support_height', person, 40)
+    s.call('step_obstacle_steering', person)
 
 
 def move_vehicles(s, houses):
     """Boats and balloons with and without a driver, near obstacles, others and their goals."""
     vehicles = s.objects[VEHICLE]
-    for at in (s.one(vehicles), s.one(vehicles)):
+    for at in s.random.sample(vehicles, min(6, len(vehicles))):
         is_boat, driver, other = s.get('vehicle', 'model', at) < 3, s.one(s.objects[PERSON]), s.one(vehicles)
-        for name, values in (('speed', (0, 1, 2, 30, 60, 110)), ('avoid_turn', (0, 0, 68, -68)), ('collision_timer', (0, 0, 5)),
+        for name, values in (('speed', (0, 1, 2, 60, 110, 500, 500)), ('avoid_turn', (0, 0, 68, -68)), ('collision_timer', (0, 0, 5)),
                              ('blocked_steps', (0, 1, 7, 24, 25)), ('replan_delay', (0, 1, 9)), ('counter', (1, 8)),
                              ('push_height', (0, 0, 5))):
             s.set('vehicle', name, at, s.one(values))
-        s.set('vehicle', 'navigation_flags', at, sum(bits for bits in (1, 4, 0x100, 0x80000) if s.chance(3)))
+        s.set('vehicle', 'navigation_flags', at, s.one((0, 0, 1, 0x101, 4, 0x80000, 0x80000)))
         s.set('vehicle', 'heading', at, s.below(2048))
         s.set('vehicle', 'angle', at, s.below(2048))
         s.set('vehicle', 'tribe', at, 0)
         s.set('vehicle', 'seats', at, 0 if s.chance(5) else s.ident(driver))
         s.set('person', 'vehicle', driver, s.ident(at))
         s.set('person', 'route', driver, s.below(2))
+        s.set('vehicle', 'seats', at, s.ident(s.one(s.objects[PERSON])), 1)
         s.point(driver + offset('person', 'waypoint_x'), s.near(s.cell(at), s.one((1, 6, 90))))
         s.point(at + offset('vehicle', 'turn_to_x'), s.near(s.cell(at), s.one((0, 1, 3, 40))))
         if s.chance(2) and other != at:
             s.point(A, s.near(s.cell(other), 1))
             s.o.set_u16(A + 4, 300)
             s.run('move_object', at, A)
-        mix_cells(s, [at], 12)
+        for _ in range(12):  # shores, and coasts where nobody can land
+            cell = s.near(s.cell(at), 4)
+            s.set('cell', 'category', s.row('cells', 'cell', (cell >> 9) * 128 + (cell & 0xFF) // 2), s.one((0, 1, 1, 4, 10, 13)))
         s.call('coast_vehicle', at)
         s.call('adjust_balloon_height', at)
         s.call('step_boat_physics' if is_boat else 'step_balloon_physics', at)
@@ -631,15 +673,21 @@ def more_ground(s, near, cell):
     s.call('average_height', C + 16)
     s.call('step_terrain_height', row, s.below(1024), s.one((8, 128, 900)), s.below(2))
     s.call('queue_terrain_update', cell, s.one((0, 1, 3, 20)), 1)
+    if s.chance(3):  # a beach
+        for i in range(49):
+            some = cell + 2 * (i % 7) - 4 & 0xFE | cell + 0x200 * (i // 7) - 0x400 & 0xFE00
+            s.set('cell', 'height', s.row('cells', 'cell', (some >> 9) * 128 + (some & 0xFF) // 2), s.one((0,) * 12 + (300, 400)))
     s.run('queue_terrain_update', s.near(cell, 4), 3, s.below(2))
     s.call('process_terrain_updates')
+    for number in range(4):
+        s.point(s.row('tribes', 'tribe', number) + offset('tribe', 'start_x'), s.near(cell, 24))
     s.call('notify_terrain_objects', 1 + s.below(3), cell, s.below(4), s.below(5) - 1)
     tribe = s.below(4) if s.chance(2) else s.get('object', 'tribe', near) & 3
     record = s.row('tribes', 'tribe', tribe)
     s.set('tribe', 'player_type', record, 1 + s.below(2))
     own = s.o.u16(row + offset('cell', 'building')) & 0x3FF
-    for model in (s.below(20), 13):
-        s.call('building_cell_valid', record, cell, s.one((0, 1, 4, 8, 16, 32, 0x80)), model, s.one((0, own)), s.below(2))
+    for model, place in ((s.below(20), cell), (13, cell), (s.below(9), s.near(cell, 12)), (14, s.near(cell, 12))):
+        s.call('building_cell_valid', record, place, s.one((0, 1, 4, 8, 16, 32, 0x80)), model, s.one((0, own)), s.below(2))
     s.call('neighbors_clear', cell, s.one((0, own)), tribe)
     s.call('cell_belongs_to_tribe', cell, tribe)
     s.call('own_ground_on_ring', cell, tribe, s.below(5))
@@ -662,9 +710,10 @@ def more_ground(s, near, cell):
     s.call('mark_reincarnation_site', near + offset('object', 'x'), tribe, s.below(2))
     s.call('list_cells_around', near + offset('object', 'x'), A, C + 32)
     s.o.set_u8(address('landscape_mode'), 3 if s.chance(8) else 0)
+    s.set('cell', 'flags', row, s.get('cell', 'flags', row) & ~8)
     for mode in range(2, 6):
         s.call('reveal_cells', mode, cell)
-    if s.chance(8):
+    if s.chance(4):
         s.call('reveal_cells', s.below(2), cell)
     burn_and_light(s, near, cell)
 
@@ -679,6 +728,9 @@ def burn_and_light(s, near, cell):
     s.set('lava', 'turns_left', lava, s.one((1, 2, 8, 30, 90)))
     s.set('lava', 'radius', lava, s.below(4))
     s.set('lava', 'amount', lava, s.one((0, 5000, 0x20001)))
+    if s.chance(2):  # lava smokes once in 128 draws. So look for a number that makes the first draw do it
+        while ((s.get('game_state', 'random', STATE) * 0x24A1 + 0x24DF) >> 13) % 128:
+            s.set('game_state', 'random', STATE, s.below(1 << 32))
     s.call('step_lava_spread', lava)
     if s.chance(3):
         s.call('erode_terrain', cell, s.one((2, 4)))
