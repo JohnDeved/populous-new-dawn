@@ -126,9 +126,10 @@ export function createControls(
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
-  /** What `obstacles` has said in the last tick, and whether a button stays down for it. */
+  /** What `obstacles` has said in the last tick. */
   let before = 0
-  let holds = false
+  /** The button went down as a name was typed. Its release may begin another one. */
+  let betweenNames = false
 
   const mod = game.mod()
   const states = [rules.address('keys_held'), rules.address('keys_down'), rules.address('keys_up')]
@@ -306,7 +307,7 @@ export function createControls(
     key: pushKey,
     get types() {
       // Between two names too, or the keyboard on the glass would go
-      return keys.types || holds
+      return keys.types || betweenNames
     },
     get locked() {
       return locked()
@@ -324,6 +325,7 @@ export function createControls(
     pressed = undefined
     drags = turns = false
     shift.x = shift.y = waiting.length = 0
+    betweenNames = false
     waiting.push({
       act() {
         rules.call('cancel_pointer_tool')
@@ -550,6 +552,7 @@ export function createControls(
     pressed = undefined
     drags = turns = false
     shift.x = shift.y = waiting.length = 0
+    betweenNames = false
   }
 
   return {
@@ -601,21 +604,18 @@ export function createControls(
       const now = obstacles()
       const fewer = now < before
       before = now
-      holds = false
       while (waiting.length) {
         const { at, code, down, act, last } = waiting[0]!
         // A press lasts a tick at least, or a tap on a trackpad draws a box from where the last
         // one began
         if (!down && fresh.includes(code!)) return
         // Nor does it end before it has reached what it was meant for
-        if (at && !down && fewer) {
-          holds = true
-          return
-        }
+        if (at && !down && fewer) return
         if (down) fresh.push(code!)
         // The rules look at one place in a tick
         if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return
         spot ??= at
+        if (at) betweenNames = Boolean(down) && keys.types
         waiting.shift()
         act()
         if (last) return

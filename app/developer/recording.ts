@@ -57,6 +57,8 @@ export interface Recording {
   moments: Moment[]
   /** `checksum` after this many ticks. */
   sums: [ticks: number, sum: number][]
+  /** The sums are those of the original, which has played this game too: judge/replay.py --confirm. */
+  confirmed?: boolean
 }
 
 /** What the interface and the player's own keys tell the rules by writing it, as i32. */

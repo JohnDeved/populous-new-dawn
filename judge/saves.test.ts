@@ -55,7 +55,11 @@ async function quiet({ kept }: Storage, tabs: Awaited<ReturnType<typeof begin>>[
     for (const { settled } of tabs) await settled()
     const known = [...kept.keys()].toSorted((a, b) => a - b).join()
     const now = JSON.stringify(tabs.map(({ saves }) => saves.list()))
-    const agree = tabs.every(({ saves }) => slots(saves).join() === known)
+    // A busy machine needs a while to unpack what another tab has saved
+    const dates = tabs.map(({ saves }) => saves.list().map(({ slot, date }) => `${slot} ${date}`))
+    const agree = tabs.every(
+      ({ saves }, i) => slots(saves).join() === known && dates[i]!.join() === dates[0]!.join()
+    )
     same = agree && now === before ? same + 1 : 0
     before = now
   }
