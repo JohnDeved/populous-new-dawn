@@ -123,7 +123,8 @@ export function createInterface(
     const { ratio, scale } = screen
     const at = picture.through(clientX, clientY, innerWidth, innerHeight)
     last = { x: (at.x * ratio) / scale, y: (at.y * ratio) / scale }
-    if (pointerType === 'touch') return
+    // A pen can be used like a finger
+    if (pointerType === 'touch' || (pointerType === 'pen' && screen.fingers)) return
     touched = false
     pointer = last
   }
@@ -205,11 +206,14 @@ export function createInterface(
 
   function show(on: Screen) {
     if (!loads) findPage(on)
+    // Its words belong to the button while they show
+    const before = screens?.large.full
     screens = screensOf(game, on, above, types)
-    if (pointer && !on.fingers) {
-      const { large } = screens
-      const at = placeOn(screens, large, pointer.x, pointer.y)
-      if (touchButtonAt(game, large, at.x, at.y)) screens.large = { ...large, full: 'lit' }
+    if (pointer && on.full && !on.fingers && game.globals.interface_state === MENUS) {
+      const lit: Screen = { ...screens.large, full: 'lit' }
+      const at = placeOn(screens, lit, pointer.x, pointer.y)
+      if (touchButtonAt(game, before === 'lit' ? lit : screens.large, at.x, at.y))
+        screens.large = lit
     }
     if (forgetOldFiles()) forget()
     if (names !== layouts.names()) {

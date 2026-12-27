@@ -3,7 +3,7 @@ import { BIT, type Ground } from './ground.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, meanOf, type View } from './view.ts'
 
-/** Land under a building is this much deeper. */
+/** Land under a building or a Stone Head is this much deeper. */
 const FOOTPRINT = 0x100
 /** The two triangles of a cell, column and row of each corner. The second pair is for crossed cells. */
 export const HALVES = [
@@ -48,7 +48,8 @@ export class Facet {
     const { screen, depths, ground, view } = this
     const { cell, found } = view
     let sum = 0
-    let bias = 0
+    const isUnder = ground.bitsAt(column + cell.value.x, row + cell.value.y) & BIT.under
+    let bias = isUnder ? FOOTPRINT : 0
     for (let i = 0; i < 3; i++) {
       const across = column + HALVES[half]![2 * i]!
       const down = row + HALVES[half]![2 * i + 1]!

@@ -116,8 +116,10 @@ type Doing =
 const JOINS = new Set<Doing>(['waits', 'looks', 'aims', 'right'])
 
 export interface Touch {
-  /** The player uses his fingers, and not mouse or pen. */
+  /** The player uses his fingers or a pen like one, and not the mouse. */
   readonly used: boolean
+  /** The page is one for fingers. It follows `used`, asked once per picture, when nothing is down. */
+  readonly page: boolean
   /** Once per picture. True: the fingers move the camera, and nothing else does. */
   move(dt: number): boolean
   /** Before each tick. */
@@ -145,6 +147,19 @@ export function createTouch(
   let one: Finger | undefined
   let two: Finger | undefined
   let used = matchMedia('(pointer: coarse)').matches
+  /**
+   * The layout of the page, and what is down on it. A tap counts when it comes up, so until then every
+   * button has to stay where the player has touched it.
+   */
+  let page = used
+  const held = new Set<number>()
+  /** What went down last is a pen. */
+  let pen = false
+  /**
+   * The browser makes touches of pens, as phones and tablets do. A click only comes when the pen leaves
+   * the glass there, so the pen has to be a finger.
+   */
+  let touches = false
   let doing: Doing = 'nothing'
   /** Name of the element on which the first finger went down. */
   let on: string | undefined
@@ -475,16 +490,19 @@ export function createTouch(
 
   const { placeOf } = hands
   addEventListener('pointerdown', event => {
-    used = event.pointerType === 'touch'
+    held.add(event.pointerId)
+    pen = event.pointerType === 'pen'
+    // A pen that has not hovered goes on as what was used last
+    used = pen ? used || touches : event.pointerType === 'touch'
     if (!used || isOnPage(event)) return
     const start = placeOf(event)
     comes({ ...start, id: event.pointerId, start, time: event.timeStamp, moved: false })
   })
   addEventListener('pointermove', event => {
-    if (event.pointerType !== 'touch') {
-      used = false
-      return
-    }
+    if (event.pointerType === 'pen') {
+      // It hovers
+      if (!event.buttons) used = touches
+    } else if (event.pointerType !== 'touch') used = false
     const finger = [one, two].find(known => known?.id === event.pointerId)
     if (!finger) return
     Object.assign(finger, placeOf(event))
@@ -493,13 +511,16 @@ export function createTouch(
     moves(finger)
   })
   addEventListener('pointerup', event => {
-    if (event.pointerType !== 'touch') return
     goes(event.pointerId, event.timeStamp, false)
-    typing.show(hands.types, true)
+    if (used) typing.show(hands.types, true)
+    held.delete(event.pointerId)
   })
-  addEventListener('pointercancel', event => goes(event.pointerId, event.timeStamp, true))
-  // No zoom, no selected text, and no second click from the mouse that browsers make up. But a pen
-  // makes the same events, and needs that click
+  addEventListener('pointercancel', event => {
+    goes(event.pointerId, event.timeStamp, true)
+    held.delete(event.pointerId)
+  })
+  addEventListener('touchstart', () => (touches ||= pen))
+  // No zoom, no selected text, and no second click from the mouse that browsers make up
   for (const name of ['touchstart', 'touchend', 'gesturestart'])
     addEventListener(
       name,
@@ -512,6 +533,10 @@ export function createTouch(
   return {
     get used() {
       return used
+    },
+    get page() {
+      if (!held.size) page = used
+      return page
     },
 
     move(dt) {
@@ -546,6 +571,7 @@ export function createTouch(
       clearTimeout(opens?.timer)
       opens = undefined
       one = two = undefined
+      held.clear()
       pinch.end()
       doing = 'nothing'
       modifier = aimed = undefined

@@ -178,7 +178,7 @@ export class Ours {
     const { rules } = game
     this.before = change(rules.bytes, changed, this.before)
     things.mission()
-    ground.mission()
+    ground.mission(!exact)
     const view = new View(exact)
     const camera = new CameraMan(game).at(1, part)
     const moment: Moment = { dt: 0, tickPart: 1, turnPart: part, camera, screen }

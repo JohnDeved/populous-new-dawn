@@ -14,7 +14,7 @@ const CELLS = MAP * MAP
 /** Bytes of a cell, and where its parts are. */
 const [CELL, HEIGHT, BUILDING, CATEGORY] = [16, 4, 8, 12]
 /** Bits of a cell's flags. */
-const [CROSSED, FOOTPRINT, FOLLOWED, MARKED] = [1, 0x200, 0x20000, 0x100000]
+const [CROSSED, FOOTPRINT, FOLLOWED, BLOCKED, MARKED] = [1, 0x200, 0x20000, 0x80000, 0x100000]
 /** Bytes of a terrain category; bits of its first, and of its last byte. */
 const CATEGORY_SIZE = 14
 const [ALL_LAND, ALL_SEA, COAST, CORNER_IS_LAND] = [1, 2, 0x3c, 0x80]
@@ -31,6 +31,8 @@ export const BIT = {
   followed: 4,
   /** Open sea, with the texture of the water. */
   sea: 8,
+  /** The whole cell is under a building or a Stone Head: painted earlier too. */
+  under: 16,
 }
 
 export class Ground {
@@ -51,14 +53,17 @@ export class Ground {
     this.files = files
   }
 
-  mission(): void {
+  mission(wholeFeet = false): void {
     this.waves = needed(this.files, 'data/watdisp.dat')
-    this.turn()
-    this.turn()
+    this.turn(wholeFeet)
+    this.turn(wholeFeet)
   }
 
-  /** The memory holds a new turn: what was now is before. */
-  turn(): void {
+  /**
+   * The memory holds a new turn: what was now is before. `wholeFeet`: the ground under a building or a
+   * Stone Head never covers its foot. In the original it does from some sides.
+   */
+  turn(wholeFeet = false): void {
     const { game, waves } = this
     const { bytes, data } = game.rules
     const start = game.state.cells
@@ -80,7 +85,8 @@ export class Ground {
       corners[at + 3] = corners[at + 1]!
       const bits =
         (flags & CROSSED ? BIT.crossed : 0) |
-        (flags & FOOTPRINT && !(flags & MARKED) ? BIT.footprint : 0) |
+        (hasFootprint(flags) ? BIT.footprint : 0) |
+        (wholeFeet && (flags & BLOCKED || hasFootprint(flags)) ? BIT.under : 0) |
         (flags & FOLLOWED ? BIT.followed : 0) |
         (kind & ALL_SEA && !fog ? BIT.sea : 0)
       if (cells[at] !== bits || cells[at + 1] !== height || cells[at + 2] !== height) {
@@ -168,6 +174,8 @@ export class Ground {
     return textureLoad(from, ivec2(int(x), int(y)))
   }
 }
+
+const hasFootprint = (flags: number) => (flags & (FOOTPRINT | MARKED)) === FOOTPRINT
 
 /** Where the numbers of a cell begin in a table. */
 const placeOf = (column: number, row: number) =>
