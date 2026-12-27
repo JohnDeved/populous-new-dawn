@@ -135,6 +135,8 @@ export interface Picture extends Part {
   over?: (card: Card, moment: Moment) => void
   /** How it looks now. */
   readonly looks: Readonly<Looks>
+  /** The time of the day, only for the eye. */
+  readonly sky: Sky
   /** Some of it is to look different, now or a moment later. */
   change(looks: Partial<Looks>): void
   /** What `smooth` comes to here, if it is left to us. */
@@ -235,6 +237,15 @@ export interface Looks {
   /** How soft the distance is, and how much bright things glow, from 0 to 2. 1 is usual. */
   hdBlur: number
   hdGlow: number
+}
+
+/** The time of the day in 2D-HD. Anybody may write it, at any time. */
+export interface Sky {
+  /** 0 to 24, or nothing: as the mission has it. */
+  hour: number | undefined
+  /** The time goes on, and a day takes so many minutes of the game. */
+  runs: boolean
+  minutes: number
 }
 
 /** How much the look 2D-HD asks of the card. */

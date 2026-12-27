@@ -9,9 +9,9 @@ export interface Mood {
   /** Where the sun stands, in degrees: around from the map's upward way, and above the ground. */
   sun: [around: number, high: number]
   /** Its light on what faces it, and how strong. */
-  light: [colour: string, strength: number]
+  light: [colour: string | Color, strength: number]
   /** Light of the sky from above, light that comes back from the ground, and how strong both are. */
-  sky: [above: string, below: string, strength: number]
+  sky: [above: string | Color, below: string | Color, strength: number]
   /** So much the clouds are larger, as a part of their thickness, and how much of the sun they take, 0 to 1. */
   cover: [wider: number, shadow: number]
   /** The far land takes the colour of the sky at the horizon, so much there, 0 to 1. */
@@ -61,6 +61,8 @@ export class Air {
   readonly exposure = uniform(1)
   /** Direction of the sun around, in radians. */
   around = 0
+  /** Its height in the sky, in radians. Its light may fall steeper than that. */
+  rise = 0
 
   /** Rays and the shine around the sun have something of the sky at the horizon. */
   glow(): Node<'vec3'> {
@@ -71,6 +73,7 @@ export class Air {
   show({ sun, light, sky, cover, haze, lamps, exposure }: Mood): void {
     const [around, high] = [(sun[0] * Math.PI) / 180, (sun[1] * Math.PI) / 180]
     this.around = around
+    this.rise = high
     this.toSun.value.set(
       Math.sin(around) * Math.cos(high),
       Math.sin(high),

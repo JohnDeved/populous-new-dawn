@@ -37,6 +37,7 @@ import { createSettings } from './settings.ts'
 import { createSound } from './sound/first.ts'
 import { askForMod } from './windows/mods/ask.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
+import { createCheats } from './windows/cheats/cheats.ts'
 import { createWindows } from './windows/windows.ts'
 
 /** Cue of a button. */
@@ -191,6 +192,9 @@ async function start() {
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
+  // For trying the sky of 2D-HD and the cheats of the original
+  if (address.has('cheats') && !test && !player && !look.exact)
+    add('cheats', createCheats({ game, windows, settings, picture }))
 
   function prepare() {
     if (address.get('tile') === '16') game.globals.level_flags_2 &= ~FINE_LAND

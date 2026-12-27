@@ -1,6 +1,6 @@
 import type { Scene, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files, Looks, Part, Picture } from '../parts.ts'
+import type { Files, Looks, Part, Picture, Sky } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
@@ -28,6 +28,8 @@ export interface Stage {
   exact: boolean
   /** What the player has chosen. The same object for good. */
   looks: Looks
+  /** The time of the day that he wants, see `Picture`. */
+  sky: Sky
   view: View
   /** The same for the world view. */
   disc: Disc

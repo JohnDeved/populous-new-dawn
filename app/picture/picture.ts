@@ -9,7 +9,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import { PLAYING, STAR_MAP } from '../../game/situation.ts'
-import type { Files, Inside, Looks, Moment, Picture, Screen, Smooth } from '../parts.ts'
+import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
@@ -114,6 +114,7 @@ export async function createPicture(
   let over: Over | undefined
   let final: Final | undefined
   const looks: Looks = { ...STANDARD }
+  const wishes: Sky = { hour: undefined, runs: false, minutes: 5 }
   const mods = new Own()
   /** The moment for what has another number of pixels than the window. */
   const resized = { screen: {} } as Moment
@@ -186,6 +187,7 @@ export async function createPicture(
       scene,
       exact,
       looks,
+      sky: wishes,
       view: new View(exact),
       disc: new Disc(exact),
       mapAt: MAP_AT,
@@ -464,6 +466,7 @@ export async function createPicture(
       each(layers, layer => layer.turn?.())
     },
     looks,
+    sky: wishes,
     get smooth() {
       return smooth
     },

@@ -43,11 +43,12 @@ After each step: pictures, the price, and the owner looks.
 
 ## What step 0 has built
 
-`?set=2D-HD` in the address, or the preset of that name in the settings. The code is in `app/picture/hd/`, a file of its own that the browser only loads for this look.
+`?set=2D-HD` in the address, or the preset of that name in the settings. With `&cheats`, such as `?mission=10&set=2D-HD&cheats`, a small window beside the game changes the time of the day and the weather ([settings.md](settings.md), chapter 5). The code is in `app/picture/hd/`, a file of its own that the browser only loads for this look.
 
 | File | Holds |
 | --- | --- |
 | `moods.ts` | the light of the world as one row of numbers, and its uniforms |
+| `daytime.ts` | the light of an hour of the day over that of the mission. Without an hour it writes nothing |
 | `region.ts` | the circle of land that is seen, and the horizon in the picture |
 | `sun.ts` | the two maps of shadows, a sharp and a soft one |
 | `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
@@ -72,6 +73,7 @@ After each step: pictures, the price, and the owner looks.
 **One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (2 passes), glow (7), window.
 
 - **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
+- **An hour of the day** (`daytime.ts`, `Picture.sky`): each hour has a row of numbers for light, sky and clouds, and between them all runs smoothly. At 9 the sun stands where the mission has it, so the day begins from today's picture. A sky that is dark in the original gets one of the day. Sun and moon change places at 5:36 and 18:24, while neither gives light. The light on the land is never flatter than 13 degrees, only the disc sinks to the horizon. A step is one minute, a quarter of a degree: the shadows move once and then rest, and only then the colours are worked out again.
 - **The light** is one row of numbers, nearly white. The sun stands where the light comes from that the original has painted into its land. The sky and the haze have the colours of the landscape's own sky.
 - **Shadows** know only the flat world (`View.worldPoint`). The map lies along the light and on whole texels of the land, so it stands still while the camera moves and turns. Leaves and fences cast with their holes. People are cards that face the sun, with their own pictures as the shape.
 - **Soft shadows:** beside the sharp map lies a small one, half as wide. It holds the height of what the sun meets and its square, both blurred, so one read gives wide soft edges (a variance shadow map). Heights in place of depths, because flat land then has one value everywhere, and nothing has to be moved off its own surface to stay free of stripes. Models only read the soft map. A thin sharp line cut their small pictures to pieces. The ground reads the soft one too, and the sharp one only inside a shadow whose thing is less than 260 units high: so a shadow is clear at the feet and soft at the head. A person reads the soft map once for his whole card. Both maps lie on whole texels of the soft one. In the sharp map the land lies 600 units farther from the sun than it is. So no slope has a sharp shadow of itself, which showed its few triangles: a hill only casts through the soft map.
