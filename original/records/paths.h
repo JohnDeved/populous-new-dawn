@@ -102,6 +102,7 @@ static_assert(sizeof(GridPath) == 0xa18);
 enum class Obstacle : u8 {
   none = 0,
   building = 1,
+  closed = 2,  // by the level file, or a coast for wild people
   steep = 3,
   water = 4,
   shore = 5,         // a boat cannot land here

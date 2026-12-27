@@ -244,7 +244,7 @@ def main():
                 break
     kinds = [lambda m=m: Calls(options, names, mission=m) for m in options.calls]
     if options.topic:
-        kinds.append(lambda: Calls(options, names, mission=15 if options.topic == 'boats' else 5, topic=options.topic))
+        kinds.append(lambda: Calls(options, names, mission=dict(boats=15, ground=12).get(options.topic, 5), topic=options.topic))
     kinds += [lambda m=m: Games(options, names, m) for m in options.play]
     left, reached = made, set()
     for start in kinds:
