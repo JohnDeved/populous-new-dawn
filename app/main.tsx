@@ -131,7 +131,15 @@ async function start() {
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
   parts.push(
-    addSettings({ game, settings, controls, sound, measure, size: of => void (finger = of) }),
+    addSettings({
+      game,
+      settings,
+      controls,
+      sound,
+      measure,
+      size: of => void (finger = of),
+      steady: Boolean(test),
+    }),
     createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
   )
   if (address.has('performance')) measure(true)

@@ -9,10 +9,17 @@ import type { Art, Windows } from '../parts.ts'
 export function createWindows(game: Game, art: Art, click: () => void): Windows {
   let place: Promise<typeof import('./place.tsx')> | undefined
   const load = () =>
-    (place ??= import('./place.tsx').then(made => {
-      made.open(game, art, click)
-      return made
-    }))
+    (place ??= import('./place.tsx').then(
+      made => {
+        made.open(game, art, click)
+        return made
+      },
+      (error: unknown) => {
+        // The next one tries again
+        place = undefined
+        throw error
+      }
+    ))
   return {
     react: async () => {
       const { useGame, parts, React } = await load()

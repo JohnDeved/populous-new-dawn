@@ -484,7 +484,7 @@ Everything ends in the clicks, keys and movements of chapters 2 to 6, so the rul
 
 Add and Guard count for the next tap, and Turn works in between. Held by another finger they count for as long as that stays.
 
-- **On the control panel, in menus and on pages** a button counts when the finger comes up, unlike with the mouse. So a finger that has hit the wrong one slides to the right one, which lights up. Sliders, the arrows and the handle of a page follow the finger at once, and the text of the encyclopaedia moves with a finger on it.
+- **On the control panel, in menus and on pages** a button counts when the finger comes up, unlike with the mouse. So a finger that has hit the wrong one slides to the right one, which lights up. The arrows and the handle of a page follow the finger at once, and the text of the encyclopaedia moves with a finger on it.
 - **All people of a kind:** rest on their button. That is Shift with a click. After Add a tap takes five.
 - **Finger sized.** A button is hit from 14 pixels around, without changing its look; the nearest one counts, and land beside the panel stays land. A person is hit from 22 pixels around if the finger is on nothing but land: one's own while nobody is selected, enemies once somebody is. Otherwise an order beside one's own people would select one of them.
 - **The land sticks** to the finger as a point of the map with its height: `hold.ts` asks where that height is under the finger and moves the camera by the difference, whatever the slope. A finger in the sky holds the first land below it. Two fingers turn the view after 8 degrees, so that a pinch does not turn it by accident, and the land turns around the point between them.

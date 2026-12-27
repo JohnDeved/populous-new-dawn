@@ -1,11 +1,12 @@
 /**
- * What new windows are made of, in the look of the original: ours and those of mods. `?viewer=parts`
+ * What new windows are made of, in the look of the original: ours and those of mods. `?scene=m1&parts`
  * shows all of them. Each works with the mouse, with fingers and with the keys: up and down go from one
  * to the next, left and right change it, Enter presses it.
  */
 import {
   Children,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
@@ -23,6 +24,11 @@ const CHOSEN = ':is(button, input, [tabindex="0"]):not(:disabled, [tabindex="-1"
 interface Common {
   disabled?: boolean | undefined
 }
+
+/** The part of a `List` that scrolls. */
+const PANE = '.pop-list > div'
+const scrollPage = (pane: Element | null, way: number) =>
+  pane?.scrollBy({ top: way * 0.9 * pane.clientHeight })
 
 /** Beside a window a click does nothing, and the keys stay in it. */
 const keep = (event: { target: unknown; currentTarget: unknown; preventDefault(): void }) => {
@@ -45,25 +51,48 @@ export function Window({
   children: ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
+  /** What was pressed last. A label or a grey part does not get the keys, but they go on from there. */
+  const pressed = useRef<Element>(null)
   useLayoutEffect(() => frame.current!.focus(), [])
+  // The part that had the keys may be gone
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) frame.current!.focus()
+  })
 
+  function go(down: boolean) {
+    const window = frame.current!
+    let from = document.activeElement
+    if (from === window && pressed.current?.isConnected) from = pressed.current
+    if (!from || !window.contains(from)) from = window
+    const all = [...window.querySelectorAll<HTMLElement>(CHOSEN)]
+    const now = all.findIndex(one => one.contains(from))
+    const behind = all.findIndex(
+      one => from.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING
+    )
+    const next = now >= 0 ? now + (down ? 1 : -1) : down ? behind : Math.max(behind, 0) - 1
+    all.at(next % all.length)?.focus()
+  }
   function onKeyDown(event: KeyboardEvent) {
     const { key, shiftKey, ctrlKey, altKey, metaKey, repeat } = event
     if (event.defaultPrevented) return
-    const down = key === 'ArrowDown' || (key === 'Tab' && !shiftKey)
     if (key === 'Escape') onClose()
-    else if (down || key === 'ArrowUp' || key === 'Tab') {
-      const all = [...frame.current!.querySelectorAll<HTMLElement>(CHOSEN)]
-      const now = all.indexOf(document.activeElement as HTMLElement)
-      const next = now < 0 ? 0 : (now + (down ? 1 : all.length - 1)) % all.length
-      all[next]?.focus()
-    } else if (key.toLowerCase() !== 'f' || ctrlKey || altKey || metaKey) return
+    else if (key === 'ArrowDown' || key === 'ArrowUp') go(key === 'ArrowDown')
+    else if (key === 'Tab') go(!shiftKey)
+    else if (key === 'PageDown' || key === 'PageUp')
+      scrollPage(frame.current!.querySelector(PANE), key === 'PageDown' ? 1 : -1)
+    else if (key.toLowerCase() !== 'f' || ctrlKey || altKey || metaKey) return
     else if (!repeat) toggleFull()
     event.preventDefault()
   }
   return (
     <div className={`pop-over pop-${place}`} onPointerDown={keep} onMouseDown={keep}>
-      <div className="pop-window" ref={frame} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div
+        className="pop-window"
+        ref={frame}
+        tabIndex={-1}
+        onPointerDown={({ target }) => void (pressed.current = target as Element)}
+        {...{ onKeyDown }}
+      >
         {title && <h1>{title}</h1>}
         {children}
       </div>
@@ -115,6 +144,12 @@ export function Switch({
   )
 }
 
+/** For what has buttons in it: they do not get the keys, or Enter would press them. */
+const takeKeys = (event: MouseEvent<HTMLElement>) => {
+  event.preventDefault()
+  event.currentTarget.focus()
+}
+
 /** One of a few. A click goes to the next one, as in the original, and the arrows go both ways. */
 export function Choice<T>({
   value,
@@ -149,7 +184,12 @@ export function Choice<T>({
     </button>
   )
   return (
-    <div className="pop-choice" tabIndex={disabled ? undefined : 0} {...{ onKeyDown }}>
+    <div
+      className="pop-choice"
+      tabIndex={disabled ? undefined : 0}
+      {...{ onKeyDown }}
+      onMouseDown={disabled ? undefined : takeKeys}
+    >
       {arrow(-1)}
       <span onClick={() => go(1)}>{choices[now]?.[1]}</span>
       {arrow(1)}
@@ -251,13 +291,17 @@ export function Tabs({
   )
 }
 
-/** Everything in it scrolls, with the bar of the original's encyclopaedia. */
+/** Units and milliseconds of a step while an arrow of the bar is held, and its width in units. */
+const [SCROLL, EVERY, BAR] = [7, 25, 24]
+
+/** Everything in it scrolls, with the bar of the original's encyclopaedia. Its arrows are on the handle. */
 export function List({ children }: { children: ReactNode }) {
   const pane = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLElement>(null)
   const handle = useRef<HTMLDivElement>(null)
   /** Where the hand has taken the handle, or nothing. */
   const held = useRef<number>(undefined)
+  const scrolls = useRef<ReturnType<typeof setInterval>>(undefined)
 
   /** The handle is as long on its way as the pane in the list. */
   function place() {
@@ -277,10 +321,21 @@ export function List({ children }: { children: ReactNode }) {
     return () => watch.disconnect()
   })
 
-  const hold = (event: PointerEvent<HTMLElement>) => {
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    held.current = event.clientY - handle.current!.offsetTop
+  function hold(event: PointerEvent) {
+    // The keys stay where they are
+    event.stopPropagation()
+    const { clientY: y, pointerId } = event
+    const at = handle.current!
+    const { top, bottom } = at.getBoundingClientRect()
+    if (y < top || y >= bottom) return scrollPage(pane.current, y < top ? -1 : 1)
+    at.setPointerCapture(pointerId)
+    // Its borders are the arrows
+    const inside = y - top - at.clientTop
+    if (inside >= 0 && inside < at.clientHeight) return void (held.current = y - at.offsetTop)
+    const step = (Math.sign(inside) * SCROLL * bar.current!.offsetWidth) / BAR
+    const scroll = () => void (pane.current!.scrollTop += step)
+    scroll()
+    scrolls.current = setInterval(scroll, EVERY)
   }
   const move = ({ clientY }: PointerEvent) => {
     if (held.current === undefined) return
@@ -288,20 +343,25 @@ export function List({ children }: { children: ReactNode }) {
     const room = clientHeight - handle.current!.offsetHeight
     pane.current!.scrollTop = ((clientY - held.current) * (scrollHeight - clientHeight)) / room
   }
-  const drop = () => void (held.current = undefined)
+  function drop() {
+    held.current = undefined
+    clearInterval(scrolls.current)
+  }
+  useEffect(() => () => clearInterval(scrolls.current), [])
   return (
     <div className="pop-list">
       <div ref={pane} onScroll={place}>
         {children}
       </div>
-      <aside ref={bar}>
-        <div
-          ref={handle}
-          onPointerDown={hold}
-          onPointerMove={move}
-          onPointerUp={drop}
-          onPointerCancel={drop}
-        />
+      <aside
+        ref={bar}
+        onMouseDown={event => event.preventDefault()}
+        onPointerDown={hold}
+        onPointerMove={move}
+        onPointerUp={drop}
+        onPointerCancel={drop}
+      >
+        <div ref={handle} />
       </aside>
     </div>
   )

@@ -43,12 +43,8 @@ export interface Pointed {
   explains?: number
   /** Button of an open window. In the encyclopaedia: back, forward, home, close, up, down, handle. */
   button?: number
-  /**
-   * Row of an open menu, and whether the pointer is on the handle of its slider. Headings count
-   * too: they take a click, and nothing happens.
-   */
+  /** Row of an open menu. Headings count too: they take a click, and nothing happens. */
   row?: number
-  handle?: boolean
   /** On an open list of a menu: the entry, counted from the top one of the box, or an arrow. */
   entryOfList?: number | 'up' | 'down'
   /** Topic of a link in the encyclopaedia, counted from 983, and which of the two texts it is in. */
@@ -68,8 +64,8 @@ const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
 const GROUND = 4
 /** Kinds of rows. The others only show something. */
-const [LIST, SLIDER] = [6, 13]
-const CLICKABLE = new Set([4, 5, 8, 9, 10, 11, 12, SLIDER])
+const LIST = 6
+const CLICKABLE = new Set([4, 5, 9, 10, 11, 12])
 /** `phase` of an info panel between opening and closing. */
 const OPEN = 1
 /** American keyboard, see `key_layouts`. */
@@ -232,14 +228,13 @@ export class Input {
     )
   }
 
-  private pointAtRow({ row: pointed, handle, entryOfList }: Pointed): void {
+  private pointAtRow({ row: pointed, entryOfList }: Pointed): void {
     const { menu } = this.globals
     if (menu !== this.rowsOf) this.readRows(menu)
     this.globals.menu_pointer_on_row = Number(pointed !== undefined)
     for (let row = 0; row < this.rows.length; row++) {
       const { kind, item, list } = this.rows[row]!
       if (CLICKABLE.has(kind)) item.pointed = Number(row === pointed)
-      if (kind === SLIDER) item.handle_pointed = Number(row === pointed && handle)
       if (kind === LIST) this.pointAtEntry(list, row === pointed ? entryOfList : undefined)
     }
   }

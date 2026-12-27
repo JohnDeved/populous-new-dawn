@@ -25,13 +25,13 @@ What the player can set stands on one page of our own. The original's options ar
 
 **The rules hold some of them.** The original has bits and numbers for them, in `HELD` of `own-settings.ts`. They get their values right after `apply_default_options`, where the original reads its file `config00.dat`, and again at the start of each mission, because a new level sets some back. Loading a game and Restart Level leave them alone. A scene of the judge never starts the program, so nothing is written there. After each tick we look whether the rules have changed one, for example with Shift+L, and then the setting follows.
 
-- **Speed** is the order 0x15 of the original, as from Shift with + and -. A new level begins at 1, so the order comes in its first turns.
-- **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show.
-- **Recordings** (`?record`) hold `level_flags` and `session_flags_2` whenever they change, so a setting that is changed in the middle is in them.
+- **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test always plays at 1.
+- **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show. The start of the tutorial sets it, so we read it before we write the others.
+- **Recordings** (`?record`) hold the settings among the bits of `level_flags` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the rules change there themselves is not told, so a comparison finds it.
 
 ## 2. The page
 
-The row Options of the menus opens it. For the rules their menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for that menu, and the window lies there. `showsOptions` in `game/situation.ts` says when.
+The row Options of the menus opens it. For the rules their menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for that menu, and the window lies there. `showsOptions` in `game/situation.ts` says when. Of the keys that this menu gets, only Esc counts, because nobody sees its rows. The page is loaded as soon as a menu is open that can lead to it.
 
 Before a game it stands below the title. During a mission it stands on the left and the world goes on being drawn beside it, so one sees at once what a setting does. On an upright phone it takes the lower part.
 
@@ -55,9 +55,9 @@ New windows are made with React, which is loaded with the first one. The parts l
 
 | Part | Is |
 | --- | --- |
-| `Window` | a window over everything, in the middle or on the left. No key and no click reaches the game. Esc calls `onClose`, up and down go through its parts, F is the full screen |
+| `Window` | a window over everything, in the middle or on the left. No key and no click reaches the game. Esc calls `onClose`, up and down go through its parts, from the one that was used or pressed last, F is the full screen |
 | `Tabs` | pages, as the tabs of the control panel |
-| `List` | everything in it scrolls, with the bar of the encyclopaedia |
+| `List` | everything in it scrolls, with the bar of the encyclopaedia: its handle can be drawn, the arrows on it scroll while they are held, and a click beside it or Page Up and Page Down go a page |
 | `Heading`, `Text` | words. `<Text small>` for hints |
 | `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
@@ -114,7 +114,7 @@ Until mods can be loaded, the console has `settings`, `windows` and `game` for t
 | Command | Checks |
 | --- | --- |
 | `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the rules hear, what they change, what earlier versions kept |
-| `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys; own keys; the question for the tutorial |
+| `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
 | `node judge/windows.ts` | windows without `Window`: what they keep and what the game gets |
 
 Not tried: Safari and Firefox, and a real touch screen.

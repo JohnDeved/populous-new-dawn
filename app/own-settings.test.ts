@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 /** A page whose program has not started yet. */
-function open() {
+function open(steady = false) {
   const globals = {
     level_flags: 1,
     level_flags_2: 0,
@@ -55,6 +55,7 @@ function open() {
     sound: {} as Sound,
     size() {},
     measure() {},
+    steady,
   })
   const tick = (turn = true) => part.tick!({ turn, seconds: 0 } as never)
   return { settings, globals, controls, calls, orders, part, tick, start: () => start() }
@@ -97,6 +98,19 @@ test('a new level does not forget the settings', () => {
   assert.equal(settings.get('hints'), false)
 })
 
+test('the start of the tutorial is remembered, and other missions keep it', () => {
+  const { globals, start, part } = open()
+  start()
+  part.mission!()
+  assert.equal(globals.level_flags & TUTORIAL_SEEN, 0)
+  globals.level_flags |= TUTORIAL_SEEN
+  part.mission!()
+  assert.equal(globals.level_flags & TUTORIAL_SEEN, TUTORIAL_SEEN)
+  const again = open()
+  again.start()
+  assert.equal(again.globals.level_flags & TUTORIAL_SEEN, TUTORIAL_SEEN)
+})
+
 test('sounds stop and the music begins at once', () => {
   const { settings, calls, start } = open()
   start()
@@ -107,8 +121,11 @@ test('sounds stop and the music begins at once', () => {
   assert.deepEqual(calls, ['stop_sounds_at_once', 'stop_music', 'start_level_music'])
 })
 
-test('the speed is one order, and the keys of the original change it as well', () => {
+test('each mission begins at the speed of the settings, and a key changes it for one', () => {
   const { settings, globals, orders, start, part, tick } = open()
+  const ticks = () => {
+    for (let i = 0; i < 6; i++) tick()
+  }
   start()
   settings.set('game speed', 3)
   part.mission!()
@@ -118,11 +135,23 @@ test('the speed is one order, and the keys of the original change it as well', (
   tick()
   assert.deepEqual(orders, [2])
   globals.extra_turns = 2
-  tick()
+  ticks()
   globals.extra_turns = 3
+  ticks()
+  assert.deepEqual([settings.get('game speed'), ...orders], [3, 2])
+  globals.extra_turns = 0
+  part.mission!()
   tick()
-  assert.equal(settings.get('game speed'), 4)
-  assert.deepEqual(orders, [2])
+  assert.deepEqual(orders, [2, 2])
+})
+
+test('the speed test keeps the speed of the game', () => {
+  const { settings, orders, start, part, tick } = open(true)
+  start()
+  settings.set('game speed', 5)
+  part.mission!()
+  tick()
+  assert.deepEqual(orders, [])
 })
 
 test('players keep what they had before', () => {
