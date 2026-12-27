@@ -5,8 +5,8 @@
  *     node judge/models.ts            all scenes in .tools/reference
  *     node judge/models.ts m1 train   scenes whose name starts so, with details
  *
- * Fails when a tile, how often it is drawn, or an order is wrong, or a light by more than NEXT. Triangles that are not ours
- * do not count: marks on the ground.
+ * Fails when a tile, how often it is drawn, or an order is wrong, or a light by more than NEXT.
+ * Triangles that are not ours do not count: marks on the ground.
  *
  * The original's list holds the corners only of triangles that stand alone between other things,
  * a third of all.
