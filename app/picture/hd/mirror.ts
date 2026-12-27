@@ -25,7 +25,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { type Node, type RenderTarget, type Texture, Vector2 } from 'three/webgpu'
+import { type Node, type RenderTarget, type Texture, Vector4 } from 'three/webgpu'
 import type { HdLevel } from '../../parts.ts'
 import { EYE, type View } from '../view.ts'
 
@@ -53,6 +53,8 @@ const WET = 1.04
 const SAND = { most: 0.5, own: 0.35 }
 /** Directions in which the blocks can lie. So they turn at once, and not with every little turn of the camera. */
 const WAYS = 16
+/** Milliseconds in which the blocks that lie another way come. */
+const TURNS = 500
 
 /** What the water writes in place of its shine: how much it mirrors, 0 to 1. Below -2 where it does. */
 export const mirrors = (share: Node<'float'>): Node<'float'> =>
@@ -76,9 +78,17 @@ export class Mirror {
   private readonly left = uniform(0)
   /** Camera units of a pixel at a distance of 1. */
   private readonly pixel = uniform(0)
-  /** The way of the rows on the map, and where the camera is along and across them, in camera units. */
-  private readonly along = uniform(new Vector2())
-  private readonly place = uniform(new Vector2())
+  /**
+   * How the blocks lie on the map now, and before they turned: the way of their rows, and where the camera is
+   * along and across that, in camera units.
+   */
+  private readonly now = uniform(new Vector4(1, 0, 0, 0))
+  private readonly old = uniform(new Vector4(1, 0, 0, 0))
+  /** So much of the old ones is still seen. */
+  private readonly rest = uniform(0)
+  /** The direction of the blocks, and when they turned last. */
+  private angle = NaN
+  private turned = 0
   private readonly time = uniform(0)
 
   constructor(
@@ -101,139 +111,170 @@ export class Mirror {
     this.left.value = left
     this.pixel.value = 2 / (zoom.value.x * wide)
     const step = (2 * Math.PI) / WAYS
-    const angle = Math.round(Math.atan2(right.value.z, right.value.x) / step) * step
-    const { x, y } = this.along.value.set(Math.cos(angle), Math.sin(angle))
+    const seen = Math.atan2(right.value.z, right.value.x)
+    const off = Math.abs(Math.atan2(Math.sin(seen - this.angle), Math.cos(seen - this.angle)))
+    // They wait a little before they turn, so that nothing goes to and fro. The new ones come softly
+    if (!(off < 0.6 * step)) {
+      this.old.value.copy(this.now.value)
+      this.turned = Number.isNaN(this.angle) ? 0 : performance.now()
+      this.angle = Math.round(seen / step) * step
+      this.now.value.set(Math.cos(this.angle), Math.sin(this.angle), 0, 0)
+    }
+    this.rest.value = Math.max(1 - (performance.now() - this.turned) / TURNS, 0)
     const [mapX, mapY] = [camera.value.x / 2, camera.value.y / 2]
-    this.place.value.set(mapX * x + mapY * y, mapY * x - mapX * y)
+    for (const { value } of [this.now, this.old]) {
+      value.z = mapX * value.x + mapY * value.y
+      value.w = mapY * value.x - mapX * value.y
+    }
     this.time.value = (turns % 65536) / 12
   }
 
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
-  /** The way of the light in the picture. All in the space of the bent world, with the eye at 0, 0, 0. */
-  readonly over = Fn(([colour, second, at]: [Node<'vec3'>, Node<'vec2'>, Node<'vec2'>]) => {
-    const { view, steps, along } = this
-    const { up, ahead, right, curvature, middle, zoom } = view
-    const all = colour.toVar()
-    If(second.y.lessThan(-1.02), () => {
-      const isSand = second.y.greaterThan(-2).toVar()
-      const said = second.y.negate()
-      const share = select(isSand, said.sub(WET).min(SAND.most), said.sub(2)).clamp(0, 1).toVar()
-      const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
-      const far = second.x.mul(EYE).toVar()
-      const pixel = vec3(slopeOf.mul(far), far.sub(EYE)).toVar()
-      const drop = pixel.x.mul(pixel.x).add(pixel.z.mul(pixel.z)).mul(curvature)
-      const flat = right
-        .mul(pixel.x)
-        .add(up.mul(pixel.y.add(drop)))
-        .add(ahead.mul(pixel.z))
-        .toVar()
-
-      // The block. Far away it is 2, 4, 8 times as large, so that none is smaller than a pixel
-      const size = this.pixel.mul(far).toVar()
-      const down = pixel.y.abs().add(1).div(far)
-      const sizes = vec2(
-        grown(size, PIXEL * BLOCK),
-        grown(size.div(down.max(0.05)).mul(0.8), PIXEL * BLOCK * LONGER)
-      ).toVar()
-      const lies = vec2(dot(flat.xz, along), flat.z.mul(along.x).sub(flat.x.mul(along.y)))
-      const block = floor(lies.add(this.place).div(sizes)).toVar()
-      const middleOf = block.add(0.5).mul(sizes).toVar()
-      const cells = middleOf.div(256)
-      const wave = texture(this.waves, cells.div(9).add(vec2(this.time.mul(0.012), 0)))
-        .level(float(0))
-        .x.sub(0.5)
-        .mul(select(isSand, 0.5, 1))
-      const shifts = wave
-        .mul(2 * ASIDE)
-        .add(0.5)
-        .floor()
-      const moved = middleOf
-        .add(vec2(shifts.mul(sizes.x), 0))
-        .sub(this.place)
-        .toVar()
-      const map = vec2(
-        moved.x.mul(along.x).sub(moved.y.mul(along.y)),
-        moved.x.mul(along.y).add(moved.y.mul(along.x))
-      )
-      const level = select(isSand, flat.y, LEVEL).toVar()
-      const ground = vec3(map.x, level, map.y).toVar()
-      const from = vec3(dot(ground, right), dot(ground, up), dot(ground, ahead)).toVar()
-      from.y.subAssign(from.x.mul(from.x).add(from.z.mul(from.z)).mul(curvature))
-
-      // On along the look, now under the water. The place as high over it is what is seen there: so things
-      // stand upright below themselves, though the land is a bowl upside down
-      const start = from.add(vec3(0, 0, EYE)).toVar()
-      const look = normalize(start).toVar()
-      const over = Fn(([way]: [Node<'float'>]) => {
-        const { x, y, z } = from.add(look.mul(way)).toVar()
-        const raised = y.add(x.mul(x).add(z.mul(z)).mul(curvature)).toVar()
-        const deep = level
-          .sub(up.y.mul(raised).add(ahead.y.mul(z)))
-          .mul(2)
-          .toVar()
-        const back = z.add(deep.mul(ahead.y)).toVar()
-        const high = raised.add(deep.mul(up.y)).sub(x.mul(x).add(back.mul(back)).mul(curvature))
-        return vec3(x, high, back.add(EYE))
+  readonly over = (colour: Node<'vec3'>, second: Node<'vec2'>, at: Node<'vec2'>): Node<'vec3'> => {
+    return Fn(() => {
+      const all = this.seen(colour, second, at, this.now).toVar()
+      If(this.rest.greaterThan(0).and(second.y.lessThan(-1.02)), () => {
+        all.assign(mix(all, this.seen(colour, second, at, this.old), this.rest))
       })
-      const placeOf = (point: Node<'vec3'>) =>
-        point.xy.div(point.z).mul(zoom).add(middle).mul(vec2(0.5, -0.5)).add(0.5)
-      const ends = start.xy.div(start.z)
-      const shown = this.sky(ends).toVar()
-      const weight = float(SKY).toVar()
-      if (steps) {
-        const falls = up.y
-          .mul(look.y.add(from.x.mul(look.x).add(from.z.mul(look.z)).mul(curvature).mul(2)))
-          .add(ahead.y.mul(look.z))
-        const most = float(HIGHEST).div(falls.negate().max(0.05)).min(LONG).toVar()
-        const before = float(0).toVar()
-        const part = float(0).toVar()
-        const met = float(0).toVar()
-        const behind = (one: Node<'float'>) => {
-          const point = over(one).toVar()
-          const found = this.second(placeOf(point)).toVar()
-          // Water and sky are no things, and neither are the pixels at their edges
-          const isThing = found.y.greaterThan(-0.1).and(found.x.greaterThan(0.01))
-          return select(isThing, point.z.sub(found.x.mul(EYE)), 0)
-        }
-        Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
-          part.assign(float(i).add(1).div(steps).pow(SHORTER).mul(most))
-          const deep = behind(part).toVar()
-          If(deep.greaterThan(SELF).and(deep.lessThan(part.sub(before).add(THICK))), () => {
-            met.assign(1)
-            Break()
-          })
-          before.assign(part)
+      return all
+    })()
+  }
+
+  /**
+   * The colour of a pixel with what it mirrors. `lying`: how the blocks lie, see `now`. All in the space of the
+   * bent world, with the eye at 0, 0, 0.
+   */
+  private seen = Fn(
+    ([colour, second, at, lying]: [Node<'vec3'>, Node<'vec2'>, Node<'vec2'>, Node<'vec4'>]) => {
+      const { view, steps } = this
+      const [along, camera] = [lying.xy, lying.zw]
+      const { up, ahead, right, curvature, middle, zoom } = view
+      const all = colour.toVar()
+      If(second.y.lessThan(-1.02), () => {
+        const isSand = second.y.greaterThan(-2).toVar()
+        const said = second.y.negate()
+        const share = select(isSand, said.sub(WET).min(SAND.most), said.sub(2)).clamp(0, 1).toVar()
+        const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
+        const far = second.x.mul(EYE).toVar()
+        const pixel = vec3(slopeOf.mul(far), far.sub(EYE)).toVar()
+        const drop = pixel.x.mul(pixel.x).add(pixel.z.mul(pixel.z)).mul(curvature)
+        const flat = right
+          .mul(pixel.x)
+          .add(up.mul(pixel.y.add(drop)))
+          .add(ahead.mul(pixel.z))
+          .toVar()
+
+        // The block. Far away it is 2, 4, 8 times as large, so that none is smaller than a pixel
+        const size = this.pixel.mul(far).toVar()
+        const down = pixel.y.abs().add(1).div(far)
+        const sizes = vec2(
+          grown(size, PIXEL * BLOCK),
+          grown(size.div(down.max(0.05)).mul(0.8), PIXEL * BLOCK * LONGER)
+        ).toVar()
+        const lies = vec2(dot(flat.xz, along), flat.z.mul(along.x).sub(flat.x.mul(along.y)))
+        const block = floor(lies.add(camera).div(sizes)).toVar()
+        const middleOf = block.add(0.5).mul(sizes).toVar()
+        const cells = middleOf.div(256)
+        const wave = texture(this.waves, cells.div(9).add(vec2(this.time.mul(0.012), 0)))
+          .level(float(0))
+          .x.sub(0.5)
+          .mul(select(isSand, 0.5, 1))
+        const shifts = wave
+          .mul(2 * ASIDE)
+          .add(0.5)
+          .floor()
+        const moved = middleOf
+          .add(vec2(shifts.mul(sizes.x), 0))
+          .sub(camera)
+          .toVar()
+        const map = vec2(
+          moved.x.mul(along.x).sub(moved.y.mul(along.y)),
+          moved.x.mul(along.y).add(moved.y.mul(along.x))
+        )
+        const level = select(isSand, flat.y, LEVEL).toVar()
+        const ground = vec3(map.x, level, map.y).toVar()
+        const from = vec3(dot(ground, right), dot(ground, up), dot(ground, ahead)).toVar()
+        from.y.subAssign(from.x.mul(from.x).add(from.z.mul(from.z)).mul(curvature))
+
+        // On along the look, now under the water. The place as high over it is what is seen there: so things
+        // stand upright below themselves, though the land is a bowl upside down
+        const start = from.add(vec3(0, 0, EYE)).toVar()
+        const look = normalize(start).toVar()
+        const over = Fn(([way]: [Node<'float'>]) => {
+          const { x, y, z } = from.add(look.mul(way)).toVar()
+          const raised = y.add(x.mul(x).add(z.mul(z)).mul(curvature)).toVar()
+          const deep = level
+            .sub(up.y.mul(raised).add(ahead.y.mul(z)))
+            .mul(2)
+            .toVar()
+          const back = z.add(deep.mul(ahead.y)).toVar()
+          const high = raised.add(deep.mul(up.y)).sub(x.mul(x).add(back.mul(back)).mul(curvature))
+          return vec3(x, high, back.add(EYE))
         })
-        If(met.greaterThan(0), () => {
-          for (let i = 0; i < CLOSER; i++) {
-            const half = before.add(part).div(2).toVar()
-            const deep = behind(half).toVar()
-            If(deep.greaterThan(SELF), () => void part.assign(half)).Else(
-              () => void before.assign(half)
-            )
+        const placeOf = (point: Node<'vec3'>) =>
+          point.xy.div(point.z).mul(zoom).add(middle).mul(vec2(0.5, -0.5)).add(0.5)
+        const ends = start.xy.div(start.z)
+        const shown = this.sky(ends).toVar()
+        const weight = float(SKY).toVar()
+        if (steps) {
+          const falls = up.y
+            .mul(look.y.add(from.x.mul(look.x).add(from.z.mul(look.z)).mul(curvature).mul(2)))
+            .add(ahead.y.mul(look.z))
+          const most = float(HIGHEST).div(falls.negate().max(0.05)).min(LONG).toVar()
+          const before = float(0).toVar()
+          const part = float(0).toVar()
+          const met = float(0).toVar()
+          const behind = (one: Node<'float'>) => {
+            const point = over(one).toVar()
+            const found = this.second(placeOf(point)).toVar()
+            // Water and sky are no things, and neither are the pixels at their edges
+            const isThing = found.y.greaterThan(-0.1).and(found.x.greaterThan(0.01))
+            return select(isThing, point.z.sub(found.x.mul(EYE)), 0)
           }
-          // At the edge of a thing in front it finds the way behind that, which is no thing either
-          const last = behind(part).toVar()
-          const isMet = last.greaterThan(0).and(last.lessThan(SURE))
-          const place = placeOf(over(part)).toVar()
-          const found = texture(this.world.textures[0]!, place).level(float(0)).rgb
-          // Softly to the sky where the picture ends
-          const side = smoothstep(0, 0.02, place.x.sub(this.left)).mul(
-            smoothstep(0, 0.02, place.x.oneMinus())
+          Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
+            part.assign(float(i).add(1).div(steps).pow(SHORTER).mul(most))
+            const deep = behind(part).toVar()
+            If(deep.greaterThan(SELF).and(deep.lessThan(part.sub(before).add(THICK))), () => {
+              met.assign(1)
+              Break()
+            })
+            before.assign(part)
+          })
+          If(met.greaterThan(0), () => {
+            for (let i = 0; i < CLOSER; i++) {
+              const half = before.add(part).div(2).toVar()
+              const deep = behind(half).toVar()
+              If(deep.greaterThan(SELF), () => void part.assign(half)).Else(
+                () => void before.assign(half)
+              )
+            }
+            // At the edge of a thing in front it finds the way behind that, which is no thing either
+            const last = behind(part).toVar()
+            const isMet = last.greaterThan(0).and(last.lessThan(SURE))
+            const place = placeOf(over(part)).toVar()
+            const found = texture(this.world.textures[0]!, place).level(float(0)).rgb
+            // Softly to the sky where the picture ends
+            const side = smoothstep(0, 0.02, place.x.sub(this.left)).mul(
+              smoothstep(0, 0.02, place.x.oneMinus())
+            )
+            const known = select(isMet, side, 0).toVar()
+            shown.assign(mix(shown, found, known))
+            weight.assign(mix(weight, 1, known))
+          })
+        }
+        const peak = max(shown.r, shown.g, shown.b)
+        // Darker, and a little of the water in it. The sun keeps its light
+        const tinted = mix(shown.mul(0.85), colour, select(isSand, SAND.own, 0.12))
+        all.assign(
+          mix(
+            all,
+            select(peak.greaterThan(1.5).and(isSand.not()), shown, tinted),
+            share.mul(weight)
           )
-          const known = select(isMet, side, 0).toVar()
-          shown.assign(mix(shown, found, known))
-          weight.assign(mix(weight, 1, known))
-        })
-      }
-      const peak = max(shown.r, shown.g, shown.b)
-      // Darker, and a little of the water in it. The sun keeps its light
-      const tinted = mix(shown.mul(0.85), colour, select(isSand, SAND.own, 0.12))
-      all.assign(
-        mix(all, select(peak.greaterThan(1.5).and(isSand.not()), shown, tinted), share.mul(weight))
-      )
-    })
-    return all
-  })
+        )
+      })
+      return all
+    }
+  )
 }
