@@ -129,6 +129,11 @@ export interface Picture extends Part {
    */
   get smooth(): boolean
   set smooth(wish: boolean | undefined)
+  /**
+   * No ground is painted over the foot of a building or a Stone Head, a mistake of the original. Exact
+   * pictures keep it. Another value counts from the next turn on.
+   */
+  wholeFeet: boolean
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
 }

@@ -40,7 +40,7 @@ import { cellNode, STEP } from './view.ts'
 
 /** Cells from the camera to the edge. More than any view shows, also on very wide screens. */
 const REACH = 44
-/** Units of depth that ground under a building is painted earlier. */
+/** Units of depth that ground under a building or a Stone Head is painted earlier. */
 const FOOTPRINT = 0x100
 /**
  * Changed cells that are painted in a second. The others wait, so that footprints never hold a picture
@@ -104,7 +104,8 @@ export function land(stage: Stage): Part {
     warm.assign(glow(light).mul(flat))
     cell.assign(mod(here, MAP))
     sea.assign(has(bits, BIT.sea))
-    const bias = max(a.footprint, b.footprint, c.footprint).mul(FOOTPRINT)
+    const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
+    const bias = isUnder.mul(FOOTPRINT)
     const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
     return view.clip(bent, view.paint(depths, bias, cellNode(offset), STEP.land))
   })()

@@ -5,6 +5,7 @@ import { createFiles } from '../app/files/files.ts'
 import { isPacked, readPack } from '../game/built.ts'
 import type { Game } from '../game/game.ts'
 import { MENUS } from '../game/situation.ts'
+import type { Screen } from '../app/parts.ts'
 import { cornerOf, screenOf } from '../app/screen.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import type { Box } from '../app/interface/items.ts'
@@ -52,9 +53,11 @@ test('it stands beside the title, at every size', { skip: !isPacked() }, async (
       // At least 43 CSS pixels for a finger, and for a mouse as many units as the rows are high
       const side = fingers ? 43 / large.scale : 30
       assert.ok(found * 4 >= side ** 2, words)
-      // Also with the words that a mouse on it brings
-      for (const item of layout(game, { ...large, full: fingers ? 'button' : 'lit' })) {
+      // Also with the words that a mouse on it brings, which are part of it
+      const lit: Screen = { ...large, full: fingers ? 'button' : 'lit' }
+      for (const item of layout(game, lit)) {
         const box = item as Box
+        assert.ok(touchButtonAt(game, lit, box.x, box.y), words)
         const isArrow = box.y - top > ROWS
         assert.ok(isArrow || box.x - left > TITLE || box.y < top, `${words}: ${box.x} ${box.y}`)
         assert.ok(box.x >= 0 && box.x + box.width <= large.width, words)

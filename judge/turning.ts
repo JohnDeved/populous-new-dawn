@@ -12,8 +12,8 @@
  * original's triangles, from ours as in exact pictures, and from ours as the player sees them, with
  * smooth places. The depth of each pixel tells who is in front in truth.
  *
- * Fails when a triangle or a place differs from the original, or when we show larger holes than it
- * does. It has some itself, because it sorts whole triangles. Its number is always the first.
+ * Fails when a triangle or a place differs from the original, when we show larger holes than it does, or
+ * without pictures. It has some itself, because it sorts whole triangles. Its number is always the first.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -191,3 +191,4 @@ console.log(
   `${total.pictures} pictures, ${total.triangles} triangles: ${total.missing} missing, ${total.more} more, ` +
     `${total.differ} pictures differ. Pictures with holes: ${total.theirs} of the original, ${total.shown} of ours`
 )
+if (!total.pictures) process.exitCode = 1

@@ -1,6 +1,6 @@
 /**
- * What the graphics card makes of the pictures of judge/turning.py: does it show a model wherever
- * judge/turning.ts paints it? Needs the page running (`pnpm run dev`), and that both have run before.
+ * What the graphics card makes of the pictures of judge/turning.py: does it show models and ground
+ * where judge/turning.ts paints them? Needs the page running (`pnpm run dev`), and that both have run before.
  *
  *     node judge/turning-page.ts                                all pictures of work/turning
  *     node judge/turning-page.ts m1 --only 5.9 --size 1280x720  some, in a wide window
@@ -76,17 +76,21 @@ for (const { scene, pictures } of turned(values.from, positionals, values.only))
     const exact = values.look === 'exact'
     const list = ours.triangles(picture, screen, exact, !exact).filter(({ soft }) => !soft)
     const [here, truth] = [painted(list, screen), inFront(list, screen)]
-    let [missing, holes, expected] = [0, 0, 0]
+    let [missing, more, holes, expected] = [0, 0, 0, 0]
     const isGround = (i: number) => !data[3 * i] && data[3 * i + 1] === 255
+    const isModel = (i: number) => data[3 * i] === 255 && !data[3 * i + 1]
     const isMissing = (i: number) => here[i] === MODEL && isGround(i)
+    const isMore = (i: number) => here[i] === GROUND && isModel(i)
+    // Single pixels along an edge are rounding
+    const isWide = (is: (i: number) => boolean, i: number) =>
+      is(i) && is(i + 1) && is(i + width) && is(i + width + 1)
     here.forEach((what, i) => {
-      // Single pixels along an edge are rounding
-      if (isMissing(i) && isMissing(i + 1) && isMissing(i + width) && isMissing(i + width + 1))
-        missing++
+      if (isWide(isMissing, i)) missing++
+      if (isWide(isMore, i)) more++
       if (truth[i] === MODEL && isGround(i)) holes++
       if (truth[i] === MODEL && what === GROUND) expected++
     })
-    const wrong = missing > edges
+    const wrong = Math.max(missing, more) > edges
     total.pictures++
     if (wrong) total.bad++
     if (holes > edges) total.holes++
@@ -94,7 +98,7 @@ for (const { scene, pictures } of turned(values.from, positionals, values.only))
     if (!wrong && holes <= edges) continue
     const name = nameOf(scene, picture)
     console.log(
-      `${wrong ? 'BAD ' : '    '}${name}: ${missing} pixels of ground in the model, ` +
+      `${wrong ? 'BAD ' : '    '}${name}: ${missing} pixels of ground in the model, ${more} the other way, ` +
         `holes ${holes} pixels, expected ${expected}`
     )
     if (values.draw) writeFileSync(`${values.draw}/${name}.page.png`, shot)

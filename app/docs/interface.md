@@ -655,7 +655,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 | --- | --- |
 | Screen Resolution | 640 x 480, 800 x 600, 1024 x 768, 1280 x 960: so large a screen of the original fits into the window, in a mission only. A larger one shows more of the world, and all of it smaller, text and panel too. Only those are offered at which a pixel of the original is still a pixel of the display |
 | Quick Defaults | as in the original: Low is no sky, no footsteps, coarse land and simple sound; High is also 800 x 600 |
-| Direct3D Options | the original's rows for the graphics card and for filtering are gone. In their place stand rows that the original has in its table and never shows: Anti-Aliasing, and with words of ours Full Screen and W A S D Keys. Define Keys is a text of the original without a row; it opens the page of `controls.md` 5 |
+| Direct3D Options | the original's rows for the graphics card and for filtering are gone. In their place stand rows that the original has in its table and never shows: Anti-Aliasing, and with words of ours Full Screen, where the browser gives a page the full screen, and W A S D Keys. Define Keys is a text of the original without a row; it opens the page of `controls.md` 5 |
 
 ## 10. Star map
 
