@@ -42,7 +42,7 @@ const AIR = [14_000, 13_000] as const
  * distance there is nothing, up to the third a veil, and at the last they are full. In all normal views what the
  * camera looks at is 6500 away. A veil is all light, or it would look like smoke.
  */
-export const [NEAR, VEIL] = [[3200, 5500, 7200, 10_500], 0.08] as const
+export const [NEAR, VEIL] = [[3200, 5500, 7200, 8500], 0.08] as const
 /** In a veil steps are so much larger, in units. */
 const LARGER = 35
 /** Clouds are veils up to so much farther away when the eye goes up between these heights. */
@@ -82,6 +82,7 @@ export class Sight {
     const out = ramp(OUT, this.view.back.value)
     this.clouds.size.value = 1 + (SMALL - 1) * out
     this.coarser.value = 1 + 2 * out
+    this.clouds.less.value = 0.22 * out
     const [by, from, to] = FARTHER
     this.farther.value = by * Math.min(Math.max((eye - from) / (to - from), 0), 1)
   }
@@ -167,7 +168,7 @@ export class Sight {
         If(inside.greaterThan(0), () => {
           const seen = exp(inside.mul(20).min(1).mul(step).div(-THICK)).toVar()
           const share = left.mul(through).mul(seen.oneMinus()).mul(full).toVar()
-          const tone = this.lit(place, level, away, toSun).toVar()
+          const tone = this.lit(place, inside, level, away, toSun).toVar()
           const painted = mix(
             mix(air.dark, air.body, tone.x.mul(2).min(1)),
             bright,
@@ -219,6 +220,7 @@ export class Sight {
   /** Light on a place in a cloud, 0 to 1, and the bright edge that it has before the sun. */
   private lit(
     place: Node<'vec3'>,
+    inside: Node<'float'>,
     level: Level,
     away: Node<'float'>,
     toSun: number[]
@@ -229,17 +231,25 @@ export class Sight {
     const size = level.thick.div(LARGE).toVar()
     const { size: low } = clouds
     const aside = air.toSun.mul(vec3(low, 1, low)).toVar()
-    const depth = toSun
-      .map((far, i) =>
-        clouds
-          .inside(place.add(aside.mul(size.mul(far))), level, false)
+    const toward = toSun.map(far =>
+      clouds.inside(place.add(aside.mul(size.mul(far))), level, false).toVar()
+    )
+    const depth = toward
+      .map((one, i) =>
+        one
           .mul(6)
           .clamp(0, 1)
-          .mul(far - (toSun[i - 1] ?? 0))
+          .mul(toSun[i]! - (toSun[i - 1] ?? 0))
       )
-      .reduce((one, two) => one.add(two))
+      .reduce((one: Node<'float'>, two) => one.add(two))
       .div(SHADE)
       .toVar()
+    // A side that looks toward the sun is brighter than one that looks away. That shapes the large ones
+    const second = Math.min(1, toSun.length - 1)
+    const faces = inside
+      .sub(toward[second]!)
+      .mul(LARGE / toSun[second]! / 2)
+      .clamp(-1, 1)
     // Light also comes around corners, so the shade is never even
     const sun = exp(depth.mul(-1.6))
       .mul(0.65)
@@ -248,7 +258,8 @@ export class Sight {
     const tone = sun
       .mul(0.75)
       .add(up.mul(0.5).min(0.3))
-      .mul(smoothstep(0, 0.28, up).mul(0.72).add(0.28))
+      .mul(smoothstep(0, 0.28, up).mul(0.65).add(0.35))
+      .mul(faces.mul(0.45).add(0.9))
     const rim = exp(away.mul(-3))
       .mul(exp(depth.mul(-3)))
       .mul(0.35)

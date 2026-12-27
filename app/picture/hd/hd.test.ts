@@ -369,7 +369,7 @@ test('clouds are the same each time, and much of the sky is free', () => {
   const heaps = paintHeaps()
   assert.deepEqual(heaps, paintHeaps())
   for (const [level, [least, most]] of [
-    [0.02, 0.15],
+    [0.1, 0.25],
     [0.04, 0.2],
     [0.1, 0.35],
   ].entries()) {
