@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { pack, type Start } from '../app/developer/recording.ts'
+import { WON } from '../game/situation.ts'
 import { BUILDING, distance, PERSON, Person, type Place, PLAN, SCENERY, VEHICLE } from './person.ts'
 import { begin } from './replay.ts'
 
@@ -30,8 +31,6 @@ const SPELLS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20]
 const [WILD, HEAD] = [1, 9]
 /** `person.state`, and `building.state` of a finished one. */
 const [IN_HOUSE, IDLE, FINISHED] = [21, new Set([17, 19]), 2]
-/** Bit of `session_flags`: the mission is won. */
-const WON = 0x2000000
 
 type Say = (what: string) => void
 

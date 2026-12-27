@@ -1,5 +1,6 @@
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
+import { GLOBE } from '../../game/situation.ts'
 import type { Camera } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG } from './hands.ts'
 
@@ -17,7 +18,7 @@ const ROUNDING = 8
 /** Seconds in which the camera slides from its place to the person, or back, to 1/e. */
 const SLIDE = 0.1
 /** `draw_mode` in the world view, and `globe_flat` when it lies flat like the ground. */
-const [GLOBE, FLAT] = [2, 0x100]
+const FLAT = 0x100
 /** Bit of `level_flags_2`: the camera glides on after a movement. */
 const GLIDES = 0x400
 /** Bit of `flags2` of a person who rides or is inside something. */
@@ -133,12 +134,32 @@ export class CameraMan {
    * of the screen while a button drags.
    */
   move(dt: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
+    const onGlobe = this.onGlobe()
+    if (onGlobe) this.hands.move(dt, 0, bits)
+    else this.hands.move(dt, this.shown.angle, bits, drag, dx, dy)
+    this.fade(dt)
+  }
+
+  /** The same for fingers that hold the land: it moves by this, in units of the map. */
+  pull(dt: number, x: number, y: number, turn: number): void {
+    if (!this.onGlobe()) this.hands.pull(dt, this.shown.angle, x, y, turn)
+    this.fade(dt)
+  }
+
+  /** The camera of the last picture. */
+  get seen(): Readonly<Camera> {
+    return this.shown
+  }
+
+  /** Finds out how far the hands glide on. True in the world view, where they do not. */
+  private onGlobe(): boolean {
     const { draw_mode, level_flags_2, scroll_speed } = this.game.globals
     const onGlobe = draw_mode === GLOBE
     const glides = level_flags_2 & GLIDES && !onGlobe
     this.hands.keep = glides ? Math.min(255, Math.max(0, scroll_speed * 8 + 120)) / 256 : 0
-    if (onGlobe) this.hands.move(dt, 0, bits)
-    else this.hands.move(dt, this.shown.angle, bits, drag, dx, dy)
+    return onGlobe
+  }
+  private fade(dt: number): void {
     const stays = Math.exp(-dt / SLIDE)
     this.fades.x *= stays
     this.fades.y *= stays

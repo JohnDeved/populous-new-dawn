@@ -10,11 +10,11 @@
 import { createServer } from 'vite'
 import cases from '../game/campaign.json' with { type: 'json' }
 import { openBrowser } from '../tools/browser.ts'
+import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
 
 const last = Number(process.argv[2] ?? 25)
 /** Pixels of a unit. The original's 640 x 480 stand in the middle. */
 const [SCALE, WIDTH, HEIGHT] = [1.5, 1280, 720]
-const [MENUS, MISSION, STAR_MAP, CREDITS] = [7, 2, 10, 12]
 /** The player's tribe has won, in the flags of the tribe. */
 const HAS_WON = 0x40000
 const LEVELS = 25
@@ -90,14 +90,14 @@ await screen(STAR_MAP)
 let won = 0
 for (let level = (await starMap())[0]; level <= last;) {
   await click(596, 448)
-  await screen(MISSION)
+  await screen(PLAYING)
   const [number, how] = await page.evaluate<[number, number]>(
     '[game.globals.level_number, game.state.game_flags & 1]'
   )
   if (number !== level || how) wrong.push(`${level} started as ${number}`)
   await page.evaluate(`game.tribe(0).flags |= ${HAS_WON}`)
   // A message can wait for Enter. Then come the result and the statistics
-  while (await page.evaluate(`game.globals.interface_state === ${MISSION}`)) {
+  while (await page.evaluate(`game.globals.interface_state === ${PLAYING}`)) {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Space')
     await page.waitForTimeout(400)

@@ -1,6 +1,7 @@
 import type { Game } from '../../game/game.ts'
 import type { GameFunction } from '../../game/rules.ts'
 import type { Records } from '../../game/names.ts'
+import { SPELL_IN_HAND } from '../../game/situation.ts'
 import type { Moment } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
@@ -29,8 +30,6 @@ const INVISIBLE = 0x800
 const SEE_THROUGH = 0x4000
 /** `unit_type_scenery.flags`, `unit_type_vehicle.flags`, `spell_type.flags2`, `building.state` */
 const [GIVES_WOOD, FLIES, NO_RING, STANDS] = [4, 1, 0x80, 2]
-/** `pointer_tool` */
-const SPELL = 13
 
 /** Pictures of HFX. Rings of all sizes: filled, then only their edge. */
 const [FILLED, RING] = [1500, 1519]
@@ -208,7 +207,7 @@ export class Marks {
       }
     }
     const { shaman } = this.tribes[own]!
-    const spell = pointer_tool === SPELL ? selected_spell : pointed_spell
+    const spell = pointer_tool === SPELL_IN_HAND ? selected_spell : pointed_spell
     if (!shaman || !spell || !this.ringed[spell]) return
     this.locate(shaman)
     const range = game.rules.call('spell_range', shaman, own, spell)

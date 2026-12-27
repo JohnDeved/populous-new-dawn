@@ -5,7 +5,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 **Marks.** (run) = seen in the emulator in this work. (code) = only read in the decompiled code.
 **Units.** Map: 512 per cell, 65,536 around the world. Angle: 2,048 per full turn. A **tick** is one picture of the original at its default 40 pictures per second, 25 ms. A **turn** is one step of the rules, 12 per second.
 
-**Built:** `app/controls/controls.ts` passes the browser's mouse and keyboard on to the rules, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). Chapter 10 lists the comparisons with the original. Touch is not built.
+**Built:** `app/full-screen.ts` is the way into the full screen and out of it (chapter 7.1). `app/controls/controls.ts` passes the browser's mouse and keyboard on to the rules, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). `touch.ts` turns fingers into the same clicks and keys (chapter 8). Chapter 10 lists the comparisons with the original.
 
 ## 1. The most important points
 
@@ -363,7 +363,7 @@ Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`
 
 While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
-**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
+**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F, T and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
 
 ### 5.1 Keys that move the camera
 
@@ -379,7 +379,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 - **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
 - **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page Direct3D Options shows it as the row "W A S D Keys".
-- **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R and F.
+- **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R, F and T.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.
 
@@ -389,7 +389,8 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | --- | --- |
 | Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels, on the land only. Then the release does **not** deselect: the rules hear of it on an empty corner of the control panel. The press still inspects as in the original, but a started drag closes that panel |
-| F | fly to the first selected person, else home |
+| F | the full screen, in and out (7.1) |
+| T, for "to them" | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand if there is a shot, through the same function as the button (`click_spell_button`). Not while the left button is held: letting it go would cast the spell. In the original the pointer cannot be on the panel then |
 
 ## 6. Where C ends and TypeScript begins
@@ -420,7 +421,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 | `camera.ts` | chapter 2: hands, blending |
 | `keys.ts` | scan codes for the browser's keys, and the switch of 5.1 |
 | `controls.ts` | mouse and keyboard, waiting clicks, extras |
-| `touch.ts` | chapter 8 |
+| `touch.ts`, `hold.ts`, `pinch.ts`, `typing.ts` | chapter 8 |
 
 **Mods** hook the functions of the original by name, for example `process_cmd` for every action, `match_key_binding` for keys and `choose_context_command` for what a click means. The pointer picture then follows by itself.
 
@@ -443,34 +444,80 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 - AltGr arrives as Ctrl+Alt, in the original too, and gives the order to guard.
 - Use events between two pictures (`getCoalescedEvents`) only for the drag distance, not for picks.
 
-## 8. Touch, a proposal
+### 7.1 Full screen
 
-Four ideas, no hidden modes. Everything ends in the same actions as the mouse.
+`app/full-screen.ts` is the only place that asks the browser for it. The key, the button, the first tap and the row of the options call it. Nobody keeps the state: Esc, F11 or a gesture of the phone can end it at any time, so the button, the row and the edge scrolling ask the browser each time (`isFull`).
+
+- **F** toggles it everywhere: in menus, on the star map, in a mission, in the encyclopaedia, during films and while the input is locked. Neither the rules nor a film hear of the key. It goes by the rule of 5.1, so it is the same key on German, French and Russian keyboards. With Ctrl, Alt or Command it belongs to the browser, and while a text is typed it is a letter. On Colemak the letter F lies on the place of E and turns the view.
+- **The button** stands in the upper right corner of all menus before a game, beside the title, where the original has nothing. For a mouse it is 32 units with only the corners of a screen, for fingers it is 44 CSS pixels high and has the words. A page that has moved up shows only the corners, because its rows pass there. In a mission and on the star map only players with fingers have it, beside the button of the menu (chapter 8). It is gone while the page is full, on the home screen, and where the browser cannot do it.
+- **The first tap on the title page of a phone** fills the screen by itself. That tap means nothing but "go on", the bars of the browser take up to a third of a phone that lies on its side, and the picture needs all of it. A phone is what has a shorter side of less than 600 CSS pixels. It happens once in a visit, until the tab closes, so a player who has left the full screen stays outside.
+- **With it** the page asks for Esc (`navigator.keyboard.lock`, only Chromium), so that Esc still opens the menu; there a long press leaves. It also asks for landscape (`screen.orientation.lock`), which works on Android.
+- **F11:** the browser does not let a page end what its own key has begun. F then asks for the page's own full screen and back.
+- **An iPhone** has no full screen for pages. Its button says how to put the game on the home screen, until the next tap. `public/manifest.webmanifest` makes that a program that starts full and lies on its side. Its icon is our own drawing.
+
+## 8. Touch
+
+Everything ends in the clicks, keys and movements of chapters 2 to 6, so the rules never hear the difference. `touch.ts` holds the gestures, `hold.ts` how the land sticks to the fingers, `pinch.ts` the zoom, `typing.ts` the keyboard on the glass. Lengths are CSS pixels.
 
 | Gesture | Does | Same as |
 | --- | --- | --- |
 | **Tap** | select a person, give the order, press a button | left click |
-| **One finger drag** on land | look around. The land sticks to the finger, 1 to 1, and glides on after letting go | middle drag |
-| **Two fingers**: pinch, twist, move | zoom, turn, look around, all at once | wheel, Q and E |
-| **Hold** 0.35 s, then drag | box, starting where the finger rests | left drag |
-| **Hold** 0.35 s, let go | inspect: panel and name | right click |
-| **Two-finger tap** | put away spell or building, deselect | right click |
+| **One finger moves** on the land | look around. The land sticks to the finger and glides on like after a drag | middle drag |
+| **Two fingers**: together or apart, turn, move | zoom, turn, look around, all at once | wheel, Q and E |
+| **A finger rests** 0.35 s | inspect, for as long as it stays. On a button of the panel or a message tab: what the right button does there | right button |
+| **Rests, then moves** | box, from where the finger went down | left drag |
+| **Two fingers tap** | put away spell or building, deselect | right click |
+| **Tap while the input is locked,** or on the land and the statistics after the end of a mission | on with the tour, the flight or the result | Space |
 
-**With a spell or building in hand** one finger aims instead of looking around: press shows the target or the building, slide moves it, **let go casts or places**. The building stands 40 points above the finger so that it can be seen. Sliding back onto the control panel cancels. A tap of a second finger while aiming turns the building. Two fingers look around as always.
+**With a spell or building in hand** one finger aims: it moves the target or the building, and **letting go casts or places**. What is in hand rises up to 44 pixels above the finger as soon as that moves, so it can be seen; a tap without a movement means its own place. A tap of another finger turns the building. Back on the control panel the finger puts it away. Two fingers that come together look around as always. The finger can also go straight from the button to the land. A building stays where the last finger has left it; the first time it stands in the middle of the view.
 
-Details:
+**Buttons.** They show at the right edge, only for a player with fingers and only while they do something. The pictures are the original's.
 
-- A tap is under 0.25 s and moves under 10 points. The hold shows the original's marker, so one sees when the box is ready.
-- Pinch moves smoothly between near, normal and high with the original's own blend (0041c700: zoom -0x4000 to 0x4000 between presets 3, 0 and 2), and settles on the nearest preset in 0.2 s. Pinching further out from "high" opens the world view.
-- Twist turns 1 to 1, but only after 8 degrees, so that a pinch does not turn by accident.
-- For looking around 1 to 1: keep the map point under the finger, found by the same `pick`. Glide as in 2.2.
-- Finger tolerance: first the exact pick. If it gives only land, take the nearest own person, then enemy, then model within 22 points of the finger. With people selected, enemies come first.
-- **Three modifiers need a button**, shown at the screen edge only on touch devices and only when they do something: *Add* (Ctrl: add people, plan another order, keep the tool), *Guard* (Ctrl+Alt), and *Put away* (right click). Add and Guard last for one tap, held with a second finger they stay. They use the original's pictures.
-- Followers: one, five with Ctrl, all with Shift: tap one, hold for all.
-- The control panel at the automatic size gives buttons of 46 x 52 original pixels. From factor 1.5 on they are large enough. The follower strip is 16 wide, so its touch area reaches 14 pixels up and down.
-- No hover: the tint shows while the finger is down. Names appear by holding.
-- Page: `touch-action: none`, no text selection, no zoom, safe areas for rounded corners, fullscreen or installed as an app, because the edge gestures of the system otherwise take drags from the border. No screen-edge scrolling on touch.
-- A pen behaves like a mouse. A tablet with keyboard or mouse switches by the last device used.
+| Button | Is | Shows |
+| --- | --- | --- |
+| Menu | Esc. A finger that rests on it: the statistics | in a mission and on the star map |
+| Full screen | see 7.1 | if the browser can and does not yet, before a game too |
+| Put away | right click | something is in hand, also the question mark, people are selected, or the world view is open |
+| Turn | Space | a building is in hand |
+| Add | Ctrl: add people, plan one more order, keep the tool | something is in hand, or people are selected |
+| Guard | Ctrl + Alt | people are selected |
+
+Add and Guard count for the next tap, and Turn works in between. Held by another finger they count for as long as that stays.
+
+- **On the control panel, in menus and on pages** a button counts when the finger comes up, unlike with the mouse. So a finger that has hit the wrong one slides to the right one, which lights up. Sliders, the arrows and the handle of a page follow the finger at once, and the text of the encyclopaedia moves with a finger on it.
+- **All people of a kind:** rest on their button. That is Shift with a click. After Add a tap takes five.
+- **Finger sized.** A button is hit from 14 pixels around, without changing its look; the nearest one counts, and land beside the panel stays land. A person is hit from 22 pixels around if the finger is on nothing but land: one's own while nobody is selected, enemies once somebody is. Otherwise an order beside one's own people would select one of them.
+- **The land sticks** to the finger as a point of the map with its height: `hold.ts` asks where that height is under the finger and moves the camera by the difference, whatever the slope. A finger in the sky holds the first land below it. Two fingers turn the view after 8 degrees, so that a pinch does not turn it by accident, and the land turns around the point between them.
+- **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it.
+- **World view:** one finger is the left mouse button.
+- **Without a finger there is no pointer:** nothing blinks, no edge scrolls, no arrow shows. In menus the last row stays lit.
+- **When a script, a message box or the menu takes the camera,** the fingers let the land go, as with a held mouse button. Until they are up they do nothing more. A pinch still ends in one of the views, but gives way at once if the rules set one, as the Armageddon does.
+- **Three fingers tap:** only the performance display.
+- **Typing:** names of saved games open the keyboard of the device. A first touch may need a second one on an iPhone, because Safari shows it only in the moment of a touch.
+- **The page** never scrolls, zooms, marks text or opens a menu. `manifest.webmanifest` lets it stand on the home screen, without the bars of the browser.
+- **Mouse and pen** go on working at any time. The device used last decides whether the buttons show and how large the panel is.
+
+### 8.1 Small windows
+
+The original needs 480 rows. On a phone with the bars of its browser that is half a CSS pixel for each, and a spell button is 16 wide. The world stays like this, because it shows what the original shows. **What a mission has over the world is larger** (`Screen.zoom`, `app/screen.ts`): control panel, message tabs and box, tooltips, info panels, lines of text. They get a screen of their own with fewer units and are laid out as always.
+
+- A unit of the panel is 1 CSS pixel, or as much as fits.
+- **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one, as long as both take no more than a third of the window. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
+- The message box takes the same size if it fits, else less.
+- **A page** is a menu, before a game, over it or over the star map, the encyclopaedia or the statistics. A unit of it is 1 CSS pixel if it would be smaller than 0.7 (`pageOf`), or as much as the width allows. It is higher than the window then and moves under the finger; two arrows at the right edge show that there is more and move it too. A row is 30 CSS pixels high instead of 15. A new page begins at its top, also another page of the options, the menu over a game in its middle, where its rows are. In the encyclopaedia the page moves first, and at its end the text goes on.
+- **A name that is typed** moves up to a tenth of the window, or upright to two fifths, because the keyboard on the glass covers what is below.
+- **Star map:** its panel is as large as a page, and the nearest level within 14 pixels counts. Space stays as it is.
+- **Notch and round corners:** the land goes on below them, the panel and the buttons keep away.
+
+| Window | Unit of the world | Unit of the panel | Columns | Panel takes |
+| --- | ---: | ---: | ---: | ---: |
+| 757 x 248, phone with bars | 0.52 | 0.90 | 2 | 24 % |
+| 780 x 360, the same in full screen | 0.75 | 0.75 | 1 | 10 % |
+| 844 x 390 | 0.81 | 0.81 | 1 | 10 % |
+| 390 x 844, upright | 0.61 | 1 | 1 | 26 % |
+| 1180 x 820, tablet | 1.71 | 1.71 | 1 | 14 % |
+
+Without fingers a small window looks as before.
 
 ## 9. For the owner to decide
 
@@ -486,9 +533,14 @@ Details:
 | `python judge/clicks.py .tools/game` | 44 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
 | `python judge/input.py .tools/game --page new` | the same with random hands. `--page original` with the switch of 5.1 |
 | `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real rules, against the original's own code (`judge/hands.test.ts`) |
-| `node judge/page-hands.ts` | a real browser with mouse and keyboard: select, box, walk, build, cast, train |
+| `node judge/page-hands.ts` | a real browser with mouse and keyboard: message, select, box, walk, build, cast, menu, train. With `--touch` the same with several real fingers, also turning, zooming and the world view |
+| `app/controls/touch.test.ts` | a tap, a box and the other gestures against what the mouse gives the rules |
+| `judge/fingers.test.ts` | mission 1 through the real rules, once with the mouse and once with fingers: select, add, walk, let go, box, hut, Blast. The orders are the same, number by number |
+| `node judge/fingers-page.ts 757 248` | a real browser with nothing but fingers, at any size: title page, options, star map, saving with a typed name, mission, statistics, encyclopaedia, menu, the end of a mission, loading, and back to the main menu |
+| `app/full-screen.test.ts`, `judge/full-screen.test.ts` | who is offered the full screen, what the browser is asked for, and that the button covers nothing of the original at eleven sizes from 320 x 568 to 32:9 |
+| `node judge/full-screen.ts` | a real browser: F on every screen and in a film, the button, the row of the options, Esc; a phone with fingers; an iPhone, by taking the full screen away from Chromium |
 | `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
 
 What is under the pointer is given in the first two; `judge/pointed.py` compares that.
 
-**Not tried:** the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, fullscreen in a real browser, and the touch proposal.
+**Not tried:** the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, a real iPhone, the page on a real home screen, and fingers on a real phone or tablet.

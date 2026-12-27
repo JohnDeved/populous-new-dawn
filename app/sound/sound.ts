@@ -1,4 +1,5 @@
-import { type Game, PLAYING, STAR_MAP } from '../../game/game.ts'
+import type { Game } from '../../game/game.ts'
+import { PLAYING, STAR_MAP } from '../../game/situation.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
 import { Desk } from './desk.ts'

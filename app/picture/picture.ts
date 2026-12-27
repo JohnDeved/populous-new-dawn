@@ -7,7 +7,8 @@ import {
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
-import { type Game, PLAYING } from '../../game/game.ts'
+import type { Game } from '../../game/game.ts'
+import { PLAYING } from '../../game/situation.ts'
 import type { Files, Inside, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
