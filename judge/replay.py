@@ -14,7 +14,8 @@ how far it is. The first difference then lies somewhere in between.
 
 --confirm writes a copy of the recording with the sums of the original in place of the page's, after every
 eighth turn. The original never changes, so such a recording need not be played in it again: ours has to
-reach its sums, and judge/replay.ts sees that in seconds.
+reach its sums, and judge/replay.ts sees that in seconds. Sums of the page that a later repair of the rules
+has made wrong are replaced too: the orders of the player are the recording, and both games must agree.
 """
 import argparse
 import gzip
@@ -446,7 +447,7 @@ def main():
                 theirs.append([replay.ticks, checksum(replay.state())])
             if whole and options.every > 1:
                 print(f'  tick {replay.ticks} of {last}, turn {replay.turn}, {time.time() - began:.0f} s', flush=True)
-            if not found and replay.ticks in sums and checksum(replay.state()) != sums[replay.ticks]:
+            if not found and not options.confirm and replay.ticks in sums and checksum(replay.state()) != sums[replay.ticks]:
                 found = ['the page had another state here, but both games agree: something is missing in the recording']
     except (Halt, RuntimeError) as error:
         found = [str(error)[:600]]
