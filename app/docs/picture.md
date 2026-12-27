@@ -62,6 +62,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `land.ts`, `bake.ts`, `tiles.ts`, `cells.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked |
 | `looks.ts`, `settings.ts` | the player's choices for the picture, their standard values, names and hints (chapter 12) |
 | `relief.ts`, `finer.ts`, `finer-worker.ts`, `crisp.ts` | land finer than its files; tables and tiles enlarged once, in a thread of its own; texels as clean squares |
+| `hd/` | the look 2D-HD, only loaded for it: `2d-hd.md` |
 | `final.ts`, `tube.ts` | what lies between the world and the window: another number of pixels, smoothed edges, a tube |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder |
 | `banks.ts` | sprites, animations, model tiles, triangles and points |
@@ -522,6 +523,10 @@ None of them touches the interface. Methods that use the last pictures are not t
 - **No patterns:** a beam counts as wide as itself and a pixel together. Below 3 pixels for a line it gets two or three whole ones, so all lines look the same: 540 lines at 1080 pixels. Below 2.2 the gaps get weaker, below 1.6 there are none. On curved glass whole pixels are not possible, so there they get weaker below 3 and are gone below 1.8.
 - **The mask** is made of whole pixels of the display: strips for a monitor, holes for a television. Bright places hide it, as they do on a real one.
 - **Curved glass** bends the picture. `Picture.through` bends the pointer's place in the same way.
+
+### 2D-HD
+
+Modern light on hard pixels: a sun with shadows, fire that shines, a new sky, soft distance. `2d-hd.md` says how it is built and what it costs. It changes the shaders of land, models and the sorted list. While it is off none of that is on the card: shaders, textures, draws and pixels are those from before.
 
 ### Later
 
