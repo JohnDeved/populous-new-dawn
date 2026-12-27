@@ -13,6 +13,7 @@ import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
+import { offer } from './full-screen.ts'
 import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { createOptions, FINE_LAND } from './options.ts'
@@ -91,8 +92,9 @@ async function start() {
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
-  const controls = test ?? createControls(game, picture, interfaces, camera)
+  // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
+  const controls = test ?? createControls(game, picture, interfaces, camera)
   const films = createFilms(game, async name => {
     const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
     return (await files.film(name)).map(file => new URL(file, packs).href)
@@ -167,6 +169,7 @@ async function start() {
       ratio: devicePixelRatio,
       edges: edges(),
       fingers: controls.fingers,
+      full: offer(),
     }
     const playing = inMission(game)
     const screen = screenOf(window, {

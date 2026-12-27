@@ -16,7 +16,6 @@ import {
   WON,
 } from '../../game/situation.ts'
 import type { Interface, Picture } from '../parts.ts'
-import { fillScreen } from '../screen.ts'
 import type { CameraMan } from './camera.ts'
 import { Hold } from './hold.ts'
 import { isOnPage } from './page.ts'
@@ -477,13 +476,10 @@ export function createTouch(
     x: clientX * hands.unit,
     y: clientY * hands.unit,
   })
-  /** The finger that went down on the button for the full screen. */
-  let fills: number | undefined
   addEventListener('pointerdown', event => {
     used = event.pointerType === 'touch'
     if (!used || isOnPage(event)) return
     const start = placeOf(event)
-    if (interfaces.at(start.x, start.y) === 'touch.full') fills = event.pointerId
     comes({ ...start, id: event.pointerId, start, time: event.timeStamp, moved: false })
   })
   addEventListener('pointermove', event => {
@@ -499,14 +495,7 @@ export function createTouch(
     moves(finger)
   })
   addEventListener('pointerup', event => {
-    // The browser only allows it in the moment of a touch
     if (event.pointerType !== 'touch') return
-    const { x, y } = placeOf(event)
-    if (event.pointerId === fills) {
-      // Some browsers give the next finger the same number
-      fills = undefined
-      if (interfaces.at(x, y) === 'touch.full') fillScreen()
-    }
     goes(event.pointerId, event.timeStamp, false)
     typing.show(hands.types, true)
   })
