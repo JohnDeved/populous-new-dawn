@@ -126,8 +126,8 @@ function Look({ picture, settings }: Needs) {
   const { sky } = picture
   const [, drawn] = useReducer((count: number) => count + 1, 0)
   useEffect(() => settings.on(drawn), [settings])
-  // It moves by itself while the time runs
-  useGame(() => sky.runs && Math.round((sky.hour ?? 0) * 60))
+  // It moves by itself while the time runs, and others may write it
+  useGame(() => Math.round((sky.hour ?? -1) * 60))
   const change = (to: Partial<typeof sky>) => {
     Object.assign(sky, to)
     drawn()
