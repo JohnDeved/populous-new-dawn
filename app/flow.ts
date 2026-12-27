@@ -26,6 +26,8 @@ const PACKS: Record<number, string[]> = {
   10: ['menu', 'star map', 'levels'],
   12: ['menu'],
 }
+/** Stay in memory while a mission runs, because the way back leads there. */
+const ALWAYS = ['menu', 'star map', 'levels']
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
 /**
@@ -93,6 +95,15 @@ interface Needs {
   fail(error?: unknown): void
 }
 
+/** After the start of the program: the rows of `GONE` cannot be chosen. */
+export function greyOut(game: Game): void {
+  const menus = game.list('menus', 'menu')
+  for (const [menu, row] of GONE) {
+    const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
+    game.view('menu_item', item).flags |= GREY
+  }
+}
+
 export function createFlow(needs: Needs): Flow {
   const { game, files, parts, controls, camera, prepare, fail } = needs
   const { globals, rules } = game
@@ -147,11 +158,7 @@ export function createFlow(needs: Needs): Flow {
     await files.load('core')
     if (booted) return
     game.boot()
-    const menus = game.list('menus', 'menu')
-    for (const [menu, row] of GONE) {
-      const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
-      game.view('menu_item', item).flags |= GREY
-    }
+    greyOut(game)
     booted = true
   }
 
@@ -162,6 +169,8 @@ export function createFlow(needs: Needs): Flow {
         await files.load(`mission ${globals.level_number}`)
         game.open()
       }
+      const { level_number: level } = globals
+      await files.keep('core', ...ALWAYS, `mission ${level}`, `sounds ${level}`)
       prepare?.()
       await Promise.all(parts.map(part => part.mission?.()))
       game.events.tell('mission')

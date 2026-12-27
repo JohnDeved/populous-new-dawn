@@ -1,18 +1,9 @@
 /** The part of the control panel that is always there. */
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
-import {
-  area,
-  type Box,
-  centred,
-  frame,
-  GLASS,
-  HFX,
-  inset,
-  type Item,
-  outline,
-  sprite,
-} from '../items.ts'
+import { LAND_SHAPING, TUTORIAL } from '../../../game/situation.ts'
+import { area, type Box, frame, GLASS, HFX, inset, type Item, outline, sprite } from '../items.ts'
+import { kept } from '../kept.ts'
 import { line, onCircle } from '../lines.ts'
 import {
   colour,
@@ -22,6 +13,7 @@ import {
   LIGHT,
   LOWER_PANEL,
   MAP,
+  METER,
   NEARBY_BUTTON,
   PORTRAIT,
   SMALL_BUTTON,
@@ -38,19 +30,20 @@ import {
   countsNearby,
   FOLLOWERS,
   followers,
+  iconOf,
   isHeld,
-  LAND_SHAPING,
   meter,
   number,
   type Part,
   rowOf,
+  windowOf,
 } from './parts.ts'
 
 /** Frame of a button that stays pressed, such as a tab. */
 function switchFrame(game: Game, button: Button, row: number, enabled = button.enabled): Item {
   const lit = isHeld(button) || button.pointer_over
   const pictures = frameRow(game, row + (button.toggled ? 1 : lit ? 2 : 0))
-  return frame(pictures, boxOf(game, button), enabled ? {} : { opacity: GLASS })
+  return windowOf(boxOf(game, button), pictures, Boolean(enabled))
 }
 
 /** The last circle around the camera on the map. It hardly ever changes. */
@@ -102,29 +95,27 @@ const section: ButtonLayout = (button, game) => [
 
 const help: ButtonLayout = (button, game) => [
   buttonFrame(game, button, SMALL_BUTTON),
-  centred(button.picture, boxOf(game, button)),
+  iconOf(boxOf(game, button), button.picture),
 ]
 
-/** Bit of `load_level_flags`: the tutorial, where tabs can be locked. */
-const TUTORIAL = 0x4000000
-
 const tab: ButtonLayout = (button, game) => {
+  // Only there tabs can be locked
   const enabled = game.globals.load_level_flags & TUTORIAL ? button.enabled : 1
   const picture = button.picture + Number(isHeld(button))
-  return [switchFrame(game, button, TAB, enabled), centred(picture, boxOf(game, button))]
+  return [switchFrame(game, button, TAB, enabled), iconOf(boxOf(game, button), picture)]
 }
 
 /** Count everybody, or only people near the camera. */
 const nearby: ButtonLayout = (button, game) => {
   const picture = button.picture + (button.toggled ? 2 : 0) + Number(isHeld(button))
-  return [switchFrame(game, button, NEARBY_BUTTON), centred(picture, boxOf(game, button))]
+  return [switchFrame(game, button, NEARBY_BUTTON), iconOf(boxOf(game, button), picture)]
 }
 
 const MANA_BLINK = 1
 /** `hover_blink` and its neighbours turn on and off, each number of turns has its own. */
 const EVERY_SIX_TURNS = 4
 /** Colours of the bar behind and before its end, left and right of the mark. */
-const MANA_COLOURS = [0x5cd2ac, 0x5cd2b2]
+const MANA_COLOURS = [0x5cd2ac, 0x5cd2b2] as const
 /** The mark: so much of what is needed, in 1/256. */
 const ENOUGH = 200
 
@@ -133,8 +124,9 @@ const mana: ButtonLayout = (button, game) => {
   const { globals, player, rules } = game
   const box = boxOf(game, button)
   const inside = inset(box, 2)
-  const items = [meter(game, box), area(colour(game, 'dark'), inside)]
-  if (game.state.game_flags & LAND_SHAPING) return items
+  const pictures = frameRow(game, METER)
+  const dark = colour(game, 'dark')
+  if (game.state.game_flags & LAND_SHAPING) return manaBar(box, pictures, dark)
 
   const need = player.mana_rate_estimated
   const full = need > 0 ? need + ((need * ENOUGH) >> 8) : 256
@@ -143,15 +135,43 @@ const mana: ButtonLayout = (button, game) => {
   const enough = inside.x + ((inside.width * ENOUGH) >> 8)
   const wasted = globals.session_flags_2 & MANA_BLINK
   const blink = wasted && !rules.bytes[rules.address('hover_blink') + EVERY_SIX_TURNS]
-  for (let x = inside.x; x < inside.x + inside.width; x += 2) {
-    const colours = MANA_COLOURS[Number(x >= enough)]!
-    const index = rules.bytes[colours + Number(x < end)]!
-    const ink = colour(game, blink ? 'red' : index)
-    const { y, height } = inside
-    items.push({ kind: 'area', colour: ink, x, y, width: 1, height: height + 1 })
-  }
-  return items
+  const ink = (colours: number, filled: number) =>
+    colour(game, blink ? 'red' : rules.bytes[colours + filled]!)
+  const [near, far] = MANA_COLOURS
+  return manaBar(
+    box,
+    pictures,
+    dark,
+    enough,
+    end,
+    ink(near, 0),
+    ink(near, 1),
+    ink(far, 0),
+    ink(far, 1)
+  )
 }
+
+/** A line in every second column, up to `end` in another colour, and beyond `enough` as well. */
+const manaBar = kept(
+  (
+    box: Box,
+    pictures: number[],
+    dark: string,
+    enough: number = 0,
+    end: number = 0,
+    ...inks: [string, string, string, string] | []
+  ): Item[] => {
+    const inside = inset(box, 2)
+    const items = [frame(pictures, box), area(dark, inside)]
+    if (!inks.length) return items
+    for (let x = inside.x; x < inside.x + inside.width; x += 2) {
+      const { y, height } = inside
+      const ink = inks[2 * Number(x >= enough) + Number(x < end)]!
+      items.push(area(ink, { x, y, width: 1, height: height + 1 }))
+    }
+    return items
+  }
+)
 
 /** Everybody, and the bar of people against room. */
 const everybody: ButtonLayout = (button, game) => {
@@ -163,7 +183,7 @@ const everybody: ButtonLayout = (button, game) => {
   const inside = inset(bar, 2)
   const items = [
     buttonFrame(game, button, SMALL_BUTTON),
-    number(game, box, count),
+    number(box, count, countsNearby(game)),
     meter(game, bar),
   ]
   const [room, used] = [roomFor(game), peopleIn(game)]
@@ -207,7 +227,7 @@ const oneClass: ButtonLayout = (button, game) => {
   const table = countsNearby(game) ? player.people_near_camera_by_model : player.people_by_model
   const picture = button.picture + Number(isHeld(button))
   const count = counter(game, table, button.key)
-  return [...items, ...followers(game, boxOf(game, button), picture, count)]
+  return [...items, ...followers(boxOf(game, button), picture, count, countsNearby(game))]
 }
 
 /** Bit of `load_level_flags`: the player may click tribes, to offer peace. */
@@ -222,7 +242,7 @@ const tribe: ButtonLayout = (button, game) => {
   const lit =
     (load_level_flags & TRIBES_CLICKABLE && used) || (game.tribe(other).loss_timer && time & 4)
   const row = TRIBE_ICONS + 3 * other + (lit ? 1 : 0)
-  return [frame(frameRow(game, row), boxOf(game, button))]
+  return [windowOf(boxOf(game, button), frameRow(game, row), true)]
 }
 
 /** The Shaman of the player, if there is one. */
@@ -258,7 +278,7 @@ const portrait: ButtonLayout = (button, game) => {
   const field = fieldOf(box)
   // Held, the frame stays normal and the field turns white
   const row = PORTRAIT + (button.pointer_over && !isHeld(button) ? 2 : 0)
-  const items = [frame(frameRow(game, row), box, button.enabled ? {} : { opacity: GLASS })]
+  const items: Item[] = [windowOf(box, frameRow(game, row), Boolean(button.enabled))]
   const shaman = button.enabled ? shamanOf(game) : undefined
   if (!shaman) return [...items, area(colour(game, 'dark'), field)]
   const blink =

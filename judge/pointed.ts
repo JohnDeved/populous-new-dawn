@@ -81,6 +81,7 @@ for (const { name, moment, stage } of scenes(positionals)) {
     picks++
     const found = [pointed.person ?? 0, pointed.thing ?? 0, pointed.ground ? 1 : 0]
     let same = found.every((one, i) => one === row[2 + i])
+    // Only the cell counts there
     if (globals.draw_mode === GLOBE) {
       const cell = pointed.ground && (pointed.ground.y & 0xff00) | (pointed.ground.x >> 8)
       if (row[4] && cell !== row[7]) same = false

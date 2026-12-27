@@ -82,7 +82,7 @@ const lower: Layout = (game, screen) => {
   const height = Math.ceil(screen.height)
   eachPanel(game, (one, glass) => {
     if (drawnBy(game, one) !== lowerPanels) return
-    const box = panelBox(game, one)
+    const box = { ...panelBox(game, one) }
     const end = height - movedBy(screen, box.y).y
     if (box.y + box.height === HEIGHT && end > HEIGHT) box.height = end - box.y
     items.push(...lowerPanel(game, box, glass))
@@ -122,15 +122,21 @@ export function mapPlace(game: Game, screen: Screen): Box | undefined {
   return { ...place, x: place.x + x, y: place.y + y }
 }
 
+/** Names of the elements by the address of the function that draws their buttons. */
+let elements: Map<number, string> | undefined
+
 /** Name of the element of the panel at a place in units. */
 export function elementAt(game: Game, screen: Screen, right: number, down: number) {
   // In network games the original has a bar beside it
   const { x, y } = inPanel(screen, right, down) ?? { x: right, y: down }
   const button = buttonAt(game, x, y)
   if (!button) return panelAt(game, x, Math.min(y, HEIGHT - 1)) ? 'panel.lower' : undefined
-  for (const [name, part] of Object.entries(parts))
-    if (Object.keys(part).some(draw => addressOf(game, draw) === button.draw)) return name
-  return undefined
+  elements ??= new Map(
+    Object.entries(parts).flatMap(([name, part]) =>
+      Object.keys(part).map(draw => [addressOf(game, draw), name])
+    )
+  )
+  return elements.get(button.draw)
 }
 
 /** `kind` of a button that opens a panel. */

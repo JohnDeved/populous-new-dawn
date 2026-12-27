@@ -99,6 +99,8 @@ export class Keys {
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
   private originals = false
+  /** The switch `originalKeys` has another value. */
+  switched?: () => void
 
   constructor(game: Game) {
     this.game = game
@@ -108,15 +110,16 @@ export class Keys {
   }
 
   /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
-  get original(): boolean {
+  get originalKeys(): boolean {
     return this.originals
   }
-  set original(wanted: boolean) {
+  set originalKeys(wanted: boolean) {
     this.originals = wanted
     try {
       if (wanted) localStorage.setItem(SETTING, 'yes')
       else localStorage.removeItem(SETTING)
     } catch {}
+    this.switched?.()
   }
 
   mission(): void {
@@ -152,7 +155,7 @@ export class Keys {
    */
   heard(code: number): number | undefined {
     const place = PLACES[code - 1] ?? ''
-    if (EXTRA.has(place) || (!this.original && MOVING.has(place))) return undefined
+    if (EXTRA.has(place) || (!this.originalKeys && MOVING.has(place))) return undefined
     return this.exchanged(code, LETTERS)
   }
 
@@ -161,9 +164,14 @@ export class Keys {
     return this.exchanged(code, new Map([...LETTERS].map(([own, theirs]) => [theirs, own])))
   }
 
+  /** Whether the player has a key for this code. */
+  reaches(code: number): boolean {
+    return this.heard(this.pressed(code)) === code
+  }
+
   private exchanged(code: number, letters: ReadonlyMap<string, string>): number {
     const letter = LETTER.exec(PLACES[code - 1] ?? '')?.[1]!.toLowerCase()
-    const other = this.original || !letter ? undefined : letters.get(letter)
+    const other = this.originalKeys || !letter ? undefined : letters.get(letter)
     return other ? codeOf(`Key${other.toUpperCase()}`) : code
   }
 
@@ -222,7 +230,7 @@ export class Keys {
   private find(place: string, typed: string): number | undefined {
     const { types } = this
     if (place === 'Tab') return this.game.globals.interface_state === PLAYING ? undefined : TAB
-    const moves = !types && !this.original
+    const moves = !types && !this.originalKeys
     if (moves && MOVING.has(place)) return MOVING.get(place)
     if (place.startsWith('Digit')) return codes.get(place)
     if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')

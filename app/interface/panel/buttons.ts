@@ -60,17 +60,23 @@ export function eachButton(game: Game, visit: (button: Button) => void): void {
 export const toX = (place: number) => Math.trunc((place * 640) / 65536)
 export const toY = (place: number) => Math.trunc((place * 480 + 240) / 65536)
 
+/** The boxes that were made last, by the addresses of their places, and what they were made from. */
+const boxes = new Map<number, { box: Box; from: [number, number, number, number] }>()
+
+/** The same box again while its place stays the same. Nobody may change it. */
 function boxAt({ rules }: Game, place: number, size: number): Box {
-  const left = rules.data.getInt32(place, true)
-  const top = rules.data.getInt32(place + 4, true)
-  const right = left + rules.data.getInt32(size, true)
-  const bottom = top + rules.data.getInt32(size + 4, true)
-  return {
-    x: toX(left),
-    y: toY(top),
-    width: toX(right) - toX(left),
-    height: toY(bottom) - toY(top),
+  const { data } = rules
+  const left = data.getInt32(place, true)
+  const top = data.getInt32(place + 4, true)
+  const right = left + data.getInt32(size, true)
+  const bottom = top + data.getInt32(size + 4, true)
+  const from = boxes.get(place)?.from
+  if (from?.[0] !== left || from[1] !== top || from[2] !== right || from[3] !== bottom) {
+    const [x, y] = [toX(left), toY(top)]
+    const box = { x, y, width: toX(right) - x, height: toY(bottom) - y }
+    boxes.set(place, { box, from: [left, top, right, bottom] })
   }
+  return boxes.get(place)!.box
 }
 
 export const boxOf = (game: Game, button: Button): Box =>

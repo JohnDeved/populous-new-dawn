@@ -44,6 +44,7 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     desk.voices.stopAll(true)
     // The mission before may have been left in a pause or in the world view
     mixer.resume()
+    mixer.forget()
     band.resume()
     const plays = game.read('interface_state') === PLAYING
     const packs = plays ? [`sounds ${game.read('level_number')}`] : ['effects', 'space']

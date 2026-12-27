@@ -42,6 +42,8 @@ export interface Recording {
   milliseconds: number
   /** What the player had chosen, bits `GAME_OPTIONS` of `level_flags`. */
   options?: number
+  /** `Controls.originalKeys` at the start: the page Define Keys takes other keys with it. */
+  originalKeys?: boolean
   /**
    * While it draws the land the original also changes the state: splashes, dust, the wobble after
    * a blast. True if that is a part of this game.

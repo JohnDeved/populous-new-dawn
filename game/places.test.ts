@@ -30,3 +30,22 @@ test('a place can be hooked, replaced and given back', () => {
   assert.equal(places.get('other'), undefined)
   assert.deepEqual(places.names(), ['box'])
 })
+
+test('hooks change a copy, so the same result can be given again', () => {
+  const same = [{ x: 1 }]
+  const places = new Places<() => { x: number }[]>(console.error, structuredClone)
+  places.add('box', () => same)
+  assert.equal(places.get('box')!(), same)
+  const undo = places.hook('box', { after: call => void call.result[0]!.x++ })
+  const back = places.hook('box', {
+    replace(original) {
+      const items = original()
+      items[0]!.x += 10
+      return items
+    },
+  })
+  for (let i = 0; i < 3; i++) assert.deepEqual(places.get('box')!(), [{ x: 12 }])
+  undo()
+  back()
+  assert.deepEqual(places.get('box')!(), [{ x: 1 }])
+})

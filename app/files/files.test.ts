@@ -47,9 +47,34 @@ test('packs are fetched once, a mission brings its packs, and what failed is tri
   ])
   await files.load('sounds 5')
   assert.equal(asked.length, 5)
+  await files.keep('sounds 5')
+  assert.deepEqual([files.read('data/c.dat'), text(files.read('data/b.dat'))], [undefined, 'bbb'])
+  await files.load('mission 5')
+  assert.equal(text(files.read('data/c.dat')), 'c')
+  assert.equal(asked.length, 6)
   await assert.rejects(files.load('mission 7'), /no pack mission 7/)
   assert.deepEqual(await files.film('outro'), ['outro-1.3.film', 'outro-2.4.film'])
   await assert.rejects(files.film('intro'), /no film intro/)
+})
+
+test('a pack that is let go of on its way does not come', async () => {
+  const [asked, arrives] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  const files = createFiles(async name => {
+    if (name === 'land-c.2.pack') {
+      asked.resolve()
+      await arrives.promise
+    }
+    return new Response(folder[name]!)
+  })
+  await files.load('core')
+  const late = files.load('land c')
+  await asked.promise
+  await files.keep('core')
+  arrives.resolve()
+  await late
+  assert.equal(files.read('data/c.dat'), undefined)
+  await files.load('land c')
+  assert.equal(text(files.read('data/c.dat')), 'c')
 })
 
 test('the file of a mod comes first, also if its pack loads later', async () => {

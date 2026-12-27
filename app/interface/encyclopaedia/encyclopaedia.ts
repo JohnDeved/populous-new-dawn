@@ -7,7 +7,7 @@ import { MOUSE } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
 import { isBookOpen } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { HEIGHT, WIDTH } from '../../screen.ts'
+import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import {
   type Box,
   frame,
@@ -35,7 +35,7 @@ const [LINK, POINTED] = ['f00t10-0', 'f00t11-0']
 /** Letters may reach so far out of their pane. */
 const ASIDE = 16
 
-// Places. All of them count in the original's picture, and `corner` leads to ours ---------------
+// Places. All of them count in the original's picture, and `cornerOf` leads to ours ---------------
 
 /** The three panes. The tiles of the left ones are half of all, so nothing is left at the right. */
 function panesOf(panel: number) {
@@ -59,12 +59,6 @@ type Panes = ReturnType<typeof panesOf>
 
 const insideOf = ({ x, y, columns, rows }: Panes['page']): Box =>
   inset({ x, y, width: columns * TILE, height: rows * TILE }, TILE)
-
-/** The book stands in the middle of the view. */
-const corner = ({ width, height, above }: Screen) => ({
-  x: Math.trunc((Math.floor(width) - WIDTH) / 2),
-  y: Math.trunc((Math.floor(height) - HEIGHT) / 2) - above,
-})
 
 // Buttons -------------------------------------------------------------------------------------
 
@@ -268,7 +262,7 @@ const NOTHING = 1
 /** Whether the open book or its handle is at a place in units. */
 export function isInBook(game: Game, screen: Screen, x: number, y: number): boolean {
   if (!isBookOpen(game)) return false
-  const { x: right, y: down } = corner(screen)
+  const { left: right, top: down } = cornerOf(screen)
   const panes = panesOf(screen.panel)
   if (isIn(panes.all, x - right, y - down)) return true
   const pane = insideOf(panes.page)
@@ -279,7 +273,7 @@ export function isInBook(game: Game, screen: Screen, x: number, y: number): bool
 /** What the rules want to know of a place while the book is open. */
 export function pointedInBook(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
   const { globals } = game
-  const { x: right, y: down } = corner(screen)
+  const { left: right, top: down } = cornerOf(screen)
   // A drag at height 0 would be no drag for the rules
   const there = { x: x - right, y: globals.help_drag_y ? y - down || 1 : y - down }
   const panes = panesOf(screen.panel)
@@ -305,7 +299,7 @@ export function pointedInBook(game: Game, screen: Screen, x: number, y: number):
 // Elements ------------------------------------------------------------------------------------
 
 /** Moves items from the original's picture to their place on the screen. */
-function moved(items: Item[], { x: right, y: down }: ReturnType<typeof corner>): Item[] {
+function moved(items: Item[], { left: right, top: down }: ReturnType<typeof cornerOf>): Item[] {
   if (!right && !down) return items
   return items.map(item => {
     if (!('x' in item)) return item
@@ -325,7 +319,7 @@ export function encyclopaedia(layouts: Places<Layout>): void {
     layouts.add(
       `encyclopaedia.${name}`,
       (game, screen) =>
-        isBookOpen(game) ? moved(draw(game, panesOf(screen.panel)), corner(screen)) : [],
+        isBookOpen(game) ? moved(draw(game, panesOf(screen.panel)), cornerOf(screen)) : [],
       { instead }
     )
   add(

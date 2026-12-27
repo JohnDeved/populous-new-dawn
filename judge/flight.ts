@@ -11,7 +11,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import { chromium } from 'playwright-core'
+import { openBrowser } from '../tools/browser.ts'
 import { type Pixels, readPng, writePng } from './png.ts'
 import { scenesIn } from './scenes.ts'
 
@@ -101,18 +101,7 @@ function sideBySide(ours: Pixels, theirs: Pixels): Pixels {
   return { width: 2 * WIDTH, height: HEIGHT, data }
 }
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  args: [
-    '--no-sandbox',
-    '--ignore-gpu-blocklist',
-    '--enable-unsafe-webgpu',
-    '--use-webgpu-adapter=swiftshader',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-    '--use-angle=swiftshader',
-  ],
-})
+const browser = await openBrowser()
 let bad = 0
 const named = process.argv.slice(2)
 for (const scene of scenesIn(

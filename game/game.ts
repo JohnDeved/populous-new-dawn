@@ -96,6 +96,8 @@ export class Game {
   readonly events: Events
   /** The clock of the rules in milliseconds. It only moves with the turns, so games repeat. */
   milliseconds = 0
+  /** The screen of the last tick, by `interface_state`. */
+  lastScreen = 0
   /**
    * Functions outside the rules that must give an answer. The interface can put its own here,
    * for example `lay_out_message_box`.
@@ -299,7 +301,8 @@ export class Game {
    * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
-    if (this.globals.interface_state !== PLAYING) return this.step(controls)
+    this.lastScreen = this.globals.interface_state
+    if (this.lastScreen !== PLAYING) return this.step(controls)
     this.rules.guarded(() => {
       this.beginPicture()
       this.input.open()

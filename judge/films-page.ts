@@ -125,4 +125,23 @@ for (const name of names) {
       (found.problems.length ? ` PROBLEMS ${found.problems}` : '')
   )
 }
+
+// A mouse button ends a film, also while another one is held from before
+const page = await browser.newPage()
+await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}favicon.ico`)
+await page.mouse.down()
+const played = page.evaluate(async file => {
+  const path = '/app/interface/film/films.ts'
+  const { createFilms } = await import(path)
+  const game = { events: { tell() {}, on() {} }, complain: console.error }
+  const address = new URL(`/packs/${file}`, location.href).href
+  const before = performance.now()
+  await createFilms(game, async () => [address]).play('')
+  return performance.now() - before
+}, films.blogo![0]!)
+await page.waitForTimeout(1500)
+await page.mouse.down({ button: 'right' })
+const milliseconds = await Promise.race([played, page.waitForTimeout(3000)])
+if (!milliseconds) process.exitCode = 1
+console.log(milliseconds ? 'A second button ends a film' : 'BAD: a second button ends no film')
 await browser.close()

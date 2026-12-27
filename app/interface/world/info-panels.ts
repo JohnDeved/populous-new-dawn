@@ -374,6 +374,14 @@ function isDrawn(game: Game, helper: Thing, depth: number): boolean {
   return !(globals.level_flags & FOG) || (cell.flags & SEEN) !== 0
 }
 
+/** All places for panels in the memory of a game. Whoever reads one gets what is there now. */
+const tables = new WeakMap<Game, Records['info_panel'][]>()
+function panelsOf(game: Game) {
+  let panels = tables.get(game)
+  if (!panels) tables.set(game, (panels = game.list('info_panels', 'info_panel')))
+  return panels
+}
+
 /** The shown panels, the farthest first, with what they are about and where they hang. */
 function shown(game: Game) {
   const { globals, player } = game
@@ -381,7 +389,9 @@ function shown(game: Game) {
   const angle = (player.camera_angle * Math.PI) / 1024
   const [aheadX, aheadY] = [Math.sin(angle), Math.cos(angle)]
   const found = []
-  for (const [number, panel] of game.list('info_panels', 'info_panel').entries()) {
+  const panels = panelsOf(game)
+  for (let number = 0; number < panels.length; number++) {
+    const panel = panels[number]!
     if (!panel.used || panel.phase < 0) continue
     const object = game.object(panel.object)
     const helper = game.object(panel.panel_object)

@@ -123,8 +123,12 @@ function listen(press: () => void): () => void {
   let over = false
   const hear = (event: Event) => {
     const { type } = event
+    const { repeat, buttons } = event as KeyboardEvent & MouseEvent
     const begins =
-      type === 'pointerdown' || (type === 'keydown' && !(event as KeyboardEvent).repeat)
+      type === 'pointerdown' ||
+      (type === 'keydown' && !repeat) ||
+      // While one mouse button is held there is no pointerdown for another one
+      (type === 'mousedown' && (buttons & (buttons - 1)) !== 0)
     if (over && (begins || type === 'wheel')) return stop()
     event.stopImmediatePropagation()
     if (type === 'contextmenu') event.preventDefault()

@@ -2,7 +2,7 @@
 
 For the people who build it. Read `PLAN.md` first. What a click means as an order, keys, pointer picking and touch are in `controls.md`; land, globe, minimap texture and models in `picture.md`; sounds, saves, campaign and mods in `platform.md`. This page says what the interface looks like, where it stands, how it moves and what it reads.
 
-Marks: **[E]** drawn by the original in the emulator, numbers taken from its own draw calls. **[T]** read from the program's tables. **[C]** only read in the decompiled code. **[P]** our proposal, not the original.
+Marks: **[E]** drawn by the original in the emulator, numbers taken from its own draw calls. **[T]** read from the program's tables. **[C]** only read in the decompiled code. **[P]** ours, not the original.
 
 All places are pixels at 640 x 480, `x, y, width x height`, from the top left. "Right" and "bottom" in a rectangle are the first pixel outside. "Text n" is entry n of `language/lang00.dat`. "HFX n" is picture n of `data/hfx0-0.dat`. "f3" is `data/f00t3-0.dat`.
 
@@ -53,7 +53,7 @@ export function messages(layouts: Places<Layout>): void {
 | a model without perspective | `kind: 'model'`, always with `flies`. `modelOf` makes it. With `spin` it turns evenly between two turns | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
-| something that is the same in most ticks and takes work, such as broken lines | `kept(make)`: gives the last result again while it is given the same | `kept.ts` |
+| something that is the same in most ticks, such as broken lines or the frame of a button | `kept(make)`: gives the last result again while it is given the same. `keptFor(make)` does so for each thing, for example each box. A list with the very same items costs nothing more. So never change an item that comes from there: copy it | `kept.ts` |
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
 | the gold and blue bar of a charge | `charge(game, box, cost, mana)` | `panel/charge.ts` |
 
@@ -64,16 +64,15 @@ export function messages(layouts: Places<Layout>): void {
 - What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
 - **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own sheet, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. For many small things, and for all that turns, use `flies` instead. The order of the list still counts: items behind the part in the list lie over it.
-- **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
+- **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture. As in the original a place on the ground is cut to whole units, counted from the middle of a pixel (`CUT` in `element.ts`):
   - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a sheet of its own.
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the sheet is painted anew each time. Two points need two names: a sheet stands where its first item says.
-  - `at: 'pointer'`.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
   - `judge/lists.ts` adds the pointer and the points of the map.
   - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
 - **Which screen an element belongs to** follows from its group, see `SCREEN_OF` in `layouts.ts`: `menu` to the menus before a game, `starMap`, `credits`, all others to a mission. Only the elements of the screen that is on are asked. The group `loading` shows while files are on their way. `app/flow.ts` says how the screens follow each other, and what else belongs to one.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. `${WALL} left` and so on continue it, strip by strip. Then everything is painted with 256 colours as in chapter 8.1, on the whole screen. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
-- **Rows of a menu:** `partsOf(game, number, fontOf)` in `menus/rows.ts` gives the place and the text of everything in a menu, on any screen, and `under` what the pointer is on.
+- **Rows of a menu:** `partsOf(game, number, fontOf)` in `menus/rows.ts` gives the place and the text of everything in a menu, and `under` what the pointer is on. The menus before a game, on the star map and over a game all use it, each with its own fonts and colours. Counted from `cornerOf(screen)` in `app/screen.ts`, where the original's screen begins if it stands in the middle of ours.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` or `palette` tints them. With `flies` it must be `palette`.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.ts`.
 
@@ -85,10 +84,13 @@ export function messages(layouts: Places<Layout>): void {
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `python judge/book.py .tools/game` lets the original draw every page of the encyclopaedia from top to end, in a mission where little is known and in one where much is, and compares lists, links and scrolling.
 - `node judge/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building. Run it for a tall window such as `700 900` too.
+- `node judge/look.ts panel-horizon` compares info panels in the running page with the original's picture: their place, and where land cuts them.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/windows.ts` tries new windows in the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
 - `python judge/menus.py .tools/game --seed 1` plays the menus before a game with random keys, clicks and drags, in the original and in ours, both from the start of the program, and compares after each tick.
+- `python judge/stars.py .tools/game` does the same on the star map.
+- `node judge/options.ts` changes every option in the running page, and looks for it after a reload.
 - `node judge/round.ts` goes from the title page to the first mission and back in the running page, several times, and looks for errors and growing memory.
 - `python judge/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
@@ -99,19 +101,7 @@ An error in one layout stops no other one: what cannot be drawn is left out and 
 
 The shader doubles the pixels of a sheet hard to the next whole scale above ours (3 at 2.25) and then blends them to the real size, so all strokes stay even. Every sheet begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap. A straight line in the shader cuts a panel where land covers it.
 
-**Why with the world, and not on a canvas of its own.** Both were built and measured, against many small canvases that the browser puts together, as it was before (33 scenes at four scales and three pixel ratios; processor times in Chromium at 1920 x 1080, average and worst 1 %, the middle one of three runs, on a busy machine without a graphics card):
-
-| | many small canvases | one 2D canvas, changed areas | with the world |
-| --- | --- | --- | --- |
-| Pixels | at ratio 2 and 3 the browser moved some parts by a pixel | at every ratio as the small canvases at ratio 1 (8 scenes) | the same (33 scenes). 1 of 255 apart by rounding; a few pixels more at the edges of what flies or is cut by land |
-| Same moment as the world | the browser's choice; flights were a copy, one picture late | the browser's choice, the same copy | always |
-| ms per picture, quiet mission | 0.9 / 9.2 | 0.8 / 7.0 | 0.45 / 4.9 |
-| ten info panels, the view turns | 1.1 / 8.9 | 1.5 / 9.8 | 0.8 / 7.1 |
-| a message box opens | 1.0 / 12.7 | 1.2 / 9.5 | 0.5 / 6.4 |
-| all work of the page per picture, ten panels | 9.0 | 10.5 | 5.6 |
-| Pixels blended again in every picture, quiet mission | 0.4 million | 2.1 million, the whole window | 0.4 million |
-
-The last row counts on phones. The speed of real cards has not been measured.
+**Why with the world, and not on canvases of its own.** Many small canvases and one large one were built and measured against it. With the world it takes about half the processor time, no part moves by a pixel at any pixel ratio, and on a quiet screen a fifth of the pixels of one large canvas is blended again in each picture, which counts on phones.
 
 **Large pictures are coarse.** The original halves a picture of HFX whose covered part is wider or higher than 64 and stretches it again, for example the sparkles 1288 to 1293. `pictures.ts` does the same, so layouts need not care.
 
@@ -160,7 +150,7 @@ const remove = windows.add('followers', Followers)
 4. **Frames are tiled, never stretched** (3.2). The size of a box follows from whole 16 x 16 tiles. [E]
 5. **Light under the pointer blinks** on box and encyclopaedia buttons (every 4 frames), but is steady on the control panel. [E]
 6. **The original does not enlarge text, message boxes, tooltips, info panels or frame corners** on larger screens. Only panel proportions and icons grow. At 1920 x 1080 its text is tiny. So "true at 640 x 480, then one common scale for everything" is a decision of ours, not a copy (chapter 14). [E]
-7. **The box, the tooltip and the statistics are pure arithmetic.** A short test program written only from this page gives the same places and line breaks as the original in ten of ten cases (chapter 16).
+7. **The box, the tooltip and the statistics are pure arithmetic.** A short test program written only from this page gives the same places and line breaks as the original in ten of ten cases (`app/interface/tools.test.ts`).
 
 ## 2. Drawing order and time
 
@@ -176,7 +166,7 @@ So the message box covers tooltip, panel tabs and statistics; info panels lie **
 | blink bytes 00897986 + (k - 1) = `(order_turn / k) & 1`, k = 1 to 7 | k 2 (00897987) people and buildings; k 4 (00897989) question, "Press Space Bar", panel bars; k 6 (0089798b) result line. They stand still when turns stop |
 | milliseconds | menu glow 100, menu caret 250, startup page 5000, star map tooltip 500, credits 16 |
 
-[P] Keep a **virtual frame of 25 ms** (the original's default of 40 pictures a second) for everything counted in frames: `F = floor(time / 25)`. Movement that the original steps per frame (box growing, falling tabs, info panel life) is computed from time and drawn between steps. Then a 144 Hz screen looks like the original at 40.
+One of these pictures is a **tick** here (`plan.md` 5), 25 ms as a rule. Movement that the original steps per picture (box growing, falling tabs, life of info panels) is C, and drawn between two ticks. So a 144 Hz screen looks like the original at 40.
 
 ## 3. Building blocks
 
@@ -209,7 +199,7 @@ Drawing order: middle, top, bottom, left, right, then the four corners over them
 - Top and bottom run between the corners. **Number of repeats = length / height of the top piece.** Left and right: repeats = length / width of the left piece. For square pieces that is a normal repeat. Where a piece is not square the picture is squeezed: the 8 x 5 top of the panel sections repeats every 5 pixels, the 4 x 8 sides every 4, the 10 x 8 tab edges every 8.
 - Smaller than one corner: nothing is drawn.
 - Pieces are never scaled, also not on larger screens. [E]
-- A picture repeats only by powers of two. The 10 wide edge of the tabs is cut to 8 and squeezed to 4. A mirrored picture lies one pixel further right and loses its last column. Both can be seen, and `paint.ts` does it too. [E]
+- A picture repeats only by powers of two. The 10 wide edge of the tabs is cut to 8 and squeezed to 4. A mirrored picture lies one pixel further right and loses its last column that is not empty. Both can be seen, and `paint.ts` does it too. [E]
 
 | Frame | Base (normal) | Held or on | Pointer over | Piece |
 | --- | --- | --- | --- | --- |
@@ -711,7 +701,7 @@ From turn 11 on key S, here I; any key closes; after a result only Space.
 
 **Credits** 004a9380. [E] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, in a picture after Space, and while it is held, 1 per 4 ms, and begins again at height + 1 when all has gone. A line vanishes as soon as its top is more than 20 pixels above the screen. Esc or a mouse button ends it, in the menus. `draw_credits` in C takes the steps.
 
-**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu and before the credits there is only black. The original is also only black between the credits and the menus.
+**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu, and before and after the credits, there is only black.
 
 **Films** stand on black over the whole window; any key or button skips. See platform.md.
 
@@ -750,16 +740,15 @@ All with flag 1 (not placed). In the pause only 0x6a of the encyclopaedia sounds
 | "Paused", tooltip | same pixels, at the edge | same |
 | Menus, star map | the screen is switched to 640 x 480 | same |
 
-### Proposal [P]
+### Ours
 
-One number `k` for the whole interface; one **unit** is one original pixel.
+One number, `scale` in `app/screen.ts`, for world and interface: `min(width / 640, height / 480)`, not rounded. One **unit** is one original pixel. The player can choose a larger screen (Screen Resolution in the options): then everything is smaller, and he sees more of the world.
 
-- `k = height / 480`, on screens narrower than 4:3 `width / 640`. The player can choose a smaller one. It is **not** rounded: at 1080 lines k = 2.25 and the panel fills the height exactly as at 640 x 480. (`app/README.md` rounds down to half steps; then 60 units stay free below the panel. If the owner wants the smaller size, the lower panel's frame grows down to the edge; buttons keep their places.)
-- Lay everything out in whole units with the integer formulas of this page, then multiply once. Never lay out in CSS pixels.
+Lay everything out in whole units with the integer formulas of this page, then multiply once. Never lay out in CSS pixels.
 
 | Element | On a wide screen |
 | --- | --- |
-| Control panel | left, 100 units wide, full height; both directions with the same k (the original's x 3 / x 2.25 distortion is dropped). On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
+| Control panel | left, 100 units wide, full height; both directions with the same scale (the original's x 3 / x 2.25 distortion is dropped). On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
 | Message tabs | at x 100, falling to the bottom edge |
 | Message box | laid out with Vw = 540 whatever the width, so **same size and same line breaks as at 640 x 480**, centred in the real view, y 15 |
 | Encyclopaedia | laid out with 540 x 480, centred in the real view |
@@ -767,15 +756,15 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 | Tooltip | widths tried with sw = 640, clamped at the real edges |
 | Status, countdown | real right and bottom edges |
 | In-game menu | 640 x 480 stage in the middle of the whole screen |
-| Info panels, brackets, health bars, cursors | k, at the projected place. For very high k the player may want them smaller: one extra setting, default 1 |
+| Info panels, brackets, health bars, cursors | the same scale, at the projected place |
 | Menus | 640 x 480 stage in the middle, the original's own pixels. The wall goes on beside it as far as the window reaches, or above and below on a high screen (`wall.ts`). The glow follows the pointer everywhere, and shadows lean away from it, but never further than they can on the original's screen: 20 units sideways, 15 up or down |
 | Star map | the projection keeps its 400 units and centre, more sky left and right; panel 638 wide in the middle at the bottom |
 | Loading, credits | black, centred |
 | Safe areas, touch | With fingers on a small window what a mission has over the world is larger, and in a low one the panel stands in two columns: `controls.md`, 8.1. Buttons react 14 CSS pixels around their picture; pictures do not grow |
 
-**Crisp drawing.** Pixels stay pixels. At a whole k: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
+**Crisp drawing.** Pixels stay pixels. At a whole scale: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
 
-**Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `api.layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `api.layout.add`. Pictures and tables are read from files and memory each time, so a mod changes them there.
+**Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `layout.add`. A hook gets copies of our items in every tick, so it may change them in place. Pictures and tables are read from files and memory each time, so a mod changes them there.
 
 **State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `unit_type_array_building` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `original/names.json`, not from this page.
 
@@ -807,15 +796,10 @@ rows, each ends with 0:   n > 0  n palette bytes follow
 
 HFX has 1,615 pictures, HSPR 7,953, POINT 162. `pictures.ts` reads them.
 
-**Tables in the program** that we copy as data: panels and buttons (4), kinds of messages 0059caf8, menus 005d9c98 with items, star map buttons 0059dff8, cursor rows 005add60, statistics rows 005add30, topics 0059a194, window tables 005ca9b0 to 005cae90. They are part of the memory the game starts with. Read them there by name (`plan.md` 3); do not copy them.
+**Tables in the program:** panels and buttons (4), kinds of messages 0059caf8, menus 005d9c98 with items, star map buttons 0059dff8, cursor rows 005add60, statistics rows 005add30, topics 0059a194, window tables 005ca9b0 to 005cae90. They are part of the memory the game starts with. Read them there by name (`plan.md` 3).
 
 ## 18. Proof, tools, open points
 
 **Drawn and measured:** panel with all tabs, hover on tab, spell, follower; box in three modes, hovered buttons, closing; tabs of all 9 kinds, falling and lying; tooltips; info panels of all kinds, also pointed at and pressed; pointers for orders, buildings, spells, blocked and too far, the middle button; box drag; statistics; encyclopaedia; pause, countdown, Call To Arms, flyby line; in-game menu with options and lists; menus 0 to 4, 6, 9 to 21; star map with level 1; loading; 1024 x 768 and 1920 x 1080.
 
 **Only read in code or tables:** the panel of a Stone Head or Vault that rests; charge sparkle; tutorial mark; scrolling tooltips; star map tooltip, hover of holes and won levels; question line of quick save; held pictures of most buttons; network screens (left out on purpose).
-
-**For the owner to decide**
-
-1. Panel: exact full height (k = height / 480, recommended) or half steps with a longer background.
-2. Message box always as wide as at 640 x 480 (recommended), or wider on wide screens like the original, but enlarged.
