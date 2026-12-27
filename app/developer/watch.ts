@@ -10,6 +10,7 @@ import { Playback, type Recording, setUp, type Step, unpack } from './recording.
 /** Recorded games, by the name in the address: `?watch=speedrun-1`. */
 const GAMES: Record<string, URL> = {
   'speedrun-1': new URL('../../judge/recordings/speedrun-1.gz', import.meta.url),
+  'win-2': new URL('../../judge/recordings/win-2.gz', import.meta.url),
 }
 /** So many ticks before a click the shown pointer is on its way there. */
 const AHEAD = 10
