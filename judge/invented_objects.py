@@ -102,12 +102,12 @@ def creation_values(s, kind, model):
 
 def pools(s):
     """Records and lists."""
-    if s.chance(2):
-        put_global(s, 'object_count', s.o.u32(address('object_count')) + s.one((900, 1101, 1300, 1500)))
+    if not s.chance(3):
+        put_global(s, 'object_count', s.o.u32(address('object_count_low')) + s.one((1099, 1100, 1101, 1300)))
     if s.chance(4):
         put_global(s, 'object_count_low', s.one((592, 593)))
     for name in ('free_objects_low', 'free_objects_high', 'free_secondary_objects'):
-        if s.chance(6):
+        if s.chance(4):
             put_global(s, name, 0)
     for _ in range(4):
         kind = s.one((GENERAL, HELPER, SCENERY, 1, 7, 8, 9))
@@ -122,17 +122,18 @@ def pools(s):
             give(s, *values)
         elif (kind, model) == (GENERAL, 9):
             continue
+        elif bare and s.chance(2):
+            give(s, 1)
         s.call('create_object', kind, model, s.below(5) - 1, place)
         if s.chance(2):
             s.call('create_secondary_object', *s.one(((EFFECT, 3), (EFFECT, 0x41), (HELPER, 3), (HELPER, 0x10))), 0, place)
     s.o.set_u8(address('has_creation_args'), 0)
     s.o.set_u8(address('create_bare_object'), 0)
-    put_global(s, 'secondary_object_count', s.random.randint(120, 162))
-    for model in (3, 0x33, 0x41, 0x4A, 0x4B, 5):
-        s.call('secondary_pool_has_room', EFFECT, model)
-    for model in (3, 0x10, 1):
-        s.call('secondary_pool_has_room', HELPER, model)
-    s.call('secondary_pool_has_room', 1, 3)
+    for kind, model, kept in ((EFFECT, 3, 20), (EFFECT, 0x33, 32), (EFFECT, 0x41, 20), (EFFECT, 0x4A, 10), (EFFECT, 0x4B, 20),
+                              (EFFECT, 5, 0), (HELPER, 3, 1), (HELPER, 0x10, 4), (HELPER, 1, 0), (1, 3, 0)):
+        for more in (0, 1):
+            put_global(s, 'secondary_object_count', 160 - kept + more)
+            s.call('secondary_pool_has_room', kind, model)
 
 
 def endings(s):
@@ -157,8 +158,9 @@ def endings(s):
     for at in (s.one(s.objects[VEHICLE]), s.one(s.objects[BUILDING]), s.one(s.objects[PERSON]), s.one(objects)):
         s.call('delete_object', at)
     other, glow, picture = s.random.sample(s.objects[SCENERY], 3)
-    become(s, other, EFFECT, s.one(EFFECTS), sprite=s.one((0x21, 0x551, 7)))
-    s.call('delete_object', other)
+    for model in (0x20, *s.random.sample(EFFECTS, 4)):
+        become(s, other, EFFECT, model, sprite=s.one((0x21, 0x551, 7)))
+        s.call('delete_object', other)
     become(s, other, HELPER, s.one((2, 3, 1, 8, 13, 16)))
     s.call('delete_object', other)
     become(s, glow, GENERAL, 8)
@@ -234,18 +236,23 @@ def generals(s):
         become(s, at, GENERAL, 3, state, angle=512 * s.below(4) + s.below(500), sprite=s.below(150))
         s.call('init_general_state', at)
         if state == 2:
+            s.run('init_general_state', at)
             s.set('aligned_model', 'quarter_turn', at, s.below(4))
             s.call('align_model_to_cell', at)
-    house, at = s.one(houses), s.one(trees)
-    become(s, at, GENERAL, 7, 6)
-    move(s, at, s.cell(house))
-    s.set('building', 'model', house, s.one((13, 15, 14)))
-    s.set('building', 'progress', house, s.one((0, 1, 2, 3, 4, 5, 6, 8, 12)))
-    s.set('object', 'counter', at, s.one((0, 0, 8, 3)))
-    if s.chance(2):
-        s.flip('object', 'flags2', at, 4)
-    s.call('step_workpiece', at)
-    s.call('init_workpiece', at)
+    for _ in range(3):
+        house, at = s.one(houses), s.one(trees)
+        become(s, at, GENERAL, 9, 0)
+        give_to(s, at, *creation_values(s, GENERAL, 9))
+        s.call('init_hut_annex', at)
+        become(s, at, GENERAL, 7, 6)
+        move(s, at, s.cell(house))
+        s.set('building', 'model', house, s.one((13, 15, 14)))
+        s.set('building', 'progress', house, s.one((-1, 0, 1, s.below(1200), s.below(1200), 100 * s.below(9), 100 * s.below(9))))
+        s.set('object', 'counter', at, s.one((0, 0, 8, 3)))
+        if s.chance(2):
+            s.flip('object', 'flags2', at, 4)
+        s.call('step_workpiece', at)
+        s.call('init_workpiece', at)
 
     at, link = s.one(trees), s.scratch + 0x200
     s.o.set_u16(link, s.one((0, s.ident(house), s.ident(at))))
@@ -258,7 +265,7 @@ def generals(s):
 
 def helpers(s):
     trees = s.objects[SCENERY]
-    for model in s.random.sample(range(0, 20), 6):
+    for model in (1, 3, 16, 18, 19, *s.random.sample(range(0, 20), 3)):
         at = s.one(trees)
         if s.get('object', 'flags2', at) & 0x20000:
             s.run('remove_object_from_cell', at)
@@ -286,15 +293,17 @@ def helpers(s):
 
 def pictures(s):
     frames = s.o.u32(address('frame_counter'))
-    for _ in range(4):
+    for n in range(10):
         at = s.one(everything(s))
         person = s.one(s.objects[PERSON])
-        mode = s.below(5)
+        mode = n % 5
         rows = [i for i in range(53) if s.o.u8(address('draw_types') + i * 11 + 4) == mode]
         if mode == 2:
             at = person
-        put_fields(s, 'object', at, draw_type=s.one(rows or [0]), visit_stamp=s.one((frames, 0)),
-                   frame_time=s.one((0, 0, 1, 7, 12, 16, 20, 60, s.below(80))), frame=s.below(12), morph=s.below(24),
+        row = s.one(rows or [0])
+        length = s.o.u8(address('draw_types') + row * 11 + 1) * 4
+        put_fields(s, 'object', at, draw_type=row, visit_stamp=s.one((frames, 0)),
+                   frame_time=s.one((0, 0, 1, 7, max(0, length - 4), 16, 20, 60, s.below(80))), frame=s.below(12), morph=s.below(24),
                    render_flags=s.one((0, 0, 0, 2, 0x1000, 0x1000, 0x400, 0xC00)),
                    sprite=s.one((0, 0x28, 0x48, 0xD8, 16)) if mode == 2 else s.one((*LAST_PICTURES, 9, 45)))
         s.flip('object', 'flags3', at, s.one((0, 0x40000)))
@@ -309,6 +318,7 @@ def pictures(s):
         s.call('hold_animation_at', at, s.below(20))
         s.call('run_animation_to', at, s.below(20))
         s.call('start_model_morph', at, s.below(150), s.below(150), s.below(150), s.below(20))
+        s.call('start_one_off_morph', at, s.below(150), s.below(150), s.below(20))
         s.call('step_flame_frame', at)
         s.call('set_object_model', at + offset('object', 'sprite'), s.below(53), s.below(1500))
     short_lived(s)
@@ -341,7 +351,7 @@ def looks(s):
     put_global(s, 'tower_alarm_cell', s.one((-1, cell, cell)))
     put_global(s, 'tower_alarm_turns', s.one((0, 1, 2, 90)))
     s.set('cell', 'category', s.row('cells', 'cell', (cell >> 9) * 128 + (cell & 0xFF) // 2), s.one((0, 0x10, 0x20)))
-    for turn in (s.one((20, 24, 28, 12, 21)), 0, s.below(32)):
+    for turn in (20, 24, 28, s.one((12, 21)), 0, s.below(32)):
         s.set('game_state', 'turn', STATE, turn + 64)
         s.call('step_tower_alarm')
     s.call('clear_tower_alarm')
@@ -355,7 +365,7 @@ def tables(s):
     for _ in range(110):
         if NAMES_LEFT:
             s.call('get_unit_name', *NAMES_LEFT.pop(), s.scratch, s.scratch + 0x80)
-    if not s.chance(8):
+    if 'init_object_table' in s.calls and not s.chance(8):
         return
     for _ in range(3):
         s.run('remove_object', s.one(everything(s)))
@@ -363,13 +373,33 @@ def tables(s):
     for name in ('rebuild_object_lists', 'init_object_table', 'number_objects', 'reset_creation_args',
                  'clear_objects_and_cells', 'main_loop_inner'):
         s.call(name)
-    put_global(s, 'session_flags', s.o.u32(address('session_flags')) ^ 2)
+
+
+def turn(s):
+    """What main_loop_inner does itself."""
+    objects_ = everything(s)
+    for tribe in range(4):
+        s.set('tribe', 'loss_timer', s.row('tribes', 'tribe', tribe), s.below(3))
+    for at in s.random.sample(objects_, 4):
+        s.run('remove_object', at)
+        s.set('object', 'counter', at, s.one((1, 1, 2, 3)))
+    put_fields(s, 'game_state', STATE, portrait_person=s.one((0, s.ident(s.one(objects_)), s.ident(s.one(s.objects[PERSON])))),
+               turn=16 * s.below(9) - 1 if s.chance(2) else s.below(4000), tower_coverage_dirty=s.one((0, 3)))
+    for name in ('person_path_searches', 'path_attempts', 'paths_too_long', 'path_steps_taken'):
+        put_global(s, name, 1 + s.below(9))
+    put_global(s, 'combat_mood_receiver', s.one((0, s.scratch + 0x300)))
+    if s.chance(3):
+        s.flip('game_state', 'game_flags', STATE, 0x20)
+    if s.chance(3):
+        put_global(s, 'load_level_flags', s.o.u32(address('load_level_flags')) ^ 0x200)
+    if s.chance(4):
+        put_global(s, 'session_flags', s.o.u32(address('session_flags')) ^ 2)
     s.call('main_loop_inner')
 
 
 def objects(s):
     """How objects begin and end, their places and their pictures."""
-    for part in (pools, endings, places, generals, helpers, pictures, looks, tables):
+    for part in (pools, endings, places, generals, helpers, pictures, looks, tables, turn):
         begin(s)
         part(s)
 
@@ -405,7 +435,7 @@ def triggers(s):
                    flags=1 | s.one((0, 0, 2)) | s.one((0, 4)) | s.one((0, 8)) | s.one((0, 0x10, 0x20)) | s.one((0, 0x40)),
                    contest_timer=s.below(3), give_to_worshippers=s.below(2), wanted_people=s.one((1, 2, 5)),
                    restart_delay=s.one((-1, 0, 20)), work=s.one((0, 3, 50, 5000)), work_needed=s.one((0, 1, 1, 3, 200)),
-                   fire_delay=s.one((0, 0, 0, 1, 30)), leader=s.one((0, 1, 255)), reuse_work=s.one((0, 9, -9)))
+                   fire_delay=s.one((0, 0, 0, 1, 2, 30)), leader=s.one((0, 1, 255)), reuse_work=s.one((0, 9, -9)))
         if kind == 1:
             s.set('trigger', 'people_by_tribe', at, s.below(3), 0)
         if kind == 2:
@@ -480,6 +510,7 @@ def triggers(s):
     s.set('trigger', 'restart_timer', trigger, s.below(3))
     s.set('trigger', 'reset_request', trigger, s.below(3))
     s.call('step_trigger', trigger)
+    s.call('init_trigger', trigger)
     s.call('suspend_trigger_templates')
     rewards(s, rest[4], rest[5])
 
@@ -526,7 +557,7 @@ def guards(s):
     tribe = s.get('object', 'tribe', s.one(walkers))
     own = [p for p in walkers if s.get('object', 'tribe', p) == tribe]
     s.random.shuffle(own)
-    numbers = iter(ORDERS)
+    numbers, placed = iter(ORDERS), []
     for n, at in enumerate(helpers_):
         become(s, at, HELPER, 10, 10, tribe=tribe if n < 2 or s.chance(2) else (tribe + 1) % 4, angle=s.below(2048),
                substate=s.one((0, 0, 1, 2, 3, 4, 4)))
@@ -537,6 +568,7 @@ def guards(s):
         s.set('object', 'flags2', at, s.get('object', 'flags2', at) & ~0x40000000 | s.one((0, 0, 0x40000000)))
         count = s.one((0, 1, 2, 3, 4, 6, 9))
         some, own = own[:count], own[count:]
+        placed += some
         number = next(numbers)
         for person in some:
             order(s, number, 11, s.ident(at), person)
@@ -547,7 +579,22 @@ def guards(s):
         if some:
             s.set('game_state', 'order_count', STATE, s.get('game_state', 'order_count', STATE) + 1)
         s.set('guard_helper', 'cell_guards', at, len(some) + s.one((0, 0, 1)))
+    # With a place from a larger circle the original would take chance for a goal
+    def smallest():
+        return min([n for at in helpers_ if (n := s.get('guard_helper', 'cell_guards', at))], default=1)
+    for person in placed:
+        s.set('person', 'guard_place', person, s.below(smallest()))
     s.call('step_guard_orders')
+    # Later many are at their place, or nearly
+    for turn in (641, 642):
+        s.run('step_guard_orders')
+        s.set('game_state', 'turn', STATE, turn)
+        for person in placed:
+            x, y = (s.get('person', name, person) + s.one((0, 0, 11, -11, 12, -12)) for name in ('goal_x', 'goal_y'))
+            s.o.write(s.scratch, struct.pack('<HHh', x & 0xFFFF, y & 0xFFFF, 50))
+            s.run('move_object', person, s.scratch)
+    if all(s.get('person', 'guard_place', person) < smallest() for person in placed):
+        s.call('step_guard_orders')
     around_shaman(s)
 
 
@@ -582,7 +629,7 @@ def around_shaman(s):
     for i, person in enumerate(guards_):
         order(s, ORDERS[-3 - i], 30, s.ident(shaman), person)
         move(s, person, s.near(place, s.one((0, 2, 3))))
-        put_fields(s, 'person', person, guard_place=i, speed=s.one((0, 10, 40, 60, 90)), immediate_order=0)
+        put_fields(s, 'person', person, guard_place=i, speed=s.one((0, 1, 10, 40, 60, 90)), immediate_order=0)
         if s.chance(3):
             s.set('person', 'model', person, 4)
         if s.chance(6):

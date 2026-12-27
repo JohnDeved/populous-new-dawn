@@ -10,9 +10,7 @@
 #include "tribes/tribes.h"
 
 constexpr u16 trigger_model = 31;  // hidden
-constexpr i16 turns_until_award = 82;
 constexpr i16 turns_until_shaman_head_ends = 51;
-constexpr u16 reward_cue = 0x70;
 constexpr u8 others_pray_message = 6;
 
 /** The Stone Head in the cell of a trigger, or none. One that sinks away does not count. */

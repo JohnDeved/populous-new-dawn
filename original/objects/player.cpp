@@ -63,7 +63,7 @@ GAME_FUNCTION void step_tower_alarm() {
 
   const u32 beat = game_state.turn % 32;
   const Cell &cell = cell_at(PackedCell(tower_alarm_cell));
-  if (cell.category & 0x10 << i32(player_tribe)) {
+  if (cell.category & 1 << ((i32(player_tribe) + 4) & 31)) {
     // A Warrior on a tower sees it: four quick beats
     if (beat == 0 || beat == 20 || beat == 24 || beat == 28) play_sound(nullptr, tower_alarm_cue, 1);
   } else if (beat == 0 && !sound_cues[tower_alarm_cue].playing) {

@@ -187,8 +187,8 @@ inline void set_picture(Object &object, u8 draw_type, u16 sprite) {
   object.sprite = sprite;
   object.draw_type = draw_type;
   object.morph = 0;
-  object.palette = type.palette;
   object.render_flags = type.render_flags;
+  object.palette = type.palette;
   object.set(RenderFlag::drawn_anew);
   if (type.restart || u16(object.frame_time) >= type.frame_count * 4) object.frame_time = 0;
 }
