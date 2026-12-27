@@ -25,7 +25,7 @@ import type { Moment } from '../parts.ts'
 /** From the point the camera looks at back to the eye. */
 export const EYE = 6500
 /** The original multiplies with 2048, `scale` has 16 bits of fraction. */
-const ZOOM = 2048 / 65536
+export const ZOOM = 2048 / 65536
 /** The original's middle: half a unit off, because its card had pixel centres at whole numbers. */
 export const EXACT_SHIFT = 0.5
 const TURN = Math.PI / 1024

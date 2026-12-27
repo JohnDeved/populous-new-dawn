@@ -1,15 +1,19 @@
 import {
   attribute,
+  ceil,
   float,
   floor,
   Fn,
   fwidth,
   int,
   ivec2,
+  Loop,
+  max,
   min,
   mix,
   mod,
   select,
+  smoothstep,
   textureLoad,
   uniform,
   varying,
@@ -206,10 +210,11 @@ export class Sorted {
     this.corner(at, 2, other, low, 1 - STRIP_SIDE, 0)
   }
 
-  /** One insect. `tint` is a number in the palette. */
-  insect(x: number, y: number, tint: number): void {
+  /** One insect, so many units for a texel. `tint` is a number in the palette. */
+  insect(x: number, y: number, unit: number, tint: number): void {
     this.box[0] = x
     this.box[1] = y
+    this.box[2] = unit
     this.fillInsect(this.entry(1, tint, INSECT))
   }
 
@@ -219,8 +224,9 @@ export class Sorted {
     const x = this.box[0]!
     const y = this.box[1]!
     this.corner(at, 0, x, y, left, top)
-    this.corner(at, 1, x + size / 2, y, left + size, top)
-    this.corner(at, 2, x, y + size / 2, left, top + size)
+    const reach = (size / 2) * this.box[2]!
+    this.corner(at, 1, x + reach, y, left + size, top)
+    this.corner(at, 2, x, y + reach, left, top + size)
   }
 
   /**
@@ -313,9 +319,13 @@ export class Sorted {
 export function sorted(stage: Stage): Layer {
   const drawing = new SortedDrawing(stage.sorted, stage)
   stage.scene.add(drawing.mesh)
-  const restyle = () => drawing.restyle(!stage.looks.spritePixels)
+  const { looks } = stage
+  const restyle = () => drawing.restyle(!looks.spritePixels, looks.byDistance)
   restyle()
-  return { restyle, draw: ({ screen }) => drawing.show(screen.width, screen.height) }
+  return {
+    restyle,
+    draw: ({ screen }) => drawing.show(screen.width, screen.height, screen.scale),
+  }
 }
 
 /** The mesh of a list. */
@@ -325,6 +335,8 @@ export class SortedDrawing {
   private readonly stage: Pick<Stage, 'banks' | 'exact'>
   /** Half the size of the picture, in units. */
   private readonly half = uniform(new Vector2())
+  /** Half a pixel of it, in units. */
+  private readonly margin = uniform(0)
   private instances?: InstancedInterleavedBuffer
 
   constructor(list: Sorted, stage: Pick<Stage, 'banks' | 'exact'>) {
@@ -336,17 +348,27 @@ export class SortedDrawing {
     this.allocate(list.buffer.data)
   }
 
-  /** The tiles are other ones, or pictures are to be `smooth`: blended, with round outlines. */
-  restyle(smooth = false): void {
+  /**
+   * The tiles are other ones, or pictures are to be `smooth`: blended, with round outlines. Those of
+   * `anySize` can also be smaller than their texels, and at any place.
+   */
+  restyle(smooth = false, anySize = false): void {
     const { banks, exact } = this.stage
     ;(this.mesh.material as NodeMaterial).dispose()
-    this.mesh.material = createMaterial(banks, this.half, exact, smooth && !exact)
+    this.mesh.material = createMaterial(
+      banks,
+      this.half,
+      exact,
+      smooth && !exact,
+      anySize && !exact ? this.margin : undefined
+    )
   }
 
-  /** Bring all into order for a picture of this size, in units. */
-  show(width: number, height: number): void {
+  /** Bring all into order for a picture of this size, in units with so many pixels. */
+  show(width: number, height: number, scale = 1): void {
     const { list, mesh } = this
     this.half.value.set(width / 2, height / 2)
+    this.margin.value = 0.5 / scale
     list.finish()
     const { data, count } = list.buffer
     if (this.instances?.array !== data) this.allocate(data)
@@ -377,9 +399,12 @@ function createMaterial(
   banks: Banks,
   half: Node<'vec2'>,
   exact: boolean,
-  smooth: boolean
+  smooth: boolean,
+  margin?: Node<'float'>
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
+  /** The texels of the picture, from the left top to the right bottom. */
+  const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
   material.vertexNode = Fn(() => {
     const places = attribute<'vec4'>('places', 'vec4')
@@ -402,7 +427,7 @@ function createMaterial(
         select(corner.equal(1), b, select(corner.equal(2), c, fourth))
       )
     }
-    uv.assign(of(middle.zw, source.xy, source.zw))
+    const read = of(middle.zw, source.xy, source.zw).toVar()
     const given = attribute<'vec4'>('look', 'vec4')
     const { z: tint } = given
     const light = select(corner.equal(2), floor(tint.div(LAST)), mod(tint, LAST))
@@ -412,6 +437,19 @@ function createMaterial(
     // Direct3D 5 had the middle of a pixel on the whole number. A little less, or the edge of a
     // picture goes through the middle of our pixels. `View` has moved the faces already
     if (exact) place.addAssign(select(isQuad.or(kind.equal(INSECT)), float(0.45), float(0)))
+    if (margin && bounds) {
+      const [first, last] = [middle.zw, vec2(source.x, source.w)]
+      bounds.assign(vec4(min(first, last), max(first, last)))
+      // Half a pixel more on all sides, or the edges of what stands between pixels would jump
+      const more = vec2(
+        select(corner.equal(1).or(corner.equal(3)), margin, margin.negate()),
+        select(corner.greaterThan(1), margin, margin.negate())
+      ).mul(select(kind.lessThan(TILE_KIND), 1, 0))
+      const size = vec2(places.z.sub(places.x), middle.y.sub(places.y))
+      place.addAssign(more)
+      read.addAssign(more.mul(last.sub(first)).div(max(size, 0.0001)))
+    }
+    uv.assign(read)
     return vec4(
       place.x.div(half.x).sub(1),
       float(1).sub(place.y.div(half.y)),
@@ -429,6 +467,27 @@ function createMaterial(
     const colour = textureLoad(colours, ivec2(int(byte.x.mul(255).add(0.5)), int(row)), int(0))
     return vec4(colour.rgb, 1).mul(colour.a).mul(byte.y)
   })
+  /** The four texels around a place. */
+  const blend = (place: Node<'vec2'>, kind: Node<'float'>) => {
+    const corner = floor(place).toVar()
+    const part = place.sub(corner).toVar()
+    const at = (x: number, y: number) => {
+      const one = corner.add(vec2(x, y))
+      if (!bounds) return texel(one, kind)
+      const inside = one.greaterThanEqual(bounds.xy).all().and(one.lessThan(bounds.zw).all())
+      return texel(one, kind).mul(select(inside, 1, 0))
+    }
+    return mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
+  }
+  /** The original leaves out what is covered by less than half. */
+  const outlined = (sum: Node<'vec4'>) => {
+    const cover = sum.a.sub(0.5).div(exact ? 0.0001 : fwidth(sum.a).max(0.0001))
+    return sum.mul(cover.add(0.5).clamp())
+  }
+  const tinted = (seen: Node<'vec4'>, tint: Node<'float'>) => {
+    const colour = textureLoad(colours, ivec2(int(tint.max(0)), int(0)), int(0))
+    return seen.mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
+  }
   /**
    * Sharp at any size: blends only within one pixel of the screen at each edge of a texel.
    * The original's cards blended everywhere, but only in pictures that are not in their own
@@ -445,25 +504,37 @@ function createMaterial(
     const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
     const original = select(blended, uv.sub(0.5), floor(uv.add(0.1)))
     const place = select(turned, uv.sub(0.5), exact ? original : sharp).toVar()
-    const corner = floor(place).toVar()
-    const part = place.sub(corner).toVar()
-    const at = (x: number, y: number) => texel(corner.add(vec2(x, y)), kind)
-    const sum = mix(
-      mix(at(0, 0), at(1, 0), part.x),
-      mix(at(0, 1), at(1, 1), part.x),
-      part.y
-    ).toVar()
-    // The original leaves out what is covered by less than half
-    const cover = sum.a.sub(0.5).div(exact ? 0.0001 : fwidth(sum.a).max(0.0001))
-    const cut = sum.mul(cover.add(0.5).clamp())
-    const colour = textureLoad(colours, ivec2(int(tint.max(0)), int(0)), int(0))
+    const sum = blend(place, kind).toVar()
+    const cut = outlined(sum)
     // The original leaves out pixels of blended pictures that are less than half covered, but not
     // of pictures with opacity
     const solid = kind.mod(2).lessThan(0.5).and(look.y.greaterThan(0.99))
     const gone = blended.and(solid).and(sum.a.lessThan(0.498))
-    return select(turned, cut, sum)
-      .mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
-      .mul(select(gone, 0, 1))
+    return tinted(select(turned, cut, sum), tint).mul(select(gone, 0, 1))
+  })
+  /**
+   * The mean of all texels that a pixel covers, as much of each as it covers. Where texels are large
+   * this is the sharp picture from above. Where they are small nothing gets lost between two pixels.
+   */
+  const resized = Fn(([kind, tint]: [Node<'float'>, Node<'float'>]) => {
+    const size = fwidth(uv).max(0.0001).toVar()
+    const low = max(uv.sub(size.div(2)), bounds!.xy).toVar()
+    const high = min(uv.add(size.div(2)), bounds!.zw).toVar()
+    const [first, last] = [ivec2(floor(low)).toVar(), ivec2(ceil(high)).toVar()]
+    const sum = vec4(0).toVar()
+    Loop({ start: first.y, end: last.y }, { start: first.x, end: last.x }, ({ i, j }) => {
+      const place = vec2(float(j), float(i))
+      const part = min(high, place.add(1)).sub(max(low, place)).max(0)
+      sum.addAssign(texel(place, kind).mul(part.x).mul(part.y))
+    })
+    sum.divAssign(size.x.mul(size.y))
+    if (!smooth) return tinted(sum, tint)
+    // Round outlines need texels that are not smaller than a pixel
+    const round = outlined(blend(uv.sub(0.5), kind).toVar())
+    const large = smoothstep(1.25, 0.75, max(size.x, size.y)).mul(
+      select(kind.mod(2).lessThan(0.5), 1, 0)
+    )
+    return tinted(mix(sum, round, large), tint)
   })
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
     const lit = litTile(banks, number, uv, light.min(32)).toVar()
@@ -501,7 +572,7 @@ function createMaterial(
     const own = select(kind.equal(STRIP), strip(), insect())
     return select(
       kind.lessThan(TILE_KIND),
-      picture(kind, look.z).mul(look.y),
+      (margin ? resized : picture)(kind, look.z).mul(look.y),
       select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
     )
   })()

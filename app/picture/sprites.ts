@@ -2,9 +2,10 @@ import type { Game } from '../../game/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
+import { Size } from './size.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, EXACT_SHIFT, STEP, type View } from './view.ts'
+import { bucketOf, STEP, type View } from './view.ts'
 
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
 const BIAS = -300
@@ -18,10 +19,6 @@ const NOTHING = 0x650
 const SUNK = 0x518
 /** Values of `palette`: up to here the normal palette, from there on not drawn. */
 const [NORMAL, NEVER] = [-16, 16]
-/** `level_flags_1`: sprites grow and shrink with the camera. */
-export const SCALED = 0x380
-/** Size steps to a pixel, if we do not have to round like the original. */
-const FINE = 64
 /** Fields without a name in the record `object`: a part of a column has its own width and height. */
 const [OWN_WIDTH, OWN_HEIGHT] = [0x68, 0x6a]
 const [SHAMAN, ANGLE_OF_VIEW] = [7, 0x380]
@@ -43,7 +40,10 @@ const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489
 const DIGIT = { middle: 4, height: 15, next: 11 }
 
 /** What is needed to list the sprites, without a graphics card. */
-export type Painted = Pick<Stage, 'game' | 'banks' | 'view' | 'exact' | 'things' | 'sorted'>
+export type Painted = Pick<
+  Stage,
+  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted'
+>
 
 /** People and effects, as entries of the sorted list. */
 export class Sprites {
@@ -55,23 +55,19 @@ export class Sprites {
   private readonly sorted: Sorted
   private readonly at
   private readonly type
-  private readonly preset
+  private readonly size: Size
   /** Of the sprite that is being drawn. */
   private bucket = 0
-  /** Where it stands on the screen, and a size. In arrays, because fractions in fields are garbage. */
+  /** Where it stands on the screen. In an array, because fractions in fields are garbage. */
   private readonly place = new Float64Array(2)
-  private readonly sized = new Float64Array(1)
   private camera!: Camera
-  private enlarged = false
-  private scaled = false
   /** The number of the thing in `Things`. */
   private number = 0
-  private referenceScale = 1
-  private enlargement = 1
   /** The numbers are writing, so they do not get smaller with the world. */
   private written = 1
 
-  constructor({ game, banks, view, exact, things, sorted }: Painted) {
+  constructor(stage: Painted) {
+    const { game, banks, view, exact, things, sorted } = stage
     this.game = game
     this.banks = banks
     this.view = view
@@ -80,17 +76,16 @@ export class Sprites {
     this.sorted = sorted
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
     this.type = offsets(game, 'draw_type')
-    this.preset = game.view('vconfig_struct', game.rules.address('current_view'))
+    this.size = new Size(stage)
   }
 
-  draw({ camera, screen, turnPart }: Moment): void {
-    const { things, view, game, at } = this
+  draw(moment: Moment): void {
+    const { things, view, game, at, size } = this
+    const { camera, screen, turnPart } = moment
     const { data } = game.rules
     this.camera = camera
     this.written = screen.seen
-    this.scaled = (game.globals.level_flags_1 & SCALED) !== 0
-    this.referenceScale = this.preset.sprite_reference_scale
-    this.enlargement = this.preset.sprite_enlargement
+    size.look(moment)
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
@@ -101,16 +96,17 @@ export class Sprites {
       const height = things.shownHeight + support
       if (!view.locate(things.shownX, things.shownY, height)) continue
       const { found } = view
-      // Standing on a place above the picture or far beside it
-      if (found.y < 0 || found.y > screen.height + FAR) continue
-      if (found.x < screen.panel - FAR || found.x > screen.width + FAR) continue
       const own = data.getUint32(address + at.flags3, true) & OWN_BIAS
       let bias = own ? data.getInt8(address + at.morph) * 16 : BIAS
       if (kind === TORNADO) bias = TORNADO_BIAS
       this.bucket = bucketOf(found.depth, bias)
-      this.enlarged = false
-      this.place[0] = snapped(found.x, screen.panel, screen.scale, this.exact)
-      this.place[1] = snapped(found.y, 0, screen.scale, this.exact)
+      size.stand(this.bucket)
+      // Standing on a place above the picture or far beside it
+      const { room } = size
+      if (found.y < 0 || found.y > screen.height + room) continue
+      if (found.x < screen.panel - room || found.x > screen.width + room) continue
+      this.place[0] = size.place(found.x, screen.panel)
+      this.place[1] = size.place(found.y, 0)
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
       this.number = i
       if (kind === PERSON) this.person(address, things.type[i]!)
@@ -119,7 +115,7 @@ export class Sprites {
   }
 
   private effect(address: number, type: number, column: boolean): void {
-    const { at, sorted, place } = this
+    const { at, sorted, place, size } = this
     const { data } = this.game.rules
     const sprite = data.getUint16(address + at.sprite, true)
     const moves = data.getInt8(type + this.type.frame_count) > 1
@@ -134,11 +130,11 @@ export class Sprites {
       wide = (wide * data.getInt16(address + OWN_WIDTH, true)) >> 8
       high = (high * data.getInt16(address + OWN_HEIGHT, true)) >> 8
     }
-    const width = this.size(wide, trail)
-    const height = this.size(high, trail)
-    const left = place[0]! - Math.trunc(width / 2)
-    const top = place[1]! - (sprite === SUNK ? Math.trunc((height * 20) / 32) : height)
-    this.things.painted(this.number, left, top, width, height, this.bucket)
+    const width = size.of(wide, trail)
+    const height = size.of(high, trail)
+    const left = place[0]! - size.cut(width / 2)
+    const top = place[1]! - (sprite === SUNK ? size.cut((height * 20) / 32) : height)
+    this.painted(left, top, width, height)
     if (palette >= NEVER) return
     const alpha = palette > NORMAL
     const opacity = !alpha && flags & SEE_THROUGH ? GHOST : 1
@@ -147,7 +143,7 @@ export class Sprites {
   }
 
   private person(address: number, type: number): void {
-    const { at, banks, game } = this
+    const { at, banks, game, size } = this
     const { data, bytes } = game.rules
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
@@ -175,27 +171,26 @@ export class Sprites {
     const model = bytes[address + at.model]!
     let coloured = true
     if (group === 1 && model === SHAMAN) {
-      this.enlarged = true
+      size.enlarge()
       coloured = false
     } else if (group === 10 && model === 12 && bytes[address + at.link] === SHAMAN) {
-      this.enlarged = true
+      size.enlarge()
       coloured = bytes[address + at.cargo] !== 0
     }
     if (!coloured) animation += tribe * 8
 
     const frame = animations.frames[animations.start[animation]! + step]!
-    const height = this.size(animations.height[frame]!)
+    const height = size.of(animations.height[frame]!)
     if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
       if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
     }
     this.layers(frame, animations.mirrored[animation] !== 0, flags, coloured ? tribe : -1, type)
 
     // Lights around him, in the original's order
-    const width = this.size(animations.width[frame]!)
+    const width = size.of(animations.width[frame]!)
     const x = this.place[0]!
     const y = this.place[1]!
-    const left = x - Math.trunc(width / 2)
-    this.things.painted(this.number, left, y - height, width, height, this.bucket)
+    this.painted(x - size.cut(width / 2), y - height, width, height)
     const clock = game.globals.frame_counter
     if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {
@@ -209,34 +204,49 @@ export class Sprites {
     }
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
-      this.light(ARROW, height)
+      this.light(ARROW, this.overArrow(height), undefined, true)
     }
     if (tribe === me && group === 1) {
       this.groups(bytes[address + at.selection_flags]!, x, y, height, tribe)
     }
   }
 
+  /** The pointer finds it by this. */
+  private painted(x: number, y: number, width: number, height: number): void {
+    const { things, number, bucket, size } = this
+    things.painted(number, x, y, width, height, bucket, size.share)
+  }
+
+  /** The arrow over selected people hangs a little over their heads, and as low if it is larger. */
+  private overArrow(height: number): number {
+    const { size } = this
+    const high = this.banks.pictures[EFFECTS]!.height[ARROW]!
+    return height + size.mark(high) - size.of(high)
+  }
+
   /** While their keys are held, people have the numbers of their groups over them. */
   private groups(flags: number, x: number, y: number, height: number, tribe: number): void {
     const { rules } = this.game
-    const { written } = this
     const { digits } = this.banks
+    const { size } = this
+    const large = size.readable * this.written
     const timers = rules.address('group_number_timers')
     const colour = rules.bytes[rules.address('tribe_palette') + 5 * tribe]!
-    let top = y - DIGIT.height * written - (flags & 0x80 ? height : Math.trunc((height * 24) / 32))
+    const over = flags & 0x80 ? this.overArrow(height) : size.cut((height * 24) / 32)
+    let top = y - DIGIT.height * large - over
     for (let number = 6; number; number--) {
       if (!(flags & (1 << number)) || !rules.bytes[timers + number - 1]) continue
       const lines = digits[number]!
       for (let i = 0; i < lines.length; i += 3) {
         this.sorted.area(
-          x + (lines[i]! - DIGIT.middle) * written,
-          top + lines[i + 1]! * written,
-          lines[i + 2]! * written,
-          written,
+          x + (lines[i]! - DIGIT.middle) * large,
+          top + lines[i + 1]! * large,
+          lines[i + 2]! * large,
+          large,
           colour
         )
       }
-      top -= DIGIT.next * written
+      top -= DIGIT.next * large
     }
   }
 
@@ -248,7 +258,7 @@ export class Sprites {
     tribe: number,
     type: number
   ): void {
-    const { place } = this
+    const { place, size } = this
     const { animations, pictures } = this.banks
     const { bytes } = this.game.rules
     const clothes = bytes[type + this.type.person_type_1]!
@@ -271,10 +281,10 @@ export class Sprites {
       this.sorted.picture(
         PEOPLE,
         picture,
-        place[0]! + this.size(left),
-        place[1]! + this.size(animations.y[element]!),
-        this.size(width),
-        this.size(people.height[picture]!),
+        place[0]! + size.of(left),
+        place[1]! + size.of(animations.y[element]!),
+        size.of(width),
+        size.of(people.height[picture]!),
         Boolean(bits & MIRRORED) !== mirrored,
         bits & SHADOW || flags & SEE_THROUGH ? GHOST : 1
       )
@@ -283,25 +293,40 @@ export class Sprites {
 
   /** Hurt people have a bar while its key is held (00525450). */
   private life(address: number, height: number): void {
-    const { at, sorted, place } = this
+    const { at, size } = this
     const { data } = this.game.rules
-    const x = place[0]!
-    const y = place[1]! - Math.trunc((height * 24) / 32)
-    const [life, most] = [
-      data.getInt16(address + at.life, true),
-      data.getInt16(address + at.max_life, true),
-    ]
+    const life = data.getInt16(address + at.life, true)
+    const most = data.getInt16(address + at.max_life, true)
     if (life >= most) return
-    sorted.area(x - 2, y - 25, 4, 24, 0x9a, 171 / 255)
-    sorted.area(x - 3, y - 26, 1, 26, 0x9d)
-    sorted.area(x - 3, y - 26, 6, 1, 0x9d)
-    sorted.area(x + 2, y - 26, 1, 25, 0x96)
-    sorted.area(x - 3, y - 1, 6, 1, 0x96)
+    const foot = size.cut((height * 24) / 32)
+    this.bar(foot, -2, -25, 4, 24, 0x9a, 171 / 255)
+    this.bar(foot, -3, -26, 1, 26, 0x9d)
+    this.bar(foot, -3, -26, 6, 1, 0x9d)
+    this.bar(foot, 2, -26, 1, 25, 0x96)
+    this.bar(foot, -3, -1, 6, 1, 0x96)
     const full = Math.trunc((life * 24) / (most || 1))
-    sorted.area(x - 2, y - 1 - full, 4, full, this.game.globals.global_palette_indexes)
+    this.bar(foot, -2, -1 - full, 4, full, this.game.globals.global_palette_indexes)
+  }
+
+  /** A part of it, in texels from its foot, which stands so many units above that of the person. */
+  private bar(
+    foot: number,
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+    colour: number,
+    opacity = 1
+  ): void {
+    const { place, sorted } = this
+    const { readable } = this.size
+    const x = place[0]! + left * readable
+    const y = place[1]! - foot + top * readable
+    sorted.area(x, y, width * readable, height * readable, colour, opacity)
   }
 
   private shield(phase: number, height: number, tribe: number): void {
+    const { size } = this
     const { rules } = this.game
     const frames = rules.address('shield_frames')
     const { height: heights } = this.banks.pictures[EFFECTS]!
@@ -309,24 +334,27 @@ export class Sprites {
     for (let piece = 0; piece < 3; piece++) {
       const at = frames + 4 * ((phase - piece) & 15)
       const picture = rules.data.getInt16(at, true) + 5 * piece
-      const reach = this.scaled || this.enlarged ? this.size(heights[picture]!) : (height * 28) / 32
-      const lift = (rules.data.getInt16(at + 2, true) * Math.trunc(reach)) / 256
-      this.light(picture, Math.trunc(lift) + Math.trunc(height / 8), colour - 2)
+      const reach = size.follows ? size.of(heights[picture]!) : (height * 28) / 32
+      const lift = (rules.data.getInt16(at + 2, true) * size.cut(reach)) / 256
+      this.light(picture, size.cut(lift) + size.cut(height / 8), colour - 2)
     }
   }
 
-  /** A picture above the feet of a person. With a tint its bytes are colour and opacity. */
-  private light(number: number, lift: number, tint?: number): void {
-    const { place } = this
+  /**
+   * A picture above the feet of a person. With a tint its bytes are colour and opacity. A `mark` stays
+   * readable.
+   */
+  private light(number: number, lift: number, tint?: number, mark = false): void {
+    const { place, size } = this
     const { width: widths, height: heights } = this.banks.pictures[EFFECTS]!
-    const width = this.size(widths[number]!)
-    const height = this.size(heights[number]!)
+    const width = mark ? size.mark(widths[number]!) : size.of(widths[number]!)
+    const height = mark ? size.mark(heights[number]!) : size.of(heights[number]!)
     const alpha = tint !== undefined
     this.sorted.picture(
       EFFECTS,
       number,
-      place[0]! - Math.trunc(width / 2),
-      place[1]! - Math.trunc(lift),
+      place[0]! - size.cut(width / 2),
+      place[1]! - size.cut(lift),
       width,
       height,
       false,
@@ -341,67 +369,7 @@ export class Sprites {
     const { bytes } = this.game.rules
     return bytes[address + time]! < 16 && (bytes[address + this.at.counter]! & 2) !== 0
   }
-
-  /**
-   * Size of something of a sprite on the screen (00476090). Fixed in the normal view, the
-   * Shaman a little larger. In views that come close it follows the camera.
-   */
-  private size(value: number, trail = false): number {
-    if (!this.scaled && !this.enlarged && !trail) return value
-    this.sized[0] = value
-    this.grow(trail)
-    return this.sized[0]!
-  }
-
-  /** The same for a size that is not fixed: changes `this.sized`. */
-  private grow(trail: boolean): void {
-    const { scaled, enlarged, bucket, enlargement, sized: out } = this
-    if (trail) {
-      out[0] = this.trail(out[0]!)
-      return
-    }
-    const fine = this.exact ? 1 : FINE
-    let size = out[0]! * fine
-    if (!scaled) {
-      out[0] = Math.trunc((enlargement * size) / 256) / fine
-      return
-    }
-    const steps = enlarged ? 256 : 16
-    size = sizeByCamera(size * steps, bucket, this.camera.scale, this.referenceScale)
-    if (enlarged) size = Math.trunc((enlargement * size) / 256)
-    size = Math.floor(size / steps) / fine
-    out[0] = Math.max(-256, Math.min(size, 256))
-  }
-
-  /** Trails of smoke grow toward the viewer. */
-  private trail(size: number): number {
-    const bucket = this.bucket + 1
-    let large = size * 16
-    if (bucket < 0x541) large *= 336
-    else if (bucket < 0x690) large += Math.trunc(((0x690 - bucket) * large * 50) / 336)
-    return Math.min(large >> 4, 200)
-  }
 }
-
-/** Sprites stand on whole pixels: the screen's, or the original's in exact pictures. */
-export const snapped = (place: number, start: number, scale: number, exact: boolean): number =>
-  exact ? start + Math.trunc(place - EXACT_SHIFT - start) : Math.round(place * scale) / scale
-
-/** Size of a sprite in views that follow the camera's scale (00476090). */
-export function sizeByCamera(
-  size: number,
-  bucket: number,
-  scale: number,
-  reference: number
-): number {
-  const near = Math.trunc((size * scale) / reference)
-  // The original counts its buckets from 1 here
-  if (bucket < 0x6ff) return near
-  return near + Math.trunc((Math.trunc((near * 14) / 16) * (bucket - 0x6ff)) / -0x700)
-}
-
-/** Room around the picture for the largest sprites, in units. */
-export const FAR = 260
 
 /** People, effects and everything half transparent, sorted. */
 export function sprites(stage: Stage): Part {

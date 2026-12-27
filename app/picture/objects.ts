@@ -7,7 +7,7 @@ import { cellOf, REACH } from './view.ts'
 
 const CELLS = 128
 /** Numbers of a frame. */
-export const FRAME = 5
+export const FRAME = 6
 /** Ids of objects are smaller than this. */
 const IDS = 2000
 /** Farther than this in a turn is a jump: two cells. */
@@ -136,8 +136,19 @@ export class Things {
     shown[2] = this.height[id]! + (exact ? cut(dheight[id]!, turnPart) : dheight[id]! * back)
   }
 
-  /** A layer has painted the picture of a thing here, in units. The pointer finds it by that. */
-  painted(i: number, x: number, y: number, width: number, height: number, bucket: number): void {
+  /**
+   * A layer has painted the picture of a thing here, in units. The pointer finds it by that. `share` is
+   * its size compared with the original's.
+   */
+  painted(
+    i: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    bucket: number,
+    share: number
+  ): void {
     const { frame } = this
     const at = FRAME * i
     frame[at] = x
@@ -145,6 +156,7 @@ export class Things {
     frame[at + 2] = width
     frame[at + 3] = height
     frame[at + 4] = bucket
+    frame[at + 5] = share
   }
 
   /** A new picture begins. */

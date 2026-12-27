@@ -6,6 +6,7 @@ import { Banks, PEOPLE } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { originalPart } from '../app/picture/exact.ts'
 import { Ground } from '../app/picture/ground.ts'
+import { STANDARD } from '../app/picture/looks.ts'
 import { Things } from '../app/picture/objects.ts'
 import { Sorted } from '../app/picture/sorted.ts'
 import { View } from '../app/picture/view.ts'
@@ -101,7 +102,18 @@ function prepare(game: Game) {
   const sorted = new Sorted(banks)
   return {
     moment,
-    stage: { game, files, colours, banks, things, view, ground, exact: true, sorted },
+    stage: {
+      game,
+      files,
+      colours,
+      banks,
+      things,
+      view,
+      ground,
+      exact: true,
+      looks: STANDARD,
+      sorted,
+    },
   }
 }
 

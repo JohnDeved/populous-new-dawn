@@ -68,9 +68,10 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `objects.ts` | the objects around the camera in the original's order, and their places between two turns | 270 |
 | `records.ts` | what the shaders know of each model; places of its triangles and light for the processor | 480 |
 | `models.ts` | shader and draw call of the closed faces, models for the interface | 420 |
-| `sprites.ts` | people, effects, tornadoes and smoke | 330 |
+| `sprites.ts` | people, effects, tornadoes and smoke | 340 |
+| `size.ts` | how large sprites are, and whether they stand on whole pixels | 170 |
 | `sorted.ts` | the sorted list and its shaders | 340 |
-| `shadows.ts` | shadows, swamp, the ring of a spell's reach | 270 |
+| `shadows.ts` | shadows, swamp, the ring of a spell's reach | 240 |
 | `spells.ts` | lightning, insects, debris | 270 |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light | 560 |
 | `pick.ts`, `facet.ts` | what is under the pointer; a triangle of the land for the processor | 380 |
@@ -265,7 +266,7 @@ Copy the place and the way of the last turn, for all objects, in `Part.turn()`. 
 
 Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,738 in all, with shadows, swamps and rings (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
 
-- **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 scale by distance (00476090).
+- **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 follow the scale of the camera, and sprites shrink a little from bucket 0x700 on (00476090). `size.ts` says the size of everything that belongs to a sprite. The player can choose sizes by distance, chapter 12.
 - **Rounding:** the original cuts the anchor to whole original pixels. We round to whole **screen** pixels: sharp, and three times finer at 1440p.
 - **Sharp but not jagged** [T]**:** scale by 2.25 or 3 with "sharp bilinear": the pixel shader blends only within one screen pixel at each texel edge. Four reads, premultiplied by coverage. 
 - **Half transparent** pictures: opacity from the low 4 bits, colour from `AL`, times the tint.
@@ -474,6 +475,17 @@ That is 30 MB of the card instead of 64. It costs 4 reads of numbers and 3 of co
 Their tiles are 32 x 32. **Ultra** enlarges them four times in the same way as the detail, and adds smaller copies for the distance. All 256 are 22 MB. They get the land's grain, but not those with opacity (flames, smoke, light, marks) and not the pictures of moving tiles: there it would jump from picture to picture. **Pixels** shows clean squares, with Ultra half as wide. The light of a face is one number in the original's tables, so there is nothing finer to work out for a pixel.
 
 People and effects always were clean squares; **Smooth** blends them and gives them round outlines. The sky as **Pixels** has the original's small pictures.
+
+### Size of people
+
+In the original people and effects are as large far away as near. **By distance** they are as large as a model at the same place (`size.ts`).
+
+- **One size in the world:** a texel is as wide as 5.1 camera units, a fiftieth of a cell. This gives sprites their own size at the point on which the camera turns in the normal view, a little below the middle of the picture. The original measures its near view from the same point. So all views and the ways between them fit together, and people keep their size beside doors, trees and boats.
+- **How large:** in the normal view one and a half times their own size at the lower edge, half of it 25 cells behind the point. In the near view 1.9 times at the point, from above 0.96, at the end of the globe 0.4. The icons on the globe stay as they are.
+- **All that belongs to a sprite** follows: offsets of its parts, shadow, lights, shield, bolts, insects, smoke. The smoke behind a shot has its own rule in the original, which grows faster; here it follows like all else.
+- **Bars, numbers and arrows** over people get no smaller than 0.7 of their size, and a line of them is at least one pixel.
+- **Drawing:** places are not whole pixels, or people far away would walk in jumps. A pixel shows the mean of all texels that it covers. That is the sharp picture where texels are large, and loses no arm or weapon where they are small. **Smooth** keeps its round outlines as long as a texel is not smaller than a pixel.
+- **Pointer:** whoever is drawn smaller than his own size is still found in all the room that he has in the original. If nobody is right under the pointer, the nearest one counts.
 
 ### Edges
 

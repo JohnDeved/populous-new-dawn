@@ -161,6 +161,8 @@ export interface Looks {
   modelPixels: boolean
   spritePixels: boolean
   skyPixels: boolean
+  /** People and effects get smaller with the distance, as all else does. */
+  byDistance: boolean
   smooth: Smooth
   /** The world has so many pixels for one of the window, along each side. */
   sharpness: number
