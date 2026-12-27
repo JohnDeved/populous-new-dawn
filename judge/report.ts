@@ -368,7 +368,7 @@ if (runs('title')) {
   await shows(page, MENUS, MAIN_MENU)
   await page.evaluate(options => void game.rules.call('open_menu', options), OPTIONS)
   await page.waitForSelector('.pop-tabs')
-  await page.tap('footer button:text-is("Report a Bug")')
+  await page.tap('.pop-row button:text-is("Report a Bug")')
   await window(page)
   await page.setViewportSize({ width: 844, height: 390 })
   await page.waitForTimeout(500)

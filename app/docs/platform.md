@@ -422,7 +422,7 @@ So after the state and the record come about 100 KB of other places, listed in `
 
 ### Reports of players
 
-Every mission is recorded while it is played, and a row of the menu over a game, a button of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `game/README.md` says what we do with it.
+Every mission is recorded while it is played, and a row of the menu over a game, a button on the page Game of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `game/README.md` says what we do with it.
 
 | File | Holds |
 | --- | --- |
