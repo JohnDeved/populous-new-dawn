@@ -1,12 +1,16 @@
 """Plays the Rolling Demo in the original and in ours, from the start of both programs, and compares every turn.
 
 python judge/demo.py GAME_FOLDER [--list 1 5 2 6 3] [--turns N] [--end 100]
+                     [--confirm FOLDER]
 
 Each program reads the files of the demo itself. After every picture the whole state, all data that our C
 code knows, the camera among them, and what lies over the world must agree, up to the last turn of every
 demo and over the change to the next one. --list plays other demos, or fewer, in place of rdmn001.dat.
 --turns ends each demo early. After it a key ends the demo. Then the menu must stand as in the original,
 and so must a mission that is started from it, for --end pictures.
+
+--confirm writes the first demo of the list as a recording with the sums of the original, demo-N.gz. Then
+judge/replay.ts plays it in ours alone, in seconds.
 """
 import argparse
 import json
@@ -24,8 +28,9 @@ import host
 import input as player
 from browser import OUTSIDE
 from names import NAMES, address, size
-from original import TURN
+from original import STATE, STATE_SIZE, TURN, TURN_PLAYED
 from picture import KEYS
+from replay import SUM_EVERY, checksum, confirm
 
 DATA = player.DATA
 RUNS = 0x10  # demo_flags: a recorded game plays
@@ -105,11 +110,44 @@ class Demo(player.Pair):
                 one = int(one[4:], 16), 4
             self.mask[one[0] - DATA[0]:one[0] - DATA[0] + one[1]] = False
         self.o.set_u32(address('frame_rate_without_limit'), 40)  # the original measures it
+        self.recording, self.keeps, self.random = None, False, None
         frame = self.picture.frame
 
         def recorded(milliseconds):
             self.browser.drawn = self.picture.list.record(lambda: frame(milliseconds))
         self.picture.frame = recorded
+
+    def tick(self, keys=(), calls=()):
+        """The original takes the cosmetic random numbers of ours, for its drawing takes some too."""
+        at = address('cosmetic_random')
+        if self.random:
+            self.o.write(at, self.random)
+        before, clock = self.turn, self.o.milliseconds
+        found = super().tick(keys, calls)
+        if self.keeps:
+            self.keep(before)
+        if ('start_demo', 0) in calls:  # this first picture has only set all up
+            self.recording = dict(start='single', random=0, frames=self.o.u32(address('frame_counter')),
+                                  milliseconds=clock, land=False, ticks=0, turns=[], moments=[], sums=[])
+            self.keeps, self.since, self.random = True, 0, bytes(4)
+        return found
+
+    def keep(self, before):
+        """Write down the first demo, up to its last sum."""
+        recording, turns = self.recording, self.recording['turns']
+        if turns and not (self.runs and 0 <= self.turn - before <= 1):
+            self.keeps = False
+            del turns[len(turns) // SUM_EVERY * SUM_EVERY:]
+            recording['ticks'] = sum(turns)
+            return
+        recording['demo'], recording['mission'] = self.demo, 0
+        recording['ticks'] += 1
+        self.since += 1
+        if self.o.u8(TURN_PLAYED):
+            turns.append(self.since)
+            self.since = 0
+            if len(turns) % SUM_EVERY == 0:
+                recording['sums'].append([recording['ticks'], checksum(self.o.read(STATE, STATE_SIZE))])
 
     def number(self, name, length=1): return int.from_bytes(self.o.read(address(name), length), 'little')
 
@@ -127,6 +165,8 @@ class Demo(player.Pair):
 
     def compare(self, theirs, ours):
         """Memory that the program asked for lies elsewhere in ours."""
+        at = address('cosmetic_random') - DATA[0]
+        self.random = bytes(ours[at:at + 4])
         a, b = np.frombuffer(theirs, np.uint8), np.frombuffer(ours, np.uint8)
         for i in map(int, np.flatnonzero((a != b) & self.mask)):
             for at in range(max(i - 3, 0), i + 1):
@@ -189,6 +229,7 @@ def main():
     parser.add_argument('--list', type=int, nargs='+')
     parser.add_argument('--turns', type=int)
     parser.add_argument('--end', type=int, default=100)
+    parser.add_argument('--confirm', type=Path, metavar='FOLDER')
     parser.add_argument('--show', action='store_true')
     parser.add_argument('--go', action='store_true', help='go on after a difference')
     options = parser.parse_args()
@@ -204,6 +245,8 @@ def main():
                           *summary(found), sep='\n  ', flush=True)
                     if not options.go:
                         sys.exit(1)
+        if options.confirm and not wrong:
+            confirm(pair.recording, options.confirm / f'demo-{pair.recording["demo"]}.gz')
     sys.exit(wrong)
 
 
