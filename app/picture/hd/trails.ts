@@ -1,7 +1,8 @@
 /**
- * Where people have just been: a picture of the whole map from above, that each turn of the game fades and
- * into which each of them draws his way. Only for the eye, the rules know nothing of it. In a pause it stands
- * still. Red is for grass and is gone in some seconds, the opacity is for snow and lasts longer.
+ * Where people have just been: a picture of the whole map from above that fades with the turns of the game,
+ * and into which each of them draws his way since the last picture. Only for the eye, the rules know nothing
+ * of it. In a pause it stands still. Red is how fresh a step is, green how near it was, for grass. The opacity
+ * is how deep the snow is trodden, and lasts longer.
  */
 import {
   attribute,
@@ -36,21 +37,27 @@ import {
   RepeatWrapping,
   ReverseSubtractEquation,
   StreamDrawUsage,
-  Vector2,
+  Vector3,
 } from 'three/webgpu'
 import { MAP } from '../ground.ts'
 import { PERSON } from '../objects.ts'
 import type { Stage } from '../stage.ts'
+import { treads } from './forces.ts'
 import { compile, covering } from './light.ts'
 
 /** Texels along each side of a cell. */
 const TEXELS = 8
-/** Grass stands again after so many turns, and snow lies again after so many. A second has twelve. */
-const [RISES, FILLS] = [38, 1200]
-/** People of a turn, and numbers of each: where he comes from, where he is, how wide, and how deep in snow. */
+/**
+ * Grass stands again after so many turns, has forgotten who was near after so many, and snow lies again after
+ * so many. A second has twelve.
+ */
+const [RISES, FORGETS, FILLS] = [20, 60, 1200]
+/** People in a picture, and numbers of each: where he comes from, where he is, how wide, and how deep in snow. */
 const [ROOM, STRIDE] = [2048, 6]
 /** Half the way that a person clears, in cells, and how deep one treads into the snow. */
-const [WIDE, DEEP] = [0.55, 0.3]
+const [WIDE, DEEP] = [0.3, 0.3]
+/** The same for boulders and vehicles. */
+const LARGE = 0.55
 /** Who is so much above the ground does not touch it. */
 const ABOVE = 40
 
@@ -68,12 +75,10 @@ export class Trails {
   private readonly geometry = new InstancedBufferGeometry()
   private readonly ways: Mesh
   private readonly fade: QuadMesh
-  /** What this turn takes away, for grass and for snow. */
-  private readonly faded = uniform(new Vector2())
-  /** The part of the present turn that is still to come. */
-  private readonly left = uniform(0)
-  /** The turn that was drawn last, or none. */
-  private turn = -1
+  /** What this picture takes away of each. */
+  private readonly faded = uniform(new Vector3())
+  /** The time that was drawn last, in turns, or none. */
+  private time = -1
   private count = 0
 
   constructor(stage: Stage) {
@@ -85,7 +90,7 @@ export class Trails {
     geometry.setAttribute('way', new InterleavedBufferAttribute(buffer, 4, 0))
     geometry.setAttribute('foot', new InterleavedBufferAttribute(buffer, 2, 4))
 
-    this.fade = covering(vec4(faded.x, 0, 0, faded.y))
+    this.fade = covering(vec4(faded.x, faded.y, 0, faded.z))
     mixes(this.fade.material as NodeMaterial, ReverseSubtractEquation, ReverseSubtractEquation)
 
     const way = attribute<'vec4'>('way', 'vec4')
@@ -100,10 +105,10 @@ export class Trails {
     material.fragmentNode = Fn(() => {
       const along = to.sub(from).toVar()
       const part = dot(at.sub(from), along).div(dot(along, along).max(0.0001)).clamp(0, 1)
-      const near = smoothstep(0.25, 1, at.sub(from).sub(along.mul(part)).length().div(own.x))
+      const near = smoothstep(0.1, 1, at.sub(from).sub(along.mul(part)).length().div(own.x))
         .oneMinus()
         .toVar()
-      return vec4(near, 0, 0, near.mul(own.y))
+      return vec4(near.mul(12).min(1), near, 0, smoothstep(0.45, 0.9, near).mul(own.y))
     })()
     mixes(material, MaxEquation, AddEquation)
     this.ways = new Mesh(geometry, material)
@@ -119,7 +124,7 @@ export class Trails {
 
   /** Another mission begins, or a save: nobody has been anywhere. */
   mission(): void {
-    this.turn = -1
+    this.time = -1
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -129,19 +134,19 @@ export class Trails {
 
   /** Once for each picture, before the world is drawn. */
   draw(camera: OrthographicCamera): void {
-    const { stage, target, left, faded } = this
+    const { stage, target, faded, time } = this
     const { renderer, things, ground } = stage
-    left.value = 1 - ground.part.value
-    const { shownTurn } = things
-    if (shownTurn === this.turn) return
+    const part = ground.part.value
+    const now = things.shownTurn - 1 + part
+    if (now === time) return
     // A new beginning: all that was there fades at once
-    const isFirst = this.turn < 0 || shownTurn < this.turn
-    const turns = shownTurn - this.turn
-    const steps = Math.floor((shownTurn * 255) / FILLS) - Math.floor((this.turn * 255) / FILLS)
-    if (isFirst) faded.value.set(1, 1)
-    else faded.value.set(Math.min(turns / RISES, 1), Math.min(steps / 255, 1))
-    this.turn = shownTurn
-    this.list()
+    const isFirst = time < 0 || now < time
+    // In whole steps of a byte, however many pictures a turn has
+    const less = (turns: number) =>
+      isFirst ? 1 : (Math.floor((now * 255) / turns) - Math.floor((time * 255) / turns)) / 255
+    faded.value.set(less(RISES), less(FORGETS), less(FILLS))
+    this.time = now
+    this.list(part, Math.min(isFirst ? 0 : now - time, part))
     renderer.setRenderTarget(target)
     renderer.autoClear = false
     renderer.render(this.fade, camera)
@@ -149,17 +154,24 @@ export class Trails {
     renderer.autoClear = true
   }
 
-  /** The ways of all people on the ground in this turn. */
-  private list(): void {
+  /** The ways of all people on the ground, in the last `past` turns until this part of the turn. */
+  private list(part: number, past: number): void {
     const { stage, buffer, geometry } = this
-    const { things, ground } = stage
-    const { kind, id, x, y, height, dx, dy } = things
+    const { things, ground, game } = stage
+    const { bytes } = game.rules
+    const { address, at, kind, id, x, y, height, dx, dy } = things
     this.count = 0
     for (let i = 0; i < things.count; i++) {
-      if (kind[i] !== PERSON) continue
       const one = id[i]!
+      const group = bytes[address[i]! + at.class]!
+      if (!treads(group, Math.abs(dx[one]!) + Math.abs(dy[one]!) > 8)) continue
+      const isPerson = kind[i] === PERSON
       if (height[one]! - ground.heightAt(x[one]!, y[one]!) > ABOVE) continue
-      this.add(x[one]!, y[one]!, dx[one]!, dy[one]!)
+      const [wayX, wayY] = [dx[one]!, dy[one]!]
+      const back = part - 1
+      // Who is fast parts more of it
+      const wide = isPerson ? WIDE + Math.min(Math.hypot(wayX, wayY) / 1024, 0.1) : LARGE
+      this.add(x[one]! + wayX * back, y[one]! + wayY * back, wayX * past, wayY * past, wide)
     }
     geometry.instanceCount = this.count
     buffer.clearUpdateRanges()
@@ -167,9 +179,9 @@ export class Trails {
     buffer.needsUpdate = true
   }
 
-  private add(x: number, y: number, dx: number, dy: number): void {
+  private add(x: number, y: number, dx: number, dy: number, wide: number): void {
     const cell = 65536 / MAP
-    const [column, row] = [(x & 0xffff) / cell, (y & 0xffff) / cell]
+    const [column, row] = [onMap(x) / cell, onMap(y) / cell]
     // Once more at the other side of the map, if one stands at its edge
     for (const across of [0, column < 1 ? MAP : column > MAP - 1 ? -MAP : 0]) {
       for (const down of [0, row < 1 ? MAP : row > MAP - 1 ? -MAP : 0]) {
@@ -180,7 +192,7 @@ export class Trails {
         data[to + 1] = row + down - dy / cell
         data[to + 2] = column + across
         data[to + 3] = row + down
-        data[to + 4] = WIDE
+        data[to + 4] = wide
         data[to + 5] = DEEP * Math.min(Math.hypot(dx, dy) / cell / WIDE, 1)
         if (!down && row >= 1 && row <= MAP - 1) break
       }
@@ -193,10 +205,9 @@ export class Trails {
     return texture(this.target.texture, place.div(MAP)).level(float(0)).a.mul(0.6)
   }
 
-  /** So much the grass at a place is pressed down, 0 to 1. `place` in cells. */
-  pressed(place: Node<'vec2'>): Node<'float'> {
-    const now = texture(this.target.texture, place.div(MAP)).level(float(0)).r
-    return now.greaterThan(0.004).select(now.add(this.left.div(RISES)).min(1), 0)
+  /** What the grass feels at a place, in cells: x how fresh the last step is, y how near it was, 0 to 1. */
+  felt(place: Node<'vec2'>): Node<'vec2'> {
+    return texture(this.target.texture, place.div(MAP)).level(float(0)).xy
   }
 }
 
@@ -217,3 +228,6 @@ function mixes(material: NodeMaterial, colour: BlendingEquation, opacity: Blendi
     blendDstAlpha: OneFactor,
   })
 }
+
+/** The same place within the map, with its fraction. */
+const onMap = (at: number) => ((at % 65536) + 65536) % 65536

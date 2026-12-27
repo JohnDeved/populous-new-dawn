@@ -57,6 +57,11 @@ export class Tiles {
     })
   }
 
+  /** The pixel at a place of the map, in cells. */
+  at(place: Node<'vec2'>): Node<'vec4'> {
+    return texture(this.map.texture, place.div(MAP)).level(float(0))
+  }
+
   /** Colour of the ground, and what it is, see `Painter.isFlat`. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */
   colour(cell: Node<'vec2'>, place: Node<'vec2'>): Node<'vec4'> {
     const { side } = this

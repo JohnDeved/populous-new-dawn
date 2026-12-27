@@ -209,7 +209,14 @@ export function land(stage: Stage): Layer {
     const own = toLight(mods.colour('land', colour)).toVar()
     const at = point.div(weight).toVar()
     const up = normal.div(weight).normalize().toVar()
-    const made = hd.onLand(own, cells, at, up, kind.mul(2).min(1))
+    const made = hd.onLand(
+      own,
+      cells,
+      at,
+      up,
+      kind.mul(2).min(1),
+      tiles && (texel => tiles!.at(texel).rgb)
+    )
     const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
     const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()

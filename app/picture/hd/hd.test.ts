@@ -10,6 +10,7 @@ import { EYE, View } from '../view.ts'
 import { Clouds, liftOf, LOW, paintHeaps, SPAN } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
+import { forceOf, treads } from './forces.ts'
 import { madeOf, paintRelief } from './ground.ts'
 import { Lamps } from './lamps.ts'
 import { Air, PLAIN } from './moods.ts'
@@ -289,4 +290,22 @@ test('clouds are the same each time, much of the sky is free, and each cloud has
 test('fire shines, smoke does not', () => {
   assert.equal(shineOf(1120)?.lamp, LAMP.spark)
   assert.equal(shineOf(1385), undefined)
+})
+
+test('only people, what rolls or drives, and what really strikes moves the grass', () => {
+  const [person, building, vehicle, scenery, effect, shot, plan, mark] = [1, 2, 4, 5, 7, 8, 9, 10]
+  assert.ok(treads(person, false))
+  assert.ok(treads(vehicle, true) && treads(scenery, true))
+  // Trees, parked boats, buildings, plans, and the marks of clicks and orders, which can move
+  assert.ok(!treads(vehicle, false) && !treads(scenery, false))
+  for (const group of [building, effect, shot, plan, mark]) assert.ok(!treads(group, true))
+
+  // Blasts, a Shaman who comes back, Lightning, Tornado, Swarm, Earthquake
+  const strikes = [1, 8, 17, 20, 21, 26, 78]
+  for (let model = 0; model < 100; model++) {
+    assert.equal(Boolean(forceOf(effect, model)), strikes.includes(model), `effect ${model}`)
+    for (const group of [building, scenery, plan, mark, 6]) assert.ok(!forceOf(group, model))
+  }
+  assert.ok(forceOf(shot, 6) && !forceOf(shot, 1))
+  assert.ok(forceOf(vehicle, 0, true) && !forceOf(vehicle, 0) && !forceOf(person, 2))
 })

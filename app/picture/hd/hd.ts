@@ -38,6 +38,7 @@ import { EYE } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
 import { Film } from './film.ts'
 import { Grass } from './grass.ts'
+import { Forces } from './forces.ts'
 import { Trails } from './trails.ts'
 import { type Ground, Materials } from './ground.ts'
 import { Clouds } from './clouds.ts'
@@ -132,6 +133,9 @@ const [HIDDEN, CRACKS] = [0.65, 0.6]
 /** Leaves: so much of the light on them does not ask for their side, and so bright this is. */
 const [THIN, THROUGH] = [0.5, 0.7]
 
+/** People stand so many pixels of their pictures deep in snow that nobody has trodden. */
+const SINKS = 3.4
+
 /** What the light has to know of an entry of the sorted list. */
 interface Entry {
   /** A face of a model: its normal, rounded, and how open it lies there. All 0 if it has none. */
@@ -170,6 +174,8 @@ export class Hd {
   private readonly grass: Grass | undefined
   /** Where people have been. */
   private readonly trails: Trails | undefined
+  /** What pushes grass and leaves besides the wind. */
+  readonly forces: Forces | undefined
   private film: Film | undefined
   private flock: Flock | undefined
   private rays: Rays | undefined
@@ -206,7 +212,9 @@ export class Hd {
     if (own.grass) {
       this.trails = new Trails(stage)
       this.materials.trails = this.trails
-      this.grass = new Grass(stage, this, this.air, this.materials, this.trails, own.grass)
+      this.forces = new Forces(stage)
+      const { air, materials, trails, forces } = this
+      this.grass = new Grass(stage, this, air, materials, trails, forces, own.grass)
     }
     this.normal = game.view('view_settings', game.rules.address('vconfig_dat_mem'))
     this.air.show(PLAIN)
@@ -214,6 +222,8 @@ export class Hd {
 
   /** Another mission begins, or this look is new in one. The landscape is known. */
   async mission(): Promise<void> {
+    this.trails?.mission()
+    this.forces?.mission()
     const { game, files, colours } = this.stage
     this.clouds.mission(game.globals.level_number + 1)
     this.heaven.dye(await huesOf(files, colours))
@@ -234,6 +244,7 @@ export class Hd {
     this.materials.dispose()
     this.grass?.dispose()
     this.trails?.dispose()
+    this.forces?.dispose()
     this.clouds.dispose()
     this.flock?.dispose()
     this.film?.dispose()
@@ -333,6 +344,7 @@ export class Hd {
   async prepare(): Promise<void> {
     await this.materials.ready
     await this.trails?.prepare(this.camera)
+    await this.forces?.prepare(this.camera)
     await this.shadow.prepare(this.camera)
     await this.lamps.prepare(this.camera)
     await this.heaven.prepare(this.camera)
@@ -344,6 +356,7 @@ export class Hd {
   /** What the world needs before it is drawn. After the layers. */
   before(): void {
     this.trails?.draw(this.camera)
+    this.forces?.draw(this.camera)
     this.shadow.draw(this.camera)
     this.lamps.draw(this.camera)
     this.heaven.draw(this.camera)
@@ -384,10 +397,17 @@ export class Hd {
     cells: Node<'vec2'>,
     point: Node<'vec3'>,
     up: Node<'vec3'>,
-    land: Node<'float'>
+    land: Node<'float'>,
+    painted?: (place: Node<'vec2'>) => Node<'vec3'>
   ): Ground {
-    return this.materials.read(cells, own, point, up, land, (place, _height, uneven) =>
-      this.water.wetness(place, uneven)
+    return this.materials.read(
+      cells,
+      own,
+      point,
+      up,
+      land,
+      (place, _height, uneven) => this.water.wetness(place, uneven),
+      painted
     )
   }
 
@@ -524,8 +544,14 @@ export class Hd {
           shown.assign(colour.mul(light).add(edge))
         })
       If(kind.greaterThan(AS_IT_IS), () => void shown.assign(this.hazed(shown, distance, SOLID)))
+      // Feet are hidden by the snow in which they stand
+      const covered = float(1).toVar()
+      If(kind.equal(STANDS).and(this.materials.snowy.greaterThan(0)), () => {
+        const cells = point.xz.div(256).add(this.stage.view.camera.div(512))
+        covered.assign(select(high.lessThan(this.materials.sinks(cells).mul(SINKS)), 0, 1))
+      })
       return vec4(shown, 1)
-        .mul(plain.a)
+        .mul(plain.a.mul(covered))
         .mul(select(isSmoke, 0.72, 1))
     })().toVar()
     const shine = select(kind.greaterThanEqual(SHINES), strength.mul(0.35).min(1), 0)
