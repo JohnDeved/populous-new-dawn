@@ -5,6 +5,7 @@
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
 import type { OwnKeys } from '../parts.ts'
+import type { OwnActions } from './actions.ts'
 import type { Keys } from './keys.ts'
 
 /** Where the browser keeps them. */
@@ -32,7 +33,8 @@ const hears = ({ modifiers }: Setting, held: number) =>
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
-export function createOwnKeys(game: Game, keys: Keys): OwnKeys {
+/** `actions` are those of mods, which come behind the original's. */
+export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): OwnKeys {
   const { rules } = game
   const table = game.list('default_key_bindings', 'key_binding')
   const nameOf = ({ action }: Row) =>
@@ -136,28 +138,53 @@ export function createOwnKeys(game: Game, keys: Keys): OwnKeys {
     return true
   }
 
+  /** The game listens to this key. */
+  const isHeard = (code: number, held: number) =>
+    table.some(
+      row => row.key && !(row.gate & CHEAT) && keys.codeOf(row) === code && hears(row, held)
+    )
+
+  if (actions)
+    actions.isTaken = key => {
+      const words = key.split('+')
+      const own = words.pop()!
+      const place = own.length > 1 ? own : `${/\d/.test(own) ? 'Digit' : 'Key'}${own}`
+      const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
+      const code = keys.heard(place, own)
+      return keys.isOurs(place, held) || (code !== undefined && isHeard(code, held))
+    }
+
   return {
-    list: () =>
-      rows().map(row => ({
+    list: () => [
+      ...rows().map(row => ({
         action: row.action,
         // Most are like TOGGLE_VIEW
         name: capital(game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase()),
         key: keyOf(row),
       })),
-    change(action, { code: place, key, shiftKey, ctrlKey, altKey, metaKey }) {
+      ...(actions?.keys() ?? []),
+    ],
+    change(action, event) {
+      const { code: place, key, shiftKey, ctrlKey, altKey, metaKey } = event
       const code = keys.heard(place, key)
-      const row = rows().find(one => one.action === action)
-      if (code === undefined || !row) return false
+      if (code === undefined) return false
       // Command is the Ctrl of a Mac
       const needed = [shiftKey, ctrlKey || metaKey, altKey].reduce(
         (sum, held, i) => sum | (Number(held) << i),
         0
       )
-      return change(row, code, needed)
+      if (typeof action === 'string') {
+        if (isHeard(code, needed)) return false
+        actions?.change(action, event)
+        return true
+      }
+      const row = rows().find(one => one.action === action)
+      return row !== undefined && !actions?.find(event) && change(row, code, needed)
     },
     reset() {
       for (const row of rows()) Object.assign(row, defaults.get(row.action))
       keep()
+      actions?.reset()
     },
   }
 }

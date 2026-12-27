@@ -29,7 +29,7 @@ import { type Node, type RenderTarget, type Texture, Vector2 } from 'three/webgp
 import type { HdLevel } from '../../parts.ts'
 import { EYE, type View } from '../view.ts'
 
-const TRY = new URLSearchParams(location.search).get('mirror') ?? 'B'
+const TRY = new URLSearchParams(location.search).get('mirror') ?? 'A'
 /** A pixel of the people is so wide, in camera units. */
 const PIXEL = 5.1
 /** Blocks are so many of them wide, and so much longer along the view, because that is seen at a flat angle. */
@@ -53,6 +53,10 @@ const WAYS = 16
 /** What the water writes in place of its shine: how much it mirrors, 0 to 1. Below -2 where it does. */
 export const mirrors = (share: Node<'float'>): Node<'float'> =>
   select(share.greaterThan(0.01), share.add(2).negate(), 0)
+
+/** `has`, or 2, 4, 8 times as much, so that it is at least `need`. */
+const grown = (need: Node<'float'>, has: number) =>
+  pow(2, log2(need.div(has)).ceil().max(0)).mul(has)
 
 export class Mirror {
   private readonly view: View
@@ -119,8 +123,6 @@ export class Mirror {
       // The block. Far away it is 2, 4, 8 times as large, so that none is smaller than a pixel
       const size = this.pixel.mul(far).toVar()
       const down = pixel.y.abs().add(1).div(far)
-      const grown = (need: Node<'float'>, has: number) =>
-        pow(2, log2(need.div(has)).ceil().max(0)).mul(has)
       const sizes = vec2(
         grown(size, PIXEL * BLOCK),
         grown(size.div(down.max(0.05)).mul(0.8), PIXEL * BLOCK * LONGER)

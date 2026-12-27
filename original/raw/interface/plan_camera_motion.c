@@ -24,8 +24,8 @@ void plan_camera_motion(undefined4 *param_1,ushort param_2)
   int local_10;
   int local_c;
 
-  DAT_0089bc17 = 0;
-  _DAT_0089bbff = *param_1;
+  camera_glides = 0;
+  (*(int32_t *)&camera_goal_x) = *param_1;
   iVar3 = (int)player_tribe;
   cam_1_x = game_state.tribes[iVar3].camera_x;
   cam_1_y = game_state.tribes[iVar3].camera_y;
@@ -33,7 +33,7 @@ void plan_camera_motion(undefined4 *param_1,ushort param_2)
     param_2 = game_state.tribes[iVar3].camera_angle;
   }
   cam_1_angle = game_state.tribes[iVar3].camera_angle;
-  cam_1_angle_related = param_2;
+  camera_goal_angle = param_2;
   if (DAT_0059bbcc == '\0') {
     psVar7 = &DAT_0059bbd0;
     do {
@@ -49,10 +49,10 @@ void plan_camera_motion(undefined4 *param_1,ushort param_2)
     } while (psVar5 < &DAT_0059bbee);
     DAT_0059bbcc = '\x01';
   }
-  iVar3 = calc_distance_toroidal(&DAT_0089bbff,&cam_1_x);
-  sVar2 = angle_distance(cam_1_angle_related,cam_1_angle);
+  iVar3 = calc_distance_toroidal(&camera_goal_x,&cam_1_x);
+  sVar2 = angle_distance(camera_goal_angle,cam_1_angle);
   iVar6 = (int)sVar2;
-  sVar2 = turn_direction(cam_1_angle_related,cam_1_angle);
+  sVar2 = turn_direction(camera_goal_angle,cam_1_angle);
   if (iVar3 < 0x801) {
     iVar10 = 0x100;
   }
@@ -196,7 +196,7 @@ void plan_camera_motion(undefined4 *param_1,ushort param_2)
   }
   DAT_0089bc13 = (short)iVar10;
   DAT_0089bc15 = (short)iVar9 * sVar2;
-  DAT_0089bc17 = 1;
+  camera_glides = 1;
   _DAT_0089bc0b = (undefined2)local_24;
   DAT_0089bc0d = (undefined2)local_20;
   DAT_0089bc1c = 0;

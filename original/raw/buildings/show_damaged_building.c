@@ -24,7 +24,7 @@ void show_damaged_building(T_building *building)
   if (poVar2 != (T_object *)0x0) {
     set_object_model(&poVar2->sprite,10,(ushort)hut_annex_models[poVar2->substate].model);
     if ((poVar2->render_flags & 8) != 0) {
-      poVar2->morph = objs0_mem[(short)poVar2->sprite].morph_index;
+      poVar2->morph = models[(short)poVar2->sprite].morph_index;
     }
   }
   ensure_repair_plan(building);

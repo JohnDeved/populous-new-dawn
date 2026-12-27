@@ -285,9 +285,10 @@ export class Painter {
     fade: number,
     sandy: number
   ): number {
+    // First, because it also finds the shore of a new landscape
+    const calm = this.calmOf(0, EVEN)
     const { row: shore, sand } = this.shore
     const line = Math.floor(flat + rise * CALMER)
-    const calm = this.calmOf(0, EVEN)
     if (line < shore) {
       // No islands of land in the water
       const at = 4 * Math.min(line, shore + LOWER - 1)

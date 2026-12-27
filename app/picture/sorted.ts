@@ -404,7 +404,12 @@ export class Sorted {
 
 /** Draws the list of the world. Last of its layers. */
 export function sorted(stage: Stage): Layer {
-  const drawing = new SortedDrawing(stage.sorted, stage)
+  const { mods } = stage
+  const drawing = new SortedDrawing(stage.sorted, stage, seen => {
+    if (!mods.shaded('sorted')) return seen
+    const { a } = seen
+    return vec4(mods.colour('sorted', seen.rgb.div(a.max(0.001))).mul(a), a)
+  })
   stage.scene.add(drawing.mesh)
   const { looks } = stage
   const restyle = () => {
@@ -431,9 +436,17 @@ export class SortedDrawing {
   private instances?: InstancedInterleavedBuffer
   private spots?: InstancedInterleavedBuffer | undefined
 
-  constructor(list: Sorted, stage: Pick<Stage, 'banks' | 'exact'>) {
+  /** What becomes of the finished colour, multiplied by its opacity. */
+  private readonly shade: (seen: Node<'vec4'>) => Node<'vec4'>
+
+  constructor(
+    list: Sorted,
+    stage: Pick<Stage, 'banks' | 'exact'>,
+    shaded: SortedDrawing['shade'] = seen => seen
+  ) {
     this.list = list
     this.stage = stage
+    this.shade = shaded
     this.restyle()
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = PASS.sorted
@@ -453,6 +466,7 @@ export class SortedDrawing {
       exact,
       smooth && !exact,
       anySize && !exact ? this.margin : undefined,
+      this.shade,
       lit
     )
     const { data, spots } = this.list.buffer
@@ -557,7 +571,8 @@ function createMaterial(
   half: Node<'vec2'>,
   exact: boolean,
   smooth: boolean,
-  margin?: Node<'float'>,
+  margin: Node<'float'> | undefined,
+  shaded: SortedDrawing['shade'],
   world?: Lit
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
@@ -747,10 +762,12 @@ function createMaterial(
   const seen = Fn(() => {
     const kind = floor(look.w.add(0.5)).toVar()
     const own = select(kind.equal(STRIP), strip(), insect())
-    return select(
-      kind.lessThan(TILE_KIND),
-      (margin ? resized : picture)(kind, look.z).mul(look.y),
-      select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
+    return shaded(
+      select(
+        kind.lessThan(TILE_KIND),
+        (margin ? resized : picture)(kind, look.z).mul(look.y),
+        select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
+      )
     )
   })
   /** The texel beside this one is empty: toward the sun, or above and a bit less. So one side always shines. */

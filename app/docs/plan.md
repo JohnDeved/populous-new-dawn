@@ -1,6 +1,6 @@
 # How the browser part fits together, and what is left of phase 3
 
-`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`. `game/README.md` describes the connection to the rules.
+`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`. `mods.md` is for makers of mods. `game/README.md` describes the connection to the rules.
 
 **Words.** A **turn** is one step of the rules, 12 per second. A **tick** is one picture of the original, 40 per second. A **picture** is one drawn frame of our display, at any rate. A **unit** is one pixel of the original at 640 x 480.
 
@@ -34,7 +34,9 @@
 | `app/controls/` | mouse, keyboard, touch, the camera under the player's hands, own keys | |
 | `app/sound/` | voices, ambience, music | |
 | `app/saves/` | saved games, the automatic one | |
+| `app/mods/` | finds, loads, orders and removes mods, and makes the `Api` that each gets. See `mods.md` | |
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
+| `mods/` | a folder for each mod that comes with the page | [types](../../mods/types.ts) only |
 | `app/developer/` | missions, performance display, speed test, recordings, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `speed.ts` | |
 
@@ -50,6 +52,7 @@ A part imports from `game/`, `parts.ts`, `screen.ts` and itself. **The parts nev
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
 | `&state`, `&performance`, `?speedtest` | numbers |
+| `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |
 | `?viewer` | the original's pictures of all scenes next to ours |
 
 ## 3. C or TypeScript?
@@ -137,10 +140,10 @@ view   = everything right of the panel (100 units)
 | `judge/paint.ts`, `judge/look.ts`, `judge/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
 | `judge/turning.ts` | the camera turns around every kind of model | yes |
 | `judge/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
-| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts` | the running page, with the real mouse, keyboard and fingers | yes |
+| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
 
 - **Same memory.** `judge/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `judge/scenes.txt` lists the scenes.
-- The judge runs without mods and extras.
+- The judge runs without mods and extras. [judge/README.md](../../judge/README.md) has all commands.
 - Emulator, build, browser and speed runs take turns on this machine.
 
 ## 9. What is left of phase 3
@@ -148,7 +151,6 @@ view   = everything right of the panel (100 units)
 | Step | Done when |
 | --- | --- |
 | **Touch** works, `controls.md` 8 | the owner has played on a real tablet |
-| **Mods:** find, load, order, switch off; `platform.md` 5. An example in `mods/example/` with a hook, an event, a sound, a panel and a new model. The connection in chapter 4 is there | removing it leaves nothing behind; a broken mod does not stop the game |
 | **Weak devices:** which choices of `picture.md` 12 they need | numbers from the owner's devices, see `picture.md` 15 |
 | **Light, shadows and water** as choices, one at a time in the order at the end of `picture.md` 12 | off: the standard picture is unchanged |
 | **Preview address** on the owner's Cloudflare account | the owner has approved its workflow |

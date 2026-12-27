@@ -4,7 +4,7 @@
  * Their files are here in memory, and for good in the browser. game/save.ts says what is in a save.
  */
 import type { Game } from '../../game/game.ts'
-import { writeImage } from '../../game/image.ts'
+import { type SavedMods, writeImage } from '../../game/image.ts'
 import {
   canSave,
   capture,
@@ -78,6 +78,13 @@ interface Needs {
   ready(): boolean
   /** Shows the player an error where the game has no line for it. */
   tell(error: unknown): void
+  /** What mods keep with a game. */
+  mods?: {
+    save(): SavedMods | undefined
+    /** Says which of them are not on now, if any. */
+    missing(saved: SavedMods | undefined): string | undefined
+    load(saved: SavedMods | undefined): void
+  }
 }
 
 interface Place extends Save, Origin {
@@ -93,7 +100,7 @@ interface Origin {
 }
 
 export function createSaves(needs: Needs): Saves {
-  const { game, files, folder, change, ready, tell } = needs
+  const { game, files, folder, change, ready, tell, mods } = needs
   const { globals, rules } = game
   /** Their records are in `folder` too, where the menus read the names. */
   const places = new Map<number, Place>()
@@ -341,7 +348,8 @@ export function createSaves(needs: Needs): Saves {
     // The star map after a mission is only in place 0
     const state = [slot, 0].map(place => folder.files.get(statePath(place, record))).find(Boolean)!
     forgetStates(slot, record)
-    const saved = { ...capture(game, state, record), ...origin }
+    const own = mods?.save()
+    const saved = { ...capture(game, state, record), ...origin, ...(own && { mods: own }) }
     const content = writeImage(saved)
     const place = note({ ...origin, slot, record, date: saved.date, content: pack(content) })
     latest = place
@@ -478,16 +486,19 @@ export function createSaves(needs: Needs): Saves {
       const saved = readSave(await unpack(await place.content))
       const { state, record } = filesOf(saved)
       const { level } = describe(record)
+      const missing = mods?.missing(saved.mods)
       try {
         await files.load('core', level ? `mission ${level}` : 'levels')
-      } catch (error) {
+      } catch (cause) {
+        // Its mission may belong to one of them
+        const error = missing ? new Error(missing, { cause }) : cause
         if (!before) throw error
         // What was on goes on. The rules have asked for the screen of the save by now
         rules.call('set_interface_state', screen, screen, 0, 0)
         rules.call('set_interface_state_3', phase)
         // The rules forget the outcome when they load
         globals.session_flags |= session_flags & (WON | LOST)
-        if (screen !== PLAYING) return tell(error)
+        if (screen !== PLAYING || missing) return tell(error)
         console.error(error)
         return say(QUICK_LOAD, FAILED)
       }
@@ -496,6 +507,7 @@ export function createSaves(needs: Needs): Saves {
       try {
         resume(game, slot, saved)
         begin({ campaign: place.campaign, home: place.home }, place.date)
+        mods?.load(saved.mods)
       } finally {
         loads = false
         forgetStates(slot, record)

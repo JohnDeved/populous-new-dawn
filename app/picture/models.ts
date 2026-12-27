@@ -124,7 +124,10 @@ const turned = (p: Node<'vec3'>, angle: Node<'float'>) => {
  * Draws the closed faces. The others are in the sorted list. `casts`: draws all that throws a shadow
  * into the map of the sun, see `hd`.
  */
-function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false): NodeMaterial {
+function createMaterial(
+  { banks, view, ground, exact, mods, hd }: Stage,
+  casts = false
+): NodeMaterial {
   const { triangles, points, shownTiles, lights: lightTable } = banks
   // Rounds down in exact pictures. The sum of floats may lie a hair too low
   const whole = (value: Node<'vec3'>) => (exact ? floor(value.add(0.002)) : value)
@@ -141,16 +144,19 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
   const shape = field('shape')
   const look = field('look')
   const blast = field('blast')
+  const sway = field('sway')
   const headingFirst = isSet(look.x, HEADING_FIRST)
 
+  /** How it stands: its two angles and its size, on the way between two turns. */
+  const stands = body.xyz.add(sway.xyz.mul(ground.part.sub(1)))
   /** Turned as the model stands. */
   const standing = (given: Node<'vec3'>, angle: Node<'float'>) => {
     const p = given.toVar()
     const heading = () => void p.assign(turned(p.xzy, angle).xzy)
     If(headingFirst, heading)
-    If(body.x.notEqual(0).or(body.y.notEqual(0)), () => {
-      p.assign(turned(p.zyx, body.x).zyx)
-      p.assign(turned(p.yxz, body.y).yxz)
+    If(stands.x.notEqual(0).or(stands.y.notEqual(0)), () => {
+      p.assign(turned(p.zyx, stands.x).zyx)
+      p.assign(turned(p.yxz, stands.y).yxz)
     })
     If(headingFirst.not(), heading)
     return p
@@ -164,7 +170,7 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
     const step = two.sub(one).mul(way).toVar()
     // The original cuts the way from one shape to the other to whole numbers (0040cc60)
     if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
-    return whole(standing(whole(one.add(step).mul(body.z)), angle)).toVar()
+    return whole(standing(whole(one.add(step).mul(stands.z)), angle)).toVar()
   }
 
   /** Light of a triangle: its own for each quarter turn, or from its present direction. */
@@ -320,16 +326,17 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
   if (hd && place && side) {
     const seen = Fn(() => {
       const tile = uv.xy.div(uv.z).toVar()
-      const colour = toLight(litTile(banks, paint.x, tile, float(32)).rgb)
+      const colour = toLight(mods.colour('models', litTile(banks, paint.x, tile, float(32)).rgb))
       const at = place.div(uv.z).toVar()
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
       return colour.mul(hd.onModel(at.xyz, side.xyz.normalize(), at.w, skin).add(side.w))
     })()
     material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0), true)
   } else {
-    material.fragmentNode = Fn(() =>
-      vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1)
-    )()
+    material.fragmentNode = Fn(() => {
+      const { rgb } = litTile(banks, paint.x, uv.xy.div(uv.z), paint.y)
+      return vec4(mods.colour('models', rgb), 1)
+    })()
   }
   // At the same place in a bucket the first is on top
   material.depthFunc = LessDepth

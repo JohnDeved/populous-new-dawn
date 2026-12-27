@@ -8,7 +8,7 @@ How the original (`d3dpoptb.exe`) shows itself to the player and reads his input
 2. The current screen is `interface_state`: 2 game, 7 menus, 10 star map, 11 key editor (it writes `key_def.dat`; nothing in the shipped game opens it), 12 credits. Each has a phase (`interface_state_3`): 1 set up, 3 running, 5 asked to leave, 4 leaving. `set_interface_state_2_3` 00442a60 asks for another screen; the switch happens one or two frames later.
 3. In the game screen, `draw_main` 004a4960 does **everything once per frame, in this order**: control panel width, message tabs, flyby, message box animation, **input** (004aa4e0), camera commands, tribe commands, then all simulation turns that are due, then the camera steps, info panels, sound, the picture and sprite animation.
 4. Input becomes one of about 200 interface actions (`process_cmd` 004aab80), which mostly write one **tribe command** (`set_tribe_command`, carried out by a turn) or one **camera command** (`merge_camera_input` 00479dd0). Each has a single slot: normally the first tribe command of a turn wins and later ones are lost (see [orders](orders.md)). The few actions that change objects at once are listed below.
-5. All sounds, messages, sparkles and menu effects use `cosmetic_random`, never the simulation's random number.
+5. All sounds, messages, sparkles and menu effects use `cosmetic_random`, never the simulation's random number. Drawing takes some too: in each picture a spell button that charges takes one or two for its glitter (`draw_spell_button`), before the flights to the panel take theirs.
 
 ### Where the interface does touch the simulation
 

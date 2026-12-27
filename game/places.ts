@@ -5,9 +5,11 @@ type Any = (...given: any[]) => any
 
 export type PlaceHook<T extends Any> = Hook<Parameters<T>, ReturnType<T>>
 
+type Complain = (error: unknown, name: string) => void
+
 interface Place<T extends Any> {
   /** The newest one counts. A mod that adds a name we have takes our place until it goes. */
-  contents: { content: T }[]
+  contents: { content: T; complain?: Complain | undefined }[]
   hooks: Active<Parameters<T>, ReturnType<T>>[]
   run: T
 }
@@ -20,25 +22,26 @@ export class Places<T extends Any> {
   /** Functions of the original, and ours that stand for them. Some draw on more than one screen. */
   readonly stands = new Map<string, string[]>()
   private readonly places = new Map<string, Place<T>>()
-  private readonly complain: (error: unknown, name: string) => void
+  private readonly complain: Complain
   private readonly copy: ((result: ReturnType<T>) => ReturnType<T>) | undefined
 
   /**
    * With `copy`, hooks get a copy of each result. For contents that give the same objects again,
    * since hooks may change what they get.
    */
-  constructor(
-    complain: (error: unknown, name: string) => void = console.error,
-    copy?: (result: ReturnType<T>) => ReturnType<T>
-  ) {
+  constructor(complain: Complain = console.error, copy?: (result: ReturnType<T>) => ReturnType<T>) {
     this.complain = complain
     this.copy = copy
   }
 
-  /** `instead` names the functions of the original that this one is written for. */
-  add(name: string, content: T, { instead = [] as string[] } = {}): () => void {
+  /** `instead` names the functions of the original that this one is written for. `complain` is the mod's. */
+  add(
+    name: string,
+    content: T,
+    { instead = [], complain }: { instead?: string[]; complain?: Complain } = {}
+  ): () => void {
     const place = this.place(name)
-    const added = { content }
+    const added = { content, complain }
     place.contents.push(added)
     for (const original of instead)
       this.stands.set(original, [...(this.stands.get(original) ?? []), name])
@@ -59,6 +62,27 @@ export class Places<T extends Any> {
       place.hooks = place.hooks.filter(other => other !== active)
       this.renew(place)
     }
+  }
+
+  /**
+   * What this place has given is of no use, such as an item without a place. The content goes if it is
+   * a mod's, or else the newest hook, and the mod hears why. False: all of it is ours.
+   */
+  fail(name: string, error: unknown): boolean {
+    const place = this.places.get(name)
+    if (!place) return false
+    const content = place.contents.at(-1)
+    if (content?.complain) {
+      place.contents.pop()
+      this.renew(place)
+      content.complain(error, name)
+      return true
+    }
+    const hook = place.hooks.findLast(({ off }) => !off)
+    if (!hook) return false
+    hook.off = true
+    hook.complain(error)
+    return true
   }
 
   /** The function as it is now, hooks included. */

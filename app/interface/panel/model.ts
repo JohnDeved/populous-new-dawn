@@ -6,7 +6,8 @@
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import { between, type ModelItem, turning } from '../items.ts'
-import { angleOf, cosine, sine } from '../lines.ts'
+import { angleOf, WHOLE } from '../../../game/shared.ts'
+import { cosine, sine } from '../lines.ts'
 import { rowOf } from './parts.ts'
 
 /** A face of the model, and what it does when the model is broken. */
@@ -40,8 +41,6 @@ const [HIDDEN, ONE_COLOUR, GLASSY] = [0, 1, 0x16]
 const BRIGHT = [3, 4, 0x20]
 const SOFT = [4, 7, 8, 9, 0x20]
 const PANE = 170 / 255
-/** One in the original's places on a tile. */
-const WHOLE = 0x1fffff
 /** First number of a point, and first place on the tile, in the record of a face. */
 const [FIRST_POINT, FIRST_PLACE] = [0x28, 8]
 
@@ -62,7 +61,7 @@ export function modelOf(
 ): ModelItem {
   const { rules, globals } = game
   const { data, bytes } = rules
-  const model = rowOf(game, globals.objs0_mem, 'objs0_struct', flight.model)
+  const model = rowOf(game, globals.models, 'model', flight.model)
   const sun = rules.address('sun_light_table')
   const versions = rules.address('tile_has_tribe_versions')
   const faces = Array.from({ length: model.facs_num }, (_, i): Face => {

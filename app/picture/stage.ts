@@ -7,6 +7,7 @@ import type { Disc } from './disc.ts'
 import type { Footprints } from './footprints.ts'
 import type { Ground } from './ground.ts'
 import type { Hd } from './hd/hd.ts'
+import type { Own } from './own.ts'
 import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
 import type { Relief } from './relief.ts'
@@ -47,6 +48,8 @@ export interface Stage {
   sorted: Sorted
   /** The light of the look 2D-HD. Only there while it is chosen. */
   hd?: Hd | undefined
+  /** What mods add. */
+  mods: Own
 }
 
 /** A layer of the picture. */

@@ -35,7 +35,7 @@ import { bucketOf, meanOf, STEP, type View } from './view.ts'
 /** Triangles in one instance. Unused ones take no room on the screen. */
 export const PIECE = 32
 /** Numbers of an instance, in groups of four. See `Records`. */
-export const FIELDS = ['place', 'step', 'body', 'shape', 'look', 'blast'] as const
+export const FIELDS = ['place', 'step', 'body', 'shape', 'look', 'blast', 'sway'] as const
 export const STRIDE = 4 * FIELDS.length
 
 /** Bits of a record. The number above them is the cell, see `cellOf`. */
@@ -53,17 +53,15 @@ export const DARKER = -0xd00
 export const ROUND = (2 * Math.PI) / 2048
 
 /** `object.render_flags` */
-const [COUNTED, MORPHS, UPRIGHT, OWN_SCALE, HELD, RUNS_ON, ONCE] = [
-  1, 8, 0x20, 0x200, 0x400, 0x800, 0x1000,
-]
+const [COUNTED, MORPHS, UPRIGHT, HELD, RUNS_ON, ONCE] = [1, 8, 0x20, 0x400, 0x800, 0x1000]
 /** `object.flags2`: a finished model stands on the ground with each of its points. */
 const ON_GROUND = 4
 /** `object.flags3` */
 const [LIFTED, SINKING, STAGE_LIFTED] = [0x100000, 0x600000, 0x4000000]
 /** Fields without a name in the record `object`. */
 const BLAST_CELL = 0x61
-const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TRIBE] = [
-  0x68, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
+const [HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TRIBE] = [
+  0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
 ]
 /**
  * The Angel changes between the models of flying and striking in five turns, which she counts here. The
@@ -79,7 +77,7 @@ const CHANGING = [
   [62, 62, 0],
 ] as const
 /**
- * `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. It
+ * `morphs`: size of a morph, number of its parts, their lengths, and the parts prepared. It
  * begins with the number of the model that it changes.
  */
 const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
@@ -97,7 +95,7 @@ const [CROSSED, FOLLOWED] = [1, 0x20000]
 const [WHITE, GREY] = [32, 25]
 
 /**
- * What the shaders know of each model around the camera, 24 numbers:
+ * What the shaders know of each model around the camera, 28 numbers:
  *
  *     place  x, y, height and angle at the end of the shown turn
  *     step   their way in that turn
@@ -107,6 +105,7 @@ const [WHITE, GREY] = [32, 25]
  *            the sun's or -1
  *     blast  place of the blast that shakes it, and how much: 0 to 0.5. Then the part of the way
  *            between the two shapes that it made in that turn
+ *     sway   how much tilt, roll and scale have changed in that turn
  *
  * A model of more than 32 triangles is in several pieces with the same numbers.
  */
@@ -130,7 +129,7 @@ export class Records {
     this.banks = banks
     this.things = things
     this.at = offsets(game, 'object')
-    this.morphs = game.rules.address('morph0_mem')
+    this.morphs = game.rules.address('morphs')
   }
 
   /** A new mission. */
@@ -160,8 +159,6 @@ export class Records {
     const flags = data.getUint16(address + at.render_flags, true)
     const flags2 = data.getUint32(address + at.flags2, true)
     const flags3 = data.getUint32(address + at.flags3, true)
-    const own = kind === MODEL && flags & OWN_SCALE
-    const scale = own ? data.getUint32(address + SCALE, true) / 256 : bank.scale[model]!
     const upright = (flags & UPRIGHT) !== 0
     const follows = flags2 & ON_GROUND && !(flags3 & (kind === STAGED ? STAGE_LIFTED : LIFTED))
     let bits = CELL * cell
@@ -182,13 +179,16 @@ export class Records {
       things.dy[id]!,
       things.dheight[id]!,
       things.dangle[id]!,
-      upright ? 0 : data.getInt16(address + TILT, true),
-      upright ? 0 : data.getInt16(address + ROLL, true),
-      scale,
+      things.tilt[id]!,
+      things.roll[id]!,
+      things.scale[id]! || bank.scale[model]!,
       bits,
       kind === STAGED || (kind === MODEL && bank.flags[model]! & 1) ? this.tribe(address, kind) : 0,
       kind === STAGED ? data.getInt8(address + at.draw_stage) : -1,
-      this.pointedAt(id, address, kind)
+      this.pointedAt(id, address, kind),
+      things.dtilt[id]!,
+      things.droll[id]!,
+      things.dscale[id]!
     )
   }
 
@@ -199,7 +199,8 @@ export class Records {
     x: number, y: number, height: number, angle: number,
     dx: number, dy: number, dheight: number, dangle: number,
     tilt: number, roll: number, scale: number,
-    bits: number, tribe: number, stage: number, light: number
+    bits: number, tribe: number, stage: number, light: number,
+    dtilt = 0, droll = 0, dscale = 0
   ): void {
     const { models: bank } = this.banks
     const [first, total] = [bank.first[model]!, bank.count[model]!]
@@ -218,6 +219,7 @@ export class Records {
       out[to + 14] = bank.firstPoint[this.from]!; out[to + 15] = bank.firstPoint[this.to]!
       out[to + 16] = bits; out[to + 17] = tribe; out[to + 18] = stage; out[to + 19] = light
       out[to + 20] = this.blastX; out[to + 21] = this.blastY; out[to + 22] = this.push; out[to + 23] = this.step
+      out[to + 24] = dtilt; out[to + 25] = droll; out[to + 26] = dscale
     }
   }
 
@@ -389,9 +391,10 @@ export function isPointing(game: Game): boolean {
 export class Points {
   /**
    * The point, and of the model its middle, height and angle between the two turns, with sine and
-   * cosine, and the way between its two shapes. An array, because fractions in fields are garbage.
+   * cosine, the way between its two shapes, tilt, roll and scale. An array, because fractions in
+   * fields are garbage.
    */
-  readonly now = new Float64Array(10)
+  readonly now = new Float64Array(13)
   /** Units of the map. */
   get x(): number {
     return this.now[0]!
@@ -442,6 +445,8 @@ export class Points {
     now[7] = Math.sin(angle * ROUND)
     now[8] = Math.cos(angle * ROUND)
     now[9] = data[at + 11]! + data[at + 23]! * (turnPart - 1)
+    for (let i = 0; i < 3; i++)
+      now[10 + i] = data[at + 8 + i]! + data[at + 24 + i]! * (turnPart - 1)
   }
 
   /** Work out where a point of the chosen model is. */
@@ -453,9 +458,9 @@ export class Points {
     const one = 4 * (data[at + 14]! + number)
     const two = 4 * (data[at + 15]! + number)
     const way = now[9]!
-    const scale = data[at + 10]!
-    const tilt = data[at + 8]! * ROUND
-    const roll = data[at + 9]! * ROUND
+    const tilt = now[10]! * ROUND
+    const roll = now[11]! * ROUND
+    const scale = now[12]!
     let x = down(between(points[one]!, points[two]!, way, exact) * scale, exact)
     let y = down(between(points[one + 1]!, points[two + 1]!, way, exact) * scale, exact)
     let z = down(between(points[one + 2]!, points[two + 2]!, way, exact) * scale, exact)

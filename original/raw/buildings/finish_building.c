@@ -37,10 +37,10 @@ void finish_building(T_building *building)
                      (byte)*(undefined4 *)&hut_annex_models[poVar8->substate].draw_type,
                      (ushort)hut_annex_models[poVar8->substate].model);
     if ((poVar8->render_flags & 8) != 0) {
-      poVar8->morph = objs0_mem[(short)poVar8->sprite].morph_index;
+      poVar8->morph = models[(short)poVar8->sprite].morph_index;
     }
   }
-  sVar1 = objs0_mem[(short)*obj].shapes
+  sVar1 = models[(short)*obj].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   frame_324.local_320 = CONCAT31(((B3 *)((uint8_t *)&(frame_324.local_320) + 1))->v,
@@ -57,7 +57,7 @@ void finish_building(T_building *building)
   if (((bVar2 != 4) && (0xc < bVar2)) && (bVar2 < 0xf)) {
     iVar9 = (int)(short)((int)((int)(short)building->angle +
                               ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
-    iVar10 = (int)objs0_mem[(short)*obj].shapes[iVar9];
+    iVar10 = (int)models[(short)*obj].shapes[iVar9];
     uVar6 = anchor_to_cell(&building->anchor_x);
     local_326 = (char)uVar6;
     cStack_325 = (char)((ushort)uVar6 >> 8);

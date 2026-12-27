@@ -79,11 +79,11 @@ ushort point_top_height(ushort x,ushort y,byte *passable_out)
         if ((scenery_types[poVar4->model].flags & 2) != 0) {
           *passable_out = 1;
         }
-        iVar7 = (int)objs0_mem[(short)poVar4->sprite].bounds_max[1] / 2;
+        iVar7 = (int)models[(short)poVar4->sprite].bounds_max[1] / 2;
         return CONCAT22((short)((uint)iVar7 >> 0x10),sVar14 + (short)iVar7);
       }
       if (poVar4->class == 2) {
-        iVar7 = (int)objs0_mem[(short)poVar4->sprite].bounds_max[1] / 2;
+        iVar7 = (int)models[(short)poVar4->sprite].bounds_max[1] / 2;
         return CONCAT22((short)((uint)iVar7 >> 0x10),sVar14 + (short)iVar7);
       }
       uVar13 = (uint)poVar4->cell_next;
@@ -92,7 +92,7 @@ ushort point_top_height(ushort x,ushort y,byte *passable_out)
   }
   uVar5 = (&game_state.cells[0].building)[uVar6 * 2] & 0x3ff;
   if ((uVar5 != 0) && ((uVar12 & 0x200) != 0)) {
-    iVar7 = (int)objs0_mem[(short)object_by_id[uVar5]->sprite].bounds_max[1] / 2;
+    iVar7 = (int)models[(short)object_by_id[uVar5]->sprite].bounds_max[1] / 2;
     return CONCAT22((short)((uint)iVar7 >> 0x10),sVar14 + (short)iVar7);
   }
   return CONCAT22(uVar9,sVar14);

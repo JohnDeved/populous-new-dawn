@@ -31,7 +31,7 @@ void step_camera_input(byte param_1)
       PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
       cancel_flyby();
       session_flags = session_flags | 0x4000;
-      DAT_0089bc17 = 0;
+      camera_glides = 0;
       if ((param_1 & 0x40) == 0) {
         if ((int)frames_last_second < 0x14) {
           DAT_008926c9 = 0x180;
@@ -56,7 +56,7 @@ void step_camera_input(byte param_1)
       PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
       cancel_flyby();
       session_flags = session_flags | 0x4000;
-      DAT_0089bc17 = 0;
+      camera_glides = 0;
       if ((param_1 & 0x40) == 0) {
         if ((int)frames_last_second < 0x14) {
           DAT_008926cb = 0x180;

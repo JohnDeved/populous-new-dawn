@@ -72,7 +72,7 @@ const SINGLE_COLOURS = 112
 const FLASH = [48, 72, 96, 72]
 
 export function sky(stage: Stage): Layer {
-  const { game, files, colours, exact, looks } = stage
+  const { game, files, colours, exact, looks, mods } = stage
   const backdrop = texture(made(NOTHING, MirroredRepeatWrapping))
   const clouds = [
     texture(made(NOTHING, RepeatWrapping)),
@@ -130,7 +130,7 @@ export function sky(stage: Stage): Layer {
     const bright = clamp(depth.mul(64 / 255).oneMinus(), 0, 1)
     const alone = mix(behind, near.rgb, varying(kept)).mul(bright)
     const shown: Node<'vec3'> = select(single.greaterThan(0.5), alone, both)
-    material.fragmentNode = vec4(mix(shown, flash.xyz, flash.w), 1)
+    material.fragmentNode = vec4(mods.colour('sky', mix(shown, flash.xyz, flash.w)), 1)
     material.needsUpdate = true
   }
   paint()
@@ -143,6 +143,7 @@ export function sky(stage: Stage): Layer {
   const drift = new Drift(game)
   let cloudy = false
   let shown = looks.skyPixels
+  let { edition } = mods
 
   async function load() {
     const picture = (name: string) => files.read(`data/d3d/dsky0-${colours.bank}${name}.png`)
@@ -179,8 +180,9 @@ export function sky(stage: Stage): Layer {
       // 2D-HD has a sky of its own
       if (stage.hd) mesh.layers.disableAll()
       else mesh.layers.set(ON_GROUND)
-      if (looks.skyPixels === shown) return
+      if (looks.skyPixels === shown && edition === mods.edition) return
       shown = looks.skyPixels
+      ;({ edition } = mods)
       paint()
       if (begun) await load()
     },

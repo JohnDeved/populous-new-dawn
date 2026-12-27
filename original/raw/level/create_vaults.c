@@ -15,7 +15,7 @@ void create_vaults(void)
   undefined2 local_2;
 
   poVar4 = first_object;
-  if (first_object < unit_array_ptr_end_1) {
+  if (first_object < objects_end) {
     do {
       if (((poVar4->class == 6) && (poVar4->model == 6)) && (poVar4->field_0x68 == '\x03')) {
         iVar5 = 0;
@@ -60,7 +60,7 @@ void create_vaults(void)
         }
       }
       poVar4 = poVar4 + 1;
-    } while (poVar4 < unit_array_ptr_end_1);
+    } while (poVar4 < objects_end);
   }
   return;
 }

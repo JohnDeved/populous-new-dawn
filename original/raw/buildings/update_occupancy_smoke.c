@@ -51,7 +51,7 @@ LAB_0040c58b:
     }
     cVar3 = secondary_pool_has_room(7,unit_type);
     if (cVar3 != '\0') {
-      sVar1 = objs0_mem[(short)building->sprite].shapes
+      sVar1 = models[(short)building->sprite].shapes
               [(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
       frame_8.local_8.height = 0;

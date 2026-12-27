@@ -1,3 +1,4 @@
+import { WHOLE } from '../../game/shared.ts'
 import type { Moment, Part } from '../parts.ts'
 import { BRIGHT, GLASS, MODES, offsets, PLAIN, SOFT, TILES } from './banks.ts'
 import { LAMP } from './hd/effects.ts'
@@ -33,8 +34,6 @@ const [CORNERS, COUNT, MODE, FACE, TURN, TILTS, ROLLS, WOOD] = [
 const WOOD_MODE = 7
 /** Corners of a whole tile, for debris without a face. */
 const WHOLE_TILE = [0, 0, 1, 0, 1, 1, 0, 1]
-/** One in the texture coordinates of a face. */
-const WHOLE = 0x1fffff
 /** The two triangles of a square, in the original's order, and the only one of a triangle. */
 const HALVES = [0, 2, 3, 0, 1, 2]
 

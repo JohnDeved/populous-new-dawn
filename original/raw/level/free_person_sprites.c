@@ -19,9 +19,9 @@ LAB_0042aa88:
     goto LAB_0042aa88;
   }
   DAT_0059c76c = -1;
-  if (vstart_related != (T_vstart_struct *)0x0) {
-    free_1(vstart_related);
-    vstart_related = (T_vstart_struct *)0x0;
+  if (animation_directions != (T_animation_direction *)0x0) {
+    free_1(animation_directions);
+    animation_directions = (T_animation_direction *)0x0;
     vstart_related_tail = (T_vfra_struct *)0x0;
   }
   if (vfra_related_2 != (T_vfra_struct_2 *)0x0) {

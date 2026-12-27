@@ -583,7 +583,7 @@ The masks are ordinary pictures whose bytes are row numbers instead of colours. 
 
 ### 8.2 Fonts
 
-| Style | normal | chosen or under the pointer | heading | unavailable, column heads | shadow |
+| Style | normal | chosen or under the pointer | heading | column heads | shadow |
 | --- | --- | --- | --- | --- | --- |
 | small, 20 high | `feft20we` dark | `fehi20we` white | `felo20we` gold | `feti20we` dark gold | `fesd20we` |
 | large, 30 high | `feft33we` | `fehi33we` | `felo33we` | `feti33we` | `fesd33we` |
@@ -621,7 +621,8 @@ Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because
 - Slider: bar 308 x 19 (mask), knob picture 1 (23 x 22), picture 2 when held or hovered; held also moves 1 right and down. Knob x = left + (308 - 23) * value. If the window loses the focus while the knob is held, the release is lost and the knob follows the pointer until the next click, in the original too.
 - Text entry (names of saves): caret `_` behind the text, 250 ms on and off, at most 31 letters.
 - Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
-- Not available with us, in the colour of `feti33we`: Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
+- Not available with us: Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
+- **A row that does nothing now** has the normal letters at a third of their opacity and no shadow, as in the menu over a game. The original shows it here in gold (`feti`, `felo`), like a heading or a chosen row.
 - Rolling Demo: the rules play it (`original/raw/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself. If the files of the next demo are not there when one ends, the menu comes.
 - Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]
