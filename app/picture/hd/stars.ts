@@ -1,6 +1,6 @@
 /**
- * Stars as a camera sees them. They stand still in a sky of their own, which turns: slowly with the time, and
- * under the camera as it goes over the round land.
+ * Stars as a camera sees them. They stand still in a sky of their own, which turns: slowly with
+ * the time, and a little as the camera goes over the land.
  */
 import {
   cos,
@@ -19,13 +19,13 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { Matrix3, Matrix4, type Node, Quaternion, Vector2, Vector3 } from 'three/webgpu'
+import { Matrix3, Matrix4, type Node, Quaternion, Vector3 } from 'three/webgpu'
 
 /** Seconds of one turn of the sky, and the pole that it turns around. */
 const TURN = 1200
-const POLE = new Vector3(0.45, 0.72, 0.53).normalize()
-/** Radians that the sky turns for a unit of the map: as the land is round in the normal view. */
-const ROUND = 4.3e-5
+const POLE = new Vector3(0.25, 0.93, 0.27).normalize()
+/** Seconds in which the stars take over the pace of the moon. */
+const EASY = 2
 /** The most cells along a side of the cube below. */
 const CELLS = 48
 /**
@@ -45,29 +45,33 @@ export class Stars {
   /** From the directions of the world to those of the stars. */
   private readonly turn = uniform(new Matrix3())
   private readonly time = uniform(0)
-  /** Where the camera has turned them. */
-  private readonly under = new Quaternion()
-  private readonly last = new Vector2(NaN, NaN)
+  /** How far they have turned, in radians, and how much in a second. */
+  private turned = 0
+  private pace = 0
+  private last = 0
+  private readonly all = new Quaternion()
   private readonly step = new Quaternion()
   private readonly matrix = new Matrix4()
   private readonly axis = new Vector3()
 
-  /** A new picture. The camera's place on the map, and seconds since the last one. */
-  look({ x, y }: Vector2, dt: number): void {
-    const { under, last, step, matrix, axis } = this
-    const time = (this.time.value += dt)
-    if (last.x === last.x) {
-      // Ahead of the way stars rise, and behind it they sink
-      const [east, south] = [short(x - last.x), short(y - last.y)]
-      const way = Math.hypot(east, south)
-      if (way > 0) {
-        axis.set(-south / way, 0, east / way)
-        under.premultiply(step.setFromAxisAngle(axis, way * ROUND)).normalize()
-      }
+  /**
+   * A new picture, `dt` seconds after the last. `around`: where sun or moon stand. The stars go with them when the
+   * day runs. `side`, `rise`: what `swayed` says, so that all of the sky moves as one.
+   */
+  look(around: number, side: number, rise: number, dt: number): void {
+    const { all, step, axis } = this
+    this.time.value += dt
+    const moved = around - this.last
+    this.last = around
+    // When the moon takes the place of the sun nothing has moved
+    if (dt > 0 && Math.abs(moved) < 0.1) {
+      this.pace += (moved / dt - this.pace) * Math.min(dt / EASY, 1)
     }
-    last.set(x, y)
-    step.setFromAxisAngle(POLE, (2 * Math.PI * time) / TURN).premultiply(under)
-    this.turn.value.setFromMatrix4(matrix.makeRotationFromQuaternion(step.conjugate()))
+    this.turned += Math.min(this.pace, (-2 * Math.PI) / TURN) * dt
+    all.setFromAxisAngle(POLE, this.turned)
+    all.premultiply(step.setFromAxisAngle(axis.set(-Math.cos(around), 0, Math.sin(around)), rise))
+    all.premultiply(step.setFromAxisAngle(axis.set(0, 1, 0), side))
+    this.turn.value.setFromMatrix4(this.matrix.makeRotationFromQuaternion(all.conjugate()))
   }
 
   /**
@@ -129,6 +133,3 @@ export class Stars {
     })()
   }
 }
-
-/** The short way around the map. */
-const short = (way: number) => way - 65536 * Math.round(way / 65536)

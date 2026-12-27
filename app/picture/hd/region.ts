@@ -39,6 +39,8 @@ export class Region {
   private before = 1
   private away = 1
   private radius = 1
+  /** Half of how wide the ball is as seen from the eye, in radians. */
+  half = 1
   /** The same for shaders, as parts of the way: down, ahead. Then sine and cosine of the angle of the ball. */
   private readonly ball = uniform(new Vector4(0, 1, 0, 1))
 
@@ -54,6 +56,7 @@ export class Region {
     this.above = more / (this.away + r)
     const sine = r / this.away
     const free = Math.sqrt(Math.max(1 - sine * sine, 0))
+    this.half = Math.atan2(sine, free)
     this.ball.value.set(this.under / this.away, this.before / this.away, sine, free)
     this.horizon = this.away * free * ((this.before * free + this.under * sine) / this.away)
 

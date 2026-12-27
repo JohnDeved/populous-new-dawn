@@ -44,7 +44,9 @@ const AIR = [14_000, 13_000] as const
  */
 export const [NEAR, VEIL] = [[3200, 5500, 7200, 8500], 0.08] as const
 /** In a veil steps are so much larger, in units. */
-const LARGER = 35
+const LARGER = 200
+/** No step in a cloud is larger than `Care.finest` times this, as a part of the thickness of its level. */
+const THIN = 30
 /** Clouds are veils up to so much farther away when the eye goes up between these heights. */
 const FARTHER = [4000, 4200, 5300] as const
 /** On this way of the eye, in octaves, all clouds get so much lower and thinner, see `Clouds.size`. */
@@ -73,15 +75,14 @@ export class Sight {
   private readonly eye = uniform(0)
   /** See `FARTHER`. */
   private readonly farther = uniform(0)
-  /** Steps are so much longer when all is small. */
-  private readonly coarser = uniform(1)
+  /** On the way out to the whole world, 0 to 1. */
+  out = 0
 
   /** A new picture. */
   look(): void {
     const eye = (this.eye.value = this.region.above)
-    const out = ramp(OUT, this.view.back.value)
+    const out = (this.out = ramp(OUT, this.view.back.value))
     this.clouds.size.value = 1 + (SMALL - 1) * out
-    this.coarser.value = 1 + 2 * out
     this.clouds.less.value = 0.22 * out
     const [by, from, to] = FARTHER
     this.farther.value = by * Math.min(Math.max((eye - from) / (to - from), 0), 1)
@@ -164,9 +165,16 @@ export class Sight {
         const inside = clouds.inside(place, level, true).toVar()
         // How far it would be from an eye as near as in the normal view
         const near = real.sub(this.view.back).add(EYE).max(2000).toVar()
-        const step = near.mul(finest).mul(this.coarser).add(clear.oneMinus().mul(LARGER)).toVar()
+        const thick = level.thick.mul(clouds.size).toVar()
+        const step = near
+          .mul(finest)
+          .min(thick.mul(finest * THIN))
+          .add(clear.oneMinus().mul(LARGER))
+          .toVar()
         If(inside.greaterThan(0), () => {
-          const seen = exp(inside.mul(20).min(1).mul(step).div(-THICK)).toVar()
+          const seen = exp(
+            inside.mul(20).min(1).mul(step).div(clouds.size.mul(0.75).add(0.25).mul(-THICK))
+          ).toVar()
           const share = left.mul(through).mul(seen.oneMinus()).mul(full).toVar()
           const tone = this.lit(place, inside, level, away, toSun).toVar()
           const painted = mix(
@@ -187,7 +195,9 @@ export class Sight {
           through.assign(1)
         })
         // Outside the heaps go on as curves, so a root says how far it is to the next one
-        const free = inside.mul(-1.5).max(0).add(1).sqrt().sub(1).mul(ROOM)
+        const beside = inside.mul(-1.5).max(0).add(1).sqrt().sub(1).mul(ROOM)
+        // From above one can also come down onto it
+        const free = beside.min(inside.negate().mul(thick))
         // Not past the next level without a look
         const next = down
           .slice(1, 3)
