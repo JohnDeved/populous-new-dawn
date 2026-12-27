@@ -104,8 +104,8 @@ export class Heaven {
   private readonly from = uniform(new Vector2())
   /** The same for the picture that was painted last, and its size: it may be older. */
   private readonly shown = uniform(new Vector2())
-  /** Rows that were painted in it. */
-  private readonly painted = uniform(1)
+  /** Columns and rows that were painted in it. */
+  private readonly painted = uniform(new Vector2(1, 1))
   /** Where the camera looks: around, in radians. */
   private readonly ahead = uniform(0)
   /** The disc of sun or moon: its direction in the world, where that is around, and 1 when it is low. */
@@ -245,8 +245,11 @@ export class Heaven {
   /** The colour of the sky in a direction of the view, right and up from ahead. One read. */
   colour(slope: Node<'vec2'>): Node<'vec3'> {
     const { own, painted } = this
-    const { x, y } = this.placeOf(slope)
-    const place = vec2(x, y.min(painted.sub(0.5).div(own.tall)))
+    // The water also asks for directions beside the picture
+    const last = painted.sub(0.5).div(vec2(own.wide, own.tall))
+    const place = this.placeOf(slope)
+      .max(vec2(0.5 / own.wide, 0))
+      .min(last)
     return texture(this.target.texture, place).level(float(0)).rgb
   }
 
@@ -359,7 +362,7 @@ export class Heaven {
       renderer.render(this.painting, camera)
       this.first = from.value.x
       shown.value.y = from.value.y
-      this.painted.value = used.w
+      this.painted.value.set(used.z, used.w)
     }
     shown.value.x = this.first - this.turned
   }
