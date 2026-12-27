@@ -57,6 +57,27 @@ export const nameOf = (scene: string, picture: Turned) => {
   return `${scene}-${kind}-model${sprite}-stage${stage}-${id}-view${view}${more}-${angle}`
 }
 
+/**
+ * Change the memory for a picture, after undoing the changes for the one before. Returns what undoes
+ * these. It also runs in the page, so it uses nothing from outside.
+ */
+export function change(bytes: Uint8Array, changed: Turned['changed'], before: Turned['changed']) {
+  const write = ([at, content]: Turned['changed'][number]) =>
+    bytes.set(
+      content.match(/../g)!.map(byte => parseInt(byte, 16)),
+      at
+    )
+  before.forEach(write)
+  const undo = changed.map(([at, content]): Turned['changed'][number] => [
+    at,
+    Array.from(bytes.subarray(at, at + content.length / 2), byte =>
+      byte.toString(16).padStart(2, '0')
+    ).join(''),
+  ])
+  changed.forEach(write)
+  return undo
+}
+
 export interface Triangle {
   what: number
   /** x and y of the corners, in units. */
@@ -134,6 +155,7 @@ export class Ours {
   readonly part: number
   /** Width of the control panel. Behind the end of a mission there is none. */
   readonly panel: number
+  private before: Turned['changed'] = []
 
   constructor(scene: string) {
     const { game } = this
@@ -154,7 +176,7 @@ export class Ours {
   triangles({ changed, id }: Turned, screen: Screen, exact: boolean): Triangle[] {
     const { game, banks, things, ground, part } = this
     const { rules } = game
-    for (const [address, content] of changed) rules.bytes.set(Buffer.from(content, 'hex'), address)
+    this.before = change(rules.bytes, changed, this.before)
     things.mission()
     ground.mission()
     const view = new View(exact)
