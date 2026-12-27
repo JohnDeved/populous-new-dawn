@@ -67,9 +67,10 @@ export async function replay(recording: Recording, requireWin = false) {
   let blastFull = 0
   const result = (difference?: string) => ({ game, won, blastFull, difference })
   const { sums, turns, moments } = recording
-  if (sums[0]?.[0] !== 0 || sums.at(-1)?.[0] !== recording.ticks)
-    return result('missing first or last checksum')
+  if (sums[0]?.[0] !== 0) return result('missing first checksum')
   if (requireWin) {
+    // Recorder can stop mid-tick on a level change. Only a timed win needs the final sum.
+    if (sums.at(-1)?.[0] !== recording.ticks) return result('missing last checksum')
     let last = -1
     for (const { tick } of moments) {
       if (!Number.isSafeInteger(tick) || tick <= last || tick >= recording.ticks)

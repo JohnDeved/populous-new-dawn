@@ -2,12 +2,13 @@
  * Play and record the early missions with keys and clicks. See original/docs/tactics.md.
  *
  *     node judge/wins.ts [MISSION ...] [--show]    play and verify the recordings
- *     node judge/wins.ts [MISSION ...] --starts    test six seeds without saving
+ *     node judge/wins.ts [MISSION ...] --starts    test twelve seeds without saving
  */
 import { parseArgs } from 'node:util'
 import { LOST } from '../game/situation.ts'
 import { apart, type Place } from './eye.ts'
 import { winThree } from './mission3.ts'
+import { winFour } from './mission4.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
 
@@ -71,17 +72,24 @@ export function winTwo(p: Quick, show = false): void {
     ![SWIMS, DYING, HOUSED].includes(one.state) &&
     p.visible(one)
   const foes = () => p.people(MATAK).filter(exposed)
+  // Look again when pressing and releasing. A Blast can throw the target out of sight.
+  const aim = (one: Someone) => {
+    const find = p.on(one)
+    return () => (exposed(one) ? find() : undefined)
+  }
 
   const { homes, scout, building } = village(p)
   const send = (to: Thing | Site, ticks: number, close = 1700) => {
-    p.go(to, close)
+    p.go(to, close, playing)
+    if (!playing()) return
     const target = 'id' in to ? to : building(to)
     if (target) p.order(p.on(target), ticks)
   }
   const walk = (to: Place, follow = false) => {
     p.drop()
     p.her()
-    p.go(to, follow ? 1600 : 1700)
+    p.go(to, follow ? 1600 : 1700, playing)
+    if (!playing()) return
     if (follow) scout()
     p.order(p.at(to, follow ? 990 : 500), follow ? 2 : 10)
   }
@@ -90,12 +98,30 @@ export function winTwo(p: Quick, show = false): void {
   const tree = near(trees, cell(89, 48))[0]
   if (!tree || !totem || !head) return
   const camp = () => p.things(BUILDING, CAMP, 0).find(one => one.state === FINISHED)
-  const train = () => {
+  const train = (queue = false) => {
     const school = camp()
     if (!school || !p.braves().length) return
-    p.kind(BRAVE, 'five')
-    send(school, 30)
-    say('Five to the camp')
+    // A box around the builders leaves the pair at the Stone Head alone.
+    p.go(school, 1500)
+    const builders = p
+      .braves()
+      .filter(one => one.state !== HOUSED && apart(one, school) < 6 * 512 && p.visible(one))
+    if (!builders.length) return
+    p.drop()
+    if (!p.box(() => builders) || !p.selected().length) return
+    if (queue) {
+      // Queue the inlet for the Braves still walking into the camp.
+      p.go(school, 1700)
+      p.order(p.on(school), 30, true)
+      const inlet = cell(68, 62)
+      p.go(inlet, 1600)
+      p.order(p.at(inlet, 700), 5)
+      say('Train and march to the inlet')
+    } else {
+      // A fresh order cancels the queued march for the last Brave in line.
+      send(school, 30)
+      say('Keep the last trainee as a reserve at camp')
+    }
   }
 
   // With the tree first in the queue, the builders arrive carrying wood.
@@ -128,58 +154,116 @@ export function winTwo(p: Quick, show = false): void {
   }
   while (playing() && p.turn < 425) p.wait(6)
   if (playing() && p.shaman()) walk(cell(60, 64))
-  if (!watch(camp, 1200)) return
-  train()
 
-  // The head needs two. Send a second pair so prayer continues after the next call for recruits.
-  const force = () => p.people(0, WARRIOR).filter(one => one.state !== HOUSED)
-  let prayer = 0
-  let pairs = 0
-  while (playing() && force().length < 2) {
-    if (pairs < 2 && p.turn > prayer + 40) {
-      const idle = p.braves().filter(one => one.state === RESTS && apart(one, head) < 9000)
-      const [first, second] = near(idle, head)
-      if (first && second) {
-        p.go(first, 1100)
-        p.pick(first)
-        p.add(second)
-        send(head, 18)
-        prayer = p.turn
-        pairs++
-        say('Two to the Tornado head')
-      }
-    }
-    p.wait(6)
-  }
-
+  // The last logs are on the way. Take two empty-handed builders on the south side.
+  while (playing() && p.turn < 460) p.wait(6)
   if (!playing()) return
-  // Save four Blasts for this assault. Charging one sooner takes mana from the camp.
-  say('Two Warriors go first')
-  let reinforced = false
+  p.go(cell(87, 51), 1400)
+  const spare = p
+    .braves()
+    .filter(one => one.state !== HOUSED && one.x > 82 * 512 && !one.cargo && p.visible(one))
+  const [first, second] = near(spare, cell(86, 53))
+  if (first && second && p.pick(first)) {
+    p.add(second)
+    send(head, 18)
+    say('Two to the Tornado head')
+  }
+  if (!watch(camp, 1200)) return
+  train(true)
+
+  const force = () => p.people(0, WARRIOR).filter(one => one.state !== HOUSED)
+  while (playing() && force().length < 2 && p.turn < 1100) p.wait(6)
+  if (!playing()) return
+  // Charging a Blast at the first hut before the second Warrior is out delays training.
+  say('Call the first Warriors to attack')
+  let reserved = false
+  let triedRally = false
   let storms = 0
   let target: number | Site | undefined
   // A Blast can throw someone out of sight. Check both shores if the village looks empty.
   const shore = [cell(55, 60), cell(44, 74), cell(42, 65), cell(30, 68)]
   let scan = 0
-  const last = { attack: 0, move: 0, spell: 0, tornado: 0, look: 0 }
-  while (playing()) {
-    if (!reinforced && p.turn > 1130) {
-      train()
-      reinforced = true
+
+  // Check back at the east tower after casting on the southern hut.
+  // Leave the nearest reinforcement to fight its guard while the others go west.
+  let checkedEast = false
+  let splitUntil = 0
+  const checkEast = () => {
+    const post = cell(64, 66)
+    p.go(post, 1200)
+    const guard = near(
+      foes().filter(one => one.model === WARRIOR),
+      post
+    )[0]
+    if (!guard || apart(guard, post) >= 8 * 512) return
+    p.kind(WARRIOR, 'one')
+    p.until(() => p.selected().length, 10)
+    const rear = p.selected()[0]
+    if (!rear || rear.x < 50 * 512) return
+    if (exposed(guard)) p.order(aim(guard), 6)
+    else p.order(p.at(post, 800), 5)
+    splitUntil = p.turn + 90
+    say('One Warrior covers the east tower')
+    p.go(cell(39, 68), 1800)
+  }
+  const selectArmy = () => {
+    if (p.turn > splitUntil) {
+      p.kind(WARRIOR)
+      return true
     }
-    const army = force()
-    const she = p.shaman()
+    const west = force().filter(one => one.x < 50 * 512 && p.visible(one))
+    if (!west.length) return false
+    p.drop()
+    return p.box(() => west)
+  }
+
+  const last = { trained: p.turn, attack: 0, move: 0, spell: 0, tornado: 0, look: 0 }
+  while (playing()) {
+    if (!force().length && p.turn > last.trained + 500) {
+      // After a lost assault, the row can also call Braves from the huts.
+      const school = camp()
+      if (school && p.braves().length) {
+        p.go({ x: school.x, y: school.y }, 1500, playing)
+        if (!playing()) break
+        p.kind(BRAVE, 'five')
+        const here = camp()
+        if (here && p.selected().length) {
+          send(here, 30)
+          last.trained = p.turn
+          say('Train replacements')
+        }
+      }
+    }
+    if (!reserved && p.turn > 1130) {
+      train()
+      reserved = true
+    }
+    if (!checkedEast && storms === 2 && p.turn > last.tornado + 70 && force().length) {
+      checkedEast = true
+      checkEast()
+    }
     const west = storms >= 2
+    // Try once to rally at the pass. If a box cannot reach them, let them fight on.
+    if (!triedRally && west && (p.shaman()?.x ?? Infinity) < 36.5 * 512 && force().length) {
+      if (selectArmy()) {
+        const pass = cell(33, 69)
+        p.go(pass, 1400)
+        p.order(p.at(pass, 850), 5)
+        say('Rally at the pass')
+      }
+      last.attack = p.turn
+      triedRally = true
+    }
     scout()
     const seen = foes()
-    const front = near(army, cell(42, 68))[0]
-    if (front) {
-      const close = near(seen, front)
+    const lead = near(force(), cell(42, 68))[0]
+    if (lead) {
+      const close = near(seen, lead)
       const next =
-        close.find(one => apart(one, front) < 17 * 512) ??
+        close.find(one => apart(one, lead) < 17 * 512) ??
         near(
           homes.filter(home => home.standing),
-          front
+          lead
         )[0] ??
         close[0]
       const key = next && 'id' in next ? next.id : next
@@ -187,20 +271,34 @@ export function winTwo(p: Quick, show = false): void {
         p.go(shore[scan++ % shore.length]!, 1400)
         last.look = p.turn
       } else if (next && p.turn > last.attack + (key === target ? 90 : 27)) {
-        // Select all on each new attack to bring the latest recruits along.
-        p.kind(WARRIOR)
-        // A few turns have passed. A moving target may have disappeared.
-        if (!('id' in next) || exposed(next)) {
-          send(next, 3, 1550)
+        // Selecting reinforcements takes time. Recheck a moving target before pursuit.
+        if (selectArmy() && (!('id' in next) || exposed(next))) {
+          if ('id' in next) {
+            p.go(next, 1550, () => playing() && exposed(next))
+            if (playing()) p.order(aim(next), 3)
+          } else if (p.turn < splitUntil) {
+            // Cut off the western guards between the hut and the pass.
+            const gap = cell(38, 68)
+            p.go(gap, 1550, playing)
+            if (playing()) p.order(p.at(gap, 550), 3)
+          } else send(next, 3, 1550)
           last.attack = p.turn
           target = key
         }
       }
     }
-    if (p.won) break
-    if (she && she.state !== CASTS && she.state !== FIGHTS) {
+    if (!playing()) break
+    const she = p.shaman()
+    if (she && she.state === RESTS && she.x > 70 * 512 && p.turn > last.move + 45) {
+      // The inlet fight can kill her. Bring her back when she reappears at home.
+      walk(cell(60, 64))
+      last.move = p.turn
+      say('Return to the inlet')
+    } else if (she && she.state !== CASTS && she.state !== FIGHTS) {
       // The camera may have moved during the attack. Keep only targets still visible.
       scout()
+      const army = force()
+      const front = near(army, cell(42, 68))[0]
       const outside = seen.filter(exposed)
       const home = near(
         homes.filter(one => one.standing && (!one.tower || she.x < 37 * 512)),
@@ -236,8 +334,8 @@ export function winTwo(p: Quick, show = false): void {
           last.move = p.turn
         }
       } else if (group && p.shots(BLAST) && p.turn > last.spell + 24 && score(group) >= 1) {
-        p.go(group, 1700)
-        if (p.cast(BLAST, p.on(group), 3)) {
+        p.go(group, 1700, () => exposed(group))
+        if (exposed(group) && p.cast(BLAST, aim(group), 3)) {
           last.spell = p.turn
           say('Blast')
         }
@@ -253,7 +351,7 @@ export function winTwo(p: Quick, show = false): void {
           apart(she, to) > (west ? 2 : 4) * 512 &&
           (!close || apart(close, she) >= 1100)
         ) {
-          walk(to, true)
+          walk(to === close ? { x: to.x, y: to.y } : to, true)
           last.move = p.turn
         }
       }
@@ -271,6 +369,7 @@ if (import.meta.main) {
     1: winOne,
     2: winTwo,
     3: winThree,
+    4: winFour,
   }
   for (const mission of positionals)
     if (!Object.hasOwn(wins, mission)) throw new Error(`No route for mission ${mission}`)
