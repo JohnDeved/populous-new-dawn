@@ -12,7 +12,19 @@ import { STRIP } from '../wall.ts'
 import { type FontOf, type Part, partsOf, type State, under } from './rows.ts'
 
 const SIZES = ['20we', '33we']
-const FONTS: Record<State, string> = { plain: 'feft', lit: 'fehi', heading: 'felo', off: 'feti' }
+const FONTS: Record<State, string> = {
+  plain: 'feft',
+  lit: 'fehi',
+  heading: 'felo',
+  column: 'feti',
+  // The original has gold letters here, which look like those of a heading or a chosen row
+  off: 'feft',
+}
+/**
+ * Opacity of a row that does nothing now, as in the original's menu over a game. It also has no shadow,
+ * so it lies back in the wall.
+ */
+const FAINT = 1 / 3
 const SHADOWS = 'fesd'
 /** Places of the title and of its shadow. */
 const [TITLE, TITLE_SHADOW] = [
@@ -142,7 +154,8 @@ const menu: Layout = (game, screen, pointer) => {
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))
   // Letters of a list have no shadow
   for (const part of parts)
-    if (part.kind === 'text' && part.entry === undefined) items.push(...shadow(part, light))
+    if (part.kind === 'text' && part.entry === undefined && part.state !== 'off')
+      items.push(...shadow(part, light))
   const cast = pictureOf('felgsden', 0)
   const behind = [
     lean(TITLE_SHADOW.x, cast.width, light.x, MOST_ACROSS),
@@ -158,7 +171,10 @@ const menu: Layout = (game, screen, pointer) => {
     )
   }
   for (const part of parts)
-    if (part.kind === 'text') items.push(text(part.font, part.text, part.x, part.y))
+    if (part.kind === 'text') {
+      const opacity = part.state === 'off' ? FAINT : 1
+      items.push(text(part.font, part.text, part.x, part.y, { opacity }))
+    }
   const title = pictureOf('felgspen', 0)
   items.push(sprite(0, TITLE.x, TITLE.y, { file: 'felgspen' }))
   items.push(sprite(1, TITLE.x + title.width, TITLE.y, { file: 'felgspen' }))
