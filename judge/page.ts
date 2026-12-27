@@ -204,7 +204,11 @@ const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
 // The page gives the rules what the player has chosen, and its rows in the menu
-createOptions(game, { smooth: true } as Picture, { originalKeys: false } as Controls)
+createOptions(
+  game,
+  { smooth: 'msaa4', change() {} } as unknown as Picture,
+  { originalKeys: false } as Controls
+)
 // What else it does to the memory: the place of a message box
 readPicturesFrom(files.read)
 game.answers.lay_out_message_box = () => placeButtons(game)

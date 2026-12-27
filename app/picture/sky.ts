@@ -31,10 +31,11 @@ import {
   type Wrapping,
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Camera, Part } from '../parts.ts'
+import type { Camera } from '../parts.ts'
 import { needed } from './colours.ts'
+import { crisp, Slope, withCopies } from './crisp.ts'
 import { type Pixels, readPng } from './png.ts'
-import { PASS, type Stage } from './stage.ts'
+import { type Layer, PASS, type Stage } from './stage.ts'
 
 /** The original lays the sky out 640 wide with the horizon at 180. Its clouds end a bit lower. */
 const [WIDTH, HORIZON, END] = [640, 180, 192]
@@ -60,6 +61,8 @@ const FAR_DOWN = 4000
 const LAYERS = [1, 192 / 256] as const
 /** Places of the sky per time a cloud picture repeats. */
 const REPEAT = 65536
+/** Sides of the pictures, and how much smaller the clouds are in the original. */
+const [CLOUD, BACKDROP, SMALL] = [512, 128, 4]
 /** Movement by the wind in a second. */
 const WIND = [2125, 1125] as const
 /** The first of 128 colours that the single sky without a backdrop uses (0042b1b0). */
@@ -69,8 +72,8 @@ const FLASH = [48, 72, 96, 72]
 /** Bit of `level_flags_2`: the option "Sky". */
 const CLOUDS = 0x8000
 
-export function sky(stage: Stage): Part {
-  const { game, files, colours, exact } = stage
+export function sky(stage: Stage): Layer {
+  const { game, files, colours, exact, looks } = stage
   const backdrop = texture(made(NOTHING, MirroredRepeatWrapping))
   const clouds = [
     texture(made(NOTHING, RepeatWrapping)),
@@ -86,33 +89,52 @@ export function sky(stage: Stage): Part {
   const flash = uniform(new Vector4())
 
   const at = attribute<'vec3'>('position', 'vec3')
-  const layer = (name: string, picture: (typeof clouds)[number]) => {
-    const lens = attribute<'vec2'>(name, 'vec2')
-    const across = lens.mul(turned).x.add(lens.mul(turned).y)
-    const down = lens.y.mul(turned.x).sub(lens.x.mul(turned.y))
-    return picture.sample(varying(vec2(across, down).div(REPEAT).add(moved))).level(float(0))
-  }
-  const [near, far] = [layer('near', clouds[0]), layer('far', clouds[1])]
-  /** 0 at the top, 1 at the horizon. */
-  const depth = varying(at.z.div(HORIZON))
-  const place = varying(at.xy.div(vec2(WIDTH, HORIZON)))
-  const behind = backdrop.sample(vec2(place.x, place.y.clamp(0, 1))).level(float(0)).rgb
-  const opacity = clamp(depth.mul(160 / 255).oneMinus(), 0, 1).mul(covered)
-  const both = mix(mix(behind, near.rgb, near.a.mul(opacity)), far.rgb, far.a.mul(opacity))
-  const kept = at.z
-    .sub(depthOf(GONE))
-    .div(END - depthOf(GONE))
-    .min(1)
-  const bright = clamp(depth.mul(64 / 255).oneMinus(), 0, 1)
-  const alone = mix(behind, near.rgb, varying(kept)).mul(bright)
-
   const material = new NodeMaterial()
   material.side = DoubleSide
   material.depthTest = false
   material.depthWrite = false
   material.vertexNode = vec4(at.xy.mul(size).add(origin), 1, 1)
-  const shown: Node<'vec3'> = select(single.greaterThan(0.5), alone, both)
-  material.fragmentNode = vec4(mix(shown, flash.xyz, flash.w), 1)
+
+  /** A picture at a place, 0 to 1 across it. As clean squares there are `squares` of them. */
+  const read = (picture: typeof backdrop, given: Node<'vec2'>, squares: number) => {
+    if (!looks.skyPixels) return picture.sample(given).level(float(0))
+    const slope = new Slope(given)
+    return picture.sample(crisp(given.mul(squares)).div(squares)).grad(slope.across, slope.down)
+  }
+  const layer = (name: string, picture: (typeof clouds)[number]) => {
+    const lens = attribute<'vec2'>(name, 'vec2')
+    const across = lens.mul(turned).x.add(lens.mul(turned).y)
+    const down = lens.y.mul(turned.x).sub(lens.x.mul(turned.y))
+    return read(picture, varying(vec2(across, down).div(REPEAT).add(moved)), CLOUD / SMALL)
+  }
+  /** The colour of a pixel, by what the player has chosen. */
+  function paint() {
+    for (const [picture, wrapping] of [
+      [backdrop, MirroredRepeatWrapping],
+      [clouds[0], RepeatWrapping],
+      [clouds[1], RepeatWrapping],
+    ] as const) {
+      ;(picture.value as DataTexture).dispose()
+      picture.value = made(NOTHING, wrapping, looks.skyPixels)
+    }
+    const [near, far] = [layer('near', clouds[0]), layer('far', clouds[1])]
+    /** 0 at the top, 1 at the horizon. */
+    const depth = varying(at.z.div(HORIZON))
+    const place = varying(at.xy.div(vec2(WIDTH, HORIZON)))
+    const behind = read(backdrop, vec2(place.x, place.y.clamp(0, 1)), BACKDROP / SMALL).rgb
+    const opacity = clamp(depth.mul(160 / 255).oneMinus(), 0, 1).mul(covered)
+    const both = mix(mix(behind, near.rgb, near.a.mul(opacity)), far.rgb, far.a.mul(opacity))
+    const kept = at.z
+      .sub(depthOf(GONE))
+      .div(END - depthOf(GONE))
+      .min(1)
+    const bright = clamp(depth.mul(64 / 255).oneMinus(), 0, 1)
+    const alone = mix(behind, near.rgb, varying(kept)).mul(bright)
+    const shown: Node<'vec3'> = select(single.greaterThan(0.5), alone, both)
+    material.fragmentNode = vec4(mix(shown, flash.xyz, flash.w), 1)
+    material.needsUpdate = true
+  }
+  paint()
   const mesh = new Mesh(new BufferGeometry(), material)
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.sky
@@ -121,29 +143,44 @@ export function sky(stage: Stage): Part {
 
   const drift = new Drift(game)
   let cloudy = false
+  let shown = looks.skyPixels
 
+  async function load() {
+    const picture = (name: string) => files.read(`data/d3d/dsky0-${colours.bank}${name}.png`)
+    const [back, one, two] = [picture('b'), picture('1'), picture('2')]
+    single.value = back ? 0 : 1
+    cloudy = !back || !!(one && two)
+    const small = exact || looks.skyPixels
+    // The original makes them small while it loads them (004b60d0)
+    // The one in palette colours needs it: its dots become shades
+    if (!back) {
+      const cloud = singleSky(stage)
+      show(clouds[0], shrunk(cloud, SMALL))
+      // One colour is behind it
+      show(backdrop, shrunk(cloud, cloud.width))
+    } else show(backdrop, shrunk(await readPng(back), exact ? 8 : small ? SMALL : 1))
+    if (!back || !one || !two) return
+    for (const [i, file] of [one, two].entries()) {
+      const cloud = await readPng(file)
+      show(clouds[i]!, small ? shrunk(cloud, SMALL) : mended(cloud))
+    }
+  }
+
+  let begun = false
   return {
     async mission() {
+      begun = true
       drift.restore()
       mesh.geometry.dispose()
       mesh.geometry = grid(game, needed(files, 'data/skylens.dat'))
-      const picture = (name: string) => files.read(`data/d3d/dsky0-${colours.bank}${name}.png`)
-      const [back, one, two] = [picture('b'), picture('1'), picture('2')]
-      single.value = back ? 0 : 1
-      cloudy = !back || !!(one && two)
-      // The original makes them small while it loads them (004b60d0)
-      // The one in palette colours needs it: its dots become shades
-      if (!back) {
-        const cloud = singleSky(stage)
-        show(clouds[0], shrunk(cloud, 4))
-        // One colour is behind it
-        show(backdrop, shrunk(cloud, cloud.width))
-      } else show(backdrop, shrunk(await readPng(back), exact ? 8 : 1))
-      if (!back || !one || !two) return
-      for (const [i, file] of [one, two].entries()) {
-        const cloud = await readPng(file)
-        show(clouds[i]!, exact ? shrunk(cloud, 4) : mended(cloud))
-      }
+      await load()
+    },
+
+    async restyle() {
+      if (looks.skyPixels === shown) return
+      shown = looks.skyPixels
+      paint()
+      if (begun) await load()
     },
 
     draw({ camera, screen, dt }) {
@@ -344,16 +381,17 @@ function mended(picture: Pixels): Pixels {
  */
 const NOTHING: Pixels = { width: 1, height: 1, data: new Uint8Array(4) }
 
-function made({ data, width, height }: Pixels, wrapping: Wrapping): DataTexture {
+function made({ data, width, height }: Pixels, wrapping: Wrapping, copies = false): DataTexture {
   const picture = new DataTexture(data as Uint8Array<ArrayBuffer>, width, height)
   picture.magFilter = picture.minFilter = LinearFilter
   picture.wrapS = picture.wrapT = wrapping
+  if (copies) withCopies(picture)
   picture.needsUpdate = true
   return picture
 }
 
 function show(node: { value: unknown }, picture: Pixels): void {
   const before = node.value as DataTexture
-  node.value = made(picture, before.wrapS)
+  node.value = made(picture, before.wrapS, before.generateMipmaps)
   before.dispose()
 }

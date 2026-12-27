@@ -19,6 +19,7 @@ import { createInterface } from './interface/interface.ts'
 import { createOptions, FINE_LAND } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
+import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
 import { saveByItself } from './saves/auto.ts'
 import { createSaves, Folder } from './saves/saves.ts'
@@ -99,6 +100,14 @@ async function start() {
     return (await files.film(name)).map(file => new URL(file, packs).href)
   })
   const options = createOptions(game, picture, controls)
+  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art
+  const wishes = address.get('set') ?? ''
+  const wanted = PRESETS[wishes] ?? Object.fromEntries(wishes.split(',').map(one => one.split(':')))
+  for (const { name, choices, range, set } of graphicsSettings(picture)) {
+    if (!(name in wanted)) continue
+    const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
+    set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
+  }
   const parts: Part[] = [picture, interfaces, controls, sound, options]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
@@ -173,7 +182,7 @@ async function start() {
     const playing = inMission(game)
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
-      ...(playing && { size: options.size(window) }),
+      ...(playing && { seen: picture.looks.seen }),
       ...((game.globals.session_flags & NO_PANEL || !playing) && { panel: 0 }),
     })
     const { tickPart, turnPart } = standing ? still : flow.clock

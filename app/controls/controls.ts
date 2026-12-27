@@ -93,7 +93,7 @@ export function createControls(
   let told = { x: 0, y: 0 }
   /** Units per CSS pixel, and the size of the window in units. */
   let unit = 1
-  const size = { width: WIDTH, height: HEIGHT, panel: 0 }
+  const size = { width: WIDTH, height: HEIGHT, panel: 0, seen: 1 }
   /** Mouse buttons that are down. */
   const buttons = new Set<number>()
   /** The middle button is down, or the right one drags. */
@@ -141,6 +141,12 @@ export function createControls(
     return bits && !isBookOpen(game) ? bits : 0
   }
 
+  /** What the pointer is on, in units. */
+  function placeOf({ clientX, clientY }: MouseEvent) {
+    const { x, y } = picture.through(clientX, clientY, innerWidth, innerHeight)
+    return { x: x * unit, y: y * unit }
+  }
+
   /** The pointer on the game's own screen. */
   function onScreen(): Pointed['screen'] {
     if (!known && !playing()) return { x: WIDTH / 2, y: HEIGHT / 2 }
@@ -149,13 +155,18 @@ export function createControls(
     const holdsMap = (shift.x || shift.y) !== 0
     const onPanel = interfaces.inPanel(x, y, holdsMap)
     if (onPanel) ({ x, y } = onPanel)
-    else if (!interfaces.at(x, y)) {
-      if (globals.draw_mode === GLOBE || !playing()) {
+    else {
+      // From here on as if the world had its full size
+      const { width, height, seen } = size
+      const inWorld = interfaces.at(x, y) === undefined
+      x /= seen
+      y /= seen
+      if (inWorld && (globals.draw_mode === GLOBE || !playing())) {
         // It stands in the middle, and its way counts. So do the menus
-        x -= (size.width - WIDTH) / 2
-        y -= (size.height - HEIGHT) / 2
-      } else {
-        y *= HEIGHT / size.height
+        x -= (width / seen - WIDTH) / 2
+        y -= (height / seen - HEIGHT) / 2
+      } else if (inWorld) {
+        y *= (HEIGHT * seen) / height
       }
     }
     const edge = edges()
@@ -221,8 +232,10 @@ export function createControls(
 
   /** What went down on its button, or on the title page of a phone. */
   let fills: { pointerId: number; onButton: boolean } | undefined
-  const isOnFull = (event: PointerEvent) =>
-    !isOnPage(event) && interfaces.at(event.clientX * unit, event.clientY * unit) === 'touch.full'
+  const isOnFull = (event: PointerEvent) => {
+    const { x, y } = placeOf(event)
+    return !isOnPage(event) && interfaces.at(x, y) === 'touch.full'
+  }
   /**
    * The first tap of a player on a phone only leaves the title page, and the bars of the browser take a
    * third of his window. So it fills the screen too.
@@ -238,6 +251,7 @@ export function createControls(
     get unit() {
       return unit
     },
+    placeOf,
     get middle() {
       return { x: (size.panel + size.width) / 2, y: size.height / 2 }
     },
@@ -384,7 +398,7 @@ export function createControls(
   addEventListener('pointermove', event => {
     if (event.pointerType === 'touch') return
     none = false
-    const [x, y] = [event.clientX * unit, event.clientY * unit]
+    const { x, y } = placeOf(event)
     if (drags) {
       pointer.wayX += x - pointer.x
       pointer.wayY += y - pointer.y
@@ -392,7 +406,7 @@ export function createControls(
     pointer.x = x
     pointer.y = y
     pointer.inside = known = true
-    if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS) return
+    if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS * size.seen) return
     if (!locked()) startTurning()
   })
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false))
@@ -529,11 +543,12 @@ export function createControls(
 
     turn: () => camera.turn(),
 
-    draw({ screen: { ratio, scale, width, height, panel } }: Moment) {
+    draw({ screen: { ratio, scale, width, height, panel, seen } }: Moment) {
       unit = ratio / scale
       size.width = width
       size.height = height
       size.panel = panel
+      size.seen = seen
     },
   }
 }

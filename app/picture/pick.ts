@@ -87,7 +87,10 @@ export class Pointer {
     const { game, view, disc } = this.stage
     if (game.globals.draw_mode === GLOBE) {
       if (!disc?.shows(x, y)) return undefined
-      ;({ x: found.x, y: found.y } = disc.locate(x, y))
+      const seen = this.moment?.screen.seen ?? 1
+      disc.locate(x, y)
+      found.x = disc.found.x * seen
+      found.y = disc.found.y * seen
     } else {
       if (!view.locate(x, y, height)) return undefined
       ;({ x: found.x, y: found.y } = view.found)
@@ -333,8 +336,9 @@ export class Pointer {
   /** The point of the map at a place of the world view (0042de90), or nothing beside the disc. */
   private onGlobe(x: number, y: number, { screen }: Moment): Pointed['ground'] {
     const { globe } = this
-    const across = (x - (screen.panel + screen.width) / 2) / RADIUS
-    const up = (screen.height / 2 - y) / RADIUS
+    const radius = RADIUS * screen.seen
+    const across = (x - (screen.panel + screen.width) / 2) / radius
+    const up = (screen.height / 2 - y) / radius
     const rest = 1 - across * across - up * up
     // There is no ground either while the disc rolls up
     if (rest < 0 || globe.scale_coords_size) return undefined
