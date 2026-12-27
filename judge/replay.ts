@@ -21,8 +21,15 @@ import { GAME_OPTIONS } from '../game/situation.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const program = readProgram()
-// The options ask it for its size
-Object.assign(globalThis, { innerWidth: 640, innerHeight: 480, devicePixelRatio: 1, document: {} })
+// The options ask for its size, and whether it fills the screen
+const matchMedia = () => ({ matches: false })
+Object.assign(globalThis, {
+  innerWidth: 640,
+  innerHeight: 480,
+  devicePixelRatio: 1,
+  document: {},
+  matchMedia,
+})
 const files = createFiles(async name => new Response(readPack(name)))
 
 export const readRecording = (file: string | URL): Recording =>
