@@ -120,6 +120,7 @@ export class SpeedTest implements Controls {
   /** It goes on without a player. */
   readonly away = false
   readonly originalKeys = false
+  readonly fingers = false
   readonly game: Game
   private readonly camera: Moves
   private watch: Watch | undefined

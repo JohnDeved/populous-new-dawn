@@ -5,7 +5,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
-import { widthOf } from '../fonts.ts'
+import { PLAIN, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 
@@ -278,6 +278,29 @@ function* listParts(
     const state = pointed(arrow) ? 'lit' : 'plain'
     yield { kind: 'text', row, text, font: fontOf(size, state), state, entry, ...arrow }
   }
+}
+
+/** A click on this row of the open menu can do something. */
+export function isButton(game: Game, row: number): boolean {
+  const { rows } = game.list('menus', 'menu')[game.globals.menu]!
+  const { kind } = game.view('menu_row', rows + 8 * row)
+  return kind !== HEADING && kind !== LINE
+}
+
+/** Where the name stands that is typed now, in rows of the page. */
+export function typedAt(game: Game): number | undefined {
+  if (!game.globals.typed_text) return undefined
+  for (const part of partsOf(game, game.globals.menu, () => PLAIN))
+    if (part.kind === 'text' && part.entry !== undefined && part.state === 'lit') return part.y
+  return undefined
+}
+
+/** The pages of the options are one menu. Its first item keeps the number of the page. */
+const OPTIONS = 13
+export function tabOf(game: Game): number {
+  if (game.globals.menu !== OPTIONS) return 0
+  const { rows } = game.list('menus', 'menu')[OPTIONS]!
+  return game.view('menu_item', game.view('menu_row', rows).item).pointed
 }
 
 /** What of a menu is at a place of the original's screen, for `Game.point`. */

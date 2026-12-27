@@ -16,7 +16,8 @@
  * - `Part.screen` tells the parts that a screen without a world begins, `Part.mission` a mission.
  */
 import { Clock, SHOW_TURN, type Tick } from '../game/clock.ts'
-import { type Game, MENUS, PLAYING } from '../game/game.ts'
+import type { Game } from '../game/game.ts'
+import { MENUS, PLAYING } from '../game/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */

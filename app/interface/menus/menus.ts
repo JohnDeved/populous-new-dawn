@@ -4,7 +4,7 @@ import type { Pointed } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
-import { HEIGHT, WIDTH } from '../../screen.ts'
+import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import { area, type Item, sprite, text, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
@@ -24,12 +24,6 @@ export const frontFont: FontOf = (size, state) => FONTS[state] + SIZES[size - 1]
 
 /** Distance of a shadow from what casts it: it leans away from the light by 1/32 of the way there. */
 const lean = (at: number, size: number, light: number) => at - ((light - (size >> 1) - at) >> 5)
-
-/** The original's screen stands in the middle of ours. */
-const corner = ({ width, height }: Screen) => ({
-  left: Math.floor((width - WIDTH) / 2),
-  top: Math.floor((height - HEIGHT) / 2),
-})
 
 interface Light {
   x: number
@@ -119,7 +113,7 @@ const menu: Layout = (game, screen) => {
   const title = pictureOf('felgspen', 0)
   items.push(sprite(0, TITLE.x, TITLE.y, { file: 'felgspen' }))
   items.push(sprite(1, TITLE.x + title.width, TITLE.y, { file: 'felgspen' }))
-  const { left, top } = corner(screen)
+  const { left, top } = cornerOf(screen)
   for (const item of items) {
     if (!('x' in item)) continue
     item.x += left
@@ -142,10 +136,12 @@ const UNDER = 2
 const beside =
   (side: 'left' | 'right' | 'top' | 'bottom'): Layout =>
   (_game, screen) => {
-    const { left, top } = corner(screen)
-    const { width, height, scale } = screen
+    const { left, top } = cornerOf(screen)
+    const { width, height, scale, above } = screen
     const upright = side === 'left' || side === 'right'
-    const gap = { left, top, right: width - WIDTH - left, bottom: height - HEIGHT - top }[side]
+    const gap = { left, top, right: width - WIDTH - left, bottom: height - HEIGHT - top - above }[
+      side
+    ]
     const room = gap + UNDER
     /** Something of this length, so far on the way out. */
     const place = (way: number, length: number) => {
@@ -180,7 +176,7 @@ export function menuUnder(game: Game, screen: Screen, x: number, y: number): Par
   const { slider_held, menu_flags } = game.globals
   // While the cursor keys choose, the original looks for nothing under the pointer
   if (slider_held || !(menu_flags & MOUSE_MODE)) return {}
-  const { left, top } = corner(screen)
+  const { left, top } = cornerOf(screen)
   const parts = partsOf(game, game.globals.menu, frontFont)
   return under(parts, Math.floor(x) - left, Math.floor(y) - top)
 }

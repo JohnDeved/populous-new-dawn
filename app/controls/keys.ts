@@ -1,5 +1,6 @@
-import { type Game, PLAYING } from '../../game/game.ts'
+import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
+import { PLAYING } from '../../game/situation.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
 const PLACES =

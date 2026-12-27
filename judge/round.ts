@@ -12,6 +12,7 @@
 import type { Flow } from '../app/flow.ts'
 import type { Picture } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
+import { MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 
 /** What main.tsx puts into the page. */
@@ -21,7 +22,6 @@ declare const picture: Picture
 
 const [rounds = 3, width = 640, height = 480] = process.argv.slice(2).map(Number)
 /** `interface_state` */
-const [MISSION, MENUS, STAR_MAP] = [2, 7, 10]
 const [MAIN, QUESTION, OVER_GAME, QUIT] = [0, 2, 16, 19]
 /** Things of the browser that come and go. More than this is growth: a share, and a number. */
 const [SHARE, FEW] = [0.1, 4]
@@ -98,13 +98,13 @@ for (let round = 1; round <= rounds; round++) {
   await shows(STAR_MAP)
   await page.waitForTimeout(500)
   await click(598, 448, height)
-  await shows(MISSION)
+  await shows(PLAYING)
   await page.waitForTimeout(2000)
   await page.keyboard.press('Escape', { delay: 100 })
-  await shows(MISSION, OVER_GAME)
+  await shows(PLAYING, OVER_GAME)
   await page.waitForTimeout(600)
   await click(320, 353)
-  await shows(MISSION, QUIT)
+  await shows(PLAYING, QUIT)
   await click(304, 203)
   await shows(MENUS, MAIN)
   const now = await used()
