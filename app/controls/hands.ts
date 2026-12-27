@@ -14,8 +14,8 @@ const PAN = 12
 
 /** Up to so many times as far away as in the normal view keys keep their speed on the screen. */
 const WIDE = 2
-/** Seconds to 1/e in which a key gets its speed and loses it, and units per second that are nothing. */
-const [SOFT, STILL] = [0.07, 2]
+/** Seconds to 1/e in which a key turns the whole world and lets it rest, and units per second that are nothing. */
+const [SOFT, STILL] = [0.04, 2]
 
 /** The original's bits for a movement (merge_camera_input). */
 export const [FORWARD, BACK, LEFT, RIGHT, TURN_LEFT, TURN_RIGHT, FAST] = [1, 2, 4, 8, 16, 32, 64]
@@ -83,6 +83,11 @@ class Glide {
   stop(): void {
     this.speed = this.left = 0
   }
+
+  /** The key is taken over by another movement, so nothing of it glides on. */
+  give(): void {
+    this.speed = 0
+  }
 }
 
 /** What a speed per tick still travels: the original multiplies and cuts off in each tick. */
@@ -101,7 +106,7 @@ export class Hands {
   keep = 0.59375
   /** So much farther away than in the normal view is the eye. */
   far = 1
-  /** With the free zoom keys start and stop softly, in place of the original's sudden start and its glide. */
+  /** Over the whole world keys start and stop softly. Else they act at once and glide on, as in the original. */
   isSoft = false
   /** How fast keys move now: forward, to the left, and turning, per second. */
   private readonly speeds = new Float64Array(3)
@@ -143,7 +148,11 @@ export class Hands {
   /** The way of a key that asks for this speed. What glides on after a drag is added. */
   private held(axis: number, glide: Glide, dt: number, wanted: number): number {
     const { keep, speeds, isSoft } = this
-    if (!isSoft) return glide.step(dt, wanted, keep)
+    if (!isSoft) {
+      speeds[axis] = wanted
+      return glide.step(dt, wanted, keep)
+    }
+    glide.give()
     // The mean speed of this picture on its way to the wanted one
     const stays = Math.exp(-dt / SOFT)
     const before = speeds[axis]! - wanted

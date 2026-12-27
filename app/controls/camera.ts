@@ -216,7 +216,7 @@ export class CameraMan {
     const onGlobe = this.onGlobe()
     const { hands, isFree, shown } = this
     hands.far = isFree ? (shown.back ?? EYE) / EYE : 1
-    hands.isSoft = isFree
+    hands.isSoft = this.isFar
     const { x, y, angle } = hands
     if (bits || drag) this.goal = undefined
     if (isFree && drag === TURNS_VIEW) this.zoom.tilt(dy * TILTS)
