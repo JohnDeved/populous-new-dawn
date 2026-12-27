@@ -211,9 +211,10 @@ export class Sight {
         far.assign(far.add(max(free, step)).min(next.max(far).add(1)))
       })
     })
-    // One layer, at the height of the highest
+    // One layer, at the height of the highest and behind all others
     const layer = at(LEVELS[2].foot).up
-    If(closed.greaterThan(0.5).and(layer.greaterThan(0)).and(layer.lessThan(land)), () => {
+    const over = max(closed, air.overcast).toVar()
+    If(over.greaterThan(0).and(layer.greaterThan(0)).and(layer.lessThan(land)), () => {
       const place = this.placeAt(slope, layer)
       const colour = mix(air.dark, air.bright, clouds.streaks(place.xz))
       const thin = layer
@@ -224,10 +225,11 @@ export class Sight {
         .max(0)
         .div(AIR[1])
         .toVar()
-      const clear = exp(thin.mul(thin).negate()).mul(0.9).toVar()
-      sum.assign(colour.mul(clear))
-      hidden.assign(clear)
-      this.far.assign(layer.mul(clear))
+      const clear = exp(thin.mul(thin).negate()).mul(0.9)
+      const share = clear.mul(over).mul(hidden.oneMinus()).toVar()
+      sum.addAssign(colour.mul(share))
+      hidden.addAssign(share)
+      this.far.addAssign(layer.mul(share))
     })
     return vec4(sum, hidden.oneMinus())
   }

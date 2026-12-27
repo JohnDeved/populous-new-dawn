@@ -82,9 +82,9 @@ const [FIELD, OFTEN, SPLASH] = [5120, 1.3, 42]
  * Veils of mist, dust or driven snow: half their width and height, the side of their box, how fast they drift
  * beside the wind in units a second, and how large their billows are.
  */
-const [BROAD, TALL, LAND, DRIFTS, BILLOWS] = [1500, 330, 8192, 120, 1900]
+const [BROAD, TALL, LAND, DRIFTS, BILLOWS] = [1500, 260, 8192, 120, 1900]
 /** They end softly so far before what stands in them. */
-const SOFTLY = 420
+const SOFTLY = 900
 /** Something so much nearer hides them, in camera units. */
 const BEFORE = 50
 /** Each falls so many quarters faster than the slowest, so that all come back together, see `Weather`. */
@@ -202,7 +202,7 @@ export class Falls {
     else this.size.value.set(LONG * (0.7 + 0.6 * rain), WIDE * (0.8 + 0.4 * rain))
     // Few shapes for a little rain, all of them for a storm
     // Mist, sand and snow that the wind drives, and sheets of heavy rain
-    const veils = Math.max(mist, dust * 0.8, (snow - 0.55) * 1.8, (rain - 0.5) * 0.9, 0)
+    const veils = Math.max(mist * 1.5, dust * 0.5, (snow - 0.55) * 1.8, (rain - 0.5) * 0.9, 0)
     const share = {
       lines: Math.max(rain, dust),
       flakes: Math.max(snow, ash),
@@ -230,9 +230,9 @@ export class Falls {
     const { r, g, b } = this.air.low.value
     const sky = 0.3 * r + 0.6 * g + 0.1 * b
     const day = Math.min(0.5 + 0.8 * sky, 1)
-    if (isDust) line.value.set('#e2bd86').multiplyScalar(day)
+    if (isDust) line.value.set('#ecc07c').multiplyScalar(day)
     else line.value.setRGB(r + sky, g + sky, b + 1.2 * sky).multiplyScalar(0.9)
-    if (isDust) onScreen(veil.value.set('#c99f69').multiplyScalar(day))
+    if (isDust) onScreen(veil.value.set('#dca765').multiplyScalar(day))
     else onScreen(veil.value.setRGB(r + sky, g + sky, b + sky).multiplyScalar(0.55 + 0.2 * white))
     const more = 0.1 + 0.5 * weather.flash
     onScreen(line.value.setRGB(line.value.r + more, line.value.g + more, line.value.b + more))
@@ -463,7 +463,7 @@ export class Falls {
       const hole = this.billow(vec3(inside.add(kind.z.mul(7)), this.seconds.mul(0.02).add(kind.z)))
       const thick = smoothstep(0.05, 0.75, round.mul(1.6).sub(hole.mul(0.55)))
       const soft = this.distance().sub(away).div(SOFTLY).clamp(0, 1)
-      return vec4(this.veil, all.mul(thick).mul(soft).mul(this.thinned(kind.xy)))
+      return vec4(this.veil, all.mul(thick).mul(soft).mul(this.thinned(kind.xy).pow(2)))
     })()
     return material
   }

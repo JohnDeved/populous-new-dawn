@@ -233,8 +233,8 @@ export class Heaven {
   /** Light of far lightning, around in radians. */
   private lit(around: Node<'float'>): Node<'vec3'> {
     const { x: struck, y: flash } = this.air.strike
-    const near = smoothstep(0, 0.9, aside(around, struck).abs()).oneMinus()
-    return vec3(0.42, 0.47, 0.6).mul(near).mul(flash)
+    const near = smoothstep(0, 0.55, aside(around, struck).abs()).oneMinus()
+    return vec3(0.24, 0.27, 0.36).mul(near).mul(flash)
   }
 
   /** The same in a direction of the view, right and up from ahead. */

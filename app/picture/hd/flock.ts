@@ -107,7 +107,7 @@ export class Flock {
       }
       const all = sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), own).toVar()
       // Lightning behind them shines most where they are bright
-      const flash = heaven.flash(slope).mul(all.rgb.mul(4).add(all.a.oneMinus().mul(0.25)))
+      const flash = heaven.flash(slope).mul(all.rgb.mul(4).add(all.a.oneMinus().mul(0.2)))
       return vec4(all.rgb.add(flash), all.a)
     })()
     // In this order: the second is worked out in the first

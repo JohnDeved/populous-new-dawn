@@ -286,11 +286,14 @@ export class Clouds {
   private heap(place: Node<'vec2'>, { at, mask }: Pick<Level, 'at' | 'mask'>): Node<'float'> {
     const seen = texture(this.heaps, place.add(at.xz).div(SPAN)).level(float(0))
     // Where the sky is closed they are all larger
-    return seen.rgb
-      .dot(mask)
-      .add(this.air.cover.x)
-      .add(this.air.overcast.mul(mask.z))
-      .sub(this.less)
+    return (
+      seen.rgb
+        .dot(mask)
+        .add(this.air.cover.x)
+        // The highest go where one layer comes in their place
+        .sub(this.air.overcast.mul(mask.z).mul(2))
+        .sub(this.less)
+    )
   }
 
   /** A height in the clouds of a level: 0 at their feet, 1 at the highest top. */

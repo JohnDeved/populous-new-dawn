@@ -12,8 +12,8 @@ import type { Air } from './moods.ts'
 /** All from 0 to 1 if nothing else is said. */
 interface Sky {
   /**
-   * So much larger all clouds are, as a part of their thickness, and only the highest, which hide the sky from
-   * about 1 on. How much of their shadows is left.
+   * So much larger the clouds are, as a part of their thickness, how much one closed layer hides the sky behind
+   * them, and how much of their shadows is left.
    */
   cover: number
   overcast: number
@@ -71,9 +71,9 @@ const KINDS = {
     near: 0.35,
     grey: 0.22,
     cover: -0.5,
-    sun: 1.42,
+    sun: 1.5,
     sky: 0.85,
-    warm: 0.8,
+    warm: 0.6,
     bright: 1.3,
     haze: 0.25,
     wind: 0.6,
@@ -90,8 +90,8 @@ const KINDS = {
     haze: 0.2,
   },
   rain: {
-    overcast: 1.1,
-    cover: 0.15,
+    overcast: 0.95,
+    cover: 0.12,
     shadow: 0.1,
     sun: 0.24,
     sky: 1.5,
@@ -104,8 +104,8 @@ const KINDS = {
     slant: 0.2,
   },
   storm: {
-    overcast: 2.4,
-    cover: 0.25,
+    overcast: 1,
+    cover: 0.3,
     shadow: 0.1,
     sun: 0.16,
     sky: 1.32,
@@ -119,7 +119,7 @@ const KINDS = {
     flashes: 1,
   },
   snow: {
-    overcast: 1.1,
+    overcast: 0.92,
     cover: 0.1,
     shadow: 0.1,
     sun: 0.45,
@@ -133,7 +133,7 @@ const KINDS = {
     slant: 0.35,
   },
   blizzard: {
-    overcast: 1.5,
+    overcast: 1,
     cover: 0.2,
     shadow: 0.05,
     sun: 0.28,
@@ -147,7 +147,7 @@ const KINDS = {
     slant: 1.5,
   },
   mist: {
-    overcast: 0.4,
+    overcast: 0.35,
     mist: 1,
     cover: 0,
     shadow: 0.5,
@@ -160,7 +160,7 @@ const KINDS = {
   },
   dust: { sun: 0.75, sky: 1.25, warm: 0.6, haze: 0.4, near: 0.6, dust: 1, wind: 2.1, slant: 5 },
   ash: {
-    overcast: 0.7,
+    overcast: 0.6,
     cover: 0.1,
     shadow: 0.3,
     sun: 0.6,
@@ -185,7 +185,7 @@ type Climate = 'mild' | 'cold' | 'desert' | 'lava'
 /** What comes between two fair times, the last ones seldom. */
 const COMES: Record<Climate, Kind[]> = {
   mild: ['overcast', 'rain', 'rain', 'mist', 'storm'],
-  cold: ['snow', 'snow', 'overcast', 'blizzard'],
+  cold: ['snow', 'snow', 'snow', 'overcast', 'blizzard'],
   desert: ['dust', 'sun', 'sun', 'overcast'],
   lava: ['ash', 'overcast', 'ash', 'storm'],
 }
@@ -206,8 +206,8 @@ const wished = (wish: Weathers, climate: Climate): Kind => {
 
 /** Seconds of the game: a fair time, a bad one, and from one to the other. */
 const [GOOD, BAD, CHANGES] = [
-  [150, 360],
-  [90, 200],
+  [360, 540],
+  [120, 240],
   [25, 50],
 ] as const
 /** If the player chooses another it comes faster. */
@@ -261,6 +261,8 @@ export class Weather {
 
   private wish: Weathers = 'clear'
   private climate: Climate = 'mild'
+  /** The kind that it is or becomes. */
+  kind: Kind = 'clear'
   private random = dice(1)
   private from: Sky = { ...CLEAR }
   private to: Sky = { ...CLEAR }
@@ -308,6 +310,7 @@ export class Weather {
   }
 
   private turnTo(kind: Kind, lasts: number): void {
+    this.kind = kind
     this.from = { ...this.now }
     this.to = { ...CLEAR, ...KINDS[kind] }
     this.since = 0
@@ -397,13 +400,22 @@ export class Weather {
     const pale = Math.max(haze.value.r, haze.value.g, haze.value.b)
     haze.value.lerp(hot.copy(BLEACHED).multiplyScalar(pale), 0.55 * now.warm)
     // The sun does not reach clouds that lie close to each other
+    const closed = now.overcast
     const heavy = 1 - 0.75 * (1 - Math.min(dim, 1))
     veiled(
-      air.bright.value.copy(usual.bright).lerp(usual.body, 0.85 * Math.min(now.overcast, 1)),
+      air.bright.value
+        .copy(usual.bright)
+        .lerp(usual.body, 0.85 * closed)
+        .lerp(usual.dark, 0.5 * closed),
       now.grey,
       heavy * Math.min(0.55 + 0.45 * now.sun, 1) + flash * CLOUDS
     )
-    veiled(air.body.value.copy(usual.body), now.grey, heavy * 0.95 + flash * 0.8 * CLOUDS)
+    // Their forms are soft then, without bright rims
+    veiled(
+      air.body.value.copy(usual.body).lerp(usual.dark, 0.45 * closed),
+      now.grey,
+      heavy * 0.95 + flash * 0.8 * CLOUDS
+    )
     veiled(air.dark.value.copy(usual.dark), now.grey, Math.min(dim, 1) + flash * 0.4)
     air.overcast.value = now.overcast
     air.cover.value.set(this.cover.x + now.cover, this.cover.y * now.shadow)
@@ -414,9 +426,9 @@ export class Weather {
 }
 
 /** The hue of a blazing sun, and how much of the sky's light a flash adds. */
-const BLEACHED = new Color('#ffedc4')
+const BLEACHED = new Color('#fff3dc')
 const hot = new Color()
-const FLASHES = 0.9
+const FLASHES = 0.6
 /** All clouds take so much of a flash. Those where it is get more, see `Heaven.lit`. */
 const CLOUDS = 0.3
 
