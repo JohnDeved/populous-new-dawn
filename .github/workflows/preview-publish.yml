@@ -45,7 +45,7 @@ jobs:
         run: |
           cat > wrangler.json <<'END'
           {
-            "name": "populous-new-dawn",
+            "name": "stonehead",
             "account_id": "19321bcee0ed17a93b709cb602dd070c",
             "compatibility_date": "2026-09-17",
             "workers_dev": true,
@@ -88,8 +88,8 @@ jobs:
           head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
           [ "$head" = "$COMMIT" ] || exit 0
           mark='<!-- populous-cloudflare-preview:v1 -->'
-          commit=$(grep -oP '^Version Preview URL: \Khttps://[a-z0-9-]+-populous-new-dawn\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
-          branch=$(grep -oP '^Version Preview Alias URL: \Khttps://[a-z0-9-]+-populous-new-dawn\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
+          commit=$(grep -oP '^Version Preview URL: \Khttps://[a-z0-9-]+-stonehead\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
+          branch=$(grep -oP '^Version Preview Alias URL: \Khttps://[a-z0-9-]+-stonehead\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
           heading='' line='' links=''
           if [ "$ACTION" = requested ]; then status='⏳ Deployment in progress'
           elif [ "$commit" ] && [ "$branch" ]; then
@@ -106,7 +106,7 @@ jobs:
 
           | Status | Name | Latest Commit |$heading Updated (UTC) |
           | -|-|-|$line-|
-          | $status <br>[View logs]($LOGS) | populous-new-dawn | ${COMMIT::8} |$links $(LC_ALL=C date -u '+%b %d %Y, %I:%M %p') |
+          | $status <br>[View logs]($LOGS) | stonehead | ${COMMIT::8} |$links $(LC_ALL=C date -u '+%b %d %Y, %I:%M %p') |
           END
           )
           comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"

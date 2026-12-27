@@ -8,6 +8,7 @@ The game rules become clean C++, taken from the original program and proven agai
 
 | Topic | Decision |
 | --- | --- |
+| Name | **Populous: Stonehead**, after the Stone Heads of the game. The address is `stonehead.app`. |
 | Size | Whole repo from about 1.2M lines to at most 240k, including the C++. The estimate below is 135k. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
 | Simulation | The original's own rules, converted to C and later cleaned into small, modern C++ in `original/`, compiled to WebAssembly. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
