@@ -49,12 +49,15 @@ export class Tiles {
 
   /** Paint cells that have changed, no more than `most`. */
   update(most: number): void {
+    eachRun(this.painter, most, this.paint)
+  }
+
+  /** Paint so many cells beside each other. */
+  readonly paint = (cell: number, run: number): void => {
     const { painter, side, map } = this
-    eachRun(painter, most, (cell, run) => {
-      const width = run * side
-      for (let i = 0; i < run; i++) painter.paint(cell + i, pixels, i * side, width)
-      map.write((cell % MAP) * side, Math.floor(cell / MAP) * side, width, side, bytes)
-    })
+    const width = run * side
+    for (let i = 0; i < run; i++) painter.paint(cell + i, pixels, i * side, width)
+    map.write((cell % MAP) * side, Math.floor(cell / MAP) * side, width, side, bytes)
   }
 
   /** The pixel at a place of the map, in cells. */

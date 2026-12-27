@@ -10,6 +10,7 @@ import {
   If,
   max,
   min,
+  mix,
   select,
   mod,
   texture,
@@ -72,8 +73,10 @@ export function land(stage: Stage): Layer {
   /** For 2D-HD: the flat place and its normal, both with the weight. */
   const point = varyingProperty('vec3', 'landPoint')
   const normal = varyingProperty('vec3', 'landNormal')
-  /** One of both: the painted ground on the card, or what makes it anew for each pixel. */
+  /** The painted ground on the card. */
   let tiles: Tiles | undefined
+  /** The ground is made anew for each pixel. 2D-HD has both: only the painted one knows shore and beach. */
+  let finest = false
   let water = emptyWater()
   /** Where light begins to fall with the distance, and how fast. */
   const dimming = uniform(new Vector2())
@@ -171,8 +174,12 @@ export function land(stage: Stage): Layer {
       const painted = tiles?.colour(whole, landPixels ? flat : inside)
       if (hd && painted) {
         const own = vec4(0).toVar()
-        If(wet.not(), () => void own.assign(painted))
-        return inLight(hd, own.rgb, own.a, whole.add(flat), true)
+        const fine = finest && relief.colour(whole.add(flat), wet, landPixels).toVar()
+        If(wet.not(), () => {
+          own.assign(painted)
+          if (fine) own.rgb.assign(mix(fine, own.rgb, own.a.mul(2).sub(1).abs()))
+        })
+        return inLight(hd, own.rgb, own.a, whole.add(flat))
       }
       const colour = painted
         ? select(wet, waterAt(whole, flat, inside), painted.rgb)
@@ -181,7 +188,6 @@ export function land(stage: Stage): Layer {
             wet,
             landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
           )
-      if (hd) return inLight(hd, colour, float(0.5), whole.add(flat), false)
       return vec4(mods.colour('land', colour.mul(lit.div(weight)).add(warm.div(weight))), 1)
     })()
     material.fragmentNode = hd ? hd.closed(seen.rgb, float(1).div(weight), seen.a) : seen
@@ -196,32 +202,18 @@ export function land(stage: Stage): Layer {
     material.needsUpdate = true
   }
   /**
-   * For 2D-HD: the light of a pixel, and how much it shines. `kind`: see `Painter.isFlat`, if `knows` the
-   * ground says with it what is water.
+   * For 2D-HD: the light of a pixel, and how much it shines. `kind`: see `Painter.isFlat`.
    */
-  const inLight = (
-    hd: Hd,
-    colour: Node<'vec3'>,
-    kind: Node<'float'>,
-    cells: Node<'vec2'>,
-    knows: boolean
-  ) => {
+  const inLight = (hd: Hd, colour: Node<'vec3'>, kind: Node<'float'>, cells: Node<'vec2'>) => {
     const own = toLight(mods.colour('land', colour)).toVar()
     const at = point.div(weight).toVar()
     const up = normal.div(weight).normalize().toVar()
-    const made = hd.onLand(
-      own,
-      cells,
-      at,
-      up,
-      kind.mul(2).min(1),
-      tiles && (texel => tiles!.at(texel).rgb)
-    )
+    const made = hd.onLand(own, cells, at, up, kind.mul(2).min(1), texel => tiles!.at(texel).rgb)
     const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
     const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
     const there = { land: all.rgb, shine: all.a, painted: own, light, point: at, cells }
-    const pixel = { ...there, ...(knows && { wet }) }
+    const pixel = { ...there, wet }
     const shown = hd.water.over(pixel, water, looks.waterPixels)
     If(near.greaterThan(0).or(wet.greaterThan(0)), () => void all.assign(shown))
     return all
@@ -252,7 +244,7 @@ export function land(stage: Stage): Layer {
       shore.moved = painter.refresh
       shore.look(painter.rows, painter.landRow)
     }
-    const finest = relief.ready && looks.land === 'ultra'
+    finest = relief.ready && looks.land === 'ultra'
     const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition}`
     const other = style !== shown || shownFor !== stage.hd
     shownFor = stage.hd
@@ -265,14 +257,10 @@ export function land(stage: Stage): Layer {
       tiles = undefined
       painter.addAll()
     }
-    if (finest) relief.update(painter, Infinity)
-    else {
-      if (other) {
-        relief.rest()
-        tiles = new Tiles(renderer, painter, landPixels)
-      }
-      tiles!.update(Infinity)
-    }
+    if (other && !finest) relief.rest()
+    if (other && (!finest || stage.hd)) tiles = new Tiles(renderer, painter, landPixels)
+    if (finest) relief.update(painter, Infinity, tiles?.paint)
+    else tiles!.update(Infinity)
     stage.hd?.materials.update(painter)
     if (!finest || stage.hd) paintWater(water, colours, painter.isFlat)
     if (other) paint()
@@ -328,8 +316,8 @@ export function land(stage: Stage): Layer {
       mesh.visible = camera.globe === 0
       if (exact) leaveOut()
       const most = Math.ceil(dt * Math.max(PAINTED, FASTER * painter.count)) || 1
-      if (tiles) tiles.update(most)
-      else relief.update(painter, most)
+      if (finest) relief.update(painter, most, tiles?.paint)
+      else tiles!.update(most)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
       const { hd } = stage

@@ -113,8 +113,8 @@ export class Relief {
     this.ready = true
   }
 
-  /** What has changed on the map. Footprints of no more than `most` cells. */
-  update(painter: Painter, most: number): void {
+  /** What has changed on the map. Footprints of no more than `most` cells. `also` is told of them. */
+  update(painter: Painter, most: number, also?: (cell: number, run: number) => void): void {
     if (!this.marks) {
       this.marks = new CellTexture(this.renderer, FINE, 1, true)
       painter.addAll()
@@ -130,6 +130,7 @@ export class Relief {
       const width = run * FINE
       for (let i = 0; i < run; i++) painter.paintMarks(cell + i, bytes, i * FINE, width)
       marks.write((cell % MAP) * FINE, Math.floor(cell / MAP) * FINE, width, FINE, bytes)
+      also?.(cell, run)
     })
   }
 
