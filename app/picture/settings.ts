@@ -5,6 +5,12 @@ import type { Picture, Setting } from '../parts.ts'
 /** Bit of `level_flags_2`: fine land. */
 const FINE_LAND = 0x80000000
 
+/** Whole pictures of one kind: values for the settings by name. */
+export const PRESETS: Record<string, Record<string, unknown>> = {
+  Original: { 'land detail': 'high', 'smooth edges': 'automatic' },
+  Fast: { 'land detail': 'low', 'smooth edges': 'off' },
+}
+
 export function graphicsSettings(picture: Picture, game: Game): Setting[] {
   const { globals } = game
   let isFine = true

@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import type { OwnKeys, Setting, Settings } from '../../parts.ts'
-import { presetOf, presets, setPreset } from './presets.ts'
+import { presetOf, type Presets, setPreset } from './presets.ts'
 import {
   Button,
   Choice,
@@ -21,6 +21,8 @@ const [, CONTROLS, GRAPHICS] = PAGES as [string, string, string]
 
 interface Given {
   settings: Settings
+  /** The looks of the page Graphics. */
+  presets: Presets
   ownKeys: OwnKeys
   /** A mission runs: the window leaves the world free. */
   beside: boolean
@@ -31,7 +33,7 @@ interface Given {
 let last = PAGES[0]!
 
 /** Everything that somebody has added to the settings, by page and heading. */
-export function SettingsPage({ settings, ownKeys, beside, onClose }: Given) {
+export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Given) {
   const [chosen, setChosen] = useState(last)
   /** Counts the changes. Each may show or hide others, so all are drawn. */
   const [, setCount] = useState(0)
@@ -67,7 +69,7 @@ export function SettingsPage({ settings, ownKeys, beside, onClose }: Given) {
     <Window place={beside ? 'left' : 'middle'} onClose={onClose}>
       <Tabs pages={pages} open={page} onOpen={open} />
       <List key={page}>
-        {page === GRAPHICS && <Look {...{ settings }} />}
+        {page === GRAPHICS && <Look {...{ settings, presets }} />}
         {[...groups].map(([group, members]) => (
           <section key={group}>
             {group && <Heading>{group}</Heading>}
@@ -138,15 +140,16 @@ function One({ settings, setting }: { settings: Settings; setting: Setting }) {
 
 /** What the player has made himself has no name among the looks. */
 const OWN = 'Own'
-function Look({ settings }: { settings: Settings }) {
-  const now = presetOf(settings)
-  const all = now ? presets : [...presets, OWN]
+function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
+  const now = presetOf(settings, presets)
+  const names = Object.keys(presets)
+  const all = now ? names : [...names, OWN]
   return (
-    <Row label="Look" hint="All of this page at once.">
+    <Row label="Look" hint="Several of the settings below at once.">
       <Choice
         value={now ?? OWN}
         choices={all.map(name => [name, name] as const)}
-        onChange={name => name !== OWN && setPreset(settings, name)}
+        onChange={name => name !== OWN && setPreset(settings, presets, name)}
       />
     </Row>
   )
