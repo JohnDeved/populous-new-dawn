@@ -37,6 +37,8 @@ export function createSettingsWindow(
       // So that nobody waits for the page. If it does not come now, the row asks once more
       if (near && !wasNear) load().catch(() => {})
       const isOpen = showsOptions(game)
+      // The rules do not see what the player does here, and would begin the Rolling Demo
+      if (isOpen) game.globals.menu_idle_since = game.milliseconds
       if (isOpen === Boolean(close)) return
       if (isOpen)
         open(inMission(game)).catch((error: unknown) => {
