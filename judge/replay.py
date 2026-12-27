@@ -37,6 +37,7 @@ FIRST_STEP = 0x4A4AF2  # in draw_main: a new mission is loaded, and what belongs
 CAMERA_MOVED = 0x43E25E  # behind the one call of step_camera_input
 TURN_ENDS = 0x4A4B6F  # behind the one call of main_loop_outer
 GLOBE = 2
+MOUSE_MODE = 0x20  # bit of menu_flags
 OPTIONS = 0x3E0000  # bits of level_flags, GAME_OPTIONS in game/input.ts
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
@@ -244,6 +245,8 @@ class Replay(Pair):
 
     def point_at_row(self, pointed):
         o, menu = self.o, address('menus') + size('menu') * self.get('menu')
+        if not self.get('menu_flags') & MOUSE_MODE:
+            pointed = None  # as game/input.ts
         o.set_u32(address('menu_pointer_on_row'), pointed is not None)
         for row in range(o.u32(menu + offset('menu', 'row_count'))):
             kind, item = struct.unpack('<2I', o.read(o.u32(menu + offset('menu', 'rows')) + 8 * row, 8))

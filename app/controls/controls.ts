@@ -8,9 +8,11 @@ import {
   isMenuOpen,
   LOCKED,
   MENUS,
+  MOUSE_MODE,
   showsOptions,
   TITLE_PAGE,
 } from '../../game/situation.ts'
+import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
@@ -35,8 +37,11 @@ const DRAG_STARTS = 6
  * swipe, and that is one step.
  */
 const [NOTCH, SWIPE] = [30, 100]
-/** A notch of nearly all mice is at least so far. A list moves by one entry with each. */
-const WHOLE_NOTCH = 90
+/**
+ * A list moves by one entry with each notch. That is 100 pixels, less if the browser zooms, but one
+ * event, and nothing else is so far in one. What comes in small steps has to go nearly as far.
+ */
+const [WHOLE_NOTCH, SMALL_NOTCH, COLLECTED] = [100, 50, 90]
 /** CSS pixels in a line. Some browsers count the wheel in lines. */
 const LINE = 33
 /** Numbers of actions of the original (process_cmd), and of a camera command. */
@@ -110,14 +115,15 @@ export function createControls(
   let turns = false
   /**
    * The way of the wheel, the time of its last event, whether it has made its step, and its way since
-   * the last whole notch.
+   * a list has moved.
    */
-  const wheel = { way: 0, time: 0, done: false, notch: 0 }
-  /** Another window is in front. */
-  let away = false
+  const wheel = { way: 0, time: 0, done: false, small: 0 }
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
+  /** What `obstacles` has said in the last tick, and whether a button stays down for it. */
+  let before = 0
+  let holds = false
 
   const mod = game.mod()
   const states = [rules.address('keys_held'), rules.address('keys_down'), rules.address('keys_up')]
@@ -290,7 +296,8 @@ export function createControls(
     },
     key: pushKey,
     get types() {
-      return keys.types
+      // Between two names too, or the keyboard on the glass would go
+      return keys.types || holds
     },
     get locked() {
       return locked()
@@ -300,7 +307,6 @@ export function createControls(
 
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
-    away = true
     keys.forget()
     touch.forget()
     buttons.clear()
@@ -402,8 +408,7 @@ export function createControls(
   addEventListener('beforeunload', event => {
     if (keys.anyDown) event.preventDefault()
   })
-  addEventListener('blur', forget)
-  addEventListener('focus', () => (away = false))
+  onFront(() => isInFront() || forget())
   addEventListener('contextmenu', event => event.preventDefault())
 
   function follow(event: PointerEvent) {
@@ -426,8 +431,6 @@ export function createControls(
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false))
   // Outside of the window too the pointer is ours until the button comes up
   addEventListener('pointerdown', event => {
-    // Not every phone says that the window is in front again
-    away = false
     const { target, pointerId, pointerType, button } = event
     if (target instanceof Element && pointerType !== 'touch') target.setPointerCapture(pointerId)
     const onButton = button === FIRST && isOnFull(event)
@@ -476,15 +479,11 @@ export function createControls(
 
   addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
     // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
-    if (!deltaY || ctrlKey || away) return
+    if (!deltaY || ctrlKey || !isInFront()) return
     const way = deltaMode ? deltaY * LINE : deltaY
-    if (way * wheel.notch < 0) wheel.notch = 0
-    wheel.notch += way
-    const notches = Math.trunc(wheel.notch / WHOLE_NOTCH)
-    if (notches) wheel.notch = 0
-    if (interfaces.wheel(way * unit, notches) || locked()) return
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
+    if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
@@ -496,6 +495,26 @@ export function createControls(
     pushExtra(() => game.action(deltaY < 0 ? NEARER : HIGHER))
     wheel.done = true
   })
+
+  function notchesOf(way: number, rested: boolean): number {
+    const far = Math.abs(way)
+    if (rested || way * wheel.small < 0) wheel.small = 0
+    if (!rested && far < SMALL_NOTCH) {
+      wheel.small += way
+      if (Math.abs(wheel.small) < COLLECTED) return 0
+    }
+    wheel.small = 0
+    return Math.sign(way) * Math.max(Math.round(far / WHOLE_NOTCH), 1)
+  }
+
+  /**
+   * What keeps a click in a menu from what is under the pointer: 2 until the pointer has moved after
+   * a key, 1 while a name is typed, which the click ends first.
+   */
+  function obstacles(): number {
+    if (!(globals.menu_flags & MOUSE_MODE)) return 2
+    return globals.typed_text && globals.menu_pointer_on_row ? 1 : 0
+  }
 
   function begin() {
     keys.mission()
@@ -525,7 +544,7 @@ export function createControls(
       return touch.page
     },
     get away() {
-      return away && !(globals.session_flags & NETWORK)
+      return !isInFront() && !(globals.session_flags & NETWORK)
     },
 
     mission: begin,
@@ -552,11 +571,20 @@ export function createControls(
     deliver() {
       let spot: Event['at']
       const fresh: number[] = []
+      const now = obstacles()
+      const fewer = now < before
+      before = now
+      holds = false
       while (waiting.length) {
         const { at, code, down, act, last } = waiting[0]!
         // A press lasts a tick at least, or a tap on a trackpad draws a box from where the last
         // one began
         if (!down && fresh.includes(code!)) return
+        // Nor does it end before it has reached what it was meant for
+        if (at && !down && fewer) {
+          holds = true
+          return
+        }
         if (down) fresh.push(code!)
         // The rules look at one place in a tick
         if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return

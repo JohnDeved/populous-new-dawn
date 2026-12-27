@@ -26,6 +26,7 @@
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `game/`, `parts.ts` |
 | `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `game/`, `parts.ts`, `full-screen.ts` |
 | `app/full-screen.ts` | the one way into the full screen and out | |
+| `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs and gives out the game's files | `parts.ts` |
 | `app/picture/` | land, models, people, effects, sky, globe, map, star map | also `three` |
 | `app/interface/` | panel, messages, menus, star map, encyclopaedia, result, credits, films | |

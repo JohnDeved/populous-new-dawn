@@ -40,6 +40,8 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     interface_state: 2,
     interface_state_3: 3,
     typed_text: 0,
+    menu_flags: 0,
+    menu_pointer_on_row: 0,
     menu: 0,
     demo_flags: 0,
   }
@@ -151,6 +153,29 @@ test('clicks keep their order and their places, one place in a tick', () => {
   assert.deepEqual(tick(), [[200, 100], 'f0 up'])
   assert.deepEqual(tick(), [[300, 200], 'f0 down', '39 down'])
   assert.deepEqual(tick(), [[400, 300]])
+})
+
+test('a click in a menu stays down until it has ended the typing before it', () => {
+  const { fire, at, tick, globals } = pretend()
+  const click = () => {
+    at(200, 100)
+    fire('mousedown', { button: LEFT })
+    fire('mouseup', { button: LEFT })
+  }
+  // The last letter has switched to the keys. Then the pointer counts, and then no text is typed
+  Object.assign(globals, { typed_text: 1, menu_pointer_on_row: 1 })
+  click()
+  assert.deepEqual(tick(), [[200, 100], 'f0 down'])
+  globals.menu_flags = 0x20
+  assert.deepEqual(tick(), [[200, 100]])
+  globals.typed_text = 0
+  assert.deepEqual(tick(), [[200, 100]])
+  globals.typed_text = 1
+  assert.deepEqual(tick(), [[200, 100], 'f0 up'])
+  // Where it changes nothing it is as short as elsewhere
+  click()
+  assert.deepEqual(tick(), [[200, 100], 'f0 down'])
+  assert.deepEqual(tick(), [[200, 100], 'f0 up'])
 })
 
 test('keys go by letter, those that move by place', () => {
@@ -468,11 +493,21 @@ test('an open book takes the wheel, also while the rules take no input', () => {
   fire('wheel', { deltaY: 2 })
   fire('wheel', { deltaY: -3, deltaMode: 1 })
   // And no step nearer or farther
-  assert.deepEqual(tick(), ['scroll 2 0', 'scroll -99 -1', [1, 1]])
-  // One notch is one entry of a list, however far it is, and a trackpad collects its way
-  for (const deltaY of [100, 120, 300, 50, 50]) fire('wheel', { deltaY })
-  const all = ['scroll 100 1', 'scroll 120 1', 'scroll 300 3', 'scroll 50 0', 'scroll 50 1']
-  assert.deepEqual(tick(), [...all, [1, 1]])
+  assert.deepEqual(tick(), ['scroll 2 1', 'scroll -99 -1', [1, 1]])
+  // One notch is one entry of a list, however far it is
+  let time = 1000
+  const rows = (wait: number, ...ways: number[]) => {
+    for (const deltaY of ways) fire('wheel', { deltaY, timeStamp: (time += wait) })
+    return tick()
+      .slice(0, -1)
+      .map(one => Number((one as string).split(' ')[2]))
+  }
+  // Slow and fast ones, as pages of 100, 125, 150 and 300 percent have them, and a slow one on a Mac
+  assert.deepEqual(rows(200, 100, 80, 66.67, -33, 4), [1, 1, 1, -1, 1])
+  assert.deepEqual(rows(20, 100, 80, 66.67, 300, -120), [1, 1, 1, 3, -1])
+  // A notch in small steps is one too, and a trackpad collects its way
+  assert.deepEqual(rows(200, 12.5), [1])
+  assert.deepEqual(rows(10, ...Array<number>(8).fill(12.5)), [0, 0, 0, 0, 0, 0, 0, 1])
 })
 
 test('the edges of the screen scroll as the player wants, and wide ones have theirs further out', () => {

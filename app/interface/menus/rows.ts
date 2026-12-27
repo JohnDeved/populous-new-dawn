@@ -5,7 +5,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
-import { OPTIONS } from '../../../game/situation.ts'
+import { MOUSE_MODE, OPTIONS } from '../../../game/situation.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
@@ -41,8 +41,6 @@ const [HEADING, LINE, OPENS, BUTTON, LIST] = [2, 3, 4, 5, 6]
 const [HIDDEN, GREY] = [2, 0x10]
 /** Of a list: names are typed into it, empty places say so, it has arrows. */
 const [TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x20, 0x80]
-/** Bit of `menu_flags`: the pointer counts, not the cursor keys. */
-export const MOUSE_MODE = 0x20
 /** Numbers of texts. */
 const EMPTY = 345
 /** Inner edge of the boxes of lists. */
