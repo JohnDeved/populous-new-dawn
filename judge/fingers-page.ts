@@ -324,8 +324,9 @@ await press('the start button', { start: true })
 await until('the mission', now => now.ready && now.screen === PLAYING && now.phase === RUNS)
 
 /** Boxes and tours at the start: a tap goes on. */
-const isFree = (now: State) => !now.box && !(now.flags & LOCKED) && now.turn > 30
 let boxes = 0
+/** Between the flight and the first box there is a turn without both. */
+const isFree = (now: State) => boxes > 0 && !now.box && !(now.flags & LOCKED)
 const goOn = async (now: State) => {
   if (now.box !== BOX_OPEN) return tap(middle)
   await wait(300)
@@ -333,10 +334,9 @@ const goOn = async (now: State) => {
   const button = await find({ name: 'messageBox', click: true })
   if (button) await tap(button)
 }
-await until('the player has the game', isFree, async now => {
+await until('a message is read, and the player has the game', isFree, async now => {
   if (now.box || now.flags & LOCKED) await goOn(now)
 })
-report(boxes > 0, 'message boxes on the way', boxes)
 await photo('mission')
 
 await threeFingers(middle)
