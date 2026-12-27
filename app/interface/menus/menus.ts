@@ -6,7 +6,7 @@ import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { type Item, sprite, text, TILE } from '../items.ts'
-import { pictureOf, WALL } from '../pictures.ts'
+import { pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
@@ -102,18 +102,19 @@ function* shadow(words: Part & { kind: 'text' }, light: Light): Generator<Item> 
 
 const wallOf = ({ globals }: Game) => `febackg${globals.menu === STARTUP ? 1 : 0}`
 
-/** The wall goes on beside its picture, on the title page too: at the edges both walls are the same. */
+/** The wall goes on beside its picture. */
 function* wall(game: Game, screen: Screen): Generator<Item> {
-  yield sprite(0, 0, 0, { file: wallOf(game) })
+  const file = wallOf(game)
+  yield sprite(0, 0, 0, { file })
   const { left, top } = corner(screen)
   for (let i = 0; i * STRIP < left; i++)
-    yield sprite(i, -(i + 1) * STRIP, 0, { file: `${WALL} left` })
+    yield sprite(i, -(i + 1) * STRIP, 0, { file: `${file} left` })
   for (let i = 0; i * STRIP < screen.width - WIDTH - left; i++)
-    yield sprite(i, WIDTH + i * STRIP, 0, { file: `${WALL} right` })
+    yield sprite(i, WIDTH + i * STRIP, 0, { file: `${file} right` })
   for (let i = 0; i * STRIP < top; i++)
-    yield sprite(i, 0, -(i + 1) * STRIP, { file: `${WALL} top` })
+    yield sprite(i, 0, -(i + 1) * STRIP, { file: `${file} top` })
   for (let i = 0; i * STRIP < screen.height - HEIGHT - top; i++)
-    yield sprite(i, 0, HEIGHT + i * STRIP, { file: `${WALL} bottom` })
+    yield sprite(i, 0, HEIGHT + i * STRIP, { file: `${file} bottom` })
 }
 
 const menu: Layout = (game, screen, pointer) => {

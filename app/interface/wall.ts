@@ -4,8 +4,9 @@
  *
  * Broad light and fine stone are made apart. The light of the edge goes on outwards, softer and
  * darker with the way. The stone is a quilt of patches of the wall itself: each is chosen for the
- * same light and the best fit to its neighbours, and joined to them along the least visible cut. In
- * the end every pixel takes the nearest colour of the wall, so the tables of the menus work on it.
+ * same light and the best fit to its neighbours, and joined to them along the least visible cut.
+ * Only the brightness of the stone counts, or patches would show by their colour. In the end every
+ * pixel takes the nearest colour of the wall, so the tables of the menus work on it.
  *
  * It is made in strips, one after the other outwards, and always comes out the same. So a window
  * that grows only shows more of it.
@@ -43,18 +44,24 @@ const SPOTS = 96
 const CLOSES = 18
 /** They are softened over so many pixels, and along the edge. */
 const [NEAR, SOFT] = [4, 2.5]
-/** What is still missing then: so many pixels at the edge, and the way over which that fades. */
+/** So many pixels at the edge say whether a drawing goes on. */
+const LAST = 2
+/** What is still missing then: softened over so many pixels, it fades over this way. */
 const FADES = [
-  [6, 14],
-  [1, 2.5],
+  [8, 14],
+  [1.25, 2.5],
 ] as const
 
 /** So many patches are compared with their neighbours, and that deep inside the wall. */
 const [TRIES, INSIDE] = [32, 6]
-/** What counts against a patch: other light, drawings, and that it was used before. */
-const [OTHER_LIGHT, DRAWN, USED] = [0.06, 0.4, 0.025]
+/** What counts against a patch: other light, drawings, and that it was used nearby. */
+const [OTHER_LIGHT, DRAWN, USED] = [0.06, 0.4, 0.3]
+/** No patch may have a greater part that is drawn on. */
+const MOST_DRAWN = 0.15
+/** That a patch was used counts so much less with each strip. */
+const FORGETS = 0.7
 
-/** Where the original's wall has drawings and deep cracks: x, y, width and height. */
+/** Where the original's wall has drawings, deep cracks and coarse dots: x, y, width and height. */
 const DRAWINGS = [
   [0, 16, 122, 82],
   [302, 14, 34, 26],
@@ -65,6 +72,7 @@ const DRAWINGS = [
   [355, 136, 85, 99],
   [583, 165, 57, 45],
   [440, 170, 45, 75],
+  [270, 136, 90, 52],
   [286, 188, 34, 28],
   [486, 206, 50, 40],
   [40, 232, 124, 112],
@@ -87,6 +95,7 @@ const DRAWINGS = [
 const PATTERN = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(
   step => (step + 0.5) / 16 - 0.5
 )
+const pattern = (x: number, y: number) => PATTERN[4 * (y & 3) + (x & 3)]!
 
 /** Colours of cells: red, green and blue one after the other. */
 interface Cells {
@@ -137,9 +146,17 @@ function blurred({ width, height, colours }: Cells, by: number): Cells {
   return { width, height, colours: whole }
 }
 
-/** Where a pixel lies between the middles of `count` cells: the first of the two, and the part of the way. */
-const between = (at: number, count: number) =>
-  Math.min(Math.max((at + 0.5) / CELL - 0.5, 0), count - 1.001)
+/** Spreads the colours of a row of cells over its pixels. They hold in the middle of each cell. */
+function spread(cells: Float32Array, to: Float32Array): void {
+  const last = cells.length / 3 - 1.001
+  for (let at = 0; at < (last + 1) * CELL; at++) {
+    const place = Math.min(Math.max((at + 0.5) / CELL - 0.5, 0), last)
+    const from = 3 * Math.floor(place)
+    const part = place % 1
+    for (let c = 0; c < 3; c++)
+      to[3 * at + c] = cells[from + c]! * (1 - part) + cells[from + 3 + c]! * part
+  }
+}
 
 const bits = (value: number) => (value <= 0 ? 0 : value >= 252 ? 63 : (value + 2) >> 2)
 
@@ -179,11 +196,15 @@ function cut(length: number, error: (across: number, at: number) => number): Int
   return way
 }
 
-/** Gives strips of the wall beside this picture, by their side and their number outwards. */
+/**
+ * Gives strips of the wall beside this picture, by their side and their number outwards. They also
+ * fit to another picture of the same wall, if that is `shown`.
+ */
 export function continued(
-  { width, height, pixels }: Picture,
+  wall: Picture,
   palette: Uint8Array
-): (side: Side, strip: number) => Picture {
+): (side: Side, strip: number, shown?: Picture) => Picture {
+  const { width, height, pixels } = wall
   const [columns, rows] = [width / CELL, height / CELL]
   const plain: Cells = {
     width: columns,
@@ -203,30 +224,25 @@ export function continued(
     { length: 256 },
     (_, i) => RED * palette[4 * i]! + GREEN * palette[4 * i + 1]! + BLUE * palette[4 * i + 2]!
   )
-  /** The light at every pixel, and the grain: how much brighter the pixel is, as a part of that. */
-  const light = new Float32Array(3 * pixels.length)
+  /** The grain of every pixel: how much brighter it is than the light there, as a part of that. */
   const grain = new Float32Array(pixels.length)
-  {
-    const line = new Float32Array(3 * columns)
-    for (let y = 0; y < height; y++) {
-      const down = between(y, rows)
-      const above = 3 * columns * Math.floor(down)
-      mixed(fine.colours, above, fine.colours, above + 3 * columns, down % 1, line)
-      for (let x = 0; x < width; x++) {
-        const across = between(x, columns)
-        const from = 3 * Math.floor(across)
-        const part = across % 1
-        const at = y * width + x
-        const red = line[from]! * (1 - part) + line[from + 3]! * part
-        const green = line[from + 1]! * (1 - part) + line[from + 4]! * part
-        const blue = line[from + 2]! * (1 - part) + line[from + 5]! * part
-        light[3 * at] = red
-        light[3 * at + 1] = green
-        light[3 * at + 2] = blue
-        const base = RED * red + GREEN * green + BLUE * blue
-        grain[at] = (eye[pixels[at]!]! - base) / (base + GRAIN)
-      }
+  const coarse = new Float32Array(3 * columns)
+  const light = new Float32Array(3 * width)
+  for (let y = 0; y < height; y++) {
+    const down = Math.min(Math.max((y + 0.5) / CELL - 0.5, 0), rows - 1.001)
+    const above = 3 * columns * Math.floor(down)
+    mixed(fine.colours, above, fine.colours, above + 3 * columns, down % 1, coarse)
+    spread(coarse, light)
+    for (let x = 0; x < width; x++) {
+      const base = brightness(light, 3 * x)
+      grain[y * width + x] = (eye[pixels[y * width + x]!]! - base) / (base + GRAIN)
     }
+  }
+
+  /** How many times as bright this grain makes a pixel with the light at that place. */
+  function rough(colours: Float32Array, at: number, part: number): number {
+    const bright = Math.max(brightness(colours, 3 * at), 4)
+    return 1 + (part * (bright + GRAIN)) / bright
   }
 
   /**
@@ -241,6 +257,12 @@ export function continued(
     for (let row = 0; row <= rows - ACROSS; row++)
       for (let column = 0; column <= columns - ACROSS; column++)
         drawn[row * columns + column]! += shared(column, x, wide) * shared(row, y, high)
+
+  // At the ends of the wall the light is less sure
+  const plainest: number[] = []
+  for (let row = 1; row < rows - ACROSS; row++)
+    for (let column = 2; column < columns - ACROSS - 1; column++)
+      if (drawn[row * columns + column]! <= MOST_DRAWN) plainest.push(row * columns + column)
 
   const numbers = [...new Set(pixels)]
   /** The answers of `nearest`, by six bits of each colour. */
@@ -264,7 +286,7 @@ export function continued(
   }
 
   /** One side. Pixels there count by their `way` outwards and by their place `at` along the edge. */
-  function beyond(side: Side): (strip: number) => Picture {
+  function beyond(side: Side): (strip: number, shown: Picture) => Picture {
     const upright = side === 'left' || side === 'right'
     const back = side === 'left' || side === 'top'
     const along = upright ? height : width
@@ -328,7 +350,7 @@ export function continued(
       return now
     }
 
-    /** How often each patch was used, and those that lie over it. */
+    /** How often each patch was used lately, and those that lie over it. */
     const used = new Float32Array(columns * rows)
     /** Pixels of a patch that are compared, counted from its first one, and the grain wanted there. */
     const places = new Int32Array(PATCH * PATCH)
@@ -339,29 +361,27 @@ export function continued(
       const [red, green, blue] = [goals[goal]!, goals[goal + 1]!, goals[goal + 2]!]
       const strict = OTHER_LIGHT / (brightness(goals, goal) + BLACK)
       const { colours } = fine
-      // First by their light alone. At the ends of the wall the light is less sure
+      // First without a look at the grain
       const best: number[] = []
       const costs: number[] = []
-      for (let row = 1; row < rows - ACROSS; row++)
-        for (let column = 2; column < columns - ACROSS - 1; column++) {
-          const patch = row * columns + column
-          const middle = 3 * (patch + (ACROSS >> 1) * (columns + 1))
-          const far = Math.sqrt(
-            (colours[middle]! - red) ** 2 +
-              (colours[middle + 1]! - green) ** 2 +
-              (colours[middle + 2]! - blue) ** 2
-          )
-          const cost = strict * far + DRAWN * drawn[patch]! + USED * used[patch]!
-          if (best.length === TRIES && cost >= costs[TRIES - 1]!) continue
-          if (best.length < TRIES) best.push(patch)
-          let place = best.length - 1
-          for (; place && costs[place - 1]! > cost; place--) {
-            costs[place] = costs[place - 1]!
-            best[place] = best[place - 1]!
-          }
-          costs[place] = cost
-          best[place] = patch
+      for (const patch of plainest) {
+        const middle = 3 * (patch + (ACROSS >> 1) * (columns + 1))
+        const far = Math.sqrt(
+          (colours[middle]! - red) ** 2 +
+            (colours[middle + 1]! - green) ** 2 +
+            (colours[middle + 2]! - blue) ** 2
+        )
+        const cost = strict * far + DRAWN * drawn[patch]! + USED * used[patch]!
+        if (best.length === TRIES && cost >= costs[TRIES - 1]!) continue
+        if (best.length < TRIES) best.push(patch)
+        let place = best.length - 1
+        for (; place && costs[place - 1]! > cost; place--) {
+          costs[place] = costs[place - 1]!
+          best[place] = best[place - 1]!
         }
+        costs[place] = cost
+        best[place] = patch
+      }
       // The first pixel is the one at the inner end
       const inner = back ? (PATCH - 1) * -out : 0
       const pixelOf = (patch: number) =>
@@ -393,11 +413,12 @@ export function continued(
      */
     let shows = new Int32Array(PATCH * along)
 
-    /** Lays the patches of the next strip. `light` is the one in its middle. */
+    /** Lays the patches of the next strip. `goals` is the light in its middle. */
     function lay(goals: Float32Array, first: boolean): void {
       const before = shows
       shows = new Int32Array(PATCH * along)
       shows.set(before.subarray(STRIP * along))
+      for (let i = 0; i < used.length; i++) used[i]! *= FORGETS
       for (let start = 0; start < along; start += STRIP) {
         const long = Math.min(PATCH, along - start)
         let count = 0
@@ -434,24 +455,19 @@ export function continued(
       }
     }
 
-    /**
-     * How much the wall differs from the light of its edge, softened, so many units inside. A shape
-     * that the edge cuts gets closed when this goes on outside.
-     */
-    function drawing(way: number): Float32Array {
+    /** The light of the edge and its slope, for every pixel along it. */
+    const [level, rise] = [new Float32Array(3 * along), new Float32Array(3 * along)]
+    spread(ends, level)
+    spread(slopes, rise)
+
+    /** How much `deep` pixels differ from the light of the edge, so many units inside. */
+    function drawing(shown: Picture, way: number, deep: number): Float32Array {
       const more = new Float32Array(3 * along)
-      const fade = Math.exp(-((way / CLOSES) ** 2))
-      for (let at = 0; at < along; at++) {
-        const place = between(at, cells)
-        const from = 3 * Math.floor(place)
-        for (let c = 0; c < 3; c++) {
-          const base = (cell: number) => ends[cell + c]! - slopes[cell + c]! * (way + NEAR / 2)
-          let sum = 0
-          for (let deep = way; deep < way + NEAR; deep++)
-            sum += palette[4 * pixels[edge + at * next - deep * out]! + c]!
-          const goal = base(from) * (1 - (place % 1)) + base(from + 3) * (place % 1)
-          more[3 * at + c] = (sum / NEAR - goal) * fade
-        }
+      for (let i = 0; i < more.length; i++) {
+        const at = edge + Math.floor(i / 3) * next - way * out
+        let sum = 0
+        for (let k = 0; k < deep; k++) sum += palette[4 * shown.pixels[at - k * out]! + (i % 3)]!
+        more[i] = sum / deep - level[i]! + rise[i]! * (way + deep / 2)
       }
       const soft = new Float32Array(3 * along)
       blurLine(more, soft, along, SOFT)
@@ -459,100 +475,100 @@ export function continued(
     }
 
     /**
-     * What the first strip still lacks to look like the last `deep` pixels of the wall: a colour for
-     * each place. `there` is what comes to its light and stone anyway.
+     * What comes to the light and stone of the first strip, for each unit of the way, so that it goes
+     * on from the wall that is shown.
+     *
+     * A shape that the edge cuts gets closed when it goes on turned round. But what ends before the
+     * edge must not begin again: so nothing goes on that the last pixels do not have.
      */
-    function missing(goals: Float32Array, deep: number, there: Float32Array): Float32Array {
-      const lack = new Float32Array(3 * along)
-      for (let at = 0; at < along; at++) {
-        const place = between(at, cells)
-        const from = 3 * Math.floor(place)
-        for (let c = 0; c < 3; c++) {
-          let sum = 0
-          for (let way = 0; way < deep; way++) {
-            const inside = pixels[edge + at * next - way * out]!
-            const shown = shows[way * along + at]!
-            const stone = palette[4 * pixels[shown]! + c]! - light[3 * shown + c]!
-            sum += palette[4 * inside + c]! - stone
-          }
-          const goal = goals[from + c]! * (1 - (place % 1)) + goals[from + 3 + c]! * (place % 1)
-          lack[3 * at + c] = sum / deep - goal - there[3 * at + c]!
+    function joint(shown: Picture): Float32Array[] {
+      const last = drawing(shown, 0, LAST)
+      const more = Array.from({ length: STRIP }, (_, way) => {
+        const fade = Math.exp(-((way / CLOSES) ** 2))
+        return drawing(shown, way, NEAR).map((value, i) => {
+          const most = last[i]!
+          return (
+            fade *
+            (most > 0 ? Math.min(Math.max(value, 0), most) : Math.max(Math.min(value, 0), most))
+          )
+        })
+      })
+      const goal = new Float32Array(3 * along)
+      spread(lights[0]!, goal)
+      for (const [soft, fades] of FADES) {
+        const lack = new Float32Array(3 * along)
+        for (let i = 0; i < lack.length; i++) {
+          const [at, c] = [Math.floor(i / 3), i % 3]
+          const inside = palette[4 * shown.pixels[edge + at * next]! + c]!
+          lack[i] = inside - goal[i]! * rough(goal, at, grain[first[at]!]!) - more[0]![i]!
         }
-      }
-      const soft = new Float32Array(3 * along)
-      blurLine(lack, soft, along, 1 + deep / 4)
-      return soft
-    }
-
-    /** What comes to the light and stone of the first strip, for each unit of the way. */
-    function joint(goals: Float32Array): Float32Array[] {
-      const more = Array.from({ length: STRIP }, (_, way) => drawing(way))
-      for (const [deep, fades] of FADES) {
-        const lack = missing(goals, deep, more[0]!)
+        const all = new Float32Array(3 * along)
+        blurLine(lack, all, along, soft)
         for (let way = 0; way < STRIP; way++) {
           const fade = Math.exp(-(way + 0.5) / fades)
-          for (let i = 0; i < lack.length; i++) more[way]![i]! += lack[i]! * fade
+          for (let i = 0; i < lack.length; i++) more[way]![i]! += all[i]! * fade
         }
       }
       return more
     }
 
-    /** The strip that was laid last. `lights` are those of its cells outwards. */
-    function painted(lights: Float32Array[], extra?: Float32Array[]): Picture {
+    /** A strip with its `lights`, cell by cell outwards, and the grain `from` these pixels. */
+    function painted(from: Int32Array, lights: Float32Array[], extra?: Float32Array[]): Picture {
       const [wide, high] = upright ? [STRIP, along] : [along, STRIP]
       const result = new Int16Array(STRIP * along)
       const line = new Float32Array(3 * cells)
+      const goal = new Float32Array(3 * along)
       for (let way = 0; way < STRIP; way++) {
         const outer = (way + 0.5) / CELL
         mixed(lights[Math.floor(outer)]!, 0, lights[Math.floor(outer) + 1]!, 0, outer % 1, line)
+        spread(line, goal)
         const more = extra?.[way]
+        if (more) for (let i = 0; i < goal.length; i++) goal[i]! += more[i]!
         const aside = back ? STRIP - 1 - way : way
         for (let at = 0; at < along; at++) {
-          const place = between(at, cells)
-          const from = 3 * Math.floor(place)
-          const part = place % 1
-          let red = line[from]! * (1 - part) + line[from + 3]! * part
-          let green = line[from + 1]! * (1 - part) + line[from + 4]! * part
-          let blue = line[from + 2]! * (1 - part) + line[from + 5]! * part
-          if (more) {
-            red += more[3 * at]!
-            green += more[3 * at + 1]!
-            blue += more[3 * at + 2]!
-          }
-          const bright = RED * red + GREEN * green + BLUE * blue
-          const shown = shows[way * along + at]!
-          const strong = (bright + GRAIN) / (brightness(light, 3 * shown) + GRAIN)
-          const colour = 4 * pixels[shown]!
+          const shown = rough(goal, at, grain[from[way * along + at]!]!)
           const x = upright ? aside : at
           const y = upright ? at : aside
-          // As far as from one colour of the palette to the next, or a small change of light is lost
-          const threshold = PATTERN[4 * (y & 3) + (x & 3)]! * (4 + 0.09 * bright)
+          // As far as from one colour of the palette to the next, or a small change of light is lost.
+          // Red and blue get more in other places, or the wall turns greener than its light
+          const threshold = pattern(x, y) * (4 + 0.09 * brightness(goal, 3 * at))
           result[y * wide + x] = nearest(
-            red + (palette[colour]! - light[3 * shown]!) * strong + threshold,
-            green + (palette[colour + 1]! - light[3 * shown + 1]!) * strong + 0.75 * threshold,
-            blue + (palette[colour + 2]! - light[3 * shown + 2]!) * strong + 0.3 * threshold
+            goal[3 * at]! * shown + threshold + 16 * pattern(x + 1, y + 2),
+            goal[3 * at + 1]! * shown + 0.75 * threshold,
+            goal[3 * at + 2]! * shown + 0.3 * threshold + 32 * pattern(x + 2, y + 1)
           )
         }
       }
       return { width: wide, height: high, pixels: result }
     }
 
-    const made: Picture[] = []
-    return strip => {
-      while (made.length <= strip) {
-        const start = (made.length * STRIP) / CELL
-        const lights = Array.from({ length: STRIP / CELL + 1 }, (_, i) => outside(start + i))
-        lay(lights[(STRIP / CELL) >> 1]!, !start)
-        made.push(painted(lights, start ? undefined : joint(lights[0]!)))
+    const lightsOf = (strip: number) =>
+      Array.from({ length: STRIP / CELL + 1 }, (_, i) => outside((strip * STRIP) / CELL + i))
+    const lights = lightsOf(0)
+    lay(lights[(STRIP / CELL) >> 1]!, true)
+    const first = shows
+    // Only the first strip depends on the wall that is shown
+    const firsts = new Map<Picture, Picture>()
+    const others: Picture[] = []
+    return (strip, shown) => {
+      if (!strip) {
+        let one = firsts.get(shown)
+        if (!one) firsts.set(shown, (one = painted(first, lights, joint(shown))))
+        return one
       }
-      return made[strip]!
+      while (others.length < strip) {
+        const more = lightsOf(others.length + 1)
+        lay(more[(STRIP / CELL) >> 1]!, false)
+        others.push(painted(shows, more))
+      }
+      return others[strip - 1]!
     }
   }
 
-  const sides = new Map<Side, (strip: number) => Picture>()
-  return (side, strip) => {
+  const sides = new Map<Side, ReturnType<typeof beyond>>()
+  return (side, strip, shown = wall) => {
     let one = sides.get(side)
     if (!one) sides.set(side, (one = beyond(side)))
-    return one(strip)
+    return one(strip, shown)
   }
 }

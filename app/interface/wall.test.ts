@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { Picture } from './pictures.ts'
 import { continued, type Side, STRIP } from './wall.ts'
 
 const [WIDTH, HEIGHT] = [640, 480]
@@ -31,4 +32,15 @@ test('the wall goes on with the light of its edge', () => {
     const { pixels } = strips(side as Side, 0)
     assert.ok(Math.abs(mean(pixels) - light) < 8, `${side}: ${mean(pixels)}`)
   }
+})
+
+test('the first strip goes on from the picture that is shown, the others are the same', () => {
+  const strips = continued(wall, palette)
+  const lighter = { ...wall, pixels: wall.pixels.map(value => value + 20) }
+  /** The column beside the wall. */
+  const beside = ({ width, pixels }: Picture) =>
+    mean(pixels.filter((_, i) => i % width === width - 1))
+  const more = beside(strips('left', 0, lighter)) - beside(strips('left', 0))
+  assert.ok(Math.abs(more - 20) < 3, String(more))
+  assert.equal(strips('left', 1, lighter), strips('left', 1))
 })

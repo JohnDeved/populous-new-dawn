@@ -69,15 +69,19 @@ export function forgetOldFiles(): boolean {
   return some
 }
 
-/** The wall behind the menus. `${WALL} left` is what continues it on a wide screen, see wall.ts. */
+/**
+ * The wall behind the menus. `${WALL} left` is what continues it on a wide screen, see wall.ts.
+ * `febackg1 left` continues that of the title page, which is the same wall with other pictures.
+ */
 export const WALL = 'febackg0'
 let beyond: ReturnType<typeof continued> | undefined
 
 /** A picture of a file by its number. One that does not exist has no size. */
 export function pictureOf(file: string, number: number): Picture {
-  if (file.startsWith(`${WALL} `)) {
+  const space = file.indexOf(' ')
+  if (space > 0) {
     beyond ??= continued(pictureOf(WALL, 0), contentOf('fepal0')!)
-    return beyond(file.slice(WALL.length + 1) as Side, number)
+    return beyond(file.slice(space + 1) as Side, number, pictureOf(file.slice(0, space), 0))
   }
   const { content, pictures } = bankOf(file)
   if (!content) return NOTHING
