@@ -4,5 +4,5 @@
 /* Next topic in the history, or -1 */
 int __attribute__((fastcall)) help_forward(T_help_history *history)
 {
-  return history->now < history->count ? history->topics[++history->now] : -1;
+  return (uint32_t)history->now < (uint32_t)history->count ? history->topics[++history->now] : -1;
 }
