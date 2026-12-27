@@ -44,6 +44,15 @@ const codeOf = (place: string) => codes.get(place)!
 const TAB = 0x0f
 /** The browser reloads the page, or fills the screen as F does. Nobody else hears of them. */
 const BROWSERS = new Set(['F5', 'F11'])
+/**
+ * The key below Escape, for cheats: it is the Tab of the original while it is held, and digits are the
+ * F keys there, because Tab, F5 and F11 are the browser's. On a Mac with a key more it has the second name.
+ */
+const CHEATS = new Set(['Backquote', 'IntlBackslash'])
+const CHEAT_KEYS = new Map([
+  ['Digit0', 0x57],
+  ...[1, 2, 3, 4, 5].map(one => [`Digit${one}`, codes.get(`F${one}`) ?? 0] as const),
+])
 /** Flies to the first selected person. The original only has a cheat on it. */
 export const FIND = codeOf('KeyT')
 /** The full screen. The original has nothing on it. */
@@ -187,9 +196,20 @@ export class Keys {
    */
   press(place: string, typed: string): number | undefined {
     const ends = showsDemo(this.game) && !BROWSERS.has(place)
-    const code = this.find(place, typed.toLowerCase()) ?? (ends ? TAB : undefined)
+    const known = this.cheat(place) ?? this.find(place, typed.toLowerCase())
+    const code = known ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)
     return code
+  }
+
+  /** The key for cheats is held. */
+  get cheats(): boolean {
+    return [...CHEATS].some(place => this.down.has(place))
+  }
+  private cheat(place: string): number | undefined {
+    if (!inMission(this.game) || this.types) return undefined
+    if (CHEATS.has(place)) return TAB
+    return this.cheats ? CHEAT_KEYS.get(place) : undefined
   }
 
   /** The player wants the full screen, or no longer. With Ctrl or Command the browser searches. */

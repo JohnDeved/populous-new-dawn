@@ -370,7 +370,7 @@ Events come as press and release, in order, with time. "Letter" keys follow the 
 | Shift + - and + | game speed 0 to 4 | 0x15 | yes |
 | M | chat line, network games only | | |
 
-Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`, `]`, apostrophe, comma, F2 to F7, F10, F12, Print Screen, Alt+V.
+**Cheats:** Tab, F5 and F11 are the browser's, so the key below Escape is the Tab of the original while it is held, and digits are F keys: with 0 the cheats go on and off (Tab+F11, without the word `swirl`), then 1 gives 10,000 mana, 2 makes spells free until the level ends, 3 gives all spells, 4 all buildings, 5 charges all spells. On a Mac the key left of 1 and the one with < and > both do it. While they are on the other keys of the original's cheats work too, with O and the arrows for the hidden list. A recorded game plays them again.
 
 While input is **locked** (flights of scripts, result) only Esc, Shift+Esc and Space work. While a message box opens or is open, only Enter does something: it closes the box. Esc then opens no menu. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 

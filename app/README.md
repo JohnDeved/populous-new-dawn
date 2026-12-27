@@ -14,6 +14,7 @@ They help on modern machines and leave the rules alone.
 | F | the full screen, in and out, on every page, during films and the Rolling Demo | free |
 | T | go to the first selected person, or home if there is none | a cheat tool |
 | 7, 8, 9, 0 | take Firestorm, Earthquake, Tornado, Magical Shield in hand, if available | 7 and 0 are cheat tools |
+| the key below Escape, held, with 0 | cheats on and off. Then with 1 mana, 2 free spells, 3 all spells, 4 all buildings, 5 charge all spells | Tab with F11 and a word, then Tab with F1 to F5 |
 
 The page Controls of the settings changes the original's keys.
 
