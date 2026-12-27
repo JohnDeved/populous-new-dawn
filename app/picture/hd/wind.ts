@@ -2,7 +2,7 @@
  * The wind over the land: gusts that run through grass and leaves. Once for shaders and once in numbers,
  * because the processor places the leaves of the trees.
  */
-import { dot, floor, select, sin, uniform, vec2 } from 'three/tsl'
+import { dot, select, sin, uniform, vec2, vec3 } from 'three/tsl'
 import { type Node, Vector2, type Vector3 } from 'three/webgpu'
 import { MAP } from '../ground.ts'
 
@@ -28,10 +28,23 @@ const FAST = 9
 export const [CROWN, HANGING, PALM] = [129, 136, 231]
 /** The left half of the second one is bark. */
 export const BARK = 0.49
-/** A corner of a crown moves so far in a full gust, in camera units, at such a way from the trunk. */
-const [FAR, RIM] = [22, 210]
-/** What hangs from the crown and the leaves of palms move so many texels at their ends, and crowns inside. */
-const [SWINGS, INSIDE] = [5, 1.1]
+/**
+ * Leaves sway like one soft body: slow waves of time and place, so corners beside each other move nearly
+ * alike. Radians in a second, and in a cell to the right, down and up, and where each begins.
+ */
+const SWAYS = [
+  [2.4, 1.1, 0.7, 1, 0],
+  [1.7, -0.6, 1.3, 0.3, 1.3],
+  [2.1, 0.9, -1, 1.3, 2.6],
+] as const
+/** How far, as a part of the height of a tree: in calm air, and so much more in a gust. */
+const [STILL, BLOWN] = [0.013, 0.023]
+/** The height of a tree, how far its crown reaches, and the middle of a palm's leaves, in units of a model. */
+const [TALL, RIM, HEART] = [600, 210, 463]
+/** From this height the top of a crown moves too, by so much of it. */
+const [BRANCHES, TOP] = [300, 0.5]
+/** A gust also pushes them along by this part of the sway. */
+const PUSH = 0.5
 
 export class Wind {
   /** Where both waves are, in radians. */
@@ -79,45 +92,88 @@ export class Wind {
     const part = Math.min(Math.max((sum - CALM) / (FULL - CALM), 0), 1)
     return part * part * (3 - 2 * part)
   }
-  trembleAt(own: number): number {
-    return Math.sin(this.now.value.y * FAST + own * 2 * Math.PI)
-  }
 
   /**
-   * How far a corner of a crown is moved along the wind, in camera units. `place` on the map in cells, `far`
-   * from the trunk in camera units.
+   * How far a corner of leaves is moved, in camera units: right, up and down on the map. `place` on the map in
+   * cells, `high` above the foot of the tree and `way` from its trunk in camera units. `size`: scale of the
+   * model. `low`: 1 at the lower end of what hangs, else 0.
    */
-  leans(place: Node<'vec2'>, far: Node<'float'>): Node<'float'> {
-    const rim = far.div(RIM).min(1.2)
-    const own = this.tremble(place.x.add(place.y).mul(0.7))
-    return this.gust(place).add(own.mul(0.12)).mul(rim.mul(rim)).mul(FAR)
-  }
-  leansAt(x: number, y: number, far: number): number {
-    const rim = Math.min(far / RIM, 1.2)
-    return (this.gustAt(x, y) + this.trembleAt((x + y) * 0.7) * 0.12) * rim * rim * FAR
+  sways(
+    place: Node<'vec2'>,
+    high: Node<'float'>,
+    way: Node<'vec2'>,
+    size: Node<'float'>,
+    low: Node<'float'>,
+    isPalm: Node<'bool'>
+  ): Node<'vec3'> {
+    const wave = (i: 0 | 1 | 2) => {
+      const [speed, right, down, up, first] = SWAYS[i]
+      const at = dot(vec3(place, high.div(256)), vec3(right, down, up))
+      return sin(this.seconds.mul(speed).add(at).add(first)).toVar()
+    }
+    const [one, two, three] = [wave(0), wave(1), wave(2)]
+    const gust = this.gust(place).toVar()
+    const most = size.mul(TALL).mul(gust.mul(BLOWN).add(STILL)).toVar()
+    const flat = vec2(one.mul(0.65).add(two.mul(0.35)), two.mul(0.65).add(three.mul(0.35)))
+      .add(vec2(...WAY).mul(gust.mul(PUSH)))
+      .mul(most)
+      .toVar()
+    const rim = way.length().div(size.mul(RIM)).min(1).toVar()
+    const top = high
+      .div(size)
+      .sub(BRANCHES)
+      .max(0)
+      .mul(TOP / RIM)
+    const far = vec2(way.length().div(size.mul(RIM)), top)
+      .length()
+      .min(1)
+      .toVar()
+    const share = far.mul(far).mul(far.mul(-2).add(3)).mul(low.add(1))
+    const crown = vec3(flat.x, three.mul(0.5).mul(most), flat.y).mul(share)
+    // The leaves of a palm are one picture, which nods around its middle
+    const nods = flat.mul(2).div(size.mul(RIM)).toVar()
+    const side = nods.mul(high.sub(size.mul(HEART)))
+    const palm = vec3(side.x, three.mul(most).mul(rim).sub(dot(way, nods)), side.y)
+    return select(isPalm, palm, crown)
   }
 
-  /**
-   * By how many whole texels the picture of leaves is moved at this place of it, so that rows of leaves slip
-   * beside each other. `gust`: 0 is no leaf in the wind, and the wind is one less.
-   */
-  slips(tile: Node<'float'>, at: Node<'vec2'>, gust: Node<'float'>): Node<'vec2'> {
-    const row = floor(at.y.mul(32))
-    const blows = gust.sub(1).max(0)
-    const beats = this.tremble(row.mul(0.11).add(blows.mul(0.35)))
-    // Leaves of a palm are free at their ends, those that hang below
-    const end = select(
-      tile.equal(PALM),
-      at.sub(vec2(0.5, 0.25)).length().mul(1.3),
-      select(tile.equal(HANGING), at.y, 0)
-    )
-    const swings = blows.add(beats.mul(0.25)).mul(end).mul(SWINGS)
-    const inside = beats.mul(blows.mul(0.8).add(0.2)).mul(INSIDE)
-    const off = select(end.greaterThan(0), swings, inside).round().negate()
-    // Not over the edge of the picture, nor into its half with bark
-    const texel = floor(at.x.mul(31).add(0.5))
-    const kept = off.clamp(select(tile.equal(HANGING), 16, 0).sub(texel), texel.negate().add(31))
-    return vec2(kept.mul(select(gust.greaterThan(0.5), 1, 0)), 0)
+  /** The same in numbers: moves a place of the map and its height. `trunk`: x, y and height of the foot. */
+  swayAt(
+    at: Float64Array,
+    trunkX: number,
+    trunkY: number,
+    foot: number,
+    size: number,
+    low: number,
+    isPalm: boolean
+  ): void {
+    const { value: seconds } = this.seconds
+    const [x, y, high] = [at[0]! / 512, at[1]! / 512, at[2]! - foot]
+    const [wayX, wayY] = [(at[0]! - trunkX) / 2, (at[1]! - trunkY) / 2]
+    const wave = (i: 0 | 1 | 2) => {
+      const [speed, right, down, up, first] = SWAYS[i]
+      return Math.sin(seconds * speed + x * right + y * down + (high / 256) * up + first)
+    }
+    const [one, two, three] = [wave(0), wave(1), wave(2)]
+    const gust = this.gustAt(x, y)
+    const most = size * TALL * (STILL + BLOWN * gust)
+    const flatX = (one * 0.65 + two * 0.35 + WAY[0] * gust * PUSH) * most
+    const flatY = (two * 0.65 + three * 0.35 + WAY[1] * gust * PUSH) * most
+    const rim = Math.min(Math.hypot(wayX, wayY) / (size * RIM), 1)
+    if (isPalm) {
+      const [nodX, nodY] = [(flatX * 2) / (size * RIM), (flatY * 2) / (size * RIM)]
+      const over = high - size * HEART
+      at[0]! += 2 * nodX * over
+      at[1]! += 2 * nodY * over
+      at[2]! += three * most * rim - wayX * nodX - wayY * nodY
+      return
+    }
+    const top = Math.max(high / size - BRANCHES, 0) * (TOP / RIM)
+    const far = Math.min(Math.hypot(Math.hypot(wayX, wayY) / (size * RIM), top), 1)
+    const share = far * far * (3 - 2 * far) * (1 + low)
+    at[0]! += 2 * flatX * share
+    at[1]! += 2 * flatY * share
+    at[2]! += three * 0.5 * most * share
   }
 }
 

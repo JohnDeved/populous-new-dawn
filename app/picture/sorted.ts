@@ -68,12 +68,11 @@ const SPOT = TILE_KIND + TILES + 3
  */
 export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SHINES] = [0, 1, 2, 3, 4, 5]
 /**
- * For `light`: the face of a model with this number, which is turned by `angle` of 2048, and if it is one
- * of leaves in the wind. The light finds its normals by the number. All in one: a number below 0 is such
- * a face.
+ * For `light`: the face of a model with this number, which is turned by `angle` of 2048. The light finds
+ * its normals by the number. Both in one: a number below 0 is such a face.
  */
-export const faceOf = (triangle: number, angle: number, isLeaf: boolean): number =>
-  -1 - triangle - (((angle >> 4) & 127) * 2 + (isLeaf ? 1 : 0)) / 256
+export const faceOf = (triangle: number, angle: number): number =>
+  -1 - triangle - ((angle >> 3) & 255) / 256
 /** People throw their shadow from so far below their feet, or it would begin beside them. */
 const SUNK = 9
 /** Numbers for that per entry: place on the map or depths of three corners, and one of these. */
@@ -578,7 +577,7 @@ function createMaterial(
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
-  const [point, falls] = world ? [varying(vec3(0)), varying(vec3(0))] : []
+  const [point, falls] = world ? [varying(vec3(0)), varying(vec2(0))] : []
   /** Light at the foot of what is no face of a model, and how many texels this is above the foot. */
   const [stood, above] = world ? [varying(vec4(0)), varying(float(0))] : []
   /** The normal of a face of a model, and how open it lies there. */
@@ -636,12 +635,7 @@ function createMaterial(
       // What is no part of the world stays sharp, as if it were in the middle
       const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(EYE).add(1))
       const isFace = spot.w.lessThan(0)
-      const blows = select(isFace, world.hd.depth.isLeaf(spot.w), 0).toVar()
-      If(blows.greaterThan(0.5), () => {
-        const cells = world.view.camera.add(point.xz.mul(2)).div(512)
-        blows.addAssign(world.hd.wind.gust(cells))
-      })
-      falls.assign(vec3(far, select(isFace, SIDE, spot.w), blows))
+      falls.assign(vec2(far, select(isFace, SIDE, spot.w)))
       const { hd, view } = world
       face.assign(vec4(0))
       If(isFace, () => void face.assign(hd.depth.face(spot.w, corner)))
@@ -734,11 +728,8 @@ function createMaterial(
     )
     return tinted(mix(sum, round, large), tint)
   })
-  /** Leaves slip aside in the wind. */
-  const slips = world && falls && world.hd.wind.slips(look.w.sub(TILE_KIND), uv, falls.z)
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
-    const by = slips?.toVar()
-    const lit = litTile(banks, number, uv, light.min(32), by).toVar()
+    const lit = litTile(banks, number, uv, light.min(32)).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
@@ -747,7 +738,7 @@ function createMaterial(
     )
     const colour = select(
       light.lessThan(COLOUR - 0.5),
-      litTile(banks, number, uv, light, by).rgb,
+      litTile(banks, number, uv, light).rgb,
       marked
     )
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
@@ -808,7 +799,7 @@ function createMaterial(
       distance: falls.x,
       rim,
       turned: face,
-      skin: () => world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND), slips?.toVar()),
+      skin: () => world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND)),
       // Pictures with opacity that do not shine are smoke
       isSmoke: kind.equal(LIES).and(look.w.lessThan(TILE_KIND)).and(look.w.mod(2).greaterThan(0.5)),
     })
@@ -833,11 +824,10 @@ export function litTile(
   banks: Banks,
   number: Node<'float'>,
   place: Node<'vec2'>,
-  light: Node<'float'>,
-  by?: Node<'vec2'>
+  light: Node<'float'>
 ): Node<'vec4'> {
   const layer = int(floor(number.add(0.5)))
-  const texel = banks.tile(place, layer, by).toVar()
+  const texel = banks.tile(place, layer).toVar()
   const colour = select(layer.equal(TILES), vec3(1), texel.rgb)
   return vec4(
     colour.mul(shade(light)).add(glow(light)).min(1),
