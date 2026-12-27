@@ -2,6 +2,7 @@
 // mods.ts. Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { gunzipSync } from 'node:zlib'
 import { OwnActions } from '../app/controls/actions.ts'
 import { Keys } from '../app/controls/keys.ts'
 import { createOwnKeys } from '../app/controls/own-keys.ts'
@@ -19,8 +20,10 @@ import { allCues } from '../app/sound/cues.ts'
 import { decode, describe, encode } from '../app/sound/samples.ts'
 import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { readSave } from '../game/save.ts'
 import { PLAYING } from '../game/situation.ts'
 import { packedFiles } from './packs.ts'
+import { Storage } from './storage.ts'
 import { zip } from './zip.ts'
 
 const skip = !isBuilt() || !isPacked()
@@ -329,7 +332,6 @@ test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
     ],
   })
   await files.load('mission 200')
-  const kept = new Map<number, Uint8Array>()
   let changed = Promise.resolve()
   const keeps = { example: { name: 'Example', version: '1.0', saved: { born: 3 } } }
   let loaded: unknown
@@ -337,11 +339,7 @@ test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
     game,
     files,
     folder,
-    store: Promise.resolve({
-      all: async () => kept,
-      put: async (slot, content) => void kept.set(slot, content),
-      remove: async () => {},
-    }),
+    store: Promise.resolve(new Storage().open()),
     change: setUp => (changed = changed.then(setUp)),
     ready: () => true,
     tell: error => assert.fail(String(error)),
@@ -363,7 +361,10 @@ test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
   assert.ok(saves.save(1, 'Mine'))
   assert.ok(record().equals(before))
   const saved = memory()
-  await saves.file(1)
+  const file = await saves.file(1)
+  const inside = readSave(gunzipSync(await file!.arrayBuffer()))
+  assert.deepEqual(inside.mods, keeps)
+  assert.ok(inside.campaign, 'and it knows its game')
   assert.equal(saves.list()[0]!.mission, 200)
   for (let i = 0; i < 50; i++) game.turn()
   const later = memory()

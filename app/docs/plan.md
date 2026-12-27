@@ -26,7 +26,9 @@
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `game/`, `parts.ts` |
 | `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `game/`, `parts.ts`, `full-screen.ts` |
 | `app/full-screen.ts` | the one way into the full screen and out | |
-| `app/files/` | fetches packs and gives out the game's files | `parts.ts` |
+| `app/front.ts` | whether another window is in front | |
+| `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
+| `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts` |
 | `app/picture/` | land, models, people, effects, sky, globe, map, star map | also `three` |
 | `app/interface/` | panel, messages, menus, star map, encyclopaedia, result, credits, films | |
 | `app/controls/` | mouse, keyboard, touch, the camera under the player's hands, own keys | |
@@ -138,7 +140,7 @@ view   = everything right of the panel (100 units)
 | `judge/paint.ts`, `judge/look.ts`, `judge/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
 | `judge/turning.ts` | the camera turns around every kind of model | yes |
 | `judge/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
-| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
+| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
 
 - **Same memory.** `judge/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `judge/scenes.txt` lists the scenes.
 - The judge runs without mods and extras. [judge/README.md](../../judge/README.md) has all commands.
@@ -181,5 +183,5 @@ The tutorial starts from the main menu; that it matches to its end belongs to ph
 | Large screens: one scale, or more land with tiny people and texts as in the original | one scale. `View` in the settings shows more of the world, and only that smaller |
 | Sides of the menus on wide screens | the wall goes on, `interface.md` 8.1 |
 | Smooth edges | on, with a choice of ways; off by itself where pixels are too small to see |
-| Automatic save | on: every three minutes, on the star map, and when the page is hidden. Saves as files with `?saves` in the address |
+| Automatic save | on: every three minutes, on the star map, and when the page is hidden. Each tab has its own places. Saves as files with `?saves` in the address |
 | Edge scrolling | on, with a setting for only in fullscreen, and never |

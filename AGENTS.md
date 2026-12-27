@@ -1,4 +1,4 @@
-# Working on Populous: New Dawn
+# Working on Populous: Stonehead
 
 The goal is a small, fast codebase that plays exactly like the original. Read [PLAN.md](PLAN.md) first. It holds the owner's decisions, the C++ rules and the current phase. If this page and the plan disagree, the plan wins.
 
@@ -27,7 +27,7 @@ Say plainly what you ran and what you did not run. A failed or skipped check is 
 
 ## Only with the owner's approval
 
-- Deploying. The live site stays on commit `77228bbf` until the owner switches it. A merge must never publish.
+- Deploying to prod. Only the workflow "Prod" does it, started by hand with a merged commit that was tried on the preview address. A merge must never publish.
 - Deleting branches or rewriting history.
 - Passwords, paid services and new GitHub workflows.
 - Starting the next phase, or changing a decision in the plan.

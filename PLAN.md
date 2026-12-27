@@ -8,12 +8,14 @@ The game rules become clean C++, taken from the original program and proven agai
 
 | Topic | Decision |
 | --- | --- |
+| Name | **Populous: Stonehead**, after the Stone Heads of the game. The address is `stonehead.app`. |
 | Size | Whole repo from about 1.2M lines to at most 240k, including the C++. The estimate below is 135k. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
 | Simulation | The original's own rules, converted to C and later cleaned into small, modern C++ in `original/`, compiled to WebAssembly. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
 | Original code | In this public repo, for the rules only: everything that decides what happens in the game. That includes which people a selection catches, what an order does, and when a message or sound starts. Library code and Windows glue stay out. |
 | Exactness | Classic mode matches the original, quirks included. Fixes for original bugs are on by default and can be switched off. |
 | Rendering | New, in Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. The standard picture has the original's look. Modern light, shadows, water, shaders and post effects are options the player turns on. |
+| Look "2D-HD" | A preset of its own beside Original, Ultra and Pixel art, after the HD-2D games: **the pixels stay hard, the light becomes modern.** Bold, cinematic colours. Real shadows, also of people; light from shots, spells, fire and lava; glow, haze, water, materials. Blur is gentle in the normal view and strong up close. Day and night begin in the mood of the original's landscape and then move on, about 20 minutes a day, bright enough to play. Weather fits the landscape and changes. It is picture only and never changes the rules. Speed comes first: a fixed budget, a measured price for each effect, three levels that adjust by themselves, and nothing of it costs the other looks. The steps are in `app/docs/2d-hd.md`. |
 | Interface | New, painted on canvas from lists of pictures, frames and text, with plain Vite. This is the fastest way to a complete game that matches the original. The original's interface is one canvas over the world; React neither holds nor places it. What the original does not have, such as new windows, tools and windows of mods, is made with React. It must look and behave exactly like the original: frames, spacing, line breaks, transparency, timing. Only two things differ: text and pictures are drawn crisply at any size, and the layout fills wide screens. The version before the big delete was too different in places, for example its message boxes, so it is not the template. |
 | Settings | Our own page in place of the original's options, before a game and during one, because most of them mean something else here. It looks as if it belonged to the original, but it is made with React like all new windows, and new settings, also those of mods, are easy to add. The interface always has the size it has at 480 lines. What was the resolution is now how much of the world one sees. First graphics settings: detail of land, buildings and objects up to sharper than the original's highest, all of them with sharp pixels as a style, people and effects that get smaller with distance (the original draws them in one size), kinds of smoothed edges, and a CRT filter. The standard values give the original's look. |
 | Extras that stay | Modern displays, extra camera controls and keys, touch controls for tablets. |
@@ -24,7 +26,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
 | Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
-| Live site | Today's version is deployed once and stays until the new core beats it. |
+| Prod | Prod keeps the old version until two open tabs and visitors of the old version cannot lose saves in the new one. Then the workflow "Prod" moves it to a merged commit, each time by the owner's word. |
 | Git | History stays. Old branches are deleted. |
 | Speed | 144 fps at 1440p on a mid-range PC and 60 fps on an older laptop, in a full battle. One turn in under 2 ms. |
 | Team | One lead and as many agents as the work can use. Reading and checking fan out widely. Emulator, build and browser runs are limited by this machine's 4 cores. The owner decides at the end of each phase. |
@@ -69,7 +71,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 ### 1. Safe point and judge trial (done)
 
-- The live site runs commit `77228bbf`, checked in a browser.
+- Prod runs commit `77228bbf`, checked in a browser.
 - The emulated original starts in about a second and plays 70 to 700 turns per second, depending on the mission. The game itself needs 12.
 - All 25 missions load and run 500 turns; the regular trial plays 100. 1,000 turns of Mission 1 repeat exactly, with and without player orders. A changed byte is found at the right turn, object and field.
 - The original moves people's animation once per turn, and trees and effects once per frame. Extra frames change neither people nor random numbers, in runs without fights or spells.
@@ -82,7 +84,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
 - `original/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
 - The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
-- One GitHub workflow remains: check. Nothing publishes to the live site by itself any more. Preview links return in phase 3, and production in phase 6, each with a workflow the owner approves.
+- One GitHub workflow remains: check. Nothing publishes to prod by itself any more. Preview links return in phase 3, and prod with the workflow "Prod", both approved by the owner.
 
 ### 3. Playable in the browser
 
@@ -100,7 +102,7 @@ The owner put this first: a rule that works is good enough to play with, clean o
 - **Reference:** the hardware renderer, that is the Direct3D program `d3dpoptb.exe`, never the software version `poptb.exe`. It runs as on a good card of its time: smooth texture filtering for the world, unfiltered interface pictures, and the original's own high landscape detail. Colour steps from 16-bit textures and screens are a limit of old cards. We draw in full colour and allow for them when comparing.
 - **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state. An element is done when it matches at 640 x 480; then it is scaled and placed for larger screens.
 - **Reuse:** code of the old version (`77228bbf`) may come back only where it passes the comparison with the original.
-- **Preview links** for the owner, separate from the live site.
+- **Preview links** for the owner, separate from prod.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
 First steps, each one visible in the browser:
@@ -109,6 +111,8 @@ First steps, each one visible in the browser:
 2. Select, move, build and cast. The control panel and messages work.
 3. Main menu, star map, sound, saves, winning and losing. All 25 missions start.
 4. Tablets, modern picture options, and a first example mod.
+
+**Reports of players:** every mission is recorded while it is played, as long as that costs nothing one can notice. The menu during a mission has a row to report a bug: a description, what kind of problem it is, and whether it can be seen right now. The recording goes with it, so that the original can play the same game beside ours. If the rules crash, the same window opens by itself.
 
 **Done when** the owner can play the campaign from the main menu, it looks and controls like the original, and long games with random orders match in all missions.
 
@@ -135,7 +139,7 @@ Runs on the side from now on, whenever it does not hold up phases 3 and 4. The g
 
 - Speed test on the owner's PC, then fix the slowest parts.
 - Fixes for original bugs, written in the C++ behind the classic switch, each with its own entry.
-- Replace the live site, delete leftovers, final size count.
+- Delete leftovers, final size count.
 
 **Done when** the speed goal is met on real hardware and the owner approves the switch.
 
@@ -175,7 +179,7 @@ Next to it there are only a few tests: build and types, one browser run per main
 | Risk | Answer |
 | --- | --- |
 | The original cannot run whole turns in the emulator | Phase 1 finds out before anything is deleted |
-| Main is not playable for a long stretch | The live site keeps today's version; commit `77228bbf` restores it |
+| Main is not playable for a long stretch | Prod keeps the old version; commit `77228bbf` restores it |
 | Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
 | A rights holder objects to the public code | The owner chose to accept this. A private repo is the fallback |
 | The one server with the original game goes away | The owner keeps a private copy of the archive |

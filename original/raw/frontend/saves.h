@@ -3,7 +3,8 @@
 #include "../interface/menus.h"
 
 enum { LOAD_MENU = 3, SAVE_MENU = 14 };
-enum { OWN_PLACES = 8, QUICK_SAVE, AUTOMATIC_SAVE, LAST_AUTOMATIC_SAVE };
+// The tabs of the browser share the quick saves and automatic ones, see app/saves/saves.ts
+enum { OWN_PLACES = 8, QUICK_SAVE, AUTOMATIC_SAVE, NEXT_QUICK = 3, LAST_PLACE = 20 };
 enum { SCROLLS = 0x80 };  // flags of a list
 
 typedef struct {

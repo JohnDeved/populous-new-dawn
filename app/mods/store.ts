@@ -2,7 +2,7 @@
 import type { ModInfo } from '../parts.ts'
 import type { Package } from './source.ts'
 
-const NAME = 'populous-new-dawn mods'
+const NAME = 'stonehead mods'
 /** What is known of each, and its files. Apart, so that the list does not read all files. */
 const [INFOS, FILES] = ['infos', 'files']
 

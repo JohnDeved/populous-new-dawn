@@ -1,6 +1,6 @@
 {
-  "name": "Populous: New Dawn",
-  "short_name": "New Dawn",
+  "name": "Populous: Stonehead",
+  "short_name": "Stonehead",
   "start_url": ".",
   "scope": ".",
   "display": "fullscreen",
@@ -8,7 +8,12 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "packs/icon.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "packs/icon-full.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

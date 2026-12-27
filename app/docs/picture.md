@@ -217,7 +217,7 @@ Three steps: the formula of drawing.md chapter 5 up to the palette number, then 
 Changed cells are written into the big texture one by one (`tiles.ts`), those beside each other together. Three.js would send the whole texture again, or need a pass that draws into it: on a phone such a pass loads and stores all 64 MB, for a single footprint.
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
-- The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
+- The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. For each cell it counts how many lie on each pixel, so that painting does not walk through a long list. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
 - Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. The original paints at most 150 in a picture. A version in C is not needed.
 - `judge/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
 
@@ -253,7 +253,7 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
 - **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
-- **Morphs:** two models of the bank and a mix value per object. The rules change it once per turn; the shader glides on between two turns, but not in exact pictures. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself.
+- **Morphs:** two models of the bank and a mix value per object. The rules change it once per turn; the shader glides on between two turns, but not in exact pictures. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself. The Angel changes between flying and striking over models of her own: these poses are spread evenly over the turns, where the original stops and jumps.
 - **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. The doorway of a Large Hut is a face without a mode, which only the pointer finds; its cut is seen all the same (`HIDDEN` in `banks.ts`). [T]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
@@ -325,6 +325,8 @@ Where a corner of the box or a crossing lies close to the border of a cell, the 
 
 - One mesh and one draw for backdrop, both layers and the flash. The shader mixes them.
 - The original stretches the sky over the whole screen, also behind the control panel. We place it the same way, but draw nothing of the world behind the panel. The round map there has its own pass.
+- **More of the world** (`screen.seen`): the sky grows with it, as the original stretches it over 1024 x 768. Its horizon comes from the record of that resolution and counts from the middle of the picture. [T]
+- **It moves** like the original's: 110 ticks of turning and walking, compared step by step, end within 0.3 % of a cloud picture. [T]
 - **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward: `1/b(r)` is close to a straight line. These rows shrink with the horizon like all others, so they reach far up, or a gap shows above them while the view changes to the high one. The backdrop is mirrored at its sides, and its first row goes on above.
 - **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
 - `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock. They start from what the memory holds.
@@ -423,14 +425,14 @@ S = min(view width / 540, view height / 480)          view = screen without the 
 
 The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains shows more world at the sides, or more sky and ground above and below.
 
-**This differs from the original on purpose.** Its large modes keep people and huts at the same number of pixels and show far more land; at 1920 x 1080 this leaves black areas at the sides of the land [T, `draw/b80.png`]. Pictures for 1280 x 1024 have their own presets. We take the 640 x 480 record for all sizes, so the game looks and plays as the owner knows it, only sharper. A "see more" slider is simply a smaller S.
+**This differs from the original on purpose.** Its large modes keep people and huts at the same number of pixels and show far more land; at 1920 x 1080 this leaves black areas at the sides of the land [T, `draw/b80.png`]. So the size of the window changes nothing: at 100 % the record of 640 x 480 counts, and the game looks and plays as the owner knows it, only sharper.
 
 - `S` may be any number. Whole and half steps look best for people.
-- **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 960. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
+- **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 1024. For each of them the original has its own records of the views, with less sky and flatter land than 640 x 480 would give, and between them they are blended (`app/controls/views.ts`, `controls.md` 2.6). At 640, 800, 1024 and 1280 pixels the land is where the original draws it, in the normal, near and high view [T]. In a tall window the high view shows only as much as there is land. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
 - The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`): then it goes into a target of its own first, and the interface is drawn over it at full size. That target is never wider or higher than 8192, or than the card allows.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - **Shaders** are built while a screen loads, for a mission, the star map and the menus (`prepare` in `picture.ts`). Else the first picture that needs one would wait.
-- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. So nobody may keep the canvas or a texture outside the layers.
+- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. If that fails, it is tried again and the game waits, see `platform.md` 3. So nobody may keep the canvas or a texture outside the layers.
 
 ## 11. Where we do not match exactly
 
@@ -578,7 +580,7 @@ In drawing.md with the corrections of chapter 2. In short [T]:
 | `bigf0`, `cliff0`, `disp0`, `fade0`, `al0`, `watdisp` | plain byte tables |
 | `skylens.dat` | 26 x 81 x {i32 x, i32 y} |
 | `dsky0-Xb`, `X1`, `X2` | PNG: 128 x 128 without, 512 x 512 with opacity |
-| `vconfig0.dat` | 50 x 94 bytes. We use the five records of 640 x 480 |
+| `vconfig0.dat` | 50 x 94 bytes, five for each of ten resolutions: normal, one that is not used, high, near, toward the globe. We use those of 640, 800, 1024 and 1280 |
 
 Models turn by `x' = x cos + z sin`, `z' = z cos - x sin` with the object's angle. [T]
 

@@ -7,17 +7,218 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content"
     />
     <meta name="theme-color" content="#000000" />
-    <title>Populous: New Dawn</title>
-    <link rel="icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" href="/icon.png" />
+    <title>Populous: Stonehead</title>
+    <meta
+      name="description"
+      content="Populous: The Beginning in the browser. A fan project that plays exactly like the original."
+    />
+    <!-- Made of the original program by tools/pack.ts -->
+    <link rel="icon" href="./packs/icon.ico" vite-ignore />
+    <link rel="apple-touch-icon" href="./packs/icon-full.png" vite-ignore />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="stylesheet" href="/app/style.css" />
+    <!-- Here and not in a file of its own, so that something shows before anything else has come -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        color: #ddd;
+        /* Fingers belong to the game: no scrolling, no zoom, no marked text, no menu */
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Safari types nothing into them otherwise */
+      input,
+      textarea {
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      body > canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Over everything, films too */
+      #message {
+        position: fixed;
+        inset: auto 0 14%;
+        z-index: 102;
+        padding: 0 5%;
+        text-align: center;
+        font:
+          17px/1.5 Georgia,
+          serif;
+        color: #fff;
+        background: #000;
+        pointer-events: none;
+      }
+
+      /*
+       * What shows until the game draws something: the words, later the original's loading picture, and a line
+       * that moves. When the player has to wait again it is only the line, under the picture of the game.
+       */
+      #loader {
+        --unit: min(100vw / 640, 100vh / 480);
+        position: fixed;
+        inset: 0;
+        z-index: 101;
+        background: #000;
+        pointer-events: none;
+      }
+
+      #loader[hidden] {
+        display: none;
+      }
+
+      #loader.late {
+        background: none;
+      }
+
+      #loader b,
+      #loader canvas {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+      }
+
+      #loader b {
+        height: calc(214 * var(--unit));
+        text-align: center;
+        font:
+          calc(20 * var(--unit)) / 1 Georgia,
+          serif;
+        color: #fff;
+        text-shadow: -1px -1px #838383;
+      }
+
+      #loader canvas {
+        width: calc(640 * var(--unit));
+        image-rendering: pixelated;
+      }
+
+      #loader.late :is(b, canvas),
+      #loader.still i {
+        display: none;
+      }
+
+      #loader i {
+        position: absolute;
+        top: calc(50% + 100 * var(--unit));
+        left: calc(50% - 65 * var(--unit));
+        width: calc(130 * var(--unit));
+        height: calc(2 * var(--unit));
+        overflow: hidden;
+        background: #2a2412;
+      }
+
+      #loader i::after {
+        content: '';
+        position: absolute;
+        inset: 0 60% 0 0;
+        background: linear-gradient(90deg, transparent, #e8b84a, transparent);
+        animation: run 1.6s ease-in-out infinite alternate;
+      }
+
+      @keyframes run {
+        from {
+          transform: translateX(-60%);
+        }
+        to {
+          transform: translateX(210%);
+        }
+      }
+
+      /* New windows. Beside them all belongs to the game */
+      #windows {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      #windows > * {
+        pointer-events: auto;
+        cursor: default;
+      }
+    </style>
+    <script>
+      // If the program itself does not come, nobody else can help. All times are in milliseconds
+      let [begun, failed] = [false, false]
+      const pause = time => new Promise(done => setTimeout(done, time))
+      const say = () =>
+        (document.getElementById('message').textContent =
+          'The connection is gone. The game tries again by itself.')
+      /** All of a file, past the browser's store. It fails if nothing comes for a while. */
+      async function get(url) {
+        const control = new AbortController()
+        let timer
+        const wait = () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => control.abort(), 12000)
+        }
+        wait()
+        try {
+          const { body } = await fetch(url, { cache: 'reload', signal: control.signal })
+          for (const reader = body.getReader(); !(await reader.read()).done;) wait()
+          return true
+        } catch {
+          return false
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+      /** The page begins again once the whole program has come another way. */
+      async function again() {
+        const { src } = document.querySelector('script[src]')
+        await pause(3000)
+        while (!begun && !(await get(src))) {
+          if (!begun) say()
+          await pause(3000)
+        }
+        if (!begun) location.reload()
+      }
+      const late = setTimeout(again, 17000)
+      addEventListener(
+        'error',
+        ({ target }) => {
+          if (begun || target.tagName !== 'SCRIPT') return
+          failed = true
+          say()
+        },
+        true
+      )
+      // The program runs before this
+      addEventListener('DOMContentLoaded', () => {
+        clearTimeout(late)
+        begun = !failed
+        if (failed) again()
+      })
+    </script>
   </head>
   <body>
     <canvas></canvas>
+    <div id="loader"><b>Loading...</b><i></i></div>
     <output id="message"></output>
+    <script>
+      // In words that every browser can read. The newest things that the game needs, without a polyfill
+      if (!window.DecompressionStream || !Promise.withResolvers || !Map.groupBy || ![].toSorted) {
+        window.tooOld = true
+        document.getElementById('loader').hidden = true
+        document.getElementById('message').textContent =
+          'This browser is too old for the game. Please update it.'
+      }
+    </script>
     <script type="module" src="/app/main.tsx"></script>
   </body>
 </html>

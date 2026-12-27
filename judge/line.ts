@@ -1,0 +1,152 @@
+/**
+ * The page over a slow line, and over one that breaks and comes back. It must always show something
+ * that moves, say what is wrong, and go on by itself.
+ *
+ *     pnpm exec vite build --mode game --outDir work/dist
+ *     node judge/line.ts [Mbit/s] [address]     default: 1 and the title page
+ *
+ * Pictures go to work/line/. It breaks the line twice in the middle of a file. Then once before the
+ * program itself is there, and once so that nobody hears of it.
+ */
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createServer, type ServerResponse } from 'node:http'
+import { gzipSync } from 'node:zlib'
+import type { Page } from 'playwright-core'
+import { openBrowser } from '../tools/browser.ts'
+import { readPng } from './png.ts'
+
+const [speed = '1', address = ''] = process.argv.slice(2)
+const [DIST, OUT] = ['work/dist', 'work/line']
+const TYPES: Record<string, string> = {
+  html: 'text/html',
+  js: 'text/javascript',
+  css: 'text/css',
+  json: 'application/json',
+  wasm: 'application/wasm',
+}
+/** Ten times in a second each open answer gets its share. */
+const [STEP, SHARE] = [100, (Number(speed) * 1e6) / 8 / 10]
+
+let works = true
+/** Requests stay open without an answer, as if the line had gone without a word. */
+let hangs = false
+/** Answers under way: what is left of each. */
+const answers = new Map<ServerResponse, Buffer>()
+const begun: string[] = []
+const server = createServer((request, response) => {
+  if (!works) return request.socket.destroy()
+  if (hangs) return
+  const path = decodeURIComponent(request.url!.split('?')[0]!)
+  const file = `${DIST}${path === '/' ? '/index.html' : path}`
+  if (!existsSync(file)) return response.writeHead(404).end()
+  // As hosts do it
+  const isPacked = /\.(js|css|json|wasm)$/.test(file)
+  const whole = isPacked ? gzipSync(readFileSync(file)) : readFileSync(file)
+  const from = isPacked ? 0 : Number(request.headers.range?.match(/bytes=(\d+)-/)?.[1] ?? 0)
+  begun.push(`${path}${from ? ` from ${from}` : ''}`)
+  response.writeHead(from ? 206 : 200, {
+    'Content-Type': TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream',
+    'Content-Length': whole.length - from,
+    'Cache-Control': 'no-store',
+    ...(isPacked && { 'Content-Encoding': 'gzip' }),
+    ...(from && { 'Content-Range': `bytes ${from}-${whole.length - 1}/${whole.length}` }),
+  })
+  answers.set(response, whole.subarray(from))
+  response.on('close', () => answers.delete(response))
+})
+setInterval(() => {
+  let left = SHARE
+  // A browser that does not read any more gets nothing
+  const open = [...answers].filter(([response]) => !response.writableNeedDrain)
+  for (const [i, [response, rest]] of open.entries()) {
+    const part = rest.subarray(0, Math.ceil(left / (open.length - i)))
+    left -= part.length
+    if (part.length === rest.length) {
+      answers.delete(response)
+      response.end(part)
+    } else {
+      answers.set(response, rest.subarray(part.length))
+      response.write(part)
+    }
+  }
+}, STEP)
+server.listen(0)
+const { port } = server.address() as { port: number }
+const root = `http://localhost:${port}/${address}`
+function cut() {
+  works = false
+  server.closeAllConnections()
+}
+
+mkdirSync(OUT, { recursive: true })
+const browser = await openBrowser()
+let bad = 0
+const check = (good: boolean, what: string) => {
+  if (!good) bad++
+  console.log(`${good ? '    ' : 'BAD '}${what}`)
+}
+const say = (page: Page) =>
+  page
+    .evaluate(() => {
+      const flow = Reflect.get(globalThis, 'flow')
+      const text = document.getElementById('message')!.textContent
+      return { text, ready: Boolean(flow?.ready), drawn: Reflect.has(globalThis, 'drawn') }
+    })
+    .catch(() => ({ text: 'a new page', ready: false, drawn: false }))
+
+/** Looks until the game is there. Two pictures, a moment apart, must never be the same. */
+async function look(page: Page, name: string, events: Record<number, () => void>) {
+  const start = performance.now()
+  const passed = () => (performance.now() - start) / 1000
+  let [still, last, before] = [0, '', Buffer.alloc(0)]
+  for (let shot = 0; passed() < 150; shot++) {
+    for (const [time, event] of Object.entries(events))
+      if (passed() > Number(time)) {
+        event()
+        delete events[Number(time)]
+        console.log(`    ${passed().toFixed(1)} s: ${event.name}`)
+      }
+    const { text, ready, drawn } = await say(page)
+    const path = `${OUT}/${name}-${passed().toFixed(0)}.png`
+    const { data } = readPng(await page.screenshot({ path }))
+    still = before.equals(data) ? still + 1 : 0
+    before = Buffer.from(data)
+    if (still === 4) check(false, `${name}: nothing moves at ${passed().toFixed(1)} s`)
+    const now = `${ready ? 'the game runs' : 'loading'}${text ? `, "${text}"` : ''}`
+    if (now !== last) console.log(`    ${passed().toFixed(1)} s: ${now}`)
+    last = now
+    if (ready && drawn && !Object.keys(events).length)
+      return check(true, `${name}: ready after ${passed().toFixed(1)} s`)
+    await page.waitForTimeout(400)
+  }
+  check(false, `${name}: not ready`)
+}
+
+const back = () => {
+  works = true
+  hangs = false
+}
+const hang = () => {
+  hangs = true
+  answers.clear()
+}
+const tests: [string, Record<number, () => void>][] = [
+  ['slow', {}],
+  ['breaks', { 6: cut, 14: back, 18: cut, 58: back }],
+  ['program', { 0.2: cut, 8: back }],
+  ['hangs', { 0.2: hang, 10: back }],
+]
+for (const [name, events] of tests) {
+  begun.length = 0
+  works = true
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
+  page.on('pageerror', error => console.log('ERROR', error.message))
+  await page.goto(root, { waitUntil: 'commit' })
+  await look(page, name, events)
+  console.log(`    ${begun.join(' ')}`)
+  await page.close()
+}
+await browser.close()
+server.close()
+console.log(bad ? `BAD ${bad} times` : 'It always goes on')
+process.exit(bad ? 1 : 0)

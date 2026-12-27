@@ -212,6 +212,7 @@ Good places to begin: `step_person`, `init_person`, `add_mana`, `step_hut_birth`
 - **Nothing happens:** the function may not run then. `api.hook('name', { before: ({ args }) => console.log(args) })` tells.
 - **The page hangs:** a loop in the mod does not end. Close the page. The next start is without mods, and says so. If `main.js` waits for something that never comes, the mod is off after 20 seconds. `?mods=off` does the same at any time.
 - **One moment again and again:** `?scene=NAME&mods=rich&run` begins with a saved moment of `.tools/reference`.
+- **The game stops with an error:** the page names the mods that run, because one of them may have written something wrong into memory. A key brings back the last save.
 - **A saved game** notes the mods that ran. If one of them is off when it is loaded, the page says so.
 
 ## 6. How it works

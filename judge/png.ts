@@ -54,14 +54,16 @@ function nearest(left: number, up: number, corner: number): number {
   return b <= c ? up : corner
 }
 
+/** `data` has three bytes per pixel, or four with opacity. */
 export function writePng({ width, height, data }: Pixels): Buffer {
-  const raw = Buffer.alloc((width * 3 + 1) * height)
-  for (let y = 0; y < height; y++)
-    raw.set(data.subarray(y * width * 3, (y + 1) * width * 3), y * (width * 3 + 1) + 1)
+  const channels = data.length / (width * height)
+  const row = width * channels
+  const raw = Buffer.alloc((row + 1) * height)
+  for (let y = 0; y < height; y++) raw.set(data.subarray(y * row, (y + 1) * row), y * (row + 1) + 1)
   const size = Buffer.alloc(13)
   size.writeUInt32BE(width)
   size.writeUInt32BE(height, 4)
-  size.set([8, 2], 8)
+  size.set([8, channels === 4 ? 6 : 2], 8)
   return Buffer.concat([
     HEAD,
     part('IHDR', size),

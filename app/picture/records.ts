@@ -62,6 +62,19 @@ const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TR
   0x68, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
 ]
 /**
+ * The Angel changes between the models of flying and striking in five turns, which she counts here. The
+ * original shows 76, 77, 77, 78, 78 in them. These are the same poses, evenly spread.
+ */
+const [PERSON, ANGEL, CHANGE] = [1, 8, 0x7c]
+const CHANGING = [
+  [69, 69, 0],
+  [76, 76, 0],
+  [77, 77, 0],
+  [77, 78, 0.5],
+  [78, 78, 0],
+  [62, 62, 0],
+] as const
+/**
  * `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. It
  * begins with the number of the model that it changes.
  */
@@ -228,6 +241,8 @@ export class Records {
   to = 0
   mix = 0
   step = 0
+  /** All her models have the same points, so each of them can become any other. */
+  private isAngel = false
 
   /**
    * The rules change a shape once per turn, 12 times a second. Like the places it glides from one
@@ -243,6 +258,7 @@ export class Records {
       if (known?.turn === shownTurn - 1) {
         const { now: before } = known
         if (from === before.from && to === before.to) shown.step = Math.max(mix - before.mix, 0)
+        else if (this.isAngel) shown = toNext(before, now)
         // The next two shapes begin where the last two end
         else if (from === before.to) shown = { ...before, mix: 1, step: 1 - before.mix }
       }
@@ -260,11 +276,18 @@ export class Records {
   private shape(address: number, model: number, flags: number): void {
     this.from = this.to = model
     this.mix = 0
-    if (!(flags & MORPHS)) return
     const { data, bytes } = this.game.rules
+    const { at } = this
+    this.isAngel = bytes[address + at.class] === PERSON && bytes[address + at.model] === ANGEL
+    if (!(flags & MORPHS)) return
     const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
     // The hoist beside a hut names a morph for another model. It stands still in the original
     if (data.getInt32(morph, true) !== model) return
+    const changing = CHANGING[bytes[address + CHANGE]!]
+    if (flags & ONCE && this.isAngel && changing && !this.exact) {
+      ;[this.from, this.to, this.mix] = changing
+      return
+    }
     if (flags & ONCE) {
       const length = bytes[address + LENGTH]!
       const step = flags & HELD ? length : data.getInt16(address + FRAME, true) >> 2
@@ -324,6 +347,24 @@ interface Shape {
   turn: number
   now: { from: number; to: number; mix: number }
   shown: { from: number; to: number; mix: number; step: number }
+}
+
+type Pose = Shape['now']
+const nearest = ({ from, to, mix }: Pose) => (mix < 0.5 ? from : to)
+
+/** The way from one pose to the next. The card blends two models: with more of them it is a little off. */
+function toNext(before: Pose, now: Pose): Shape['shown'] {
+  const used = [before, now].flatMap(({ from, to, mix }) => [
+    ...(mix < 1 ? [from] : []),
+    ...(mix > 0 ? [to] : []),
+  ])
+  const [first, second = first, third] = new Set(used)
+  if (third !== undefined) return { from: nearest(before), to: nearest(now), mix: 1, step: 1 }
+  /** How much of the second one is in a pose. */
+  const share = ({ from, to, mix }: Pose) =>
+    (from === second ? 1 - mix : 0) + (to === second ? mix : 0)
+  if (first === second) return { from: first!, to: first!, mix: 0, step: 0 }
+  return { from: first!, to: second!, mix: share(now), step: share(now) - share(before) }
 }
 
 /** `object.class` */

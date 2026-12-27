@@ -26,3 +26,6 @@ The page Controls of the settings changes the original's keys.
 - A browser that decodes a PNG with opacity changes the colours of half transparent pixels.
 - Moving the window to another monitor changes the pixel ratio without a resize event. Look in every picture.
 - Chromium without a graphics card draws in software. It is good for pictures and useless for speed.
+- `Response.arrayBuffer()` and `json()` throw an error of their own when the stream inside fails. Read it piece by piece to know why (`readAll` in `files/line.ts`).
+- Safari has no `for await` for streams.
+- A page on its way out often runs no more callbacks. So the save at that moment writes without reading first.

@@ -27,8 +27,8 @@ const PACKS: Record<number, string[]> = {
   [STAR_MAP]: ['menu', 'star map', 'levels'],
   [CREDITS]: ['menu'],
 }
-/** Stay in memory while a mission runs, because the way back leads there. */
-const ALWAYS = ['menu', 'star map', 'levels']
+/** Stay in memory while a mission runs. The way back leads there, and `core` has what `first` has. */
+const ALWAYS = ['first', 'core', 'menu', 'star map', 'levels']
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
 /** Menu and row of a service that is gone. It has the original's colour for what is not available. */
@@ -68,12 +68,11 @@ export interface Flow {
   change(setUp: () => void | Promise<void>): Promise<void>
   /** The start of the program, if it has not been yet. For a `setUp` that needs one. */
   boot(): Promise<void>
-  /** The game stands still until this is over, for example a film. */
-  wait(until: Promise<unknown>): void
-  /** After a change that has failed, for example without a network: the same once more. */
+  /**
+   * After a change that has failed, for example without a network: the same once more. After an error
+   * of the rules: see `rescue`.
+   */
   retry(): void
-  /** An error: what stands in memory may be broken, so it does not go on. */
-  stop(error: unknown): void
 }
 
 interface Needs {
@@ -88,8 +87,10 @@ interface Needs {
   prepare?(): void
   /** Mods: their files come before the start of the program, and they run after it. */
   around?: { files(): Promise<void>; run(): Promise<void> }
-  /** Says why nothing goes on. Nothing: all is well again. */
-  fail(error?: unknown): void
+  /** Says why nothing goes on, and what a key does then. Nothing: all is well again. */
+  fail(error?: unknown, key?: 'tries again'): void
+  /** Says that the rules have broken. The answer is what a key does: something whole takes the place. */
+  rescue(error: unknown): () => void
 }
 
 /** After the start of the program: the row of `GONE` cannot be chosen. */
@@ -101,7 +102,7 @@ export function greyOut(game: Game): void {
 }
 
 export function createFlow(needs: Needs): Flow {
-  const { game, files, parts, controls, camera, prepare, around, fail } = needs
+  const { game, files, parts, controls, camera, prepare, around, fail, rescue } = needs
   const { globals, rules } = game
   let clock = new Clock()
   let ready = false
@@ -110,10 +111,8 @@ export function createFlow(needs: Needs): Flow {
   /** Counts the changes: only the newest one is carried out. */
   let changes = 0
   let busy = Promise.resolve()
-  /** The change that has failed last, if nothing has begun since. */
-  let failed: (() => void | Promise<void>) | undefined
-  /** Films and the like that run now. */
-  let waits = 0
+  /** What a key does after an error, if nothing has begun since. */
+  let failed: (() => void) | undefined
   /** We start a mission or the demo now, and its files are there. */
   let starts = false
   /** The rules want to start one. It begins after the tick, once its files are there. */
@@ -153,7 +152,7 @@ export function createFlow(needs: Needs): Flow {
       // By itself. The menu goes on and asks again in each tick, or later if they do not come
       else if (!firstComes) {
         firstComes = true
-        files.load(`demo ${FIRST_DEMO}`).then(
+        files.later(`demo ${FIRST_DEMO}`).then(
           () => (firstThere = true),
           () => {
             firstComes = false
@@ -196,7 +195,7 @@ export function createFlow(needs: Needs): Flow {
       const played = showsDemo(game)
         ? [globals.demo_number, nextDemo(game)].map(number => `demo ${number}`)
         : [`mission ${globals.level_number}`]
-      await files.keep('core', ...ALWAYS, ...played, `sounds ${landOf(game)}`)
+      await files.keep(...ALWAYS, ...played, `sounds ${landOf(game)}`)
       // They may be among those that are gone
       firstComes = firstThere = false
       prepare?.()
@@ -229,8 +228,9 @@ export function createFlow(needs: Needs): Flow {
     // An older one does not matter any more
     busy = busy.catch(error => {
       if (own !== changes) return
-      failed = setUp
-      stop(new Error(`${error.message}. A key or a click tries again.`, { cause: error }))
+      failed = () => void change(setUp)
+      ready = loads = false
+      fail(error, 'tries again')
     })
     return busy
   }
@@ -247,7 +247,7 @@ export function createFlow(needs: Needs): Flow {
         game.tick()
         rules.call('open_menu', LEVELS)
       } else if (first) rules.call('play_opening_film')
-      files.load(...SOON).catch(() => {})
+      files.later(...SOON).catch(() => {})
     })
 
   const play = (mission: number, how: How = 'single') =>
@@ -280,7 +280,7 @@ export function createFlow(needs: Needs): Flow {
     ahead = false
     const own = changes
     const done = () => (ahead ||= own === changes)
-    files.load(`demo ${nextDemo(game)}`).then(done, () => {})
+    files.later(`demo ${nextDemo(game)}`).then(done, () => {})
   }
 
   /** While no mission of the player runs there is nothing to restart. */
@@ -291,9 +291,10 @@ export function createFlow(needs: Needs): Flow {
     return number >= OWN_MISSIONS ? play(number) : change(() => game.restart())
   }
 
+  /** An error of the rules: what stands in memory may be broken, so it does not go on. */
   function stop(error: unknown) {
     ready = loads = false
-    fail(error)
+    failed = rescue(error)
   }
 
   function tick(due: Tick) {
@@ -302,6 +303,36 @@ export function createFlow(needs: Needs): Flow {
     game.tick({ turn: due.turn, controls: () => controls.deliver() })
     camera.after()
     for (const part of parts) part.tick?.(due)
+  }
+
+  /** Plays the ticks that are due. */
+  function step(time: number) {
+    if (!ready) return
+    for (const due of clock.advance(time, () => game.tickLength)) {
+      const inMission = globals.interface_state === PLAYING
+      if (!ahead && demoEnds(game)) {
+        // They have not come in time, and may never do. So the menu comes
+        endList(game)
+        ahead = true
+      }
+      if (due === SHOW_TURN) {
+        if (inMission) for (const part of parts) part.turn?.()
+        continue
+      }
+      tick(inMission ? due : { turn: false })
+      if (wanted) wanted()
+      else if (globals.exit_requested) {
+        // A page cannot close itself
+        globals.exit_requested = 0
+        void title()
+      } else if (ready) {
+        if (game.left && globals.interface_state === PLAYING) game.leave()
+        if (game.begins) void change(() => {})
+        else if (another) void change(loadNext, true)
+      }
+      // Somebody can also have asked for something else on the way
+      if (!ready) return
+    }
   }
 
   return {
@@ -316,31 +347,10 @@ export function createFlow(needs: Needs): Flow {
     },
 
     run(time) {
-      if (!ready || waits) return
-      for (const due of clock.advance(time, () => game.tickLength)) {
-        const inMission = globals.interface_state === PLAYING
-        if (!ahead && demoEnds(game)) {
-          // They have not come in time, and may never do. So the menu comes
-          endList(game)
-          ahead = true
-        }
-        if (due === SHOW_TURN) {
-          if (inMission) for (const part of parts) part.turn?.()
-          continue
-        }
-        tick(inMission ? due : { turn: false })
-        if (wanted) wanted()
-        else if (globals.exit_requested) {
-          // A page cannot close itself
-          globals.exit_requested = 0
-          void title()
-        } else if (ready) {
-          if (game.left && globals.interface_state === PLAYING) game.leave()
-          if (game.begins) void change(() => {})
-          else if (another) void change(loadNext, true)
-        }
-        // Somebody can also have asked for something else on the way
-        if (!ready || waits) return
+      try {
+        step(time)
+      } catch (error) {
+        stop(error)
       }
     },
 
@@ -349,14 +359,8 @@ export function createFlow(needs: Needs): Flow {
     restart,
     change,
     boot,
-    wait(until) {
-      waits++
-      const done = () => void waits--
-      until.then(done, done)
-    },
     retry() {
-      if (failed) void change(failed)
+      failed?.()
     },
-    stop,
   }
 }
