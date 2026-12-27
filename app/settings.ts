@@ -46,7 +46,8 @@ export function createSettings(): Settings {
     if (value === undefined) delete now[name]
     else now[name] = value
     try {
-      localStorage.setItem(PLACE, JSON.stringify(now))
+      if (Object.keys(now).length) localStorage.setItem(PLACE, JSON.stringify(now))
+      else localStorage.removeItem(PLACE)
     } catch {}
   }
   const tell = (name: string) => listeners.forEach(listener => listener(name))
