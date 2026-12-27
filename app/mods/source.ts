@@ -1,5 +1,6 @@
 /** Reads a mod from where the player has it: a zip file, a folder or an address. */
 import type { ModInfo } from '../parts.ts'
+import { isZip, unzip } from '../zip.ts'
 import { MAIN, readInfo } from './order.ts'
 
 /** Files by their paths, from the folder with mod.json on. */
@@ -104,47 +105,3 @@ function whole(files: Files): Package {
     if (name.startsWith(folder)) own.set(name.slice(folder.length), content)
   return { info: read(own.get(INFO)!), files: own }
 }
-
-const isZip = (content: Uint8Array) =>
-  content[0] === 0x50 && content[1] === 0x4b && content[2] === 3 && content[3] === 4
-
-/** The three marks of a zip file, and the two ways to pack a file that everybody uses. */
-const [ENTRY, END] = [0x02014b50, 0x06054b50]
-const [STORED, DEFLATED] = [0, 8]
-
-/** The list of files stands at the end. Folders are in it too, and are left out. */
-export async function unzip(content: Uint8Array<ArrayBuffer>): Promise<Files> {
-  const data = new DataView(content.buffer, content.byteOffset, content.length)
-  let end = content.length - 22
-  while (end >= 0 && data.getUint32(end, true) !== END) end--
-  if (end < 0) throw new Error('This zip file is damaged')
-  const files: Files = new Map()
-  let at = data.getUint32(end + 16, true)
-  for (let left = data.getUint16(end + 10, true); left; left--) {
-    if (data.getUint32(at, true) !== ENTRY) throw new Error('This zip file is damaged')
-    const way = data.getUint16(at + 10, true)
-    const packed = data.getUint32(at + 20, true)
-    const [name, extra, note] = [28, 30, 32].map(place => data.getUint16(at + place, true)) as [
-      number,
-      number,
-      number,
-    ]
-    const path = words.decode(content.subarray(at + 46, at + 46 + name)).replaceAll('\\', '/')
-    // The lengths before the file itself can be others
-    const from = data.getUint32(at + 42, true)
-    const start = from + 30 + data.getUint16(from + 26, true) + data.getUint16(from + 28, true)
-    at += 46 + name + extra + note
-    if (path.endsWith('/')) continue
-    if (way !== STORED && way !== DEFLATED)
-      throw new Error(`${path} is packed in a way that this page does not know`)
-    const part = content.slice(start, start + packed)
-    files.set(path, way === STORED ? part : await inflate(part))
-  }
-  return files
-}
-const inflate = async (part: Uint8Array<ArrayBuffer>) =>
-  new Uint8Array(
-    await new Response(
-      new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    ).arrayBuffer()
-  )

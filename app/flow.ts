@@ -299,10 +299,10 @@ export function createFlow(needs: Needs): Flow {
 
   function tick(due: Tick) {
     camera.before()
-    controls.aim()
-    game.tick({ turn: due.turn, controls: () => controls.deliver() })
+    const turn = controls.aim() ?? due.turn
+    game.tick({ turn, controls: () => controls.deliver() })
     camera.after()
-    for (const part of parts) part.tick?.(due)
+    for (const part of parts) part.tick?.({ turn })
   }
 
   /** Plays the ticks that are due. */

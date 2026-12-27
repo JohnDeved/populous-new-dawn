@@ -5413,7 +5413,7 @@
   "004b1de0": {"group": "windows", "confidence": "none", "size": 1},
   "004b1df0": {"group": "windows", "confidence": "none", "size": 17},
   "004b1e10": {"name": "start_tutorial", "group": "level", "confidence": "confirmed", "size": 249, "purpose": "Start the tutorial: level 79, single player, tutorial flag 04000000. The counterpart of 00410d00"},
-  "004b1f10": {"group": "windows", "confidence": "none", "size": 68},
+  "004b1f10": {"name": "step_tutorial", "group": "level", "confidence": "confirmed", "size": 68, "purpose": "In each picture of the tutorial: full mana for the opponent, and four buttons of windows are free"},
   "004b1f60": {"name": "init_ui_struct", "group": "windows", "confidence": "hint", "size": 319},
   "004b20c3": {"group": "windows", "confidence": "none", "size": 14},
   "004b20d1": {"group": "windows", "confidence": "none", "size": 8},

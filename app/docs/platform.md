@@ -414,12 +414,37 @@ So after the state and the record come about 100 KB of other places, listed in `
 | An error in one part of the picture, the interface or the sound | the others go on. The console gets the first 10 errors of each part, so one that comes in every picture does not fill it (`app/careful.ts`) |
 | The graphics card is lost | the game stands still, because nobody sees it. The picture tries to get the card back, after 1, 2, 4 seconds and so on up to 30; a key tries at once. The pauses begin anew only when a picture has been drawn. After 2 seconds the game is saved, and the player hears why it waits |
 | 60 pictures one after the other cannot be drawn | the same as a lost card |
-| An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. A key brings back what this page has saved or loaded last. If the error comes again from there, or if there is nothing, it leads to the title page |
-| The start of the page | a key loads it again. If the program itself does not come, or hangs for 17 seconds, `index.html` fetches it another way and then begins again |
+| An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. The window for a report opens. From there the player goes on with what this page has saved or loaded last, or to the menu. If the error comes again from that save, or if there is none, only the menu is left |
+| The rules cannot start a mission, or the card stays away for 30 seconds | the same window, with a button that tries it again |
+| The start of the page | a button loads it again, and one saves a report with the error. Without a line a key does it. If the program itself does not come, or hangs for 17 seconds, `index.html` fetches it another way and then begins again |
 | The browser is too old | `index.html` says so before anything else, in a script that every browser can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
 | The page of the settings does not come, for example in a tab from before a new version | the player hears that loading the page again may help, and is back in the menu |
 
 **Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, and one that breaks before the program is there. `node judge/lost.ts` takes the card away.
+
+### Reports of players
+
+Every mission is recorded while it is played, and a row of the menu over a game, a button on the page Game of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `judge/README.md` says what we do with it.
+
+| File | Holds |
+| --- | --- |
+| `app/developer/record.ts`, `recording.ts` | the recorder, and the form of a recording |
+| `app/developer/report.ts` | when the window opens, and what is in the file |
+| `app/zip.ts`, `app/developer/console.ts` | the zip file, the last lines of the console |
+| `app/windows/report/`, `app/developer/plain.ts` | the window, and one with nothing but the browser if React does not come within 5 seconds or breaks |
+| `game/copy.ts` | a copy of the mission in memory |
+
+**In the zip:** `report.json` (kind, whether it can be seen, words, time, version, mission, turn, tick, settings that are not the standard, computer and browser, last lines of the console, the error), `recording.gz`, `picture.png`, `save.gz`. Names of saves are taken out of save and recording, but a name typed while the mission was recorded is still there as key presses, because the game needs them to play again. What mods keep stays out of the save, and of addresses in the lines of the console only the name of the file stays.
+
+- **The recording** begins with each mission, save and Restart Level, also in the campaign and the tutorial, but not in the Rolling Demo, recorded games and the speed test. It begins with a copy of the memory (974 KB, the parts of a save), so it does not matter what was before. Then comes what reaches the rules, tick by tick, and a checksum every 120 turns.
+- **What it costs.** A copy of the memory after each turn takes 0.03 ms and a checksum 0.5 ms. All of it together is 0.03 to 0.07 ms per tick, 2 to 3 ms in a second. 400 moments at a time are packed, every ten seconds while the pointer moves. An hour takes 0.6 MB if the pointer rests and 2.3 MB if it moves in every tick. Nothing is written to the disk.
+- **After two hours** a new recording begins, and the one before it stays until the next one is as long. So a report has the last two to four hours, in two files.
+- **What changes the rules** besides the player stands in the recording as `changed`: settings with `rules: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
+- **The picture** is made before the menu opens, because the menu hides the control panel: the last one is drawn once more and kept until the menu closes. The whole file stays below 9.5 MB, because Discord takes 10: the picture gets what the others leave, and is halved until it fits. An earlier recording stays out if it leaves less than 2 MB for it.
+- **After an error** the recording ends with the tick that has failed. The memory goes back to the last whole turn, and picture and save are made of that. The ways on are the last save of this page and the menu.
+- Our menu row, the window and what is typed there never reach the rules.
+
+**Test:** `node judge/report.ts` plays, reports, takes the file and plays it again in Node, in the page, after loading a save, after two kinds of errors, and without React.
 
 ### Campaign record, 0x1398 bytes at 0089a3a9
 

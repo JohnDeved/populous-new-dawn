@@ -1,22 +1,59 @@
-import { showsDemo } from '../../game/demo.ts'
-import type { Game } from '../../game/game.ts'
-import { GAME_OPTIONS, NO_CAMPAIGN } from '../../game/situation.ts'
-import type { Part } from '../parts.ts'
+import { Copy } from '../../game/copy.ts'
+import type { Game, Pointed } from '../../game/game.ts'
+import { filesOf, forgetName, recordOf } from '../../game/save.ts'
+import {
+  GAME_OPTIONS,
+  inMission,
+  isBookOpen,
+  isMenuOpen,
+  LEFT,
+  NO_CAMPAIGN,
+  RUNS,
+  TUTORIAL,
+} from '../../game/situation.ts'
 import {
   checksum,
   drawsLand,
+  gunzip,
+  gzip,
   isPoint,
   type Moment,
-  pack,
+  packMemory,
   type Recording,
   type Step,
   TOLD,
   TOLD_BITS,
 } from './recording.ts'
 
-/** Turns between two checksums. */
+/** Turns between two checksums, and while somebody plays: it takes half a millisecond. */
 export const SUM_EVERY = 24
-const CAMPAIGN_SIZE = 5016
+const SUM_IN_PAGE = 120
+/** So many moments are packed at once, about every ten seconds while the pointer moves. */
+const PACKED = 400
+/** Two hours, in ticks. */
+const LONGEST = 2 * 60 * 60 * 40
+/** Bit of `session_flags`: the original's cheats are on. */
+const CHEATS = 0x8000
+const NOTHING: readonly Step[] = []
+
+/** One recording as it grows. */
+interface Part {
+  recording: Recording
+  /** The memory when it began, if it can begin anywhere. */
+  copy?: Copy | undefined
+  /** Moments before those in `recording`, packed. */
+  packed: Promise<Uint8Array<ArrayBuffer>>[]
+}
+
+export interface Always {
+  /**
+   * A recording begins with each mission and each save, wherever the game is then, and hours of it need
+   * little memory. Take it with `whole`.
+   */
+  always: boolean
+  /** After so many ticks a new recording begins, and the one before it stays too. */
+  longest?: number
+}
 
 /**
  * Writes down a game from the start of a mission. It stands between the page and the methods of
@@ -26,54 +63,101 @@ const CAMPAIGN_SIZE = 5016
 export class Recorder {
   private readonly game: Game
   private readonly land: boolean
-  private recording: Recording | undefined
+  private readonly always: boolean
+  private readonly longest: number
+  private part: Part | undefined
+  /** The one before it, if that had become too long. */
+  private earlier: Part | undefined
   /** Another mission has begun. */
   private over = false
-  private now: Moment = { tick: 0 }
-  /** What a tick is in which nothing changes. */
-  private rest = ''
-  private readonly told = new Map<string, string>()
+  /** A tick runs, and a turn belongs to it. */
+  private inTick = false
+  private turn = false
+  private tick = 0
+  /** What reaches the rules before the tick, and while they read their input. */
+  private readonly before: Step[] = []
+  private readonly during: Step[] = []
+  /** The same in the tick before, as far as it stays: where the pointer was. */
+  private readonly restBefore: Step[] = []
+  private readonly restDuring: Step[] = []
+  private hands: Moment['hands']
+  private flights: Moment['flights']
+  /** What the memory had in the places of `TOLD`, once that was looked at. */
+  private readonly told = TOLD.map(([, count]) => ({ known: false, values: new Int32Array(count) }))
+  private readonly places: readonly number[]
   /** `TOLD_BITS` after the last tick. */
-  private bits: number[] = []
+  private readonly bits: number[] = []
   private sinceTurn = 0
   private untilSum = SUM_EVERY
-  /** The rules read their input: what is called now comes from the player. */
-  private reads = false
   /** Inside of a call that is written down. */
   private busy = false
+  private cheats = false
+  /** The next tick gets a checksum. */
+  private marked = false
 
   /** `land`: what drawing the land changes is a part of the game, see `Recording`. */
-  constructor(game: Game, land = drawsLand(game)) {
+  constructor(
+    game: Game,
+    land = drawsLand(game),
+    { always, longest = LONGEST }: Always = { always: false }
+  ) {
     this.game = game
     this.land = land
+    this.always = always
+    this.longest = longest
     const { rules } = game
+    this.places = TOLD.map(([name]) => rules.address(name))
     const { point, key, mouse, pressButton, order, action, tick, restore } = game
     const { call } = rules
-    game.point = pointed => this.note(['point', pointed], () => point.call(game, pointed))
+    game.point = pointed => {
+      if (this.busy) return point.call(game, pointed)
+      this.pointed(pointed)
+      this.busy = true
+      try {
+        point.call(game, pointed)
+      } finally {
+        this.busy = false
+      }
+    }
     game.key = (code, down, typed) =>
       this.note(['key', code, Number(down)], () => key.call(game, code, down, typed))
     game.mouse = (button, down) =>
       this.note(['mouse', button, Number(down)], () => mouse.call(game, button, down))
     game.pressButton = id => this.note(['button', id], () => pressButton.call(game, id))
+    const noted: typeof call = (name, ...given) =>
+      this.busy
+        ? call.call(rules, name, ...given)
+        : this.note(['call', name, ...given], () => call.call(rules, name, ...given))
+    /** The rules read their input: what is called now comes from the player. */
+    const reading = (act: () => void) => {
+      const { call: now } = rules
+      rules.call = noted
+      try {
+        act()
+      } finally {
+        rules.call = now
+      }
+    }
+    rules.call = call
     // These become calls of the rules, wherever they are made
-    game.order = (...given) => this.reading(() => order.apply(game, given))
-    game.action = (...given) => this.reading(() => action.apply(game, given))
-    rules.call = (name, ...given) =>
-      this.reads && !this.busy
-        ? this.note(['call', name, ...given], () => call.call(rules, name, ...given))
-        : call.call(rules, name, ...given)
+    game.order = (...given) => reading(() => order.apply(game, given))
+    game.action = (...given) => reading(() => action.apply(game, given))
 
+    let controls: (() => void) | undefined
+    const asked = () => void (controls && reading(controls))
     game.tick = (given = {}) => {
+      // The menus and the star map are no part of a mission
+      if (this.part && !inMission(game)) this.over = true
       this.readTold()
-      this.now.during = []
-      tick.call(game, {
-        ...given,
-        controls: () => this.reading(() => given.controls?.()),
-      })
-      this.finish(Boolean(given.turn))
+      this.inTick = true
+      this.turn = Boolean(given.turn)
+      ;({ controls } = given)
+      tick.call(game, { ...given, controls: asked })
+      this.finish()
     }
     game.restore = image => {
-      this.stop()
+      // Too late for a checksum: the rules have begun to load it
+      this.over ||= this.part !== undefined
       restore.call(game, image)
     }
 
@@ -93,38 +177,54 @@ export class Recorder {
     const before = { x: 0, y: 0, angle: 0 }
     mod.hook('step_camera_input', {
       before() {
-        const { camera_x: x, camera_y: y, camera_angle: angle } = game.player
-        Object.assign(before, { x, y, angle })
+        const { player } = game
+        before.x = player.camera_x
+        before.y = player.camera_y
+        before.angle = player.camera_angle
       },
       after: () => {
-        const { camera_x, camera_y, camera_angle } = game.player
-        const [x, y] = [short(camera_x - before.x), short(camera_y - before.y)]
-        const angle = camera_angle - before.angle
-        if (x || y || angle) this.now.hands = [x, y, angle]
+        const { player } = game
+        const x = short(player.camera_x - before.x)
+        const y = short(player.camera_y - before.y)
+        const angle = player.camera_angle - before.angle
+        if (x || y || angle) this.hands = [x, y, angle]
       },
     })
     mod.hook('reward_flight_start_point', {
       after: ({ args: [place], result }) => {
         const { data } = rules
         const [x, y] = [data.getInt16(place!, true), data.getInt16(place! + 2, true)]
-        ;(this.now.flights ??= []).push([x, y, Number(result)])
+        ;(this.flights ??= []).push([x, y, Number(result)])
       },
     })
   }
 
   /** A mission stands in memory. */
   start(): void {
+    this.earlier = undefined
+    this.begin()
+  }
+
+  private begin(): void {
     const { game } = this
-    const { state, globals, rules } = game
-    this.now = { tick: 0 }
-    this.rest = ''
-    this.told.clear()
-    this.bits = []
-    this.sinceTurn = 0
-    this.untilSum = SUM_EVERY
-    this.recording = {
+    const { state, globals } = game
+    this.over = this.inTick = this.cheats = false
+    this.tick = this.sinceTurn = 0
+    this.untilSum = this.sumEvery
+    this.forget()
+    this.restBefore.length = this.restDuring.length = this.bits.length = 0
+    for (const one of this.told) one.known = false
+    const copy = this.always ? new Copy(game) : undefined
+    copy?.take()
+    if (copy) forgetName(filesOf(copy).record)
+    const recording: Recording = {
       mission: globals.level_number,
-      start: state.game_flags & NO_CAMPAIGN ? 'single' : 'campaign',
+      start:
+        globals.load_level_flags & TUTORIAL
+          ? 'tutorial'
+          : state.game_flags & NO_CAMPAIGN
+            ? 'single'
+            : 'campaign',
       random: state.random,
       frames: globals.frame_counter,
       milliseconds: game.milliseconds,
@@ -135,38 +235,98 @@ export class Recorder {
       moments: [],
       sums: [[0, checksum(game)]],
     }
-    if (this.recording.start === 'single') return
-    const at = rules.address('campaign_record')
-    this.recording.campaign = Array.from(rules.bytes.subarray(at, at + CAMPAIGN_SIZE), byte =>
-      byte.toString(16).padStart(2, '0')
-    ).join('')
+    this.part = { recording, copy, packed: [] }
+    if (copy || recording.start === 'single') return
+    const record = recordOf(game)
+    forgetName(record)
+    recording.campaign = Array.from(record, byte => byte.toString(16).padStart(2, '0')).join('')
+  }
+  private get sumEvery(): number {
+    return this.always ? SUM_IN_PAGE : SUM_EVERY
   }
 
   /** The recorded game ends here. */
   private stop(): void {
-    if (this.over) return
-    this.recording = this.result
-    this.over = this.recording !== undefined
+    if (this.over || !this.part) return
+    this.part.recording = this.result!
+    this.over = true
+  }
+
+  /** A checksum after the next tick, wherever the game is then. */
+  mark(): void {
+    this.marked = true
+  }
+
+  /**
+   * The rules have stopped with an error. The tick in which it came is the last one. False: no mission is
+   * being recorded.
+   */
+  fail(error: string): boolean {
+    const { part, over } = this
+    if (!part || over) return false
+    if (this.inTick || this.before.length) {
+      this.finish(true)
+      part.recording.error = error
+    }
+    return (this.over = true)
   }
 
   /**
    * The game so far. If something has reached the rules since the last tick, the sum at the end is
-   * missing: the recording ends with that tick.
+   * missing: the recording ends with that tick. In the page the interface can have, so there `mark` is the
+   * way to a sum.
    */
   get result(): Recording | undefined {
-    const { recording, game, now, over } = this
+    const { part, game, inTick, over, always, before } = this
     // In the middle of a tick, for example when a won mission makes the rules start a level, there is no sum
-    if (!recording || over || now.during || now.before?.some(step => !isPoint(step)))
-      return recording
+    if (!part || over || always || inTick || before.some(step => !isPoint(step)))
+      return part?.recording
+    const { recording } = part
     const sums = recording.sums.filter(([ticks]) => ticks < recording.ticks)
     return { ...recording, sums: [...sums, [recording.ticks, checksum(game)]] }
   }
 
+  /**
+   * With `always`: this recording, and the one before it if there is one. `changed` and `mods`: see
+   * `Recording`.
+   */
+  async whole(changed: readonly string[] = [], mods: readonly string[] = []): Promise<Recording[]> {
+    const { result, part, earlier } = this
+    const all = part ? [{ ...part, recording: result! }] : []
+    if (earlier) all.push(earlier)
+    return Promise.all(
+      all.map(async ({ recording, copy, packed }) => {
+        const more = [...changed, ...(this.cheats ? ['cheats'] : [])]
+        // All of one moment: the game can go on while the others are unpacked
+        const now = { ...recording, turns: recording.turns.slice(), sums: recording.sums.slice() }
+        const last = recording.moments.slice()
+        const parts = await Promise.all(packed.slice())
+        const texts = await Promise.all(parts.map(gunzip))
+        const words = new TextDecoder()
+        const first = texts.flatMap(text => JSON.parse(words.decode(text)) as Moment[])
+        return {
+          ...now,
+          moments: [...first, ...last],
+          ...(more.length && { changed: more }),
+          ...(mods.length && { mods: [...mods] }),
+          ...(copy && { memory: await packMemory(copy.image, recording.milliseconds) }),
+        }
+      })
+    )
+  }
+
+  /** The pointer is told in every tick, and mostly rests. */
+  private pointed(pointed: Pointed): void {
+    const [now, rest] = this.inTick
+      ? [this.during, this.restDuring]
+      : [this.before, this.restBefore]
+    const last = rest[now.length]
+    if (last && isPoint(last) && same(last[1], pointed)) now.push(last)
+    else now.push(['point', JSON.parse(JSON.stringify(pointed)) as Pointed])
+  }
   private note<Result>(step: Step, action: () => Result): Result {
     if (this.busy) return action()
-    const { now } = this
-    if (now.during) now.during.push(step)
-    else (now.before ??= []).push(step)
+    ;(this.inTick ? this.during : this.before).push(step)
     this.busy = true
     try {
       return action()
@@ -174,96 +334,118 @@ export class Recorder {
       this.busy = false
     }
   }
-  private reading(action: () => void): void {
-    const { reads } = this
-    this.reads = true
-    try {
-      action()
-    } finally {
-      this.reads = reads
-    }
-  }
 
   /** What the interface has written since the last tick. */
   private readTold(): void {
-    const { rules } = this.game
-    const steps: Step[] = []
-    for (const [name, count] of TOLD) {
-      const at = rules.address(name)
-      const values = Array.from({ length: count }, (_, i) => rules.data.getInt32(at + 4 * i, true))
-      const text = values.join()
-      if (this.told.get(name) === text) continue
-      this.told.set(name, text)
-      steps.push(['set', name, ...values])
+    const { rules, globals } = this.game
+    const { data } = rules
+    let steps: Step[] | undefined
+    for (let i = 0; i < TOLD.length; i++) {
+      const [{ known, values }, at] = [this.told[i]!, this.places[i]!]
+      let changed = !known
+      for (let j = 0; j < values.length; j++) {
+        const value = data.getInt32(at + 4 * j, true)
+        if (value === values[j]) continue
+        values[j] = value
+        changed = true
+      }
+      if (changed) (steps ??= []).push(['set', TOLD[i]![0], ...values])
+      this.told[i]!.known = true
     }
-    this.readBits().forEach((value, i) => {
-      if (value !== this.bits[i]) steps.push(['bits', ...TOLD_BITS[i]!, value])
-    })
-    if (steps.length) this.now.before = [...steps, ...(this.now.before ?? [])]
+    for (let i = 0; i < TOLD_BITS.length; i++) {
+      const [name, mask] = TOLD_BITS[i]!
+      const value = globals[name] & mask
+      if (value !== this.bits[i]) (steps ??= []).push(['bits', name, mask, value])
+    }
+    if (steps) this.before.unshift(...steps)
   }
 
-  private readBits(): number[] {
+  private forget(): void {
+    this.before.length = this.during.length = 0
+    this.hands = this.flights = undefined
+  }
+
+  /** `failed`: the rules have not come to the end of this tick. */
+  private finish(failed = false): void {
+    const { part, before, during, restBefore, restDuring, hands, flights, tick } = this
+    this.inTick = false
     const { globals } = this.game
-    return TOLD_BITS.map(([name, mask]) => globals[name] & mask)
+    for (let i = 0; i < TOLD_BITS.length; i++)
+      this.bits[i] = globals[TOLD_BITS[i]![0]] & TOLD_BITS[i]![1]
+    this.tick++
+    if (part && !this.over) {
+      const { recording } = part
+      recording.ticks++
+      this.sinceTurn++
+      if (hands || flights || !rests(before, restBefore) || !rests(during, restDuring))
+        recording.moments.push({
+          tick,
+          ...(before.length && { before: before.slice() }),
+          ...(during.length && { during: during.slice() }),
+          ...(hands && { hands }),
+          ...(flights && { flights }),
+        })
+      this.cheats ||= (globals.session_flags & CHEATS) !== 0
+    }
+    stay(before, restBefore)
+    stay(during, restDuring)
+    this.forget()
+    if (!part || this.over) return
+    const { recording } = part
+    if (this.turn) {
+      recording.turns.push(this.sinceTurn)
+      this.sinceTurn = 0
+      this.untilSum--
+    }
+    if (failed) return
+    const left = this.always && globals.interface_state_3 === LEFT
+    if (this.untilSum && !this.marked && !left) return this.tidy(part)
+    this.untilSum ||= this.sumEvery
+    this.marked = false
+    recording.sums.push([recording.ticks, checksum(this.game)])
+    if (left) this.over = true
+    else this.tidy(part)
   }
 
-  private finish(turn: boolean): void {
-    const { now, recording } = this
-    this.bits = this.readBits()
-    this.now = { tick: now.tick + 1 }
-    if (!recording || this.over) return
-    recording.ticks++
-    this.sinceTurn++
-    const { before = [], during = [], hands, flights } = now
-    const text = JSON.stringify([before, during])
-    if (text !== this.rest || hands || flights) {
-      recording.moments.push(
-        JSON.parse(
-          JSON.stringify({
-            tick: now.tick,
-            before: before.length ? before : undefined,
-            during: during.length ? during : undefined,
-            hands,
-            flights,
-          })
-        ) as Moment
-      )
+  /** So that the memory does not fill in many hours. */
+  private tidy(part: Part): void {
+    if (!this.always) return
+    const { recording, packed } = part
+    if (recording.moments.length >= PACKED) {
+      packed.push(gzip(JSON.stringify(recording.moments)))
+      recording.moments = []
     }
-    this.rest = JSON.stringify([before.filter(isPoint), during.filter(isPoint)])
-    if (!turn) return
-    recording.turns.push(this.sinceTurn)
-    this.sinceTurn = 0
-    if (--this.untilSum) return
-    this.untilSum = SUM_EVERY
-    recording.sums.push([recording.ticks, checksum(this.game)])
+    if (recording.ticks < this.longest || !canBegin(this.game)) return
+    this.earlier = part
+    this.begin()
   }
+}
+
+/** Nothing is open that a copy does not hold. */
+const canBegin = (game: Game) =>
+  game.globals.interface_state_3 === RUNS && !isMenuOpen(game) && !isBookOpen(game)
+
+/** The very same steps as in the tick before: only the pointer, at rest. */
+function rests(now: readonly Step[], rest: readonly Step[]): boolean {
+  if (now.length !== rest.length) return false
+  for (let i = 0; i < now.length; i++) if (now[i] !== rest[i]) return false
+  return true
+}
+/** The pointer stays until the next tick, all else is done. */
+function stay(now: readonly Step[], rest: Step[]): void {
+  rest.length = 0
+  for (const step of now.length ? now : NOTHING) if (isPoint(step)) rest.push(step)
+}
+
+/** The same content. What is undefined is not there. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  const [one, other] = [a, b] as Record<string, unknown>[]
+  for (const name in one) if (!same(one[name], other![name])) return false
+  for (const name in other) if (other[name] !== undefined && one![name] === undefined) return false
+  return true
 }
 
 /** The short way around the map. */
 const short = (way: number) => (way << 16) >> 16
-
-/** `?record` in the address: a button that saves the first game since the page was loaded. */
-export function createRecorder(game: Game): Part {
-  const recorder = new Recorder(game)
-  const button = document.createElement('button')
-  button.textContent = 'Save recording'
-  button.style.cssText = 'position: fixed; bottom: 0; right: 0; opacity: 0.6'
-  button.addEventListener('click', async () => {
-    button.blur() // the keys belong to the game
-    const { result } = recorder
-    if (!result) return
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([(await pack(result)) as BlobPart]))
-    link.download = `mission-${result.mission}.gz`
-    link.click()
-    URL.revokeObjectURL(link.href)
-  })
-  document.body.append(button)
-  return {
-    // The camera stands in the rules only with the first picture, so this comes before any tick
-    mission() {
-      // Another mission begins with traces of the first one, and a recording does not hold them
-      if (!recorder.result && !showsDemo(game)) recorder.start()
-    },
-  }
-}

@@ -28,7 +28,7 @@ What the player can set stands on one page of our own. The original's options ar
 
 - **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test and the Rolling Demo always play at 1.
 - **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show. The start of the tutorial sets it, so we read it before we write the others.
-- **Recordings** (`?record`) hold the settings among the bits of `level_flags` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the rules change there themselves is not told, so a comparison finds it.
+- **Recordings** hold the settings among the bits of `level_flags`, `level_flags_2` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the rules change there themselves is not told, so a comparison finds it. A setting with `rules: true` changes the rules, so the recording names it when it is not the standard.
 
 ## 2. The page
 
@@ -61,6 +61,7 @@ New windows are made with React, which is loaded with the first one. The parts l
 | `List` | everything in it scrolls, with the bar of the encyclopaedia: its handle can be drawn, the arrows on it scroll while they are held, and a click beside it or Page Up and Page Down go a page |
 | `Heading`, `Text` | words. `<Text small>` for hints |
 | `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
+| `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `KeyField` | waits for a key after a click |
 | `Field` | a line to type into |

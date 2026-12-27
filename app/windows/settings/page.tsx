@@ -18,10 +18,10 @@ import {
 /** The order of our pages. Those of mods come behind them. */
 const PAGES = ['Game', 'Controls', 'Graphics', 'Sound', 'Mods']
 /**
- * The page with the player's own keys at its end, the one with the looks at its top, and the one with
- * the list of mods.
+ * Pages with something at their end: a way to report a bug, and the player's own keys. And those with
+ * something at their top: the looks, and the list of mods.
  */
-const [, CONTROLS, GRAPHICS, , MODS] = PAGES as [string, string, string, string, string]
+const [GAME, CONTROLS, GRAPHICS, , MODS] = PAGES as [string, string, string, string, string]
 
 interface Given {
   settings: Settings
@@ -32,6 +32,8 @@ interface Given {
   /** A mission runs: the window leaves the world free. */
   beside: boolean
   onClose(): void
+  /** Opens the window for a report. */
+  onReport?: (() => void) | undefined
 }
 
 /** The page that was open last. */
@@ -39,7 +41,7 @@ let last = PAGES[0]!
 
 /** Everything that somebody has added to the settings, by page and heading. */
 export function SettingsPage(given: Given) {
-  const { settings, presets, ownKeys, mods, beside, onClose } = given
+  const { settings, presets, ownKeys, mods, beside, onClose, onReport } = given
   const [chosen, setChosen] = useState(last)
   /** Counts the changes. Each may show or hide others, so all are drawn. */
   const [, setCount] = useState(0)
@@ -86,6 +88,14 @@ export function SettingsPage(given: Given) {
           </section>
         ))}
         {page === CONTROLS && <Keys {...{ ownKeys }} />}
+        {page === GAME && onReport && (
+          <section>
+            <Heading>Help</Heading>
+            <Row label="Something is wrong">
+              <Button onClick={onReport}>Report a Bug</Button>
+            </Row>
+          </section>
+        )}
         <div className="pop-buttons">
           <Button
             onClick={() =>
