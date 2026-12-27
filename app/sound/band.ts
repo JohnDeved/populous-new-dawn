@@ -80,7 +80,7 @@ export class Band implements Player {
         .setValueAtTime(0, this.droneEnd)
         .linearRampToValueAtTime(1, this.droneEnd + FADE)
     }
-    this.files.load(...packs).then(begin, error => this.game.complain(error, 'music'))
+    this.files.later(...packs).then(begin, error => this.game.complain(error, 'music'))
   }
 
   /** Once per picture. */

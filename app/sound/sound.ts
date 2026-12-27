@@ -50,7 +50,7 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     const plays = game.read('interface_state') === PLAYING
     const packs = plays ? [`sounds ${landOf(game)}`] : ['effects', 'space']
     // Nobody waits for the sounds: a voice without its sample is left out
-    files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
+    files.later(...packs).catch((error: unknown) => game.complain(error, 'sound'))
   }
 
   return {

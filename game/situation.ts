@@ -9,12 +9,19 @@ export const [PLAYING, MENUS, STAR_MAP, CREDITS] = [2, 7, 10, 12]
 /** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
 export const [SET_UP, RUNS, LEFT] = [1, 3, 5]
 /**
- * `menu`: the main one, the question about the tutorial, saved games, options, the one over a game,
- * Quit Game, the title page.
+ * `menu`: the main one, the question about the tutorial, saved games, options, saving, the one over a
+ * game, Quit Game, the title page.
  */
-export const [MAIN_MENU, FIRST_TIME, LOAD_MENU, OPTIONS, GAME_MENU, QUIT_GAME, TITLE_PAGE] = [
-  0, 2, 3, 13, 16, 19, 20,
-]
+export const [
+  MAIN_MENU,
+  FIRST_TIME,
+  LOAD_MENU,
+  OPTIONS,
+  SAVE_MENU,
+  GAME_MENU,
+  QUIT_GAME,
+  TITLE_PAGE,
+] = [0, 2, 3, 13, 14, 16, 19, 20]
 /** Missions of the campaign. */
 export const MISSIONS = 25
 /** `draw_mode`: on the ground, and the world view. */
