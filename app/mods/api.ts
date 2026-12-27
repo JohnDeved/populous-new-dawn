@@ -141,9 +141,9 @@ export function createApi(needs: Needs, own: Own): Api {
           loads = globals.current_obj_num !== bank
         },
         after() {
-          const at = globals.objs0_mem + number * game.sizeOf('objs0_struct')
+          const at = globals.models + number * game.sizeOf('model')
           if (!loads || at >= globals.obj_mem_end) return
-          const record = game.view('objs0_struct', at)
+          const record = game.view('model', at)
           const size = game.sizeOf('facs0_struct')
           change({
             record,
