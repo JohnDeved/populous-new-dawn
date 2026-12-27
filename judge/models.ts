@@ -246,7 +246,7 @@ for (const scene of scenes(named)) {
   }
   for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += here[key]
   if (here.wrong || here.tile || here.order > (KNOWN[name] ?? 0)) process.exitCode = 1
-  if (named.length || here.light || here.tile || here.order) {
+  if (named.length || here.light || here.tile || here.count || here.order) {
     console.log(
       `${name}: ${here.agree} triangles agree, ${here.unknown} are not ours, ${here.light} have ` +
         `another light (${here.wrong} wrong), ${here.tile} another tile, ${here.count} tiles more or less often, ${here.order} pairs of ${here.ordered} things out of order`

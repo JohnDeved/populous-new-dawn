@@ -14,6 +14,7 @@ import {
   BRIGHT,
   FROM_BELOW as LIT_FROM_BELOW,
   GLASS,
+  HIDDEN,
   NORMAL,
   offsets,
   PLAIN,
@@ -59,7 +60,10 @@ const BLAST_CELL = 0x61
 const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TRIBE] = [
   0x68, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
 ]
-/** `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. */
+/**
+ * `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. It
+ * begins with the number of the model that it changes.
+ */
 const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 
 /**
@@ -217,6 +221,9 @@ export class Records {
     this.mix = 0
     if (!(flags & MORPHS)) return
     const { data, bytes } = this.game.rules
+    const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
+    // The hoist beside a hut names a morph for another model. It stands still in the original
+    if (data.getInt32(morph, true) !== model) return
     if (flags & ONCE) {
       const length = bytes[address + LENGTH]!
       const step = flags & HELD ? length : data.getInt16(address + FRAME, true) >> 2
@@ -225,7 +232,6 @@ export class Records {
       this.mix = length ? step / length : 0
       return
     }
-    const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
     const last = data.getInt32(morph + MORPH.parts, true) - 1
     const time = data.getUint16(address + this.at.frame_time, true) >> 2
     // What runs on to a frame is stopped there by `draw_land`. Beside its window it stands there
@@ -451,6 +457,8 @@ const HEIGHT = 4
 export class Triangles {
   /** Places of the three corners on the screen, in units. */
   readonly screen = new Float64Array(6)
+  /** Depths of the corners. */
+  readonly depths = new Float64Array(3)
   light = 0
   /** We see its front. The back is seen only of unfinished buildings. */
   front = true
@@ -459,7 +467,7 @@ export class Triangles {
   /** Number of its tile, `TILES` for none. */
   tile = 0
   /** Shows the cut through an unfinished building. */
-  private cut = false
+  cut = false
   private readonly banks: Banks
   private readonly view: View
   private readonly points: Points
@@ -484,7 +492,7 @@ export class Triangles {
 
   /** Work out a triangle of the chosen model. False: nothing of it is seen. */
   take(triangle: number): boolean {
-    const { view, points, corners, screen, data, at } = this
+    const { view, points, corners, screen, depths, data, at } = this
     const { triangles } = this.banks.models
     const t = 16 * triangle
     const stages = triangles[t + 11]! >> 8
@@ -492,7 +500,6 @@ export class Triangles {
     this.cut = stage >= 0 && ((stages >> (stage + 4)) & 1) !== 0
     if (stage >= 0 && !((stages >> stage) & 1)) return false
     let sum = 0
-    let nearest = 0
     for (let i = 0; i < 3; i++) {
       points.take(triangles[t + i]! | 0)
       if (!view.locate(points.x, points.y, points.height)) return false
@@ -501,8 +508,7 @@ export class Triangles {
       corners[3 * i + 2] = points.y / 2
       screen[2 * i] = view.found.x
       screen[2 * i + 1] = view.found.y
-      sum += view.found.depth
-      if (!i) nearest = view.found.depth
+      sum += depths[i] = view.found.depth
     }
     const front =
       (screen[2]! - screen[0]!) * (screen[5]! - screen[1]!) -
@@ -514,7 +520,8 @@ export class Triangles {
     let light = data[at + 19]!
     if (light < 0) {
       light = this.shine(t, bits, data[at + 16]! & BELOW)
-      if (nearest > DARKER) light = Math.max(light + Math.ceil((DARKER - nearest) / 256), 1)
+      const first = depths[0]!
+      if (first > DARKER) light = Math.max(light + Math.ceil((DARKER - first) / 256), 1)
     }
     if (bits & BRIGHT && !this.cut) light = Math.max(light, 32)
     // Kept as whole numbers, because others are garbage
@@ -541,7 +548,8 @@ export class Triangles {
     for (let triangle = first; triangle < end; triangle++) {
       const t = 16 * triangle
       const bits = triangles[t + 3]! | 0
-      if (!all && !(bits & SOFT) && !(triangles[t + 11]! & cuts)) continue
+      const isCut = triangles[t + 11]! & cuts
+      if (!isCut && (bits & HIDDEN || !(all || bits & SOFT))) continue
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
       let opacity = 1
