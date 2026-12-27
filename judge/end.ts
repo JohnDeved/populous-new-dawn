@@ -8,8 +8,9 @@
  * judge/campaign.ts wins the whole campaign this way.
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/end-*.png.
  */
-import type { Game } from '../game/game.ts'
+import { type Game, MENUS, PLAYING, STAR_MAP } from '../game/game.ts'
 import { openBrowser } from '../tools/browser.ts'
+import { shows } from './screens.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
@@ -21,7 +22,6 @@ const [WON, LOST] = [
   [0x40000, 0x2000000],
   [0x20000, 0x4000000],
 ] as const
-const [MISSION, MENUS, STAR_MAP] = [2, 7, 10]
 /** `level_flags_1` */
 const STATISTICS = 0x20
 /** What the record of the campaign says of a mission that can be played and is not won. */
@@ -61,23 +61,11 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?mission=${mission}&webgl`)
     await page.waitForFunction(() => 'drawn' in globalThis, undefined, { timeout: 60000 })
     const wait = { timeout: 90000 }
-    const until = (number: number) =>
-      page.waitForFunction(
-        wanted => {
-          const { interface_state, interface_state_3 } = game.globals
-          return flow.ready && interface_state === wanted && interface_state_3 === 3
-        },
-        number,
-        wait
-      )
     if (how === 'campaign') {
-      // A film comes before the star map, and any key ends it
       await page.evaluate(() => void game.rules.call('start_campaign'))
-      await page.waitForTimeout(1500)
-      await page.keyboard.press('Space')
-      await until(STAR_MAP)
+      await shows(page, STAR_MAP)
       await page.evaluate(number => play(number, 'campaign'), mission)
-      await until(MISSION)
+      await shows(page, PLAYING)
     }
     // Through the tour and the first messages: a mission stands still while a box is open
     for (let quiet = 0; quiet < 8;) {
@@ -106,11 +94,9 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     await page.waitForTimeout(500)
     await picture('statistics')
     await page.keyboard.press('Space')
-    await page.waitForFunction(was => game.globals.interface_state !== was, MISSION, wait)
-    await page.waitForTimeout(1000)
+    await shows(page, screen)
     const asked = await page.evaluate(() => Reflect.get(globalThis, 'film') as string | undefined)
     if (asked !== film) problems.push(`film ${asked} in place of ${film}`)
-    if (film) await page.keyboard.press('Space')
     await page.waitForTimeout(3000)
     await picture('next')
     const now = await page.evaluate(() => {
