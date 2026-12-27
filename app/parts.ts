@@ -191,7 +191,7 @@ export interface Looks {
 
 /** How much the look 2D-HD asks of the card. */
 export type HdLevel = 'low' | 'medium' | 'high'
-export type Hours = 'automatic' | 'day' | 'evening' | 'violet'
+export type Hours = 'automatic' | 'day' | 'evening' | 'violet' | 'red' | 'storm' | 'night'
 
 /** The picture of a tube, as the screens of 1998 made it. All but `kind` from 0 to 1. */
 export interface Tube {

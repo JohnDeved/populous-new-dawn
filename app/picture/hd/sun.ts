@@ -3,7 +3,7 @@
  * flat map (`worldPoint`), not how the world bends. Its texels stay where they are on the land while
  * the camera moves and turns, so no edge trembles.
  */
-import { dot, Fn, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { dot, Fn, nodeObject, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import {
   DepthTexture,
   LessEqualCompare,
@@ -16,6 +16,7 @@ import {
   RedFormat,
   RenderTarget,
   Scene,
+  TextureNode,
   UnsignedShortType,
   Vector3,
   type WebGPURenderer,
@@ -35,6 +36,19 @@ const SOFT = [
   [0.9, 1.3],
   [-1.3, 0.9],
 ] as const
+
+/**
+ * A read that also works for vertices and behind a branch, which the one of Three.js does not: there the
+ * card must be told that it is the only size of the picture.
+ */
+class Compared extends TextureNode {
+  generateSnippet(builder: unknown, name: string, place: string, ...rest: string[]): string {
+    const depth = rest[3]!
+    return 'gl' in (builder as { renderer: WebGPURenderer }).renderer.backend
+      ? `textureLod( ${name}, vec3( ${place}, ${depth} ), 0. )`
+      : `textureSampleCompareLevel( ${name}, ${name}_sampler, ${place}, ${depth} )`
+  }
+}
 
 export class SunShadow {
   private readonly renderer: WebGPURenderer
@@ -56,8 +70,18 @@ export class SunShadow {
   /** Units of a texel across. */
   private readonly texel = uniform(1)
   private readonly webgl: boolean
+  /** Draws only every second picture while the camera stands still. */
+  private readonly rests: boolean
+  private rested = false
+  /** The camera and all sizes when it was drawn last. */
+  private readonly drawn = new Float64Array(6)
 
-  constructor(renderer: WebGPURenderer, air: Air, side: number, soft: boolean) {
+  constructor(
+    renderer: WebGPURenderer,
+    air: Air,
+    { shadow: side, soft, rests }: { shadow: number; soft: boolean; rests: boolean }
+  ) {
+    this.rests = rests
     this.renderer = renderer
     this.air = air
     this.reads = soft ? SOFT : [[0, 0]]
@@ -78,13 +102,13 @@ export class SunShadow {
 
   /** The geometry of this mesh casts, placed by this material. `clip` gives the place. */
   cast(from: Mesh, material: NodeMaterial): void {
+    material.colorWrite = false
     const known = this.casters.find(one => one.from === from)
     if (known) {
       ;(known.mesh.material as Material).dispose()
       known.mesh.material = material
       return
     }
-    material.colorWrite = false
     const mesh = new Mesh(from.geometry, material)
     mesh.frustumCulled = false
     this.scene.add(mesh)
@@ -143,7 +167,7 @@ export class SunShadow {
     const sum = this.reads
       .map(([x, y]) => {
         const beside = place.add(vec2(x, y).div(this.target.width))
-        return texture(this.depth, beside).compare(at.z.min(1)) as unknown as Node<'float'>
+        return this.read(beside, at.z.min(1))
       })
       .reduce((one, two) => one.add(two))
     // Beside the map all is in the sun
@@ -151,6 +175,18 @@ export class SunShadow {
     const inside = edge.x.max(edge.y).smoothstep(0.94, 1).oneMinus()
     return sum.div(this.reads.length).oneMinus().mul(inside).oneMinus()
   })
+
+  /** The same with one read, for a place that is a whole person. */
+  reaches(point: Node<'vec3'>): Node<'float'> {
+    const at = this.place(point).toVar()
+    return this.read(vec2(at.x.mul(0.5).add(0.5), at.y.mul(-0.5).add(0.5)), at.z.min(1))
+  }
+
+  /** 1 in the sun, 0 in the shadow. */
+  private read(place: Node<'vec2'>, depth: Node<'float'>): Node<'float'> {
+    const read = new Compared(this.depth, place).compare(depth)
+    return nodeObject(read) as unknown as Node<'float'>
+  }
 
   prepare(camera: OrthographicCamera): Promise<void> {
     for (const { from, mesh } of this.casters) {
@@ -160,8 +196,21 @@ export class SunShadow {
     return compile(this.renderer, this.scene, camera, this.target)
   }
 
+  private hasMoved(): boolean {
+    const { drawn, middle, size, card } = this
+    let moved = false
+    for (let i = 0; i < 6; i++) {
+      const now =
+        i < 3 ? middle.value.getComponent(i) : i < 5 ? size.value.getComponent(i - 3) : card.value.x
+      moved ||= drawn[i] !== now
+      drawn[i] = now
+    }
+    return moved
+  }
+
   draw(camera: OrthographicCamera): void {
     const { renderer, casters, target, scene } = this
+    if (this.rests && (this.rested = !this.rested) && !this.hasMoved()) return
     for (const { from, mesh } of casters) {
       mesh.geometry = from.geometry
       mesh.visible = from.visible

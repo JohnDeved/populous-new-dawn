@@ -7,6 +7,7 @@ import {
   attribute,
   float,
   Fn,
+  If,
   max,
   min,
   mix,
@@ -39,7 +40,9 @@ import { type Colours, glow, shade } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
 import { originalPart } from './exact.ts'
 import { BIT, has, MAP } from './ground.ts'
-import { LAMP, type Lamps } from './hd/lamps.ts'
+import { LAMP } from './hd/effects.ts'
+import type { Hd } from './hd/hd.ts'
+import type { Lamps } from './hd/lamps.ts'
 import { toLight } from './hd/light.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'
@@ -55,8 +58,10 @@ const FOOTPRINT = 0x100
  * original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
-/** Sparks of the sun on water in 2D-HD, along each side of a cell, and how bright lava is. */
-const [SPARKS, LAVA_LIGHT] = [18, 5]
+/** How bright the hottest lava is in 2D-HD. */
+const LAVA_LIGHT = 2.2
+/** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
+const [POOL, FULL] = [4, 5]
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
@@ -82,6 +87,8 @@ export function land(stage: Stage): Layer {
   const warm = varyingProperty('vec3', 'landWarm')
   const cell = varyingProperty('vec2', 'landCell')
   const sea = varyingProperty('float', 'landSea')
+  /** For 2D-HD: 1 on the open sea, 0 at the shore and on pools. */
+  const wide = varyingProperty('float', 'landWide')
 
   /** `casts`: into the map of the sun. */
   const placed = (casts: boolean) =>
@@ -128,6 +135,11 @@ export function land(stage: Stage): Layer {
         const high = (x: number, y: number) => ground.corner(here.add(corner).add(vec2(x, y))).x
         const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
+        const isSea = (x: number, y: number) =>
+          has(ground.cell(here.add(corner).add(vec2(x, y))).x, BIT.sea)
+        // Cells around the corner, one farther than those that touch it
+        const around = isSea(-2, -1).add(isSea(0, -2)).add(isSea(1, 0)).add(isSea(-1, 1)).div(4)
+        wide.assign(around.mul(around).mul(flat))
       }
       const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
       const bias = isUnder.mul(FOOTPRINT)
@@ -144,9 +156,13 @@ export function land(stage: Stage): Layer {
       const whole = cell.round().toVar()
       const wet = sea.greaterThan(0.5).toVar()
       const { landPixels, waterPixels } = looks
-      const read = tiles?.colour(whole, landPixels ? flat : inside)
-      // Kept only if it is asked twice, or water would cost it as well
-      const painted = hd ? read?.toVar() : read
+      const painted = tiles?.colour(whole, landPixels ? flat : inside)
+      if (hd && painted) {
+        const both = vec4(0).toVar()
+        const open = waterAt(whole, flat, inside)
+        If(wet, () => void both.assign(vec4(open, 0))).Else(() => void both.assign(painted))
+        return inLight(hd, both.rgb, both.a, whole.add(flat))
+      }
       const colour = painted
         ? select(wet, waterAt(whole, flat, inside), painted.rgb)
         : relief.colour(
@@ -154,18 +170,7 @@ export function land(stage: Stage): Layer {
             wet,
             landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
           )
-      if (hd) {
-        const own = toLight(colour).toVar()
-        const at = point.div(weight).toVar()
-        const up = normal.div(weight).normalize().toVar()
-        const light = hd.light(at, up).toVar()
-        const kind = select(wet, 0.5, painted ? painted.a : 1).toVar()
-        const isWater = kind.sub(0.5).abs().mul(4).oneMinus().max(0)
-        const lava = float(1).sub(kind.mul(5)).max(0).toVar()
-        const texel = whole.add(flat).mul(SPARKS)
-        const all = mix(own.mul(light), hd.water(own, light, at, up, texel), isWater)
-        return vec4(mix(all, own.mul(LAVA_LIGHT), lava), lava)
-      }
+      if (hd) return inLight(hd, colour, select(wet, 0, 0.5), whole.add(flat))
       return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
     })()
     material.fragmentNode = hd ? hd.closed(seen.rgb, float(1).div(weight), seen.a) : seen
@@ -178,6 +183,22 @@ export function land(stage: Stage): Layer {
       hd.cast(mesh, caster)
     }
     material.needsUpdate = true
+  }
+  /** For 2D-HD: the light of a pixel, and how much it shines. `kind`: see `Painter.isFlat`. */
+  const inLight = (hd: Hd, colour: Node<'vec3'>, kind: Node<'float'>, cells: Node<'vec2'>) => {
+    const own = toLight(colour).toVar()
+    const at = point.div(weight).toVar()
+    const up = normal.div(weight).normalize().toVar()
+    const light = hd.light(at, up).toVar()
+    const all = own.mul(light).toVar()
+    const hot = kind.mul(2).sub(1.02).max(0).toVar()
+    If(kind.lessThan(0.3), () => {
+      const wet = hd.water(own, light, at, up, cells, wide.div(weight))
+      all.assign(mix(wet, all, kind.div(0.3)))
+    }).Else(() => {
+      all.addAssign(own.mul(hot).mul(LAVA_LIGHT))
+    })
+    return vec4(all, hot.mul(0.35))
   }
   const waterAt = (whole: Node<'vec2'>, flat: Node<'vec2'>, inside: Node<'vec2'>) => {
     if (!looks.waterPixels) return texture(water, whole.add(inside).div(8)).level(float(0)).rgb
@@ -244,6 +265,7 @@ export function land(stage: Stage): Layer {
     geometry.instanceCount = count
   }
   let begun = false
+  const pools = new Pools(game)
   return {
     async mission() {
       begun = true
@@ -259,6 +281,7 @@ export function land(stage: Stage): Layer {
     turn() {
       if (painter.side === wantedSide()) painter.look(game, ground, painter.side)
       else show()
+      if (stage.hd) pools.turn()
     },
     draw({ camera, dt }) {
       mesh.visible = camera.globe === 0
@@ -269,25 +292,52 @@ export function land(stage: Stage): Layer {
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
       const { hd } = stage
-      if (hd && mesh.visible) shineOf(game, hd.lamps)
+      if (hd && mesh.visible) pools.shine(hd.lamps)
     },
   }
 }
 
-/** Lava throws light: a lamp for each square of four cells that has some. */
-function shineOf({ rules, state }: Stage['game'], lamps: Lamps): void {
-  const { bytes, data } = rules
-  for (let i = 0; i < (MAP * MAP) / 4; i++) {
-    const column = (i % (MAP / 2)) * 2
-    const row = Math.floor(i / (MAP / 2)) * 2
-    const cell = state.cells + 16 * (row * MAP + column)
-    let count = 0
-    for (let k = 0; k < 4; k++) {
-      if (bytes[cell + 16 * ((k & 1) + (k >> 1) * MAP) + CLIFF]! >= LAVA) count++
+/** Lava throws light: a lamp for each square of cells that has some. */
+class Pools {
+  /** Column, row, height and strength of each. */
+  private readonly found: number[] = []
+  private readonly game: Stage['game']
+
+  constructor(game: Stage['game']) {
+    this.game = game
+  }
+
+  /** Cells only change with the turns of the game. */
+  turn(): void {
+    const { found } = this
+    const { rules, state } = this.game
+    const { bytes, data } = rules
+    found.length = 0
+    for (let row = 0; row < MAP; row += POOL) {
+      for (let column = 0; column < MAP; column += POOL) {
+        let [count, x, y, height] = [0, 0, 0, 0]
+        for (let i = 0; i < POOL * POOL; i++) {
+          const [right, down] = [column + (i % POOL), row + Math.floor(i / POOL)]
+          const cell = state.cells + 16 * (down * MAP + right)
+          const hot = Math.min((bytes[cell + CLIFF]! - LAVA) / 64, 1)
+          if (hot <= 0) continue
+          count += hot
+          x += hot * right
+          y += hot * down
+          height += hot * data.getInt16(cell + HEIGHT, true)
+        }
+        if (!count) continue
+        found.push((x / count) * 512, (y / count) * 512, height / count + 120, count / FULL)
+      }
     }
-    if (!count) continue
-    const height = data.getInt16(cell + HEIGHT, true) + 60
-    lamps.add((column + 1) * 512, (row + 1) * 512, height, LAMP.lava, count / 4, i)
+  }
+
+  shine(lamps: Lamps): void {
+    const { found } = this
+    for (let i = 0; i < found.length; i += 4) {
+      const strength = Math.min(found[i + 3]!, 1)
+      lamps.add(found[i]!, found[i + 1]!, found[i + 2]!, LAMP.lava, strength, i)
+    }
   }
 }
 

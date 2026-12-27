@@ -122,7 +122,8 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
-  const automatic = () => (devicePixelRatio < FINE && looks.sharpness < MANY ? 'msaa4' : 'off')
+  const automatic = () =>
+    devicePixelRatio < FINE && looks.sharpness < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
   function smoothNow(): Exclude<Smooth, 'automatic'> {
     if (exact) return 'off'
     const { smooth } = looks
@@ -138,7 +139,7 @@ export async function createPicture(
   const prepared = new Set<number>()
   /** The card is gone, or the edges are to look different. */
   let stale = false
-  /** Some layers have light already and others not. The last picture stays for this moment. */
+  /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
   let halfDressed = false
 
   async function build() {
@@ -243,14 +244,37 @@ export async function createPicture(
   async function mission() {
     if (!stage) return
     const { colours, ground } = stage
-    // First, so that the land is painted once
-    await dressHd(stage)
-    colours.mission()
-    ground.mission(picture.wholeFeet && !exact)
-    await Promise.all(layers.map(layer => layer.mission?.()))
-    await final!.restyle(smooth)
-    await dress(stage)
-    await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
+    halfDressed = !exact && looks.hd !== 'off'
+    try {
+      // First, so that the land is painted once
+      await dressHd(stage)
+      stage.hd?.mission()
+      colours.mission()
+      ground.mission(picture.wholeFeet && !exact)
+      await Promise.all(layers.map(layer => layer.mission?.()))
+      await final!.restyle(smooth)
+      await dress(stage)
+      await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
+    } finally {
+      halfDressed = false
+    }
+  }
+
+  /** The player has changed the picture. `edges`: also how they are smoothed. */
+  async function redress(edges: boolean) {
+    const isOther = stage && prepared.has(ON_GROUND) && styleOf(looks) !== style
+    if (!isOther && !edges) return
+    // 2D-HD has many shaders. The last picture stays until they are there
+    halfDressed = looks.hd !== 'off' || Boolean(stage?.hd)
+    try {
+      if (edges) await final?.restyle(smooth)
+      if (stage && isOther) await dress(stage)
+      if (!stage?.hd || !prepared.has(ON_GROUND)) return
+      prepared.clear()
+      await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
+    } finally {
+      halfDressed = false
+    }
   }
 
   /** An error in one layer costs only what that one shows. */
@@ -265,25 +289,20 @@ export async function createPicture(
 
   /** Every layer draws as the player wants it now. */
   async function dress(on: Stage) {
-    try {
-      await dressHd(on)
-      const newTiles = await on.banks.restyle(looks)
-      const now = styleOf(looks)
-      if (!newTiles && now === style) return
-      style = now
-      // One after the other: the globe takes what the land has made
-      for (const layer of layers) await layer.restyle?.()
-      if (newTiles) over?.restyle()
-    } finally {
-      halfDressed = false
-    }
+    await dressHd(on)
+    const newTiles = await on.banks.restyle(looks)
+    const now = styleOf(looks)
+    if (!newTiles && now === style) return
+    style = now
+    // One after the other: the globe takes what the land has made
+    for (const layer of layers) await layer.restyle?.()
+    if (newTiles) over?.restyle()
   }
 
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
   async function dressHd(on: Stage) {
     const level = exact ? 'off' : looks.hd
     if (level === (on.hd?.level ?? 'off')) return
-    halfDressed = true
     const before = on.hd
     if (before) on.scene.remove(before.sky)
     on.hd = undefined
@@ -443,12 +462,12 @@ export async function createPicture(
       Object.assign(looks, given)
       const before = smooth
       smooth = smoothNow()
-      // What the window itself does can only be chosen when it is made
-      if (isPlain() && built !== wanted()) return renew()
-      next(async () => {
-        if (smooth !== before) await final?.restyle(smooth)
-        if (stage && prepared.has(ON_GROUND) && styleOf(looks) !== style) await dress(stage)
-      }).catch((error: unknown) => game.complain(error, 'picture'))
+      // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
+      // that it does not need
+      if ((isPlain() || looks.hd !== 'off') && built !== wanted()) return renew()
+      next(() => redress(smooth !== before)).catch((error: unknown) =>
+        game.complain(error, 'picture')
+      )
     },
     through(x, y, width, height) {
       const { tube } = looks

@@ -1,6 +1,6 @@
 import type { Moment, Part } from '../parts.ts'
 import { BRIGHT, GLASS, MODES, offsets, PLAIN, SOFT, TILES } from './banks.ts'
-import { LAMP } from './hd/lamps.ts'
+import { LAMP } from './hd/effects.ts'
 import { BOLT, DEBRIS, INSECTS } from './objects.ts'
 import { CUT, DARKER, PANE, ROUND } from './records.ts'
 import { Size } from './size.ts'

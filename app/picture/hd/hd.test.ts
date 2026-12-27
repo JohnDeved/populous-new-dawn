@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
+import { Painter } from '../bake.ts'
+import type { Colours } from '../colours.ts'
 import { EYE, View } from '../view.ts'
 import { HEAPS, paintHeaps, paintHigh } from './clouds.ts'
-import { shineOf } from './effects.ts'
-import { LAMP, Lamps } from './lamps.ts'
+import { LAMP, shineOf } from './effects.ts'
+import { Lamps } from './lamps.ts'
+import { moodOf, MOODS } from './moods.ts'
 import { Region } from './region.ts'
 import { snapped } from './sun.ts'
 
@@ -79,7 +82,23 @@ test('a place of the land keeps its place in a texel of the shadows while the ca
   for (const part of parts) assert.ok(Math.abs(part - parts[0]!) < 1e-6)
 })
 
-test('with too many lights the farthest ones go', () => {
+test('land that is far enough to be soft lies above the row that `rowOf` says', () => {
+  for (const width of [640, 1800]) {
+    const { view, region } = lookFrom(VIEWS[0]!, width)
+    const row = region.rowOf(view, 1.3 * EYE) * 480
+    assert.ok(row < (width === 640 ? 240 : 480))
+    for (let across = -40; across <= 40; across++) {
+      for (let down = -40; down <= 40; down++) {
+        if (!view.locate(9000 + across * 512, 60000 + down * 512, 0)) continue
+        const { x, y, depth } = view.found
+        if (depth + EYE < 1.3 * EYE || depth + EYE > region.horizon) continue
+        if (x > 0 && x < width) assert.ok(y <= row, `${across}, ${down}: ${y} > ${row}`)
+      }
+    }
+  }
+})
+
+test('with too many lights the farthest ones go, and those that nearly go are weak', () => {
   const lamps = new Lamps({} as WebGPURenderer, 3, () => ({}) as never)
   lamps.look(lookFrom(VIEWS[0]!, 640).region, 4500, 30000)
   lamps.begin(9000, 60000, 0)
@@ -89,11 +108,66 @@ test('with too many lights the farthest ones go', () => {
   assert.equal(lamps.count, 3)
   const ways = [0, 1, 2].map(i => lamps.data[8 * i + 2]!).toSorted((a, b) => a - b)
   assert.deepEqual(ways, [100, 200, 450])
+  lamps.begin(9000, 60000, 0)
+  // The last but one is nearly as far as the one without room
+  for (const away of [400, 8000, 8200, 200]) lamps.add(9000, 60000 + away, 0, steady)
+  const { data } = lamps
+  const before = data[8 + 4]!
+  lamps['fade']()
+  assert.equal(data[4], before)
+  assert.ok(data[8 + 4]! > 0 && data[8 + 4]! < 0.2 * before)
+})
+
+test('each landscape begins in one mood', () => {
+  const all = [...'0123456789abcdefghijklmnopqrstuvwxyz'].map(moodOf)
+  assert.equal(new Set(all).size, Object.keys(MOODS).length)
+  assert.equal(moodOf('c'), MOODS.day)
+  assert.equal(moodOf('s'), MOODS.violet)
+})
+
+test('the ground of 2D-HD is calm, and says what is water, land and lava', () => {
+  /** Every second row of the ground is red, the others are green. Water is blue, hot lava is orange. */
+  const heights = Uint8Array.from({ length: 1152 * 256 }, (_, i) => {
+    const row = i >> 8
+    return row < 110 ? 1 : 2 + ((((i & 255) >> 3) + row) % 2)
+  })
+  const slopes = Uint8Array.from({ length: 64 * 128 }, (_, i) => (i >> 7 < 32 ? i & 127 : 4))
+  const files: Record<string, Uint8Array> = {
+    bigf0: heights,
+    cliff0: slopes,
+    fade0: Uint8Array.from({ length: 64 * 256 }, (_, i) => i & 255),
+    disp0: new Uint8Array(256 * 256),
+  }
+  const pixels = new Uint32Array(256).fill(0xff000000)
+  pixels.set([0xffff0000, 0xff0000c0, 0xff00c000, 0xff0080ff], 1)
+  class Field extends Painter {
+    set(row: number, cliff: number) {
+      this.rows.fill(row)
+      this.cliffs.fill(cliff)
+      this.seen.fill(32)
+      this.darkness.fill(128)
+    }
+  }
+  const field = new Field()
+  field.isFlat = true
+  field.load({ file: (name: string) => files[name]!, pixels } as unknown as Colours)
+  const painted = (row: number, cliff: number) => {
+    field.set(row, cliff)
+    const out = new Uint32Array(32 * 32)
+    field.paint(0, out, 0, 32)
+    return [0, 8, 16, 24].map(shift => (out[0]! >>> shift) & 255)
+  }
+  assert.deepEqual(painted(75, 0), [0, 0, 255, 0])
+  const [red, green, , land] = painted(400, 0)
+  assert.ok(Math.abs(red! - green!) < 30 && red! > 70)
+  assert.equal(land, 128)
+  assert.deepEqual(painted(400, 224), [255, 128, 0, 255])
+  assert.equal(painted(400, 128)[3], 128)
 })
 
 test('clouds are the same each time, and half the sky is half of it', () => {
-  const heaps = paintHeaps()
-  assert.deepEqual(heaps, paintHeaps())
+  const heaps = paintHeaps(7)
+  assert.deepEqual(heaps, paintHeaps(7))
   assert.equal(heaps.length, HEAPS.width * (HEAPS.near + HEAPS.far) * 4)
   const high = paintHigh()
   const covered = high.filter(value => value >= 128).length / high.length

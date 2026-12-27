@@ -6,6 +6,9 @@ const HEIGHT = HEAPS.near + HEAPS.far
 /** Sides of the picture of the high clouds. */
 export const HIGH = 256
 
+/** Clouds with their foot above this row float, and it is not flat. */
+const FLOATS = 10
+
 /** The same row of numbers each time, 0 to 1. */
 export function dice(seed: number): () => number {
   let state = seed
@@ -20,13 +23,16 @@ export function dice(seed: number): () => number {
 /**
  * Heaps of balls with a flat foot. A texel says which way it faces, as red, green and blue from -1 to 1:
  * right, up and toward us. So the sun can light them from anywhere. Opacity 0 is sky; in a cloud it
- * says how high above its foot a texel is, so that undersides are dark.
+ * says how high above its foot a texel is, so that undersides are dark. Each `seed` gives other clouds.
  */
-export function paintHeaps(): Uint8Array<ArrayBuffer> {
+export function paintHeaps(seed: number): Uint8Array<ArrayBuffer> {
   const { width, near } = HEAPS
   const data = new Uint8Array(width * HEIGHT * 4)
   const depth = new Float32Array(width * HEIGHT)
-  const random = dice(7)
+  const random = dice(seed)
+  /** Rows that the foot of the present cloud is higher, by the column from its left end. */
+  const lifts = new Uint8Array(width)
+  let left = 0
   /** `foot` and `top` are rows of the whole picture, the ball stands at `x`, `y` in front by `z`. */
   const ball = (x: number, y: number, z: number, size: number, foot: number, top: number) => {
     for (let row = Math.max(Math.floor(y - size), foot); row <= y + size; row++) {
@@ -37,6 +43,7 @@ export function paintHeaps(): Uint8Array<ArrayBuffer> {
         const bump = 0.07 * Math.sin(9 * Math.atan2(up, right) + x)
         const rest = 1 + bump - right * right - up * up
         if (rest <= 0) continue
+        if (row < foot + lifts[Math.min(Math.max(column - left, 0), width - 1)]!) continue
         const at = row * width + (((column % width) + width) % width)
         const toward = Math.sqrt(Math.min(rest, 1))
         const front = z + toward * size
@@ -51,6 +58,14 @@ export function paintHeaps(): Uint8Array<ArrayBuffer> {
     }
   }
   const heap = (x: number, foot: number, wide: number, high: number, top: number) => {
+    left = Math.floor(x - wide * 1.3)
+    const [slow, start] = [0.09 + 0.06 * random(), 7 * random()]
+    for (let i = 0; i < lifts.length; i++) {
+      const aside = Math.abs((left + i - x) / (wide * 1.1))
+      const waves = 1.5 + Math.sin(i * slow + start) + 0.8 * Math.sin(i * slow * 2.7 + 2 * start)
+      const rises = Math.min(aside ** 4 * high * 0.45, 60)
+      lifts[i] = foot > FLOATS && foot < near ? Math.max(1.4 * waves + rises, 0) : 0
+    }
     // A few large balls make its shape, many small ones its edge
     const balls = Math.round(10 + wide / 5)
     for (let i = 0; i < balls; i++) {

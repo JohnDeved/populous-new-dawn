@@ -38,7 +38,7 @@ import {
   NodeMaterial,
   type OrthographicCamera,
   PlaneGeometry,
-  QuadMesh,
+  type QuadMesh,
   RedFormat,
   RenderTarget,
   RepeatWrapping,
@@ -49,8 +49,8 @@ import {
 import type { Camera } from '../../parts.ts'
 import { crisp } from '../crisp.ts'
 import type { View } from '../view.ts'
-import { HEAPS, HIGH, paintHeaps, paintHigh } from './clouds.ts'
-import { compile } from './light.ts'
+import { dice, HEAPS, HIGH, paintHeaps, paintHigh } from './clouds.ts'
+import { compile, covering } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 
@@ -92,6 +92,8 @@ export class Heaven {
   private readonly sun = uniform(new Vector4())
   /** `Region.rise` and `fall`. */
   private readonly horizon = uniform(new Vector2())
+  /** How soft the distance is, 0 to 1. */
+  readonly soft = uniform(0)
   private readonly wind = new Float64Array(4)
 
   constructor(
@@ -102,8 +104,8 @@ export class Heaven {
   ) {
     this.renderer = renderer
     this.air = air
-    this.heaps = new DataTexture(paintHeaps(), HEAPS.width, HEAPS.near + HEAPS.far)
-    this.heaps.needsUpdate = true
+    const [width, high] = [HEAPS.width, HEAPS.near + HEAPS.far]
+    this.heaps = new DataTexture(new Uint8Array(4 * width * high), width, high)
     this.high = new DataTexture(paintHigh(), HIGH, HIGH, RedFormat)
     this.high.magFilter = this.high.minFilter = LinearFilter
     this.high.wrapS = this.high.wrapT = RepeatWrapping
@@ -114,10 +116,7 @@ export class Heaven {
       magFilter: LinearFilter,
       minFilter: LinearFilter,
     })
-    const painting = new NodeMaterial()
-    painting.depthTest = painting.depthWrite = false
-    painting.fragmentNode = this.paint()
-    this.painting = new QuadMesh(painting)
+    this.painting = covering(this.paint())
 
     const material = new NodeMaterial()
     // Behind the land and the models, so that no pixel is painted twice
@@ -134,12 +133,54 @@ export class Heaven {
         .add(WIDE / 2)
       const row = atan(y.sub(edge)).mul(TEXELS).add(BELOW)
       const inside = vec2(column, row.clamp(0.5, TALL - 0.5)).toVar()
-      const place = crisp(inside).div(vec2(WIDE, TALL))
+      // Hard texels only while the sky is sharp
+      const place = mix(crisp(inside), inside, this.soft.mul(4).min(1)).div(vec2(WIDE, TALL))
       return texture(this.target.texture, vec2(place.x, place.y.oneMinus())).level(float(0)).rgb
     })()
     material.fragmentNode = output(seen)
     this.mesh = new Mesh(new PlaneGeometry(2, 2), material)
     this.mesh.frustumCulled = false
+  }
+
+  /** Each mission has clouds of its own, and other ones over it at first. */
+  mission(seed: number): void {
+    if (seed === this.seed) return
+    this.seed = seed
+    ;(this.heaps.image.data as Uint8Array).set(paintHeaps(seed))
+    this.heaps.needsUpdate = true
+    this.opens = true
+    const random = dice(seed)
+    ;[HEAPS.width, HEAPS.width, PERIOD, PERIOD].forEach(
+      (all, i) => (this.wind[i] = Math.floor(all * random()))
+    )
+  }
+  private seed = 0
+  /** The heaps still have to make room for the sun. */
+  private opens = false
+
+  /** Moves the near heaps until the sun stands free, with one of them close beside it. */
+  private open(): void {
+    const { wind, sun } = this
+    const { data } = this.heaps.image
+    /** Texels of heaps so many columns from the sun, around its height. */
+    const covered = (drift: number, from: number, to: number) => {
+      let count = 0
+      for (let x = from; x <= to; x++) {
+        const column = Math.floor(sun.value.x + drift + x + 2 * HEAPS.width) % HEAPS.width
+        for (let y = -12; y <= 12; y += 4) {
+          const row = Math.max(Math.floor(sun.value.y + y), 0)
+          if (data![4 * (row * HEAPS.width + column) + 3]) count++
+        }
+      }
+      return count
+    }
+    this.opens = false
+    for (let i = 0; i < HEAPS.width; i += 8) {
+      const drift = (wind[0]! + i) % HEAPS.width
+      if (covered(drift, -14, 16) || covered(drift, -44, -14) < 40) continue
+      wind[0] = drift
+      break
+    }
   }
 
   dispose(): void {
@@ -152,6 +193,10 @@ export class Heaven {
   }
 
   look(camera: Camera, { rise, fall }: Region, dt: number): void {
+    const { around, toSun } = this.air
+    const up = Math.asin(toSun.value.y)
+    this.sun.value.set((around / (2 * Math.PI)) * AROUND, up * LOWER * TEXELS, up, 0)
+    if (this.opens) this.open()
     const { wind } = this
     wind[0] = (wind[0]! + DRIFT[0] * dt) % HEAPS.width
     wind[1] = (wind[1]! + DRIFT[1] * dt) % HEAPS.width
@@ -163,18 +208,15 @@ export class Heaven {
     this.first.value = Math.floor(middle) - WIDE / 2
     this.turned.value = middle - Math.floor(middle)
     this.horizon.value.set(rise, fall)
-    const { around, toSun } = this.air
-    const up = Math.asin(toSun.value.y)
-    this.sun.value.set((around / (2 * Math.PI)) * AROUND, up * LOWER * TEXELS, up, 0)
   }
 
   prepare(camera: OrthographicCamera): Promise<void> {
     return compile(this.renderer, this.painting, camera, this.target)
   }
 
-  draw(): void {
+  draw(camera: OrthographicCamera): void {
     this.renderer.setRenderTarget(this.target)
-    this.painting.render(this.renderer)
+    this.renderer.render(this.painting, camera)
   }
 
   /** So much sun comes through the high clouds at a place of the land, given from the camera. */
@@ -233,7 +275,7 @@ export class Heaven {
       const disc = select(isMoon, far.lessThan(MOON), far.lessThan(SUN))
       const spot = vec2(aside.add(2), row.sub(sun.y).sub(2)).length().lessThan(2.5)
       const pale = vec3(1, 1, 1.1).mul(select(spot, 1.4, 2.2))
-      const face = select(isMoon, pale, air.light.mul(2.4))
+      const face = select(isMoon, pale, air.light.mul(0.25).add(vec3(4, 3.9, 3.2)))
       colour.assign(select(disc, face, colour))
 
       // High clouds lie flat over the world, so they get narrow toward the horizon

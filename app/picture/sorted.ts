@@ -5,6 +5,7 @@ import {
   float,
   floor,
   Fn,
+  If,
   fwidth,
   int,
   ivec2,
@@ -28,13 +29,13 @@ import {
   DoubleSide,
   InstancedBufferGeometry,
   BufferAttribute,
-  DynamicDrawUsage,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
   Mesh,
   NodeMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  StreamDrawUsage,
   Vector2,
   type Node,
 } from 'three/webgpu'
@@ -66,6 +67,8 @@ const SPOT = TILE_KIND + TILES + 3
  * how strong.
  */
 export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SHINES] = [0, 1, 2, 3, 4, 5]
+/** People throw their shadow from so far below their feet, or it would begin beside them. */
+const SUNK = 9
 /** Numbers for that per entry: place on the map or depths of three corners, and one of these. */
 const SPOTS = 4
 /** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
@@ -477,13 +480,14 @@ export class SortedDrawing {
     const geometry = new InstancedBufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
     this.instances = new InstancedInterleavedBuffer(data, STRIDE)
-    this.instances.setUsage(DynamicDrawUsage)
+    // A new version goes to the card once. As a dynamic one it would go again for each pass
+    this.instances.setUsage(StreamDrawUsage)
     ;['places', 'middle', 'source', 'look'].forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(this.instances!, 4, 4 * i))
     )
     this.spots = spots && new InstancedInterleavedBuffer(spots, SPOTS)
     if (this.spots) {
-      this.spots.setUsage(DynamicDrawUsage)
+      this.spots.setUsage(StreamDrawUsage)
       geometry.setAttribute('spot', new InterleavedBufferAttribute(this.spots, SPOTS, 0))
     }
     this.mesh.geometry.dispose()
@@ -526,7 +530,7 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
       .mul(half)
       .add(vec2(bent.x, bent.y.negate()).mul(size))
     const way = place.sub(stands).div(size)
-    const point = foot.add(hd.shadow.card.mul(way.x)).sub(vec3(0, way.y, 0))
+    const point = foot.add(hd.shadow.card.mul(way.x)).sub(vec3(0, way.y.add(SUNK), 0))
     return select(spot.w.equal(STANDS), hd.shadow.clip(point), vec4(0, 0, 2, 1))
   })()
   material.fragmentNode = Fn(() => {
@@ -551,6 +555,8 @@ function createMaterial(
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
   const [point, falls] = world ? [varying(vec3(0)), varying(vec2(0))] : []
+  /** Light at the foot of what is no face of a model, and how many texels this is above the foot. */
+  const [stood, above] = world ? [varying(vec4(0)), varying(float(0))] : []
   /** The texels of the picture, from the left top to the right bottom. */
   const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
@@ -595,7 +601,7 @@ function createMaterial(
     }
     uv.assign(read)
     const [x, y] = [place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y))]
-    if (world && point && falls) {
+    if (world && point && falls && stood && above) {
       const spot = attribute<'vec4'>('spot', 'vec4')
       const own = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
       const foot = world.view.worldPoint(spot.xy, spot.z).toVar()
@@ -604,6 +610,14 @@ function createMaterial(
       // What is no part of the world stays sharp, as if it were in the middle
       const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(EYE).add(1))
       falls.assign(vec2(far, spot.w))
+      const { hd, view } = world
+      const needs = spot.w.equal(STANDS).or(spot.w.equal(LIES))
+      stood.assign(vec4(0))
+      If(needs, () => void stood.assign(hd.standing(foot)))
+      const bent = view.bend(foot)
+      const row = view.middle.y.add(bent.y.mul(view.zoom.y).div(max(depth.add(EYE), 1)))
+      const texels = source.w.sub(middle.w).div(max(middle.y.sub(places.y), 0.0001))
+      above.assign(y.sub(row).mul(half.y).mul(texels.abs()))
     }
     return vec4(x, y, attribute<'vec4'>('look', 'vec4').x, 1)
   })()
@@ -726,27 +740,37 @@ function createMaterial(
       select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
     )
   })
-  /** The texel beside this one toward the sun is empty. */
+  /** The texel beside this one is empty: toward the sun, or above and a bit less. So one side always shines. */
   const atEdge = (hd: Hd) => {
     const mirrored = dFdx(uv.x).sign()
     const { x, y } = hd.toSide
-    const beside = floor(uv).add(
-      vec2(x.mul(1.3).round().mul(mirrored), y.mul(1.3).round().negate())
+    const empty = (right: Node<'float'>, up: Node<'float'>) =>
+      textureLoad(store, ivec2(floor(uv).add(vec2(right.mul(mirrored), up.negate()))), int(0))
+        .depth(int(look.w.div(2)))
+        .y.oneMinus()
+    return max(
+      empty(x.mul(1.3).round(), y.mul(1.3).round()),
+      empty(select(x.lessThan(0), -1, 1), float(0)).mul(0.6)
     )
-    return textureLoad(store, ivec2(beside), int(0))
-      .depth(int(look.w.div(2)))
-      .y.oneMinus()
   }
-  if (world && point && falls) {
+  if (world && point && falls && stood && above) {
     const kind = floor(falls.y.mul(100).add(0.5)).div(100)
     const shown = Fn(() => {
       const plain = seen().toVar()
       const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
-      const dark = vec4(0, 0, 0, near.mul(float(3).sub(near)).mul(0.5).mul(look.y))
+      const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
       return select(kind.equal(DARK), dark, plain)
     })()
     const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
-    material.fragmentNode = world.hd.sorted(shown, kind, point, falls.x, rim)
+    material.fragmentNode = world.hd.sorted(shown, kind, {
+      point,
+      stood,
+      high: above,
+      distance: falls.x,
+      rim,
+      // Pictures with opacity that do not shine are smoke
+      isSmoke: kind.equal(LIES).and(look.w.lessThan(TILE_KIND)).and(look.w.mod(2).greaterThan(0.5)),
+    })
   } else material.fragmentNode = seen()
   Object.assign(material, {
     side: DoubleSide,
