@@ -227,11 +227,18 @@ const corner = { x: 4, y: height - 4 }
 const middle = { x: width * 0.7, y: height * 0.55 }
 
 /** The unseen field takes the letters, as with the keyboard on the glass. */
-async function type(name: string, prefix: string) {
+async function type(name: string, prefix: string, entry: number) {
   await until(`${prefix}: a name can be typed`, now => now.typed)
   await wait(300)
   const field = await page.evaluate(() => document.activeElement?.tagName)
   report(field === 'INPUT', `${prefix}: the keyboard on the glass is asked for`, field)
+  // The keyboard covers the lower part of a window that is not high
+  const next = await find({ entry: entry + 1 })
+  report(
+    !!next && next.y < height * (width > height ? 0.35 : 0.6),
+    `${prefix}: it can be seen`,
+    next
+  )
   await photo(`${prefix}-typing`)
   await tools.send('Input.insertText', { text: name })
   await wait(200)
@@ -422,7 +429,8 @@ await until('the menu over the star map', now => (now.onStarMap & STAR_MAP_MENU)
 await press('Load Game', { row: 'Load Game' })
 await until('the list of saved games', now => now.menu === LOAD)
 await photo('load')
-await press('the second one', { row: 'Load Game', entry: 1 })
+await press('the second one', { entry: 1 })
+await press('Load', { row: 'Load' })
 await until('the saved mission', now => now.ready && now.screen === PLAYING && now.turn > 30)
 await openMenu()
 await press('Quit Game', { row: 'Quit Game' })
@@ -446,8 +454,9 @@ async function openMenu() {
 async function save(where: string, name: string) {
   await press('Save Game', { row: 'Save Game' })
   await until(`${where}: the places`, now => now.menu === SAVE)
-  await press(`${where}: the first place`, { entry: where === 'mission' ? 1 : 0 })
-  await type(name, where)
+  const entry = where === 'mission' ? 1 : 0
+  await press(`${where}: a place`, { entry })
+  await type(name, where, entry)
   await wait(500)
   const names = await page.evaluate(() => saves.list().map(one => one.name))
   report(names.includes(name), `${where}: it is saved`, names)

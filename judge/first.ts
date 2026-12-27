@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { BOX_OPEN, LOCKED } from '../game/situation.ts'
 import { createFiles } from '../app/files/files.ts'
 
-const [LOCKED, BOX_OPEN, ENTER] = [0x10000000, 2, 0x1c]
+const ENTER = 0x1c
 const MIDDLE = { x: 300, y: 200 }
 
 /** Mission 1, once the player has it and the camera rests. */
