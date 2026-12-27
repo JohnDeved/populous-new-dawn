@@ -94,6 +94,15 @@ interface Needs {
   fail(error?: unknown): void
 }
 
+/** After the start of the program: the rows of `GONE` cannot be chosen. */
+export function greyOut(game: Game): void {
+  const menus = game.list('menus', 'menu')
+  for (const [menu, row] of GONE) {
+    const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
+    game.view('menu_item', item).flags |= GREY
+  }
+}
+
 export function createFlow(needs: Needs): Flow {
   const { game, files, parts, controls, camera, prepare, fail } = needs
   const { globals, rules } = game
@@ -148,11 +157,7 @@ export function createFlow(needs: Needs): Flow {
     await files.load('core')
     if (booted) return
     game.boot()
-    const menus = game.list('menus', 'menu')
-    for (const [menu, row] of GONE) {
-      const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
-      game.view('menu_item', item).flags |= GREY
-    }
+    greyOut(game)
     booted = true
   }
 

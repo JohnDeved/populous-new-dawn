@@ -20,6 +20,7 @@ import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createFiles } from '../app/files/files.ts'
+import { greyOut } from '../app/flow.ts'
 import { placeButtons } from '../app/interface/messages/box.ts'
 import { stepFade } from '../app/interface/game-menu/game-menu.ts'
 import { runTooltip } from '../app/interface/messages/tooltip.ts'
@@ -216,6 +217,7 @@ async function replay(
   if (booted) game.rules.call('open_pause_menu')
   else {
     game.boot()
+    greyOut(game)
   }
   booted = true
   if (how === 'again') game.restart()
