@@ -119,6 +119,9 @@ function* samples(folder: string, bank: Buffer): Generator<Contents[number]> {
   }
 }
 
+/** The landscape of a recorded demo, a byte of `game_state`. */
+const DEMO_LAND = 0xd1958
+
 /** The character of a landscape in its file names. */
 const bank = (number: number) => number.toString(36)
 
@@ -160,7 +163,7 @@ function main(folder = '.tools/game', target = 'packs') {
   add('core', [TABLES, Buffer.from(tables(program))])
 
   mkdirSync(target, { recursive: true })
-  const index: PackIndex = { packs: {}, missions: {}, sounds: {}, films: {} }
+  const index: PackIndex = { packs: {}, missions: {}, demos: {}, sounds: {}, films: {} }
   const write = (file: string, content: () => Uint8Array) => {
     if (existsSync(join(target, file))) return
     // Under its name only when complete: a name that exists is never written again
@@ -177,21 +180,24 @@ function main(folder = '.tools/game', target = 'packs') {
     for (const [name, { length }] of contents) {
       index.packs[pack].files[name] = [at, length]
       at += length
+      const land = name.match(/^data\/pal0-(\w)\.dat$/)?.[1]
+      if (land)
+        index.sounds[land] = [
+          'effects',
+          'fights',
+          'ambience',
+          'space',
+          ...(packs.has(`ambience ${land}`) ? [`ambience ${land}`] : []),
+        ]
+      const demo = name.match(/rd(\d+)gm\.dat$/)?.[1]
+      if (demo) index.demos[Number(demo)] = [pack, `land ${bank(whole[at - length + DEMO_LAND]!)}`]
       const mission = name.match(/levl2(\d+)\.hdr$/)?.[1]
       if (!mission) continue
       const header = whole.subarray(at - length, at)
-      const land = bank(header[0x60]!)
       index.missions[Number(mission)] = [
         'levels',
-        `land ${land}`,
+        `land ${bank(header[0x60]!)}`,
         ...(header[0x61] === OWN_MODELS ? [`models ${OWN_MODELS}`] : []),
-      ]
-      index.sounds[Number(mission)] = [
-        'effects',
-        'fights',
-        'ambience',
-        'space',
-        ...(packs.has(`ambience ${land}`) ? [`ambience ${land}`] : []),
       ]
     }
   }

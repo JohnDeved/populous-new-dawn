@@ -168,7 +168,7 @@ The tutorial starts from the main menu; that it matches to its end belongs to ph
 - The original's files are not in the repository, because it is public. Every build downloads them and checks their hash (`judge/get_game.py`).
 - W, A, S, D move the camera from the start; a switch brings back the original keys.
 - No double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6.
-- Rows of the main menu that have nothing behind them stay, in the original's colour for what is not available: Rolling Demo, Coming Soon, and the internet service of the menu Multiplayer. Quit asks as in the original and leads to the title page.
+- Rolling Demo and Coming Soon play as in the original. The internet service of the menu Multiplayer is gone; its row stays, in the original's colour for what is not available. Quit asks as in the original and leads to the title page.
 
 **What we have now, until the owner says otherwise**
 

@@ -1,7 +1,7 @@
 /** The open panels and their live buttons, as the original keeps them in its memory. */
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
-import { inMission, NO_PANEL } from '../../../game/situation.ts'
+import { inMission } from '../../../game/situation.ts'
 import type { Box } from '../items.ts'
 
 export type Button = Records['button']
@@ -22,7 +22,7 @@ const STEPS = 4
 
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {
-  if (!inMission(game) || game.globals.session_flags & NO_PANEL) return
+  if (!inMission(game) || !game.showsPanel) return
   const { data } = game.rules
   for (let i = 1; i < data.getInt16(COUNT, true); i++) {
     const panel = PANELS + PANEL_SIZE * data.getInt16(ORDER + 6 * i, true)

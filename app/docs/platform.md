@@ -58,7 +58,7 @@ Bank of each mission (header byte 96):
 
 ### What is not needed
 
-- Programs and libraries, `goggame.dll`, icons, PDFs, `rddata/` (demos; about 5 MB, a later extra). The main menu still shows the row "Rolling Demo", see `plan.md` 10.
+- Programs and libraries, `goggame.dll`, icons, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
 - 15 landscape banks no mission uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
 - Menu files for other alphabets (`*ee.spr`, `*ru.spr`, `font*j.fon`) and other languages. `lang01` to `lang11` are empty here.
 - `soundd2low.sdt` (low quality) and `popfight.sf2` (only for a sound card with its own memory).
@@ -138,12 +138,13 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 | `p3intro1` | after "New Game", before the star map | 3,201 | 128 |
 | `outro` | after winning mission 24 | 2,094 | 84 |
 | `pop3mask` | after losing a campaign mission, before the star map (`unlock_next_levels`) | 300 | 12 |
+| `trailer` | the row "Coming Soon", for another game | 2,425 | 97 |
 
-`p3intro2` and `p3intro3` are for other languages. `trailer` advertises another game: its row "Coming Soon" in the main menu is grey, so it is not in the packs.
+`p3intro2` and `p3intro3` are for other languages.
 
 - **File:** parts with four letters, u32 length of all, content. `pIQT` a picture, `SCDl` sound, `SCHl` head of a sound track, `SCCl` their number, `SCEl` end. All little endian.
 - **Picture** (0057ce50): u16 width, u16 height, u8 quality, 3 more bytes. Then one MPEG-1 picture of whole blocks in words of 32 bits: squares of 16 x 16 with four blocks of light, one of blue and one of red. The first number of a block counts on from the last one of its kind.
-- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The last 56 pictures of the outro are 640 x 352 and black.
+- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The last 56 pictures of the outro are 640 x 352 and black. The trailer is 320 x 240, and each line shows twice.
 - **Colours** are a little darker than the usual ones for such data: 2 x light - 15, with light from 0 to 127. A graphics card that painted the film itself may have shown it brighter.
 - **Sound** (0057d9f0): stereo, 22,050 Hz, 4 bits per sample, 896 and 868 samples in turns. The intro has four tracks for four languages in turns behind each picture. English is the first one. The original takes one part of sound for each picture and drops the rest, so the echo behind the last picture is never heard, 2 to 4 seconds. We leave out both when we pack.
 - **In step** (0057a9a0): the sound begins 0.37 s after the first picture. A picture comes 25 to 50 ms before the begin of the part of sound with the same number, depending on the timer of Windows [T]. We take 40 ms, the time of one picture. A late picture is left out.

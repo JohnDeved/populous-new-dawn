@@ -82,11 +82,12 @@ export class Recorder {
     }
 
     const mod = game.mod()
-    // A start in either way, and Restart Level
+    // A start in either way, Restart Level, and the Rolling Demo
     for (const name of [
       'start_single_level',
       'start_campaign_level',
       'init_level_from_campaign',
+      'start_demo',
     ] as const)
       mod.hook(name, { before: () => this.stop() })
     // From pressBoxButton. A click there with the mouse is written down already
@@ -257,7 +258,7 @@ export function createRecorder(game: Game, controls: Controls): Part {
     // The camera stands in the rules only with the first picture, so this comes before any tick
     mission() {
       // Another mission begins with traces of the first one, and a recording does not hold them
-      if (!recorder.result) recorder.start()
+      if (!recorder.result && !game.globals.demo_flags) recorder.start()
     },
   }
 }

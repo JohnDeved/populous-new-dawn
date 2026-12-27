@@ -271,7 +271,7 @@ export interface Sound extends Part {
 }
 
 export interface Files {
-  /** Fetch packs of game files, such as `core`, `mission 5` or `sounds 5`. */
+  /** Fetch packs of game files, such as `core`, `mission 5`, `demo 1` or `sounds c`. */
   load(...packs: string[]): Promise<void>
   /** Let go of all other packs. Who loads one again gets it from the browser's cache as a rule. */
   keep(...packs: string[]): Promise<void>

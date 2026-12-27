@@ -40,6 +40,9 @@ export const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 /** `window_is_open`: the encyclopaedia. */
 export const ENCYCLOPAEDIA = 2
 
+/** Number or letter of the land, as names of files have it. */
+export const landOf = ({ state }: Game): string => state.landscape_bank.toString(36)
+
 export const inMission = ({ globals }: Game): boolean => globals.interface_state === PLAYING
 
 export const isBookOpen = (game: Game): boolean =>
