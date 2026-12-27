@@ -26,7 +26,7 @@ static constexpr Offset begun_at(SpiralStart start, Offset at) {
 static_assert(on_ring(1, 0).x == -1 && on_ring(1, 0).y == 1 && on_ring(1, 7).x == -1 && on_ring(1, 7).y == 0);
 
 // 0049c890
-GAME_FUNCTION PackedCell spiral_cell(PackedCell centre, u32 number, SpiralStart start) {
+HOOKABLE PackedCell spiral_cell(PackedCell centre, u32 number, SpiralStart start) {
   u32 ring = 1;
   while (number >= 8 * ring) number -= 8 * ring++;
   // The original walks round the ring to this cell. Its place follows from the number

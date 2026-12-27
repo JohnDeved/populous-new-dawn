@@ -4,7 +4,7 @@
 static i32 angle_from_axis(i32 along, i32 across) { return angles_by_ratio[u32(across << 8) / u32(along)]; }
 
 // 00586074
-GAME_FUNCTION u16 calc_angle(i32 x, i32 y) {
+HOOKABLE u16 calc_angle(i32 x, i32 y) {
   if (x == 0 && y == 0) return 0;
   const i32 width = absolute(x), height = absolute(y);
   const i32 from_y_axis = width < height ? angle_from_axis(height, width) : 512 - angle_from_axis(width, height);
@@ -13,7 +13,7 @@ GAME_FUNCTION u16 calc_angle(i32 x, i32 y) {
 }
 
 // 0049bb20
-GAME_FUNCTION void circle_point(i32 radius, i32 steps, i32 index, i32 *x, i32 *y) {
+HOOKABLE void circle_point(i32 radius, i32 steps, i32 index, i32 *x, i32 *y) {
   const i32 angle = index * 2048 / steps;
   *x = cosine_table[angle] * radius >> 16;
   *y = sine_table[angle] * radius >> 16;
@@ -21,4 +21,4 @@ GAME_FUNCTION void circle_point(i32 radius, i32 steps, i32 index, i32 *x, i32 *y
 
 // 00586000
 // The original comes closer by steps, from a table. The processor's own root is the same for all numbers
-GAME_FUNCTION u32 isqrt(u32 number) { return __builtin_elementwise_sqrt(double(number)); }
+HOOKABLE u32 isqrt(u32 number) { return __builtin_elementwise_sqrt(double(number)); }

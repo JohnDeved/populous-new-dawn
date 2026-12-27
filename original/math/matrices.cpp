@@ -6,12 +6,12 @@
 static i32 scaled(i32 a, i32 b) { return a * b >> 14; }
 
 // 0042a070
-GAME_FUNCTION void set_identity_matrix(Matrix3x3 *matrix) {
+HOOKABLE void set_identity_matrix(Matrix3x3 *matrix) {
   *matrix = {{{matrix_one, 0, 0}, {0, matrix_one, 0}, {0, 0, matrix_one}}};
 }
 
 // 0047f7b0
-GAME_FUNCTION void multiply_matrices(Matrix3x3 *out, const Matrix3x3 *left, const Matrix3x3 *right) {
+HOOKABLE void multiply_matrices(Matrix3x3 *out, const Matrix3x3 *left, const Matrix3x3 *right) {
   for (int row = 0; row < 3; row++) {
     const i32 *const from = left->rows[row];
     for (int column = 0; column < 3; column++) {
@@ -23,7 +23,7 @@ GAME_FUNCTION void multiply_matrices(Matrix3x3 *out, const Matrix3x3 *left, cons
 }
 
 // 0047f750
-GAME_FUNCTION void multiply_matrix_vector(i32 *out, const Matrix3x3 *matrix, const i32 *vector) {
+HOOKABLE void multiply_matrix_vector(i32 *out, const Matrix3x3 *matrix, const i32 *vector) {
   for (int i = 0; i < 3; i++) {
     const i32 *const row = matrix->rows[i];
     out[i] = row[0] * vector[0] + row[1] * vector[1] + row[2] * vector[2];
@@ -36,19 +36,19 @@ static void turn_by(Matrix3x3 &matrix, const Matrix3x3 &rotation) {
 }
 
 // 0047f930
-GAME_FUNCTION void rotate_matrix_x(u16 angle, Matrix3x3 *matrix) {
+HOOKABLE void rotate_matrix_x(u16 angle, Matrix3x3 *matrix) {
   const i32 s = sine(angle) >> 2, c = cosine(angle) >> 2;
   turn_by(*matrix, {{{matrix_one, 0, 0}, {0, c, -s}, {0, s, c}}});
 }
 
 // 0047f9b0
-GAME_FUNCTION void rotate_matrix_y(u16 angle, Matrix3x3 *matrix) {
+HOOKABLE void rotate_matrix_y(u16 angle, Matrix3x3 *matrix) {
   const i32 s = sine(angle) >> 2, c = cosine(angle) >> 2;
   turn_by(*matrix, {{{c, 0, s}, {0, matrix_one, 0}, {-s, 0, c}}});
 }
 
 // 0047fa30
-GAME_FUNCTION void rotate_matrix_z(u16 angle, Matrix3x3 *matrix) {
+HOOKABLE void rotate_matrix_z(u16 angle, Matrix3x3 *matrix) {
   const i32 s = sine(angle) >> 2, c = cosine(angle) >> 2;
   turn_by(*matrix, {{{c, -s, 0}, {s, c, 0}, {0, 0, matrix_one}}});
 }
@@ -88,7 +88,7 @@ static void set_cross_product(i32 *out, const i32 *a, const i32 *b) {
 }
 
 // 0047fab0
-GAME_FUNCTION void rotate_basis(Matrix3x3 *matrix, u16 angle, Axis axis) {
+HOOKABLE void rotate_basis(Matrix3x3 *matrix, u16 angle, Axis axis) {
   i32(&rows)[3][3] = matrix->rows;
   const Matrix3x3 rotation = rotation_around(rows[i32(axis) - 1], angle);
   turn_row(rows[axis == Axis::x ? 1 : 0], rotation);
@@ -101,7 +101,7 @@ GAME_FUNCTION void rotate_basis(Matrix3x3 *matrix, u16 angle, Axis axis) {
 }
 
 // 0047f480
-GAME_FUNCTION void set_player_transform_matrix() {
+HOOKABLE void set_player_transform_matrix() {
   Tribe &tribe = tribe_of(player_tribe);
   const Object *const armageddon = game_state.armageddon;
   if (game_state.has(GameFlag::final_battle) && armageddon && armageddon->as_effect.camera_turn != 0)

@@ -110,21 +110,21 @@ static i32 reach_of(const WoodSearch &search) { return wood_search_rings[search.
 static PackedCell entrance_cell(PackedCell cell) { return unpacked(cell).corner().packed(); }
 
 // 00493540
-GAME_FUNCTION u8 wood_routes_checked(i8 search) { return search != -1 && all.searches[search].unchecked_count < 1; }
+HOOKABLE u8 wood_routes_checked(i8 search) { return search != -1 && all.searches[search].unchecked_count < 1; }
 
 // 00493560
-GAME_FUNCTION u8 wood_available(i8 search, i8 outside) {
+HOOKABLE u8 wood_available(i8 search, i8 outside) {
   if (search == -1) return false;
   return all.searches[search].has(outside ? WoodFlag::has_wood_outside : WoodFlag::has_wood);
 }
 
 // 004935a0
-GAME_FUNCTION void keep_wood_search(i8 search) {
+HOOKABLE void keep_wood_search(i8 search) {
   if (search != -1) all.searches[search].idle_turns = 0;
 }
 
 // 004935c0
-GAME_FUNCTION void refresh_wood_search(i8 *remembered, PackedCell entrance, u16 angle, const Object *person) {
+HOOKABLE void refresh_wood_search(i8 *remembered, PackedCell entrance, u16 angle, const Object *person) {
   const PackedCell cell = entrance_cell(entrance);
   i32 number = find_search(*remembered, cell);
   if (number == -1) number = begin_search(cell, angle);
@@ -136,7 +136,7 @@ GAME_FUNCTION void refresh_wood_search(i8 *remembered, PackedCell entrance, u16 
 }
 
 // 00493770
-GAME_FUNCTION void end_wood_search(i8 *remembered, PackedCell entrance) {
+HOOKABLE void end_wood_search(i8 *remembered, PackedCell entrance) {
   const i32 number = find_search(*remembered, entrance_cell(entrance));
   if (number == -1) return;
   *remembered = -1;
@@ -144,8 +144,8 @@ GAME_FUNCTION void end_wood_search(i8 *remembered, PackedCell entrance) {
 }
 
 // 00493910
-GAME_FUNCTION WoodAnswer query_wood_search(i32 number, Object **wood, const Object *person, u8 wait_until_done,
-                                           u8 skip_entrance) {
+HOOKABLE WoodAnswer query_wood_search(i32 number, Object **wood, const Object *person, u8 wait_until_done,
+                                      u8 skip_entrance) {
   if (!is_search(number)) return WoodAnswer::no_search;
   WoodSearch &search = all.searches[number];
   search.idle_turns = 0;
@@ -169,7 +169,7 @@ GAME_FUNCTION WoodAnswer query_wood_search(i32 number, Object **wood, const Obje
 }
 
 // 00493a40
-GAME_FUNCTION void reset_wood_searches() {
+HOOKABLE void reset_wood_searches() {
   __builtin_memset(&all, 0, sizeof(all));
   set_pace();
   for (WoodSearch &search : all.searches) search.steps = 5;
@@ -210,7 +210,7 @@ static bool age_searches() {
 }
 
 // 00493af0
-GAME_FUNCTION void step_wood_searches() {
+HOOKABLE void step_wood_searches() {
   if (all.search_count <= 0) return;
   if (--all.expand_wait < 1) {
     expand_searches();
@@ -226,7 +226,7 @@ GAME_FUNCTION void step_wood_searches() {
 }
 
 // 00493fa0
-GAME_FUNCTION void expand_wood_search(WoodSearch *search) {
+HOOKABLE void expand_wood_search(WoodSearch *search) {
   const HalfCell entrance = unpacked(search->cell);
   const WoodRings rings = wood_search_rings[search->step];
   PackedCell blocks[most_new_blocks];
@@ -277,7 +277,7 @@ static void sort_candidate(WoodSearch &search) {
 }
 
 // 00494a20
-GAME_FUNCTION i32 check_wood_routes(i32 next, i32 left) {
+HOOKABLE i32 check_wood_routes(i32 next, i32 left) {
   i32 number = 0;
   while (left != 0 && all.unchecked_count > 0) {
     number = next;
@@ -303,7 +303,7 @@ GAME_FUNCTION i32 check_wood_routes(i32 next, i32 left) {
 }
 
 // 00494f50
-GAME_FUNCTION void add_wood_to_searches(const Object *wood) {
+HOOKABLE void add_wood_to_searches(const Object *wood) {
   const MapPoint point = wood->position.point();
   const HalfCell place = point.half_cell();
   for (WoodSearch &search : all.searches) {
@@ -326,7 +326,7 @@ static void forget_routes(WoodSearch &search) {
 }
 
 // 004951b0
-GAME_FUNCTION void invalidate_wood_routes(PackedCell cell, i16 radius) {
+HOOKABLE void invalidate_wood_routes(PackedCell cell, i16 radius) {
   if (all.search_count <= 0 || radius < 2) return;
   // Around a large change the original asks at four points: two corners, the middle and one far to the -x side.
   // For a small change the middle is enough
@@ -355,7 +355,7 @@ static bool has_wood_outside(const WoodSearch &search, HalfCell block) {
 }
 
 // 00495390
-GAME_FUNCTION void update_wood_availability(WoodSearch *search) {
+HOOKABLE void update_wood_availability(WoodSearch *search) {
   search->clear(WoodFlag::has_wood);
   search->clear(WoodFlag::has_wood_outside);
   const HalfCell entrance_block = unpacked(search->cell).block();
@@ -377,7 +377,7 @@ static void convert(WoodCandidate *&link, bool to_number) {
 }
 
 // 00494930
-GAME_FUNCTION void convert_wood_links(i8 to_numbers) {
+HOOKABLE void convert_wood_links(i8 to_numbers) {
   if (to_numbers != 0 && to_numbers != 1) return;
   for (WoodCandidate &candidate : all.candidates) {
     convert(candidate.previous, to_numbers);

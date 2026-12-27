@@ -5,7 +5,7 @@
 #include "vehicles/vehicles.h"
 
 // 00421f30
-GAME_FUNCTION void initialize_path_line(const PathNode *from, const PathNode *to) {
+HOOKABLE void initialize_path_line(const PathNode *from, const PathNode *to) {
   PathLine &line = path_line;
   line.x_distance = distance(from->x, to->x);
   line.y_distance = distance(from->y, to->y);
@@ -18,7 +18,7 @@ GAME_FUNCTION void initialize_path_line(const PathNode *from, const PathNode *to
 }
 
 // 00421ff0
-GAME_FUNCTION Direction next_line_direction() { return path_line.next(); }
+HOOKABLE Direction next_line_direction() { return path_line.next(); }
 
 static bool is_walkable(HalfCell place) {
   const u32 number = place.y * 256 + place.x;
@@ -57,7 +57,7 @@ static Obstacle step_by_boat(HalfCell from, HalfCell to, const Cell &cell, const
 }
 
 // 00422020
-GAME_FUNCTION Obstacle probe_path_step(const PathNode *from, Direction direction, PathProbe *last) {
+HOOKABLE Obstacle probe_path_step(const PathNode *from, Direction direction, PathProbe *last) {
   changes_vehicle = false;
   const HalfCell to = moved(from->place(), direction);
   if (!is_walkable(to)) return Obstacle::steep;
@@ -94,13 +94,13 @@ static Obstacle first_obstacle(PathNode position, PathNode goal) {
 }
 
 // 00421cb0
-GAME_FUNCTION u8 path_segment_clear(const PathNode *from, const PathNode *to, u8 in_vehicle) {
+HOOKABLE u8 path_segment_clear(const PathNode *from, const PathNode *to, u8 in_vehicle) {
   line_in_vehicle = in_vehicle;
   return first_obstacle(*from, *to) == Obstacle::none;
 }
 
 // 00421da0
-GAME_FUNCTION Obstacle test_straight_line(Object *person, PackedCell from, PackedCell to) {
+HOOKABLE Obstacle test_straight_line(Object *person, PackedCell from, PackedCell to) {
   const HalfCell first = unpacked(from).corner(), last = unpacked(to).corner();
   PathNode position{first.x, first.y, 0, 0};
   const PathNode goal{last.x, last.y, 0, 0};
@@ -237,7 +237,7 @@ static void follow_obstacle(PathFollower &follower) {
 static u32 most_nodes() { return i32(game_state.path_most_nodes); }
 
 // 004222d0
-GAME_FUNCTION void step_path_obstacle(i32 index) {
+HOOKABLE void step_path_obstacle(i32 index) {
   PathFollower &follower = path_followers[index];
   if (follower.state != FollowerState::walking) return;
   const u32 count_before = follower.path.node_count;
@@ -247,7 +247,7 @@ GAME_FUNCTION void step_path_obstacle(i32 index) {
 }
 
 // 004229a0
-GAME_FUNCTION u8 append_obstacle_path(i32 index) {
+HOOKABLE u8 append_obstacle_path(i32 index) {
   const PathFollower &follower = path_followers[index];
   bool has_room = true;
   for (i32 i = 0; i < i32(follower.path.node_count); i++) {
@@ -273,7 +273,7 @@ static u32 find_shortcut(const GridPath &path, const PathNode &from, u32 at) {
 }
 
 // 00421b70
-GAME_FUNCTION void smooth_search_path(GridPath *path, u32 first) {
+HOOKABLE void smooth_search_path(GridPath *path, u32 first) {
   bool has_changed;
   do {
     has_changed = false;
@@ -366,7 +366,7 @@ static Progress step_ahead(PathNode &position, i32 &steps) {
 }
 
 // 00421130
-GAME_FUNCTION PathResult solve_person_path() {
+HOOKABLE PathResult solve_person_path() {
   PathNode position = person_path.start;
   line_in_vehicle = position.in_vehicle;
   may_change_vehicle = false;

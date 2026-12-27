@@ -75,7 +75,7 @@ static i16 slowed(i32 push, i32 friction) {
 }
 
 // 004ebec0
-GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
+HOOKABLE void step_vehicle_push(Object *vehicle) {
   if (vehicle->has(Flag2::frozen)) return;
   if (!vehicle->push_x && !vehicle->push_y && !vehicle->push_height && !vehicle->motion_timer) return;
   const bool flies = type_of_vehicle(*vehicle).flies();
