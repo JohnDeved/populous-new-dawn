@@ -148,8 +148,7 @@ export function createControls(
     const wide = isFull() ? 1 : EDGE
     const [right, bottom] = [(innerWidth - wide) * unit, (innerHeight - wide) * unit]
     const sideways = x < wide * unit ? LEFT : x >= right ? RIGHT : 0
-    const bits = sideways | (y < wide * unit ? FORWARD : y >= bottom ? BACK : 0)
-    return bits && !isBookOpen(game) ? bits : 0
+    return sideways | (y < wide * unit ? FORWARD : y >= bottom ? BACK : 0)
   }
 
   /** What the pointer is on, in units. */
@@ -535,7 +534,7 @@ export function createControls(
     move(dt) {
       if (touch.move(dt)) return
       const free = !locked()
-      const bits = free ? merge(movement(), edges()) : 0
+      const bits = free ? merge(movement(), isBookOpen(game) ? 0 : edges()) : 0
       // The rules say in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
       const drag = moves ? globals.camera_drag : NO_DRAG
