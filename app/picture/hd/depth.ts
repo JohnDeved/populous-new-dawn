@@ -85,14 +85,23 @@ export class Depth {
   face(number: Node<'float'>, corner: Node<'int'>): Node<'vec4'> {
     const both = number.negate().sub(1).toVar()
     const triangle = floor(both).toVar()
-    const angle = both.sub(triangle).mul(2 * Math.PI)
+    const angle = both
+      .sub(triangle)
+      .mul(128)
+      .floor()
+      .mul((2 * Math.PI) / 128)
     const { x, y, z, w } = this.corner(int(triangle), corner).toVar()
     const [s, c] = [sin(angle).toVar(), cos(angle).toVar()]
     return vec4(x.mul(c).add(z.mul(s)), y, z.mul(c).sub(x.mul(s)), w)
   }
 
-  /** `point`: the flat place. `uv`: the place on the tile with this number. */
-  skin(point: Node<'vec3'>, uv: Node<'vec2'>, tile: Node<'float'>): Skin {
+  /** 1 if this is a face of leaves in the wind, else 0. */
+  isLeaf(number: Node<'float'>): Node<'float'> {
+    return number.negate().fract().mul(256).add(0.5).floor().mod(2)
+  }
+
+  /** `point`: the flat place. `by`: the tile is moved by so many texels. `uv`: the place on the tile with this number. */
+  skin(point: Node<'vec3'>, uv: Node<'vec2'>, tile: Node<'float'>, by?: Node<'vec2'>): Skin {
     const [across, down] = [vec3(dFdx(point)).toVar(), vec3(dFdy(point)).toVar()]
     // As `Banks.tile`
     const inside = uv
@@ -103,7 +112,9 @@ export class Depth {
     return {
       relief: () => {
         if (!this.hasRelief) return FLAT
-        const read = texture(this.reliefs, inside).depth(int(tile.add(0.5)))
+        const read = texture(this.reliefs, by ? inside.add(by.div(SIDE)) : inside).depth(
+          int(tile.add(0.5))
+        )
         return read.grad(slope.across, slope.down)
       },
       bent: (normal, relief) => {

@@ -53,6 +53,7 @@ import { Sight } from './sight.ts'
 import { SunShadow } from './sun.ts'
 import { Wakes } from './wakes.ts'
 import { Water } from './water.ts'
+import { Wind } from './wind.ts'
 
 /** What each level leaves out. */
 const LEVELS = {
@@ -156,6 +157,7 @@ export class Hd {
   /** Foam behind boats. Not in Low. */
   readonly wakes: Wakes | undefined
   readonly depth: Depth
+  readonly wind = new Wind()
   private readonly stage: Stage
   private readonly air = new Air()
   private readonly region = new Region()
@@ -289,6 +291,7 @@ export class Hd {
     lamps.look(region, x / 2, y / 2)
     const { frame_counter: tick } = game.globals
     lamps.begin(x, y, tick)
+    this.wind.look((tick + moment.tickPart) / 40, view.right.value)
     // How close the camera is: 0 in the normal view, 1 twice as close
     const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
     this.water.look(turns)

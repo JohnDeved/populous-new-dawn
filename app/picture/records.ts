@@ -27,6 +27,7 @@ import {
 import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Lamps } from './hd/lamps.ts'
+import { isLeaf, PALM, type Wind, WAY } from './hd/wind.ts'
 import { faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -105,7 +106,7 @@ const [WHITE, GREY] = [32, 25]
  *            the sun's or -1
  *     blast  place of the blast that shakes it, and how much: 0 to 0.5. Then the part of the way
  *            between the two shapes that it made in that turn
- *     sway   how much tilt, roll and scale have changed in that turn
+ *     sway   how much tilt, roll and scale have changed in that turn, and 1 if the wind moves its leaves
  *
  * A model of more than 32 triangles is in several pieces with the same numbers.
  */
@@ -119,6 +120,7 @@ export class Records {
   private readonly things: Things
   private readonly at
   private readonly morphs: number
+  private readonly burns: number
   private readonly exact: boolean
   /** By the number of the object. Few change their shape. */
   private readonly shapes = new Map<number, Shape>()
@@ -129,6 +131,7 @@ export class Records {
     this.banks = banks
     this.things = things
     this.at = offsets(game, 'object')
+    this.burns = offsets(game, 'scenery').scenery_flags
     this.morphs = game.rules.address('morphs')
   }
 
@@ -188,8 +191,18 @@ export class Records {
       this.pointedAt(id, address, kind),
       things.dtilt[id]!,
       things.droll[id]!,
-      things.dscale[id]!
+      things.dscale[id]!,
+      Number(this.isTree(address))
     )
+  }
+
+  /** A tree that stands and does not burn. */
+  private isTree(address: number): boolean {
+    const { at } = this
+    const { bytes, data } = this.game.rules
+    if (bytes[address + at.class] !== SCENERY || bytes[address + at.model]! > LAST_TREE)
+      return false
+    return bytes[address + at.state] === STANDING && !(data.getUint8(address + this.burns) & BURNS)
   }
 
   /** One model, in as many pieces as it needs. Its shape was set before. */
@@ -200,7 +213,7 @@ export class Records {
     dx: number, dy: number, dheight: number, dangle: number,
     tilt: number, roll: number, scale: number,
     bits: number, tribe: number, stage: number, light: number,
-    dtilt = 0, droll = 0, dscale = 0
+    dtilt = 0, droll = 0, dscale = 0, leaves = 0
   ): void {
     const { models: bank } = this.banks
     const [first, total] = [bank.first[model]!, bank.count[model]!]
@@ -219,7 +232,7 @@ export class Records {
       out[to + 14] = bank.firstPoint[this.from]!; out[to + 15] = bank.firstPoint[this.to]!
       out[to + 16] = bits; out[to + 17] = tribe; out[to + 18] = stage; out[to + 19] = light
       out[to + 20] = this.blastX; out[to + 21] = this.blastY; out[to + 22] = this.push; out[to + 23] = this.step
-      out[to + 24] = dtilt; out[to + 25] = droll; out[to + 26] = dscale
+      out[to + 24] = dtilt; out[to + 25] = droll; out[to + 26] = dscale; out[to + 27] = leaves
     }
   }
 
@@ -374,7 +387,9 @@ function toNext(before: Pose, now: Pose): Shape['shown'] {
 }
 
 /** `object.class` */
-const [BUILDING, VEHICLE] = [2, 4]
+const [BUILDING, VEHICLE, SCENERY] = [2, 4, 5]
+/** Trees are the first models of scenery. One that stands is in this state, and has no bit for fire. */
+const [LAST_TREE, STANDING, BURNS] = [6, 1, 4]
 /** Bit of `level_flags_1`: models under the pointer do not light up. */
 const NO_LIGHT = 0x40000000
 
@@ -553,6 +568,14 @@ const down = (value: number, exact: boolean) => (exact ? Math.floor(value + 0.00
 const cellAt = (column: number, row: number) => 16 * ((row & 127) * 128 + (column & 127))
 const HEIGHT = 4
 
+/** The wind moves a corner of leaves, the more the farther it is from the trunk. See `Points.now`. */
+function blown(now: Float64Array, wind: Wind): void {
+  const far = Math.hypot(now[0]! - now[3]!, now[1]! - now[4]!) / 2
+  const lean = wind.leansAt(now[0]! / 512, now[1]! / 512, far)
+  now[0]! += 2 * lean * WAY[0]
+  now[1]! += 2 * lean * WAY[1]
+}
+
 /** One triangle at a time as the vertex shader has it, for the sorted list and the pointer. */
 export class Triangles {
   /** Places of the three corners on the screen, in units. */
@@ -568,6 +591,10 @@ export class Triangles {
   tile = 0
   /** Shows the cut through an unfinished building. */
   cut = false
+  /** For 2D-HD: it moves leaves. */
+  wind: Wind | undefined
+  /** The face that was worked out last is one of leaves in the wind. */
+  private leaf = false
   private readonly banks: Banks
   private readonly view: View
   private readonly points: Points
@@ -590,6 +617,13 @@ export class Triangles {
     this.points.of(data, at, turnPart)
   }
 
+  private isLeaf(t: number): boolean {
+    const { triangles } = this.banks.models
+    const bits = triangles[t + 3]! | 0
+    if (!(bits & SOFT)) return false
+    return isLeaf(bits & 255, Math.min(triangles[t + 4]!, triangles[t + 6]!, triangles[t + 8]!))
+  }
+
   /** Work out a triangle of the chosen model. False: nothing of it is seen. */
   take(triangle: number): boolean {
     const { view, points, corners, screen, depths, data, at } = this
@@ -599,9 +633,12 @@ export class Triangles {
     const stage = data[at + 18]!
     this.cut = stage >= 0 && ((stages >> (stage + 4)) & 1) !== 0
     if (stage >= 0 && !((stages >> stage) & 1)) return false
+    const isPalm = (triangles[t + 3]! & 255) === PALM
+    this.leaf = this.wind !== undefined && data[at + 27] === 1 && this.isLeaf(t)
     let sum = 0
     for (let i = 0; i < 3; i++) {
       points.take(triangles[t + i]! | 0)
+      if (this.leaf && this.wind && !isPalm) blown(points.now, this.wind)
       if (!view.locateAt(points.now)) return false
       corners[3 * i] = points.x / 2
       corners[3 * i + 1] = points.height
@@ -656,7 +693,7 @@ export class Triangles {
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
       const shines = bits & BRIGHT && !this.cut
-      const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
+      const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle, this.leaf)
       list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
       if (shines && lamps) this.shineOn()
       let opacity = 1

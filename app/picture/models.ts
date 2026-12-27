@@ -11,6 +11,7 @@ import {
   int,
   ivec2,
   max,
+  min,
   mod,
   select,
   sin,
@@ -48,6 +49,7 @@ import {
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
 import { toLight } from './hd/light.ts'
+import { BARK, CROWN, HANGING, PALM, WAY } from './hd/wind.ts'
 import {
   BELOW,
   CELL,
@@ -139,6 +141,8 @@ function createMaterial(
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
+  /** Of leaves: 1 and how strong the wind is. */
+  const blows = varying(float(0))
 
   const body = field('body')
   const shape = field('shape')
@@ -268,6 +272,19 @@ function createMaterial(
           paint.assign(vec2(select(isSet(bits, PLAIN), float(TILES), shown), 32))
           uv.assign(vec3(pick(sources.xy, sources.zw, more.xy), 1))
           const point = pick(...corners).toVar()
+          // As `isLeaf`: the shadow of leaves moves with them
+          const least = min(sources.x, sources.z, more.x)
+          const hangs = tile.equal(HANGING).and(least.greaterThan(BARK))
+          const isLeaf = tile.equal(CROWN).or(tile.equal(PALM)).or(hangs).and(isSet(bits, SOFT))
+          If(isLeaf.and(sway.w.greaterThan(0.5)), () => {
+            const way = point.xz.sub(near.xz).toVar()
+            const cells = now.xy.add(way.mul(2)).div(512).toVar()
+            blows.assign(hd!.wind.gust(cells).add(1))
+            If(tile.notEqual(PALM), () => {
+              const lean = hd!.wind.leans(cells, way.length())
+              point.addAssign(vec3(lean.mul(WAY[0]), 0, lean.mul(WAY[1])))
+            })
+          })
           high.assign(hd!.shadow.height(point))
           out.assign(hd!.shadow.clip(point))
           return
@@ -318,7 +335,8 @@ function createMaterial(
   material.side = DoubleSide
   if (casts) {
     material.fragmentNode = Fn(() => {
-      litTile(banks, paint.x, uv.xy, paint.y).a.lessThan(0.5).discard()
+      const by = hd!.wind.slips(paint.x, uv.xy, blows).toVar()
+      litTile(banks, paint.x, uv.xy, paint.y, by).a.lessThan(0.5).discard()
       return high
     })()
     return material
@@ -394,6 +412,7 @@ export function models(stage: Stage): Layer {
       stage.hd?.cast(mesh, createMaterial(stage, true))
     },
     draw({ turnPart, screen }) {
+      faces.wind = stage.hd?.wind
       if (things.version !== version) {
         version = things.version
         records.update()
