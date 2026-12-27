@@ -67,7 +67,7 @@ const SPOT = TILE_KIND + TILES + 3
  * shadow, on another picture, on the face of a model, it is a dark spot, or it shines itself: SHINES and
  * how strong.
  */
-export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SHINES] = [0, 1, 2, 3, 4, 5]
+export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SOUL, SHINES] = [0, 1, 2, 3, 4, 4.5, 5]
 /**
  * For `light`: the face of a model with this number, which is turned by `angle` of 2048. The light finds
  * its normals by the number. Both in one: a number below 0 is such a face.

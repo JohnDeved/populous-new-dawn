@@ -4,7 +4,7 @@ import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
-import { AS_IT_IS, DARK, LIES, SHINES, type Sorted, STANDS } from './sorted.ts'
+import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
@@ -14,6 +14,8 @@ const BIAS = -300
 const TORNADO_BIAS = -128
 /** Opacity of shadows and ghosts. */
 export const GHOST = 85 / 255
+/** In 2D-HD a soul that rises is seen better: its picture has more light and air around it. */
+const CLEARER = 0.62
 /** `sprite` that means: nothing. */
 const NOTHING = 0x650
 /** This one stands lower. */
@@ -54,6 +56,8 @@ export type Painted = Pick<
 /** People and effects, as entries of the sorted list. */
 export class Sprites {
   private readonly stage: Painted
+  /** The person that is being listed is a soul in 2D-HD, which has light of its own. */
+  private isSoul = false
   private readonly game: Game
   private readonly banks: Banks
   private readonly view: View
@@ -206,6 +210,7 @@ export class Sprites {
     if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
       if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
     }
+    this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
     if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
     this.layers(frame, animations.mirrored[animation] !== 0, flags, coloured ? tribe : -1, type)
 
@@ -241,7 +246,7 @@ export class Sprites {
   private spot(wide: number, flags: number): void {
     const { place, sorted } = this
     // A soul that rises casts nothing, and who flies has no ground under him
-    if (flags & SEE_THROUGH) sorted.kind = LIES
+    if (flags & SEE_THROUGH) sorted.kind = this.isSoul ? SOUL : LIES
     if (flags & (SEE_THROUGH | IN_FLIGHT)) return
     const [width, height] = [wide * SPOT.width, wide * SPOT.height]
     sorted.kind = DARK
@@ -326,7 +331,7 @@ export class Sprites {
         size.of(width),
         size.of(people.height[picture]!),
         Boolean(bits & MIRRORED) !== mirrored,
-        bits & SHADOW || flags & SEE_THROUGH ? GHOST : 1
+        bits & SHADOW || flags & SEE_THROUGH ? (this.isSoul ? CLEARER : GHOST) : 1
       )
     }
   }
