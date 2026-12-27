@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x0051d80b) */
 /* Choose a target for a Firewarrior */
 
-undefined4 __cdecl
+ushort __cdecl
 select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte param_4)
 
 {
@@ -45,8 +45,6 @@ select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte para
   uint uVar34;
   T_object *poVar35;
   undefined4 *puVar36;
-  undefined2 extraout_var;
-  undefined2 uVar37;
   byte bVar38;
   int iVar39;
   byte bVar40;
@@ -107,13 +105,12 @@ select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte para
   }
   bVar3 = param_2[8];
   uVar30 = CONCAT31((int3)((uint)param_2 >> 8),bVar3);
-  uVar37 = (undefined2)((uint)param_2 >> 0x10);
   local_370 = (char)*(undefined2 *)(param_2 + 6);
   cStack_36f = (char)((ushort)*(undefined2 *)(param_2 + 6) >> 8);
   cStack_36f = cStack_36f - param_2[9];
   iVar39 = (byte)param_2[9] + 1;
   uVar34 = frame_32c.local_32c[0];
-  while ((iVar39 != 0 && (uVar37 = (undefined2)((uint)uVar30 >> 0x10), !bVar5))) {
+  while (iVar39 != 0 && !bVar5) {
     bVar5 = false;
     uVar1 = bVar3 + 1;
     uVar32 = bVar3 + 1;
@@ -254,7 +251,6 @@ LAB_0051d589:
       uVar34 = frame_32c.local_32c[0];
     }
     uVar30 = CONCAT31((int3)(uVar32 >> 8),local_370 - bVar3);
-    uVar37 = (undefined2)(uVar32 >> 0x10);
     iVar39 = iVar39 + -1;
     cStack_36f = PART(local_36e,1,1) + '\x02';
   }
@@ -293,7 +289,7 @@ LAB_0051d589:
   } while (!bVar5);
   uVar34 = frame_32c.local_32c[0];
   for (puVar36 = &frame_32c.local_300;
-      (uVar34 != 0 && (uVar37 = (undefined2)((uint)poVar35 >> 0x10), (uint)puVar36[2] < 0x481));
+      uVar34 != 0 && (uint)puVar36[2] < 0x481;
       puVar36 = puVar36 + 3) {
     if (local_36c != 0) goto LAB_0051dbe7;
     poVar35 = (T_object *)puVar36[1];
@@ -516,7 +512,6 @@ LAB_0051da8e:
           goto LAB_0051da9d;
         }
 LAB_0051db09:
-        uVar37 = (undefined2)((uint)puVar36 >> 0x10);
         if (local_36c == 0) {
           do {
             if (local_34c == (undefined4 *)0x0) break;
@@ -588,9 +583,7 @@ LAB_0051dafa:
           goto LAB_0051db09;
         }
 LAB_0051db75:
-        uVar37 = (undefined2)((uint)puVar36 >> 0x10);
-        while ((local_36c == 0 &&
-               (uVar37 = (undefined2)((uint)puVar36 >> 0x10), local_348 != (undefined4 *)0x0))) {
+        while (local_36c == 0 && local_348 != (undefined4 *)0x0) {
           if (iVar39 == 0) {
             if ((person_types[object->model].flags & 0x40) == 0) {
               uVar34 = *(uint *)(local_348[1] + 0x10) & 0x100000;
@@ -607,7 +600,6 @@ LAB_0051db75:
 LAB_0051dbce:
             local_36c = 8;
           }
-          uVar37 = (undefined2)((uint)puVar36 >> 0x10);
         }
       }
       iVar39 = iVar39 + 1;
@@ -658,7 +650,6 @@ LAB_0051dbf2:
 switchD_0051dc2c_default:
   local_372 = local_368->id;
   reserve_combat_target(local_368,object);
-  uVar37 = extraout_var;
 LAB_0051dc83:
-  return CONCAT22(uVar37,local_372);
+  return local_372;
 }

@@ -20,7 +20,7 @@ void check_tower_sight(T_person *person)
   if ((person->counter & 0xf) != 0) {
     return;
   }
-  if (DAT_008922dc == person) {
+  if (tower_alarm_enemy == person) {
     if (person->tribe == -1) {
       return;
     }
@@ -90,11 +90,11 @@ LAB_004da3e8:
   }
   if ((person->flags4 & 0x1000) == 0) {
     uVar3 = 1;
-    DAT_008922dc = person;
-    DAT_0089c6a5 = 0x60;
+    tower_alarm_enemy = person;
+    tower_alarm_turns = 0x60;
     PART(local_8,0,2) = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8)) & 0xfefe;
     local_8 = (uint)(ushort)local_8;
-    DAT_0089c6a1 = local_8;
+    tower_alarm_cell = local_8;
   }
 LAB_004da45a:
   if ((((int)(char)(&game_state.cells[0].site_and_towers)[iVar1] & ~(1 << (bVar2 + 4 & 0x1f)) &

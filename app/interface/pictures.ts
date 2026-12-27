@@ -3,6 +3,7 @@
  * the menus. A picture is bytes, one for each pixel. What a byte means depends on its use: a
  * colour of the palette as a rule, a row of a table for shadows and glass.
  */
+import { eachRun } from '../../game/shared.ts'
 import { continued, type Side } from './wall.ts'
 
 /** Such a pixel shows what is below. */
@@ -103,24 +104,15 @@ function rawPicture(content: Uint8Array, width: number, height: number, hole = H
   }
 }
 
-/**
- * A row is a list of signed lengths: so many bytes follow, or so many pixels stay open. 0 ends it.
- */
 function unpack(content: Uint8Array, number: number): Picture {
   const data = new DataView(content.buffer, content.byteOffset, content.byteLength)
   if (number < 0 || number >= data.getUint32(4, true)) return NOTHING
   const entry = 8 + 8 * number
   const [width, height] = [data.getUint16(entry, true), data.getUint16(entry + 2, true)]
   const pixels = new Int16Array(width * height).fill(HOLE)
-  let from = data.getUint32(entry + 4, true)
-  for (let row = 0; row < height; row++) {
-    let to = row * width
-    for (let length; (length = data.getInt8(from++)); to += Math.abs(length)) {
-      if (length < 0) continue
-      pixels.set(content.subarray(from, from + length), to)
-      from += length
-    }
-  }
+  eachRun(data, data.getUint32(entry + 4, true), height, (row, x, length, from) =>
+    pixels.set(content.subarray(from, from + length), row * width + x)
+  )
   return { width, height, pixels }
 }
 

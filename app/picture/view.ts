@@ -224,6 +224,13 @@ export class View {
     )
   }
 
+  /** The same for things with a depth of their own, such as those of mods. `cell`: from the camera's. */
+  smooth(depth: Node<'float'>, cell: Node<'vec2'>): Node<'float'> {
+    const bucket = clamp(depth.add(NEAR).div(BUCKET).sub(FIRST_BUCKET), 0, BUCKETS - 1)
+    const place = cell.y.add(REACH).mul(ROW).add(cell.x).add(REACH).mul(STEPS)
+    return select(depth.lessThan(1 - EYE), 2, bucket.mul(PLACES).add(place).div(DEEPEST))
+  }
+
   /**
    * Place of a bent point on the screen. It divides by the distance itself: if the card did,
    * the depths of two triangles at the same place would come out differently.

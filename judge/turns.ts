@@ -21,10 +21,9 @@ import { readFileSync } from 'node:fs'
 import { Session } from 'node:inspector'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { createFiles } from '../app/files/files.ts'
-import { readPack } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import type { FunctionName } from '../game/names.ts'
+import { packedFiles } from './packs.ts'
 import { createPlayer, createVehicles } from './player.ts'
 
 /** The original's globals and everything behind them. */
@@ -51,7 +50,7 @@ const [turns, rounds, vehicles, listed] = [
   values.functions,
 ].map(Number) as [number, number, number, number]
 
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 
 /** A game that can be played again and again from its first turn. */
 class Player {

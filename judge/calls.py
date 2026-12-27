@@ -38,6 +38,7 @@ from swap import BUILD, filler, load, patch, swap
 
 DATA, DATA_END = 0x596000, 0xD0B000  # everything the program writes, except stack and heap
 PAGE = 0x1000
+DEMO_STATISTICS = range(0x98F71E, 0x98F72A)  # the original only writes these, so ours does not
 BUDGET = 1.5  # seconds for the calls of one function; invented ones may never end
 RESULTS = BUILD / 'calls.json'
 HEADER = Path(__file__).parents[1] / 'original/raw/original.h'
@@ -116,15 +117,15 @@ class Call:
     def words(self, count): return struct.unpack_from(f'<{count}I', self.stack, 4)
 
 
-def record(mission, memory, functions, names, options):
-    """Play and remember calls: the first ones, then ever fewer."""
+def record(mission, memory, functions, names, options, growth=1.6):
+    """Play and remember calls: the first ones, then ever fewer. `growth` 1 would keep all."""
     calls, seen = {n: [] for n in names}, dict.fromkeys(names, 0)
     by_address = {functions[n][0]: n for n in names}
 
     def hit(_cpu, at, _size, _data):
         name = by_address[at]
         seen[name] += 1
-        if len(calls[name]) < options.samples and seen[name] >= 1.6 ** len(calls[name]):
+        if len(calls[name]) < options.samples and seen[name] >= growth ** len(calls[name]):
             calls[name].append(Call(mission.o, memory))
 
     player, hooks = Player(mission, options.seed), []
@@ -193,7 +194,8 @@ def first_change(expected, actual):
             if state is None:
                 state = b''.join(expected)[STATE - DATA:][:STATE_SIZE]
             changed += [(DATA + i * PAGE + n, a[n], b[n]) for n in range(PAGE)
-                        if a[n] != b[n] and not filler(DATA + i * PAGE + n - STATE, state)]
+                        if a[n] != b[n] and not filler(DATA + i * PAGE + n - STATE, state)
+                        and DATA + i * PAGE + n not in DEMO_STATISTICS]
     if not changed:
         return None
     at, a, b = changed[0]
@@ -201,11 +203,18 @@ def first_change(expected, actual):
     return f'{where} {a} -> {b}, {len(changed)} bytes'
 
 
-def compare(mission, memory, functions, header, name, calls, chance=()):
-    """Return (calls compared, covered blocks, first difference or None). `chance`: addresses on the
-    stack where the original leaves a byte that it never set."""
+def result_by_chance(call, o, memory, at, mask):
+    """Whether the result is what lay on the stack: it changes with the unused bytes below the call."""
+    results = []
+    for byte in b'\x00', b'\xff':
+        o.write(call.esp - 0x400, byte * 0x400)
+        results.append(call.run(o, memory, at)[0])
+    return not isinstance(results[0], str) and not isinstance(results[1], str) and bool((results[0] ^ results[1]) & mask)
+
+
+def expect(mission, memory, functions, name, calls):
+    """Repeat calls in the original. Return (calls with their results, covered blocks)."""
     o, at, length = mission.o, functions[name][0], FUNCTIONS[functions[name][0]]['size']
-    returns, kinds = signature(name, header)
     blocks = set()
     hook = o.cpu.hook_add(UC_HOOK_BLOCK, lambda _c, a, n, _d: blocks.add((a - at, n)), begin=at, end=at + length - 1)
     o.cpu.ctl_remove_cache(at, at + length)
@@ -215,6 +224,14 @@ def compare(mission, memory, functions, header, name, calls, chance=()):
             tests.append((call, result))
     o.cpu.hook_del(hook)
     o.cpu.ctl_remove_cache(at, at + length)
+    return tests, sorted(blocks)
+
+
+def first_problem(mission, memory, functions, header, name, tests, chance=()):
+    """Repeat calls in ours. Return the first difference, or None. `chance`: addresses on the stack
+    where the original leaves a byte that it never set."""
+    o, at = mission.o, functions[name][0]
+    returns, kinds = signature(name, header)
     code = o.read(at, 5)
     swap(mission, functions, name)
     first = 4 + 4 * (len(kinds) if kinds is not None else 12)  # our function may reuse its arguments
@@ -230,12 +247,22 @@ def compare(mission, memory, functions, header, name, calls, chance=()):
                 (i for i in range(first, len(stack)) if stack[i] != actual[2][i] and call.esp + i not in chance), 0):
             found = f'writes something else to {call.esp + byte:08x} through a pointer, {stack[byte]} -> {actual[2][byte]}'
         elif (eax ^ actual[0]) & mask:
-            found = f'returns {eax & mask:#x} -> {actual[0] & mask:#x}'
+            ours = o.read(at, 5)
+            patch(mission, at, code)
+            if not result_by_chance(call, o, memory, at, mask):
+                found = f'returns {eax & mask:#x} -> {actual[0] & mask:#x}'
+            patch(mission, at, ours)
         if found:
             problem = f'call {n + 1}, {name}({", ".join(hex(w) for w in call.words(len(kinds or [])))}): {found}'
             break
     patch(mission, at, code)
-    return len(tests), sorted(blocks), problem
+    return problem
+
+
+def compare(mission, memory, functions, header, name, calls, chance=()):
+    """Return (calls compared, covered blocks, first difference or None)."""
+    tests, blocks = expect(mission, memory, functions, name, calls)
+    return len(tests), blocks, first_problem(mission, memory, functions, header, name, tests, chance)
 
 
 def covered(name, functions, blocks):

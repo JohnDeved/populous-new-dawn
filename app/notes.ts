@@ -61,11 +61,20 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     const words = wordsOf(error)
     const isRules = does === GOES_BACK || does === GIVES_UP
     const what = isRules ? `The game has stopped because of an error (${words})` : words
-    tell(`${what}.${does ? ` A key or a click ${does}.` : ''}`)
+    tell(
+      `${what}.${does && !isLine(error) ? hint() : ''}${does ? ` A key or a click ${does}.` : ''}`
+    )
     // Nobody has to sit beside it
     if (isLine(error)) timer = setTimeout(press, AGAIN)
   }
   const isLine = (error: unknown) => key === TRIES && error instanceof NotLoaded && !error.missing
+
+  /** To be said with an error that can be the fault of a mod. */
+  function hint(): string {
+    const mods = notes.mods()
+    if (!mods.length) return ''
+    return ` These mods run: ${mods.join(', ')}. With ?mods=off in the address it starts without them.`
+  }
 
   function press() {
     if (key === RESTARTS) location.reload()
@@ -94,8 +103,11 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
   const notes = {
     tell,
     fail,
+    hint,
     /** For a key or a click. */
     press: () => {},
+    /** Names of the mods that run. */
+    mods: (): readonly string[] => [],
     /** The player waits, and nothing moves. */
     waits: () => false,
     /** Tries it until it works. */

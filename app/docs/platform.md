@@ -11,7 +11,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 3. **Sound:** the rules say "play cue 45 for object 812". TypeScript does the rest with the original's numbers, which are all below.
 4. **A save is 67 KB.** The state block alone is not enough: four small places outside it are needed, or the game goes on differently.
 5. **Campaign:** four short rules reproduce the original in all 182 tested cases.
-6. **Mods:** a folder or zip with `mod.json`, one JavaScript file and replacement files. A mod that fails is switched off; the game goes on.
+6. **Mods:** a folder or zip with `mod.json`, one JavaScript file and replacement files. A mod that fails is switched off; the game goes on. See [mods.md](mods.md).
 
 ## 1. Files
 
@@ -319,7 +319,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
 - **Where music plays:** in missions and in the menus. The star map has only its ambience (wind of space and single sounds), the title page the music of the menus, the statistics that of their mission, the credits nothing.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
-- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default.
+- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default. The rules still ask for it with four events that nobody hears, `reset_music_settings`, `set_music_value`, `choose_music_section` and `set_effect_music`; it has nothing to do with the music.
 
 ### Web Audio
 
@@ -328,7 +328,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - While the page is hidden or another window is in front both contexts are suspended, on every screen, as in the original's main loop (004a4450). They go on when the window is in front again, but the effects not if the game is paused. The setting for sound behind other windows lets them go on while the page is still seen. `app/front.ts` knows whether another window is in front, for the sound, the films and the controls.
 - Free a voice when `stop` is called, not when the browser reports the end.
 - **Loading:** `tools/pack.ts` makes a file of each sample and packs them by use: effects, fights, ambience, the world view, the ambience of three landscapes, and each drone and each set of drums. `load('sounds 5')` brings what mission 5 can play. Nobody waits for it: a sound that is not there yet is left out. A sample is decoded when it is first heard, and kept as long as its file stays the same.
-- **A mod** hooks or replaces a cue by its number: `sound.cues.hook('45', { after: call => ... })`. The answer is the number of a sample, a file `sound/effects/N` with the original's header of 40 bytes. The mod can bring such a file with a new number.
+- **A mod** hooks or replaces a cue by its number: `api.cue.hook('45', { after: call => ... })`. The answer is the number of a sample, a file `sound/effects/N` with the original's header of 40 bytes. `api.sound` makes such a file with a new number. A cue with a name of its own gets a number from 256 on; it sounds at once, and as loud as most.
 
 | File in `app/sound/` | Holds |
 | --- | --- |
@@ -493,85 +493,19 @@ Screens as one small table in TypeScript: `menu -> star map -> mission -> result
 
 ## 5. Mods
 
-**[P]** The connection is there: hooks, events and `Places` in `game/`, and the type `Api` in `app/parts.ts`, whose names count more than the examples here. Not built yet is what this chapter describes: find, check, load, switch off.
+[mods.md](mods.md) is the page for makers of mods, and says how it works. What was decided:
 
-### A mod
+- **One connection.** Mods and our own parts use the same hooks, events and `Places`. BepInEx and Fabric need patches of machine code, their own class loaders and mappings. We need none of that, because every function has a slot and a name.
+- **A hook goes by the name of the function.** Names stay when C becomes C++. An unknown name is an error of the mod, and the rest of it runs on.
+- **An error switches off what has failed, the third one the whole mod.** A failed hook may have changed half of something, so it is not tried again.
+- **Files of a mod come first** (`Files.set`), and a later mod gets what the earlier one has made.
+- **Missions of mods** have numbers from 100 to 255. The campaign record has room for 29 levels, and the original would write the others behind its end when it saves. So with such a mission `store_level_in_campaign` and `restore_level_from_campaign` leave the record alone. Restart Level starts such a mission anew.
+- **A saved game** holds names and versions of the mods, and what they keep with it, in its line of JSON. If one is off when it is loaded, the page says so and goes on. Without its mission the save cannot be loaded, and the note is "Quick Load: Failed".
+- **No sandbox.** A mod has all rights of the page. The page has no accounts and no passwords; keep it that way, and keep the game on an address of its own.
+- **Three.js:** all of it would make the page a quarter larger for everybody, so mods get the part in `app/picture/kit.ts`.
+- **If the rules themselves crash,** the message names the mods that run.
 
-A folder, a zip file or a web address with:
-
-```
-mod.json
-main.js        one JavaScript module, optional
-files/         replaces or adds game files, same paths as in the game folder, optional
-```
-
-```json
-{
-  "id": "faster-boats",
-  "name": "Faster boats",
-  "version": "1.2.0",
-  "game": "1",
-  "needs": { "ship-tools": ">=2.0" },
-  "after": ["big-maps"],
-  "main": "main.js"
-}
-```
-
-Only `id`, `name`, `version` and `game` are required. `game` is the main version of our connection; it changes only when mods break.
-
-```js
-export default function (api) {
-  api.hook('step_moving_boat', {
-    after({ boat }) { boat.speed *= 2 }
-  })
-  api.on('sound', e => { if (e.cue === 0x19) e.volume = 0 })
-  api.file('sound/effects/46', chop)
-}
-```
-
-- The function gets everything through `api`; nothing is global. What it adds, `api` remembers under the mod's id, so that all of it can be removed again.
-- **One file.** A browser cannot load files next to a module that came from a zip. Authors with more files bundle them; we give an example project.
-- `files/` alone makes a sound or graphics mod without any code. `files.read` asks the mods first, the last one wins. A new level is just `files/levels/levl2200.dat` and its companions.
-- Our own interface registers with the same `api`, under the id `game`.
-
-### Order
-
-Mods sorted by id, then moved so that `needs` and `after` come earlier. Always the same order for the same mods. A missing need, a wrong version or a circle: the mod is not started, the list says why, the others are. Hooks on one function run in this order; `priority` (default 0, higher first) decides where that is not enough. Two mods that use `instead` on the same function: the later one wins and can call the earlier one, as in HarmonyX. The list shows a note.
-
-### Does a hook still fit?
-
-Function names stay when C becomes C++, addresses do not matter. So a hook is checked by **name and shape**: the build writes `functions.json` from `names.json` with name, parameters and result of each function. Our mod tool stores the shapes a mod uses in its `mod.json` (`"hooks": {"step_moving_boat": "vehicle*->void"}`).
-
-- Shape equal: fine. Other shape or unknown name: this hook is not set, the list names it, the rest of the mod runs.
-- Without `hooks` in the file only the name is checked.
-- A renamed function keeps its old name as a second one in `names.json`. The `hint` field is already there for it.
-
-Record fields work the same way: mods write `boat.speed`, never an offset.
-
-### Errors
-
-| What | What happens |
-| --- | --- |
-| Error while starting | everything the mod registered is removed, "Mod X could not start" |
-| Error in a hook or event | caught. That hook is off from then on, the original function runs. After the third one the whole mod is off. One message on screen, details in the console with the mod's name |
-| The rules themselves crash (WebAssembly trap) | the turn cannot be repaired. Load the last automatic copy, kept in memory every 60 seconds, and offer to go on without mods |
-| Endless loop | a page cannot stop its own script. A mark is set before mods start and removed when the first turn has been played. If the mark is still there at the next start, the game starts **without mods** and says so. Shift while loading does the same |
-
-A failed hook may have changed half of something. That cannot be undone; so it is switched off at the first error, not tried again.
-
-### Switching on and off
-
-A list in the developer menu at first: name, version, on or off, reason if it did not start, "add folder / zip / address", "remove". Changes take effect after a restart of the page, which is quick because all files are stored. Hot replacement only for developers: with `pnpm dev`, mods in the folder `mods/` are read from disk, and a change restarts the page into the last automatic save.
-
-- **Local folder:** `showDirectoryPicker` in Chrome and Edge, which also remembers the folder. Elsewhere `<input type=file webkitdirectory>`, zip or drag and drop, copied into IndexedDB. Reading a zip needs about 60 lines and `DecompressionStream('deflate-raw')`, no library.
-- **Address:** `https://.../mod.json`, the other files next to it, or a zip. The server must allow it (CORS); GitHub Pages does. Load the text and make the module from it, so a wrong file type does not matter. Ask the player before the first load, keep the copy, and check for a new version only when he asks.
-- **Safety, said plainly:** a mod is a program with the same rights as our page. It can read and delete saves and use the network. The page has no accounts and no passwords; keep it that way, and keep the game on an address of its own. Ask "Do you trust the author?" when a mod with code is added. There is no real sandbox at the speed that hooks need.
-- **Saves** list the mods. When one is missing or older, say so and let the player decide. `api.save` keeps up to 1 MB of a mod's own data in the save.
-- The **judge** always runs without mods.
-
-Not now: automatic updates, a mod store, settings pages for mods, code for several versions of the game in one file. BepInEx and Fabric need patches of machine code, their own class loaders and mappings. We need none of that, because every function already has a slot and a name.
-
-**Size:** about 350 lines, 60 of them for zip. **Tests:** order and versions; a mod that throws in start, in a hook and in an event; a mod for a function that does not exist; removing a mod leaves no hook behind. One example mod in the repository uses a hook, an event, a sound and a panel.
+Not there: updates by themselves, a store for mods, code for several versions of the game in one file.
 
 ## Not checked
 

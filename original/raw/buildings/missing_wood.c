@@ -54,7 +54,7 @@ LAB_0040b5ec:
     building_plan_outside_point(building,place_4);
   }
   else {
-    sVar2 = objs0_mem[(short)building->sprite].shapes
+    sVar2 = models[(short)building->sprite].shapes
             [(short)((int)((int)(short)building->angle +
                           ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
     place_4[0] = building->anchor_x + (ushort)shapes[sVar2].origin_x * -0x100 +

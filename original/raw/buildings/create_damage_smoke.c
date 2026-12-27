@@ -16,7 +16,7 @@ T_object * create_damage_smoke(T_building *building)
 
   uVar5 = 0;
   local_c = (T_object *)0x0;
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   pbVar2 = shapes[sVar1].fire_points + 2;

@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import type { Game } from '../../game/game.ts'
-import type { Art } from '../parts.ts'
+import type { Art, Complain } from '../parts.ts'
 import { type Dress, dress } from './parts/art.ts'
 
 export { React }
@@ -22,7 +22,11 @@ const PRESSED = '.pop-over button:not(:disabled), .pop-choice[tabindex] span'
 let game: Game
 let root: Root
 let look: Dress
-const shown = new Map<string, React.ComponentType>()
+interface Shown {
+  Content: React.ComponentType
+  complain: Complain
+}
+const shown = new Map<string, Shown>()
 
 /** For the game the pointer is outside of the page now. */
 const leave = () => document.documentElement.dispatchEvent(new PointerEvent('pointerleave'))
@@ -58,26 +62,26 @@ export function open(given: Game, art: Art, click: () => void): void {
   root = createRoot(place)
 }
 
-export function put(name: string, Content: React.ComponentType): void {
+export function put(name: string, Content: React.ComponentType, complain: Complain): void {
   look.renew()
-  shown.set(name, Content)
+  shown.set(name, { Content, complain })
   draw()
 }
 
 export function remove(name: string, Content: React.ComponentType): void {
-  if (shown.get(name) === Content && shown.delete(name)) draw()
+  if (shown.get(name)?.Content === Content && shown.delete(name)) draw()
 }
 
 const draw = () =>
-  root.render([...shown].map(([name, Content]) => <Guard key={name} {...{ name, Content }} />))
+  root.render([...shown].map(([name, one]) => <Guard key={name} {...{ name }} {...one} />))
 
 /** An error in a window takes this window away, and nothing else. */
-class Guard extends React.Component<{ name: string; Content: React.ComponentType }> {
+class Guard extends React.Component<Shown & { name: string }> {
   override state = { broken: false }
   static getDerivedStateFromError = () => ({ broken: true })
   override componentDidCatch(error: unknown) {
-    const { name, Content } = this.props
-    game.complain(error, name)
+    const { name, Content, complain } = this.props
+    complain(error, name)
     remove(name, Content)
   }
   override render() {

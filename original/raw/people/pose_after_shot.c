@@ -23,7 +23,7 @@ void pose_after_shot(T_person *person)
       bVar1 = *(byte *)(person_animation_rows + person->model + 0x75);
       set_person_animation(person,(ushort)bVar1);
       person->frame_time = 1;
-      bVar1 = vstart_related[(short)person_animations[(uint)(ushort)bVar1 * 2]].frame_count;
+      bVar1 = animation_directions[(short)person_animations[(uint)(ushort)bVar1 * 2]].frame_count;
       sVar2 = draw_types[person->draw_type].step;
       *(byte *)&person->render_flags = (byte)person->render_flags | 2;
       person->frame = bVar1 * (sVar2 + 1) - 1;

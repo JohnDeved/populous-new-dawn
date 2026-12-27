@@ -36,7 +36,7 @@ void set_dismantling(T_building *building,char on)
   else {
     pbVar1 = (byte *)((int)&building->building_flags + 1);
     *pbVar1 = *pbVar1 | 0x80;
-    sVar2 = objs0_mem[(short)building->sprite].shapes
+    sVar2 = models[(short)building->sprite].shapes
             [(short)((int)((int)(short)building->angle +
                           ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
     poVar9 = game_state.orders;

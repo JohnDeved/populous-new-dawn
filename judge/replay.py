@@ -1,6 +1,6 @@
 """Plays a recorded game in the original, and beside it with our rules in WebAssembly.
 
-python judge/replay.py GAME_FOLDER FILE [--ticks N] [--every 1]
+python judge/replay.py GAME_FOLDER FILE [--ticks N] [--every 1] [--confirm FOLDER]
 
 Build first with original/build.py wasm; needs node 24. The page writes such files with ?record in its
 address, judge/games.ts makes some without a page. The original starts the mission and runs its own main
@@ -11,6 +11,11 @@ judge/replay.ts is the other half.
 
 It takes about as long as the game did. --every 100 compares only after each so many ticks, and prints
 how far it is. The first difference then lies somewhere in between.
+
+--confirm writes a copy of the recording with the sums of the original in place of the page's, after every
+eighth turn. The original never changes, so such a recording need not be played in it again: ours has to
+reach its sums, and judge/replay.ts sees that in seconds. Sums of the page that a later repair of the rules
+has made wrong are replaced too: the orders of the player are the recording, and both games must agree.
 """
 import argparse
 import gzip
@@ -40,8 +45,10 @@ GLOBE = 2
 MOUSE_MODE = 0x20  # bit of menu_flags
 SLIDER = 13  # kind of row in a menu
 OPTIONS = 0x3E0000  # bits of level_flags, GAME_OPTIONS in game/input.ts
+SUM_EVERY = 8  # turns, for --confirm
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
+ATTACK = 0x1C  # the order "attack an object"
 NEW_ROUTE = 0xB8654  # the route that is being built
 REWARD = 6, 2  # class and model. The drawing notes there where it is on the screen (0046f080)
 REWARD_PLACE = range(0x68, 0x6C)
@@ -78,13 +85,14 @@ def checksum(state):
 
 
 def never_set(state):
-    """Places that the original fills with what lies in its memory by chance, see swap.filler."""
+    """Places that the original fills with what lies in its memory by chance, see swap.filler. In this program
+    host.py sets those of ATTACK, but the page leaves them out of its sums."""
     tables = ('orders', 'order', 800, (8, 9)), ('routes', 'route', 401, (7, 11)), \
         ('failed_routes', 'failed_route', 8, (4, 5, 8, 9))
     for name, record, count, places in tables:
         start = offset('game_state', name)
         for at in range(start, start + count * size(record), size(record)):
-            yield from (at + i for i in places if filler(at + i, state))
+            yield from (at + i for i in places if filler(at + i, state) or name == 'orders' and state[at] == ATTACK)
     yield from (NEW_ROUTE + 7, NEW_ROUTE + 11)
 
 
@@ -159,6 +167,7 @@ class Replay(Pair):
                          FUNCTION['step_pointer_input']: self._start_drag,
                          FUNCTION['step_camera_input']: self._keep_camera, CAMERA_MOVED: self._move_camera,
                          FUNCTION['reward_flight_start_point']: self._start_flight,
+                         FUNCTION['step_reward_flights']: self._reward_flights,
                          FUNCTION['main_loop_outer']: self._turn,
                          FIRST_STEP: self._stop, FUNCTION['deliver_input_events']: self._stop}.items():
             o.cpu.hook_add(UC_HOOK_CODE, hook, begin=at, end=at)
@@ -419,11 +428,13 @@ def main():
     parser.add_argument('file', type=Path)
     parser.add_argument('--ticks', type=int)
     parser.add_argument('--every', type=int, default=1)
+    parser.add_argument('--confirm', type=Path, metavar='FOLDER')
     options = parser.parse_args()
     began = time.time()
     replay = Replay(options.game, options.file)
     recording = replay.recording
     sums, last = dict(recording['sums']), min(recording['ticks'], options.ticks or recording['ticks'])
+    theirs, turns = [[0, checksum(replay.state())]], 0
     found = []
     if checksum(replay.state()) != sums[0]:
         found = ['the page began with another state', *replay.start_differences()]
@@ -431,9 +442,12 @@ def main():
         while replay.ticks < last and not found:
             whole = replay.ticks in (0, last - 1) or (replay.ticks + 1) % options.every == 0
             found = replay.tick(whole)
+            turns += replay.ticks - 1 in replay.turns
+            if replay.ticks == last or replay.ticks - 1 in replay.turns and turns % SUM_EVERY == 0:
+                theirs.append([replay.ticks, checksum(replay.state())])
             if whole and options.every > 1:
                 print(f'  tick {replay.ticks} of {last}, turn {replay.turn}, {time.time() - began:.0f} s', flush=True)
-            if not found and replay.ticks in sums and checksum(replay.state()) != sums[replay.ticks]:
+            if not found and not options.confirm and replay.ticks in sums and checksum(replay.state()) != sums[replay.ticks]:
                 found = ['the page had another state here, but both games agree: something is missing in the recording']
     except (Halt, RuntimeError) as error:
         found = [str(error)[:600]]
@@ -441,6 +455,10 @@ def main():
         f'the same for {replay.ticks} ticks, to turn {replay.turn}'
     print(f'{options.file.name}, mission {recording["mission"]}: {result}')
     print(*(f'  {line}' for line in found[:20]), sep='\n', end='\n' if found else '')
+    if options.confirm and not found and last == recording['ticks']:
+        options.confirm.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(recording | dict(sums=theirs, confirmed=True), separators=(',', ':'), ensure_ascii=False)
+        (options.confirm / options.file.name).write_bytes(gzip.compress(text.encode(), mtime=0))
     sys.exit(bool(found))
 
 

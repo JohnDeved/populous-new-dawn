@@ -58,7 +58,7 @@ static void count_wild_person(Object &person) {
   add_to(wild_people, person);
   wild_people_count++;
   if (person.person_state == PersonState::meeting_someone)
-    game_state.tribes[u8(person.as_person.reservation_next)].wild_people_being_converted++;
+    tribe_at(u8(person.as_person.reservation_next)).wild_people_being_converted++;
 }
 
 static void count_person(Object &person, Recount &recount) {
@@ -124,7 +124,7 @@ static void count_vehicle(Object &vehicle, const Recount &recount) {
   const u8 owner = u8(vehicle.as_vehicle.crew_tribe);
   // Until somebody boards a neutral vehicle its owner is 255. The original then counts it in a tribe that
   // does not exist, which is memory of the level scripts. No mission starts with one, but the count must be the same
-  Tribe &tribe = game_state.tribes[owner];
+  Tribe &tribe = tribe_at(owner);
   tribe.counts.vehicles_by_model[vehicle.model]++;
   if (vehicle.vehicle_model == VehicleModel::boat || vehicle.vehicle_model == VehicleModel::second_boat) {
     boat_count++;
@@ -180,7 +180,7 @@ static void count_object(Object &object, Recount &recount) {
       return;
     case Kind::effect:
       if (object.effect_model == EffectModel::swamp) add_to(swamps, object);
-      if (object.effect_model == EffectModel::late) add_to(late_step_objects, object);
+      if (object.effect_model == EffectModel::rising_island) add_to(late_step_objects, object);
       return;
     case Kind::shot:
       if (object.shot_model == ShotModel::firewarrior) add_to(late_step_objects, object);

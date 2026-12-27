@@ -14,7 +14,7 @@ void mark_shape_cells(int param_1,char param_2)
   char cStack_325;
   struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; undefined4 local_320[200]; } frame_324;
 
-  iVar4 = (int)objs0_mem[*(short *)(param_1 + 0x33)].shapes
+  iVar4 = (int)models[*(short *)(param_1 + 0x33)].shapes
                [(short)((int)((int)*(short *)(param_1 + 0x26) +
                              ((int)*(short *)(param_1 + 0x26) >> 0x1f & 0x1ffU)) >> 9)];
   uVar2 = CONCAT11((char)((ushort)*(undefined2 *)(param_1 + 0x7c) >> 8),

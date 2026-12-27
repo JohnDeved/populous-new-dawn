@@ -21,7 +21,7 @@ static bool sees_building(const Object &shooter, const Cell &cell) {
   if (!stands && !cell.has(CellFlag::plan)) return false;
   const Object &building = *find(cell.building_id());
   if (is_friend(shooter.tribe, cell.site_owner()))
-    return stands && can_shoot(shooter, building) && building.as_building.is_under_assault();
+    return stands && can_shoot(shooter, building) && building.as_building.has(BuildingFlag::under_assault);
   return (stands || may_attack_plan(&building, &shooter)) && can_shoot(shooter, building);
 }
 

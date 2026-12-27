@@ -40,7 +40,7 @@ static bool wants_route(const Object &person) {
 
 /** Take a shared or a new route. False when there is none. */
 static bool plan_route(Object &person) {
-  const Cell &own_cell = cell_at(person.position.point().half_cell());
+  const Cell &own_cell = cell_of(person);
   const HalfCell goal_place = person.goal.half_cell().corner();
   const Cell &goal_cell = cell_at(goal_place);
   // Inside of a building he walks straight

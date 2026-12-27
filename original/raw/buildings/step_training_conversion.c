@@ -118,7 +118,7 @@ void step_training_conversion(T_building *building)
   for (i = 0; i < 16; i = i + 1) {
     made_people[i] = (T_object *)0x0;
   }
-  shape = shapes + objs0_mem[(short)building->sprite].shapes[(short)building->angle / 0x200];
+  shape = shapes + models[(short)building->sprite].shapes[(short)building->angle / 0x200];
   start.x = building->anchor_x - shape->origin_x * 0x100 + shape->inside_x * 0x40;
   start.y = building->anchor_y - shape->origin_y * 0x100 + shape->inside_y * 0x40;
   start.height = 0;
