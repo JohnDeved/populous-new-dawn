@@ -20,7 +20,7 @@ const menu: Layout = (game, screen) => {
   if (!isMenuOpen(game)) return []
   const { globals, rules } = game
   const { left, top } = cornerOf(screen)
-  const sine = rules.data.getInt32(rules.address('maybe_sin') + 4 * globals.menu_fade, true)
+  const sine = rules.data.getInt32(rules.address('sine_table') + 4 * globals.menu_fade, true)
   const all = (sine * 255) >> 16
 
   const itemsOf = (part: Part): Item[] => {

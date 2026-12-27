@@ -84,7 +84,7 @@ SMALL void steer(T_mana_flight *flight, int count, const int16_t *goal)
 // The swarm swings from side to side in the middle of the screen
 SMALL void sway(T_mana_flight *flight, int leaves)
 {
-  int most = (int16_t)(vconfig_struct_0088f004.view_width / 8);
+  int most = (int16_t)(current_view.view_width / 8);
   if (leaves) {
     flight->sway += 8;
   } else {
@@ -179,7 +179,7 @@ int step_mana_reward_flight(T_mana_flight *flight)
   const int16_t *goal = 0;
   if (flight->next_step) {
     if (flight->step == 0) {
-      int most = (int16_t)(vconfig_struct_0088f004.view_width / 8);
+      int most = (int16_t)(current_view.view_width / 8);
       if (flight->light) start_reward_light(flight->light, middle[0], middle[1]);
       flight->sway = cosmetic() % (uint32_t)(int16_t)(most * 2) - most;
     }
@@ -212,7 +212,7 @@ int step_mana_reward_flight(T_mana_flight *flight)
     if (first) flight->sway = 0;
     leaves = 1;
     goal = flight->point;
-    over = (int16_t)(vconfig_struct_0088f004.view_width / 8) * 5 / 2 < flight->sway;
+    over = (int16_t)(current_view.view_width / 8) * 5 / 2 < flight->sway;
     break;
   case 5:  // a reward arrives at its button
     if (first) {

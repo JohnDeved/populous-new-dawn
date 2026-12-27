@@ -54,7 +54,7 @@ void init_building_state(T_building *building)
   case 6:
     init_object_link(building,&building->progress);
     set_object_model(&building->sprite,
-                     (byte)*(undefined2 *)&unit_type_array_building[building->model].draw_type,
+                     (byte)*(undefined2 *)&building_types[building->model].draw_type,
                      building->finished_model);
   }
   if ((building->state != 2) && (building->workpiece != 0)) {

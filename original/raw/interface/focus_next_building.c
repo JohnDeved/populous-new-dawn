@@ -104,7 +104,7 @@ LAB_0040ac42:
           bVar4 = true;
           break;
         }
-        uVar6 = (uint)unit_type_array_building[uVar6].next_hut;
+        uVar6 = (uint)building_types[uVar6].next_hut;
       } while (uVar6 != 0);
     }
     if (!bVar4) {
@@ -126,7 +126,7 @@ LAB_0040ac42:
               frame_8.uStack_8 = 1;
               break;
             }
-            uVar6 = (uint)unit_type_array_building[uVar6].next_hut;
+            uVar6 = (uint)building_types[uVar6].next_hut;
           } while (uVar6 != 0);
         }
         frame_8.uStack_6 = 0;
@@ -146,7 +146,7 @@ LAB_0040ac42:
               bVar4 = true;
               break;
             }
-            uVar6 = (uint)unit_type_array_building[uVar6].next_hut;
+            uVar6 = (uint)building_types[uVar6].next_hut;
           } while (uVar6 != 0);
         }
         if (bVar4) {
@@ -175,7 +175,7 @@ LAB_0040ad71:
           bVar4 = true;
           break;
         }
-        uVar6 = (uint)unit_type_array_building[uVar6].next_hut;
+        uVar6 = (uint)building_types[uVar6].next_hut;
       } while (uVar6 != 0);
     }
     if ((bVar4) &&

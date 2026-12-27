@@ -21,7 +21,7 @@ T_object * nearest_free_balloon(T_object *object,T_position *param_2,int param_3
     if ((param_3 * param_3 <= iVar3) && (iVar3 < iVar5)) {
       bVar1 = false;
       if ((((object_00->field_0x94 & 1) == 0) &&
-          (((char)object_00->field_0x9e < unit_type_array_vehicle[object_00->model].seats &&
+          (((char)object_00->field_0x9e < vehicle_types[object_00->model].seats &&
            (cVar2 = vehicle_boardable(object_00), cVar2 != '\0')))) &&
          ((object_00->field_0x9e == '\0' ||
           (object_by_id[*(ushort *)&object_00->field_0x7a]->tribe == object->tribe)))) {

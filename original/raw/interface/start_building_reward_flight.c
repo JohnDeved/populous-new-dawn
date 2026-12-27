@@ -11,7 +11,7 @@ void start_building_reward_flight(T_object *reward)
   clear_record(flight, sizeof *flight);
   flight->active = 1;
   show_panel_to_player();
-  const T_unit_type_building *type = &unit_type_array_building[PART(*reward, 0x74, 1)];
+  const T_building_type *type = &building_types[PART(*reward, 0x74, 1)];
   flight->reward = reward->id;
   reward_flight_start_point(&flight->x, reward);
   show_buildings_tab();

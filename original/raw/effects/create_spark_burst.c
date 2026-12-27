@@ -64,8 +64,8 @@ void create_spark_burst(T_object *object)
         uVar4 = (uVar2 | uVar3 * 0x80000) * 0x24a1 + 0x24df;
         uVar3 = uVar4 >> 0xd;
         game_state.random = uVar3 | uVar4 * 0x80000;
-        poVar1->turn_x = (ushort)uVar3 & 0x7ff;
-        poVar1->turn_y = (ushort)uVar2 & 0x7ff;
+        poVar1->turn_to_x = (ushort)uVar3 & 0x7ff;
+        poVar1->turn_to_y = (ushort)uVar2 & 0x7ff;
         uVar2 = poVar1->flags2;
         poVar1->flags2 = uVar2 | 0x1000;
         poVar1->flags2 = uVar2 | 0x1080;

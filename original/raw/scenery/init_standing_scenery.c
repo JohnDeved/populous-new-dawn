@@ -30,8 +30,8 @@ void init_standing_scenery(T_object *param_1)
   object = param_1;
   bVar3 = param_1->model;
   param_1->tribe = -1;
-  param_1->field_0x8f = (char)unit_type_array_scenery[bVar3].model;
-  bVar4 = unit_type_array_scenery[bVar3].first_state;
+  param_1->field_0x8f = (char)scenery_types[bVar3].model;
+  bVar4 = scenery_types[bVar3].first_state;
   if ((param_1->flags2 & 0x100000) == 0) {
     empty_unit_function(param_1);
     object->state = bVar4;
@@ -41,22 +41,22 @@ void init_standing_scenery(T_object *param_1)
   *pos = (*pos & 0xfe00) + 0x100;
   object->y = (object->y & 0xfe00) + 0x100;
   insert_object_in_cell(object,pos);
-  object->physics = unit_type_array_scenery[bVar3].physics;
-  set_scenery_model(object,(byte)unit_type_array_scenery[bVar3].draw_type,
-                    unit_type_array_scenery[bVar3].model);
+  object->physics = scenery_types[bVar3].physics;
+  set_scenery_model(object,(byte)scenery_types[bVar3].draw_type,
+                    scenery_types[bVar3].model);
   local_48 = CONCAT31(((B3 *)((uint8_t *)&(local_48) + 1))->v,(char)(*pos >> 8)) & 0xfffffffe;
   local_48 = CONCAT22(PART(local_48,2,2),CONCAT11((char)(object->y >> 8),(undefined1)local_48)) &
              0xfffffeff;
   refresh_scenery_flags(local_48);
-  if ((unit_type_array_scenery[bVar3].flags & 5) != 0) {
-    *(short *)&object->field_0x86 = unit_type_array_scenery[bVar3].growth;
-    take_timber(object,(int)unit_type_array_scenery[bVar3].wood,-1);
+  if ((scenery_types[bVar3].flags & 5) != 0) {
+    *(short *)&object->field_0x86 = scenery_types[bVar3].growth;
+    take_wood(object,(int)scenery_types[bVar3].wood,-1);
   }
-  if ((unit_type_array_scenery[bVar3].flags & 0x100) != 0) {
+  if ((scenery_types[bVar3].flags & 0x100) != 0) {
     object->flags2 = object->flags2 | 0x40;
     refresh_scenery_shadow(object);
   }
-  if (((unit_type_array_scenery[bVar3].flags & 0x20000) != 0) && (((byte)level_flags & 4) != 0)) {
+  if (((scenery_types[bVar3].flags & 0x20000) != 0) && (((byte)level_flags & 4) != 0)) {
     PART(local_48,0,2) = CONCAT11((char)(object->y >> 8),(char)(*pos >> 8)) & 0xfefe;
     PART(local_4a,0,1) = (char)(ushort)local_48;
     cVar6 = (char)local_4a;

@@ -144,7 +144,7 @@ undefined4 board_attack_vehicles(T_tribe *tribe,int param_2,int param_3)
             frame_18.local_c = frame_18.local_c + 1;
             frame_18.local_14 = frame_18.local_14 + -1;
           } while (frame_18.local_14 != 0);
-          frame_18.local_14 = (int)unit_type_array_vehicle[param_3].seats -
+          frame_18.local_14 = (int)vehicle_types[param_3].seats -
                      (int)(char)vehicle->passenger_count;
           if (frame_18.local_14 != 0) {
             do {
@@ -183,7 +183,7 @@ LAB_004d1fcb:
           }
         }
 LAB_004d214b:
-        if (unit_type_array_vehicle[param_3].seats == vehicle->passenger_count) {
+        if (vehicle_types[param_3].seats == vehicle->passenger_count) {
           frame_18.local_8 = frame_18.local_8 + 1;
         }
       }

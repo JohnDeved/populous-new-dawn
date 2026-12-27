@@ -30,7 +30,7 @@ void set_draw_mode(short new_state,byte param_2)
   }
   DAT_0089ce32 = sky_clear_color;
   tribe_ptr = game_state.tribes + player_tribe;
-  set_land_view(&vconfig_struct_0088f004);
+  set_land_view(&current_view);
   update_horizon();
   return;
 }

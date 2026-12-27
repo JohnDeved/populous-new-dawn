@@ -20,6 +20,6 @@ void start_random_walk(T_person *person)
   uVar2 = person->flags2;
   person->flags2 = uVar2 | 0x80;
   person->flags2 = uVar2 | 0x1080;
-  person->turn_x = (ushort)uVar1 & 0x7ff;
+  person->turn_to_x = (ushort)uVar1 & 0x7ff;
   return;
 }

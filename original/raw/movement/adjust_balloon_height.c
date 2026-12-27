@@ -27,9 +27,9 @@ void adjust_balloon_height(T_object *object)
       if (sVar4 != 0) {
         iVar2 = (uint)(object->heading & 0x7ff) * 4;
         frame_10.local_10 = CONCAT22(PART(frame_10.local_10,2,2) +
-                            (short)((uint)(*(int *)(maybe_cos + iVar2) * (int)sVar4) >> 0x10),
+                            (short)((uint)(*(int *)(cosine_table + iVar2) * (int)sVar4) >> 0x10),
                             (ushort)frame_10.local_10 +
-                            (short)((uint)(*(int *)(maybe_sin + iVar2) * (int)sVar4) >> 0x10));
+                            (short)((uint)(*(int *)(sine_table + iVar2) * (int)sVar4) >> 0x10));
       }
       iVar2 = balloon_height(object,(ushort *)&frame_10.local_10);
       if (iVar6 < iVar2) {

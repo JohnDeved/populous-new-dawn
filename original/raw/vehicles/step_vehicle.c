@@ -33,7 +33,7 @@ void step_vehicle(T_vehicle *vehicle)
     }
     if ((vehicle->navigation_flags & 0x8000) != 0) {
       vehicle->navigation_flags = vehicle->navigation_flags & 0xffff7fff;
-      if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+      if ((vehicle_types[vehicle->model].flags & 1) == 0) {
         step_boat_physics((T_object *)vehicle);
       }
       else {
@@ -53,7 +53,7 @@ void step_vehicle(T_vehicle *vehicle)
     }
     if ((vehicle->navigation_flags & 0x8000) != 0) {
       vehicle->navigation_flags = vehicle->navigation_flags & 0xffff7fff;
-      if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+      if ((vehicle_types[vehicle->model].flags & 1) == 0) {
         step_boat_physics((T_object *)vehicle);
       }
       else {
@@ -94,7 +94,7 @@ void step_vehicle(T_vehicle *vehicle)
         set_blast_parameters(poVar4,3,2,5,0x62,0x8c,1,0);
       }
       delete_object(vehicle);
-      if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+      if ((vehicle_types[vehicle->model].flags & 1) == 0) {
         play_sound(poVar4,0x4d,0);
       }
       else {
@@ -115,7 +115,7 @@ void step_vehicle(T_vehicle *vehicle)
         set_blast_parameters(poVar4,3,2,5,0x62,0x8c,1,0);
       }
       delete_object(vehicle);
-      if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+      if ((vehicle_types[vehicle->model].flags & 1) == 0) {
         play_sound(poVar4,0x4d,0);
       }
       else {
@@ -135,7 +135,7 @@ void step_vehicle(T_vehicle *vehicle)
   dip_vehicle((T_object *)vehicle);
   age_vehicle(vehicle);
   if (((vehicle->navigation_flags & 0x10000) == 0) &&
-     ((unit_type_array_vehicle[vehicle->model].flags & 1) != 0)) {
+     ((vehicle_types[vehicle->model].flags & 1) != 0)) {
     bVar2 = vehicle->counter & 0xf;
     uVar5 = (uint)bVar2;
     if (8 < bVar2) {
@@ -147,7 +147,7 @@ void step_vehicle(T_vehicle *vehicle)
     }
     vehicle->height = vehicle->height + sVar8;
     puVar7 = vehicle->seats;
-    iVar3 = (int)unit_type_array_vehicle[vehicle->model].seats;
+    iVar3 = (int)vehicle_types[vehicle->model].seats;
     if (0 < iVar3) {
       do {
         iVar6 = live_object(*puVar7);

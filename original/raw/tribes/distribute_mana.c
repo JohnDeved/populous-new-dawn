@@ -71,7 +71,7 @@ void distribute_mana(T_tribe *tribe)
     frame_28.local_10 = 0;
     frame_28.local_20 = 0;
     for (; pbVar2 != (T_building *)0x0; pbVar2 = (T_building *)pbVar2->next_in_list) {
-      if ((unit_type_array_building[pbVar2->model].flags & 1) != 0) {
+      if ((building_types[pbVar2->model].flags & 1) != 0) {
         pbVar2->flags3 = pbVar2->flags3 & 0xffffefff;
         if ((pbVar2->building_flags & 0x80) == 0) {
           uVar1 = pbVar2->stored_mana;

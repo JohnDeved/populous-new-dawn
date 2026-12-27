@@ -39,7 +39,7 @@ void step_reincarnation_wave(T_object *object)
         if (iVar6 % 5 == 0) {
           add_terrain_light(poVar4,1,1,0);
         }
-        poVar4->turn_x = uVar7;
+        poVar4->turn_to_x = uVar7;
         uVar1 = poVar4->flags3;
         poVar4->flags3 = uVar1 | 0x100;
         poVar4->flags3 = uVar1 | 0x300;
@@ -88,9 +88,9 @@ void step_reincarnation_wave(T_object *object)
             }
           }
           else if (bVar3 == 5) {
-            if ((((unit_type_array_scenery[wild->model].flags & 0x200) == 0) &&
+            if ((((scenery_types[wild->model].flags & 0x200) == 0) &&
                 (bVar2 = true, (*(byte *)((int)wild->orders + 5) & 4) == 0)) &&
-               ((unit_type_array_scenery[wild->model].flags & 0x20) != 0)) {
+               ((scenery_types[wild->model].flags & 0x20) != 0)) {
               create_object(7,5,object->tribe,&frame_33c.local_33c);
             }
           }
@@ -126,13 +126,13 @@ void step_reincarnation_wave(T_object *object)
       if (poVar5 != (T_object *)0x0) {
         poVar5->height = poVar4->height;
         poVar5->speed = 0x30;
-        poVar5->turn_x = poVar4->turn_x;
+        poVar5->turn_to_x = poVar4->turn_to_x;
       }
-      poVar4->turn_x = poVar4->turn_x + 0x5b & 0x7ff;
+      poVar4->turn_to_x = poVar4->turn_to_x + 0x5b & 0x7ff;
       frame_33c.local_33c.x = object->x;
       frame_33c.local_33c.y = object->y;
       frame_33c.local_33c.height = object->height;
-      move_by_angle(&frame_33c.local_33c,poVar4->turn_x,*(short *)&object->field_0x74);
+      move_by_angle(&frame_33c.local_33c,poVar4->turn_to_x,*(short *)&object->field_0x74);
       poVar4->velocity_x = frame_33c.local_33c.x - poVar4->x;
       poVar4->velocity_y = frame_33c.local_33c.y - poVar4->y;
       move_object(poVar4,&frame_33c.local_33c);

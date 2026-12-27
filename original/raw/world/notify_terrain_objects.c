@@ -89,6 +89,6 @@ void notify_terrain_objects(byte changes,undefined4 cell,undefined4 radius,sbyte
         game_state.start_ground_changed[i] = 1;
       }
     }
-    invalidate_timber_routes(cell,radius);
+    invalidate_wood_routes(cell,radius);
   }
 }

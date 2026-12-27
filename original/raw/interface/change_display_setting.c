@@ -14,9 +14,9 @@ void change_display_setting(byte param_1,ushort param_2,int param_3)
   uint uVar4;
   int iVar5;
   uint uVar6;
-  T_vconfig_struct *pvVar7;
+  T_view_settings *pvVar7;
   int *piVar8;
-  T_vconfig_struct *pvVar9;
+  T_view_settings *pvVar9;
   sbyte local_101;
   wchar_t local_100 [128];
 
@@ -193,11 +193,11 @@ LAB_0047a3a2:
         vconfig_index_start = 0;
       }
       view_change_left = view_transition_frames();
-      pvVar7 = &vconfig_struct_0088f004;
+      pvVar7 = &current_view;
       piVar8 = &DAT_0088f062;
       for (iVar3 = 0x17; iVar3 != 0; iVar3 = iVar3 + -1) {
         *piVar8 = pvVar7->curvature;
-        pvVar7 = (T_vconfig_struct *)&pvVar7->draw_diameter;
+        pvVar7 = (T_view_settings *)&pvVar7->draw_diameter;
         piVar8 = piVar8 + 1;
       }
       *(short *)piVar8 = (short)pvVar7->curvature;
@@ -215,8 +215,8 @@ LAB_0047a3a2:
     pvVar9 = vconfig_dat_mem + (uVar6 & 0xffff) + iVar3 * 5;
     for (iVar5 = 0x17; iVar5 != 0; iVar5 = iVar5 + -1) {
       pvVar9->curvature = pvVar7->curvature;
-      pvVar7 = (T_vconfig_struct *)&pvVar7->draw_diameter;
-      pvVar9 = (T_vconfig_struct *)&pvVar9->draw_diameter;
+      pvVar7 = (T_view_settings *)&pvVar7->draw_diameter;
+      pvVar9 = (T_view_settings *)&pvVar9->draw_diameter;
     }
     *(short *)&pvVar9->curvature = (short)pvVar7->curvature;
     apply_view_preset();

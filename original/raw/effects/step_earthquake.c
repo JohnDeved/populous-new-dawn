@@ -48,7 +48,7 @@ void step_earthquake(T_object *object)
   if (0x3c < phase) {
     phase = 0x78 - phase;
   }
-  shake = (((int *)maybe_sin)[(phase << 9) / 0x78] << 8) >> 0x10;
+  shake = (((int *)sine_table)[(phase << 9) / 0x78] << 8) >> 0x10;
   if (camera_shake < shake) {
     camera_shake = (byte)shake;
   }

@@ -202,7 +202,7 @@ char step_celebration(T_person *person)
         }
         word = calc_angle(uVar23,-uVar22);
         release_route((T_object *)person);
-        person->turn_x = word & 0x7ff;
+        person->turn_to_x = word & 0x7ff;
         uVar23 = person->flags2;
         person->flags2 = uVar23 | 0x80;
         person->flags2 = uVar23 | 0x1080;
@@ -234,7 +234,7 @@ char step_celebration(T_person *person)
       uVar7 = (ulonglong)game_state.random;
       drawn = game_state.random;
       release_route((T_object *)person);
-      person->turn_x = (short)(uVar7 % 0x58e) + -0x2c7 + (word & 0x7ff) & 0x7ff;
+      person->turn_to_x = (short)(uVar7 % 0x58e) + -0x2c7 + (word & 0x7ff) & 0x7ff;
       uVar23 = person->flags2;
       person->flags2 = uVar23 | 0x80;
       person->flags2 = uVar23 | 0x1080;
@@ -503,7 +503,7 @@ LAB_004e15d9:
             uVar23 = other->flags2;
             other->flags2 = uVar23 | 0x80;
             other->flags2 = uVar23 | 0x1080;
-            other->turn_x = word;
+            other->turn_to_x = word;
             other->heading = word;
             if ((other->flags2 & 0x8000) == 0) {
               other->angle = word;
@@ -642,7 +642,7 @@ LAB_004e15d9:
       word = person->heading;
       drawn = game_state.random;
       release_route((T_object *)person);
-      person->turn_x = (word + (short)(uVar7 % 0x471)) - 0x238 & 0x7ff;
+      person->turn_to_x = (word + (short)(uVar7 % 0x471)) - 0x238 & 0x7ff;
       uVar23 = person->flags2;
       person->flags2 = uVar23 | 0x80;
       person->flags2 = uVar23 | 0x1080;
@@ -674,7 +674,7 @@ LAB_004e15d9:
         uVar23 = follower->flags2;
         follower->flags2 = uVar23 | 0x80;
         follower->flags2 = uVar23 | 0x1080;
-        follower->turn_x = word;
+        follower->turn_to_x = word;
         follower->heading = word;
         if ((follower->flags2 & 0x8000) != 0) {
           word = word + 0x400 & 0x7ff;
@@ -803,7 +803,7 @@ LAB_004e23ac:
         }
         word = calc_angle(uVar23,-uVar22);
         release_route((T_object *)person);
-        person->turn_x = word & 0x7ff;
+        person->turn_to_x = word & 0x7ff;
         uVar23 = person->flags2;
         person->flags2 = uVar23 | 0x80;
         person->flags2 = uVar23 | 0x1080;
@@ -844,7 +844,7 @@ LAB_004e23ac:
       uVar23 = person->flags2;
       person->flags2 = uVar23 | 0x80;
       person->flags2 = uVar23 | 0x1080;
-      person->turn_x = (ushort)uVar22 & 0x7ff;
+      person->turn_to_x = (ushort)uVar22 & 0x7ff;
     }
   }
   return 0;

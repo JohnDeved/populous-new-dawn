@@ -20,8 +20,8 @@ T_object * create_object(byte unit_class,byte unit_type,byte tribe_index,T_posit
   bVar8 = false;
   if (((object_class_info[uVar5].bank_flags & 1) != 0) ||
      (((((object_class_info[uVar5].bank_flags & 0x40) != 0 && (uVar5 == 5)) &&
-       (bVar8 = (unit_type_array_scenery[unit_type].flags & 0x1000000) != 0,
-       (unit_type_array_scenery[unit_type].flags & 0x2000000) != 0)) &&
+       (bVar8 = (scenery_types[unit_type].flags & 0x1000000) != 0,
+       (scenery_types[unit_type].flags & 0x2000000) != 0)) &&
       (game_state.tree_bank_toggle = game_state.tree_bank_toggle + 1,
       (game_state.tree_bank_toggle & 1) != 0)))) {
     bVar8 = true;

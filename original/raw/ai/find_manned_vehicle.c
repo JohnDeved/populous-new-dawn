@@ -33,7 +33,7 @@ undefined4 find_manned_vehicle(T_computer_task *task)
            ((int)poVar5->tribe == (uint)*(byte *)((int)&task->elapsed + 1))) &&
           ((person_state_types[poVar5->state].flags & 8) != 0)) &&
          ((iVar4 = person_task_2(poVar5), iVar4 == 0 &&
-          ((char)poVar3->field_0x9e < unit_type_array_vehicle[poVar3->model].seats)))) {
+          ((char)poVar3->field_0x9e < vehicle_types[poVar3->model].seats)))) {
         local_2 = CONCAT11((char)(poVar3->y >> 8),(char)(poVar3->x >> 8)) & 0xfefe;
         *(ushort *)((int)&task->scratch + 2) = local_2;
         *(ushort *)&task->remaining = poVar3->id;

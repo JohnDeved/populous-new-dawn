@@ -29,13 +29,13 @@ int tooltip_name(T_object *object, byte *with_tribe)
     break;
   case 2:
     if (object->model == 0x12) return shrine_name(object);
-    own = unit_type_array_building[object->model].own_tooltip;
-    foreign = unit_type_array_building[object->model].foreign_tooltip;
+    own = building_types[object->model].own_tooltip;
+    foreign = building_types[object->model].foreign_tooltip;
     break;
   case 4:
-    return PART(unit_type_array_vehicle[object->model], 6, 2);
+    return PART(vehicle_types[object->model], 6, 2);
   case 5:
-    return object->model == 9 ? shrine_name(object) : (int16_t)unit_type_array_scenery[object->model].tooltip;
+    return object->model == 9 ? shrine_name(object) : (int16_t)scenery_types[object->model].tooltip;
   case 10:
     return object->model == 0x10 ? 0x350 : 0;
   default:

@@ -12,7 +12,7 @@ int get_vconfig_index(uint width,int height)
   int iVar4;
   int iVar5;
   int iVar6;
-  T_vconfig_struct *pvVar7;
+  T_view_settings *pvVar7;
   int local_4;
 
   local_4 = 0xfffffff;

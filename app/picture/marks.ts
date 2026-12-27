@@ -28,7 +28,7 @@ const [BLOCKED, PREVIEW, FOOTPRINT, PLAN] = [0x100, 0x80, 0x200, 0x400]
 const [INSIDE, SHOWN_INSIDE, AWAY, HIDDEN, UNSEEN] = [0x800000, 0x20000, 0x40000000, 0x10, 0x20000]
 const INVISIBLE = 0x800
 const SEE_THROUGH = 0x4000
-/** `unit_type_scenery.flags`, `unit_type_vehicle.flags`, `spell_type.flags2`, `building.state` */
+/** `scenery_type.flags`, `vehicle_type.flags`, `spell_type.flags2`, `building.state` */
 const [GIVES_WOOD, FLIES, NO_RING, STANDS] = [4, 1, 0x80, 2]
 
 /** Pictures of HFX. Rings of all sizes: filled, then only their edge. */
@@ -151,18 +151,14 @@ export class Marks {
 
   mission(): void {
     const { game } = this
-    this.creatures = game
-      .list('unit_type_array_creature', 'unit_type_creature')
-      .map(type => type.colour)
+    this.creatures = game.list('creature_types', 'creature_type').map(type => type.colour)
     this.trees = game
-      .list('unit_type_array_scenery', 'unit_type_scenery')
+      .list('scenery_types', 'scenery_type')
       .map(type => (type.flags & GIVES_WOOD) !== 0)
-    this.boats = game
-      .list('unit_type_array_vehicle', 'unit_type_vehicle')
-      .map(type => !(type.flags & FLIES))
+    this.boats = game.list('vehicle_types', 'vehicle_type').map(type => !(type.flags & FLIES))
     this.ringed = game.list('spell_table', 'spell_type').map(type => !(type.flags2 & NO_RING))
     this.tribes = [0, 1, 2, 3].map(number => game.tribe(number))
-    this.places = game.list('unit_type_array_building', 'unit_type_building')[TOWER]!.slots
+    this.places = game.list('building_types', 'building_type')[TOWER]!.slots
   }
 
   draw({ dt, turnPart, screen }: Moment): void {
@@ -260,11 +256,11 @@ export class Marks {
   private trace(x: number, y: number, radius: number): void {
     const { disc, game } = this
     const { data } = game.rules
-    const { maybe_sin, maybe_cos } = game.globals
+    const { sine_table, cosine_table } = game.globals
     for (let i = 0; i <= STEPS; i++) {
       const angle = 4 * (((i % STEPS) * 2048) / STEPS)
-      const toX = x + Math.floor((data.getInt32(maybe_cos + angle, true) * radius) / 65536)
-      const toY = y + Math.floor((data.getInt32(maybe_sin + angle, true) * radius) / 65536)
+      const toX = x + Math.floor((data.getInt32(cosine_table + angle, true) * radius) / 65536)
+      const toY = y + Math.floor((data.getInt32(sine_table + angle, true) * radius) / 65536)
       const { x: right, y: down } = disc.locate(toX, toY)
       this.pointX[i] = right
       this.pointY[i] = down

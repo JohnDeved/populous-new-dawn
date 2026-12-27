@@ -1,7 +1,7 @@
 """Plays a mission twice, side by side: in the original, and with the rules as the browser runs them.
 
 python judge/browser.py GAME_FOLDER [--mission 1] [--turns 200] [--seed N] [--seconds 50]
-                        [--start single|campaign [--after MISSION | --again]]
+                        [--vehicles N] [--start single|campaign [--after MISSION | --again]]
 
 Build first with original/build.py wasm; needs node 24. The browser part starts from a copy
 of the original's memory after the mission is loaded. With --start it knows nothing of the
@@ -9,7 +9,8 @@ original: it starts the program and the mission itself, from the packs of tools/
 menu for single missions or by the star map of a new campaign. Then all globals that the rules
 use must agree too, with the texts, models, shapes and animations they point to. --after plays 50
 turns of another mission first, --again 50 turns of the same one and then Restart Level. Both get
-the same random orders if there is a seed, and must agree after every turn. judge/play.ts is the
+the same random orders if there is a seed, and must agree after every turn. --vehicles puts boats
+and balloons on the map, and the player uses them. judge/play.ts is the
 other half.
 """
 import argparse
@@ -28,9 +29,9 @@ import numpy as np
 import host
 
 host.HEAP = 0x05000000  # low, because WebAssembly memory starts at 0
-from names import NAMES, address, size  # noqa: E402
+from names import CODE, NAMES, address, size  # noqa: E402
 from original import STATE, STATE_SIZE, Mission  # noqa: E402
-from player import Player  # noqa: E402
+from player import Player, launch_vehicles  # noqa: E402
 from swap import difference, play  # noqa: E402
 
 RAW = Path(__file__).parents[1] / 'original/raw'
@@ -121,7 +122,7 @@ class Browser:
 
 def used_globals():
     """Yield name, address and size of the globals in the converted code, besides the state."""
-    code = set(re.findall(r'\b\w+\b', ' '.join(p.read_text() for p in RAW.glob('*/*.c'))))
+    code = set(re.findall(r'\b\w+\b', ' '.join(p.read_text() for p in CODE)))
     named = {item['name']: (int(at, 16), item.get('type', 'u32')) for at, item in NAMES['globals'].items()
              if 'name' in item}
     unnamed = {name: (int(name[-8:], 16), f'{kind[0]}{bits}') for kind, bits, name in re.findall(
@@ -185,6 +186,7 @@ def main():
     parser.add_argument('--mission', type=int, default=1)
     parser.add_argument('--turns', type=int, default=200)
     parser.add_argument('--seed', type=int)
+    parser.add_argument('--vehicles', type=int, default=0, metavar='N', help='add boats and balloons, not with --start')
     parser.add_argument('--seconds', type=int, default=50, help='stop playing after this time')
     parser.add_argument('--calls', action='store_true', help='count the calls that left the rules')
     parser.add_argument('--start', choices=('single', 'campaign'), help='let the browser part start by itself')
@@ -213,13 +215,14 @@ def main():
             print(f'mission {options.mission} after loading, different bytes: {", ".join(found)}')
             sys.exit(1)
     else:
+        launch_vehicles(original, options.vehicles, options.seed)
         ours = Browser(original.o)
-    player = Player(original, options.seed) if options.seed is not None else None
+    player = Player(original, options.seed, options.vehicles > 0) if options.seed is not None else None
     orders, found = play(original, ours, player, options.turns, time.time() + options.seconds)
     seed = f' seed {options.seed}' if player else ''
     notes = {} if found and 'stop' in found else ours.close()
     speed = f', {notes["milliseconds"]:.2f} ms per turn' if notes else ''
-    print(f'mission {options.mission}{seed}: {found or f"the same for {len(orders)} turns"}{speed}', flush=True)
+    print(f'mission {options.mission}{seed}: {found or f"the same for {len(orders)} turns"}{speed}{player.report() if player else ""}', flush=True)
     if options.calls and notes:
         print(' ', ' '.join(f'{name} {count}' for name, count in notes['calls'].items()))
     sys.exit(bool(found))

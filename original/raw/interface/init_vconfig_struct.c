@@ -3,7 +3,7 @@
 // 00416f50
 /* A view preset as it is without data/vconfig0.dat: preset 0 at 640 x 480 */
 
-void init_vconfig_struct(T_vconfig_struct *preset)
+void init_vconfig_struct(T_view_settings *preset)
 
 {
   uint8_t *byte_of_preset;

@@ -29,7 +29,7 @@ undefined1 step_builder_fetch_wood(T_person *person)
   uint random;
   ushort cell;
   T_object *nearest;
-  T_object *timber;
+  T_object *wood;
 
   next_mode = 0;
   building = (T_building *)object_by_id[person->work_target];
@@ -42,7 +42,7 @@ undefined1 step_builder_fetch_wood(T_person *person)
     else {
       building_outside_point(building,point);
     }
-    refresh_timber_search
+    refresh_wood_search
               (&building->wood_search,
                CONCAT11((char)((ushort)point[1] >> 8),(char)((ushort)point[0] >> 8)) & 0xfefe,
                building->angle,person);
@@ -92,7 +92,7 @@ undefined1 step_builder_fetch_wood(T_person *person)
         bearing = calc_angle(dx,-dy);
         bearing = bearing & 0x7ff;
         if ((person->flags2 & 0x80) != 0) {
-          person->turn_x = bearing;
+          person->turn_to_x = bearing;
         }
         person->heading = bearing;
         if ((person->flags2 & 0x8000) != 0) {
@@ -150,7 +150,7 @@ LAB_00496962:
       if ((person->assignment & 0x10) != 0) {
         person->assignment = person->assignment & 0xffef;
         if ((source->class != 5) ||
-           (is_tree = true, (unit_type_array_scenery[source->model].flags & 0x10) == 0)) {
+           (is_tree = true, (scenery_types[source->model].flags & 0x10) == 0)) {
           is_tree = false;
         }
         if (is_tree) {
@@ -165,7 +165,7 @@ LAB_00496962:
       }
       answer = step_person_wait(person);
       if (answer != '\0') {
-        timber_transfer((int)source,(T_object *)person,(int)(short)person_types[person->model].wood);
+        wood_transfer((int)source,(T_object *)person,(int)(short)person_types[person->model].wood);
         next_mode = 1;
         refresh_person_animation(person);
         if (!is_building) {
@@ -202,7 +202,7 @@ LAB_00496962:
     if (answer == '\0') {
       return 0;
     }
-    timber_transfer((int)person,object_by_id[person->work_target],(int)person->cargo);
+    wood_transfer((int)person,object_by_id[person->work_target],(int)person->cargo);
     return 2;
   default:
     goto sw_0049681f_caseD_6;
@@ -220,10 +220,10 @@ LAB_00496962:
         else {
           building_outside_point(building,point);
         }
-        refresh_timber_search
+        refresh_wood_search
                   (&building->wood_search,CONCAT11(PART(point[1],1,1),PART(point[0],1,1)) & 0xfefe,
                    building->angle,person);
-        answer = query_timber_search((int)building->wood_search,&nearest,person,1,0);
+        answer = query_wood_search((int)building->wood_search,&nearest,person,1,0);
         if (answer == '\0') {
           next_mode = 0x18;
           person->target = nearest->id;
@@ -236,7 +236,7 @@ LAB_00496962:
             game_state.random = random;
             release_route((T_object *)person);
             person->flags2 = person->flags2 | 0x1080;
-            person->turn_x = (ushort)random & 0x7ff;
+            person->turn_to_x = (ushort)random & 0x7ff;
           }
           answer = step_person_wait(person);
           if (answer != '\0') {
@@ -263,10 +263,10 @@ LAB_00496962:
         building_outside_point(building,point);
       }
       cell = CONCAT11(PART(point[1],1,1),PART(point[0],1,1));
-      timber = first_timber_in_cell
+      wood = first_wood_in_cell
                         ((byte *)(game_state.cells + ((cell & 0xfe) >> 1 | (cell & 0xfe00) >> 2)),person->tribe);
-      if (timber != (T_object *)0x0) {
-        bearing = timber->id;
+      if (wood != (T_object *)0x0) {
+        bearing = wood->id;
         next_mode = 0x18;
         *(byte *)&person->assignment = (byte)person->assignment | 0x10;
         person->target = bearing;
@@ -281,9 +281,9 @@ LAB_00496962:
   case 0x18:
     if ((person->assignment & 0x10) != 0) {
       person->timer = 0x400;
-      approach_timber(person);
+      approach_wood(person);
       if ((person->flags4 & 0x10000000) == 0) {
-        reserve_timber(object_by_id[(short)person->target]);
+        reserve_wood(object_by_id[(short)person->target]);
       }
       else {
         person->animation_mode = 0x1b;
@@ -298,7 +298,7 @@ LAB_00496da3:
       next_mode = 0x32;
     }
     else {
-      answer = approach_timber(person);
+      answer = approach_wood(person);
       if (answer == '\x01') {
         next_mode = 4;
       }
@@ -337,7 +337,7 @@ LAB_00496da3:
         bearing = calc_angle(dx,-dy);
       }
       release_route((T_object *)person);
-      person->turn_x = bearing & 0x7ff;
+      person->turn_to_x = bearing & 0x7ff;
       person->flags2 = person->flags2 | 0x1080;
     }
     answer = walk_to_goal_timed(person);
@@ -370,7 +370,7 @@ LAB_00496fb4:
       bearing = calc_angle(dx,-dy);
       bearing = bearing & 0x7ff;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = bearing;
+        person->turn_to_x = bearing;
       }
       person->heading = bearing;
       if ((person->flags2 & 0x8000) != 0) {

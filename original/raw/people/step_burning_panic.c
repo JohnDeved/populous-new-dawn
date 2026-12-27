@@ -27,7 +27,7 @@ byte step_burning_panic(T_person *person)
     person->flags2 = uVar2 | 0x80;
     person->flags2 = uVar2 | 0x1080;
     in_EAX = frame_8.local_4 & 0xffff07ff;
-    person->turn_x = (ushort)in_EAX;
+    person->turn_to_x = (ushort)in_EAX;
   }
   person->burn_trail = 4;
   if ((person->flags4 & 0x10) == 0) {

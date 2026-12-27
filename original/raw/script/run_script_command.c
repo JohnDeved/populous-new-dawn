@@ -516,15 +516,15 @@ void run_script_command(T_tribe *tribe,T_tribe_spscr *param_2)
     param_2->code_position = puVar2 + 2;
     uVar1 = puVar2[2];
     if (uVar1 == 0x3fe) {
-      enable_timber_gathering(tribe);
+      enable_wood_gathering(tribe);
     }
     else if (uVar1 == 0x3ff) {
-      disable_timber_gathering(tribe);
+      disable_wood_gathering(tribe);
     }
     param_2->code_position = param_2->code_position + 1;
     return;
   case 0x8a:
-    script_set_timber_search(tribe,param_2);
+    script_set_wood_search(tribe,param_2);
     return;
   case 0x8b:
     script_count_converted_away(tribe,param_2);

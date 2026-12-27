@@ -153,7 +153,7 @@ void step_blast_wave(T_object *object)
           }
         }
         if ((person->class == 2) ||
-           ((person->class == 5 && ((unit_type_array_scenery[person->model].flags & 0x40000) != 0)))
+           ((person->class == 5 && ((scenery_types[person->model].flags & 0x40000) != 0)))
            ) {
           if (person->recovery_counter == 0) {
             person->recovery_counter = 1;

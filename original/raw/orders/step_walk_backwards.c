@@ -23,7 +23,7 @@ byte step_walk_backwards(T_person *person)
     start_walking(person);
     uVar1 = person->heading;
     release_route((T_object *)person);
-    person->turn_x = uVar1 + 0x400 & 0x7ff;
+    person->turn_to_x = uVar1 + 0x400 & 0x7ff;
     uVar3 = person->flags2;
     person->flags2 = uVar3 | 0x80;
     uVar3 = uVar3 | 0x1080;
@@ -40,7 +40,7 @@ byte step_walk_backwards(T_person *person)
     uVar3 = person->flags2;
     person->flags2 = uVar3 & 0xffff7fff;
     if ((uVar3 & 0x80) != 0) {
-      person->turn_x = uVar1;
+      person->turn_to_x = uVar1;
     }
     person->heading = uVar1;
     person->angle = uVar1;

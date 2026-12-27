@@ -38,7 +38,7 @@ byte find_marching_formation(T_object *object,T_object **param_2)
       uVar6 = poVar5->y;
       PART(local_8,2,2) = uVar6 + (char)(&poVar5->field_0x83)[(uint)bVar3 * 2] * 0x10;
       PART(local_8,0,2) = uVar4 + (char)(&poVar5->field_0x82)[(uint)bVar3 * 2] * 0x10;
-      iVar9 = calc_squared_distance_toroidal((T_position *)&poVar5->turn_x,(T_position *)&local_8);
+      iVar9 = calc_squared_distance_toroidal((T_position *)&poVar5->turn_to_x,(T_position *)&local_8);
       if (iVar9 - PART(local_8,4,4) < 0x41) {
         *param_2 = poVar5;
         return 1;

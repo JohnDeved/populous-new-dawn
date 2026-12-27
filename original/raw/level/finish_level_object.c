@@ -51,14 +51,14 @@ void finish_level_object(T_object *object,T_level_object *param_2)
       return;
     case 0xf:
       object->field_0x8c = param_2->data[8];
-      set_scenery_model(object,(byte)unit_type_array_scenery[object->model].draw_type,
-                        unit_type_array_scenery[object->model].model);
+      set_scenery_model(object,(byte)scenery_types[object->model].draw_type,
+                        scenery_types[object->model].model);
       return;
     case 0x12:
     case 0x13:
       object->field_0x8f = param_2->data[8];
-      set_scenery_model(object,(byte)unit_type_array_scenery[object->model].draw_type,
-                        unit_type_array_scenery[object->model].model);
+      set_scenery_model(object,(byte)scenery_types[object->model].draw_type,
+                        scenery_types[object->model].model);
       return;
     }
     break;
@@ -124,8 +124,8 @@ void finish_level_object(T_object *object,T_level_object *param_2)
     }
     break;
   case 7:
-    object->turn_x = (ushort)*(undefined4 *)param_2->data;
-    object->turn_y = (ushort)*(undefined4 *)(param_2->data + 4);
+    object->turn_to_x = (ushort)*(undefined4 *)param_2->data;
+    object->turn_to_y = (ushort)*(undefined4 *)(param_2->data + 4);
   }
   return;
 }

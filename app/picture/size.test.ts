@@ -41,8 +41,8 @@ const SCREENS = [
 function stand(byDistance: boolean) {
   const game = new Game(readProgram())
   const presets = game.rules.address('vconfig_dat_mem')
-  game.view('vconfig_struct', presets).scale = NORMAL.scale
-  const now = game.view('vconfig_struct', game.rules.address('current_view'))
+  game.view('view_settings', presets).scale = NORMAL.scale
+  const now = game.view('view_settings', game.rules.address('current_view'))
   now.sprite_reference_scale = NORMAL.scale
   now.sprite_enlargement = 280
   const view = new View(false)

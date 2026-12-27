@@ -176,13 +176,13 @@ LAB_0049c400:
     plVar6 = plVar6 + 1;
     cVar7 = plVar6->name[0];
   }
-  puVar2 = &unit_type_array_building[1].flags;
+  puVar2 = &building_types[1].flags;
   do {
     if ((*puVar2 & 1) != 0) {
       *(byte *)(puVar2 + -10) = (byte)person_types[*(byte *)((int)puVar2 + -0x17)].population_value;
     }
     puVar2 = puVar2 + 0x13;
-  } while (puVar2 < (byte *)((int)&unit_type_array_building[0x13].flags + 1));
+  } while (puVar2 < (byte *)((int)&building_types[0x13].flags + 1));
   _DAT_005aa448 = mana_f_housed;
   if (mana_f_housed <= mana_f_training) {
     _DAT_005aa448 = mana_f_training;

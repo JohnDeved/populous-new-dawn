@@ -231,7 +231,7 @@ sw_00515a4e_caseD_3:
                 [(((ushort)local_348 & 0xfe) * 2 | (ushort)local_348 & 0xfe00) * 4] & 0xf].kind & 1)
               == 0) {
             *(byte *)&pbVar14->building_flags = (byte)pbVar14->building_flags | 0x40;
-            pbVar14->damage = unit_type_array_building[pbVar14->model].damage_per_log - 0x80;
+            pbVar14->damage = building_types[pbVar14->model].damage_per_log - 0x80;
           }
         }
         if (frame_344.local_328 != 0) {
@@ -243,7 +243,7 @@ sw_00515a4e_caseD_3:
                 [(((ushort)local_348 & 0xfe) * 2 | (ushort)local_348 & 0xfe00) * 4] & 0xf].kind & 1)
               == 0) {
             *(byte *)&pbVar14->building_flags = (byte)pbVar14->building_flags | 0x40;
-            pbVar14->damage = unit_type_array_building[pbVar14->model].damage_per_log - 0x80;
+            pbVar14->damage = building_types[pbVar14->model].damage_per_log - 0x80;
           }
         }
       }

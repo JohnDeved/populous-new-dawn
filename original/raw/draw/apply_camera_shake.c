@@ -48,8 +48,8 @@ void apply_camera_shake(void)
          ((game_state.armageddon)->field_0x88 != 0)) {
         turn_camera((uint)(byte)(game_state.armageddon)->field_0x88,0);
       }
-      game_state.tribes[iVar6].camera_pitch = vconfig_struct_0088f004.pitch;
-      game_state.tribes[iVar6].camera_scale = vconfig_struct_0088f004.scale;
+      game_state.tribes[iVar6].camera_pitch = current_view.pitch;
+      game_state.tribes[iVar6].camera_scale = current_view.scale;
       set_identity_matrix(pmVar2);
       rotate_basis(pmVar2,game_state.tribes[iVar6].camera_angle,'\x02');
       rotate_basis(pmVar2,-game_state.tribes[iVar6].camera_pitch,'\x01');

@@ -59,7 +59,7 @@ byte raise_arena_ground(T_object *object)
               object_00->flags2 = object_00->flags2 | 0x40000000;
             }
             else if (((object_00->class == 5) &&
-                     ((unit_type_array_scenery[object_00->model].flags & 0x10) != 0)) &&
+                     ((scenery_types[object_00->model].flags & 0x10) != 0)) &&
                     ((object_00->field_0x90 & 4) == 0)) {
               create_object(7,5,object_00->tribe,&frame_14.local_8);
             }

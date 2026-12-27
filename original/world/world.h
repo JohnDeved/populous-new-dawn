@@ -1,0 +1,37 @@
+// The ground, and searches over cells.
+#pragma once
+#include "records/land.h"
+#include "records/matrices.h"
+
+enum class SearchType : i8 { rings = 2 };
+
+extern "C" {
+  /** Ground height at a point, on the triangle of the cell that lies under it. */
+  i16 calc_point_height(u16 x, u16 y);
+  /**
+   * Cell number `number` on a square spiral around `centre`. Number 0 is already outside the middle: ring 1 has
+   * 8 cells, ring 2 has 16 and so on.
+   */
+  PackedCell spiral_cell(PackedCell centre, u32 number, SpiralStart start);
+  /** Height between the lowest and the highest corner of a cell. */
+  i32 terrain_cell_height_range(PackedCell cell);
+  /** Where the water lies, 0 to 7 in eighths of a circle, -1 for no coast. */
+  i32 shore_direction(const MapPoint *point);
+  /** Slide of the ground at a place: x, height, y. */
+  void terrain_drift(const Position *place, i16 *velocity);
+
+  i32 calc_distance_toroidal(const MapPoint *a, const MapPoint *b);
+  i32 calc_squared_distance_toroidal(const Position *a, const Position *b);
+  i32 half_cell_distance_squared(PackedCell a, PackedCell b);
+
+  /** Look at cells ring by ring. 0 when all slots are in use, else give it back with end_cell_search. */
+  u8 start_cell_search(SearchType type, u16 angle, u8 first_ring, u8 last_ring);
+  /** Place of the next cell, in cells from the middle. 0 at the end. */
+  i8 next_search_cell(u8 search, i32 *x, i32 *y);
+  void end_cell_search(u8 search);
+}
+
+/** A point further on in a direction. Angle 0 is +y and 512 is +x. */
+inline MapPoint moved_toward(MapPoint point, u32 angle, i32 distance) {
+  return point.moved(sine(angle) * distance >> 16, cosine(angle) * distance >> 16);
+}

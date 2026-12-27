@@ -111,7 +111,7 @@ LAB_004326b0:
     uVar9 = step_building_order(person,&poVar10->command);
     break;
   case 7:
-    uVar9 = step_timber_harvest(person,(int)poVar10);
+    uVar9 = step_wood_harvest(person,(int)poVar10);
     break;
   case 8:
     uVar9 = step_enter_building_order(person);
@@ -131,7 +131,7 @@ LAB_004326b0:
         frame_10.local_10 = (uint)((B3 *)((uint8_t *)&(frame_10.local_10) + 1))->v << 8;
       }
       if ((byte)frame_10.local_10 != '\0') {
-        drop_carried_timber(person,'\0');
+        drop_carried_wood(person,'\0');
       }
     }
     uVar9 = frame_10.local_10 & 0xff;

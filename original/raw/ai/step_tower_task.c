@@ -42,7 +42,7 @@ void step_tower_task(T_tribe *tribe,int param_2)
         task->remaining = task->requested;
       }
       local_4 = 0;
-      if (unit_type_array_building[4].slots != 0) {
+      if (building_types[4].slots != 0) {
         puVar6 = (ushort *)&poVar7->field_0x86;
         do {
           poVar5 = (T_object *)0x0;
@@ -61,7 +61,7 @@ void step_tower_task(T_tribe *tribe,int param_2)
           }
           puVar6 = puVar6 + 1;
           local_4 = local_4 + 1;
-        } while ((int)local_4 < (int)(uint)unit_type_array_building[4].slots);
+        } while ((int)local_4 < (int)(uint)building_types[4].slots);
       }
     case 2:
       acquire_task_selection(tribe,(int)task,3);
@@ -109,7 +109,7 @@ void step_tower_task(T_tribe *tribe,int param_2)
       iVar8 = 0;
       release_people_in_state(tribe,0xe);
       task->phase = 6;
-      if (unit_type_array_building[4].slots != 0) {
+      if (building_types[4].slots != 0) {
         puVar6 = (ushort *)&poVar7->field_0x86;
         do {
           poVar5 = (T_object *)0x0;
@@ -126,7 +126,7 @@ void step_tower_task(T_tribe *tribe,int param_2)
           }
           puVar6 = puVar6 + 1;
           iVar8 = iVar8 + 1;
-        } while (iVar8 < (int)(uint)unit_type_array_building[4].slots);
+        } while (iVar8 < (int)(uint)building_types[4].slots);
         return;
       }
       break;

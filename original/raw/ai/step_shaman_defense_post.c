@@ -42,7 +42,7 @@ void step_shaman_defense_post(T_tribe *tribe)
       result = find_defense_post_tower(tribe,shaman,3,4,&tribe->post_found_cell,tower_id);
       if (result == 0x14) {
         tower = object_by_id[(short)*tower_id];
-        if ((uint)unit_type_array_building[tower->model].slots == (int)(char)tower->field_0xa6) {
+        if ((uint)building_types[tower->model].slots == (int)(char)tower->field_0xa6) {
           if ((uint)shaman->id == (int)*(short *)&tower->field_0x86) {
             tribe->post_state = 3;
             return;

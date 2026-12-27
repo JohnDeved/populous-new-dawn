@@ -32,8 +32,8 @@ SMALL void show_panel_to_player(void)
   if (!(demo_flags & 8)) show_panel();
 }
 
-SMALL int middle_x(void) { return (int16_t)(vconfig_struct_0088f004.view_x + vconfig_struct_0088f004.view_width / 2); }
-SMALL int middle_y(void) { return (int16_t)(vconfig_struct_0088f004.view_y + vconfig_struct_0088f004.view_height / 2); }
+SMALL int middle_x(void) { return (int16_t)(current_view.view_x + current_view.view_width / 2); }
+SMALL int middle_y(void) { return (int16_t)(current_view.view_y + current_view.view_height / 2); }
 
 SMALL void middle_of(int16_t *middle, const int32_t *place)
 {

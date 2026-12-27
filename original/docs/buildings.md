@@ -35,7 +35,7 @@ Table at 005a7228, 76 bytes per model, index = model. `levels/constant.dat` over
 
 Schools hold **one** person. The exe says 5, but `read_levels_const` replaces the slot count of every training model with the `CONV_*` value of the person it makes, and those are 1. A live run shows one trainee inside and the rest in the queue.
 
-Column names are in the names file (`unit_type_building`). What they do not say:
+Column names are in the names file (`building_type`). What they do not say:
 
 - Damage per 100 wood (0x2e) is 2000, Prison 22000, Wall 16000.
 - 0x33 is the size index of a hut (0, 1, 2) and at the same time the socket for smoke and panels.
@@ -256,7 +256,7 @@ Flags 0x14: 0x4 gives wood, 0x10 must be chopped, 0x20 burns, 0x40 must be clear
 - It comes back after 4000 turns, or 2500 if a computer tribe took the last log, with 100 wood, on the nearest free cell. If none is free it tries again every 256 turns.
 - Burning: 76 turns, 4 wood per turn. The tree goes as soon as it has less than 100 wood, so a full one on the last turn. It **comes back** after 4000 turns like a chopped one. Lightning and burning sites use the same path.
 - A log on the ground disappears after 10,800 turns (15 minutes), on water almost at once. It lands on the nearest free cell. On the cell outside a door it is moved 200 units toward that building (`shift_point_to_door` 004a8ce0). Two random numbers scatter it by up to 32 units.
-- Carriers reserve wood: wood / 100 carriers per tree (object+0x31, at least 1), released one per turn once 63 turns have passed since the last reservation (`reserve_timber` 004a8e20).
+- Carriers reserve wood: wood / 100 carriers per tree (object+0x31, at least 1), released one per turn once 63 turns have passed since the last reservation (`reserve_wood` 004a8e20).
 - On water, a tree keeps its wood while it sinks 16 per turn to 500 below the ground, and can still be cut.
 - **Heads** (model 9): state 11 rises, 12 sinks, 3 units per turn, from 700, 600 or 550 below by look (object+0x97). Look 5 waits 128 turns first. While moving it hits buildings in the 3 x 3 cells with 500 damage every 32 turns. On arrival it does 2000, deletes plans and burns trees. A Head made before turn 3, so each one in a level file, does this the moment it is created. It hits only what comes **before** it in the file (trees burn in Missions 9 and 18).
 - Reincarnation stones rise 16 per turn for 16 turns and sink 8 per turn for 32. Their places are pairs at 005a9f10: (0,6) (4,4) (6,0) (4,-4) (0,-6) (-4,-4) (-6,0) (-4,4) in half cells around the site.

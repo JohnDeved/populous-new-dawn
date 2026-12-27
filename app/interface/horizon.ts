@@ -34,7 +34,7 @@ export function landEnd({ rules, view }: Game): number {
     bounds_kind: cornered,
     corners,
     draw_diameter: diameter,
-  } = view('vconfig_struct', rules.address('current_view'))
+  } = view('view_settings', rules.address('current_view'))
   return cornered ? rules.data.getInt16(corners + LAST_CORNER, true) : diameter / 2
 }
 

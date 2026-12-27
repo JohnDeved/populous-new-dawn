@@ -36,7 +36,7 @@ void face_tribe_camera(T_person *person)
       uVar2 = uVar2 & 0x7ff;
     }
     release_route((T_object *)person);
-    person->turn_x = uVar2;
+    person->turn_to_x = uVar2;
     uVar4 = person->flags2;
     person->flags2 = uVar4 | 0x80;
     person->flags2 = uVar4 | 0x1080;

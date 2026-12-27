@@ -19,7 +19,7 @@ undefined1 vehicle_can_land(T_object *param_1,undefined2 *param_2)
   uVar5 = (local_2 & 0xfe) * 2 | local_2 & 0xfe00;
   uVar1 = (&game_state.cells[0].flags)[uVar5];
   if ((uVar1 & 0x204) == 0) {
-    if ((unit_type_array_vehicle[param_1->model].flags & 1) == 0) {
+    if ((vehicle_types[param_1->model].flags & 1) == 0) {
       if ((uVar1 & 0x1000000) != 0) {
         bVar3 = true;
         for (poVar2 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar5 * 2]];

@@ -124,7 +124,7 @@ export function contentOf(game: Game, object: Thing, helper: Helper): Content {
       content.goes = plan.building !== 0 && Boolean(building!.building_flags & GOES)
       content.taken = plan.worker_count
       content.places = type.builders_maximum
-      content.woodThere = logs(plan.timber)
+      content.woodThere = logs(plan.wood)
       content.wood = logs(type.wood_cost)
       content.blinks = blinks
       break
@@ -158,9 +158,9 @@ export function contentOf(game: Game, object: Thing, helper: Helper): Content {
 }
 
 const buildingType = (game: Game, model: number) =>
-  rowOf(game, game.globals.unit_type_array_building, 'unit_type_building', model)
+  rowOf(game, game.globals.building_types, 'building_type', model)
 const vehicleType = (game: Game, model: number) =>
-  rowOf(game, game.globals.unit_type_array_vehicle, 'unit_type_vehicle', model)
+  rowOf(game, game.globals.vehicle_types, 'vehicle_type', model)
 
 function buildingContent(
   game: Game,

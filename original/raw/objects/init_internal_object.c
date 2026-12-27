@@ -134,7 +134,7 @@ void init_internal_object(T_object *object)
       object->state = 0x11;
       init_object_state(object);
     }
-    plan_timber_deliveries((T_person *)object);
+    plan_wood_deliveries((T_person *)object);
     return;
   case 0x13:
     if ((object->flags2 & 0x400) == 0) {

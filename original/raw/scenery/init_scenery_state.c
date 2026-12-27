@@ -16,8 +16,8 @@ void init_scenery_state(T_scenery *scenery)
   scenery->substate = 0;
   switch(scenery->state) {
   case 1:
-    set_scenery_model((T_object *)scenery,(byte)unit_type_array_scenery[scenery->model].draw_type,
-                      unit_type_array_scenery[scenery->model].model);
+    set_scenery_model((T_object *)scenery,(byte)scenery_types[scenery->model].draw_type,
+                      scenery_types[scenery->model].model);
     iVar4 = calc_point_height(scenery->x,scenery->y);
     scenery->height = (short)iVar4;
     scenery->flags4 = scenery->flags4 & 0xfffffbff;
@@ -49,8 +49,8 @@ void init_scenery_state(T_scenery *scenery)
     scenery->flags4 = scenery->flags4 & 0xfffffbff;
     return;
   case 6:
-    set_scenery_model((T_object *)scenery,(byte)unit_type_array_scenery[scenery->model].draw_type,
-                      unit_type_array_scenery[scenery->model].model);
+    set_scenery_model((T_object *)scenery,(byte)scenery_types[scenery->model].draw_type,
+                      scenery_types[scenery->model].model);
     iVar4 = calc_point_height(scenery->x,scenery->y);
     scenery->height = (short)iVar4;
     scenery->flags4 = scenery->flags4 & 0xfffffbff;
@@ -62,8 +62,8 @@ void init_scenery_state(T_scenery *scenery)
     scenery->speed = ((ushort)uVar1 & 0x7f) + 0x80;
     return;
   case 8:
-    set_scenery_model((T_object *)scenery,(byte)unit_type_array_scenery[scenery->model].draw_type,
-                      unit_type_array_scenery[scenery->model].model);
+    set_scenery_model((T_object *)scenery,(byte)scenery_types[scenery->model].draw_type,
+                      scenery_types[scenery->model].model);
     scenery->height = 0;
     return;
   case 10:

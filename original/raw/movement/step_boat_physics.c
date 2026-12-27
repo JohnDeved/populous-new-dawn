@@ -61,15 +61,15 @@ void step_boat_physics(T_object *object)
         if (sVar6 != 0) {
           iVar7 = (uint)(object->heading & 0x7ff) * 4;
           frame_30.local_30.y = frame_30.local_30.y +
-                       (short)((uint)(*(int *)(maybe_cos + iVar7) * (int)sVar6) >> 0x10);
+                       (short)((uint)(*(int *)(cosine_table + iVar7) * (int)sVar6) >> 0x10);
           frame_30.local_30.x = frame_30.local_30.x +
-                       (short)((uint)(*(int *)(maybe_sin + iVar7) * (int)sVar6) >> 0x10);
+                       (short)((uint)(*(int *)(sine_table + iVar7) * (int)sVar6) >> 0x10);
         }
         bVar4 = boat_step_blocked(object,&frame_30.local_30);
         frame_30.local_20 = (uint)bVar4;
         if (((uVar14 != 0) && (frame_30.local_20 == 0)) &&
-           ((((object->turn_x ^ frame_30.local_30.x) & 0xfe00) != 0 ||
-            (((object->turn_y ^ frame_30.local_30.y) & 0xfe00) != 0)))) {
+           ((((object->turn_to_x ^ frame_30.local_30.x) & 0xfe00) != 0 ||
+            (((object->turn_to_y ^ frame_30.local_30.y) & 0xfe00) != 0)))) {
           frame_30.local_20 = 5;
         }
         if (frame_30.local_20 == 0) {
@@ -90,15 +90,15 @@ void step_boat_physics(T_object *object)
             if (sVar6 != 0) {
               iVar7 = (uint)(object->heading & 0x7ff) * 4;
               frame_30.local_30.y = frame_30.local_30.y +
-                           (short)((uint)(*(int *)(maybe_cos + iVar7) * (int)sVar6) >> 0x10);
+                           (short)((uint)(*(int *)(cosine_table + iVar7) * (int)sVar6) >> 0x10);
               frame_30.local_30.x = frame_30.local_30.x +
-                           (short)((uint)(*(int *)(maybe_sin + iVar7) * (int)sVar6) >> 0x10);
+                           (short)((uint)(*(int *)(sine_table + iVar7) * (int)sVar6) >> 0x10);
             }
             bVar4 = boat_step_blocked(object,&frame_30.local_30);
             uVar8 = (uint)bVar4;
             if (((uVar14 != 0) && (uVar8 == 0)) &&
-               ((((object->turn_x ^ frame_30.local_30.x) & 0xfe00) != 0 ||
-                (((object->turn_y ^ frame_30.local_30.y) & 0xfe00) != 0)))) {
+               ((((object->turn_to_x ^ frame_30.local_30.x) & 0xfe00) != 0 ||
+                (((object->turn_to_y ^ frame_30.local_30.y) & 0xfe00) != 0)))) {
               uVar8 = 5;
             }
           }
@@ -118,9 +118,9 @@ void step_boat_physics(T_object *object)
                 if (sVar6 != 0) {
                   frame_30.local_8.y = frame_30.local_30.y;
                   frame_30.local_8.y = frame_30.local_8.y +
-                              (short)((uint)(*(int *)(maybe_cos + uVar14 * 4) * (int)sVar6) >> 0x10)
+                              (short)((uint)(*(int *)(cosine_table + uVar14 * 4) * (int)sVar6) >> 0x10)
                   ;
-                  frame_30.local_8.x = (short)((uint)(*(int *)(maybe_sin + uVar14 * 4) * (int)sVar6) >> 0x10)
+                  frame_30.local_8.x = (short)((uint)(*(int *)(sine_table + uVar14 * 4) * (int)sVar6) >> 0x10)
                               + frame_30.local_30.x;
                 }
                 cVar5 = boat_step_blocked(object,&frame_30.local_8);
@@ -158,7 +158,7 @@ void step_boat_physics(T_object *object)
               if (frame_30.local_20 == 6) {
                 object->field_0xa4 = 0;
                 object->field_0x9f = 0xc;
-                iVar15 = calc_distance_toroidal((short *)&object->x,(short *)&object->turn_x);
+                iVar15 = calc_distance_toroidal((short *)&object->x,(short *)&object->turn_to_x);
                 if (iVar15 < 0x1001) {
                   object->field_0x9f = 0x26;
                 }
@@ -177,8 +177,8 @@ void step_boat_physics(T_object *object)
             uVar14 = frame_30.local_28;
           }
           else {
-            PART(frame_30.local_1c,0,2) = object->turn_x;
-            PART(frame_30.local_1c,2,2) = object->turn_y;
+            PART(frame_30.local_1c,0,2) = object->turn_to_x;
+            PART(frame_30.local_1c,2,2) = object->turn_to_y;
             frame_30.local_30.height = 0;
             frame_30.local_30.y = PART(frame_30.local_1c,2,2);
             frame_30.local_30.x = (short)frame_30.local_1c;
@@ -190,8 +190,8 @@ void step_boat_physics(T_object *object)
               uVar14 = (iVar15 + 4U & 7) << 8;
             }
             iVar7 = (uint)((ushort)uVar14 & 0x7ff) * 4;
-            frame_30.local_30.x = frame_30.local_30.x + (short)((uint)(*(int *)(maybe_sin + iVar7) * 0x110) >> 0x10);
-            frame_30.local_30.y = frame_30.local_30.y + (short)((uint)(*(int *)(maybe_cos + iVar7) * 0x110) >> 0x10);
+            frame_30.local_30.x = frame_30.local_30.x + (short)((uint)(*(int *)(sine_table + iVar7) * 0x110) >> 0x10);
+            frame_30.local_30.y = frame_30.local_30.y + (short)((uint)(*(int *)(cosine_table + iVar7) * 0x110) >> 0x10);
             frame_30.local_1c = CONCAT22(frame_30.local_30.y,frame_30.local_30.x);
             if (iVar15 < 0) {
               uVar14 = uVar14 + 0xaa & 0x7ff;
@@ -355,7 +355,7 @@ void step_boat_physics(T_object *object)
           bVar3 = false;
           frame_30.local_24 = frame_30.local_18->height;
           uVar8 = frame_30.local_18->heading & 0x7ff;
-          uVar13 = (*(int *)(maybe_sin + uVar8 * 4) << 9) >> 0x10;
+          uVar13 = (*(int *)(sine_table + uVar8 * 4) << 9) >> 0x10;
           PART(frame_30.local_28,0,2) = (ushort)uVar14;
           PART(frame_30.local_28,2,2) = (short)(uVar14 >> 0x10);
           sVar6 = (ushort)frame_30.local_28;
@@ -368,10 +368,10 @@ void step_boat_physics(T_object *object)
               bVar3 = true;
               break;
             }
-            PART(frame_30.local_20,0,2) = (short)((uint)(*(int *)(maybe_sin + uVar8 * 4) << 9) >> 0x10);
+            PART(frame_30.local_20,0,2) = (short)((uint)(*(int *)(sine_table + uVar8 * 4) << 9) >> 0x10);
             sVar6 = sVar6 + (short)frame_30.local_20;
             iVar15 = iVar15 + 1;
-            sVar12 = sVar12 + (short)((uint)(*(int *)(maybe_cos + uVar8 * 4) << 9) >> 0x10);
+            sVar12 = sVar12 + (short)((uint)(*(int *)(cosine_table + uVar8 * 4) << 9) >> 0x10);
           } while (iVar15 < 5);
           frame_30.local_20 = uVar13;
           if (bVar3) {
@@ -386,7 +386,7 @@ void step_boat_physics(T_object *object)
         }
         else {
           *(undefined2 *)&object->field_0xa6 = 0x20;
-          iVar15 = (int)unit_type_array_vehicle[object->model].seats;
+          iVar15 = (int)vehicle_types[object->model].seats;
           if (0 < iVar15) {
             puVar16 = (ushort *)&object->field_0x7a;
             do {
@@ -414,16 +414,16 @@ void step_boat_physics(T_object *object)
           uVar11 = object->angle;
         }
         else {
-          uVar11 = coast_heading(&object->turn_x,
+          uVar11 = coast_heading(&object->turn_to_x,
                                  CONCAT22((short)((uint)&object->x >> 0x10),object->angle));
         }
         object->heading = uVar11;
         if (sVar6 != 0) {
           frame_30.local_30.y = frame_30.local_30.y +
-                       (short)((uint)(*(int *)(maybe_cos + (uint)(uVar11 & 0x7ff) * 4) * (int)sVar6)
+                       (short)((uint)(*(int *)(cosine_table + (uint)(uVar11 & 0x7ff) * 4) * (int)sVar6)
                               >> 0x10);
           frame_30.local_30.x = frame_30.local_30.x +
-                       (short)((uint)(*(int *)(maybe_sin + (uint)(uVar11 & 0x7ff) * 4) * (int)sVar6)
+                       (short)((uint)(*(int *)(sine_table + (uint)(uVar11 & 0x7ff) * 4) * (int)sVar6)
                               >> 0x10);
         }
         cVar5 = boat_step_blocked(object,&frame_30.local_30);

@@ -56,8 +56,8 @@ void update_marching_offsets(T_person *person)
     return;
   }
   iVar9 = 0xc;
-  iVar7 = *(int *)(maybe_sin + (short)person->heading * 4);
-  iVar5 = *(int *)(maybe_cos + (short)person->heading * 4);
+  iVar7 = *(int *)(sine_table + (short)person->heading * 4);
+  iVar5 = *(int *)(cosine_table + (short)person->heading * 4);
   pbVar6 = &person->resting_slot;
   psVar8 = triangle_formation_offsets;
   do {

@@ -72,7 +72,7 @@ void face_person_casting(T_object *object)
   uVar4 = calc_angle(uVar7,-uVar6);
   uVar4 = uVar4 & 0x7ff;
   if ((object_00->flags2 & 0x80) != 0) {
-    object_00->turn_x = uVar4;
+    object_00->turn_to_x = uVar4;
   }
   object_00->heading = uVar4;
   if ((object_00->flags2 & 0x8000) != 0) {

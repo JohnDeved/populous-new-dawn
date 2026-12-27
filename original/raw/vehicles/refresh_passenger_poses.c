@@ -11,7 +11,7 @@ void refresh_passenger_poses(int param_1)
   int iVar2;
   ushort *puVar3;
 
-  iVar2 = (int)unit_type_array_vehicle[*(byte *)(param_1 + 0x2b)].seats;
+  iVar2 = (int)vehicle_types[*(byte *)(param_1 + 0x2b)].seats;
   if ((*(char *)(param_1 + 0x9e) != '\0') && (0 < iVar2)) {
     puVar3 = (ushort *)(param_1 + 0x7a);
     do {

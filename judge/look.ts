@@ -167,7 +167,7 @@ function readScene(scene: string) {
   return {
     theirs,
     whole: turns ? undefined : whole,
-    horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0,
+    horizon: nearGround ? game.view('view_settings', VIEW).horizon_row : 0,
     part: turnPartOf(game),
   }
 }

@@ -92,7 +92,7 @@ char step_building_order(T_person *person,byte *order)
         }
         else {
           found = object_by_id[(short)site->smoke];
-          if ((unit_type_array_building[found->model].flags & 0x100) == 0) {
+          if ((building_types[found->model].flags & 0x100) == 0) {
 LAB_00495779:
             building_plan_outside_point(site,&goal);
           }
@@ -118,7 +118,7 @@ LAB_00495779:
       }
     }
     if ((person->animation_mode == 0xf) && (answer = walk_to_goal(person), answer != '\0')) {
-      drop_carried_timber(person,'\0');
+      drop_carried_wood(person,'\0');
       next_task = 2;
     }
     break;

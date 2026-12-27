@@ -80,7 +80,7 @@ LAB_0051a27c:
           sVar5 = calc_angle(uVar10,-uVar8);
           uVar6 = sVar5 - 0x200U & 0x7ff;
           if ((person->flags2 & 0x80) != 0) {
-            person->turn_x = uVar6;
+            person->turn_to_x = uVar6;
           }
           person->heading = uVar6;
           if ((person->flags2 & 0x8000) != 0) {

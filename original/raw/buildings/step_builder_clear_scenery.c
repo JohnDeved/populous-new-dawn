@@ -33,7 +33,7 @@ undefined1 step_builder_clear_scenery(T_person *person)
     if (cVar2 == '\0') {
       return 0;
     }
-    drop_carried_timber(person,'\0');
+    drop_carried_wood(person,'\0');
     person->animation_mode = 4;
     break;
   default:
@@ -65,7 +65,7 @@ undefined1 step_builder_clear_scenery(T_person *person)
         for (frame_324.local_320[0] = object_by_id[*(short *)((int)&(*ppoVar10)->next + 2)];
             frame_324.local_320[0] != (T_object *)0x0; frame_324.local_320[0] = object_by_id[frame_324.local_320[0]->cell_next]) {
           if (((frame_324.local_320[0]->class == 5) &&
-              ((unit_type_array_scenery[frame_324.local_320[0]->model].flags & 0x40) != 0)) &&
+              ((scenery_types[frame_324.local_320[0]->model].flags & 0x40) != 0)) &&
              ((*(byte *)((int)person->orders + 5) & 4) == 0)) {
             bVar3 = true;
             break;
@@ -84,7 +84,7 @@ LAB_00495edb:
     person->target = frame_324.local_320[0]->id;
     return 0;
   case 0xb:
-    cVar2 = approach_timber(person);
+    cVar2 = approach_wood(person);
     if (cVar2 == '\x01') {
       bVar9 = 0x15;
     }
@@ -142,8 +142,8 @@ LAB_00495edb:
     if (cVar2 == '\0') {
       return 0;
     }
-    if ((unit_type_array_scenery[poVar6->model].flags & 0x80) == 0) {
-      if ((unit_type_array_scenery[poVar6->model].flags & 0x10) == 0) {
+    if ((scenery_types[poVar6->model].flags & 0x80) == 0) {
+      if ((scenery_types[poVar6->model].flags & 0x10) == 0) {
         if (poVar6->model != 0xb) {
           return 0;
         }
@@ -174,7 +174,7 @@ LAB_00495edb:
       }
       else {
         if (person->cargo < (short)person_types[person->model].wood) {
-          timber_transfer((int)poVar6,(T_object *)person,(int)(short)person_types[person->model].wood)
+          wood_transfer((int)poVar6,(T_object *)person,(int)(short)person_types[person->model].wood)
           ;
         }
         bVar9 = 1;
@@ -211,7 +211,7 @@ LAB_00495edb:
         person->timer = sVar4;
         if (sVar4 == 0) {
           bVar9 = 1;
-          timber_transfer((int)poVar6,(T_object *)person,(int)(short)person_types[person->model].wood)
+          wood_transfer((int)poVar6,(T_object *)person,(int)(short)person_types[person->model].wood)
           ;
         }
       }

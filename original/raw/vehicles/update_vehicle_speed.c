@@ -28,7 +28,7 @@ void update_vehicle_speed(T_person *person,int param_2,int param_3)
       }
     }
     else {
-      if (((unit_type_array_vehicle[person->model].flags & 1) != 0) && (param_2 != 0)) {
+      if (((vehicle_types[person->model].flags & 1) != 0) && (param_2 != 0)) {
         uVar6 = (uint)(ushort)(*(short *)(param_2 + 0x53) - person->x);
         uVar4 = (uint)(ushort)(*(short *)(param_2 + 0x55) - person->y);
         if (0x7fff < uVar6) {

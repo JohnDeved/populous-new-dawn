@@ -35,8 +35,8 @@ void launch_volcano_rock(T_object *param_1)
   uVar2 = (ushort)uVar1 & 0x7ff;
   param_1->heading = uVar2;
   iVar4 = (short)uVar2 * 4;
-  param_1->push_x = (short)((uint)(*(int *)(maybe_sin + iVar4) * (int)param_1->speed) >> 0x10);
-  param_1->push_y = (short)((uint)(*(int *)(maybe_cos + iVar4) * (int)param_1->speed) >> 0x10);
+  param_1->push_x = (short)((uint)(*(int *)(sine_table + iVar4) * (int)param_1->speed) >> 0x10);
+  param_1->push_y = (short)((uint)(*(int *)(cosine_table + iVar4) * (int)param_1->speed) >> 0x10);
   uVar3 = game_state.random * 0x24a1 + 0x24df;
   uVar1 = uVar3 >> 0xd;
   game_state.random = uVar1 | uVar3 * 0x80000;

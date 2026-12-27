@@ -26,7 +26,7 @@ function newGame() {
   readPicturesFrom(() => pictures)
   const game = new Game(program)
   const { rules, globals } = game
-  game.view('vconfig_struct', rules.address('current_view')).draw_diameter = 50
+  game.view('view_settings', rules.address('current_view')).draw_diameter = 50
   const object = (id: number, kind: number, model: number) => {
     const address = rules.allocate(game.sizeOf('object'))
     rules.data.setUint32(globals.object_by_id + 4 * id, address, true)
@@ -39,7 +39,7 @@ test('an entry keeps the number of its seat, and foreign people have none', { sk
   const { game, object } = newGame()
   const { rules, globals } = game
   const boat = game.view('vehicle', object(1, 4, 1).address)
-  game.list('unit_type_array_vehicle', 'unit_type_vehicle')[1]!.seats = 3
+  game.list('vehicle_types', 'vehicle_type')[1]!.seats = 3
   boat.passenger_count = 2
   object(2, 10, 3)
   object(3, 1, 2)

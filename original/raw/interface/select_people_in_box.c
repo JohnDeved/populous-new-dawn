@@ -85,7 +85,7 @@ void select_people_in_box(T_tribe *tribe,int param_2)
                     poVar12 = poVar2;
                   }
                   if (((poVar12 != (T_object *)0x0) && (poVar12->field_0x9e != '\0')) &&
-                     (iVar11 = (int)unit_type_array_vehicle[poVar12->model].seats, 0 < iVar11)) {
+                     (iVar11 = (int)vehicle_types[poVar12->model].seats, 0 < iVar11)) {
                     puVar13 = (ushort *)&poVar12->field_0x7a;
                     do {
                       ppVar9 = (T_person *)0x0;
@@ -112,7 +112,7 @@ void select_people_in_box(T_tribe *tribe,int param_2)
                 poVar12 = poVar2;
               }
               if (((poVar12 != (T_object *)0x0) && (poVar12->field_0x9e != '\0')) &&
-                 (iVar11 = (int)unit_type_array_vehicle[poVar12->model].seats, 0 < iVar11)) {
+                 (iVar11 = (int)vehicle_types[poVar12->model].seats, 0 < iVar11)) {
                 puVar13 = (ushort *)&poVar12->field_0x7a;
                 do {
                   ppVar10 = (T_person *)0x0;

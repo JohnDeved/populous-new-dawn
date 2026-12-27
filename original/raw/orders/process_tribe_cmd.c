@@ -303,7 +303,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -343,7 +343,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
             poVar15 = poVar13;
           }
           if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-             (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+             (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
             puVar14 = (ushort *)&poVar15->field_0x7a;
             do {
               ppVar17 = (T_person *)0x0;
@@ -492,7 +492,7 @@ LAB_0043f334:
                 poVar15 = poVar13;
               }
               if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                 (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                 (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                 puVar14 = (ushort *)&poVar15->field_0x7a;
                 do {
                   ppVar17 = (T_person *)0x0;
@@ -519,7 +519,7 @@ LAB_0043f334:
             poVar15 = poVar13;
           }
           if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-             (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+             (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
             puVar14 = (ushort *)&poVar15->field_0x7a;
             do {
               ppVar10 = (T_person *)0x0;
@@ -562,7 +562,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -597,7 +597,7 @@ LAB_0043f334:
           if (((ppVar10->vehicle != 0) &&
               (iVar19 = live_object(ppVar10->vehicle), iVar19 != 0)) &&
              ((*(char *)(iVar19 + 0x9e) != '\0' &&
-              (iVar25 = (int)unit_type_array_vehicle[*(byte *)(iVar19 + 0x2b)].seats, 0 < iVar25))))
+              (iVar25 = (int)vehicle_types[*(byte *)(iVar19 + 0x2b)].seats, 0 < iVar25))))
           {
             puVar18 = (undefined2 *)(iVar19 + 0x7a);
             do {
@@ -734,7 +734,7 @@ LAB_0043f334:
             poVar15 = poVar13;
           }
           if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-             (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+             (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
             puVar14 = (ushort *)&poVar15->field_0x7a;
             do {
               ppVar16 = (T_person *)0x0;
@@ -779,7 +779,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -821,7 +821,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar16 = (T_person *)0x0;
@@ -869,7 +869,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -911,7 +911,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar16 = (T_person *)0x0;
@@ -963,7 +963,7 @@ LAB_0043f334:
         iVar19 = 1;
       }
       else {
-        iVar19 = (int)unit_type_array_vehicle[poVar13->model].seats;
+        iVar19 = (int)vehicle_types[poVar13->model].seats;
       }
       if (0 < iVar19) {
         do {
@@ -1029,7 +1029,7 @@ LAB_0043f334:
                   poVar15 = poVar13;
                 }
                 if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                   (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                   (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                   puVar14 = (ushort *)&poVar15->field_0x7a;
                   do {
                     ppVar17 = (T_person *)0x0;
@@ -1068,7 +1068,7 @@ LAB_0043f334:
                     poVar15 = poVar13;
                   }
                   if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                     (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                     (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                     puVar14 = (ushort *)&poVar15->field_0x7a;
                     do {
                       ppVar16 = (T_person *)0x0;
@@ -1155,7 +1155,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -1193,7 +1193,7 @@ LAB_0043f334:
                 poVar15 = poVar13;
               }
               if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                 (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                 (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                 puVar14 = (ushort *)&poVar15->field_0x7a;
                 do {
                   ppVar16 = (T_person *)0x0;
@@ -1283,7 +1283,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -1321,7 +1321,7 @@ LAB_0043f334:
                 poVar15 = poVar13;
               }
               if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                 (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                 (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                 puVar14 = (ushort *)&poVar15->field_0x7a;
                 do {
                   ppVar16 = (T_person *)0x0;
@@ -1375,7 +1375,7 @@ LAB_0043f334:
               poVar20 = poVar15;
             }
             if (((poVar20 != (T_object *)0x0) && (poVar20->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar20->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar20->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar20->field_0x7a;
               do {
                 poVar15 = (T_object *)0x0;
@@ -1484,7 +1484,7 @@ LAB_0043f334:
                 poVar15 = poVar13;
               }
               if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                 (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                 (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                 puVar14 = (ushort *)&poVar15->field_0x7a;
                 do {
                   ppVar17 = (T_person *)0x0;
@@ -1522,7 +1522,7 @@ LAB_0043f334:
                   poVar15 = poVar13;
                 }
                 if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                   (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                   (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                   puVar14 = (ushort *)&poVar15->field_0x7a;
                   do {
                     ppVar16 = (T_person *)0x0;
@@ -1582,7 +1582,7 @@ LAB_0043f334:
                   poVar15 = poVar13;
                 }
                 if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                   (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                   (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                   puVar14 = (ushort *)&poVar15->field_0x7a;
                   do {
                     ppVar17 = (T_person *)0x0;
@@ -1618,7 +1618,7 @@ LAB_0043f334:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 poVar13 = (T_object *)0x0;
@@ -1651,7 +1651,7 @@ LAB_0043f334:
             poVar15 = poVar13;
           }
           if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-             (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+             (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
             puVar14 = (ushort *)&poVar15->field_0x7a;
             do {
               poVar13 = (T_object *)0x0;
@@ -1698,7 +1698,7 @@ LAB_0043f334:
             poVar15 = poVar13;
           }
           if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-             (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+             (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
             puVar14 = (ushort *)&poVar15->field_0x7a;
             do {
               ppVar17 = (T_person *)0x0;
@@ -1738,7 +1738,7 @@ LAB_00441c43:
                 poVar15 = poVar13;
               }
               if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-                 (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+                 (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
                 puVar14 = (ushort *)&poVar15->field_0x7a;
                 do {
                   ppVar17 = (T_person *)0x0;
@@ -1768,7 +1768,7 @@ LAB_00441c43:
               poVar15 = poVar13;
             }
             if (((poVar15 != (T_object *)0x0) && (poVar15->field_0x9e != '\0')) &&
-               (iVar19 = (int)unit_type_array_vehicle[poVar15->model].seats, 0 < iVar19)) {
+               (iVar19 = (int)vehicle_types[poVar15->model].seats, 0 < iVar19)) {
               puVar14 = (ushort *)&poVar15->field_0x7a;
               do {
                 ppVar17 = (T_person *)0x0;
@@ -1813,7 +1813,7 @@ LAB_00441c43:
     iVar19 = calc_point_height(place.x,place.y);
     place.height = (short)iVar19;
     pvVar11 = (T_vehicle *)boats;
-    if ((unit_type_array_vehicle[(int)uVar21 >> 0x10].flags & 1) != 0) {
+    if ((vehicle_types[(int)uVar21 >> 0x10].flags & 1) != 0) {
       pvVar11 = (T_vehicle *)balloons;
     }
     if (pvVar11 != (T_vehicle *)0x0) {
@@ -1825,7 +1825,7 @@ LAB_00441c43:
           if (wanted != 0) {
             iVar19 = 0;
             bVar3 = false;
-            if (0 < unit_type_array_vehicle[pvVar11->model].seats) {
+            if (0 < vehicle_types[pvVar11->model].seats) {
               puVar14 = pvVar11->seats;
               do {
                 if (bVar3) goto LAB_00441e3b;
@@ -1840,7 +1840,7 @@ LAB_00441c43:
                 }
                 puVar14 = puVar14 + 1;
                 iVar19 = iVar19 + 1;
-              } while (iVar19 < unit_type_array_vehicle[pvVar11->model].seats);
+              } while (iVar19 < vehicle_types[pvVar11->model].seats);
             }
             if (!bVar3) {
               bVar8 = 0;

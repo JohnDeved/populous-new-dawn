@@ -79,7 +79,7 @@ void step_workshop(T_building *building)
   }
   if (iVar14 != 0) {
     *(byte *)&building->building_flags = (byte)building->building_flags | 0x20;
-    bVar16 = (unit_type_array_building[building->model].flags & 0x200) == 0;
+    bVar16 = (building_types[building->model].flags & 0x200) == 0;
     if (iVar14 < 2) {
       if ((*(char *)(frame_38c.local_338[0] + 0xa9) == '\0') &&
          (local_390 = 0, 0x4f < *(short *)(frame_38c.local_338[0] + 0x70))) {
@@ -120,7 +120,7 @@ void step_workshop(T_building *building)
         frame_38c.local_358.y = frame_38c.local_348.y;
         frame_38c.local_358.height = 0;
         frame_38c.local_358.x = frame_38c.local_348.x;
-        *(uint *)creation_args_top = (uint)unit_type_array_building[building->model].product;
+        *(uint *)creation_args_top = (uint)building_types[building->model].product;
         *(undefined4 *)&creation_args_top->field_0x4 = 0;
         creation_args_top->unit_ptr = (T_object *)0x0;
         *(undefined4 *)&creation_args_top->field_0xc = 0;
@@ -135,7 +135,7 @@ void step_workshop(T_building *building)
     }
     iVar14 = 0;
     if ((-1 < local_390) &&
-       ((short)unit_type_array_vehicle[unit_type_array_building[building->model].product].wood <=
+       ((short)vehicle_types[building_types[building->model].product].wood <=
         building->progress)) {
       iVar9 = (int)objs0_mem[(short)building->sprite].shapes
                    [(short)((int)((int)(short)building->angle +
@@ -207,7 +207,7 @@ void step_workshop(T_building *building)
         creation_args_top = creation_args_top + 1;
         has_creation_args = 1;
         vehicle = (T_vehicle *)
-                  create_object(4,unit_type_array_building[building->model].product,building->tribe,
+                  create_object(4,building_types[building->model].product,building->tribe,
                                 &frame_38c.local_358);
         if (vehicle != (T_vehicle *)0x0) {
           if (building->workpiece != 0) {
@@ -223,12 +223,12 @@ void step_workshop(T_building *building)
           vehicle->velocity_y = 0;
           if (bVar16) {
             vehicle->height =
-                 vehicle->height + unit_type_array_building[building->model].platform_height;
+                 vehicle->height + building_types[building->model].platform_height;
           }
           sVar6 = coast_heading(&vehicle->x,vehicle->angle);
           uVar7 = sVar6 + 0x400U & 0x7ff;
           if ((vehicle->flags2 & 0x80) != 0) {
-            vehicle->turn_x = uVar7;
+            vehicle->turn_to_x = uVar7;
           }
           vehicle->heading = uVar7;
           if ((vehicle->flags2 & 0x8000) != 0) {

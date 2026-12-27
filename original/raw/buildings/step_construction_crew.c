@@ -41,8 +41,8 @@ void step_construction_crew(T_person *param_1)
   prune_builders((T_building_plan *)param_1);
   local_d4 = (uint)*(byte *)((int)param_1->orders + 0xf);
   bVar14 = *(byte *)((int)&param_1->fight + 1);
-  uVar2 = unit_type_array_building[bVar14].builders_minimum;
-  iVar11 = (uint)unit_type_array_building[bVar14].wood_cost -
+  uVar2 = building_types[bVar14].builders_minimum;
+  iVar11 = (uint)building_types[bVar14].wood_cost -
            (int)*(short *)((int)param_1->orders + 0xb);
   uVar3 = *(ushort *)((int)param_1->orders + 9);
   if (1 < uVar3) {

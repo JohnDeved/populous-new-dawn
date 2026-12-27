@@ -32,7 +32,7 @@ T_object * find_tree_near(T_object *object)
         poVar1 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar3 * 2]];
         while ((poVar4 = poVar5, poVar1 != (T_object *)0x0 &&
                ((poVar1->class != 5 ||
-                (poVar4 = poVar1, (unit_type_array_scenery[poVar1->model].flags & 1) == 0))))) {
+                (poVar4 = poVar1, (scenery_types[poVar1->model].flags & 1) == 0))))) {
           poVar1 = object_by_id[poVar1->cell_next];
         }
       }

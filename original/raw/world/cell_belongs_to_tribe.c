@@ -26,7 +26,7 @@ undefined4 cell_belongs_to_tribe(ushort param_1,int param_2)
       if (poVar2->state != 1) {
         return 1;
       }
-      if ((unit_type_array_building[poVar2->model].flags & 0x100) != 0) {
+      if ((building_types[poVar2->model].flags & 0x100) != 0) {
         return 1;
       }
     }

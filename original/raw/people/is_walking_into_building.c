@@ -20,7 +20,7 @@ undefined1 is_walking_into_building(T_person *person)
     }
     if (((poVar3 != (T_order *)0x0) && ((poVar3->flags & 1) == 0)) && (poVar3->command == 8)) {
       poVar2 = building_at_person((T_object *)person,'\0');
-      if (((poVar2 != (T_object *)0x0) && ((unit_type_array_building[poVar2->model].flags & 1) != 0))
+      if (((poVar2 != (T_object *)0x0) && ((building_types[poVar2->model].flags & 1) != 0))
          && (person->substate == 0xd)) {
         uVar4 = 1;
       }

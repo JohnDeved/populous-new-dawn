@@ -23,7 +23,7 @@ byte find_vehicle_exit(T_object *object,ushort *param_2)
   frame_8.local_8.y = object->y;
   local_a = CONCAT11((char)(object->y >> 8),(char)(frame_8.local_8.x >> 8));
   iVar6 = ((local_a & 0xfe) * 2 | local_a & 0xfe00) * 4;
-  uVar1 = unit_type_array_vehicle[object->model].flags;
+  uVar1 = vehicle_types[object->model].flags;
   if ((terrain_categories[(&game_state.cells[0].category)[iVar6] & 0xf].kind & 0x3c) == 0) {
     move_by_angle(&frame_8.local_8,uVar3,(-(ushort)((uVar1 & 1) == 0) & 0xfe00) + 0x400);
   }

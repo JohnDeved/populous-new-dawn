@@ -15,6 +15,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import records
 import wasm
 
 HERE = Path(__file__).parent
@@ -26,7 +27,7 @@ FLAGS = ('-m32 -O1 -ffreestanding -fshort-wchar -fno-pic -fno-stack-protector -f
          '-fno-asynchronous-unwind-tables -ftrivial-auto-var-init=zero').split()
 C = ['-std=gnu11', '-w', '-Wno-error=int-conversion', '-Wno-error=incompatible-pointer-types',
      '-Wno-error=incompatible-function-pointer-types', '-Wno-error=return-type']
-CPP = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Werror']
+CPP = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Wmissing-prototypes', '-Werror', '-I', HERE]
 SECTIONS = '''SECTIONS {
   . = %#x;
   .text : { *(.text .text.*) } .rodata : { *(.rodata .rodata.*) } .data : { *(.data .data.*) *(.bss .bss.* COMMON) }
@@ -46,8 +47,8 @@ def sources():
 def compile_file(source):
     """Return an error text, or None."""
     target = OUT / source.relative_to(HERE).with_suffix('.o')
-    headers = [Path(__file__), *HERE.glob('raw/*.h'), *HERE.glob('*.h'), *source.parent.glob('*.h')]
-    if target.exists() and target.stat().st_mtime > max(p.stat().st_mtime for p in (source, *headers)):
+    needs = source, Path(__file__), *wasm.headers(source)
+    if target.exists() and target.stat().st_mtime > max(p.stat().st_mtime for p in needs):
         return None
     target.parent.mkdir(parents=True, exist_ok=True)
     target.unlink(missing_ok=True)
@@ -56,10 +57,26 @@ def compile_file(source):
         rename.write_text(f'#define {source.stem} new_{source.stem}\n')
         result = run('clang', *FLAGS, *C, '-include-pch', HEADER, '-include', rename, '-c', source, '-o', target)
     else:
-        result = run('clang', *FLAGS, *CPP, '-c', source, '-o', target)
-        own = [name for *_, kind, name in symbols([target], '--defined-only') if kind == 'T']
-        run('objcopy', *(f'--redefine-sym={name}=new_{name}' for name in own), target)
+        ir = target.with_suffix('.ll')
+        result = run('clang++', *FLAGS, *CPP, '-S', '-emit-llvm', '-o', ir, source)
+        if result.returncode == 0:
+            ir.write_text(leave_calls_open(ir.read_text()))
+            result = run('clang', *FLAGS, '-Wno-override-module', '-c', ir, '-o', target)
     return result.stderr if result.returncode else None
+
+
+def leave_calls_open(ir):
+    """Call our functions new_NAME. A call of NAME goes to the original's address, also from the same file."""
+    lines = []
+    for line in ir.split('\n'):
+        name = line.startswith('define ') and re.search(r'@(\w+)\(', line)[1]
+        if name and wasm.is_ours(name):
+            line = line.replace('define weak ', 'define ', 1)
+            head = re.match(r'define (.*\))[^)]*\{$', line)[1]
+            lines.append(f'declare {head.replace("dso_local ", "")}')
+            line = line.replace(f'@{name}(', f'@new_{name}(', 1)
+        lines.append(line)
+    return '\n'.join(lines)
 
 
 def addresses():
@@ -100,6 +117,7 @@ def link(objects):
 
 
 def main():
+    records.check()
     if sys.argv[1:] == ['wasm']:
         return wasm.build([s for s in sources() if s.stem != 'runtime'])
     OUT.mkdir(parents=True, exist_ok=True)

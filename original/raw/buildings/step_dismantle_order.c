@@ -86,7 +86,7 @@ undefined1 step_dismantle_order(T_person *person,byte *param_2)
         if (!bVar4) {
           return 0;
         }
-        drop_carried_timber(person,'\0');
+        drop_carried_wood(person,'\0');
         person->substate = 2;
         person->flags2 = person->flags2 | 0x40000000;
         return 0;
@@ -128,7 +128,7 @@ undefined1 step_dismantle_order(T_person *person,byte *param_2)
               poVar9 = poVar2;
             }
             if ((poVar9 != (T_object *)0x0) &&
-               (timber_transfer((int)poVar9,(T_object *)person,
+               (wood_transfer((int)poVar9,(T_object *)person,
                                 (int)(short)person_types[person->model].wood),
                *(short *)&poVar9->field_0x96 < 1)) {
               bVar4 = true;
@@ -164,7 +164,7 @@ undefined1 step_dismantle_order(T_person *person,byte *param_2)
           uVar10 = calc_angle(uVar6,-uVar7);
           uVar10 = uVar10 & 0x7ff;
           if ((person->flags2 & 0x80) != 0) {
-            person->turn_x = uVar10;
+            person->turn_to_x = uVar10;
           }
           person->heading = uVar10;
           if ((person->flags2 & 0x8000) != 0) {
@@ -200,11 +200,11 @@ undefined1 step_dismantle_order(T_person *person,byte *param_2)
           uVar10 = (ushort)uVar6 & 0x7ff;
           PART(frame_c.local_c,4,4) = game_state.random;
           move_by_angle((T_position *)&frame_c.local_c,uVar10,
-                        unit_type_array_building[pbVar12->model].site_radius);
+                        building_types[pbVar12->model].site_radius);
           set_direct_person_destination(person,(uint *)&frame_c.local_c);
           start_walking(person);
           if ((person->flags2 & 0x80) != 0) {
-            person->turn_x = uVar10;
+            person->turn_to_x = uVar10;
           }
           person->heading = uVar10;
           if ((person->flags2 & 0x8000) != 0) {

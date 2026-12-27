@@ -33,7 +33,7 @@ void step_stranded_vehicle(T_building_plan *building_plan)
     bVar4 = building_plan->model;
     building_plan->building = (short)(uVar9 & 0xffff7fff);
     building_plan->repair_wait = (short)((uVar9 & 0xffff7fff) >> 0x10);
-    if ((unit_type_array_vehicle[bVar4].flags & 1) == 0) {
+    if ((vehicle_types[bVar4].flags & 1) == 0) {
       step_boat_physics((T_object *)building_plan);
     }
     else {
@@ -50,7 +50,7 @@ void step_stranded_vehicle(T_building_plan *building_plan)
   if (building_plan->building_model == 0) {
     if (building_plan->substate == 0) {
       puVar1 = &building_plan->goal_x;
-      if ((unit_type_array_vehicle[building_plan->model].flags & 1) == 0) {
+      if ((vehicle_types[building_plan->model].flags & 1) == 0) {
         cVar6 = find_vehicle_landing
                           ((T_object *)building_plan,(uint *)&building_plan->x,(uint *)puVar1,0);
       }
@@ -116,7 +116,7 @@ void step_stranded_vehicle(T_building_plan *building_plan)
   bVar5 = true;
 LAB_004646d0:
   if ((bVar5) &&
-     (bVar4 = unit_type_array_vehicle[building_plan->model].rest_state,
+     (bVar4 = vehicle_types[building_plan->model].rest_state,
      (building_plan->flags2 & 0x100000) == 0)) {
     empty_unit_function(building_plan);
     building_plan->state = bVar4;

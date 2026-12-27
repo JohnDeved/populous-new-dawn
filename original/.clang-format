@@ -1,0 +1,14 @@
+# clang-format -i original/paths/routes.cpp. Only for the C++; the C in raw/ stays as it is
+BasedOnStyle: Google
+ColumnLimit: 120
+AccessModifierOffset: 0
+AllowShortFunctionsOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+DerivePointerAlignment: false
+PointerAlignment: Right
+IndentExternBlock: Indent
+AlignAfterOpenBracket: Align
+SortIncludes: CaseInsensitive
+ReflowComments: false

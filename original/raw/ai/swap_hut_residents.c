@@ -27,7 +27,7 @@ void swap_hut_residents(T_tribe *tribe)
       bVar2 = pbVar10->model;
       if (bVar2 != 0) {
         if (bVar2 < 3) {
-          if ((short)unit_type_array_building[bVar2].growth_needed <= (short)pbVar10->growth) {
+          if ((short)building_types[bVar2].growth_needed <= (short)pbVar10->growth) {
             iVar7 = 0;
             puVar5 = pbVar10->occupants;
             bVar4 = true;
@@ -53,9 +53,9 @@ void swap_hut_residents(T_tribe *tribe)
                 return;
               }
               while ((((bVar2 = pbVar6->model, bVar2 != 1 && (bVar2 != 2)) || (pbVar6->state != 2))
-                     || (((short)unit_type_array_building[bVar2].growth_needed <=
+                     || (((short)building_types[bVar2].growth_needed <=
                           (short)pbVar6->growth ||
-                         ((int)(uint)unit_type_array_building[bVar2].slots <= (int)pbVar6->inside)))
+                         ((int)(uint)building_types[bVar2].slots <= (int)pbVar6->inside)))
                      )) {
                 pbVar6 = (T_building *)pbVar6->next_in_list;
                 if (pbVar6 == (T_building *)0x0) {
@@ -99,7 +99,7 @@ void swap_hut_residents(T_tribe *tribe)
 LAB_004c6925:
   bVar2 = pbVar6->model;
   if (((bVar2 == 1) || (bVar2 == 2)) && (pbVar6->state == 2)) {
-    if ((int)pbVar6->inside < (int)(uint)unit_type_array_building[bVar2].slots) {
+    if ((int)pbVar6->inside < (int)(uint)building_types[bVar2].slots) {
       order_enter_building(ppVar9,(int)pbVar6);
       ppVar9->flags3 = ppVar9->flags3 | 1;
       return;

@@ -51,9 +51,9 @@ void mark_tower_coverage(byte update_tribes_flags)
              (iVar8 = tower_view_radius(building), iVar8 != 0)) {
             local_24 = 0;
             local_23 = 0;
-            if ((building->inside != 0) && (unit_type_array_building[4].slots != 0)) {
+            if ((building->inside != 0) && (building_types[4].slots != 0)) {
               puVar12 = building->occupants;
-              uVar9 = (uint)unit_type_array_building[4].slots;
+              uVar9 = (uint)building_types[4].slots;
               do {
                 poVar10 = (T_object *)0x0;
                 if (((*puVar12 != 0) && (poVar2 = object_by_id[*puVar12], (poVar2->flags2 & 1) == 0)

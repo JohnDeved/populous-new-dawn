@@ -121,8 +121,8 @@ function building(game: Game): Item[] {
   const { globals, rules } = game
   const entry = rules.address('build_menu_models') + 18 * globals.preview_menu_entry
   const model = rules.data.getInt16(entry, true)
-  const table = globals.unit_type_array_building
-  const { cursor: picture } = rowOf(game, table, 'unit_type_building', model)
+  const table = globals.building_types
+  const { cursor: picture } = rowOf(game, table, 'building_type', model)
   if (!picture) return []
   const refused = globals.session_flags & NO_PLACE || !onTarget(game)
   const items = [beside(picture, 0, TOP)]

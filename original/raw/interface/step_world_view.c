@@ -11,7 +11,7 @@ void step_world_view(void)
   short sVar2;
   short sVar3;
   int iVar4;
-  T_vconfig_struct *pvVar5;
+  T_view_settings *pvVar5;
   int *piVar6;
 
   switch(world_view_step) {
@@ -34,11 +34,11 @@ void step_world_view(void)
       transition_pictures = (byte)(((int)(char)transition_pictures << 8) / DAT_0089c6a9);
     }
     view_change_left = transition_pictures;
-    pvVar5 = &vconfig_struct_0088f004;
+    pvVar5 = &current_view;
     piVar6 = &DAT_0088f062;
     for (iVar4 = 0x17; iVar4 != 0; iVar4 = iVar4 + -1) {
       *piVar6 = pvVar5->curvature;
-      pvVar5 = (T_vconfig_struct *)&pvVar5->draw_diameter;
+      pvVar5 = (T_view_settings *)&pvVar5->draw_diameter;
       piVar6 = piVar6 + 1;
     }
     *(short *)piVar6 = (short)pvVar5->curvature;
@@ -87,11 +87,11 @@ void step_world_view(void)
       transition_pictures = (byte)(((int)(char)transition_pictures << 8) / DAT_0089c6a9);
     }
     view_change_left = transition_pictures;
-    pvVar5 = &vconfig_struct_0088f004;
+    pvVar5 = &current_view;
     piVar6 = &DAT_0088f062;
     for (iVar4 = 0x17; iVar4 != 0; iVar4 = iVar4 + -1) {
       *piVar6 = pvVar5->curvature;
-      pvVar5 = (T_vconfig_struct *)&pvVar5->draw_diameter;
+      pvVar5 = (T_view_settings *)&pvVar5->draw_diameter;
       piVar6 = piVar6 + 1;
     }
     *(short *)piVar6 = (short)pvVar5->curvature;

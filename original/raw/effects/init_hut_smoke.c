@@ -37,7 +37,7 @@ void init_hut_smoke(T_object *param_1)
   local_a = CONCAT11((char)(param_1->y >> 8),(char)(param_1->x >> 8));
   uVar2 = (&game_state.cells[0].building)[((local_a & 0xfe) * 2 | local_a & 0xfe00) * 2] & 0x3ff;
   if ((uVar2 != 0) && (building = (T_building *)object_by_id[uVar2], building->class == 2)) {
-    building_socket_point(building,unit_type_array_building[building->model].socket,&frame_8.local_8);
+    building_socket_point(building,building_types[building->model].socket,&frame_8.local_8);
   }
   move_object(param_1,&frame_8.local_8);
   return;

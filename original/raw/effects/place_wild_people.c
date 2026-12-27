@@ -35,7 +35,7 @@ void place_wild_people(T_object *object)
           uVar2 = object_00->flags2;
           object_00->flags2 = uVar2 | 0x80;
           object_00->flags2 = uVar2 | 0x1080;
-          object_00->turn_x = (ushort)uVar6;
+          object_00->turn_to_x = (ushort)uVar6;
         }
         uVar6 = uVar6 + frame_c.local_4 & 0x7ff;
         iVar5 = iVar5 + -1;

@@ -108,14 +108,14 @@ void level_building_ground(T_building *object)
   if (frame_28.local_4 != 0) {
     psVar12 = (T_shape_entry *)((int)psVar12 / frame_28.local_4);
   }
-  if ((unit_type_array_building[object->model].flags & 0x20000) == 0) {
+  if ((building_types[object->model].flags & 0x20000) == 0) {
     psVar12 = psVar20;
   }
   if ((int)psVar12 < 1) {
     psVar12 = (T_shape_entry *)0x1;
   }
   frame_28.local_c = 1;
-  if ((unit_type_array_building[object->model].flags & 0x40000) != 0) {
+  if ((building_types[object->model].flags & 0x40000) != 0) {
     frame_28.local_c = 5;
   }
   PART(local_2e,0,2) = (ushort)uVar5;

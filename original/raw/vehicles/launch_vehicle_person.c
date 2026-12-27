@@ -19,7 +19,7 @@ T_person * launch_vehicle_person(int param_1,int param_2,short *param_3)
   byte local_5;
 
   person = (T_person *)0x0;
-  iVar5 = (int)unit_type_array_vehicle[*(byte *)(param_1 + 0x2b)].seats;
+  iVar5 = (int)vehicle_types[*(byte *)(param_1 + 0x2b)].seats;
   if ('\0' < *(char *)(param_1 + 0x9e)) {
     if (param_2 == 0) {
       iVar7 = 0;

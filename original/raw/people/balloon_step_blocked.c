@@ -17,7 +17,7 @@ byte balloon_step_blocked(T_object *param_1,undefined2 *param_2)
                    [((local_2 & 0xfe) * 2 | local_2 & 0xfe00) * 2]];
   if (poVar2 != (T_object *)0x0) {
     while ((((poVar2->class != 4 || (param_1 == poVar2)) || (poVar2->field_0x9f != '\0')) ||
-           ((unit_type_array_vehicle[poVar2->model].flags & 1) == 0))) {
+           ((vehicle_types[poVar2->model].flags & 1) == 0))) {
       poVar2 = object_by_id[poVar2->cell_next];
       if (poVar2 == (T_object *)0x0) {
         return uVar1;
