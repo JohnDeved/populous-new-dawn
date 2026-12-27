@@ -21,6 +21,12 @@ STACK_SIZE, HEAP_SIZE = 0x200000, 0x08000000
 STOP = STUBS + 0xFFF0
 INVALID = 0xFFFFFFFF
 SECONDS = 15  # a longer single call counts as a hang
+# Two functions give the order "attack an object" and set only half of its target, on their stack. The other half
+# tells marching groups apart, so here it becomes 0, as in ours
+WHOLE_TARGETS = {
+    0x43B6FB: '0fb744241c 53 89442414',  # order_attack_object: movzx eax, [esp+1c]; push ebx; mov [esp+14], eax
+    0x41CCD8: '0fb75124 89542414 90',  # order_forced_attack: movzx edx, [ecx+24]; mov [esp+14], edx; nop
+}
 
 
 class Halt(Exception):
@@ -92,6 +98,8 @@ class Original:
             _, virtual, address, raw, offset = struct.unpack_from('<8sIIII', data, pe + 24 + optional + i * 40)
             if raw:
                 cpu.mem_write(self.base + address, data[offset:offset + min(raw, virtual)])
+        for at, code in WHOLE_TARGETS.items():
+            cpu.mem_write(at, bytes.fromhex(code))
         cpu.mem_map(STUBS, 0x10000)
         cpu.mem_write(STUBS, b'\xf4' * 0x10000)
         cpu.mem_map(STACK, STACK_SIZE)
