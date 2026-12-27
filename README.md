@@ -1,18 +1,20 @@
-# Populous: New Dawn
+# Populous: Stonehead
 
-A browser remake of Populous: The Beginning (1998) for desktop computers.
+Populous: The Beginning (1998) in the browser, for desktop computers, tablets and phones. It plays exactly like the original.
 
-**[Play the current version](https://populous-new-dawn.webtorrent.workers.dev/)**
+**[Play it](https://stonehead.app/)**
+
+The name comes from the Stone Heads of the game.
 
 ## Status
 
-The project is being rebuilt on the rules of the original program. They are converted to C, compiled to WebAssembly and compared with the original turn by turn.
+- **The game runs from the title page to the credits:** all 25 missions, tutorial, star map, saves, encyclopaedia, films and Rolling Demo.
+- **The rules are those of the original program,** converted to C and step by step to small C++, compiled to WebAssembly and compared with the original turn by turn.
+- **Picture, interface and controls are new.** They look like the original at first, and offer more: sharper land, wide screens, touch.
+- **Mods load,** and [app/docs/mods.md](app/docs/mods.md) says how to make one in five minutes.
+- **Being built:** a new look with modern light, clouds and water.
 
-- **On this branch the game runs from the title page to the credits:** all 25 missions, menus, star map, saves, encyclopaedia, films and mods. Light and shadows are still to come.
-- **The link above runs the previous version**, commit `77228bbf`. It is unfinished, and its rules differ from the original. It stays online until the new version is better.
-- **Saved games and campaign progress will start fresh** with the new version.
-
-[PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together, and [app/docs/mods.md](app/docs/mods.md) how to make a mod in five minutes.
+[PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together.
 
 ## What is here
 
@@ -42,7 +44,7 @@ Then open `http://localhost:5173/`. `?mission=5` begins with a mission; [plan.md
 
 `pnpm run check` is the one check before a change goes in. Without the game's files and the built rules it leaves out the tests that need them. `pnpm run judge 5` compares mission 5 with the original.
 
-The complete previous version is at commit [`77228bbf`](https://github.com/JohnDeved/populous-new-dawn/tree/77228bbfe42eb9760fb5f545bf5588563354dd88).
+The complete previous version is at commit `77228bbf`.
 
 ## Credits
 

@@ -1,5 +1,6 @@
 import type { Game } from '../../game/game.ts'
 import { landOf, PLAYING, STAR_MAP } from '../../game/situation.ts'
+import { onFront } from '../front.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
 import { Desk } from './desk.ts'
@@ -35,8 +36,7 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     mixer.settle()
     band.settle()
   }
-  document.addEventListener('visibilitychange', settle)
-  for (const change of ['blur', 'focus']) addEventListener(change, settle)
+  onFront(settle)
 
   // The music ends with its screen, and that of the next one begins after it (00457a60, 004a4960)
   game.hooks.add('set_interface_state_3_1', { after: () => band.fade() })
@@ -53,7 +53,7 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     const plays = game.read('interface_state') === PLAYING
     const packs = plays ? [`sounds ${landOf(game)}`] : ['effects', 'space']
     // Nobody waits for the sounds: a voice without its sample is left out
-    files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
+    files.later(...packs).catch((error: unknown) => game.complain(error, 'sound'))
   }
 
   return {

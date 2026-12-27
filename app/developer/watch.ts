@@ -2,7 +2,7 @@ import { TURN } from '../../game/clock.ts'
 import type { Game } from '../../game/game.ts'
 import { MOUSE } from '../../game/input.ts'
 import { WON } from '../../game/situation.ts'
-import type { Controls, Interface, Moment, Picture } from '../parts.ts'
+import type { Controls, Interface, Moment, Picture, Screen } from '../parts.ts'
 import { PANEL, WIDTH } from '../screen.ts'
 import { addButton, addText, createBox } from './box.ts'
 import { Playback, type Recording, setUp, type Step, unpack } from './recording.ts'
@@ -10,13 +10,23 @@ import { Playback, type Recording, setUp, type Step, unpack } from './recording.
 /** Recorded games, by the name in the address: `?watch=speedrun-1`. */
 const GAMES: Record<string, URL> = {
   'speedrun-1': new URL('../../judge/recordings/speedrun-1.gz', import.meta.url),
-  'win-2': new URL('../../judge/recordings/win-2.gz', import.meta.url),
+  'speedrun-2': new URL('../../judge/recordings/speedrun-2.gz', import.meta.url),
+  'speedrun-3': new URL('../../judge/recordings/speedrun-3.gz', import.meta.url),
+  'speedrun-4': new URL('../../judge/recordings/speedrun-4.gz', import.meta.url),
+  'speedrun-5': new URL('../../judge/recordings/speedrun-5.gz', import.meta.url),
+  'speedrun-6': new URL('../../judge/recordings/speedrun-6.gz', import.meta.url),
+  'speedrun-7': new URL('../../judge/recordings/speedrun-7.gz', import.meta.url),
+  'speedrun-8': new URL('../../judge/recordings/speedrun-8.gz', import.meta.url),
+  'speedrun-9': new URL('../../judge/recordings/speedrun-9.gz', import.meta.url),
+  'speedrun-10': new URL('../../judge/recordings/speedrun-10.gz', import.meta.url),
+  'speedrun-14': new URL('../../judge/recordings/speedrun-14.gz', import.meta.url),
+  'speedrun-15': new URL('../../judge/recordings/speedrun-15.gz', import.meta.url),
 }
 /** So many ticks before a click the shown pointer is on its way there. */
 const AHEAD = 10
 
 export async function loadRecording(name: string): Promise<Recording> {
-  const file = GAMES[name]
+  const file = Object.hasOwn(GAMES, name) ? GAMES[name] : undefined
   if (!file) throw new Error(`No recorded game has the name ${name}: ${Object.keys(GAMES)}`)
   return unpack(await fetch(file))
 }
@@ -59,7 +69,12 @@ export class Watch implements Controls {
     for (const { tick, before = [], during = [] } of recording.moments)
       for (const step of [...before, ...during]) {
         if (step[0] === 'point') at = step[1]
-        else if (step[0] === 'mouse' && step[1] === MOUSE.left && step[2] && at)
+        else if (
+          step[0] === 'mouse' &&
+          (step[1] === MOUSE.left || step[1] === MOUSE.right) &&
+          step[2] &&
+          at
+        )
           this.clicks.push({ tick, at })
       }
     const { point } = game
@@ -108,7 +123,7 @@ export class Watch implements Controls {
     while (clicks.length && clicks[0]!.tick < playback.ticks - 1) clicks.shift()
     const [next] = clicks
     const left = next ? Math.max(next.tick - playback.ticks, 0) : Infinity
-    const at = this.place(picture, left < AHEAD ? next!.at : this.pointer, screen.width)
+    const at = this.place(picture, left < AHEAD ? next!.at : this.pointer, screen)
     const part = left < AHEAD ? 1 / (left + 1) : 0.3
     shown.x += (at.x - shown.x) * part
     shown.y += (at.y - shown.y) * part
@@ -116,7 +131,11 @@ export class Watch implements Controls {
   }
 
   /** The window can be wider than the recorded one: what counts is what lies under the pointer. */
-  private place(picture: Picture, { screen, person, thing, ground }: Pointer, width: number) {
+  private place(
+    picture: Picture,
+    { screen, person, thing, ground }: Pointer,
+    { width, seen }: Screen
+  ) {
     const { game } = this
     const object = game.object(person ?? thing ?? 0)
     let found: { x: number; y: number } | undefined
@@ -126,6 +145,8 @@ export class Watch implements Controls {
       found = picture.project(x, y, game.rules.call('calc_point_height', x & 0xffff, y & 0xffff))
     }
     if (found) return found
-    return screen.x < PANEL ? screen : { x: screen.x + (width - WIDTH) / 2, y: screen.y }
+    // What lies over the world keeps its size when more of the world is seen
+    const aside = screen.x < PANEL ? 0 : (width - WIDTH * seen) / 2
+    return { x: screen.x * seen + aside, y: screen.y * seen }
   }
 }

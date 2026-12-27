@@ -52,8 +52,9 @@ def filler(at, state):
     if ORDERS <= at < ORDERS + 800 * ORDER:
         order = at - (at - ORDERS) % ORDER
         free = state[order] == 0 and state[order + 2:order + 4] == b'\0\0'
-        # "Enter a building" and "guard the Shaman" set only a. The rest of b stays when the order is freed.
-        return at - order in (8, 9) and (free or state[order] in (8, 0x1E))
+        # "Enter a building", "attack an object" and "guard the Shaman" set only a. The rest of b stays when
+        # the order is freed.
+        return at - order in (8, 9) and (free or state[order] in (8, 0x1C, 0x1E))
     if 0 <= at - PATH_WRAPS < 80:
         return (at - PATH_WRAPS) % 10 in (8, 9)
     if ROUTES <= at < ROUTES + ROUTE_COUNT * ROUTE:

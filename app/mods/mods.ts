@@ -38,13 +38,14 @@ export interface AllMods extends Mods {
 }
 
 interface More extends Needs {
-  /** A file next to the page. */
-  fetched(path: string): Promise<Response>
+  /** A file next to the page. Its error has `missing: false` if only the line is bad. */
+  fetched(path: string): Promise<Uint8Array>
   /** Names of mods to run in this visit. Nothing: those that the player has switched on. */
   only: readonly string[] | undefined
   /** Whether the player wants this mod, which comes from somewhere else. */
   ask(info: ModInfo, from: string, hasCode: boolean): Promise<boolean>
-  tell(text: string): void
+  /** Shows the player an error, and writes it to the console. */
+  tell(error: unknown): void
 }
 
 export function createMods(needs: More): AllMods {
@@ -89,23 +90,19 @@ export function createMods(needs: More): AllMods {
         },
       ]
     }
-    const listed = (await (await needs.fetched('mods/index.json')).json()) as Record<
-      string,
-      { info: unknown; files: string[] }
-    >
+    const list = new TextDecoder().decode(await needs.fetched('mods/index.json'))
+    const listed = JSON.parse(list) as Record<string, { info: unknown; files: string[] }>
     for (const [folder, { info, files: names }] of Object.entries(listed)) {
       const own = async () => {
-        const contents = names.map(async name => {
-          const file = await needs.fetched(`mods/${folder}/${name}`)
-          return [name, new Uint8Array(await file.arrayBuffer())] as const
-        })
+        const contents = names.map(
+          async name => [name, await needs.fetched(`mods/${folder}/${name}`)] as const
+        )
         return new Map(await Promise.all(contents))
       }
       try {
         add(readInfo(info), false, own)
       } catch (error) {
-        game.complain(error, `mods/${folder}`)
-        tell(`mods/${folder}: ${messageOf(error)}`)
+        tell(because(`mods/${folder}`, error))
       }
     }
     try {
@@ -134,12 +131,14 @@ export function createMods(needs: More): AllMods {
   const settled = () => (work = work.then(settle).catch(error => game.complain(error, 'mods')))
 
   /** It cannot run, now or any more. */
-  function end(one: One, problem: string) {
+  function end(one: One, what: string, error: unknown) {
     stop(one)
     one.on = false
-    one.problem = problem
-    if (!only) keep(one.info.id, problem)
-    tell(`${one.info.name}: ${problem}`)
+    one.problem = because(what, error).message
+    // With a better line it may start the next time
+    if (!only && (error as { missing?: boolean } | undefined)?.missing !== false)
+      keep(one.info.id, one.problem)
+    tell(because(`${one.info.name}: ${what}`, error))
     // Others may need it
     void settled()
   }
@@ -152,7 +151,7 @@ export function createMods(needs: More): AllMods {
       const own = await one.files()
       const { ownLevels, guardRecord } = await import('./level.ts')
       const mod = game.mod(info.name, error =>
-        end(one, `switched off after three errors, the last one: ${messageOf(error)}`)
+        end(one, 'switched off after three errors, the last one', error)
       )
       one.mod = mod
       one.files = async () => own
@@ -162,8 +161,7 @@ export function createMods(needs: More): AllMods {
       if (ownLevels(replaced.map(([path]) => path.slice('files/'.length).toLowerCase())).length)
         guardRecord(game).forEach(undo => mod.keep(undo))
     } catch (error) {
-      game.complain(error, info.name)
-      end(one, `did not start: ${messageOf(error)}`)
+      end(one, 'did not start', error)
     }
   }
 
@@ -188,9 +186,7 @@ export function createMods(needs: More): AllMods {
       one.runs = one.mod === mod
     } catch (error) {
       // The player did not want to wait for it, or it has gone after three errors
-      if (!one.on) return
-      game.complain(error, info.name)
-      end(one, `did not start: ${messageOf(error)}`)
+      if (one.on) end(one, 'did not start', error)
     }
     function mission(number: number, name: string) {
       one.missions = { ...one.missions, [number]: name }
@@ -303,14 +299,16 @@ export function createMods(needs: More): AllMods {
         if (!only && !(await canStart())) {
           wanted = []
           return tell(
-            'The last start with mods did not come to its end, so this one is without them'
+            new Error(
+              'The last start with mods did not come to its end, so this one is without them'
+            )
           )
         }
         try {
           await look()
           await settled()
         } catch (error) {
-          game.complain(error, 'mods')
+          tell(because('Mods', error))
         }
       },
       async run() {
@@ -352,7 +350,7 @@ export function createMods(needs: More): AllMods {
     missing,
     load(given = {}) {
       const text = missing(given)
-      if (text) tell(text)
+      if (text) tell(new Error(text))
       brought = {}
       // Also of one that is off now: the player may switch it on again
       for (const [id, { saved: own }] of Object.entries(given)) if (own) brought[id] = { ...own }
@@ -419,7 +417,9 @@ async function load(one: One, main: string, content: Uint8Array | undefined) {
   }
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+/** The same error with words before it: whose it is, or what has happened. */
+const because = (what: string, cause: unknown) =>
+  new Error(`${what}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
 
 function kept(): Record<string, true | string> {
   try {

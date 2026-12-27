@@ -149,6 +149,12 @@ export interface Picture extends Part {
    * pictures keep it. Another value counts from the next turn on.
    */
   wholeFeet: boolean
+  /**
+   * There is a card to draw with. If it is lost, the picture tries by itself to get it back, and `renew`
+   * tries it now. Nothing should happen meanwhile, because nobody sees it.
+   */
+  readonly works: boolean
+  renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
   /** What mods add to it. */
@@ -360,8 +366,11 @@ export interface Interface extends Part {
   over(card: Card, moment: Moment): void
   /** Name of the element at this place, in units. */
   at(x: number, y: number): string | undefined
-  /** The wheel has turned by so many units. True: a page scrolls with it, so the view does not change. */
-  wheel(by: number): boolean
+  /**
+   * The wheel has turned by so many units, or has made so many whole notches with this event. True: a
+   * page or a list scrolls with it, so the view does not change.
+   */
+  wheel(by: number, notches: number): boolean
   /**
    * What the rules want to know of it. `screen` is there if the message box or a message tab has
    * another place on the original's screen. It counts more than the pointer's own place.
@@ -446,6 +455,8 @@ export interface Sound extends Part {
 export interface Files {
   /** Fetch packs of game files, such as `core`, `mission 5`, `demo 1` or `sounds c`. */
   load(...packs: string[]): Promise<void>
+  /** The same, but in their order, and only while nobody waits for anything else. */
+  later(...packs: string[]): Promise<void>
   /**
    * Let go of all other packs, but not of those that somebody waits for. They go the next time. Who
    * loads one again gets it from the browser's cache as a rule.
@@ -515,9 +526,12 @@ export interface OwnKeys {
 
 /** What the lists of saved games show. */
 export interface Save {
-  /** 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. */
+  /**
+   * 1 to 8 are the player's places, 9 a quick save, 10 and 11 automatic ones, and so on up to 20. The
+   * tabs that are open share those.
+   */
   slot: number
-  /** As the original's lists show it: places 9 to 11 have fixed ones. */
+  /** As the original's lists show it: places from 9 on have fixed ones. */
   name: string
   /** 0 for the star map. */
   mission: number
@@ -537,10 +551,15 @@ export interface Saves {
   load(slot: number): boolean
   remove(slot: number): void
   /**
-   * The automatic save. The game does not notice it. It never takes the place of a campaign that
-   * has come further. `now`: the page may close at any moment.
+   * Loads what this page has saved or loaded last, after an error. Nothing if there is none, or if the
+   * error has come again since that save was loaded so.
    */
-  auto(now?: boolean): void
+  back(): (() => void) | undefined
+  /**
+   * The automatic save. The game does not notice it. It never takes the place of a campaign that
+   * has come further. `now`: the page may close at any moment. Over when the save is in the list.
+   */
+  auto(now?: boolean): Promise<void>
   /** A save as a file to keep. */
   file(slot: number): Promise<Blob | undefined>
   /** Puts such a file into the first empty place. Without an answer it is no save or all are full. */

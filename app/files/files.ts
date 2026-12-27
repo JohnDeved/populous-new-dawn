@@ -1,4 +1,5 @@
 import type { FileChange, Files } from '../parts.ts'
+import { readJson, type Wish } from './line.ts'
 
 /** index.json of the packs, written by tools/pack.ts. */
 export interface PackIndex {
@@ -34,18 +35,20 @@ interface Own {
  * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the
  * folder with the packs.
  */
-export function createFiles(fetched: (name: string) => Promise<Response>): PackedFiles {
+export function createFiles(
+  fetched: (name: string, wish?: Wish) => Promise<Response>
+): PackedFiles {
   const files = new Map<string, Uint8Array>()
   /** What mods make of files, the last one on top. Their packs may also load later. */
   const own = new Map<string, Own[]>()
-  const loading = new Map<string, Promise<void>>()
-  /** Packs of each call of `load` that is not done. Who waits for them finds them, whatever `keep` says. */
+  const loading = new Map<string, { done: Promise<void>; wish: Wish }>()
+  /** Packs of each call that is not done. Who waits for them finds them, whatever `keep` says. */
   const waits = new Set<string[]>()
   let index: Promise<PackIndex> | undefined
 
   function readIndex(): Promise<PackIndex> {
     if (!index) {
-      index = fetched('index.json').then(file => file.json())
+      index = fetched('index.json').then(readJson)
       // The next try fetches it again
       index.catch(() => (index = undefined))
     }
@@ -88,35 +91,52 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Packe
     })
   }
 
-  async function unpack(name: string): Promise<void> {
+  async function unpack(name: string, wish: Wish): Promise<void> {
     const pack = (await readIndex()).packs[name]
     if (!pack) throw new Error(`There is no pack ${name}`)
-    const { body } = await fetched(pack.file)
-    const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
-    const whole = new Uint8Array(await new Response(unpacked).arrayBuffer())
-    for (const [path, [start, length]] of Object.entries(pack.files)) {
-      files.set(path, whole.subarray(start, start + length))
+    const { body } = await fetched(pack.file, wish)
+    const parts = Object.entries(pack.files)
+    const whole = new Uint8Array(Math.max(...parts.map(([, [start, length]]) => start + length)))
+    let [there, next] = [0, 0]
+    const reader = body!.pipeThrough(new DecompressionStream('gzip')).getReader()
+    // Safari has no `for await` for these
+    for (;;) {
+      const { done, value: piece } = await reader.read()
+      if (done) return
+      whole.set(piece, there)
+      there += piece.length
+      // Each file as soon as it is there: a pack of sounds is long
+      for (; next < parts.length; next++) {
+        const [path, [start, length]] = parts[next]!
+        if (start + length > there) break
+        files.set(path, whole.subarray(start, start + length))
+      }
     }
   }
 
-  function load(name: string): Promise<void> {
+  function get(name: string, later: boolean): Promise<void> {
     let pack = loading.get(name)
     if (!pack) {
-      pack = unpack(name)
+      const wish = { later }
+      pack = { done: unpack(name, wish), wish }
       loading.set(name, pack)
-      pack.catch(() => loading.delete(name))
+      pack.done.catch(() => loading.delete(name))
     }
-    return pack
+    pack.wish.later &&= later
+    return pack.done
+  }
+
+  async function all(names: string[], later: boolean) {
+    const packs = packsOf(await readIndex(), names)
+    const coming = packs.map(name => get(name, later))
+    waits.add(packs)
+    void Promise.allSettled(coming).then(() => waits.delete(packs))
+    await Promise.all(coming)
   }
 
   return {
-    async load(...names) {
-      const packs = packsOf(await readIndex(), names)
-      const coming = packs.map(load)
-      waits.add(packs)
-      void Promise.allSettled(coming).then(() => waits.delete(packs))
-      await Promise.all(coming)
-    },
+    load: (...names) => all(names, false),
+    later: (...names) => all(names, true),
     async keep(...names) {
       const known = await readIndex()
       const kept = new Set([...packsOf(known, names), ...[...waits].flat()])

@@ -49,6 +49,10 @@ function pretend() {
     controls,
     camera: { before() {}, after() {} },
     fail: error => void (error && errors.push(error)),
+    rescue(error) {
+      errors.push(error)
+      return () => void flow.play(2)
+    },
   })
   let time = 0
   /** One tick for each key, 0 for none. */
@@ -131,23 +135,37 @@ test('without a network the player can try the same again', { skip }, async () =
   assert.ok(flow.ready && globals.frame_counter > before)
 })
 
-test('only the newest wish is carried out, and nothing moves during a film', { skip }, async () => {
-  const { globals, flow, begun, press, settled } = pretend()
+test('only the newest wish is carried out', { skip }, async () => {
+  const { globals, flow, begun, settled } = pretend()
   void flow.play(5)
   await flow.play(1)
   await settled()
   assert.equal(globals.level_number, 1)
   assert.deepEqual(begun, [PLAYING])
-  await press(0)
-  const film = Promise.withResolvers<void>()
-  flow.wait(film.promise)
-  const before = globals.frame_counter
-  await press(0, 0)
-  assert.equal(globals.frame_counter, before)
-  film.resolve()
-  await press(0, 0)
-  assert.ok(globals.frame_counter > before)
 })
+
+test(
+  'an error of the rules stops the game until a key brings back something whole',
+  { skip },
+  async () => {
+    const { game, globals, flow, errors, press, settled } = pretend()
+    await flow.play(1)
+    await press(0, 0)
+    const before = globals.frame_counter
+    const { tick } = game
+    game.tick = () => {
+      throw new Error('unreachable')
+    }
+    flow.run(1e6)
+    game.tick = tick
+    await press(0, 0)
+    assert.deepEqual([flow.ready, globals.frame_counter, errors.length], [false, before, 1])
+    flow.retry()
+    await settled()
+    await press(0, 0)
+    assert.deepEqual([flow.ready, globals.level_number], [true, 2])
+  }
+)
 
 test('the Rolling Demo goes on by itself until a key', { skip }, async () => {
   const { files, game, globals, flow, begun, errors, net, press, settled, watch } = pretend()

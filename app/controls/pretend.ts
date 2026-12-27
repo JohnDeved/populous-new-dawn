@@ -40,6 +40,7 @@ export function pretendPage(refuses = false) {
     fire(name: string, event: object = {}) {
       let stopped = false
       const common = {
+        type: name,
         timeStamp: 1000,
         deltaMode: 0,
         preventDefault: () => prevented++,

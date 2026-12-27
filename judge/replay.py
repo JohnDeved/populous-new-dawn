@@ -37,6 +37,8 @@ FIRST_STEP = 0x4A4AF2  # in draw_main: a new mission is loaded, and what belongs
 CAMERA_MOVED = 0x43E25E  # behind the one call of step_camera_input
 TURN_ENDS = 0x4A4B6F  # behind the one call of main_loop_outer
 GLOBE = 2
+MOUSE_MODE = 0x20  # bit of menu_flags
+SLIDER = 13  # kind of row in a menu
 OPTIONS = 0x3E0000  # bits of level_flags, GAME_OPTIONS in game/input.ts
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
@@ -144,7 +146,8 @@ class Replay(Pair):
         self.end = None
         self._begin()
         self.mask, self.known, self.in_globe = watched(), set(), False
-        for name, length in CHANGED_BY_PICTURES:
+        # When a menu was touched last, by the clock of the original. The page has another one
+        for name, length in (*CHANGED_BY_PICTURES, ('menu_idle_since', 4)):
             self.mask[address(name) - DATA[0]:address(name) - DATA[0] + length] = False
         self.browser = Browser(file, o)
         # The original has done this before it loaded the mission. Ours will do it in the first tick
@@ -243,11 +246,16 @@ class Replay(Pair):
 
     def point_at_row(self, pointed):
         o, menu = self.o, address('menus') + size('menu') * self.get('menu')
+        if not self.get('menu_flags') & MOUSE_MODE:
+            pointed = None  # as game/input.ts
         o.set_u32(address('menu_pointer_on_row'), pointed is not None)
         for row in range(o.u32(menu + offset('menu', 'row_count'))):
             kind, item = struct.unpack('<2I', o.read(o.u32(menu + offset('menu', 'rows')) + 8 * row, 8))
             if kind in CLICKABLE:
                 o.set_u32(item + offset('menu_item', 'pointed'), row == pointed)
+            if kind == SLIDER:  # the page shows none, but the original has drawn it
+                o.set_u32(item + offset('menu_item', 'pointed'), 0)
+                o.set_u32(item + offset('menu_item', 'handle_pointed'), 0)
 
     @property
     def menu_open(self): return self.get('level_flags_1') >> 31

@@ -88,7 +88,7 @@ const NO_MISSION = 99
 const LETTERS = 31
 
 /** A saved game, unpacked. */
-export type SavedGame = Required<Omit<Memory, 'mods'>> & Pick<Memory, 'mods'>
+export type SavedGame = Memory & Required<Pick<Memory, 'version' | 'date'>>
 
 const pathOf = (slot: number, end: string) => `save/savgam${String(slot).padStart(2, '0')}.${end}`
 /** The campaign record of a save. */
@@ -117,16 +117,13 @@ export function describe(record: Uint8Array) {
   }
 }
 
+/** Of a mission outside of a campaign. */
+export const isSingle = (record: Uint8Array) => Boolean(flagsOf(record) & SINGLE)
+
 /** The won missions of a campaign. A single mission belongs to none. */
 export function wonMissions(record: Uint8Array): number[] {
-  if (flagsOf(record) & SINGLE) return []
+  if (isSingle(record)) return []
   return Array.from({ length: MISSIONS }, (_, i) => i).filter(i => record[RESULT + i * NEXT]! & 1)
-}
-
-/** Two saves of one game: the same campaign, as far as anybody can tell, or the same single mission. */
-export function isSameGame(a: Uint8Array, b: Uint8Array): boolean {
-  const single = flagsOf(a) & SINGLE
-  return single === (flagsOf(b) & SINGLE) && (!single || a[LEVEL] === b[LEVEL])
 }
 
 /** The campaign record of the game that runs. */

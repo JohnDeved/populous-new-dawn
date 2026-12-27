@@ -2,6 +2,7 @@
  * Plays the voices with Web Audio as the original's mixer (qmixer.dll) did. All numbers here are
  * measured from what it wrote into its buffers, see app/docs/platform.md.
  */
+import { isHeard } from '../front.ts'
 import type { Files } from '../parts.ts'
 import { FAR_FROM_LEFT, FAR_FROM_RIGHT, FROM_LEFT, FROM_RIGHT } from './room.ts'
 import { decode, describe, fromBank } from './samples.ts'
@@ -319,14 +320,9 @@ export function toBuffer(file: Uint8Array): AudioBuffer {
   return buffer
 }
 
-/** It is also heard while another window is in front, if some of the page is still seen. */
-let behind = false
-export const playBehind = (wanted: boolean): void => void (behind = wanted)
-
 export function settle(context: AudioContext, wanted: boolean): void {
   // Without a click so far it refuses, and is asked again with the first one
-  const heard = !document.hidden && (behind || document.hasFocus())
-  const change = wanted && heard ? context.resume() : context.suspend()
+  const change = wanted && isHeard() ? context.resume() : context.suspend()
   change.catch(() => {})
 }
 

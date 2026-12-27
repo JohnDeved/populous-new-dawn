@@ -12,6 +12,7 @@ import type { Mods, Picture, Saves, Settings, Interface } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
 import { LOCKED, OPTIONS, PLAYING } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
+import { readPng } from './png.ts'
 import { zip } from './zip.ts'
 
 declare const game: Game
@@ -36,7 +37,7 @@ let page = await context.newPage()
 let asked: string[] = []
 page.on('request', request => asked.push(request.url()))
 let complaints: string[] = []
-page.on('console', line => line.type() === 'error' && complaints.push(line.text()))
+page.on('console', line => line.type() === 'error' && complaints.push(line.text().split('\n')[0]!))
 page.on('pageerror', error => report(false, 'an error nobody has caught:', error.message))
 
 const load = async (address: string) => {
@@ -122,7 +123,7 @@ report(shown! > 0 && hidden !== false, 'its key hides its element')
 
 // The graphics card goes -----------------------------------------------------------------------
 
-await page.evaluate(() => {
+const loseCard = () => {
   const { renderer } = picture.inside()!
   Reflect.set(globalThis, 'before', picture.inside())
   const { device, gl } = renderer.backend as unknown as {
@@ -133,15 +134,14 @@ await page.evaluate(() => {
   // This is not reported, because the program may do it itself
   device.destroy()
   renderer.onDeviceLost({ api: 'WebGPU', message: 'lost', reason: 'unknown', originalEvent: {} })
-})
-await page.waitForFunction(
-  () => picture.inside() !== Reflect.get(globalThis, 'before'),
-  undefined,
-  {
-    timeout: 60_000,
-  }
-)
-await page.waitForTimeout(3000)
+}
+const newCard = async () => {
+  await page.evaluate(loseCard)
+  const isBack = () => picture.inside() !== Reflect.get(globalThis, 'before') && picture.works
+  await page.waitForFunction(isBack, undefined, { timeout: 60_000 })
+  await page.waitForTimeout(3000)
+}
+await newCard()
 await page.screenshot({ path: 'work/mods-card.png' })
 report((await running()).length === 1, 'it goes on with another graphics card (see mods-card.png)')
 
@@ -179,7 +179,7 @@ report(String(await there()) === String(plain) && !(await running()).length, 'al
 await page.evaluate(() => saves.load(1))
 await page.waitForFunction(() => flow.ready && document.getElementById('message')!.textContent)
 report(
-  (await message()) === 'This game was saved with mods that are not on now: Feast Day 1.0' &&
+  (await message()) === 'This game was saved with mods that are not on now: Feast Day 1.0.' &&
     (await page.evaluate(() => flow.ready && game.globals.level_number === 1)),
   'a saved game of its mission leaves on what is on, and says which mod is missing',
   complaints.splice(0).map(line => line.slice(0, 60))
@@ -200,7 +200,12 @@ const others = {
   ...Object.fromEntries(Object.entries(WRONG).map(([id, [code]]) => [id, code])),
   slow: 'return new Promise(() => {})',
   good: '',
+  // Land and models are green, and at the end red and green change places
+  shades: `for (const what of ['land', 'models'])
+      api.picture.shade(what, (_, { tsl }) => tsl.vec3(0, 1, 0))
+    api.picture.shade('world', colour => colour.yxz)`,
 }
+let breaks = 0
 await page.route(`${PAGE}mods/**`, route => {
   const [id, file] = new URL(route.request().url()).pathname.split('/').slice(-2)
   if (file === 'index.json') {
@@ -210,6 +215,7 @@ await page.route(`${PAGE}mods/**`, route => {
     const isAsked = page.url().includes('number')
     return route.fulfill({ json: { ...(isAsked && { number }), ...Object.fromEntries(list) } })
   }
+  if (id === 'good' && breaks && breaks--) return route.abort()
   const code = others[id as keyof typeof others]
   return route.fulfill({
     contentType: 'text/javascript',
@@ -220,10 +226,49 @@ for (const [id, [, name]] of Object.entries(WRONG)) {
   complaints = []
   await load(`?mission=1&mods=${id}`)
   await page.waitForFunction(() => game.state.turn > 10, undefined, { timeout: 60_000 })
-  const told = complaints.filter(line => line.endsWith(`${id}: ${name}`))
+  const told = complaints.filter(line => line.startsWith(`${id}: ${name}: `))
   await page.screenshot({ path: `work/mods-wrong-${id}.png` })
   report(told.length === 1 && complaints.length === 1, `${id}: one complaint names it`, complaints)
 }
+/** How much of the picture is pure red. */
+async function red() {
+  const { data } = readPng(await page.screenshot({ path: 'work/mods-shades.png' }))
+  let count = 0
+  for (let at = 0; at < data.length; at += 3)
+    if (data[at]! > 250 && data[at + 1]! < 5 && data[at + 2]! < 5) count++
+  return count / (data.length / 3)
+}
+await load('?mission=1&mods=shades')
+await page.waitForFunction(() => game.state.turn > 10, undefined, { timeout: 60_000 })
+await page.waitForTimeout(1000)
+const shadedBefore = await red()
+await newCard()
+const shadedAfter = await red()
+report(shadedBefore > 0.2 && shadedAfter > 0.2, 'another graphics card has the shades too', [
+  shadedBefore,
+  shadedAfter,
+])
+
+breaks = 2
+await load('?mission=1&mods=good')
+report(
+  (await running()).join() === 'good' && (await message()) === '' && !breaks,
+  'its files come over a line that breaks'
+)
+await page.evaluate(() => {
+  const { tick } = game
+  game.tick = () => {
+    game.tick = tick
+    throw new Error('unreachable')
+  }
+})
+await page.waitForFunction(() => !flow.ready)
+report(
+  /These mods run: good\. .*A key or a click/.test((await message())!),
+  'if the rules break the page names the mods',
+  await message()
+)
+
 await load('?mission=1&mods=slow,number,good')
 report(
   (await running()).join() === 'good' && /slow: did not start.*20 seconds/.test((await message())!),
@@ -294,7 +339,7 @@ while ((await page.evaluate(() => game.state.turn)) <= turn + 10) {
 }
 report(true, 'the game goes on')
 report(
-  complaints.filter(line => line.includes('Breaks')).length === 3,
+  complaints.filter(line => line.startsWith('Breaks: ')).length === 3,
   'the console names mod and function',
   complaints.splice(0).map(line => line.slice(0, 60))
 )

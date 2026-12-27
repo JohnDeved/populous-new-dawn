@@ -18,7 +18,7 @@ Runs the original program in a CPU emulator and compares it with ours. [PLAN.md]
 | What does one click, drag or key do? | `python judge/clicks.py GAME` |
 | Which function is wrong? | `python judge/swap.py GAME --mission N --turns 300 --seed 1 --narrow` |
 | Is this function right? | `python judge/calls.py GAME NAME --mission N`; in states that no game reaches `python judge/invented.py GAME boats` |
-| Does a whole recorded game end the same? | `node judge/replay.ts`, in the original `python judge/replay.py GAME FILE` |
+| Does a whole recorded game end the same? | `node judge/replay.ts`, with `--wins` on which turn it is won, in the original `python judge/replay.py GAME FILE` |
 | Does a loaded game go on exactly? | `node judge/saves.ts`, its files and memory `python judge/saves.py GAME --mission N` |
 | Rolling Demo, menus, star map, end of a mission? | `demo.py`, `menus.py`, `stars.py`, `sequence.py` |
 | What changes while the original draws? | `python judge/drawn.py GAME` |
@@ -55,7 +55,8 @@ With the real mouse, keys and fingers in Chromium: `node judge/FILE`.
 | `fingers-page.ts` | everything with fingers |
 | `settings.ts`, `windows.ts`, `mods.ts` | our settings; windows made with React; mods |
 | `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
-| `saves.ts --page` | saved games |
+| `saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
+| `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
 
 ## Players and measuring
 

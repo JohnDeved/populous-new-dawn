@@ -84,8 +84,8 @@ const FREE = 0
 const [OBJECTS, ORDERS, ROUTES, FAILED_ROUTES] = [2000, 800, 401, 8]
 /** The route that is being built, from the start of the state. */
 const NEW_ROUTE = 0xb8654
-/** Orders whose `b` is never set: enter a building, guard the Shaman. */
-const WITHOUT_B = new Set([8, 0x1e])
+/** Orders whose `b` is never set: enter a building, attack an object, guard the Shaman. */
+const WITHOUT_B = new Set([8, 0x1c, 0x1e])
 const MIX = 0x9e3779b1
 /** First byte of a packed file. */
 const GZIP = 0x1f

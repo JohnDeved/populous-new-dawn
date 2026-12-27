@@ -1,5 +1,6 @@
 /** Films over the whole window, as the original's player (0057a9a0) shows them. */
 import type { Game } from '../../../game/game.ts'
+import { isHeard, onFront } from '../../front.ts'
 import type { FilmPicture } from './tqi.ts'
 import type { Answer, Order } from './worker.ts'
 
@@ -18,7 +19,14 @@ export interface Films {
   play(name: FilmName): Promise<void>
   /** Also true from the moment on when the rules ask for a film with `play_video`. */
   readonly playing: boolean
+  /** Its files are still on their way. */
+  readonly loads: boolean
+  /** Nothing moves, because the next picture does not come. */
+  readonly waits: boolean
 }
+
+/** How it goes with the film that runs. */
+type News = { -readonly [Name in 'loads' | 'waits']: Films[Name] }
 
 /** Of the pictures and of the sound, for a second. */
 const [PICTURES, RATE] = [25, 22050]
@@ -28,6 +36,8 @@ const SILENCE = 0x2000 / RATE
 const ENOUGH = 10
 /** A film that has nothing to show for so many seconds is over. */
 const PATIENCE = 10
+/** After so many seconds without a new picture something else should move. */
+const LATE = 0.7
 /** The film goes on so many seconds after its next sound has come at last. */
 const SOON = 0.1
 /** A slow page counts as standing still, in seconds. */
@@ -55,16 +65,25 @@ const STYLE = {
   canvas: 'position: absolute; inset: 0; margin: auto; width: min(100vw, 400vh / 3); height: auto',
 }
 
-/** `filesOf` gives the addresses of a film's files, which together are the film. */
-export function createFilms(game: Game, filesOf: (name: string) => Promise<string[]>): Films {
+/**
+ * `filesOf` gives the addresses of a film's files, which together are the film. `skips` says that one
+ * is better left out.
+ */
+export function createFilms(
+  game: Game,
+  filesOf: (name: string) => Promise<string[]>,
+  skips: (name: string) => boolean = () => false
+): Films {
+  const news: News = { loads: false, waits: false }
   let playing = 0
   let last = Promise.resolve()
 
   function play(name: string): Promise<void> {
+    if (skips(name)) return last
     playing++
     game.events.tell('stop_music')
     last = last
-      .then(() => show(filesOf(name)))
+      .then(() => show(filesOf(name), news))
       .catch((error: unknown) => game.complain(error, `film ${name}`))
       .finally(() => playing--)
     return last
@@ -81,11 +100,18 @@ export function createFilms(game: Game, filesOf: (name: string) => Promise<strin
     get playing() {
       return playing > 0
     },
+    get loads() {
+      return news.loads
+    },
+    get waits() {
+      return news.waits
+    },
   }
 }
 
 /** Plays a film to its end, or until somebody has enough. */
-async function show(files: Promise<string[]>): Promise<void> {
+async function show(files: Promise<string[]>, news: News): Promise<void> {
+  news.loads = news.waits = true
   const film = document.createElement('div')
   film.style.cssText = STYLE.film
   document.body.append(film)
@@ -97,20 +123,23 @@ async function show(files: Promise<string[]>): Promise<void> {
   const settle = () => {
     const change = document.hidden ? context?.suspend() : context?.resume()
     change?.catch(() => {})
+    // Behind another window the original's film goes on without a sound
+    if (run) run.volume.gain.value = Number(isHeard())
   }
-  document.addEventListener('visibilitychange', settle)
+  const forgetFront = onFront(settle)
   try {
     context = new AudioContext({ sampleRate: RATE })
-    settle()
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
-    run = new Run(film, context, worker, ended)
+    run = new Run(film, context, worker, ended, news)
+    settle()
     files.then(run.load, ended.reject)
     await ended.promise
   } finally {
     if (run) run.over = true
+    news.loads = news.waits = false
     forget()
-    document.removeEventListener('visibilitychange', settle)
+    forgetFront()
     worker?.terminate()
     context?.close().catch(() => {})
     film.remove()
@@ -150,11 +179,13 @@ function listen(press: () => void): () => void {
 /** Shows the pictures at their time. The sound is the clock. */
 class Run {
   over = false
+  readonly volume: GainNode
   private readonly canvas = document.createElement('canvas')
   private readonly paper: CanvasRenderingContext2D
   private readonly context: AudioContext
   private readonly worker: Worker
   private readonly ended: PromiseWithResolvers<void>
+  private readonly news: News
 
   private readonly pictures: { picture: FilmPicture; number: number }[] = []
   /** How many there are, once the worker has come to the end. */
@@ -175,14 +206,18 @@ class Run {
     film: HTMLElement,
     context: AudioContext,
     worker: Worker,
-    ended: PromiseWithResolvers<void>
+    ended: PromiseWithResolvers<void>,
+    news: News
   ) {
     this.canvas.style.cssText = STYLE.canvas
     film.append(this.canvas)
     this.paper = this.canvas.getContext('2d', { alpha: false })!
     this.context = context
+    this.volume = new GainNode(context)
+    this.volume.connect(context.destination)
     this.worker = worker
     this.ended = ended
+    this.news = news
     worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => this.take(data))
     requestAnimationFrame(this.loop)
   }
@@ -191,6 +226,7 @@ class Run {
     if ('picture' in answer) this.pictures.push(answer)
     else if ('sound' in answer) this.sounds.push(answer.sound)
     else if ('pictures' in answer) this.count = answer.pictures
+    else if ('loaded' in answer) this.news.loads = false
     else this.ended.reject(new Error(answer.problem))
   }
 
@@ -236,6 +272,7 @@ class Run {
       if (this.started) this.waited += passed
       if (!pictures.length) this.order({ due, old: undefined })
     }
+    this.news.waits = this.waited > LATE || !this.canvas.style.aspectRatio
     if (due >= count || this.waited > PATIENCE) this.ended.resolve()
   }
 
@@ -257,7 +294,7 @@ class Run {
       const buffer = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: RATE })
       sides.forEach((samples, side) => buffer.copyToChannel(samples, side))
       const source = new AudioBufferSourceNode(context, { buffer })
-      source.connect(context.destination)
+      source.connect(this.volume)
       // After a break of the connection picture and sound go on together
       const late = context.currentTime - (this.start + this.heard)
       if (late > 0) this.start += late + SOON

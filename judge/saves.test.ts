@@ -1,6 +1,7 @@
 // Needs `python original/build.py wasm` and the packs. saves.ts plays all missions.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
@@ -11,17 +12,18 @@ import {
   PAUSED,
   PLAYING,
   QUESTION,
+  SAVE_MENU,
   STAR_MAP,
   WON,
 } from '../game/situation.ts'
 import { AUTOMATIC, createSaves, Folder, QUICK } from '../app/saves/saves.ts'
 import type { Saves } from '../app/parts.ts'
-import type { Store } from '../app/saves/store.ts'
+import type { Content } from '../app/saves/store.ts'
 import { packedFiles } from './packs.ts'
+import { Storage } from './storage.ts'
 
 /** Actions of F9, F8 and of the answer. */
 const [QUICK_SAVE, QUICK_LOAD, YES] = [0x42, 0x40, 0x9c]
-/** Number of the menu with the saved games. */
 /** Address of the body that the star map proposes. */
 const NEXT_BODY = 0x5f13ac
 /** With this level the original goes to the star map. */
@@ -45,15 +47,24 @@ const win = ({ rules }: Game, mission: number) =>
 const slots = (saves: Saves) => saves.list().map(({ slot }) => slot)
 const next = ({ rules }: Game) => rules.data.getUint32(NEXT_BODY, true)
 
-const keepIn = (kept: Map<number, Uint8Array>): Store => ({
-  all: async () => new Map(kept),
-  put: async (slot, content) => void kept.set(slot, content),
-  remove: async slot => void kept.delete(slot),
-})
+/** Until all tabs know what is kept, and nothing changes any more. */
+async function quiet({ kept }: Storage, tabs: Awaited<ReturnType<typeof begin>>[]) {
+  let before = ''
+  for (let [same, round] = [0, 0]; same < 4 && round < 200; round++) {
+    await setTimeout(40)
+    for (const { settled } of tabs) await settled()
+    const known = [...kept.keys()].toSorted((a, b) => a - b).join()
+    const now = JSON.stringify(tabs.map(({ saves }) => saves.list()))
+    const agree = tabs.every(({ saves }) => slots(saves).join() === known)
+    same = agree && now === before ? same + 1 : 0
+    before = now
+  }
+}
 
+/** `store`: another tab has the same storage. */
 async function begin(
-  kept = new Map<number, Uint8Array>(),
-  { store = Promise.resolve(keepIn(kept)), load = files.load, wait = true } = {}
+  kept = new Map<number, Content>(),
+  { store = Promise.resolve(new Storage(kept).open()), load = files.load, wait = true } = {}
 ) {
   const folder = new Folder()
   const game = new Game(program, {
@@ -93,10 +104,10 @@ test('a save is there again after a reload, and goes on in the same turn', { ski
   start()
   for (let i = 0; i < 20; i++) game.turn()
   assert(saves.save(3, 'My game'))
-  saves.auto()
+  await saves.auto()
   const [mine, automatic] = saves.list()
   assert.deepEqual([mine!.slot, mine!.name, mine!.mission], [3, 'My game', 1])
-  assert.equal(automatic!.slot, AUTOMATIC[0])
+  assert.equal(automatic!.slot, AUTOMATIC)
   await settled()
 
   const later = await begin(kept)
@@ -123,7 +134,7 @@ test('damaged and old saves are refused', { skip }, async t => {
   assert.deepEqual(slots(later.saves), [1])
   assert.equal(await later.saves.add(new Blob([kept.get(3) as BlobPart])), undefined)
   assert.equal(later.saves.load(2), false)
-  assert.equal(await later.saves.add(new Blob([good as BlobPart])), 2)
+  assert.equal(await later.saves.add(new Blob([good])), 5, 'what cannot be read stays')
   assert.equal(game.rules.call('load_game', 7), 0, 'an empty place')
 })
 
@@ -167,12 +178,12 @@ test('a won mission stays won on the star map', { skip }, async () => {
   game.rules.call('set_interface_state_3_1')
   assert.equal(game.globals.interface_state, STAR_MAP)
   assert(won(game)[0])
-  saves.auto()
+  await saves.auto()
   await settled()
 
   const later = await begin(kept)
   assert.equal(later.saves.newest()?.mission, 0)
-  assert(later.saves.load(AUTOMATIC[0]))
+  assert(later.saves.load(AUTOMATIC))
   await later.settled()
   const { globals } = later.game
   assert.deepEqual([globals.interface_state, globals.interface_state_3], [STAR_MAP, 1])
@@ -188,26 +199,26 @@ test('the automatic save leaves no trace', { skip }, async () => {
   game.events.on('stop_all_sounds', () => heard.push('stop_all_sounds'))
   const all = () => game.rules.bytes.slice(0x89a000, 0x970000)
   const before = all()
-  saves.auto(true)
+  await saves.auto(true)
   assert.deepEqual(all(), before)
   assert.deepEqual(heard, [])
-  assert.equal(saves.newest()?.slot, AUTOMATIC[0])
+  assert.equal(saves.newest()?.slot, AUTOMATIC)
 })
 
 test('automatic saves do not cost a campaign that has come further', { skip }, async () => {
   const { game, saves, start, settled } = await begin()
   start()
-  saves.auto()
+  await saves.auto()
   win(game, 1)
-  saves.auto()
+  await saves.auto()
   assert.deepEqual(slots(saves), [10], 'the same campaign goes on')
 
   start()
-  saves.auto()
+  await saves.auto()
   assert.deepEqual(slots(saves), [10, 11], 'a new campaign')
   game.start(1, 'single')
   game.turn()
-  saves.auto()
+  await saves.auto()
   saves.load(10)
   await settled()
   assert(won(game)[0])
@@ -216,11 +227,11 @@ test('automatic saves do not cost a campaign that has come further', { skip }, a
 test('a new campaign and a single mission keep their automatic saves apart', { skip }, async () => {
   const { game, saves, start } = await begin()
   start()
-  saves.auto()
+  await saves.auto()
   game.start(1, 'single')
   game.turn()
-  saves.auto()
-  saves.auto()
+  await saves.auto()
+  await saves.auto()
   assert.deepEqual(slots(saves), [10, 11])
 })
 
@@ -255,6 +266,191 @@ test('a game goes on after it was saved over the encyclopaedia', { skip }, async
   assert.deepEqual(seen(), closed)
 })
 
+/** How many missions are won in each save that is kept. */
+async function wins({ kept }: Storage) {
+  const { game, saves, settled } = await begin(kept)
+  const found: Record<number, number> = {}
+  for (const { slot } of saves.list()) {
+    saves.load(slot)
+    await settled()
+    found[slot] = [1, 2, 3, 4, 5].filter(n => game.rules.call('is_level_won', n)).length
+  }
+  return found
+}
+
+test('a campaign never takes the place of another one', { skip }, async () => {
+  const storage = new Storage()
+  const open = () => {
+    const store = storage.open()
+    const close = () => storage.close(store)
+    return begin(undefined, { store: Promise.resolve(store) }).then(tab => ({ ...tab, close }))
+  }
+  const [one, two] = [await open(), await open()]
+  for (const [tab, count] of [
+    [one, 2],
+    [two, 5],
+  ] as const) {
+    tab.start()
+    for (let mission = 1; mission <= count; mission++) win(tab.game, mission)
+    await tab.saves.auto()
+    tab.saves.save(count, 'By hand')
+  }
+  await quiet(storage, [one, two])
+  for (const { close } of [one, two]) close()
+
+  // All that is won in the first one is won in the second one too
+  const third = await open()
+  third.saves.load(11)
+  await third.settled()
+  await third.saves.auto()
+  await quiet(storage, [third])
+  assert.deepEqual(await wins(storage), { 2: 2, 5: 5, 10: 2, 11: 5 })
+
+  // A new one comes as far as that
+  third.start()
+  for (const mission of [1, 2, 3]) {
+    await third.saves.auto()
+    win(third.game, mission)
+  }
+  await third.saves.auto()
+  await quiet(storage, [third])
+  assert.deepEqual(await wins(storage), { 2: 2, 5: 5, 10: 2, 11: 5, 13: 3 })
+  third.close()
+
+  // An older save goes on, but another tab has come further in the same mission
+  const last = await open()
+  last.saves.load(5)
+  await last.settled()
+  await last.saves.auto()
+  await last.saves.auto()
+  await quiet(storage, [last])
+  assert.deepEqual(await wins(storage), { 2: 2, 5: 5, 10: 2, 11: 5, 13: 3, 14: 5 })
+})
+
+test('two tabs do not cost each other anything', { skip }, async () => {
+  const storage = new Storage()
+  const open = () => begin(undefined, { store: Promise.resolve(storage.open()) })
+  const [one, two] = [await open(), await open()]
+  for (const { game, start, saves } of [one, two]) {
+    start()
+    game.turn()
+    await saves.auto()
+  }
+  await quiet(storage, [one, two])
+  assert.deepEqual(
+    [slots(one.saves), slots(two.saves)],
+    [
+      [10, 11],
+      [10, 11],
+    ]
+  )
+
+  // The other tab goes on from the save of the first, which plays on too
+  win(one.game, 1)
+  await one.saves.auto()
+  await quiet(storage, [one, two])
+  two.saves.load(10)
+  await quiet(storage, [one, two])
+  for (const mission of [2, 3]) win(two.game, mission)
+  for (let round = 0; round < 3; round++)
+    for (const { saves } of [two, one]) await saves.auto(round === 1)
+  await quiet(storage, [one, two])
+  // The last game of the second tab stays too: it was another one
+  assert.deepEqual(await wins(storage), { 10: 1, 11: 0, 13: 3 })
+
+  // Each has its own quick save, and F8 brings that back
+  for (let i = 0; i < 4; i++) one.game.turn()
+  const turns = [one, two].map(({ game }) => game.state.turn)
+  for (const { game } of [one, two]) {
+    game.action(QUICK_SAVE)
+    game.action(YES)
+  }
+  await quiet(storage, [one, two])
+  for (const { game } of [one, two]) {
+    for (let i = 0; i < 5; i++) game.turn()
+    game.action(QUICK_LOAD)
+    game.action(YES)
+  }
+  await quiet(storage, [one, two])
+  assert.deepEqual(
+    [one, two].map(({ game }) => game.state.turn),
+    turns
+  )
+  assert.deepEqual(slots(one.saves), [9, 10, 11, 12, 13])
+})
+
+const names = ({ saves }: { saves: Saves }) =>
+  saves.list().map(({ slot, name }) => `${slot} ${name}`)
+
+test('a save by hand spares what another tab has put there', { skip }, async () => {
+  const storage = new Storage()
+  const open = () => begin(undefined, { store: Promise.resolve(storage.open()) })
+  const [one, two] = [await open(), await open()]
+  for (const { start } of [one, two]) start()
+  const { game } = one
+  // The first tab types a name for place 2 while the other one saves there
+  game.rules.call('open_menu', SAVE_MENU)
+  const row = game.list('menus', 'menu')[SAVE_MENU]!.rows + game.sizeOf('menu_row')
+  const { item } = game.view('menu_row', row)
+  const list = game.view('menu_list', item)
+  game.rules.call('list_games_to_save', item)
+  list.chosen = 1
+  game.rules.call('pick_place_to_save', item)
+  two.saves.save(2, 'Other')
+  await quiet(storage, [one, two])
+  game.rules.data.setUint16(list.entries + game.sizeOf('menu_entry'), 0x4d, true)
+  game.rules.call('save_picked_game')
+  await quiet(storage, [one, two])
+  assert.deepEqual(
+    [names(one), names(two)],
+    [
+      ['1 M', '2 Other'],
+      ['1 M', '2 Other'],
+    ]
+  )
+
+  // Both at the same moment
+  one.saves.save(3, 'One')
+  two.saves.save(3, 'Two')
+  await quiet(storage, [one, two])
+  assert.deepEqual(names(one), names(two))
+  assert.deepEqual(names(one).length, 4)
+  // Nobody deletes what has just come
+  one.saves.remove(1)
+  two.saves.save(1, 'New')
+  await quiet(storage, [one, two])
+  assert.ok(names(one).includes('1 New'), `${names(one)}`)
+})
+
+test('without locks the second tab takes other places', { skip }, async () => {
+  const storage = new Storage()
+  const open = () => begin(undefined, { store: Promise.resolve(storage.open(false)) })
+  const [one, two] = [await open(), await open()]
+  for (const { start } of [one, two]) start()
+  for (let i = 0; i < 3; i++)
+    for (const { saves } of [one, two]) {
+      await saves.auto()
+      await quiet(storage, [one, two])
+    }
+  assert.equal(new Set(slots(one.saves).filter(slot => slot >= AUTOMATIC)).size, 2)
+})
+
+test(
+  'many campaigns all keep their automatic saves, and then the player hears of it',
+  { skip },
+  async () => {
+    const { game, saves, start, settled, told } = await begin()
+    for (let mission = 1; mission <= 9; mission++) {
+      start()
+      win(game, mission)
+      await saves.auto()
+      await settled()
+    }
+    assert.deepEqual(slots(saves), [10, 11, 13, 14, 16, 17, 19, 20])
+    assert.equal(told.length, 1)
+  }
+)
+
 test('a browser that keeps nothing says so', { skip }, async t => {
   t.mock.method(console, 'error', () => {})
   const { game, saves, start, settled } = await begin(undefined, {
@@ -268,19 +464,19 @@ test('a browser that keeps nothing says so', { skip }, async t => {
 })
 
 test('a save from before the storage was open is kept', { skip }, async () => {
-  const kept = new Map<number, Uint8Array>()
+  const kept = new Map<number, Content>()
   const first = await begin(kept)
   first.start()
   first.saves.save(QUICK)
   await first.settled()
 
-  const { promise, resolve } = Promise.withResolvers<Store>()
+  const { promise, resolve } = Promise.withResolvers<ReturnType<Storage['open']>>()
   const { game, saves, start, settled } = await begin(kept, { store: promise, wait: false })
   start()
   for (let i = 0; i < 7; i++) game.turn()
   saves.save(QUICK)
-  saves.auto()
-  resolve(keepIn(kept))
+  await saves.auto()
+  resolve(new Storage(kept).open())
   await settled()
   assert.deepEqual([...kept.keys()], [QUICK])
   const later = await begin(kept)
@@ -326,23 +522,29 @@ test('the list to load shows automatic saves without scrolling', { skip }, async
     return Array.from({ length: at(list + COUNT) }, (_, i) => {
       const entry = at(list + ENTRIES) + i * ENTRY
       const name = Buffer.from(rules.bytes.subarray(entry, entry + SLOT)).toString('utf16le')
-      return `${at(entry + SLOT)} ${name.split('\0')[0]}`
+      return `${at(entry + SLOT)} ${name.split('\0')[0]}`.replace(/  \d\d:\d\d$/, ', its time')
     })
   }
   start()
   assert.equal(rows().length, QUICK, 'all places, as in the original')
-  saves.auto()
-  assert.deepEqual(rows(), ['10 Auto Quick Save 1'])
+  await saves.auto()
+  assert.deepEqual(rows(), ['10 Auto Quick Save 1, its time'])
   saves.save(3, 'Mine')
   saves.save(QUICK)
-  assert.deepEqual(rows(), ['3 Mine', '9 Quicksave', '10 Auto Quick Save 1'])
+  assert.deepEqual(rows(), ['3 Mine', '9 Quicksave', '10 Auto Quick Save 1, its time'])
+
+  start()
+  await saves.auto()
+  assert.equal(rows()[3], '11 Auto Quick Save 1, its time')
+  saves.remove(11)
+  await settled()
 
   rules.data.setUint32(list + CHOSEN, 2, true)
   rules.call('delete_picked_game')
   assert.deepEqual([slots(saves), rows().length, at(list + CHOSEN)], [[3, QUICK], QUICK, 2])
 
   for (let slot = 1; slot <= QUICK; slot++) saves.save(slot, 'Mine')
-  saves.auto()
+  await saves.auto()
   assert.equal(rows().length, 10)
   rules.data.setUint32(list + FIRST, 1, true)
   saves.remove(1)

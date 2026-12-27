@@ -17,13 +17,14 @@ import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import type { Saves } from '../app/parts.ts'
 import { AUTOMATIC, createSaves, Folder } from '../app/saves/saves.ts'
-import type { Store } from '../app/saves/store.ts'
+import type { Content } from '../app/saves/store.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { MISSIONS } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { packedFiles } from './packs.ts'
 import { createPlayer } from './player.ts'
+import { Storage } from './storage.ts'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -72,17 +73,12 @@ const globals = Object.entries(program.description.globals)
   .toSorted((a, b) => a.at - b.at)
 
 /** The program, with the browser's storage in a map. */
-async function run(kept: Map<number, Uint8Array>) {
+async function run(kept: Map<number, Content>) {
   const folder = new Folder()
   const game = new Game(program, {
     readFile: path => folder.files.get(path) ?? files.read(path),
     writeFile: folder.write,
   })
-  const store: Store = {
-    all: async () => new Map(kept),
-    put: async (slot, content) => void kept.set(slot, content),
-    remove: async slot => void kept.delete(slot),
-  }
   // As app/sound does
   game.events.on('turn_sound_on', () => void (game.globals.sound_on = 1))
   await files.load('core')
@@ -92,7 +88,7 @@ async function run(kept: Map<number, Uint8Array>) {
     game,
     files,
     folder,
-    store: Promise.resolve(store),
+    store: Promise.resolve(new Storage(kept).open()),
     change: setUp => (changed = changed.then(setUp)),
     ready: () => true,
     tell: console.error,
@@ -153,7 +149,7 @@ const [turns, more, first] = [values.turns, values.more, values.seed].map(Number
 ]
 
 async function inNode(mission: number, how: How, seed: number): Promise<Result> {
-  const kept = new Map<number, Uint8Array>()
+  const kept = new Map<number, Content>()
   const one = await run(kept)
   await one.start(mission, how)
   one.play(turns, seed)
@@ -161,7 +157,7 @@ async function inNode(mission: number, how: How, seed: number): Promise<Result> 
   if (values.open) one.open(values.open)
   if (!one.saves.save(PLACE, 'Judge')) throw new Error('Saving does not work')
   const before = one.memory()
-  one.saves.auto()
+  await one.saves.auto()
   const traces = difference(before, one.memory())
   one.game.rules.call('leave_pause_menu')
   await one.saves.file(PLACE)
@@ -252,7 +248,7 @@ async function inPage(page: Page, mission: number, how: How, seed: number): Prom
   const end = await page.evaluate(() => (globalThis as unknown as InPage).game.state.turn)
   await page.reload()
   await open()
-  const automatic = await load(AUTOMATIC[0])
+  const automatic = await load(AUTOMATIC)
   await load(PLACE)
   const two = await play(more, -seed)
   return {

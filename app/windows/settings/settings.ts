@@ -8,17 +8,22 @@ import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../game/situat
 import type { Controls, Mods, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
-export interface Needs {
+const NO_PAGE =
+  'The settings do not come. There may be a new version, so please load the page again, or look at the connection'
+
+interface Needs {
   game: Game
   windows: Windows
   settings: Settings
   presets: Presets
   controls: Pick<Controls, 'ownKeys'>
   mods: Mods
+  /** Shows the player an error. */
+  tell(error: Error): void
 }
 
 export function createSettingsWindow(needs: Needs): Part {
-  const { game, windows, settings, presets, controls, mods } = needs
+  const { game, windows, settings, presets, controls, mods, tell } = needs
   const { ownKeys } = controls
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
@@ -42,10 +47,12 @@ export function createSettingsWindow(needs: Needs): Part {
       // So that nobody waits for the page. If it does not come now, the row asks once more
       if (near && !wasNear) load().catch(() => {})
       const isOpen = showsOptions(game)
+      // The rules do not see what the player does here, and would begin the Rolling Demo
+      if (isOpen) game.globals.menu_idle_since = game.milliseconds
       if (isOpen === Boolean(close)) return
       if (isOpen)
         open(inMission(game)).catch((error: unknown) => {
-          game.complain(error, 'settings')
+          tell(new Error(NO_PAGE, { cause: error }))
           back()
         })
       else {

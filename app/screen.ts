@@ -8,7 +8,8 @@ export const PANEL = 100
 const LOWER = 203
 /**
  * CSS pixels for a unit of the control panel, so that a finger hits its buttons, which are 32 units
- * wide. In a window too low for this many, the lower part of the panel stands beside the upper one.
+ * wide. In a window too low for LOW of them the lower part of the panel stands beside the upper one.
+ * Both count for the usual size, and follow the player's wish.
  */
 const [FINGER, LOW] = [1, 0.7]
 /** Part of the window that a panel in two pieces may take. */
@@ -67,7 +68,7 @@ export function screenOf(window: Window, { seen = 1, panel = PANEL } = {}): Scre
   const free = (window.height - edges.top - edges.bottom) / unit
   const large = Math.max((finger * FINGER) / unit, 1)
   let [zoom, fold] = [Math.min(large, free / HEIGHT), 0]
-  if (panel && zoom * unit < LOW) {
+  if (panel && zoom * unit < finger * LOW) {
     const room = Math.min(free / (HEIGHT - LOWER), (width * WIDEST) / (own * 2 * panel))
     if (room > zoom) [zoom, fold] = [Math.min(large, room), LOWER]
   }

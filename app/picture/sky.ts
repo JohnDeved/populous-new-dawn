@@ -186,7 +186,10 @@ export function sky(stage: Stage): Layer {
 
     draw({ camera, screen, dt }) {
       const wanted = cloudy && (game.globals.level_flags_2 & SKY) !== 0
-      mesh.visible = camera.globe === 0 && camera.horizon > 0 && (wanted || !single.value)
+      const { seen } = screen
+      // It is as far from the middle in a larger picture
+      const horizon = camera.horizon + 240 * (seen - 1)
+      mesh.visible = camera.globe === 0 && horizon > 0 && (wanted || !single.value)
       if (exact) drift.restore()
       drift.step(camera, exact ? game.globals.sky_tick_counter / 64000 : dt)
       if (!mesh.visible) return
@@ -195,9 +198,10 @@ export function sky(stage: Stage): Layer {
       turned.value.set(Math.cos(angle), Math.sin(angle))
       moved.value.set(drift.x / REPEAT, drift.y / REPEAT)
 
-      const [left, top] = [(screen.width - WIDTH) / 2, (screen.height - 480) / 2]
+      // More of the land is seen, but never more of the sky: the original stretches it
+      const [left, top] = [(screen.width - WIDTH * seen) / 2, (screen.height - 480 * seen) / 2]
       const shift = exact ? 0.5 : 0
-      size.value.set(2 / screen.width, (-2 * camera.horizon) / HORIZON / screen.height)
+      size.value.set((2 * seen) / screen.width, (-2 * horizon) / HORIZON / screen.height)
       origin.value.set(
         ((left + shift) / screen.width) * 2 - 1,
         1 - ((top + shift) / screen.height) * 2

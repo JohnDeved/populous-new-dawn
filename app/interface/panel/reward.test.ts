@@ -65,3 +65,11 @@ test('what flies turns the shorter way around, and arrives', () => {
   assert.equal(turning(8, 2040, 0.25) & 2047, 4)
   assert.equal(turning(1000, 100, 1), 100)
 })
+
+test('without a control panel a flight begins where it does with one', () => {
+  for (const window of [
+    { width: 640, height: 480, ratio: 1 },
+    { width: 1920, height: 1080, ratio: 1 },
+  ])
+    assert.deepEqual(shift(screenOf(window, { panel: 0 }), 370), shift(screenOf(window), 370))
+})

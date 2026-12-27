@@ -115,6 +115,17 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
+**More of the world** (`Screen.seen`). The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
+
+| Size, `seen` | Normal: curvature, scale, centre, horizon | High: scale, centre, horizon | Near: scale, centre, horizon |
+| --- | --- | --- | --- |
+| 640 x 480, 1 | 46,000 40,786 16 195 | 39,250 16 0 | 79,186 126 343 |
+| 800 x 600, 1.25 | 46,000 35,154 -7 276 | 37,202 32 0 | 79,186 130 395 |
+| 1024 x 768, 1.6 | 35,248 40,786 0 335 | 31,570 0 0 | 97,106 130 500 |
+| 1280 x 1024, 2 | 35,248 40,786 -77 425 | 32,594 16 222 | 97,106 130 640 |
+
+Pitch, the other curvatures and the way to the globe are the same in all. The rules here always use the first line, so they and the recordings do not depend on what the player sees. `views.ts` leads from there to the line that is wanted, blended between two. The horizon counts from the middle of the picture. On its way from one view to another a camera is a mixture of their records, and gets the same mixture of the wanted ones. At rest all numbers are the original's; during a flight of 30 ticks the size is at most 1.4 % off, the middle 7 pixels and the horizon 12, because the rules count in whole numbers (run). The high view needs land up to the upper corners. In a tall window there is not enough of it, so there `seen` is less.
+
 - **Change of view: 30 ticks, 0.75 s, a straight blend** (run). Part = `min(1, t / 0.725)` for all fields, `min(1, (t - 0.025) / 0.725)` for the centre offset. The drawn land is round with 50 cells while it runs. Pressing again starts a new 30 ticks from the present values. The original's whole-number steps leave this line by at most 4 % of the way.
 - **World view** (Enter): 30 ticks change to preset 4 while the angle turns to 0 in equal steps, then the ground bends into the globe in 15 ticks. Back: the globe opens in 15 ticks, then 30 ticks to the old preset and the old angle. Taking a tool or a drag ends at the start; a building in hand comes back afterwards. Shift+Enter or Ctrl+Enter: at once.
 - Those 15 ticks come from the frame rate measured when the globe was last centred: half the ticks of a view change, at least 6. The emulator, which starts with an assumed 20 pictures per second, used 7 (run).
@@ -361,7 +372,7 @@ Events come as press and release, in order, with time. "Letter" keys follow the 
 
 Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`, `]`, apostrophe, comma, F2 to F7, F10, F12, Print Screen, Alt+V.
 
-While input is **locked** (flights of scripts, result, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
+While input is **locked** (flights of scripts, result) only Esc, Shift+Esc and Space work. While a message box opens or is open, only Enter does something: it closes the box. Esc then opens no menu. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
 **The Rolling Demo** ends with any key, any mouse button and any finger that goes down, also with keys that the original's table does not have. Only F, F11 and the button of a phone switch the full screen and let it go on. F5 loads the page again.
 
@@ -389,7 +400,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 | Extra | Rule |
 | --- | --- |
-| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
+| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page. In a menu with a list that has more entries than it shows, one notch moves the list by one entry, as its arrows do, but not while a name is typed. A notch is the first event after a rest or one of at least 50 pixels, for zoom and slow wheels make it small. Smaller events in a row are collected: 90 pixels are one entry |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels, on the land only. Then the release does **not** deselect: the rules hear of it on an empty corner of the control panel. The press still inspects as in the original, but a started drag closes that panel |
 | F | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
 | T, for "to them" | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
@@ -412,7 +423,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 - **Menu:** the game or the menu gets all keys and clicks of a tick, whichever was open when the tick began.
 - **What is under the pointer** comes from `Picture.pick`, and `Interface.under` adds what the interface knows: entries of info panels, links, rows of menus, and the place in the rules' screen of what stands elsewhere on ours, such as the message box on wide screens.
 - **Place on the rules' screen:** units from the top left. The last pixels are only sent where our own screen ends, or the C would scroll. In the world view the way of the pointer counts from the middle of the window.
-- **Clicks** are picked at once, on the picture that the player sees, and wait with their place for the next tick. Clicks at another place wait for the tick after it, because the C looks at the place at the start of a tick, for example to choose the order. Keys keep their order between the clicks. What goes down stays down for one tick at least: a tap on a trackpad, or a page that draws slowly, brings press and release at once, and then the C would draw its box from where the last one began.
+- **Clicks** are picked at once, on the picture that the player sees, and wait with their place for the next tick. Clicks at another place wait for the tick after it, because the C looks at the place at the start of a tick, for example to choose the order. Keys keep their order between the clicks. What goes down stays down for one tick at least: a tap on a trackpad, or a page that draws slowly, brings press and release at once, and then the C would draw its box from where the last one began. In a menu it can need two or three. The C looks for nothing under the pointer until it has moved after the last key (0x20 of `menu_flags`), and a click while a name is typed only ends the typing: the place that was clicked gets its turn in the next tick, if the button is still down. So the release waits for both.
 - **Focus lost:** as in the original's main loop (004a4450): `cancel_pointer_tool` ends a box as if released and puts a building away, then `forget_input` drops all keys, buttons and what waits. A release for each button would be wrong: with people selected it would be an order. The original then stands still, without turns, pictures or sound, until its window is in front again; a network game goes on. `controls.away` says so. `main.tsx` stops the time of the game, and the sound has to be silent as long.
 - **Command** on a Mac is Ctrl. While it is held no key comes up any more, so all others are released.
 - **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
@@ -504,7 +515,7 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 
 The original needs 480 rows. On a phone with the bars of its browser that is half a CSS pixel for each, and a spell button is 16 wide. The world stays like this, because it shows what the original shows. **What a mission has over the world is larger** (`Screen.zoom`, `app/screen.ts`): control panel, message tabs and box, tooltips, info panels, lines of text. They get a screen of their own with fewer units and are laid out as always.
 
-- A unit of the panel is 1 CSS pixel, or as much as fits.
+- A unit of the panel is 1 CSS pixel, or as much as fits. "Size of buttons" of the settings changes this and the 0.7 below.
 - **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one, as long as both take no more than a third of the window. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
 - The message box takes the same size if it fits, else less.
 - **A page** is a menu, before a game, over it or over the star map, the encyclopaedia or the statistics. A unit of it is 1 CSS pixel if it would be smaller than 0.7 (`pageOf`), or as much as the width allows. It is higher than the window then and moves under the finger; two arrows at the right edge show that there is more and move it too. A row is 30 CSS pixels high instead of 15. A new page begins at its top, the menu over a game in its middle, where its rows are. In the encyclopaedia the page moves first, and at its end the text goes on.
@@ -517,6 +528,7 @@ The original needs 480 rows. On a phone with the bars of its browser that is hal
 | 757 x 248, phone with bars | 0.52 | 0.90 | 2 | 24 % |
 | 780 x 360, the same in full screen | 0.75 | 0.75 | 1 | 10 % |
 | 844 x 390 | 0.81 | 0.81 | 1 | 10 % |
+| 844 x 390, buttons of 150 % | 0.81 | 1.41 | 2 | 33 % |
 | 390 x 844, upright | 0.61 | 1 | 1 | 26 % |
 | 1180 x 820, tablet | 1.71 | 1.71 | 1 | 14 % |
 
