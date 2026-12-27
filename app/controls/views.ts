@@ -18,6 +18,15 @@ const [HALF_WIDTH, HALF_HEIGHT, EYE, LAND, ZOOM] = [320, 240, 6500, 42 * 256, 1 
 const LESS = 0.05
 
 type Place = [curvature: number, scale: number, pitch: number]
+/**
+ * While a view changes, the original draws with the size, the pitch and the middle of one step before, but
+ * with the present curvature and horizon. So this has the other half of both steps.
+ */
+export interface Changing extends Camera {
+  lateCurvature: number
+  nextScale: number
+  nextPitch: number
+}
 interface View extends Pick<Camera, 'curvature' | 'scale' | 'pitch' | 'centreY' | 'horizon'> {
   seen: number
 }
@@ -48,11 +57,12 @@ export class Views {
    * Changes a camera so that more of the world is seen in a window which is so many times as high as
    * wide. Gives how much more: in the high view of a tall window there is not enough land.
    */
-  widen(camera: Camera, wanted: number, tall: number): number {
+  widen(camera: Changing, wanted: number, tall: number): number {
     if (wanted === 1) return 1
     if (wanted !== this.wanted || tall !== this.tall) this.read(wanted, tall)
     const { places, ways } = this
-    const now: Place = [camera.curvature, camera.scale, camera.pitch]
+    const now: Place = [camera.curvature, camera.nextScale, camera.nextPitch]
+    const late: Place = [camera.lateCurvature, camera.scale, camera.pitch]
     const whole = room(places)
     // A mod may have made two views the same
     if (!whole) return 1
@@ -60,11 +70,12 @@ export class Views {
     // A camera between two views lies between their places, and takes as much of what is added to each
     for (const [i, way] of ways.entries()) {
       const part = room(places.with(i, now)) / whole
+      const before = room(places.with(i, late)) / whole
       camera.curvature += way.curvature * part
-      camera.scale += way.scale * part
-      camera.centreY += way.centreY * part
       camera.horizon += way.horizon * part
       seen += way.seen * part
+      camera.scale += way.scale * before
+      camera.centreY += way.centreY * before
     }
     // Without the last digits, or the interface would be laid out anew in every picture
     return Math.round(seen * 1e6) / 1e6
