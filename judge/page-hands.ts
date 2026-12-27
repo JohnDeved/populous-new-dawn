@@ -157,8 +157,14 @@ const shown = (model: number, free = true) =>
     [model, free] as const
   )
 
-/** Middle of a button of the control panel, by its id. */
-const button = (id: number) =>
+/** Middle of a button of the control panel, by its id. After a tab it needs a tick, and a slow page a while. */
+async function button(id: number): Promise<Spot | undefined> {
+  let found: Spot | undefined
+  for (const end = Date.now() + 5000; !found && Date.now() < end; await wait(100))
+    found = await buttonNow(id)
+  return found
+}
+const buttonNow = (id: number) =>
   page.evaluate(async number => {
     const { screenOf, enlarged } = await load('/app/screen.ts')
     const { movedBy } = await load('/app/interface/panel/place.ts')
