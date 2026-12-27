@@ -131,6 +131,8 @@ export class CameraMan {
   readonly zoom = new Zoom()
   /** The land that stays at its place of the screen while the zoom changes. */
   private held: Held | undefined
+  /** The player has moved the camera since the last picture, by keys or by a drag. */
+  private strays = false
   /** Finds what is under the pointer. The picture gives it. */
   landAt: Picture['landAt'] | undefined
   private readonly found = { x: 0, y: 0 }
@@ -214,10 +216,13 @@ export class CameraMan {
     const onGlobe = this.onGlobe()
     const { hands, isFree, shown } = this
     hands.far = isFree ? (shown.back ?? EYE) / EYE : 1
+    hands.isSoft = isFree
+    const { x, y, angle } = hands
     if (bits || drag) this.goal = undefined
     if (isFree && drag === TURNS_VIEW) this.zoom.tilt(dy * TILTS)
     if (onGlobe) this.hands.move(dt, 0, bits)
     else this.hands.move(dt, this.shown.angle, bits, drag, dx, dy)
+    this.strays ||= hands.x !== x || hands.y !== y || hands.angle !== angle || drag !== NO_DRAG
     this.fade(dt)
   }
 
@@ -456,6 +461,15 @@ export class CameraMan {
     if (goal && this.approach(goal, 1 - Math.exp(-dt / LED)) < NEAR) this.goal = undefined
     this.stand(dt)
     const { z } = zoom
+    const { held, found } = this
+    // Keys move the camera on, also while the wheel turns. So from here on another place is under the pointer
+    if (held && this.strays) {
+      zoom.show(shown, normal, this.steeper)
+      if (this.landAt?.(shown, screen, held.x, held.y, held.height, found)) {
+        this.held = { ...held, mapX: found.x, mapY: found.y }
+      } else this.held = undefined
+    }
+    this.strays = false
     zoom.step(dt)
     zoom.show(shown, normal, this.steeper)
     const isBusy = state.camera_follows || game.globals.camera_glides

@@ -57,6 +57,9 @@ function play(game: Game) {
     at: (x: number) => (x < 100 ? 'panel.map' : undefined),
     inPanel: () => undefined,
     under: () => ({}),
+    near: () => undefined,
+    touch() {},
+    movePage: () => false,
     wheel: () => false,
   }
   const controls = createControls(
@@ -103,6 +106,16 @@ function play(game: Game) {
     },
     at: (x: number, y: number) => page.fire('pointermove', { clientX: x, clientY: y }),
     button: (name: 'down' | 'up', button = 0) => page.fire(`mouse${name}`, { button }),
+    finger: (name: 'down' | 'move' | 'up', pointerId: number, x: number, y: number) =>
+      page.fire(`pointer${name}`, {
+        pointerType: 'touch',
+        pointerId,
+        button: 0,
+        clientX: x,
+        clientY: y,
+        timeStamp: time,
+      }),
+    down: (code: string) => page.fire('keydown', { code, key: code }),
     key(code: string, key = code) {
       page.fire('keydown', { code, key })
       page.fire('keyup', { code, key })
@@ -253,6 +266,45 @@ test(
   }
 )
 
+test(
+  'two fingers zoom out to the whole world, one holds it, and a tap flies down',
+  { skip },
+  async () => {
+    const game = await begin()
+    const { camera, run, finger, picture } = play(game)
+    finger('down', 1, 200, 240)
+    finger('down', 2, 600, 240)
+    run(0.1)
+    for (let i = 1; i <= 20; i++) {
+      finger('move', 1, 200 + 9 * i, 240)
+      finger('move', 2, 600 - 9 * i, 240)
+      run(0.05)
+    }
+    finger('up', 1, 380, 240)
+    finger('up', 2, 420, 240)
+    run(1)
+    assert.ok(camera.isFar, String(camera.zoom.z))
+    const { ground } = picture.pick(382, 240)
+    finger('down', 3, 370, 240)
+    finger('move', 3, 382, 240)
+    run(0.2)
+    finger('move', 3, 430, 260)
+    run(0.5)
+    const now = picture.pick(430, 260).ground!
+    assert.ok(Math.hypot(apart(now.x, ground!.x), apart(now.y, ground!.y)) < 400)
+    finger('up', 3, 430, 260)
+    run(1)
+    const wanted = picture.pick(340, 220).ground!
+    finger('down', 4, 340, 220)
+    run(0.1)
+    finger('up', 4, 340, 220)
+    run(3)
+    assert.ok(!camera.isFar)
+    const { camera_x: x, camera_y: y } = game.player
+    assert.ok(apart(x, wanted.x) < 30 && apart(y, wanted.y) < 30)
+  }
+)
+
 test('the horizon stays in the picture from close up to the normal view and beyond', () => {
   for (const [z, least] of [
     [-1, 5],
@@ -280,3 +332,64 @@ test('the horizon stays in the picture from close up to the normal view and beyo
     assert.ok(sky > least && sky < 14, `${sky} degrees at ${z}`)
   }
 })
+
+test(
+  'a held key moves the camera in each picture, all the way out and in, while the wheel turns',
+  { skip },
+  async () => {
+    const game = await begin()
+    for (const [code, ahead, aside] of [
+      ['KeyW', 1, 0],
+      ['KeyD', 0, 1],
+    ] as const) {
+      const { camera, run, wheel, at, down, key } = play(game)
+      // Anywhere but in the middle the land under the pointer would move the camera too
+      at(370, 284)
+      down(code)
+      run(0.5)
+      let before = { ...camera.seen }
+      let last = 0
+      const see = (seconds: number) => {
+        for (let i = 0; i < 50 * seconds; i++) {
+          run(0.02)
+          const now = { ...camera.seen }
+          const angle = (now.angle * Math.PI) / 1024
+          const way = [now.x - before.x, now.y - before.y].map(
+            one => one - WORLD * Math.round(one / WORLD)
+          )
+          const [forward, right] = [
+            way[0]! * Math.sin(angle) + way[1]! * Math.cos(angle),
+            way[0]! * Math.cos(angle) - way[1]! * Math.sin(angle),
+          ]
+          // As a part of the picture
+          const speed = ((forward * ahead + right * aside) / now.back!) * 6500 * 50
+          assert.ok(speed > 2500 && speed < 14_000, `${code}, ${camera.zoom.z}: ${speed}`)
+          if (last)
+            assert.ok(
+              Math.abs(speed - last) < 2500,
+              `${code}, ${camera.zoom.z}: ${last} to ${speed}`
+            )
+          last = speed
+          before = now
+        }
+      }
+      for (let i = 0; i < 14; i++) {
+        wheel(100)
+        see(0.12)
+      }
+      see(1)
+      assert.equal(camera.zoom.z, camera.zoom.most)
+      for (let i = 0; i < 14; i++) {
+        wheel(-100)
+        see(0.12)
+      }
+      see(1)
+      // It stops softly, and soon
+      key(code)
+      run(0.5)
+      before = { ...camera.seen }
+      run(0.2)
+      assert.ok(apart(camera.seen.x, before.x) < 1 && apart(camera.seen.y, before.y) < 1)
+    }
+  }
+)
