@@ -1,17 +1,68 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
 import { BOX_OPEN, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
-import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
+import {
+  checksum,
+  pack,
+  Playback,
+  type Recording,
+  TOLD,
+  TOLD_BITS,
+  unpack,
+} from '../app/developer/recording.ts'
 
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
 
 const skip = !isBuilt() || !isPacked()
+
+test('the three speedruns use only keys, clicks and the settings written by Recorder', async () => {
+  for (const [i, name] of ['speedrun-1', 'speedrun-2', 'speedrun-3'].entries()) {
+    const file = readFileSync(new URL(`recordings/${name}.gz`, import.meta.url))
+    const recording = await unpack(new Response(file))
+    assert.equal(recording.mission, i + 1)
+    assert.equal(recording.start, 'single')
+    assert.equal(recording.campaign, undefined)
+    for (const { before = [], during = [] } of recording.moments) {
+      for (const step of [...before, ...during]) {
+        if (step[0] === 'set')
+          assert.ok(TOLD.some(([key, count]) => key === step[1] && count === step.length - 2))
+        else if (step[0] === 'bits') {
+          assert.ok(TOLD_BITS.some(([key, mask]) => key === step[1] && mask === step[2]))
+          assert.equal(step[3] & ~step[2], 0)
+        } else assert.ok(['point', 'key', 'mouse'].includes(step[0]), `${name} uses ${step[0]}`)
+      }
+    }
+  }
+})
+
+test('a speedrun needs a win, the normal clock and a complete recording', { skip }, async () => {
+  const { readRecording, replay } = await import('./replay.ts')
+  const file = readRecording(new URL('recordings/speedrun-1.gz', import.meta.url))
+  const { game, difference, won } = await replay(file, true)
+  assert.equal(difference, undefined)
+  assert.ok(won && won < game.state.turn, 'the celebration does not count')
+
+  const start = { ...file, ticks: 0, turns: [], moments: [], sums: file.sums.slice(0, 1) }
+  assert.equal((await replay(start, true)).difference, 'no victory')
+  const rejects = async (change: Partial<Recording>, reason: RegExp) => {
+    const result = await replay({ ...file, ...change }, true)
+    assert.match(result.difference ?? '', reason)
+  }
+  const { sums, moments } = file
+  await rejects({ turns: [] }, /timing/)
+  await rejects({ sums: sums.slice(0, -1) }, /last/)
+  await rejects({ sums: [sums[0]!, ...sums] }, /bad checksum tick/)
+  await rejects({ sums: [sums[0]!, ...sums.slice(2)] }, /missing checksum/)
+  await rejects({ moments: [...moments, { tick: file.ticks }] }, /bad input tick/)
+  await rejects({ moments: [moments[0]!, ...moments] }, /bad input tick/)
+})
 
 /** The checksum after the recorded game. */
 async function play(recording: Recording): Promise<number> {

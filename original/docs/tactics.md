@@ -4,7 +4,19 @@ What a good player does with the rules. Found with scripts that play the convert
 
 **How sure:** [O] a recorded game with it played the same in the original program. [R] seen in our copy of the rules only. [M] seen in one mission only, so numbers can differ elsewhere.
 
-**Whole games:** `node judge/wins.ts --show` wins missions, `?watch=win-2` in the address of the page shows one. `judge/speedrun.ts` is for Mission 1 in a hurry: the recording `?watch=speedrun-1` wins in turn 545, 45 seconds. The plan is good, but the exact time is luck: with six other random starts the same script won twice.
+## Recorded wins
+
+Run `node judge/wins.ts --show` to play and save all three, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+
+Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Campaign unlocks are untested. [R]
+
+| Mission | Watch | Starting seed | Win turn | Game seconds | Wins on six other starts |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | `?watch=speedrun-1` | 1585815265 | 448 | 37.184 | 4 |
+| 2 | `?watch=speedrun-2` | 2630500336 | 1840 | 152.720 | 4 |
+| 3 | `?watch=speedrun-3` | 2702325425 | 512 | 42.496 | 6 |
+
+`node judge/wins.ts --starts` uses the first six positive multiples of `0x1234567` as seeds. It replays every win and leaves the files alone. A miss means the script stopped without a win. In Mission 2 it stops after about 5,000 turns.
 
 ## Time
 
@@ -22,6 +34,8 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Growing
 
+- **Take wood on the way.** In Mission 2 select all Braves, Ctrl-click the tree near (89,48), then click the plan at (87,51). The camp finished on turn 577. In a trial that sent two builders to pray early, it finished on 641. [R, M]
+- **Count what a camp can send in time.** In Mission 3 even with all twelve Braves on the plan the first Warrior came on turn 929. The same twelve could reach the pass and stop Convert. With three on the Shaman and nine on the builders, all thirteen Blue people survived. [R, M]
 - **Huts before soldiers.** Everybody counts for the housing limit, also Warriors. In Mission 2 a tribe that first built four huts had 29 people after eight minutes. One that trained from the first camp on had 19. [R, M]
 - **Who sits in a hut can work and fight too.** Most Braves are in their huts and look as if there were none left. [O]
 - **Building goes on without orders.** Idle Braves near a plan start by themselves. One plan at a time is finished sooner than two. [O, the last sentence only R]
@@ -37,8 +51,15 @@ What a good player does with the rules. Found with scripts that play the convert
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
 
+## Charging
+
+- **Keep the next shot ready.** Right-click a spell to pause it or let it charge again. In Mission 3 pause Swarm on turn 42 and resume on 352. The Shaman can then Blast the tower on 424, 439 and 454. The same march won on 640 without spells, 544 with both spells charging, 512 with the three Blasts and 528 with a fourth. [R, M]
+- **Watch the cap.** `--wins` counts turns with a full stock of Blast through victory. Training and other spells can still take mana then. In Mission 1 the early Blast cut the time at the cap from 79 turns to zero. In Mission 2 the attack cut it from 2,592 turns to 401. Save four shots for turns 852 to 946. An extra Blast on turn 514 left seven Matak alive on 1850. [R, M]
+
 ## Blast
 
+- **Throw a Brave across a channel.** In Mission 1 send one alone to the water. Aim just behind him, leaving the rest back on the beach. He can start praying for Lightning before the first Land Bridge is ready. [R, M]
+- **Aim where they will be.** At the second bridge in Mission 1, Blast between the runner and the patrol. This pushes the Warrior sideways and the runner towards the hut. Blast at the door on turn 404 as the defenders come out, then use Lightning on the Shaman on 417. Aiming at the Warrior instead cost 16 turns. Try nearby aims with `node judge/speedrun.ts --try 10`. [R, M]
 - **It is a weapon of the shore.** A Blast takes only 100 to 200 life, but it throws people about two cells, and deep water kills anybody. Stand so that the victim is between the Shaman and the sea, or throw him along the shore. One Blast drowned a Warrior with 1,438 life. [O]
 - **Do not hit somebody again who already swims.** The second Blast can throw him back onto land. This cost three Blasts in one run. [R]
 - **Wake the hut.** People inside a hut are safe from Blasts, and three Blasts on it did not bring it down. A Blast on *their Shaman*, who stands outside, calls all of them out. About 10 to 40 turns later they run out in one clump. The next Blast hits all of them together, and by the sea it drowns them. In Mission 1 two or three Blasts did away with three Braves, a Warrior and the Shaman that way. [O, M]
@@ -58,6 +79,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Tornado
 
+- **Move on after the second hit.** In Mission 2 the first two Warriors set out on turn 806. Let them finish the village and send the Shaman west as the second Tornado lands. She cast the third Tornado at the far tower on turn 1769. With the inlet attack the first Matak fell on 437 and their tribe peaked at 21. Waiting for eight Warriors let it grow to 27. [R, M]
 - **For a full hut.** It breaks the building stage by stage, and whoever it lifts loses 700 life in the fall. [O]
 
 ## The enemy

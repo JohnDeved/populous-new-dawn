@@ -2,9 +2,11 @@
  * Quick hands for scripts that play well. Unlike judge/person.ts they only click on what the
  * picture shows at that moment, without the pauses of a person.
  */
+import { writeFileSync } from 'node:fs'
 import { CameraMan } from '../app/controls/camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, RIGHT } from '../app/controls/hands.ts'
 import { Recorder } from '../app/developer/record.ts'
+import { pack } from '../app/developer/recording.ts'
 import { TURN } from '../game/clock.ts'
 import type { Game, Pointed } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
@@ -18,8 +20,8 @@ import {
   SPELL_IN_HAND,
   WON,
 } from '../game/situation.ts'
-import { apart, Eye, openFiles, type Place } from './eye.ts'
-import { begin } from './replay.ts'
+import { apart, Eye, openFiles, type Place, WORLD } from './eye.ts'
+import { begin, replay } from './replay.ts'
 
 export type Thing = Pick<Records['object'], 'id' | 'x' | 'y'>
 export type Someone = Records['person']
@@ -73,9 +75,11 @@ export const near = <T extends Place>(things: T[], to: Place): T[] =>
 
 export class Quick {
   readonly game: Game
-  readonly recorder: Recorder
+  readonly recorder?: Recorder
   private readonly eye: Eye
   private readonly camera: CameraMan
+  private readonly objects = new Map<number, Records['object'][]>()
+  private looked = false
   private events: (() => void)[] = []
   private pointed: Pointed = { screen: { x: 320, y: 240 } }
   /** Ticks since a turn, and that turn. */
@@ -83,11 +87,12 @@ export class Quick {
   private known = 0
   private time = 0
   private lastTurn: number | undefined
+  private victory: number | undefined
   private moves = 0
   /** Inside of what closes a box or ends a tour. */
   private busy = false
 
-  private constructor(game: Game, eye: Eye) {
+  private constructor(game: Game, eye: Eye, record: boolean) {
     this.game = game
     this.eye = eye
     this.camera = new CameraMan(game)
@@ -105,12 +110,15 @@ export class Quick {
       },
       priority: -1,
     })
-    this.recorder = new Recorder(game, false)
-    this.recorder.start()
+    if (record) {
+      this.recorder = new Recorder(game, false)
+      this.recorder.start()
+    }
   }
-  static async start(mission: number, random?: number): Promise<Quick> {
+  /** Trials can skip writing down the input. They still play every tick. */
+  static async start(mission: number, random?: number, record = true): Promise<Quick> {
     const game = await begin({ mission, start: 'single', land: false, random })
-    return new Quick(game, new Eye(game, await openFiles(mission)))
+    return new Quick(game, new Eye(game, await openFiles(mission)), record)
   }
 
   get turn(): number {
@@ -118,6 +126,10 @@ export class Quick {
   }
   get won(): boolean {
     return (this.game.globals.session_flags & WON) !== 0
+  }
+  /** An order can take several turns. Count the first tick with the flag, even mid-order. */
+  get wonAt(): number | undefined {
+    return this.victory
   }
   /** The player can act. */
   get free(): boolean {
@@ -141,7 +153,10 @@ export class Quick {
       camera.move(length / 1000, this.moves, globals.camera_drag as Drag, 0, 0)
       camera.before()
       game.point(this.pointed)
+      this.objects.clear()
+      this.looked = false
       game.tick({ turn, controls: () => this.events.splice(0).forEach(act => act()) })
+      if (this.won) this.victory ??= this.turn
       camera.after()
       if (turn) camera.turn()
       camera.at(1, 1)
@@ -188,9 +203,15 @@ export class Quick {
     if (held) this.key(held, false)
     this.wait()
   }
-  private mouse(down: boolean): void {
-    this.events.push(() => this.game.mouse(MOUSE.left, down))
+  private mouse(down: boolean, button = MOUSE.left): void {
+    this.events.push(() => this.game.mouse(button, down))
     this.wait()
+  }
+  /** If the target moved out of sight, the pointer stays at the same pixel. */
+  private aim(find?: () => Pointed | undefined): void {
+    this.eye.look()
+    const { x, y } = this.pointed.screen
+    this.pointed = find?.() ?? this.eye.under(x, y)
   }
   /** Click on what `find` sees. False: it was not seen for so many ticks. */
   click(find: () => Pointed | undefined, ticks = 200, held?: number): boolean {
@@ -205,17 +226,26 @@ export class Quick {
     }
     // The rules decide in one picture what a click in the next one means
     this.wait(2)
-    this.eye.look()
-    this.pointed = find() ?? this.pointed
+    this.aim(find)
     if (held) this.key(held, true)
     this.mouse(true)
-    this.eye.look()
-    this.pointed = find() ?? this.pointed
+    this.aim(find)
     if (held) this.events.push(() => this.game.mouse(MOUSE.left, false))
     if (held) this.key(held, false)
     if (held) this.wait()
     else this.mouse(false)
     return true
+  }
+  /** In the picture. A click still has to find a pixel where nothing covers it. */
+  visible(thing: Thing): boolean {
+    if (!this.looked) {
+      this.eye.look()
+      this.looked = true
+    }
+    const box = this.eye.box(thing)
+    if (!box) return false
+    const [left, top, right, bottom] = box
+    return left < WORLD[2] && top < WORLD[3] && right > WORLD[0] && bottom > WORLD[1]
   }
   on(thing: Thing): () => Pointed | undefined {
     return () => this.eye.find(thing)
@@ -225,19 +255,22 @@ export class Quick {
   }
 
   people(tribe: number, model?: number): Someone[] {
-    const found: Someone[] = []
-    this.game.each(one => {
-      if (one.tribe === tribe && (model === undefined || one.model === model))
-        found.push(this.game.view('person', one.address))
-    }, PERSON)
-    return found
+    return this.things(PERSON, model, tribe).map(one => this.game.view('person', one.address))
   }
   things(kind: number, model?: number, tribe?: number): Records['object'][] {
-    const found: Records['object'][] = []
-    this.game.each(one => {
-      if ((model ?? one.model) === one.model && (tribe ?? one.tribe) === one.tribe) found.push(one)
-    }, kind)
-    return found
+    // A group of orders often looks for several kinds of people in the same picture.
+    if (!this.objects.has(kind)) {
+      const found: Records['object'][] = []
+      this.game.each(one => found.push(one), kind)
+      this.objects.set(kind, found)
+    }
+    return this.objects
+      .get(kind)!
+      .filter(
+        one =>
+          (model === undefined || one.model === model) &&
+          (tribe === undefined || one.tribe === tribe)
+      )
   }
   shaman(): Someone | undefined {
     return this.people(0, SHAMAN)[0]
@@ -352,6 +385,7 @@ export class Quick {
     if (!first) return false
     this.pointed = first
     this.wait()
+    this.aim()
     this.mouse(true)
     this.wait()
     for (let i = 1; i <= 4; i++) {
@@ -359,6 +393,7 @@ export class Quick {
       this.pointed = under(left + ((right - left) * i) / 4, top + ((bottom - top) * i) / 4)
       this.wait(2)
     }
+    this.aim()
     this.mouse(false)
     return this.until(() => game.globals.pointer_tool === PEOPLE, 8)
   }
@@ -409,7 +444,9 @@ export class Quick {
       this.pointed = found
       this.wait(2)
       if (globals.session_flags & NO_PLACE) continue
+      this.aim()
       this.mouse(true)
+      this.aim()
       this.mouse(false)
       this.nextTurn()
       if (globals.pointer_tool !== BUILDING_IN_HAND) return true
@@ -419,7 +456,11 @@ export class Quick {
   }
 
   /** Press the button of a spell or a building on the open tab. */
-  private button(calls: 'click_spell_button' | 'click_building_button', wanted: number): boolean {
+  private button(
+    calls: 'click_spell_button' | 'click_building_button',
+    wanted: number,
+    button = MOUSE.left
+  ): boolean {
     const { rules } = this.game
     const { data } = rules
     for (let id = 1; id < 128; id++) {
@@ -434,21 +475,30 @@ export class Quick {
         return Math.floor(((start + data.getInt32(size + 4 * i, true) / 2) * whole) / 0x10000)
       }
       this.pointed = { screen: { x: middle(0, 640), y: middle(1, 480) } }
-      this.mouse(true)
-      this.mouse(false)
+      this.mouse(true, button)
+      this.mouse(false, button)
       return true
     }
     return false
+  }
+  private spellButton(spell: number, button = MOUSE.left): boolean {
+    if (this.button('click_spell_button', spell, button)) return true
+    this.press(KEY.spells)
+    return this.button('click_spell_button', spell, button)
+  }
+  /** Right-click a known spell to pause or resume charging it. */
+  charge(spell: number, enabled: boolean): boolean {
+    const { game } = this
+    const profile = game.view('tribe_profile', game.state.profiles)
+    if (!(profile.spells & (1 << spell))) return false
+    const ready = () => !(profile.paused_spells & (1 << (spell - 1))) === enabled
+    return ready() || (this.spellButton(spell, MOUSE.right) && this.until(ready, 12))
   }
   /** Cast a spell. False: there is no shot, or the Shaman has not let it go. */
   cast(spell: number, find: () => Pointed | undefined, ticks = 60): boolean {
     const { globals } = this.game
     const shots = this.shots(spell)
-    if (!shots) return false
-    if (!this.button('click_spell_button', spell)) {
-      this.press(KEY.spells)
-      if (!this.button('click_spell_button', spell)) return false
-    }
+    if (!shots || !this.spellButton(spell)) return false
     this.until(() => globals.pointer_tool === SPELL_IN_HAND, 8)
     this.click(find, ticks)
     this.wait(3)
@@ -457,3 +507,35 @@ export class Quick {
 }
 
 const short = (way: number) => (way << 16) >> 16
+
+/** One recorded win, or six other starts without replacing the file. */
+export async function runRoute(
+  mission: number,
+  play: (p: Quick, show: boolean) => void,
+  { show = false, starts = false } = {}
+) {
+  const seeds = starts ? Array.from({ length: 6 }, (_, i) => (i + 1) * 0x1234567) : [undefined]
+  for (const seed of seeds) {
+    const p = await Quick.start(mission, seed)
+    const label = `Mission ${mission}, seed ${p.game.state.random}`
+    play(p, show)
+    if (p.wonAt === undefined) {
+      const message = `${label}: no victory by turn ${p.turn}`
+      if (!starts) throw new Error(message)
+      console.log(message)
+      continue
+    }
+    if (!starts) p.wait(60) // Show the celebration in Watch
+    const recording = p.recorder?.result
+    if (!recording) throw new Error('No recording')
+    const { difference, won } = await replay(recording, true)
+    if (difference || won !== p.wonAt) throw new Error(difference ?? 'Victory turn changed')
+    const seconds = ((won * TURN) / 1000).toFixed(3)
+    console.log(`${label}: won on turn ${won} (${seconds} s), ${recording.sums.length} checks`)
+    if (starts) continue
+    const name = `speedrun-${mission}`
+    const file = await pack(recording)
+    writeFileSync(new URL(`recordings/${name}.gz`, import.meta.url), file)
+    console.log(`?watch=${name}, ${file.length} bytes`)
+  }
+}
