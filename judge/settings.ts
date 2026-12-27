@@ -132,6 +132,8 @@ const faults = (page: Page, finger: number) =>
     if (frame.right > innerWidth + 1 || frame.bottom > innerHeight + 1 || frame.top < -1)
       found.push('the window is larger than the screen')
     if (list.clientHeight < 2.5 * 36) found.push(`the list has only ${list.clientHeight} pixels`)
+    const last = document.querySelector('.pop-tabs button:last-child')!.getBoundingClientRect()
+    if (last.right > frame.right) found.push(`the tabs end at ${last.right}, not ${frame.right}`)
     for (const row of document.querySelectorAll('.pop-row')) {
       const [label, part] = [...row.children].map(one => one.getBoundingClientRect())
       const name = row.children[0]!.textContent

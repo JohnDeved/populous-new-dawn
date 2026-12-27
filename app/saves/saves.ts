@@ -57,7 +57,12 @@ interface Needs {
   /** Shows the player an error where the game has no line for it. */
   tell(error: unknown): void
   /** What mods keep with a game. */
-  mods?: { save(): SavedMods | undefined; load(saved: SavedMods | undefined): void }
+  mods?: {
+    save(): SavedMods | undefined
+    /** Says which of them are not on now, if any. */
+    missing(saved: SavedMods | undefined): string | undefined
+    load(saved: SavedMods | undefined): void
+  }
 }
 
 type Content = Uint8Array<ArrayBuffer>
@@ -187,16 +192,19 @@ export function createSaves(needs: Needs): Saves {
       const saved = readSave(await unpack(await place.content))
       const { state, record } = filesOf(saved)
       const { level } = describe(record)
+      const missing = mods?.missing(saved.mods)
       try {
         await files.load('core', level ? `mission ${level}` : 'levels')
-      } catch (error) {
+      } catch (cause) {
+        // Its mission may belong to one of them
+        const error = missing ? new Error(missing, { cause }) : cause
         if (!before) throw error
         // What was on goes on. The rules have asked for the screen of the save by now
         rules.call('set_interface_state', screen, screen, 0, 0)
         rules.call('set_interface_state_3', phase)
         // The rules forget the outcome when they load
         globals.session_flags |= session_flags & (WON | LOST)
-        if (screen !== PLAYING) return tell(error)
+        if (screen !== PLAYING || missing) return tell(error)
         console.error(error)
         return say(QUICK_LOAD, FAILED)
       }

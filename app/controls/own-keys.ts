@@ -144,6 +144,16 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       row => row.key && !(row.gate & CHEAT) && keys.codeOf(row) === code && hears(row, held)
     )
 
+  if (actions)
+    actions.isTaken = key => {
+      const words = key.split('+')
+      const own = words.pop()!
+      const place = own.length > 1 ? own : `${/\d/.test(own) ? 'Digit' : 'Key'}${own}`
+      const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
+      const code = keys.heard(place, own)
+      return keys.isOurs(place, held) || (code !== undefined && isHeard(code, held))
+    }
+
   return {
     list: () => [
       ...rows().map(row => ({

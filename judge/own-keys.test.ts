@@ -17,7 +17,7 @@ const [PAUSE, SELECT_1, STATISTICS, SCATTER] = [15, 138, 99, 192]
 const [S, D, P] = [0x1f, 0x20, 0x19]
 
 const BOUND: Record<string, Bound> = {
-  a: { label: 'First', key: 'F9' },
+  a: { label: 'First', key: 'F6' },
   b: { label: 'Second', key: 'Ctrl+J' },
 }
 
@@ -85,16 +85,16 @@ test('own keys', { skip }, async t => {
   await t.test('keys of mods stand behind them, and belong to nobody else', () => {
     const both = ['a', 'b'].map(name => ({ name, undo: actions.bind(name, BOUND[name]!) }))
     assert.deepEqual(own.list().slice(-2), [
-      { action: 'a', name: 'First', key: 'F9' },
+      { action: 'a', name: 'First', key: 'F6' },
       { action: 'b', name: 'Second', key: 'Ctrl+J' },
     ])
     // P is the pause of the game, and Ctrl J the second one's
     assert.ok(!give('First', 'KeyP'))
     assert.ok(give('First', 'KeyJ', { ctrlKey: true }))
-    assert.deepEqual([shown('First'), shown('Second')], ['Ctrl+J', 'F9'])
+    assert.deepEqual([shown('First'), shown('Second')], ['Ctrl+J', 'F6'])
     assert.ok(!give('Pause', 'KeyJ', { ctrlKey: true }))
     own.reset()
-    assert.deepEqual([shown('First'), shown('Second')], ['F9', 'Ctrl+J'])
+    assert.deepEqual([shown('First'), shown('Second')], ['F6', 'Ctrl+J'])
     for (const { undo } of both) undo()
     assert.ok(!own.list().some(({ name }) => name === 'First'))
   })

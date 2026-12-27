@@ -11,8 +11,10 @@ import type { Files } from './source.ts'
 
 /** Where the browser keeps which are on: `true`, or why one is off. */
 const PLACE = 'mods'
-/** There while mods start. A mod that never comes to its end leaves it behind. */
+/** There while mods start. A loop that never ends leaves it behind. The tab holds a lock of this name. */
 const STARTS = 'mods start'
+/** Seconds that the program of a mod has until it is ready. Nothing else goes on until then. */
+const LIMIT = 20
 
 interface One extends ModState {
   /** Its files. Of a mod of the page only their names are known at first. */
@@ -30,6 +32,8 @@ export interface AllMods extends Mods {
   readonly wanted: boolean
   /** For a saved game. */
   save(): SavedMods | undefined
+  /** Says which mods of a saved game do not run now, if any. */
+  missing(saved: SavedMods | undefined): string | undefined
   load(saved: SavedMods | undefined): void
 }
 
@@ -62,8 +66,7 @@ export function createMods(needs: More): AllMods {
     listeners.forEach(listener => listener())
   }
   const wants = () => Object.entries(kept()).flatMap(([id, on]) => (on === true ? [id] : []))
-  const isStuck = !only && localStorageHas(STARTS)
-  const wanted = only ?? (isStuck ? [] : wants())
+  let wanted = only ?? wants()
 
   const look = () => (looked ??= find().catch(fail => ((looked = undefined), Promise.reject(fail))))
   async function find() {
@@ -102,6 +105,7 @@ export function createMods(needs: More): AllMods {
         add(readInfo(info), false, own)
       } catch (error) {
         game.complain(error, `mods/${folder}`)
+        tell(`mods/${folder}: ${messageOf(error)}`)
       }
     }
     try {
@@ -171,14 +175,20 @@ export function createMods(needs: More): AllMods {
       const own = await one.files()
       const main = info.main ?? (own.has(MAIN) ? MAIN : undefined)
       if (main) {
-        const code = await load(one, main, own.get(main))
         const { createApi } = await import('./api.ts')
-        const api = createApi(needs, { info, mod, files: own, saved: savedBy(info.id), mission })
-        if (typeof code.default !== 'function') throw new Error(`${main} exports no function`)
-        await code.default(api)
+        const start = async () => {
+          const code = await load(one, main, own.get(main))
+          if (typeof code.default !== 'function') throw new Error(`${main} exports no function`)
+          if (one.mod !== mod) return
+          const its = { info, mod, files: own, saved: savedBy(info.id), mission }
+          await code.default(createApi(needs, its))
+        }
+        await inTime(mod, start())
       }
       one.runs = one.mod === mod
     } catch (error) {
+      // The player did not want to wait for it, or it has gone after three errors
+      if (!one.on) return
       game.complain(error, info.name)
       end(one, `did not start: ${messageOf(error)}`)
     }
@@ -198,7 +208,35 @@ export function createMods(needs: More): AllMods {
     },
   })
 
+  function missing(given: SavedMods = {}): string | undefined {
+    const names = Object.entries(given)
+      .filter(([id]) => !all.some(one => one.info.id === id && one.runs))
+      .map(([, { name, version }]) => `${name} ${version}`)
+    return names.length
+      ? `This game was saved with mods that are not on now: ${names.join(', ')}`
+      : undefined
+  }
+
   let starts = false
+  let finish: (() => void) | undefined
+  /** Marks a start. False: the last one never came to its end. */
+  async function canStart(): Promise<boolean> {
+    const isFirst = await new Promise<boolean>(answer => {
+      const hold = (lock: Lock | null) => {
+        answer(lock !== null)
+        return lock && new Promise<void>(done => (finish = done))
+      }
+      // The browser has none for a page without https
+      if (!navigator.locks) return answer(true)
+      navigator.locks.request(STARTS, { ifAvailable: true }, hold).catch(() => answer(true))
+    })
+    // Another tab starts right now, and the mark is its own
+    if (!isFirst) return true
+    starts = !isMarked()
+    mark(starts)
+    if (!starts) finish?.()
+    return starts
+  }
   addEventListener('pagehide', () => starts && mark(false))
   return {
     get all() {
@@ -214,6 +252,8 @@ export function createMods(needs: More): AllMods {
       if (!one || one.on === on) return
       one.on = on
       delete one.problem
+      // It still starts, and all others wait for it
+      if (!on && !one.runs) stop(one)
       keep(id, on || undefined)
       told()
       void settled()
@@ -259,12 +299,13 @@ export function createMods(needs: More): AllMods {
 
     around: {
       async files() {
-        if (isStuck) {
-          mark(false)
-          tell('The last start with mods did not come to its end, so this one is without them')
-        }
         if (!wanted.length) return
-        mark((starts = true))
+        if (!only && !(await canStart())) {
+          wanted = []
+          return tell(
+            'The last start with mods did not come to its end, so this one is without them'
+          )
+        }
         try {
           await look()
           await settled()
@@ -289,7 +330,9 @@ export function createMods(needs: More): AllMods {
       },
       tick() {
         // The page is alive
-        if (starts) mark((starts = false))
+        if (!starts) return
+        mark((starts = false))
+        finish?.()
       },
     },
     wanted: wanted.length > 0,
@@ -306,16 +349,13 @@ export function createMods(needs: More): AllMods {
         ])
       )
     },
+    missing,
     load(given = {}) {
+      const text = missing(given)
+      if (text) tell(text)
       brought = {}
-      const missing: string[] = []
-      for (const [id, { name, version, saved: own }] of Object.entries(given)) {
-        // Also of one that is off now: the player may switch it on again
-        if (own) brought[id] = { ...own }
-        if (!all.some(one => one.info.id === id && one.runs)) missing.push(`${name} ${version}`)
-      }
-      if (missing.length)
-        tell(`This game was saved with mods that are not on now: ${missing.join(', ')}`)
+      // Also of one that is off now: the player may switch it on again
+      for (const [id, { saved: own }] of Object.entries(given)) if (own) brought[id] = { ...own }
     },
   }
 }
@@ -344,6 +384,20 @@ function stop(one: One) {
   one.mod = undefined
   one.runs = false
   one.missions = { ...one.info.missions }
+}
+
+/** Waits for the start of a mod, but not for good, and not when the mod is gone. */
+async function inTime(mod: Mod, start: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const end = new Promise<never>((_, fail) => {
+    timer = setTimeout(fail, 1000 * LIMIT, new Error(`it was not ready after ${LIMIT} seconds`))
+    mod.keep(() => fail(new Error('it is gone')))
+  })
+  try {
+    await Promise.race([start, end])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /** The browser loads the code of the page's own mods itself, so that they can have several files. */
@@ -391,9 +445,9 @@ function mark(on: boolean): void {
     else localStorage.removeItem(STARTS)
   } catch {}
 }
-function localStorageHas(name: string): boolean {
+function isMarked(): boolean {
   try {
-    return localStorage.getItem(name) !== null
+    return localStorage.getItem(STARTS) !== null
   } catch {
     return false
   }

@@ -161,6 +161,12 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     priority: -1,
   })
 
+  /** What a mod has done to an element goes with its first error, and the element begins anew. */
+  function fail(error: unknown, name: string) {
+    if (layouts.fail(name, error)) elements.set(name, new Element(name, fail))
+    else game.complain(error, name)
+  }
+
   function forget() {
     forgetPages()
     elements.clear()
@@ -224,7 +230,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     if (names !== layouts.names()) {
       names = layouts.names()
       elements = new Map(
-        fromBackToFront(names).map(name => [name, elements.get(name) ?? new Element(name)])
+        fromBackToFront(names).map(name => [name, elements.get(name) ?? new Element(name, fail)])
       )
     }
     // A screen has its palette only after its first tick
@@ -241,10 +247,11 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
         const same = its.scale === screens.plain.scale
         const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
         const list = layouts.get(name)!(game, its, at)
+        if (!Array.isArray(list)) throw new Error('A layout has to give a list of items')
         element.show(list, early, its)
         if (name === 'pointer') system.show(list)
       } catch (error) {
-        game.complain(error, name)
+        fail(error, name)
       }
     }
     const map = !loads && inMission(game) && mapPlace(game, screens.large)

@@ -1,6 +1,6 @@
 /** One element on the screen: keeps the list of its layout, and paints it when it changes. */
 import type { Game } from '../../game/game.ts'
-import type { Card, Moment, Picture, Screen, Sheet } from '../parts.ts'
+import type { Card, Complain, Moment, Picture, Screen, Sheet } from '../parts.ts'
 import { Flight } from './flight.ts'
 import { landBefore, type Place } from './horizon.ts'
 import {
@@ -47,9 +47,11 @@ export class Element {
   hidden = false
   readonly name: string
   private parts = new Map<string, Part>()
+  private readonly fail: (error: unknown) => void
 
-  constructor(name: string) {
+  constructor(name: string, complain: Complain) {
     this.name = name
+    this.fail = error => complain(error, name)
   }
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
@@ -61,7 +63,7 @@ export class Element {
     const parts = new Map<string, Part>()
     for (const [key, list] of partsOf(items)) {
       const flies = list[0]!.flies !== undefined
-      const part = this.parts.get(key) ?? (flies ? new Flight() : new Painting(this.name))
+      const part = this.parts.get(key) ?? (flies ? new Flight() : new Painting(this.fail))
       part.show(list, early, screen)
       parts.set(key, part)
     }
@@ -88,7 +90,7 @@ export class Element {
       } catch (error) {
         // All others go on. The next tick tries again
         this.parts.delete(key)
-        view.game.complain(error, this.name)
+        this.fail(error)
       }
     }
   }
@@ -125,7 +127,7 @@ class Painting implements Part, Sheet {
   changed: Box | undefined
   /** The place on the screen that the items count from. */
   anchor: Point | undefined
-  private readonly element: string
+  private readonly fail: (error: unknown) => void
   private items: readonly PaintedItem[] = []
   private game!: Game
   /** What the card has seen last. */
@@ -137,8 +139,8 @@ class Painting implements Part, Sheet {
   /** The point of the map where it stands at the end of the shown turn. */
   private spot?: Spot | undefined
 
-  constructor(element: string) {
-    this.element = element
+  constructor(fail: (error: unknown) => void) {
+    this.fail = fail
   }
 
   /** Of the point of the map that the items count from. */
@@ -176,7 +178,7 @@ class Painting implements Part, Sheet {
     try {
       return paint(this.game, this.items, part).pixels
     } catch (error) {
-      this.game.complain(error, this.element)
+      this.fail(error)
       return new Uint8ClampedArray(4 * part.width * part.height)
     }
   }
