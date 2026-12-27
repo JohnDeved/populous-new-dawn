@@ -283,7 +283,7 @@ export class Points {
    * The point, and of the model its middle, height and angle between the two turns, with sine and
    * cosine. An array, because fractions in fields are garbage.
    */
-  private readonly now = new Float64Array(9)
+  readonly now = new Float64Array(9)
   /** Units of the map. */
   get x(): number {
     return this.now[0]!

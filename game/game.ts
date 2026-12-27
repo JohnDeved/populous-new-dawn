@@ -84,9 +84,9 @@ const SCREENS: Record<number, string> = { 7: 'draw_fe', 10: 'draw_star_map', 12:
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 /** `draw_mode`: the world view. */
-const GLOBE = 2
+export const GLOBE = 2
 /** `window_is_open`: the encyclopaedia. */
-const ENCYCLOPAEDIA = 2
+export const ENCYCLOPAEDIA = 2
 
 export class Game {
   readonly rules: Rules

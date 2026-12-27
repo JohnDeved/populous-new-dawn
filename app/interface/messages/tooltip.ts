@@ -1,5 +1,5 @@
 /** The tooltip: what is under the pointer, or for a while a note at a place of the map. */
-import type { Game } from '../../../game/game.ts'
+import { ENCYCLOPAEDIA, type Game } from '../../../game/game.ts'
 import type { Layout } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
@@ -11,8 +11,6 @@ import { colour, frameRow, TOOLTIP } from '../looks.ts'
 const ONE_LINE = 0x40000
 /** Bit of `level_flags_1` */
 const STATISTICS_OPEN = 0x20
-/** Window of the encyclopaedia. */
-const ENCYCLOPAEDIA = 2
 const BACKGROUND = 0x98
 /** Letters that the original's buffer holds for a line. */
 const ROOM = 128

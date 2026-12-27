@@ -1,5 +1,5 @@
 /** The pointer, and what hangs beside it: an order, a building or a spell in hand (00524cf0). */
-import { type Game, MENUS, PLAYING, STAR_MAP } from '../../../game/game.ts'
+import { type Game, GLOBE, MENUS, PLAYING, STAR_MAP } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import { MENU_OPEN } from '../../../game/input.ts'
 import type { Layout } from '../../parts.ts'
@@ -25,8 +25,6 @@ const [PILE, BOAT] = [0xb, 1]
 
 /** `star_map_flags`: the view flies to a planet, and the menu is open. */
 const [CLOSING_IN, STAR_MAP_MENU] = [4, 0x100]
-/** `draw_mode` of the world view. */
-const GLOBE = 2
 /** Bits of `level_flags_1`: the input is locked, and there is no pointer. */
 const [LOCKED, NO_POINTER] = [0x10080000, 0x80000]
 /** Bit of `game_flags`: the player shapes land. */

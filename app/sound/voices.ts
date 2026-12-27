@@ -2,7 +2,8 @@
  * The original's rules for its voices: what is dropped, which voice makes room, when one ends,
  * and how loud and from which side each is heard. What plays them is an `Output`.
  */
-import { type Game, STAR_MAP } from '../../game/game.ts'
+import { type Game, GLOBE, STAR_MAP } from '../../game/game.ts'
+import { GOOD_SOUND, PAUSED } from '../../game/input.ts'
 
 /** Flags of a request, and of the voice that comes of it. */
 export const FLAG = {
@@ -120,11 +121,8 @@ const MIDDLE = 64
 const CLOSE = 0x78
 /** `sound_cue.start_frame` of a sound that does not wait for its object's animation. */
 const AT_ONCE = -1
-/** `session_flags`, `draw_mode`, `object.flags2`, `interface_state`, `level_flags` */
-const PAUSED = 2
-const GLOBE = 2
+/** Bit of `object.flags2`. */
 const GONE = 1
-const GOOD_SOUND = 0x4000000
 
 export class Voices {
   /** The newest first. */

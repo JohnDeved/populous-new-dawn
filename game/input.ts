@@ -56,8 +56,10 @@ export const MENU_OPEN = 0x80000000
  * rotation, no staying selected, rotation.
  */
 export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
-/** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
-export const NO_PANEL = 4
+/** Bit of `level_flags`: the good quality of the sound. */
+export const GOOD_SOUND = 0x4000000
+/** Bits of `session_flags`: the game is paused, and the control panel is hidden, as after the end of a level. */
+export const [PAUSED, NO_PANEL] = [2, 4]
 /** Bit of `star_map_flags`: a menu is open over it. */
 const STAR_MAP_MENU = 0x100
 /** Bytes of a row of a menu. */

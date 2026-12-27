@@ -3,7 +3,7 @@
  * open and close them and keep who has one. Everything here counts from the point that a panel
  * hangs on: the middle of its lower end, smoke included.
  */
-import type { Game, Pointed } from '../../../game/game.ts'
+import { type Game, GLOBE, type Pointed } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import type { Layout } from '../../parts.ts'
 import { above, area, type Box, GLASS, HFX, isIn, type Item, sprite, type Spot } from '../items.ts'
@@ -46,8 +46,6 @@ const [BAR, CHARGE] = [6, 6]
 const TWO_ROWS = 8
 /** Units of a cell. */
 const CELL = 512
-/** `draw_mode` of the world view. */
-const GLOBE = 2
 /** `level_flags`, and the flag of cells that are to be seen. */
 const [FOG, SEEN] = [4, 8]
 /** `render_flags` and `flags4` of what the world view leaves out. */

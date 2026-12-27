@@ -1,5 +1,6 @@
 /** The open panels and their live buttons, as the original keeps them in its memory. */
-import type { Game } from '../../../game/game.ts'
+import { type Game, PLAYING } from '../../../game/game.ts'
+import { NO_PANEL } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
 import type { Box } from '../items.ts'
 
@@ -19,12 +20,7 @@ const OPEN = 2
 /** Column of `panel_table` with the length of that. */
 const STEPS = 4
 
-/** Bit of `session_flags`: the panel is gone. */
-const NO_PANEL = 4
-/** `interface_state` */
-const IN_MISSION = 2
-
-export const inMission = ({ globals }: Game) => globals.interface_state === IN_MISSION
+export const inMission = ({ globals }: Game) => globals.interface_state === PLAYING
 
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {
@@ -66,17 +62,23 @@ export function eachButton(game: Game, visit: (button: Button) => void): void {
 export const toX = (place: number) => Math.trunc((place * 640) / 65536)
 export const toY = (place: number) => Math.trunc((place * 480 + 240) / 65536)
 
+/** The boxes that were made last, by the addresses of their places, and what they were made from. */
+const boxes = new Map<number, { box: Box; from: [number, number, number, number] }>()
+
+/** The same box again while its place stays the same. Nobody may change it. */
 function boxAt({ rules }: Game, place: number, size: number): Box {
-  const left = rules.data.getInt32(place, true)
-  const top = rules.data.getInt32(place + 4, true)
-  const right = left + rules.data.getInt32(size, true)
-  const bottom = top + rules.data.getInt32(size + 4, true)
-  return {
-    x: toX(left),
-    y: toY(top),
-    width: toX(right) - toX(left),
-    height: toY(bottom) - toY(top),
+  const { data } = rules
+  const left = data.getInt32(place, true)
+  const top = data.getInt32(place + 4, true)
+  const right = left + data.getInt32(size, true)
+  const bottom = top + data.getInt32(size + 4, true)
+  const from = boxes.get(place)?.from
+  if (from?.[0] !== left || from[1] !== top || from[2] !== right || from[3] !== bottom) {
+    const [x, y] = [toX(left), toY(top)]
+    const box = { x, y, width: toX(right) - x, height: toY(bottom) - y }
+    boxes.set(place, { box, from: [left, top, right, bottom] })
   }
+  return boxes.get(place)!.box
 }
 
 export const boxOf = (game: Game, button: Button): Box =>
