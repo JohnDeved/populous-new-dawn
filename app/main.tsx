@@ -1,7 +1,8 @@
 import { LONGEST } from '../game/clock.ts'
+import { showsDemo } from '../game/demo.ts'
 import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
-import { GLOBE, inMission, NO_PANEL, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { FINE_LAND, GLOBE, inMission, PLAYING, STAR_MAP } from '../game/situation.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
@@ -30,8 +31,6 @@ import { createSound } from './sound/first.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createWindows } from './windows/windows.ts'
 
-/** Bit of `level_flags_2`. */
-const FINE_LAND = 0x80000000
 /** Cue of a button. */
 const CLICK = 0x6a
 
@@ -70,7 +69,7 @@ async function loadScene(name: string) {
 
 const message = document.getElementById('message')!
 
-/** Says why nothing goes on. Without an error it does again. */
+/** Says what does not work. Without an error all is well again. */
 function fail(error?: unknown): void {
   message.textContent = error instanceof Error ? error.message : String(error ?? '')
   if (error) console.error(error)
@@ -156,7 +155,8 @@ async function start() {
     player?.begin()
   }
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
-  for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
+  const press = () => (flow.ready ? fail() : flow.retry())
+  for (const name of ['keydown', 'pointerdown']) addEventListener(name, press)
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
   const saves = createSaves({
     game,
@@ -166,6 +166,7 @@ async function start() {
     // With ?missions a save can be the first thing
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
+    tell: fail,
   })
   if (!scene && !test && !player) parts.push(saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
@@ -185,7 +186,8 @@ async function start() {
       if (on !== PLAYING) return
       // The original takes the next step of the globe, or of splashes and wobble, while it draws
       game.rules.call(game.globals.draw_mode === GLOBE ? 'draw_globe' : 'draw_land')
-      await files.load('core', `mission ${game.globals.level_number}`)
+      const { demo_number, level_number } = game.globals
+      await files.load('core', showsDemo(game) ? `demo ${demo_number}` : `mission ${level_number}`)
     })
 
   const edges = readEdges()
@@ -214,11 +216,10 @@ async function start() {
       full: offer(),
     }
     const playing = inMission(game)
-    const hidden = game.globals.session_flags & NO_PANEL || !playing
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && { seen: picture.looks.seen }),
-      ...(hidden && { panel: 0 }),
+      ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
@@ -247,6 +248,7 @@ async function start() {
     interfaces,
     camera,
     windows,
+    films,
     settings,
     flow,
     play,

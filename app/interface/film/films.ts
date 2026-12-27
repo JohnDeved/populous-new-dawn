@@ -3,8 +3,11 @@ import type { Game } from '../../../game/game.ts'
 import type { FilmPicture } from './tqi.ts'
 import type { Answer, Order } from './worker.ts'
 
-/** The films that the original plays: its logo, the story, the end, and one after each lost mission of the campaign. */
-export type FilmName = 'blogo' | 'p3intro1' | 'outro' | 'pop3mask'
+/**
+ * The films that the original plays: its logo, the story, the end, one after each lost mission of the
+ * campaign, and Coming Soon.
+ */
+export type FilmName = 'blogo' | 'p3intro1' | 'outro' | 'pop3mask' | 'trailer'
 
 export interface Films {
   /**
@@ -123,8 +126,12 @@ function listen(press: () => void): () => void {
   let over = false
   const hear = (event: Event) => {
     const { type } = event
+    const { repeat, buttons } = event as KeyboardEvent & MouseEvent
     const begins =
-      type === 'pointerdown' || (type === 'keydown' && !(event as KeyboardEvent).repeat)
+      type === 'pointerdown' ||
+      (type === 'keydown' && !repeat) ||
+      // While one mouse button is held there is no pointerdown for another one
+      (type === 'mousedown' && (buttons & (buttons - 1)) !== 0)
     if (over && (begins || type === 'wheel')) return stop()
     event.stopImmediatePropagation()
     if (type === 'contextmenu') event.preventDefault()
@@ -267,7 +274,8 @@ class Run {
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height
-      canvas.style.aspectRatio = `640 / ${height}`
+      // The original shows each line of the trailer, the only film with so few, twice
+      canvas.style.aspectRatio = `640 / ${height > 240 ? height : 2 * height}`
     }
     paper.putImageData(new ImageData(pixels, width, height), 0, 0)
   }

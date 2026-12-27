@@ -3,16 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
-import { BOX_OPEN } from '../game/situation.ts'
+import { BOX_OPEN, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
 
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
-
-/** Bit of `level_flags`: people do not stay selected after an order. */
-const LETS_GO = 0x100000
 
 const skip = !isBuilt() || !isPacked()
 
@@ -72,7 +69,7 @@ test('settings that change in a game are recorded, and nothing beside them', { s
   const recorder = new Recorder(game, false)
   recorder.start()
   const { globals } = game
-  const [CHARGES, NO_HINTS] = [0x800000, 8]
+  const CHARGES = 0x800000
   game.tick()
   game.tick()
   globals.level_flags ^= LETS_GO | CHARGES

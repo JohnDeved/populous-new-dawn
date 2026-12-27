@@ -2,7 +2,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
-import { OPTIONS } from '../../../game/situation.ts'
+import { OPTIONS, TITLE_PAGE } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, screenOf, WIDTH } from '../../screen.ts'
@@ -11,8 +11,6 @@ import { beside, pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
-/** Menu 20: the page with the companies has its own set of pictures. */
-const STARTUP = 20
 const SIZES = ['20we', '33we']
 const FONTS: Record<State, string> = { plain: 'feft', lit: 'fehi', heading: 'felo', off: 'feti' }
 const SHADOWS = 'fesd'
@@ -139,7 +137,7 @@ const menu: Layout = (game, screen, pointer) => {
   const light = lightOf(game, parts, at)
   // Over our settings the pointer is not in the picture
   const mouse = globals.menu_flags & MOUSE_MODE && globals.menu !== OPTIONS
-  const items: Item[] = [...wall(WALLS[globals.menu === STARTUP ? 1 : 0], screen)]
+  const items: Item[] = [...wall(WALLS[globals.menu === TITLE_PAGE ? 1 : 0], screen)]
   for (const part of parts)
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))
   // Letters of a list have no shadow

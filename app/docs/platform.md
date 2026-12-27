@@ -58,7 +58,7 @@ Bank of each mission (header byte 96):
 
 ### What is not needed
 
-- Programs and libraries, `goggame.dll`, icons, PDFs, `rddata/` (demos; about 5 MB, a later extra). The main menu still shows the row "Rolling Demo", see `plan.md` 11.
+- Programs and libraries, `goggame.dll`, icons, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
 - 15 landscape banks no mission uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
 - Menu files for other alphabets (`*ee.spr`, `*ru.spr`, `font*j.fon`) and other languages. `lang01` to `lang11` are empty here.
 - `soundd2low.sdt` (low quality) and `popfight.sf2` (only for a sound card with its own memory).
@@ -112,19 +112,11 @@ Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers),
 
 **The start of the program** is converted too: `init_all` (004a4f70) and what it calls. `game/boot.ts` and `game/README.md` describe it. State, texts and globals after it, and after loading any mission, are those of the original [T].
 
-### How the old version did it
+### Delivery
 
-`public/original` holds 179 MB of finished material: 81 MB sound (one WAV per effect, drones as M4A at 160 kbit/s, larger than the originals), 77 MB for one film cut into 20 MB pieces, PNG atlases. About 40 `scripts/import-*.py` made it, each for one feature, and 57,000 lines of level data lay in the source. Two lessons:
-
-- Atlases and JSON lose what the drawing needs (palette numbers, opacity nibbles) and every new detail needed another importer.
-- The film was cut because the host, Cloudflare, takes files up to 25 MiB. `soundd2.sdt` (42 MB) would not fit either.
-
-### [P] Delivery
-
-1. **The needed original files, unchanged, go into the repository** in `data/original/`: 536 files, 122.9 MB. Then a clone builds and runs without the one server that still has the game, and a preview needs no download. `d3dpoptb.exe` and all DLLs stay out, and the check refuses them.
-   The other way: the build downloads the installer with `judge/get_game.py`. It keeps the repository small, but every build then depends on that server. The owner accepted public files; **which of the two is his decision**.
+1. **The original's files are not in the repository,** because it is public. The build downloads the installer with `judge/get_game.py`.
 2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing is converted. `soundd2.sdt` and `popdrones22.sdt` come apart, because hosts such as Cloudflare Pages take files up to 25 MiB: each sample is a file of its own, `sound/effects/46` or `sound/drones/1`, with its 40 bytes of header. The cue table of the program says which samples are ambience, and `files.load('sounds 5')` fetches those that mission 5 can need. FLAC would save another 40 % of effects and drums, but needs an encoder.
-3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission.
+3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission, of each demo, and the sounds of each land.
 4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:
 
 ```ts
@@ -133,8 +125,10 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 ```
 
    Everything, the C loaders included, reads through `files.read`. Paths are lower case, as in the game folder. That is also where mods replace files.
-5. **Order:** program + core + menu with the original's loading picture (`loadlog2.dat`, black, no invented progress bar) - then in the background star map, levels, models 2, sounds of the interface - on the star map the land and drums of the **chosen** mission, so that the original's 30 frames of zoom usually hide the loading - when a mission runs, the rest of the effects and the lands of the open missions.
-6. **Films:** cut into files of at most 16 MB and played while they load, see below.
+5. **Order** (`app/flow.ts`): program, `core` and `menu` with only black, then the title page. While the player reads the first menu the star map and mission 1 come. When the camera flies into a planet the mission there begins to load, so the flight hides most of it. Otherwise the original's loading picture shows. Sounds come behind a running mission.
+6. **Letting go** (`Files.keep`): when a mission begins, land, models and sounds of all others leave the memory. 50 to 60 MB stay. What somebody still waits for, such as the drone of the music, comes all the same and goes the next time. Whoever goes back gets them from the browser's cache.
+7. **When files do not come,** the page says why. After a failed change of the screen a key or a click tries again. A saved game that cannot be loaded leaves on what was on: during a mission the line at the edge of the screen says so, elsewhere the page's message.
+8. **Films:** cut into files of at most 16 MB and played while they load, see below.
 
 ### Films
 
@@ -144,12 +138,13 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 | `p3intro1` | after "New Game", before the star map | 3,201 | 128 |
 | `outro` | after winning mission 24 | 2,094 | 84 |
 | `pop3mask` | after losing a campaign mission, before the star map (`unlock_next_levels`) | 300 | 12 |
+| `trailer` | the row "Coming Soon", for another game | 2,425 | 97 |
 
-`p3intro2` and `p3intro3` are for other languages. `trailer` advertises another game: its row "Coming Soon" in the main menu is grey, so it is not in the packs.
+`p3intro2` and `p3intro3` are for other languages.
 
 - **File:** parts with four letters, u32 length of all, content. `pIQT` a picture, `SCDl` sound, `SCHl` head of a sound track, `SCCl` their number, `SCEl` end. All little endian.
 - **Picture** (0057ce50): u16 width, u16 height, u8 quality, 3 more bytes. Then one MPEG-1 picture of whole blocks in words of 32 bits: squares of 16 x 16 with four blocks of light, one of blue and one of red. The first number of a block counts on from the last one of its kind.
-- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The last 56 pictures of the outro are 640 x 352 and black.
+- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The last 56 pictures of the outro are 640 x 352 and black. The trailer is 320 x 240, and each line shows twice.
 - **Colours** are a little darker than the usual ones for such data: 2 x light - 15, with light from 0 to 127. A graphics card that painted the film itself may have shown it brighter.
 - **Sound** (0057d9f0): stereo, 22,050 Hz, 4 bits per sample, 896 and 868 samples in turns. The intro has four tracks for four languages in turns behind each picture. English is the first one. The original takes one part of sound for each picture and drops the rest, so the echo behind the last picture is never heard, 2 to 4 seconds. We leave out both when we pack.
 - **In step** (0057a9a0): the sound begins 0.37 s after the first picture. A picture comes 25 to 50 ms before the begin of the part of sound with the same number, depending on the timer of Windows [T]. We take 40 ms, the time of one picture. A late picture is left out.
@@ -434,7 +429,7 @@ Intro film - empty record, mission 1 open - star map. On the first "New game" th
 
 The original loads the gift for every start of the mission from the star map. Restarting from the pause menu does not read the header again, so the gift stays [R]. The gift is only a known spell; it charges like any other.
 
-This path, not the single mission start of the judge (00410d00), is what the game uses. **[P]** Recordings and the developer menu should use it too, with a switch "all earlier missions won".
+This path, not the single mission start of the judge (00410d00), is what the game uses.
 
 ### Winning and losing
 
@@ -470,7 +465,7 @@ Screens as one small table in TypeScript: `menu -> star map -> mission -> result
 
 ## 5. Mods
 
-The hooks themselves (before, after, instead) belong to the connection in `game/`. This part is only: find, check, load, switch off.
+**[P]** The connection is there: hooks, events and `Places` in `game/`, and the type `Api` in `app/parts.ts`, whose names count more than the examples here. Not built yet is what this chapter describes: find, check, load, switch off.
 
 ### A mod
 
@@ -502,7 +497,7 @@ export default function (api) {
     after({ boat }) { boat.speed *= 2 }
   })
   api.on('sound', e => { if (e.cue === 0x19) e.volume = 0 })
-  api.files.set('sound/effects/chop1', api.file('chop.wav'))
+  api.file('sound/effects/46', chop)
 }
 ```
 
@@ -550,33 +545,8 @@ Not now: automatic updates, a mod store, settings pages for mods, code for sever
 
 **Size:** about 350 lines, 60 of them for zip. **Tests:** order and versions; a mod that throws in start, in a hook and in an event; a mod for a function that does not exist; removing a mod leaves no hook behind. One example mod in the repository uses a hook, an event, a sound and a panel.
 
-## Parts and order of work
-
-| File | Lines, about | Needs |
-| --- | ---: | --- |
-| `tools/pack.ts` | 130 | the owner's decision on the files |
-| `app/files/files.ts` | 70 | |
-| `app/platform/rules-files.ts`, the imports of the C loaders | 100 | start tables as C |
-| `app/platform/sound.ts`, `voices.ts`, `ambience.ts`, `music.ts` | 450 | events, counts from the picture |
-| `app/platform/saves.ts` | 150 | |
-| `app/platform/campaign.ts` | 60 | |
-| `app/platform/mods.ts` | 350 | the hooks in `game/` |
-
-First step: pack, files, mission 1 loads. Second: effects and music. Third: campaign, saves. Fourth: mods.
-
-## Decisions for the owner
-
-1. **Original files in the repository or downloaded by the build?** I recommend the repository: 123 MB, one time, no foreign server.
-2. **Loaded games go on exactly, instead of copying the original's three save flaws?** I recommend yes, also in classic mode.
-3. **An automatic save** every five minutes and when the page is hidden, which the original has but switches off in the campaign? I recommend yes.
-4. **Export and import of saves** needs one invented menu entry. Without it, tablets with Safari can lose saves.
-
 ## Not checked
 
 - Safari and Firefox, anything on a tablet. Only Chrome was asked which sound formats it reads.
-- `minimp3` with these files, and music in a browser at all.
-- Whether the four save places are enough in every mission and over long games.
 - Mixer behaviour with many voices at once: where the sum of ten loud voices is cut off.
-- The outro after mission 24 and the credits were read, not run.
 - Boats, balloons, burning buildings, Swamp and Volcano as lasting sounds: read, not seen in the runs.
-- File lists of the tutorial and of the Direct3D sky come from the headers and the code.

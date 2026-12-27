@@ -23,12 +23,10 @@ const TITLE_SIZE = 512
 /** Milliseconds until a tooltip shows. */
 const TOOLTIP_WAIT = 500
 
-const half = (value: number) => Math.trunc(value / 2)
-
 /** Where the original's screen lies in ours. The panel is at the bottom, the menu in the middle. */
-const starMapCorner = ({ width, height, edges }: Screen) => ({
-  left: half(Math.floor(width) - WIDTH),
-  top: Math.floor(height) - HEIGHT - edges.bottom,
+const starMapCorner = (screen: Screen) => ({
+  left: cornerOf(screen).left,
+  top: Math.floor(screen.height) - HEIGHT - screen.edges.bottom,
 })
 const isMenuOpen = ({ globals }: Game) => (globals.star_map_flags & STAR_MAP_MENU) !== 0
 

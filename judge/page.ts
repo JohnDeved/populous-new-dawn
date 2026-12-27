@@ -19,7 +19,8 @@ import { parseArgs } from 'node:util'
 import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
-import { createFiles, type PackIndex } from '../app/files/files.ts'
+import { createFiles } from '../app/files/files.ts'
+import { greyOut } from '../app/flow.ts'
 import { placeButtons } from '../app/interface/messages/box.ts'
 import { stepFade } from '../app/interface/game-menu/game-menu.ts'
 import { runTooltip } from '../app/interface/messages/tooltip.ts'
@@ -187,19 +188,15 @@ function* pictures(): Generator<number> {
   }
 }
 
-/** Megabytes that the page may grow by from one mission to the next ones. Compiled code and shaders stay. */
-const GROWTH = 8
-const { packs } = JSON.parse(readPack('index.json').toString()) as PackIndex
+/**
+ * Megabytes that the page may grow by from one mission to the next ones. Compiled code and shaders
+ * stay, and some missions have 8 MB of sounds more than others.
+ */
+const GROWTH = 20
 /** What the page has asked for. */
 const asked = new Set<string>()
-/** Megabytes of the game files that the page has fetched. They stay in memory. */
-function sizeOfFiles(): number {
-  const names = new Set([...asked].map(url => url.split('/').at(-1)!))
-  const sizes = Object.values(packs)
-    .filter(({ file }) => names.has(file))
-    .flatMap(pack => Object.values(pack.files).map(([, size]) => size))
-  return sizes.reduce((sum, size) => sum + size, 0) / 2 ** 20
-}
+/** Packs that it lets go of when another mission begins, see `Files.keep`. */
+const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-/
 
 const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
@@ -224,6 +221,7 @@ async function replay(
   if (booted) game.rules.call('open_pause_menu')
   else {
     game.boot()
+    greyOut(game)
   }
   booted = true
   if (how === 'again') game.restart()
@@ -296,8 +294,9 @@ async function open(): Promise<Page> {
     if (message.type() === 'error') report(true, `error: ${message.text()}`)
   })
   page.on('request', request => {
-    if (asked.has(request.url())) report(true, `loaded twice: ${request.url()}`)
-    asked.add(request.url())
+    const url = request.url()
+    if (asked.has(url) && !COMES_AGAIN.test(url)) report(true, `loaded twice: ${url}`)
+    asked.add(url)
   })
   await page.addInitScript(prepare, values.draw)
   await page.goto(`${root}?missions${values.webgl ? '&webgl' : ''}`)
@@ -347,8 +346,7 @@ for (const [i, start] of starts.entries()) {
   const wrong = await replay(start, seed, played)
   await tools.send('HeapProfiler.collectGarbage')
   const { usedSize, backingStorageSize = 0 } = await tools.send('Runtime.getHeapUsage')
-  const loaded = sizeOfFiles()
-  const megabytes = (usedSize + backingStorageSize) / 2 ** 20 - loaded
+  const megabytes = (usedSize + backingStorageSize) / 2 ** 20
   first ??= megabytes
   const [message, alive, rules] = await page.evaluate(() => {
     const { probe, game: there } = globalThis as unknown as InPage
@@ -362,7 +360,7 @@ for (const [i, start] of starts.entries()) {
   report(
     wrong.length > 0 || message !== '' || megabytes > first + GROWTH,
     `mission ${start.mission}${start.how === 'again' ? ' again' : ''}: ${played.steps.filter(step => step === END).length} ticks, turn ${turn}, people ${people()}, ` +
-      `${took.toFixed(1)} s; heap ${megabytes.toFixed(1)} MB and files ${loaded.toFixed(1)} MB, rules ${rules} MB, ` +
+      `${took.toFixed(1)} s; heap and files ${megabytes.toFixed(1)} MB, rules ${rules} MB, ` +
       `${alive.textures} textures, ${alive.buffers} buffers ${message}` +
       (wrong.length ? `\n     differs: ${named(wrong)}` : '')
   )

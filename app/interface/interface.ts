@@ -6,15 +6,16 @@ import {
   isBookOpen,
   isMenuOpen,
   MENUS,
+  NEAR_GROUND,
   OPTIONS,
   STAR_MAP,
   STAR_MAP_MENU,
   STATISTICS_OPEN,
 } from '../../game/situation.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
-import { cornerOf, HEIGHT, pageOf, WIDTH } from '../screen.ts'
+import { cornerOf, HEIGHT, pageOf, sameScreen, WIDTH } from '../screen.ts'
 import { artOf } from './art.ts'
-import { Element, type View } from './element.ts'
+import { CUT, Element, type View } from './element.ts'
 import {
   forgetPages,
   isInBook,
@@ -23,8 +24,8 @@ import {
   stepBook,
 } from './encyclopaedia/encyclopaedia.ts'
 import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
-import type { Box } from './items.ts'
-import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
+import type { Box, Item } from './items.ts'
+import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
 import { isButton, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
@@ -40,10 +41,17 @@ import { touchButtonAt } from './touch/touch.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
-import { LargeCard, nearestPlace, placeOn, type Screens, screensOf, ScreenView } from './zoom.ts'
+import {
+  keepSame,
+  LargeCard,
+  nearestPlace,
+  placeOn,
+  type Screens,
+  screensOf,
+  ScreenView,
+} from './zoom.ts'
 
-/** `draw_mode` */
-const ON_GROUND = 0
+const NOTHING: Item[] = []
 
 /** Groups of elements that are larger than the world on a small window, see `screenOf`. */
 const ENLARGED = new Set([
@@ -57,6 +65,7 @@ const ENLARGED = new Set([
   'status',
   'question',
   'countdown',
+  'demo',
   'starMap',
 ])
 /** Groups that are a page, see `pageOf`. */
@@ -142,13 +151,13 @@ export function createInterface(
     replace(original, place, reward) {
       const { x, y, height } = game.view('object', reward!)
       // In the world view a reward has no picture
-      const drawn = game.globals.draw_mode === ON_GROUND && isDrawn(game, x, y)
+      const drawn = game.globals.draw_mode === NEAR_GROUND && isDrawn(game, x, y)
       const at = drawn && screen ? picture.project(x, y, height) : undefined
       const seen = at && at.x > whole.panel && at.x < whole.width && at.y > 0 && at.y < whole.height
       if (!seen) return original(place!, reward!)
       const { large } = screens
       const from = placeOn(screens, large, at.x, at.y)
-      const start = inOriginal(large, from.x, from.y)
+      const start = inOriginal(large, from.x - CUT, from.y - CUT)
       game.rules.data.setInt16(place!, start.x, true)
       game.rules.data.setInt16(place! + 2, start.y, true)
       return 1
@@ -165,7 +174,7 @@ export function createInterface(
   function screenFor(name: string): Screen {
     if (name === 'messageBox') return screens.box
     if (name === STAR_MAP_PAGE) return screens.page
-    const group = name.split('.')[0]!
+    const group = groupOf(name)
     if (ENLARGED.has(group)) return screens.large
     return PAGES.has(group) ? screens.page : screens.own
   }
@@ -206,15 +215,15 @@ export function createInterface(
 
   function show(on: Screen) {
     if (!loads) findPage(on)
-    // Its words belong to the button while they show
-    const before = screens?.large.full
-    screens = screensOf(game, on, above, types)
+    const now = screensOf(game, on, above, types)
     if (pointer && on.full && !on.fingers && game.globals.interface_state === MENUS) {
-      const lit: Screen = { ...screens.large, full: 'lit' }
-      const at = placeOn(screens, lit, pointer.x, pointer.y)
-      if (touchButtonAt(game, before === 'lit' ? lit : screens.large, at.x, at.y))
-        screens.large = lit
+      const lit: Screen = { ...now.large, full: 'lit' }
+      const at = placeOn(now, lit, pointer.x, pointer.y)
+      // Its words belong to the button while they show
+      const shown = screens?.large.full === 'lit' ? lit : now.large
+      if (touchButtonAt(game, shown, at.x, at.y)) now.large = lit
     }
+    screens = keepSame(screens, now)
     if (forgetOldFiles()) forget()
     if (names !== layouts.names()) {
       names = layouts.names()
@@ -224,14 +233,17 @@ export function createInterface(
     }
     // A screen has its palette only after its first tick
     const begins = !loads && game.begins
-    for (const [name, element] of elements) {
-      if (begins || !belongsTo(name, game.globals.interface_state, loads)) {
-        element.show([], early, on)
+    const { interface_state } = game.globals
+    for (const element of elements.values()) {
+      const { name } = element
+      if (begins || !belongsTo(name, interface_state, loads)) {
+        element.show(NOTHING, early, on)
         continue
       }
       try {
         const its = screenFor(name)
-        const at = last && placeOn(screens, its, last.x, last.y)
+        const same = its.scale === screens.plain.scale
+        const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
         const items = layouts.get(name)!(game, its, at)
         element.show(items, early, its)
         if (name === 'pointer') system.show(items)
@@ -285,16 +297,6 @@ export function createInterface(
     if (!name || name === BOOK) return false
     return !name.startsWith('panel.') || takesClick(game, large, at.x, at.y)
   }
-
-  const sameScreen = (now: Screen) =>
-    whole?.scale === now.scale &&
-    whole.width === now.width &&
-    whole.height === now.height &&
-    whole.panel === now.panel &&
-    whole.ratio === now.ratio &&
-    whole.fingers === now.fingers &&
-    whole.full === now.full &&
-    whole.fold === now.fold
 
   /** The colours can be others. */
   function begin() {
@@ -350,18 +352,19 @@ export function createInterface(
       if (!game.globals.middle_drag) drag = pointer
     },
     over(given, moment) {
-      const changed = loads !== Boolean(moment.loads) || !sameScreen(moment.screen)
+      const changed = loads !== Boolean(moment.loads) || !sameScreen(whole, moment.screen)
       ;({ loads = false } = moment)
-      if (old || changed) show(moment.screen)
-      whole = moment.screen
+      // The same one, as long as it is, or everything would be laid out anew
+      if (changed) whole = moment.screen
+      if (old || changed) show(whole)
       screen = screens.plain
       const { own } = screens
       const at = pointer && placeOn(screens, own, pointer.x, pointer.y)
       elements.get('pointer')!.hidden = guided ? !pointer : system.draw(game, own, at) || touched
       const { project } = picture
       const all: View = { game, screen, moment, project, pointer, drag }
-      for (const [name, element] of elements) {
-        const on = screenFor(name)
+      for (const element of elements.values()) {
+        const on = screenFor(element.name)
         if (on.scale === screen.scale) element.draw(all, given)
         else element.draw(view.of(all, on), card.on(given, on.scale / screen.scale))
       }

@@ -1,6 +1,7 @@
+import { showsDemo } from '../../game/demo.ts'
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
-import { PLAYING } from '../../game/situation.ts'
+import { inMission, RUNS } from '../../game/situation.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
 const PLACES =
@@ -35,12 +36,14 @@ for (const [place, code] of Object.entries({
 })) {
   codes.set(place, code)
 }
-// Tab opens the cheats, and these belong to the browser
+// Tab opens the cheats, and F5 belongs to the browser
 for (const place of ['Tab', 'F5']) codes.delete(place)
 
 const codeOf = (place: string) => codes.get(place)!
 /** In the menus before a game it goes to a list. */
 const TAB = 0x0f
+/** The browser reloads the page, or fills the screen as F does. Nobody else hears of them. */
+const BROWSERS = new Set(['F5', 'F11'])
 /** Flies to the first selected person. The original only has a cheat on it. */
 export const FIND = codeOf('KeyT')
 /** The full screen. The original has nothing on it. */
@@ -84,8 +87,6 @@ const [BY_LETTER, CHEAT] = [0x10, 2]
 const CTRL_OR_ALT = 6
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
-/** `interface_state_3` while a mission runs. */
-const RUNNING = 3
 
 /** Which key of the original a key of the browser is, and which are down. */
 export class Keys {
@@ -96,11 +97,21 @@ export class Keys {
   private letters = new Set<string>()
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
-  /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
-  original = false
+  private originals = false
+  /** `originalKeys` has another value. */
+  switched?: () => void
 
   constructor(game: Game) {
     this.game = game
+  }
+
+  /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
+  get originalKeys(): boolean {
+    return this.originals
+  }
+  set originalKeys(wanted: boolean) {
+    this.originals = wanted
+    this.switched?.()
   }
 
   mission(): void {
@@ -135,7 +146,7 @@ export class Keys {
    * Nothing if it moves the camera, or does something that the original does not know.
    */
   heard(key: string, typed: string): number | undefined {
-    if (!this.original && MOVING.has(key)) return undefined
+    if (!this.originalKeys && MOVING.has(key)) return undefined
     const code = this.find(key, typed.toLowerCase())
     if (code === undefined || code === codeOf('Escape')) return undefined
     return EXTRA.has(PLACES[code - 1] ?? '') ? undefined : code
@@ -144,8 +155,14 @@ export class Keys {
   /** The key that the player presses for this code. */
   pressed(code: number): number {
     const letter = LETTER.exec(PLACES[code - 1] ?? '')?.[1]!.toLowerCase()
-    const own = this.original ? undefined : [...LETTERS].find(([, theirs]) => theirs === letter)
+    const own = this.originalKeys ? undefined : [...LETTERS].find(([, theirs]) => theirs === letter)
     return own ? codeOf(`Key${own[0].toUpperCase()}`) : code
+  }
+
+  /** Whether the player has a key for this code. */
+  reaches(code: number): boolean {
+    const place = PLACES[this.pressed(code) - 1]
+    return !place || this.heard(place, LETTER.exec(place)?.[1] ?? '') === code
   }
 
   /** A text is typed. */
@@ -158,9 +175,13 @@ export class Keys {
     return this.down.size > 0
   }
 
-  /** Scan code of a key that goes down. Nothing if the original does not know it. */
+  /**
+   * Scan code of a key that goes down. Nothing if the original does not know it. But any key ends the
+   * Rolling Demo, so there it counts as one that does nothing else.
+   */
   press(place: string, typed: string): number | undefined {
-    const code = this.find(place, typed.toLowerCase())
+    const ends = showsDemo(this.game) && !BROWSERS.has(place)
+    const code = this.find(place, typed.toLowerCase()) ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)
     return code
   }
@@ -174,10 +195,12 @@ export class Keys {
   /** Whether the browser must not use this key. */
   takes({ code: place, ctrlKey, altKey }: KeyboardEvent): boolean {
     // Tab would leave the page. Without a mission it goes through the buttons there
-    if (place === 'Tab') return this.game.globals.interface_state_3 === RUNNING
+    if (place === 'Tab') return this.game.globals.interface_state_3 === RUNS
     const code = this.down.get(place)
     return (
-      code !== undefined && (!(ctrlKey || altKey) || WITH_CTRL.has(code) || this.combined.has(code))
+      code !== undefined &&
+      codes.has(place) &&
+      (!(ctrlKey || altKey) || WITH_CTRL.has(code) || this.combined.has(code))
     )
   }
 
@@ -202,8 +225,8 @@ export class Keys {
    */
   private find(place: string, typed: string): number | undefined {
     const { types } = this
-    if (place === 'Tab') return this.game.globals.interface_state === PLAYING ? undefined : TAB
-    const moves = !types && !this.original
+    if (place === 'Tab') return inMission(this.game) ? undefined : TAB
+    const moves = !types && !this.originalKeys
     if (moves && MOVING.has(place)) return MOVING.get(place)
     if (place.startsWith('Digit')) return codes.get(place)
     if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')

@@ -8,9 +8,9 @@ import { Ground, MAP } from '../app/picture/ground.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { FINE_LAND } from '../game/situation.ts'
 import { files } from './scene.ts'
 
-const FINE_LAND = 0x80000000
 const [scene, folder] = process.argv.slice(2)
 const game = new Game(readProgram())
 game.restore(readImage(gunzipSync(readFileSync(scene!))).image)

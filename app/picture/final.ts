@@ -197,12 +197,18 @@ export class Final {
     renderer.setRenderTarget(null)
   }
 
-  /** Builds the shaders for where the scene is drawn. */
-  async prepare(): Promise<void> {
+  /** Builds the shaders of these layers. Else the first picture that needs one would wait for it. */
+  async prepare(layers: readonly number[], over: readonly number[]): Promise<void> {
+    const { world, whole } = this
+    await this.compile([...layers, ...(world ? [] : over)], world ?? whole)
+    if (world) await this.compile([SHOWN, ...over], whole)
+  }
+  private async compile(layers: readonly number[], on: RenderTarget | undefined): Promise<void> {
     const { renderer, scene, camera } = this
-    camera.layers.enableAll()
-    for (const mesh of scene.children) mesh.visible = true
-    renderer.setRenderTarget(this.world ?? this.whole ?? null)
+    camera.layers.disableAll()
+    for (const one of layers) camera.layers.enable(one)
+    for (const mesh of scene.children) mesh.visible ||= mesh.layers.test(camera.layers)
+    renderer.setRenderTarget(on ?? null)
     const done = renderer.compileAsync(scene, camera)
     renderer.setRenderTarget(null)
     await done

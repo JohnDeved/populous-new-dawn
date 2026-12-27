@@ -21,9 +21,18 @@ export class Places<T extends Any> {
   readonly stands = new Map<string, string[]>()
   private readonly places = new Map<string, Place<T>>()
   private readonly complain: (error: unknown, name: string) => void
+  private readonly copy: ((result: ReturnType<T>) => ReturnType<T>) | undefined
 
-  constructor(complain: (error: unknown, name: string) => void = console.error) {
+  /**
+   * With `copy`, hooks get a copy of each result. For contents that give the same objects again,
+   * since hooks may change what they get.
+   */
+  constructor(
+    complain: (error: unknown, name: string) => void = console.error,
+    copy?: (result: ReturnType<T>) => ReturnType<T>
+  ) {
     this.complain = complain
+    this.copy = copy
   }
 
   /** `instead` names the functions of the original that this one is written for. */
@@ -74,9 +83,11 @@ export class Places<T extends Any> {
     this.list = [...this.places].filter(([, one]) => one.contents.length).map(([name]) => name)
     const content = place.contents.at(-1)?.content
     if (!content) return
+    const { copy } = this
+    const copied = copy ? (...given: Parameters<T>) => copy(content(...given)) : content
     place.run = (
       place.hooks.length
-        ? combine<Parameters<T>, ReturnType<T>, unknown>(content, place.hooks, {
+        ? combine<Parameters<T>, ReturnType<T>, unknown>(copied, place.hooks, {
             call: args => ({ args, result: undefined!, skip: false }),
             args: args => args,
             result: result => result,

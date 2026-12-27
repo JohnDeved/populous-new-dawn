@@ -1,5 +1,5 @@
 import type { Game } from '../../game/game.ts'
-import { PLAYING, STAR_MAP } from '../../game/situation.ts'
+import { landOf, PLAYING, STAR_MAP } from '../../game/situation.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
 import { Desk } from './desk.ts'
@@ -45,9 +45,10 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     desk.voices.stopAll(true)
     // The mission before may have been left in a pause or in the world view
     mixer.resume()
+    mixer.forget()
     band.resume()
     const plays = game.read('interface_state') === PLAYING
-    const packs = plays ? [`sounds ${game.read('level_number')}`] : ['effects', 'space']
+    const packs = plays ? [`sounds ${landOf(game)}`] : ['effects', 'space']
     // Nobody waits for the sounds: a voice without its sample is left out
     files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
   }
