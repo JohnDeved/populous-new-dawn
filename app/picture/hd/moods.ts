@@ -12,7 +12,7 @@ export interface Mood {
   light: [colour: string, strength: number]
   /** Light of the sky from above, light that comes back from the ground, and how strong both are. */
   sky: [above: string, below: string, strength: number]
-  /** Units that the clouds are wider at each side, and how much of the sun they take, 0 to 1. */
+  /** So much the clouds are larger, as a part of their thickness, and how much of the sun they take, 0 to 1. */
   cover: [wider: number, shadow: number]
   /** The far land takes the colour of the sky at the horizon, so much there, 0 to 1. */
   haze: number

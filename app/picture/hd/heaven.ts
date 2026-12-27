@@ -77,7 +77,7 @@ const HIGH = 0.13
 /** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
 const NIGHT = 0.15
 /** `Mood.cover` where the original has one closed layer. Its land is as bright as any other. */
-const CLOSED = [260, 0.15]
+const CLOSED = [0.6, 0.15]
 /** Radius of the sun and of the moon, and room of a star, in radians. */
 const [SUN, MOON, STAR] = [0.009, 0.008, 0.009]
 

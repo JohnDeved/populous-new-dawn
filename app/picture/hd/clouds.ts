@@ -3,7 +3,7 @@
  * Two pictures made by code hold it: how high the heaps rise at each place, and the billows of their sides.
  * The sky has none of its own. A place counts in camera units.
  */
-import { float, Fn, If, smoothstep, texture, texture3D, uniform, vec3 } from 'three/tsl'
+import { float, Fn, If, property, smoothstep, texture, texture3D, uniform, vec3 } from 'three/tsl'
 import {
   Data3DTexture,
   DataTexture,
@@ -12,8 +12,9 @@ import {
   LinearFilter,
   type Node,
   RedFormat,
+  RGBAFormat,
   RepeatWrapping,
-  type Vector2,
+  Vector2,
   Vector3,
 } from 'three/webgpu'
 import type { Air } from './moods.ts'
@@ -25,8 +26,8 @@ import type { Air } from './moods.ts'
  */
 export const LIFT = 3450
 const [FOOT, THICK] = [850, 640]
-/** The layer comes down between these distances from the eye. */
-export const RISES = [7200, 10_200] as const
+/** A cloud comes down between these distances of its middle from the eye, over the flat map. */
+export const RISES = [6400, 8800] as const
 /** Clouds around the map in all, and their smallest and largest radius. A cell of the map is 256 wide. */
 const COUNT = 330
 const WIDE = [420, 1350] as const
@@ -40,8 +41,6 @@ const [BILLOW, FINE] = [2048, 512]
 const RISE = 10
 
 export const [LOW, HIGH] = [FOOT, FOOT + THICK]
-/** So much higher is the layer at a distance from the eye. */
-export const lift = (far: Node<'float'>) => smoothstep(RISES[0], RISES[1], far).oneMinus().mul(LIFT)
 /** Once around the map. A cloud that goes away on one side comes back on the other. */
 export const SPAN = 32768
 /** Texels along each side of both pictures. */
@@ -66,21 +65,23 @@ const short = (way: number) => way - SPAN * Math.round(way / SPAN)
 
 /**
  * How high the clouds rise over their foot at each place, 1 for the whole thickness. Each is some domes that
- * stand in each other, the highest in the middle. Beside them the numbers go on below 0. All repeats.
+ * stand in each other, the highest in the middle. Beside them the numbers go on below 0. All repeats. After
+ * it the way from there to the middle of its cloud, east and south, and a number that is not used.
  */
 export function paintHeaps(): Float32Array {
   const random = dice(5)
-  const heaps = new Float32Array(HEAPS * HEAPS).fill(DEEPEST)
+  const heaps = Float32Array.from({ length: 4 * HEAPS * HEAPS }, (_, i) => (i % 4 ? 0 : DEEPEST))
   const texel = SPAN / HEAPS
-  const dome = (x: number, y: number, size: number, high: number) => {
+  const dome = (of: readonly number[], x: number, y: number, size: number, high: number) => {
     // As far as it is known
     const reach = Math.ceil((size * Math.sqrt(1 - DEEPEST / high)) / texel)
     const [column, row] = [Math.round(x / texel), Math.round(y / texel)]
     for (let b = row - reach; b <= row + reach; b++) {
       for (let a = column - reach; a <= column + reach; a++) {
-        const far = ((a + 0.5) * texel - x) ** 2 + ((b + 0.5) * texel - y) ** 2
-        const at = around(b, HEAPS) * HEAPS + around(a, HEAPS)
-        heaps[at] = Math.max(heaps[at]!, high * (1 - far / size ** 2))
+        const [right, down] = [(a + 0.5) * texel, (b + 0.5) * texel]
+        const rises = high * (1 - ((right - x) ** 2 + (down - y) ** 2) / size ** 2)
+        const at = 4 * (around(b, HEAPS) * HEAPS + around(a, HEAPS))
+        if (rises > heaps[at]!) heaps.set([rises, of[0]! - right, of[1]! - down], at)
       }
     }
   }
@@ -101,6 +102,7 @@ export function paintHeaps(): Float32Array {
       const [angle, out] = [2 * Math.PI * random(), i ? Math.sqrt(random()) : 0]
       const [along, beside] = [Math.cos(angle) * out * 0.68, Math.sin(angle) * out * 0.68 * long]
       dome(
+        [x, y],
         x + size * (along * Math.cos(turn) - beside * Math.sin(turn)),
         y + size * (along * Math.sin(turn) + beside * Math.cos(turn)),
         size * (0.62 - 0.25 * out) * (0.8 + 0.4 * random()),
@@ -174,6 +176,12 @@ export class Clouds {
   private readonly air: Air
   /** The camera in the layer, and how far the billows have risen. */
   readonly at = uniform(new Vector3())
+  /** How much higher the layer is around the camera now, up to `LIFT`. */
+  readonly lifted = uniform(LIFT)
+  /** The point of the flat map under the eye, from the camera. */
+  readonly eye = uniform(new Vector2())
+  /** After `inside`, in the same shader: how high in its cloud the place is, 0 at the foot and 1 at the top. */
+  readonly up = property('float')
   /** How far the wind has taken them, and the same. */
   private readonly wind = new Float64Array(3)
 
@@ -183,7 +191,7 @@ export class Clouds {
       heaps: Uint16Array.from(paintHeaps(), DataUtils.toHalfFloat),
       billows: paintBillows(),
     }
-    this.heaps = new DataTexture(painted.heaps, HEAPS, HEAPS, RedFormat, HalfFloatType)
+    this.heaps = new DataTexture(painted.heaps, HEAPS, HEAPS, RGBAFormat, HalfFloatType)
     this.billows = new Data3DTexture(painted.billows, SIDE, SIDE, SIDE)
     this.billows.format = RedFormat
     this.billows.wrapR = RepeatWrapping
@@ -219,12 +227,14 @@ export class Clouds {
     )
   }
 
-  /** How high the clouds rise at a place on the map, given from the camera. */
-  private heap(place: Node<'vec2'>): Node<'float'> {
+  /**
+   * How high the clouds rise at a place on the map, given from the camera, and the way from there to the
+   * middle of its cloud.
+   */
+  private heap(place: Node<'vec2'>): Node<'vec3'> {
+    const seen = texture(this.heaps, place.add(this.at.xz).div(SPAN)).level(float(0)).toVar()
     // Where the sky is closed they are all larger
-    return texture(this.heaps, place.add(this.at.xz).div(SPAN))
-      .level(float(0))
-      .r.add(this.air.cover.x)
+    return vec3(seen.r.add(this.air.cover.x), seen.gb)
   }
 
   /** What the billows take away at a place in their picture, 0 to 1. */
@@ -237,9 +247,13 @@ export class Clouds {
    * the thickness. `isFine`: with the small billows of the edge.
    */
   inside(place: Node<'vec3'>, isFine: boolean): Node<'float'> {
-    const { at } = this
-    const up = high(place.y).toVar()
-    const all = this.heap(place.xz)
+    const { at, up } = this
+    const heap = this.heap(place.xz).toVar()
+    // All of a cloud has one height, by the distance of its middle. So it stays whole as it rises
+    const far = place.xz.add(heap.yz).sub(this.eye).length()
+    const lift = smoothstep(RISES[0], RISES[1], far).oneMinus().mul(this.lifted)
+    up.assign(high(place.y.sub(lift)))
+    const all = heap.x
       .sub(up)
       // The foot is flat, with a round edge
       .sub(up.mul(-9).add(1).max(0).mul(0.3))
@@ -262,11 +276,17 @@ export class Clouds {
       .mul(FOOT + LIFT + THICK * 0.25)
       .add(vec3(place.x, 0, place.y))
       .toVar()
-    // All that is above this place counts, so the shadow is as wide as the cloud
+    // A little wider than the cloud, so that one of them is nearly always in the picture
     const billow = this.billow(over.add(vec3(this.at.x, this.at.y.negate(), this.at.z)).div(BILLOW))
-    const thick = this.heap(over.xz).sub(billow.mul(0.3))
-    return smoothstep(0, 0.14, thick).mul(cover.y).oneMinus()
+    const thick = this.heap(over.xz).x.sub(billow.mul(0.2))
+    return smoothstep(-0.2, -0.02, thick).mul(cover.y).oneMinus()
   })
+}
+
+/** The same as numbers: so much higher a cloud is, by the distance of its middle from the eye. */
+export function liftOf(far: number): number {
+  const part = Math.min(Math.max((far - RISES[0]) / (RISES[1] - RISES[0]), 0), 1)
+  return LIFT * (1 - part * part * (3 - 2 * part))
 }
 
 /** A height in the clouds: 0 at their feet, 1 at the highest top. */
