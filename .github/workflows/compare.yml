@@ -11,9 +11,15 @@ on:
         '!original/**.md',
         'judge/**.py',
         'judge/replay.ts',
+        'judge/packs.ts',
         'judge/recordings/**',
         'game/**',
         'app/developer/record*.ts',
+        'app/zip.ts',
+        'app/files/*.ts',
+        'app/interface/*.ts',
+        'app/interface/panel/*.ts',
+        'app/interface/world/*panel*.ts',
         .github/workflows/compare.yml,
       ]
 

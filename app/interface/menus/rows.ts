@@ -116,7 +116,7 @@ function* linesOf(font: string, text: string, limit: number): Generator<string> 
 }
 
 /** Whether the original finds the pointer in a box: its left and top edge do not count. */
-const holds = ({ x, y, width, height }: Box, atX: number, atY: number) =>
+export const holds = ({ x, y, width, height }: Box, atX: number, atY: number) =>
   x < atX && atX <= x + width && y < atY && atY <= y + height
 
 /** How far the next rows are from the end of a heading that places them (004c5c30, 004c5b20). */

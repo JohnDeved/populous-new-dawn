@@ -281,7 +281,7 @@ The missions with [recorded times](tactics.md#recorded-wins) start as single lev
 
 - The script is a set of state machines in variables: 9 opening, 49 released, 1 fighting (goal 8), 13 settlement (goal 10), 30 and 40 spells (goals 9 and 1). All three done and the last Obelisk (72,22) used: message 141, then command 1170 two visits later.
 - People, enemies and even buildings of a lesson are templates, released by 1151. A failed Preacher lesson deletes everybody around (32,80) with 1216 and releases the endless trigger at marker 70 again.
-- Blue gets 500 mana every 16 turns. Idle Braves do not join building sites until the reminder (command 1140).
+- Blue gets 500 mana every 16 turns. The Dakini have 1,000,000 in every picture (`step_tutorial` 004b1f10). Idle Braves do not join building sites until the reminder (command 1140).
 - It is not part of the campaign record.
 
 ## Rolling Demo (`rddata/`)

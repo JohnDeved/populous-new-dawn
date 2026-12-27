@@ -9,22 +9,24 @@ import { careful, complainer } from './careful.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
+import { listen } from './developer/console.ts'
 import { createSaveList } from './developer/saves.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
-import { createRecorder } from './developer/record.ts'
+import { startOf, unpackMemory } from './developer/recording.ts'
+import { createReports, reportStart } from './developer/report.ts'
 import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
-import { createLine, readAll, readJson } from './files/line.ts'
+import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
 import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { firstPicture } from './interface/result/loading.ts'
 import { createMods, dropMods } from './mods/mods.ts'
-import { createNotes, GIVES_UP, GOES_BACK, RESTARTS } from './notes.ts'
+import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
@@ -36,6 +38,7 @@ import { openStore } from './saves/store.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound/first.ts'
 import { askForMod } from './windows/mods/ask.ts'
+import { showReport } from './windows/report/report.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createWindows } from './windows/windows.ts'
 
@@ -45,11 +48,16 @@ const CLICK = 0x6a
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
 
-/** So long the player looks at a picture that stands before he hears why, in milliseconds. */
-const PATIENCE = 2000
+/**
+ * So long the player looks at a picture that stands before he hears why, and before he can report it, in
+ * milliseconds.
+ */
+const [PATIENCE, NO_CARD] = [2000, 30_000]
 /** A film of 7.5 seconds that needs this line: bytes per second. On a slower one it would only stand. */
 const [LOGO, LOGO_NEEDS] = ['blogo', 480_000]
 
+/** The last lines of the console. */
+const lines = listen()
 const complain = complainer()
 /** Set while a film loads, which needs the line more than what comes later. */
 let films: Films | undefined
@@ -78,8 +86,7 @@ async function start() {
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first =
-    recording?.mission ?? Number(address.get('mission') ?? (address.has('record') ? 1 : 0))
+  const first = recording?.mission ?? Number(address.get('mission'))
   // All at once. An error comes up where the files are needed
   files.load('first').then(
     () => notes.paint(firstPicture(files)),
@@ -105,7 +112,8 @@ async function start() {
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
-  const player = recording && new Watch(game, camera, recording)
+  const memory = recording?.memory && (await unpackMemory(recording.memory))
+  const player = recording && new Watch(game, camera, recording, memory || undefined)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
   const controls: Controls = test ?? player ?? createControls(game, picture, interfaces, camera)
@@ -126,7 +134,6 @@ async function start() {
   if (address.has('state')) add('state', createState(game))
   if (address.has('numbers')) add('numbers', createNumbers())
 
-  if (address.has('record') && !scene) add('recorder', createRecorder(game))
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   add('performance', watch)
   if (test) test.begin(watch)
@@ -144,8 +151,7 @@ async function start() {
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
   const forMods = address.get('mods')
-  const plain =
-    Boolean(scene ?? watched) || ['record', 'exact', 'speedtest'].some(one => address.has(one))
+  const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
   const mods = createMods({
     game,
     files,
@@ -180,6 +186,26 @@ async function start() {
       steady: Boolean(test ?? player),
     })
   )
+  const isGame = !scene && !test && !player
+  /** The last picture, for one that is drawn once more. */
+  let shown: Moment | undefined
+  const reports = createReports({
+    game,
+    settings,
+    isGame,
+    files: folder.files,
+    row: interfaces.ownRow,
+    draw() {
+      if (!shown || !picture.works) return undefined
+      picture.draw!({ ...shown, dt: 0 })
+      return picture.inside()?.renderer.domElement
+    },
+    machine: () => watch.machine,
+    lines,
+    mods,
+    show: (...given) => showReport(windows, ...given),
+  })
+  add('reports', reports)
   const page = createSettingsWindow({
     game,
     windows,
@@ -188,6 +214,7 @@ async function start() {
     controls,
     mods,
     tell: notes.fail,
+    onReport: reports.open,
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
@@ -197,6 +224,7 @@ async function start() {
     test?.open()
     player?.begin()
   }
+  const menu = ['Menu', () => void flow.title()] as const
   const flow = createFlow({
     game,
     files,
@@ -205,14 +233,22 @@ async function start() {
     camera,
     prepare,
     around: mods.around,
-    fail: notes.fail,
+    fail(error, key) {
+      // Without a file the game only waits
+      if (!key || error instanceof NotLoaded) {
+        if (!error) reports.goOn()
+        return notes.fail(error, key)
+      }
+      reports.stop(error, [['Try again', flow.retry], menu])
+    },
     rescue(error) {
       const back = saves.back()
-      notes.fail(error, back ? GOES_BACK : GIVES_UP)
+      reports.stop(error, back ? [['Go on from the last save', flow.retry], menu] : [menu])
       return back ?? (() => void flow.title())
     },
   })
   notes.press = () => {
+    if (reports.stopped) return
     if (!flow.ready) flow.retry()
     else if (picture.works) notes.fail()
     else picture.renew()
@@ -229,7 +265,6 @@ async function start() {
     tell: notes.fail,
     mods,
   })
-  const isGame = !scene && !test && !player
   if (isGame) add('automatic save', saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
 
@@ -264,11 +299,23 @@ async function start() {
   /** Without a picture nobody can play, so the game waits until there is one. */
   function isSeen(now: number): boolean {
     if (picture.works) {
-      if (told) notes.tell()
+      if (told) {
+        notes.tell()
+        reports.goOn()
+      }
       ;[lost, told] = [0, false]
       return true
     }
     lost ||= now
+    if (told && now - lost > NO_CARD && !reports.stopped)
+      reports.stop(
+        new Error('The graphics card does not answer'),
+        [
+          ['Try again', picture.renew],
+          ['Load the page again', () => location.reload()],
+        ],
+        true
+      )
     if (now - lost < PATIENCE || told) return false
     told = true
     // The page may have to be loaded again
@@ -301,15 +348,16 @@ async function start() {
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock
-    const shown = camera.at(tickPart, turnPart)
+    const seen = camera.at(tickPart, turnPart)
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && { seen: camera.widen(picture.looks.seen, innerHeight / innerWidth) }),
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
     const { loads } = flow
-    const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen, loads }
+    const moment: Moment = { dt, tickPart, turnPart, camera: seen, screen, loads }
     if (loads) return painter!.draw!(moment)
+    shown = moment
     player?.show(picture, interfaces, moment)
     for (const part of parts) part.draw?.(moment)
     notes.begun()
@@ -341,6 +389,7 @@ async function start() {
     restart,
     saves,
     mods,
+    reports,
   }
   Object.assign(globalThis, forConsole)
   dropMods(mods, notes.fail)
@@ -348,7 +397,7 @@ async function start() {
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await showScene(scene)
-  else if (first) await play(first, recording?.start)
+  else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()
   else await flow.title(address.has('levels'))
@@ -357,4 +406,10 @@ async function start() {
 if (address.has('viewer')) {
   notes.begun()
   void import('./developer/scenes.tsx').then(viewer => viewer.showScenes())
-} else start().catch((error: unknown) => notes.fail(error, RESTARTS))
+} else
+  start().catch((error: unknown) => {
+    notes.fail(error, RESTARTS)
+    // Without a line, or in a browser that cannot draw, there is nothing to repair
+    if (error instanceof NotLoaded || !document.createElement('canvas').getContext('webgl2')) return
+    reportStart(error, lines)
+  })

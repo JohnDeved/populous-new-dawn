@@ -7388,6 +7388,7 @@ void create_vaults(void);
 void init_level_from_lobby(void);
 ushort get_level_number(int param_1);
 void start_tutorial(void);
+void step_tutorial(void);
 undefined1 read_level_version(undefined4 param_1);
 uint load_level_files(uint level_num);
 uint level_number_to_index(uint param_1);
