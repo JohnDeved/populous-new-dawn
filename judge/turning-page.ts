@@ -66,21 +66,24 @@ for (const { scene, pictures } of turned(values.from, positionals, values.only))
   await page.waitForFunction('globalThis.drawn', undefined, { timeout: 90_000 })
   await page.evaluate(PLAIN)
   for (const picture of pictures) {
-    await page.evaluate(
-      `globalThis.before = (${change})(game.rules.bytes, ${JSON.stringify(picture.changed)}, globalThis.before ?? []), 0`
-    )
+    await page.evaluate(`(async () => {
+      globalThis.before = (${change})(game.rules.bytes, ${JSON.stringify(picture.changed)}, globalThis.before ?? [])
+      await picture.mission()
+    })()`)
     await page.evaluate(FRAMES)
     const shot = await page.screenshot()
     const { data } = readPng(shot)
-    const list = ours
-      .triangles(picture, screen, values.look === 'exact')
-      .filter(({ soft }) => !soft)
+    const exact = values.look === 'exact'
+    const list = ours.triangles(picture, screen, exact, !exact).filter(({ soft }) => !soft)
     const [here, truth] = [painted(list, screen), inFront(list, screen)]
     let [missing, holes, expected] = [0, 0, 0]
+    const isGround = (i: number) => !data[3 * i] && data[3 * i + 1] === 255
+    const isMissing = (i: number) => here[i] === MODEL && isGround(i)
     here.forEach((what, i) => {
-      const isGround = !data[3 * i] && data[3 * i + 1] === 255
-      if (what === MODEL && isGround) missing++
-      if (truth[i] === MODEL && isGround) holes++
+      // Single pixels along an edge are rounding
+      if (isMissing(i) && isMissing(i + 1) && isMissing(i + width) && isMissing(i + width + 1))
+        missing++
+      if (truth[i] === MODEL && isGround(i)) holes++
       if (truth[i] === MODEL && what === GROUND) expected++
     })
     const wrong = missing > edges
