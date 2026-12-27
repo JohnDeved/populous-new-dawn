@@ -488,11 +488,11 @@ if (runs('keys')) {
   say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
   /** Does the key begin and end the pause? A busy machine needs a while to hear it. */
   const pauses = async (key: string) => {
-    const becomes = (wanted: boolean) =>
+    const becomes = (now: boolean) =>
       page
         .waitForFunction(
           ([bit, to]) => ((game.globals.session_flags & bit) !== 0) === to,
-          [PAUSED, wanted] as const,
+          [PAUSED, now] as const,
           { timeout: 3000 }
         )
         .then(
