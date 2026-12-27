@@ -12,7 +12,8 @@ import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 
 /** How a text looks: as it is, chosen or under the pointer, a heading, or not available. */
-export type State = 'plain' | 'lit' | 'heading' | 'off'
+/** `column`: heads of columns. `off`: a row that does nothing now. */
+export type State = 'plain' | 'lit' | 'heading' | 'column' | 'off'
 /** Font of a text by its size, 1 small or 2 large. */
 export type FontOf = (size: number, state: State) => string
 
@@ -144,7 +145,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
 
     if (kind === HEADING) {
       const heading = game.view('menu_heading', at)
-      const state = heading.style === 1 ? 'lit' : heading.style === 3 ? 'off' : 'heading'
+      const state = heading.style === 1 ? 'lit' : heading.style === 3 ? 'column' : 'heading'
       const font = fontOf(heading.size, state)
       const middle = along(heading.x, heading.from_x, WIDTH)
       let top = along(moved.get(row) ?? heading.y, heading.from_y, HEIGHT)
@@ -168,7 +169,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       const plain = fontOf(button.size, 'plain')
       const box = place(button, widthOf(plain, text), heightOf(plain, text), moved.get(row))
       let state: State = byKeys || pointed(box) ? 'lit' : 'plain'
-      if (button.flags & GREY) state = kind === BUTTON ? 'off' : 'heading'
+      if (button.flags & GREY) state = 'off'
       yield { kind: 'text', row, text, font: fontOf(button.size, state), state, ...box }
     } else if (kind === LIST) {
       yield* listParts(game, row, game.view('menu_list', at), fontOf, pointed, chosen === row)
@@ -280,7 +281,7 @@ export function under(
 ): Pick<Pointed, 'row' | 'entryOfList'> {
   let found = {}
   for (const part of parts) {
-    if (part.kind === 'box' || part.state === 'off') continue
+    if (part.kind === 'box' || part.state === 'column' || part.state === 'off') continue
     const { row, entry } = part
     if (holds(part.area ?? part, x, y))
       found = { row, ...(entry !== undefined && { entryOfList: entry }) }
