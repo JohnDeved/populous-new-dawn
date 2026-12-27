@@ -48,9 +48,6 @@ const SURE = 70
 const LEVEL = 32
 /** So much of the sky is mirrored, beside things. */
 const SKY = 0.7
-/** What wet sand says, beside the -1 of the sky. It mirrors no more than this, and shows so much of its own colour. */
-const WET = 1.04
-const SAND = { most: 0.5, own: 0.35 }
 /** Directions in which the blocks can lie. So they turn at once, and not with every little turn of the camera. */
 const WAYS = 16
 /** Milliseconds in which the blocks that lie another way come. */
@@ -63,10 +60,6 @@ export const mirrors = (share: Node<'float'>): Node<'float'> =>
 /** `has`, or 2, 4, 8 times as much, so that it is at least `need`. */
 const grown = (need: Node<'float'>, has: number) =>
   pow(2, log2(need.div(has)).ceil().max(0)).mul(has)
-
-/** The same for wet sand, 0 to `SAND.most`, from -1.04 on. It mirrors from its own height, and calmer. */
-export const mirrorsSand = (share: Node<'float'>): Node<'float'> =>
-  select(share.greaterThan(0.01), share.min(SAND.most).add(WET).negate(), 0)
 
 /**
  * Gives the colour of what is mirrored. `place` in the picture is the same for a whole block, `smooth` runs on
@@ -145,7 +138,7 @@ export class Mirror {
   ): Node<'vec3'> =>
     Fn(() => {
       const all = this.seen(colour, second, at, this.now, found).toVar()
-      If(this.rest.greaterThan(0).and(second.y.lessThan(-1.02)), () => {
+      If(this.rest.greaterThan(0).and(second.y.lessThan(-2)), () => {
         all.assign(mix(all, this.seen(colour, second, at, this.old, found), this.rest))
       })
       return all
@@ -172,10 +165,8 @@ export class Mirror {
       const [along, camera] = [lying.xy, lying.zw]
       const { back, radius, core, middle, zoom } = view
       const all = colour.toVar()
-      If(second.y.lessThan(-1.02), () => {
-        const isSand = second.y.greaterThan(-2).toVar()
-        const said = second.y.negate()
-        const share = select(isSand, said.sub(WET).min(SAND.most), said.sub(2)).clamp(0, 1).toVar()
+      If(second.y.lessThan(-2), () => {
+        const share = second.y.negate().sub(2).clamp(0, 1).toVar()
         const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
         const far = second.x.mul(back).toVar()
         const pixel = vec3(slopeOf.mul(far), far.sub(back)).toVar()
@@ -195,7 +186,6 @@ export class Mirror {
         const wave = texture(this.waves, cells.div(9).add(vec2(this.time.mul(0.012), 0)))
           .level(float(0))
           .x.sub(0.5)
-          .mul(select(isSand, 0.5, 1))
         const shifts = wave
           .mul(2 * ASIDE)
           .add(0.5)
@@ -208,8 +198,7 @@ export class Mirror {
           moved.x.mul(along.x).sub(moved.y.mul(along.y)),
           moved.x.mul(along.y).add(moved.y.mul(along.x))
         )
-        const level = select(isSand, flat.y, LEVEL).toVar()
-        const ground = vec3(map.x, level, map.y).toVar()
+        const ground = vec3(map.x, LEVEL, map.y).toVar()
         const from = view.bend(ground).toVar()
         /** The middle of the world. */
         const middleOfAll = vec3(0, core.x.negate(), core.y.sub(back)).toVar()
@@ -220,7 +209,7 @@ export class Mirror {
         const look = normalize(start).toVar()
         const over = Fn(([way]: [Node<'float'>]) => {
           const out = from.add(look.mul(way)).sub(middleOfAll).toVar()
-          const higher = radius.add(level).mul(2).div(out.length()).sub(1)
+          const higher = radius.add(LEVEL).mul(2).div(out.length()).sub(1)
           return middleOfAll.add(out.mul(higher)).add(vec3(0, 0, back))
         })
         const placeOf = (point: Node<'vec3'>) =>
@@ -275,14 +264,8 @@ export class Mirror {
         }
         const peak = max(shown.r, shown.g, shown.b)
         // Darker, and a little of the water in it. The sun keeps its light
-        const tinted = mix(shown.mul(0.85), colour, select(isSand, SAND.own, 0.12))
-        all.assign(
-          mix(
-            all,
-            select(peak.greaterThan(1.5).and(isSand.not()), shown, tinted),
-            share.mul(weight)
-          )
-        )
+        const tinted = mix(shown.mul(0.85), colour, 0.12)
+        all.assign(mix(all, select(peak.greaterThan(1.5), shown, tinted), share.mul(weight)))
       })
       return all
     })()
