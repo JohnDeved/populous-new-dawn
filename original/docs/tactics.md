@@ -22,6 +22,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 8 | `?watch=speedrun-8` | 660087295 | 1968 | 163.344 | 6 and 6 |
 | 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | 4 and 6 |
 | 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | 2 and 4 |
+| 11 | `?watch=speedrun-11` | 1054728914 | 4320 | 358.560 | Pending |
 | 13 | `?watch=speedrun-13` | 1996194725 | 4144 | 343.952 | Pending |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. Retry particular starts with `node judge/wins.ts 10 --seed 17,7605666 --show`. This prints the orders and the mana left over without replacing the Watch recording. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -46,6 +47,12 @@ The recordings from Mission 8 onwards keep the page's terrain effects. A splash 
 - **Bring the driver back.** The new boat comes with a Brave. Let it glide out, steer back to (21,124.5) and board group 2 before the Warriors. All five seats fill by 410. Use group 2 to steer past (14,14) and then (4,8). One order straight to the shore can send them the long way around the world. Order the Warriors inland to (1,114) on 540, then the driver and the Preachers on 572 and 584. [R, M]
 - **Let the converts pray.** Four Warriors alone died on this landing. The two Preachers can turn the Firewarriors. The second Totem at (1.5,113.5) starts rising on 742. It needs two worshippers. Watch the follower row for new Firewarriors and Shift-click the Totem with them while the Preachers finish their sermons. If the second Totem never rises, check the first. On seed 7605666 the Shaman was still aboard. Selecting her portrait and clicking the first Totem again got her ashore. [R, M]
 - **Check the shelf.** Pause Convert early. With three Blasts saved, start charging Invisibility and pause Blast. Sail the Shaman back before the village sinks. The second Totem fires on 1554. Send a converted Firewarrior up to (1,108) and click the runner on the pass. This run needed no cast. A slower trial left a Brave on the eastern shelf. A Blast just east of him at (10,99.5) dislodged him. [R, M]
+
+### 11. Treacherous Souls
+
+- **Build both at once.** Convert near (11,30). Select all Braves as the first two converts join, then queue the tree at (15.5,30.5) and the Temple plan. Box the next five converts and send them to cut wood for the Boat House. Queue the Temple builders for training and then a walk to (11,38.5). [R,M]
+- **Ferry two pairs.** The Shaman takes two Preachers to the Chumara. Bring the next boat back toward (5,40). Save the next pair in group 2 so the first pair stays at sea. After boarding, click the Shaman portrait and clear the selection. Leaving the pointer on the moving boat opens a panel which can change its landing flag in Watch. [R,M]
+- **Avoid the shallows.** Send group 2 via (19,101), (33,107) and (61,105). Order them to (62,103) to disembark. Add converts to the attack one at a time to keep the Preachers with their listeners. [R,M]
 
 ### 13. Aerial Bombardment
 
