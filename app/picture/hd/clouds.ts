@@ -280,7 +280,7 @@ export class Clouds {
   private heap(place: Node<'vec2'>, { at, mask }: Pick<Level, 'at' | 'mask'>): Node<'float'> {
     const seen = texture(this.heaps, place.add(at.xz).div(SPAN)).level(float(0))
     // Where the sky is closed they are all larger
-    return seen.rgb.dot(mask).add(this.air.cover.x)
+    return seen.rgb.dot(mask).add(this.air.cover.x).add(this.air.overcast.mul(mask.z))
   }
 
   /** A height in the clouds of a level: 0 at their feet, 1 at the highest top. */
@@ -294,7 +294,7 @@ export class Clouds {
   }
 
   /** What the billows take away at a place in their picture, 0 to 1. */
-  private billow(place: Node<'vec3'>): Node<'float'> {
+  billow(place: Node<'vec3'>): Node<'float'> {
     return texture3D(this.billows, place).level(float(0)).r.oneMinus()
   }
 

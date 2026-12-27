@@ -2,7 +2,7 @@
  * The light of the world as a few numbers. All light, the sky, the haze and the last step read them. It
  * is nearly white: the colours are those of the original.
  */
-import { max, mix, uniform, vec3 } from 'three/tsl'
+import { dot, max, mix, uniform, vec3 } from 'three/tsl'
 import { Color, type Node, Vector2, Vector3 } from 'three/webgpu'
 
 export interface Mood {
@@ -55,6 +55,12 @@ export class Air {
   readonly closed = uniform(0)
   readonly haze = tone()
   readonly hazy = uniform(0)
+  /** Bad weather: so much of the hue of the sky goes, and so bright it is. */
+  readonly dull = uniform(new Vector2(0, 1))
+  /** So much larger only the highest clouds are, as `cover.x`: from about 1 on they hide the sky. */
+  readonly overcast = uniform(0)
+  /** Far lightning: where it is around, in radians, and how strong now. */
+  readonly strike = uniform(new Vector2())
   /** How much of the night is in the sky, 0 to 1. The disc in it is the moon if this is 1. */
   readonly night = uniform(0)
   readonly lamps = uniform(1)
@@ -68,6 +74,12 @@ export class Air {
   glow(): Node<'vec3'> {
     const { low } = this
     return mix(vec3(1), low.div(max(low.r, low.g, low.b, 0.05)), 0.5)
+  }
+
+  /** The sky in this weather. */
+  veiled(sky: Node<'vec3'>): Node<'vec3'> {
+    const grey = vec3(0.92, 1, 1.12).mul(dot(sky, vec3(0.3, 0.6, 0.1)))
+    return mix(sky, grey, this.dull.x).mul(this.dull.y)
   }
 
   show({ sun, light, sky, cover, haze, lamps, exposure }: Mood): void {

@@ -18,6 +18,7 @@ export const STANDARD: Looks = {
   hd: 'off',
   hdBlur: 1,
   hdGlow: 1,
+  hdWeather: 'clear',
 }
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
@@ -57,7 +58,11 @@ export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): st
     `pixels: ${pixels.join(' ') || 'none'}`,
     ...(looks.hd === 'off'
       ? []
-      : [`2D-HD ${looks.hd}`, `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`]),
+      : [
+          `2D-HD ${looks.hd}`,
+          `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`,
+          `weather ${looks.hdWeather}`,
+        ]),
     kind === 'off' ? 'no CRT' : `CRT ${kind}, ${screen.join(', ')}`,
   ].join(', ')
 }

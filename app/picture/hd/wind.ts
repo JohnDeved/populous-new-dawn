@@ -26,6 +26,9 @@ const LONG = 3600
 /** So many times faster than the second wave things tremble. */
 const FAST = 9
 
+/** No wind bends a tree more than one so many times stronger than usual. */
+const MOST = 1.8
+
 /** Tiles of leaves. Only trees have them on faces with holes: a crown, what hangs from it, and a palm. */
 export const [CROWN, HANGING, PALM] = [129, 136, 231]
 /** The left half of the second one is bark. */
@@ -56,11 +59,17 @@ export class Wind {
 
   /** Time of the game, for what goes on by itself. */
   readonly seconds = uniform(0)
+  /** Beside the usual wind, which is 1. */
+  readonly strength = uniform(1)
   /** On the screen: how much the wind blows to the right. */
   readonly aside = uniform(0)
 
-  /** `seconds` of the game, which stand still while it is paused. `right`: of the camera. */
-  look(seconds: number, right: Vector3): void {
+  /**
+   * `seconds`: how long it has blown, more of them in a storm. They stand still while the game is paused.
+   * `strength`: see there. `right`: of the camera.
+   */
+  look(seconds: number, right: Vector3, strength = 1): void {
+    this.strength.value = strength
     this.seconds.value = seconds % LONG
     this.aside.value = right.x * WAY[0] + right.z * WAY[1]
     const phase = ([across, down, speed]: readonly [number, number, number]) =>
@@ -68,7 +77,7 @@ export class Wind {
     this.now.value.set(phase(WAVES[0]), phase(WAVES[1]))
   }
 
-  /** How strong the wind is at a place of the map, in cells: 0 to 1. */
+  /** How strong the wind is at a place of the map, in cells: 0 to 1, and as much more as it is stronger than usual. */
   gust(place: Node<'vec2'>): Node<'float'> {
     const { x, y } = this.now
     const wave = (i: 0 | 1) =>
@@ -77,7 +86,7 @@ export class Wind {
           .mul(ROUND)
           .sub(i ? y : x)
       ).mul(SHARES[i])
-    return wave(0).add(wave(1)).smoothstep(CALM, FULL)
+    return wave(0).add(wave(1)).smoothstep(CALM, FULL).mul(this.strength)
   }
 
   /** Trembles between -1 and 1. `own`: 0 to 1, another one for each thing. */
@@ -131,7 +140,7 @@ export class Wind {
     }
     const [one, two, three] = [wave(0), wave(1), wave(2)]
     const gust = this.swell(trunk).toVar()
-    const most = size.mul(TALL).mul(gust.mul(BLOWN).add(STILL)).toVar()
+    const most = size.mul(TALL).mul(gust.mul(BLOWN).add(STILL)).mul(this.strength.min(MOST)).toVar()
     const flat = vec2(one.mul(0.65).add(two.mul(0.35)), two.mul(0.65).add(three.mul(0.35)))
       .add(vec2(...WAY).mul(gust.mul(PUSH)))
       .mul(most)
@@ -175,7 +184,7 @@ export class Wind {
     }
     const [one, two, three] = [wave(0), wave(1), wave(2)]
     const gust = this.swellAt(x, y)
-    const most = size * TALL * (STILL + BLOWN * gust)
+    const most = size * TALL * (STILL + BLOWN * gust) * Math.min(this.strength.value, MOST)
     const flatX = (one * 0.65 + two * 0.35 + WAY[0] * gust * PUSH) * most
     const flatY = (two * 0.65 + three * 0.35 + WAY[1] * gust * PUSH) * most
     const rim = Math.min(Math.hypot(wayX, wayY) / (size * RIM), 1)

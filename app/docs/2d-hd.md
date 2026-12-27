@@ -67,6 +67,9 @@ After each step: pictures, the price, and the owner looks.
 | `shore.ts` | how far each corner of the map is from the shore |
 | `water.ts` | the sea and the waves at the shore |
 | `wakes.ts` | foam behind boats, rings around swimmers and splashes |
+| `weather.ts` | the weather as a few numbers that change softly |
+| `falls.ts` | rain, snow, ash and dust |
+| `wet.ts` | wet ground, puddles and fresh snow |
 | `film.ts` | soft distance, glow, and from light to the colours of the screen |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
@@ -148,6 +151,26 @@ After each step: pictures, the price, and the owner looks.
 | `MIRRORS` | `hd.ts` | when the water stops to mirror |
 | `OUT`, `GLOW` | `heaven.ts` | when the sky turns into space, and how thick the air is |
 
+## Weather
+
+The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. In the address it is for example `?set=2d-hd:high,2d-hd weather:storm`. It is only for the eye: the rules and the recordings know nothing of it. It counts with the clock of the game, so it stands still in a pause.
+
+- **One state** (`weather.ts`): a row of numbers for each kind, such as the light of the sun and of the sky, width of the clouds, haze, rain, snow, wind and flashes. Between two kinds all of them glide, 25 to 55 seconds long, or 5 if the player chooses. The ground gets wet in 35 seconds and dries in 110. Fresh snow lies after 90.
+- **Changing:** 4 to 9 minutes are fair, then 2 to 4 are not. Each mission has its own row, always the same. The landscape decides what comes: `CLIMATES` and `COMES`. A desert has dust, a cold land snow, and lava ash with embers in place of rain.
+- **Light:** in rain the sun is a quarter as strong and the sky half brighter, so shadows are weak and flat ground keeps more than half its light. A test holds that limit, so nobody gets lost.
+- **What falls** (`falls.ts`) is placed by the card alone, from the number of each shape, in three boxes that repeat over the world. So it keeps its place while the camera moves. It is drawn over the finished picture, and each pixel of it reads the distance of the world once. Over the middle of the picture and near the eye there is less of it. Gusts of the wind in the grass drive it in sheets.
+- **Rain** is thin lines along its way, with splashes on the ground and rings on the water. **Flakes** and ash are single squares, near ones are larger and soft.
+- **Wet ground** (`wet.ts`) is darker, and water stands in the hollows of its relief. That shows the sky. Fresh snow lies first where the ground is high and level.
+- **Lightning** is only far away: twice a soft light in a part of the sky, in the clouds and on the land. There is no bolt, so nobody takes it for the spell.
+
+| Number | Where |
+| --- | --- |
+| Each kind of weather | `KINDS` in `weather.ts` |
+| How long it lasts, how fast it changes, time between two flashes | `GOOD`, `BAD`, `CHANGES`, `EVERY` there |
+| How many lines, flakes and splashes for each level | `LEVELS` in `falls.ts` |
+| Size and length of them, how much is left in the middle | `LONG`, `WIDE`, `SMALL`, `LARGE`, `MIDDLE` there |
+| How dark wet ground is, how large its puddles are | `DARK`, `HOLLOW`, `MIRRORS` in `wet.ts` |
+
 ## Water
 
 **The original's picture of the sea leads everywhere**, with its place, its pattern and its wave table, which moves the corners. Everything else is worked out for whole texels of the land, 32 to a cell, so foam, glints and wet sand are clean squares.
@@ -190,4 +213,4 @@ The price of the clouds has to be counted again.
 
 **Medium:** half the grass, flat cracks, maps of shadows with 1024 and 512 texels a side, only every second picture while the camera stands still, one read of the sharp one in place of three, no relief on models, because its read would cost more than all that Medium saves here, 32 lights, glow in three sizes. The sky has 768 x 216 texels. The clouds have a quarter of the size each way. **Low:** no grass, maps of 512 and 256 texels, only the soft one is read, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, a sky of 512 x 144 texels and clouds on a sixth of the size each way, every second picture, and a world of at most 2.4 million pixels.
 
-**Not yet:** the level does not choose itself; it is High until the player changes it. There is no weather, and the time does not move.
+**Not yet:** the level does not choose itself; it is High until the player changes it. The time does not move.

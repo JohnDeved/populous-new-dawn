@@ -144,7 +144,8 @@ export class Sight {
     this.far.assign(0)
     const { closed } = air
     If(closed.lessThan(0.5).and(far.lessThan(last)), () => {
-      const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
+      const strongest = max(air.light.r, air.light.g, air.light.b, 0.001)
+      const light = air.light.div(strongest).mul(air.dull.y.min(1)).toVar()
       // The light on their tops has gone through the air over the horizon
       const bright = mix(air.bright, air.low.mul(1.25), 0.22).toVar()
       Loop(steps, () => {
@@ -171,7 +172,7 @@ export class Sight {
             mix(air.dark, air.body, tone.x.mul(2).min(1)),
             bright,
             tone.x.mul(2).sub(1).max(0)
-          ).add(light.mul(tone.y))
+          ).add(light.mul(tone.y).mul(air.dull.x.oneMinus()))
           const thin = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
           const own = mix(light, painted, clear)
           sum.addAssign(mix(air.low, own, exp(thin.mul(thin).negate())).mul(share))
