@@ -13,13 +13,16 @@ import {
   If,
   instanceIndex,
   int,
+  log2,
   Loop,
   max,
+  min,
   mix,
   property,
   screenCoordinate,
   screenUV,
   select,
+  sin,
   smoothstep,
   texture,
   uniform,
@@ -38,6 +41,7 @@ import {
   HalfFloatType,
   InstancedBufferGeometry,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   type Node,
   NodeMaterial,
@@ -82,6 +86,8 @@ const BRIGHT = 2.2
 const [MOST_LIGHT, LEAST_LIGHT] = [1.1, 0.01]
 /** Discs of light are larger than those of all else by this part of the height, or they were lost in the normal view. */
 const LARGER = 0.005
+/** Stars: so much brighter than the sky beside them, how much light they throw, and how large their discs are. */
+const STARS = { above: 0.03, light: 9, size: 0.3 }
 /** The middle of a disc, and how much brighter its rim is. */
 const [MIDDLE, RIM] = [0.8, 0.55]
 /** So much of the light of the discs is in the glow. */
@@ -91,10 +97,13 @@ const GLOWS = 1.2
  * this part of the picture.
  */
 const TILE = [0.4, 0.005] as const
-/** Red and blue lie so far apart at the sides, as a part of their disc, which counts up to this radius. */
-const [FRINGE, MOST_APART] = [0.35, 0.012]
+/**
+ * Red and blue lie at the sides so far from their place, as a part of the width: about half a pixel. All of it
+ * from this radius on.
+ */
+const [FRINGE, APART_FROM] = [0.0006, 0.006]
 /** At the sides of the picture the tube of the lens cuts so much of a disc. */
-const CUT = 0.75
+const CUT = 0.5
 /** What stands close before the camera never has a larger disc than this part of the largest. */
 const MOST_NEAR = 0.15
 /**
@@ -104,12 +113,13 @@ const MOST_NEAR = 0.15
 const [DRAWN, NEIGHBOURS, TOGETHER] = [3, 3, 1.4]
 /** So much of the colour of what shines is taken from the soft picture, because its disc has it. */
 const TAKEN = 0.6
-/** The discs of what shines are not ready: without them its light is only spread, so much stronger. */
-const DISCS: boolean = true
-const SPREAD = 2.5
+/** What shines is so much stronger where it is only a little soft and has no disc yet. */
+const SPREAD = 1.5
+/** Hot air moves the picture so far, as a part of the height: over far ground, and over fire, which is so far below. */
+const [OVER_GROUND, OVER_FIRE, RISES] = [0.0015, 0.0018, 0.02]
 /** Passes of the soft distance. */
 const TILED = 3
-const SOFT = DISCS ? TILED + 2 + DRAWN : TILED
+const SOFT = TILED + 2 + DRAWN
 
 /** 0 to 1, left above first. */
 const here = () => screenUV
@@ -150,6 +160,9 @@ export class Film {
   /** The same as `soft` for the discs of light. */
   private readonly lens = uniform(0)
   readonly glow = uniform(1)
+  /** Hot air over the ground, 0 to 1, and a time in seconds that makes it rise. */
+  readonly heat = uniform(0)
+  readonly time = uniform(0)
   private readonly renderer: WebGPURenderer
   private readonly air: Air
   private readonly world: RenderTarget
@@ -194,6 +207,8 @@ export class Film {
     this.smaller = blur
     if (blur) {
       const small = new RenderTarget(1, 1, { count: 2, ...SMOOTH })
+      small.texture.generateMipmaps = true
+      small.texture.minFilter = LinearMipmapLinearFilter
       const gathered = target()
       this.blurred = target()
       this.tiles = new RenderTarget(1, 1, { count: 2, ...SMOOTH })
@@ -201,8 +216,8 @@ export class Film {
       const { blurred, tiles, lights } = this
       this.add(small, blur, 1, pixel => this.shrunk(pixel, blur))
       this.add(gathered, blur, blur, () => this.gathered(small, RINGS[blur]!))
-      this.add(blurred, blur, blur, () => this.filled(gathered, RINGS[blur]!))
-      if (DISCS) this.addDiscs(small, lights, tiles, blur)
+      this.add(blurred, blur, blur, () => this.filled(gathered, small, RINGS[blur]!))
+      this.addDiscs(small, lights, tiles, blur)
     }
     const levels = Array.from({ length: glow }, () => target(lightFormat(renderer)))
     this.shining = levels[0]!
@@ -273,7 +288,7 @@ export class Film {
       to.setSize(Math.ceil(width / size), Math.ceil(height / size))
       pixel.value.set(from / width, from / height)
     }
-    if (DISCS && this.tiles) this.grid.value.set(this.tiles.width, this.tiles.height)
+    if (this.tiles) this.grid.value.set(this.tiles.width, this.tiles.height)
     this.aspect.value = height / width
   }
 
@@ -335,14 +350,16 @@ export class Film {
   }
 
   /**
-   * Each colour counts as much as it is soft. So nothing of a sharp person gets into the background. More
-   * than 1 is sky. The second picture holds the light that is too bright, and in its last number how soft that is.
+   * Each colour counts as much as it is soft. So nothing of a sharp person gets into the background. The
+   * second picture holds the light that is too bright, and in its last number how soft that is.
    */
   private shrunk(pixel: Node<'vec2'>, smaller: number): Node<'vec4'> {
     const lamps = property('vec4')
     const seen = Fn(() => {
       const sum = vec4(0).toVar()
       const [shine, some] = [vec3(0).toVar(), vec4(0).toVar()]
+      // The darkest and the brightest of the four, and how much of them is sky
+      const [low, high, sky] = [vec3(100).toVar(), vec3(0).toVar(), float(1).toVar()]
       lamps.assign(vec4(0))
       const beside = (smaller - 1) / 2
       for (const [x, y] of [
@@ -354,13 +371,18 @@ export class Film {
         const at = here().add(vec2(x, y).mul(pixel).mul(beside)).toVar()
         some.assign(this.second(at))
         const colour = vec4(this.colour(at).rgb.min(12), 1).toVar()
-        colour.mulAssign(this.softness(some).add(skyOf(some)).max(0.0005))
+        low.assign(min(low, colour.rgb))
+        high.assign(max(high, colour.rgb))
+        sky.assign(min(sky, skyOf(some)))
+        colour.mulAssign(this.softness(some).max(0.0005))
         const lamp = some.y.clamp(0, 1).toVar()
         // Its colour is a little stronger than in the picture, which is too bright for it
         const strong = colour.rgb.div(peakOf(colour.rgb).max(0.0001)).add(1).div(2)
         shine.addAssign(colour.rgb.mul(strong).mul(lamp))
-        const taken = smoothstep(0, 0.4, lamp).mul(this.isDisc(colour.a)).mul(TAKEN).oneMinus()
-        sum.addAssign(vec4(colour.rgb.mul(DISCS ? taken : lamp.mul(SPREAD).add(1)), colour.a))
+        // Its disc has the light. Before there is one the light is only spread, and so has to be stronger
+        const taken = smoothstep(0, 0.4, lamp).mul(TAKEN).oneMinus()
+        const spread = mix(lamp.mul(SPREAD).add(1), taken, this.isDisc(colour.a))
+        sum.addAssign(vec4(colour.rgb.mul(spread), colour.a))
       }
       const soft = sum.a.div(4).toVar()
       const colour = sum.rgb.div(sum.a).toVar()
@@ -371,10 +393,19 @@ export class Film {
         const peak = peakOf(colour).toVar()
         const over = colour.mul(peak.sub(BRIGHT).max(0).div(peak.max(0.001))).toVar()
         const light = shine.div(sum.a).mul(LAMPS).add(over).toVar()
-        // The sky throws nothing
-        light.mulAssign(float(2).sub(soft).clamp(0, 1))
-        lamps.assign(vec4(light, peakOf(light).mul(soft)))
-        if (DISCS) colour.subAssign(over)
+        // The sky and its sun throw nothing. But stars are lights: points that are brighter than what is beside them
+        const isSky = smoothstep(0.98, 1, sky).toVar()
+        const star = high.sub(low).sub(STARS.above).max(0).mul(STARS.light)
+        light.assign(mix(light, star, isSky))
+        lamps.assign(
+          vec4(
+            light,
+            peakOf(light)
+              .mul(soft)
+              .mul(mix(1, STARS.size, isSky))
+          )
+        )
+        colour.subAssign(over.mul(isSky.oneMinus()))
       })
       // Three.js would leave out what only the second picture needs
       return vec4(colour, 1).mul(soft).add(lamps.mul(0))
@@ -383,56 +414,48 @@ export class Film {
   }
 
   /**
-   * Each place takes the colours of all whose disc reaches it. The sky stays as it is, with its
-   * stars: the last number of its places says whether a thing reaches over them.
+   * Each place takes the colours of all whose disc reaches it. The larger the disc, the smaller is the
+   * picture that it reads, so nothing between two places is left out, and nothing flickers.
    */
   private gathered(small: RenderTarget, rings: number): Node<'vec4'> {
     const places = placesOf(rings)
     return Fn(() => {
       const at = here()
-      const own = texture(small.texture, at).level(float(0)).toVar()
-      const size = own.a.min(1).toVar()
-      const sum = own.div(own.a.max(1)).toVar()
-      const [things, sizes] = [float(0).toVar(), float(0).toVar()]
-      If(size.mul(this.pixels).greaterThan(0.4), () => {
+      const sum = texture(small.texture, at).level(float(0)).toVar()
+      const size = sum.a.toVar()
+      const pixels = size.mul(this.pixels).div(this.smaller).toVar()
+      If(pixels.greaterThan(0.2), () => {
         const radius = vec2(this.aspect, 1).mul(this.soft).mul(size).toVar()
+        const level = log2(pixels.div(rings + 0.5).max(1)).toVar()
         for (const [x, y, far] of places) {
           const place = at.add(vec2(x, y).mul(far).mul(radius))
-          const other = texture(small.texture, place).level(float(0)).toVar()
-          const thing = select(other.a.lessThan(1.02), 1, 0)
+          const other = texture(small.texture, place).level(level).toVar()
           // What is less soft has a smaller disc
-          const reaches = smoothstep(0.7, 1, other.a.div(size.mul(far).max(0.001))).toVar()
-          const counts = other.div(other.a.max(1)).mul(reaches).toVar()
-          sum.addAssign(counts)
-          things.addAssign(reaches.mul(thing))
-          sizes.addAssign(counts.a.mul(thing))
+          sum.addAssign(other.mul(smoothstep(0.7, 1, other.a.div(size.mul(far).max(0.001)))))
         }
         sum.divAssign(places.length + 1)
-      })
-      If(own.a.greaterThan(1.5), () => {
-        // At its edge half of the disc around a place belongs to a thing, whose own disc may be smaller
-        const mean = sizes.div(things.max(0.001)).max(0.2)
-        const cover = things.div(places.length).div(mean.mul(mean))
-        sum.assign(sum.div(sum.a.max(0.001)).mul(smoothstep(0, 0.3, cover)))
       })
       return sum
     })()
   }
 
   /** Fills the gaps between the places of the discs. */
-  private filled(gathered: RenderTarget, rings: number): Node<'vec4'> {
+  private filled(gathered: RenderTarget, small: RenderTarget, rings: number): Node<'vec4'> {
     return Fn(() => {
       const at = here()
       const sum = texture(gathered.texture, at).level(float(0)).toVar()
-      const size = sum.a
-        .mul(3)
-        .min(1)
-        .mul(0.6 / (rings + 0.5))
-      const step = vec2(this.aspect, 1).mul(this.soft).mul(size).toVar()
-      for (const [x, y] of GAP) {
-        sum.addAssign(texture(gathered.texture, at.add(vec2(x, y).mul(step))).level(float(0)))
-      }
-      return sum.div(GAP.length + 1)
+      const size = texture(small.texture, at).level(float(0)).a.toVar()
+      If(size.mul(this.pixels).greaterThan(2), () => {
+        const step = vec2(this.aspect, 1)
+          .mul(this.soft)
+          .mul(size.mul(0.45 / (rings + 0.5)))
+          .toVar()
+        for (const [x, y] of GAP) {
+          sum.addAssign(texture(gathered.texture, at.add(vec2(x, y).mul(step))).level(float(0)))
+        }
+        sum.divAssign(GAP.length + 1)
+      })
+      return sum
     })()
   }
 
@@ -561,7 +584,7 @@ export class Film {
 
   /** Whether what shines is so soft that it shows as a disc: 0 to 1. */
   private isDisc = (size: Node<'float'>) =>
-    smoothstep(0.35, 0.8, size.mul(this.lens).div(this.cell.y))
+    smoothstep(0.6, 1.3, size.mul(this.lens).div(this.cell.y))
 
   /** The light of all discs at a place. */
   private lit(place: Node<'vec2'>): Node<'vec3'> {
@@ -583,30 +606,67 @@ export class Film {
         const second = this.second(at).toVar()
         const colour = this.colour(at).rgb.mul(second.y.max(0)).toVar()
         // Where a light is soft its disc glows
-        if (DISCS && this.lights) colour.mulAssign(this.isDisc(this.softness(second)).oneMinus())
+        if (this.lights) colour.mulAssign(this.isDisc(this.softness(second)).oneMinus())
         // One bright pixel must not flash when it comes and goes
         sum.addAssign(colour.div(max(colour.r, colour.g, colour.b).mul(0.12).add(1)))
       }
-      if (DISCS && this.lights) {
+      if (this.lights) {
         sum.addAssign(this.lit(here()).mul(this.soft.greaterThan(0).select(GLOWS, 0)))
       }
       return vec4(sum.div(4), 1)
     })()
   }
 
+  /**
+   * The place that hot air shows at a place: it wavers and rises over far hot ground, up to a little above the
+   * horizon, and over fire and lava. Nothing of it at what the camera looks at.
+   */
+  private shimmering = Fn(([place]: [Node<'vec2'>]) => {
+    const { heat, time, soft, aspect } = this
+    const below = texture(this.shining.texture, place.add(vec2(0, RISES))).level(float(0)).rgb
+    // Fire is red, spells are not
+    const strength = smoothstep(0.04, 0.6, below.r.sub(below.b)).mul(OVER_FIRE).toVar()
+    If(heat.greaterThan(0), () => {
+      const own = this.second(place).toVar()
+      const far = this.softness(own).toVar()
+      If(own.y.lessThan(-0.5).and(own.y.greaterThan(-1.02)), () => {
+        // In the sky it ends softly over the land
+        far.assign(0)
+        for (const up of [1, 2, 3]) {
+          const land = this.second(place.add(vec2(0, 0.022 * up)))
+          far.addAssign(this.softness(land).mul(skyOf(land).oneMinus()).div(3))
+        }
+      })
+      strength.addAssign(far.mul(heat).mul(soft.mul(0.1).add(OVER_GROUND)))
+    })
+    const x = place.x.div(aspect)
+    const waves = vec2(
+      sin(
+        place.y
+          .mul(190)
+          .add(time.mul(5))
+          .add(sin(x.mul(43).add(time)).mul(3))
+      )
+        .mul(0.6)
+        .add(sin(place.y.mul(410).add(time.mul(9)).add(x.mul(70))).mul(0.4)),
+      sin(place.y.mul(150).add(time.mul(4)).sub(x.mul(90))).mul(0.5)
+    )
+    return place.add(waves.mul(strength).mul(vec2(aspect, 1)))
+  })
+
   /** The colour of a pixel of the screen. */
   readonly shown: Node<'vec4'> = Fn(() => {
     const { air, blurred, shining, glow, rays } = this
-    const at = here()
+    const at = this.shimmering(here()).toVar()
     const second = this.second(at).toVar()
     const colour = this.colour(at).rgb.toVar()
-    /** So much of each colour is from the soft picture. */
-    const part = vec3(0).toVar()
+    /** So much of the colour is from the soft picture. */
+    const part = float(0).toVar()
     const soft = vec3(0).toVar()
     if (blurred) {
       const size = this.softness(second).toVar()
       // Air and glass part red from blue, more toward the corners. Nothing of it where it is sharp
-      const apart = at.sub(0.5).mul(size).mul(this.soft.min(MOST_APART)).mul(FRINGE).toVar()
+      const apart = at.sub(0.5).mul(size).mul(this.soft.div(APART_FROM).min(1)).mul(FRINGE).toVar()
       const read = (place: Node<'vec2'>) => texture(blurred.texture, place).level(float(0)).toVar()
       // The discs grow from nothing. Only where they are about as small as a pixel both pictures mix
       const own = smoothstep(0.5, 1.8, size.mul(this.pixels)).toVar()
@@ -619,8 +679,7 @@ export class Film {
             blue.b.div(blue.a.max(0.0005))
           )
         )
-        const cover = smoothstep(0, 0.5, vec3(red.a, green.a, blue.a))
-        part.assign(mix(vec3(1), cover, skyOf(second)).mul(own))
+        part.assign(own)
       })
     }
     // The image of a soft tower in the water is as soft as the tower
@@ -629,23 +688,21 @@ export class Film {
       if (!blurred) return sharp
       const seen = texture(blurred.texture, smooth).level(float(0)).toVar()
       const image = seen.rgb.div(seen.a.max(0.0005)).toVar()
-      if (DISCS) image.addAssign(this.lit(smooth))
+      image.addAssign(this.lit(smooth))
       const isSoft = smoothstep(0.5, 1.8, this.softness(this.second(place)).mul(this.pixels))
       return mix(sharp, image, isSoft)
     }
-    If(part.g.lessThan(1), () => {
+    If(part.lessThan(1), () => {
       colour.assign(this.mirror.over(colour, second.xy, at, found))
       colour.assign(this.flock.over(colour, at, second.xy))
     })
     if (blurred) {
       colour.assign(mix(colour, soft, part))
-      if (DISCS) {
-        colour.addAssign(this.lit(at).mul(this.soft.greaterThan(0).select(1, 0)))
-      }
+      colour.addAssign(this.lit(here()).mul(this.soft.greaterThan(0).select(1, 0)))
     }
     if (rays) colour.addAssign(rays.light(at, second.xy))
     // What shines keeps its own colours where it is sharp: the glow lies around it
-    const around = smoothstep(0, 0.6, second.y).mul(0.9).mul(part.g.oneMinus()).oneMinus()
+    const around = smoothstep(0, 0.6, second.y).mul(0.9).mul(part.oneMinus()).oneMinus()
     colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow).mul(around))
     // Darker toward the corners, a little
     const aside = at.sub(0.5)

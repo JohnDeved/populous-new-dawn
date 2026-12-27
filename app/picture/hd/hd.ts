@@ -403,6 +403,10 @@ export class Hd {
     const less = Math.max(1 - high, 0) ** 2
     film.soft.value = (FAR + (CLOSE - FAR) * close) * less * hdBlur
     film.glow.value = 0.75 * hdGlow
+    // The ground is hot while the sun stands high
+    film.heat.value = weather.now.heat * Math.min(Math.max(air.toSun.value.y * 3, 0), 1)
+    // All its waves fit into this time, so nothing jumps when it begins anew
+    film.time.value = seconds % (200 * Math.PI)
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
     const last = Math.max(HAZE[1], ((horizon - 1) * back) / 256)
     this.haze.value.set((HAZE[0] * last * (1 - weather.now.near)) / HAZE[1], last)
