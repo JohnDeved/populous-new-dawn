@@ -1,0 +1,68 @@
+# The judge
+
+Runs the original program in a CPU emulator and compares it with ours. [PLAN.md](../PLAN.md) says why. Every file begins with what it does and all its options.
+
+    pnpm run judge 5        mission 5 in the usual ways: turns, input, sounds
+    node --test             the tests, those of this folder too
+
+**What it needs.** Python with `requirements.txt`, the original in `.tools/game` (`python judge/get_game.py`), the rules (`python original/build.py wasm`) and the packs (`node tools/pack.ts`). Comparisons with **scenes** need `.tools/reference`: `python judge/picture.py .tools/game --all .tools/reference` makes them from `scenes.txt`. Those of **the page** need `pnpm run dev`, or `PAGE=http://...` in front of the command, and Chromium (`CHROMIUM=...`). One at a time: they use all cores of a small machine.
+
+`GAME` stands for `.tools/game`, `N` for a mission.
+
+## Does the game run like the original?
+
+| Question | Command |
+| --- | --- |
+| Is every turn the same? | `python judge/browser.py GAME --mission N --turns 300 --seed 1`, with `--start single` or `campaign` from our own start |
+| And every key, click and picture of the interface's memory? | `python judge/input.py GAME --mission N --ticks 300 --seed 1` |
+| What does one click, drag or key do? | `python judge/clicks.py GAME` |
+| Which function is wrong? | `python judge/swap.py GAME --mission N --turns 300 --seed 1 --narrow` |
+| Is this function right? | `python judge/calls.py GAME NAME --mission N`; in states that no game reaches `python judge/invented.py GAME boats` |
+| Does a whole recorded game end the same? | `node judge/replay.ts`, with `--wins` on which turn it is won, in the original `python judge/replay.py GAME FILE` |
+| Does a loaded game go on exactly? | `node judge/saves.ts`, its files and memory `python judge/saves.py GAME --mission N` |
+| Rolling Demo, menus, star map, end of a mission? | `demo.py`, `menus.py`, `stars.py`, `sequence.py` |
+| What changes while the original draws? | `python judge/drawn.py GAME` |
+| Are the sounds the same? | `python judge/sound.py GAME --mission N` |
+| Can the original judge at all? | `python judge/trial.py GAME rules`, or `missions` |
+
+## Does it look like the original?
+
+These start from the same memory, so a difference is always our drawing.
+
+| Question | Command |
+| --- | --- |
+| Does the interface show the same things? | `node judge/lists.ts [SCENE]` |
+| Does our painter paint them the same? | `node judge/paint.ts [SCENE]` |
+| Is the world the same, pixel by pixel? | `node judge/look.ts [SCENE]`, starts the page itself |
+| Models, people, marks, ground, round map, world view? | `models.ts`, `people.ts`, `marks.py` and `marks.ts`, `tiles.py`, `map.ts`, `globe.ts` |
+| What lies under the pointer? | `python judge/pointed.py GAME work/pointed`, then `node judge/pointed.ts work/pointed` |
+| Do models hold while the camera turns? | `turning.py`, `turning.ts`, `turning-page.ts` |
+| Does the camera move the same? | `python judge/camera.py GAME work/camera`, then `node judge/camera.ts work/camera` |
+| Encyclopaedia, message boxes and tooltips of all texts? | `python judge/book.py GAME`, `python judge/texts.py GAME` |
+| Rewards that fly, models of the encyclopaedia? | `node judge/flight.ts`, in the page |
+| Films? | `films.py`, `films-clock.py`, in the page `films-page.ts` |
+| How does the original draw this? | `python judge/picture.py GAME --out x.png --do "mission 1; intro; frames 3"` |
+
+## Does the page work?
+
+With the real mouse, keys and fingers in Chromium: `node judge/FILE`.
+
+| File | Tries |
+| --- | --- |
+| `round.ts`, `campaign.ts`, `end.ts` | the way through the menus and back; the whole campaign; winning and losing |
+| `page.ts` | missions in the page and in Node with the same player, without a reload |
+| `page-hands.ts`, `buttons.ts`, `reader.ts` | playing by hand, every button of the control panel, the encyclopaedia |
+| `fingers-page.ts` | everything with fingers |
+| `settings.ts`, `windows.ts`, `mods.ts` | our settings; windows made with React; mods |
+| `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
+| `saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
+| `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
+
+## Players and measuring
+
+| File | Does |
+| --- | --- |
+| `games.ts`, `wins.ts`, `speedrun.ts` | play games with hands and eyes, and write them to `recordings/` |
+| `turns.ts` | how long turns take, and which functions take the time |
+
+What is not named here is a part of the others: `host.py`, `display.py` and `original.py` are the emulator, `names.py` reads `names.json`, and many `.py` files have their other half in a `.ts` file of the same name.

@@ -1,5 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
-import type { OwnKeys, Setting, Settings } from '../../parts.ts'
+import type { Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
+import { ModList } from '../mods/page.tsx'
 import { presetOf, type Presets, setPreset } from './presets.ts'
 import {
   Button,
@@ -15,15 +16,19 @@ import {
 } from '../parts/parts.tsx'
 
 /** The order of our pages. Those of mods come behind them. */
-const PAGES = ['Game', 'Controls', 'Graphics', 'Sound']
-/** The page with the player's own keys at its end, and the one with the looks at its top. */
-const [, CONTROLS, GRAPHICS] = PAGES as [string, string, string]
+const PAGES = ['Game', 'Controls', 'Graphics', 'Sound', 'Mods']
+/**
+ * The page with the player's own keys at its end, the one with the looks at its top, and the one with
+ * the list of mods.
+ */
+const [, CONTROLS, GRAPHICS, , MODS] = PAGES as [string, string, string, string, string]
 
 interface Given {
   settings: Settings
   /** The looks of the page Graphics. */
   presets: Presets
   ownKeys: OwnKeys
+  mods: Mods
   /** A mission runs: the window leaves the world free. */
   beside: boolean
   onClose(): void
@@ -33,7 +38,8 @@ interface Given {
 let last = PAGES[0]!
 
 /** Everything that somebody has added to the settings, by page and heading. */
-export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Given) {
+export function SettingsPage(given: Given) {
+  const { settings, presets, ownKeys, mods, beside, onClose } = given
   const [chosen, setChosen] = useState(last)
   /** Counts the changes. Each may show or hide others, so all are drawn. */
   const [, setCount] = useState(0)
@@ -70,6 +76,7 @@ export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Gi
       <Tabs pages={pages} open={page} onOpen={open} />
       <List key={page}>
         {page === GRAPHICS && <Look {...{ settings, presets }} />}
+        {page === MODS && <ModList {...{ mods }} />}
         {[...groups].map(([group, members]) => (
           <section key={group ?? ''}>
             {group && <Heading>{group}</Heading>}

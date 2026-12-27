@@ -12,6 +12,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { RecordName, Records } from '../../game/names.ts'
+import { eachRun, WHOLE } from '../../game/shared.ts'
 import type { Files, Looks } from '../parts.ts'
 import { type Colours, needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
@@ -31,6 +32,8 @@ const INSECT = 'data/d3d/insect.png'
 /** Model tiles: 256 of 32 x 32, 8 in a row. */
 const TILE = 32
 export const TILES = 256
+/** Where `Banks.read` has what the tiles are made of. */
+const TILE_FILES = 5
 /** A step of the table of light, `Banks.lights`. */
 export const DIRECTION = Math.PI / 16
 /** Texels in a row of the tables of points and triangles. */
@@ -180,9 +183,18 @@ export class Banks {
   readonly exact: boolean
   /** The files that were read last. A mod can give new ones. */
   private read: (Uint8Array | undefined)[] = []
+  /** Tiles of mods by their numbers. */
+  private readonly own: ReadonlyMap<number, Uint8ClampedArray>
 
   /** Exact pictures have the original's small copies of large pictures. */
-  constructor(game: Game, files: Files, landscape: Colours, exact = false) {
+  constructor(
+    game: Game,
+    files: Files,
+    landscape: Colours,
+    exact = false,
+    own: Banks['own'] = new Map<number, Uint8ClampedArray>()
+  ) {
+    this.own = own
     this.game = game
     this.files = files
     this.landscape = landscape
@@ -321,7 +333,14 @@ export class Banks {
         if (near >= 0) out[start + i] = out[start + near]! & 0xffffff
       }
     }
+    for (const [tile, pixels] of this.own) this.texels.set(pixels, tile * TILE * TILE * 4)
     if (this.tiles.scale === 1) this.tiles.texture.needsUpdate = true
+  }
+
+  /** The tiles of mods have changed. `restyle` has to follow. */
+  repaint(): void {
+    this.readTiles(this.landscape.file('bl320'))
+    this.read.length = TILE_FILES
   }
 
   /**
@@ -335,7 +354,7 @@ export class Banks {
     const isSame = () => 2 ** times === tiles.scale && pixels === tiles.pixels
     const names = ['bl320', 'pal0', 'al0', 'disp0'].map(landscape.pathOf)
     // Always asked, because it remembers them
-    if (!this.changed(5, ...names) && isSame()) return false
+    if (!this.changed(TILE_FILES, ...names) && isSame()) return false
     let content = texels
     if (times) {
       const { buffer, byteOffset, length } = landscape.file('disp0')
@@ -490,26 +509,16 @@ export function unpackPictures(content: Uint8Array, out: Uint8Array, small = fal
   return pictures
 }
 
-/**
- * A picture is rows of signed bytes: 0 ends the row, -n skips n texels, n copies n. Finds the part
- * of picture `i` that is not empty.
- */
+/** Finds the part of picture `i` that is not empty. */
 function cut(data: DataView, at: number, i: number, pictures: Pictures): void {
   const { height, cutLeft, cutTop, cutWidth, cutHeight } = pictures
   let [first, last, top, bottom] = [Infinity, 0, Infinity, 0]
-  for (let row = 0; row < height[i]!; row++) {
-    let x = 0
-    for (let run; (run = data.getInt8(at++));) {
-      if (run > 0) {
-        first = Math.min(first, x)
-        last = Math.max(last, x + run)
-        top = Math.min(top, row)
-        bottom = row + 1
-        at += run
-      }
-      x += Math.abs(run)
-    }
-  }
+  eachRun(data, at, height[i]!, (row, x, length) => {
+    first = Math.min(first, x)
+    last = Math.max(last, x + length)
+    top = Math.min(top, row)
+    bottom = row + 1
+  })
   if (!last) return
   cutLeft[i] = first
   cutTop[i] = top
@@ -531,38 +540,24 @@ function unpack(
 ): void {
   const { height, left, top, cutLeft, cutTop } = pictures
   const step = 1 << shrunk
-  for (let row = 0; row < height[number]!; row++) {
+  eachRun(data, at, height[number]!, (row, x, length, from) => {
+    if (row & (step - 1)) return
     const line = (top[number]! + ((row - cutTop[number]!) >> shrunk)) * STORE + left[number]!
-    const end = row & (step - 1) ? 0 : Infinity
-    let x = -cutLeft[number]!
-    for (let run; (run = data.getInt8(at++));) {
-      if (run > 0) {
-        for (let i = 0; i < Math.min(run, end); i += step) {
-          const to = 2 * (line + ((x + i) >> shrunk))
-          out[to] = data.getUint8(at + i)
-          out[to + 1] = 255
-        }
-        at += run
-      }
-      x += Math.abs(run)
+    for (let i = 0; i < length; i += step) {
+      const to = 2 * (line + ((x - cutLeft[number]! + i) >> shrunk))
+      out[to] = data.getUint8(from + i)
+      out[to + 1] = 255
     }
-  }
+  })
 }
 
-/** The lines of a digit, coded as in `unpack`. */
+/** The lines of a digit. */
 function readLines(content: Uint8Array, digit: number): number[] {
   const data = view(content)
   const entry = 8 + 8 * (48 - FIRST_LETTER + digit)
   const lines: number[] = []
-  let at = data.getUint32(entry + 4, true)
-  for (let y = 0; y < data.getUint16(entry + 2, true); y++) {
-    let x = 0
-    for (let run; (run = data.getInt8(at++)); x += Math.abs(run)) {
-      if (run < 0) continue
-      lines.push(x, y, run)
-      at += run
-    }
-  }
+  const rows = data.getUint16(entry + 2, true)
+  eachRun(data, data.getUint32(entry + 4, true), rows, (y, x, length) => lines.push(x, y, length))
   return lines
 }
 
@@ -603,8 +598,6 @@ function readAnimations(starts: Uint8Array, frames: Uint8Array, elements: Uint8A
 
 /** Numbers for whole rows of a table. */
 const rows = (texels: number) => new Float32Array(Math.ceil(texels / ROW) * ROW * 4)
-/** One in the original's texture coordinates. */
-const WHOLE = 0x1fffff
 
 /** All models of the bank in memory. The rules load them with the mission. */
 function readModels(game: Game): Models {

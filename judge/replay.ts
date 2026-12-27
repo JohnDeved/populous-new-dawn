@@ -19,16 +19,16 @@ import {
   type Recording,
   setUp,
 } from '../app/developer/recording.ts'
-import { createFiles } from '../app/files/files.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { LOST, WON } from '../game/situation.ts'
+import { packedFiles } from './packs.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const BLAST = 2
 const program = readProgram()
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 
 export const readRecording = (file: string | URL): Recording =>
   JSON.parse(gunzipSync(readFileSync(file)).toString()) as Recording

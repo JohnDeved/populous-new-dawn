@@ -9,16 +9,14 @@ import { modelOf } from '../panel/model.ts'
 import { rowOf } from '../panel/parts.ts'
 import { drawSpell } from '../panel/tabs.ts'
 
-/** What each topic shows, 13 bytes for each: the kind, its number, a size and another number. */
-const [TABLE, ROW] = [0x59a194, 13]
+/** Bytes of a row of `book_topics`. */
+const ROW = 13
 const [KIND, NUMBER, SIZE, OTHER] = [1, 2, 6, 10]
 const [PERSON, BUILDING, VEHICLE, SPELL, SCENERY, STONES] = [0, 1, 2, 4, 5, 6]
 /** Kinds of scenery: the first of six trees, and what is worshipped, with a model for each. */
 const [TREE, WORSHIPPED] = [1, 9]
 const TREES = 6
 
-/** Picture of the person now, the turn in which it came, and which tree is shown. */
-const [FRAME, FRAME_TURN, SHOWN_TREE] = [0x59d868, 0x749ed4, 0x59d86c]
 /** A model turns all around in so many turns, and is seen from above. */
 const TURNS = 64
 /** Only a model that breaks has pieces. */
@@ -35,7 +33,7 @@ const [FOR_ALL, OF_TRIBE] = [0, 1]
 const WORLD_ONLY = 1
 
 function topicOf({ rules, globals }: Game) {
-  const row = TABLE + ROW * globals.help_topic
+  const row = rules.address('book_topics') + ROW * globals.help_topic
   return {
     kind: rules.data.getInt8(row + KIND),
     number: rules.data.getInt32(row + NUMBER, true),
@@ -46,7 +44,7 @@ function topicOf({ rules, globals }: Game) {
 
 export function subject(game: Game, pane: Box): Item[] {
   const { kind, number, size, other } = topicOf(game)
-  const { globals, rules } = game
+  const { globals } = game
   const middle = pane.x + (pane.width >> 1)
   const model = (which: number) =>
     turning(game, which, size, middle, pane.y + Math.trunc((pane.height * 2) / 3))
@@ -59,7 +57,7 @@ export function subject(game: Game, pane: Box): Item[] {
       return model(rowOf(game, globals.vehicle_types, 'vehicle_type', number).mesh)
     case SCENERY: {
       if (number === WORSHIPPED) return model(other)
-      const which = number === TREE ? 1 + rules.data.getInt32(SHOWN_TREE, true) : number
+      const which = number === TREE ? 1 + globals.book_tree : number
       return model(rowOf(game, globals.scenery_types, 'scenery_type', which).model)
     }
     case SPELL:
@@ -100,7 +98,7 @@ function animation(game: Game, number: number) {
 function person(game: Game, number: number, x: number, y: number): Item[] {
   const { start, type } = animation(game, number)
   const { player_tribe: tribe } = game.globals
-  const frame = game.rules.data.getInt32(FRAME, true) % start.frame_count
+  const frame = game.globals.book_person_frame % start.frame_count
   return layersOf(game, start, frame, x, y, ({ flags }: Records['vele_struct']) => {
     const [kind, variant] = [(flags & KINDS) >> 4, flags >> 9]
     if (kind === FOR_ALL) return variant !== WORLD_ONLY
@@ -130,17 +128,17 @@ const place = (room: number) => Math.trunc(Math.trunc(room) / 2)
 /** Once per tick: the next picture of the person, and another tree after a click. */
 export function stepSubject(game: Game): void {
   const { kind, number } = topicOf(game)
-  const { globals, state, rules } = game
-  if (kind === PERSON && rules.data.getInt32(FRAME_TURN, true) !== state.order_turn) {
-    const next = rules.data.getInt32(FRAME, true) + 1
+  const { globals, state } = game
+  if (kind === PERSON && globals.book_person_turn !== state.order_turn) {
+    const next = globals.book_person_frame + 1
     const { frame_count: count } = animation(game, number).start
-    rules.data.setInt32(FRAME, next < count ? next : 0, true)
-    rules.data.setInt32(FRAME_TURN, state.order_turn, true)
+    globals.book_person_frame = next < count ? next : 0
+    globals.book_person_turn = state.order_turn
   }
   if (kind === SCENERY && globals.help_clicked) {
     globals.help_clicked = 0
     // The original draws it by lot, from a number that also counts for the messages
     const lot = Math.imul(globals.frame_counter, 0x9e3779b1) >>> 16
-    rules.data.setInt32(SHOWN_TREE, lot % TREES, true)
+    globals.book_tree = lot % TREES
   }
 }
