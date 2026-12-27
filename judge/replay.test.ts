@@ -22,7 +22,7 @@ import { loadRecording } from '../app/developer/watch.ts'
 const KEEP_PLACE = 0x20
 
 const skip = !isBuilt() || !isPacked()
-const SPEEDRUNS = [1, 2, 3, 4]
+const SPEEDRUNS = [1, 2, 3, 4, 5]
 
 test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {
   const local = t.mock.method(globalThis, 'fetch', async (file: URL) => {

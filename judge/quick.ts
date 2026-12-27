@@ -403,6 +403,11 @@ export class Quick {
     this.click(find, ticks, more ? KEY.ctrl : undefined)
     this.nextTurn()
   }
+  /** Shift-click to keep the order on landing and pass a fight on the way. */
+  insist(find: () => Pointed | undefined, ticks: number): void {
+    this.click(find, ticks, KEY.shift)
+    this.nextTurn()
+  }
   /** Click on a place of the control panel. */
   private panel(screen: Place, held?: number): void {
     this.pointed = { screen }

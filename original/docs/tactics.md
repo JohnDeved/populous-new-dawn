@@ -6,7 +6,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Recorded wins
 
-Run `node judge/wins.ts --show` to play and save all four, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+Run `node judge/wins.ts --show` to play and save all five, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
 Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Campaign unlocks are untested. [R]
 
@@ -16,8 +16,9 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 2 | `?watch=speedrun-2` | 2630500336 | 1696 | 140.768 | 6 and 6 |
 | 3 | `?watch=speedrun-3` | 2702325425 | 480 | 39.840 | 4 and 5 |
 | 4 | `?watch=speedrun-4` | 3284084999 | 944 | 78.352 | 6 and 4 |
+| 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 
-`node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. The first script can stop when it misses a crossing or a shot. The other three try for about 5,000, 1,200 and 2,400 turns.
+`node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
 ## Time
 
@@ -52,12 +53,22 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
 
+## Boat
+
+- **Send the Boat for the Shaman.** In Mission 5 the Tower puts the wild people near (107.8,27.7) in Convert range. Shift-click the Braves row as soon as the first one joins and send him to the Boat head. When the Boat appears, select all three Braves, Ctrl-click the Boat, then click (109,15). Wait until it has almost crossed before sending the Shaman aboard. Sending her too early left her trying to walk to the far bank. [R, M]
+- **Give the Boat a waypoint.** Ctrl-click the Boat and the water at (99,30), then click the statue at (83,65). A direct order took the long way around the world and landed on the wrong side of the island. Cast Swarm at the beach patrol on the approach. If a guard is still beside the Boat, give Swarm five more pulses, 40 turns. On seed 17 one extra pulse left her in the water. Five won on 1669. [R, M]
+- **Insist on the landing.** When Swarm follows a patrol and the beach is clear, select the Shaman and Shift-click the statue as soon as the Boat stops. [Shift tells her to keep the order](orders.md). Enemies can still attack her. She stepped out on turn 785. The game ended on 1435. Waiting a turn and clicking normally won on 1438. [R, M]
+- **Cover the climb.** The first Swarm went off on turn 761 from the Boat. Cast again at (83.5,72.05) on 832 and (83.3,66.3) on 912. Repeat the statue order. The first Angel appeared on 998. One caught the Dakini Shaman on 1397 and struck on 1417. She died on 1435 and Blue won with 29 Dakini left. Saving all three Swarms for dry land took 1556 turns. [R, M]
+
+Both versions won on turn 1435. The first difference in the original was on turn 1062, as the Dakini [gave the order to chase the Shaman again](computer.md#by-land). In `order_attack_object` (0043b670) only the first half of the target is filled in. `fill_order` copies both halves. The second was 137 in the original and zero here. `step_attack_order` compares both when counting [marching groups](combat.md). The original counted three groups and our copy two.
+
 ## Charging
 
 - **Check where the mana went.** `node judge/replay.ts --wins` reports both the turns with Blast full and the mana left over when the game divides it among training and spells. This includes rounding. During the first 100 turns of Mission 5, Blast stayed full. With Lightning and Swarm charging, 26 mana went unused. Pausing both at the first opportunity raised that to 1,145. [R, M]
 - **Keep the next shot ready.** In Mission 3 right-click Swarm to pause it on turn 19 and resume on 382. Blast the tower on 424, two builders up the hill on 438 and 451, then the ground just south of the last one on 465. The same march won on 624 without spells, 512 with three shots at the tower, 496 by following the builders and 480 with the fourth shot. [R, M]
 - **Watch the cap.** `--wins` counts turns with Blast full. Training and other spells can still take mana. In Mission 2 Blast was full for 414 turns. Spending a shot on a Brave on turn 741 cut that to 302 turns. It also delayed the second Warrior from 833 to 905 and the first Tornado from 966 to 1028. That run took 2256 turns. Waiting until the second Warrior was ready cut the time to 1712. Changing the approach to the pass saved another 16 turns. [R, M]
 - **Share mana on the march.** In Mission 4 pause Swarm on turn 59. Resume on 467 and pause again on 574. The fourth Blast finishes charging one turn after the first shot. Keeping Swarm paused filled Blast for 51 turns. Sharing mana cut that to zero without delaying any shot. [R, M]
+- **Count the mana that goes unused.** In Mission 5 the Shaman starts with four Blasts and three Swarms. Pause Lightning on turn 34. Blast stays full until the win, but Swarm keeps charging. Of 56,557 mana only 8 went unused. Firing the third Swarm on turn 911, 912, 913 or 914 gave wins on 1450, 1435, 1449 and 1446. [R, M]
 
 ## Blast
 
