@@ -1,35 +1,35 @@
 // The searches themselves. Everybody with the same entrance shares one. It looks at one group of rings after
 // the other, and then measures the routes to the blocks it has found.
-#include "../world/world.h"
-#include "wood.h"
+#include "paths/wood.h"
+#include "world/world.h"
 
 /** After so many turns without a question a search ends. */
 constexpr i32 most_idle_turns = 320;
 constexpr i32 most_new_blocks = 128;
 
-static WoodPlan &plan = game_state.wood;
+static WoodSearches &all = game_state.wood;
 
-static bool is_search(i32 number) { return number != -1 && plan.wood_searches[number].has(WoodFlag::used); }
+static bool is_search(i32 number) { return number != -1 && all.searches[number].has(WoodFlag::used); }
 
-/** Few searches at first; more route checks the more blocks wait for one. */
+/** The more blocks wait for a route check, the more are made. Looking for blocks always goes at the same pace. */
 static void set_pace() {
-  const i32 waiting = plan.wood_unchecked_count;
-  plan.wood_expand_interval = 1;
-  plan.wood_expands_per_round = 2;
-  plan.wood_check_interval = waiting < 300 ? 3 : 1;
-  plan.wood_checks_per_round = waiting < 500 ? 1 : waiting < 1000 ? 2 : 3;
+  const i32 waiting = all.unchecked_count;
+  all.expand_interval = 1;
+  all.expands_per_round = 2;
+  all.check_interval = waiting < 300 ? 3 : 1;
+  all.checks_per_round = waiting < 500 ? 1 : waiting < 1000 ? 2 : 3;
 }
 
 static void stop_expanding(WoodSearch &search) {
   if (!search.has(WoodFlag::expanding)) return;
   search.clear(WoodFlag::expanding);
-  if (plan.wood_expanding_count > 0) plan.wood_expanding_count--;
+  if (all.expanding_count > 0) all.expanding_count--;
   set_pace();
 }
 
 static void count_unchecked(WoodSearch &search, i32 change) {
   search.unchecked_count += change;
-  plan.wood_unchecked_count += change;
+  all.unchecked_count += change;
 }
 
 static void remove_candidate(WoodSearch &search, WoodCandidate &candidate) {
@@ -42,7 +42,7 @@ static void remove_candidate(WoodSearch &search, WoodCandidate &candidate) {
 }
 
 static WoodCandidate *find_free_candidate() {
-  for (WoodCandidate &candidate : plan.wood_candidates)
+  for (WoodCandidate &candidate : all.candidates)
     if (!candidate.has(CandidateFlag::used)) return &candidate;
   return nullptr;
 }
@@ -75,29 +75,29 @@ static void delete_search(WoodSearch &search) {
     remove_candidate(search, *candidate);
   search.clear(WoodFlag::used);
   search.clear(WoodFlag::to_delete);
-  plan.wood_search_count--;
+  all.search_count--;
 }
 
 /** The search for an entrance: the one that is remembered, or any other. -1 when there is none. */
 static i32 find_search(i32 remembered, PackedCell entrance) {
-  if (is_search(remembered) && plan.wood_searches[remembered].cell == entrance) return remembered;
+  if (is_search(remembered) && all.searches[remembered].cell == entrance) return remembered;
   for (i32 number = 0; number < most_wood_searches; number++)
-    if (is_search(number) && plan.wood_searches[number].cell == entrance) return number;
+    if (is_search(number) && all.searches[number].cell == entrance) return number;
   return -1;
 }
 
 static i32 begin_search(PackedCell entrance, u16 angle) {
   for (i32 number = 0; number < most_wood_searches; number++) {
     if (is_search(number)) continue;
-    WoodSearch &search = plan.wood_searches[number];
+    WoodSearch &search = all.searches[number];
     search = {};
     search.steps = 5;
     search.cell = entrance;
     search.start_angle = angle;
     search.set(WoodFlag::used);
     search.set(WoodFlag::expanding);
-    plan.wood_search_count++;
-    plan.wood_expanding_count++;
+    all.search_count++;
+    all.expanding_count++;
     set_pace();
     return number;
   }
@@ -110,32 +110,27 @@ static i32 reach_of(const WoodSearch &search) { return wood_search_rings[search.
 static PackedCell entrance_cell(PackedCell cell) { return unpacked(cell).corner().packed(); }
 
 // 00493540
-/** Whether no block waits for a route check. */
-GAME_FUNCTION u8 wood_routes_checked(i8 search) {
-  return search != -1 && plan.wood_searches[search].unchecked_count < 1;
-}
+GAME_FUNCTION u8 wood_routes_checked(i8 search) { return search != -1 && all.searches[search].unchecked_count < 1; }
 
 // 00493560
-/** Whether a search has found wood, or wood outside of the entrance's cell. */
 GAME_FUNCTION u8 wood_available(i8 search, i8 outside) {
   if (search == -1) return false;
-  return plan.wood_searches[search].has(outside ? WoodFlag::has_wood_outside : WoodFlag::has_wood);
+  return all.searches[search].has(outside ? WoodFlag::has_wood_outside : WoodFlag::has_wood);
 }
 
 // 004935a0
 GAME_FUNCTION void keep_wood_search(i8 search) {
-  if (search != -1) plan.wood_searches[search].idle_turns = 0;
+  if (search != -1) all.searches[search].idle_turns = 0;
 }
 
 // 004935c0
-/** Find or begin the search for an entrance. `person` is the one whose way is measured. */
 GAME_FUNCTION void refresh_wood_search(i8 *remembered, PackedCell entrance, u16 angle, const Object *person) {
   const PackedCell cell = entrance_cell(entrance);
   i32 number = find_search(*remembered, cell);
   if (number == -1) number = begin_search(cell, angle);
   if (number == -1) return;
   *remembered = number;
-  WoodSearch &search = plan.wood_searches[number];
+  WoodSearch &search = all.searches[number];
   search.tribe = person ? person->tribe : TribeId::nobody;
   search.person = person ? person->id : ObjectId::none;
 }
@@ -145,15 +140,14 @@ GAME_FUNCTION void end_wood_search(i8 *remembered, PackedCell entrance) {
   const i32 number = find_search(*remembered, entrance_cell(entrance));
   if (number == -1) return;
   *remembered = -1;
-  delete_search(plan.wood_searches[number]);
+  delete_search(all.searches[number]);
 }
 
 // 00493910
-/** The best wood that somebody can get, for `person`. */
 GAME_FUNCTION WoodAnswer query_wood_search(i32 number, Object **wood, const Object *person, u8 wait_until_done,
-                                               u8 skip_entrance) {
+                                           u8 skip_entrance) {
   if (!is_search(number)) return WoodAnswer::no_search;
-  WoodSearch &search = plan.wood_searches[number];
+  WoodSearch &search = all.searches[number];
   search.idle_turns = 0;
   search.person = person->id;
   if (wait_until_done && search.has(WoodFlag::expanding)) return WoodAnswer::wait;
@@ -176,21 +170,21 @@ GAME_FUNCTION WoodAnswer query_wood_search(i32 number, Object **wood, const Obje
 
 // 00493a40
 GAME_FUNCTION void reset_wood_searches() {
-  __builtin_memset(&plan, 0, sizeof(plan));
+  __builtin_memset(&all, 0, sizeof(all));
   set_pace();
-  for (WoodSearch &search : plan.wood_searches) search.steps = 5;
+  for (WoodSearch &search : all.searches) search.steps = 5;
 }
 
 /** Let some of the searches look at their next rings, in turn. */
 static void expand_searches() {
-  const i32 first = plan.wood_expand_next;
+  const i32 first = all.expand_next;
   i32 number = 0;
-  i32 left = plan.wood_expands_per_round;
-  while (left != 0 && plan.wood_expanding_count > 0) {
+  i32 left = all.expands_per_round;
+  while (left != 0 && all.expanding_count > 0) {
     number = first;
-    for (i32 seen = 0; left != 0 && plan.wood_expanding_count > 0 && seen < plan.wood_search_count; number++) {
+    for (i32 seen = 0; left != 0 && all.expanding_count > 0 && seen < all.search_count; number++) {
       if (number >= most_wood_searches) number = 0;
-      WoodSearch &search = plan.wood_searches[number];
+      WoodSearch &search = all.searches[number];
       if (!search.has(WoodFlag::used)) continue;
       seen++;
       if (!search.has(WoodFlag::expanding)) continue;
@@ -198,20 +192,18 @@ static void expand_searches() {
       expand_wood_search(&search);
     }
   }
-  plan.wood_expand_next = number;
+  all.expand_next = number;
 }
 
 /** Returns whether one of the searches has been idle for too long. */
 static bool age_searches() {
   bool has_old = false;
-  i32 seen = 0;
-  for (WoodSearch *search = plan.wood_searches; seen < plan.wood_search_count; search++) {
-    if (!search->has(WoodFlag::used)) continue;
-    seen++;
-    search->turns_since_query++;
-    if (!find_living(search->person)) search->person = ObjectId::none;
-    if (++search->idle_turns <= most_idle_turns) continue;
-    search->set(WoodFlag::to_delete);
+  for (WoodSearch &search : all.searches) {
+    if (!search.has(WoodFlag::used)) continue;
+    search.turns_since_query++;
+    if (!find_living(search.person)) search.person = ObjectId::none;
+    if (++search.idle_turns <= most_idle_turns) continue;
+    search.set(WoodFlag::to_delete);
     has_old = true;
   }
   return has_old;
@@ -219,22 +211,21 @@ static bool age_searches() {
 
 // 00493af0
 GAME_FUNCTION void step_wood_searches() {
-  if (plan.wood_search_count <= 0) return;
-  if (--plan.wood_expand_wait < 1) {
+  if (all.search_count <= 0) return;
+  if (--all.expand_wait < 1) {
     expand_searches();
-    plan.wood_expand_wait = plan.wood_expand_interval;
+    all.expand_wait = all.expand_interval;
   }
-  if (--plan.wood_check_wait < 1) {
-    plan.wood_check_next = check_wood_routes(plan.wood_check_next, plan.wood_checks_per_round);
-    plan.wood_check_wait = plan.wood_check_interval;
+  if (--all.check_wait < 1) {
+    all.check_next = check_wood_routes(all.check_next, all.checks_per_round);
+    all.check_wait = all.check_interval;
   }
   if (!age_searches()) return;
-  for (WoodSearch &search : plan.wood_searches)
+  for (WoodSearch &search : all.searches)
     if (search.has(WoodFlag::to_delete)) delete_search(search);
 }
 
 // 00493fa0
-/** Look at the next rings around the entrance, and note the blocks with wood. */
 GAME_FUNCTION void expand_wood_search(WoodSearch *search) {
   const HalfCell entrance = unpacked(search->cell);
   const WoodRings rings = wood_search_rings[search->step];
@@ -286,14 +277,13 @@ static void sort_candidate(WoodSearch &search) {
 }
 
 // 00494a20
-/** Check `left` routes, from search number `next` on. Returns where to go on the next time. */
 GAME_FUNCTION i32 check_wood_routes(i32 next, i32 left) {
   i32 number = 0;
-  while (left != 0 && plan.wood_unchecked_count > 0) {
+  while (left != 0 && all.unchecked_count > 0) {
     number = next;
-    for (i32 seen = 0; plan.wood_unchecked_count > 0 && seen < plan.wood_search_count; number++) {
+    for (i32 seen = 0; all.unchecked_count > 0 && seen < all.search_count; number++) {
       if (number >= most_wood_searches) number = 0;
-      WoodSearch &search = plan.wood_searches[number];
+      WoodSearch &search = all.searches[number];
       if (!search.has(WoodFlag::used)) continue;
       seen++;
       if (search.person == ObjectId::none) {
@@ -313,19 +303,15 @@ GAME_FUNCTION i32 check_wood_routes(i32 next, i32 left) {
 }
 
 // 00494f50
-/** Tell all searches in reach about new wood. */
 GAME_FUNCTION void add_wood_to_searches(const Object *wood) {
   const MapPoint point = wood->position.point();
   const HalfCell place = point.half_cell();
-  i32 seen = 0;
-  for (WoodSearch *search = plan.wood_searches; seen < plan.wood_search_count; search++) {
-    if (!search->has(WoodFlag::used)) continue;
-    seen++;
-    if (!is_known_to(search->tribe, cell_at(place))) continue;
-    const HalfCell entrance = unpacked(search->cell);
+  for (WoodSearch &search : all.searches) {
+    if (!search.has(WoodFlag::used) || !is_known_to(search.tribe, cell_at(place))) continue;
+    const HalfCell entrance = unpacked(search.cell);
     const MapPoint middle = centre_of_cell(entrance);
-    if (calc_distance_toroidal(&middle, &point) >= reach_of(*search)) continue;
-    add_candidate(*search, place.block().packed(), rough_distance(place.block(), entrance));
+    if (calc_distance_toroidal(&middle, &point) >= reach_of(search)) continue;
+    add_candidate(search, place.block().packed(), rough_distance(place.block(), entrance));
   }
 }
 
@@ -340,24 +326,21 @@ static void forget_routes(WoodSearch &search) {
 }
 
 // 004951b0
-/** The ground has changed, so the searches near it check their routes again. */
 GAME_FUNCTION void invalidate_wood_routes(PackedCell cell, i16 radius) {
-  if (plan.wood_search_count <= 0 || radius < 2) return;
+  if (all.search_count <= 0 || radius < 2) return;
   // Around a large change the original asks at four points: two corners, the middle and one far to the -x side.
   // For a small change the middle is enough
   const HalfCell middle = unpacked(cell).corner();
   const HalfCell points[4] = {middle.moved(-2 * radius, 2 * radius), middle.moved(2 * radius, 2 * radius), middle,
                               middle.moved(-4 * radius, 0)};
   const i32 first = radius < 7 ? 2 : 0, last = radius < 7 ? 2 : 3;
-  i32 seen = 0;
-  for (WoodSearch *search = plan.wood_searches; seen < plan.wood_search_count; search++) {
-    if (!search->has(WoodFlag::used)) continue;
-    seen++;
-    const MapPoint entrance = centre_of_cell(unpacked(search->cell));
+  for (WoodSearch &search : all.searches) {
+    if (!search.has(WoodFlag::used)) continue;
+    const MapPoint entrance = centre_of_cell(unpacked(search.cell));
     for (i32 i = first; i <= last; i++) {
       const MapPoint point = corner_of_cell(points[i]);
-      if (calc_distance_toroidal(&entrance, &point) >= reach_of(*search)) continue;
-      forget_routes(*search);
+      if (calc_distance_toroidal(&entrance, &point) >= reach_of(search)) continue;
+      forget_routes(search);
       break;
     }
   }
@@ -372,7 +355,6 @@ static bool has_wood_outside(const WoodSearch &search, HalfCell block) {
 }
 
 // 00495390
-/** Note whether there is wood, and whether some of it lies outside of the entrance's cell. */
 GAME_FUNCTION void update_wood_availability(WoodSearch *search) {
   search->clear(WoodFlag::has_wood);
   search->clear(WoodFlag::has_wood_outside);
@@ -390,17 +372,16 @@ GAME_FUNCTION void update_wood_availability(WoodSearch *search) {
 /** Between a link and the number of the record, counted from 1. */
 static void convert(WoodCandidate *&link, bool to_number) {
   if (!link) return;
-  if (to_number) link = reinterpret_cast<WoodCandidate *>(link - plan.wood_candidates + 1);
-  else link = &plan.wood_candidates[reinterpret_cast<uintptr_t>(link) - 1];
+  if (to_number) link = reinterpret_cast<WoodCandidate *>(link - all.candidates + 1);
+  else link = &all.candidates[reinterpret_cast<uintptr_t>(link) - 1];
 }
 
 // 00494930
-/** In a saved file the links are numbers. */
 GAME_FUNCTION void convert_wood_links(i8 to_numbers) {
   if (to_numbers != 0 && to_numbers != 1) return;
-  for (WoodCandidate &candidate : plan.wood_candidates) {
+  for (WoodCandidate &candidate : all.candidates) {
     convert(candidate.previous, to_numbers);
     convert(candidate.next, to_numbers);
   }
-  for (WoodSearch &search : plan.wood_searches) convert(search.first, to_numbers);
+  for (WoodSearch &search : all.searches) convert(search.first, to_numbers);
 }

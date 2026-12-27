@@ -1,11 +1,10 @@
 // The search on the walking grid: straight to the goal, and round every obstacle on both sides at once.
 // Nearly all the time of a dear turn goes into this file.
-#include "../people/people.h"
-#include "../vehicles/vehicles.h"
-#include "paths.h"
+#include "paths/paths.h"
+#include "people/people.h"
+#include "vehicles/vehicles.h"
 
 // 00421f30
-/** Begin a straight walk. */
 GAME_FUNCTION void initialize_path_line(const PathNode *from, const PathNode *to) {
   PathLine &line = path_line;
   line.x_distance = distance(from->x, to->x);
@@ -58,7 +57,6 @@ static Obstacle step_by_boat(HalfCell from, HalfCell to, const Cell &cell, const
 }
 
 // 00422020
-/** Try one step on the walking grid. A step into or out of a boat also sets `changes_vehicle`. */
 GAME_FUNCTION Obstacle probe_path_step(const PathNode *from, Direction direction, PathProbe *last) {
   changes_vehicle = false;
   const HalfCell to = moved(from->place(), direction);
@@ -81,25 +79,27 @@ GAME_FUNCTION Obstacle probe_path_step(const PathNode *from, Direction direction
   return answer;
 }
 
-// 00421cb0
-/** Whether the straight line between two places is free, without a change of vehicle. */
-GAME_FUNCTION u8 path_segment_clear(const PathNode *from, const PathNode *to, u8 in_vehicle) {
-  PathNode position = *from;
-  const PathNode goal = *to;
-  line_in_vehicle = in_vehicle;
+/** Walk along a straight line, without a change of vehicle. */
+static Obstacle first_obstacle(PathNode position, PathNode goal) {
   may_change_vehicle = false;
   line_probe.cell = nullptr;
-  initialize_path_line(from, to);
+  initialize_path_line(&position, &goal);
   while (!position.is_at(goal)) {
     const Direction ahead = path_line.next();
-    if (probe_path_step(&position, ahead, &line_probe) != Obstacle::none) return false;
+    const Obstacle obstacle = probe_path_step(&position, ahead, &line_probe);
+    if (obstacle != Obstacle::none) return obstacle;
     position.move(ahead);
   }
-  return true;
+  return Obstacle::none;
+}
+
+// 00421cb0
+GAME_FUNCTION u8 path_segment_clear(const PathNode *from, const PathNode *to, u8 in_vehicle) {
+  line_in_vehicle = in_vehicle;
+  return first_obstacle(*from, *to) == Obstacle::none;
 }
 
 // 00421da0
-/** Walk straight from cell to cell. Returns the first obstacle. */
 GAME_FUNCTION Obstacle test_straight_line(Object *person, PackedCell from, PackedCell to) {
   const HalfCell first = unpacked(from).corner(), last = unpacked(to).corner();
   PathNode position{first.x, first.y, 0, 0};
@@ -111,16 +111,7 @@ GAME_FUNCTION Obstacle test_straight_line(Object *person, PackedCell from, Packe
   line_probe.vehicle = terrain_of(cell).is(Terrain::land) ? nullptr : boat_in_cell(&cell);
   position.in_vehicle = line_probe.vehicle != nullptr;
   line_in_vehicle = position.in_vehicle;
-  may_change_vehicle = false;
-  line_probe.cell = nullptr;
-  initialize_path_line(&position, &goal);
-  while (!position.is_at(goal)) {
-    const Direction ahead = path_line.next();
-    const Obstacle obstacle = probe_path_step(&position, ahead, &line_probe);
-    if (obstacle != Obstacle::none) return obstacle;
-    position.move(ahead);
-  }
-  return Obstacle::none;
+  return first_obstacle(position, goal);
 }
 
 static bool may_change_vehicle_at(const PathNode &position) {
@@ -172,11 +163,12 @@ static bool is_between(i32 start, i32 goal, i32 place) {
 static bool can_leave_obstacle(PathFollower &follower, Direction ahead) {
   const PathNode &position = follower.position, &goal = follower.path.goal, &start = follower.start;
   if (!follower.may_leave) return false;
-  if (is_past(goal, follower.direction, position)) return false;
-  if (is_past(goal, turned(follower.direction, follower.turn + 2), position)) return false;
+  const Direction away = turned(follower.direction, -follower.turn);
+  if (is_past(goal, follower.direction, position) || is_past(goal, away, position)) return false;
   if (!is_between(start.x, goal.x, position.x) || !is_between(start.y, goal.y, position.y)) return false;
   if (position.is_at(start)) return false;
 
+  // The original tests the direction of the last step, but moves on in the new one
   PathNode next = position;
   if (probe_path_step(&next, ahead, &follower.probe) != Obstacle::none) return false;
   next.move(follower.direction);
@@ -245,7 +237,6 @@ static void follow_obstacle(PathFollower &follower) {
 static u32 most_nodes() { return i32(game_state.path_most_nodes); }
 
 // 004222d0
-/** Move one of the two followers one step along the obstacle. */
 GAME_FUNCTION void step_path_obstacle(i32 index) {
   PathFollower &follower = path_followers[index];
   if (follower.state != FollowerState::walking) return;
@@ -256,7 +247,6 @@ GAME_FUNCTION void step_path_obstacle(i32 index) {
 }
 
 // 004229a0
-/** Add the way of a follower to the path. 0 when there is no more room. */
 GAME_FUNCTION u8 append_obstacle_path(i32 index) {
   const PathFollower &follower = path_followers[index];
   bool has_room = true;
@@ -283,7 +273,6 @@ static u32 find_shortcut(const GridPath &path, const PathNode &from, u32 at) {
 }
 
 // 00421b70
-/** Leave out nodes that a straight line can skip, until nothing changes any more. */
 GAME_FUNCTION void smooth_search_path(GridPath *path, u32 first) {
   bool has_changed;
   do {
@@ -377,7 +366,6 @@ static Progress step_ahead(PathNode &position, i32 &steps) {
 }
 
 // 00421130
-/** Search the way from person_path.start to its goal. It is not the shortest one. */
 GAME_FUNCTION PathResult solve_person_path() {
   PathNode position = person_path.start;
   line_in_vehicle = position.in_vehicle;

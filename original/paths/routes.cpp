@@ -1,7 +1,7 @@
 // The table of routes. People who go the same way share one.
-#include "../buildings/buildings.h"
-#include "../vehicles/vehicles.h"
-#include "paths.h"
+#include "buildings/buildings.h"
+#include "paths/paths.h"
+#include "vehicles/vehicles.h"
 
 // 004ea3b0
 GAME_FUNCTION void attach_route(Object *object, i16 route) {
@@ -10,7 +10,6 @@ GAME_FUNCTION void attach_route(Object *object, i16 route) {
 }
 
 // 004ea400
-/** Nobody else may share this route, and it stays when nobody uses it. */
 GAME_FUNCTION void attach_reserved_route(Object *object, i16 route) {
   take_route(*object, route);
   game_state.routes[route].set(RouteFlag::reserved);
@@ -20,7 +19,6 @@ GAME_FUNCTION void attach_reserved_route(Object *object, i16 route) {
 GAME_FUNCTION void release_route(Object *object) { drop_route(*object); }
 
 // 004ea4c0
-/** Middle of the cell of a point. Behind the last point it is the start of the route. */
 GAME_FUNCTION void route_point_position(i32 number, i32 step, MapPoint *position) {
   const Route &route = game_state.routes[number];
   const RoutePoint &point = step < route.point_count ? route.points[step] : route.from;
@@ -36,15 +34,14 @@ static bool is_shareable(const Route &route, HalfCell from, HalfCell to, bool in
 }
 
 // 004ea550
-/** A route that is there already, or 0. */
 GAME_FUNCTION u16 reusable_person_route(const Object *person, const RoutePoint *from, const RoutePoint *to) {
   const i32 own = person->route;
   if (own != 0 && game_state.routes[own].has(RouteFlag::reserved)) return own;
-  const bool in_vehicle = person->person.vehicle != ObjectId::none;
+  const bool in_vehicle = person->as_person.vehicle != ObjectId::none;
   i32 number = game_state.last_route;
   // It looks at as many records as there are routes in use, holes included. So it does not find them all
   for (i32 left = game_state.routes_in_use; left != 0; left--, number--) {
-    if (number < 1) number = most_routes;
+    if (number < 1) number = most_routes;  // one too far: this record is never used
     const Route &route = game_state.routes[number];
     if (route.references == 0 || route.has(RouteFlag::reserved) || number == own) continue;
     if (is_shareable(route, from->place(), to->place(), in_vehicle)) return number;
@@ -59,7 +56,6 @@ GAME_FUNCTION void age_failed_routes() {
 }
 
 // 004ec680
-/** Forget that there was no way between the ends of this route. */
 GAME_FUNCTION void clear_failed_route(i32 number) {
   if (number == 0) return;
   const Route &route = game_state.routes[number];
@@ -85,10 +81,9 @@ static void remember_failure(HalfCell from, HalfCell to) {
   oldest->to_y = to.corner().y;
 }
 
-/** Move a point on the coast by a cell, against its shore_direction. */
+/** Move a point on the coast inland by a cell. */
 static void leave_coast(MapPoint &point) {
-  const u32 angle = shore_direction(&point) * 256 + 1024;
-  point = point.moved(sine(angle) * cell_size >> 16, cosine(angle) * cell_size >> 16);
+  point = moved_toward(point, shore_direction(&point) * 256 + 1024, cell_size);
 }
 
 RouteEnds correct_ends(Object &person, RouteEnds ends, HalfCell start_place, HalfCell goal_place) {
@@ -104,9 +99,9 @@ RouteEnds correct_ends(Object &person, RouteEnds ends, HalfCell start_place, Hal
       building_outside_point(find(goal_cell.building_id()), &ends.goal);
     }
   }
-  if (person.person.vehicle != ObjectId::none) {
+  if (person.as_person.vehicle != ObjectId::none) {
     ends.start_is_moved = true;
-    ends.start = find(person.person.vehicle)->position.point();
+    ends.start = find(person.as_person.vehicle)->position.point();
     return ends;
   }
   if (terrain_of(start_cell).is(Terrain::coast)) {
@@ -121,7 +116,6 @@ RouteEnds correct_ends(Object &person, RouteEnds ends, HalfCell start_place, Hal
 }
 
 // 004ea6b0
-/** The same for a route from cell to cell. */
 GAME_FUNCTION void correct_route_endpoints(Object *person, RoutePoint *from, RoutePoint *to) {
   const RouteEnds given{corner_of_cell(from->place()), corner_of_cell(to->place())};
   const RouteEnds ends = correct_ends(*person, given, from->place(), to->place());
@@ -166,7 +160,7 @@ static bool search_way_to_balloon(Object &person, RoutePoint &from, RoutePoint &
   if (!balloon) return false;
   const HalfCell cell = balloon->position.point().half_cell();
   RoutePoint goal{cell.x, cell.y, 0, 0};
-  if (search_person_path(1, &person, &from, &goal, turns_aboard, false) == 1) return false;
+  if (search_person_path(1, &person, &from, &goal, turns_aboard, false) == RouteSearch::none) return false;
   to = goal;
   return true;
 }
@@ -196,13 +190,13 @@ static bool search_any_way(Object &person, RoutePoint &from, RoutePoint &to, u32
   ends_at_balloon = boards_by_himself(person) && !is_aboard(person) && is_worth_a_balloon(from, to) &&
                     search_way_to_balloon(person, from, to, turns_aboard, 0, 0x800);
   if (ends_at_balloon) return true;
-  if (search_person_path(0, &person, &from, &to, turns_aboard, boards_by_himself(person)) != 1) return true;
+  if (search_person_path(0, &person, &from, &to, turns_aboard, boards_by_himself(person)) == RouteSearch::found)
+    return true;
   ends_at_balloon = boards_by_himself(person) && search_way_to_balloon(person, from, to, turns_aboard, 0x800, 0x2800);
   return ends_at_balloon;
 }
 
 // 004ea970
-/** Search a way and store it. Returns the number of the route, or 0. */
 GAME_FUNCTION u16 build_person_route(Object *person, RoutePoint *from, RoutePoint *to, u32 turns_aboard) {
   person->clear(Flag4::route_failed);
   if (has_failed(from->place(), to->place())) {

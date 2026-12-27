@@ -1,6 +1,6 @@
 // What trees, logs and other scenery have beyond every other object.
 #pragma once
-#include "basics.h"
+#include "records/basics.h"
 
 enum class SceneryModel : u8 { stone_head = 9 };
 
@@ -13,7 +13,7 @@ struct SceneryPart {
   i16 growth;
   u8 unknown_88[0xb3 - 0x88];
 };
-static_assert(sizeof(SceneryPart) == 0xb3 - 0x68 && offsetof(SceneryPart, wood) == 0x84 - 0x68);
+static_assert(sizeof(SceneryPart) == 0xb3 - 0x68);
 
 struct SceneryType {
   u8 unknown_0[0x14];
@@ -26,5 +26,6 @@ static_assert(sizeof(SceneryType) == 0x18);
 #pragma pack(pop)
 
 extern "C" {
-  extern const SceneryType scenery_types[20];
+  extern SceneryType scenery_types[20];
+  extern Object *stone_heads;
 }

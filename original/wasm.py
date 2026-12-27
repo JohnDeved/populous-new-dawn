@@ -35,7 +35,7 @@ C = ('--target=wasm32 -O2 -ffreestanding -fno-builtin -fshort-wchar -fno-strict-
      '-Wno-error=incompatible-pointer-types -Wno-error=incompatible-function-pointer-types '
      '-Wno-error=return-type').split()
 CPP = [f for f in C if f not in ('-std=gnu11', '-w') and not f.startswith('-Wno-error')] + (
-    '-std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Werror').split()
+    '-std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Wmissing-prototypes -Werror').split() + ['-I', HERE]
 IR = ['--target=wasm32', '-O2', '-Wno-override-module', '-c']
 # Our own data and stack lie below the original's first global
 LINK = ('--no-entry --export-table --growable-table --import-memory --allow-undefined --stack-first '

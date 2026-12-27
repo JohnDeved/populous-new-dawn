@@ -1,6 +1,6 @@
 // The map: 128 x 128 cells of 512 units. It wraps round on both axes.
 #pragma once
-#include "basics.h"
+#include "records/basics.h"
 
 constexpr int map_cells = 128;
 constexpr int cell_size = 512;
@@ -27,6 +27,7 @@ struct HalfCell {
   constexpr bool is_at(HalfCell other) const { return x == other.x && y == other.y; }
   constexpr bool is_in_cell_of(HalfCell other) const { return corner().is_at(other.corner()); }
 };
+static_assert(sizeof(HalfCell) == 2);
 
 constexpr HalfCell unpacked(PackedCell cell) { return {u8(cell), u8(u16(cell) >> 8)}; }
 
@@ -51,6 +52,7 @@ struct MapPoint {
   constexpr HalfCell half_cell() const { return {u8(x >> 8), u8(y >> 8)}; }
   constexpr MapPoint moved(i32 by_x, i32 by_y) const { return {u16(x + by_x), u16(y + by_y)}; }
 };
+static_assert(sizeof(MapPoint) == 4);
 
 /** A point on the map or above it. */
 struct Position {
@@ -59,6 +61,7 @@ struct Position {
 
   constexpr MapPoint point() const { return {x, y}; }
 };
+static_assert(sizeof(Position) == 6);
 
 constexpr MapPoint centre_of_cell(HalfCell place) {
   return {u16(((place.x & 0xfe) + 1) << 8), u16(((place.y & 0xfe) + 1) << 8)};
@@ -116,5 +119,5 @@ static_assert(sizeof(TerrainCategory) == 0xe);
 enum class SpiralStart : i32 { minus_x_plus_y, plus_x_plus_y, plus_x_minus_y, minus_x_minus_y };
 
 extern "C" {
-  extern const TerrainCategory terrain_categories[16];
+  extern TerrainCategory terrain_categories[16];
 }

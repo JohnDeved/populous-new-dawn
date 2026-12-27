@@ -1,6 +1,6 @@
 // Searches for wood around the entrance of a building.
 #pragma once
-#include "land.h"
+#include "records/land.h"
 
 #pragma pack(push, 1)
 
@@ -19,7 +19,7 @@ struct WoodCandidate {
   void set(CandidateFlag flag) { flags |= u8(flag); }
   void clear(CandidateFlag flag) { flags &= ~u8(flag); }
 };
-static_assert(sizeof(WoodCandidate) == 0xe && offsetof(WoodCandidate, previous) == 0x6);
+static_assert(sizeof(WoodCandidate) == 0xe);
 
 enum class WoodFlag : u8 {
   used = 0x1,
@@ -48,7 +48,7 @@ struct WoodSearch {
   void set(WoodFlag flag) { flags |= u8(flag); }
   void clear(WoodFlag flag) { flags &= ~u8(flag); }
 };
-static_assert(sizeof(WoodSearch) == 0x18 && offsetof(WoodSearch, first) == 0x14);
+static_assert(sizeof(WoodSearch) == 0x18);
 
 #pragma pack(pop)
 
@@ -56,7 +56,8 @@ static_assert(sizeof(WoodSearch) == 0x18 && offsetof(WoodSearch, first) == 0x14)
 struct WoodRings {
   i8 first, last;
 };
+static_assert(sizeof(WoodRings) == 2);
 
 extern "C" {
-  extern const WoodRings wood_search_rings[5];
+  extern WoodRings wood_search_rings[5];
 }

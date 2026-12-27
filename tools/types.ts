@@ -21,10 +21,16 @@ const { structs, globals, functions } = JSON.parse(
   readFileSync(here('original/names.json'), 'utf8')
 ) as Names
 
+/** A C file holds one function and is named like it, a C++ file holds several. */
 const converted = new Set(
-  readdirSync(here('original/raw'), { recursive: true, encoding: 'utf8' })
-    .filter(path => path.endsWith('.c'))
-    .map(path => path.split('/').at(-1)!.slice(0, -2))
+  readdirSync(here('original'), { recursive: true, encoding: 'utf8' })
+    .filter(path => !path.startsWith('out'))
+    .flatMap(path => {
+      if (path.endsWith('.c')) return path.split('/').at(-1)!.slice(0, -2)
+      if (!path.endsWith('.cpp')) return []
+      const text = readFileSync(here(`original/${path}`), 'utf8')
+      return [...text.matchAll(/^GAME_FUNCTION .*?(\w+)\(/gm)].map(match => match[1]!)
+    })
 )
 const known = Object.values(functions).filter(({ name }) => name && converted.has(name))
 

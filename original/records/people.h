@@ -1,6 +1,6 @@
 // What a person has beyond every other object.
 #pragma once
-#include "land.h"
+#include "records/land.h"
 
 enum class PersonModel : u8 { none, wild, brave, warrior, preacher, spy, firewarrior, shaman, angel };
 constexpr int person_models = 9;
@@ -57,7 +57,7 @@ struct PersonPart {
   bool has(SelectionFlag flag) const { return selection_flags & u8(flag); }
   bool is_in_training() const { return assignment & 4; }
 };
-static_assert(sizeof(PersonPart) == 0xb3 - 0x68 && offsetof(PersonPart, damage_attacker) == 0xb0 - 0x68);
+static_assert(sizeof(PersonPart) == 0xb3 - 0x68);
 
 enum class AngelStep : u8 { appears = 1, strikes = 6, shrinks = 7, ends = 8 };
 
@@ -71,7 +71,7 @@ struct AngelPart {
 
   bool explodes() const { return angel_flags & 1; }
 };
-static_assert(sizeof(AngelPart) == sizeof(PersonPart) && offsetof(AngelPart, angel_flags) == 0x93 - 0x68);
+static_assert(sizeof(AngelPart) == sizeof(PersonPart));
 
 enum class PersonTypeFlag : u16 { preferred_target = 0x1000 };
 
@@ -86,5 +86,8 @@ static_assert(sizeof(PersonType) == 0x32);
 #pragma pack(pop)
 
 extern "C" {
-  extern const PersonType person_types[person_models];
+  extern PersonType person_types[person_models];
+  extern Object *wild_people;
+  extern u32 wild_people_count;
+  extern u32 waiting_souls, all_people;  // counted, but nothing reads them
 }

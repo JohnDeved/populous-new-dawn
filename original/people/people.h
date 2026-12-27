@@ -1,5 +1,5 @@
 #pragma once
-#include "../records/objects.h"
+#include "records/objects.h"
 
 extern "C" {
   /** Whether he may not walk into this cell with a building. */
@@ -11,4 +11,6 @@ extern "C" {
   void clear_person_orders(Object *person);
   /** Which column of the followers panel he belongs to. */
   i32 classify_follower_task(const Object *person);
+  /** A shot makes the Angel angry. She goes for the shooter, unless she already hunts a Firewarrior. */
+  void angel_attacked_by_firewarrior(Object *angel, const Object *shooter);
 }

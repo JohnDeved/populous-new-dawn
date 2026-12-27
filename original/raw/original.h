@@ -6168,7 +6168,7 @@ struct T_angel {
 _Static_assert(sizeof(T_angel) == 0xb3, "angel");
 #pragma pack(pop)
 extern uint32_t mldplay_ptr;
-extern uint32_t path_step_limit;
+extern int32_t path_step_limit;
 extern T_path_node path_directions[4];
 extern code *flyby_track_functions[];
 extern T_task_producer default_task_producers[12];

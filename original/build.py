@@ -27,7 +27,7 @@ FLAGS = ('-m32 -O1 -ffreestanding -fshort-wchar -fno-pic -fno-stack-protector -f
          '-fno-asynchronous-unwind-tables -ftrivial-auto-var-init=zero').split()
 C = ['-std=gnu11', '-w', '-Wno-error=int-conversion', '-Wno-error=incompatible-pointer-types',
      '-Wno-error=incompatible-function-pointer-types', '-Wno-error=return-type']
-CPP = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Werror']
+CPP = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Wmissing-prototypes', '-Werror', '-I', HERE]
 SECTIONS = '''SECTIONS {
   . = %#x;
   .text : { *(.text .text.*) } .rodata : { *(.rodata .rodata.*) } .data : { *(.data .data.*) *(.bss .bss.* COMMON) }
