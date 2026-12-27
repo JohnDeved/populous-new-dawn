@@ -415,7 +415,7 @@ export function createControls(
     if (!repeat) {
       const code = keys.press(place, typed)
       if (code !== undefined) pushKey(code, true, typed)
-      if (!ctrlKey && !altKey && !keys.types) {
+      if (!ctrlKey && !altKey && !keys.types && !keys.cheats) {
         const spell = SPELL_KEYS[place]
         if (spell) pushAction(`spell ${spell}`)
         else if (code === FIND) pushAction('find')
