@@ -40,7 +40,8 @@ GAME_FUNCTION void draw_walk_speed(Object *person) {
 - Records are in `records/`, code is in one file per topic, such as `paths/routes.cpp`, in the folder that `raw/` has for it. The header of a folder declares what others call, also functions that are still C. Numbers are `u8` to `u32` and `i8` to `i32`.
 - **One function of the original is one function here,** with its address and purpose above it. `GAME_FUNCTION` makes it `extern "C"` and weak. Without weak the compiler builds one function into another of the same file, and then hooks and `judge/swap.py` miss the call. The build turns a call inside a file into a direct one that first asks whether a mod has changed the slot. So functions that call each other very often belong into one file.
 - **At this border only numbers, enums and pointers are passed.** Even a record of 2 bytes, passed or returned by value, breaks the call from C. Width and sign stay as in `raw/original.h`, and the build compares them. If the C has a poor type there, such as 4 bytes for a yes or no, change its line. A yes or no that comes in is a `u8` or `i8`, not a `bool`, because a mod can pass 2.
-- Helpers are `static` and small, one question or one step each: `is_past`, `can_leave_obstacle`, `count_vehicle`. Inside, a reference means that there is an object, a pointer that there may be none. Return early, no `goto`.
+- `clang-format -i FILE` puts a file into shape, by `original/.clang-format`.
+- Helpers are `static` and small, one question or one step each: `is_past`, `can_leave_obstacle`, `count_vehicle`. Inside, a reference means that there is an object, a pointer that there may be none. Return early, no `goto`, no pointers to helpers.
 - A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail.
 
 ## Names

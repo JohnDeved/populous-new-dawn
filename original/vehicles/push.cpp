@@ -1,6 +1,6 @@
-#include "../world/world.h"
 #include "../objects/objects.h"
 #include "../records/state.h"
+#include "../world/world.h"
 #include "vehicles.h"
 
 /** A new hit also makes the vehicle spin, to a random side. */
@@ -64,8 +64,8 @@ static Landing settle_boat(Object &boat, const MovementType &movement, bool is_o
     if (is_on_land) boat.motion_timer = percent_32(boat.motion_timer, 16);
   }
   if (boat.vehicle.has(NavigationFlag::drifts)) boat.position.height = ground;
-  landing.raises_dust = boat.position.height <= ground && boat.push_x != 0 && boat.push_y != 0 && !has_landed &&
-                        boat.counter % 2 == 0;
+  landing.raises_dust =
+      boat.position.height <= ground && boat.push_x != 0 && boat.push_y != 0 && !has_landed && boat.counter % 2 == 0;
   return landing;
 }
 

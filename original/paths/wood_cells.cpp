@@ -63,9 +63,8 @@ static i32 wood_needed_at(const Object &building, PackedCell cell) {
 /** Whether the buildings around with their door here need all the free wood in this cell. */
 GAME_FUNCTION bool timber_needed_by_neighbors(PackedCell cell_number, TribeId tribe) {
   const HalfCell place = unpacked(cell_number);
-  const ObjectId buildings[4] = {
-      cell_at(place.moved(2, 0)).building_id(), cell_at(place.moved(-2, 0)).building_id(),
-      cell_at(place.moved(0, 2)).building_id(), cell_at(place.moved(0, -2)).building_id()};
+  const ObjectId buildings[4] = {cell_at(place.moved(2, 0)).building_id(), cell_at(place.moved(-2, 0)).building_id(),
+                                 cell_at(place.moved(0, 2)).building_id(), cell_at(place.moved(0, -2)).building_id()};
   bool has_neighbor = false;
   i32 needed = 0;
   for (const ObjectId id : buildings) {

@@ -1,7 +1,7 @@
 // Routes for people, and the search that finds them.
 #pragma once
-#include "../world/world.h"
 #include "../records/state.h"
+#include "../world/world.h"
 
 /** The numbers that solve_person_path returns. */
 enum class PathResult : i32 { found, none, closed };
@@ -23,7 +23,8 @@ extern "C" {
   extern const i32 path_step_limit;
   extern const i32 steep_walk_limit, gentle_walk_limit;
 
-  u32 search_person_path(u32 unused, Object *person, RoutePoint *start, RoutePoint *goal, i32 turns_aboard, u8 may_use_boats);
+  u32 search_person_path(u32 unused, Object *person, RoutePoint *start, RoutePoint *goal, i32 turns_aboard,
+                         u8 may_use_boats);
   void list_path_wraps(const FoundRoute *ends);
   void set_path_wrap(const FoundRoute *ends, u8 wrap);
   PathResult solve_person_path();

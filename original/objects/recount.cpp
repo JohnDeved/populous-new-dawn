@@ -41,8 +41,7 @@ struct Recount {
   i32 mana[max_tribes];
 
   bool sees(const Object &object) const {
-    return nearby_mode &&
-           calc_squared_distance_toroidal(&object.position, &camera) < near_camera * near_camera;
+    return nearby_mode && calc_squared_distance_toroidal(&object.position, &camera) < near_camera * near_camera;
   }
 };
 
@@ -131,7 +130,8 @@ static void count_passengers(const Object &vehicle, Tribe &tribe, const Recount 
   const bool is_near = recount.sees(vehicle);
   u32 models_aboard = 1;  // bit 0 stands for the vehicle itself
   for (i32 seat = 0; seat < type.seats; seat++)
-    if (const Object *passenger = find_living(vehicle.vehicle.seats[seat])) models_aboard |= 1 << (passenger->model & 31);
+    if (const Object *passenger = find_living(vehicle.vehicle.seats[seat]))
+      models_aboard |= 1 << (passenger->model & 31);
 
   TribeCounts &counts = tribe.counts;
   ByPassenger &all = type.flies() ? counts.balloons_by_passenger : counts.boats_by_passenger;
@@ -230,7 +230,7 @@ static void pay_mana(Tribe &tribe, i32 from_people) {
 }
 
 // 004ecac0
-/** Build all lists and counts anew, and give mana every fourth turn. Everything before this in a turn sees the last count. */
+/** Build all lists and counts anew, and pay mana every fourth turn. What runs before it sees the last count. */
 GAME_FUNCTION void recount_tribes() {
   const Tribe &player = tribe_of(player_tribe);
   Recount recount{
