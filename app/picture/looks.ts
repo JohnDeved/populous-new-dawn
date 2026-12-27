@@ -29,7 +29,10 @@ export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
   ssaa: 'SSAA 2x (strong graphics card)',
 }
 
-/** What is chosen now, in few words: for the performance display. */
+/**
+ * What is chosen now, in few words: for the performance display. The resolution is the choice, a card
+ * may allow less.
+ */
 export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): string {
   const { land, models, sharpness, seen, tube } = looks
   const pixels = [

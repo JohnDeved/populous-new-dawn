@@ -13,7 +13,12 @@ type Kept = Record<string, unknown>
 /** Whether a value from the store, or from somebody else, is one of this setting. */
 export function fits({ choices, range, standard }: Setting, value: unknown): value is Value {
   if (choices) return choices.some(([one]) => one === value)
-  if (range) return typeof value === 'number' && value >= range.from && value <= range.to
+  if (range) {
+    const { from, to, step } = range
+    if (typeof value !== 'number' || !(value >= from && value <= to)) return false
+    const steps = (value - from) / step
+    return Math.abs(steps - Math.round(steps)) < 1e-6
+  }
   return typeof value === typeof standard
 }
 

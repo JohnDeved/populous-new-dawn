@@ -466,7 +466,7 @@ test('browsers make no click of a finger, but one of a pen', context => {
   const { browser, down, up, listen } = pretend(context)
   const cancelled = () => {
     const before = browser.prevented()
-    for (const name of ['touchstart', 'touchend']) browser.fire(name)
+    for (const name of ['touchstart', 'touchend']) browser.fire(name, { cancelable: true })
     return browser.prevented() - before
   }
   down(400, 250)
