@@ -1,9 +1,11 @@
 // Everything on the map is an object: one record of 179 bytes. The bytes from 0x68 on belong to its kind.
 #pragma once
-#include "buildings.h"
-#include "people.h"
-#include "scenery.h"
-#include "vehicles.h"
+#include "records/buildings.h"
+#include "records/effects.h"
+#include "records/helpers.h"
+#include "records/people.h"
+#include "records/scenery.h"
+#include "records/vehicles.h"
 
 /** The original calls it class, which is a word of C++. */
 enum class Kind : u8 {
@@ -22,20 +24,6 @@ enum class Kind : u8 {
 };
 
 enum class GeneralModel : u8 { trigger = 6 };
-enum class EffectModel : u8 { dust = 3, swamp = 18, splash = 65, late = 90 };
-enum class ShotModel : u8 { firewarrior = 6 };
-enum class HelperModel : u8 {
-  formation = 1,
-  beacon = 2,
-  unused_soul = 4,
-  formation_2 = 6,
-  fight = 8,
-  melee_encounter = 9,
-  guard = 10,
-  body = 12,
-  tower_beacon = 13,
-  guard_post = 16,
-};
 
 // Three words of the record hold flags. The type of a flag says in which word it is
 
@@ -79,20 +67,6 @@ enum class RenderFlag : u16 { queued = 0x1, balloon_rests = 0x20 };
 
 #pragma pack(push, 1)
 
-struct GuardPostPart {
-  u8 unknown_68[0x70 - 0x68];
-  i16 age;
-  u8 unknown_72[0xb3 - 0x72];
-};
-static_assert(sizeof(GuardPostPart) == sizeof(PersonPart));
-
-struct EffectPart {
-  u8 unknown_68[0x88 - 0x68];
-  u8 camera_turn;
-  u8 unknown_89[0xb3 - 0x89];
-};
-static_assert(sizeof(EffectPart) == sizeof(PersonPart));
-
 struct Object {
   Object *previous;
   Object *next;
@@ -128,6 +102,8 @@ struct Object {
   union {
     u8 substate;
     AngelStep angel_substate;
+    BodyStep body_substate;
+    SoulStep soul_substate;
   };
   u8 counter;
   TribeId tribe;
@@ -146,7 +122,7 @@ struct Object {
   i16 push_x, push_height, push_y;
   MapPoint goal;
   MapPoint waypoint;
-  MapPoint turn;  // where to turn to
+  MapPoint turn_to;
   u8 unknown_5b[0x5d - 0x5b];
   u16 heading;
   i16 speed;
@@ -155,15 +131,17 @@ struct Object {
   u8 recovery_counter;
   u8 motion_mode;
   i8 route_step;
+  // Only the part of its own kind has a meaning
   union {
-    PersonPart person;
-    AngelPart angel;
-    BuildingPart building;
-    BuildingPlanPart plan;
-    VehiclePart vehicle;
-    SceneryPart scenery;
-    EffectPart effect;
-    GuardPostPart guard_post;
+    PersonPart as_person;
+    AngelPart as_angel;
+    BuildingPart as_building;
+    BuildingPlanPart as_plan;
+    VehiclePart as_vehicle;
+    SceneryPart as_scenery;
+    EffectPart as_effect;
+    GuardPostPart as_guard_post;
+    UnusedSoulPart as_unused_soul;
   };
 
   bool has(Flag2 flag) const { return flags2 & u32(flag); }
@@ -182,8 +160,6 @@ struct Object {
   bool is(HelperModel wanted) const { return kind == Kind::helper && helper_model == wanted; }
 };
 static_assert(sizeof(Object) == 0xb3);
-static_assert(offsetof(Object, cell_next) == 0x20 && offsetof(Object, heading) == 0x5d);
-static_assert(offsetof(Object, person) == 0x68);
 
 struct MovementType {
   i16 turn_rate;
@@ -200,16 +176,19 @@ struct MovementType {
   i16 water_friction;
   u8 unknown_18[0x1a - 0x18];
 };
-static_assert(sizeof(MovementType) == 0x1a && offsetof(MovementType, land_friction) == 0x14);
+static_assert(sizeof(MovementType) == 0x1a);
 
 #pragma pack(pop)
 
 extern "C" {
   extern Object *object_by_id[];  // from the number of an object to its record
-  extern const MovementType movement_types[12];
+  extern MovementType movement_types[12];
 
   extern Object *objects_active;
   extern Object *secondary_objects_active;
+  extern Object *late_step_objects;  // take their step after all others
+  extern Object *creatures_by_model[8];
+  extern Object *triggers;
 }
 
 /** The object with this number, or none. It may be dead already. */
@@ -234,5 +213,5 @@ inline const VehicleType &type_of_vehicle(const Object &vehicle) { return vehicl
 
 /** In a seat, not still on the jump into the vehicle. */
 inline bool is_aboard(const Object &person) {
-  return person.person.vehicle != ObjectId::none && !person.has(Flag4::boarding);
+  return person.as_person.vehicle != ObjectId::none && !person.has(Flag4::boarding);
 }

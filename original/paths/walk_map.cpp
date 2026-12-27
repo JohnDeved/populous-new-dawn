@@ -1,7 +1,7 @@
 // Where one can walk: two maps of 256 x 256 bits, for steep and for gentle ground, and the test for buildings.
-#include "../buildings/buildings.h"
-#include "../people/people.h"
-#include "paths.h"
+#include "buildings/buildings.h"
+#include "paths/paths.h"
+#include "people/people.h"
 
 /** Height between the lowest and the highest corner. Water counts as 0, and the lowest as 1024 at most. */
 static i32 climb(i32 a, i32 b, i32 c, i32 d) {
@@ -11,7 +11,6 @@ static i32 climb(i32 a, i32 b, i32 c, i32 d) {
 }
 
 // 00422bd0
-/** Whether the ground in a quarter of a cell is flat enough to walk on. */
 GAME_FUNCTION bool terrain_quarter_passable(PackedCell quarter, i32 steepest) {
   const HalfCell place = unpacked(quarter);
   const auto [own, plus_y, plus_xy, plus_x] = corner_heights(place);
@@ -40,7 +39,6 @@ static void update_walk_mask(u8 *mask, i32 steepest, HalfCell first, i32 side) {
 }
 
 // 00422a60
-/** Make both maps anew around a cell, up to `radius` cells away. */
 GAME_FUNCTION void update_walk_masks(PackedCell cell, i16 radius) {
   const HalfCell first = unpacked(cell).moved(-2 * radius, -2 * radius);
   const i32 side = 4 * radius + 1;
@@ -56,7 +54,6 @@ static bool is_walkable_ground(HalfCell place, i32 steepest) {
 }
 
 // 00518070
-/** Whether a cell is closed to the person whose path is searched, path_person. */
 GAME_FUNCTION u32 path_cell_blocked(PackedCell cell_number) {
   const Object *const person = game_state.path_person;
   const Cell &cell = cell_at(cell_number);

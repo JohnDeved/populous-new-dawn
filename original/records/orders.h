@@ -1,6 +1,6 @@
 // Orders, and what each command is.
 #pragma once
-#include "basics.h"
+#include "records/basics.h"
 
 enum class OrderFlag : u32 { done_from_vehicle = 0x4000 };
 
@@ -26,5 +26,5 @@ static_assert(sizeof(OrderType) == 0x16);
 #pragma pack(pop)
 
 extern "C" {
-  extern const OrderType order_types[35];
+  extern OrderType order_types[35];
 }

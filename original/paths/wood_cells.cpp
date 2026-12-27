@@ -1,9 +1,8 @@
-#include "../buildings/buildings.h"
-#include "../people/people.h"
-#include "paths.h"
-#include "wood.h"
-
-extern "C" bool wood_is_free(const Object *wood);
+#include "buildings/buildings.h"
+#include "paths/paths.h"
+#include "paths/wood.h"
+#include "people/people.h"
+#include "scenery/scenery.h"
 
 // 00493f10
 GAME_FUNCTION Object *first_wood_in_cell(const Cell *cell, TribeId tribe) { return find_wood(*cell, tribe); }
@@ -16,7 +15,6 @@ GAME_FUNCTION u32 block_has_wood(PackedCell block, TribeId tribe) {
 }
 
 // 00494720
-/** The four cells of a block, the nearest to a place first. */
 GAME_FUNCTION void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCell block) {
   for (int i = 0; i < 4; i++) {
     const HalfCell cell = cell_of_block(unpacked(block), i);
@@ -33,9 +31,8 @@ GAME_FUNCTION void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCe
 }
 
 // 00494360
-/** The first free tree or log of a block, from the nearest cell on. */
-GAME_FUNCTION Object *choose_wood_in_block(const WoodSearch *search, const WoodCandidate *candidate,
-                                             u8 skip_entrance, u8 skip_needed) {
+GAME_FUNCTION Object *choose_wood_in_block(const WoodSearch *search, const WoodCandidate *candidate, u8 skip_entrance,
+                                           u8 skip_needed) {
   WoodCell cells[4];
   ordered_wood_cells(cells, search->cell, candidate->cell);
   for (const WoodCell &place : cells) {
@@ -60,7 +57,6 @@ static i32 wood_needed_at(const Object &building, PackedCell cell) {
 }
 
 // 00494490
-/** Whether the buildings around with their door here need all the free wood in this cell. */
 GAME_FUNCTION bool wood_needed_by_neighbors(PackedCell cell_number, TribeId tribe) {
   const HalfCell place = unpacked(cell_number);
   const ObjectId buildings[4] = {cell_at(place.moved(2, 0)).building_id(), cell_at(place.moved(-2, 0)).building_id(),
@@ -74,14 +70,13 @@ GAME_FUNCTION bool wood_needed_by_neighbors(PackedCell cell_number, TribeId trib
   if (!has_neighbor) return false;
   i32 wood = 0;
   for (const Object *object = find_wood(cell_at(place), tribe); object; object = next_in_cell(*object))
-    if (is_wood(*object) && wood_is_free(object)) wood += object->scenery.wood;
+    if (is_wood(*object) && wood_is_free(object)) wood += object->as_scenery.wood;
   return wood <= needed;
 }
 
 // 00494d10
-/** Length of the route to the wood in a block. Only the first cell counts to which there is a route. */
 GAME_FUNCTION WoodRoute measure_wood_route(PackedCell from, PackedCell block, Object *person, i16 *length,
-                                               TribeId tribe) {
+                                           TribeId tribe) {
   WoodCell cells[4];
   ordered_wood_cells(cells, from, block);
   RouteMeasure &measure = game_state.route_measure;
@@ -98,9 +93,9 @@ GAME_FUNCTION WoodRoute measure_wood_route(PackedCell from, PackedCell block, Ob
     measure.probed_route_length = 0;
     measure.route_territories = 0;
     game_state.path_stay_aboard = 0;
-    const u32 result = search_person_path(0, person, &start, &goal, 0, false);
+    const RouteSearch result = search_person_path(0, person, &start, &goal, 0, false);
     measure.measure_route = 0;
-    if (result == 1) continue;
+    if (result == RouteSearch::none) continue;
     *length = measure.probed_route_length;
     const u32 foreign = measure.route_territories & ~(1 << (u8(person->tribe) & 31));
     return foreign ? WoodRoute::over_foreign_land : WoodRoute::free;

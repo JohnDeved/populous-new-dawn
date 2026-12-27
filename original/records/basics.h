@@ -22,16 +22,17 @@ constexpr int max_tribes = 4;
 
 /** Objects refer to each other by number. 0 is no object. */
 enum class ObjectId : u16 { none = 0 };
+struct Object;
 
 constexpr i32 smaller(i32 a, i32 b) { return a < b ? a : b; }
 constexpr i32 larger(i32 a, i32 b) { return a > b ? a : b; }
 constexpr i32 distance(i32 a, i32 b) { return a < b ? b - a : a - b; }
-constexpr i32 size_of(i32 number) { return number < 0 ? -number : number; }
+/** Without its sign. */
+constexpr i32 absolute(i32 number) { return number < 0 ? -number : number; }
 constexpr i32 limited(i32 number, i32 lowest, i32 highest) { return smaller(larger(number, lowest), highest); }
 
-/** The original divides by 32 and 256 toward zero. `>> 5` and `>> 8` would round down. */
-constexpr i32 percent_32(i32 number, i32 share) { return number * share / 32; }
-constexpr i32 percent_256(i32 number, i32 share) { return number * share / 256; }
+/** `share` 256 is all of it. Rounded toward zero; `>> 8` would round down. */
+constexpr i32 share_of_256(i32 number, i32 share) { return number * share / 256; }
 
 /** Draw a number. The original repeats this wherever it draws. */
 inline u32 next_random(u32 &random) {

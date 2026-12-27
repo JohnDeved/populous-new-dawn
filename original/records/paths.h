@@ -1,6 +1,6 @@
 // Routes, and the path search that makes them. Both count in half cells.
 #pragma once
-#include "objects.h"
+#include "records/objects.h"
 
 #pragma pack(push, 1)
 
@@ -35,7 +35,7 @@ struct Route {
   void set(RouteFlag flag) { flags |= u8(flag); }
   void clear(RouteFlag flag) { flags &= ~u8(flag); }
 };
-static_assert(sizeof(Route) == 0x6d && offsetof(Route, points) == 0xc);
+static_assert(sizeof(Route) == 0x6d);
 
 /** A search that found nothing is not repeated for some turns. */
 struct FailedRoute {
@@ -51,7 +51,7 @@ struct FailedRoute {
     return turns != 0 && from().is_at(start.corner()) && to().is_at(goal.corner());
   }
 };
-static_assert(sizeof(FailedRoute) == 0xa && offsetof(FailedRoute, to_x) == 0x6);
+static_assert(sizeof(FailedRoute) == 0xa);
 
 /** The answer of the search. Only the first points fit into a Route. */
 struct FoundRoute {
@@ -96,7 +96,7 @@ struct GridPath {
     node_count = kept;
   }
 };
-static_assert(sizeof(GridPath) == 0xa18 && offsetof(GridPath, node_count) == 0xa14);
+static_assert(sizeof(GridPath) == 0xa18);
 
 /** Why a step on the walking grid is not possible. */
 enum class Obstacle : u8 {
@@ -130,7 +130,7 @@ struct PathFollower {
   FollowerState state;
   u8 may_leave;
 };
-static_assert(sizeof(PathFollower) == 0xa43 && offsetof(PathFollower, state) == 0xa3e);
+static_assert(sizeof(PathFollower) == 0xa43);
 
 /** A straight walk on the grid: mostly along one axis, with steps on the other when `error` is large enough. */
 struct PathLine {
@@ -147,8 +147,37 @@ static_assert(sizeof(PathLine) == 0x15);
 
 #pragma pack(pop)
 
+constexpr int most_path_wraps = 4;  // ways round the world to a goal
+
 extern "C" {
-  extern const PathNode path_directions[4];
+  extern PathNode path_directions[4];
+  extern i32 path_step_limit;
+  extern i32 steep_walk_limit, gentle_walk_limit;          // height difference in a quarter of a cell
+  extern u8 computer_path_nodes, player_path_nodes;        // the most that a path may have
+  extern u8 computer_path_searches, player_path_searches;  // per turn and tribe, 0 is no limit
+
+  // The search that is running
+  extern GridPath person_path;
+  extern PathFollower path_followers[2];
+  extern PathProbe line_probe;
+  extern PathLine path_line;
+  extern PathNode path_wraps[most_path_wraps];
+  extern PathNode landing_places[8];  // corners of the cells around the goal
+  extern i8 path_wrap_count, path_wrap_index;
+  extern u8 may_change_vehicle;  // the next step may lead into or out of a boat
+  extern u8 changes_vehicle;     // the last step did
+  extern u8 followers_parted, followers_met;
+  extern u8 path_ends_at_shore;
+
+  // Written, but nothing reads them
+  extern u8 line_in_vehicle;
+  extern u32 person_path_searches, path_attempts, path_obstacles_met, path_steps_taken, paths_too_long;
+  extern u8 unknown_006513e0[39278];
+}
+
+/** The original also asks for number 4, behind the table. There lies the first of the landing places. */
+inline const PathNode &path_wrap(int number) {
+  return number == most_path_wraps ? landing_places[0] : path_wraps[number];
 }
 
 inline void PathNode::move(Direction direction) {

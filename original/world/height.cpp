@@ -1,11 +1,10 @@
-#include "../records/state.h"
-#include "world.h"
+#include "records/state.h"
+#include "world/world.h"
 
 /** Part of a height difference, `share` of 256. */
 static i32 slope(i32 difference, i32 share) { return difference * share >> 8; }
 
 // 0044e940
-/** On the triangle of the cell that lies under the point. */
 GAME_FUNCTION i16 calc_point_height(u16 x, u16 y) {
   const HalfCell place{u8(x >> 8), u8(y >> 8)};
   const auto [own, plus_y, plus_xy, plus_x] = corner_heights(place);

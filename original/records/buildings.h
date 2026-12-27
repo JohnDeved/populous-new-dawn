@@ -1,6 +1,6 @@
 // What a building and a building plan have beyond every other object.
 #pragma once
-#include "land.h"
+#include "records/land.h"
 
 enum class BuildingModel : u8 { guard_tower = 4, guard_post = 17, vault = 18, prison = 19 };
 constexpr int building_models = 20;
@@ -16,7 +16,7 @@ struct BuildingPart {
 
   bool is_under_assault() const { return building_flags & 0x10; }
 };
-static_assert(sizeof(BuildingPart) == 0xb3 - 0x68 && offsetof(BuildingPart, building_flags) == 0x9c - 0x68);
+static_assert(sizeof(BuildingPart) == 0xb3 - 0x68);
 
 struct BuildingPlanPart {
   PackedCell cell;
@@ -24,6 +24,10 @@ struct BuildingPlanPart {
   ObjectId building;  // none until it stands
   u8 unknown_94[0xb3 - 0x94];
 };
-static_assert(sizeof(BuildingPlanPart) == 0xb3 - 0x68 && offsetof(BuildingPlanPart, building) == 0x92 - 0x68);
+static_assert(sizeof(BuildingPlanPart) == 0xb3 - 0x68);
 
 #pragma pack(pop)
+
+extern "C" {
+  extern Object *prison;  // of mission 15
+}

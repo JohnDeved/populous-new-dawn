@@ -1,5 +1,5 @@
 #pragma once
-#include "../records/objects.h"
+#include "records/objects.h"
 
 extern "C" {
   /** A boat or balloon in this cell that the person can board now, or none. */
@@ -22,5 +22,6 @@ extern "C" {
   u8 board_vehicle(Object *person, Object *vehicle);
   /** Let a person jump out. */
   Object *launch_vehicle_person(Object *vehicle, Object *person, const MapPoint *to);
+  /** A vehicle that was pushed drifts, spins and falls until friction stops it. */
   void step_vehicle_push(Object *vehicle);
 }

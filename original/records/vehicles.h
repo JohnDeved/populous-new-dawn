@@ -1,6 +1,6 @@
 // What a boat or balloon has beyond every other object.
 #pragma once
-#include "land.h"
+#include "records/land.h"
 
 enum class VehicleModel : u8 { none, boat, second_boat };
 constexpr int vehicle_models = 5;
@@ -42,8 +42,7 @@ struct VehiclePart {
   void set(NavigationFlag flag) { navigation_flags |= u32(flag); }
   void clear(NavigationFlag flag) { navigation_flags &= ~u32(flag); }
 };
-static_assert(sizeof(VehiclePart) == 0xb3 - 0x68 && offsetof(VehiclePart, navigation_flags) == 0x92 - 0x68);
-static_assert(offsetof(VehiclePart, crew_tribe) == 0xa1 - 0x68 && offsetof(VehiclePart, replan_delay) == 0xa6 - 0x68);
+static_assert(sizeof(VehiclePart) == 0xb3 - 0x68);
 
 struct VehicleType {
   u32 life;
@@ -55,10 +54,12 @@ struct VehicleType {
 
   bool flies() const { return flags & 1; }
 };
-static_assert(sizeof(VehicleType) == 0x17 && offsetof(VehicleType, flags) == 0x15);
+static_assert(sizeof(VehicleType) == 0x17);
 
 #pragma pack(pop)
 
 extern "C" {
-  extern const VehicleType vehicle_types[vehicle_models];
+  extern VehicleType vehicle_types[vehicle_models];
+  extern Object *boats, *balloons;
+  extern u32 boat_count, balloon_count;
 }

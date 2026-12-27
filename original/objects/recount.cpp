@@ -1,32 +1,9 @@
-#include "../people/people.h"
-#include "../records/state.h"
-#include "../world/world.h"
-
-extern "C" {
-  extern Object *wild_people;
-  extern Object *creatures_by_model[8];
-  extern Object *fights;
-  extern Object *melee_encounters;
-  extern Object *late_step_objects;  // take their step after all others
-  extern Object *balloons;
-  extern Object *boats;
-  extern Object *triggers;
-  extern Object *stone_heads;
-  extern Object *swamps;
-  extern Object *prison;
-
-  extern u32 wild_people_count;
-  extern u32 boat_count;
-  extern u32 balloon_count;
-  extern u32 waiting_souls, all_people;  // nothing reads them
-
-  extern const u32 mana_turn_mask;
-  extern const i32 human_mana_adjust, computer_mana_adjust;
-
-  void show_hint(u32 flag, i32 text);
-  void person_mana(const Object *person, i32 *mana);
-  void add_mana(Tribe *tribe, i32 amount);
-}
+#include "interface/hints.h"
+#include "objects/objects.h"
+#include "people/people.h"
+#include "records/state.h"
+#include "tribes/tribes.h"
+#include "world/world.h"
 
 constexpr u32 crowded_hint = 0x1000000;
 constexpr i32 crowded_text = 0x24f;
@@ -66,7 +43,7 @@ static void clear_counts(Tribe &tribe) {
 /** The followers tab of the panel shows what the player's people do. */
 static void count_follower(const Object &person, Tribe &tribe, const Recount &recount) {
   const i32 task = classify_follower_task(&person);
-  const bool is_selected = person.person.has(SelectionFlag::selected);
+  const bool is_selected = person.as_person.has(SelectionFlag::selected);
   auto &by_task = tribe.counts.people_by_model_and_task[person.model];
   by_task[task]++;
   if (is_selected) by_task[selected_task]++;
@@ -81,7 +58,7 @@ static void count_wild_person(Object &person) {
   add_to(wild_people, person);
   wild_people_count++;
   if (person.person_state == PersonState::meeting_someone)
-    game_state.tribes[u8(person.person.reservation_next)].wild_people_being_converted++;
+    game_state.tribes[u8(person.as_person.reservation_next)].wild_people_being_converted++;
 }
 
 static void count_person(Object &person, Recount &recount) {
@@ -94,8 +71,8 @@ static void count_person(Object &person, Recount &recount) {
   add_to(tribe.people, person);
   if (person.person_state == PersonState::taken_by_computer) tribe.commanded_count++;
   tribe.counts.people_by_state[person.state]++;
-  if (person.person.is_in_training()) tribe.set(TribeFlag::has_trainees);
-  if (person.person.has(SelectionFlag::selected)) tribe.selected_count++;
+  if (person.as_person.is_in_training()) tribe.set(TribeFlag::has_trainees);
+  if (person.as_person.has(SelectionFlag::selected)) tribe.selected_count++;
   if (person.has(Flag4::ghost)) {
     tribe.ghost_count++;
     return;
@@ -130,7 +107,7 @@ static void count_passengers(const Object &vehicle, Tribe &tribe, const Recount 
   const bool is_near = recount.sees(vehicle);
   u32 models_aboard = 1;  // bit 0 stands for the vehicle itself
   for (i32 seat = 0; seat < type.seats; seat++)
-    if (const Object *passenger = find_living(vehicle.vehicle.seats[seat]))
+    if (const Object *passenger = find_living(vehicle.as_vehicle.seats[seat]))
       models_aboard |= 1 << (passenger->model & 31);
 
   TribeCounts &counts = tribe.counts;
@@ -144,7 +121,7 @@ static void count_passengers(const Object &vehicle, Tribe &tribe, const Recount 
 }
 
 static void count_vehicle(Object &vehicle, const Recount &recount) {
-  const u8 owner = u8(vehicle.vehicle.crew_tribe);
+  const u8 owner = u8(vehicle.as_vehicle.crew_tribe);
   // Until somebody boards a neutral vehicle its owner is 255. The original then counts it in a tribe that
   // does not exist, which is memory of the level scripts. No mission starts with one, but the count must be the same
   Tribe &tribe = game_state.tribes[owner];
@@ -158,11 +135,11 @@ static void count_vehicle(Object &vehicle, const Recount &recount) {
     add_to(balloons, vehicle);
     tribe.set(TribeFlag2::has_balloons);
   }
-  if (vehicle.vehicle.passenger_count && owner == i32(player_tribe)) count_passengers(vehicle, tribe, recount);
+  if (vehicle.as_vehicle.passenger_count && owner == i32(player_tribe)) count_passengers(vehicle, tribe, recount);
 }
 
 static void count_plan(Object &plan) {
-  if (plan.plan.building != ObjectId::none) return;
+  if (plan.as_plan.building != ObjectId::none) return;
   Tribe &tribe = tribe_of(plan.tribe);
   add_to(tribe.plans, plan);
   tribe.plan_count++;
@@ -179,11 +156,11 @@ static void count_helper(Object &helper) {
     case HelperModel::melee_encounter: return add_to(melee_encounters, helper);
     case HelperModel::guard: return add_to(late_step_objects, helper);
     case HelperModel::unused_soul:
-      if (helper.substate == 8 && helper.person.max_life) waiting_souls++;
+      if (helper.soul_substate == SoulStep::waits && helper.as_unused_soul.turns_left != 0) waiting_souls++;
       return;
     case HelperModel::body:
-      if (helper.substate < 4) tribe.converted_count++;
-      if (helper.substate == 4) waiting_souls++;
+      if (helper.body_substate < BodyStep::waits) tribe.converted_count++;
+      if (helper.body_substate == BodyStep::waits) waiting_souls++;
       return;
     default: return;
   }
@@ -223,14 +200,13 @@ static void count_wild_people_by_area() {
 
 static void pay_mana(Tribe &tribe, i32 from_people) {
   const i32 share = tribe.player_type == PlayerType::human ? human_mana_adjust : computer_mana_adjust;
-  const i32 mana = percent_256(from_people, share);
+  const i32 mana = share_of_256(from_people, share);
   add_mana(&tribe, mana);
   tribe.mana_rate_previous = mana;
   tribe.mana_rate_estimated = 0;
 }
 
 // 004ecac0
-/** Build all lists and counts anew, and pay mana every fourth turn. What runs before it sees the last count. */
 GAME_FUNCTION void recount_tribes() {
   const Tribe &player = tribe_of(player_tribe);
   Recount recount{
@@ -249,7 +225,7 @@ GAME_FUNCTION void recount_tribes() {
   for (Object *object = secondary_objects_active; object; object = object->next) {
     object->clear(RenderFlag::queued);
     // The panel shows guard posts as if they were buildings
-    if (object->is(HelperModel::guard_post) && object->guard_post.age != 0)
+    if (object->is(HelperModel::guard_post) && object->as_guard_post.age != 0)
       tribe_of(player_tribe).counts.completed_buildings_by_model[i32(BuildingModel::guard_post)]++;
   }
   if (game_state.turn % 8 == 0) count_wild_people_by_area();

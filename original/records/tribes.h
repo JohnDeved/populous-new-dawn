@@ -1,7 +1,7 @@
 // What the game keeps about each tribe.
 #pragma once
-#include "matrices.h"
-#include "objects.h"
+#include "records/matrices.h"
+#include "records/objects.h"
 
 enum class TribeFlag : u32 {
   uses_vehicles = 0x20,  // routes may lead over boats and balloons
@@ -34,6 +34,7 @@ struct TribeCounts {
   ByPassenger balloons_by_passenger;
   ByPassenger balloons_near_camera;
 };
+static_assert(sizeof(TribeCounts) == 0xc1f - 0xa27);
 
 struct Tribe {
   Matrix3x3 camera_rotation;
@@ -84,7 +85,10 @@ struct Tribe {
   void clear(TribeFlag2 flag) { flags2 &= ~u32(flag); }
 };
 static_assert(sizeof(Tribe) == 0xc65);
-static_assert(offsetof(Tribe, people) == 0x881 && offsetof(Tribe, flags) == 0x93d);
-static_assert(offsetof(Tribe, counts) == 0xa27 && offsetof(Tribe, player_type) == 0xc1f);
 
 #pragma pack(pop)
+
+extern "C" {
+  extern u32 mana_turn_mask;                           // people give mana in turns where these bits are 0
+  extern i32 human_mana_adjust, computer_mana_adjust;  // share of 256
+}

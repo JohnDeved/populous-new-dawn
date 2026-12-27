@@ -1,5 +1,5 @@
 #pragma once
-#include "../records/objects.h"
+#include "records/objects.h"
 
 extern "C" {
   /** The point before the door. */

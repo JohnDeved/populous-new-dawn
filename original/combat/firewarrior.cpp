@@ -1,6 +1,4 @@
-#include "targets.h"
-
-enum class Seen : u8 { nothing = 0, person = 2, building = 3 };
+#include "combat/targets.h"
 
 static bool can_shoot(const Object &shooter, const Object &target) {
   return firewarrior_can_shoot(&shooter, &target, 0);
@@ -23,12 +21,11 @@ static bool sees_building(const Object &shooter, const Cell &cell) {
   if (!stands && !cell.has(CellFlag::plan)) return false;
   const Object &building = *find(cell.building_id());
   if (is_friend(shooter.tribe, cell.site_owner()))
-    return stands && can_shoot(shooter, building) && building.building.is_under_assault();
+    return stands && can_shoot(shooter, building) && building.as_building.is_under_assault();
   return (stands || may_attack_plan(&building, &shooter)) && can_shoot(shooter, building);
 }
 
 // 0051f470
-/** Look for something to shoot around a cell, row by row. The distances are in half cells. Guard posts use it too. */
 GAME_FUNCTION Seen detect_firewarrior_target(const Object *shooter, PackedCell centre, i32 across, i32 up,
                                              i8 with_buildings, i8 only_preferred) {
   const HalfCell first = unpacked(centre).moved(-across, -up);

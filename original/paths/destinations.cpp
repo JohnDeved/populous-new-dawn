@@ -1,13 +1,8 @@
 // Where a person wants to go, and the choice of a route there.
-#include "../vehicles/vehicles.h"
-#include "paths.h"
-
-extern "C" {
-  extern const u8 computer_path_searches, player_path_searches;  // per turn and tribe, 0 is no limit
-}
+#include "paths/paths.h"
+#include "vehicles/vehicles.h"
 
 // 004e9dd0
-/** Walk straight to a point, without a route. */
 GAME_FUNCTION void set_direct_person_destination(Object *person, const MapPoint *point) {
   drop_route(*person);
   person->goal = *point;
@@ -16,7 +11,6 @@ GAME_FUNCTION void set_direct_person_destination(Object *person, const MapPoint 
 }
 
 // 004e9d80
-/** Plan a route to a point, and turn to its first waypoint. */
 GAME_FUNCTION void set_planned_person_destination(Object *person, const MapPoint *point) {
   MapPoint goal = *point;
   adjust_vehicle_destination(person, &goal);
@@ -25,7 +19,6 @@ GAME_FUNCTION void set_planned_person_destination(Object *person, const MapPoint
 }
 
 // 004e9e50
-/** Walk to a place in a formation. Goal and waypoint stay. */
 GAME_FUNCTION void set_formation_destination(Object *person, const MapPoint *point) { turn_to(*person, *point); }
 
 static bool has_searches_left(TribeId number) {
@@ -42,7 +35,7 @@ static bool wants_route(const Object &person) {
     return false;
   }
   if (has(LevelFlag2::never_plans_routes) || !person.has(Flag2::plans_routes)) return false;
-  return person.person.vehicle == ObjectId::none || !person.has(Flag4::boarding);
+  return person.as_person.vehicle == ObjectId::none || !person.has(Flag4::boarding);
 }
 
 /** Take a shared or a new route. False when there is none. */
@@ -75,7 +68,6 @@ static bool plan_route(Object &person) {
 }
 
 // 004e9e80
-/** Note where a person wants to go, and find a way. Without one he walks straight there. */
 GAME_FUNCTION void plan_person_destination(Object *person, const MapPoint *goal) {
   person->goal = *goal;
   const bool plans = wants_route(*person);
@@ -86,17 +78,13 @@ GAME_FUNCTION void plan_person_destination(Object *person, const MapPoint *goal)
 }
 
 // 004ea300
-/**
- * A player who gives an order to people in a boat means the boat too. They forget it on landing if they cannot
- * get out here, or if their route does not begin on board.
- */
 GAME_FUNCTION void mark_orders_end_at_landing(Object *person) {
   if (!person->has(Flag4::ordered_without_shift)) return;
   bool forgets = false;
   if (is_aboard(*person) && !person->has(Flag2::airborne) && person->route != 0) {
     const Route &route = game_state.routes[person->route];
     const RoutePoint &first = route.point_count == 0 ? route.from : route.points[0];
-    forgets = !vehicle_boardable(find(person->person.vehicle)) || !first.in_vehicle;
+    forgets = !vehicle_boardable(find(person->as_person.vehicle)) || !first.in_vehicle;
   }
   if (forgets) person->set(Flag2::forgets_orders_on_landing);
   else person->clear(Flag2::forgets_orders_on_landing);
@@ -108,12 +96,8 @@ static bool can_stop_at(const Object &vehicle, HalfCell place) {
 }
 
 static bool is_reserved(PackedCell cell) {
-  i32 left = game_state.landing_reservation_count;
-  for (const LandingReservation *reservation = game_state.landing_reservations; left > 0; reservation++) {
-    if (reservation->turns == 0) continue;
-    if (reservation->cell == cell) return true;
-    left--;
-  }
+  for (const LandingReservation &reservation : game_state.landing_reservations)
+    if (reservation.turns != 0 && reservation.cell == cell) return true;
   return false;
 }
 
@@ -129,10 +113,9 @@ static void reserve_landing(PackedCell cell) {
 }
 
 // 004ec3f0
-/** Two vehicles must not stop in the same cell. So take the nearest free one, and reserve it. */
 GAME_FUNCTION void adjust_vehicle_destination(Object *person, MapPoint *destination) {
-  if (person->person.vehicle == ObjectId::none) return;
-  const Object &vehicle = *find(person->person.vehicle);
+  if (person->as_person.vehicle == ObjectId::none) return;
+  const Object &vehicle = *find(person->as_person.vehicle);
   const HalfCell middle = destination->half_cell().corner();
   if (!can_stop_at(vehicle, middle)) return;
   const u8 search = start_cell_search(SearchType::rings, 0, 0, 32);
@@ -151,17 +134,11 @@ GAME_FUNCTION void adjust_vehicle_destination(Object *person, MapPoint *destinat
 
 // 004ec3b0
 GAME_FUNCTION void step_landing_reservations() {
-  i32 left = game_state.landing_reservation_count;
-  for (LandingReservation *reservation = game_state.landing_reservations; left > 0; reservation++) {
-    if (reservation->turns == 0) continue;
-    left--;
-    if (--reservation->turns == 0) game_state.landing_reservation_count--;
-  }
+  for (LandingReservation &reservation : game_state.landing_reservations)
+    if (reservation.turns != 0 && --reservation.turns == 0) game_state.landing_reservation_count--;
 }
 
 // 004ec630
-/** Move a point on the coast along its shore_direction. */
 GAME_FUNCTION void move_point_to_water(MapPoint *point, i16 distance) {
-  const u32 angle = (shore_direction(point) & 7) * 256;
-  *point = point->moved(sine(angle) * distance >> 16, cosine(angle) * distance >> 16);
+  *point = moved_toward(*point, shore_direction(point) * 256, distance);
 }

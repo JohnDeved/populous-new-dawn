@@ -1,16 +1,16 @@
-#include "../objects/objects.h"
-#include "../records/state.h"
-#include "../world/world.h"
-#include "vehicles.h"
+#include "objects/objects.h"
+#include "records/state.h"
+#include "vehicles/vehicles.h"
+#include "world/world.h"
 
 /** A new hit also makes the vehicle spin, to a random side. */
 static void begin_spin(Object &vehicle, const MovementType &movement) {
   vehicle.clear(Flag3::hit_by_push);
-  const i32 push = larger(size_of(vehicle.push_x), size_of(vehicle.push_y));
+  const i32 push = larger(absolute(vehicle.push_x), absolute(vehicle.push_y));
   const u32 spin = push * 341 / movement.push_limit + next_random(game_state.random) % 170;
   vehicle.motion_timer = spin & 1 ? -spin : spin;
-  if (vehicle.push_height < 80) vehicle.vehicle.set(NavigationFlag::drifts);
-  else vehicle.vehicle.clear(NavigationFlag::drifts);
+  if (vehicle.push_height < 80) vehicle.as_vehicle.set(NavigationFlag::drifts);
+  else vehicle.as_vehicle.clear(NavigationFlag::drifts);
 }
 
 /** A spinning balloon leans. One that does not spin rests. */
@@ -22,7 +22,7 @@ static void lean_balloon(Object &balloon) {
   }
   balloon.clear(RenderFlag::balloon_rests);
   // The pitch has no sign, so a spin to the left always leans by 28
-  balloon.vehicle.pitch = size_of(spin) > 40 ? smaller(u16(spin / 4), 28) : 0;
+  balloon.as_vehicle.pitch = absolute(spin) > 40 ? smaller(u16(spin / 4), 28) : 0;
 }
 
 static void drift_on_ground(Object &vehicle) {
@@ -43,11 +43,11 @@ static Landing settle_balloon(Object &balloon, i32 ground) {
   Landing landing{8, false};
   const i32 lowest = balloon_height(&balloon, &balloon.position);
   const i32 push = balloon.push_height;
-  if (size_of(push) < 40) {
+  if (absolute(push) < 40) {
     if (balloon.position.height <= lowest) balloon.push_height = 0;
   } else if (balloon.position.height <= ground && push < 0) {
     landing.raises_dust = true;
-    balloon.push_height = -percent_32(push, 16);  // it bounces
+    balloon.push_height = -push / 2;  // it bounces
   }
   return landing;
 }
@@ -61,21 +61,20 @@ static Landing settle_boat(Object &boat, const MovementType &movement, bool is_o
   }
   if (boat.position.height <= ground) {
     landing.friction = is_on_land ? movement.land_friction : movement.water_friction;
-    if (is_on_land) boat.motion_timer = percent_32(boat.motion_timer, 16);
+    if (is_on_land) boat.motion_timer /= 2;
   }
-  if (boat.vehicle.has(NavigationFlag::drifts)) boat.position.height = ground;
+  if (boat.as_vehicle.has(NavigationFlag::drifts)) boat.position.height = ground;
   landing.raises_dust =
       boat.position.height <= ground && boat.push_x != 0 && boat.push_y != 0 && !has_landed && boat.counter % 2 == 0;
   return landing;
 }
 
 static i16 slowed(i32 push, i32 friction) {
-  if (size_of(push) < friction) return 0;
+  if (absolute(push) < friction) return 0;
   return push > 0 ? push - friction : push + friction;
 }
 
 // 004ebec0
-/** A vehicle that was pushed drifts, spins and falls until friction stops it. */
 GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
   if (vehicle->has(Flag2::frozen)) return;
   if (!vehicle->push_x && !vehicle->push_y && !vehicle->push_height && !vehicle->motion_timer) return;
@@ -83,9 +82,9 @@ GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
   const MovementType &movement = movement_types[vehicle->physics];
   if (vehicle->has(Flag3::hit_by_push)) begin_spin(*vehicle, movement);
   vehicle->angle = (vehicle->angle + vehicle->motion_timer) & 2047;
-  vehicle->motion_timer = percent_32(vehicle->motion_timer, 28);
+  vehicle->motion_timer = vehicle->motion_timer * 7 / 8;
   if (flies) lean_balloon(*vehicle);
-  else if (vehicle->vehicle.has(NavigationFlag::drifts)) drift_on_ground(*vehicle);
+  else if (vehicle->as_vehicle.has(NavigationFlag::drifts)) drift_on_ground(*vehicle);
 
   const i32 most = movement.push_limit, most_height = movement.push_height_limit;
   vehicle->push_x = limited(vehicle->push_x, -most, most);
@@ -109,6 +108,6 @@ GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
   vehicle->push_x = slowed(vehicle->push_x, landing.friction);
   vehicle->push_y = slowed(vehicle->push_y, landing.friction);
   vehicle->set(Flag2::ground_changed);
-  vehicle->vehicle.set(NavigationFlag::has_moved);
-  vehicle->vehicle.set(NavigationFlag::is_pushed);
+  vehicle->as_vehicle.set(NavigationFlag::has_moved);
+  vehicle->as_vehicle.set(NavigationFlag::is_pushed);
 }

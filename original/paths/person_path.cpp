@@ -1,16 +1,9 @@
 // The path search for a person: what is tried in which order, and the answer as a route.
-#include "../vehicles/vehicles.h"
-#include "paths.h"
-
-extern "C" {
-  extern const u32 boat_count;
-  extern const u8 computer_path_nodes, player_path_nodes;
-  extern u8 unknown_006513e0[39278];
-  i8 is_tribe_out(i32 tribe);
-}
+#include "paths/paths.h"
+#include "tribes/tribes.h"
+#include "vehicles/vehicles.h"
 
 // 00422fa0
-/** Nothing else uses this memory. */
 GAME_FUNCTION void clear_buffer_6513e0() { __builtin_memset(unknown_006513e0, 0, sizeof(unknown_006513e0)); }
 
 /** Numbers of the search are not wrapped at the edge of the map. This keeps them above 0. */
@@ -44,7 +37,6 @@ static void set_ends(const FoundRoute &ends, i32 wrap_x, i32 wrap_y) {
 }
 
 // 00420dd0
-/** List the two or four ways round the world to a goal, the shortest first. */
 GAME_FUNCTION void list_path_wraps(const FoundRoute *ends) {
   line_probe.cell = nullptr;
   path_followers[0].state = path_followers[1].state = FollowerState::idle;
@@ -66,9 +58,9 @@ GAME_FUNCTION void list_path_wraps(const FoundRoute *ends) {
 }
 
 // 00420f80
-/** Set start and goal for one way round the world, and list the cells around the goal. */
 GAME_FUNCTION void set_path_wrap(const FoundRoute *ends, u8 wrap) {
-  set_ends(*ends, path_wraps[wrap].x, path_wraps[wrap].y);
+  const PathNode around = path_wrap(wrap);
+  set_ends(*ends, around.x, around.y);
   PathNode *place = landing_places;
   for (i32 x = -2; x <= 2; x += 2) {
     for (i32 y = -2; y <= 2; y += 2) {
@@ -81,7 +73,6 @@ GAME_FUNCTION void set_path_wrap(const FoundRoute *ends, u8 wrap) {
 }
 
 // 00422df0
-/** Count the steps of the path and note whose territory it crosses, if somebody has asked. */
 GAME_FUNCTION void measure_search_path(RouteMeasure *measure) {
   if (!measure->measure_route) return;
   i32 length = 0;
@@ -128,7 +119,7 @@ static i32 count_points_ashore(const FoundRoute &found) {
 }
 
 // 00421960
-/** Write the path down as a route. A leg of half the world or more gets a point in its middle. */
+// A leg of half the world or more gets a point in its middle
 GAME_FUNCTION void collect_search_path(FoundRoute *found) {
   path_ends_at_shore = false;
   const PathNode &start = person_path.start, &goal = person_path.goal;
@@ -150,7 +141,7 @@ GAME_FUNCTION void collect_search_path(FoundRoute *found) {
   }
   found->point_count = count;
 
-  const PersonPart &person = game_state.path_person->person;
+  const PersonPart &person = game_state.path_person->as_person;
   const Order &order = game_state.orders[person.orders[person.order_cursor]];
   if (!order_types[order.command].has(OrderFlag::done_from_vehicle)) return;
   const i32 ashore = count_points_ashore(*found);
@@ -158,8 +149,12 @@ GAME_FUNCTION void collect_search_path(FoundRoute *found) {
   if (ashore) path_ends_at_shore = true;
 }
 
-/** Try the gentle ground first, then the steep one. */
-static PathResult search_both_grounds() {
+/**
+ * Try the gentle ground first, then the steep one. `stay_aboard`: so many obstacles must lie behind a boat before
+ * somebody may get out. The second try goes on with what the first has left of it.
+ */
+static PathResult search_both_grounds(u8 stay_aboard) {
+  game_state.path_stay_aboard = stay_aboard;
   game_state.walk_map_pointer = game_state.gentle_walk_mask;
   const PathResult gentle = solve_person_path();
   if (gentle == PathResult::found) return gentle;
@@ -168,27 +163,28 @@ static PathResult search_both_grounds() {
   return steep == PathResult::none ? gentle : steep;
 }
 
-/** Try all ways round the world. The first one that leads to the goal wins, even if another is shorter. */
+/**
+ * Try all ways round the world. The first one that leads to the goal wins, even if another is shorter. To a goal on
+ * water a boat first tries to go all the way, unless `turns_aboard` says how long to stay in it.
+ */
 static PathResult search_all_ways(bool goal_is_land, bool has_boats, i32 turns_aboard) {
-  // How long to stay aboard once in a boat: all the way, or as short as possible
-  u8 tries[2] = {0xff, 0};
-  int first = 0;
-  if (!has_boats || goal_is_land) first = 1;
-  if (has_boats && turns_aboard) {
-    first = 1;
-    tries[1] = turns_aboard;
-  }
+  constexpr u8 all_the_way = 0xff;
+  const bool tries_full_ride = has_boats && !goal_is_land && turns_aboard == 0;
+  const u8 short_ride = has_boats ? turns_aboard : 0;
   PathResult result = PathResult::none;
   list_path_wraps(&game_state.found_route);
   for (path_wrap_index = 0; path_wrap_index < path_wrap_count; path_wrap_index++) {
     set_path_wrap(&game_state.found_route, path_wrap_index);
-    for (int i = first; i < 2; i++) {
-      game_state.path_stay_aboard = tries[i];
-      const PathResult found = search_both_grounds();
+    if (tries_full_ride) {
+      const PathResult found = search_both_grounds(all_the_way);
       if (found == PathResult::found) return found;
       if (found == PathResult::closed) result = found;
-      if (result == PathResult::closed) break;
+      // Once one way was closed, the others get no short ride either
+      if (result == PathResult::closed) continue;
     }
+    const PathResult found = search_both_grounds(short_ride);
+    if (found == PathResult::found) return found;
+    if (found == PathResult::closed) result = found;
   }
   return result;
 }
@@ -200,12 +196,14 @@ static void write_answer() {
   collect_search_path(&game_state.found_route);
 }
 
-static u32 search(Object &person, RoutePoint &start, RoutePoint &goal, i32 turns_aboard, bool may_use_boats) {
-  if (start.place().is_at(goal.place())) return 0;
+/** Search with boats if he may use them, and then perhaps once more without. */
+static RouteSearch try_boats_then_feet(Object &person, const RoutePoint &start, const RoutePoint &goal,
+                                       i32 turns_aboard, bool may_use_boats) {
+  if (start.place().is_at(goal.place())) return RouteSearch::found;
   const TerrainCategory &goal_terrain = terrain_of(cell_at(goal.place()));
   const bool is_passenger = is_aboard(person);
   if (is_passenger) may_use_boats = true;
-  else if (goal.in_vehicle && goal_terrain.is(Terrain::water)) return 1;
+  else if (goal.in_vehicle && goal_terrain.is(Terrain::water)) return RouteSearch::none;
 
   person_path_searches++;
   game_state.path_steepest = steep_walk_limit;
@@ -217,28 +215,24 @@ static u32 search(Object &person, RoutePoint &start, RoutePoint &goal, i32 turns
   if (result == PathResult::found) {
     write_answer();
     if (path_ends_at_shore) person.set(Flag4::goal_was_moved);
-    return 0;
+    return RouteSearch::found;
   }
 
   // Where an obstacle has no way round, a boat may have led there. So try once more without. The original
   // means the last way round the world, but the index is already one further. For 2 ways that is an old entry
-  // or the third, for 4 it lies behind the table, in the first of the landing places
-  if (result != PathResult::closed || !game_state.path_may_use_boats) return 1;
-  if (is_aboard(person) || !line_probe.vehicle) return 1;
+  // or the third, for 4 see path_wrap
+  if (result != PathResult::closed || !game_state.path_may_use_boats) return RouteSearch::none;
+  if (is_aboard(person) || !line_probe.vehicle) return RouteSearch::none;
   game_state.path_may_use_boats = false;
   set_path_wrap(&game_state.found_route, path_wrap_index);
-  if (solve_person_path() != PathResult::found) return 1;
+  if (solve_person_path() != PathResult::found) return RouteSearch::none;
   write_answer();
-  return 0;
+  return RouteSearch::found;
 }
 
 // 00420840
-/**
- * Search a route for a person. The answer is in game_state.found_route; the result is 1 when there is none.
- * `start` and `goal` also get to know whether they lie on water.
- */
-GAME_FUNCTION u32 search_person_path(u32, Object *person, RoutePoint *start, RoutePoint *goal, i32 turns_aboard,
-                                     u8 may_use_boats) {
+GAME_FUNCTION RouteSearch search_person_path(u32, Object *person, RoutePoint *start, RoutePoint *goal, i32 turns_aboard,
+                                             u8 may_use_boats) {
   person->clear(Flag4::goal_was_moved);
   const Cell &start_cell = cell_at(start->place());
   start->in_vehicle = false;
@@ -253,7 +247,7 @@ GAME_FUNCTION u32 search_person_path(u32, Object *person, RoutePoint *start, Rou
   found.point_count = 0;
   found.from = *start;
   found.to = *goal;
-  const u32 result = search(*person, *start, *goal, turns_aboard, may_use_boats);
+  const RouteSearch result = try_boats_then_feet(*person, *start, *goal, turns_aboard, may_use_boats);
   game_state.walk_map_pointer = game_state.steep_walk_mask;
   return result;
 }
