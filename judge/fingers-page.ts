@@ -277,7 +277,13 @@ for (const [row, first] of [
 }
 await press('Back', { row: 'Back' })
 await until('the main menu again', isMenu(MAIN))
-await press('Credits', { row: 'Credits' })
+// A mouse makes the page small again, and that is how it stays until the next finger has gone
+await page.mouse.move(4, 4)
+await wait(1000)
+const credits = await reach({ row: 'Credits' })
+await touch('touchStart', credits!)
+await wait(1000)
+await touch('touchEnd')
 await until('the credits', now => now.screen === CREDITS && now.phase === 3)
 await wait(1500)
 await photo('credits')

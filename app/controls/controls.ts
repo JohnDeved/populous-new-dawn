@@ -486,7 +486,7 @@ export function createControls(
       keys.original = wanted
     },
     get fingers() {
-      return touch.used
+      return touch.page
     },
     get away() {
       return away && !(globals.session_flags & NETWORK)

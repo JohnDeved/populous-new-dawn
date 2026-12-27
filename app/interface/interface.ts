@@ -205,10 +205,10 @@ export function createInterface(
     // Its words belong to the button while they show
     const before = screens?.large.full
     screens = screensOf(game, on, above, types)
-    if (pointer && !on.fingers) {
+    if (pointer && on.full && !on.fingers && game.globals.interface_state === MENUS) {
       const lit: Screen = { ...screens.large, full: 'lit' }
       const at = placeOn(screens, lit, pointer.x, pointer.y)
-      if (on.full && touchButtonAt(game, before === 'lit' ? lit : screens.large, at.x, at.y))
+      if (touchButtonAt(game, before === 'lit' ? lit : screens.large, at.x, at.y))
         screens.large = lit
     }
     if (forgetOldFiles()) forget()
