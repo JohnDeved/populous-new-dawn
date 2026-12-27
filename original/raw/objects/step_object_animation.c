@@ -79,7 +79,7 @@ void step_object_animation(T_object *object)
             (uVar5 = (short)draw_types[bVar3].step + object->frame_time, object->frame_time = uVar5,
             (uint)*(ushort *)
                    (object->morph * 0x170 + 0x87ccae +
-                   *(int *)&morphs[object->morph * 4].field_0x4 * 10) * 4 + 4 <= (uint)uVar5))))
+                   *(int *)&morphs[object->morph].part_count * 10) * 4 + 4 <= (uint)uVar5))))
         {
           object->frame_time = 0;
         }

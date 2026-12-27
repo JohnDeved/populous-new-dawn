@@ -39,6 +39,7 @@ from player import Player, launch_vehicles  # noqa: E402
 from swap import CODE, load, play, swap  # noqa: E402
 
 RUNTIME = build.OUT / 'raw/runtime.o'
+COMPILED = {s: build.OUT / s.relative_to(ORIGINAL).with_suffix('.o') for s in build.sources() if s.suffix == '.cpp'}
 NUMBER = r'(?<![\w.])(0x[0-9a-f]+|\d+)(?![\w.])'
 RULES = {
     'limit': [(r' < ', ' <= '), (r' <= ', ' < '), (r' > ', ' >= '), (r' >= ', ' > '),
@@ -131,10 +132,11 @@ def compile_text(text, folder, name):
     return None if build.run('clang', *build.FLAGS, '-Wno-override-module', '-c', ir, '-o', target).returncode else target
 
 
-def linked(target):
-    """(code, {name: [address in the original, address of ours]}) of this file alone."""
+def linked(target, source):
+    """(code, {name: [address in the original, address of ours]}) with this file in place of `source`.
+    The other C++ files are there for helpers that several files share."""
     build.OUT = target.parent
-    build.link([target, RUNTIME])
+    build.link([target, RUNTIME, *(o for s, o in COMPILED.items() if s != source)])
     return (target.parent / 'rules.bin').read_bytes(), json.loads((target.parent / 'functions.json').read_text())
 
 
@@ -185,8 +187,8 @@ class Calls:
 class Games:
     """Whole games in both, each in a copy of this process."""
 
-    def __init__(self, options, mission):
-        self.options, self.name = options, f'game in mission {mission}'
+    def __init__(self, options, names, mission):
+        self.options, self.names, self.name = options, names, f'game in mission {mission}'
         host.SECONDS = 15
         self.original, self.ours = (load(options.game, mission) for _ in range(2))
         for game in (self.original, self.ours):
@@ -197,7 +199,7 @@ class Games:
         if (child := os.fork()) == 0:
             host.SECONDS = 3
             put(self.ours, code)
-            for name in functions:
+            for name in self.names:
                 swap(self.ours, functions, name)
             player = Player(self.original, self.options.seed, True)
             _, found = play(self.original, self.ours, player, self.options.turns, time.time() + 25)
@@ -232,18 +234,18 @@ def main():
         folder = Path(folder)
         if not (plain := compile_text(text, folder, 'plain')):
             raise SystemExit(f'{path} does not compile')
-        right, functions = linked(plain)
+        right, functions = linked(plain, path)
         made = []
         for kind, line, shown, changed in mistakes(text, places, random.Random(options.seed)):
             target = compile_text(changed, folder, 'mistake')
-            if target and (code := linked(target))[0] != right:
+            if target and (code := linked(target, path))[0] != right:
                 made.append((f'{path.relative_to(ORIGINAL)}:{line}: {kind}: {shown[:100]}', *code))
             if len(made) == options.count:
                 break
     kinds = [lambda m=m: Calls(options, names, mission=m) for m in options.calls]
     if options.topic:
         kinds.append(lambda: Calls(options, names, mission=15 if options.topic == 'boats' else 5, topic=options.topic))
-    kinds += [lambda m=m: Games(options, m) for m in options.play]
+    kinds += [lambda m=m: Games(options, names, m) for m in options.play]
     left, reached = made, set()
     for start in kinds:
         if not left:

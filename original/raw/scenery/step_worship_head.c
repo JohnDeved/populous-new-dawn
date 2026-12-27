@@ -50,8 +50,8 @@ void step_worship_head(T_object *param_1)
                       (longlong)
                       (int)(*(ushort *)
                              (iVar3 * 0x170 + 0x87ccae +
-                             *(int *)&morphs[iVar3 * 4].field_0x4 * 10) + 1));
-        uVar4 = (uint)(ushort)morphs[iVar3 * 4 + 2].obj_index_1;
+                             *(int *)&morphs[iVar3].part_count * 10) + 1));
+        uVar4 = (uint)(ushort)morphs[iVar3].parts[1].first;
         if ((uVar5 == uVar4) || ((uVar4 < uVar5 && ((param_1->flags4 & 0x10) == 0)))) {
           play_sound(param_1,0xc1,0);
         }
