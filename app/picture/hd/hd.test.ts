@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Vector2, type WebGPURenderer } from 'three/webgpu'
+import { Vector2, Vector3, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import type { Game } from '../../../game/game.ts'
 import { kindOf, madeOf, Painter, PRINTS, sandOf } from '../bake.ts'
@@ -17,6 +17,8 @@ import { Lamps } from './lamps.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
 import { NEAR, VEIL } from './sight.ts'
+import { placeAt, USUAL } from './daytime.ts'
+import { standing, swayed } from './disc.ts'
 import { snapped } from './sun.ts'
 
 /** The normal view, from high above, close up, on the way out, and the whole world. */
@@ -363,6 +365,33 @@ test('the levels of the clouds do not touch, and what one plays on is behind vei
   })
   // The camera looks at a place that is EYE away in all views of the game
   assert.ok(VEIL < 0.1 && EYE < NEAR[2])
+})
+
+test('the disc of the sun stands where light and shadows say, and nothing jumps around the map', () => {
+  const [air, disc] = [new Air(), new Vector3()]
+  for (const hour of [6.3, 7.5, USUAL, 14, 17.5]) {
+    air.show({ ...PLAIN, sun: placeAt(hour) })
+    const { value: toSun } = air.toSun
+    for (const angle of [0, 512, 1024, 1536]) {
+      const { view, region } = lookFrom(VIEWS[0]!, 853, angle)
+      standing(disc, air.around, air.rise, 0, view, region)
+      // The same way around, so each shadow points away from it, and the glitter lies under it
+      const apart = Math.atan2(disc.x, disc.z) - Math.atan2(toSun.x, toSun.z)
+      assert.ok(Math.abs(Math.sin(apart)) < 1e-6 && Math.cos(apart) > 0, `${hour}, ${angle}`)
+      // High up it is exactly there. Low down it is as high over the edge of the land
+      if (air.rise > 0.65) assert.ok(disc.distanceTo(toSun) < 1e-6, `${hour}, ${angle}`)
+      const [x, y, z] = [view.right, view.up, view.ahead].map(({ value }) => disc.dot(value)) as [
+        number,
+        number,
+        number,
+      ]
+      if (air.rise > 0.1 || z < 0.1) continue
+      const high = region.height(x / z, y / z)
+      assert.ok(Math.abs(high - air.rise) < 0.01, `${hour}, ${angle}: ${high} for ${air.rise}`)
+    }
+  }
+  const [one, other] = [swayed(65535, 30000, 1), swayed(1, 30000, 1)]
+  one.forEach((way, i) => assert.ok(Math.abs(way - other[i]!) < 0.001))
 })
 
 test('clouds are the same each time, and much of the sky is free', () => {

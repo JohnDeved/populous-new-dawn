@@ -38,12 +38,15 @@ import {
   PlaneGeometry,
   type QuadMesh,
   RenderTarget,
+  type VarNode,
   Vector2,
+  Vector3,
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Camera, HdLevel } from '../../parts.ts'
 import { ramp, type View } from '../view.ts'
+import { standing, swayed } from './disc.ts'
 import { brightness, type Hues, isNight, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
@@ -105,8 +108,10 @@ export class Heaven {
   private readonly painted = uniform(1)
   /** Where the camera looks: around, in radians. */
   private readonly ahead = uniform(0)
-  /** The sun in the sky: around, above the horizon. */
-  private readonly sun = uniform(new Vector2())
+  /** The disc of sun or moon: its direction in the world, where that is around, and 1 when it is low. */
+  private readonly disc = uniform(new Vector3(0, 1, 0))
+  private readonly around = uniform(0)
+  private readonly low = uniform(0)
   /** On the way out to the whole world, 0 to 1. There is no sky then, but space. */
   private readonly out = uniform(0)
   /** The part of the picture that is seen, in texels. */
@@ -164,6 +169,7 @@ export class Heaven {
         const low = above.div(0.3).oneMinus().clamp(0, 1)
         colour.addAssign(this.stars.points(this.direction(slope), low, pixel).mul(dark))
       })
+      this.shine(colour, slope, above)
       return colour.mul(grain.mul(0.012).add(1))
     })()
     material.fragmentNode = output(seen)
@@ -184,9 +190,44 @@ export class Heaven {
     return deep.add(mix(air.haze, air.middle, 0.3).mul(glow.mul(lit)))
   }
 
-  /** How far a direction of the view is around from that of the sun, in radians. */
+  /** How far a direction of the view is from sun or moon, in radians. */
   toSun(slope: Node<'vec2'>): Node<'float'> {
-    return aside(atan(slope.x).add(this.ahead), this.sun.x).abs()
+    // Of half the angle, which is the same for all that is near
+    return this.direction(slope).sub(this.disc).length()
+  }
+
+  /** Sun or moon, and the calm glow around them. */
+  private shine(
+    colour: VarNode<'vec3', Node<'vec3'>>,
+    slope: Node<'vec2'>,
+    above: Node<'float'>
+  ): void {
+    const { air, low } = this
+    const { night } = air
+    const away = this.toSun(slope).toVar()
+    If(away.lessThan(0.7), () => {
+      const free = air.dull.x.oneMinus().toVar()
+      const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
+      const glow = exp(away.mul(-9))
+        .mul(0.07)
+        .add(exp(away.mul(-34)).mul(0.35))
+      colour.addAssign(
+        light
+          .mul(air.glow())
+          .mul(glow)
+          .mul(mix(1, 0.35, night))
+          .mul(free)
+      )
+      // Low it is large, warm and dull, high small and white
+      const size = mix(SUN, MOON, night).mul(low.mul(0.9).add(1)).toVar()
+      const disc = smoothstep(size.mul(0.8), size.mul(1.12), away).oneMinus()
+      const own = mix(light, vec3(1), low.mul(-0.45).add(0.6)).mul(
+        mix(mix(5, 2.1, low), 1.6, night)
+      )
+      // In the haze over the edge of the land
+      const veiled = mix(own, air.haze, exp(above.max(0).div(-0.02)).mul(0.35))
+      colour.assign(mix(colour, veiled, disc.mul(free)))
+    })
   }
 
   /** Light of far lightning, around in radians. */
@@ -259,9 +300,15 @@ export class Heaven {
   look(camera: Camera, dt: number, sharpest = Infinity): void {
     const { own, used, from, view, region } = this
     this.out.value = ramp(OUT, view.back.value)
-    this.stars.look(view.camera.value, dt)
     const { around, rise: high } = this.air
-    this.sun.value.set(around, high)
+    const { x: east, y: south } = view.camera.value
+    const [aside, rise] = swayed(east, south, around)
+    this.stars.look(around, aside, rise, dt)
+    // At the edge of the land it stays where the hour has it
+    const raised = high + rise * Math.min(Math.max(high / 0.2, 0), 1)
+    standing(this.disc.value, around + aside, raised, this.out.value, view, region)
+    this.around.value = around + aside
+    this.low.value = 1 - Math.min(Math.max((high - 0.05) / 0.3, 0), 1)
     const { middle, zoom } = view
     const left = Math.atan((-1 - middle.value.x) / zoom.value.x)
     const right = Math.atan((1 - middle.value.x) / zoom.value.x)
@@ -320,13 +367,12 @@ export class Heaven {
 
   /** The picture, texel by texel. */
   private paint(): Node<'vec4'> {
-    const { air, from, sun } = this
+    const { air, from } = this
     return Fn(() => {
       const pixel = screenCoordinate.xy.toVar()
       const around = pixel.x.div(from.y).add(from.x).toVar()
       const height = pixel.y.sub(BELOW).div(from.y).toVar()
-      const beside = aside(around, sun.x).toVar()
-      const away = vec2(beside, height.sub(sun.y)).length().toVar()
+      const beside = aside(around, this.around)
 
       // The glow at the foot of the original's sky stands under the sun, so wide that nobody sees it turn
       const under = smoothstep(0, 1.6, beside.abs()).oneMinus().toVar()
@@ -340,27 +386,6 @@ export class Heaven {
       const colour = behind.toVar()
       // Far lightning lights a part of the sky, most of all low down
       colour.addAssign(this.lit(around).mul(exp(height.max(0).mul(-4))))
-      const free = air.dull.x.oneMinus().toVar()
-
-      const { night } = air
-
-      const most = max(air.light.r, air.light.g, air.light.b).max(0.001)
-      const light = air.light.div(most).toVar()
-      const size = mix(SUN, MOON, night)
-      const disc = smoothstep(size.mul(0.45), size.mul(1.35), away).oneMinus()
-      const shine = exp(away.mul(-10))
-        .mul(0.05)
-        .add(exp(away.mul(-38)).mul(0.35))
-        .toVar()
-      colour.addAssign(
-        light
-          .mul(air.glow())
-          .mul(shine)
-          .mul(mix(1, 0.35, night))
-          .mul(free)
-      )
-      const bright = mix(light, vec3(1), 0.6).mul(mix(5, 1.6, night))
-      colour.assign(mix(colour, bright, disc.mul(free)))
 
       // The air over the edge of the land
       const low = height.div(0.03).oneMinus().clamp(0, 1)

@@ -330,11 +330,11 @@ export class Clouds {
   streaks(place: Node<'vec2'>): Node<'float'> {
     // Each fits into the map a whole number of times
     const at = place.add(this.at[2]!.xz).div(SPAN).toVar()
-    const wide = this.billow(vec3(at.x, 0.1, at.y.mul(6))).toVar()
+    const wide = this.billow(vec3(at.x.mul(3), 0.1, at.y.mul(7))).toVar()
     const bent = at.y.add(wide.mul(0.02)).toVar()
-    const fine = this.billow(vec3(at.x.mul(3), 0.4, bent.mul(24)))
-    const finest = this.billow(vec3(at.x.mul(6), 0.7, bent.mul(61)))
-    return smoothstep(0.1, 0.9, wide.mul(0.5).add(fine.mul(0.33)).add(finest.mul(0.17)))
+    const fine = this.billow(vec3(at.x.mul(6), 0.4, bent.mul(15)))
+    const finest = this.billow(vec3(at.x.mul(14), 0.7, bent.mul(33)))
+    return smoothstep(0.1, 0.9, wide.mul(0.58).add(fine.mul(0.3)).add(finest.mul(0.12)))
   }
 
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */

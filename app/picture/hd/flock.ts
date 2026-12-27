@@ -16,6 +16,8 @@ import {
   uniform,
   vec2,
   vec4,
+  min,
+  vec3,
 } from 'three/tsl'
 import {
   HalfFloatType,
@@ -38,10 +40,17 @@ import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
 const LEVELS = {
-  high: { by: 3, steps: 90, finest: 0.0042, toSun: [130, 400, 950] },
-  medium: { by: 4, steps: 60, finest: 0.0065, toSun: [180, 700] },
-  low: { by: 6, steps: 36, finest: 0.011, toSun: [380] },
+  high: { by: 3, steps: 120, finest: 0.0042, toSun: [130, 400, 950] },
+  medium: { by: 4, steps: 96, finest: 0.0065, toSun: [180, 700] },
+  low: { by: 6, steps: 72, finest: 0.011, toSun: [380] },
 } satisfies Record<HdLevel, Care & { by: number }>
+/**
+ * Seen from far out each cloud is only a few pixels wide and needs few steps. There the picture is finer: as fine
+ * as the window if it has no more pixels than this.
+ */
+const PIXELS = { high: 1_800_000, medium: 900_000, low: 450_000 } satisfies Record<HdLevel, number>
+/** It changes at these parts of the way out, coming in and going out. */
+const FINER = [0.3, 0.4] as const
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120
 /** Places in a small pixel where the world is looked up. */
@@ -57,6 +66,10 @@ export class Flock {
   private readonly view: View
   private readonly sight: Sight
   private readonly own: Care & { by: number }
+  private readonly most: number
+  /** The window, and whether the picture is the finer one. */
+  private readonly window = { width: 1, height: 1 }
+  private isFine = false
   private readonly target: RenderTarget
   private readonly quad: QuadMesh
   /** One pixel of the small picture, as a part of it. */
@@ -75,6 +88,7 @@ export class Flock {
     this.view = view
     this.sight = sight
     const own = (this.own = LEVELS[level])
+    this.most = PIXELS[level]
     this.target = new RenderTarget(1, 1, {
       count: 2,
       type: HalfFloatType,
@@ -106,8 +120,17 @@ export class Flock {
   }
 
   setSize(width: number, height: number): void {
-    const { target, own, pixel } = this
-    const [wide, high] = [Math.ceil(width / own.by), Math.ceil(height / own.by)]
+    this.window.width = width
+    this.window.height = height
+    this.fit()
+  }
+
+  private fit(): void {
+    const { target, own, pixel, window } = this
+    const { width, height } = window
+    const fine = Math.max(Math.ceil(Math.sqrt((width * height) / this.most)), 1)
+    const by = this.isFine ? Math.min(fine, own.by) : own.by
+    const [wide, high] = [Math.ceil(width / by), Math.ceil(height / by)]
     if (wide === target.width && high === target.height) return
     target.setSize(wide, high)
     pixel.value.set(1 / wide, 1 / high)
@@ -119,6 +142,11 @@ export class Flock {
 
   draw(camera: OrthographicCamera): void {
     this.sight.look()
+    const isFine = this.sight.out > FINER[this.isFine ? 0 : 1]
+    if (isFine !== this.isFine) {
+      this.isFine = isFine
+      this.fit()
+    }
     this.renderer.setRenderTarget(this.target)
     this.renderer.render(this.quad, camera)
   }
@@ -163,8 +191,9 @@ export class Flock {
     const { middle, zoom } = this.view
     const place = slope.mul(zoom).add(middle).sub(vec2(-1, 1)).div(vec2(2, -2)).toVar()
     const seen = texture(this.target.textures[0]!, place).level(float(0)).toVar()
-    // Above the picture nothing is known
-    const known = smoothstep(0, 0.05, place.y).toVar()
+    // Above the picture and beside it nothing is known. Under the control panel it goes on
+    const inside = vec3(place.y, place.x, place.x.oneMinus())
+    const known = smoothstep(0, 0.06, min(inside.x, inside.y, inside.z)).toVar()
     return sky.mul(mix(1, seen.a, known)).add(seen.rgb.mul(known))
   }
 }
