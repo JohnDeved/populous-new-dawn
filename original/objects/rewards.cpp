@@ -12,8 +12,6 @@ constexpr i16 height_over_site = 800;
 constexpr i16 glow_below_picture = 80;
 constexpr u16 glow_sprite = 0x589;
 constexpr i8 vault_picture_socket = 1;
-constexpr i16 turns_until_award = 82;
-constexpr u16 reward_cue = 0x70;
 
 /** At the socket of a Vault, before the door of other buildings, else where the object is. */
 static i16 display_point(const Object &object, MapPoint *point) {
