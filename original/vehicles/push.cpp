@@ -1,3 +1,4 @@
+#include "movement/movement.h"
 #include "objects/objects.h"
 #include "records/state.h"
 #include "vehicles/vehicles.h"
@@ -69,11 +70,6 @@ static Landing settle_boat(Object &boat, const MovementType &movement, bool is_o
   return landing;
 }
 
-static i16 slowed(i32 push, i32 friction) {
-  if (absolute(push) < friction) return 0;
-  return push > 0 ? push - friction : push + friction;
-}
-
 // 004ebec0
 GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
   if (vehicle->has(Flag2::frozen)) return;
@@ -86,10 +82,7 @@ GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
   if (flies) lean_balloon(*vehicle);
   else if (vehicle->as_vehicle.has(NavigationFlag::drifts)) drift_on_ground(*vehicle);
 
-  const i32 most = movement.push_limit, most_height = movement.push_height_limit;
-  vehicle->push_x = limited(vehicle->push_x, -most, most);
-  vehicle->push_y = limited(vehicle->push_y, -most, most);
-  vehicle->push_height = limited(vehicle->push_height, -most_height, most_height);
+  limit_velocity(&vehicle->push_x, movement.push_limit, movement.push_height_limit);
   Position to = vehicle->position;
   to.x += vehicle->push_x;
   to.y += vehicle->push_y;

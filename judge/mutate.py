@@ -1,7 +1,7 @@
 """Puts small mistakes into our C++ and says which of them the comparisons notice.
 
 python judge/mutate.py GAME_FOLDER FUNCTION_OR_FILE [--count 10] [--seed 1]
-                       [--calls 5,12] [--turns 200] [--topic boats] [--play 5]
+                       [--calls 5,12] [--turns 200] [--topic boats [--mission 15]] [--play 5]
 
 A mistake is a wrong sign, a limit off by one, another flag, an exchanged x and y, two exchanged
 statements, a missing wrap and the like. FUNCTION_OR_FILE is a function of the game, with the helpers
@@ -151,13 +151,14 @@ class Calls:
     def __init__(self, options, names, mission=None, topic=None):
         functions = {n: f for n, f in invented.FUNCTIONS.items() if n in names}
         self.header, self.chance = calls.HEADER.read_text(), ()
+        host.SECONDS = 60  # the comparison before this one has set it low, and a mission takes a while to load
         if topic:
             play_topic, begin = invented.TOPICS[topic]
             situation = invented.Situation(options.game, mission, 60, options.seed, 30)
             if begin:
                 begin(situation)
             end = time.time() + 15
-            while time.time() < end and any(len(situation.calls.get(n, [])) < 60 for n in functions):
+            while time.time() < end and any(len(situation.calls.get(n, [])) < 90 for n in functions):
                 play_topic(situation)
             self.mission, self.memory, recorded = situation.mission, situation.memory, situation.calls
             self.chance = invented.UNUSED
@@ -224,6 +225,7 @@ def main():
     parser.add_argument('--turns', type=int, default=200)
     parser.add_argument('--calls', type=numbers, metavar='MISSIONS')
     parser.add_argument('--topic', choices=invented.TOPICS)
+    parser.add_argument('--mission', type=int, help='for the topic')
     parser.add_argument('--play', type=numbers, default=[], metavar='MISSIONS')
     options = parser.parse_args()
     if options.calls is None:
@@ -244,7 +246,8 @@ def main():
                 break
     kinds = [lambda m=m: Calls(options, names, mission=m) for m in options.calls]
     if options.topic:
-        kinds.append(lambda: Calls(options, names, mission=15 if options.topic == 'boats' else 5, topic=options.topic))
+        mission = options.mission or dict(boats=15, ground=12, vehicles=22).get(options.topic, 5)
+        kinds.append(lambda: Calls(options, names, mission=mission, topic=options.topic))
     kinds += [lambda m=m: Games(options, names, m) for m in options.play]
     left, reached = made, set()
     for start in kinds:

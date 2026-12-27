@@ -86,7 +86,11 @@ enum class Flag3 : u32 {
 };
 
 enum class Flag4 : u32 {
-  may_enter_building = 0x10007,  // any of four reasons to walk into a building
+  may_enter_building = 0x10007,     // any of the four reasons that follow
+  enters_own_building = 0x1,        // his tribe's, or the one he builds
+  enters_finished_building = 0x2,   // his work target, once it stands
+  enters_work_target = 0x4,         // also when it is damaged
+  follows_target_inside = 0x10000,  // the building where his target is
   stays_ashore = 0x8,            // guards
   makes_sound = 0x10,
   not_selectable = 0x80,
@@ -193,7 +197,7 @@ struct Object {
   MapPoint goal;
   MapPoint waypoint;
   MapPoint turn_to;
-  u8 unknown_5b[0x5d - 0x5b];
+  i16 turn_to_height;  // shots and effects fly to a point in the air
   u16 heading;
   i16 speed;
   i16 motion_timer;
