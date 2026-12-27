@@ -9,6 +9,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
 - **A new sky with real clouds.** The first one, painted as pixel pictures, did not work and goes. Clouds have a body in space, are lit by the sun, drift, and cast shadows on the land. Where the light falls right, rays come through their gaps. The colours of the sky behind them come from the original's sky of each landscape.
+- **Soft shadows on buildings:** no hard edges at their corners or across their walls, or the small painted models look worse than in the original.
 - **Water with waves at the shore:** they roll in, break, leave foam and wet sand, and draw back.
 - **Materials:** sand that glitters toward the light, grass that has real depth and moves in the wind, stone, rock, wet ground and lava that each take the light in their own way.
 - **Free zoom, down to a small planet.** The view goes smoothly from close up to far away, not in steps. Far out the land curves into a small round world with its hills, buildings and the sky around it. People and things become icons there, as on the round map. It is a setting of its own: on in 2D-HD, possible in every look. Without it the steps and the world view of the original stay.
