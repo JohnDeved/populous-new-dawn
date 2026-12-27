@@ -62,7 +62,7 @@ export function modelOf(
 ): ModelItem {
   const { rules, globals } = game
   const { data, bytes } = rules
-  const model = rowOf(game, globals.objs0_mem, 'objs0_struct', flight.model)
+  const model = rowOf(game, globals.models, 'model', flight.model)
   const sun = rules.address('sun_light_table')
   const versions = rules.address('tile_has_tribe_versions')
   const faces = Array.from({ length: model.facs_num }, (_, i): Face => {

@@ -25,8 +25,8 @@ void step_reincarnation_stone(T_scenery *scenery)
   }
   else if (bVar1 == 1) {
     if ((scenery->flags2 & 0x40000000) != 0) {
-      _DAT_0098e7e4 = _DAT_0098e7e4 + 1;
-      if ((_DAT_0098e7e4 & 1) != 0) {
+      moved_stone_count = moved_stone_count + 1;
+      if ((moved_stone_count & 1) != 0) {
         play_sound(scenery,0x9f,0);
       }
       scenery->flags2 = scenery->flags2 & 0xbfffffff;

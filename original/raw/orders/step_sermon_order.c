@@ -116,7 +116,7 @@ LAB_0043a6ed:
       person->frame = 0;
       person->timer =
            (draw_types[person->draw_type].step + 1) *
-           (ushort)vstart_related[(short)person->sprite].frame_count;
+           (ushort)animation_directions[(short)person->sprite].frame_count;
     }
     sVar8 = person->timer + -1;
     person->timer = sVar8;
@@ -166,7 +166,7 @@ LAB_0043a6ed:
         }
       }
       else if ((person->frame_time == 0) &&
-              ((int)(vstart_related[(short)person->sprite].frame_count - 1) <=
+              ((int)(animation_directions[(short)person->sprite].frame_count - 1) <=
                (int)(uint)person->frame)) {
         person->disguise = person->disguise & 0xfe;
         set_person_animation(person,0x61);

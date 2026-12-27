@@ -22,7 +22,7 @@ void building_sabotage_point(T_building *building,T_position *point)
   undefined4 local_328;
   struct __attribute__((packed)) { int local_324; short local_320[2]; ushort uStack_31c; ushort local_31a[397]; } frame_324;
 
-  iVar7 = (int)objs0_mem[(short)building->sprite].shapes
+  iVar7 = (int)models[(short)building->sprite].shapes
                [(short)((int)((int)(short)building->angle +
                              ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   local_328 = CONCAT31(((B3 *)((uint8_t *)&(local_328) + 1))->v,(char)(building->anchor_x >> 8)) & 0xfffffffe;
@@ -45,7 +45,7 @@ void building_sabotage_point(T_building *building,T_position *point)
     } while (iVar7 < frame_324.local_324);
   }
   if (cVar10 == '\0') {
-    sVar1 = objs0_mem[(short)building->sprite].shapes
+    sVar1 = models[(short)building->sprite].shapes
             [(short)((int)((int)(short)building->angle +
                           ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
     uVar8 = ((short)shapes[sVar1].outside_x + (ushort)shapes[sVar1].origin_x * -4) * 0x40 +
@@ -62,7 +62,7 @@ void building_sabotage_point(T_building *building,T_position *point)
   }
   sVar9 = (uVar8 & 0xfe00) + 0x100;
   sVar5 = (uVar4 & 0xfe00) + 0x100;
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   uVar11 = (uint)(ushort)((((short)shapes[sVar1].inside_x + (ushort)shapes[sVar1].origin_x * -4) *

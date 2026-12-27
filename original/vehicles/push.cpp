@@ -17,10 +17,10 @@ static void begin_spin(Object &vehicle, const MovementType &movement) {
 static void lean_balloon(Object &balloon) {
   const i32 spin = balloon.motion_timer;
   if (spin == 0) {
-    balloon.set(RenderFlag::balloon_rests);
+    balloon.set(RenderFlag::stays_level);
     return;
   }
-  balloon.clear(RenderFlag::balloon_rests);
+  balloon.clear(RenderFlag::stays_level);
   // The pitch has no sign, so a spin to the left always leans by 28
   balloon.as_vehicle.pitch = absolute(spin) > 40 ? smaller(u16(spin / 4), 28) : 0;
 }
@@ -109,5 +109,5 @@ GAME_FUNCTION void step_vehicle_push(Object *vehicle) {
   vehicle->push_y = slowed(vehicle->push_y, landing.friction);
   vehicle->set(Flag2::ground_changed);
   vehicle->as_vehicle.set(NavigationFlag::has_moved);
-  vehicle->as_vehicle.set(NavigationFlag::is_pushed);
+  vehicle->as_vehicle.set(NavigationFlag::checks_boarding);
 }

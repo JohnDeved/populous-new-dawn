@@ -9,7 +9,7 @@ char load_model_bank_files(byte param_1)
   byte bVar1;
   char cVar2;
   int iVar3;
-  T_objs0_struct *poVar4;
+  T_model *poVar4;
   byte bVar5;
   byte *pbVar6;
   uint uVar7;
@@ -42,26 +42,26 @@ char load_model_bank_files(byte param_1)
           reset_global_palettes_4a3200();
           no_file_message();
           file_name_validation(global_string_buffer,&aniob0_filename);
-          read_file_to_mem(global_string_buffer,aniob0_mem,0xfffffff,&frame_48.local_48);
+          read_file_to_mem(global_string_buffer,model_sequences,0xfffffff,&frame_48.local_48);
           bVar5 = 0;
-          pbVar6 = aniob0_mem + 8;
+          pbVar6 = model_sequences + 8;
           do {
             if (*pbVar6 != 0) {
               bVar1 = pbVar6[-8];
-              poVar4 = objs0_mem + bVar1;
+              poVar4 = models + bVar1;
               if (poVar4 < obj_mem_end) {
                 *(byte *)&poVar4->flags = (byte)poVar4->flags | 0x40;
-                objs0_mem[bVar1].morph_index = bVar5;
+                models[bVar1].morph_index = bVar5;
               }
             }
             pbVar6 = pbVar6 + 10;
             bVar5 = bVar5 + 1;
-          } while (pbVar6 < aniob0_mem + 0xf8);
+          } while (pbVar6 < model_sequences + 0xf8);
           frame_48.local_48 = 0;
           reset_global_palettes_4a3200();
           no_file_message();
           file_name_validation(global_string_buffer,&morph0_filename);
-          read_file_to_mem(global_string_buffer,morph0_mem,0x23f0,&frame_48.local_48);
+          read_file_to_mem(global_string_buffer,morphs,0x23f0,&frame_48.local_48);
           if (frame_48.local_48 != 0) {
             prepare_morphs();
           }

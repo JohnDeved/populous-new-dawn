@@ -15,7 +15,7 @@ void set_scenery_model(T_object *object,byte param_2,ushort param_3)
   bVar3 = object->model;
   switch(bVar3) {
   case 9:
-    bVar4 = objs0_mem[(short)param_3].morph_index;
+    bVar4 = models[(short)param_3].morph_index;
     break;
   default:
     break;

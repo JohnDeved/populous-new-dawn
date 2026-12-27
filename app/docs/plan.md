@@ -380,8 +380,8 @@ A first count with missions 1 and 12, short and without orders, gave 34. With on
 | --- | --- |
 | people, building, vehicle, scenery, movement and spell tables; mana, births, training costs, conversion, and the numbers of single spells such as Hypnotise, Bloodlust, Shield, Firestorm (about 30 ranges, 005a70d4 to 005aa5dc) | `read_levels_const` (in C) with `constant.dat`; movement types and the like from set-up code |
 | `shapes` | `load_shapes` (in C) with `shapes.dat` |
-| `vstart_related` | `vstart-0.ani`, `vfra-0.ani` |
-| `vconfig_dat_mem`, `mwsearch_mem`, `level_table`, `objective_table`, `smoke_offsets` | `vconfig0.dat`, `mwsearch.dat`, `levlspc2.dat`, `objectiv.dat`, `smoke.txt` |
+| `animation_directions` | `vstart-0.ani`, `vfra-0.ani` |
+| `vconfig_dat_mem`, `ring_search_table`, `level_table`, `objective_table`, `smoke_offsets` | `vconfig0.dat`, `mwsearch.dat`, `levlspc2.dat`, `objectiv.dat`, `smoke.txt` |
 | `first_object` and its five neighbours, `object_by_id`, `creation_args_top`, `resting_circles`, `resting_points`, `sermon_seats`, `pal0_mem`, `game_state` | small set-up functions of the original, some not in C yet |
 | `level_flags_2`, `turns_per_second`, `frames_last_second`, `globe_coord_centre_y` | default options and fixed values |
 | four path texts | fixed text: here everything lies in one folder |

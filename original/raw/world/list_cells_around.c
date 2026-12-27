@@ -25,7 +25,7 @@ void list_cells_around(undefined2 *position,undefined4 *list,int *count_out)
       count = count + 1;
       list = list + 2;
     }
-    cell_search_ARRAY_0089290d[index].enabled = 0;
+    cell_searches[index].enabled = 0;
   }
   *count_out = count;
 }

@@ -12,7 +12,7 @@ void building_inside_point(T_building *object,short *param_2)
   short sVar4;
 
   psVar2 = shapes;
-  sVar1 = objs0_mem[(short)object->sprite].shapes
+  sVar1 = models[(short)object->sprite].shapes
           [(short)((int)((int)(short)object->angle + ((int)(short)object->angle >> 0x1f & 0x1ffU))
                   >> 9)];
   sVar4 = object->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;

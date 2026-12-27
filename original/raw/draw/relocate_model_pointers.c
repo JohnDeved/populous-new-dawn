@@ -6,11 +6,11 @@
 void relocate_model_pointers(void)
 
 {
-  T_objs0_struct *poVar1;
+  T_model *poVar1;
 
   if (model_bank_state == '\x01') {
-    poVar1 = objs0_mem;
-    if (objs0_mem < obj_mem_end) {
+    poVar1 = models;
+    if (models < obj_mem_end) {
       do {
         if (poVar1->facs0_ptr == (T_facs0_struct *)0x0) {
           poVar1->facs0_ptr = (T_facs0_struct *)0x0;

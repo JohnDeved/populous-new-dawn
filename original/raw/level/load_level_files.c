@@ -257,14 +257,14 @@ uint load_level_files(uint level_num)
     }
     object = first_object;
   }
-  if (object < unit_array_ptr_end_1) {
+  if (object < objects_end) {
     do {
       if ((((object->class == 7) && (object->model == 0x59)) && (interface_state != '\x03')) &&
          ((object->flags4 & 0x40000000) == 0)) {
         store_island(object);
       }
       object = object + 1;
-    } while (object < unit_array_ptr_end_1);
+    } while (object < objects_end);
   }
   update_cell_shading(0,0x40);
   piVar5 = frame_25c.local_244;

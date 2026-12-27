@@ -56,7 +56,7 @@ void delete_object(T_person *param_1)
     case 0x41:
     case 0x4a:
     case 0x4b:
-      if ((first_secondary_object <= param_1) && (param_1 <= unit_array_ptr_end_2)) {
+      if ((first_secondary_object <= param_1) && (param_1 <= secondary_objects_end)) {
         if ((param_1->flags2 & 0x20000) != 0) {
           remove_object_from_cell((T_object *)param_1);
         }

@@ -6,9 +6,9 @@
 void clear_tower_alarm(void)
 
 {
-  DAT_0089c6a1 = 0xffffffff;
-  DAT_008922dc = 0;
-  DAT_008922e0 = 0;
-  DAT_0089c6a5 = 0;
+  tower_alarm_cell = 0xffffffff;
+  tower_alarm_enemy = 0;
+  tower_alarm_tower = 0;
+  tower_alarm_turns = 0;
   return;
 }

@@ -90,8 +90,8 @@ void begin_land_shaping(void)
                               (char)((uint)*(undefined4 *)puVar1 >> 8)) & 0xfefe;
           bStack_2c = (byte)local_36;
           cStack_2b = (char)(local_36 >> 8);
-          bStack_2c = bStack_2c + *(char *)&((T_anibl0_struct *)pasVar10)->bl320_sprite_ptr;
-          cStack_2b = cStack_2b + *(char *)((int)&((T_anibl0_struct *)pasVar10)->bl320_sprite_ptr + 1)
+          bStack_2c = bStack_2c + *(char *)&((T_tile_animation *)pasVar10)->bl320_sprite_ptr;
+          cStack_2b = cStack_2b + *(char *)((int)&((T_tile_animation *)pasVar10)->bl320_sprite_ptr + 1)
           ;
           frame_20.local_20.x = ((bStack_2c & 0xfe) + 1) * 0x100;
           local_2a = CONCAT11(cStack_2b,bStack_2c) & 0xfefe;
@@ -103,8 +103,8 @@ void begin_land_shaping(void)
             *puVar11 = poVar7->id;
           }
           puVar11 = puVar11 + 1;
-          pasVar10 = (sbyte (*) [2])((int)&((T_anibl0_struct *)pasVar10)->bl320_sprite_ptr + 2);
-        } while (pasVar10 < anibl0_mem);
+          pasVar10 = (sbyte (*) [2])((int)&((T_tile_animation *)pasVar10)->bl320_sprite_ptr + 2);
+        } while (pasVar10 < tile_animations);
         iVar9 = 0x5a810e;
         spell_type = 1;
         do {

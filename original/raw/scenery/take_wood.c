@@ -51,9 +51,9 @@ void take_wood(T_object *object,int param_2,int param_3)
     create_object(5,0x11,object->tribe,(T_position *)&object->x);
   }
   if (!bVar2) {
-    iVar4 = (int)objs0_mem[(short)object->sprite].scale / 6;
+    iVar4 = (int)models[(short)object->sprite].scale / 6;
     *(int *)&object->field_0x68 =
-         (int)((objs0_mem[(short)object->sprite].scale - iVar4) * iVar6) /
+         (int)((models[(short)object->sprite].scale - iVar4) * iVar6) /
          (int)scenery_types[object->model].wood + iVar4;
     return;
   }

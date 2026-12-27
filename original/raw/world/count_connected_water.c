@@ -63,8 +63,8 @@ int count_connected_water(ushort param_1,int param_2)
     }
   }
   puVar9 = &DAT_00a68e8a;
-  DAT_00a68e88 = local_a;
-  local_4 = &DAT_00a68e88;
+  water_cells_to_visit = local_a;
+  local_4 = &water_cells_to_visit;
   do {
     if (param_2 <= iVar7) {
       return iVar7;

@@ -14,12 +14,12 @@ enum { HELD = 0x400, RUNS_ON = 0x800, ONCE = 0x1000 };
 /* Write the present shape of an object into its model. All objects with that model share it */
 void morph_model(T_object *object)
 {
-  Morph *morph = (Morph *)morph0_mem + object->morph;
-  T_objs0_struct *model = objs0_mem + morph->model;
+  Morph *morph = (Morph *)morphs + object->morph;
+  T_model *model = models + morph->model;
   short *way = (short *)&object->field_0x74;  // from one model to another
   if (object->render_flags & ONCE) {
     int step = object->render_flags & HELD ? object->field_0x71 : *(short *)&object->field_0x72 >> 2;
-    morph_points(model, objs0_mem + way[0], objs0_mem + way[1], step, object->field_0x71);
+    morph_points(model, models + way[0], models + way[1], step, object->field_0x71);
     return;
   }
 
@@ -33,6 +33,6 @@ void morph_model(T_object *object)
   int i = 0;
   while (i < morph->parts && !(morph->part[i].first <= step && step <= morph->part[i].last)) i++;
   way[0] = morph->part[i].from;
-  morph_points(model, objs0_mem + morph->part[i].from, objs0_mem + morph->part[i].to,
+  morph_points(model, models + morph->part[i].from, models + morph->part[i].to,
                step - morph->part[i].first, morph->lengths[i] + 1);
 }

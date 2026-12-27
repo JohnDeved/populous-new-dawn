@@ -3,7 +3,7 @@
 #include "records/land.h"
 #include "records/matrices.h"
 
-enum class SearchType : i8 { rings = 2 };
+struct Object;
 
 extern "C" {
   /** Ground height at a point, on the triangle of the cell that lies under it. */
@@ -29,6 +29,30 @@ extern "C" {
   /** Place of the next cell, in cells from the middle. 0 at the end. */
   i8 next_search_cell(u8 search, i32 *x, i32 *y);
   void end_cell_search(u8 search);
+  /** Height between the corners of the triangle under a point. */
+  i32 terrain_triangle_height_range(const MapPoint *point);
+  /** Whether a person can stand there. On a coast that depends on the part of the cell. */
+  u8 terrain_supports_person(const MapPoint *point);
+  /** Whether water or coast lies in a square around a cell. */
+  u8 has_non_land(PackedCell cell, i16 radius);
+  /** Average height in a rectangle of wrapped_cell_rectangle. */
+  i16 average_height(const u8 *rectangle);
+
+  /** Work off all marked cells: split lines, flags, coasts and pictures. */
+  void process_terrain_updates();
+  /** Set the cell flags that tell what scenery stands in this PackedCell. */
+  void refresh_scenery_flags(u32 cell);
+  /** Mode 0 hides the whole map and 1 reveals it, others reveal the cells around this one. */
+  void reveal_cells(i32 mode, PackedCell cell);
+  /** Protect the ground where a Shaman returns, or give it back. */
+  void mark_reincarnation_site(const MapPoint *point, TribeId tribe, i8 is_site);
+  void mark_tower_coverage(u8 tribes);
+  void step_burnt_ground();
+  u32 calc_cell_shade(const Cell *cell);
+
+  void add_terrain_light(Object *object, u8 strength, u8 flicker, u8 kind);
+  void clear_terrain_light(TerrainLight *light);
+  void update_terrain_lights();
 }
 
 /** A point further on in a direction. Angle 0 is +y and 512 is +x. */

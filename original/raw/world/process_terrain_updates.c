@@ -33,7 +33,7 @@ void process_terrain_updates(void)
   byte x;
   byte y;
 
-  for (n = 0; n < (int)level_land_counter_1; n = n + 1) {
+  for (n = 0; n < (int)marked_cell_count; n = n + 1) {
     x = (byte)marked_cells[n];
     y = marked_cells[n] >> 8;
     cell = cell_at(x,y);
@@ -152,7 +152,7 @@ void process_terrain_updates(void)
     }
   }
 
-  for (n = 0; n < (int)level_land_counter_1; n = n + 1) {
+  for (n = 0; n < (int)marked_cell_count; n = n + 1) {
     x = (byte)marked_cells[n];
     y = marked_cells[n] >> 8;
     cell = cell_at(x,y);
@@ -175,7 +175,7 @@ void process_terrain_updates(void)
     }
   }
 
-  for (n = 0; n < (int)level_land_counter_1; n = n + 1) {
+  for (n = 0; n < (int)marked_cell_count; n = n + 1) {
     x = (byte)marked_cells[n];
     y = marked_cells[n] >> 8;
     cell = cell_at(x,y);
@@ -195,18 +195,18 @@ void process_terrain_updates(void)
         cell->height = 1;
       }
     }
-    if (((byte *)land_conditional_array)[n] != 0) {
+    if (((byte *)marked_cell_redraws)[n] != 0) {
       shade_cell(marked_cells[n]);
     }
   }
-  for (n = 0; n < (int)level_land_counter_1; n = n + 1) {
-    if (((byte *)land_conditional_array)[n] != 0) {
+  for (n = 0; n < (int)marked_cell_count; n = n + 1) {
+    if (((byte *)marked_cell_redraws)[n] != 0) {
       rebuild_globe_tile(marked_cells[n]);
     }
   }
-  level_land_counter_1 = 0;
+  marked_cell_count = 0;
   session_flags = session_flags & 0xffffff7f;
   for (i = 0; i < 0x1000; i = i + 1) {
-    update_landscape_block_array[i] = 0;
+    is_cell_marked[i] = 0;
   }
 }

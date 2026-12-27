@@ -52,8 +52,8 @@ void create_scenery_fire(T_object *object)
     add_terrain_light(object,3,4,0);
   }
   *(undefined4 *)&object->field_0x68 = 1;
-  iVar5 = (int)local_4 * objs0_mem[(short)object->sprite].scale;
-  *(uint *)&object->field_0x7e = objs0_mem[(short)object->sprite].scale;
+  iVar5 = (int)local_4 * models[(short)object->sprite].scale;
+  *(uint *)&object->field_0x7e = models[(short)object->sprite].scale;
   iVar5 = iVar5 + (iVar5 >> 0x1f & 0xfU);
   pbVar1 = (byte *)((int)&object->render_flags + 1);
   *pbVar1 = *pbVar1 | 2;

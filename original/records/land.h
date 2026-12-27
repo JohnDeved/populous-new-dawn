@@ -70,11 +70,21 @@ constexpr MapPoint corner_of_cell(HalfCell place) { return {u16((place.x & 0xfe)
 
 enum class CellFlag : u32 {
   splits_across = 0x1,  // the two triangles meet on the line from the +x to the +y corner, else from own to +x+y
+  scenery = 0x2,        // of a kind that SceneryTypeFlag::marks_cell names
   closed = 0x4,         // for walking, by the level file
   explored = 0x8,
+  shade_changed = 0x10,
+  dry_and_low = 0x20,  // all nine corners around are between 1 and 511
   building = 0x200,
   plan = 0x400,
+  plan_door = 0x4000,
+  reincarnation_site = 0x10000,
+  ground_changed = 0x20000,  // under a building
+  burns = 0x40000,
   scenery_blocks_walking = 0x80000,
+  flat_beach = 0x1000000,  // boats can land here
+  burnt = 0x4000000,
+  burnt_new = 0x8000000,  // set with burnt, but nothing reads it
 };
 
 struct Cell {
@@ -90,6 +100,8 @@ struct Cell {
   u8 territory;  // high half: bit per tribe that has buildings near
 
   bool has(CellFlag flag) const { return flags & u32(flag); }
+  void set(CellFlag flag) { flags |= u32(flag); }
+  void clear(CellFlag flag) { flags &= ~u32(flag); }
   ObjectId building_id() const { return ObjectId(building & 0x3ff); }
   /** Whose Shaman returns here, or nobody. */
   TribeId site_owner() const { return TribeId((site_and_towers & 0xf) - 1); }
@@ -105,19 +117,109 @@ enum class Terrain : u8 {
 
 struct TerrainCategory {
   u8 kind;
-  i8 shore_direction;  // 0 to 7, -1 none
-  u8 unknown_2[0x6 - 0x2];
-  u8 standing[8];
+  i8 shore_direction;     // 0 to 7, -1 none
+  u8 standing_points[2];  // x + 8 * y, in 8 parts of the cell
+  u8 has_standing_points;
+  u8 unknown_5;
+  u8 standing[8];  // 8 x 8 bits: the parts of the cell that carry a person
 
   bool is(Terrain terrain) const { return kind & u8(terrain); }
 };
 static_assert(sizeof(TerrainCategory) == 0xe);
+
+/** A light on the ground. It moves with its object. */
+struct TerrainLight {
+  u8 is_used;
+  u8 kind;  // always 0
+  u8 strength;
+  u8 flicker;  // range of the random change
+  u16 x, y;
+  u16 height;
+  ObjectId object;
+  u8 added[7 * 7];  // what this light added to the corners around it
+
+  bool belongs_to(ObjectId id) const { return is_used & (object == id); }
+};
+static_assert(sizeof(TerrainLight) == 0x3d);
+
+enum class BurntKind : u8 { none, building_shape, rectangle };
+
+struct BurntGround {
+  u16 age;
+  BurntKind kind;
+  u8 phase;
+  u8 shape;  // row of `shapes`, or the width
+  u8 height;
+  PackedCell cell;
+};
+static_assert(sizeof(BurntGround) == 0x8);
+
+enum class SearchType : i8 { squares = 1, rings };  // nobody uses squares
+
+struct CellSearch {
+  u8 is_used;
+  SearchType type;
+  u8 ring;
+  u8 last_ring;
+  union {
+    u16 angle;  // rings: each begins there
+    struct {
+      u8 radius;  // squares
+      u8 side;    // 0 to 3
+    };
+  };
+  i16 step;      // cells of this ring that were given out
+  i16 ring_end;  // these two are bytes in the list of cells
+  i16 next_cell;
+};
+static_assert(sizeof(CellSearch) == 0xc);
+
+struct CellRing {
+  i16 first;  // byte in the list of cells
+  i16 count;
+};
+static_assert(sizeof(CellRing) == 0x4);
+
+/** The rings of cells around a place, from the file data/mwsearch.dat. */
+struct RingTable {
+  static constexpr int most_rings = 32;
+
+  CellRing rings[most_rings];
+  i8 cells[4096][2];  // x and y from the middle
+};
+static_assert(sizeof(RingTable) == 0x2080);
 
 #pragma pack(pop)
 
 /** Corner of the ring where the spiral begins. It then runs clockwise when +y is up. */
 enum class SpiralStart : i32 { minus_x_plus_y, plus_x_plus_y, plus_x_minus_y, minus_x_minus_y };
 
+constexpr int most_marked_cells = 1024;
+constexpr int most_cell_searches = 16;  // slot 0 is not used
+constexpr int highest_ground = 1024;
+
 extern "C" {
   extern TerrainCategory terrain_categories[16];
+  extern u8 category_by_corners[16];  // by the corners that lie above the water: own + 2 (+y) + 4 (+x+y) + 8 (+x)
+
+  // Cells that wait for process_terrain_updates
+  extern PackedCell marked_cells[most_marked_cells];
+  extern i32 marked_cell_count;
+  extern u8 marked_cell_redraws[most_marked_cells];  // 1: draw its texture again
+  extern u8 is_cell_marked[map_cells * map_cells];
+  extern u8 whole_map_second_pass;
+  extern u32 cells_asked_to_mark, repeated_mark_count;  // written, but nothing reads them
+
+  extern CellSearch cell_searches[most_cell_searches];
+  extern RingTable ring_search_table;
+
+  // Marks for walks over connected cells. A cell is marked when it holds the value of this walk
+  extern u8 cell_marks[map_cells * map_cells];
+  extern u8 cell_mark_value;
+  extern PackedCell water_cells_to_visit[100];
+
+  extern u8 territory_rows_5[5], territory_rows_7[7], territory_rows_9[9], territory_rows_11[11];  // half widths
+  extern i32 dme_restore_time;                               // turns until burnt ground fades
+  extern u8 sun_light_table[1024], under_light_table[1024];  // light by the direction of a face
+  extern u32 big_temp_buffer;                                // address of memory for short use
 }

@@ -3,7 +3,7 @@
 SMALL int row(uint32_t a, uint32_t b, uint32_t c, int x, int y, int z) { return (int)(a * x + b * y + c * z) >> 14; }
 
 // Sum of the depths of the first three corners of a face that turns around its own middle
-SMALL int face_depth(const T_objs0_struct *model, int number, const T_model_piece *piece, const T_matrix3x3 *view)
+SMALL int face_depth(const T_model *model, int number, const T_model_piece *piece, const T_matrix3x3 *view)
 {
   const T_facs0_struct *face = &model->facs0_ptr[number];
   int count = face->num_points, depth = 0, middle[3] = {0}, corners[4][3];
@@ -39,7 +39,7 @@ SMALL int face_depth(const T_objs0_struct *model, int number, const T_model_piec
 // Pieces leave when they turn away, at most four per frame. In the original the drawing does this
 SMALL void let_pieces_leave(T_building_flight *flight)
 {
-  const T_objs0_struct *model = &objs0_mem[flight->model];
+  const T_model *model = &models[flight->model];
   int leaving = 0;
   T_matrix3x3 view;
   set_identity_matrix(&view);

@@ -35,7 +35,7 @@ ushort height_of_thing_at(ushort param_1,undefined4 param_2)
     poVar6 = object_by_id[uVar4];
   }
   if (poVar6 != (T_object *)0x0) {
-    uVar4 = (int)objs0_mem[(short)poVar6->sprite].bounds_max[1] / 2;
+    uVar4 = (int)models[(short)poVar6->sprite].bounds_max[1] / 2;
     sVar5 = sVar5 + (short)uVar4;
   }
   return CONCAT22((short)(uVar4 >> 0x10),sVar5);

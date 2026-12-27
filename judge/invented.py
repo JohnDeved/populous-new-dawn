@@ -331,6 +331,18 @@ def boats(s):
             s.o.set_u16(failed + offset('failed_route', end + '_x'), cell & 0xFEFE)
     s.call('clear_failed_route', number)
 
+    # A search that begins at the first records goes on at number 400, which is never used
+    s.set('person', 'route', start, 0)
+    for number in range(397, 401):
+        row = s.row('routes', 'route', number)
+        s.o.write(row, s.o.read(route, size('route')))
+        s.set('route', 'references', row, s.below(2))
+        s.set('route', 'flags', row, 0)
+    s.set('game_state', 'last_route', STATE, s.below(4))
+    s.set('game_state', 'routes_in_use', STATE, s.random.randint(1, 6))
+    ends = (route + offset('route', end) for end in ('from_x', 'to_x'))
+    s.call('reusable_person_route', start, *ends)
+
 
 def begin_wood(s):
     """Searches for wood everywhere, also over the edge of the map."""

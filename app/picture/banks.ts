@@ -171,7 +171,7 @@ export class Banks {
   readonly points = emptyTable()
 
   private withInsect = false
-  private moving: Records['anibl0_struct'][] = []
+  private moving: Records['tile_animation'][] = []
   /** `AL` of the landscape: colour, opacity, background give a palette number. */
   private mixed!: Uint8Array
   private readonly game: Game
@@ -223,7 +223,7 @@ export class Banks {
     this.models = readModels(game)
     fill(this.triangles, this.models.triangles)
     fill(this.points, this.models.points)
-    this.moving = game.list('anibl0_mem', 'anibl0_struct')
+    this.moving = game.list('tile_animations', 'tile_animation')
     const shown = this.shownTiles.image.data as Float32Array
     for (let tile = 0; tile < TILES; tile++) shown[tile] = tile
     this.shownTiles.needsUpdate = true
@@ -610,12 +610,12 @@ const WHOLE = 0x1fffff
 function readModels(game: Game): Models {
   const { rules, globals } = game
   const { data, bytes } = rules
-  const [model, face] = [offsets(game, 'objs0_struct'), offsets(game, 'facs0_struct')]
-  const [modelSize, faceSize] = [game.sizeOf('objs0_struct'), game.sizeOf('facs0_struct')]
+  const [model, face] = [offsets(game, 'model'), offsets(game, 'facs0_struct')]
+  const [modelSize, faceSize] = [game.sizeOf('model'), game.sizeOf('facs0_struct')]
   const [sun, below, tribes] = (
     ['sun_light_table', 'under_light_table', 'tile_has_tribe_versions'] as const
   ).map(name => rules.address(name)) as [number, number, number]
-  const start = globals.objs0_mem
+  const start = globals.models
   const total = Math.floor((globals.obj_mem_end - start) / modelSize)
   const u16 = (at: number) => data.getUint16(at, true)
 

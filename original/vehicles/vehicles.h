@@ -24,4 +24,11 @@ extern "C" {
   Object *launch_vehicle_person(Object *vehicle, Object *person, const MapPoint *to);
   /** A vehicle that was pushed drifts, spins and falls until friction stops it. */
   void step_vehicle_push(Object *vehicle);
+  u8 leave_vehicle(Object *person, i8 anywhere);
+  void raise_vehicle_to_ground(Position *place);
+  /** Angle along the shore of a cell, or the given one if it has none. */
+  u32 coast_heading(const MapPoint *point, u16 angle);
+  void init_vehicle(Object *vehicle);
+  void init_vehicle_state(Object *vehicle);
+  void step_vehicle(Object *vehicle);
 }

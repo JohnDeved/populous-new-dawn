@@ -33,15 +33,15 @@ void main_loop_inner(void)
       } while (iVar8 < (int)(uint)game_state.tribes_in_level);
     }
     PART(game_state,755262,4) = 0;
-    _DAT_0064f494 = _DAT_0064f494 + DAT_0064f480;
+    all_person_path_searches = all_person_path_searches + person_path_searches;
     PART(game_state,755266,4) = 0;
-    _DAT_0064f49c = _DAT_0064f49c + DAT_0064f490;
-    DAT_0064f480 = 0;
-    _DAT_0064f498 = _DAT_0064f498 + DAT_0064f484;
-    DAT_0064f484 = 0;
-    _DAT_0064f488 = 0;
-    _DAT_0064f48c = 0;
-    DAT_0064f490 = 0;
+    all_paths_too_long = all_paths_too_long + paths_too_long;
+    person_path_searches = 0;
+    all_path_attempts = all_path_attempts + path_attempts;
+    path_attempts = 0;
+    path_obstacles_met = 0;
+    path_steps_taken = 0;
+    paths_too_long = 0;
     attack_alert = 0;
     if (((PART(load_level_flags,1,1) & 2) == 0) && (((byte)game_state.game_flags & 0x20) == 0)) {
       process_outcome();
@@ -77,7 +77,7 @@ void main_loop_inner(void)
       if ((attack_alert == 0) &&
          ((poVar4->field_0x69 == player_tribe || (poVar4->field_0x6a == player_tribe)))) {
         attack_alert = 1;
-        _DAT_0089c6e5 = anchor_to_cell(&poVar4->x);
+        attack_alert_cell = anchor_to_cell(&poVar4->x);
         puVar1 = &game_state.tribes[player_tribe].flags;
         *puVar1 = *puVar1 | 0x8000;
       }
@@ -165,8 +165,8 @@ void main_loop_inner(void)
     distribute_all_mana();
     step_land_shaping();
     note_follower_tasks();
-    if (DAT_00895dbb != 0) {
-      *(uint *)(DAT_00895dbb + 8) = (uint)combat_mood;
+    if (combat_mood_receiver != 0) {
+      *(uint *)(combat_mood_receiver + 8) = (uint)combat_mood;
       return;
     }
   }

@@ -6,5 +6,5 @@
 void end_cell_search(byte index)
 
 {
-  cell_search_ARRAY_0089290d[index].enabled = 0;
+  cell_searches[index].enabled = 0;
 }
