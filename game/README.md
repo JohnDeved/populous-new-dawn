@@ -18,7 +18,7 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node judge/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
     python judge/replay.py .tools/game judge/recordings/mission-2.gz     the same game in the original, every tick compared
 
-The page records too: with `?mission=1&record` in the address it has a button that saves the game since the start of the mission. After another start or Restart Level it still saves the first game: the next one carries traces of it, so load the page again to record that. A recording holds what reached the rules and a checksum of the state every 24 turns, no part of the original.
+The page records every mission while it is played. A recording holds what reached the rules and checksums of the state. One that begins with a save, in a campaign or after another mission also holds the memory of the mission at that moment, as a save does; no other part of the original. The reports of players have one in them, see [judge/README.md](../judge/README.md).
 
 | File | Holds |
 | --- | --- |
@@ -27,6 +27,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | `demo.ts` | What the page has to know of the Rolling Demo in advance |
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
+| `copy.ts` | A copy of the mission in memory, for recordings and after an error |
 | `input.ts` | Pointer, keys and mouse buttons for the rules, and the codes of the buttons |
 | `situation.ts` | What the rules show now: which screen, a page over the world, what is in hand. And the numbers for that: screens, menus, missions, bits of flags, options. If more than one file needs such a number, it stands here. Numbers of objects, cells, pictures, texts and actions are not here, but with the code that reads them |
 | `hooks.ts` | What a mod can do with a function of the game |

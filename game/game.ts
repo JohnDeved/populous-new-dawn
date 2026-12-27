@@ -371,7 +371,8 @@ export class Game {
       this.run('draw_message_tabs')
       this.stepMessageBox()
       this.write('frames_last_second', Math.round(1000 / this.tickLength))
-      this.run('update_hud_width', 'step_messages', 'step_flyby', 'step_message_box')
+      this.run('update_hud_width', 'step_tutorial', 'step_messages', 'step_flyby')
+      this.run('step_message_box')
       this.run('step_pointer_mark')
       this.controls = controls
       if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')

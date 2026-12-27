@@ -58,6 +58,17 @@ With the real mouse, keys and fingers in Chromium: `node judge/FILE`.
 | `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
 | `saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
 | `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
+| `report.ts` | reports of players: the window, the file, and the replay of it |
+
+## The report of a player
+
+The page makes a zip file with a recording of the game, see "Reports of players" in `app/docs/platform.md`. All of these take it as it is:
+
+    node judge/replay.ts stonehead-report-...zip                         says what the player wrote, and plays the game: the same, or between which turns it differs. After a crash it must stop in the last tick
+    python judge/replay.py .tools/game stonehead-report-...zip           the same game in the original, every tick compared: where the rules are wrong. --every 100 is faster
+    http://localhost:5173/?watch=/work/stonehead-report-...zip           shows the game in the page, from a folder of the project
+
+A game that was played with mods goes another way without them; `node judge/replay.ts` names them. `save.gz` in the file is the game at the end of the recording. The page opens it with `?saves` in the address, "Open a file". `node judge/report.ts` tries all of this, from the window in the page to the replay.
 
 ## Players and measuring
 

@@ -92,6 +92,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       group: 'Followers',
       label: 'Stay selected',
       hint: 'They wait for the next order after each one.',
+      rules: true,
       standard: true,
     },
     {
@@ -100,6 +101,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       group: 'Followers',
       label: 'Autocast',
       hint: 'If a spell cannot reach, the Shaman walks there and casts it. Else she only walks.',
+      rules: true,
       standard: true,
     },
     {
@@ -108,6 +110,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       group: 'Messages',
       label: 'Hints and alarms',
       hint: 'The tabs that explain something new, or tell of an attack.',
+      rules: true,
       standard: true,
     },
     {
@@ -152,7 +155,14 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
   ],
   graphics: [
     { name: 'sky', page: 'Graphics', group: 'World', label: 'Sky', standard: true },
-    { name: 'footprints', page: 'Graphics', group: 'World', label: 'Footprints', standard: true },
+    {
+      name: 'footprints',
+      page: 'Graphics',
+      group: 'World',
+      label: 'Footprints',
+      rules: true,
+      standard: true,
+    },
   ],
   sound: [
     { name: 'sound on', page: 'Sound', group: 'Sounds', label: 'Sounds', standard: true },
@@ -249,6 +259,7 @@ export function addSettings(wishes: Wishes): Part {
     label: 'Speed',
     hint: 'From the start of each mission. Shift with + and - only changes the one that runs.',
     range: { from: 1, to: FASTEST, step: 1, show: value => `${value} x` },
+    rules: true,
     standard: 1,
     set: value => void (speed = value),
   })

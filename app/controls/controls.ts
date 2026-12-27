@@ -222,7 +222,9 @@ export function createControls(
   function pushKey(code: number, down: boolean, typed?: string) {
     const held = Number(down)
     // Our settings lie over the options of the original, whose rows nobody sees
-    const act = () => (down && code !== ESC && showsOptions(game)) || game.key(code, down, typed)
+    const taken = () =>
+      down && (interfaces.ownRow.takesKey(code) || (code !== ESC && showsOptions(game)))
+    const act = () => taken() || game.key(code, down, typed)
     waiting.push({ code, down, state: [held, held, 1 - held], act })
   }
   /** What the original has no key for, so it does not look whether the input is locked. */
@@ -237,6 +239,7 @@ export function createControls(
   /** A click happens where the pointer was, on the picture that the player saw. */
   function click(button: number, down: boolean) {
     const { x, y } = pointer
+    if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
     waiting.push({
       at: { x, y, pointed: look() },

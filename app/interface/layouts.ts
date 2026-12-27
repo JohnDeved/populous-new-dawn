@@ -3,6 +3,7 @@ import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../../game/situation.ts'
 import type { Layout } from '../parts.ts'
 import { encyclopaedia } from './encyclopaedia/encyclopaedia.ts'
 import { gameMenu } from './game-menu/game-menu.ts'
+import type { OwnMenuRow } from './game-menu/own-row.ts'
 import { menus } from './menus/menus.ts'
 import { messages } from './messages/messages.ts'
 import { panel } from './panel/panel.ts'
@@ -14,22 +15,16 @@ import { world } from './world/world.ts'
 /**
  * All elements of the interface by name. `instead` names the functions of the original that an
  * element stands for; judge/lists.ts compares it with what they drew. Hooks get copies of the
- * items, because many are the same in every tick, see `kept`.
+ * items, because many are the same in every tick, see `kept`. `own`: our row in the menu over a game.
  */
-export function allLayouts(complain?: (error: unknown, name: string) => void): Places<Layout> {
+export function allLayouts(
+  complain?: (error: unknown, name: string) => void,
+  own?: OwnMenuRow
+): Places<Layout> {
   const layouts = new Places<Layout>(complain, structuredClone)
-  for (const group of [
-    panel,
-    messages,
-    world,
-    menus,
-    gameMenu,
-    starMap,
-    result,
-    encyclopaedia,
-    touch,
-  ])
+  for (const group of [panel, messages, world, menus, starMap, result, encyclopaedia, touch])
     group(layouts)
+  gameMenu(layouts, own)
   return layouts
 }
 
