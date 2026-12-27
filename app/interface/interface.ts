@@ -92,6 +92,8 @@ export function createInterface(
   let elements = new Map<string, Element>()
   let names: readonly string[] = []
   let pointer: View['pointer']
+  /** Where it or a finger was last, also after it has left the page. */
+  let last: View['pointer']
   let drag: View['drag']
   const system = new SystemPointer()
   let screen: Screen | undefined
@@ -113,12 +115,14 @@ export function createInterface(
   let touched = false
 
   function follow({ clientX, clientY, pointerType }: PointerEvent) {
-    if (!screen || pointerType === 'touch') return
-    touched = false
-    pointer = {
+    if (!screen) return
+    last = {
       x: (clientX * screen.ratio) / screen.scale,
       y: (clientY * screen.ratio) / screen.scale,
     }
+    if (pointerType === 'touch') return
+    touched = false
+    pointer = last
   }
   addEventListener('pointermove', follow)
   // A pen can touch the glass without a movement before
@@ -219,7 +223,8 @@ export function createInterface(
       }
       try {
         const its = screenFor(name)
-        const items = layouts.get(name)!(game, its)
+        const at = last && placeOn(screens, its, last.x, last.y)
+        const items = layouts.get(name)!(game, its, at)
         element.show(items, early, its)
         if (name === 'pointer') system.show(items)
       } catch (error) {
