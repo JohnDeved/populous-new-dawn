@@ -42,11 +42,9 @@ const KEY = {
   spells: 0xc7,
   buildings: 0xd2,
 }
-/** On the control panel: the portrait of the Shaman, and the row with a field for each kind of people. */
-const [PORTRAIT, KINDS] = [
-  { x: 47, y: 131 },
-  { y: 165, from: -8, width: 16 },
-]
+const PORTRAIT = { x: 47, y: 131 }
+/** The five buttons after the total. Firewarriors come before Preachers and Spies. */
+const FOLLOWERS = [BRAVE, 3, 6, 4, 5]
 const STEERING = [
   [FORWARD, 0xc8],
   [BACK, 0xd0],
@@ -432,10 +430,11 @@ export class Quick {
   }
   /** Select people of a kind by the row on the control panel, also those in huts: all, five or one. */
   kind(model: number, many: 'all' | 'five' | 'one' = 'all'): void {
+    const column = FOLLOWERS.indexOf(model)
+    if (column < 0) throw new Error(`No follower button for model ${model}`)
     this.drop()
-    const { y, from, width } = KINDS
     const held = { all: KEY.shift, five: KEY.ctrl, one: undefined }[many]
-    this.panel({ x: from + model * width, y }, held)
+    this.panel({ x: 24 + column * 16, y: 165 }, held)
   }
   selected(): Someone[] {
     return this.people(0).filter(one => this.isSelected(one))
