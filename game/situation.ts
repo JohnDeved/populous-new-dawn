@@ -20,15 +20,22 @@ export const [STATISTICS_OPEN, LOCKED, MENU_OPEN] = [0x20, 0x10000000, 0x8000000
  * of a level, the mission is won or lost, and a question waits for yes or no.
  */
 export const [PAUSED, NO_PANEL, WON, LOST, QUESTION] = [2, 4, 0x2000000, 0x4000000, 0x80000000]
+/** Another one: the building in hand does not fit here. */
+export const NO_PLACE = 0x200000
+/** Bits of `tribe.flags`: a script says that the tribe has won or lost. */
+export const [HAS_WON, HAS_LOST] = [0x40000, 0x20000]
 /** Bit of `load_level_flags`: the tutorial. */
 export const TUTORIAL = 0x4000000
 /** Bit of `game_flags`: the player shapes land, and has a panel for that. */
 export const LAND_SHAPING = 0x20
 /**
  * Bits of `level_flags`, chosen by the player in the options: autocast, tooltips that scroll, flipped
- * rotation, no staying selected, rotation.
+ * rotation, people do not stay selected after an order, rotation.
  */
-export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
+export const [AUTOCAST, SCROLLS, FLIPPED, LETS_GO, ROTATES] = [
+  0x20000, 0x40000, 0x80000, 0x100000, 0x200000,
+]
+export const GAME_OPTIONS = AUTOCAST | SCROLLS | FLIPPED | LETS_GO | ROTATES
 /** One more: the good quality of the sound. */
 export const GOOD_SOUND = 0x4000000
 /** Bits of `level_flags_2`, chosen by the player too: sky, no footsteps, fine land. */

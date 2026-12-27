@@ -11,15 +11,13 @@ import { createServer } from 'vite'
 import cases from '../game/campaign.json' with { type: 'json' }
 import { openBrowser } from '../tools/browser.ts'
 import { shows } from './screens.ts'
-import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { CREDITS, HAS_WON, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
 
 const last = Number(process.argv[2] ?? 25)
 /** Pixels of a unit. The original's 640 x 480 stand in the middle. */
 const [SCALE, WIDTH, HEIGHT] = [1.5, 1280, 720]
 /** Menus: the main one, and the question whether to play the tutorial. */
 const [MAIN, QUESTION] = [0, 2]
-/** The player's tribe has won, in the flags of the tribe. */
-const HAS_WON = 0x40000
 const LEVELS = 25
 
 const server = process.env.PAGE

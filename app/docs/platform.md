@@ -116,7 +116,7 @@ Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers),
 
 1. **The original's files are not in the repository,** because it is public. The build downloads the installer with `judge/get_game.py`.
 2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing is converted. `soundd2.sdt` and `popdrones22.sdt` come apart, because hosts such as Cloudflare Pages take files up to 25 MiB: each sample is a file of its own, `sound/effects/46` or `sound/drones/1`, with its 40 bytes of header. The cue table of the program says which samples are ambience, and `files.load('sounds 5')` fetches those that mission 5 can need. FLAC would save another 40 % of effects and drums, but needs an encoder.
-3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission.
+3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission, of each demo, and the sounds of each land.
 4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:
 
 ```ts
@@ -126,7 +126,7 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 
    Everything, the C loaders included, reads through `files.read`. Paths are lower case, as in the game folder. That is also where mods replace files.
 5. **Order** (`app/flow.ts`): program, `core` and `menu` with only black, then the title page. While the player reads the first menu the star map and mission 1 come. When the camera flies into a planet the mission there begins to load, so the flight hides most of it. Otherwise the original's loading picture shows. Sounds come behind a running mission.
-6. **Letting go** (`Files.keep`): when a mission begins, land, models and sounds of all others leave the memory. 50 to 60 MB stay. Whoever goes back gets them from the browser's cache.
+6. **Letting go** (`Files.keep`): when a mission begins, land, models and sounds of all others leave the memory. 50 to 60 MB stay. What somebody still waits for, such as the drone of the music, comes all the same and goes the next time. Whoever goes back gets them from the browser's cache.
 7. **When files do not come,** the page says why. After a failed change of the screen a key or a click tries again. A saved game that cannot be loaded leaves on what was on: during a mission the line at the edge of the screen says so, elsewhere the page's message.
 8. **Films:** cut into files of at most 16 MB and played while they load, see below.
 

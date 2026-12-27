@@ -10,7 +10,22 @@
 import { mkdirSync } from 'node:fs'
 import type { Game } from '../game/game.ts'
 import type { Globals } from '../game/names.ts'
-import { LOCKED, MENU_OPEN, MENUS, PAUSED, PLAYING } from '../game/situation.ts'
+import {
+  AUTOCAST,
+  FINE_LAND,
+  FLIPPED,
+  GOOD_SOUND,
+  LETS_GO,
+  LOCKED,
+  MENU_OPEN,
+  MENUS,
+  NO_FOOTSTEPS,
+  PAUSED,
+  PLAYING,
+  ROTATES,
+  SCROLLS,
+  SKY,
+} from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng } from './png.ts'
 import { shows as untilShows } from './screens.ts'
@@ -49,31 +64,33 @@ interface Case {
   once?: boolean
 }
 const cases: Case[] = [
-  { page: GAME, row: 2, name: 'Tooltips', global: 'level_flags', bits: 0x40000 },
-  { page: GAME, row: 3, name: 'Rotation', global: 'level_flags', bits: 0x200000 },
-  { page: GAME, row: 4, name: 'Flip Rotation', global: 'level_flags', bits: 0x80000 },
-  { page: GAME, row: 5, name: 'Stay Selected', global: 'level_flags', bits: 0x100000 },
-  { page: GAME, row: 6, name: 'Autocast Spell', global: 'level_flags', bits: 0x20000 },
+  { page: GAME, row: 2, name: 'Tooltips', global: 'level_flags', bits: SCROLLS },
+  { page: GAME, row: 3, name: 'Rotation', global: 'level_flags', bits: ROTATES },
+  { page: GAME, row: 4, name: 'Flip Rotation', global: 'level_flags', bits: FLIPPED },
+  { page: GAME, row: 5, name: 'Stay Selected', global: 'level_flags', bits: LETS_GO },
+  { page: GAME, row: 6, name: 'Autocast Spell', global: 'level_flags', bits: AUTOCAST },
   { page: SOUND, row: 7, name: 'Sound', global: 'sound_on' },
   { page: SOUND, row: 8, name: 'Sound volume', global: 'sound_volume' },
   { page: SOUND, row: 9, name: 'Music', global: 'music_mode' },
   { page: SOUND, row: 10, name: 'Music volume', global: 'music_volume' },
-  { page: SOUND, row: 11, name: 'Sound quality', global: 'level_flags', bits: 0x4000000 },
+  { page: SOUND, row: 11, name: 'Sound quality', global: 'level_flags', bits: GOOD_SOUND },
   {
     page: GRAPHICS,
     row: 19,
     name: 'Quick Defaults',
-    shows: '[game.globals.level_flags_2 & 0x80018000, game.globals.level_flags & 0x4000000].join()',
+    shows:
+      `[game.globals.level_flags_2 & ${SKY | NO_FOOTSTEPS | FINE_LAND}, ` +
+      `game.globals.level_flags & ${GOOD_SOUND}].join()`,
     picture: true,
   },
-  { page: GRAPHICS, row: 13, name: 'Sky', global: 'level_flags_2', bits: 0x8000, picture: true },
-  { page: GRAPHICS, row: 14, name: 'Footsteps', global: 'level_flags_2', bits: 0x10000 },
+  { page: GRAPHICS, row: 13, name: 'Sky', global: 'level_flags_2', bits: SKY, picture: true },
+  { page: GRAPHICS, row: 14, name: 'Footsteps', global: 'level_flags_2', bits: NO_FOOTSTEPS },
   {
     page: GRAPHICS,
     row: 16,
     name: 'Landscape Detail',
     global: 'level_flags_2',
-    bits: 0x80000000,
+    bits: FINE_LAND,
     picture: true,
   },
   {

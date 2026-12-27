@@ -273,7 +273,10 @@ export interface Sound extends Part {
 export interface Files {
   /** Fetch packs of game files, such as `core`, `mission 5`, `demo 1` or `sounds c`. */
   load(...packs: string[]): Promise<void>
-  /** Let go of all other packs. Who loads one again gets it from the browser's cache as a rule. */
+  /**
+   * Let go of all other packs, but not of those that somebody waits for. They go the next time. Who
+   * loads one again gets it from the browser's cache as a rule.
+   */
   keep(...packs: string[]): Promise<void>
   /** A file in memory, mods first. Lower case, such as `data/hfx0-0.dat`. */
   read(path: string): Uint8Array | undefined

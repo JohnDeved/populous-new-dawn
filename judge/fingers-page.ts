@@ -14,6 +14,8 @@ import type { Game } from '../game/game.ts'
 import {
   BOX_OPEN,
   CREDITS,
+  ENCYCLOPAEDIA,
+  HAS_WON,
   LOCKED,
   MENU_OPEN,
   MENUS,
@@ -37,8 +39,6 @@ const FOLDER = 'work/fingers'
 /** Numbers of the menus. */
 const [MAIN, FIRST_TIME, LOAD, OPTIONS, SAVE] = [0, 2, 3, 13, 14]
 const [OVER_GAME, QUIT] = [16, 19]
-/** `tribe.flags`: a script says that the player has won. */
-const HAS_WON = 0x40000
 /** The button with the question mark on the control panel. */
 const HELP = 'panel.help'
 /** `pointer_tool` with the question mark. */
@@ -173,7 +173,7 @@ async function press(what: string, wanted: Wanted) {
 }
 
 const state = () =>
-  page.evaluate(() => {
+  page.evaluate(book => {
     const { globals } = game
     const { interface_state, interface_state_3, menu, level_flags_1, session_flags } = globals
     return {
@@ -185,12 +185,12 @@ const state = () =>
       session: session_flags >>> 0,
       box: globals.message_box_state,
       onStarMap: globals.star_map_flags,
-      book: game.rules.call('window_is_open', 2),
+      book: game.rules.call('window_is_open', book),
       typed: globals.typed_text !== 0,
       turn: game.state.turn,
       tool: globals.pointer_tool,
     }
-  })
+  }, ENCYCLOPAEDIA)
 type State = Awaited<ReturnType<typeof state>>
 /** Until the page says so. `meanwhile` happens again and again. */
 async function until(

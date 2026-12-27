@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { showsDemo } from '../game/demo.ts'
 import { Game } from '../game/game.ts'
 import { MENUS, PLAYING } from '../game/situation.ts'
 import { createFiles } from './files/files.ts'
@@ -193,6 +194,9 @@ test('a mission takes the place of the Rolling Demo', { skip }, async () => {
   await press(0, ENTER, UP, UP, UP, UP, ENTER)
   assert.equal(globals.demo_number, 1)
   assert.equal(globals.turns_per_second, 14)
+  // It is no mission of the player
+  await flow.restart()
+  assert.ok(showsDemo(game))
   await flow.play(5)
   await press(0, 0)
   assert.deepEqual([globals.level_number, ...stands()], [5, ...alone])

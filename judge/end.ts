@@ -11,6 +11,8 @@
 import type { Game } from '../game/game.ts'
 import {
   BOX_OPEN,
+  HAS_LOST,
+  HAS_WON,
   LOST,
   MENUS,
   PLAYING,
@@ -28,8 +30,8 @@ declare const play: (mission: number, how: 'campaign' | 'single') => Promise<voi
 
 /** What a script says to end a mission, in `tribe.flags`, and the bit of `session_flags` after it. */
 const [VICTORY, DEFEAT] = [
-  [0x40000, WON],
-  [0x20000, LOST],
+  [HAS_WON, WON],
+  [HAS_LOST, LOST],
 ] as const
 /** What the record of the campaign says of a mission that can be played and is not won. */
 const OPEN = 4

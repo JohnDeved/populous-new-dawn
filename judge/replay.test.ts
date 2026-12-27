@@ -3,16 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
-import { BOX_OPEN } from '../game/situation.ts'
+import { BOX_OPEN, LETS_GO } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
 
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
-
-/** Bit of `level_flags`: people do not stay selected after an order. */
-const LETS_GO = 0x100000
 
 /** The menu that is our page Define Keys, and a scan code. */
 const [KEYS_MENU, W] = [5, 0x11]

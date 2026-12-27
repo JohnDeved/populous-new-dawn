@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../game/built.ts'
 import { Game } from '../../game/game.ts'
+import { GOOD_SOUND } from '../../game/situation.ts'
 import { FLAG, type Output, type Voice, Voices } from './voices.ts'
 
 const [NEAR, FAR, BURNS] = [0x10, 0x11, 0x51]
@@ -70,7 +71,7 @@ test('the eleventh voice takes the place of the least important', { skip: !isBui
 
 test('one lasting sound for each object, and it fades with it', { skip: !isBuilt() }, () => {
   const { game, objects, output, voices, told } = world()
-  game.globals.level_flags = 0x4000000
+  game.globals.level_flags = GOOD_SOUND
   const { address } = objects[1]!
   // The rules ask again in every turn
   for (let turn = 0; turn < 3; turn++, output.now += 83 * 4) voices.play(BURNS, address, FLAG.chain)

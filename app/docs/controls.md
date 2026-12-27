@@ -361,7 +361,9 @@ Events come as press and release, in order, with time. "Letter" keys follow the 
 
 Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`, `]`, apostrophe, comma, F2 to F7, F10, F12, Print Screen, Alt+V.
 
-While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
+While input is **locked** (flights of scripts, result, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
+
+**The Rolling Demo** ends with any key, any mouse button and any finger that goes down. Only F, or the button of a phone, goes on switching the full screen.
 
 **Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who heard that key before, with Shift, Ctrl and Alt held or not, gets the one that is free now. When W, A, S and D move the camera again, an action on a key that is gone gets back what it had at first, or shows no key if that is taken. The keys of the camera, F, T and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
 
@@ -389,7 +391,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | --- | --- |
 | Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels, on the land only. Then the release does **not** deselect: the rules hear of it on an empty corner of the control panel. The press still inspects as in the original, but a started drag closes that panel |
-| F | the full screen, in and out (7.1) |
+| F | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
 | T, for "to them" | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand if there is a shot, through the same function as the button (`click_spell_button`). Not while the left button is held: letting it go would cast the spell. In the original the pointer cannot be on the panel then |
 
