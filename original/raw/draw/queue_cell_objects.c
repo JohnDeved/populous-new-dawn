@@ -6,7 +6,7 @@
    That part is left to the sound of the page, as those numbers are for nothing else */
 void queue_cell_objects(T_cell *cell)
 {
-  for (T_object *object = object_by_id[cell->first_object]; object; object = object_by_id[object->cell_next]) {
+  for (T_object *object = object_by_id[(short)cell->first_object]; object; object = object_by_id[object->cell_next]) {
     int kind = object->render_flags & 0x10 ? 0 : draw_types[object->draw_type].kind;
     if (kind == 4) {
       object->render_flags |= 1;
