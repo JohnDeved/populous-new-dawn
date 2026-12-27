@@ -80,6 +80,8 @@ jobs:
           key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
       - name: What is not kept yet
         run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          pnpm install --frozen-lockfile
           ${{ steps.python.outputs.cache-hit == 'true' }} || { python3 -m venv .venv && .venv/bin/pip install -q -r judge/requirements.txt; }
           ${{ steps.game.outputs.cache-hit == 'true' }} || .venv/bin/python judge/get_game.py
           ${{ steps.packs.outputs.cache-hit == 'true' }} || node tools/pack.ts

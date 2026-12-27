@@ -1,8 +1,10 @@
 """Runs the comparisons with the original side by side, and says which of them differ.
 
-python judge/all.py GAME_FOLDER [recordings|demos|missions|calls ...] [--share 1/10] [--at-once 4]
+python judge/all.py GAME_FOLDER [recordings|demos|missions|calls ...] [--share 1/10] [--at-once 4] [--again]
 
-recordings  every recorded game from start to end (replay.py)
+recordings  every recorded game from start to end. The original plays a new one once (replay.py). It never
+            changes, so from then on ours only has to reach the same sums, which takes seconds (replay.ts).
+            recordings/confirmed.json holds the hashes of those that it has played. --again plays all in it
 demos       every demo of the Rolling Demo (demo.py)
 missions    random orders in each mission, once with our functions in the original (swap.py), once with
             the rules of the browser (browser.py)
@@ -14,6 +16,7 @@ tools/types.ts and tools/pack.ts. What each run says goes to work/all/.
 """
 import argparse
 import gzip
+import hashlib
 import json
 import subprocess
 import sys
@@ -23,34 +26,43 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 OUT = HERE.parent / 'work/all'
+CONFIRMED = HERE / 'recordings/confirmed.json'
 MISSIONS = range(1, 26)
 FROM_GAMES = (1, 5, 9, 14, 20, 24)  # missions whose calls are compared: other tribes, vehicles, spells and lands
 DEMOS = (1, 2, 3, 4, 5, 6)
 LAST = 25  # lines of a run that differs
 
 
-def recordings():
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def recordings(again):
+    known = {} if again else json.loads(CONFIRMED.read_text())
     for file in sorted(HERE.glob('recordings/*.gz')):
         recording = json.loads(gzip.decompress(file.read_bytes()))
-        yield recording['ticks'] // (10 if recording['land'] else 25), 'replay.py', file, '--every', 10
+        if known.get(file.name) == digest(file):
+            yield 1 + recording['ticks'] // 2000, 'replay.ts', file
+        else:
+            yield recording['ticks'] // (14 if recording['land'] else 45), 'replay.py', file, '--every', 10
 
 
-def demos():
+def demos(_):
     for number in DEMOS:
         yield 200, 'demo.py', '--list', number
 
 
-def missions():
+def missions(_):
     for number in MISSIONS:
         for judge in 'swap.py', 'browser.py':
-            yield 120, judge, '--mission', number, '--seed', 100 + number, '--turns', 300, '--seconds', 120
+            yield 35, judge, '--mission', number, '--seed', 100 + number, '--turns', 300, '--seconds', 120
 
 
-def calls():
+def calls(_):
     for number in FROM_GAMES:
-        yield 200, 'calls.py', '--mission', number, '--turns', 300, '--workers', 1, '--seconds', 200
+        yield 95, 'calls.py', '--mission', number, '--turns', 300, '--workers', 1, '--seconds', 200
     for topic in topics():
-        yield 60, 'invented.py', topic
+        yield 15, 'invented.py', topic
 
 
 def topics():
@@ -76,8 +88,8 @@ def play(game, run):
     _, judge, *options = run
     name = ' '.join([judge, *(o.name if isinstance(o, Path) else str(o) for o in options)])
     begin = time.time()
-    done = subprocess.run([sys.executable, HERE / judge, game, *map(str, options)], text=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    start = ['node', HERE / judge] if judge.endswith('.ts') else [sys.executable, HERE / judge, game]
+    done = subprocess.run([*start, *map(str, options)], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (OUT / f'{name.replace(" ", "_").replace("--", "")}.txt').write_text(done.stdout)
     return name, time.time() - begin, done.returncode, done.stdout
 
@@ -88,10 +100,11 @@ def main():
     parser.add_argument('kinds', nargs='*', help=', '.join(KINDS))
     parser.add_argument('--share', default='1/1')
     parser.add_argument('--at-once', type=int, default=1)
+    parser.add_argument('--again', action='store_true', help='confirmed recordings in the original too')
     options = parser.parse_args()
     if unknown := set(options.kinds) - KINDS.keys():
         parser.error(f'not known: {" ".join(unknown)}')
-    runs = [run for kind in options.kinds or KINDS for run in KINDS[kind]()]
+    runs = [run for kind in options.kinds or KINDS for run in KINDS[kind](options.again)]
     runs = share(runs, *map(int, options.share.split('/')))
     OUT.mkdir(parents=True, exist_ok=True)
     different = 0
@@ -100,6 +113,9 @@ def main():
             name, seconds, code, said = done.result()
             different += bool(code)
             print(f'{"DIFFERS" if code else "same"} {seconds:4.0f} s  {name}', flush=True)
+            if not code and name.startswith('replay.py'):
+                file = name.split()[1]
+                print(f'    for recordings/confirmed.json: "{file}": "{digest(HERE / "recordings" / file)}"')
             if code:
                 print(*(f'    {line[:300]}' for line in said.strip().split('\n')[-LAST:]), sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ')
