@@ -119,6 +119,33 @@ const again = await now()
 await page.screenshot({ path: `${FOLDER}/card-again.png` })
 check(again.works && !again.says && lines < 40, `the card is back, ${lines} lines ${again.says}`)
 
+// There is a card, but no picture can be drawn
+lines = 0
+await page.evaluate(() => {
+  const { renderer } = picture.inside()!
+  let owner = Object.getPrototypeOf(renderer) as typeof renderer
+  while (!Object.hasOwn(owner, 'render')) owner = Object.getPrototypeOf(owner) as typeof renderer
+  const { render } = owner
+  owner.render = () => {
+    throw new Error('render')
+  }
+  Reflect.set(globalThis, 'heal', () => (owner.render = render))
+})
+await page.waitForFunction(() => !picture.works)
+await page.waitForTimeout(5000)
+const blind = await now()
+await page.waitForTimeout(5000)
+const still = await now()
+check(
+  !still.works && Boolean(blind.says) && blind.ticks === still.ticks && lines <= 20,
+  `no picture: the game waits, ${lines} lines, "${blind.says}"`
+)
+await page.evaluate(() => Reflect.get(globalThis, 'heal')())
+await page.keyboard.press('Space')
+await runs(still.ticks + 40)
+const healed = await now()
+check(healed.works && !healed.says, `the picture is back ${healed.says}`)
+
 // The rules break
 const { turn } = await now()
 await page.evaluate(() => {
@@ -140,6 +167,21 @@ await runs(0)
 const back = await now()
 check(!early.ready && stopped.says.includes('key'), `the rules break: "${stopped.says}"`)
 check(back.turn <= turn && back.turn > 0 && !back.says, `a key brings back turn ${back.turn}`)
+
+// An error comes again after that save, so the title page is next
+await page.evaluate(() => {
+  const { tick } = game
+  game.tick = () => {
+    game.tick = tick
+    throw new Error('again')
+  }
+})
+await page.waitForFunction(() => !flow.ready)
+await page.waitForTimeout(1200)
+const { says: last } = await now()
+await page.keyboard.press('Space')
+await page.waitForFunction(() => flow.ready && game.globals.interface_state === 7)
+check(last.includes('title page'), `an error again: "${last}"`)
 await browser.close()
 console.log(bad ? `BAD ${bad} times` : 'All went on')
 process.exitCode = bad ? 1 : 0
