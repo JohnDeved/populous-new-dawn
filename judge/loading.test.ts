@@ -36,4 +36,8 @@ test('after the credits it is only black, after a mission the logo shows', { ski
   game.leave()
   assert.equal(globals.interface_state, MENUS)
   assert.equal(shown(), 4)
+
+  // Also if a saved game has set the clock back to the credits
+  game.milliseconds = globals.credits_time
+  assert.equal(shown(), 4)
 })
