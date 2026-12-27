@@ -298,8 +298,9 @@ export function createInterface(
     return !name.startsWith('panel.') || takesClick(game, large, at.x, at.y)
   }
 
-  /** The colours can be others. */
+  /** The colours can be others, and files are there that somebody has asked for too early. */
   function begin() {
+    forgetOldFiles()
     forget()
     system.forget()
     old = true
