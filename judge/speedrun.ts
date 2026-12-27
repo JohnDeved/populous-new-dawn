@@ -18,6 +18,8 @@ const [BLAST, LIGHTNING, LAND_BRIDGE] = [2, 3, 12]
 const [BRAVE, WARRIOR, SHAMAN] = [2, 3, 7]
 /** `object.class`, and `scenery.model` of a stone head. */
 const [BUILDING, SCENERY, HEAD] = [2, 5, 9]
+/** Groups by their keys. */
+const [CREW, HER, MONK, PRIEST] = [1, 2, 3, 4]
 /** `person.state` */
 const [SWIMS, RESTS, HOUSED, CASTS, FIGHTS] = [2, 19, 21, 22, 25]
 /** Who stands north of this lives in the village. The guard of the Vault does not. */
@@ -28,15 +30,15 @@ const [TOGETHER, INDOORS] = [900, 1200]
 /** What nobody can work out: found with --try. */
 const CHOICES = {
   /** Turns from the first bridge until all go, and from the second. */
-  first: 28,
-  second: 25,
+  first: 16,
+  second: 30,
   /** Ticks more, for other luck. */
   luck: 6,
   /** Distance of the Shaman from the north shore when she casts the second bridge. */
-  early: 2000,
+  early: 2400,
   /** Cells from which she casts Blast, and turns until the next one. */
-  range: 5.7,
-  pause: 8,
+  range: 5.1,
+  pause: 12,
   /** So many must stand together for a Blast. A Brave counts 0.6. */
   crowd: 1.5,
   /** Turns after which the Braves get their order again. */
@@ -64,6 +66,7 @@ async function play(
   p.order(p.on(head!), 200)
   say('one Brave goes to pray')
   p.until(() => p.turn > 53)
+  p.drop()
   p.go(cell(8, 108), 1500)
   p.box(() => p.people(0).filter(one => one.id !== monk.id))
   const shore = cell(4.4, 114.9)
@@ -71,10 +74,22 @@ async function play(
   p.order(p.at(shore), 200)
   say('all others go to the shore')
 
-  // The reward has to be seen: it comes sooner when it flies
+  // While the Brave prays there is time to give each group its number
   p.until(() => p.turn > 80 && p.free, 400)
-  p.go(cell(2.5, 110), 600)
+  p.toShaman()
   p.faceNorth()
+  p.until(() => p.turn > 130)
+  const priest = near(p.braves(), shore)[0]!
+  const crew = near(p.braves(), shore)
+    .slice(1, 5)
+    .filter(one => one.id !== monk.id && apart(one, shore) < 2000)
+  p.go(shore, 900)
+  p.store(HER, [p.shaman()!])
+  p.store(PRIEST, [priest])
+  p.store(CREW, crew)
+  say(`${crew.length} Braves are a group`)
+
+  // The reward has to be seen: it comes sooner when it flies
   p.go(cell(2.5, 110.5), 800)
   const flight = p.game.view('spell_flight', rules.address('spell_reward_flight'))
   p.until(() => p.shots(LAND_BRIDGE) || flight.active, 1000)
@@ -86,25 +101,36 @@ async function play(
 
   // The Shaman to the north shore, a Brave to the head with Lightning, the others to the guard
   const guard = p.people(1).find(one => one.y > VILLAGE_ENDS)!
-  const priest = near(p.braves(), shore).find(one => one.id !== monk.id)!
-  const crew = () => p.braves().filter(one => one.id !== priest.id && one.id !== monk.id)
   const north = cell(3.8, 130)
-  p.go(cell(4, 114), 900)
+  p.go(cell(4, 116), 900)
   p.until(() => p.turn > bridge + choices.first)
   p.wait(choices.luck)
   /** There is no way before the bridge has grown a bit: again until she goes. */
   const sendHer = (to: { x: number; y: number }) => {
-    for (let i = 0; i < 6 && p.shaman()!.state === RESTS; i++) {
-      p.send(() => [p.shaman()!], to)
-      p.until(() => p.shaman()!.state !== RESTS, 8)
-    }
+    p.group(HER, p.shaman()!)
+    p.go(to, 2200)
+    for (let i = 0; i < 20 && p.shaman()!.state === RESTS; i++) p.order(p.at(to), 20)
   }
-  sendHer(north)
-  p.send(() => [priest], other!)
-  p.send(crew, guard)
+  sendHer(cell(3.2, 120))
+  p.group(PRIEST, priest)
+  p.go(other!, 2200)
+  p.order(p.on(other!), 60)
+  p.group(CREW, crew[0]!)
+  p.go(guard, 2200)
+  p.order(p.on(guard), 60, true)
+  // And then, without another word, to the north
+  p.go(north, 2200)
+  p.order(p.at(north), 40)
+  // By now there is a way for her beyond the bridge too
+  p.group(HER, p.shaman()!)
+  p.order(p.at(north), 40)
   say('all cross')
   p.until(() => p.shots(LAND_BRIDGE), 1000)
-  p.send(() => [monk], north)
+  p.drop()
+  p.go(head!, 2500)
+  p.store(MONK, [monk])
+  p.go(north, 2200)
+  p.order(p.at(north), 40)
   p.until(() => p.shots(LAND_BRIDGE) && apart(p.shaman()!, north) < choices.early, 600)
   p.go(cell(3.6, 4), 1000)
   p.cast(LAND_BRIDGE, p.at(cell(3.6, 7.2)))
@@ -172,24 +198,21 @@ async function play(
     }
 
     const alive = new Set(p.braves().map(one => one.id))
-    const mine = [...crew(), monk].filter(one => alive.has(one.id) && apart(one, she) < 7000)
+    const mine = [...crew, monk].filter(one => alive.has(one.id) && apart(one, she) < 7000)
     const front = near(mine, outside[0] ?? homes[0] ?? she)[0]
     const next: Thing | undefined = front && (queen ?? near(outside, front)[0] ?? homes[0])
     const since = p.turn - times.braves
     if (front && next && since > 8 && (next.id !== prey || since > choices.again)) {
       times.braves = p.turn
       prey = next.id
-      p.go(front, 2000)
-      if (p.box(() => mine)) {
-        p.go(next, 2500)
-        p.order(p.on(next), 8)
-      } else p.drop()
+      p.group(front.id === monk.id ? MONK : CREW, front)
+      p.go(next, 2500)
+      p.order(p.on(next), 8)
     }
     const to: Thing = wakes || homes[0] || near(outside, she)[0]!
     if (apart(to, she) > range && p.turn > times.shaman + 10 && she.state !== FIGHTS) {
       times.shaman = p.turn
-      p.go(she, 2500)
-      p.pick(she)
+      p.group(HER, she)
       p.go(to, 2500)
       p.order(p.at(to, 600), 8)
     }
