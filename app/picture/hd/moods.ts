@@ -57,7 +57,7 @@ export class Air {
   readonly hazy = uniform(0)
   /** Bad weather: so much of the hue of the sky goes, and so bright it is. */
   readonly dull = uniform(new Vector2(0, 1))
-  /** So much larger only the highest clouds are, as `cover.x`: from about 1 on they hide the sky. */
+  /** How much one layer of clouds is before the sky, in place of the highest single ones, 0 to 1. */
   readonly overcast = uniform(0)
   /** Far lightning: where it is around, in radians, and how strong now. */
   readonly strike = uniform(new Vector2())
