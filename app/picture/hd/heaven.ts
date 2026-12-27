@@ -191,6 +191,18 @@ export class Heaven {
     return aside(atan(slope.x).add(this.ahead), this.sun.x).abs()
   }
 
+  /** Light of far lightning, around in radians. */
+  private lit(around: Node<'float'>): Node<'vec3'> {
+    const { x: struck, y: flash } = this.air.strike
+    const near = smoothstep(0, 0.9, aside(around, struck).abs()).oneMinus()
+    return vec3(0.42, 0.47, 0.6).mul(near).mul(flash)
+  }
+
+  /** The same in a direction of the view, right and up from ahead. */
+  flash(slope: Node<'vec2'>): Node<'vec3'> {
+    return this.lit(atan(slope.x).add(this.ahead))
+  }
+
   /** The colour of the sky in a direction of the view, right and up from ahead. One read. */
   colour(slope: Node<'vec2'>): Node<'vec3'> {
     const { own, painted } = this
@@ -330,13 +342,7 @@ export class Heaven {
       const behind = air.veiled(painted.toVar()).toVar()
       const colour = behind.toVar()
       // Far lightning lights a part of the sky, most of all low down
-      const { x: struck, y: flash } = air.strike
-      const lit = smoothstep(0, 0.9, aside(around, struck).abs()).oneMinus().mul(flash)
-      colour.addAssign(
-        vec3(0.42, 0.47, 0.6)
-          .mul(lit)
-          .mul(exp(height.max(0).mul(-4)))
-      )
+      colour.addAssign(this.lit(around).mul(exp(height.max(0).mul(-4))))
       const free = air.dull.x.oneMinus().toVar()
 
       const { night } = air

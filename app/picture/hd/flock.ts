@@ -91,7 +91,10 @@ export class Flock {
         const { distance, sky } = this.parts(texture(distances, at).level(float(0)).xy.toVar())
         land.assign(max(land, select(sky.greaterThan(0), 1e5, distance)))
       }
-      return sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), own)
+      const all = sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), own).toVar()
+      // Lightning behind them shines most where they are bright
+      const flash = heaven.flash(slope).mul(all.rgb.mul(4).add(all.a.oneMinus().mul(0.25)))
+      return vec4(all.rgb.add(flash), all.a)
     })()
     // In this order: the second is worked out in the first
     this.quad = covering(both(seen, vec4(sight.far.div(view.back), 0, 0, 1)))
