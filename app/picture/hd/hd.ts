@@ -212,13 +212,17 @@ export class Hd {
   /** The normal view is so large. */
   private readonly normal: { scale: number }
 
-  constructor(stage: Stage, level: HdLevel) {
+  /** What the player has chosen, see `Looks.hdDepth`. */
+  readonly isDeep: boolean
+
+  constructor(stage: Stage, level: HdLevel, isDeep: boolean) {
+    this.isDeep = isDeep
     const { renderer, view, game } = stage
     const own = LEVELS[level]
     this.stage = stage
     this.level = level
     this.camera.matrixWorldAutoUpdate = false
-    this.depth = new Depth(own.relief, point => view.toward(point), this.air.toSun)
+    this.depth = new Depth(own.relief, isDeep, point => view.toward(point), this.air.toSun)
     this.smoke = new Smoke(this.wind, this.side)
     this.shadow = new SunShadow(renderer, this.air, own)
     this.water = new Water(
@@ -235,7 +239,7 @@ export class Hd {
     )
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
-    this.materials = new Materials(stage, this.air, own.deep)
+    this.materials = new Materials(stage, this.air, own.deep && isDeep)
     this.materials.weather = this.weather
     if (own.grass) {
       this.trails = new Trails(stage)

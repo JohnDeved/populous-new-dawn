@@ -74,14 +74,19 @@ export class Depth {
   /** How much the relief bends the normal. */
   readonly steep = uniform(1)
   private readonly hasRelief: boolean
+  private readonly isDeep: boolean
 
   /** From the eye to a place, see `View.toward`. */
   private readonly toward: (point: Node<'vec3'>) => Node<'vec3'>
   private readonly toSun: Node<'vec3'>
 
-  /** Without `relief` tiles are flat, which saves a read for each pixel of a model. */
-  constructor(relief: boolean, toward: Depth['toward'], toSun: Node<'vec3'>) {
+  /**
+   * Without `relief` tiles are flat, which saves a read for each pixel of a model. With `isDeep` their
+   * squares also lie at different depths.
+   */
+  constructor(relief: boolean, isDeep: boolean, toward: Depth['toward'], toSun: Node<'vec3'>) {
     this.hasRelief = relief
+    this.isDeep = relief && isDeep
     this.toward = toward
     this.toSun = toSun
     this.reliefs.wrapS = this.reliefs.wrapT = RepeatWrapping
@@ -155,7 +160,7 @@ export class Depth {
       float(1),
       float(1),
     ]
-    if (pixels && this.hasRelief) {
+    if (pixels && this.isDeep) {
       const look = this.toward(point).normalize().toVar()
       const flat = cross(across, down).toVar()
       const out = flat.div(flat.length().max(1e-9)).toVar()
