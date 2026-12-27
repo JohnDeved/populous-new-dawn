@@ -30,7 +30,7 @@ import { crisp, Slope, withCopies } from '../crisp.ts'
 import { finer } from '../relief.ts'
 import { ROW } from './corners.ts'
 import { SIDE } from './reliefs.ts'
-import { closeUp, sunk } from './sunk.ts'
+import { closeUp, passes, sunk } from './sunk.ts'
 
 /** The relief of what has none. */
 const FLAT = vec4(128 / 255, 128 / 255, 1, 0)
@@ -43,12 +43,17 @@ const [DEEPEST, LEVELS, EARLY] = [7, 3, 0.35]
 /** A square is at most so many pixels of the screen wide, or it is seen from its edge. */
 const FAR = 64
 
+/** On a flat face nothing stands in the way of a light. */
+const free = (): Node<'float'> => float(1)
+
 /** A pixel of the surface of a model. Ask for it before anything branches. */
 export interface Skin {
   /** The place on the tile that is seen, in squares: joints lie deeper. */
   square: Node<'vec2'> | undefined
   /** How much of the sun comes there past the squares beside it, and how much of all light. */
   sun: Node<'float'>
+  /** The same for a light in this direction. Reads up to 5 times. */
+  passes(to: Node<'vec3'>): Node<'float'>
   shade: Node<'float'>
   /** What a value is in the middle of the square that is drawn here. Also before anything branches. */
   once(value: Node<'vec4'>): Node<'vec4'>
@@ -144,6 +149,7 @@ export class Depth {
     // Also as `Banks.tile`: the same squares
     const place = inside.mul(side).sub((scale - 1) / 2)
     const whole = (pixels ? crisp(place) : place).toVar()
+    let lampAt: Skin['passes'] = free
     let [square, sun, shade]: [Node<'vec2'>, Node<'float'>, Node<'float'>] = [
       whole,
       float(1),
@@ -188,12 +194,21 @@ export class Depth {
       }
       const found = sunk(depthOf, place, much, surface, look, this.toSun).toVar()
       square = crisp(found.xy, width).toVar()
+      lampAt = to =>
+        passes(
+          at => depthOf(at).mul(much),
+          found.xy,
+          depthOf(floor(found.xy)).mul(much),
+          surface,
+          to
+        )
       sun = found.z
       shade = found.w
     }
     return {
       square: pixels ? square : undefined,
       sun,
+      passes: lampAt,
       shade,
       once: value => {
         if (!pixels) return value

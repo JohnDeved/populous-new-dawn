@@ -232,11 +232,7 @@ export class Lamps {
   /** Light of all lamps on a side with this normal, and how much sun comes through the clouds. */
   readonly light = Fn(([point, normal]: [Node<'vec3'>, Node<'vec3'>]) => {
     const all = this.read(point, 0).toVar()
-    const ways = this.read(point, 1).toVar()
-    const to = ways.xyz
-      .div(max(ways.w, 0.0001))
-      .sub(vec3(0, point.y, 0))
-      .toVar()
+    const to = this.way(point).toVar()
     const facing = dot(normal, normalize(to.add(vec3(0, 0.01, 0))))
       .mul(0.7)
       .add(0.3)
@@ -244,6 +240,12 @@ export class Lamps {
     const high = to.y.div(HEIGHT)
     return vec4(all.rgb.mul(facing).div(high.mul(high).add(1)), all.a)
   })
+
+  /** The way from a place to the lamps around it. */
+  way(point: Node<'vec3'>): Node<'vec3'> {
+    const ways = this.read(point, 1).toVar()
+    return ways.xyz.div(max(ways.w, 0.0001)).sub(vec3(0, point.y, 0))
+  }
 
   /** The same for what always faces the camera. */
   readonly around = Fn(([point]: [Node<'vec3'>]) => {
