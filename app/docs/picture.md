@@ -138,6 +138,10 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 
 `judge/models.ts` checks this against the original's list: 92,266 things in all 190 scenes with a view of the ground, and only 7 pairs that overlap are in another order [T]. They are triangles whose depth is a hair from the next bucket, twins at the same place, and dust.
 
+### Holes at the foot of a model
+
+One depth per triangle also repeats a flaw of the original: where a large triangle of the ground reaches from the foot of a model toward the eye, its middle can be nearer than that of the wall behind it, and it is painted over the foot. A Stone Head on flat ground loses a corner of its foot in the normal view, at camera angles from about 350 to 525 of 2048 and again half a turn on, at most 105 of its 5,300 pixels at 640 x 480. The original has the same hole at the same angles, in its list of triangles and in its picture [T: all Stone Heads of all missions, three views, 36 angles]. Buildings hide it better: the ground under them is painted 0x100 of depth earlier (`drawing.md`, chapter 4), but nothing marks the ground under scenery.
+
 ### Passes
 
 | # | What | Depth test | Depth write |
@@ -235,8 +239,8 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
 - **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
-- **Morphs:** two models of the bank and a mix value per object. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently.
-- **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. [T, one building site]
+- **Morphs:** two models of the bank and a mix value per object. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself.
+- **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. The doorway of a Large Hut is a face without a mode, which only the pointer finds; its cut is seen all the same (`HIDDEN` in `banks.ts`). [T]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
@@ -572,13 +576,14 @@ In the screenshot from the T4 the world is black, and only the interface shows. 
 
 **Reference:** `judge/picture.py` lets the original draw a scene in the emulator, and saves the picture, the list of draw calls and the memory at the start of drawing. Our picture is made from **the same memory**, so nothing needs to be equal by luck.
 
-Five comparisons:
+Six comparisons:
 
 1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
 2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. In any box thin parts at the border of a cell can differ (chapter 7, Marks): of 13 scenes with a box 7 agree in full, in the others 3 to 13 triangles are missing or too many, of 44 to 662.
 3. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
 4. **Steps,** `python judge/drawn.py`: splashes, dust, morphs and the wobble after a blast, which the original makes while it draws. The state of the game after it must be the same byte by byte.
-5. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+5. **All around a model,** `python judge/turning.py`, then `node judge/turning.ts`: the camera turns around every kind of model, also on slopes and while it sinks. The triangles must be the original's, and at each pixel the same thing must be in front. It also finds holes, in the original and in ours as the player sees it. `judge/turning-page.ts` checks that the card shows the same, in any window.
+6. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 
