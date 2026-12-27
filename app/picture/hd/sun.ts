@@ -76,8 +76,8 @@ const EVEN = 10
 /** So much of a soft shadow is no shadow: light that comes through where several things cast. */
 const LEAK = 0.12
 /**
- * In the sharp map the land lies so many units farther from the sun than it is. So no slope has a sharp
- * shadow of itself, which would show its few triangles: only the soft map knows the shadow of a hill.
+ * In the sharp map the land lies so many units farther from the sun than it is. So a slope has no sharp
+ * shadow of itself, only the soft one.
  */
 const BEHIND = 600
 /** Up to this height above the ground a thing has a sharp shadow, and a soft one from the second on. */

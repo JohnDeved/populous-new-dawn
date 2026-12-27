@@ -62,6 +62,8 @@ export const TILE_KIND = 16
 const [STRIP, INSECT] = [TILE_KIND + TILES + 1, TILE_KIND + TILES + 2]
 /** A soft dark spot, for 2D-HD. */
 const SPOT = TILE_KIND + TILES + 3
+/** A plume of smoke, for 2D-HD. Its tint says which, see `plumeCode`. */
+const PLUME = TILE_KIND + TILES + 4
 /**
  * How the light of 2D-HD falls on an entry: not at all, on something that stands upright and casts a
  * shadow, on another picture, on the face of a model, it is a dark spot, or it shines itself: SHINES and
@@ -355,6 +357,22 @@ export class Sorted {
     this.corner(at, 2, x, y + box[3]!, 0, 1)
   }
 
+  /** Smoke on a card of so many texels, `code` see `plumeCode`. Left, top and size are units. */
+  plume(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    wide: number,
+    high: number,
+    code: number
+  ): void {
+    const at = this.entry(1, code, PLUME)
+    this.corner(at, 0, x, y, 0, 0)
+    this.corner(at, 1, x + width, y, wide, 0)
+    this.corner(at, 2, x, y + height, 0, high)
+  }
+
   corner(entry: number, corner: number, x: number, y: number, u: number, v: number): void {
     const { entries } = this
     entries[entry + 2 * corner] = x
@@ -578,7 +596,7 @@ function createMaterial(
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
-  const [point, falls] = world ? [varying(vec3(0)), varying(vec2(0))] : []
+  const [point, falls] = world ? [varying(vec3(0)), varying(vec3(0))] : []
   /** Light at the foot of what is no face of a model, and how many texels this is above the foot. */
   const [stood, above] = world ? [varying(vec4(0)), varying(float(0))] : []
   /** The normal of a face of a model, and how open it lies there. */
@@ -592,7 +610,7 @@ function createMaterial(
     const source = attribute<'vec4'>('source', 'vec4')
     const kind = attribute<'vec4'>('look', 'vec4').w
     let isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))
-    if (world) isQuad = isQuad.or(kind.equal(SPOT))
+    if (world) isQuad = isQuad.or(kind.greaterThanEqual(SPOT))
     // 0 1 2, 2 1 3. The fourth corner follows from the others, a triangle has none
     const corner = cornerNode()
     const of = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
@@ -636,7 +654,10 @@ function createMaterial(
       // What is no part of the world stays sharp, as if it were in the middle
       const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(EYE).add(1))
       const isFace = spot.w.lessThan(0)
-      falls.assign(vec2(far, select(isFace, SIDE, spot.w)))
+      const blows = float(0).toVar()
+      const cells = world.view.camera.add(point.xz.mul(2)).div(512)
+      If(kind.equal(PLUME), () => void blows.assign(world.hd.wind.gust(cells)))
+      falls.assign(vec3(far, select(isFace, SIDE, spot.w), blows))
       const { hd, view } = world
       face.assign(vec4(0))
       If(isFace, () => void face.assign(hd.depth.face(spot.w, corner)))
@@ -794,7 +815,11 @@ function createMaterial(
         const plain = seen().toVar()
         const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
         const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
-        return select(kind.equal(DARK), dark, plain)
+        const all = select(kind.equal(DARK), dark, plain).toVar()
+        If(floor(look.w.add(0.5)).equal(PLUME), () => {
+          all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
+        })
+        return all
       })()
     const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
     material.fragmentNode = world.hd.sorted(shown, kind, {

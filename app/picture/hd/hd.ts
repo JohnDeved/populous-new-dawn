@@ -54,6 +54,7 @@ import { Air, PLAIN } from './moods.ts'
 import { Rays, RAYS } from './rays.ts'
 import { Region } from './region.ts'
 import { Sight } from './sight.ts'
+import { Smoke } from './smoke.ts'
 import { SunShadow } from './sun.ts'
 import { Wakes } from './wakes.ts'
 import { Water } from './water.ts'
@@ -169,6 +170,7 @@ export class Hd {
   readonly wakes: Wakes | undefined
   readonly depth: Depth
   readonly wind = new Wind()
+  readonly smoke: Smoke
   private readonly stage: Stage
   private readonly air = new Air()
   private readonly day = new Daytime()
@@ -205,6 +207,7 @@ export class Hd {
     this.level = level
     this.camera.matrixWorldAutoUpdate = false
     this.depth = new Depth(own.relief, this.eye, this.air.toSun)
+    this.smoke = new Smoke(this.wind, this.side)
     this.shadow = new SunShadow(renderer, this.air, own)
     this.water = new Water(this.air, level, this.eye, this.horizon.mul(EYE))
     this.clouds = new Clouds(this.air)
@@ -247,6 +250,7 @@ export class Hd {
   dispose(): void {
     this.shadow.dispose()
     this.depth.dispose()
+    this.smoke.dispose()
     this.lamps.dispose()
     this.heaven.dispose()
     this.water.dispose()
