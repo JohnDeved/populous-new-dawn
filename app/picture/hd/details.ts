@@ -1,13 +1,12 @@
 /**
- * Small repeating pictures of the ground, made by code once: ripples of sand, layers of rock, soil, and the
- * crust of lava. A texel is one of the painted land. It holds the slope to the right and down, the height,
+ * Small repeating pictures of the ground, made by code once: ripples of sand, soil, and the crust of lava. A texel is one of the painted land. It holds the slope to the right and down, the height,
  * and one more number. The last picture is chance: how a texel of sand lies that glitters.
  */
 
 /** Texels along each side, and the pictures in their order. */
 export const SIDE = 256
-export const [SAND, ROCK, SOIL, CRUST, CHANCE] = [0, 1, 2, 3, 4]
-export const PICTURES = 5
+export const [SAND, SOIL, CRUST, CHANCE] = [0, 1, 2, 3]
+export const PICTURES = 4
 /** The slopes go up to this. */
 export const STEEPEST = 1.5
 const TEXELS = SIDE * SIDE
@@ -99,41 +98,6 @@ function sand(): Relief {
   return { height, more }
 }
 
-/**
- * Layers of stone, thick and thin ones, that stick out more or less. Some thick ones have a joint from top to
- * bottom. The fourth number is dark in the cracks and has a tone for each layer.
- */
-function rock(): Relief {
-  const throwDice = dice(23)
-  const thick = Array.from({ length: 22 }, (_, i) => (i % 2 ? 0.4 : 1) * (0.7 + 0.6 * throwDice()))
-  const whole = thick.reduce((one, two) => one + two)
-  const [bent, pushed, uneven] = [rough(7, 22, 2), rough(12, 25, 2), rough(30, 28, 2)]
-  /** For each height in the picture: its layer, and how far it is from its upper and lower edge. */
-  const layers: { far: number; tone: number; joints: number[]; up: number; down: number }[] = []
-  let from = 0
-  for (const one of thick) {
-    const to = from + (one / whole) * SIDE
-    const [far, tone] = [throwDice(), throwDice()]
-    const joints = one > 0.8 ? [throwDice() * SIDE, throwDice() * SIDE] : []
-    for (let y = Math.ceil(from); y < to; y++) {
-      layers.push({ far, tone, joints, up: y - from, down: to - y })
-    }
-    from = to
-  }
-  const height = new Float32Array(TEXELS)
-  const more = new Float32Array(TEXELS)
-  for (let i = 0; i < TEXELS; i++) {
-    const { far, tone, joints, up, down } =
-      layers[around(Math.round(Math.floor(i / SIDE) + 5 * bent[i]!))]!
-    const x = around((i % SIDE) + 3 * pushed[i]!)
-    const isOpen = up < 1 || joints.some(joint => Math.abs(x - joint) < 0.6)
-    // The face leans, so that its upper edge catches the light
-    height[i] = isOpen ? -0.6 : 0.5 * far + 0.5 * (up / (up + down)) + 0.25 * uneven[i]! - 0.3
-    more[i] = isOpen ? -0.8 : 0.7 * (tone - 0.5) + 0.25 * uneven[i]!
-  }
-  return { height, more }
-}
-
 /** Finds how far the nearest and the second nearest of points are that lie about evenly, in texels. */
 function points(count: number, seed: number) {
   const throwDice = dice(seed)
@@ -202,7 +166,6 @@ export function paintDetails(): Uint8Array<ArrayBuffer> {
   /** How much higher than drawn each relief is, in texels. */
   const reliefs: [relief: Relief, steep: number][] = [
     [sand(), 1],
-    [rock(), 1.6],
     [soil(), 1.2],
     [crust(), 1.6],
   ]
