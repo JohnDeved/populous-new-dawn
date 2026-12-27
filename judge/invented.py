@@ -1,12 +1,14 @@
 """Compares functions with the original in situations that no played mission reaches.
 
-python judge/invented.py GAME_FOLDER boats|wood|counts|ground|vehicles [--mission 5] [--turns 60] [--seed 1] [--rounds 40]
-                           [--seconds 60]
+python judge/invented.py GAME_FOLDER boats|wood|counts|ground|vehicles|objects|triggers|guards [--mission 5]
+                          [--turns 60] [--seed 1] [--rounds 40] [--seconds 60] [--order]
 
 calls.py repeats calls from a game. Here the state itself is mixed up first: people sit in boats, routes
 lead over water, searches for wood are half done, objects belong to other tribes. Then every function of
 the topic gets arguments that fit, in the original and in ours. "covered" is the part of the original
-function that ran. A new system adds a topic of its own at the end of this file.
+function that ran. --order also compares which functions of the game each call reaches, in which order and
+with what, sounds too, which leave no trace in memory. That takes several times as long. A new system adds
+a topic of its own at the end of this file, or in a file like invented_objects.py.
 """
 import argparse
 import json
@@ -15,17 +17,20 @@ import struct
 import sys
 import time
 from functools import cache
+from itertools import zip_longest
 from pathlib import Path
 
+from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_ESP
 
 import calls
 import host
+import invented_objects
 from host import STOP
-from names import FORMATS, RECORDS, address, offset, size
+from names import FORMATS, FUNCTION, RECORDS, address, offset, size
 from original import OBJECTS, STATE
 from player import BUILDING, PERSON, SCENERY, VEHICLE, Player, launch_vehicles
-from swap import load
+from swap import load, patch, swap
 
 A, B, C = calls.SCRATCH, calls.SCRATCH + 0x40, calls.SCRATCH + 0x80
 PLAN = 9
@@ -41,6 +46,7 @@ def field(record, name):
 
 class Situation:
     def __init__(self, game, mission, turns, seed, vehicles):
+        self.options = game, mission, turns, seed, vehicles
         self.mission = load(game, mission)
         self.o, self.random = self.mission.o, random.Random(seed)
         player = Player(self.mission, seed)
@@ -843,7 +849,56 @@ def counts(s):
 
 
 TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None), ground=(ground, begin_ground),
-              vehicles=(vehicles, None))
+              vehicles=(vehicles, None),
+              **{name: (play, invented_objects.calm) for name, play in invented_objects.TOPICS.items()})
+
+
+class Order:
+    """Compares the calls that a function makes, and the calls that these make."""
+
+    def __init__(self, situation, header):
+        self.mission, self.memory, self.made = situation.mission, situation.memory, []
+        for name in FUNCTIONS:
+            if f' {name}(' not in header:  # hooks need the numbers it takes
+                continue
+            kinds = calls.signature(name, header)[1] or []
+            masks = [(1 << 8 * calls.RETURNS.get(k, 4)) - 1 for k in kinds]
+            if name == 'refresh_scenery_flags':  # the original leaves chance in the upper half
+                masks = [0xFFFF]
+            self.watch(name, masks)
+        self.mission.o.cpu.ctl_flush_tb()
+
+    def watch(self, name, masks):
+        o = self.mission.o
+
+        def hit(*_):
+            esp = o.cpu.reg_read(UC_X86_REG_ESP)
+            given = [o.u32(esp + 4 + 4 * i) & mask for i, mask in enumerate(masks)]
+            # Locals lie in other places, and a copy of a point is as good as the point
+            self.made.append((name, *(None if esp <= n < host.STACK + host.STACK_SIZE - 0x800 else n for n in given)))
+
+        o.cpu.hook_add(UC_HOOK_CODE, hit, begin=FUNCTION[name], end=FUNCTION[name])
+
+    def run(self, call, name):
+        """The calls that it makes, or None if it stops."""
+        self.made = []
+        stops = isinstance(call.run(self.mission.o, self.memory, FUNCTION[name]), str)
+        return None if stops else self.made
+
+    @staticmethod
+    def same(a, b): return len(a) == len(b) and all(p == q or i and None in (p, q) for i, (p, q) in enumerate(zip(a, b)))
+
+    def compare(self, name, some, seconds):
+        """The first difference, or None."""
+        end, code = time.time() + seconds, self.mission.o.read(FUNCTION[name], 5)
+        expected = [(call, self.run(call, name)) for call in some if time.time() < end]
+        swap(self.mission, FUNCTIONS, name)
+        differences = (next(((a, b) for a, b in zip_longest(made, self.run(call, name), fillvalue=()) if not self.same(a, b)),
+                            None) for call, made in expected if made is not None)
+        found = next((d for d in differences if d), None)
+        self.count = sum(len(made or ()) for _, made in expected)
+        patch(self.mission, FUNCTION[name], code)
+        return found
 
 
 def main():
@@ -855,6 +910,7 @@ def main():
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--rounds', type=int, default=40)
     parser.add_argument('--seconds', type=int, default=60)
+    parser.add_argument('--order', action='store_true', help='also compare the calls of other functions')
     options = parser.parse_args()
     play, begin = TOPICS[options.topic]
     situation = Situation(options.game, options.mission, options.turns, options.seed, 30)
@@ -874,6 +930,17 @@ def main():
         print(f'{calls.covered(name, FUNCTIONS, blocks):3}% {problem or f"{name}: {count} calls the same"}', flush=True)
     print(f'{options.topic} in mission {options.mission} seed {options.seed}: {len(situation.calls)} functions, '
           f'{total} calls, {different} differ')
+    if options.order:
+        order = Order(situation, header)
+        wrong, count = {}, 0
+        for name, some in sorted(situation.calls.items()):
+            wrong[name] = order.compare(name, some, options.seconds / 10)
+            count += order.count
+        for name, found in wrong.items():
+            if found:
+                print(f'{name} calls {found[1]} instead of {found[0]}')
+        different += sum(map(bool, wrong.values()))
+        print(f'{len(wrong)} functions with {count} calls inside, {sum(map(bool, wrong.values()))} call something else')
     sys.exit(bool(different))
 
 

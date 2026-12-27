@@ -68,12 +68,17 @@ enum class Flag3 : u32 {
   may_be_taken_again = 0x1,  // he only walks somewhere to keep busy
   set_up = 0x4,
   hit_by_push = 0x8,
-  visited = 0x10,               // mark for the walk of one function over a list
+  visited = 0x10,  // mark for the walk of one function over a list
+  // A building that lets nobody else in: too many are on their way, or it goes now because it was a template.
+  // However it ends, release_building is then left out.
+  // On a person: hypnosis has put a copy in his place, and affect_nearest_targets deletes him
+  closed = 0x40,
   measures_velocity = 0x100,    // velocity is the way of the last move
   measures_whole_turn = 0x200,  // its step function measures it instead of move_object
   has_depth_bias = 0x400,       // in `morph`
   low = 0x1000,                 // life at a quarter, or a school with hardly any mana
   never_boards = 0x2000,        // by himself
+  linked = 0x4000,              // hangs on another object
   has_shield = 0x8000,
   shoots_on_landing = 0x10000,
   animates_per_turn = 0x40000,  // and not per picture
@@ -227,6 +232,7 @@ struct Object {
     BodyPart as_body;
     MarchingFormationPart as_marching_formation;
     GuardHelperPart as_guard_helper;
+    PanelFigurePart as_panel_figure;
     WoodHelperPart as_wood_helper;
     MeleeEncounterPart as_melee_encounter;
     FightPart as_fight;

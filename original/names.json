@@ -2302,6 +2302,8 @@
    ["0x97", "u16", "turns_left"],
    ["0xb2", "u8", "kills"]]},
   "unused_soul": {"size": "0xb3", "confidence": "confirmed", "fields": [["0x6c", "i16", "turns_left", "class 10 model 4, which is removed as soon as it is made"]]},
+  "panel_figure": {"size": "0xb3", "confidence": "confirmed", "fields": [
+   ["0x68", "i16", "panel", "number of the info panel"]]},
   "guard_post": {"size": "0xb3", "confidence": "confirmed", "fields": [
    ["0x70", "i16", "age", "turns; it vanishes after 3001"]]}
  },

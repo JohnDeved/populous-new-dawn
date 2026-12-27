@@ -47,6 +47,8 @@ enum class RewardMode : u8 { lasting = 1, one_shot = 3 };
 constexpr int most_trigger_links = 10;
 /** A picture with this sprite is the one of a mana reward. */
 constexpr u16 mana_reward_sprite = 0x420;
+constexpr i16 turns_until_award = 82;  // after somebody has won it
+constexpr u16 reward_cue = 0x70;       // the sound then
 
 #pragma pack(push, 1)
 
