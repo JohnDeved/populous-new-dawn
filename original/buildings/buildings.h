@@ -30,7 +30,7 @@ extern "C" {
   void init_building_plan_state(Object *plan);
   void step_building_plan(Object *plan);
   void remove_building_plan(Object *plan);
-  u32 change_plan_wood(Object *plan, i32 amount);
+  i8 change_plan_wood(Object *plan, i32 amount);
   /** Whether it is the plan of a tower that belongs to another tribe. */
   u8 is_foreign_tower_plan(const Object *plan, i8 tribe);
 
