@@ -24,7 +24,7 @@ void start_building_fire(T_building *building)
   building->tilt = 0;
   building->phase_timer = 0x7f;
   building->roll = 0;
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   frame_10.local_8 = building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;

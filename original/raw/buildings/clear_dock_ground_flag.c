@@ -19,7 +19,7 @@ void clear_dock_ground_flag(T_building *object,int param_2)
 
   iVar7 = 0;
   if (param_2 == 0) {
-    iVar6 = (int)objs0_mem[(short)object->sprite].shapes
+    iVar6 = (int)models[(short)object->sprite].shapes
                  [(short)((int)((int)(short)object->angle +
                                ((int)(short)object->angle >> 0x1f & 0x1ffU)) >> 9)];
     local_330 = CONCAT31(((B3 *)((uint8_t *)&(local_330) + 1))->v,(char)(object->anchor_x >> 8)) & 0xfffffffe;

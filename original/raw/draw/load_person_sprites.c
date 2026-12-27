@@ -8,14 +8,14 @@ bool load_person_sprites(void)
 {
   ushort *puVar1;
   T_vfra_struct_2 *pvVar2;
-  T_vstart_struct *pvVar3;
+  T_animation_direction *pvVar3;
   bool bVar4;
   ushort *puVar5;
   ushort uVar6;
   uint uVar7;
   ushort *puVar8;
   int iVar9;
-  T_vstart_struct *pvVar10;
+  T_animation_direction *pvVar10;
   int iVar11;
   ushort *puVar12;
   T_vele_struct *pvVar13;
@@ -71,14 +71,14 @@ LAB_0042c4a6:
     vfra_related_2 = (T_vfra_struct_2 *)malloc_1(iVar11 * 6);
     if (vfra_related_2 == (T_vfra_struct_2 *)0x0) goto LAB_0042c4a6;
     vfra_related_2_tail = (T_vfra_struct *)(vfra_related_2 + iVar11);
-    vstart_related = (T_vstart_struct *)malloc_1(iVar9 * 6);
-    if (vstart_related == (T_vstart_struct *)0x0) goto LAB_0042c4a6;
-    vstart_related_tail = (T_vfra_struct *)(vstart_related + iVar9);
+    animation_directions = (T_animation_direction *)malloc_1(iVar9 * 6);
+    if (animation_directions == (T_animation_direction *)0x0) goto LAB_0042c4a6;
+    vstart_related_tail = (T_vfra_struct *)(animation_directions + iVar9);
   }
   puVar1 = puVar14;
   pvVar2 = vfra_related_2;
   if (!bVar15) {
-    for (; pvVar3 = vstart_related, pvVar13 = vele_0_mem, puVar8 = vfra_related, puVar1 < local_c;
+    for (; pvVar3 = animation_directions, pvVar13 = vele_0_mem, puVar8 = vfra_related, puVar1 < local_c;
         puVar1 = puVar1 + 4) {
       pvVar2->first_element = *puVar1;
       pvVar2->width = (byte)puVar1[1];
@@ -90,8 +90,8 @@ LAB_0042c4a6:
     for (; vele_0_mem = pvVar13, puVar12 < local_8; puVar12 = puVar12 + 2) {
       bVar4 = false;
       pvVar3->mirrored = (byte)puVar12[1];
-      pvVar10 = vstart_related;
-      if (vstart_related < pvVar3) {
+      pvVar10 = animation_directions;
+      if (animation_directions < pvVar3) {
         do {
           if (*pvVar10->frames == *puVar12) {
             bVar4 = true;
@@ -145,9 +145,9 @@ LAB_0042c4a6:
   }
 LAB_0042c5ee:
   if (bVar15) {
-    if (vstart_related != (T_vstart_struct *)0x0) {
-      free_1(vstart_related);
-      vstart_related = (T_vstart_struct *)0x0;
+    if (animation_directions != (T_animation_direction *)0x0) {
+      free_1(animation_directions);
+      animation_directions = (T_animation_direction *)0x0;
       vstart_related_tail = (T_vfra_struct *)0x0;
     }
     if (vfra_related_2 != (T_vfra_struct_2 *)0x0) {

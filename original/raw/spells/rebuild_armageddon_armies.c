@@ -84,14 +84,14 @@ void rebuild_armageddon_armies(int param_1)
       poVar6 = first_object;
     }
   }
-  if (poVar6 < unit_array_ptr_end_1) {
+  if (poVar6 < objects_end) {
     do {
       if ((poVar6->flags2 & 1) != 0) {
         poVar6->class = 0;
         poVar6->flags2 = poVar6->flags2 & 0xfffffffe;
       }
       poVar6 = poVar6 + 1;
-    } while (poVar6 < unit_array_ptr_end_1);
+    } while (poVar6 < objects_end);
   }
   rebuild_object_lists();
   recount_tribes();

@@ -30,7 +30,7 @@ void step_person_idle_gesture(T_person *person,uint param_2)
     index_obj_indexes_table =
          person_animation_rows[(uint)person->model + (game_state.random % 3) * 9 + 0xbd];
     set_person_animation(person,index_obj_indexes_table);
-    uVar1 = (short)(char)vstart_related[(short)person_animations[index_obj_indexes_table * 2]].
+    uVar1 = (short)(char)animation_directions[(short)person_animations[index_obj_indexes_table * 2]].
                          frame_count * (short)(char)(draw_types[person->draw_type].step + 1);
     uVar2 = (uint)uVar1;
     person->animation_turns = (sbyte)uVar1;

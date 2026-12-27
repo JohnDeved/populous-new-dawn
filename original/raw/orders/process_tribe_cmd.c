@@ -1955,7 +1955,7 @@ LAB_00441e3b:
     poVar13 = create_object((byte)(uVar21 >> 0x10),(byte)(uVar21 & 0xffff),tribe_index,&position);
     if (poVar13 == (T_object *)0x0) break;
     clear_outcome();
-    (*(uint32_t *)&unit_land_array_end) = poVar13;
+    (*(uint32_t *)&object_by_id_end) = poVar13;
     get_unit_name((ushort)(uVar21 >> 0x10),(ushort)uVar21,class_name,type_name);
     _swprintf(text,u_CHEAT_THING___s___s___d__d__0059cc4c,class_name,type_name,(int)uVar21 >> 0x10,
               uVar21 & 0xffff);

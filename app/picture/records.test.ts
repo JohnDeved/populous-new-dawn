@@ -50,7 +50,7 @@ test(
     const game = new Game(readProgram())
     game.rules.reserve(AT + 0x1000)
     const { data } = game.rules
-    const [HEAD, MORPHS, MOVES, SLOW] = [45, 8, game.rules.address('morph0_mem') + 0x170, 9]
+    const [HEAD, MORPHS, MOVES, SLOW] = [45, 8, game.rules.address('morphs') + 0x170, 9]
     data.setInt32(MOVES, HEAD, true)
     data.setInt32(MOVES + 4, 2, true)
     // From one shape to the other in nine steps, and back
@@ -95,7 +95,7 @@ test('the Angel changes her pose without a stop or a jump', { skip }, () => {
   game.rules.reserve(AT + 0x1000)
   const { data, bytes } = game.rules
   const [ANGEL, MORPHS, ONCE, HELD] = [69, 8, 0x1000, 0x400]
-  const MOVES = game.rules.address('morph0_mem') + 0x170
+  const MOVES = game.rules.address('morphs') + 0x170
   data.setInt32(MOVES, ANGEL, true)
   const things = new Things(game)
   things.count = 1

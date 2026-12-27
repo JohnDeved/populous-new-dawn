@@ -16,20 +16,20 @@ void step_result_camera(void)
         DAT_0089bb75 = '\0';
         lock_input(4);
         bVar1 = true;
-        if (((DAT_0089bc17 != '\0') && (DAT_0089bb69 == DAT_0089bbff)) &&
-           ((DAT_0089bb6b == DAT_0089bc01 && (cam_1_angle_related == DAT_0089bb71)))) {
+        if (((camera_glides != '\0') && (DAT_0089bb69 == camera_goal_x)) &&
+           ((DAT_0089bb6b == camera_goal_y && (camera_goal_angle == DAT_0089bb71)))) {
           bVar1 = false;
         }
         if (bVar1) {
-          DAT_0089bc17 = '\0';
+          camera_glides = '\0';
           plan_camera_motion(&DAT_0089bb69,CONCAT22(extraout_var,DAT_0089bb71));
         }
         cancel_flyby();
         PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-        DAT_0089c6e3 = 0;
+        camera_spin = 0;
         PART(game_state,838940,1) = 0;
       }
-      if (DAT_0089bc17 == '\0') {
+      if (camera_glides == '\0') {
         DAT_0089bb76 = 3;
       }
       break;
@@ -46,20 +46,20 @@ void step_result_camera(void)
       if (DAT_0089bb75 != '\0') {
         bVar1 = true;
         DAT_0089bb75 = '\0';
-        if ((((DAT_0089bc17 != '\0') && (DAT_0089bb6d == DAT_0089bbff)) &&
-            (DAT_0089bb6f == DAT_0089bc01)) && (DAT_0089bb73 == cam_1_angle_related)) {
+        if ((((camera_glides != '\0') && (DAT_0089bb6d == camera_goal_x)) &&
+            (DAT_0089bb6f == camera_goal_y)) && (DAT_0089bb73 == camera_goal_angle)) {
           bVar1 = false;
         }
         if (bVar1) {
-          DAT_0089bc17 = '\0';
+          camera_glides = '\0';
           plan_camera_motion(&DAT_0089bb6d,DAT_0089bb73);
         }
         cancel_flyby();
         PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-        DAT_0089c6e3 = 0;
+        camera_spin = 0;
         PART(game_state,838940,1) = 0;
       }
-      if (DAT_0089bc17 == '\0') {
+      if (camera_glides == '\0') {
         DAT_0089bb76 = 3;
       }
       break;

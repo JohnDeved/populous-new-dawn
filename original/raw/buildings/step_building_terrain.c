@@ -58,7 +58,7 @@ void step_building_terrain(T_building *building)
           building->smoke = 0;
         }
       }
-      shape = shapes + objs0_mem[(short)building->sprite].shapes
+      shape = shapes + models[(short)building->sprite].shapes
                         [(short)((int)((int)(short)building->angle +
                                       ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
       here = CONCAT11((char)(building->anchor_y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;
@@ -215,7 +215,7 @@ void step_building_terrain(T_building *building)
             if (!bVar5) {
               iVar13 = (int)(short)((int)((int)(short)building->angle +
                                          ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
-              iVar9 = (int)objs0_mem[(short)building->sprite].shapes[iVar13];
+              iVar9 = (int)models[(short)building->sprite].shapes[iVar13];
               here = CONCAT11((char)(building->anchor_y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;
               here = CONCAT11((char)(here >> 8) - shapes[iVar9].origin_y,
                               (char)here - shapes[iVar9].origin_x);
@@ -246,7 +246,7 @@ void step_building_terrain(T_building *building)
             if (!bVar5) {
               iVar13 = (int)(short)((int)((int)(short)building->angle +
                                          ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
-              iVar9 = (int)objs0_mem[(short)building->sprite].shapes[iVar13];
+              iVar9 = (int)models[(short)building->sprite].shapes[iVar13];
               here = CONCAT11((char)(building->anchor_y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;
               here = CONCAT11((char)(here >> 8) - shapes[iVar9].origin_y,
                               (char)here - shapes[iVar9].origin_x);

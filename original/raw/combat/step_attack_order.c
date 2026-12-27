@@ -1027,7 +1027,7 @@ LAB_0051b85c:
             }
             person->timer =
                  (draw_types[person->draw_type].step + 1) *
-                 (ushort)vstart_related[(short)person->sprite].frame_count;
+                 (ushort)animation_directions[(short)person->sprite].frame_count;
             uVar10 = launch_firewarrior_volley(person,(T_object *)person2,0);
             person->target = uVar10;
           }

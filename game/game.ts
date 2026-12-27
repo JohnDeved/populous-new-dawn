@@ -80,7 +80,7 @@ const NO_SCRIPTS = 0x800000
 const TILED_LAND = 3
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
-/** Bytes of the table of moving tiles, `anibl0_mem`. */
+/** Bytes of the table of moving tiles, `tile_animations`. */
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
@@ -276,7 +276,7 @@ export class Game {
    */
   private openTiles(): void {
     const address = (name: string) => this.rules.address(name)
-    const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+    const [file, tiles] = [address('anibl0_filename_template'), address('tile_animations')]
     this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
     this.run('reset_animated_tiles')
   }
