@@ -11,10 +11,11 @@ using i16 = int16_t;
 using i32 = int32_t;
 
 /**
- * Marks the functions that the original has. Everybody calls them by name, and mods can hook them.
- * They are weak, or else the compiler would build them into others of the same file.
+ * Stands before every function that the original has: mods can hook it, and the judge can compare it.
+ * Everybody calls it by its name. It is weak, or else the compiler would build it into others of the
+ * same file, and nobody could step in there.
  */
-#define GAME_FUNCTION extern "C" [[gnu::weak]]
+#define HOOKABLE extern "C" [[gnu::weak]]
 
 /** One of the tribes. Wild people and neutral things belong to nobody. */
 enum class TribeId : i8 { nobody = -1, blue, dakini, chumara, matak };

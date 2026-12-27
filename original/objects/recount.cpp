@@ -207,7 +207,7 @@ static void pay_mana(Tribe &tribe, i32 from_people) {
 }
 
 // 004ecac0
-GAME_FUNCTION void recount_tribes() {
+HOOKABLE void recount_tribes() {
   const Tribe &player = tribe_of(player_tribe);
   Recount recount{
       .pays_mana = !game_state.has(GameFlag::land_shaping) && !(game_state.turn & mana_turn_mask),

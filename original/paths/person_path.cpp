@@ -4,7 +4,7 @@
 #include "vehicles/vehicles.h"
 
 // 00422fa0
-GAME_FUNCTION void clear_buffer_6513e0() { __builtin_memset(unknown_006513e0, 0, sizeof(unknown_006513e0)); }
+HOOKABLE void clear_buffer_6513e0() { __builtin_memset(unknown_006513e0, 0, sizeof(unknown_006513e0)); }
 
 /** Numbers of the search are not wrapped at the edge of the map. This keeps them above 0. */
 constexpr i32 far_from_edge = 0x1400;
@@ -37,7 +37,7 @@ static void set_ends(const FoundRoute &ends, i32 wrap_x, i32 wrap_y) {
 }
 
 // 00420dd0
-GAME_FUNCTION void list_path_wraps(const FoundRoute *ends) {
+HOOKABLE void list_path_wraps(const FoundRoute *ends) {
   line_probe.cell = nullptr;
   path_followers[0].state = path_followers[1].state = FollowerState::idle;
   followers_parted = followers_met = false;
@@ -58,7 +58,7 @@ GAME_FUNCTION void list_path_wraps(const FoundRoute *ends) {
 }
 
 // 00420f80
-GAME_FUNCTION void set_path_wrap(const FoundRoute *ends, u8 wrap) {
+HOOKABLE void set_path_wrap(const FoundRoute *ends, u8 wrap) {
   const PathNode around = path_wrap(wrap);
   set_ends(*ends, around.x, around.y);
   PathNode *place = landing_places;
@@ -73,7 +73,7 @@ GAME_FUNCTION void set_path_wrap(const FoundRoute *ends, u8 wrap) {
 }
 
 // 00422df0
-GAME_FUNCTION void measure_search_path(RouteMeasure *measure) {
+HOOKABLE void measure_search_path(RouteMeasure *measure) {
   if (!measure->measure_route) return;
   i32 length = 0;
   u32 territories = 0;
@@ -120,7 +120,7 @@ static i32 count_points_ashore(const FoundRoute &found) {
 
 // 00421960
 // A leg of half the world or more gets a point in its middle
-GAME_FUNCTION void collect_search_path(FoundRoute *found) {
+HOOKABLE void collect_search_path(FoundRoute *found) {
   path_ends_at_shore = false;
   const PathNode &start = person_path.start, &goal = person_path.goal;
   found->from.x = start.x;
@@ -231,8 +231,8 @@ static RouteSearch try_boats_then_feet(Object &person, const RoutePoint &start, 
 }
 
 // 00420840
-GAME_FUNCTION RouteSearch search_person_path(u32, Object *person, RoutePoint *start, RoutePoint *goal, i32 turns_aboard,
-                                             u8 may_use_boats) {
+HOOKABLE RouteSearch search_person_path(u32, Object *person, RoutePoint *start, RoutePoint *goal, i32 turns_aboard,
+                                        u8 may_use_boats) {
   person->clear(Flag4::goal_was_moved);
   const Cell &start_cell = cell_at(start->place());
   start->in_vehicle = false;

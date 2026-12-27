@@ -26,7 +26,7 @@ void draw_walk_speed(int param_1)
 ```cpp
 // 004d6660
 /** Draw a new walking speed: up to a quarter above the lowest. Bloodlust doubles it. */
-GAME_FUNCTION void draw_walk_speed(Object *person) {
+HOOKABLE void draw_walk_speed(Object *person) {
   const i32 lowest = movement_types[person->physics].speed;
   u32 range = lowest >> 2;
   if (range == 0) range = 1;
@@ -38,7 +38,7 @@ GAME_FUNCTION void draw_walk_speed(Object *person) {
 ## Files and functions
 
 - Records are in `records/`, code is in one file per topic, such as `paths/routes.cpp`, in the folder that `raw/` has for it. The header of a folder declares what others call, also functions that are still C. Numbers are `u8` to `u32` and `i8` to `i32`.
-- **One function of the original is one function here,** with its address above it. `GAME_FUNCTION` makes it `extern "C"` and weak. Without weak the compiler builds one function into another of the same file, and then hooks and `judge/swap.py` miss the call. The build turns a call inside a file into a direct one that first asks whether a mod has changed the slot. So functions that call each other very often belong into one file.
+- **One function of the original is one function here,** with its address above it. `HOOKABLE` makes it `extern "C"` and weak. Without weak the compiler builds one function into another of the same file, and then hooks and `judge/swap.py` miss the call. The build turns a call inside a file into a direct one that first asks whether a mod has changed the slot. So functions that call each other very often belong into one file.
 - **At this border only numbers, enums and pointers are passed.** Even a record of 2 bytes, passed or returned by value, breaks the call from C. Width and sign stay as in `raw/original.h`, and the build compares them. If the C has a poor type there, such as 4 bytes for a yes or no, change its line. A yes or no that comes in is a `u8` or `i8`, not a `bool`, because a mod can pass 2.
 - Every function of the game is declared in the header of its folder. **What it does, its units and special results stand there,** for everybody who calls it. The `.cpp` has the reasons and quirks. Both use the same parameter names. A name that says everything needs no comment.
 - Includes name the folder: `#include "records/paths.h"`, `#include "paths/paths.h"`.
