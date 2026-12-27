@@ -5,8 +5,9 @@ import { cornersOf } from './corners.ts'
 import { reliefsOf, SIDE } from './reliefs.ts'
 
 /** One model of these triangles: three places each. */
-function modelOf(faces: number[][][]): Models {
+function modelOf(faces: number[][][], tiles: number[] = []): Models {
   const triangles = new Float32Array(16 * faces.length)
+  tiles.forEach((tile, i) => (triangles[16 * i + 3] = tile))
   faces.forEach((_, i) => triangles.set([3 * i, 3 * i + 1, 3 * i + 2], 16 * i))
   const points = Float32Array.from(faces.flat().flatMap(place => [...place, 0]))
   const [first, count, firstPoint] = [[0], [faces.length], [0]]
@@ -43,6 +44,13 @@ test('light runs around a tower, also with four walls, and the edge of a board s
   const side = square([500, 0, 0], [500, 600, 0], [500, 600, 60], [500, 0, 60])
   const board = cornersOf(modelOf([...front, ...side]))
   assert.ok(off(normalOf(board, 2), 90) < 12)
+})
+
+test('straw on a wall keeps its edge, but not where both are of one kind', () => {
+  const lower = square([0, 0, 0], [0, 300, 0], [400, 300, 0], [400, 0, 0])
+  const upper = square([0, 300, 0], [0, 500, 150], [400, 500, 150], [400, 300, 0])
+  const up = (tiles: number[]) => normalOf(cornersOf(modelOf([...lower, ...upper], tiles)), 1)[1]!
+  assert.ok(Math.abs(up([9, 9, 24, 24])) < 0.6 * Math.abs(up([9, 9, 9, 9])))
 })
 
 /** Two walls, one over the other. */

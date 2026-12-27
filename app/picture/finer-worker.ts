@@ -8,7 +8,7 @@ export type Order =
   | { land: Parameters<typeof finerLand> }
   | { tiles: Parameters<typeof finerTiles> }
   /** For 2D-HD. */
-  | { models: Parameters<typeof cornersOf>[0]; texels: Uint8Array }
+  | { models: Parameters<typeof cornersOf>[0]; texels: Uint8Array; side: number }
 export type Answer = Partial<
   ReturnType<typeof finerLand> & Record<'tiles' | 'corners' | 'reliefs', Uint8Array<ArrayBuffer>>
 >
@@ -16,7 +16,7 @@ export type Answer = Partial<
 function answerTo(order: Order): Answer {
   if ('land' in order) return finerLand(...order.land)
   if ('tiles' in order) return { tiles: finerTiles(...order.tiles) }
-  return { corners: cornersOf(order.models), reliefs: reliefsOf(order.texels) }
+  return { corners: cornersOf(order.models), reliefs: reliefsOf(order.texels, order.side) }
 }
 
 self.addEventListener('message', ({ data }: MessageEvent<Order>) => {

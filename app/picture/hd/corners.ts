@@ -4,17 +4,21 @@
  * light for each triangle. Worked out once, when the models are read.
  */
 import type { Models } from '../banks.ts'
+import { CARVED } from './reliefs.ts'
 
 /** Corners in a row of the table. */
 export const ROW = 1024
 /**
  * Cosines of the angle between two faces that belong to one round form. With an edge in common: six walls
  * bend by 60 degrees. With an upright edge: also the four walls of a tower or a post, if one is not much
- * narrower than the other, as with a board. Without a common edge: only if they nearly lie in a plane.
+ * narrower than the other, as with a board. Without a common edge: only if they nearly lie in a plane. The
+ * last one is a plane, whatever lies on it.
  */
-const [ROUND, UPRIGHT, NEARLY] = [0.3, -0.2, 0.8]
+const [ROUND, UPRIGHT, NEARLY, LEVEL] = [0.3, -0.2, 0.8, 0.985]
 /** An edge is upright if so much of it goes up, and walls are alike if the narrow one is so wide. */
 const [STEEP, ALIKE] = [0.6, 0.35]
+/** A face is a roof if its normal goes up so much. */
+const SLOPING = 0.3
 /** Another edge takes so much of the face behind it, if that does not bend more than the second. */
 const [SOFTENED, SHARP] = [0.15, -0.3]
 /** Things farther away than this do not darken a corner, in units of a model. */
@@ -56,6 +60,8 @@ interface Shape {
   /** Normals of the faces. */
   flat: Float32Array
   normals: Float32Array
+  /** What is painted on each face. */
+  tiles: Uint8Array
   /** Corners at the same place have the same number. */
   same: Int32Array
   spots: number
@@ -72,6 +78,7 @@ function shapeOf(
   const places = new Float32Array(9 * count)
   const flat = new Float32Array(3 * count)
   const same = new Int32Array(3 * count)
+  const tiles = Uint8Array.from({ length: count }, (_, i) => triangles[16 * (first + i) + 3]! & 255)
   const known = new Map<string, number>()
   for (let i = 0; i < 3 * count; i++) {
     const at = 4 * (firstPoint + triangles[16 * (first + Math.floor(i / 3)) + (i % 3)]!)
@@ -92,7 +99,7 @@ function shapeOf(
     )
   }
   const [normals, out] = [new Float32Array(9 * count), new Uint8Array(12 * count)]
-  return { count, places, flat, normals, same, spots: known.size, out }
+  return { count, places, flat, normals, tiles, same, spots: known.size, out }
 }
 
 /** How wide a face is at one of its corners, as an angle. */
@@ -144,23 +151,30 @@ function round(shape: Shape): void {
 }
 
 /** Do the faces of two corners at the same place belong together? 1 as one form, or how much at an edge. */
-function shareOf({ flat, same, places }: Shape, one: number, two: number): number {
+function shareOf(shape: Shape, one: number, two: number): number {
+  const { flat, same, places, tiles } = shape
   const [a, b] = [Math.floor(one / 3), Math.floor(two / 3)]
   let bend = 0
   for (let axis = 0; axis < 3; axis++) bend += flat[3 * a + axis]! * flat[3 * b + axis]!
-  if (bend > NEARLY) return 1
+  if (bend > LEVEL) return 1
   /** The other end of their edge. */
   let end = -1
   for (let i = 0; i < 9; i++) {
     const [mine, other] = [3 * a + (i % 3), 3 * b + Math.floor(i / 3)]
     if (same[mine] === same[other] && same[mine] !== same[one]) end = mine
   }
-  if (end < 0 || bend < SHARP) return 0
-  if (bend > ROUND) return 1
+  // Straw on a wall. Carved stones are of one piece
+  const isRoof = flat[3 * a + 1]! > SLOPING !== flat[3 * b + 1]! > SLOPING
+  const isCarved = CARVED.has(tiles[a]!) || CARVED.has(tiles[b]!)
+  const isOther = isRoof && tiles[a] !== tiles[b] && !isCarved
+  if (end < 0) return bend > NEARLY && !isOther ? 1 : 0
+  if (bend < SHARP) return 0
   let length = 0
   for (let axis = 0; axis < 3; axis++)
     length += (places[3 * end + axis]! - places[3 * one + axis]!) ** 2
   const up = Math.abs(places[3 * end + 1]! - places[3 * one + 1]!) / (Math.sqrt(length) || 1)
+  // Where a roof lies on a wall their edge stays
+  if (bend > ROUND) return isOther && up < STEEP ? SOFTENED : 1
   const [mine, other] = [areaOf(places, a), areaOf(places, b)]
   const isTower = up > STEEP && Math.min(mine, other) > ALIKE * Math.max(mine, other)
   return bend > UPRIGHT && isTower ? 1 : SOFTENED
