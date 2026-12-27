@@ -13,6 +13,7 @@ Runs the original program in a CPU emulator and compares it with ours. [PLAN.md]
 
 | Question | Command |
 | --- | --- |
+| Do all recorded games and demos still run the same? | `python judge/all.py ours --at-once 4`, in seconds: the original has left its sums in them. `judge/all.py new` lets it play new ones, from `judge/games.ts` or the page |
 | Is every turn the same? | `python judge/browser.py GAME --mission N --turns 300 --seed 1`, with `--start single` or `campaign` from our own start |
 | And every key, click and picture of the interface's memory? | `python judge/input.py GAME --mission N --ticks 300 --seed 1` |
 | What does one click, drag or key do? | `python judge/clicks.py GAME` |

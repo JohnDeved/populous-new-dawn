@@ -1,72 +1,106 @@
-"""Runs the comparisons with the original side by side, and says which of them differ.
+"""Compares ours with the original, by what the original has done before or by playing it again.
 
-python judge/all.py GAME_FOLDER [recordings|demos|missions|calls ...] [--share 1/10] [--at-once 4] [--again]
+python judge/all.py [ours|new|calls ...] [--game .tools/game] [--since COMMIT] [--share 1/10] [--at-once 4]
+                    [--again] [--machines]
 
-recordings  every recorded game from start to end. The original plays a new one once (replay.py). It never
-            changes, so from then on ours only has to reach the same sums, which takes seconds (replay.ts).
-            Copies with the sums of the original go to work/confirmed/, to take the place of the new ones.
-            --again plays all recordings in the original
-demos       every demo of the Rolling Demo (demo.py)
-missions    random orders in each mission, once with our functions in the original (swap.py), once with
-            the rules of the browser (browser.py)
-calls       single calls of every function, from six missions (calls.py), and in invented states (invented.py)
+ours   every recorded game and demo that the original has confirmed. Ours alone plays it and has to reach the
+       same sums (replay.ts). All of them take seconds, and need neither the original nor the emulator
+new    recordings that are not confirmed yet. The original plays each once from start to end (replay.py), and
+       demos too (demo.py). Copies with its sums go to work/confirmed/, to take their place in
+       judge/recordings/. --again plays all of them in the original
+calls  single calls of the functions in files that have changed since COMMIT, or of all, from six missions
+       (calls.py) and in invented states (invented.py). Demo 4 too: the game's own list leaves it out, so its
+       files are not in the packs. A type that changed in raw/original.h or names.json alone does not count
 
-Without a name it runs all. --share 1/10 takes a tenth, for ten machines that share the work, as
-.github/workflows/compare.yml does. Build first with original/build.py, original/build.py wasm,
-tools/types.ts and tools/pack.ts. What each run says goes to work/all/.
+Without a name it does all. --share 1/10 takes a tenth, for ten machines that share the work. --machines only
+says which machines that work needs, as .github/workflows/compare.yml wants it: [1, 2, 3]. Build first with
+original/build.py wasm, for calls also original/build.py. What each run says goes to work/all/. Once a minute
+all.py tells how far each one is. A run that says nothing for five minutes is stopped as STUCK.
 """
 import argparse
 import gzip
 import json
+import math
+import os
+import re
+import signal
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).parent
+ORIGINAL = HERE.parent / 'original'
 OUT = HERE.parent / 'work/all'
 CONFIRMED = HERE.parent / 'work/confirmed'
-MISSIONS = range(1, 26)
 FROM_GAMES = (1, 5, 9, 14, 20, 24)  # missions whose calls are compared: other tribes, vehicles, spells and lands
-DEMOS = (1, 2, 3, 4, 5, 6)
+DEMOS, UNLISTED = (1, 2, 3, 5, 6), 4
+# Those of invented.py, which cannot be asked without the emulator
+TOPICS = 'boats wood counts ground moving vehicles tribes scenery objects triggers guards'.split()
 LAST = 25  # lines of a run that differs
+MINUTE, STUCK = 60, 300  # seconds from one word about a run to the next, and until it is stopped if it says nothing
+MACHINE, MOST = 1200, 20  # seconds of work for one machine, and machines
 
 
-def recordings(again):
+def recordings():
     for file in sorted(HERE.glob('recordings/*.gz')):
-        recording = json.loads(gzip.decompress(file.read_bytes()))
-        if recording.get('confirmed') and not again:
-            yield 1 + recording['ticks'] // 2000, 'replay.ts', file
-        else:
+        yield file, json.loads(gzip.decompress(file.read_bytes()))
+
+
+def ours(options):
+    files = [(recording['ticks'], file) for file, recording in recordings() if recording.get('confirmed')]
+    for number in range(1, options.at_once + 1):
+        if some := share(files, number, options.at_once):
+            yield len(some), 'replay.ts', *(file for _, file in some)
+
+
+def new(options):
+    kept = set()
+    for file, recording in recordings():
+        if 'demo' in recording:
+            kept.add(recording['demo'])
+        elif options.again or not recording.get('confirmed'):
             length = recording['ticks'] // (14 if recording['land'] else 45)
             yield length, 'replay.py', file, '--every', 10, '--confirm', CONFIRMED
-
-
-def demos(_):
     for number in DEMOS:
-        yield 200, 'demo.py', '--list', number
+        if options.again or number not in kept:
+            yield 200, 'demo.py', '--list', number, '--show', '--confirm', CONFIRMED
 
 
-def missions(_):
-    for number in MISSIONS:
-        for judge in 'swap.py', 'browser.py':
-            yield 35, judge, '--mission', number, '--seed', 100 + number, '--turns', 300, '--seconds', 120
-
-
-def calls(_):
+def calls(options):
+    names = changed(options.since) if options.since else []
+    if options.since and not names:
+        return
     for number in FROM_GAMES:
-        yield 95, 'calls.py', '--mission', number, '--turns', 300, '--workers', 1, '--seconds', 200
-    for topic in topics():
+        yield 95, 'calls.py', *names, '--mission', number, '--turns', 300, '--workers', 1, '--seconds', 200
+    for topic in TOPICS:
         yield 15, 'invented.py', topic
+    yield 200, 'demo.py', '--list', UNLISTED, '--show'
 
 
-def topics():
-    import invented
-    return invented.TOPICS
+def changed(since):
+    """The functions of the rules in files that differ from this commit, also by a header of their own."""
+    told = subprocess.run(['git', 'diff', '--name-only', '--relative', since, '--', '.'], cwd=ORIGINAL, text=True,
+                          stdout=subprocess.PIPE, check=True).stdout.split()
+    if {'build.py', 'wasm.py'} & {*told}:
+        told = [str(file.relative_to(ORIGINAL)) for file in sources()]
+    headers = {Path(name).name for name in told if name.endswith('.h')} - {'original.h'}
+    names = json.loads((ORIGINAL / 'names.json').read_text())['functions']
+    found = set()
+    for file in sources():
+        text = file.read_text()
+        if str(file.relative_to(ORIGINAL)) in told or headers & {Path(h).name for h in re.findall(r'#include "(.*)"', text)}:
+            found |= {names[at]['name'] for at in re.findall(r'^// (00[0-9a-f]{6})$', text, re.M)}
+    return sorted(found)
 
 
-KINDS = dict(recordings=recordings, demos=demos, missions=missions, calls=calls)
+def sources():
+    return [file for kind in ('raw/*/*.c', '[!or]*/*.cpp') for file in sorted(ORIGINAL.glob(kind))]
+
+
+KINDS = dict(ours=ours, new=new, calls=calls)
 
 
 def share(runs, number, of):
@@ -80,39 +114,63 @@ def share(runs, number, of):
 
 
 def play(game, run):
-    """Return (name, seconds, code, what it said)."""
+    """Return (name, seconds, how it ended, what it said). Tells once a minute how far it is."""
     _, judge, *options = run
     name = ' '.join([judge, *(o.name if isinstance(o, Path) else str(o) for o in options)])
-    begin = time.time()
-    start = ['node', HERE / judge] if judge.endswith('.ts') else [sys.executable, HERE / judge, game]
-    done = subprocess.run([*start, *map(str, options)], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    (OUT / f'{name.replace(" ", "_").replace("--", "")}.txt').write_text(done.stdout)
-    return name, time.time() - begin, done.returncode, done.stdout
+    short = name if len(name) < 100 else f'{name[:100]} ...'
+    start = ['node', HERE / judge] if judge.endswith('.ts') else [sys.executable, '-u', HERE / judge, game]
+    options = [os.path.relpath(o) if isinstance(o, Path) else str(o) for o in options]
+    begin = told = heard = time.time()
+    run = subprocess.Popen([*start, *options], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           start_new_session=True)
+    said, before, ended = [], 0, None
+    reader = threading.Thread(target=lambda: [said.append(line) for line in run.stdout])
+    reader.start()
+    while reader.is_alive():
+        reader.join(1)
+        now = time.time()
+        if len(said) > before:
+            before, heard = len(said), now
+        elif now - heard > STUCK and not ended:
+            os.killpg(run.pid, signal.SIGKILL)  # with its other half
+            ended = 'STUCK'
+        if now - told > MINUTE:
+            told = now
+            print(f'...  {now - begin:4.0f} s  {short}: {said[-1].strip() if said else "says nothing yet"}', flush=True)
+    code = run.wait()
+    ended = ended or ('DIFFERS' if code else 'same')
+    (OUT / f'{name.replace(" ", "_").replace("--", "")[:100]}.txt').write_text(''.join(said))
+    return short, time.time() - begin, ended, said
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('game', type=Path)
     parser.add_argument('kinds', nargs='*', help=', '.join(KINDS))
+    parser.add_argument('--game', type=Path, default='.tools/game')
+    parser.add_argument('--since', metavar='COMMIT')
     parser.add_argument('--share', default='1/1')
     parser.add_argument('--at-once', type=int, default=1)
-    parser.add_argument('--again', action='store_true', help='confirmed recordings in the original too')
+    parser.add_argument('--again', action='store_true')
+    parser.add_argument('--machines', action='store_true')
     options = parser.parse_args()
     if unknown := set(options.kinds) - KINDS.keys():
         parser.error(f'not known: {" ".join(unknown)}')
-    runs = [run for kind in options.kinds or KINDS for run in KINDS[kind](options.again)]
+    runs = [run for kind in options.kinds or KINDS for run in KINDS[kind](options)]
+    if options.machines:
+        return print([*range(1, 1 + min(math.ceil(sum(run[0] for run in runs) / MACHINE), MOST))])
     runs = share(runs, *map(int, options.share.split('/')))
     OUT.mkdir(parents=True, exist_ok=True)
-    different = 0
+    different = stuck = 0
     with ThreadPoolExecutor(options.at_once) as pool:
         for done in as_completed([pool.submit(play, options.game, run) for run in runs]):
-            name, seconds, code, said = done.result()
-            different += bool(code)
-            print(f'{"DIFFERS" if code else "same"} {seconds:4.0f} s  {name}', flush=True)
-            if code:
-                print(*(f'    {line[:300]}' for line in said.strip().split('\n')[-LAST:]), sep='\n', flush=True)
-    print(f'{len(runs)} runs, {different} differ')
-    sys.exit(bool(different))
+            name, seconds, ended, said = done.result()
+            different += ended == 'DIFFERS'
+            stuck += ended == 'STUCK'
+            print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
+            if ended != 'same':
+                print(*(f'    {line.rstrip()[:300]}' for line in said[-LAST if ended == 'DIFFERS' else -1:]), sep='\n', flush=True)
+    print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
+    sys.exit(bool(different + stuck))
 
 
 if __name__ == '__main__':
