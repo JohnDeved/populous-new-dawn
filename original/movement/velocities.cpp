@@ -63,22 +63,16 @@ GAME_FUNCTION void clear_horizontal_velocity(i16 *velocity) { velocity[x] = velo
 // 004e9700
 GAME_FUNCTION void clear_push_velocity(Object *object) { object->push_x = object->push_height = object->push_y = 0; }
 
-static void limit(i16 *velocity, i32 most, i32 most_height) {
-  velocity[x] = limited(velocity[x], -most, most);
-  velocity[y] = limited(velocity[y], -most, most);
-  velocity[height] = limited(velocity[height], -most_height, most_height);
-}
-
 // 004e7980
 GAME_FUNCTION void limit_push_velocity(const Object *object, i16 *velocity) {
   const MovementType &movement = movement_of(*object);
-  limit(velocity, movement.push_limit, movement.push_height_limit);
+  limit_velocity(velocity, movement.push_limit, movement.push_height_limit);
 }
 
 // 004e78f0
 GAME_FUNCTION void limit_walk_velocity(const Object *object, i16 *velocity) {
   const MovementType &movement = movement_of(*object);
-  limit(velocity, movement.walk_limit, movement.climb_limit);
+  limit_velocity(velocity, movement.walk_limit, movement.climb_limit);
 }
 
 /** Three eighths of a height difference. */

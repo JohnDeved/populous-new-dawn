@@ -35,6 +35,7 @@ static i32 read_heights(const Land &land) {
   for (i32 y = 0; y < land.side; y++) {
     for (i32 x = 0; x < land.side; x++) {
       i32 height = land.cell(x, y).height << 16;
+      // Water counts as deep, but not in the first corner: that one always is a new highest
       if (height > highest) highest = height;
       else if (height < 1) height = under_water;
       land.at(x, y) = {height, -1, i16(y * land.side + x), -1, 0};

@@ -40,8 +40,6 @@ extern "C" {
   u8 has_non_land(PackedCell cell, i16 radius);
   /** Where the water lies, 0 to 7 in eighths of a circle, -1 for no coast. */
   i32 shore_direction(const MapPoint *point);
-  /** Slide of the ground at a place: x, height, y. */
-  void terrain_drift(const Position *place, i16 *velocity);
   /** One of the two points of a coast cell where somebody can stand. 0 if it has none. */
   u32 random_point_on_coast(MapPoint *point, const Cell *cell, PackedCell cell_number);
   /** Any cell of the map where a person can stand. The point stays as it is when none is found. */

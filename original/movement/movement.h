@@ -66,6 +66,8 @@ extern "C" {
   void limit_walk_velocity(const Object *object, i16 *velocity);
   /** Slide of the ground's triangle under a place. */
   void terrain_slope_velocity(const Position *place, i16 *velocity);
+  /** Slide of the ground at a place. Nothing slides between two slopes that face each other. */
+  void terrain_drift(const Position *place, i16 *velocity);
 
   // Angles, angles.cpp
 
@@ -114,6 +116,13 @@ constexpr u16 opposite_angle(u16 angle) { return (angle + 1024) & 2047; }
 constexpr i16 slowed(i32 push, i32 friction) {
   if (absolute(push) < friction) return 0;
   return push > 0 ? push - friction : push + friction;
+}
+
+/** Keep a velocity of three numbers within its limits, up and down alike. */
+inline void limit_velocity(i16 *velocity, i32 most, i32 most_height) {
+  velocity[0] = limited(velocity[0], -most, most);
+  velocity[1] = limited(velocity[1], -most_height, most_height);
+  velocity[2] = limited(velocity[2], -most, most);
 }
 
 /** Whether the ground at a point is too steep for an object. Small things have a limit of their own. */
