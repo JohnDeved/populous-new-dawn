@@ -72,7 +72,7 @@ export function messages(layouts: Places<Layout>): void {
   - `judge/lists.ts` adds the pointer and the points of the map.
   - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
 - **Which screen an element belongs to** follows from its group, see `SCREEN_OF` in `layouts.ts`: `menu` to the menus before a game, `starMap`, `credits`, all others to a mission. Only the elements of the screen that is on are asked. The group `loading` shows while files are on their way. `app/flow.ts` says how the screens follow each other, and what else belongs to one.
-- **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
+- **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. `${WALL} left` and so on continue it, strip by strip. Then everything is painted with 256 colours as in chapter 8.1, on the whole screen. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - **Rows of a menu:** `partsOf(game, number, fontOf)` in `menus/rows.ts` gives the place and the text of everything in a menu, on any screen, and `under` what the pointer is on.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` or `palette` tints them. With `flies` it must be `palette`.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.ts`.
@@ -583,11 +583,13 @@ Selection box: a textured overlay laid on the ground (00422fc0), not a rectangle
 3. Text shadows, 4. title shadow, 5. glow at the pointer: masks through the fade table: `pixel = fefade[mask * 256 + pixel]`, 64 rows. Glow rows brighten, shadow rows darken. Each step reads the pixels the step before has written.
 6. Text, own colours. 7. Title.
 
-The masks are ordinary pictures whose bytes are row numbers instead of colours. They never change the last line of the screen. `paint.ts` does it in 8 bit exactly like this. Approximating with CSS shadows and gradients is what made the old menus look flat.
+The masks are ordinary pictures whose bytes are row numbers instead of colours. They never change the last line of the screen, also on a wide one. `paint.ts` does it in 8 bit exactly like this. Approximating with CSS shadows and gradients is what made the old menus look flat.
 
 - **Shadow place**: `x - ((px - width/2 - x) >> 5)`, same in y, with px, py the pointer: the shadow leans away from it. With the cursor keys the middle of the chosen row takes the place of the pointer, and after Tab the middle of the box of the list. Shadow of each letter on its own, from `fesd20we` / `fesd33we`; title shadow `felgsden` at `felgsd` place. With the pointer at the left bottom the title shadow stands at 173,1. [E]
 - **Title** `felgspen`: picture 0 (279 x 101) at 181,10, picture 1 ("TM", 11 x 6) at 460,10.
 - **Glow** `fecursor`, 8 pictures 128 x 128, 100 ms each, centred on the pointer. The arrow itself is `fepointe` (26 x 27). The cursor keys hide both (00459100); the first mouse movement brings them back.
+
+**The wall beside the picture** (`wall.ts`) is made while the page loads, from the wall itself. Its broad light and its fine stone are taken apart. The light of the edge goes on outwards, softer and darker. The stone is a quilt of patches with little drawn on them, chosen for the same light and the best fit to their neighbours, and cut where it shows least. What differs from the light at the edge goes on softly, turned round, and fades over some 20 units, so a drawing that the edge cuts gets closed. Every pixel gets the nearest colour of the wall, with the original's pattern of thresholds. Strips of 56 units are made one after the other outwards and always come out the same, so nothing jumps when the window changes. The title page has the same ones: at the edges its wall differs by 1 to 4 of 255.
 
 ### 8.2 Fonts
 
@@ -766,7 +768,7 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 | Status, countdown | real right and bottom edges |
 | In-game menu | 640 x 480 stage in the middle of the whole screen |
 | Info panels, brackets, health bars, cursors | k, at the projected place. For very high k the player may want them smaller: one extra setting, default 1 |
-| Menus | 640 x 480 stage in the middle. The wall goes on at both sides: the outer 100 pixels of `febackg0` mirrored, then as they are, and so on, on the title page too, getting darker to 60 % at the edge of the screen. The same above and below on a high screen. Text, shadows, title and glow only in the middle |
+| Menus | 640 x 480 stage in the middle, the original's own pixels. The wall goes on beside it as far as the window reaches, or above and below on a high screen (`wall.ts`). The glow follows the pointer everywhere, and shadows lean away from it, but never further than they can on the original's screen: 20 units sideways, 15 up or down |
 | Star map | the projection keeps its 400 units and centre, more sky left and right; panel 638 wide in the middle at the bottom |
 | Loading, credits | black, centred |
 | Safe areas, touch | tabs, panel buttons and box buttons react 6 units outside their picture when touched; pictures do not grow |
@@ -816,5 +818,4 @@ HFX has 1,615 pictures, HSPR 7,953, POINT 162. `pictures.ts` reads them.
 **For the owner to decide**
 
 1. Panel: exact full height (k = height / 480, recommended) or half steps with a longer background.
-2. Sides of the menus on wide screens: mirrored and darkened wall (recommended) or black.
-3. Message box always as wide as at 640 x 480 (recommended), or wider on wide screens like the original, but enlarged.
+2. Message box always as wide as at 640 x 480 (recommended), or wider on wide screens like the original, but enlarged.

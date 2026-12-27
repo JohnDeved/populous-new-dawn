@@ -5,8 +5,9 @@ import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
-import { area, type Item, sprite, text, TILE } from '../items.ts'
-import { pictureOf } from '../pictures.ts'
+import { type Item, sprite, text, TILE } from '../items.ts'
+import { pictureOf, WALL } from '../pictures.ts'
+import { STRIP } from '../wall.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
 /** Menu 20: the page with the companies has its own set of pictures. */
@@ -22,8 +23,13 @@ const [TITLE, TITLE_SHADOW] = [
 
 export const frontFont: FontOf = (size, state) => FONTS[state] + SIZES[size - 1]
 
-/** Distance of a shadow from what casts it: it leans away from the light by 1/32 of the way there. */
-const lean = (at: number, size: number, light: number) => at - ((light - (size >> 1) - at) >> 5)
+/**
+ * Place of a shadow: it leans away from the light by 1/32 of the way there, in each direction. On the
+ * original's screen that is never more than `most`. Further away it would come off what casts it.
+ */
+const lean = (at: number, size: number, light: number, most: number) =>
+  at - Math.max(-most, Math.min((light - (size >> 1) - at) >> 5, most))
+const [MOST_ACROSS, MOST_DOWN] = [WIDTH >> 5, HEIGHT >> 5]
 
 /** The original's screen stands in the middle of ours. */
 const corner = ({ width, height }: Screen) => ({
@@ -36,11 +42,21 @@ interface Light {
   y: number
 }
 
+/** Our controls keep the pointer of the rules on their screen, a pixel from its ends. There it can be further out. */
+const further = (at: number, size: number, real: number) =>
+  at <= 1 ? Math.min(real, at) : at >= size - 2 ? Math.max(real, at) : at
+
 /** The pointer, or what the keys have chosen: a row, or the whole box of a list. */
-function lightOf(game: Game, parts: readonly Part[]): Light {
+function lightOf(game: Game, parts: readonly Part[], pointer: Light | undefined): Light {
   const { globals, rules } = game
   const light = { x: globals.menu_pointer_x, y: globals.menu_pointer_y }
-  if (globals.menu_flags & MOUSE_MODE) return light
+  if (globals.menu_flags & MOUSE_MODE) {
+    if (pointer) {
+      light.x = further(light.x, WIDTH, pointer.x)
+      light.y = further(light.y, HEIGHT, pointer.y)
+    }
+    return light
+  }
   const { list, lists } = game.list('menus', 'menu')[globals.menu]!
   const listed = list === -1 ? undefined : rules.data.getInt32(lists + 4 * list, true)
   for (const part of parts) {
@@ -75,7 +91,10 @@ function* shadow(words: Part & { kind: 'text' }, light: Light): Generator<Item> 
   let { x } = words
   for (let i = 0; i < words.text.length; i++) {
     const { width, height } = letter(font, words.text, i)
-    const place = [lean(x, width, light.x), lean(words.y, height, light.y)] as const
+    const place = [
+      lean(x, width, light.x, MOST_ACROSS),
+      lean(words.y, height, light.y, MOST_DOWN),
+    ] as const
     if (width) yield sprite(words.text.charCodeAt(i) - 32, ...place, { file: font, blend: 'shade' })
     x += width
   }
@@ -83,12 +102,28 @@ function* shadow(words: Part & { kind: 'text' }, light: Light): Generator<Item> 
 
 const wallOf = ({ globals }: Game) => `febackg${globals.menu === STARTUP ? 1 : 0}`
 
-const menu: Layout = (game, screen) => {
+/** The wall goes on beside its picture, on the title page too: at the edges both walls are the same. */
+function* wall(game: Game, screen: Screen): Generator<Item> {
+  yield sprite(0, 0, 0, { file: wallOf(game) })
+  const { left, top } = corner(screen)
+  for (let i = 0; i * STRIP < left; i++)
+    yield sprite(i, -(i + 1) * STRIP, 0, { file: `${WALL} left` })
+  for (let i = 0; i * STRIP < screen.width - WIDTH - left; i++)
+    yield sprite(i, WIDTH + i * STRIP, 0, { file: `${WALL} right` })
+  for (let i = 0; i * STRIP < top; i++)
+    yield sprite(i, 0, -(i + 1) * STRIP, { file: `${WALL} top` })
+  for (let i = 0; i * STRIP < screen.height - HEIGHT - top; i++)
+    yield sprite(i, 0, HEIGHT + i * STRIP, { file: `${WALL} bottom` })
+}
+
+const menu: Layout = (game, screen, pointer) => {
   const { globals } = game
   const parts = [...partsOf(game, globals.menu, frontFont)]
-  const light = lightOf(game, parts)
+  const { left, top } = corner(screen)
+  const at = pointer && { x: Math.floor(pointer.x) - left, y: Math.floor(pointer.y) - top }
+  const light = lightOf(game, parts, at)
   const mouse = globals.menu_flags & MOUSE_MODE
-  const items: Item[] = [sprite(0, 0, 0, { file: wallOf(game) })]
+  const items: Item[] = [...wall(game, screen)]
   for (const part of parts) {
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))
     if (part.kind !== 'slider') continue
@@ -101,11 +136,11 @@ const menu: Layout = (game, screen) => {
   for (const part of parts)
     if (part.kind === 'text' && part.entry === undefined) items.push(...shadow(part, light))
   const cast = pictureOf('felgsden', 0)
-  const at = [
-    lean(TITLE_SHADOW.x, cast.width, light.x),
-    lean(TITLE_SHADOW.y, cast.height, light.y),
+  const behind = [
+    lean(TITLE_SHADOW.x, cast.width, light.x, MOST_ACROSS),
+    lean(TITLE_SHADOW.y, cast.height, light.y, MOST_DOWN),
   ] as const
-  items.push(sprite(0, ...at, { file: 'felgsden', blend: 'shade' }))
+  items.push(sprite(0, ...behind, { file: 'felgsden', blend: 'shade' }))
   if (mouse) {
     const glow = pictureOf('fecursor', globals.fecursor_sprite_counter)
     const half = glow.width >> 1
@@ -119,7 +154,6 @@ const menu: Layout = (game, screen) => {
   const title = pictureOf('felgspen', 0)
   items.push(sprite(0, TITLE.x, TITLE.y, { file: 'felgspen' }))
   items.push(sprite(1, TITLE.x + title.width, TITLE.y, { file: 'felgspen' }))
-  const { left, top } = corner(screen)
   for (const item of items) {
     if (!('x' in item)) continue
     item.x += left
@@ -127,53 +161,6 @@ const menu: Layout = (game, screen) => {
   }
   return items
 }
-
-/**
- * What continues the wall. The title page has it too: its own wall is the same one, with a face and
- * the signs of the companies on it.
- */
-const PLAIN_WALL = 'febackg0'
-/** Units of a step of the shade beside the wall, and how dark it gets at the edge of the screen. */
-const [STEP, DARKEST] = [8, 0.4]
-/** It begins so far under the wall. Browsers can leave a gap between two canvases side by side. */
-const UNDER = 2
-
-/** On a wide screen the wall goes on at both sides, on a high one above and below. */
-const beside =
-  (side: 'left' | 'right' | 'top' | 'bottom'): Layout =>
-  (_game, screen) => {
-    const { left, top } = corner(screen)
-    const { width, height, scale } = screen
-    const upright = side === 'left' || side === 'right'
-    const gap = { left, top, right: width - WIDTH - left, bottom: height - HEIGHT - top }[side]
-    const room = gap + UNDER
-    /** Something of this length, so far on the way out. */
-    const place = (way: number, length: number) => {
-      const before = UNDER - way - length
-      if (side === 'left') return { x: left + before, y: top }
-      if (side === 'top') return { x: left, y: top + before }
-      const behind = way - UNDER
-      return side === 'right'
-        ? { x: left + WIDTH + behind, y: top }
-        : { x: left, y: top + HEIGHT + behind }
-    }
-    const items: Item[] = []
-    // Less than half a pixel
-    if (2 * gap * scale < 1) return items
-    const file = `${PLAIN_WALL} ${side}`
-    const strip = pictureOf(file, 0)
-    const long = upright ? strip.width : strip.height
-    for (let way = 0; way <= room; way += long) {
-      const { x, y } = place(way, long)
-      items.push(sprite(0, x, y, { file }))
-    }
-    for (let way = 0; way <= room; way += STEP) {
-      const step = { width: strip.width, height: strip.height, ...place(way, STEP) }
-      step[upright ? 'width' : 'height'] = STEP
-      items.push(area('#000000', step, { opacity: (DARKEST * way) / room }))
-    }
-    return items
-  }
 
 /** What the pointer is on, for the rules. */
 export function menuUnder(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
@@ -186,8 +173,6 @@ export function menuUnder(game: Game, screen: Screen, x: number, y: number): Par
 }
 
 export function menus(layouts: Places<Layout>): void {
-  for (const side of ['left', 'right', 'top', 'bottom'] as const)
-    layouts.add(`menu.${side}`, beside(side))
   layouts.add('menu', menu, {
     instead: [
       'draw_main_menu',

@@ -562,7 +562,7 @@ Hooks and events for mods work from step 0. `Places` is used by every step, so s
 | | Question | We start with |
 | ---: | --- | --- |
 | 4 | Large screens: one scale for everything, so the same part of the world, larger, with more at the sides. The original instead shows more land with tiny people and tiny text. The message box then also keeps its size and line breaks of 640 x 480 | one scale |
-| 5 | Sides of the menus on wide screens: wall mirrored and darkened, or black | mirrored |
+| 5 | Sides of the menus on wide screens: the wall goes on (interface.md 8.1), or black | goes on |
 | 6 | Keys: W, A and S are extras, but S is the statistics key of the original | **Decided:** W, A, S, D move from the start; a switch brings back the original keys |
 | 7 | Smooth edges of models and land | on, with a switch |
 | 8 | An automatic save, and saves as files to keep. The original has no such menu entry; without it an iPad can lose saves after a week | automatic save on; files in the developer menu |
