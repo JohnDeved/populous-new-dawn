@@ -22,7 +22,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 8 | `?watch=speedrun-8` | 660087295 | 1968 | 163.344 | 6 and 6 |
 | 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | 4 and 6 |
 | 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | 2 and 4 |
-| 11 | `?watch=speedrun-11` | 1054728914 | 4320 | 358.560 | Pending |
+| 11 | `?watch=speedrun-11` | 1054728914 | 3728 | 309.424 | Pending |
 | 13 | `?watch=speedrun-13` | 1996194725 | 3312 | 274.896 | Pending |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. Retry particular starts with `node judge/wins.ts 10 --seed 17,7605666 --show`. This prints the orders and the mana left over without replacing the Watch recording. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -52,7 +52,7 @@ The recordings from Mission 8 onwards keep the page's terrain effects. A splash 
 
 - **Build both at once.** Convert near (11,30). Select all Braves as the first two converts join, then queue the tree at (15.5,30.5) and the Temple plan. Box the next five converts and send them to cut wood for the Boat House. Queue the Temple builders for training and then a walk to (11,38.5). [R,M]
 - **Ferry two pairs.** The Shaman takes two Preachers to the Chumara. Bring the next boat back toward (5,40). Save the next pair in group 2 so the first pair stays at sea. After boarding, click the Shaman portrait and clear the selection. Leaving the pointer on the moving boat opens a panel which can change its landing flag in Watch. [R,M]
-- **Avoid the shallows.** Send group 2 via (19,101), (33,107) and (61,105). Order them to (62,103) to disembark. Add converts to the attack one at a time to keep the Preachers with their listeners. [R,M]
+- **Avoid the shallows.** Send group 2 via (19,101), (33,107) and (61,105). Order them to (62,103) to disembark. Add converts to the attack one at a time to keep the Preachers with their listeners. When only one listener remains, select group 2 and Shift-click him to finish the fight before the Matak Shaman returns. [R,M]
 
 ### 13. Aerial Bombardment
 
