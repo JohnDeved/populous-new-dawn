@@ -266,8 +266,7 @@ export class Painter {
         const rough = flat + ((strength[flat]! * bump) >> 10)
         const brighter = marks ? Math.min(MARK * marks[y * texels + x]!, MOST_MARKS) : 0
         if (isFlat) {
-          // Its paths have a depth of their own, see hd/ground.ts
-          const bright = fade >> FRACTION
+          const bright = (fade >> FRACTION) + brighter
           out[at + x] = isCoast
             ? this.shored(flat, (strength[flat]! * bump) >> 10, shade, sloped, bright, sand)
             : this.calmed(rough, cliff >> FRACTION, shade, sloped, bright)
@@ -432,8 +431,9 @@ export class Painter {
     for (let dark = 0; dark < 256; dark++) grains[dark] = grains[dark]! ** GRAIN
     gains.fill(0)
     for (let row = 0; row < gains.length && row < fades.length >> 8; row++) {
-      for (let colour = 0; colour < 256; colour++)
-        gains[row]! += lightOfColour(fades[(row << 8) + colour]!)
+      // On the colours of the ground
+      for (let i = CLIFF_ROW; i < ROWS; i++)
+        gains[row]! += lightOfColour(fades[(row << 8) + heights[(i << 8) + EVEN]!]!)
     }
     even(gains, SEEN_ROW)
     this.findShore()

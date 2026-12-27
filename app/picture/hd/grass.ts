@@ -39,6 +39,7 @@ import type { Moment } from '../../parts.ts'
 import { BIT, has, MAP } from '../ground.ts'
 import { PASS, type Stage } from '../stage.ts'
 import { cellNode, EYE, STEP, ZOOM } from '../view.ts'
+import type { Forces } from './forces.ts'
 import type { Materials } from './ground.ts'
 import type { Hd } from './hd.ts'
 import { toLight } from './light.ts'
@@ -57,8 +58,11 @@ const [TUFTS, BLADES] = [4, 7]
 const [TEXEL, LOW, HIGH, SHADES] = [8, 2, 6, 3]
 /** A tuft stands so far around its middle. */
 const WIDE = 17
-/** People stand so many units of depth before their ground, so grass near them does too. */
-const [USUAL, BESIDE_PEOPLE] = [-40, -270]
+/**
+ * Grass stands so many units of depth before its ground. People, marks and shadows have 192 to 400, so
+ * grass never hides one of them that it does not stand clearly in front of.
+ */
+const BEFORE = -40
 /** Grass begins and is full at such a size, compared with the point that the camera looks at. */
 const NEAR = [0.66, 1.02] as const
 /** The same in pixels of the screen for a texel. */
@@ -71,15 +75,19 @@ const BARE = 0x200 | 0x400 | 0x80 | 0x100 | 0x800
 const CELL = 16
 /** Seconds in which it grows again after a plan is gone. */
 const GROWS = 0.6
-/** Where somebody stands or has just been blades are so much lower, and beside it they move so far aside, in
- * texels. They feel him from so far, in cells. */
-const [LOWER, ASIDE, FEELS] = [0.9, 5, 0.17]
+/** Under feet blades are so much lower. Around them their tips move so many texels aside, and feel so far, in cells. */
+const [LOWER, ASIDE, FEELS] = [0.85, 7, 0.09]
+/** A blade that is free again swings so far around, in radians, until it stands still. */
+const SWINGS = 5.6
+/** Texels that a force of 1 bends a tip, and the most that anything does. */
+const [BLOWN, FARTHEST] = [7, 7]
 
 export class Grass {
   private readonly stage: Stage
   private readonly materials: Materials
   private readonly air: Air
   private readonly trails: Trails
+  private readonly forces: Forces
   private readonly mesh: Mesh
   private readonly geometry = new InstancedBufferGeometry()
   /** Cell from the camera's, number of the four tufts among those of the cell, and how grown they are. */
@@ -92,9 +100,18 @@ export class Grass {
   /** At the point that the camera looks at: how large all is, and pixels of a texel. How dense all grass is. */
   private readonly size = uniform(new Vector3(0, 0, 1))
 
-  constructor(stage: Stage, hd: Hd, air: Air, materials: Materials, trails: Trails, most: number) {
+  constructor(
+    stage: Stage,
+    hd: Hd,
+    air: Air,
+    materials: Materials,
+    trails: Trails,
+    forces: Forces,
+    most: number
+  ) {
     this.stage = stage
     this.trails = trails
+    this.forces = forces
     this.air = air
     this.materials = materials
     this.most = most
@@ -202,7 +219,7 @@ export class Grass {
   }
 
   private material(hd: Hd): NodeMaterial {
-    const { stage, materials, most, air, trails } = this
+    const { stage, materials, most, air, trails, forces } = this
     const { view, ground } = stage
     const root = varyingProperty('vec3', 'grassRoot')
     const tip = varyingProperty('vec3', 'grassTip')
@@ -251,12 +268,20 @@ export class Grass {
       const rank = number.add(0.5).div(most * TUFTS)
       const dense = made.y.mul(this.density(distance)).toVar()
       const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(patch.w).toVar()
-      const pressed = trails.pressed(place).toVar()
-      const beside = (x: number, y: number) => trails.pressed(place.add(vec2(x, y)))
+      const felt = trails.felt(place).toVar()
+      const beside = (x: number, y: number) => trails.felt(place.add(vec2(x, y))).y
+      // Away from who comes, and when he is gone back again, once past where it stood
+      const swing = cos(felt.x.oneMinus().mul(SWINGS)).mul(felt.x.pow(1.5))
+      const pressed = felt.y.smoothstep(0.5, 0.95).mul(felt.x).toVar()
       const from = vec2(
         beside(-FEELS, 0).sub(beside(FEELS, 0)),
         beside(0, -FEELS).sub(beside(0, FEELS))
       )
+        .mul(swing)
+        .mul(ASIDE)
+        .add(forces.at(place).mul(BLOWN))
+        .toVar()
+      from.mulAssign(float(FARTHEST).div(from.length().max(0.01)).min(1))
 
       // Reeds of a swamp are higher
       const inside = corner.z.div(BLADES)
@@ -276,7 +301,14 @@ export class Grass {
       const off = lean
         .mul(high)
         .mul(select(isUpper, 0.6, 0.1))
-        .add(from.mul(ASIDE * TEXEL).mul(select(isUpper, 1, 0.35)))
+        .add(
+          floor(
+            from
+              .mul(select(isUpper, 1, 0.35))
+              .mul(grows)
+              .add(0.5)
+          ).mul(TEXEL)
+        )
       const rows = select(
         corner.y.equal(0),
         0,
@@ -320,10 +352,9 @@ export class Grass {
         select(v.greaterThan(u), vec3(az, cz, dz), vec3(az, bz, dz))
       )
       const order = cellNode(here.sub(view.cell)).toVar()
-      const bias = select(pressed.greaterThan(0.02), BESIDE_PEOPLE, USUAL)
       const paint = min(
         view.paint(land, float(0), order, STEP.mark),
-        view.paint(vec3(bent.z), bias, order, STEP.sprite)
+        view.paint(vec3(bent.z), float(BEFORE), order, STEP.mark)
       )
       return select(high.greaterThan(1), view.clip(view.bend(point), paint), vec4(0, 0, 2, 1))
     })()
