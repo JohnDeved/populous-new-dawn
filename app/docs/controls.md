@@ -115,6 +115,17 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
+**More of the world** (`Screen.seen`). The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
+
+| Size, `seen` | Normal: curvature, scale, centre, horizon | High: scale, centre, horizon | Near: scale, centre, horizon |
+| --- | --- | --- | --- |
+| 640 x 480, 1 | 46,000 40,786 16 195 | 39,250 16 0 | 79,186 126 343 |
+| 800 x 600, 1.25 | 46,000 35,154 -7 276 | 37,202 32 0 | 79,186 130 395 |
+| 1024 x 768, 1.6 | 35,248 40,786 0 335 | 31,570 0 0 | 97,106 130 500 |
+| 1280 x 1024, 2 | 35,248 40,786 -77 425 | 32,594 16 222 | 97,106 130 640 |
+
+Pitch, the other curvatures and the way to the globe are the same in all. The rules here always use the first line, so they and the recordings do not depend on what the player sees. `views.ts` leads from there to the line that is wanted, blended between two. The horizon counts from the middle of the picture. On its way from one view to another a camera is a mixture of their records, and gets the same mixture of the wanted ones. At rest all numbers are the original's; during a flight of 30 ticks the size is at most 1.4 % off, the middle 7 pixels and the horizon 12, because the rules count in whole numbers (run). The high view needs land up to the upper corners. In a tall window there is not enough of it, so there `seen` is less.
+
 - **Change of view: 30 ticks, 0.75 s, a straight blend** (run). Part = `min(1, t / 0.725)` for all fields, `min(1, (t - 0.025) / 0.725)` for the centre offset. The drawn land is round with 50 cells while it runs. Pressing again starts a new 30 ticks from the present values. The original's whole-number steps leave this line by at most 4 % of the way.
 - **World view** (Enter): 30 ticks change to preset 4 while the angle turns to 0 in equal steps, then the ground bends into the globe in 15 ticks. Back: the globe opens in 15 ticks, then 30 ticks to the old preset and the old angle. Taking a tool or a drag ends at the start; a building in hand comes back afterwards. Shift+Enter or Ctrl+Enter: at once.
 - Those 15 ticks come from the frame rate measured when the globe was last centred: half the ticks of a view change, at least 6. The emulator, which starts with an assumed 20 pictures per second, used 7 (run).
@@ -504,7 +515,7 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 
 The original needs 480 rows. On a phone with the bars of its browser that is half a CSS pixel for each, and a spell button is 16 wide. The world stays like this, because it shows what the original shows. **What a mission has over the world is larger** (`Screen.zoom`, `app/screen.ts`): control panel, message tabs and box, tooltips, info panels, lines of text. They get a screen of their own with fewer units and are laid out as always.
 
-- A unit of the panel is 1 CSS pixel, or as much as fits.
+- A unit of the panel is 1 CSS pixel, or as much as fits. "Size of buttons" of the settings changes this and the 0.7 below.
 - **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one, as long as both take no more than a third of the window. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
 - The message box takes the same size if it fits, else less.
 - **A page** is a menu, before a game, over it or over the star map, the encyclopaedia or the statistics. A unit of it is 1 CSS pixel if it would be smaller than 0.7 (`pageOf`), or as much as the width allows. It is higher than the window then and moves under the finger; two arrows at the right edge show that there is more and move it too. A row is 30 CSS pixels high instead of 15. A new page begins at its top, the menu over a game in its middle, where its rows are. In the encyclopaedia the page moves first, and at its end the text goes on.
@@ -517,6 +528,7 @@ The original needs 480 rows. On a phone with the bars of its browser that is hal
 | 757 x 248, phone with bars | 0.52 | 0.90 | 2 | 24 % |
 | 780 x 360, the same in full screen | 0.75 | 0.75 | 1 | 10 % |
 | 844 x 390 | 0.81 | 0.81 | 1 | 10 % |
+| 844 x 390, buttons of 150 % | 0.81 | 1.41 | 2 | 33 % |
 | 390 x 844, upright | 0.61 | 1 | 1 | 26 % |
 | 1180 x 820, tablet | 1.71 | 1.71 | 1 | 14 % |
 

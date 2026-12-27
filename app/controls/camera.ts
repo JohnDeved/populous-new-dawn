@@ -3,6 +3,7 @@ import type { Records } from '../../game/names.ts'
 import { GLOBE } from '../../game/situation.ts'
 import type { Camera } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG } from './hands.ts'
+import { type Changing, Views } from './views.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -24,8 +25,19 @@ const GLIDES = 0x400
 /** Bit of `flags2` of a person who rides or is inside something. */
 const INSIDE = 0x800
 
-type Field = Exclude<keyof Camera, 'preset' | 'shake'>
-const VIEW = ['curvature', 'scale', 'pitch', 'centreX', 'centreY', 'horizon', 'globe'] as const
+type Field = Exclude<keyof Changing, 'preset' | 'shake'>
+const VIEW = [
+  'curvature',
+  'scale',
+  'pitch',
+  'centreX',
+  'centreY',
+  'horizon',
+  'globe',
+  'lateCurvature',
+  'nextScale',
+  'nextPitch',
+] as const
 const FIELDS: readonly Field[] = ['x', 'y', 'angle', ...VIEW]
 type Spot = Record<Field, number>
 
@@ -40,6 +52,9 @@ const nowhere = (): Spot => ({
   centreY: 0,
   horizon: 0,
   globe: 0,
+  lateCurvature: 0,
+  nextScale: 0,
+  nextPitch: 0,
 })
 
 /** The short way around. */
@@ -59,6 +74,7 @@ export class CameraMan {
   private readonly view: Records['view_settings']
   private readonly globe: Records['tex_struct_1']
   private readonly hands = new Hands()
+  private readonly views: Views
   /** Before and after the last tick, and the way that the rules made in it. */
   private readonly old = nowhere()
   private readonly now = nowhere()
@@ -74,10 +90,11 @@ export class CameraMan {
   /** What is shown apart from the place in the rules, and the part of it that fades. */
   private readonly apart = { x: 0, y: 0 }
   private readonly fades = { x: 0, y: 0 }
-  private readonly shown: Camera = { ...nowhere(), preset: 0 }
+  private readonly shown: Changing = { ...nowhere(), preset: 0 }
 
   constructor(game: Game) {
     this.game = game
+    this.views = new Views(game)
     this.state = game.state
     this.view = game.view('view_settings', game.rules.address('current_view'))
     this.globe = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
@@ -125,6 +142,7 @@ export class CameraMan {
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
     this.hands.stop()
+    this.views.forget()
     this.ticked = this.follows = this.onPerson = this.person.known = false
     this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
@@ -167,12 +185,12 @@ export class CameraMan {
 
   /** Around each tick of the rules. */
   before(): void {
-    this.read(this.old)
+    this.read(this.old, this.ticked ? this.now.lateCurvature : this.view.curvature)
     this.given.x = this.given.y = this.given.angle = 0
   }
   after(): void {
     const { old, now, step, given } = this
-    this.read(now)
+    this.read(now, old.curvature)
     this.ticked = true
     this.follows = this.sitsOnPerson()
     for (const field of VIEW) step[field] = now[field] - old[field]
@@ -229,7 +247,7 @@ export class CameraMan {
   /** The camera of this picture. The result is only good until the next call. */
   at(tickPart: number, turnPart: number): Camera {
     const { now, step, hands, shown, person, apart, fades, follows } = this
-    if (!this.ticked) this.read(now)
+    if (!this.ticked) this.read(now, this.view.curvature)
     const back = this.ticked ? tickPart - 1 : 0
     for (const field of FIELDS) shown[field] = now[field] + step[field] * back
     // The original counts pictures since the last turn, 3 or 4 of them, so its way behind a
@@ -251,7 +269,16 @@ export class CameraMan {
     return shown
   }
 
-  private read(spot: Spot): void {
+  /**
+   * After `at`: that camera shows more of the world, in a window which is so many times as high as wide.
+   * Gives `Screen.seen` for it.
+   */
+  widen(wanted: number, tall: number): number {
+    return this.views.widen(this.shown, wanted, tall)
+  }
+
+  /** `late`: the curvature one step before, which counts while a view changes. */
+  private read(spot: Spot, late: number): void {
     const { view, game } = this
     const { player, globals } = game
     spot.x = player.camera_x
@@ -262,6 +289,10 @@ export class CameraMan {
     // before the last step (0047f480)
     spot.scale = player.camera_scale
     spot.pitch = player.camera_pitch
+    spot.nextScale = view.scale
+    spot.nextPitch = view.pitch
+    const isLate = spot.scale !== view.scale || spot.pitch !== view.pitch
+    spot.lateCurvature = isLate ? late : view.curvature
     spot.centreX = view.centre_offset_x
     spot.centreY = view.centre_offset_y
     spot.horizon = view.horizon_row

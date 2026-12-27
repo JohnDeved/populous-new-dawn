@@ -428,10 +428,24 @@ export function createSaves(needs: Needs): Saves {
   function say(what: number, how: number) {
     const words = `${game.text(what)}: ${game.text(how)}`
     rules.borrow(2 * words.length + 2, at => {
-      for (let i = 0; i <= words.length; i++)
-        rules.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
+      write(at, words)
       rules.call('show_status_text', at, NOTE, -1, 0)
     })
+  }
+  function write(at: number, words: string) {
+    for (let i = 0; i <= words.length; i++)
+      rules.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
+  }
+
+  /** Two saves of the same mission that nobody has named look alike, so the list shows when they were made. */
+  function addTimes(item: number) {
+    const { entries, count } = game.view('menu_list', item)
+    for (let row = 0; row < count; row++) {
+      const at = entries + row * game.sizeOf('menu_entry')
+      const slot = game.view('menu_entry', at).value
+      const place = places.get(slot)
+      if (slot > QUICK && place) write(at, `${game.words(at)}  ${timeOf(place.date)}`)
+    }
   }
 
   /** The rules only know one quick save: that of this page, or else the newest. */
@@ -456,7 +470,12 @@ export function createSaves(needs: Needs): Saves {
       if (result) keep(slot!, typed && !same(kept.get(slot!), listed.get(slot!)))
     },
   })
-  game.hooks.add('list_saves', { after: () => void (listed = new Map(kept)) })
+  game.hooks.add('list_saves', {
+    after({ args: [list] }) {
+      listed = new Map(kept)
+      addTimes(list!)
+    },
+  })
   game.hooks.add('name_typed', {
     before: () => void (typed = true),
     after: () => void (typed = false),
@@ -532,6 +551,19 @@ export function createSaves(needs: Needs): Saves {
 const tabOf = (slot: number) => Math.floor((slot - QUICK) / EACH)
 const isQuick = (slot: number) => slot >= QUICK && (slot - QUICK) % EACH === 0
 const isAutomatic = (slot: number) => slot > QUICK && !isQuick(slot)
+
+/** With the day, if it is not today: 14:05 or 12-27 14:05. */
+function timeOf(date: number): string {
+  const at = new Date(date)
+  const [month, day, hour, minute] = [
+    at.getMonth() + 1,
+    at.getDate(),
+    at.getHours(),
+    at.getMinutes(),
+  ].map(part => String(part).padStart(2, '0'))
+  const isToday = at.toDateString() === new Date().toDateString()
+  return `${isToday ? '' : `${month}-${day} `}${hour}:${minute}`
+}
 
 async function through(content: Content, stream: ReadableWritablePair<Uint8Array, BufferSource>) {
   const changed = new Blob([content]).stream().pipeThrough(stream)
