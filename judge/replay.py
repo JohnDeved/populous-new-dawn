@@ -3,7 +3,7 @@
 python judge/replay.py GAME_FOLDER FILE [--ticks N] [--every 1]
 
 Build first with original/build.py wasm; needs node 24. FILE is a recording, or the report of a player as it
-is, see judge/README.md. judge/games.ts makes some without a page. The original starts the mission and runs its own main
+is, see game/README.md. judge/games.ts makes some without a page. The original starts the mission and runs its own main
 loop, with a pretend graphics card (picture.py), and gets what the page gave to its rules, at the same
 places. After every tick all data that our C code knows must agree, as in input.py; the first difference
 is told as turn, object and field. The state must also have the sums that the page wrote down.
@@ -45,6 +45,10 @@ MIX = 0x9E3779B1
 NEW_ROUTE = 0xB8654  # the route that is being built
 REWARD = 6, 2  # class and model. The drawing notes there where it is on the screen (0046f080)
 REWARD_PLACE = range(0x68, 0x6C)
+# Addresses of what the original has loaded itself: pictures of tiles that move, of the globe and of the
+# control panel, and room for letters. Ours has none
+LOADED = *((address('anibl0_mem') + at, 4) for at in range(0, 500, 20)), (address('globe_tex_struct') + 0x24, 8), \
+    (address('semaphore') + 0x54, 4), (address('screen_sprite_mem') + 0x54, 4), (address('font_temp_mem_ptr'), 4)
 FREE = 0  # class of a free record, which keeps the rest until a new object clears it
 SLOW = (2, 14), (4, 20), (1, 24)  # pictures per second by the bits of frame_limiters; the first one counts
 # What the pointer is on. In the world view the original finds it itself as it draws, and also if it draws
@@ -215,8 +219,11 @@ class Replay(Pair):
             raise Halt(f'the original plays at {screen}')
         o.milliseconds = recording['milliseconds']
         if memory:
+            loaded = [(at, o.read(at, length)) for at, length in LOADED]
             for start, content in copied(memory):
                 o.write(start, content)
+            for at, content in loaded:
+                o.write(at, content)
         else:
             o.set_u32(STATE + offset('game_state', 'random'), recording['random'])
             o.set_u32(STATE + offset('game_state', 'level_clock'), recording['milliseconds'])

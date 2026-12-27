@@ -95,6 +95,8 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       near: () => undefined,
       touch() {},
       inPanel: () => undefined,
+      ownRow: { takesKey: () => false },
+      pressOwnRow: () => false,
       under: () => ({}),
       wheel: (by: number) => book.open && heard.push(`scroll ${by}`) > 0,
     } as unknown as Interface,

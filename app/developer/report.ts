@@ -153,7 +153,11 @@ export function createReports(needs: Needs): Reports {
     }
     const report = {
       ...describe(complaint, now),
-      picture: complaint.visible ? 'It can be seen in picture.png' : 'picture.png may not show it',
+      picture: !parts.get('picture.png')
+        ? 'There is no picture'
+        : complaint.visible
+          ? 'It can be seen in picture.png'
+          : 'picture.png may not show it',
       ...(stopped && { error: stopped.error }),
       mission,
       start: recording?.start,

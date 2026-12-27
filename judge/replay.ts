@@ -5,8 +5,7 @@
  *     node judge/replay.ts stonehead-report-...zip   the report of a player, as it is
  *     node judge/replay.ts --wins [FILE ...]   check the clock and time the first victory
  *
- * The page puts one into each report, see judge/README.md, and `?record` in its address gives a button for
- * one. judge/games.ts makes some without a page.
+ * The page puts one into each report, see game/README.md. judge/games.ts makes some without a page.
  * The sums in a file say between which turns the state goes another way. judge/replay.py says what
  * differs then: it plays the same file in the original, and this one as its other half with --memory.
  */

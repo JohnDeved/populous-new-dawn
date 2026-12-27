@@ -1,6 +1,6 @@
 /**
  * Breaks one thing after the other in the running page. The game must go on, or say what is wrong and
- * come back with a key, and the console must not fill.
+ * come back with a key or a button, and the console must not fill.
  *
  *     node judge/errors.ts
  *
@@ -130,16 +130,18 @@ await page.evaluate(() => {
   }
 })
 await page.waitForFunction(() => !flow.ready)
-const stopped = await now()
+await page.waitForSelector('.pop-window h1')
+const said = await page.textContent('.pop-window')
 await page.screenshot({ path: `${FOLDER}/rules.png` })
+// What is pressed there is not for the game
 await page.keyboard.press('Space')
 const early = await now()
-await page.waitForTimeout(1200)
-await page.keyboard.press('Space')
+await page.click('text=Go on from the last save')
 await runs(0)
 const back = await now()
-check(!early.ready && stopped.says.includes('key'), `the rules break: "${stopped.says}"`)
-check(back.turn <= turn && back.turn > 0 && !back.says, `a key brings back turn ${back.turn}`)
+check(!early.ready && Boolean(said?.includes('unreachable')), `the rules break: "${said}"`)
+const open = await page.isVisible('.pop-window')
+check(back.turn <= turn && back.turn > 0 && !open, `the last save brings back turn ${back.turn}`)
 await browser.close()
 console.log(bad ? `BAD ${bad} times` : 'All went on')
 process.exitCode = bad ? 1 : 0

@@ -80,6 +80,8 @@ test('fingers give the same orders as the mouse', { skip }, async context => {
   const interfaces = {
     at: (x: number, y: number) => (x === ADD.x && y === ADD.y ? 'touch.add' : undefined),
     inPanel: () => undefined,
+    ownRow: { takesKey: () => false },
+    pressOwnRow: () => false,
     near: () => undefined,
     under: () => ({}),
     touch() {},
