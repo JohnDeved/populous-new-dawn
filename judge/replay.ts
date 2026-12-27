@@ -21,17 +21,19 @@ import {
   type Recording,
   setUp,
 } from '../app/developer/recording.ts'
-import { createFiles } from '../app/files/files.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { LOST, WON } from '../game/situation.ts'
+import { packedFiles } from './packs.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const HERE = pathToFileURL(`${process.cwd()}/`)
 const BLAST = 2
+/** Turns between two sums of the original: SUM_EVERY of judge/replay.py. */
+const CONFIRMED_EVERY = 8
 const program = readProgram()
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 
 export const readRecording = (file: string | URL): Recording =>
   JSON.parse(gunzipSync(readFileSync(file)).toString()) as Recording
@@ -134,6 +136,7 @@ export async function replay(recording: Recording, requireWin = false) {
   let next = 0
   let agreed = 0
   let lastCheck = -1
+  const sumEvery = recording.confirmed ? CONFIRMED_EVERY : SUM_EVERY
   for (const [ticks, sum] of sums) {
     if (!Number.isSafeInteger(ticks) || ticks <= lastCheck || ticks > recording.ticks)
       return result(`bad checksum tick ${ticks}`)
@@ -145,7 +148,7 @@ export async function replay(recording: Recording, requireWin = false) {
           if (due === SHOW_TURN || !due.turn) continue
           const tick = playback.ticks + 1
           if (turns[next++] !== tick - previous) return result(`wrong turn timing at tick ${tick}`)
-          if (next % SUM_EVERY === 0 && tick !== ticks)
+          if (next % sumEvery === 0 && tick !== ticks)
             return result(`missing checksum at tick ${tick}`)
           previous = tick
         }

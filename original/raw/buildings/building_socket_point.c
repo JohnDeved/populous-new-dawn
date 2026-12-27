@@ -17,7 +17,7 @@ int building_socket_point(T_building *building,char socket,T_position *point)
   psVar2 = shapes;
   frame_8.local_8 = (int)(short)((int)((int)(short)building->angle +
                               ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
-  sVar1 = objs0_mem[(short)building->sprite].shapes[frame_8.local_8];
+  sVar1 = models[(short)building->sprite].shapes[frame_8.local_8];
   uVar4 = building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;
   point->x = uVar4;
   uVar6 = building->anchor_y + (ushort)psVar2[sVar1].origin_y * -0x100;

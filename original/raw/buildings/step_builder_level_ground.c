@@ -247,7 +247,7 @@ LAB_00497198:
       }
       *(byte *)&person->assignment = (byte)person->assignment | 0x80;
       sVar2 = draw_types[person->draw_type].step;
-      bVar15 = vstart_related[(short)person_animations[(uint)bVar15 * 2]].frame_count;
+      bVar15 = animation_directions[(short)person_animations[(uint)bVar15 * 2]].frame_count;
       person->speed = 0;
       person->timer = (short)(char)bVar15 * (short)(char)(sVar2 + 1) & 0xff;
     }

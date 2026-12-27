@@ -31,7 +31,7 @@ void call_people_inside(T_building *building)
   if (building->model == 4) {
     if (((wanted) && ((building->counter & 0xf) == 0)) &&
        (game_state.tribes[building->tribe].player_type == 1)) {
-      shape = objs0_mem[(short)building->sprite].shapes
+      shape = models[(short)building->sprite].shapes
               [(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
       door[0] = building->anchor_x + (ushort)shapes[shape].origin_x * -0x100 +
@@ -61,7 +61,7 @@ void call_people_inside(T_building *building)
       building_plan_outside_point(building,door);
     }
     else {
-      shape = objs0_mem[(short)building->sprite].shapes
+      shape = models[(short)building->sprite].shapes
               [(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
       door[0] = building->anchor_x + (ushort)shapes[shape].origin_x * -0x100 +

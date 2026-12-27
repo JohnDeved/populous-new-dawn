@@ -42,13 +42,12 @@ export const shown = {
   resume_music: event('Music goes on'),
   stop_all_sounds: event('No sounds any more', 'fade'),
   stop_sounds_at_once: event('All sounds that play end without a fade; the music goes on'),
-  reset_music_settings: event(
-    'Earthquake and Volcano change the music: this and the next three',
-    'settings'
-  ),
-  set_music_value: event('Second: a value', 'settings', 'value'),
-  choose_music_section: event('Third: which part plays', 'settings', 'section'),
-  set_effect_music: event('Fourth: do it', 'player', 'settings'),
+  // Earthquake and Volcano change the echo of the room, which only sound cards with EAX had. We have
+  // none, so nobody listens to these four
+  reset_music_settings: event('First: an empty list of changes', 'settings'),
+  set_music_value: event('Second, at the end: the usual echo again', 'settings', 'value'),
+  choose_music_section: event('Second, at the start: one of four echoes', 'settings', 'section'),
+  set_effect_music: event('Third: do it', 'player', 'settings'),
 
   // Land
   rebuild_globe_tile: event('The land of a cell has changed, or its light', 'cell'),
@@ -119,11 +118,11 @@ export const ignored = new Set(
   show_smooth_edges_row take_smooth_edges_row show_reduced_screen_row take_reduced_screen_row
   show_sky_detail_row take_sky_detail_row FUN_00413db0
   FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810 FUN_00414a20 FUN_00414f20 FUN_004154a0
-  FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0 FUN_004164b0 FUN_00416550 FUN_00458710
+  FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0 FUN_00416550 FUN_00458710
   FUN_004a2950 _fclose _fread _fwrite blank_screen clear_panel_effects
   clear_tribe_session copy_palette_to_global d3d_palette_chanage draw_info_panel empty_42b930
   free_landscape_texture_memory load_network_save mldplay_func_1 no_file_message
-  pick_service play_on_matchup_service
+  pick_service play_on_matchup_service send_network_result
   refresh_screen_layout reset_global_palettes_4a3200 set_font_polypool_mem_ptr set_global_resource
   set_global_resources update_palettes_4 update_palettes_5 update_screen_2 update_screen_4
   write_gamnt_dat_ver type_text keep_typed_text drop_typed_text`.split(/\s+/)

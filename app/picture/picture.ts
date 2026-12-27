@@ -25,6 +25,7 @@ import { map } from './map.ts'
 import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
 import { Over } from './over.ts'
+import { Own } from './own.ts'
 import { overlays } from './overlays.ts'
 import { Pointer } from './pick.ts'
 import { Records } from './records.ts'
@@ -113,6 +114,7 @@ export async function createPicture(
   let over: Over | undefined
   let final: Final | undefined
   const looks: Looks = { ...STANDARD }
+  const mods = new Own()
   /** The moment for what has another number of pixels than the window. */
   const resized = { screen: {} } as Moment
   let style = ''
@@ -131,7 +133,7 @@ export async function createPicture(
   }
   let smooth = smoothNow()
   /** The card draws into the window and smooths it by itself. That cannot change later. */
-  const isPlain = () => Final.isPlain(looks, smooth)
+  const isPlain = () => Final.isPlain(looks, smooth, mods)
   const wanted = () => isPlain() && smooth === 'msaa4'
   let built = false
   /** Layers of the camera whose shaders are there. */
@@ -147,7 +149,7 @@ export async function createPicture(
   async function build() {
     built = wanted()
     prepared.clear()
-    style = styleOf(STANDARD)
+    style = `${styleOf(STANDARD)} ${mods.edition}`
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
@@ -164,11 +166,11 @@ export async function createPicture(
     // Nobody has to work out matrices for each picture
     const scene = new Scene()
     scene.matrixWorldAutoUpdate = false
-    final = new Final(game, renderer, scene, camera, looks)
+    final = new Final(game, renderer, scene, camera, looks, mods)
     await final.restyle(smooth)
     // From here on without a pause, or a picture is drawn before anything is loaded
     const colours = new Colours(game, files)
-    const banks = new Banks(game, files, colours, exact)
+    const banks = new Banks(game, files, colours, exact, mods.tiles)
     const things = new Things(game, exact ? originalPart(game) : undefined)
     stage = {
       game,
@@ -188,9 +190,11 @@ export async function createPicture(
       things,
       records: new Records(game, banks, things, exact),
       sorted: new Sorted(banks, BATTLE),
+      mods,
     }
     const made = stage
-    layers = LAYERS.map(layer => layer(made))
+    layers = [...LAYERS.map(layer => layer(made)), mods]
+    mods.open(made)
     const named = Object.fromEntries(Object.keys(NAMED).map((name, i) => [name, layers[i]!]))
     inside = { renderer, timer: new GPUTimer(renderer), layers: named }
     pointer = new Pointer(made)
@@ -266,7 +270,7 @@ export async function createPicture(
   /** Every layer draws as the player wants it now. */
   async function dress({ banks }: Stage) {
     const newTiles = await banks.restyle(looks)
-    const now = styleOf(looks)
+    const now = `${styleOf(looks)} ${mods.edition}`
     if (!newTiles && now === style) return
     style = now
     // One after the other: the globe takes what the land has made
@@ -378,6 +382,12 @@ export async function createPicture(
     last.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : ALONE, left, line)
   }
 
+  mods.changed = tiles =>
+    void next(async () => {
+      if (!stage || !prepared.has(ON_GROUND)) return
+      if (tiles) stage.banks.repaint()
+      await dress(stage)
+    }).catch((error: unknown) => game.complain(error, 'picture'))
   await build()
   const picture: Picture = {
     wholeFeet: true,
@@ -421,9 +431,10 @@ export async function createPicture(
       if (isPlain() && built !== wanted()) return renew()
       next(async () => {
         if (smooth !== before) await final?.restyle(smooth)
-        if (stage && prepared.has(ON_GROUND) && styleOf(looks) !== style) await dress(stage)
+        if (stage && prepared.has(ON_GROUND)) await dress(stage)
       }).catch((error: unknown) => game.complain(error, 'picture'))
     },
+    own: mods,
     through(x, y, width, height) {
       const { tube } = looks
       if (tube.kind === 'off' || !tube.curve) return { x, y }

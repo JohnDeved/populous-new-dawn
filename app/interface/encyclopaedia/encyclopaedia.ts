@@ -28,8 +28,6 @@ import { stepSubject, subject } from './subject.ts'
 
 /** Text number of the list of topics. Links count from here. */
 const CONTENTS = 983
-/** Pictures of HFX that stand in texts, four bytes for each number. */
-const PICTURES = 0x59bdc0
 /** Links: green, and red under the pointer. */
 const [LINK, POINTED] = ['f00t10-0', 'f00t11-0']
 /** Letters may reach so far out of their pane. */
@@ -126,7 +124,7 @@ function read(game: Game, topic: number, { width }: Box): Page {
   const last = laidOut.get(which)
   if (last?.source === source && last.width === width) return last.page
   const page = layOut(source, width, number =>
-    game.rules.data.getInt32(PICTURES + 4 * number, true)
+    game.rules.data.getInt32(game.rules.address('book_pictures') + 4 * number, true)
   )
   laidOut.set(which, { source, width, page })
   return page

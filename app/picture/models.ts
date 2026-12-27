@@ -119,7 +119,7 @@ const turned = (p: Node<'vec3'>, angle: Node<'float'>) => {
 }
 
 /** Draws the closed faces. The others are in the sorted list. */
-function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
+function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMaterial {
   const { triangles, points, shownTiles, lights: lightTable } = banks
   // Rounds down in exact pictures. The sum of floats may lie a hair too low
   const whole = (value: Node<'vec3'>) => (exact ? floor(value.add(0.002)) : value)
@@ -269,7 +269,10 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
     return out
   })()
 
-  material.fragmentNode = Fn(() => vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1))()
+  material.fragmentNode = Fn(() => {
+    const { rgb } = litTile(banks, paint.x, uv.xy.div(uv.z), paint.y)
+    return vec4(mods.colour('models', rgb), 1)
+  })()
   material.side = DoubleSide
   // At the same place in a bucket the first is on top
   material.depthFunc = LessDepth
