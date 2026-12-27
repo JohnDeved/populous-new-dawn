@@ -58,16 +58,17 @@ export const BESIDE = [
 ] as const
 export const RIM = { wide: 0.045, dark: 0.84, bright: 1.05 }
 /** So near to the sea, in cells, ground never has the colour of water. */
-const BY_SEA = 4
-/**
- * A shore has all of its sand up to this slope, and none from the second one on, where rock goes straight into
- * the sea: about 37 and 44 degrees. Between them the sand runs out in a tongue, so much below nothing.
- */
-const [STEEP, BARE] = [[0.75, 0.98], 2.4] as const
+export const BY_SEA = 4
+/** Rows above the first land that ground there has at the least: the lowest are dark and flecked. */
+export const DRY = 26
+/** Ground that rises more than this for each step aside is rock, about 40 degrees, and so much below nothing its sand. */
+export const [STEEP, BARE] = [0.85, 2.4]
 /** Nor does sand climb higher than this above the sea. */
-const TALL = [180, 280] as const
+export const TALL = 280
+/** So far sand laps onto rock beside it, in cells, and how much of that patches.ts moves. */
+export const LAPS = [0.07, 0.12] as const
 /** Units of height along each side of a cell. */
-const WIDE = 256
+export const WIDE = 256
 /** The hue of sand at the shore, and how bright it is at the least. */
 const [WARM, PALE] = [[1, 0.9, 0.7], 200] as const
 /** So much of the original's own speckled colours sand has, beside their mean, 0 to 1. */
@@ -282,6 +283,7 @@ export class Painter {
       isCoast ? this.sandAt(corner) : 0
     )
     const wanders = isCoast ? patches() : undefined
+    const laps = isCoast ? this.lapsOn(cell) : 0
     const isBySea = [a, b, c, d].some(corner => this.away[4 * corner + 1]! > -BY_SEA)
     const grain = DETAIL / texels
     const part = ONE / texels
@@ -311,6 +313,8 @@ export class Painter {
       const next = ((detailY + (y + 1) * grain) & 255) << 8
       // How much the face rises to the right here, and down at its left and right edge
       const across = highB! - highA! + ((highD! - highC! - highB! + highA!) * y) / texels
+      const left = highA! + ((highC! - highA!) * y) / texels
+      const leftStep = across / texels
       const [down, turns] = [highC! - highA!, (highD! - highB! - highC! + highA!) / texels]
       const grains = (((cell >> 7) * texels + y) & (GRAINS - 1)) * GRAINS
       for (let x = 0; x < texels; x++) {
@@ -327,7 +331,16 @@ export class Painter {
           const bright = fade >> FRACTION
           const steep = cliff >> FRACTION
           const one = 2 * (grains + ((cell * texels + x) & (GRAINS - 1)))
-          const isSheer = isCoast && Math.hypot(across, down + turns * x) > STEEP[1] * WIDE
+          const wander = wanders ? wanders[here + detailX + x * grain]! : 0
+          // Beach goes up to the foot of a slope, and laps a little onto it
+          const lap = (LAPS[0] + LAPS[1] * wander) * texels
+          const isRock =
+            isCoast &&
+            (Math.hypot(across, down + turns * x) > STEEP * WIDE || left + leftStep * x > TALL) &&
+            !(laps & 1 && x < lap) &&
+            !(laps & 2 && x >= texels - lap) &&
+            !(laps & 4 && y < lap) &&
+            !(laps & 8 && y >= texels - lap)
           out[at + x] = isCoast
             ? this.shored(
                 flat,
@@ -338,7 +351,7 @@ export class Painter {
                 bright,
                 brighter,
                 one,
-                isSheer ? -BARE : sand + wanders![here + detailX + x * grain]! * WANDER,
+                isRock ? -BARE : sand + wander * WANDER,
                 isBySea
               )
             : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
@@ -389,7 +402,7 @@ export class Painter {
       return pixelOf(calm[at]! * light, calm[at + 1]! * light, calm[at + 2]! * light, 0)
     }
     // No holes with water in the land
-    const row = Math.max(flat + rise, this.shore.land)
+    const row = Math.max(flat + rise, this.shore.land + (isBySea ? DRY : 0))
     const chance = this.sands[one + 1]!
     const left = sandy - rise * RAGGED + (chance - 0.5) * LOOSE
     const isLost = left > -3 * LOOSE && chance > 0.96
@@ -590,20 +603,43 @@ export class Painter {
   }
 
   /**
-   * For 2D-HD: how much sand of the shore a corner has, in cells to the end of it. More than 0 is sand. There
-   * is none on steep land and beside a sea of lava.
+   * For 2D-HD: how much sand of the shore a corner has, in cells to the end of it. More than 0 is sand.
+   * There is none beside a sea of lava, and `paint` leaves out what is steep.
    */
   sandAt(corner: number): number {
-    const away = this.away[4 * corner + 1] ?? -2 * SANDY
-    if (away < -SANDY - 1) return -1
-    // The steepest of the four faces that meet here
-    const own = this.above(corner)
-    const rise = (way: number) => (this.above((corner + way) & (CELLS - 1)) - own) / WIDE
-    const across = Math.max(Math.abs(rise(1)), Math.abs(rise(-1)))
-    const steep = Math.hypot(across, Math.max(Math.abs(rise(MAP)), Math.abs(rise(-MAP))))
-    const bare = Math.max(ramp(...STEEP, steep), ramp(...TALL, own))
-    const wide = SANDY - (SANDY + BARE) * bare
-    return wide + away
+    return this.shore.isLava ? -BARE : SANDY + (this.away[4 * corner + 1] ?? -2 * SANDY)
+  }
+
+  /**
+   * For 2D-HD: the sides of a cell from which sand laps a little onto it, because the cell there is gentle and
+   * has some: 1 left, 2 right, 4 above, 8 below.
+   */
+  lapsOn(cell: number): number {
+    const up = (cell - MAP) & (CELLS - 1)
+    const sides = [beside(cell, -1), beside(cell, 1), up, (cell + MAP) & (CELLS - 1)]
+    return sides.reduce((all, side, i) => all | (Number(this.isBeach(side)) << i), 0)
+  }
+
+  /** How much the land rises for each step aside at a place in a cell, 0 to 1 to the right and down. */
+  slopeAt(cell: number, u: number, v: number): number {
+    const below = (cell + MAP) & (CELLS - 1)
+    const four = [cell, beside(cell, 1), below, beside(below, 1)]
+    const [a, b, c, d] = four.map(corner => this.above(corner)) as [number, number, number, number]
+    const [right, down] = [(b - a) * (1 - v) + (d - c) * v, (c - a) * (1 - u) + (d - b) * u]
+    return Math.hypot(right, down) / WIDE
+  }
+
+  /** A cell with sand that is nowhere steep. */
+  private isBeach(cell: number): boolean {
+    const below = (cell + MAP) & (CELLS - 1)
+    const four = [cell, beside(cell, 1), below, beside(below, 1)]
+    if (four.every(corner => this.sandAt(corner) < 0)) return false
+    const [a, b, c, d] = four.map(corner => this.above(corner)) as [number, number, number, number]
+    const [right, down] = [
+      Math.max(Math.abs(b - a), Math.abs(d - c)),
+      Math.max(Math.abs(c - a), Math.abs(d - b)),
+    ]
+    return Math.max(a, b, c, d) < TALL && Math.hypot(right, down) < STEEP * WIDE
   }
 
   /** Row, darkness, cliff and fog of all corners. */
