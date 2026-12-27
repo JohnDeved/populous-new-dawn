@@ -41,6 +41,10 @@ const [LEVEL, LEVELS] = [4, 16]
  * of the detail, or it would be a ragged border full of holes.
  */
 const [LOWER, CALMER] = [8, 0.2]
+/** Red, green and blue that sand of a shore loses on a path with the most footprints: it is damp there. */
+const DAMPED = [0.19, 0.22, 0.28] as const
+/** Sand so bright has such paths, and from the second one on no others. */
+const DAZZLING = [150, 185] as const
 /** Cells from it that are sand on flat land, and how much the detail moves their border, in cells. */
 const [SANDY, RAGGED] = [1.65, 0.009]
 /** So wide the grains of the shore and the ground behind it lie between each other, in cells. */
@@ -296,7 +300,7 @@ export class Painter {
         const rough = flat + ((strength[flat]! * bump) >> 10)
         const brighter = marks ? Math.min(MARK * marks[y * texels + x]!, MOST_MARKS) : 0
         if (isFlat) {
-          const bright = (fade >> FRACTION) + brighter
+          const bright = fade >> FRACTION
           const steep = cliff >> FRACTION
           const one = 2 * (grains + ((cell * texels + x) & (GRAINS - 1)))
           out[at + x] = isCoast
@@ -307,10 +311,11 @@ export class Painter {
                 shade,
                 sloped,
                 bright,
+                brighter,
                 one,
                 sand
               )
-            : this.calmed(rough, steep, shade, sloped, bright, one)
+            : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
         } else {
           const ground = heights[(rough << 8) + shade]!
           // The tables of cliffs have one row for four steps
@@ -341,6 +346,7 @@ export class Painter {
     shade: number,
     sloped: number,
     fade: number,
+    trodden: number,
     one: number,
     sandy: number
   ): number {
@@ -357,16 +363,17 @@ export class Painter {
     // No holes with water in the land
     const row = Math.max(flat + rise, this.shore.land)
     if (sandy < rise * RAGGED + (this.sands[one + 1]! - 0.5) * BLOWN)
-      return this.calmed(row, cliff, shade, sloped, fade, one)
+      return this.calmed(row, cliff, shade, sloped, fade, trodden, one)
     const light =
       this.grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * this.gains[fade]!
     const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]!
-    return pixelOf(sand[0]! * tone, sand[1]! * tone, sand[2]! * tone, BEACH)
+    const [red, green, blue] = DAMPED.map(part => tone * (1 - (part * trodden) / MOST_MARKS))
+    return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, BEACH)
   }
 
   /**
-   * A pixel for 2D-HD. `sloped` is its darkness without the detail, `fade` a row of `fades`, and `one` its
-   * place in `sands`. Sand keeps the speckles of the original.
+   * A pixel for 2D-HD. `sloped` is its darkness without the detail, `fade` a row of `fades`, `trodden` so many
+   * rows more by footprints, and `one` its place in `sands`. Sand keeps the speckles of the original.
    */
   private calmed(
     row: number,
@@ -374,6 +381,7 @@ export class Painter {
     shade: number,
     sloped: number,
     fade: number,
+    trodden: number,
     one: number
   ): number {
     const { grains, gains, slopes, heights, pixels, sands } = this
@@ -392,12 +400,14 @@ export class Painter {
     // Chance chooses between two levels of light, so none of them ends in a line
     const dark = Math.min(sloped + sands[one + 1]! * (1 << LEVEL), 255)
     const calm = this.calm[step * LEVELS + (dark >> LEVEL)] ?? this.calmOf(step, dark)
-    const gain = gains[fade]!
-    const light = grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * gain
+    let gain = gains[fade + trodden]!
     const kind = calm[at + 3]!
-    if (!kind || kind === WATERY)
-      return pixelOf(calm[at]! * light, calm[at + 1]! * light, calm[at + 2]! * light, LAND)
-    const sand = kind / (WATERY - 1)
+    const sand = kind === WATERY ? 0 : kind / (WATERY - 1)
+    // A path would be white on pale sand. There it is damp
+    const pale = trodden && sand * ramp(...DAZZLING, calm[at]!)
+    if (pale) gain += (gains[fade]! * (1 - (DAMPED[1] * trodden) / MOST_MARKS) - gain) * pale
+    const light = grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * gain
+    if (!sand) return pixelOf(calm[at]! * light, calm[at + 1]! * light, calm[at + 2]! * light, LAND)
     const seen = pixels[slopes[(step << 7) + heights[(row << 8) + shade]!]!]!
     const tone = 1 + (sands[one]! - 1) * sand
     const more = gain * SPECKLED * sand * tone
