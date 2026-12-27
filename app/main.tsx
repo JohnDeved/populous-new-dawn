@@ -172,7 +172,7 @@ async function start() {
     row: interfaces.ownRow,
     draw() {
       if (!shown || !picture.works) return undefined
-      for (const part of parts) part.draw?.({ ...shown, dt: 0 })
+      picture.draw!({ ...shown, dt: 0 })
       return picture.inside()?.renderer.domElement
     },
     machine: () => watch.machine,

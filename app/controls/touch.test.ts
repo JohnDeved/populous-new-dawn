@@ -98,6 +98,8 @@ function pretend(context: TestContext) {
     near: (x: number, y: number, room: number) =>
       Math.hypot(x - 50, y - 300) < 16 + room ? { x: 50, y: 300 } : undefined,
     inPanel: () => undefined,
+    ownRow: { takesKey: () => false },
+    pressOwnRow: () => false,
     under: () => ({}),
     touch() {},
     movePage(way: number) {

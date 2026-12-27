@@ -85,6 +85,8 @@ const play = (page: Page, ticks: number, seed: number) =>
       for (let i = 0; i < length!; i++) {
         const turn = i % 3 === 0
         camera.before()
+        // As the page does in every tick
+        game.point({ screen: { x: 320, y: 240 } })
         game.tick({ turn, controls })
         camera.after()
         if (turn) camera.turn()
@@ -133,8 +135,8 @@ async function report(page: Page, name: string, kind: string) {
 async function again({ path, files, told }: Awaited<ReturnType<typeof report>>) {
   const recording = readRecording(path)
   const { game: other, difference } = await replay(recording)
-  const last = recording.sums.at(-1)![0]
-  check(!difference, `the same after ${recording.ticks} ticks, checked to tick ${last}`, {
+  const checked = recording.sums.at(-1)![0]
+  check(!difference, `the same after ${recording.ticks} ticks, checked to tick ${checked}`, {
     ...(difference && { difference }),
     ...(recording.error && { stops: recording.error }),
   })
@@ -158,7 +160,7 @@ async function openMenu(page: Page) {
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(1000)
-    if (await page.evaluate(open => (game.globals.level_flags_1 & open) !== 0, MENU_OPEN)) return
+    if (await page.evaluate(bit => (game.globals.level_flags_1 & bit) !== 0, MENU_OPEN)) return
   }
   await photo(page, 'no-menu')
   throw new Error('The menu does not open')
@@ -213,8 +215,10 @@ if (runs('played')) {
   await press(page, 'Back')
   await page.waitForFunction(() => !document.querySelector('.pop-window'))
   await page.keyboard.press('Escape')
-  await page.waitForFunction(turn => game.state.turn > turn + 5, told.turn, { timeout: 30_000 })
-  check(true, 'the mission goes on')
+  await page.waitForFunction(bit => !(game.globals.level_flags_1 & bit), MENU_OPEN)
+  const ticks = await page.evaluate(() => game.globals.frame_counter)
+  await page.waitForFunction(from => game.globals.frame_counter > from + 10, ticks)
+  check(await page.evaluate(() => !interfaces.ownRow.covered), 'the mission goes on')
   await page.context().close()
 }
 
@@ -252,8 +256,8 @@ if (runs('loaded')) {
 if (runs('watch') && last) {
   // The page plays it too, from the folder of the project
   const recording = readRecording(last)
-  const page = await open(`?watch=/${last}`, false, undefined, page =>
-    page.addInitScript(sums => {
+  const page = await open(`?watch=/${last}`, false, undefined, blank =>
+    blank.addInitScript(sums => {
       let made: Game | undefined
       let checksum: ((game: Game) => number) | undefined
       const seen = { ticks: 0, checked: 0, wrong: 0 }
@@ -267,11 +271,11 @@ if (runs('watch') && last) {
           const { tick } = given
           given.tick = (...all) => {
             tick.apply(given, all)
-            const wanted = sums.find(([at]) => at === seen.ticks + 1)
+            const known = sums.find(([at]) => at === seen.ticks + 1)
             seen.ticks++
-            if (!wanted || !checksum) return
+            if (!known || !checksum) return
             seen.checked++
-            if (checksum(given) !== wanted[1]) seen.wrong++
+            if (checksum(given) !== known[1]) seen.wrong++
           }
         },
       })

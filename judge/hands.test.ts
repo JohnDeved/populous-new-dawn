@@ -86,7 +86,13 @@ function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) 
   const controls = createControls(
     game,
     { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
-    { at: () => undefined, inPanel: () => undefined, under: () => ({}) } as unknown as Interface,
+    {
+      at: () => undefined,
+      inPanel: () => undefined,
+      ownRow: { takesKey: () => false },
+      pressOwnRow: () => false,
+      under: () => ({}),
+    } as unknown as Interface,
     camera
   )
   controls.mission!()

@@ -34,7 +34,7 @@
 | `app/sound/` | voices, ambience, music | |
 | `app/saves/` | saved games, the automatic one | |
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
-| `app/developer/` | missions, performance display, speed test, recordings, viewer of scenes | `scenes.tsx` also `react` |
+| `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `speed.ts` | |
 
 A part imports from `game/`, `parts.ts`, `screen.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
@@ -44,7 +44,8 @@ A part imports from `game/`, `parts.ts`, `screen.ts` and itself. **The parts nev
 | Address | Shows |
 | --- | --- |
 | nothing | the title page, as in the original |
-| `?mission=5` | a mission. `&record` adds a button that saves a recording |
+| `?mission=5` | a mission |
+| `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
@@ -136,7 +137,7 @@ view   = everything right of the panel (100 units)
 | `judge/paint.ts`, `judge/look.ts`, `judge/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
 | `judge/turning.ts` | the camera turns around every kind of model | yes |
 | `judge/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
-| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts` | the running page, with the real mouse, keyboard and fingers | yes |
+| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `report.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts` | the running page, with the real mouse, keyboard and fingers | yes |
 
 - **Same memory.** `judge/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `judge/scenes.txt` lists the scenes.
 - The judge runs without mods and extras.
