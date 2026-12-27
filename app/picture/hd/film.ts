@@ -10,6 +10,7 @@ import {
   max,
   mix,
   screenUV,
+  select,
   smoothstep,
   texture,
   uniform,
@@ -38,20 +39,29 @@ import type { Air } from './moods.ts'
 import type { Flock } from './flock.ts'
 import type { Rays } from './rays.ts'
 
-/** Soft distance and the largest glow are worked out on a quarter of the size each way. */
+/** The largest glow is worked out on a quarter of the size each way. */
 const SMALLER = 4
-/** Places around a pixel for the soft distance, evenly on a disc. */
-const DISC = Array.from({ length: 16 }, (_, i) => {
-  const far = Math.sqrt((i + 0.5) / 16)
-  const angle = i * 2.39996
-  return [Math.cos(angle) * far, Math.sin(angle) * far] as const
-})
-
 /**
- * The sky counts so much in the soft distance. It is smooth by itself, so its stars stay clear, but the
- * edges of soft things before it run into it.
+ * Places around a pixel for the soft distance: two rings and the middle, all with the same weight. So a
+ * lamp becomes an even disc with a clear rim, as in a lens. A second pass fills what is between them.
  */
-const SKY = 0.5
+const DISC = [7, 14].flatMap((places, ring) =>
+  Array.from({ length: places }, (_, i) => {
+    const angle = ((i + ring / 2) / places) * 2 * Math.PI
+    return [Math.cos(angle), Math.sin(angle), (ring + 1) / 2] as const
+  })
+)
+/** The way from one place to the next, as a part of the radius. */
+const BETWEEN = 0.24
+/** Places evenly on a disc, to ask how much of it is covered. */
+const EVEN = Array.from({ length: 12 }, (_, i) => {
+  const far = Math.sqrt((i + 0.5) / 12)
+  return [Math.cos(i * 2.39996) * far, Math.sin(i * 2.39996) * far, far] as const
+})
+/** What shines by itself is so much brighter where it is soft, or its light would be lost in its disc. */
+const LAMPS = 2.5
+/** Passes of the soft distance. */
+const SOFT = 3
 
 /** 0 to 1, left above first. */
 const here = () => screenUV
@@ -77,10 +87,11 @@ interface Pass {
 }
 
 export class Film {
-  /** Distances from the eye, in EYE: soft before, sharp from, sharp to, soft behind. */
+  /** Distances from the eye, in EYE: the largest disc before, sharp from, sharp to, the largest behind. */
   readonly sharp = uniform(new Vector4(0, 0, 10, 11))
-  /** Radius of the softest places, as a part of the height of the picture. */
+  /** Radius of the largest disc, as a part of the height of the picture, and in pixels. */
   readonly soft = uniform(0)
+  private readonly pixels = uniform(0)
   readonly glow = uniform(1)
   private readonly renderer: WebGPURenderer
   private readonly air: Air
@@ -97,12 +108,12 @@ export class Film {
   private readonly aspect = uniform(1)
   private readonly fitted = new Vector2()
 
-  /** `glow`: in so many sizes. `blur`: with soft distance. */
+  /** `glow`: in so many sizes. `blur`: soft distance on a picture so much smaller, or 0. */
   constructor(
     renderer: WebGPURenderer,
     air: Air,
     world: RenderTarget,
-    { glow, blur }: { glow: number; blur: boolean },
+    { glow, blur }: { glow: number; blur: number },
     mirror: Mirror,
     flock: Flock,
     rays?: Rays
@@ -114,10 +125,11 @@ export class Film {
     this.world = world
     this.mirror = mirror
     if (blur) {
-      const small = target()
+      const [small, discs] = [target(), target()]
       this.blurred = target()
-      this.add(small, SMALLER, 1, pixel => this.shrunk(pixel))
-      this.add(this.blurred, SMALLER, SMALLER, () => this.spread(small))
+      this.add(small, blur, 1, pixel => this.shrunk(pixel, blur))
+      this.add(discs, blur, blur, () => this.spread(small))
+      this.add(this.blurred, blur, blur, () => this.filled(discs))
     }
     const levels = Array.from({ length: glow }, () => target(lightFormat(renderer)))
     this.shining = levels[0]!
@@ -178,10 +190,11 @@ export class Film {
 
   draw(camera: OrthographicCamera): void {
     const { renderer, passes, blurred, soft, top } = this
-    // Without soft distance its two passes would be for nothing
-    for (let i = blurred && !soft.value ? 2 : 0; i < passes.length; i++) {
+    this.pixels.value = soft.value * this.fitted.y
+    // Without soft distance its passes would be for nothing
+    for (let i = blurred && !soft.value ? SOFT : 0; i < passes.length; i++) {
       const { to, quad, adds } = passes[i]!
-      if (blurred && i < 2) {
+      if (blurred && i < SOFT) {
         to.scissorTest = top < 1
         to.scissor.set(0, 0, to.width, Math.ceil(to.height * top))
       }
@@ -196,37 +209,53 @@ export class Film {
   /** Distance from the eye in EYE, and how much a pixel shines. See `isSky`. */
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
-  /** How much a pixel counts in the soft distance, by its second picture. */
-  private share(second: Node<'vec4'>): Node<'float'> {
-    return isSky(second.y).select(SKY, this.softness(second.x).max(0.001))
-  }
-
-  /** How soft a distance is, 0 to 1. Beside the world there is no distance, and nothing soft. */
-  private softness(distance: Node<'float'>): Node<'float'> {
+  /**
+   * How large the disc is that a lens makes of a point, 0 to 1: nothing at what the camera looks at, and
+   * from there on it grows as in a real one, with the way from the sharp place divided by the distance.
+   * The sky counts as sharp: it is smooth by itself. Beside the world there is no distance.
+   */
+  private softness(second: Node<'vec4'>): Node<'float'> {
     const { z: to, w: behind } = this.sharp
-    return max(smoothstep(to, behind, distance), this.nearness(distance))
+    const { x: distance, y: shine } = second
+    const far = distance.sub(to).div(distance.max(0.001)).mul(behind).div(behind.sub(to))
+    return isSky(shine).select(0, max(far.clamp(0, 1), this.nearness(distance)))
   }
   /** The same only for what stands close before the camera. */
   private nearness(distance: Node<'float'>): Node<'float'> {
-    const near = smoothstep(this.sharp.x, this.sharp.y, distance).oneMinus()
-    return near.mul(distance.greaterThan(0.001).select(1, 0))
+    const { x: before, y: from } = this.sharp
+    const all = from.sub(before).max(0.001)
+    const near = from.sub(distance).div(distance.max(0.001)).mul(before).div(all)
+    return near.clamp(0, 1).mul(distance.greaterThan(0.001).select(1, 0))
   }
 
-  /** How much of a sharp place is covered by the soft edge of something close before the camera. */
-  private covered(at: Node<'vec2'>): Node<'float'> {
-    const sum = float(0).toVar()
+  /**
+   * Discs of soft things before a sharp place, which reach over it: how much of it they cover, and how
+   * large the largest is. Before the sky that is everything, else what stands close before the camera.
+   */
+  private before(at: Node<'vec2'>, second: Node<'vec4'>): Node<'vec2'> {
+    const [sum, most] = [float(0).toVar(), float(0).toVar()]
     const radius = vec2(this.aspect, 1).mul(this.soft)
-    for (const [x, y] of DISC.filter((_, i) => i % 2)) {
-      sum.addAssign(this.nearness(this.second(at.add(vec2(x, y).mul(radius))).x))
+    const isHigh = isSky(second.y).toVar()
+    for (const [x, y, far] of EVEN) {
+      const other = this.second(at.add(vec2(x, y).mul(radius))).toVar()
+      // Not water before the sky: here it is still without its mirror, and would be a dark line
+      const isThing = other.y.greaterThan(-1.5)
+      const behind = isThing.select(this.softness(other), 0)
+      const disc = select(isHigh, behind, this.nearness(other.x)).toVar()
+      const reaches = smoothstep(0.8 * far, far, disc).toVar()
+      sum.addAssign(reaches)
+      most.assign(max(most, disc.mul(reaches)))
     }
-    return smoothstep(0, 0.5, sum.div(DISC.length / 2))
+    // At its edge half of the disc around a place belongs to a thing
+    const part = sum.div(EVEN.length).div(most.mul(most).max(0.02))
+    return vec2(smoothstep(0, 0.5, part), most)
   }
 
   /** Each colour counts as much as it is soft. So nothing of a sharp person gets into the background. */
-  private shrunk(pixel: Node<'vec2'>): Node<'vec4'> {
+  private shrunk(pixel: Node<'vec2'>, smaller: number): Node<'vec4'> {
     return Fn(() => {
       const sum = vec4(0).toVar()
-      const beside = (SMALLER - 1) / 2
+      const beside = (smaller - 1) / 2
       for (const [x, y] of [
         [-1, -1],
         [1, -1],
@@ -234,23 +263,52 @@ export class Film {
         [1, 1],
       ] as const) {
         const at = here().add(vec2(x, y).mul(pixel).mul(beside)).toVar()
-        const soft = this.share(this.second(at).toVar())
-        sum.addAssign(vec4(this.colour(at).rgb.min(12), 1).mul(soft))
+        const second = this.second(at).toVar()
+        const lamp = second.y.clamp(0, 1).mul(LAMPS).add(1)
+        sum.addAssign(
+          vec4(this.colour(at).rgb.min(12).mul(lamp), 1).mul(this.softness(second).max(0.001))
+        )
       }
       return sum.div(4)
     })()
   }
 
+  /** Each place takes the colours of all whose disc reaches it. */
   private spread(small: RenderTarget): Node<'vec4'> {
     return Fn(() => {
       const at = here()
-      const own = texture(small.texture, at).level(float(0)).toVar()
-      const sum = own.toVar()
-      const radius = vec2(this.aspect, 1).mul(this.soft).mul(own.a.mul(1.6).clamp(0.35, 1))
-      for (const [x, y] of DISC) {
-        sum.addAssign(texture(small.texture, at.add(vec2(x, y).mul(radius))).level(float(0)))
+      const sum = texture(small.texture, at).level(float(0)).toVar()
+      const size = sum.a.toVar()
+      If(size.lessThan(0.3), () => {
+        size.assign(max(size, this.before(at, this.second(at).toVar()).y))
+      })
+      const radius = vec2(this.aspect, 1).mul(this.soft).mul(size).toVar()
+      for (const [x, y, far] of DISC) {
+        const place = at.add(vec2(x, y).mul(far).mul(radius))
+        const other = texture(small.texture, place).level(float(0)).toVar()
+        // What is less soft has a smaller disc
+        sum.addAssign(other.mul(smoothstep(0.6, 0.9, other.a.div(size.mul(far).max(0.001)))))
       }
       return sum.div(DISC.length + 1)
+    })()
+  }
+
+  /** Fills the gaps between the places of the discs. */
+  private filled(discs: RenderTarget): Node<'vec4'> {
+    return Fn(() => {
+      const at = here()
+      const sum = texture(discs.texture, at).level(float(0)).toVar()
+      const size = sum.a.clamp(0.2, 1).mul(BETWEEN)
+      const step = vec2(this.aspect, 1).mul(this.soft).mul(size).toVar()
+      for (const [x, y] of [
+        [1, 0.4],
+        [-0.4, 1],
+        [-1, -0.4],
+        [0.4, -1],
+      ] as const) {
+        sum.addAssign(texture(discs.texture, at.add(vec2(x, y).mul(step))).level(float(0)))
+      }
+      return sum.div(5)
     })()
   }
 
@@ -280,15 +338,12 @@ export class Film {
     const second = this.second(at).toVar()
     const colour = this.colour(at).rgb.toVar()
     if (blurred) {
-      const soft = this.softness(second.x).toVar()
       const all = texture(blurred.texture, at).level(float(0)).toVar()
-      // The sky only where something soft is beside it
-      const beside = smoothstep(SKY + 0.02, SKY + 0.2, all.a)
-      const mixed = isSky(second.y)
-        .select(beside, smoothstep(0, 0.45, soft))
-        .toVar()
-      const isBeside = this.sharp.y.greaterThan(0).and(all.a.greaterThan(0.02))
-      If(isBeside.and(mixed.lessThan(1)), () => void mixed.assign(max(mixed, this.covered(at))))
+      // The discs grow from nothing. Only where they are about as small as a pixel both pictures mix
+      const mixed = smoothstep(0.5, 1.8, this.softness(second).mul(this.pixels)).toVar()
+      If(mixed.lessThan(1).and(all.a.greaterThan(0.004)), () => {
+        mixed.assign(max(mixed, this.before(at, second).x))
+      })
       mixed.mulAssign(this.soft.greaterThan(0).select(1, 0))
       colour.assign(mix(colour, all.rgb.div(all.a.max(0.0005)), mixed))
     }
