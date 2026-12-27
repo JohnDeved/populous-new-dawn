@@ -222,6 +222,12 @@ const isMenu = (number: number) => (now: State) =>
   now.ready && now.phase === 3 && now.screen === MENUS && now.menu === number
 const isOver = (number: number) => (now: State) =>
   now.screen === PLAYING && (now.flags & MENU_OPEN) !== 0 && now.menu === number
+/** The same without a report. The machine may be busy. */
+async function soon(right: () => Promise<boolean>): Promise<boolean> {
+  for (const end = Date.now() + 5000; Date.now() < end; await wait(100))
+    if (await right()) return true
+  return false
+}
 /** A place that means nothing, and ends films and the title page. */
 const corner = { x: 4, y: height - 4 }
 const middle = { x: width * 0.7, y: height * 0.55 }
@@ -229,9 +235,8 @@ const middle = { x: width * 0.7, y: height * 0.55 }
 /** The unseen field takes the letters, as with the keyboard on the glass. */
 async function type(name: string, prefix: string, entry: number) {
   await until(`${prefix}: a name can be typed`, now => now.typed)
-  await wait(300)
-  const field = await page.evaluate(() => document.activeElement?.tagName)
-  report(field === 'INPUT', `${prefix}: the keyboard on the glass is asked for`, field)
+  const isField = () => page.evaluate(() => document.activeElement?.tagName === 'INPUT')
+  report(await soon(isField), `${prefix}: the keyboard on the glass is asked for`)
   // The keyboard covers the lower part of a window that is not high
   const next = await find({ entry: entry + 1 })
   report(
@@ -261,8 +266,7 @@ for (const [row, first] of [
   ['Game', 'Tooltips'],
 ] as const) {
   await press(`${row} of the options`, { row })
-  await wait(400)
-  report((await find({ row: first })) !== undefined, `${row} begins at its top`)
+  report(await soon(async () => !!(await find({ row: first }))), `${row} begins at its top`)
   await photo(`options-${row}`)
 }
 await press('Back', { row: 'Back' })
@@ -316,14 +320,13 @@ const buttonOf = async (words: string) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 const isShown = () => page.evaluate(() => document.querySelector('.box') !== null)
-report(await isShown(), 'three fingers show the performance display')
+report(await soon(isShown), 'three fingers show the performance display')
 const [less, more] = width < 640 ? ['More', 'Less'] : ['Less', 'More']
 await tap(await buttonOf(less!))
 await photo('performance')
 await tap(await buttonOf(more!))
 await tap(await buttonOf('Close'))
-await wait(300)
-report(!(await isShown()), 'its buttons take fingers')
+report(await soon(async () => !(await isShown())), 'its buttons take fingers')
 
 await page.evaluate(async () => {
   const { createElement } = await windows.react()

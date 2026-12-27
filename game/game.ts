@@ -10,7 +10,16 @@ import { library, type ReadFile, type WriteFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
 import { type Views, views } from './views.ts'
-import { BOX_OPEN, GLOBE, isBookOpen, MENU_OPEN, NO_PANEL, PLAYING } from './situation.ts'
+import {
+  BOX_CLOSES,
+  BOX_OPENS,
+  GLOBE,
+  isBookOpen,
+  MENU_OPEN,
+  NO_PANEL,
+  PLAYING,
+  showsBox,
+} from './situation.ts'
 
 export interface Program {
   /** rules.wasm */
@@ -57,8 +66,6 @@ const CAMERA = [
 
 /** Bit of `session_flags`: scripts and computer players rest. */
 const NO_SCRIPTS = 0x800000
-/** `message_box_state`. No turn runs while a box opens or is open. */
-const [BOX_OPENS, BOX_CLOSES] = [3, 4]
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
@@ -538,7 +545,7 @@ export class Game {
     this.run('process_tribes_cmd', 'take_interface_order')
     this.run('queue_order_packet', 'clear_staged_packets')
     for (let steps = this.read('extra_turns') + 1; steps > 0; steps--) {
-      if ([BOX_OPEN, BOX_OPENS].includes(this.read('message_box_state'))) {
+      if (showsBox(this)) {
         this.run('pause_for_message_box')
         continue
       }

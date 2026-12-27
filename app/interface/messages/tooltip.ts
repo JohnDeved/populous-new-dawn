@@ -10,7 +10,6 @@ import { colour, frameRow, TOOLTIP } from '../looks.ts'
 
 /** Bit of `level_flags`: the option of one line that runs through. */
 const ONE_LINE = 0x40000
-/** Window of the encyclopaedia. */
 const BACKGROUND = 0x98
 /** Letters that the original's buffer holds for a line. */
 const ROOM = 128

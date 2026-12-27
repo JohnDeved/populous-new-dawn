@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
-import { STAR_MAP, WON } from '../game/situation.ts'
+import { isBookOpen, PAUSED, STAR_MAP, WON } from '../game/situation.ts'
 import { createFiles } from '../app/files/files.ts'
 import { AUTOMATIC, createSaves, Folder, QUICK } from '../app/saves/saves.ts'
 import type { Saves } from '../app/parts.ts'
@@ -12,8 +12,8 @@ import type { Store } from '../app/saves/store.ts'
 
 /** Actions of F9, F8 and of the answer. */
 const [QUICK_SAVE, QUICK_LOAD, YES] = [0x42, 0x40, 0x9c]
-/** Bits of `session_flags`. */
-const [PAUSED, QUESTION] = [2, 0x80000000]
+/** Bit of `session_flags`. */
+const QUESTION = 0x80000000
 /** Number of the menu with the saved games. */
 const LOAD_MENU = 3
 /** Address of the body that the star map proposes. */
@@ -219,9 +219,13 @@ test('a new campaign and a single mission keep their automatic saves apart', { s
 test('a game goes on after it was saved over the encyclopaedia', { skip }, async () => {
   const { game, saves, settled, start } = await begin()
   start()
-  const isOpen = () => game.rules.call('window_is_open', 2) !== 0
   const isPaused = () => (game.globals.session_flags & PAUSED) !== 0
-  const seen = () => [isOpen(), isPaused(), game.globals.pointer_tool, game.globals.help_topic]
+  const seen = () => [
+    isBookOpen(game),
+    isPaused(),
+    game.globals.pointer_tool,
+    game.globals.help_topic,
+  ]
   const toggle = () => {
     game.rules.call('toggle_encyclopaedia', 0)
     // An order for a pause takes two turns

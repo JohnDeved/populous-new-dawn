@@ -9,7 +9,15 @@
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import type { Game } from '../game/game.ts'
-import { BOX_OPEN, BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND } from '../game/situation.ts'
+import {
+  BOX_OPEN,
+  BUILDING_IN_HAND,
+  LOCKED,
+  MENU_OPEN,
+  PAUSED,
+  SELECTED,
+  SPELL_IN_HAND,
+} from '../game/situation.ts'
 import type { Picture } from '../app/parts.ts'
 
 /** What main.tsx puts into the page. */
@@ -80,7 +88,7 @@ function report(good: boolean, what: string, seen: unknown) {
 /** The state after a step, as far as the hands change it. */
 const state = () =>
   page.evaluate(
-    ([person, building, plan, spell, flag]) => {
+    ([person, building, plan, spell, blocks, locks, opens, pauses]) => {
       const own = { people: 0, buildings: 0, plans: 0, spells: 0 }
       game.each(({ class: kind, tribe, state: phase }) => {
         if (tribe !== game.globals.player_tribe) return
@@ -96,17 +104,17 @@ const state = () =>
         tool: globals.pointer_tool,
         selected: player.selected_count,
         box: globals.message_box_state,
-        locked: (globals.level_flags_1 & 0x10000000) !== 0,
-        menu: globals.level_flags_1 >>> 31 === 1,
+        locked: (globals.level_flags_1 & locks) !== 0,
+        menu: (globals.level_flags_1 & opens) !== 0,
         view: globals.vconfig_index_start,
-        paused: (globals.session_flags & 2) !== 0,
-        blocked: (globals.session_flags & flag) !== 0,
+        paused: (globals.session_flags & pauses) !== 0,
+        blocked: (globals.session_flags & blocks) !== 0,
         x: player.camera_x,
         y: player.camera_y,
         angle: player.camera_angle,
       }
     },
-    [PERSON, BUILDING, PLAN, SPELL, BLOCKED] as const
+    [PERSON, BUILDING, PLAN, SPELL, BLOCKED, LOCKED, MENU_OPEN, PAUSED] as const
   )
 type State = Awaited<ReturnType<typeof state>>
 

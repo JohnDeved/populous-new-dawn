@@ -10,6 +10,7 @@
  */
 import type { Game } from '../game/game.ts'
 import {
+  BOX_OPEN,
   LOST as IS_LOST,
   MENUS,
   PLAYING,
@@ -86,11 +87,11 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     }
     // Through the tour and the first messages: a mission stands still while a box is open
     for (let quiet = 0; quiet < 8;) {
-      const waits = await page.evaluate(() => {
+      const waits = await page.evaluate(open => {
         const { message_box_state, input_lock_owners, world_view_step, draw_mode } = game.globals
-        if (!flow.ready || message_box_state === 2) return 'Enter'
+        if (!flow.ready || message_box_state === open) return 'Enter'
         return input_lock_owners || message_box_state || world_view_step || draw_mode ? ' ' : ''
-      })
+      }, BOX_OPEN)
       quiet = waits ? 0 : quiet + 1
       if (waits) await page.keyboard.press(waits)
       await page.waitForTimeout(250)

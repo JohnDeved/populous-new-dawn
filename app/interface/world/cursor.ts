@@ -3,7 +3,9 @@ import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import {
   BUILDING_IN_HAND,
+  CLOSING_IN,
   GLOBE,
+  isBookOpen,
   LOCKED,
   MENU_OPEN,
   MENUS,
@@ -34,8 +36,6 @@ const [DISGUISE, DISMANTLE] = [0x10, 0x22]
 const [VEHICLE, SCENERY] = [4, 5]
 const [PILE, BOAT] = [0xb, 1]
 
-/** `star_map_flags`: the view flies to a planet, and the menu is open. */
-const CLOSING_IN = 4
 /** Bit of `level_flags_1` */
 const NO_POINTER = 0x80000
 /** Bit of `game_flags`: the player shapes land. */
@@ -46,8 +46,6 @@ const SHAPES = 0x800
 const NO_PLACE = 0x200000
 /** Answers of `spell_ready_state` and `spell_target_allowed`. */
 const [READY, TOO_FAR] = [3, -2]
-/** Windows: encyclopaedia, and statistics. */
-const WINDOWS = [2, 4]
 
 /** The order that a click would give now, 0 for none. */
 const orderOf = ({ globals, rules }: Game) =>
@@ -81,12 +79,10 @@ function toBoat(game: Game): boolean {
   return false
 }
 
-const isOpen = ({ rules }: Game) => WINDOWS.some(window => rules.call('window_is_open', window))
-
 /** Is anything beside the pointer now? */
 function isShown(game: Game): boolean {
   const { interface_state: state, level_flags_1: flags, draw_mode: mode } = game.globals
-  return state === PLAYING && mode !== GLOBE && !(flags & MENU_OPEN) && !isOpen(game)
+  return state === PLAYING && mode !== GLOBE && !(flags & MENU_OPEN) && !isBookOpen(game)
 }
 
 const beside = (picture: number, x: number, y: number, file = POINTERS): Item =>

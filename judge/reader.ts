@@ -9,6 +9,7 @@
  */
 import type { Picture } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
+import { PAUSED } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 
 /** What main.tsx puts into the page, and what `prepare` adds. */
@@ -89,13 +90,16 @@ await page.evaluate(async app => {
 }, '/app/')
 
 const state = () =>
-  page.evaluate(() => ({
-    open: game.rules.call('window_is_open', 2) !== 0,
-    paused: (game.globals.session_flags & 2) !== 0,
-    topic: game.globals.help_topic,
-    scroll: game.globals.help_scroll,
-    end: game.globals.help_scroll_end,
-  }))
+  page.evaluate(
+    bit => ({
+      open: game.rules.call('window_is_open', 2) !== 0,
+      paused: (game.globals.session_flags & bit) !== 0,
+      topic: game.globals.help_topic,
+      scroll: game.globals.help_scroll,
+      end: game.globals.help_scroll_end,
+    }),
+    PAUSED
+  )
 /** Let the game read what the hand did. */
 const ticks = (count = 3) =>
   page.evaluate(async more => {

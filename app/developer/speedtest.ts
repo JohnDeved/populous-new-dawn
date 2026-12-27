@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import { BOX_OPEN } from '../../game/situation.ts'
 import type { Controls } from '../parts.ts'
 import { addButton, addCopy, addText, createBox } from './box.ts'
 import type { Summary } from './meter.ts'
@@ -21,8 +22,8 @@ const [WARRIOR, FIREWARRIOR] = [3, 6]
 const [LIGHTNING, TORNADO, FIRESTORM, EARTHQUAKE, VOLCANO] = [3, 4, 8, 14, 16]
 /** Action of the original's key for a higher view, and command for its camera. */
 const HIGHER = 0x2b
-/** `message_box_state`: open. Bits of `input_lock_owners`: a flight of the camera. */
-const [OPEN, FLIES] = [2, 0xc0]
+/** Bits of `input_lock_owners`: a flight of the camera. */
+const FLIES = 0xc0
 /** The opening of the mission is over after so many ticks without a box or a flight. */
 const [QUIET, TOO_LONG] = [30, 4000]
 /** Milliseconds from turn to turn. */
@@ -150,7 +151,7 @@ export class SpeedTest implements Controls {
     const { globals } = game
     let [quiet, time, turns] = [0, 0, 0]
     const controls = () => {
-      if (globals.message_box_state === OPEN) game.pressBoxButton(0)
+      if (globals.message_box_state === BOX_OPEN) game.pressBoxButton(0)
       else if (globals.input_lock_owners & FLIES) game.rules.call('skip_flyby')
     }
     for (let ticks = 0; quiet < QUIET; ticks++) {
@@ -187,7 +188,7 @@ export class SpeedTest implements Controls {
   deliver(): void {
     const { game, watch } = this
     if (!watch) return
-    if (game.globals.message_box_state === OPEN) game.pressBoxButton(0)
+    if (game.globals.message_box_state === BOX_OPEN) game.pressBoxButton(0)
     const number = Math.floor(this.ticks / STATION)
     const tick = this.ticks++ % STATION
     const station = STATIONS[number]

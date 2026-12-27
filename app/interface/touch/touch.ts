@@ -7,6 +7,7 @@ import type { Game } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
 import {
   BUILDING_IN_HAND,
+  CLOSING_IN,
   GLOBE,
   inMission,
   isCovered,
@@ -51,8 +52,6 @@ const ASKS = 0x11
 /** Bits of `countdown_flags` */
 const COUNTS = 2
 const [CTRL, ALT] = [0x1d, 0x38]
-/** Bit of `star_map_flags`: the camera closes in on a level. */
-const CLOSING_IN = 4
 /** Of the buttons on a page: every menu has a palette of its own. */
 const [INK, SHADE] = ['#f0dc98', '#000000']
 

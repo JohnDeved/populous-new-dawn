@@ -1,7 +1,7 @@
 import type { Game, Pointed } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import type { Places } from '../../../game/places.ts'
-import { STAR_MAP, STAR_MAP_MENU } from '../../../game/situation.ts'
+import { CLOSING_IN, STAR_MAP, STAR_MAP_MENU } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import { lineHeight, widthOf } from '../fonts.ts'
@@ -10,8 +10,6 @@ import { frontFont } from '../menus/menus.ts'
 import { partsOf, under } from '../menus/rows.ts'
 import { pictureOf } from '../pictures.ts'
 
-/** Bit of `star_map_flags`: the camera closes in. */
-const CLOSING_IN = 4
 /** Record of a level in `campaign_record`, and its flags: won, open. */
 const [FIRST_RECORD, RECORD, WON, OPEN] = [0x60, 0xa4, 1, 4]
 /** Pictures of the panel. The holes of the levels have two each: open, and won. */

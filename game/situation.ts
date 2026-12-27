@@ -13,14 +13,14 @@ export const [BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND] = [7, 0xc, 0xd]
  */
 export const [STATISTICS_OPEN, LOCKED, MENU_OPEN] = [0x20, 0x10000000, 0x80000000]
 /**
- * Bits of `session_flags`: the control panel is hidden, for example after the end of a level, and the
- * mission is won or lost.
+ * Bits of `session_flags`: the game is paused, the control panel is hidden, for example after the end
+ * of a level, and the mission is won or lost.
  */
-export const [NO_PANEL, WON, LOST] = [4, 0x2000000, 0x4000000]
-/** Bit of `star_map_flags`: a menu is open over it. */
-export const STAR_MAP_MENU = 0x100
-/** `message_box_state`: the box is open. */
-export const BOX_OPEN = 2
+export const [PAUSED, NO_PANEL, WON, LOST] = [2, 4, 0x2000000, 0x4000000]
+/** Bits of `star_map_flags`: the camera closes in on a level, and a menu is open over the map. */
+export const [CLOSING_IN, STAR_MAP_MENU] = [4, 0x100]
+/** `message_box_state` */
+export const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 /** `window_is_open`: the encyclopaedia. */
 const ENCYCLOPAEDIA = 2
 
@@ -28,6 +28,10 @@ export const inMission = ({ globals }: Game): boolean => globals.interface_state
 
 export const isBookOpen = (game: Game): boolean =>
   inMission(game) && game.rules.call('window_is_open', ENCYCLOPAEDIA) !== 0
+
+/** The message box is open or opens. No turn runs then. */
+export const showsBox = ({ globals: { message_box_state: state } }: Game): boolean =>
+  state === BOX_OPEN || state === BOX_OPENS
 
 export const isMenuOpen = ({ globals }: Game): boolean => (globals.level_flags_1 & MENU_OPEN) !== 0
 

@@ -3,7 +3,7 @@
  * and how loud and from which side each is heard. What plays them is an `Output`.
  */
 import type { Game } from '../../game/game.ts'
-import { GLOBE, STAR_MAP } from '../../game/situation.ts'
+import { GLOBE, PAUSED, STAR_MAP } from '../../game/situation.ts'
 
 /** Flags of a request, and of the voice that comes of it. */
 export const FLAG = {
@@ -121,8 +121,7 @@ const MIDDLE = 64
 const CLOSE = 0x78
 /** `sound_cue.start_frame` of a sound that does not wait for its object's animation. */
 const AT_ONCE = -1
-/** `session_flags`, `object.flags2`, `level_flags` */
-const PAUSED = 2
+/** `object.flags2`, `level_flags` */
 const GONE = 1
 const GOOD_SOUND = 0x4000000
 

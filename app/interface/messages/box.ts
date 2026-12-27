@@ -1,7 +1,7 @@
 /** The message box: as large as its text needs. It grows out of the tab that it belongs to. */
 import type { Game } from '../../../game/game.ts'
 import { MOUSE } from '../../../game/input.ts'
-import { NO_PANEL } from '../../../game/situation.ts'
+import { BOX_CLOSES, BOX_OPEN, BOX_OPENS, NO_PANEL } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { enlarged, HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf, wrap } from '../fonts.ts'
@@ -10,8 +10,6 @@ import { kept } from '../kept.ts'
 import { BUTTON, frameRow } from '../looks.ts'
 import { messageAt, tabBox } from './tabs.ts'
 
-/** `message_box_state` */
-export const [OPEN, OPENS, CLOSES] = [2, 3, 4]
 /** What each button does, a byte for each of three. */
 const DOES = 0x89bbef
 /** Texts for that: OK, Save, Exit and Delete. */
@@ -87,7 +85,7 @@ export function screenOfBox(game: Game, screen: Screen): Screen {
 
 /** Whether the open box is at a place in units. */
 export function isInBox(game: Game, screen: Screen, x: number, y: number): boolean {
-  if (game.globals.message_box_state !== OPEN) return false
+  if (game.globals.message_box_state !== BOX_OPEN) return false
   const box = layOut(game, screen.panel > 0)
   const size = { width: box.columns * TILE, height: box.rows * TILE }
   return isIn({ x: box.x + aside(screen), y: box.y, ...size }, x, y)
@@ -113,8 +111,8 @@ export function placeButtons(game: Game): void {
 
 export const messageBox: Layout = (game, screen) => {
   const { message_box_state: state } = game.globals
-  if (state === OPENS || state === CLOSES) return growing(game, screen)
-  if (state !== OPEN) return []
+  if (state === BOX_OPENS || state === BOX_CLOSES) return growing(game, screen)
+  if (state !== BOX_OPEN) return []
   const right = aside(screen)
   const box = layOut(game, screen.panel > 0)
   const items = [...page(box, right)]

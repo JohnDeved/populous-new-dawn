@@ -4,6 +4,7 @@
  */
 import type { Game } from '../../../game/game.ts'
 import type { GlobalName } from '../../../game/names.ts'
+import { PAUSED } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { landEnd } from '../horizon.ts'
@@ -170,8 +171,6 @@ const spellReward: Layout = (game, screen) => {
 const [TURNS, ARRIVES] = [5, 6]
 /** It is still whole in the first pictures of the second. */
 const STILL_WHOLE = 12
-/** Bit of `session_flags` */
-const PAUSED = 2
 
 /** The building breaks into its faces, joins, and leaves in pieces. */
 const buildingReward: Layout = (game, screen) => {
