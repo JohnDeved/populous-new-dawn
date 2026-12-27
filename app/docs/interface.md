@@ -651,7 +651,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 
 | Row | Here |
 | --- | --- |
-| Screen Resolution | 640 x 480, 800 x 600, 1024 x 768, 1280 x 960: so large a screen of the original fits into the window, in a mission only. A larger one shows more of the world, and all of it smaller, text and panel too. Only those are offered at which a pixel of the original is still a pixel of the display |
+| Screen Resolution | 640 x 480, 800 x 600, 1024 x 768, 1280 x 960: so much of the world shows, in a mission only. Text and panel keep their size. Only those are offered at which a pixel of the original is still a pixel of the display |
 | Quick Defaults | as in the original: Low is no sky, no footsteps, coarse land and simple sound; High is also 800 x 600 |
 | Direct3D Options | the original's rows for the graphics card and for filtering are gone. In their place stand rows that the original has in its table and never shows: Anti-Aliasing, and with words of ours Full Screen and W A S D Keys. Define Keys is a text of the original without a row; it opens the page of `controls.md` 5 |
 
@@ -752,7 +752,7 @@ All with flag 1 (not placed). In the pause only 0x6a of the encyclopaedia sounds
 
 One number `k` for the whole interface; one **unit** is one original pixel.
 
-- `k = height / 480`, on screens narrower than 4:3 `width / 640`. The player can choose a smaller one. It is **not** rounded: at 1080 lines k = 2.25 and the panel fills the height exactly as at 640 x 480. (`app/README.md` rounds down to half steps; then 60 units stay free below the panel. If the owner wants the smaller size, the lower panel's frame grows down to the edge; buttons keep their places.)
+- `k = height / 480`, on screens narrower than 4:3 `width / 640`. The player cannot change it: `View` in the settings makes only the world smaller. It is **not** rounded: at 1080 lines k = 2.25 and the panel fills the height exactly as at 640 x 480. (`app/README.md` rounds down to half steps; then 60 units stay free below the panel. If the owner wants the smaller size, the lower panel's frame grows down to the edge; buttons keep their places.)
 - Lay everything out in whole units with the integer formulas of this page, then multiply once. Never lay out in CSS pixels.
 
 | Element | On a wide screen |

@@ -70,11 +70,6 @@ type Item = Records['menu_item']
 type RowEvent = Extract<EventName, `show_${string}_row` | `take_${string}_row`>
 type Saved = Partial<Record<Kept | 'size' | 'sharp' | 'quality', number>>
 
-export interface Options extends Part {
-  /** So large the original's screen is that fits into the window. Larger ones show all things smaller. */
-  size(window: { width: number; height: number; ratio: number }): readonly [number, number]
-}
-
 function read(): Saved {
   try {
     return { ...JSON.parse(localStorage.getItem(PLACE) ?? '{}') }
@@ -87,12 +82,12 @@ const here = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixel
 
 export function createOptions(
   game: Game,
-  picture: Pick<Picture, 'smooth'>,
+  picture: Pick<Picture, 'smooth' | 'change'>,
   controls: Pick<Controls, 'originalKeys'>
-): Options {
+): Part {
   const { globals, rules, events } = game
   const saved = read()
-  if (saved.sharp !== undefined) picture.smooth = !saved.sharp
+  if (saved.sharp !== undefined) picture.change({ smooth: saved.sharp ? 'off' : 'automatic' })
 
   /** The program has started here. A scene of the original keeps its own options. */
   let started = false
@@ -101,8 +96,13 @@ export function createOptions(
     changed ||= value !== saved[name]
     saved[name] = value
   }
+  let fine = true
   function keep() {
     if (!started) return
+    if (fine !== Boolean(globals.level_flags_2 & FINE_LAND)) {
+      fine = !fine
+      picture.change({ land: fine ? 'high' : 'low' })
+    }
     for (const name of names) note(name, (globals[name] & KEPT[name]) >>> 0)
     if (!changed) return
     changed = false
@@ -135,23 +135,28 @@ export function createOptions(
 
   // Screen Resolution
   /** This size, or the largest at which a pixel of the original is still a pixel of the display. */
-  function fitting(size: number, { width, height, ratio }: Parameters<Options['size']>[0]): number {
+  function fitting(size: number, { width, height, ratio }: ReturnType<typeof here>): number {
     while (size && (SIZES[size]![0] > width * ratio || SIZES[size]![1] > height * ratio)) size--
     return size
   }
   const shown = (window = here()) => fitting(SIZES[saved.size!] ? saved.size! : 0, window)
+  /** How much more of the world the player sees. */
+  const seen = () => picture.change({ seen: SIZES[shown()]![1] / HEIGHT })
+  if (saved.size) seen()
   const onRow = (name: RowEvent, act: (item: Item) => void) =>
     events.on(name, address => act(game.view('menu_item', address)))
   onRow('take_resolution_row', () => {
     const last = fitting(SIZES.length - 1, here())
     const step = globals.menu_key_pressed === PREVIOUS ? last : 1
     note('size', (shown() + step) % (last + 1))
+    seen()
   })
 
   // Quick Defaults (004c54e0)
   onRow('take_quick_defaults_row', ({ choice }) => {
     note('quality', choice)
     note('size', choice === HIGH ? 1 : 0)
+    seen()
     globals.level_flags_2 &= ~(SKY | NO_FOOTSTEPS | FINE_LAND)
     globals.level_flags_2 |= choice === LOW ? NO_FOOTSTEPS : SKY | FINE_LAND
     if (choice === LOW) globals.level_flags &= ~GOOD_SOUND
@@ -166,9 +171,9 @@ export function createOptions(
   })
 
   // Direct3D Options
-  onRow('show_smooth_edges_row', item => (item.value = Number(picture.smooth)))
+  onRow('show_smooth_edges_row', item => (item.value = Number(picture.smooth !== 'off')))
   onRow('take_smooth_edges_row', item => {
-    picture.smooth = item.value !== 0
+    picture.change({ smooth: item.value ? 'automatic' : 'off' })
     note('sharp', Number(!item.value))
   })
   onRow('show_reduced_screen_row', item => (item.value = Number(!controls.originalKeys)))
@@ -218,8 +223,5 @@ export function createOptions(
     },
   })
 
-  return {
-    size: window => SIZES[shown(window)]!,
-    tick: keep,
-  }
+  return { tick: keep }
 }

@@ -26,6 +26,8 @@ import { Typing } from './typing.ts'
 export interface Hands {
   /** Units per CSS pixel. */
   readonly unit: number
+  /** What a finger is on. */
+  placeOf(event: PointerEvent): Place
   /** Middle of the world on the screen, and its lower end. */
   readonly middle: Place
   readonly bottom: number
@@ -472,10 +474,7 @@ export function createTouch(
     } else if (doing === 'looks') look()
   }
 
-  const placeOf = ({ clientX, clientY }: PointerEvent): Place => ({
-    x: clientX * hands.unit,
-    y: clientY * hands.unit,
-  })
+  const { placeOf } = hands
   addEventListener('pointerdown', event => {
     used = event.pointerType === 'touch'
     if (!used || isOnPage(event)) return

@@ -79,7 +79,6 @@ export class Machine {
     const { renderer } = picture.inside()!
     const { width, height } = this.size
     const scale = screen ? Number(screen.scale.toFixed(2)) : 1
-    const smoothing = renderer.samples ? `smoothing ${renderer.samples} x` : 'no smoothing'
     const { memory } = performance as { memory?: { usedJSHeapSize: number } }
     const page = memory ? `page ${megabytes(memory.usedJSHeapSize)}, ` : ''
     const rules = megabytes(game.rules.memory.buffer.byteLength)
@@ -87,7 +86,8 @@ export class Machine {
     return [
       `${whole(this.calls)} draw calls, ${whole(this.triangles)} triangles`,
       `${whole(this.objects)} objects, ${whole(this.people)} of them people`,
-      `${width} x ${height} pixels, scale ${scale}, ${smoothing}`,
+      `${width} x ${height} pixels, scale ${scale}`,
+      `Settings: ${picture.about()}`,
       `${this.webgpu ? 'WebGPU' : 'WebGL 2'}: ${this.card}${this.software ? ' (NO CARD, SOFTWARE)' : ''}`,
       `Memory: ${page}rules ${rules}, card ${card}`,
     ].join('\n')

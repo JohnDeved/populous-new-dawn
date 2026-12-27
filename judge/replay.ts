@@ -40,7 +40,7 @@ export async function begin(
     },
   })
   // The page has rows and a menu of its own there
-  createOptions(game, { smooth: true }, { originalKeys: false })
+  createOptions(game, { smooth: 'msaa4', change() {} }, { originalKeys: false })
   ownKeys(game, new Keys(game))
   await files.load('core', `mission ${mission}`)
   game.boot()

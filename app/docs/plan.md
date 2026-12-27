@@ -397,14 +397,15 @@ As in `platform.md` 3: the state, the four places outside it, the about 25 furth
 ## 7. Screen
 
 ```
-scale  = min(width / 640, height / 480)      in screen pixels, not rounded. The player can choose a smaller one
+own    = min(width / 640, height / 480)      in screen pixels, not rounded: the interface always has this size
+scale  = own / seen                          the world. seen is 1, or up to 2 if the player wants to see more of it
 units  = window size / scale                 so 853 x 480 on a 16:9 screen
 view   = everything right of the panel (100 units)
 ```
 
 - **The panel can be gone:** in the menu during a game, on the statistics after winning or losing, and in the demo. Then it takes 0 units, the view starts at the left edge, and the middle of the world, the glass and all centred text move 50 units. Read the width each tick (`session_flags` & 4), never write 100.
 - All layout is done in whole units and multiplied once.
-- The world has the same scale: the original's 540 x 480 view stands in the middle of the view, and more land shows at the sides. With a smaller panel the world fills the free space.
+- The world has the interface's scale unless the player wants to see more: the original's 540 x 480 view stands in the middle of the view, and more land shows at the sides. With a smaller panel the world fills the free space.
 - C keeps thinking the screen is 640 x 480. The pointer goes to C in units from the top left. On wide screens x would pass 639 long before the real edge, and C would scroll. So `controls` gives at most 638 until the pointer is really at the edge.
 
 ## 8. Picture and interface

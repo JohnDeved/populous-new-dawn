@@ -107,6 +107,7 @@ function pretend(context: TestContext) {
     // The land lies flat, and a unit of the map is one of the screen
     pick: (x: number, y: number) =>
       Math.hypot(x - BRAVE.x, y + 8 - BRAVE.y) < 10 ? { person: 7 } : { ground: { x, y } },
+    through: (x: number, y: number) => ({ x, y }),
     project: (x: number, y: number, _height: number, found = { x: 0, y: 0 }) =>
       Object.assign(found, { x, y }),
   }
@@ -124,7 +125,7 @@ function pretend(context: TestContext) {
   )
   controls.mission!()
   controls.draw!({
-    screen: { ratio: 1, scale: 1, width: 640, height: 480, panel: PANEL },
+    screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: PANEL },
   } as Moment)
 
   let time = 1000

@@ -1,0 +1,243 @@
+/**
+ * The land finer than its files: the original's formula for a tile (004bf860), worked out for each
+ * pixel of the screen. Heights, darkness, cliffs and fog run between the corners of a cell as they
+ * do there. The detail is enlarged along its edges, and where it ends grain made of itself goes on.
+ */
+import {
+  clamp,
+  float,
+  floor,
+  int,
+  ivec2,
+  mix,
+  mod,
+  select,
+  texture,
+  texture3D,
+  textureLoad,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
+import {
+  Data3DTexture,
+  DataTexture,
+  FloatType,
+  LinearFilter,
+  type Node,
+  RepeatWrapping,
+  RGBAFormat,
+  Vector3,
+  type WebGPURenderer,
+} from 'three/webgpu'
+import { FINE, MARKED, MOST_MARKS, type Painter, SEA, SEEN_ROW } from './bake.ts'
+import { CellTexture } from './cells.ts'
+import type { Colours } from './colours.ts'
+import { crisp, Slope, withCopies } from './crisp.ts'
+import { CLIFFS, FINER, HEIGHTS, RELIEF, TABLE } from './finer.ts'
+import type { Answer, Order } from './finer-worker.ts'
+import { MAP } from './ground.ts'
+import { eachRun } from './tiles.ts'
+
+/** Clean squares are so many along each side of a cell. */
+const SQUARES = 64
+/** Texels of the detail along each side of a cell, and where its first value lies among them. */
+const [TEXELS, FIRST] = [FINE * FINER, FINER / 2 - 0.5]
+/** Steps of darkness and rows of height that the grain makes. Heights near the sea have less. */
+const GRAIN = { dark: 10, row: 16, from: 60, to: 210 }
+/** The original's lava has a border at each step of its table. Ours follows the detail, up to so far. */
+const UNEVEN = 60
+/** Footprints are so much brighter than the original's, or they would be lost in the finer detail. */
+const CLEARER = 1.25
+/** The grain's own steps in its texture, see GRAIN in finer.ts. */
+const STEP = 50 / 255
+
+export class Relief {
+  /** Land only looks finer when all of it is there. */
+  ready = false
+  private readonly detail = withCopies(detailTexture(new Uint8Array(4 * RELIEF * RELIEF), RELIEF))
+  private readonly colours = new Data3DTexture(
+    new Uint8Array(4 * TABLE.dark * TABLE.height * TABLE.cliff),
+    TABLE.dark,
+    TABLE.height,
+    TABLE.cliff
+  )
+  /** Row, darkness, cliff and fog of each corner. */
+  private readonly corners = new DataTexture(
+    new Float32Array(4 * MAP * MAP),
+    MAP,
+    MAP,
+    RGBAFormat,
+    FloatType
+  )
+  private marks: CellTexture | undefined
+  /** What is left of a colour in the fog, and what a footprint adds. */
+  private readonly fog = uniform(new Vector3())
+  private readonly trodden = uniform(new Vector3())
+  private version = -1
+  private bank = ''
+  private readonly renderer: WebGPURenderer
+  private readonly bytes = new Uint8Array(MAP * FINE * FINE)
+
+  constructor(renderer: WebGPURenderer) {
+    this.renderer = renderer
+    this.colours.magFilter = this.colours.minFilter = LinearFilter
+    this.colours.unpackAlignment = 4
+  }
+
+  /** Takes the tables of the landscape. It takes a while the first time. */
+  async load(colours: Colours): Promise<void> {
+    const { bank } = colours
+    if (this.ready && bank === this.bank) return
+    this.ready = false
+    this.bank = bank
+    const fades = colours.file('fade0')
+    this.fog.value.fromArray(changeOf(colours.palette, fades, 0))
+    this.trodden.value
+      .fromArray(changeOf(colours.palette, fades, SEEN_ROW + MOST_MARKS))
+      .subScalar(1)
+      .multiplyScalar(CLEARER)
+    const { buffer, byteOffset, length } = colours.file('disp0')
+    const { relief, colours: table } = await finer({
+      land: [
+        new Int8Array(buffer, byteOffset, length),
+        colours.file('bigf0'),
+        colours.file('cliff0'),
+        colours.palette,
+      ],
+    })
+    this.detail.image.data = relief!
+    this.colours.image.data = table!
+    this.detail.needsUpdate = this.colours.needsUpdate = true
+    this.ready = true
+  }
+
+  /** What has changed on the map. Footprints of no more than `most` cells. */
+  update(painter: Painter, most: number): void {
+    if (!this.marks) {
+      this.marks = new CellTexture(this.renderer, FINE, 1, true)
+      painter.addAll()
+      most = Infinity
+    }
+    if (painter.version !== this.version) {
+      this.version = painter.version
+      painter.corners(this.corners.image.data as Float32Array)
+      this.corners.needsUpdate = true
+    }
+    const { bytes, marks } = this
+    eachRun(painter, most, (cell, run) => {
+      const width = run * FINE
+      for (let i = 0; i < run; i++) painter.paintMarks(cell + i, bytes, i * FINE, width)
+      marks.write((cell % MAP) * FINE, Math.floor(cell / MAP) * FINE, width, FINE, bytes)
+    })
+  }
+
+  /** Nobody looks at it any more. */
+  rest(): void {
+    this.marks?.dispose()
+    this.marks = undefined
+    this.version = -1
+  }
+
+  /**
+   * Colour at a place of the map, in cells. `sea`: the cell is open sea, which has no height and no
+   * shadows. `pixels`: in clean squares.
+   */
+  colour(given: Node<'vec2'>, sea: Node<'bool'>, pixels: Node<'bool'> | boolean): Node<'vec3'> {
+    const { corners, colours, fog, trodden } = this
+    const slope = new Slope(given)
+    const squares = crisp(given.mul(SQUARES)).div(SQUARES)
+    const at = (
+      typeof pixels === 'boolean' ? (pixels ? squares : given) : select(pixels, squares, given)
+    ).toVar()
+    const cell = floor(at).toVar()
+    const part = at.sub(cell).toVar()
+    const corner = (x: number, y: number) => {
+      const { x: column, y: row } = mod(cell.add(vec2(x, y)), MAP)
+      return textureLoad(corners, ivec2(int(column.add(0.5)), int(row.add(0.5))))
+    }
+    const land = mix(
+      mix(corner(0, 0), corner(1, 0), part.x),
+      mix(corner(0, 1), corner(1, 1), part.x),
+      part.y
+    )
+    const {
+      x: height,
+      y: dark,
+      z: cliff,
+      w: seen,
+    } = select(sea, vec4(SEA.row, SEA.dark, 0, SEEN_ROW), land).toVar()
+    const place = at.mul(TEXELS).sub(FIRST).div(RELIEF)
+    const share = TEXELS / RELIEF
+    const found = texture(this.detail, place)
+      .grad(slope.across.mul(share), slope.down.mul(share))
+      .sub(128 / 255)
+      .toVar()
+    // As in `Painter`
+    const strength = select(sea, SEA.strength, clamp(height.mul(3).sub(64), 320, 1024))
+    const uneven = clamp(height.sub(GRAIN.from).div(GRAIN.to - GRAIN.from), 0, 1)
+    const row = height
+      .add(strength.mul(255 / 1024).mul(found.x))
+      .add(found.w.mul(GRAIN.row / STEP).mul(uneven))
+    const shade = dark
+      .add(select(sea, 0, found.y.mul(255)))
+      .add(found.z.mul(GRAIN.dark / STEP))
+      .clamp(0, 255)
+    const colour = texture3D(
+      colours,
+      vec3(
+        shade.add(0.5).div(256),
+        row.add(0.5).div(HEIGHTS),
+        cliff
+          .add(found.x.mul(cliff.min(UNEVEN)))
+          .div(4 * CLIFFS)
+          .add(0.5)
+          .div(TABLE.cliff)
+      )
+    ).level(float(0)).rgb
+    const marks = texture(this.marks!.texture, at.div(MAP)).grad(
+      slope.across.div(MAP),
+      slope.down.div(MAP)
+    ).x
+    return colour
+      .mul(mix(fog, vec3(1), seen.div(SEEN_ROW)))
+      .mul(trodden.mul(marks.mul(255 / MARKED / MOST_MARKS)).add(1))
+      .min(1)
+  }
+}
+
+/** Tables of a landscape, or its tiles, from a thread of its own. */
+export async function finer(order: Order): Promise<Answer> {
+  const { promise, resolve, reject } = Promise.withResolvers<Answer>()
+  const worker = new Worker(new URL('./finer-worker.ts', import.meta.url), { type: 'module' })
+  worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => resolve(data))
+  worker.addEventListener('error', ({ message }) => reject(new Error(message)))
+  worker.postMessage(order, [])
+  try {
+    return await promise
+  } finally {
+    worker.terminate()
+  }
+}
+
+const MIDDLE = 90
+/** How a row of `fade0` changes the darker colours of the land, on average: red, green, blue. */
+function changeOf(palette: Uint8Array, fades: Uint8Array, row: number): number[] {
+  return [0, 1, 2].map(c => {
+    let [before, after] = [0, 0]
+    // The land has the colours of the first half. Bright ones cannot get much brighter
+    for (let colour = 0; colour < 128; colour++) {
+      if (palette[4 * colour + c]! > MIDDLE) continue
+      before += palette[4 * colour + c]!
+      after += palette[4 * fades[row * 256 + colour]! + c]!
+    }
+    return after / before
+  })
+}
+
+function detailTexture(bytes: Uint8Array<ArrayBuffer>, side: number): DataTexture {
+  const made = new DataTexture(bytes, side, side)
+  made.wrapS = made.wrapT = RepeatWrapping
+  return made
+}
