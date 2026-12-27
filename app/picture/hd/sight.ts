@@ -33,12 +33,14 @@ export interface Care {
 }
 
 /** Far clouds take the colour of the air. A third of their own is left here, in camera units. */
-const AIR = 15_000
+const AIR = 22_000
 /**
- * Clouds become smaller as they come nearer than this, and are gone at the second. So none is ever before
- * the island on which the player works. Its shadow stays.
+ * Nearer than the second distance clouds become more and more transparent. At the first only this part of
+ * them is left: so one sees that a cloud is there, and plays through it. Its shadow stays.
  */
-export const NEAR = [5500, 7000] as const
+const [NEAR, VEIL] = [[3000, 7200], 0.2] as const
+/** In a veil steps are so much larger, in units. */
+const LARGER = 35
 /** Units to the next cloud where `Clouds.inside` is -1. */
 const ROOM = 230
 /** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
@@ -110,8 +112,9 @@ export class Sight {
     const at = this.meets(slope)
     const [top, foot] = [at(HIGH), at(LOW)]
     const last = top.up.min(land).toVar()
-    const far = top.down.max(NEAR[0]).toVar()
+    const far = top.down.toVar()
     const left = float(1).toVar()
+    const hidden = float(0).toVar()
     const sum = vec3(0).toVar()
     this.far.assign(0)
     If(far.lessThan(last), () => {
@@ -121,12 +124,12 @@ export class Sight {
         If(far.greaterThan(foot.down).and(far.lessThan(foot.up)), () => void far.assign(foot.up))
         If(far.greaterThanEqual(last).or(left.lessThan(0.02)), () => void Break())
         const place = this.placeAt(slope, far).toVar()
-        const small = smoothstep(NEAR[0], NEAR[1], far).oneMinus()
-        const inside = clouds.inside(place, true).sub(small).toVar()
-        const step = far.mul(finest).toVar()
+        const full = mix(VEIL, 1, smoothstep(NEAR[0], NEAR[1], far)).toVar()
+        const inside = clouds.inside(place, true).toVar()
+        const step = far.mul(finest).add(full.oneMinus().mul(LARGER)).toVar()
         If(inside.greaterThan(0), () => {
           const seen = exp(inside.mul(9).min(1).mul(step).div(-THICK)).toVar()
-          const share = left.mul(seen.oneMinus()).toVar()
+          const share = left.mul(seen.oneMinus()).mul(full).toVar()
           const tone = this.lit(place, away, toSun).toVar()
           const painted = mix(
             mix(air.dark, air.body, tone.x.mul(2).min(1)),
@@ -137,13 +140,14 @@ export class Sight {
           sum.addAssign(mix(air.low, painted, exp(thin.mul(thin).negate())).mul(share))
           this.far.addAssign(far.mul(share))
           left.mulAssign(seen)
+          hidden.addAssign(share)
         })
         // Outside the heaps go on as curves, so a root says how far it is to the next one
         const free = inside.mul(-1.5).max(0).add(1).sqrt().sub(1).mul(ROOM)
         far.addAssign(max(free, step))
       })
     })
-    return vec4(sum, smoothstep(0.02, 0.1, left).mul(left))
+    return vec4(sum, hidden.oneMinus())
   }
 
   /** Light on a place in a cloud, 0 to 1, and the bright edge that it has before the sun. */
