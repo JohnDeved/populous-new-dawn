@@ -139,7 +139,7 @@ export class Spells {
       const thing = bolts[at + 1]!
       const unit = bolts[at + 6]!
       sorted.begin(bolts[at]!, things.cell[thing]!, STEP.sprite, thing)
-      sorted.kind = SHINES + 4
+      sorted.kind = SHINES + 6
       sorted.strip(x, y, bolts[at + 4]!, bolts[at + 5]!, WIDE * unit, BRIGHTNESS)
       this.branch(x, y, unit, 0, 0, BRANCH)
       bolts[at] = -1

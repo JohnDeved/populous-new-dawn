@@ -58,7 +58,7 @@ export const MOODS: Record<Exclude<Hours, 'automatic'>, Mood> = {
     sun: [70, 27],
     light: ['#ffa07c', 4.2],
     sky: ['#6a64d8', '#c08098', 1.3],
-    heaven: ['#ff8258', '#b8307e', '#2a1458'],
+    heaven: ['#ff8a58', '#a83c84', '#301c64'],
     clouds: ['#ffb890', '#b04a8c', '#43256e', 1.2],
     cover: [0.55, 0.3],
     haze: ['#d0607a', 0.7],

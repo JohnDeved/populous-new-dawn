@@ -195,7 +195,7 @@ export class Hd {
     // How close the camera is: 0 in the normal view, 1 twice as close
     const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
     const from = (1 + (horizon - 1) * SHARP) * (1 - close) + 1.14 * close
-    film.sharp.value.set(0.7 * close, 0.92 * close, from, horizon + 0.03)
+    film.sharp.value.set(0.64 * close, 0.86 * close, from, horizon + 0.03)
     // Nothing above this row of the picture is so far away
     film.top = close ? 1 : region.rowOf(view, from * EYE)
     film.soft.value = (FAR + (CLOSE - FAR) * close) * hdBlur
@@ -300,7 +300,7 @@ export class Hd {
       const slope = normal.x.add(normal.z).mul(3).add(0.4).clamp(0, 1)
       const sky = mix(air.high, air.middle, slope)
       // Pools and the shore stay dark
-      const share = mix(0.1, far.mul(far).mul(0.6).clamp(0.15, 0.6), wide)
+      const share = mix(0.1, far.mul(far).mul(0.6).clamp(0.25, 0.6), wide)
       // The way of light on the water, from the eye toward the sun
       const flat = normalize(vec3(air.toSun.x, 0, air.toSun.z))
       const toward = dot(normalize(vec3(seen.x, 0, seen.z)), flat)
@@ -365,7 +365,7 @@ export class Hd {
           const feet = select(kind.equal(STANDS), high.div(4).clamp(0, 1).mul(0.35).add(0.65), 1)
           const light = sun
             .mul(front.mul(0.4).add(0.52))
-            .add(mix(air.below, air.above, 0.6).mul(1.15))
+            .add(mix(air.below, air.above, 0.6).mul(1.7))
             .add(stood.rgb)
             .mul(select(isSmoke, smoke, feet))
           // The edge toward the sun has light of its own, so that dark hair and cloth have it too

@@ -244,7 +244,7 @@ export class Film {
     if (blurred) {
       const soft = this.softness(this.second(at).x).toVar()
       const all = texture(blurred.texture, at).level(float(0))
-      const mixed = smoothstep(0, 0.35, soft).mul(this.soft.greaterThan(0).select(1, 0))
+      const mixed = smoothstep(0, 0.45, soft).mul(this.soft.greaterThan(0).select(1, 0))
       colour.assign(mix(colour, all.rgb.div(all.a.max(0.0005)), mixed))
     }
     colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow))
