@@ -34,6 +34,7 @@ import {
 import type { HdLevel, Looks, Moment } from '../../parts.ts'
 import { AS_IT_IS, DARK, SHINES, SIDE, STANDS } from '../sorted.ts'
 import type { Stage } from '../stage.ts'
+import type { Tiles } from '../tiles.ts'
 import { EYE } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
 import { Film } from './film.ts'
@@ -210,7 +211,7 @@ export class Hd {
     )
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
-    this.materials = new Materials(stage, this.air)
+    this.materials = new Materials(stage, this.air, own.deep)
     if (own.grass) {
       this.trails = new Trails(stage)
       this.materials.trails = this.trails
@@ -395,10 +396,21 @@ export class Hd {
     return air.light.mul(sun).add(open).add(this.tamed(near.rgb))
   })
 
-  /** What the ground is at a flat place. `land` is 0 on water. */
+  /** Where the eye meets the texels of the land, that lie at different heights: see `Materials.meets`. */
+  meets(
+    tiles: Tiles,
+    cells: Node<'vec2'>,
+    point: Node<'vec3'>,
+    up: Node<'vec3'>
+  ): Node<'vec4'> | undefined {
+    return this.materials.meets(tiles, cells, up, point.add(this.eye))
+  }
+
+  /** What the ground is at a flat place. `land` is 0 on water, and `met` is what the eye sees there, in texels. */
   onLand(
     own: Node<'vec3'>,
     cells: Node<'vec2'>,
+    met: Node<'vec2'> | undefined,
     point: Node<'vec3'>,
     up: Node<'vec3'>,
     land: Node<'float'>,
@@ -406,6 +418,7 @@ export class Hd {
   ): Ground {
     return this.materials.read(
       cells,
+      met,
       own,
       point,
       up,

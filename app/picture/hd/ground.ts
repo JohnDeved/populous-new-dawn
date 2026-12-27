@@ -9,9 +9,11 @@ import {
   cos,
   dot,
   float,
+  fwidth,
   If,
   int,
   max,
+  min,
   mix,
   normalize,
   sin,
@@ -48,8 +50,10 @@ import type { Colours } from '../colours.ts'
 import { crisp, Slope } from '../crisp.ts'
 import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
+import type { Tiles } from '../tiles.ts'
 import { byteOf, CHANCE, CRUST, PICTURES, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
 import { toLight } from './light.ts'
+import { closeUp, sunk } from './sunk.ts'
 import type { Air } from './moods.ts'
 import type { Trails } from './trails.ts'
 
@@ -72,8 +76,9 @@ const NARROW = 0.05
 const TINY = [0.45, 0.9] as const
 /** A grain of sand has facets this far apart, as a slope, so some shine from everywhere. */
 const FACETS = 0.55
-/** Only grains brighter than this flash: away from the sun, and toward it. */
-const RARE = [0.72, 0.3] as const
+/** Only grains brighter than this flash: away from the sun, and toward it. Snow has more of them, and they flash longer. */
+const RARE = [0.74, 0.42] as const
+const [MORE, WIDER] = [0.22, 0.075]
 /**
  * How strong the wide bumps are on the sand of a landscape, and ripples on what is painted there. The detail of
  * the first two is ripples of the wind. That of `p` has folds like cloth.
@@ -84,6 +89,17 @@ const DUNES: Record<string, [wide: number, ripples: number]> = {
   p: [0.2, 0],
 }
 const DUNE = [0.5, 0] as const
+/**
+ * So many texels the lightest and the darkest places of the painting lie apart in height, and how deep a path is
+ * worn. On sand the normals say enough.
+ */
+const HIGH = { rock: 4, earth: 2.6, snow: 2.4, sand: 0, path: 2, lava: 4 }
+/** Single grains of the painting do not count, only forms of a few texels: the smaller copy to ask, on rock and on earth. */
+const FORMS = [0.8, 1.2] as const
+/** So fast light and dark become height: on rock, and elsewhere. */
+const STANDS = [2.8, 1.8] as const
+/** How much darker dark places are painted, on rock and on earth: joints are seen from everywhere. */
+const JOINTS = [0.7, 0.35] as const
 /** So much of the sheen on wet sand shows, 0 to 1. None until the owner has seen it. */
 const SHEEN = 0
 /** The colour of sand that flashes. That of snow is white. */
@@ -141,6 +157,7 @@ export class Materials {
   readonly plants = new Uint8Array(CELLS)
   private readonly stage: Stage
   private readonly air: Air
+  private readonly isDeep: boolean
   /**
    * The pictures of `details.ts`, flat until they are there, and then the relief of the landscape: slope to the
    * right and down, and height. All in one, because a shader reads at most 16 textures, and that of the land
@@ -156,6 +173,8 @@ export class Materials {
   readonly ready: Promise<void>
   /** 1 in a landscape with snow. */
   readonly snowy = uniform(0)
+  /** 0 in a desert, whose pale ground is never snow. */
+  private readonly frosty = uniform(1)
   /** See DUNES. */
   private readonly dunes = uniform(new Vector2())
   private bank = ''
@@ -178,9 +197,11 @@ export class Materials {
     new Uint8Array(4 * PARTS * PARTS * MAP),
   ] as const
 
-  constructor(stage: Stage, air: Air) {
+  /** `isDeep`: texels lie at different heights. */
+  constructor(stage: Stage, air: Air, isDeep: boolean) {
     this.stage = stage
     this.air = air
+    this.isDeep = isDeep
     this.colour = new CellTexture(stage.renderer, PARTS, 4, true)
     this.made = new CellTexture(stage.renderer, PARTS, 4, true)
     const { details: one } = this
@@ -262,6 +283,7 @@ export class Materials {
       this.detail,
       (this.details.image.data as Uint8Array).subarray(4 * SIDE * SIDE * PICTURES)
     )
+    this.frosty.value = Number(!painter.isDesert)
     this.dunes.value.set(...(DUNES[colours.bank] ?? DUNE))
     this.details.needsUpdate = true
     for (let cell = 0; cell < CELLS; cell++) this.add(cell)
@@ -335,7 +357,14 @@ export class Materials {
         grains += table[from]!
         plants += table[from + 1]!
       }
-      const rock = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope)
+      const [least, brightest] = [Math.min(red, green, blue), Math.max(red, green, blue, 1)]
+      // Snow also lies on what is steep
+      const white = painter.isDesert
+        ? 0
+        : ramp(0.24, 0.1, 1 - least / brightest) * ramp(4 * 80, 4 * 130, brightest)
+      // Dull grey ground is stone, also where it is flat
+      const grey = ramp(0.32, 0.18, 1 - least / brightest) * ramp(4 * 130, 4 * 100, brightest)
+      const rock = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope, grey) * (1 - white)
       const bare = isLava ? 0 : 1 - rock
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
       const worn = isTrodden ? this.wornAt(cell, x, y) : 0
@@ -403,7 +432,7 @@ export class Materials {
   /** So deep somebody stands in the snow at a place, in cells: 0 to 1, less where others have walked. */
   sinks(place: Node<'vec2'>): Node<'float'> {
     const read = (from: CellTexture) => texture(from.texture, place.div(MAP)).level(float(0))
-    const lies = read(this.made).x.mul(coldOf(toLight(read(this.colour).rgb)))
+    const lies = read(this.made).x.mul(whiteOf(toLight(read(this.colour).rgb)))
     return lies.mul(this.worn(place).mul(0.6).oneMinus()).mul(this.snowy)
   }
 
@@ -423,11 +452,52 @@ export class Materials {
   }
 
   /**
+   * What the eye sees at a place, in cells, where texels lie at different heights: what is painted light stands
+   * up, and dark cracks and paths are low. `look`: from the eye to it. See `sunk` for the four numbers.
+   */
+  meets(
+    tiles: Tiles,
+    cells: Node<'vec2'>,
+    up: Node<'vec3'>,
+    look: Node<'vec3'>
+  ): Node<'vec4'> | undefined {
+    if (!this.isDeep || tiles.side !== FINE) return undefined
+    const much = closeUp(float(1).div(texelsOf(new Slope(cells)).max(0.001))).toVar()
+    const made = texture(this.made.texture, cells.div(MAP)).level(float(0)).toVar()
+    const colour = texture(this.colour.texture, cells.div(MAP)).level(float(0)).rgb
+    const sand = mix(HIGH.sand, HIGH.snow, whiteOf(toLight(colour)).mul(this.frosty))
+    const { x: grains, z: rock, w: wet } = made
+    // Swamps are level. Of lava the dark crust stands up, and what glows is low
+    const lava = rock.mul(wet).toVar()
+    const all = mix(mix(HIGH.earth, sand, grains), HIGH.rock, rock)
+      .mul(wet.oneMinus())
+      .add(lava.mul(HIGH.lava))
+      .toVar()
+    const stands = mix(mix(STANDS[1], STANDS[0], rock), -1, lava).toVar()
+    const forms = mix(FORMS[1], FORMS[0], rock).toVar()
+    const depthOf = (texel: Node<'vec2'>) => {
+      const at = texel.add(0.5).div(FINE)
+      const mean = texture(this.colour.texture, at.div(MAP)).level(float(0)).toVar()
+      const usual = dot(mean.rgb, vec3(0.3, 0.6, 0.1)).max(0.02)
+      const low = tiles.light(at, forms).div(usual).sub(1).mul(stands).negate().add(0.5).clamp(0, 1)
+      // Steps of whole texels, so each has a side that one sees
+      return low.mul(all).add(mean.a.mul(HIGH.path)).add(0.5).floor()
+    }
+    const surface = {
+      right: vec3(1, 0, 0).sub(up.mul(up.x)),
+      down: vec3(0, 0, 1).sub(up.mul(up.z)),
+      out: up,
+    }
+    return sunk(depthOf, cells.mul(FINE), much, surface, look, this.air.toSun).toVar()
+  }
+
+  /**
    * What the ground is at a place of the map, in cells. `own` is its colour, `point` its place from the
    * camera, `up` its normal, `land` 0 on water, and `strand` says how wet a texel at some height is.
    */
   read(
     cells: Node<'vec2'>,
+    met: Node<'vec2'> | undefined,
     own: Node<'vec3'>,
     point: Node<'vec3'>,
     up: Node<'vec3'>,
@@ -437,7 +507,10 @@ export class Materials {
   ): Ground {
     const slope = new Slope(cells)
     // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
-    const place = crisp(cells.mul(FINE)).div(FINE).toVar()
+    const texels = cells.mul(FINE)
+    const place = crisp(met ?? texels, fwidth(texels))
+      .div(FINE)
+      .toVar()
     const relief = this.look(PICTURES, place, slope)
     const made = texture(this.made.texture, place.div(MAP))
       .grad(slope.across.div(MAP), slope.down.div(MAP))
@@ -454,7 +527,7 @@ export class Materials {
     const tone = relief.z.mul(0.08).toVar()
     const pool = float(0).toVar()
     const plate = float(0).toVar()
-    const cold = coldOf(own).toVar()
+    const cold = whiteOf(own).mul(this.frosty).toVar()
 
     // The wide bumps, weaker on steep land where they are drawn out
     const strong = mix(0.8, this.dunes.x, grains).sub(wet.mul(0.5)).mul(up.y.mul(up.y))
@@ -488,6 +561,11 @@ export class Materials {
       plate.assign(crust.w)
     })
     const stone = rock.sub(lava).toVar()
+    // Dark joints are a little darker still
+    const usual = toLight(texture(this.colour.texture, place.div(MAP)).level(float(0)).rgb)
+    const sum = vec3(0.3, 0.6, 0.1)
+    const beside = dot(own, sum).div(dot(usual, sum).max(0.004)).sub(1).clamp(-0.5, 0.5)
+    tone.addAssign(beside.mul(stone.mul(JOINTS[0]).add(soil.mul(JOINTS[1]))))
     // What is painted light stands out, one step for each painted texel
     const large = seenAlone(slope).toVar()
     const coarse = soil
@@ -538,7 +616,7 @@ export class Materials {
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
     const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
     const small = texelsOf(slope).mul(1.4).log2().floor().clamp(0, 3).exp2().toVar()
-    const grain = cells.mul(FINE).div(small).floor().mul(small).add(0.5).div(FINE).toVar()
+    const grain = (met ?? texels).div(small).floor().mul(small).add(0.5).div(FINE).toVar()
     const spots = { place, large, grain }
     return { normal, made, tone, cold, snow, worn, strand, film, pool, plate, ...spots }
   }
@@ -581,29 +659,33 @@ export class Materials {
 
   /**
    * How bright a grain of sand or snow flashes, 0 for most: single ones everywhere, and many where the ground
-   * looks toward the sun. `half` and `share`: see `glitter`.
+   * looks toward the sun. Snow, where `cold` is 1, has more. `half` and `share`: see `glitter`.
    */
   private sparkle(
     grain: Node<'vec2'>,
     normal: Node<'vec3'>,
     half: Node<'vec3'>,
-    share: Node<'float'>
-  ): Node<'float'> {
-    const bright = float(0).toVar()
+    share: Node<'float'>,
+    cold: Node<'float'>
+  ): Node<'vec3'> {
+    const bright = vec3(0).toVar()
     If(share.greaterThan(0.02), () => {
       const luck = signed(
         texture(this.details, grain.div(TILE)).depth(int(CHANCE)).level(float(0))
       ).toVar()
       const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
       const toward = dot(side, side).smoothstep(0.02, 0.4).oneMinus()
-      const rare = mix(RARE[0], RARE[1], toward).toVar()
+      const rare = mix(RARE[0], RARE[1], toward).sub(cold.mul(MORE)).toVar()
       const off = side.sub(luck.xy).div(FACETS).add(0.5).fract().sub(0.5).mul(FACETS).toVar()
-      const flash = dot(off, off)
-        .div(NARROW * NARROW)
-        .oneMinus()
-        .max(0)
+      const wide = mix(NARROW, WIDER, cold)
+      const flash = dot(off, off).div(wide.mul(wide)).oneMinus().max(0)
       const own = luck.z.mul(0.5).add(0.5).sub(rare).max(0).div(rare.oneMinus())
-      bright.assign(flash.mul(own).mul(share))
+      // A crystal of ice splits the light: a little bluer or redder, by how it lies
+      const hue = vec3(luck.x, luck.y.mul(0.4), luck.x.negate().add(0.1))
+        .mul(1.6)
+        .clamp(-0.45, 0.45)
+      const colour = mix(GOLDEN.mul(2.5), hue.add(1).mul(5), cold)
+      bright.assign(colour.mul(flash.mul(own).mul(share)))
     })
     return bright
   }
@@ -638,11 +720,27 @@ export class Materials {
     const facing = dot(normal, half).max(0).toVar()
     const shine = float(0).toVar()
 
+    const white = grains.mul(cold).toVar()
+    If(white.greaterThan(0.02), () => {
+      // Light goes into snow and comes out beside: it runs softly around every bump, and the shade is blue
+      const side = dot(normal, air.toSun).toVar()
+      const comes = sunny.div(side.max(0.1)).clamp(0, 1)
+      const inside = side.add(0.6).div(1.6).max(0).sub(side.max(0))
+      const glow = own
+        .mul(air.light)
+        .mul(comes)
+        .mul(inside)
+        .mul(vec3(0.75, 0.92, 1.15))
+      const shade = sunny.div(air.toSun.y).oneMinus().clamp(0, 1).sub(tone.mul(4)).clamp(0, 1)
+      const snowy = seen.add(glow).mul(mix(vec3(1.15), vec3(0.88, 1.02, 1.28), shade))
+      seen.assign(mix(seen, snowy, white))
+    })
+
     // Sand and snow glitter, but only where they are dry
     const dry = sunny.mul(grains).mul(strand.oneMinus())
-    const flash = this.sparkle(ground.grain, normal, half, dry).toVar()
-    seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(flash).mul(2.5))
-    shine.assign(flash.mul(0.05))
+    const flash = this.sparkle(ground.grain, normal, half, dry, cold).toVar()
+    seen.addAssign(air.light.mul(flash))
+    shine.assign(flash.g.mul(0.02))
     If(strand.greaterThan(0.02), () => {
       // Wet sand is dark and smooth, and its colour is stronger. The sun is a wide soft sheen on it
       const strong = own
@@ -713,8 +811,13 @@ const texelsOf = ({ across, down }: Slope): Node<'float'> =>
 /** The height of a path that is worn so deep: a rim at first, then a floor. */
 const floorOf = (worn: Node<'float'>) => worn.mul(worn.oneMinus().pow(2).mul(2.5).sub(1))
 
-/** 1 for ground without a warm colour, as light. Pale, it is snow. */
-const coldOf = (colour: Node<'vec3'>) => smoothstep(-0.02, 0.06, colour.b.sub(colour.r))
+/** 1 for bright ground with hardly any colour, as light: that is snow, but not in a desert. */
+const whiteOf = (colour: Node<'vec3'>) => {
+  const most = max(colour.r, colour.g, colour.b).toVar()
+  const least = min(colour.r, colour.g, colour.b)
+  const strong = most.sub(least).div(most.max(0.01))
+  return strong.smoothstep(0.2, 0.42).oneMinus().mul(most.smoothstep(0.1, 0.25))
+}
 
 /** A read of bytes around 128, as -1 to 1. */
 const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)

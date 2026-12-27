@@ -5,6 +5,7 @@
  */
 import {
   attribute,
+  dot,
   float,
   Fn,
   If,
@@ -174,12 +175,21 @@ export function land(stage: Stage): Layer {
       const painted = tiles?.colour(whole, landPixels ? flat : inside)
       if (hd && painted) {
         const own = vec4(0).toVar()
-        const fine = finest && relief.colour(whole.add(flat), wet, landPixels).toVar()
+        const cells = whole.add(flat).toVar()
+        const at = point.div(weight).toVar()
+        const up = normal.div(weight).normalize().toVar()
+        const met = landPixels ? hd.meets(tiles!, cells, at, up) : undefined
+        const there = met ? tiles!.colour(whole, flat, met.xy).toVar() : painted
+        const fine = finest && relief.colour(cells, wet, landPixels).toVar()
+        if (fine && met) {
+          // The finer colours take the light of the texel that is met
+          fine.mulAssign(lightOf(there).div(lightOf(painted)).clamp(0.5, 2))
+        }
         If(wet.not(), () => {
-          own.assign(painted)
+          own.assign(there)
           if (fine) own.rgb.assign(mix(fine, own.rgb, own.a.mul(2).sub(1).abs()))
         })
-        return inLight(hd, own.rgb, own.a, whole.add(flat))
+        return inLight(hd, own.rgb, own.a, cells, at, up, met)
       }
       const colour = painted
         ? select(wet, waterAt(whole, flat, inside), painted.rgb)
@@ -204,12 +214,28 @@ export function land(stage: Stage): Layer {
   /**
    * For 2D-HD: the light of a pixel, and how much it shines. `kind`: see `Painter.isFlat`.
    */
-  const inLight = (hd: Hd, colour: Node<'vec3'>, kind: Node<'float'>, cells: Node<'vec2'>) => {
+  const inLight = (
+    hd: Hd,
+    colour: Node<'vec3'>,
+    kind: Node<'float'>,
+    cells: Node<'vec2'>,
+    at: Node<'vec3'>,
+    up: Node<'vec3'>,
+    met?: Node<'vec4'>
+  ) => {
     const own = toLight(mods.colour('land', colour)).toVar()
-    const at = point.div(weight).toVar()
-    const up = normal.div(weight).normalize().toVar()
-    const made = hd.onLand(own, cells, at, up, kind.mul(2).min(1), texel => tiles!.at(texel).rgb)
+    const made = hd.onLand(
+      own,
+      cells,
+      met?.xy,
+      at,
+      up,
+      kind.mul(2).min(1),
+      texel => tiles!.at(texel).rgb
+    )
     const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
+    // Texels shade each other. Some light always comes from the sky
+    if (met) light.mulAssign(met.w.mul(met.z.mul(0.75).add(0.25)))
     const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
     const there = { land: all.rgb, shine: all.a, painted: own, light, point: at, cells }
@@ -328,6 +354,8 @@ export function land(stage: Stage): Layer {
     },
   }
 }
+
+const lightOf = (colour: Node<'vec4'>) => dot(colour.rgb, vec3(0.3, 0.6, 0.1)).add(0.02)
 
 /** Lava throws light: a lamp for each square of cells that has some. */
 class Pools {

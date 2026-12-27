@@ -1,4 +1,4 @@
-import { float, texture } from 'three/tsl'
+import { dot, float, fwidth, texture, vec3 } from 'three/tsl'
 import type { Node, WebGPURenderer } from 'three/webgpu'
 import { FINE, type Painter } from './bake.ts'
 import { CellTexture } from './cells.ts'
@@ -65,14 +65,19 @@ export class Tiles {
     return texture(this.map.texture, place.div(MAP)).level(float(0))
   }
 
-  /** Colour of the ground, and what it is, see `Painter.isFlat`. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */
-  colour(cell: Node<'vec2'>, place: Node<'vec2'>): Node<'vec4'> {
+  /** The light and dark at a place of the map, in cells, 0 to 1. `level`: of the smaller copies, for pixels. */
+  light(place: Node<'vec2'>, level: Node<'float'>): Node<'float'> {
+    return dot(texture(this.map.texture, place.div(MAP)).level(level).rgb, vec3(0.3, 0.6, 0.1))
+  }
+
+  /** Colour of the ground, and what it is, see `Painter.isFlat`. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. `met`: what is seen there instead, in texels of the map. */
+  colour(cell: Node<'vec2'>, place: Node<'vec2'>, met?: Node<'vec2'>): Node<'vec4'> {
     const { side } = this
     const map = texture(this.map.texture)
     if (this.pixels) {
       const at = cell.add(place).mul(side).toVar()
       const slope = new Slope(at.div(side * MAP))
-      return map.sample(crisp(at).div(side * MAP)).grad(slope.across, slope.down)
+      return map.sample(crisp(met ?? at, fwidth(at)).div(side * MAP)).grad(slope.across, slope.down)
     }
     // A cell never shows the pixels of the next one
     const inside = place.mul(side).clamp(0.5, side - 0.5)

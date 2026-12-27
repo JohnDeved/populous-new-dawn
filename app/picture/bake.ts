@@ -25,7 +25,7 @@ const WET = { from: 45, to: 105, bright: 64, dark: 192 }
 /** Cliffs from here on are lava. */
 export const LAVA = 128
 /** Heights above the sea up to which a cell can have water in it, and up to which it can have sand. */
-const [COAST, COASTAL] = [60, 200]
+const [COAST, COASTAL] = [60, 500]
 /** A corner is darker by so much for each unit that the next ones to the right and below are higher (004bdd40). */
 const SLOPED = 147 / 350
 /** 2D-HD has the painted light of slopes, but only this much of its brightness: the sun gives the rest. */
@@ -42,9 +42,9 @@ const [LEVEL, LEVELS] = [4, 16]
  */
 const [LOWER, CALMER] = [8, 0.2]
 /** Cells from it that are sand on flat land, and how much the detail moves their border, in cells. */
-const [SANDY, RAGGED] = [1.8, 0.016]
+const [SANDY, RAGGED] = [1.65, 0.009]
 /** So wide the grains of the shore and the ground behind it lie between each other, in cells. */
-const BLOWN = 0.7
+const BLOWN = 1
 /** Where the land rises so much from corner to corner it has less sand, and from the second one on none. */
 const SHEER = [140, 330] as const
 /** The same for the steepest cliff beside a corner. */
@@ -58,7 +58,9 @@ const COLOURED = 0.28
 /** Each texel of sand is a grain: all are so bright, each so much lighter or darker, and a few stand out this much. */
 const [CLEAN, UNLIKE, LONE] = [1.04, 0.07, 0.15] as const
 /** The landscapes that are deserts: all their dry ground is sand, however dark. */
-const DESERTS = '245lm'
+const DESERTS = '245lmp'
+/** Bright ground there has no more green and blue than this beside its red, or sand looks grey. */
+const [PALEST, GREENEST, BLUEST] = [120, 0.945, 0.76] as const
 /** Texels along each side of the picture of those grains. */
 const GRAINS = 128
 /** In the colours of `calmOf`: this row is water. Less is how much of it is sand. */
@@ -125,7 +127,7 @@ export class Painter {
   /** How far each corner is from the shore, in cells, less than 0 on land: the second of four numbers. */
   away: ArrayLike<number> = []
   /** The shore of the landscape: its row, the first one with the colour of land, and the colour of the sand there, 0 to 255. */
-  readonly shore = { row: 0, land: 0, sand: [0, 0, 0] }
+  readonly shore = { row: 0, land: 0, sand: [0, 0, 0], isLava: false }
   /** How strong the detail shows in each row. */
   protected readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
     Math.min(Math.max(3 * row - 64, 320), 1024)
@@ -451,13 +453,17 @@ export class Painter {
       }
       for (let part = 0; part < 3; part++)
         calm[at + part] = Math.min((sum[part]! / count) * light + 0.5, 255)
+      if (this.isDesert && calm[at]! > PALEST) {
+        calm[at + 1] = Math.min(calm[at + 1]!, GREENEST * calm[at]!)
+        calm[at + 2] = Math.min(calm[at + 2]!, BLUEST * calm[at]!)
+      }
       const grains = isWater ? 0 : madeOf(calm[at]!, calm[at + 1]!, calm[at + 2]!, this.isDesert)[0]
       calm[at + 3] = isWater ? WATERY : Math.round(grains * (WATERY - 1))
     }
     return calm
   }
 
-  /** Where the shore is, and the colour of its sand: that of the first land, moved toward sand. */
+  /** Where the shore is, and the colour of its sand. */
   private findShore(): void {
     const calm = this.calmOf(0, EVEN)
     let land = GROUND_ROW
@@ -467,20 +473,12 @@ export class Painter {
     for (let row = land + 4; row < land + 4 + count; row++) {
       for (let part = 0; part < 3; part++) sum[part]! += calm[4 * row + part]! / count
     }
-    const [red, , blue] = sum
-    const bright = Math.max(...sum)
     const sea = 4 * (GROUND_ROW - 4)
     const isLava = calm[sea]! > 2 * calm[sea + 1]!
-    // Cold lands have grey pebbles, those with a sea of lava dark sand
-    const share = isLava ? 0.25 : blue! > 0.95 * red! ? 0.2 : 0.72
-    const light = isLava
-      ? bright
-      : Math.max(Math.min(bright * 1.3, 240), Math.min(PALE, bright * 2.2))
     this.shore.land = land
     this.shore.row = land - LOWER
-    this.shore.sand = sum.map(
-      (own, part) => ((own / bright) * (1 - share) + WARM[part]! * share) * light
-    )
+    this.shore.isLava = isLava
+    this.shore.sand = sandOf(sum, isLava)
   }
 
   /** Which colours are water, and how bright each darkness and each row of `fades` is. */
@@ -527,9 +525,10 @@ export class Painter {
 
   /**
    * For 2D-HD: how much sand of the shore a corner has, in cells to the end of it. More than 0 is sand. There
-   * is less on a slope and none on cliffs.
+   * is less on a slope, and none on cliffs and beside a sea of lava.
    */
   sandAt(corner: number): number {
+    if (this.shore.isLava) return -1
     const own = this.above(corner)
     let [rises, cliff] = [0, 0]
     for (let i = 0; i < 9; i++) {
@@ -538,7 +537,7 @@ export class Painter {
       cliff = Math.max(cliff, this.cliffs[other]!)
     }
     const wide = SANDY * (1 - ramp(...SHEER, rises)) * (1 - ramp(...ROCKY, cliff))
-    return wide + (this.away[4 * corner + 1] ?? 0)
+    return wide + (this.away[4 * corner + 1] ?? -2 * SANDY)
   }
 
   /** Row, darkness, cliff and fog of all corners. */
@@ -618,6 +617,18 @@ const pixelOf = (red: number, green: number, blue: number, kind: number) =>
   0
 
 const lightOf = (red: number, green: number, blue: number) => 2 * red + 5 * green + blue
+
+/** The sand of a shore, by the colour of the first land there: that, but brighter and moved toward sand. */
+export function sandOf(land: number[], isLava: boolean): number[] {
+  const [red, , blue] = land
+  const bright = Math.max(...land)
+  // Cold lands have grey pebbles, those with a sea of lava dark sand
+  const share = isLava ? 0.25 : blue! > 0.95 * red! ? 0.2 : 0.72
+  const light = isLava
+    ? bright
+    : Math.max(Math.min(bright * 1.3, 240), Math.min(PALE, bright * 2.2))
+  return land.map((own, part) => ((own / bright) * (1 - share) + WARM[part]! * share) * light)
+}
 
 /** All of them compared with one. */
 function even(values: Float32Array, one: number): void {
