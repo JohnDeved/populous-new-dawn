@@ -132,6 +132,8 @@ const [EFFECTS, SWAMP] = [7, 18]
 export interface Ground {
   /** What it shows to the light. */
   normal: Node<'vec3'>
+  /** How much the land itself looks up, without its relief. */
+  level: Node<'float'>
   /** Grains, plants, rock and water in it. Lava is all rock and all water. */
   made: Node<'vec4'>
   /** So much brighter its colour is here. */
@@ -662,7 +664,20 @@ export class Materials {
       .div(FINE)
       .toVar()
     const spots = { place, large, grain }
-    return { normal, made, tone, cold, snow, worn, strand, film, pool, plate, ...spots }
+    return {
+      normal,
+      level: up.y,
+      made,
+      tone,
+      cold,
+      snow,
+      worn,
+      strand,
+      film,
+      pool,
+      plate,
+      ...spots,
+    }
   }
 
   /**
@@ -840,7 +855,20 @@ export class Materials {
     })
     if (this.weather) {
       const bare = wet.max(strand).oneMinus()
-      const there = { seen, plants, light, normal, tone, bare, white: snow, toEye, half, sunny }
+      const there = {
+        seen,
+        place,
+        up: ground.level,
+        plants,
+        light,
+        normal,
+        tone,
+        bare,
+        white: snow,
+        toEye,
+        half,
+        sunny,
+      }
       weathered(this.weather, air, there)
     }
     return vec4(seen, shine)

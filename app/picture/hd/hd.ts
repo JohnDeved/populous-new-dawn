@@ -553,7 +553,7 @@ export class Hd {
     const all = air.light.mul(sun).add(this.open(normal).mul(open)).mul(this.sided(point))
     const light = all.add(this.tamed(near.rgb)).mul(skin.shade).toVar()
     const seen = own.mul(light).toVar()
-    weatheredRoof(this.weather, air, seen, light, bent.y, relief.z, free)
+    weatheredRoof(this.weather, air, seen, light, bent.y, relief.z, free, near.rgb)
     return seen
   }
 

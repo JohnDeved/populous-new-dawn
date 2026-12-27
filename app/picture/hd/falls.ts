@@ -73,7 +73,7 @@ const MIDDLE = 0.55
 /** A line of rain: how long and wide it is, in camera units, and never thinner than so many pixels. */
 const [LONG, WIDE, THINNEST] = [150, 3.4, 1.15]
 /** The same for a line of dust. */
-const DUST = [26, 6] as const
+const DUST = [60, 7] as const
 /** Flakes have sides of so many camera units, from and to, and swing so far. */
 const [SMALL, LARGE, SWINGS] = [9, 30, 90]
 /** Splashes: the side of their box, how many in a second at one place, and how large. */
@@ -110,6 +110,8 @@ export class Falls {
   private readonly seconds = uniform(0)
   private readonly slant = uniform(0)
   private readonly swings = uniform(1)
+  /** How much is left between two gusts, 0 to 1. */
+  private readonly between = uniform(0.4)
   /** Opacity of each kind, 0 to 1. */
   private readonly strong = {
     lines: uniform(0),
@@ -191,12 +193,13 @@ export class Falls {
     this.fallen.lines.value = weather.lines
     this.fallen.flakes.value = weather.flakes
     this.seconds.value = seconds % 3600
-    this.slant.value = slant
+    this.slant.value = slant * weather.gust
+    this.between.value = Math.max(0.6 - 0.22 * wind, 0.1)
     this.drift.value = (weather.blown * DRIFTS) % SPAN
     this.swings.value = 1 / (0.6 + wind)
     const isDust = dust > rain
     if (isDust) this.size.value.set(...DUST)
-    else this.size.value.set(LONG * (0.8 + 0.4 * rain), WIDE)
+    else this.size.value.set(LONG * (0.7 + 0.6 * rain), WIDE * (0.8 + 0.4 * rain))
     // Few shapes for a little rain, all of them for a storm
     // Mist, sand and snow that the wind drives, and sheets of heavy rain
     const veils = Math.max(mist, dust * 0.8, (snow - 0.55) * 1.8, (rain - 0.5) * 0.9, 0)
@@ -206,7 +209,12 @@ export class Falls {
       splashes: rain,
       veils: veils && 1,
     }
-    const most = { lines: 0.6, flakes: 0.9, splashes: 0.7, veils: 0.5 * veils }
+    const most = {
+      lines: isDust ? 0.75 : 0.4 + 0.35 * rain,
+      flakes: 0.9,
+      splashes: 0.7,
+      veils: 0.5 * veils,
+    }
     for (const shape of SHAPES) {
       strong[shape].value = Math.min(share[shape] * 2, 1) * most[shape]
       const count = Math.round(own[shape] * Math.min(share[shape], 1))
@@ -292,7 +300,11 @@ export class Falls {
   /** Gusts drive it over the land in sheets: how much is at a flat place, 0 to 1. */
   private sheets(point: Node<'vec3'>): Node<'float'> {
     const cells = point.xz.div(256).add(this.stage.view.camera.div(512))
-    return this.wind.gust(cells).div(this.wind.strength.max(0.1)).mul(0.65).add(0.35)
+    return this.wind
+      .gust(cells)
+      .div(this.wind.strength.max(0.1))
+      .mul(this.between.oneMinus())
+      .add(this.between)
   }
 
   /** 1 where nothing of the world stands before this distance. */

@@ -90,7 +90,7 @@ const KINDS = {
     haze: 0.2,
   },
   rain: {
-    overcast: 1.2,
+    overcast: 1.1,
     cover: 0.15,
     shadow: 0.1,
     sun: 0.24,
@@ -99,18 +99,18 @@ const KINDS = {
     bright: 0.62,
     haze: 0.38,
     near: 0.35,
-    rain: 0.55,
+    rain: 0.45,
     wind: 1.3,
     slant: 0.2,
   },
   storm: {
-    overcast: 1.6,
+    overcast: 2.4,
     cover: 0.25,
     shadow: 0.1,
     sun: 0.16,
     sky: 1.32,
     grey: 0.85,
-    bright: 0.36,
+    bright: 0.32,
     haze: 0.42,
     near: 0.5,
     rain: 1,
@@ -206,14 +206,14 @@ const wished = (wish: Weathers, climate: Climate): Kind => {
 
 /** Seconds of the game: a fair time, a bad one, and from one to the other. */
 const [GOOD, BAD, CHANGES] = [
-  [240, 540],
-  [100, 220],
-  [25, 55],
+  [150, 360],
+  [90, 200],
+  [25, 50],
 ] as const
 /** If the player chooses another it comes faster. */
 const FAST = 5
 /** Seconds until the ground is wet and until it is dry again, and the same for fresh snow. */
-const [WETS, DRIES, WHITENS, MELTS] = [35, 110, 90, 120]
+const [WETS, DRIES, WHITENS, MELTS] = [35, 110, 280, 150]
 /** Seconds between two flashes in a storm, and how long one is. */
 const [EVERY, FLASH] = [[5, 16], 1.1] as const
 /** The usual speed of what falls, in camera units a second: rain, snow, and what the wind blows. */
@@ -248,6 +248,8 @@ export class Weather {
   blown = 0
   /** How far lines and flakes have fallen, and how strong the present flash is. */
   lines = 0
+  /** So much more aside all falls in the present gust: about 1. */
+  gust = 1
   flakes = 0
   flash = 0
 
@@ -287,7 +289,7 @@ export class Weather {
     this.turnTo(wished(wish, this.climate), 0)
     this.move(0)
     this.wet.value = Math.min(this.now.rain * 2, 1)
-    this.fresh.value = this.now.snow
+    this.fresh.value = Math.min(this.now.snow * 2, 1)
   }
 
   /** Takes over the light of a clear hour. All of `TONES`, `cover` and `hazy` have to be new in it. */
@@ -342,12 +344,16 @@ export class Weather {
     const soft = part * part * (3 - 2 * part)
     for (const name of PARTS) now[name] = from[name] + (to[name] - from[name]) * soft
     this.blown += seconds * (0.7 + 0.3 * now.wind)
-    this.lines = (this.lines + seconds * (now.dust > now.rain ? DUST : RAIN)) % ROUND
+    this.lines =
+      (this.lines + seconds * (now.dust > now.rain ? DUST : RAIN * (0.85 + 0.35 * now.rain))) %
+      ROUND
+    const calm = Math.sin(this.blown * 0.7) + Math.sin(this.blown * 1.13 + 2)
+    this.gust = 1 + 0.09 * Math.min(now.wind, 2.5) * calm
     this.flakes = (this.flakes + seconds * SNOW * (0.8 + 0.5 * now.wind)) % ROUND
     const near = (has: number, wanted: number, up: number, down: number) =>
       wanted > has ? Math.min(has + seconds / up, wanted) : Math.max(has - seconds / down, wanted)
     wet.value = near(wet.value, Math.min(now.rain * 2, 1), WETS, DRIES)
-    fresh.value = near(fresh.value, now.snow, WHITENS, MELTS)
+    fresh.value = near(fresh.value, Math.min(now.snow * 2, 1), WHITENS, MELTS)
   }
 
   /** Far lightning: two soft flashes, never faster than an eye likes. */
@@ -389,9 +395,9 @@ export class Weather {
     veiled(
       air.bright.value.copy(usual.bright).lerp(usual.body, 0.85 * Math.min(now.overcast, 1)),
       now.grey,
-      heavy * Math.min(0.55 + 0.45 * now.sun, 1) + flash
+      heavy * Math.min(0.55 + 0.45 * now.sun, 1) + flash * CLOUDS
     )
-    veiled(air.body.value.copy(usual.body), now.grey, heavy * 0.95 + flash * 0.8)
+    veiled(air.body.value.copy(usual.body), now.grey, heavy * 0.95 + flash * 0.8 * CLOUDS)
     veiled(air.dark.value.copy(usual.dark), now.grey, Math.min(dim, 1) + flash * 0.4)
     air.overcast.value = now.overcast
     air.cover.value.set(this.cover.x + now.cover, this.cover.y * now.shadow)
@@ -405,6 +411,8 @@ export class Weather {
 const BLEACHED = new Color('#ffedc4')
 const hot = new Color()
 const FLASHES = 0.9
+/** All clouds take so much of a flash. Those where it is get more, see `Heaven.lit`. */
+const CLOUDS = 0.3
 
 /** Less hue, and so bright. The grey of rain is a little blue. */
 function veiled(colour: Color, grey: number, bright: number): Color {
