@@ -151,6 +151,7 @@ class Calls:
     def __init__(self, options, names, mission=None, topic=None):
         functions = {n: f for n, f in invented.FUNCTIONS.items() if n in names}
         self.header, self.chance = calls.HEADER.read_text(), ()
+        host.SECONDS = 60  # the comparison before this one has set it low, and a mission takes a while to load
         if topic:
             play_topic, begin = invented.TOPICS[topic]
             situation = invented.Situation(options.game, mission, 60, options.seed, 30)

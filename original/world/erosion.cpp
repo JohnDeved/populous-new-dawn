@@ -109,8 +109,13 @@ GAME_FUNCTION void erode_terrain(u32 centre, i16 radius) {
   if (highest <= 0) return;
   find_drops(land);
   wash_down(land, gather_rain(land, highest));
-  for (i32 y = 0; y < side; y++)
-    for (i32 x = 0; x < side; x++) land.cell(x, y).height = larger(land.at(x, y).height, 0) >> 16;
+  for (i32 y = 0; y < side; y++) {
+    for (i32 x = 0; x < side; x++) {
+      Corner &corner = land.at(x, y);
+      corner.height = larger(corner.height, 0);
+      land.cell(x, y).height = corner.height >> 16;
+    }
+  }
   queue_terrain_update(centre, radius + 2, true);
   notify_terrain_objects(new_height, centre, radius + 2, i8(TribeId::nobody));
 }
