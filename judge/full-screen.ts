@@ -82,6 +82,13 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
     say(false, what, now)
     throw new Error(what)
   }
+  /** It goes after five seconds, and a busy machine needs longer for the steps here. */
+  async function title() {
+    await until('title page', isMenu(TITLE_PAGE))
+    await page.evaluate(() => {
+      game.list('startup_pages', 'startup_page')[0]!.time = -1
+    })
+  }
   /** The middle of the button, in CSS pixels. */
   const button = () =>
     page.evaluate(() => {
@@ -116,7 +123,7 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
   const photo = (what: string) => page.screenshot({ path: `${FOLDER}/${name}-${what}.png` })
   /** As Esc, F11 or a gesture of the phone do it. */
   const leave = () => page.evaluate(() => document.exitFullscreen())
-  return { page, say, state, until, button, isGone, row, showOptions, photo, leave }
+  return { page, say, state, until, title, button, isGone, row, showOptions, photo, leave }
 }
 const isMenu = (number: number) => (now: { ready: boolean; screen: number; menu: number }) =>
   now.ready && now.screen === MENUS && now.menu === number
@@ -140,11 +147,8 @@ function count() {
 }
 
 async function desktop() {
-  const { page, say, state, until, button, isGone, row, showOptions, photo, leave } = await open(
-    'desktop',
-    { viewport: { width: 1280, height: 720 } },
-    count
-  )
+  const { page, say, state, until, title, button, isGone, row, showOptions, photo, leave } =
+    await open('desktop', { viewport: { width: 1280, height: 720 } }, count)
   /** In and out, and nothing else has happened. */
   async function toggles(where: string) {
     const before = await state()
@@ -165,7 +169,7 @@ async function desktop() {
     await page.keyboard.press('KeyX')
     await page.waitForTimeout(500)
   }
-  await until('title page', isMenu(TITLE_PAGE))
+  await title()
   await page.mouse.move(500, 600)
   await toggles('title page')
   await photo('title')
@@ -254,7 +258,7 @@ function listen() {
 }
 
 async function phone() {
-  const { page, say, state, until, button, isGone, photo, leave } = await open(
+  const { page, say, state, until, title, button, isGone, photo, leave } = await open(
     'phone',
     {
       viewport: { width: 844, height: 340 },
@@ -271,7 +275,7 @@ async function phone() {
     await page.touchscreen.tap(...corner)
     await page.waitForTimeout(500)
   }
-  await until('title page', isMenu(TITLE_PAGE))
+  await title()
   say(!(await state()).full, 'a tap that ends a film does not fill the screen')
   await photo('title')
   await page.touchscreen.tap(...corner)
@@ -321,7 +325,7 @@ function forget() {
 }
 
 async function iPhone() {
-  const { page, say, state, until, button, isGone, row, showOptions, photo } = await open(
+  const { page, say, state, until, title, button, isGone, row, showOptions, photo } = await open(
     'iphone',
     {
       viewport: { width: 667, height: 331 },
@@ -336,7 +340,7 @@ async function iPhone() {
     await page.touchscreen.tap(6, 320)
     await page.waitForTimeout(500)
   }
-  await until('title page', isMenu(TITLE_PAGE))
+  await title()
   const at = (await button())!
   await page.touchscreen.tap(at.x, at.y)
   await page.waitForTimeout(700)
