@@ -33,8 +33,9 @@ export function shift(screen: Screen, x: number, row = BUTTONS) {
     y: Math.round(between(end.y, middle.y, Math.min(1, part))),
   }
 }
+/** Without a control panel too the original aims as if it were there. The flight brings it back. */
 const middleOf = ({ width, height, panel }: Screen) => ({
-  x: (width - WIDTH + panel - PANEL) / 2,
+  x: (width - WIDTH + (panel || PANEL) - PANEL) / 2,
   y: (height - HEIGHT) / 2,
 })
 

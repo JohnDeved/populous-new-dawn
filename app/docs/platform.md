@@ -59,7 +59,7 @@ Bank of each mission (header byte 96):
 
 ### What is not needed
 
-- Programs and libraries, `goggame.dll`, icons, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
+- Programs and libraries, but for the icon of `d3dpoptb.exe`, which `tools/icons.ts` turns into those of the page and the app. `goggame.dll`, icons of the shop, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
 - 15 landscape banks no mission uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
 - Menu files for other alphabets (`*ee.spr`, `*ru.spr`, `font*j.fon`) and other languages. `lang01` to `lang11` are empty here.
 - `soundd2low.sdt` (low quality) and `popfight.sf2` (only for a sound card with its own memory).
@@ -398,7 +398,7 @@ So after the state and the record come about 100 KB of other places, listed in `
   - After each change a tab tells the others (`BroadcastChannel`), and they read again. So do pages that become visible. A list of saved games that is open shows it at once, unless a name is being typed.
   - Without locks, that is without https, a tab that finds something of another one in its places leaves them and takes others.
   - **A newer version** that an older page would not understand raises `FORM` in `store.ts`. Pages that are still open then save once more, let go of the base, and ask to be loaded again. Older ones cannot open it any more.
-- The box of the original's list has room for its 9 places. If there are automatic saves or those of other tabs, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on.
+- The box of the original's list has room for its 9 places. If there are automatic saves or those of other tabs, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on and the time when it was made, also the day if that is not today. So have the quick saves of other tabs.
 - The original's list shows only names. We know the date too, for the list with `?saves`.
 - The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the rules save or load. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
 - Safari deletes the storage of a page not visited for seven days, unless it was added to the home screen. With the first save of the player the page asks for `navigator.storage.persist()`. `?saves` and `?missions` in the address show all saves, with buttons to keep them as files and to open such files.
@@ -414,6 +414,8 @@ So after the state and the record come about 100 KB of other places, listed in `
 | 60 pictures one after the other cannot be drawn | the same as a lost card |
 | An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. A key brings back what this page has saved or loaded last, or the title page |
 | The start of the page | a key loads it again |
+| The browser is too old | `index.html` says so before anything else, in a script that every browser can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
+| The page of the settings does not come, for example in a tab from before a new version | the player hears that loading the page again may help, and is back in the menu |
 
 **Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, and one that breaks before the program is there. `node judge/lost.ts` takes the card away.
 

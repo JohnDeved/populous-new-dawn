@@ -65,7 +65,7 @@ page.on('console', message => {
 })
 
 // A small file of the same place, because WebGPU is only there on a real page
-const small = await page.goto(new URL('favicon.ico', address).href)
+const small = await page.goto(new URL('packs/index.json', address).href)
 if (!small) await stop(`${address} does not answer`)
 const cards = await page.evaluate(async () => {
   const gl = document.createElement('canvas').getContext('webgl2')

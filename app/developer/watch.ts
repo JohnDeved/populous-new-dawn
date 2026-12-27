@@ -2,7 +2,7 @@ import { TURN } from '../../game/clock.ts'
 import type { Game } from '../../game/game.ts'
 import { MOUSE } from '../../game/input.ts'
 import { WON } from '../../game/situation.ts'
-import type { Controls, Interface, Moment, Picture } from '../parts.ts'
+import type { Controls, Interface, Moment, Picture, Screen } from '../parts.ts'
 import { PANEL, WIDTH } from '../screen.ts'
 import { addButton, addText, createBox } from './box.ts'
 import { Playback, type Recording, setUp, type Step, unpack } from './recording.ts'
@@ -108,7 +108,7 @@ export class Watch implements Controls {
     while (clicks.length && clicks[0]!.tick < playback.ticks - 1) clicks.shift()
     const [next] = clicks
     const left = next ? Math.max(next.tick - playback.ticks, 0) : Infinity
-    const at = this.place(picture, left < AHEAD ? next!.at : this.pointer, screen.width)
+    const at = this.place(picture, left < AHEAD ? next!.at : this.pointer, screen)
     const part = left < AHEAD ? 1 / (left + 1) : 0.3
     shown.x += (at.x - shown.x) * part
     shown.y += (at.y - shown.y) * part
@@ -116,7 +116,11 @@ export class Watch implements Controls {
   }
 
   /** The window can be wider than the recorded one: what counts is what lies under the pointer. */
-  private place(picture: Picture, { screen, person, thing, ground }: Pointer, width: number) {
+  private place(
+    picture: Picture,
+    { screen, person, thing, ground }: Pointer,
+    { width, seen }: Screen
+  ) {
     const { game } = this
     const object = game.object(person ?? thing ?? 0)
     let found: { x: number; y: number } | undefined
@@ -126,6 +130,8 @@ export class Watch implements Controls {
       found = picture.project(x, y, game.rules.call('calc_point_height', x & 0xffff, y & 0xffff))
     }
     if (found) return found
-    return screen.x < PANEL ? screen : { x: screen.x + (width - WIDTH) / 2, y: screen.y }
+    // What lies over the world keeps its size when more of the world is seen
+    const aside = screen.x < PANEL ? 0 : (width - WIDTH * seen) / 2
+    return { x: screen.x * seen + aside, y: screen.y * seen }
   }
 }

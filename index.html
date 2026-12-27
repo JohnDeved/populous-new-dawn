@@ -8,8 +8,9 @@
     />
     <meta name="theme-color" content="#000000" />
     <title>Populous: New Dawn</title>
-    <link rel="icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" href="/icon.png" />
+    <!-- Made of the original program by tools/pack.ts -->
+    <link rel="icon" href="./packs/icon.ico" vite-ignore />
+    <link rel="apple-touch-icon" href="./packs/icon-full.png" vite-ignore />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -168,6 +169,15 @@
     <canvas></canvas>
     <div id="loader"><b>Loading...</b><i></i></div>
     <output id="message"></output>
+    <script>
+      // In words that every browser can read. The newest things that the game needs, without a polyfill
+      if (!window.DecompressionStream || !Promise.withResolvers || !Map.groupBy || ![].toSorted) {
+        window.tooOld = true
+        document.getElementById('loader').hidden = true
+        document.getElementById('message').textContent =
+          'This browser is too old for the game. Please update it.'
+      }
+    </script>
     <script type="module" src="/app/main.tsx"></script>
   </body>
 </html>
