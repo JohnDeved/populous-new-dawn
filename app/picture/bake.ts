@@ -67,6 +67,10 @@ export const [STEEP, BARE] = [0.85, 2.4]
 export const TALL = 280
 /** So far sand laps onto rock beside it, in cells, and how much of that patches.ts moves. */
 export const LAPS = [0.07, 0.12] as const
+/** Where gentle cells lie at two sides of a rock their corner is filled with sand so far, in cells. */
+export const ROUND = 0.7
+/** The foot of a rock in the sea has at least this much of the light of sand, over so many rows. */
+export const [FOOT, FOOT_ROWS] = [0.42, 150]
 /** Units of height along each side of a cell. */
 export const WIDE = 256
 /** The hue of sand at the shore, and how bright it is at the least. */
@@ -334,13 +338,14 @@ export class Painter {
           const wander = wanders ? wanders[here + detailX + x * grain]! : 0
           // Beach goes up to the foot of a slope, and laps a little onto it
           const lap = (LAPS[0] + LAPS[1] * wander) * texels
+          const fromLeft = Math.min(laps & 1 ? x : Infinity, laps & 2 ? texels - 1 - x : Infinity)
+          const fromTop = Math.min(laps & 4 ? y : Infinity, laps & 8 ? texels - 1 - y : Infinity)
           const isRock =
             isCoast &&
             (Math.hypot(across, down + turns * x) > STEEP * WIDE || left + leftStep * x > TALL) &&
-            !(laps & 1 && x < lap) &&
-            !(laps & 2 && x >= texels - lap) &&
-            !(laps & 4 && y < lap) &&
-            !(laps & 8 && y >= texels - lap)
+            // How far it is from the nearest gentle cell at each side, and around a corner between two
+            Math.min(fromLeft, fromTop) > lap &&
+            fromLeft + fromTop > lap + ROUND * texels
           out[at + x] = isCoast
             ? this.shored(
                 flat,
@@ -408,6 +413,7 @@ export class Painter {
     const isLost = left > -3 * LOOSE && chance > 0.96
     if (left < 0 && !isLost) {
       const ground = this.calmed(row, cliff, shade, sloped, fade, trodden, one, isBySea)
+      if (isBySea && left < -1.5 && cliff < LAVA) return this.wetRock(ground, flat)
       const step = BESIDE.find(([far]) => left > -far - (chance - 0.5) * 0.02)
       if (!step || cliff >= LAVA) return ground
       // Sandy earth: on a path its sand gets darker as the beach does
@@ -431,6 +437,18 @@ export class Painter {
     const [red, green, blue] = DAMPED.map(part => tone * (1 - (part * trodden) / MOST_MARKS))
     const kind = kindOf(1 - (DAMPED[1] * trodden) / MOST_MARKS, true)
     return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, kind)
+  }
+
+  /** The foot of a cliff in the sea is dark, but it has no black holes: there it takes the colour of wet sand. */
+  private wetRock(ground: number, row: number): number {
+    const { sand, land } = this.shore
+    const parts = [0, 8, 16].map(shift => (ground >>> shift) & 255) as [number, number, number]
+    const least = FOOT * lightOf(sand[0]!, sand[1]!, sand[2]!)
+    const lacks =
+      Math.max(1 - lightOf(...parts) / least, 0) * (1 - ramp(land, land + FOOT_ROWS, row))
+    if (!lacks) return ground
+    const mixed = parts.map((part, i) => part + (sand[i]! * FOOT - part) * lacks)
+    return pixelOf(mixed[0]!, mixed[1]!, mixed[2]!, ground >>> 24)
   }
 
   /**

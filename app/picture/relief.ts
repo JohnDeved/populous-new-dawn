@@ -5,6 +5,7 @@
  */
 import {
   clamp,
+  dot,
   float,
   floor,
   int,
@@ -13,6 +14,7 @@ import {
   mix,
   mod,
   select,
+  smoothstep,
   texture,
   texture3D,
   textureLoad,
@@ -43,6 +45,8 @@ import {
   DAZZLING,
   DRY,
   FINE,
+  FOOT,
+  FOOT_ROWS,
   GROUND_ROW,
   LAPS,
   LOOSE,
@@ -51,6 +55,7 @@ import {
   type Painter,
   RAGGED,
   RIM,
+  ROUND,
   SANDY,
   SEA,
   SEEN_ROW,
@@ -309,12 +314,14 @@ export class Relief {
     const moved = wander(at).toVar()
     // Beach goes up to the foot of a slope, and laps a little onto it
     const lap = moved.mul(LAPS[1]).add(LAPS[0])
-    const lapsFrom = (side: number, isNear: Node<'bool'>) =>
-      a.laps.div(side).floor().mod(2).greaterThan(0.5).and(isNear)
-    const isLapped = lapsFrom(1, part.x.lessThan(lap))
-      .or(lapsFrom(2, part.x.greaterThan(lap.oneMinus())))
-      .or(lapsFrom(4, part.y.lessThan(lap)))
-      .or(lapsFrom(8, part.y.greaterThan(lap.oneMinus())))
+    const from = (side: number, far: Node<'float'>) =>
+      select(a.laps.div(side).floor().mod(2).greaterThan(0.5), far, 9)
+    const fromLeft = from(1, part.x).min(from(2, part.x.oneMinus()))
+    const fromTop = from(4, part.y).min(from(8, part.y.oneMinus()))
+    const isLapped = fromLeft
+      .min(fromTop)
+      .lessThan(lap)
+      .or(fromLeft.add(fromTop).lessThan(lap.add(ROUND)))
     const slopes = vec2(
       mix(b.above.sub(a.above), d.above.sub(c.above), part.y),
       mix(c.above.sub(a.above), d.above.sub(b.above), part.x)
@@ -335,6 +342,15 @@ export class Relief {
       .greaterThan(max(colour.r, colour.g).mul(1.12))
       .and(sandy.greaterThan(-2.2))
     colour.assign(select(isBlue, this.sand.mul(0.35), colour))
+    // As in `Painter.wetRock`
+    const sum = vec3(0.3, 0.6, 0.1)
+    const lacks = dot(colour, sum)
+      .div(dot(this.sand, sum).mul(FOOT).max(0.001))
+      .oneMinus()
+      .max(0)
+      .mul(smoothstep(shore.y, shore.y.add(FOOT_ROWS), height).oneMinus())
+    const isFoot = left.lessThan(-1.5).and(isBySea)
+    colour.assign(mix(colour, this.sand.mul(FOOT), select(isFoot, lacks, 0)))
     const damp = vec3(...DAMPED)
       .mul(walked)
       .oneMinus()
