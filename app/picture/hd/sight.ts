@@ -83,7 +83,7 @@ export class Sight {
     const eye = (this.eye.value = this.region.above)
     const out = (this.out = ramp(OUT, this.view.back.value))
     this.clouds.size.value = 1 + (SMALL - 1) * out
-    this.clouds.less.value = 0.25 * out
+    this.clouds.less.value = 0.28 * out
     const [large, fine] = ROUGH.map((near, i) => near + (SMOOTH[i]! - near) * out) as [
       number,
       number,
@@ -178,7 +178,7 @@ export class Sight {
           .toVar()
         If(inside.greaterThan(0), () => {
           const seen = exp(
-            inside.mul(20).min(1).mul(step).div(clouds.size.mul(0.75).add(0.25).mul(-THICK))
+            inside.mul(20).min(1).mul(step).div(clouds.size.mul(0.97).add(0.03).mul(-THICK))
           ).toVar()
           const share = left.mul(through).mul(seen.oneMinus()).mul(full).toVar()
           const tone = this.lit(place, inside, level, away, toSun).toVar()
