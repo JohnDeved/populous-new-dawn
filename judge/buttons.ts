@@ -7,7 +7,7 @@
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page.
  */
-import { chromium } from 'playwright-core'
+import { openBrowser } from '../tools/browser.ts'
 import type { Picture } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
 
@@ -36,10 +36,7 @@ const [LEFT, RIGHT] = [0xf0, 0xf1]
 /** Ids of the tabs. */
 const TABS = [39, 38, 40]
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  args: ['--no-sandbox', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
-})
+const browser = await openBrowser()
 const page = await browser.newPage({ viewport: { width, height } })
 let bad = 0
 page.on('pageerror', error => {

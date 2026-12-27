@@ -8,10 +8,11 @@
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/.
  */
 import { mkdirSync } from 'node:fs'
-import type { Game } from '../game/game.ts'
+import { type Game, MENUS } from '../game/game.ts'
 import type { Globals } from '../game/names.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng } from './png.ts'
+import { shows as untilShows } from './screens.ts'
 
 declare const game: Game
 
@@ -29,8 +30,8 @@ const SLIDER = 13
 const RESOLUTION = 12
 /** Our row for own keys, and the menu it opens. */
 const [DEFINE_KEYS, KEYS] = [20, 5]
-/** Row of the main menu. */
-const MAIN_OPTIONS = 5
+/** The main menu, and its row for the options. */
+const [MAIN, MAIN_OPTIONS] = [0, 5]
 
 interface Case {
   page: number
@@ -288,13 +289,10 @@ report(!(await pauses()), 'Pause is not on T after Reset')
 
 // The same pages in the main menu
 await page.goto(`${PAGE}?webgl`)
-await page.waitForFunction(() => 'drawn' in globalThis, undefined, { timeout: 90_000 })
-await page.waitForTimeout(1000)
-while (await page.evaluate(() => game.globals.menu !== 0)) {
-  await page.keyboard.press('Enter')
-  await ticks(4)
-}
-await clickRow(0, MAIN_OPTIONS)
+await untilShows(page, MENUS)
+await page.keyboard.press('Enter')
+await untilShows(page, MENUS, MAIN)
+await clickRow(MAIN, MAIN_OPTIONS)
 for (const [tab, row] of [
   [GRAPHICS, 13],
   [DIRECT3D, 24],

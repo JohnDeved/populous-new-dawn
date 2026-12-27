@@ -7,7 +7,7 @@
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/hands/.
  */
 import { mkdirSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import { openBrowser } from '../tools/browser.ts'
 import type { Game } from '../game/game.ts'
 import type { Picture } from '../app/parts.ts'
 
@@ -31,18 +31,7 @@ const TRAINS = 60_000
 const ROOM = 30
 
 mkdirSync(FOLDER, { recursive: true })
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  args: [
-    '--no-sandbox',
-    '--ignore-gpu-blocklist',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-webgpu',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-    '--use-webgpu-adapter=swiftshader',
-  ],
-})
+const browser = await openBrowser()
 const page = await browser.newPage({ viewport: size })
 let bad = 0
 page.on('pageerror', error => {
