@@ -1,5 +1,6 @@
 import { Copy } from '../../game/copy.ts'
 import type { Game, Pointed } from '../../game/game.ts'
+import { filesOf, forgetName, recordOf } from '../../game/save.ts'
 import {
   GAME_OPTIONS,
   inMission,
@@ -27,7 +28,6 @@ import {
 /** Turns between two checksums, and while somebody plays: it takes half a millisecond. */
 export const SUM_EVERY = 24
 const SUM_IN_PAGE = 120
-const CAMPAIGN_SIZE = 5016
 /** So many moments are packed at once, about every ten seconds while the pointer moves. */
 const PACKED = 400
 /** Two hours, in ticks. */
@@ -207,7 +207,7 @@ export class Recorder {
 
   private begin(): void {
     const { game } = this
-    const { state, globals, rules } = game
+    const { state, globals } = game
     this.over = this.inTick = this.cheats = false
     this.tick = this.sinceTurn = 0
     this.untilSum = this.sumEvery
@@ -216,6 +216,7 @@ export class Recorder {
     for (const one of this.told) one.known = false
     const copy = this.always ? new Copy(game) : undefined
     copy?.take()
+    if (copy) forgetName(filesOf(copy).record)
     const recording: Recording = {
       mission: globals.level_number,
       start:
@@ -236,10 +237,9 @@ export class Recorder {
     }
     this.part = { recording, copy, packed: [] }
     if (copy || recording.start === 'single') return
-    const at = rules.address('campaign_record')
-    recording.campaign = Array.from(rules.bytes.subarray(at, at + CAMPAIGN_SIZE), byte =>
-      byte.toString(16).padStart(2, '0')
-    ).join('')
+    const record = recordOf(game)
+    forgetName(record)
+    recording.campaign = Array.from(record, byte => byte.toString(16).padStart(2, '0')).join('')
   }
   private get sumEvery(): number {
     return this.always ? SUM_IN_PAGE : SUM_EVERY
@@ -297,15 +297,15 @@ export class Recorder {
     return Promise.all(
       all.map(async ({ recording, copy, packed }) => {
         const more = [...changed, ...(this.cheats ? ['cheats'] : [])]
-        // It goes on growing while the others are unpacked
+        // All of one moment: the game can go on while the others are unpacked
+        const now = { ...recording, turns: recording.turns.slice(), sums: recording.sums.slice() }
         const last = recording.moments.slice()
         const parts = await Promise.all(packed.slice())
         const texts = await Promise.all(parts.map(gunzip))
         const words = new TextDecoder()
         const first = texts.flatMap(text => JSON.parse(words.decode(text)) as Moment[])
         return {
-          ...recording,
-          turns: recording.turns.slice(),
+          ...now,
           moments: [...first, ...last],
           ...(more.length && { changed: more }),
           ...(mods.length && { mods: [...mods] }),

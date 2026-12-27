@@ -434,13 +434,13 @@ Every mission is recorded while it is played, and a row of the menu over a game,
 | `app/windows/report/`, `app/developer/plain.ts` | the window, and one with nothing but the browser if React does not come within 5 seconds or breaks |
 | `game/copy.ts` | a copy of the mission in memory |
 
-**In the zip:** `report.json` (kind, whether it can be seen, words, time, version, mission, turn, tick, settings that are not the standard, computer and browser, last lines of the console, the error), `recording.gz`, `picture.png`, `save.gz`. The save has no name, and addresses are cut out of the lines of the console.
+**In the zip:** `report.json` (kind, whether it can be seen, words, time, version, mission, turn, tick, settings that are not the standard, computer and browser, last lines of the console, the error), `recording.gz`, `picture.png`, `save.gz`. Names of saves are taken out of save and recording, what mods keep stays out of the save, and of addresses in the lines of the console only the name of the file stays.
 
 - **The recording** begins with each mission, save and Restart Level, also in the campaign and the tutorial, but not in the Rolling Demo, recorded games and the speed test. It begins with a copy of the memory (974 KB, the parts of a save), so it does not matter what was before. Then comes what reaches the rules, tick by tick, and a checksum every 120 turns.
 - **What it costs.** A copy of the memory after each turn takes 0.03 ms and a checksum 0.5 ms. All of it together is 0.03 to 0.07 ms per tick, 2 to 3 ms in a second. 400 moments at a time are packed, every ten seconds while the pointer moves. An hour takes 0.6 MB if the pointer rests and 2.3 MB if it moves in every tick. Nothing is written to the disk.
 - **After two hours** a new recording begins, and the one before it stays until the next one is as long. So a report has the last two to four hours, in two files.
 - **What changes the rules** besides the player stands in the recording as `changed`: settings with `rules: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
-- **The picture** is made before the menu opens, because the menu hides the control panel: the last one is drawn once more and kept until the menu closes. If the PNG is larger than 7 MB it is halved, because Discord takes 10 MB.
+- **The picture** is made before the menu opens, because the menu hides the control panel: the last one is drawn once more and kept until the menu closes. The whole file stays below 9.5 MB, because Discord takes 10: the picture gets what the others leave, and is halved until it fits. An earlier recording stays out if it leaves less than 2 MB for it.
 - **After an error** the recording ends with the tick that has failed. The memory goes back to the last whole turn, and picture and save are made of that. The ways on are the last save of this page and the menu.
 - Our menu row, the window and what is typed there never reach the rules.
 

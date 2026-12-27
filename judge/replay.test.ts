@@ -18,6 +18,7 @@ import {
   type Recording,
   TOLD,
   TOLD_BITS,
+  unpackMemory,
 } from '../app/developer/recording.ts'
 import { loadRecording } from '../app/developer/watch.ts'
 
@@ -334,7 +335,12 @@ test(
     }
     recorder.mark()
     person.wait(60)
-    const [recording, more] = await recorder.whole(['a mod'])
+    const wanted = recorder.whole(['a mod'])
+    const sum = checksum(game)
+    // The game goes on meanwhile
+    recorder.mark()
+    person.wait(30)
+    const [recording, more] = await wanted
     assert.equal(more, undefined)
     assert.deepEqual(recording!.changed, ['a mod'])
     assert.ok(recording!.moments.length > 400)
@@ -342,7 +348,7 @@ test(
     assert.ok((await pack(recording!)).length < 150_000)
     const { difference, game: again } = await replay(recording!)
     assert.equal(difference, undefined)
-    assert.equal(checksum(again), checksum(game))
+    assert.equal(checksum(again), sum)
 
     const stop = game.hooks.add('main_loop_inner', {
       replace() {
@@ -380,4 +386,22 @@ test('after many hours the last of them are there, in two recordings', { skip },
   assert.equal(all.length, 2)
   assert.ok(all[1]!.ticks >= 200)
   for (const recording of all) assert.equal((await replay(recording)).difference, undefined)
+})
+
+test('the name of a save is in no recording', { skip }, async () => {
+  const { begin } = await import('./replay.ts')
+  const game = await begin({ mission: 9, start: 'campaign', land: false })
+  const name = Buffer.from('My secret')
+  const at = game.rules.address('campaign_record') + 0x38
+  game.rules.bytes.set(name, at)
+  const plain = new Recorder(game, false)
+  plain.start()
+  assert.ok(!plain.result!.campaign!.includes(name.toString('hex')))
+  const always = new Recorder(game, false, { always: true })
+  always.start()
+  const [recording] = await always.whole()
+  for (const { content } of await unpackMemory(recording!.memory!))
+    assert.equal(Buffer.from(content).indexOf(name), -1)
+  // The game keeps it
+  assert.deepEqual(Buffer.from(game.rules.bytes.slice(at, at + name.length)), name)
 })

@@ -3,7 +3,7 @@
  * that the browser saves, and plays the recording in it again. The same after loading a save, after an
  * error of the rules, and when the window itself does not come.
  *
- *     node judge/report.ts [played | loaded | watch | broken | mods | plain | title ...]      without words: all of it
+ *     node judge/report.ts [played | loaded | watch | broken | mods | slow | plain | title ...]      without words: all of it
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Files and pictures go to work/report/.
  */
@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import type { CameraMan } from '../app/controls/camera.ts'
 import type { Reports } from '../app/developer/report.ts'
+import { unpackMemory } from '../app/developer/recording.ts'
 import { unzip } from '../app/zip.ts'
 import type { Flow } from '../app/flow.ts'
 import type { Interface, Saves, Settings } from '../app/parts.ts'
@@ -249,7 +250,15 @@ if (runs('loaded')) {
   await page.mouse.down()
   await page.mouse.up()
   await window(page)
-  const { recording } = await again(await report(page, 'loaded', 'mission'))
+  const made = await report(page, 'loaded', 'mission')
+  const { recording } = await again(made)
+  const inside = [gunzipSync(made.files.get('save.gz')!)]
+  for (const { content } of await unpackMemory(recording.memory!)) inside.push(Buffer.from(content))
+  const names = ['latin1', 'utf16le'].map(code => Buffer.from('Secret', code as BufferEncoding))
+  check(
+    !inside.some(part => names.some(one => part.includes(one))),
+    'the name of the save is nowhere'
+  )
   const { state } = await begin(recording)
   check(state.turn === turn, `it begins with the save, in turn ${turn}`)
   await page.context().close()
@@ -319,6 +328,16 @@ if (runs('broken')) {
   const before = await page.evaluate(() => game.state.turn)
   await breakRules(page)
   await window(page)
+  // Esc must not cost the recording
+  await page.keyboard.press('Escape')
+  await page.click('textarea')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(1000)
+  check(
+    await page.evaluate(() => reports.stopped && !document.activeElement!.matches('textarea')),
+    'Esc leaves the field, and the window stays'
+  )
   const made = await report(page, 'broken', 'stopped')
   check(Boolean(made.told.error), `the error is in it: ${made.told.error}`)
   const recording = await readRecording(made.path)
@@ -363,6 +382,33 @@ if (runs('mods')) {
   await page.context().close()
 }
 
+if (runs('slow')) {
+  // The window takes a while, and nothing under it hears of the keys and clicks meanwhile
+  const page = await open('?mission=5')
+  await page.route(/windows\/report\/page/, async route => {
+    await new Promise(done => setTimeout(done, 3000))
+    await route.continue()
+  })
+  await play(page, 300, 3)
+  await openMenu(page)
+  await page.mouse.move(ROW.x, ROW.y)
+  await page.waitForTimeout(300)
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.keyboard.press('Escape')
+  await page.mouse.click(320, 169)
+  await window(page)
+  const { turn, isOpen } = await page.evaluate(bit => {
+    return { turn: game.state.turn, isOpen: (game.globals.level_flags_1 & bit) !== 0 }
+  }, MENU_OPEN)
+  await page.waitForTimeout(1000)
+  check(
+    isOpen && (await page.evaluate(() => game.state.turn)) === turn,
+    'the mission stands still until the window comes'
+  )
+  await page.context().close()
+}
+
 if (runs('plain')) {
   const page = await open('?mission=5')
   // The window does not come
@@ -370,6 +416,7 @@ if (runs('plain')) {
   await play(page, 300, 2)
   await breakStart(page)
   await page.waitForSelector('text=The game has stopped', { timeout: 30_000 })
+  await page.keyboard.press('Escape')
   const made = await report(page, 'plain', 'stopped')
   const { error } = await readRecording(made.path)
   check(Boolean(error) && made.files.has('save.gz'), 'all is in it', error)

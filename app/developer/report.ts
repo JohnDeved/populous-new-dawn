@@ -31,8 +31,15 @@ const KINDS = [
   ['stopped', 'It has stopped'],
   ['else', 'Something else'],
 ] as const
-/** Of the picture, in bytes. Discord takes 10 MB, and the rest is small. */
-const MOST = 7_000_000
+/**
+ * In bytes: the whole file, because Discord takes 10 MB; room for report.json; and what a picture needs at
+ * least, or an earlier recording stays out.
+ */
+const [MOST, WORDS, PICTURE] = [9_500_000, 300_000, 2_000_000]
+/** A picture with fewer pixels in a row shows nothing. */
+const NARROW = 100
+/** The most of what a player types. */
+const LETTERS = 20_000
 /** Milliseconds: how long the window may take to come, and how long the browser may need the file. */
 const [LATE, KEPT] = [5000, 60_000]
 
@@ -123,8 +130,14 @@ export function createReports(needs: Needs): Reports {
   /** The game that runs, as a save. */
   function save(): Content | undefined {
     if (!canSave(game)) return undefined
-    const own = mods.save()
-    return writeImage({ ...saveApart(game, files), ...(own && { mods: own }) })
+    // Which mods it needs. What they keep for themselves can be anything
+    const own = Object.entries(mods.save() ?? {}).map(
+      ([id, { name, version }]) => [id, { name, version }] as const
+    )
+    return writeImage({
+      ...saveApart(game, files),
+      ...(own.length && { mods: Object.fromEntries(own) }),
+    })
   }
 
   async function make(): Promise<[name: string, content: Blob]> {
@@ -144,15 +157,20 @@ export function createReports(needs: Needs): Reports {
         game.complain(error, `report ${name}`)
       }
     }
-    await add('picture.png', async () => seen && picture(await seen))
-    await add('save.gz', async () => {
+    const rules = changed.filter(one => one.rules).map(({ name }) => name)
+    // Of the same moment as the save
+    const recordings = recorder?.whole(rules, [...ran]).catch(() => [])
+    await add('save.gz', () => {
       const saved = stopped ? kept : save()
       return saved && gzip(saved)
     })
-    const rules = changed.filter(one => one.rules).map(({ name }) => name)
-    const [recording, earlier] = (await recorder?.whole(rules, [...ran]).catch(() => [])) ?? []
+    const [recording, earlier] = (await recordings) ?? []
     await add(IN_REPORT, () => recording && pack(recording))
-    if (earlier) await add(`earlier-${IN_REPORT}`, () => pack(earlier))
+    const left = () =>
+      [...parts.values()].reduce((room, content) => room - (content?.length ?? 0), MOST - WORDS)
+    const before = earlier && (await pack(earlier))
+    if (before && before.length < left() - PICTURE) parts.set(`earlier-${IN_REPORT}`, before)
+    await add('picture.png', async () => seen && picture(await seen, left()))
 
     let machine: string[] = []
     try {
@@ -186,6 +204,20 @@ export function createReports(needs: Needs): Reports {
     return [nameOf(now, mission ? `mission-${mission}` : 'menu'), zip(all, now)]
   }
 
+  /** All that is in the file. */
+  function contentOf(beside: boolean): string {
+    const which = beside ? 'this game' : 'the last game'
+    return [
+      'In the file:',
+      recorder?.result && `${which} as a recording,`,
+      (stopped ? kept : canSave(game)) && 'a save,',
+      seen && 'a picture,',
+      'your settings, what your computer is, and the last lines of the console.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+
   function open() {
     if (close) return
     const beside = inMission(game)
@@ -200,13 +232,7 @@ export function createReports(needs: Needs): Reports {
         },
         ...(stopped && { stopped }),
         ...(ran.size && { mods: aboutMods([...ran], Boolean(stopped)) }),
-        content: `The file has ${
-          !recorder?.result
-            ? ''
-            : beside
-              ? 'this game as a recording, a save, '
-              : 'the last game as a recording, '
-        }a picture, your settings, and what your computer is.`,
+        content: contentOf(beside),
         async save() {
           const [name, content] = await make()
           give(name, content)
@@ -255,7 +281,8 @@ export function createReports(needs: Needs): Reports {
     )
   }
   function shut() {
-    if (stopped) return stopped.ways[0]![1]()
+    // Esc must not cost the recording. The buttons are the ways on
+    if (stopped) return
     close?.()
     close = undefined
     row.covered = false
@@ -275,7 +302,7 @@ export function createReports(needs: Needs): Reports {
     open,
     stop(error, ways, whole = false) {
       game.complain(error, 'page')
-      const words = String(error)
+      const words = wordsOf(String(error))
       const played = !whole && recorder?.fail(words)
       if (played) good?.put()
       kept = undefined
@@ -321,12 +348,12 @@ export function createReports(needs: Needs): Reports {
 /** The page has not even begun, so there is only the error. */
 export function reportStart(given: unknown, lines: readonly string[]): void {
   const complaint: Complaint = { kind: 'stopped', visible: true, words: '' }
-  const error = String(given)
+  const error = wordsOf(String(given))
   showPlain({
     kinds: KINDS,
     complaint,
     stopped: { error, ways: [['Load the page again', () => location.reload()]] },
-    content: 'The file has the error, and what your browser is.',
+    content: 'In the file: the error, what your browser is, and the last lines of the console.',
     async save() {
       const now = new Date()
       const report = {
@@ -352,7 +379,7 @@ const aboutMods = (mods: readonly string[], isOver: boolean) =>
 const describe = ({ kind, visible, words }: Complaint, now: Date) => ({
   kind,
   'visible now': visible,
-  words,
+  words: words.slice(0, LETTERS),
   time: now.toISOString(),
   version: import.meta.env.VITE_VERSION ?? 'unknown',
 })
@@ -366,14 +393,15 @@ function nameOf(now: Date, where: string): string {
   return `stonehead-report-${day}-${time}-${where}.zip`
 }
 
-/** As large as the screen, unless the file would be too large to be sent. */
-async function picture(bitmap: ImageBitmap): Promise<Content> {
-  for (let part = 1; ; part /= 2) {
+/** As large as the screen, unless it has more bytes than `most`. */
+async function picture(bitmap: ImageBitmap, most: number): Promise<Content | undefined> {
+  for (let part = 1; bitmap.width * part > NARROW; part /= 2) {
     const canvas = new OffscreenCanvas(bitmap.width * part, bitmap.height * part)
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     const file = await canvas.convertToBlob({ type: 'image/png' })
-    if (file.size < MOST) return new Uint8Array(await file.arrayBuffer())
+    if (file.size < most) return new Uint8Array(await file.arrayBuffer())
   }
+  return undefined
 }
 
 /** The browser saves it. */
