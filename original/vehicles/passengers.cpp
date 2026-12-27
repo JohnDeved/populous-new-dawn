@@ -270,7 +270,7 @@ static void jump_to_seat(Object &vehicle, Object &person, Position &place) {
   const i32 seat_height = place.height;
   place = person.position;
   move_by_angle(&place, direction, distance / turns_left);
-  // Added to the height of the seat, not to his own. So he jumps from below when he stands lower
+  // Added to the height of the seat, not to his own. So who stands lower is at once above the seat, and comes down to it
   place.height = seat_height + (seat_height - place.height) / turns_left + height_of_jump(turns_left);
 
   const u16 front = vehicle.angle;

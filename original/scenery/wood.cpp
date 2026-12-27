@@ -119,7 +119,8 @@ static Object *find_wished(const Cell &cell, WoodWish wish) {
   return object;
 }
 
-/** What comes of it changes nothing: the wood is taken as found also when no way leads to it. */
+/** The wood is taken as found also when no way leads to it. But the search has effects: it uses up a route, and remembers
+ *  a way that failed. */
 static void try_way(Object &person, const Object &wood) {
   const Position &place = wood.position;
   if (person.as_person.vehicle != ObjectId::none && person.has(Flag4::boarding)) {  // while he jumps aboard
@@ -254,9 +255,8 @@ static bool can_hold_tree(HalfCell place) {
   for (const Object *object = first_in(cell); object; object = next_in_cell(*object))
     if (is_in_the_way(*object)) return false;
   const MapPoint middle = centre_of_cell(place);
-  const Position at{middle.x, middle.y, calc_point_height(middle.x, middle.y)};
-  const MapPoint point = at.point();
-  return !standing_collision(&point, false);
+  calc_point_height(middle.x, middle.y);  // nobody uses the answer, but a mod can hook the call
+  return !standing_collision(&middle, false);
 }
 
 // 004a8440

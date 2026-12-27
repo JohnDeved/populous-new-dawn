@@ -8,6 +8,8 @@
 
 constexpr i32 last_defeat_turn = 96;
 constexpr u32 all_input = 1;
+constexpr u16 start_level_command = 0x4a;
+constexpr u32 star_map_level = 0x36;
 
 /** In the level, and not beaten. */
 static bool lives(const Tribe &tribe) { return tribe.active && tribe.defeat_timer == 0; }
@@ -202,5 +204,5 @@ GAME_FUNCTION void leave_result() {
     return;
   }
   set(LoadFlag::leaves_result);
-  set_tribe_command(u8(player_tribe), 0x4a, 0x36, 0);
+  set_tribe_command(u8(player_tribe), start_level_command, star_map_level, 0);
 }

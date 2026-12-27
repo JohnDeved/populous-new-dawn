@@ -132,7 +132,10 @@ GAME_FUNCTION void init_vehicle_state(Object *vehicle) {
     case VehicleState::boat_moves: begin_voyage(*vehicle); break;
     case VehicleState::balloon_moves:
       vehicle->heading = vehicle->angle;
-      refresh_passenger_poses(vehicle);
+      // As refresh_passenger_poses, but by live_object, as in the original: a mod can hook it
+      if (part.passenger_count == 0) break;
+      for (i32 seat = 0; seat < type.seats; seat++)
+        if (Object *const passenger = live_object(part.seats[seat])) refresh_person_animation(passenger);
       break;
     case VehicleState::sinks:
       vehicle->clear(RenderFlag::stays_level);
