@@ -198,6 +198,7 @@ Tested when `turn & 15 == 0`, first on turn 32, in this order:
 4. All beaten, or flag 0x40000: 0x2000000 (won), Blue's people cheer (state 41), the campaign record is written. This repeats every 16 turns, the cheering only starts once.
 
 - **Buildings do not matter**, only people. A dead Shaman does not lose a mission by herself.
+- **The statue in Mission 5 can decide the game between checks.** When one of its Angels strikes a Shaman, `angel_strike_person` (004e0a30) sets bit 0x80000000 of `flags4`. As the Shaman dies, `step_dying_person` (004d5cf0) calls `set_player_result` (0041c9b0) directly. Blue wins if the victim is the Dakini Shaman and loses if she is Blue. The script has a separate win for a dead Dakini Shaman while Blue has an Angel.
 - A loss is tested before a win. Both flags in one interval: loss.
 - Most scripts end a tribe with a last stand: checked every 32 or 64 turns, fewer than 8 people, more than 10 (or 5) killed by Blue and, from mission 6 on, usually no hut left. Missions 1 and 2 only guard their Shaman instead.
 
@@ -229,7 +230,7 @@ Vault = permanent reward. Heads give single uses, `n x` = uses. All missions are
 | 2 | Night Falls, 3 (74) | Vault Swarm; Totem Land Bridge effect; 3x Tornado | Matak Shaman stays dead. Towers answer once when Blue is near marker 0. |
 | 3 | Crisis of Faith, 2 (12) | Vault Temple; Totem Erode | Message when a sermon hits Blue. |
 | 4 | Combined Forces, 3 (13) | Vaults Tower, Lightning; 4x Convert | |
-| 5 | Death From Above, 1 (58) | Angel site; 3x Convert; 2x Land Bridge gift; 2 Totems that make land; Boat | Angel alive and Dakini Shaman dead at once: win 128 turns later, even with Dakini left. 15 minutes after the start the Dakini go for the Angel site themselves. |
+| 5 | Death From Above, 1 (58) | Angel site; 3x Convert; 2x Land Bridge gift; 2 Totems that make land; Boat | Blue wins as soon as the statue's Angel kills the Dakini Shaman, even with Dakini left. The script also gives a win 128 turns after it sees a Blue Angel and no Dakini Shaman. After 15 minutes the Dakini go for the statue themselves. |
 | 6 | Building Bridges, 2 (14), 3 (15) | Vaults Land Bridge, Convert; 3x Hypnotise; Firestorm; 3x Swamp | Totem (120,118) makes a land bridge between the enemies; the script then also fires the Erode trigger at (144,22). In their last stand the Chumara fire that trigger and delete the Totem. |
 | 7 | Unseen Enemy, 2 (21) | Vault Invisibility; 2x Erode | |
 | 8 | Continental Divide, 1 (16) | Vault Firewarrior Hut; 3x Shield; 4x Tornado | Message 53 asks an empty cell (200,128) for its uses, so the test "head not used up" always passes (original bug). |
@@ -259,7 +260,7 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 
 ### Routes to try for a win
 
-The first four are recorded single missions in the converted rules. Only earlier routes for 1 and 2 were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently. See [tactics](tactics.md) for the times and how to repeat them.
+The first five are recorded single missions. See [tactics](tactics.md) for the times, how to repeat them and which tricks were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently.
 
 | No. | What the player does |
 | ---: | --- |
@@ -267,7 +268,7 @@ The first four are recorded single missions in the converted rules. Only earlier
 | 2 | Queue the tree and the Warrior Hut so the builders bring wood. Send one Brave to the Totem. The Shaman lures the guards to the inlet and Blasts them into the water. As the last logs arrive, send two builders to pray for Tornado. Queue training and the march to the inlet for the others. Split off one Warrior to cover the east tower while the Shaman attacks the west. |
 | 3 | Queue (18,72) and (14,61) for all twelve Braves, then turn west towards (116,48). Send the three nearest the pass after the Chumara Shaman before she can Convert anyone. The rest fight the builders. Blast the tower once, follow the builders up the hill with two shots and aim beside the path of the last one. |
 | 4 | Send the eight new Braves past the hut and on to the pass. Call all Braves again to bring the new recruit. Have them approach the tower from the south and the Shaman from the north. Blast the woodcutter on the narrow bank, then the builders. Chase the Matak Shaman west and turn back for the last fight. |
-| 5 | A Warrior earns Convert. The Shaman casts it from the Tower at a wild man near the cut-off Boat head; he earns the Boat. Six followers pray at one Totem, the Shaman at the other. She Blasts her way to the Angel site. The Angel kills the Dakini Shaman, and the special rule wins. |
+| 5 | Send a Warrior to earn Convert and the Shaman to the Tower. Cast Convert across the strait. A new Brave prays for a Boat and sails back to pick up the Shaman. Queue open water west of the small island before the Angel statue. Swarm the patrol from the Boat. Shift-click the statue as soon as the beach is clear and cover the climb with two more Swarms. |
 | 6 | Learn Convert, make Braves, build a Warrior Hut. Warriors kill the Chumara, Shaman first. Rebuild with huts, move the army to the Matak. Earn 3 Hypnotises and Firestorm, use them with Lightning and Blast, take lived-in huts first, then hunt the rest. A long game, about 40 minutes. |
 | 17 | Blue has only the Shaman, and there are 200 wild people. Convert them, build an army larger than any enemy's, earn Armageddon and cast it. |
 | 21 | Pause all spells but Convert, convert the wild people nearby and send three followers to the Flatten head before turn 1951. That seals the first fault. No full win known. |
