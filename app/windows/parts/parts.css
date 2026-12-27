@@ -204,6 +204,7 @@
 .pop-field {
   width: calc(190 * var(--u));
   min-height: calc(var(--row) - 6 * var(--u));
+  border-width: calc(3 * var(--u)) calc(6 * var(--u));
 }
 .pop-field::placeholder {
   color: inherit;

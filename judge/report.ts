@@ -300,14 +300,14 @@ const breakRules = (page: Page) =>
       before() {
         undo()
         game.rules.bytes.fill(255, address + 0x1000, address + 0x9000)
-        for (let i = 0; i < 4; i++) game.tribe(i).people = nowhere
+        game.globals.objects_active = nowhere
       },
     })
   }, NOWHERE)
 /** It is broken before, and the recording knows it: then it stops in the same tick everywhere. */
 const breakStart = (page: Page) =>
   page.evaluate(nowhere => {
-    game.player.people = nowhere
+    game.globals.objects_active = nowhere
     void reports.mission!()
   }, NOWHERE)
 
@@ -345,8 +345,8 @@ if (runs('broken')) {
 }
 
 if (runs('mods')) {
-  const page = await open('?mission=1&mods=example')
-  await play(page, 200, 2)
+  const page = await open('?mission=5&mods=example')
+  await play(page, 300, 2)
   await page.evaluate(() => reports.open())
   await window(page)
   const about = await page.textContent('.pop-window')
@@ -364,7 +364,7 @@ if (runs('mods')) {
 }
 
 if (runs('plain')) {
-  const page = await open('?mission=1')
+  const page = await open('?mission=5')
   // The window does not come
   await page.route(/windows\/(report|place|parts)/, route => route.abort())
   await play(page, 300, 2)
