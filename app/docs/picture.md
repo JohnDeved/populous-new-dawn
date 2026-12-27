@@ -140,7 +140,17 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 
 ### Holes at the foot of a model
 
-One depth per triangle also repeats a flaw of the original: where a large triangle of the ground reaches from the foot of a model toward the eye, its middle can be nearer than that of the wall behind it, and it is painted over the foot. A Stone Head on flat ground loses a corner of its foot in the normal view, at camera angles from about 350 to 525 of 2048 and again half a turn on, at most 105 of its 5,300 pixels at 640 x 480. The original has the same hole at the same angles, in its list of triangles and in its picture [T: all Stone Heads of all missions, three views, 36 angles]. Buildings hide it better: the ground under them is painted 0x100 of depth earlier (`drawing.md`, chapter 4), but nothing marks the ground under scenery.
+One depth per triangle also brings a mistake of the original: where a large triangle of the ground reaches from the foot of a model toward the eye, its middle can be nearer than that of the wall behind it, and it is painted over the foot. A Stone Head on flat ground loses a corner of its foot in the normal view, at camera angles from about 350 to 525 of 2048 and again half a turn on, at most 105 of its 5,300 pixels at 640 x 480. In the nearest view the holes are larger, up to about 270 of some 20,000 pixels, and there are some at other angles too. The original has the same holes, in its list of triangles and in its picture [T: all Stone Heads of all missions, three views, 36 angles]. Only right where a triangle changes its place in the order one of both can have a hole that the other has not, because the original rounds.
+
+The original paints the ground under buildings 0x100 of depth earlier (`drawing.md`, chapter 4). But it asks the corners of a triangle for the mark of a building, and that mark stands only at one corner of each cell. In a cell that is cut the other way one of the two triangles does not touch that corner, so at the edge of a building it is forgotten: huts and camps have the same holes, up to 160 pixels in the normal view and 400 in the nearest. A big tree loses up to 24 pixels in 3 of the pictures; plants, reincarnation stones, boats, balloons and totem poles have no holes.
+
+**`Picture.wholeFeet` repairs both with one bit in `ground.ts`:** in a cell with a building, or with scenery that nobody can walk through, which are the Stone Heads, both triangles are painted 0x100 earlier. Nothing else changes: the ground outside of these cells, and a slope in front of them, hide a foot as before. It is on, except in exact pictures. It is a plain boolean for a later setting, and another value counts from the next turn on.
+
+`judge/turning.ts` finds holes in 351 of 5,400 pictures around all standing Stone Heads in the original, and in none of ours. In 15,416 pictures of all kinds of models, on slopes too, it is 926 to 240 [T]. What stays:
+
+- 179 pictures of Stone Heads that rise or sink, at most 39 pixels, where the original loses up to 155.
+- A Vault that sinks into the ground. The original leaves it out on purpose: with this rule it would show through the ground.
+- A building that an Earthquake throws around, and the trees above. Nothing solid is marked in their cells.
 
 ### Passes
 
@@ -170,7 +180,7 @@ Its material needs `forceSinglePass`. Without it Three.js draws a transparent me
 | Table | Size | Changes |
 | --- | --- | --- |
 | `corners`: height and light now and one turn ago | 128 x 128, 4 floats | every turn (262 KB) |
-| `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height now and one turn ago | 128 x 128, 4 floats | when a cell changes (262 KB) |
+| `cells`: bits for diagonal, footprint, ground under something solid, sea, "models follow the ground"; map height now and one turn ago | 128 x 128, 4 floats | when a cell changes (262 KB) |
 | `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 as low quality | changed cells |
 | `water` | 256 x 256 RGBA8 | per level |
 
@@ -421,6 +431,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | What | Why |
 | --- | --- |
 | 16-bit colours of 1998 (5-6-5 for land, 4-4-4-4 for models and people) | not wanted. We use the full palette. The test switch cuts colours the same way |
+| No ground over the foot of buildings and Stone Heads | a mistake of the original, chapter 4. `Picture.wholeFeet` brings it back |
 | Smooth places instead of whole pixels, correct perspective on textures | needed for smooth motion; exact mode has the old way |
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
@@ -432,7 +443,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Nothing missing when very much is on screen | the original stops drawing |
 | Star map: the glass behind a list lies over everything | in the original near orbits stick out of it, because it lies at a fixed depth |
 
-**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
+**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing, and the original's holes at the feet of models. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 
 ## 12. Modern options
 

@@ -3,7 +3,9 @@
  * menus, options, star map, a saved game with a name from the keyboard on the glass, a mission with
  * message box, encyclopaedia, statistics and menu, its end, and back to the main menu.
  *
- *     node judge/fingers-page.ts [width height [ratio]]
+ *     node judge/fingers-page.ts [width height [ratio]] [--pen]
+ *
+ * With --pen all touches say that they come from a pen, as on a tablet.
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/fingers/.
  */
@@ -32,7 +34,7 @@ declare const interfaces: Interface
 declare const saves: Saves
 declare const windows: Windows
 
-const [width = 757, height = 248, ratio = 3] = process.argv.slice(2).map(Number)
+const [width = 757, height = 248, ratio = 3] = process.argv.slice(2).map(Number).filter(Boolean)
 const FOLDER = 'work/fingers'
 /** Numbers of the menus. */
 const [MAIN, FIRST_TIME, LOAD, OPTIONS, SAVE] = [0, 2, 3, 13, 14]
@@ -53,6 +55,10 @@ const context = await browser.newContext({
   hasTouch: true,
   isMobile: true,
 })
+if (process.argv.includes('--pen'))
+  await context.addInitScript(() =>
+    Object.defineProperty(PointerEvent.prototype, 'pointerType', { get: () => 'pen' })
+  )
 const page = await context.newPage()
 let bad = 0
 function report(good: boolean, what: string, value: unknown = '') {

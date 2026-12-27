@@ -461,23 +461,103 @@ test('the page fills the screen if a finger has gone down on that button', conte
   assert.deepEqual(listen(), [])
 })
 
-test('browsers make no click of a finger, but one of a pen', context => {
-  const { browser, down, up, listen } = pretend(context)
-  const cancelled = () => {
+/** What a browser tells of a pen. `touches`: as on a tablet, where a click only comes at the end. */
+function penOf({ browser, wait }: ReturnType<typeof pretend>, touches: boolean) {
+  let place = {}
+  const pointer = (name: string, buttons: number) =>
+    browser.fire(name, { pointerType: 'pen', pointerId: 5, button: 0, buttons, ...place })
+  /** The browser makes a click, if nobody is against it. */
+  let clicks = !touches
+  const click = (name: string) => clicks && browser.fire(name, { button: LEFT })
+  const touch = (name: string) => {
+    if (!touches) return
     const before = browser.prevented()
-    for (const name of ['touchstart', 'touchend']) browser.fire(name)
-    return browser.prevented() - before
+    browser.fire(name)
+    clicks &&= browser.prevented() === before
+  }
+  return {
+    move(x: number, y: number, buttons = 1) {
+      place = { clientX: x, clientY: y }
+      pointer('pointermove', buttons)
+    },
+    down(x: number, y: number) {
+      place = { clientX: x, clientY: y }
+      pointer('pointerdown', 1)
+      clicks = true
+      touch('touchstart')
+      if (!touches) click('mousedown')
+    },
+    up() {
+      pointer('pointerup', 0)
+      touch('touchend')
+      if (touches) click('mousedown')
+      click('mouseup')
+      wait(1000)
+    },
+  }
+}
+
+test('a pen is a finger where the browser makes touches of it, else a mouse', context => {
+  const page = pretend(context)
+  const { controls, mouse, down, up, listen } = page
+  const click = ['f0 down', 'f0 up']
+  const tablet = penOf(page, true)
+  const tap = (pen: typeof tablet) => {
+    pen.down(400, 270)
+    // Whatever the page looks like, it stays like this until the click is there
+    const before = controls.fingers
+    pen.up()
+    assert.equal(controls.fingers, before)
+    const heard = listen()
+    assert.deepEqual([words(heard), heard[0]!.at], [click, '400 270'])
+    return before
   }
   down(400, 250)
   up(400, 250)
-  assert.equal(cancelled(), 2)
   listen()
-  browser.fire('pointerdown', { pointerType: 'pen', clientX: 400, clientY: 270 })
-  assert.equal(cancelled(), 0)
-  for (const name of ['mousedown', 'mouseup']) browser.fire(name, { button: LEFT })
-  const clicks = listen()
-  assert.deepEqual(words(clicks), ['f0 down', 'f0 up'])
-  assert.equal(clicks[0]!.at, '400 270')
+  assert.equal(tap(tablet), true)
+  mouse('move', 300, 60)
+  assert.equal(controls.fingers, false)
+  tablet.move(400, 270, 0)
+  assert.equal(controls.fingers, true)
+  assert.equal(tap(tablet), true)
+  // It moves the land, as a finger
+  tablet.down(400, 250)
+  tablet.move(440, 250)
+  tablet.up()
+  assert.deepEqual(words(listen()), ['action 9a', 'action 99', 'action 9a'])
+})
+
+for (const touches of [false, true])
+  test(`a pen that hovers over a page for the mouse clicks like one${touches ? ' on a tablet too' : ''}`, context => {
+    const page = pretend(context)
+    const { controls, listen } = page
+    const pen = penOf(page, touches)
+    pen.move(400, 270, 0)
+    pen.down(400, 270)
+    pen.move(401, 270)
+    assert.equal(controls.fingers, false)
+    pen.up()
+    assert.equal(controls.fingers, false)
+    assert.deepEqual(words(listen()), ['f0 down', 'f0 up'])
+    // From now on it is known
+    pen.move(400, 270, 0)
+    assert.equal(controls.fingers, touches)
+  })
+
+test('a pen on a page for fingers counts once, also if the browser makes clicks at once', context => {
+  const page = pretend(context)
+  const { controls, down, up, listen } = page
+  down(400, 250)
+  up(400, 250)
+  listen()
+  const pen = penOf(page, false)
+  pen.down(400, 270)
+  assert.equal(controls.fingers, true)
+  pen.up()
+  assert.deepEqual(words(listen()), ['f0 down', 'f0 up'])
+  pen.move(400, 270, 0)
+  assert.equal(controls.fingers, false)
 })
 
 test('the field for the keyboard on the glass goes once a mouse moves', context => {

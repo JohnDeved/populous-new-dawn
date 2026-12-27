@@ -24,6 +24,8 @@ const FOLDER = 'work/full-screen'
 const [MAIN, OPTIONS, TITLE] = [0, 13, 20]
 /** The row Full Screen of the options. */
 const ROW = 22
+/** CSS pixels from the corners of the button to its words. */
+const TO_WORDS = 100
 /** `window_is_open` */
 const ENCYCLOPAEDIA = 2
 
@@ -180,6 +182,15 @@ async function desktop() {
     await page.waitForTimeout(500)
     say(!(await state()).full, `the ${other} mouse button does not press it`)
   }
+  const words = { x: at.x - TO_WORDS, y: at.y }
+  await page.mouse.move(words.x, words.y)
+  await page.waitForTimeout(500)
+  await photo('lit-words')
+  await page.mouse.click(words.x, words.y)
+  await until('its words, once lit, are part of the button', now => now.full)
+  say(isMenu(MAIN)(await state()), 'and the main menu stays')
+  await leave()
+  await page.waitForTimeout(500)
   await showOptions()
   await until('options', isMenu(OPTIONS))
   for (const full of [1, 0]) {
