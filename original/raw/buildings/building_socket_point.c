@@ -17,7 +17,7 @@ int building_socket_point(T_building *building,char socket,T_position *point)
   psVar2 = shapes;
   frame_8.local_8 = (int)(short)((int)((int)(short)building->angle +
                               ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
-  sVar1 = objs0_mem[(short)building->sprite].shapes[frame_8.local_8];
+  sVar1 = models[(short)building->sprite].shapes[frame_8.local_8];
   uVar4 = building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;
   point->x = uVar4;
   uVar6 = building->anchor_y + (ushort)psVar2[sVar1].origin_y * -0x100;
@@ -30,7 +30,7 @@ int building_socket_point(T_building *building,char socket,T_position *point)
     smoke_socket_offset((int)(short)building->sprite,frame_8.local_8,(int)socket,(short *)&frame_8.local_8);
     point->x = point->x + (short)frame_8.local_8;
     point->y = point->y + frame_8.local_4;
-    iVar5 = iVar5 + PART(frame_8.local_8,2,2);
+    iVar5 = iVar5 + (short)PART(frame_8.local_8,2,2);
   }
   iVar3 = calc_point_height(point->x,point->y);
   point->height = (short)iVar3;

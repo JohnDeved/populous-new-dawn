@@ -17,7 +17,7 @@ void release_attackers_of(T_building *building)
   struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; int local_320[200]; } frame_324;
 
   uVar1 = building->id;
-  iVar3 = (int)objs0_mem[(short)building->sprite].shapes
+  iVar3 = (int)models[(short)building->sprite].shapes
                [(short)((int)((int)(short)building->angle +
                              ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   uVar2 = CONCAT11((char)(building->anchor_y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;

@@ -728,16 +728,16 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     }
     break;
   case 0x59:
-    if (-1 < DAT_0089c6a1) {
-      PART(frame_330.local_320,0,4) = CONCAT22(PART(frame_330.local_320,2,2),(short)DAT_0089c6a1);
+    if (-1 < tower_alarm_cell) {
+      PART(frame_330.local_320,0,4) = CONCAT22(PART(frame_330.local_320,2,2),(short)tower_alarm_cell);
       iVar16 = (uint)frame_330.local_320;
-      PART(frame_330.local_320,0,1) = (byte)DAT_0089c6a1;
+      PART(frame_330.local_320,0,1) = (byte)tower_alarm_cell;
       ((B3 *)((uint8_t *)&(frame_330.local_320) + 1))->v = SUB43(iVar16,1);
       PART(frame_330.local_320,0,4) = CONCAT31(((B3 *)((uint8_t *)&(frame_330.local_320) + 1))->v,(byte)frame_330.local_320) & 0xfffffefe;
       frame_330.local_32c = (ushort)(byte)frame_330.local_320 << 8;
       frame_330.local_32a = (ushort)PART(frame_330.local_320,1,1) << 8;
       request_camera_focus(&frame_330.local_32c,0xffffffff,0);
-      DAT_0089c6a1 = -1;
+      tower_alarm_cell = -1;
     }
     skip_flyby();
     return;
@@ -1354,7 +1354,7 @@ LAB_004acc59:
   case 0xbf:
     set_tribe_command(player_tribe,0x7c,0,0);
     show_status_text(DAT_00973020,0x10,player_tribe,0);
-    DAT_0089c6a1 = 0xffffffff;
+    tower_alarm_cell = 0xffffffff;
     return;
   case 0xc0:
     set_tribe_command(tribe_num,0x7e,0,0);

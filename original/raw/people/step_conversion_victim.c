@@ -173,7 +173,7 @@ LAB_004d8867:
         person->frame = 0;
         person->frame_time = 1;
         person->order_phase =
-             vstart_related[(short)person_animations[(uint)(ushort)bVar3 * 2]].frame_count *
+             animation_directions[(short)person_animations[(uint)(ushort)bVar3 * 2]].frame_count *
              (draw_types[person->draw_type].step + 1);
         return 0;
       }
@@ -188,7 +188,7 @@ LAB_004d8867:
         person->frame = 0;
         person->frame_time = 1;
         iVar14 = (int)person->cargo;
-        bVar3 = vstart_related
+        bVar3 = animation_directions
                 [(short)person_animations[person_animation_rows[person->model + 0x75] * 2]].
                 frame_count;
         *(byte *)&person->render_flags = (byte)person->render_flags | 2;

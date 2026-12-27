@@ -4,7 +4,7 @@
 void start_camera_spin(short param_1)
 
 {
-  DAT_0089c6e3 = param_1;
+  camera_spin = param_1;
   if (param_1 != 0) {
     PART(game_state,838932,2) = 0;
     PART(game_state,838942,1) = 0;

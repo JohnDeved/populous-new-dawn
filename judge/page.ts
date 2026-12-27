@@ -19,7 +19,6 @@ import { parseArgs } from 'node:util'
 import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
-import { createFiles } from '../app/files/files.ts'
 import { greyOut } from '../app/flow.ts'
 import { placeButtons } from '../app/interface/messages/box.ts'
 import { stepFade } from '../app/interface/game-menu/game-menu.ts'
@@ -30,10 +29,11 @@ import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { addSettings } from '../app/own-settings.ts'
 import type { Controls, Sound } from '../app/parts.ts'
 import { createSettings } from '../app/settings.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
 import { MENU_OPEN } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
+import { packedFiles } from './packs.ts'
 import { createBattle, createPlayer } from './player.ts'
 
 const { values, positionals } = parseArgs({
@@ -198,7 +198,7 @@ const asked = new Set<string>()
 /** Packs that it lets go of when another mission begins, see `Files.keep`. */
 const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-/
 
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
 // The page gives the rules what a new player has chosen

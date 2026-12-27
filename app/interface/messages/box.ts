@@ -10,12 +10,8 @@ import { kept } from '../kept.ts'
 import { BUTTON, frameRow } from '../looks.ts'
 import { messageAt, tabBox } from './tabs.ts'
 
-/** What each button does, a byte for each of three. */
-const DOES = 0x89bbef
-/** Texts for that: OK, Save, Exit and Delete. */
+/** Texts for `message_box_actions`: OK, Save, Exit and Delete. */
 const LABELS = [227, 278, 279, 323]
-/** Steps in which the box grows, a byte. It is set when a box opens: a fifth of a second. */
-const STEPS = 0x89d171
 /** The last step of growing is so much smaller than the box. */
 const SMALLER = 10
 
@@ -26,9 +22,10 @@ const cut = Math.trunc
 /** The box on a screen of 640 x 480 (004afb00). `beside`: beside a control panel. */
 export function layOut(game: Game, beside: boolean) {
   const { message_box_text: number, message_box_buttons: count } = game.globals
+  const actions = game.rules.address('message_box_actions')
   let labels = ''
   for (let i = 0; i < count; i++)
-    labels += `${i ? '\n' : ''}${game.text(LABELS[game.rules.bytes[DOES + i]!]!)}`
+    labels += `${i ? '\n' : ''}${game.text(LABELS[game.rules.bytes[actions + i]!]!)}`
   return laidOut(beside ? PANEL : 0, game.text(number), count ? labels : undefined)
 }
 
@@ -137,9 +134,8 @@ function buttonRow({ rules, globals }: Game, { x, y, width, height }: Box): numb
 
 /** On its way out of the tab or back into it: only the glass, in whole tiles (00525650). */
 function growing(game: Game, screen: Screen): Item[] {
-  const { rules, globals } = game
-  const { message_box_step: step, message_box_tab: number } = globals
-  const steps = rules.bytes[STEPS]!
+  const { message_box_step: step, message_box_steps: steps } = game.globals
+  const { message_box_tab: number } = game.globals
   const tab = tabBox(screen, messageAt(game, number))
   const { x, y, columns, rows } = layOut(game, screen.panel > 0)
   const way = (from: number, to: number) => from + cut((to - from) / steps) * step

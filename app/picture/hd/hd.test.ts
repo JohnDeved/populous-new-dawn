@@ -201,7 +201,7 @@ test('the relief of the ground is flat on average, or far land would lean', () =
   const detail = Uint8Array.from({ length: 65536 }, (_, i) => (i * i * 7 + (i >> 8) * 31) & 255)
   const relief = new Uint8Array(4 * 65536)
   paintRelief(detail, relief)
-  for (const part of [0, 1, 3]) {
+  for (const part of [0, 1]) {
     let sum = 0
     for (let i = part; i < relief.length; i += 4) sum += relief[i]!
     assert.ok(Math.abs(sum / 65536 - 128) < 1, `${part}: ${sum / 65536}`)

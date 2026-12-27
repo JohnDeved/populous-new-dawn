@@ -374,7 +374,7 @@ LAB_004e15d9:
         person->frame_time = 1;
         person->timer =
              (draw_types[person->draw_type].step + 1) *
-             (ushort)vstart_related[(short)person->sprite].frame_count;
+             (ushort)animation_directions[(short)person->sprite].frame_count;
         position.x = person->x;
         position.y = person->y;
         position.height = person->height;

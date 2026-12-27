@@ -13,7 +13,9 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true
   },
-  "include": ["app", "game", "judge", "tools", "vite.config.ts"]
+  "include": ["app", "game", "judge", "mods", "tools", "vite.config.ts"]
 }

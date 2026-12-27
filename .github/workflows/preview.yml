@@ -67,6 +67,8 @@ jobs:
         run: |
           python3 original/build.py wasm
           node tools/types.ts
+      - name: Tests with the rules and the game's files, which Check leaves out
+        run: node --test
 
       - name: Page
         if: github.event_name == 'pull_request'

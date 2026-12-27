@@ -39,6 +39,7 @@ export class Hooks {
     hook: RuleHook<Name>,
     complain = this.complain
   ): () => void {
+    if (!this.rules.description.functions[name]) throw new Error(`The rules have no ${name}`)
     const active = {
       hook: hook as Hook<number[], number, Named>,
       off: false,

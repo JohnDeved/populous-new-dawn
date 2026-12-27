@@ -1,0 +1,153 @@
+name: Compare
+
+# Compares our rules with the original. judge/all.py says how. Normally one machine is enough: ours plays the
+# recorded games and has to reach the sums that the original has left in them. The original itself, emulated,
+# only plays what is new, and single calls of functions that have changed. Nothing is published.
+on:
+  pull_request:
+    paths:
+      [
+        'original/**',
+        '!original/**.md',
+        'judge/**.py',
+        'judge/replay.ts',
+        'judge/recordings/**',
+        'game/**',
+        'app/developer/record*.ts',
+        .github/workflows/compare.yml,
+      ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ours:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      machines: ${{ steps.work.outputs.machines }}
+      calls: ${{ steps.work.outputs.calls }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # GitHub's trial merge, and main before it
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rules
+        with:
+          path: original/out/wasm
+          key: rules-${{ hashFiles('original/**') }}
+          restore-keys: rules-
+      - name: Rules
+        if: ${{ !steps.rules.outputs.cache-hit }}
+        run: |
+          type clang-18 wasm-ld-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18 lld-18; }
+          for tool in clang clang++ wasm-ld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
+          python3 original/build.py wasm
+      # The key is that of preview.yml, which fills it on main
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: packs
+        with:
+          path: packs
+          key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
+      - name: Packs, only if they have changed
+        if: ${{ !steps.packs.outputs.cache-hit }}
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          pnpm install --frozen-lockfile
+          python3 -m venv .venv && .venv/bin/pip install -q binary-refinery==0.10.11
+          .venv/bin/python judge/get_game.py
+          node tools/pack.ts
+      - name: What the original has to do
+        id: work
+        run: |
+          echo "machines=$(python3 judge/all.py new calls --since HEAD^1 --machines)" | tee -a "$GITHUB_OUTPUT"
+          echo "calls=$(python3 judge/all.py calls --since HEAD^1 --machines)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.work.outputs.machines != '[]'
+        with:
+          name: built
+          path: |
+            original/out/wasm/rules.wasm
+            original/out/wasm/rules.json
+          retention-days: 1
+      - name: Compare with the sums of the original
+        run: python3 -u judge/all.py ours --at-once 4
+
+  original:
+    needs: ours
+    # Also if a sum differs
+    if: ${{ !cancelled() && needs.ours.outputs.machines != '' && needs.ours.outputs.machines != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90 # the longest recording takes 40
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.ours.outputs.machines) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: built
+          path: original/out/wasm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: python
+        with:
+          path: .venv
+          key: python-${{ hashFiles('judge/requirements.txt') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: game
+        with:
+          path: .tools/game
+          key: game-${{ hashFiles('judge/get_game.py') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: packs
+        with:
+          path: packs
+          key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
+      - name: What is not kept yet
+        run: |
+          npm install --global "$(node -p "require('./package.json').packageManager")"
+          pnpm install --frozen-lockfile
+          ${{ steps.python.outputs.cache-hit == 'true' }} || { python3 -m venv .venv && .venv/bin/pip install -q -r judge/requirements.txt; }
+          ${{ steps.game.outputs.cache-hit == 'true' }} || .venv/bin/python judge/get_game.py
+          ${{ steps.packs.outputs.cache-hit == 'true' }} || node tools/pack.ts
+          node tools/types.ts
+      - name: Rules for the emulator
+        if: needs.ours.outputs.calls != '[]'
+        run: |
+          type clang-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18; }
+          for tool in clang clang++; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
+          python3 original/build.py
+      - name: Compare with the original
+        run: >-
+          .venv/bin/python -u judge/all.py new calls --since HEAD^1 --at-once 4
+          --share ${{ matrix.machine }}/${{ strategy.job-total }}
+      # New recordings with the sums of the original, to be committed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: confirmed-${{ matrix.machine }}
+          path: work/confirmed
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: said-${{ matrix.machine }}
+          path: work/all
+          retention-days: 7

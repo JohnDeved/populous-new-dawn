@@ -18,13 +18,12 @@ import { Sorted } from '../app/picture/sorted.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { View } from '../app/picture/view.ts'
 import type { Camera, Files, Moment } from '../app/parts.ts'
-import { createFiles } from '../app/files/files.ts'
 import { screenOf } from '../app/screen.ts'
-import { readPack } from '../game/built.ts'
 import { TURN } from '../game/clock.ts'
 import type { Game, Pointed } from '../game/game.ts'
 import type { Records as Names } from '../game/names.ts'
 import { GLOBE, NO_PANEL } from '../game/situation.ts'
+import { packedFiles } from './packs.ts'
 
 export interface Place {
   x: number
@@ -40,7 +39,7 @@ export const HALF_CELL = 256
 const FLAT = 0x100
 
 /** The game's files, once per process. */
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 export async function openFiles(mission: number): Promise<Files> {
   await files.load('core', `mission ${mission}`)
   return files

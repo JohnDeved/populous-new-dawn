@@ -1,13 +1,13 @@
 // The other half of browser.py: plays turns as told on stdin, and writes the state after each.
 import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { createFiles } from '../app/files/files.ts'
 import type { EventName } from '../game/events.ts'
 import { Game } from '../game/game.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
+import { packedFiles } from './packs.ts'
 
 const program = readProgram()
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 /** Saved games: what the rules write. */
 const saved = new Map<string, Uint8Array>()
 const game = new Game(program, {

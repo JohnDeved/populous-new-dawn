@@ -278,7 +278,7 @@ export class Materials {
     // The shore is known once there are colours
     painter.calmOf(0, EVEN)
     const { shore } = painter
-    const isTrodden = this.stage.footprints.first[cell]! >= 0
+    const isTrodden = this.stage.footprints.last[cell]! >= 0
     if (isTrodden) painter.paintMarks(cell, this.marks, 0, painter.side)
     const isWet = this.swampsNear(cell)
     const step = FINE / PARTS

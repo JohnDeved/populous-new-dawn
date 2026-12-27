@@ -31,8 +31,8 @@ UNIMPORTANT = {'current_frame_buffer'}  # which picture is drawn
 
 # For the star map the original loads land 0 and models 1, which nothing shows. Ours does not
 BANK = offset('game_state', 'landscape_bank')
-ART = set('''landscape_bank current_obj_num al0_mem fade0_mem ghost0_mem morph0_mem pal0_mem_2 pal0_mem_2_size
-    palette_related global_palette_indexes tribe_palette facs0_mem objs0_mem pnts0_mem pnts0_mem_end obj_mem_end
+ART = set('''landscape_bank current_obj_num al0_mem fade0_mem ghost0_mem morphs pal0_mem_2 pal0_mem_2_size
+    palette_related global_palette_indexes tribe_palette facs0_mem models pnts0_mem pnts0_mem_end obj_mem_end
     DAT_0089271d DAT_0089273e DAT_0089275f DAT_0089279e DAT_0089281f DAT_0089283f DAT_0089285e DAT_0089287f
     DAT_0089289e DAT_008928bc DAT_0089c6f5 DAT_00991517 DAT_009915af DAT_009915ef'''.split())
 

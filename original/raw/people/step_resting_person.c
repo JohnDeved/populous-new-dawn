@@ -364,7 +364,7 @@ LAB_004d7d63:
       if (person->timer != 0) {
         person->timer =
              (draw_types[person->draw_type].step + 1) *
-             (ushort)vstart_related[(short)person_animations[0x142]].frame_count + 1;
+             (ushort)animation_directions[(short)person_animations[0x142]].frame_count + 1;
       }
     }
     sVar6 = person->timer + -1;
@@ -375,7 +375,7 @@ LAB_004d7d63:
       person->substate = 5;
     }
     else if ((person->frame_time == 0) &&
-            ((int)(vstart_related[(short)person->sprite].frame_count - 1) <=
+            ((int)(animation_directions[(short)person->sprite].frame_count - 1) <=
              (int)(uint)person->frame)) {
       uVar12 = (person->cargo == 0) - 1 & 4;
       if (((person->flags2 & 0x80000) != 0) && (uVar12 = 0xc, (person->flags4 & 0x400) == 0)) {

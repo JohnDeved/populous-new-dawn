@@ -1,11 +1,13 @@
 // The player's own keys with the real rules. Needs `python original/build.py wasm` and the packs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
-import { createFiles } from '../app/files/files.ts'
+import { OwnActions } from '../app/controls/actions.ts'
 import { Keys } from '../app/controls/keys.ts'
 import { createOwnKeys } from '../app/controls/own-keys.ts'
+import type { Bound } from '../app/parts.ts'
+import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
 
@@ -14,12 +16,18 @@ const [PAUSE, SELECT_1, STATISTICS, SCATTER] = [15, 138, 99, 192]
 /** Scan codes. */
 const [S, D, P] = [0x1f, 0x20, 0x19]
 
+const BOUND: Record<string, Bound> = {
+  a: { label: 'First', key: 'F6' },
+  b: { label: 'Second', key: 'Ctrl+J' },
+}
+
 test('own keys', { skip }, async t => {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   await files.load('core')
   const game = new Game(readProgram(), { readFile: files.read })
   const keys = new Keys(game)
-  const own = createOwnKeys(game, keys)
+  const actions = new OwnActions()
+  const own = createOwnKeys(game, keys, actions)
   game.boot()
   game.rules.call('set_up_menus')
   const table = game.list('default_key_bindings', 'key_binding')
@@ -72,5 +80,22 @@ test('own keys', { skip }, async t => {
     assert.ok(give('Pause', 'KeyU'))
     assert.equal(shown('Pause'), 'U')
     own.reset()
+  })
+
+  await t.test('keys of mods stand behind them, and belong to nobody else', () => {
+    const both = ['a', 'b'].map(name => ({ name, undo: actions.bind(name, BOUND[name]!) }))
+    assert.deepEqual(own.list().slice(-2), [
+      { action: 'a', name: 'First', key: 'F6' },
+      { action: 'b', name: 'Second', key: 'Ctrl+J' },
+    ])
+    // P is the pause of the game, and Ctrl J the second one's
+    assert.ok(!give('First', 'KeyP'))
+    assert.ok(give('First', 'KeyJ', { ctrlKey: true }))
+    assert.deepEqual([shown('First'), shown('Second')], ['Ctrl+J', 'F6'])
+    assert.ok(!give('Pause', 'KeyJ', { ctrlKey: true }))
+    own.reset()
+    assert.deepEqual([shown('First'), shown('Second')], ['F6', 'Ctrl+J'])
+    for (const { undo } of both) undo()
+    assert.ok(!own.list().some(({ name }) => name === 'First'))
   })
 })

@@ -67,7 +67,7 @@ const WATER = 256
 
 /** Land and water. */
 export function land(stage: Stage): Layer {
-  const { game, view, ground, colours, exact, looks, relief, renderer } = stage
+  const { game, view, ground, colours, exact, looks, mods, relief, renderer } = stage
   const painter = new Painter(stage.footprints)
   /** For 2D-HD: the flat place and its normal, both with the weight. */
   const point = varyingProperty('vec3', 'landPoint')
@@ -182,7 +182,7 @@ export function land(stage: Stage): Layer {
             landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
           )
       if (hd) return inLight(hd, colour, float(0.5), whole.add(flat), false)
-      return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
+      return vec4(mods.colour('land', colour.mul(lit.div(weight)).add(warm.div(weight))), 1)
     })()
     material.fragmentNode = hd ? hd.closed(seen.rgb, float(1).div(weight), seen.a) : seen
     material.vertexNode = placed(false)()
@@ -206,7 +206,7 @@ export function land(stage: Stage): Layer {
     cells: Node<'vec2'>,
     knows: boolean
   ) => {
-    const own = toLight(colour).toVar()
+    const own = toLight(mods.colour('land', colour)).toVar()
     const at = point.div(weight).toVar()
     const up = normal.div(weight).normalize().toVar()
     const made = hd.onLand(own, cells, at, up, kind.mul(2).min(1))
@@ -242,7 +242,7 @@ export function land(stage: Stage): Layer {
       stage.hd.water.shore.look(painter.rows, painter.landRow)
     }
     const finest = relief.ready && looks.land === 'ultra'
-    const style = `${finest} ${side} ${landPixels} ${waterPixels}`
+    const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition}`
     const other = style !== shown || shownFor !== stage.hd
     shownFor = stage.hd
     shown = style

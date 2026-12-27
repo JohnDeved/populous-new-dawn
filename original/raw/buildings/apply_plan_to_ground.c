@@ -70,7 +70,7 @@ LAB_004b9211:
 LAB_004b922f:
   bStack_38 = (byte)param_1;
   bStack_37 = (byte)(param_1 >> 8);
-  iVar17 = (int)objs0_mem[building_types[(int)local_1c].first_model].shapes[frame_18.local_18];
+  iVar17 = (int)models[building_types[(int)local_1c].first_model].shapes[frame_18.local_18];
   switch(param_5) {
   case '\0':
   case '\x01':

@@ -53,7 +53,7 @@ LAB_004b9a93:
     param_3 = 0;
   }
   else if (uVar5 == 0xb) goto LAB_004b9a93;
-  local_20 = shapes + objs0_mem[building_types[uVar5].first_model].shapes[param_3];
+  local_20 = shapes + models[building_types[uVar5].first_model].shapes[param_3];
   PART(local_2a,2,1) = (char)param_1;
   local_26 = PART(local_2a,2,1) - local_20->origin_x;
   PART(local_2a,3,1) = (char)((uint)param_1 >> 8);

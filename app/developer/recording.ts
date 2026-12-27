@@ -38,6 +38,8 @@ export interface Moment {
 export interface Recording {
   mission: number
   start: Start
+  /** A game of the Rolling Demo, by its number. The game's files say what happens: judge/demo.py --confirm. */
+  demo?: number
   /** `campaign_record` in hex: what Blue brings from earlier missions. */
   campaign?: string
   /** `game_state.random`, `frame_counter` and the clock of the rules when the mission began. */
@@ -57,6 +59,8 @@ export interface Recording {
   moments: Moment[]
   /** `checksum` after this many ticks. */
   sums: [ticks: number, sum: number][]
+  /** The sums are those of the original, which has played this game too: judge/replay.py --confirm. */
+  confirmed?: boolean
 }
 
 /** What the interface and the player's own keys tell the rules by writing it, as i32. */
@@ -155,6 +159,7 @@ export class Playback {
     this.recording = recording
     let last = -1
     for (const ticks of recording.turns) this.turns.add((last += ticks))
+    if (recording.demo) return // its files have the camera too
 
     const mod = game.mod()
     const { globals, rules } = game
