@@ -286,8 +286,11 @@ async function iPhone() {
   await until('the next tap goes on', isMenu(MAIN))
   await page.waitForTimeout(700)
   await photo('main')
-  await page.evaluate(() => Object.assign(navigator, { standalone: true }))
-  await page.waitForTimeout(500)
+  // Until it is drawn. A slow machine takes long for a picture
+  await page.evaluate(async () => {
+    Object.assign(navigator, { standalone: true })
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+  })
   say((await button()) === undefined, 'from the home screen there is no button')
   await page.context().close()
 }
