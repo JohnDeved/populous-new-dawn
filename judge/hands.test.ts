@@ -5,14 +5,14 @@ import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
-import { MOUSE, type Pointed } from '../game/input.ts'
+import { LOCKED, MOUSE, type Pointed } from '../game/input.ts'
 import { createFiles } from '../app/files/files.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
 import { pretendPage } from '../app/controls/pretend.ts'
 
-const [LOCKED, BOX_OPEN, ENTER] = [0x10000000, 2, 0x1c]
+const [BOX_OPEN, ENTER] = [2, 0x1c]
 const [PERSON, BRAVE] = [1, 2]
 /** Milliseconds: while a key is held or the mouse moves, and until the camera has come to rest. */
 const [HELD, REST] = [500, 700]

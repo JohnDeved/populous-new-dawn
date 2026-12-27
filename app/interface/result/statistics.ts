@@ -1,6 +1,6 @@
 /** The page with the numbers of a mission: key I (S with the original keys) while it runs, Space when it is decided. */
 import { type Game, PLAYING } from '../../../game/game.ts'
-import { PAUSED } from '../../../game/input.ts'
+import { LOST, PAUSED, STATISTICS_OPEN, WON } from '../../../game/input.ts'
 import type { Layout } from '../../parts.ts'
 import { PLAIN, widthOf } from '../fonts.ts'
 import {
@@ -21,10 +21,6 @@ import { blink, EVERY_FOUR, EVERY_SIX } from '../messages/lines.ts'
 import { rowOf } from '../panel/parts.ts'
 import { pictureOf } from '../pictures.ts'
 
-/** Bit of `level_flags_1` */
-const OPEN = 0x20
-/** Bits of `session_flags` */
-const [WON, LOST] = [0x2000000, 0x4000000]
 /** Bit of `load_level_flags`: the clock already shows the time that has gone. */
 const CLOCK_STOPPED = 0x200
 
@@ -108,7 +104,7 @@ export const statistics: Layout = (game, screen) => {
   const { globals, state, rules } = game
   const { level_flags_1, load_level_flags, session_flags, player_tribe } = globals
   if (globals.interface_state !== PLAYING) return []
-  if (!(level_flags_1 & OPEN) || load_level_flags & CLOCK_STOPPED) return []
+  if (!(level_flags_1 & STATISTICS_OPEN) || load_level_flags & CLOCK_STOPPED) return []
   const decided = session_flags & (WON | LOST)
   const rows = rowsOf(game)
   const statistic = (number: number) =>

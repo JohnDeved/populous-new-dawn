@@ -8,7 +8,8 @@ import { screenOf } from '../app/screen.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { createFiles } from '../app/files/files.ts'
 import type { EventName } from '../game/events.ts'
-import { Game } from '../game/game.ts'
+import { Game, MENUS } from '../game/game.ts'
+import { FINE_LAND, GOOD_SOUND } from '../game/input.ts'
 import { readGameFile } from './files.ts'
 
 interface Tick {
@@ -20,9 +21,6 @@ interface Tick {
 }
 
 const FIRST = 0x580000
-const MENUS = 7
-/** Bits of `level_flags` and `level_flags_2`. */
-const [GOOD_SOUND, FINE_LAND] = [0x4000000, 0x80000000]
 
 const files = createFiles(async name => new Response(readPack(name)))
 await files.load('core')

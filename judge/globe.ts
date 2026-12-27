@@ -22,10 +22,9 @@ import { Ground } from '../app/picture/ground.ts'
 import { Marks } from '../app/picture/marks.ts'
 import { SmallLand, TEXELS } from '../app/picture/small.ts'
 import { Stars } from '../app/picture/stars.ts'
-import type { Game } from '../game/game.ts'
+import { type Game, GLOBE } from '../game/game.ts'
 import { type Drawn, scenes } from './scene.ts'
 
-const GLOBE = 2
 /** Texels of the map's side. Its tiles lie in pages of 256. */
 const [SIZE, PAGE] = [1024, 256]
 /** Cells whose tile may be old. */

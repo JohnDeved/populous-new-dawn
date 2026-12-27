@@ -9,6 +9,7 @@
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/end-*.png.
  */
 import { type Game, MENUS, PLAYING, STAR_MAP } from '../game/game.ts'
+import { LOST, STATISTICS_OPEN, WON } from '../game/input.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { shows } from './screens.ts'
 
@@ -18,12 +19,10 @@ declare const flow: { readonly ready: boolean }
 declare const play: (mission: number, how: 'campaign' | 'single') => Promise<void>
 
 /** What a script says to end a mission, in `tribe.flags`, and the bit of `session_flags` after it. */
-const [WON, LOST] = [
-  [0x40000, 0x2000000],
-  [0x20000, 0x4000000],
+const [VICTORY, DEFEAT] = [
+  [0x40000, WON],
+  [0x20000, LOST],
 ] as const
-/** `level_flags_1` */
-const STATISTICS = 0x20
 /** What the record of the campaign says of a mission that can be played and is not won. */
 const OPEN = 4
 
@@ -37,12 +36,12 @@ interface End {
   film?: string
 }
 const ENDS: Record<string, End> = {
-  victory: { mission: 1, how: 'single', ends: WON, screen: MENUS },
-  defeat: { mission: 2, how: 'single', ends: LOST, screen: MENUS },
+  victory: { mission: 1, how: 'single', ends: VICTORY, screen: MENUS },
+  defeat: { mission: 2, how: 'single', ends: DEFEAT, screen: MENUS },
   'defeat in the campaign': {
     mission: 1,
     how: 'campaign',
-    ends: LOST,
+    ends: DEFEAT,
     screen: STAR_MAP,
     film: 'FMV\\pop3mask.tgq',
   },
@@ -90,7 +89,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     await page.waitForTimeout(500)
     await picture('line')
     await page.keyboard.press('Space')
-    await page.waitForFunction(bit => game.globals.level_flags_1 & bit, STATISTICS, wait)
+    await page.waitForFunction(bit => game.globals.level_flags_1 & bit, STATISTICS_OPEN, wait)
     await page.waitForTimeout(500)
     await picture('statistics')
     await page.keyboard.press('Space')

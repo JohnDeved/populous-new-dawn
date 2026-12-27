@@ -2,7 +2,8 @@
  * A player with random hands, for the page and for Node alike: orders, buildings, spells, keys,
  * tabs, and answers to message boxes. It reads only the state, so the same seed plays the same game.
  */
-import type { Game } from '../game/game.ts'
+import { ENCYCLOPAEDIA, type Game } from '../game/game.ts'
+import { MENU_OPEN, PAUSED } from '../game/input.ts'
 import type { Records } from '../game/names.ts'
 
 type Thing = Records['object']
@@ -35,9 +36,8 @@ const TABS = [38, 39, 40]
  */
 const KEYS = [13, 13, 12, 12, 28, 0xc7, 2, 3, 4, 0x1f, 0x3b, 0x19, 1, 0x30, 0x22]
 const [ESCAPE, PAUSE] = [1, 0x19]
-/** `level_flags_1`, `session_flags`, `message_box_state` */
-const [MENU_OPEN, PAUSED, BOX_OPEN] = [0x80000000, 2, 2]
-const ENCYCLOPAEDIA = 2
+/** `message_box_state` */
+const BOX_OPEN = 2
 /** People of each tribe in a battle, and `object.model` of who fights. */
 const EACH = 100
 const FIGHTERS = [3, 3, 6, 4]

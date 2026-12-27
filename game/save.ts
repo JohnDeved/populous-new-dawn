@@ -5,7 +5,7 @@
  */
 import { type Game, PLAYING, STAR_MAP } from './game.ts'
 import { type Memory, readImage } from './image.ts'
-import { PAUSED } from './input.ts'
+import { PAUSED, QUESTION } from './input.ts'
 
 /**
  * What the rules change while a mission runs, besides the state and the campaign record: from, to.
@@ -80,8 +80,6 @@ const VERSION = 1
 const RUNNING = 3
 /** Bit of `load_level_flags`. */
 export const TUTORIAL = 0x4000000
-/** Bit of `session_flags`: a question waits for yes or no. */
-const QUESTION = 0x80000000
 /** Bits of the flags in the campaign record: a single mission, saved on the star map. */
 const [SINGLE, ON_MAP] = [0x100, 0x2000000]
 /** Places in the campaign record. */

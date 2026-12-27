@@ -9,11 +9,10 @@ import { isBuilt, readProgram } from './built.ts'
  */
 import cases from './campaign.json' with { type: 'json' }
 import { Game } from './game.ts'
+import { WON as WON_NOW } from './input.ts'
 
 const LEVELS = 25
 const [WON, OPEN] = [1, 4]
-/** Bit of `session_flags`: the mission is won. */
-const WON_NOW = 0x2000000
 const [FIRST_RECORD, RECORD] = [0x60, 0xa4]
 
 const has = (bits: string | undefined, level: number) => (parseInt(bits!, 16) >> (level - 1)) & 1
