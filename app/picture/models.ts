@@ -37,6 +37,7 @@ import {
 } from 'three/webgpu'
 import {
   BRIGHT,
+  BURNING,
   DIRECTION,
   GLASS,
   FROM_BELOW as LIT_FROM_BELOW,
@@ -315,7 +316,9 @@ function createMaterial(
             // Toward the eye, also for the backs of unfinished buildings
             const away = dot(flat, view.toward(corners[0]))
             const lit = select(look.w.lessThan(0), 0, look.w.div(80))
-            const own = select(isSet(bits, BRIGHT), 1.5, lit)
+            const usual = mod(bits, 256)
+            const burns = usual.equal(BURNING[0]).or(usual.equal(BURNING[1]))
+            const own = select(isSet(bits, BRIGHT).and(burns), 1.5, lit)
             side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
           }
           const depths = vec3(seen[0].z, seen[1].z, seen[2].z)

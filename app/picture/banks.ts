@@ -46,6 +46,7 @@ export const NORMAL = 0x200
 export const SOFT = 0x400
 /** Glass. */
 export const GLASS = 0x800
+/** Never darker than its picture. */
 export const BRIGHT = 0x1000
 export const PLAIN = 0x2000
 export const FROM_BELOW = 0x4000
@@ -55,6 +56,11 @@ export const SECOND = 0x8000
 export const HIDDEN = 0x10000
 /** Steps of a model in a bucket, see STEP in view.ts. A few models have more changes. */
 const MOST_STEPS = STEP.mark - STEP.model - 1
+/**
+ * Tiles of bright faces that burn: flames and embers. The others, such as the wings of a Totem Pole, only
+ * never get dark in the original, so in 2D-HD they have the light of the world.
+ */
+export const BURNING = [92, 190] as const
 /** Modes of faces: original/docs/drawing.md, chapter 6. */
 export const MODES: Record<number, number> = {
   1: PLAIN,

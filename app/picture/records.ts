@@ -13,6 +13,7 @@ import type { Screen } from '../parts.ts'
 import {
   type Banks,
   BRIGHT,
+  BURNING,
   FROM_BELOW as LIT_FROM_BELOW,
   GLASS,
   HIDDEN,
@@ -688,7 +689,7 @@ export class Triangles {
       if (!isCut && (bits & HIDDEN || !(all || bits & SOFT))) continue
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
-      const shines = bits & BRIGHT && !this.cut
+      const shines = bits & BRIGHT && !this.cut && BURNING.some(tile => tile === (bits & 255))
       const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
       list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
       if (shines && lamps) this.shineOn()
