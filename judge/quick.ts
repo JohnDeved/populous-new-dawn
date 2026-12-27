@@ -19,7 +19,17 @@ export type Someone = Records['person']
 const [BRAVE, SHAMAN] = [2, 7]
 const PERSON = 1
 /** Scan codes. */
-const KEY = { escape: 0x01, enter: 0x1c, shift: 0x2a, north: 0x52, spells: 0xc7 }
+const KEY = {
+  escape: 0x01,
+  /** 1, the first group. The others follow. */
+  group: 0x02,
+  enter: 0x1c,
+  ctrl: 0x1d,
+  shift: 0x2a,
+  shaman: 0x34,
+  north: 0x52,
+  spells: 0xc7,
+}
 const STEERING = [
   [FORWARD, 0xc8],
   [BACK, 0xd0],
@@ -164,7 +174,7 @@ export class Quick {
     this.wait()
   }
   /** Click on what `find` sees. False: it was not seen for so many ticks. */
-  click(find: () => Pointed | undefined, ticks = 200): boolean {
+  click(find: () => Pointed | undefined, ticks = 200, held?: number): boolean {
     for (; ; this.wait()) {
       if (ticks-- <= 0) return false
       if (!this.free) continue
@@ -174,10 +184,14 @@ export class Quick {
       this.pointed = found
       break
     }
+    if (held) this.key(held, true)
     this.mouse(true)
     this.eye.look()
     this.pointed = find() ?? this.pointed
-    this.mouse(false)
+    if (held) this.events.push(() => this.game.mouse(MOUSE.left, false))
+    if (held) this.key(held, false)
+    if (held) this.wait()
+    else this.mouse(false)
     return true
   }
   on(thing: Thing): () => Pointed | undefined {
@@ -238,6 +252,11 @@ export class Quick {
       if ((moves ^ this.moves) & bit) this.key(code, (moves & bit) !== 0)
     this.moves = moves
   }
+  /** Fly to the Shaman. */
+  toShaman(): void {
+    this.press(KEY.shaman)
+    this.wait(10)
+  }
   faceNorth(): void {
     this.press(KEY.north)
     this.wait(30)
@@ -264,6 +283,25 @@ export class Quick {
       if (this.until(() => this.isSelected(one), 10)) return true
     }
     return false
+  }
+  /** Select these people one after the other, and keep them as the group with this number. */
+  store(group: number, [first, ...others]: Thing[]): void {
+    if (!first) return
+    this.pick(first)
+    for (const one of others) {
+      this.click(this.on(one), 40, KEY.ctrl)
+      this.until(() => this.isSelected(one), 10)
+    }
+    this.press(KEY.group + group - 1, KEY.shift)
+    this.nextTurn()
+  }
+  /** Select a group by its key. `who` is one of its people. */
+  group(group: number, who: Thing): void {
+    const others = () => this.people(0).filter(one => this.isSelected(one)).length
+    const before = this.isSelected(who) ? others() : 0
+    this.press(KEY.group + group - 1)
+    if (before) this.nextTurn()
+    this.until(() => this.isSelected(who), 12)
   }
   /** Draw a box around these people. */
   box(people: () => Thing[]): boolean {
@@ -300,21 +338,11 @@ export class Quick {
     this.mouse(false)
     return this.until(() => game.globals.pointer_tool === PEOPLE, 8)
   }
-  /** Those who are selected go there. Then nobody is selected any more. */
-  order(find: () => Pointed | undefined, ticks: number): void {
-    this.click(find, ticks)
+  /** Those who are selected go there. `more`: and what the next order says after it. */
+  order(find: () => Pointed | undefined, ticks: number, more = false): void {
+    this.click(find, ticks, more ? KEY.ctrl : undefined)
     this.nextTurn()
-    this.drop()
   }
-  /** These people go to a thing or a place. */
-  send(people: () => Thing[], to: Thing | Place): void {
-    this.go(near(people(), to)[0]!, 1800)
-    const all = people()
-    if (!(all.length === 1 ? this.pick(all[0]!) : this.box(people))) return
-    this.go(to, 2200)
-    this.order('id' in to ? this.on(to) : this.at(to), 60)
-  }
-
   /** Press the button of a spell. */
   private button(spell: number): boolean {
     const { rules } = this.game
