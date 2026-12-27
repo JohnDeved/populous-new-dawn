@@ -27,7 +27,7 @@ export const PLAIN: Mood = {
   sun: [45, 38],
   light: ['#fff8ee', 1.15],
   sky: ['#e2e8ff', '#ece6dc', 0.38],
-  cover: [0, 0.6],
+  cover: [0, 0.8],
   haze: 0.4,
   lamps: 0.35,
   exposure: 1,

@@ -19,13 +19,15 @@ import {
 import type { Air } from './moods.ts'
 
 /**
- * How high the undersides are over the flat map, and how thick the largest clouds are. The normal view looks
- * down, so over the island what is higher than about 1100 is above its upper edge.
+ * How high the undersides are over the flat map, and how thick the largest clouds are. In the normal view
+ * the eye is at 3960 and looks down: it sees the near ones below itself, and the far ones over the horizon.
  */
-const [FOOT, THICK] = [800, 640]
+const [FOOT, THICK] = [1700, 640]
 /** Clouds around the map in all, and their smallest and largest radius. A cell of the map is 256 wide. */
-const COUNT = 240
-const WIDE = [600, 1350] as const
+const COUNT = 330
+const WIDE = [420, 1350] as const
+/** A shadow lies so far beside its cloud, for each unit of height: steeper than the sun, to be near it. */
+const ASIDE = 0.6
 /** Units that they drift in a second: east and south on the map. */
 const [EAST, SOUTH] = [70, 42]
 /** The billows repeat after so many units, which fit into the map: large ones, and those of the edges. */
@@ -249,13 +251,15 @@ export class Clouds {
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
   readonly sunlit = Fn(([place]: [Node<'vec2'>]) => {
     const { toSun, cover } = this.air
-    const over = vec3(place.x, 0, place.y)
-      .add(toSun.div(toSun.y).mul(FOOT + THICK * 0.25))
+    const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(ASIDE)
+    const over = vec3(way.x, 1, way.y)
+      .mul(FOOT + THICK * 0.25)
+      .add(vec3(place.x, 0, place.y))
       .toVar()
     // All that is above this place counts, so the shadow is as wide as the cloud
     const billow = this.billow(over.add(vec3(this.at.x, this.at.y.negate(), this.at.z)).div(BILLOW))
     const thick = this.heap(over.xz).sub(billow.mul(0.3))
-    return smoothstep(-0.02, 0.2, thick).mul(cover.y).oneMinus()
+    return smoothstep(0, 0.14, thick).mul(cover.y).oneMinus()
   })
 }
 
