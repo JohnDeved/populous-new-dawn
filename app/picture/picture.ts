@@ -139,12 +139,17 @@ export async function createPicture(
   const prepared = new Set<number>()
   /** The card is gone, or the edges are to look different. */
   let stale = false
+  /** Pictures that could not be drawn, one after the other. A new beginning alone does not end them. */
+  let failures = 0
+  /** The next try to get the card back, and how long the one after it waits. */
+  let again: ReturnType<typeof setTimeout> | undefined
+  let wait = AGAIN
   /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
   let halfDressed = false
 
   async function build() {
     built = wanted()
-    stale = halfDressed = false
+    halfDressed = false
     prepared.clear()
     style = styleOf(STANDARD)
     const renderer = new WebGPURenderer({
@@ -412,6 +417,7 @@ export async function createPicture(
     clear(on)
     on.mapAt = picture.mapAt ?? MAP_AT
     view.look(moment, exact ? matrixOf(game) : undefined)
+    on.hd?.look(moment, looks)
     ground.part.value = moment.turnPart
     const onGlobe = moment.camera.globe > 0
     each(layers, layer => {
@@ -486,37 +492,15 @@ export async function createPicture(
     renew: () => void (stale && renew()),
     draw(moment) {
       if (!stage || !final || stale || (halfDressed && !moment.loads)) return
-      const { renderer, view, ground } = stage
-      fit(renderer, moment.screen)
-      const factor = final.fit(canvas.width, canvas.height, isPlain())
-      const world = scaled(moment, factor)
-      const line = moment.screen.scale * moment.screen.seen
-      if (moment.loads || game.globals.interface_state !== PLAYING) {
-        renderer.setClearColor(empty.setRGB(0, 0, 0), 1)
-        const drawn = moment.loads ? [] : onScreen()
-        drawn.forEach(layer => layer.draw?.(world))
-        over?.look(moment, picture.over)
-        const shown = drawn.length ? game.globals.interface_state : undefined
-        final.draw(shown, ALONE, 0, line)
-        return
+      try {
+        show(moment, stage, final)
+        failures = 0
+        wait = AGAIN
+      } catch (error) {
+        // Perhaps a new beginning helps. If not, the next one comes later each time
+        if (++failures >= MANY_FAILURES) renewLater()
+        throw error
       }
-      clear(stage)
-      stage.mapAt = picture.mapAt ?? MAP_AT
-      view.look(moment, exact ? matrixOf(game) : undefined)
-      stage.hd?.look(moment, looks)
-      ground.part.value = moment.turnPart
-      const onGlobe = moment.camera.globe > 0
-      layers.forEach((layer, i) => {
-        if (onGlobe && !EVERYWHERE.includes(LAYERS[i])) return
-        // The round map belongs to the control panel
-        layer.draw?.(LAYERS[i] === map ? moment : world)
-      })
-      pointer?.look(moment)
-      over?.look(moment, picture.over)
-      // The control panel hides the world behind it. Only its round map is drawn there,
-      // together with the interface
-      const left = Math.floor(moment.screen.panel * moment.screen.scale)
-      final.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : ALONE, left, line)
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },

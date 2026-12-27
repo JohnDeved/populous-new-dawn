@@ -77,7 +77,8 @@ export class Painter {
   protected readonly seen = new Int32Array(CELLS)
   /** The newest footprint of each cell. */
   private readonly newest = new Int32Array(CELLS)
-  private readonly marks = new Uint8Array(FINE * FINE)
+  /** How many footprints are on each coarse pixel of a cell. */
+  private readonly marks = new Uint16Array(COARSE * COARSE)
   /** For `isFlat`: colour of each row and step of cliffs, 0 to 255 times three, and 1 if it is water. */
   private calm = new Float32Array()
   /** How bright each darkness is, and each row of `fades`. EVEN and SEEN_ROW are 1. */
@@ -176,9 +177,9 @@ export class Painter {
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
-    const { side: texels, marks, isFlat } = this
+    const { side: texels, isFlat } = this
     if (isFlat && !this.calm.length) this.calmDown()
-    const marked = this.countMarks(cell)
+    const marks = this.marksOf(cell)
     // The corners: this one, to the right, below, and both
     const a = cell
     const b = beside(cell, 1)
@@ -216,15 +217,16 @@ export class Painter {
         else if (shade > 255) shade = 255
         const flat = row >> FRACTION
         const rough = flat + ((strength[flat]! * bump) >> 10)
+        const brighter = marks ? Math.min(MARK * marks[y * texels + x]!, MOST_MARKS) : 0
         if (isFlat) {
-          const bright = (fade >> FRACTION) + (marked ? marks[y * texels + x]! : 0)
+          const bright = (fade >> FRACTION) + brighter
           out[at + x] = this.calmed(rough, cliff >> FRACTION, shade, bright, isCoast)
         } else {
           const ground = heights[(rough << 8) + shade]!
           // The tables of cliffs have one row for four steps
           let colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
           colour = fades[((fade >> FRACTION) << 8) + colour]!
-          if (marked) colour = fades[((SEEN_ROW + marks[y * texels + x]!) << 8) + colour]!
+          if (marks) colour = fades[((SEEN_ROW + brighter) << 8) + colour]!
           out[at + x] = pixels[colour]!
         }
         row += rowStep
