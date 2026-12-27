@@ -30,7 +30,7 @@ import { createOptions } from '../app/options.ts'
 import type { Controls, Picture } from '../app/parts.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
-import { MENU_OPEN } from '../game/input.ts'
+import { MENU_OPEN } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { createBattle, createPlayer } from './player.ts'
 

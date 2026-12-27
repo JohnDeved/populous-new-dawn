@@ -43,7 +43,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu'
-import { STAR_MAP } from '../../game/game.ts'
+import { STAR_MAP } from '../../game/situation.ts'
 import type { Records } from '../../game/names.ts'
 import type { Moment, Part } from '../parts.ts'
 import { needed } from './colours.ts'

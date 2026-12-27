@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Card } from '../parts.ts'
+import { screenOf } from '../screen.ts'
 import { Element, type View } from './element.ts'
 import { area, type Item } from './items.ts'
 
@@ -8,7 +9,7 @@ const box = (x: number, y: number, width: number, height: number) => ({ x, y, wi
 const red = (x: number, width: number, more = {}): Item =>
   area('#ff0000', box(x, 0, width, 9), more)
 
-const screen = { width: 640, height: 480, scale: 2.25, ratio: 1, panel: 100 }
+const screen = screenOf({ width: 1440, height: 1080, ratio: 1 })
 const show = (element: Element, items: Item[]) => element.show(items, false, screen)
 
 const complaints: string[] = []

@@ -1,11 +1,10 @@
 /** Lines of text over the picture: status, questions, the end of a mission, the clock. */
 import type { Game } from '../../../game/game.ts'
+import { LOCKED, LOST, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
 import { type Item, text } from '../items.ts'
 
-/** `level_flags_1`: the input is locked, the statistics are open. */
-const [LOCKED, STATISTICS_OPEN] = [0x10000000, 0x20]
 /** Bits of `input_lock_owners`: a script or the end of a mission leads the camera. */
 const LED = 0xce
 /** Bit of `demo_flags` */
@@ -70,8 +69,6 @@ export const question: Layout = (game, screen) => {
   return [text(PLAIN, `${asked}. ${game.text(SURE)}`, 2, bottom(screen))]
 }
 
-/** Bits of `session_flags` */
-const [WON, LOST] = [0x2000000, 0x4000000]
 const [LEVEL_COMPLETE, LEVEL_FAILED, PRESS_SPACE] = [248, 249, 250]
 
 /** "Level Complete", "Press Space Bar". */

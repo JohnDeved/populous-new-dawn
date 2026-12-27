@@ -443,7 +443,7 @@ type Layout<State> = (state: State, screen: Screen) => Item[]
 - Menus before a game are painted in 8 bits at 640 x 480 (`interface.md` 8.1) and use the same enlarging.
 - **React** is for new windows that the original does not have (`app/windows/`): over the canvas, loaded with the first one.
 - The mouse pointer is the browser's own cursor with the picture from `point0-0.dat` at our scale. So it never lags. What hangs beside it (order picture, number, "no" sign) is an element. **Limit [from memory, not tried]:** Chrome shows the system arrow instead when a cursor larger than 32 x 32 would reach over the edge of the page. The arrow is 17 x 17, so this starts at scale 1.9, at the right and bottom edge, just where the screen scrolls. There, and in the opened encyclopaedia and the menus with their larger arrows, hide the cursor and draw it as an element.
-- Touch areas may be larger than the pictures. That is a rule in `Interface.press`, not an element.
+- Touch areas may be larger than the pictures. That is a rule in `Interface.near`, not an element.
 
 ## 9. Tests
 

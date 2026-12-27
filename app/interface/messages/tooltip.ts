@@ -1,5 +1,6 @@
 /** The tooltip: what is under the pointer, or for a while a note at a place of the map. */
 import type { Game } from '../../../game/game.ts'
+import { isBookOpen, STATISTICS_OPEN } from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
@@ -9,10 +10,7 @@ import { colour, frameRow, TOOLTIP } from '../looks.ts'
 
 /** Bit of `level_flags`: the option of one line that runs through. */
 const ONE_LINE = 0x40000
-/** Bit of `level_flags_1` */
-const STATISTICS_OPEN = 0x20
 /** Window of the encyclopaedia. */
-const ENCYCLOPAEDIA = 2
 const BACKGROUND = 0x98
 /** Letters that the original's buffer holds for a line. */
 const ROOM = 128
@@ -23,10 +21,10 @@ const cut = Math.trunc
 
 /** The text in the game, if the tooltip shows now. */
 function shownText(game: Game): string {
-  const { globals, rules } = game
+  const { globals } = game
   if (!globals.tooltip_shown || !globals.tooltips_on) return ''
   if (globals.level_flags_1 & STATISTICS_OPEN) return ''
-  if (rules.call('window_is_open', ENCYCLOPAEDIA)) return ''
+  if (isBookOpen(game)) return ''
   return game.words(globals.tooltip_text)
 }
 

@@ -2,17 +2,16 @@
 // Needs the built rules and the packed files of the game.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE, type Pointed } from '../game/input.ts'
-import { createFiles } from '../app/files/files.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
 import { pretendPage } from '../app/controls/pretend.ts'
+import { begin } from './first.ts'
 
-const [LOCKED, BOX_OPEN, ENTER] = [0x10000000, 2, 0x1c]
 const [PERSON, BRAVE] = [1, 2]
 /** Milliseconds: while a key is held or the mouse moves, and until the camera has come to rest. */
 const [HELD, REST] = [500, 700]
@@ -24,33 +23,6 @@ const MOVES = 450
  */
 const [FAR, TURNED] = [50, 14]
 const FROM = { x: 300, y: 200 }
-
-/** Mission 1, once the player has it and the camera rests. */
-async function begin() {
-  const files = createFiles(async name => new Response(readPack(name)))
-  await files.load('core', 'mission 1')
-  const game = new Game(readProgram(), { readFile: files.read })
-  game.boot()
-  game.start(1, 'single')
-  let still = 0
-  for (let tick = 0; still < 40; tick++) {
-    assert.ok(tick < 4000, 'the input stays locked')
-    const { x, y } = where(game)
-    game.point({ screen: FROM })
-    game.tick({
-      turn: tick % 3 === 0,
-      controls() {
-        if (game.globals.message_box_state !== BOX_OPEN) return
-        game.key(ENTER, true)
-        game.key(ENTER, false)
-      },
-    })
-    const now = where(game)
-    const moves = now.x !== x || now.y !== y || game.globals.level_flags_1 & LOCKED
-    still = moves ? 0 : still + 1
-  }
-  return game
-}
 
 /** What the player does: keys of the browser with their scan codes, or the way of a drag. */
 interface Deed {
@@ -114,7 +86,7 @@ function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) 
   const controls = createControls(
     game,
     { pick: under } as unknown as Picture,
-    { at: () => undefined } as unknown as Interface,
+    { at: () => undefined, inPanel: () => undefined, under: () => ({}) } as unknown as Interface,
     camera
   )
   controls.mission!()

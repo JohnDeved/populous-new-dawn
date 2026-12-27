@@ -5,6 +5,7 @@
 import type { Game, Pointed } from '../../../game/game.ts'
 import { MOUSE } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
+import { isBookOpen } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import {
@@ -25,8 +26,6 @@ import { pictureOf } from '../pictures.ts'
 import { layOut, type Page, type Piece } from './text.ts'
 import { stepSubject, subject } from './subject.ts'
 
-/** Number of its window, and `interface_state` in a mission. */
-const [WINDOW, IN_MISSION] = [2, 2]
 /** Text number of the list of topics. Links count from here. */
 const CONTENTS = 983
 /** Pictures of HFX that stand in texts, four bytes for each number. */
@@ -35,9 +34,6 @@ const PICTURES = 0x59bdc0
 const [LINK, POINTED] = ['f00t10-0', 'f00t11-0']
 /** Letters may reach so far out of their pane. */
 const ASIDE = 16
-
-export const isBookOpen = (game: Game): boolean =>
-  game.globals.interface_state === IN_MISSION && game.rules.call('window_is_open', WINDOW) !== 0
 
 // Places. All of them count in the original's picture, and `corner` leads to ours ---------------
 
@@ -65,9 +61,9 @@ const insideOf = ({ x, y, columns, rows }: Panes['page']): Box =>
   inset({ x, y, width: columns * TILE, height: rows * TILE }, TILE)
 
 /** The book stands in the middle of the view. */
-const corner = ({ width, height }: Screen) => ({
+const corner = ({ width, height, above }: Screen) => ({
   x: Math.trunc((Math.floor(width) - WIDTH) / 2),
-  y: Math.trunc((Math.floor(height) - HEIGHT) / 2),
+  y: Math.trunc((Math.floor(height) - HEIGHT) / 2) - above,
 })
 
 // Buttons -------------------------------------------------------------------------------------

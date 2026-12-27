@@ -14,6 +14,7 @@ import { Pointer } from '../app/picture/pick.ts'
 import { Records } from '../app/picture/records.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import type { Game } from '../game/game.ts'
+import { GLOBE } from '../game/situation.ts'
 import { files, scenes } from './scene.ts'
 
 const { positionals, values } = parseArgs({
@@ -28,8 +29,6 @@ type Row = [number, number, number, number, number, ...number[]]
 
 /** The points may differ by this, in units of the map: the original cuts more often. */
 const CLOSE = 1
-/** `draw_mode` in the world view. Only the cell counts there. */
-const GLOBE = 2
 /** Side of a cell, and how far from it the original's point lies when it has hit a line. */
 const [CELL, BESIDE] = [512, 64]
 

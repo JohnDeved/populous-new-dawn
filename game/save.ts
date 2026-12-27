@@ -3,8 +3,9 @@
  * 00427730). What it leaves out or makes anew is kept here too, so that a loaded game goes on
  * exactly like the one that was saved.
  */
-import { type Game, PLAYING, STAR_MAP } from './game.ts'
+import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
+import { PLAYING, STAR_MAP } from './situation.ts'
 
 /**
  * What the rules change while a mission runs, besides the state and the campaign record: from, to.
