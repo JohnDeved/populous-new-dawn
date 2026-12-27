@@ -6,9 +6,11 @@ import {
   CLOSING_IN,
   GLOBE,
   isBookOpen,
+  LAND_SHAPING,
   LOCKED,
   MENU_OPEN,
   MENUS,
+  NO_PLACE,
   PLAYING,
   SELECTED,
   SPELL_IN_HAND,
@@ -38,12 +40,8 @@ const [PILE, BOAT] = [0xb, 1]
 
 /** Bit of `level_flags_1` */
 const NO_POINTER = 0x80000
-/** Bit of `game_flags`: the player shapes land. */
-const SHAPING = 0x20
 /** Bit of `held_input_flags`. */
 const SHAPES = 0x800
-/** Bit of `session_flags`: the building in hand does not fit here. */
-const NO_PLACE = 0x200000
 /** Answers of `spell_ready_state` and `spell_target_allowed`. */
 const [READY, TOO_FAR] = [3, -2]
 
@@ -96,7 +94,7 @@ export const cursor: Layout = game => {
   const { globals, rules, state } = game
   const { pointer_tool: tool } = globals
   const onGround = rules.bytes[rules.address('ground_cell') + 2]! & 1
-  const shapes = state.game_flags & SHAPING && globals.held_input_flags & SHAPES
+  const shapes = state.game_flags & LAND_SHAPING && globals.held_input_flags & SHAPES
   if (shapes && onGround && (tool === 0 || tool === SPELL_IN_HAND))
     return rules.call('cursor_in_shaping_range') & 255 ? [] : [no(0, 0)]
   if (globals.level_flags_1 & (LOCKED | NO_POINTER)) return []
@@ -150,7 +148,7 @@ function spell(game: Game): Item[] {
   if (target >= 0 && rules.call('spell_ready_state', player.address, model) === READY) return items
   items.push(no(type.cursor_x, TOP + type.cursor_y))
   // She has to walk first
-  if (target === TOO_FAR && !(state.game_flags & SHAPING)) {
+  if (target === TOO_FAR && !(state.game_flags & LAND_SHAPING)) {
     const { first, count } = picturesOf(game, WALK)
     items.push(beside(first + (state.order_turn % count), 31, TOP))
   }

@@ -4,6 +4,7 @@
  * app/controls/touch.ts carries them out. The one for the full screen is also for the mouse, in the
  * menus before a game.
  */
+import { showsDemo } from '../../../game/demo.ts'
 import type { Game } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
 import {
@@ -92,13 +93,15 @@ function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box 
   if (above) yield { name: 'up', box: place(right, bottom - 2 * (side + GAP)) }
   if (below) yield { name: 'down', box: place(right, bottom - side - GAP) }
   if (playing && (globals.message_box_state || isCovered(game))) return
+  const watches = showsDemo(game)
   const top = edges.top + GAP + (playing && state.countdown_flags & COUNTS ? LINE : 0)
   const onStarMap = globals.interface_state === STAR_MAP
-  const hasMenu = playing || (onStarMap && !(globals.star_map_flags & (CLOSING_IN | STAR_MAP_MENU)))
+  const hasMenu =
+    (playing && !watches) || (onStarMap && !(globals.star_map_flags & (CLOSING_IN | STAR_MAP_MENU)))
   if (hasMenu) yield { name: 'menu', box: place(right, top) }
   if (full && inMenus) yield { name: 'full', box: fullButton(screen, side, GAP) }
   else if (full) yield { name: 'full', box: place(right - (hasMenu ? side + GAP : 0), top) }
-  if (!playing) return
+  if (!playing || watches) return
   let y = bottom
   for (const name of tools(game)) {
     y -= side + GAP

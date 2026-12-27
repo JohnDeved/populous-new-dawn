@@ -3,7 +3,15 @@ import type { Game } from '../../game/game.ts'
 import type { Card, Moment, Picture, Screen, Sheet } from '../parts.ts'
 import { Flight } from './flight.ts'
 import { landBefore, type Place } from './horizon.ts'
-import { type Box, type Item, originOf, type PaintedItem, partsOf, type Spot } from './items.ts'
+import {
+  type Box,
+  type Item,
+  nameOf,
+  originOf,
+  type PaintedItem,
+  partsOf,
+  type Spot,
+} from './items.ts'
 import { isWall, paint } from './paint.ts'
 
 interface Point {
@@ -37,7 +45,7 @@ interface Part {
 export class Element {
   /** Somebody else shows it. */
   hidden = false
-  private readonly name: string
+  readonly name: string
   private parts = new Map<string, Part>()
 
   constructor(name: string) {
@@ -46,8 +54,10 @@ export class Element {
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
   show(items: readonly Item[], early: boolean, screen: Screen): void {
-    // As a rule there is still nothing
+    // As a rule there is still nothing, or only what stands still
     if (!items.length && !this.parts.size) return
+    const still = this.parts.size === 1 && this.parts.get(STILL)
+    if (still && items.length && items.every(standsStill)) return still.show(items, early, screen)
     const parts = new Map<string, Part>()
     for (const [key, list] of partsOf(items)) {
       const flies = list[0]!.flies !== undefined
@@ -84,10 +94,20 @@ export class Element {
   }
 }
 
+/** `partsOf` calls the items so that have no name. */
+const STILL = ' 0'
+const standsStill = (item: Item) => nameOf(item) === ''
+
 /** Units of a cell. */
 const CELL = 512
 /** From 0 to 1. */
 const share = (value: number) => Math.min(Math.max(value, 0), 1)
+
+/**
+ * The original cuts a place on the ground to whole units, and `project` has the middle of a pixel at
+ * a half. So what hangs there stands half a unit nearer to the corner, and up to one more by the cut.
+ */
+export const CUT = 1
 
 const NO_WAY = { x: 0, y: 0, height: 0 }
 
@@ -110,6 +130,8 @@ class Painting implements Part, Sheet {
   private game!: Game
   /** What the card has seen last. */
   private seen: { items: readonly PaintedItem[]; box: Box } | undefined
+  /** It was laid out for this one. */
+  private screen: Screen | undefined
   /** Where it was in the last tick. */
   private from?: Box
   /** The point of the map where it stands at the end of the shown turn. */
@@ -126,6 +148,12 @@ class Painting implements Part, Sheet {
   }
 
   show(items: readonly PaintedItem[], early: boolean, screen: Screen): void {
+    if (screen === this.screen && isEqual(items, this.items)) {
+      // The same things at the same places
+      this.from = this.box
+      return
+    }
+    this.screen = screen
     const { width, height } = screen
     // A menu before a game is the whole screen
     const box = isWall(items[0]!)
@@ -166,7 +194,10 @@ class Painting implements Part, Sheet {
       const back = moment.turnPart - 1
       const place = { x: x + way.x * back, y: y + way.y * back, height: height + way.height * back }
       anchor = project(place.x, place.y, place.height)
-      if (anchor && spot.behindLand) [left, right] = this.beforeLand(view, place, anchor)
+      if (anchor && !moment.camera.globe) {
+        if (spot.behindLand) [left, right] = this.beforeLand(view, place, anchor)
+        anchor = { x: anchor.x - CUT, y: anchor.y - CUT }
+      }
     }
     anchor &&= originOf(items[0]!, anchor, screen)
     this.anchor = anchor
@@ -202,17 +233,23 @@ class Painting implements Part, Sheet {
   private beforeLand(view: View, place: Place, anchor: Point): [left: number, right: number] {
     const { box } = this
     const { camera } = view.moment
-    if (camera.globe) return [1, 1]
     const { x, y, height } = place
     const angle = (camera.angle * Math.PI) / 1024
     const beside = view.project(x + CELL * Math.cos(angle), y - CELL * Math.sin(angle), height)
     const unit = beside && CELL / (beside.x - anchor.x)
     if (!unit) return [1, 1]
-    const top = anchor.y + box.y
+    const top = anchor.y - CUT + box.y
     const seen = (aside: number) =>
       share((landBefore(view, place, aside * unit) - top) / box.height)
-    return [seen(box.x), seen(box.x + box.width)]
+    return [seen(box.x - CUT), seen(box.x - CUT + box.width)]
   }
+}
+
+/** The very same items, as `kept` gives them again. */
+function isEqual(a: readonly PaintedItem[], b: readonly PaintedItem[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
 }
 
 /** What a box has in common with another. Items may reach over the edge of their sheet. */
@@ -226,7 +263,11 @@ function within(box: Box, other: Box | undefined): Box | undefined {
 
 /** What lies further beside the window than its own size is not painted: nobody ever sees it. */
 function nearby(box: Box, screen: Screen): Box {
-  const [width, height] = [Math.ceil(screen.width), Math.ceil(screen.height)]
+  const width = Math.ceil(screen.width)
+  const height = Math.ceil(screen.height)
+  // As a rule
+  if (box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
+    return box
   const near = within(box, { x: -width, y: -height, width: 3 * width, height: 3 * height })
   return near ?? { ...box, width: 0, height: 0 }
 }
@@ -284,14 +325,22 @@ export function difference(
 
 /** A gold bar moves on behind the blue one, and nobody sees it. */
 function isHidden(before: readonly PaintedItem[], now: readonly PaintedItem[], i: number): boolean {
-  const both = [before[i]!, now[i]!]
-  return now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
+  const old = before[i]!
+  const item = now[i]!
+  for (let k = i + 1; k < now.length; k++) {
+    const oldTop = before[k]!
+    const top = now[k]!
+    if (hides(top, old) && hides(top, item) && hides(oldTop, old) && hides(oldTop, item))
+      return true
+  }
+  return false
 }
 
-function hides(top: PaintedItem, items: PaintedItem[]): boolean {
-  if (top.kind !== 'area' || top.opacity || top.clip) return false
-  const all = around([top, ...items])
-  return all.width === top.width && all.height === top.height
+function hides(top: PaintedItem, item: PaintedItem): boolean {
+  if (top.kind !== 'area' || top.opacity || top.clip || item.kind === 'triangles') return false
+  const { x, y, width, height } = item
+  if (x < top.x || y < top.y) return false
+  return x + width <= top.x + top.width && y + height <= top.y + top.height
 }
 
 function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): boolean {

@@ -9,7 +9,8 @@ import { readPack, readProgram } from '../game/built.ts'
 import { createFiles } from '../app/files/files.ts'
 import type { EventName } from '../game/events.ts'
 import { Game } from '../game/game.ts'
-import { MENUS } from '../game/situation.ts'
+import { MOUSE } from '../game/input.ts'
+import { FINE_LAND, GOOD_SOUND, MENUS } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 
 interface Tick {
@@ -21,8 +22,6 @@ interface Tick {
 }
 
 const FIRST = 0x580000
-/** Bits of `level_flags` and `level_flags_2`. */
-const [GOOD_SOUND, FINE_LAND] = [0x4000000, 0x80000000]
 
 const files = createFiles(async name => new Response(readPack(name)))
 await files.load('core')
@@ -72,7 +71,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     game.tick({
       controls() {
         for (const [code, down, typed] of keys)
-          if (code >= 0xf0) game.mouse(code, down > 0)
+          if (code >= MOUSE.left) game.mouse(code, down > 0)
           else game.key(code, down > 0, typed)
       },
     })

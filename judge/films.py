@@ -72,7 +72,7 @@ class Decoder:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', type=Path)
-    parser.add_argument('--film', nargs='+', default=['blogo', 'p3intro1', 'outro', 'pop3mask'])
+    parser.add_argument('--film', nargs='+', default=['blogo', 'p3intro1', 'outro', 'pop3mask', 'trailer'])
     parser.add_argument('--pictures', type=int, default=10)
     parser.add_argument('--out', type=Path)
     given = parser.parse_args()

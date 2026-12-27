@@ -74,8 +74,10 @@ export function framePictures({ rules }: Game, address: number): number[] {
   let same = known !== undefined
   for (let i = 0; i < 9 && same; i++)
     same = known![i] === rules.data.getUint16(address + 2 * i, true)
-  if (same) return known!
-  const pictures = Array.from({ length: 9 }, (_, i) => rules.data.getUint16(address + 2 * i, true))
+  return same ? known! : readFrame(rules.data, address)
+}
+function readFrame(data: DataView, address: number): number[] {
+  const pictures = Array.from({ length: 9 }, (_, i) => data.getUint16(address + 2 * i, true))
   frames.set(address, pictures)
   return pictures
 }

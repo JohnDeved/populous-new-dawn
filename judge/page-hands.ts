@@ -7,13 +7,14 @@
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/hands/.
  */
 import { mkdirSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import { openBrowser } from '../tools/browser.ts'
 import type { Game } from '../game/game.ts'
 import {
   BOX_OPEN,
   BUILDING_IN_HAND,
   LOCKED,
   MENU_OPEN,
+  NO_PLACE,
   PAUSED,
   SELECTED,
   SPELL_IN_HAND,
@@ -45,8 +46,6 @@ const size = { width: width || 640, height: height || 480 }
 const FOLDER = 'work/hands'
 const [PERSON, BUILDING, PLAN, SPELL] = [1, 2, 9, 11]
 const [BRAVE, FIREWARRIOR, SHAMAN, FIREWARRIOR_CAMP] = [2, 6, 7, 8]
-/** Bit of `session_flags`: the building in hand cannot stand there. */
-const BLOCKED = 0x200000
 /** `set_tribe_command`: an order to all who are selected. */
 const ORDER = 0x57
 /** Milliseconds until a brave has walked to the camp and is trained. */
@@ -57,18 +56,7 @@ const ROOM = 30
 const ABOVE_FINGER = 44
 
 mkdirSync(FOLDER, { recursive: true })
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  args: [
-    '--no-sandbox',
-    '--ignore-gpu-blocklist',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-webgpu',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-    '--use-webgpu-adapter=swiftshader',
-  ],
-})
+const browser = await openBrowser()
 const context = await browser.newContext({ viewport: size, hasTouch: fingers, isMobile: fingers })
 const page = await context.newPage()
 const tools = await context.newCDPSession(page)
@@ -114,7 +102,7 @@ const state = () =>
         angle: player.camera_angle,
       }
     },
-    [PERSON, BUILDING, PLAN, SPELL, BLOCKED, LOCKED, MENU_OPEN, PAUSED] as const
+    [PERSON, BUILDING, PLAN, SPELL, NO_PLACE, LOCKED, MENU_OPEN, PAUSED] as const
   )
 type State = Awaited<ReturnType<typeof state>>
 
@@ -399,7 +387,7 @@ async function freeGround() {
       }
       return found.toSorted((one, other) => one.way - other.way)
     },
-    [BLOCKED, 16] as const
+    [NO_PLACE, 16] as const
   )
   for (const cell of cells) {
     await look(cell)

@@ -5,6 +5,7 @@
 import { clamp, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
+import { landOf } from '../../game/situation.ts'
 import type { Files } from '../parts.ts'
 
 /** The warm glow of light above 32 (0046c340). */
@@ -45,7 +46,7 @@ export class Colours {
 
 /** The original takes landscape 0 where a palette is missing (0042a140). */
 function bankOf(game: Game, files: Files): string {
-  const bank = game.state.landscape_bank.toString(36)
+  const bank = landOf(game)
   return files.read(`data/pal0-${bank}.dat`) ? bank : '0'
 }
 

@@ -16,6 +16,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { CameraMan } from '../app/controls/camera.ts'
 import { type Drag, merge, NO_DRAG, PANS, TURNS_VIEW } from '../app/controls/hands.ts'
+import { DRAG_END, DRAG_START } from '../app/controls/touch.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
@@ -42,8 +43,8 @@ interface Shot {
 
 const TEST = 'app/controls/hands.json'
 const RATES = [40, 60, 144]
-/** Drags, as actions of the original, and the camera command for movement. */
-const [DRAG_START, DRAG_END, MOVES] = [0x99, 0x9a, 2]
+/** The camera command for movement. */
+const MOVES = 2
 
 const [folder = 'work/camera', ...rest] = process.argv.slice(2)
 const all = rest.includes('--all')

@@ -13,6 +13,7 @@ import {
   BOX_OPEN,
   BUILDING_IN_HAND,
   LOCKED,
+  NO_PLACE,
   SELECTED as PEOPLE,
   SPELL_IN_HAND,
   WON,
@@ -44,8 +45,6 @@ const [PORTRAIT, KINDS] = [
   { x: 47, y: 131 },
   { y: 165, from: -8, width: 16 },
 ]
-/** Bit of `session_flags`: the building in hand does not fit there. */
-const BLOCKED = 0x200000
 const STEERING = [
   [FORWARD, 0xc8],
   [BACK, 0xd0],
@@ -409,7 +408,7 @@ export class Quick {
       if (!found) continue
       this.pointed = found
       this.wait(2)
-      if (globals.session_flags & BLOCKED) continue
+      if (globals.session_flags & NO_PLACE) continue
       this.mouse(true)
       this.mouse(false)
       this.nextTurn()

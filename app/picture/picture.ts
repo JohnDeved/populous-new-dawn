@@ -8,7 +8,7 @@ import {
   WebGPURenderer,
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import { PLAYING } from '../../game/situation.ts'
+import { PLAYING, STAR_MAP } from '../../game/situation.ts'
 import type { Files, Inside, Looks, Moment, Picture, Screen, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
@@ -35,7 +35,7 @@ import { sorted, Sorted } from './sorted.ts'
 import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { type Layer, ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { type Layer, ON_GLOBE, ON_GROUND, ON_PANEL, OVER, type Stage } from './stage.ts'
 import { throughGlass } from './tube.ts'
 import { View } from './view.ts'
 
@@ -67,7 +67,7 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
  * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. Its meshes are
  * only on this screen with `layers.set(interface_state)`.
  */
-const ON_SCREEN: Record<number, readonly unknown[]> = { 10: [space] }
+const ON_SCREEN: Record<number, readonly unknown[]> = { [STAR_MAP]: [space] }
 
 /**
  * From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone
@@ -129,14 +129,15 @@ export async function createPicture(
   const isPlain = () => Final.isPlain(looks, smooth)
   const wanted = () => isPlain() && smooth === 'msaa4'
   let built = false
-  /** All shaders are there. */
-  let prepared = false
+  /** Layers of the camera whose shaders are there. */
+  const prepared = new Set<number>()
   /** The card is gone, or the edges are to look different. */
   let stale = false
 
   async function build() {
     built = wanted()
-    prepared = stale = false
+    stale = false
+    prepared.clear()
     style = styleOf(STANDARD)
     const renderer = new WebGPURenderer({
       canvas,
@@ -219,18 +220,12 @@ export async function createPicture(
   async function mission() {
     if (!stage) return
     const { colours, ground } = stage
-    try {
-      colours.mission()
-      ground.mission(picture.wholeFeet && !exact)
-      await Promise.all(layers.map(layer => layer.mission?.()))
-      await final!.restyle(smooth)
-      await dress(stage)
-      if (!prepared) await final!.prepare()
-      prepared = true
-    } catch (error) {
-      // If the card went meanwhile, the next step does it again
-      if (!stale) throw error
-    }
+    colours.mission()
+    ground.mission(picture.wholeFeet && !exact)
+    await Promise.all(layers.map(layer => layer.mission?.()))
+    await final!.restyle(smooth)
+    await dress(stage)
+    await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
   }
 
   /** Every layer draws as the player wants it now. */
@@ -250,16 +245,34 @@ export async function createPicture(
   }
 
   async function other() {
-    if (stage) await Promise.all(onScreen().map(layer => layer.screen?.()))
+    if (!stage) return
+    await Promise.all(onScreen().map(layer => layer.screen?.()))
+    await prepare([game.globals.interface_state], ALONE)
+  }
+
+  /** Builds the shaders of these layers, `above` for those that lie over the world. */
+  async function prepare(world: readonly number[], above: readonly number[]) {
+    const drawn = [...world, ...above]
+    if (drawn.every(one => prepared.has(one))) return
+    await final!.prepare(world, above)
+    drawn.forEach(one => prepared.add(one))
   }
 
   /** A mission or another screen begins. */
   async function bring(step: () => Promise<void>) {
-    begin = step
+    const { interface_state } = game.globals
+    begin = async () => {
+      // On the way to another screen its files can still be missing. That one comes in a moment
+      if (game.globals.interface_state !== interface_state) return
+      await step().catch((error: unknown) => {
+        // If the card went meanwhile, the next step does it again
+        if (!stale) throw error
+      })
+    }
     // Browsers also change it when the player zooms, so not in the middle of a mission
     smooth = smoothNow()
     stale ||= !stage || built !== wanted()
-    await next(() => (stale ? rebuild() : step()))
+    await next(() => (stale ? rebuild() : begin!()))
     // The card may have gone meanwhile
     await work
   }
@@ -331,7 +344,7 @@ export async function createPicture(
       if (isPlain() && built !== wanted()) return renew()
       next(async () => {
         if (smooth !== before) await final?.restyle(smooth)
-        if (stage && prepared && styleOf(looks) !== style) await dress(stage)
+        if (stage && prepared.has(ON_GROUND) && styleOf(looks) !== style) await dress(stage)
       }).catch((error: unknown) => game.complain(error, 'picture'))
     },
     through(x, y, width, height) {
@@ -371,7 +384,7 @@ export async function createPicture(
       // The control panel hides the world behind it. Only its round map is drawn there,
       // together with the interface
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
-      final.draw(onGlobe ? ON_GLOBE : 0, left ? WITH_PANEL : ALONE, left, line)
+      final.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : ALONE, left, line)
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },

@@ -1,5 +1,6 @@
+import { showsDemo } from '../../game/demo.ts'
 import type { Game } from '../../game/game.ts'
-import { GAME_OPTIONS } from '../../game/input.ts'
+import { GAME_OPTIONS, NO_CAMPAIGN } from '../../game/situation.ts'
 import type { Part } from '../parts.ts'
 import {
   checksum,
@@ -15,8 +16,6 @@ import {
 
 /** Turns between two checksums. */
 const SUM_EVERY = 24
-/** Bit of `game_flags`: single missions. */
-const NO_CAMPAIGN = 1
 const CAMPAIGN_SIZE = 5016
 
 /**
@@ -79,11 +78,12 @@ export class Recorder {
     }
 
     const mod = game.mod()
-    // A start in either way, and Restart Level
+    // A start in either way, Restart Level, and the Rolling Demo
     for (const name of [
       'start_single_level',
       'start_campaign_level',
       'init_level_from_campaign',
+      'start_demo',
     ] as const)
       mod.hook(name, { before: () => this.stop() })
     // From pressBoxButton. A click there with the mouse is written down already
@@ -263,7 +263,7 @@ export function createRecorder(game: Game): Part {
     // The camera stands in the rules only with the first picture, so this comes before any tick
     mission() {
       // Another mission begins with traces of the first one, and a recording does not hold them
-      if (!recorder.result) recorder.start()
+      if (!recorder.result && !showsDemo(game)) recorder.start()
     },
   }
 }

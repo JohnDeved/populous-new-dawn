@@ -257,18 +257,19 @@ export class Pointer {
     const { points, stage } = this
     const { view } = stage
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
-    // The original begins there, so all boxes before the camera's point are at the same depth
-    this.deepest = -1
+    let deepest = -Infinity
     for (let i = 0; i < count; i++) {
       points.take(i)
-      if (!view.locate(points.x, points.y, points.height)) continue
-      const { found } = view
-      left = Math.min(left, found.x)
-      right = Math.max(right, found.x)
-      top = Math.min(top, found.y)
-      bottom = Math.max(bottom, found.y)
-      this.deepest = Math.max(this.deepest, found.depth)
+      if (!view.locateAt(points.now)) continue
+      const { x, y, depth } = view.found
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+      deepest = Math.max(deepest, depth)
     }
+    // The original begins there, so all boxes before the camera's point are at the same depth
+    this.deepest = Math.max(deepest, -1)
     const { x, y } = this
     return (
       this.round(this.onScreenX(left)) <= x &&
@@ -300,15 +301,15 @@ export class Pointer {
   /** Follow the line of sight over the cells. */
   private findLand(): void {
     const { view } = this.stage
-    const [x, y] = [this.x + this.moment!.screen.panel, this.y]
+    view.aim(this.x + this.moment!.screen.panel, this.y)
     this.visit++
     for (let depth = STRIDES - EYE; depth < REACH * MAP * 2; depth += STRIDES) {
-      view.reach(x, y, depth)
-      const { height } = view.reached
+      view.reach(depth)
+      const { 0: across, 1: down, 2: height } = view.reached as unknown as [number, number, number]
       if (height > HIGHEST) continue
       if (height < LOWEST) break
-      const column = Math.floor(view.reached.x / 512) - view.cell.value.x
-      const row = Math.floor(view.reached.y / 512) - view.cell.value.y
+      const column = Math.floor(across / 512) - view.cell.value.x
+      const row = Math.floor(down / 512) - view.cell.value.y
       for (let i = 0; i < 9; i++) this.onCell(column + (i % 3) - 1, row + Math.floor(i / 3) - 1)
     }
   }
@@ -343,7 +344,8 @@ export class Pointer {
       triangle[k] = this.cut(this.onScreenX(facet.screen[k]!))
       triangle[k + 1] = this.cut(this.onScreenY(facet.screen[k + 1]!))
     }
-    const [ax, ay, bx, by, cx, cy] = triangle as unknown as Six
+    // Not as a list: going through one is garbage
+    const { 0: ax, 1: ay, 2: bx, 3: by, 4: cx, 5: cy } = triangle as unknown as Six
     const [x, y] = [this.x - ax, this.y - ay]
     const [rightX, rightY, downX, downY] = [bx - ax, by - ay, cx - ax, cy - ay]
     const area = rightX * downY - rightY * downX || 1

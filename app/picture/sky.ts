@@ -31,6 +31,7 @@ import {
   type Wrapping,
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
+import { SKY } from '../../game/situation.ts'
 import type { Camera } from '../parts.ts'
 import { needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
@@ -69,8 +70,6 @@ const WIND = [2125, 1125] as const
 const SINGLE_COLOURS = 112
 /** Opacity of the flash when a tribe dies, by the last bits of its counter (00524a30). */
 const FLASH = [48, 72, 96, 72]
-/** Bit of `level_flags_2`: the option "Sky". */
-const CLOUDS = 0x8000
 
 export function sky(stage: Stage): Layer {
   const { game, files, colours, exact, looks } = stage
@@ -184,7 +183,7 @@ export function sky(stage: Stage): Layer {
     },
 
     draw({ camera, screen, dt }) {
-      const wanted = cloudy && (game.globals.level_flags_2 & CLOUDS) !== 0
+      const wanted = cloudy && (game.globals.level_flags_2 & SKY) !== 0
       mesh.visible = camera.globe === 0 && camera.horizon > 0 && (wanted || !single.value)
       if (exact) drift.restore()
       drift.step(camera, exact ? game.globals.sky_tick_counter / 64000 : dt)

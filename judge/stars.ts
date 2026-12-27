@@ -5,6 +5,8 @@ import { underStarMap } from '../app/interface/star-map/star-map.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
+import { MOUSE } from '../game/input.ts'
+import { RUNS } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 import { compare, type Drawn } from './lists.ts'
 
@@ -21,8 +23,6 @@ type Message =
   | { set: [address: number, value: number] }
   | Tick
 
-/** `interface_state_3` */
-const RUNS = 3
 const SCREEN = screenOf({ width: 640, height: 480, ratio: 1 })
 
 const game = new Game(readProgram(), {
@@ -48,7 +48,7 @@ function play({ milliseconds, pointer, keys, draws }: Tick): string[] {
   game.tick({
     controls() {
       for (const [code, down] of keys)
-        if (code >= 0xf0) game.mouse(code, down > 0)
+        if (code >= MOUSE.left) game.mouse(code, down > 0)
         else game.key(code, down > 0)
     },
   })

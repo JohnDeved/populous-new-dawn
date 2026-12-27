@@ -2,13 +2,22 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import type { Game } from '../game/game.ts'
+import {
+  AUTOCAST,
+  DEMO_SHOWS,
+  FINE_LAND,
+  GOOD_SOUND,
+  LETS_GO,
+  NO_FOOTSTEPS,
+  NO_HINTS,
+  PLAYING,
+  SKY,
+} from '../game/situation.ts'
 import type { Controls, Sound } from './parts.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import { createSettings } from './settings.ts'
 
-const [NO_STAYING, AUTOCAST, TUTORIAL_SEEN, GOOD_SOUND] = [0x100000, 0x20000, 0x400000, 0x4000000]
-const [SKY, NO_FOOTPRINTS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
-const QUIET = 8
+const TUTORIAL_SEEN = 0x400000
 
 let kept: Map<string, string>
 beforeEach(() => {
@@ -35,7 +44,8 @@ function open(steady = false) {
     music_mode: 0,
     music_volume: 1,
     extra_turns: 0,
-    interface_state: 2,
+    interface_state: PLAYING,
+    demo_flags: 0,
   }
   const [calls, orders]: [string[], number[]] = [[], []]
   let start: () => void
@@ -72,14 +82,14 @@ test('the rules get the settings when the program starts, and not before', () =>
   assert.deepEqual([globals.sound_on, globals.sound_volume], [1, 50])
   settings.set('stay selected', false)
   settings.set('footprints', false)
-  assert.equal(globals.level_flags, 1 | AUTOCAST | GOOD_SOUND | NO_STAYING)
-  assert.equal(globals.level_flags_2, SKY | NO_FOOTPRINTS | FINE_LAND)
+  assert.equal(globals.level_flags, 1 | AUTOCAST | GOOD_SOUND | LETS_GO)
+  assert.equal(globals.level_flags_2, SKY | NO_FOOTSTEPS | FINE_LAND)
 })
 
 test('a key of the original changes a setting too', () => {
   const { settings, globals, start, tick } = open()
   start()
-  globals.level_flags |= NO_STAYING | TUTORIAL_SEEN
+  globals.level_flags |= LETS_GO | TUTORIAL_SEEN
   tick()
   assert.equal(settings.get('stay selected'), false)
   // New Game does not ask again
@@ -90,11 +100,11 @@ test('a new level does not forget the settings', () => {
   const { settings, globals, start, part, tick } = open()
   start()
   settings.set('hints', false)
-  assert.equal(globals.session_flags_2, QUIET)
+  assert.equal(globals.session_flags_2, NO_HINTS)
   globals.session_flags_2 = 0
   part.mission!()
   tick()
-  assert.equal(globals.session_flags_2, QUIET)
+  assert.equal(globals.session_flags_2, NO_HINTS)
   assert.equal(settings.get('hints'), false)
 })
 
@@ -145,6 +155,16 @@ test('each mission begins at the speed of the settings, and a key changes it for
   assert.deepEqual(orders, [2, 2])
 })
 
+test('the Rolling Demo keeps its speed', () => {
+  const { settings, globals, orders, start, part, tick } = open()
+  start()
+  settings.set('game speed', 3)
+  globals.demo_flags = DEMO_SHOWS
+  part.mission!()
+  tick()
+  assert.deepEqual(orders, [])
+})
+
 test('the speed test keeps the speed of the game', () => {
   const { settings, orders, start, part, tick } = open(true)
   start()
@@ -155,7 +175,7 @@ test('the speed test keeps the speed of the game', () => {
 })
 
 test('players keep what they had before', () => {
-  const old = { level_flags: NO_STAYING | TUTORIAL_SEEN, level_flags_2: NO_FOOTPRINTS }
+  const old = { level_flags: LETS_GO | TUTORIAL_SEEN, level_flags_2: NO_FOOTSTEPS }
   kept.set('options', JSON.stringify({ ...old, sound_on: 0, music_volume: 9, size: 1, sharp: 1 }))
   kept.set('original keys', 'yes')
   kept.set('performance', 'true')

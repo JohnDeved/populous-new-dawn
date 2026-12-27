@@ -16,10 +16,19 @@ import type { Game } from '../game/game.ts'
 import {
   BOX_OPEN,
   CREDITS,
+  ENCYCLOPAEDIA,
+  FIRST_TIME,
+  GAME_MENU,
+  HAS_WON,
+  LOAD_MENU,
   LOCKED,
+  MAIN_MENU,
   MENU_OPEN,
   MENUS,
+  OPTIONS,
   PLAYING,
+  QUIT_GAME,
+  RUNS,
   STAR_MAP,
   STAR_MAP_MENU,
   STATISTICS_OPEN,
@@ -36,11 +45,8 @@ declare const windows: Windows
 
 const [width = 757, height = 248, ratio = 3] = process.argv.slice(2).map(Number).filter(Boolean)
 const FOLDER = 'work/fingers'
-/** Numbers of the menus. */
-const [MAIN, FIRST_TIME, LOAD, OPTIONS, SAVE] = [0, 2, 3, 13, 14]
-const [OVER_GAME, QUIT] = [16, 19]
-/** `tribe.flags`: a script says that the player has won. */
-const HAS_WON = 0x40000
+/** The menu Save Game. */
+const SAVE = 14
 /** The button with the question mark on the control panel. */
 const HELP = 'panel.help'
 /** `pointer_tool` with the question mark. */
@@ -179,7 +185,7 @@ async function press(what: string, wanted: Wanted) {
 }
 
 const state = () =>
-  page.evaluate(() => {
+  page.evaluate(book => {
     const { globals } = game
     const { interface_state, interface_state_3, menu, level_flags_1, session_flags } = globals
     return {
@@ -191,12 +197,12 @@ const state = () =>
       session: session_flags >>> 0,
       box: globals.message_box_state,
       onStarMap: globals.star_map_flags,
-      book: game.rules.call('window_is_open', 2),
+      book: game.rules.call('window_is_open', book),
       typed: globals.typed_text !== 0,
       turn: game.state.turn,
       tool: globals.pointer_tool,
     }
-  })
+  }, ENCYCLOPAEDIA)
 type State = Awaited<ReturnType<typeof state>>
 /** Until the page says so. `meanwhile` happens again and again. */
 async function until(
@@ -225,7 +231,7 @@ async function until(
   throw new Error(what)
 }
 const isMenu = (number: number) => (now: State) =>
-  now.ready && now.phase === 3 && now.screen === MENUS && now.menu === number
+  now.ready && now.phase === RUNS && now.screen === MENUS && now.menu === number
 const isOver = (number: number) => (now: State) =>
   now.screen === PLAYING && (now.flags & MENU_OPEN) !== 0 && now.menu === number
 /** The same without a report. The machine may be busy. */
@@ -261,7 +267,7 @@ await page.goto(process.env.PAGE ?? 'http://localhost:5173/')
 await until('the title page', isMenu(20))
 await photo('title')
 await tap(corner)
-await until('the main menu', isMenu(MAIN))
+await until('the main menu', isMenu(MAIN_MENU))
 await photo('main')
 
 await press('Options', { row: 'Options' })
@@ -285,7 +291,7 @@ for (const [tab, first] of [
   await photo(`options-${tab}`)
 }
 await tap((await inWindow('Back'))!)
-await until('the main menu again', isMenu(MAIN))
+await until('the main menu again', isMenu(MAIN_MENU))
 // A mouse makes the page small again, and that is how it stays until the next finger has gone
 await page.mouse.move(4, 4)
 await wait(1000)
@@ -293,17 +299,17 @@ const credits = await reach({ row: 'Credits' })
 await touch('touchStart', credits!)
 await wait(1000)
 await touch('touchEnd')
-await until('the credits', now => now.screen === CREDITS && now.phase === 3)
+await until('the credits', now => now.screen === CREDITS && now.phase === RUNS)
 await wait(1500)
 await photo('credits')
 await tap(middle)
-await until('the main menu after them', isMenu(MAIN))
+await until('the main menu after them', isMenu(MAIN_MENU))
 
 await press('New Game', { row: 'New Game' })
 await until('the question about the tutorial', isMenu(FIRST_TIME))
 await photo('question')
 await press('No', { row: 'No' })
-await until('the star map', now => now.ready && now.screen === STAR_MAP && now.phase === 3)
+await until('the star map', now => now.ready && now.screen === STAR_MAP && now.phase === RUNS)
 await wait(1500)
 await photo('star-map')
 
@@ -315,7 +321,7 @@ await save('star map', NAME)
 await press('Continue', { row: 'Continue Game' })
 await until('the star map again', now => (now.onStarMap & STAR_MAP_MENU) === 0)
 await press('the start button', { start: true })
-await until('the mission', now => now.ready && now.screen === PLAYING && now.phase === 3)
+await until('the mission', now => now.ready && now.screen === PLAYING && now.phase === RUNS)
 
 /** Boxes and tours at the start: a tap goes on. */
 const isFree = (now: State) => !now.box && !(now.flags & LOCKED) && now.turn > 30
@@ -440,7 +446,7 @@ await until(
 await photo('end')
 await until(
   'the star map after it',
-  now => now.ready && now.screen === STAR_MAP && now.phase === 3,
+  now => now.ready && now.screen === STAR_MAP && now.phase === RUNS,
   async () => tap(middle)
 )
 await wait(1500)
@@ -451,17 +457,17 @@ report(first !== undefined, 'saved games', first)
 await press('the button of the menu', { name: 'touch.menu' })
 await until('the menu over the star map', now => (now.onStarMap & STAR_MAP_MENU) !== 0)
 await press('Load Game', { row: 'Load Game' })
-await until('the list of saved games', now => now.menu === LOAD)
+await until('the list of saved games', now => now.menu === LOAD_MENU)
 await photo('load')
 await press('the second one', { entry: 1 })
 await press('Load', { row: 'Load' })
 await until('the saved mission', now => now.ready && now.screen === PLAYING && now.turn > 30)
 await openMenu()
 await press('Quit Game', { row: 'Quit Game' })
-await until('the question', isOver(QUIT))
+await until('the question', isOver(QUIT_GAME))
 await photo('quit')
 await press('Yes', { row: 'Yes' })
-await until('the main menu at the end', isMenu(MAIN))
+await until('the main menu at the end', isMenu(MAIN_MENU))
 
 await browser.close()
 console.log(bad ? `${bad} problems` : 'Fingers alone are enough')
@@ -469,7 +475,7 @@ process.exitCode = bad ? 1 : 0
 
 async function openMenu() {
   await press('the button of the menu', { name: 'touch.menu' })
-  await until('the menu over the game', isOver(OVER_GAME))
+  await until('the menu over the game', isOver(GAME_MENU))
   await wait(700)
   await photo('menu')
 }

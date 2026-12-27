@@ -3,7 +3,7 @@
  * person. All are entries of the sorted list.
  */
 import type { Game } from '../../game/game.ts'
-import { SELECTED, SPELL_IN_HAND } from '../../game/situation.ts'
+import { NEAR_GROUND, SELECTED, SPELL_IN_HAND } from '../../game/situation.ts'
 import type { Moment, Part } from '../parts.ts'
 import { type Banks, offsets } from './banks.ts'
 import { Box, FULL, LAST_CELL } from './box.ts'
@@ -15,8 +15,6 @@ import { RED, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, cellOf, NEAR, REACH, STEP, type View } from './view.ts'
 
-/** `draw_mode` on the ground. */
-const NEAR_GROUND = 0
 /**
  * Bits of a cell: marked for the building in hand, not allowed there, its entrance. And the plan
  * of a building, which only its owner sees.

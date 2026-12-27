@@ -13,10 +13,11 @@ import { world } from './world/world.ts'
 
 /**
  * All elements of the interface by name. `instead` names the functions of the original that an
- * element stands for; judge/lists.ts compares it with what they drew.
+ * element stands for; judge/lists.ts compares it with what they drew. Hooks get copies of the
+ * items, because many are the same in every tick, see `kept`.
  */
 export function allLayouts(complain?: (error: unknown, name: string) => void): Places<Layout> {
-  const layouts = new Places<Layout>(complain)
+  const layouts = new Places<Layout>(complain, structuredClone)
   for (const group of [
     panel,
     messages,
@@ -45,6 +46,7 @@ const ORDER = [
   'tooltip',
   'reward',
   'resultLine',
+  'demo',
   'cursor',
   'encyclopaedia',
   'statistics',
@@ -59,7 +61,13 @@ const ORDER = [
   'loading',
 ]
 
-const groupOf = (name: string) => name.split('.')[0]!
+/** Groups by the names of their elements: each is asked for in every tick. */
+const groups = new Map<string, string>()
+export function groupOf(name: string): string {
+  let group = groups.get(name)
+  if (group === undefined) groups.set(name, (group = name.split('.')[0]!))
+  return group
+}
 
 /** Names of elements in the order in which they lie over each other. */
 export function fromBackToFront(names: readonly string[]): string[] {
