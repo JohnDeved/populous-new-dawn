@@ -182,7 +182,7 @@ def mix_vehicles(s):
     s.set('game_state', 'landing_reservation_count', STATE, reserved)
     for i in range(16):
         row = s.row('landing_reservations', 'landing_reservation', i)
-        s.set('landing_reservation', 'cell', row, s.near(s.cell(s.one(s.objects[VEHICLE])), 1) & 0xFEFE)
+        s.set('landing_reservation', 'cell', row, s.near(s.cell(s.one(s.objects[VEHICLE])), 5) & 0xFEFE)
         s.set('landing_reservation', 'turns', row, 1 + s.below(3) if i < reserved else 0)
     for vehicle in s.objects[VEHICLE]:
         if s.chance(2):
@@ -450,6 +450,9 @@ def counts(s):
         for name, value in (('class', kind), ('model', model), ('tribe', s.below(4)), ('substate', s.one((2, 3, 4, 5, 8)))):
             s.set('object', name, at, value)
         s.flip('object', 'flags4', at, s.one((0, 0, 0x800, 0x20000000)))
+        if (kind, model) == (10, 4):
+            s.set('object', 'substate', at, 8)
+            s.set('unused_soul', 'turns_left', at, s.below(2))
         if kind == PERSON:
             s.set('person', 'state', at, s.one((14, 32, 5)))
             s.set('person', 'assignment', at, s.one((0, 4)))
@@ -476,10 +479,10 @@ def counts(s):
     if s.chance(2):
         s.flip('person', 'flags2', shooter, 0x800000)
     s.call('angel_attacked_by_firewarrior', angel, shooter)
-    target = s.one(everything)
+    target = s.one(s.objects.get(BUILDING, everything) if s.chance(2) else everything)
     s.set('person', 'tribe', shooter, s.below(4))
     s.set('person', 'model', shooter, s.one((6, 6, 4, 3, 8)))
-    if s.chance(3):
+    if s.chance(2):  # under assault
         s.set('building', 'building_flags', target, 16)
     around = s.one((0, 2, 6))
     s.call('detect_firewarrior_target', shooter, s.near(s.cell(target), 2), around, around, s.below(2), s.below(2))
