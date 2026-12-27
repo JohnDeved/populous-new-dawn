@@ -42,24 +42,28 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Packe
     return index
   }
 
-  async function unpack(name: string) {
+  async function unpack(name: string): Promise<[path: string, content: Uint8Array][]> {
     const pack = (await readIndex()).packs[name]
     if (!pack) throw new Error(`There is no pack ${name}`)
     const { body } = await fetched(pack.file)
     const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
     const whole = new Uint8Array(await new Response(unpacked).arrayBuffer())
-    for (const [path, [start, length]] of Object.entries(pack.files)) {
-      files.set(path, whole.subarray(start, start + length))
-    }
+    return Object.entries(pack.files).map(([path, [start, length]]) => [
+      path,
+      whole.subarray(start, start + length),
+    ])
   }
 
   function load(name: string): Promise<void> {
-    let pack = loading.get(name)
-    if (!pack) {
-      pack = unpack(name)
-      loading.set(name, pack)
-      pack.catch(() => loading.delete(name))
-    }
+    const before = loading.get(name)
+    if (before) return before
+    // `keep` may let go of it while it is on its way
+    const isWanted = () => loading.get(name) === pack
+    const pack = unpack(name).then(found => {
+      if (isWanted()) for (const [path, content] of found) files.set(path, content)
+    })
+    loading.set(name, pack)
+    pack.catch(() => isWanted() && loading.delete(name))
     return pack
   }
 
