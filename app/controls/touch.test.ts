@@ -6,6 +6,7 @@ import {
   BUILDING_IN_HAND,
   LOCKED,
   MENU_OPEN,
+  MOUSE_MODE,
   SELECTED,
   SPELL_IN_HAND,
   STATISTICS_OPEN,
@@ -50,6 +51,8 @@ function pretend(context: TestContext) {
     camera_drag: 0,
     session_flags: 0,
     typed_text: 0,
+    menu_flags: 0,
+    menu_pointer_on_row: 0,
     player_tribe: 0,
   }
   const player = { selected_count: 0, people: 0 }
@@ -602,28 +605,67 @@ test('a pen on a page for fingers counts once, also if the browser makes clicks 
   assert.equal(controls.fingers, false)
 })
 
-test('the field for the keyboard on the glass goes once a mouse moves', context => {
-  const { globals, down, up, mouse, listen } = pretend(context)
-  let fields = 0
+/** The fields for the keyboard on the glass: how many there are, and were made. */
+function countFields() {
+  const fields = { now: 0, made: 0 }
   Object.assign(document, {
-    body: { append: () => fields++ },
+    body: {
+      append() {
+        fields.now++
+        fields.made++
+      },
+    },
     createElement: () => ({
       style: {},
       setAttribute() {},
       addEventListener() {},
       focus() {},
       blur() {},
-      remove: () => fields--,
+      remove: () => fields.now--,
     }),
   })
+  return fields
+}
+
+test('the field for the keyboard on the glass goes once a mouse moves', context => {
+  const { globals, down, up, mouse, listen } = pretend(context)
+  const fields = countFields()
   globals.typed_text = 1
   down(400, 250)
   up(400, 250)
   listen()
-  assert.equal(fields, 1)
+  assert.equal(fields.now, 1)
   mouse('move', 300, 60)
   listen()
-  assert.equal(fields, 0)
+  assert.equal(fields.now, 0)
+})
+
+test('only a tap that ends the typing of a name keeps the keyboard on the glass', context => {
+  const { globals, down, up, listen } = pretend(context)
+  const fields = countFields()
+  const tap = () => {
+    down(400, 250)
+    up(400, 250)
+  }
+  // A key was the last in this menu, then the pointer counts again
+  Object.assign(globals, { menu_flags: 0, menu_pointer_on_row: 1 })
+  tap()
+  listen(1)
+  globals.menu_flags = MOUSE_MODE
+  listen()
+  assert.equal(fields.made, 0)
+
+  // A tap from one name to the next
+  globals.typed_text = 1
+  tap()
+  listen(1)
+  assert.equal(fields.now, 1)
+  globals.typed_text = 0
+  listen(1)
+  assert.equal(fields.now, 1)
+  listen()
+  assert.equal(fields.now, 0)
+  assert.equal(fields.made, 1)
 })
 
 test('a tap goes on after the end of a mission', context => {

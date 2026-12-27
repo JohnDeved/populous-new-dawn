@@ -153,20 +153,57 @@
       }
     </style>
     <script>
-      // If the program itself does not come, nobody else can say so
+      // If the program itself does not come, nobody else can help. All times are in milliseconds
+      let [begun, failed] = [false, false]
+      const pause = time => new Promise(done => setTimeout(done, time))
+      const say = () =>
+        (document.getElementById('message').textContent =
+          'The connection is gone. The game tries again by itself.')
+      /** All of a file, past the browser's store. It fails if nothing comes for a while. */
+      async function get(url) {
+        const control = new AbortController()
+        let timer
+        const wait = () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => control.abort(), 12000)
+        }
+        wait()
+        try {
+          const { body } = await fetch(url, { cache: 'reload', signal: control.signal })
+          for (const reader = body.getReader(); !(await reader.read()).done;) wait()
+          return true
+        } catch {
+          return false
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+      /** The page begins again once the whole program has come another way. */
+      async function again() {
+        const { src } = document.querySelector('script[src]')
+        await pause(3000)
+        while (!begun && !(await get(src))) {
+          if (!begun) say()
+          await pause(3000)
+        }
+        if (!begun) location.reload()
+      }
+      const late = setTimeout(again, 17000)
       addEventListener(
         'error',
         ({ target }) => {
-          if (target.tagName !== 'SCRIPT') return
-          document.getElementById('message').textContent =
-            'The connection is gone. The game tries again by itself.'
-          setInterval(async () => {
-            const { ok } = await fetch(location.href, { cache: 'no-store' }).catch(() => ({}))
-            if (ok) location.reload()
-          }, 3000)
+          if (begun || target.tagName !== 'SCRIPT') return
+          failed = true
+          say()
         },
         true
       )
+      // The program runs before this
+      addEventListener('DOMContentLoaded', () => {
+        clearTimeout(late)
+        begun = !failed
+        if (failed) again()
+      })
     </script>
   </head>
   <body>

@@ -24,7 +24,7 @@ void start_building_reward_flight(T_object *reward)
   flight->now_x = flight->x;
   flight->now_y = flight->y;
   flight->size = 8;
-  flight->piece_count = objs0_mem[flight->model].facs_num;
+  flight->piece_count = models[flight->model].facs_num;
   for (int i = 0; i < flight->piece_count; i++) {
     T_model_piece *piece = &flight->pieces[i];
     for (int axis = 0; axis < 3; axis++) piece->angles[axis] = cosmetic() & 0x7ff;

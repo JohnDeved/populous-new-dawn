@@ -67,7 +67,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
 test('each speedrun wins from the usual start on the page clock', { skip }, async () => {
   const { begin, readRecording, replay } = await import('./replay.ts')
   for (const mission of SPEEDRUNS) {
-    const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
+    const file = await readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
     const start = await begin({ mission, start: 'single', land: file.land })
     assert.equal(file.random, start.state.random)
     assert.equal(file.milliseconds, start.milliseconds)
@@ -88,7 +88,9 @@ test(
     const { begin, readRecording } = await import('./replay.ts')
     const { Eye, openFiles, WORLD } = await import('./eye.ts')
     for (const mission of SPEEDRUNS) {
-      const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
+      const file = await readRecording(
+        new URL(`recordings/speedrun-${mission}.gz`, import.meta.url)
+      )
       const game = await begin(file)
       const eye = new Eye(game, await openFiles(mission))
       const playback = new Playback(game, file)
@@ -188,7 +190,7 @@ test('a speedrun can use mana while Blast is full', { skip }, async () => {
 
 test('the speedrun check rejects a missed win, wrong timing or a gap', { skip }, async () => {
   const { readRecording, replay } = await import('./replay.ts')
-  const file = readRecording(new URL('recordings/speedrun-1.gz', import.meta.url))
+  const file = await readRecording(new URL('recordings/speedrun-1.gz', import.meta.url))
   const start = { ...file, ticks: 0, turns: [], moments: [], sums: file.sums.slice(0, 1) }
   assert.equal((await replay(start, true)).difference, 'no victory')
   const rejects = async (change: Partial<Recording>, reason: RegExp) => {

@@ -36,6 +36,8 @@ const GONE = [4, 4] as const
 /** Bit of `menu_item.flags`. */
 const GREY = 0x10
 const TUTORIAL_MISSION = 79
+/** Missions of mods have numbers from here on. */
+const OWN_MISSIONS = 100
 /** With this number a result leads back to the star map. */
 const NO_MISSION = 54
 /** Menu with the single levels. The original has it, but no row that opens it. */
@@ -68,7 +70,7 @@ export interface Flow {
   boot(): Promise<void>
   /**
    * After a change that has failed, for example without a network: the same once more. After an error
-   * of the rules: the last save.
+   * of the rules: see `rescue`.
    */
   retry(): void
 }
@@ -83,10 +85,12 @@ interface Needs {
   camera: { before(): void; after(): void }
   /** Before the parts take a mission over. */
   prepare?(): void
+  /** Mods: their files come before the start of the program, and they run after it. */
+  around?: { files(): Promise<void>; run(): Promise<void> }
   /** Says why nothing goes on, and what a key does then. Nothing: all is well again. */
-  fail(error?: unknown, key?: 'tries again' | 'brings back the last save'): void
-  /** What a key does after an error of the rules: something that is whole takes the place. */
-  rescue(): void
+  fail(error?: unknown, key?: 'tries again'): void
+  /** Says that the rules have broken. The answer is what a key does: something whole takes the place. */
+  rescue(error: unknown): () => void
 }
 
 /** After the start of the program: the row of `GONE` cannot be chosen. */
@@ -98,7 +102,7 @@ export function greyOut(game: Game): void {
 }
 
 export function createFlow(needs: Needs): Flow {
-  const { game, files, parts, controls, camera, prepare, fail, rescue } = needs
+  const { game, files, parts, controls, camera, prepare, around, fail, rescue } = needs
   const { globals, rules } = game
   let clock = new Clock()
   let ready = false
@@ -174,9 +178,11 @@ export function createFlow(needs: Needs): Flow {
   async function boot() {
     await files.load('core')
     if (booted) return
+    await around?.files()
     game.boot()
     greyOut(game)
     booted = true
+    await around?.run()
   }
 
   /** All parts take over what stands in memory. */
@@ -223,7 +229,8 @@ export function createFlow(needs: Needs): Flow {
     busy = busy.catch(error => {
       if (own !== changes) return
       failed = () => void change(setUp)
-      halt(error, 'tries again')
+      ready = loads = false
+      fail(error, 'tries again')
     })
     return busy
   }
@@ -277,19 +284,17 @@ export function createFlow(needs: Needs): Flow {
   }
 
   /** While no mission of the player runs there is nothing to restart. */
-  const restart = () =>
-    ready && globals.interface_state === PLAYING && !showsDemo(game)
-      ? change(() => game.restart())
-      : busy
-
-  function halt(...[error, key]: Parameters<Needs['fail']>) {
-    ready = loads = false
-    fail(error, key)
+  const restart = () => {
+    if (!ready || globals.interface_state !== PLAYING || showsDemo(game)) return busy
+    // The original would look for a mission of a mod in the campaign. It starts anew instead
+    const { level_number: number } = globals
+    return number >= OWN_MISSIONS ? play(number) : change(() => game.restart())
   }
+
   /** An error of the rules: what stands in memory may be broken, so it does not go on. */
   function stop(error: unknown) {
-    failed = rescue
-    halt(error, 'brings back the last save')
+    ready = loads = false
+    failed = rescue(error)
   }
 
   function tick(due: Tick) {

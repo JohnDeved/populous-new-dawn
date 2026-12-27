@@ -11,7 +11,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 3. **Sound:** the rules say "play cue 45 for object 812". TypeScript does the rest with the original's numbers, which are all below.
 4. **A save is 67 KB.** The state block alone is not enough: four small places outside it are needed, or the game goes on differently.
 5. **Campaign:** four short rules reproduce the original in all 182 tested cases.
-6. **Mods:** a folder or zip with `mod.json`, one JavaScript file and replacement files. A mod that fails is switched off; the game goes on.
+6. **Mods:** a folder or zip with `mod.json`, one JavaScript file and replacement files. A mod that fails is switched off; the game goes on. See [mods.md](mods.md).
 
 ## 1. Files
 
@@ -153,7 +153,7 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 - **Colours** are a little darker than the usual ones for such data: 2 x light - 15, with light from 0 to 127. A graphics card that painted the film itself may have shown it brighter.
 - **Sound** (0057d9f0): stereo, 22,050 Hz, 4 bits per sample, 896 and 868 samples in turns. The intro has four tracks for four languages in turns behind each picture. English is the first one. The original takes one part of sound for each picture and drops the rest, so the echo behind the last picture is never heard, 2 to 4 seconds. We leave out both when we pack.
 - **In step** (0057a9a0): the sound begins 0.37 s after the first picture. A picture comes 25 to 50 ms before the begin of the part of sound with the same number, depending on the timer of Windows [T]. We take 40 ms, the time of one picture. A late picture is left out.
-- **Loudness:** always full. The film does not ask for the options, not even for "sound off".
+- **Loudness:** always full. The film does not ask for the options, not even for "sound off". While another window is in front it goes on without a sound: its buffer (0057e1e0) has no flag for being heard then, so DirectSound mutes it. The setting for sound behind other windows counts here too.
 - **Before and after:** the music of the menu fades away while the film begins (`stop_music`), the program stands still, any key or mouse button that goes down ends the film. Then the program goes on where it was, and music starts again if the screen has some.
 
 **Ours** is `app/interface/film/`: `tqi.ts` and `adpcm.ts` read the parts, `worker.ts` fetches and unpacks half a second ahead, `films.ts` shows them. No converted copy, so nothing is lost and no tool is needed. The sound is the clock. Without permission to play sound, before the first click, the film runs silent. If the sound comes late, it joins in. Any problem ends it: an error, a missing file, or 10 seconds without a new picture. `createFilms(...).play('outro')` answers when it is over and never fails; the main loop must wait while `playing` is true. Films also start by themselves when the rules call `play_video`.
@@ -319,16 +319,16 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
 - **Where music plays:** in missions and in the menus. The star map has only its ambience (wind of space and single sounds), the title page the music of the menus, the statistics that of their mission, the credits nothing.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
-- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default.
+- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default. The rules still ask for it with four events that nobody hears, `reset_music_settings`, `set_music_value`, `choose_music_section` and `set_effect_music`; it has nothing to do with the music.
 
 ### Web Audio
 
 - **Two `AudioContext`s,** effects and music, both with 22,050 samples per second. All sounds but two have that rate, the filters of the room were measured at it, and pieces of music meet without a seam. Pausing one of the two is all the original's pause asks for: every voice and fade stands still, and the music goes on.
 - **Sound is on by default.** Browsers play nothing before the first click or key and write a warning for each try, so everything is made with the first `pointerup`, `mousedown` or `keydown` (`first.ts`). Later ones wake a sound that the system has suspended. No "click to turn on sound" text.
-- On `visibilitychange` suspend the context. The original also stands still when another window is in front.
+- While the page is hidden or another window is in front both contexts are suspended, on every screen, as in the original's main loop (004a4450). They go on when the window is in front again, but the effects not if the game is paused. The setting for sound behind other windows lets them go on while the page is still seen. `app/front.ts` knows whether another window is in front, for the sound, the films and the controls.
 - Free a voice when `stop` is called, not when the browser reports the end.
 - **Loading:** `tools/pack.ts` makes a file of each sample and packs them by use: effects, fights, ambience, the world view, the ambience of three landscapes, and each drone and each set of drums. `load('sounds 5')` brings what mission 5 can play. Nobody waits for it: a sound that is not there yet is left out. A sample is decoded when it is first heard, and kept as long as its file stays the same.
-- **A mod** hooks or replaces a cue by its number: `sound.cues.hook('45', { after: call => ... })`. The answer is the number of a sample, a file `sound/effects/N` with the original's header of 40 bytes. The mod can bring such a file with a new number.
+- **A mod** hooks or replaces a cue by its number: `api.cue.hook('45', { after: call => ... })`. The answer is the number of a sample, a file `sound/effects/N` with the original's header of 40 bytes. `api.sound` makes such a file with a new number. A cue with a name of its own gets a number from 256 on; it sounds at once, and as loud as most.
 
 | File in `app/sound/` | Holds |
 | --- | --- |
@@ -386,13 +386,15 @@ The rules save and load with the original's converted functions: `save_game`, `l
 
 So after the state and the record come about 100 KB of other places, listed in `REST` of `game/save.ts`. Loading runs the original's `load_game` first, which fetches the files of the mission, and then puts these places back. The addresses in a save stay right: the browser keeps those of the original. Addresses of loaded files are not in a save, because they change from page to page. `judge/saves.ts` plays all missions in both ways, and finds every global that is missing.
 
-- One save is one gzip file of 53 to 135 KB: a line of JSON (version, date, clock, list of parts), then the parts. The list of parts must be exactly ours, and gzip has a checksum. So a damaged save, one of another version, or a strange file is refused before anything is changed. A damaged one counts as an empty place; F8 then says "Quick Load: Failed" as in the original. Only the save made when the page is hidden is first kept unpacked, without a checksum, because the page may close at any moment. If it stays, the packed one takes its place.
+- One save is one gzip file of 53 to 135 KB: a line of JSON (version, date, clock, list of parts), then the parts. The list of parts must be exactly ours, and gzip has a checksum. So a damaged save, one of another version, or a strange file is refused before anything is changed. A damaged one counts as an empty place; F8 then says "Quick Load: Failed" as in the original. Only the save made when the page is hidden or closes is first kept unpacked, without a checksum, because there is no time to pack it. If the page stays, the packed one takes its place. Chromium loses about half of what a page writes when it is hidden by a reload or a new address, so the page also saves at `beforeunload`, which comes earlier [T].
 - If the files of the saved mission cannot be fetched, the game that runs goes on, and the note is "Quick Load: Failed" too.
 - They are kept in IndexedDB, base `stonehead`, one record for each place. If the browser keeps nothing, saves last as long as the page, and the note says "Quick Save: Failed". If the browser has closed the base, for example while the device slept, it is opened again.
-- Places as in the original: 1 to 8 for saving, 9 the quick save (F9, F8, Save in a message box). **Places 10 and 11 are automatic saves:** every three minutes while the page is seen, when it is hidden or closed, and on the star map after a mission. The game does not notice them. The original wrote automatic saves to 9 and 10 every 64 turns, which the campaign switches off.
-- An automatic save takes the place of the one that the game goes on from: every mission won there is won in this game too. If there is none, it takes an empty place or one without won missions. So a new campaign or a single mission does not cost another campaign. If that does not help either, it takes three more places, as if it were another tab. Only when all 8 automatic places hold campaigns with won missions, the one with the fewest goes, if this game has more. If there is no place at all, the player hears of it.
+- Places as in the original: 1 to 8 for saving, 9 the quick save (F9, F8, Save in a message box). 10 and 11 are **automatic saves:** every three minutes while the page is seen, when it is hidden or closed, and on the star map after a mission. The game does not notice them. The original wrote automatic saves to 9 and 10 every 64 turns, which the campaign switches off.
+- There are 4 quick saves and 8 automatic ones, up to place 20: 9 is a quick save, 10 and 11 automatic ones, 12 a quick save again, and so on.
+- **Which game a save belongs to** stands in its first line: a name that is made when a campaign or a single mission begins, and the place where this game has its automatic saves. Who loads a save goes on with both.
+- **An automatic save only takes the place of the same game**, as long as every mission won there is won here too, and nothing newer is there than the save that was loaded. All others take an empty place. So a campaign never costs another one, nor what another tab has done since. When all 8 places are full, the first of these goes: an older save of the same campaign, a single mission, a campaign without won missions, the campaign with the fewest won missions if this one has more. If none of them is there, the player hears that he should save by himself, again every ten minutes.
 - **Several tabs** share the saves (`app/saves/store.ts`):
-  - Each has a number, and three places for itself: 9 to 11, 12 to 14, 15 to 17, 18 to 20. A lock of the browser (`navigator.locks`) holds the number until the page closes, also while it sleeps. So no tab writes over a quick save or an automatic save of another one. A fifth tab cannot save by itself, and says so.
+  - Each holds one place for its quick save and one for the automatic saves of its game, with a lock of the browser (`navigator.locks`), until another game begins there or the page closes, also while it sleeps. So no tab writes over a quick save or an automatic save of another one. A tab looks for its automatic place when a mission begins, because there is no time for it when the page closes. A fifth tab has no quick save, and says so.
   - F8 brings back the quick save that this tab has made, or else the newest.
   - The player's places 1 to 8 belong to all. Every write looks in the same transaction whether the place still holds what this tab knows. If not, that stays, and the save goes to an empty place. Deleting does the same.
   - After each change a tab tells the others (`BroadcastChannel`), and they read again. So do pages that become visible. A list of saved games that is open shows it at once, unless a name is being typed.
@@ -410,11 +412,11 @@ So after the state and the record come about 100 KB of other places, listed in `
 | What | Then |
 | --- | --- |
 | An error in one part of the picture, the interface or the sound | the others go on. The console gets the first 10 errors of each part, so one that comes in every picture does not fill it (`app/careful.ts`) |
-| The graphics card is lost | the game stands still, because nobody sees it. The picture tries to get the card back, after 1, 2, 4 seconds and so on up to 30; a key tries at once. After 2 seconds the game is saved, and the player hears why it waits |
+| The graphics card is lost | the game stands still, because nobody sees it. The picture tries to get the card back, after 1, 2, 4 seconds and so on up to 30; a key tries at once. The pauses begin anew only when a picture has been drawn. After 2 seconds the game is saved, and the player hears why it waits |
 | 60 pictures one after the other cannot be drawn | the same as a lost card |
-| An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. The window for a report opens. From there the player goes on with what this page has saved or loaded last, or to the menu |
+| An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. The window for a report opens. From there the player goes on with what this page has saved or loaded last, or to the menu. If the error comes again from that save, or if there is none, only the menu is left |
 | The rules cannot start a mission, or the card stays away for 30 seconds | the same window, with a button that tries it again |
-| The start of the page | a button loads it again, and one saves a report with the error. Without a line a key does it |
+| The start of the page | a button loads it again, and one saves a report with the error. Without a line a key does it. If the program itself does not come, or hangs for 17 seconds, `index.html` fetches it another way and then begins again |
 | The browser is too old | `index.html` says so before anything else, in a script that every browser can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
 | The page of the settings does not come, for example in a tab from before a new version | the player hears that loading the page again may help, and is back in the menu |
 
@@ -422,13 +424,13 @@ So after the state and the record come about 100 KB of other places, listed in `
 
 ### Reports of players
 
-Every mission is recorded while it is played, and a row of the menu over a game, a button on the page Game of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `game/README.md` says what we do with it.
+Every mission is recorded while it is played, and a row of the menu over a game, a button on the page Game of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `judge/README.md` says what we do with it.
 
 | File | Holds |
 | --- | --- |
 | `app/developer/record.ts`, `recording.ts` | the recorder, and the form of a recording |
 | `app/developer/report.ts` | when the window opens, and what is in the file |
-| `app/developer/zip.ts`, `console.ts` | the zip file, the last lines of the console |
+| `app/zip.ts`, `app/developer/console.ts` | the zip file, the last lines of the console |
 | `app/windows/report/`, `app/developer/plain.ts` | the window, and one with nothing but the browser if React does not come within 5 seconds or breaks |
 | `game/copy.ts` | a copy of the mission in memory |
 
@@ -437,7 +439,7 @@ Every mission is recorded while it is played, and a row of the menu over a game,
 - **The recording** begins with each mission, save and Restart Level, also in the campaign and the tutorial, but not in the Rolling Demo, recorded games and the speed test. It begins with a copy of the memory (974 KB, the parts of a save), so it does not matter what was before. Then comes what reaches the rules, tick by tick, and a checksum every 120 turns.
 - **What it costs.** A copy of the memory after each turn takes 0.03 ms and a checksum 0.5 ms. All of it together is 0.03 to 0.07 ms per tick, 2 to 3 ms in a second. 400 moments at a time are packed, every ten seconds while the pointer moves. An hour takes 0.6 MB if the pointer rests and 2.3 MB if it moves in every tick. Nothing is written to the disk.
 - **After two hours** a new recording begins, and the one before it stays until the next one is as long. So a report has the last two to four hours, in two files.
-- **What changes the rules** besides the player stands in the recording as `changed`: settings with `rules: true`, and the cheats of the original.
+- **What changes the rules** besides the player stands in the recording as `changed`: settings with `rules: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
 - **The picture** is made before the menu opens, because the menu hides the control panel: the last one is drawn once more and kept until the menu closes. If the PNG is larger than 7 MB it is halved, because Discord takes 10 MB.
 - **After an error** the recording ends with the tick that has failed. The memory goes back to the last whole turn, and picture and save are made of that. The ways on are the last save of this page and the menu.
 - Our menu row, the window and what is typed there never reach the rules.
@@ -516,85 +518,19 @@ Screens as one small table in TypeScript: `menu -> star map -> mission -> result
 
 ## 5. Mods
 
-**[P]** The connection is there: hooks, events and `Places` in `game/`, and the type `Api` in `app/parts.ts`, whose names count more than the examples here. Not built yet is what this chapter describes: find, check, load, switch off.
+[mods.md](mods.md) is the page for makers of mods, and says how it works. What was decided:
 
-### A mod
+- **One connection.** Mods and our own parts use the same hooks, events and `Places`. BepInEx and Fabric need patches of machine code, their own class loaders and mappings. We need none of that, because every function has a slot and a name.
+- **A hook goes by the name of the function.** Names stay when C becomes C++. An unknown name is an error of the mod, and the rest of it runs on.
+- **An error switches off what has failed, the third one the whole mod.** A failed hook may have changed half of something, so it is not tried again.
+- **Files of a mod come first** (`Files.set`), and a later mod gets what the earlier one has made.
+- **Missions of mods** have numbers from 100 to 255. The campaign record has room for 29 levels, and the original would write the others behind its end when it saves. So with such a mission `store_level_in_campaign` and `restore_level_from_campaign` leave the record alone. Restart Level starts such a mission anew.
+- **A saved game** holds names and versions of the mods, and what they keep with it, in its line of JSON. If one is off when it is loaded, the page says so and goes on. Without its mission the save cannot be loaded, and the note is "Quick Load: Failed".
+- **No sandbox.** A mod has all rights of the page. The page has no accounts and no passwords; keep it that way, and keep the game on an address of its own.
+- **Three.js:** all of it would make the page a quarter larger for everybody, so mods get the part in `app/picture/kit.ts`.
+- **If the rules themselves crash,** the message names the mods that run.
 
-A folder, a zip file or a web address with:
-
-```
-mod.json
-main.js        one JavaScript module, optional
-files/         replaces or adds game files, same paths as in the game folder, optional
-```
-
-```json
-{
-  "id": "faster-boats",
-  "name": "Faster boats",
-  "version": "1.2.0",
-  "game": "1",
-  "needs": { "ship-tools": ">=2.0" },
-  "after": ["big-maps"],
-  "main": "main.js"
-}
-```
-
-Only `id`, `name`, `version` and `game` are required. `game` is the main version of our connection; it changes only when mods break.
-
-```js
-export default function (api) {
-  api.hook('step_moving_boat', {
-    after({ boat }) { boat.speed *= 2 }
-  })
-  api.on('sound', e => { if (e.cue === 0x19) e.volume = 0 })
-  api.file('sound/effects/46', chop)
-}
-```
-
-- The function gets everything through `api`; nothing is global. What it adds, `api` remembers under the mod's id, so that all of it can be removed again.
-- **One file.** A browser cannot load files next to a module that came from a zip. Authors with more files bundle them; we give an example project.
-- `files/` alone makes a sound or graphics mod without any code. `files.read` asks the mods first, the last one wins. A new level is just `files/levels/levl2200.dat` and its companions.
-- Our own interface registers with the same `api`, under the id `game`.
-
-### Order
-
-Mods sorted by id, then moved so that `needs` and `after` come earlier. Always the same order for the same mods. A missing need, a wrong version or a circle: the mod is not started, the list says why, the others are. Hooks on one function run in this order; `priority` (default 0, higher first) decides where that is not enough. Two mods that use `instead` on the same function: the later one wins and can call the earlier one, as in HarmonyX. The list shows a note.
-
-### Does a hook still fit?
-
-Function names stay when C becomes C++, addresses do not matter. So a hook is checked by **name and shape**: the build writes `functions.json` from `names.json` with name, parameters and result of each function. Our mod tool stores the shapes a mod uses in its `mod.json` (`"hooks": {"step_moving_boat": "vehicle*->void"}`).
-
-- Shape equal: fine. Other shape or unknown name: this hook is not set, the list names it, the rest of the mod runs.
-- Without `hooks` in the file only the name is checked.
-- A renamed function keeps its old name as a second one in `names.json`. The `hint` field is already there for it.
-
-Record fields work the same way: mods write `boat.speed`, never an offset.
-
-### Errors
-
-| What | What happens |
-| --- | --- |
-| Error while starting | everything the mod registered is removed, "Mod X could not start" |
-| Error in a hook or event | caught. That hook is off from then on, the original function runs. After the third one the whole mod is off. One message on screen, details in the console with the mod's name |
-| The rules themselves crash (WebAssembly trap) | the turn cannot be repaired. Load the last automatic copy, kept in memory every 60 seconds, and offer to go on without mods |
-| Endless loop | a page cannot stop its own script. A mark is set before mods start and removed when the first turn has been played. If the mark is still there at the next start, the game starts **without mods** and says so. Shift while loading does the same |
-
-A failed hook may have changed half of something. That cannot be undone; so it is switched off at the first error, not tried again.
-
-### Switching on and off
-
-A list in the developer menu at first: name, version, on or off, reason if it did not start, "add folder / zip / address", "remove". Changes take effect after a restart of the page, which is quick because all files are stored. Hot replacement only for developers: with `pnpm dev`, mods in the folder `mods/` are read from disk, and a change restarts the page into the last automatic save.
-
-- **Local folder:** `showDirectoryPicker` in Chrome and Edge, which also remembers the folder. Elsewhere `<input type=file webkitdirectory>`, zip or drag and drop, copied into IndexedDB. Reading a zip needs about 60 lines and `DecompressionStream('deflate-raw')`, no library.
-- **Address:** `https://.../mod.json`, the other files next to it, or a zip. The server must allow it (CORS); GitHub Pages does. Load the text and make the module from it, so a wrong file type does not matter. Ask the player before the first load, keep the copy, and check for a new version only when he asks.
-- **Safety, said plainly:** a mod is a program with the same rights as our page. It can read and delete saves and use the network. The page has no accounts and no passwords; keep it that way, and keep the game on an address of its own. Ask "Do you trust the author?" when a mod with code is added. There is no real sandbox at the speed that hooks need.
-- **Saves** list the mods. When one is missing or older, say so and let the player decide. `api.save` keeps up to 1 MB of a mod's own data in the save.
-- The **judge** always runs without mods.
-
-Not now: automatic updates, a mod store, settings pages for mods, code for several versions of the game in one file. BepInEx and Fabric need patches of machine code, their own class loaders and mappings. We need none of that, because every function already has a slot and a name.
-
-**Size:** about 350 lines, 60 of them for zip. **Tests:** order and versions; a mod that throws in start, in a hook and in an event; a mod for a function that does not exist; removing a mod leaves no hook behind. One example mod in the repository uses a hook, an event, a sound and a panel.
+Not there: updates by themselves, a store for mods, code for several versions of the game in one file.
 
 ## Not checked
 

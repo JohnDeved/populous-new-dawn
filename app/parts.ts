@@ -6,11 +6,13 @@
  */
 import type * as React from 'react'
 import type * as THREE from 'three/webgpu'
-import type * as TSL from 'three/tsl'
 import type { Tick } from '../game/clock.ts'
 import type { Game, Mod, Pointed } from '../game/game.ts'
+import type { Records } from '../game/names.ts'
 import type { PlaceHook, Places } from '../game/places.ts'
+import type * as Items from './interface/items.ts'
 import type { Box, Item } from './interface/items.ts'
+import type * as Kit from './picture/kit.ts'
 import type * as Parts from './windows/parts/parts.tsx'
 
 /** What the main loop calls. */
@@ -155,6 +157,51 @@ export interface Picture extends Part {
   renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
+  /** What mods add to it. */
+  readonly own: OwnPicture
+}
+
+/** Changes of the picture that are not files. Each answers with what takes it back. */
+export interface OwnPicture {
+  /** A tile of the models in full colour, 32 x 32. It stands for one of the 256 of the landscape. */
+  tile(number: number, tile: Drawn, complain: Complain): () => void
+  /** Things of your own in the world. It is called again when the graphics card was lost. */
+  layer(make: (world: World) => Part, complain: Complain): () => void
+  /** Another colour for all of the land, the models and so on: a shader between theirs and the screen. */
+  shade(what: Shaded, shade: Shade, complain: Complain): () => void
+  /** Reads a PNG. */
+  read(png: Uint8Array): Promise<Drawn>
+}
+export type Complain = (error: unknown, name: string) => void
+
+/**
+ * What a shade can change: the ground and the sea, closed faces of models, everything half transparent
+ * with people and trees, the sky, and at last the whole world without the interface.
+ */
+export type Shaded = 'land' | 'models' | 'sorted' | 'sky' | 'world'
+/** Red, green and blue from 0 to 1, as the original's palette has them. `kit.tsl` has what to do with it. */
+export type Shade = (colour: THREE.Node<'vec3'>, kit: typeof Kit) => THREE.Node<'vec3'>
+
+/** For a layer of a mod. */
+export interface World {
+  /** The parts of Three.js and of TSL that are in the page, see kit.ts and tsl.ts. */
+  kit: typeof Kit
+  /**
+   * A thing that stands in the world like a model: x to the right, y up, z away, 256 for the width of a
+   * cell. `colour` is a number such as 0xff0000, or a node.
+   */
+  thing(shape: THREE.BufferGeometry, colour: number | THREE.Node<'vec3'>): Thing
+  /** A mesh with a material of your own. Its `vertexNode` can use `onScreen`. */
+  add(mesh: THREE.Mesh): void
+  /** From a place on the map (x, y and height) to the screen, behind and in front of all else as it should. */
+  onScreen(place: THREE.Node<'vec3'>): THREE.Node<'vec4'>
+  /** Where an object is seen now, between its last two turns. */
+  whereIs(id: number, turnPart: number): { x: number; y: number; height: number } | undefined
+}
+export interface Thing {
+  readonly mesh: THREE.Mesh
+  /** A place on the map. `angle`: 2048 around. */
+  place(x: number, y: number, height: number, angle?: number): void
 }
 
 /** Ways to smooth edges, with how often each looks at a pixel. */
@@ -321,8 +368,11 @@ export interface Interface extends Part {
   over(card: Card, moment: Moment): void
   /** Name of the element at this place, in units. */
   at(x: number, y: number): string | undefined
-  /** The wheel has turned by so many units. True: a page scrolls with it, so the view does not change. */
-  wheel(by: number): boolean
+  /**
+   * The wheel has turned by so many units, or has made so many whole notches with this event. True: a
+   * page or a list scrolls with it, so the view does not change.
+   */
+  wheel(by: number, notches: number): boolean
   /**
    * What the rules want to know of it. `screen` is there if the message box or a message tab has
    * another place on the original's screen. It counts more than the pointer's own place.
@@ -348,6 +398,10 @@ export interface Interface extends Part {
   /** Somebody else has the pointer, such as a recorded player. We draw it then, not the browser. */
   guide(at: { x: number; y: number } | undefined): void
   readonly art: Art
+  /** Every element by its name, for mods. */
+  readonly layouts: Places<Layout>
+  /** Short ways to write what an element shows. */
+  readonly items: typeof Items
   readonly ownRow: OwnRow
   /** A press here is on it, so it is carried out. The rules must not hear of the press then. */
   pressOwnRow(x: number, y: number): boolean
@@ -385,11 +439,34 @@ export interface Controls extends Part {
   aim(): boolean | void
   /** Waiting clicks and keys. The rules call it where the original reads its input. */
   deliver(): void
+  /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
+  readonly actions?: Actions
+}
+
+/** What a key does, by name. The page Controls of the settings shows those with a label. */
+export interface Actions extends Places<Action> {
+  /** A key for an action: a letter, a digit or `KeyboardEvent.code`, such as `B`, `Ctrl+B` or `F6`. */
+  bind(name: string, key: Bound): () => void
+}
+export interface Bound {
+  label: string
+  /** One that the game does not use, or the action has none. The player can choose another. */
+  key: string
+  /** Also in the menus, and while the game takes no input. */
+  always?: boolean
 }
 
 export interface Sound extends Part {
-  /** A cue of the original by its number. `object` is an address, flags as in `play_sound`. */
-  play(cue: number, object?: number, flags?: number): void
+  /**
+   * A cue of the original by its number, or one of a mod by its name. `object` is an address, flags as
+   * in `play_sound`.
+   */
+  play(cue: number | string, object?: number, flags?: number): void
+  /**
+   * A sound as a file of the game, `sound/effects/N`. From a file that the browser can play, or from
+   * numbers from -1 to 1, 22,050 of them in a second.
+   */
+  sample(content: Uint8Array | Float32Array): Promise<Uint8Array>
   /** The sample of each cue, for mods. */
   readonly cues: Places<Cue>
   /** It is also heard while another window is in front. */
@@ -408,13 +485,15 @@ export interface Files {
   keep(...packs: string[]): Promise<void>
   /** A file in memory, mods first. Lower case, such as `data/hfx0-0.dat`. */
   read(path: string): Uint8Array | undefined
-  set(path: string, content: Uint8Array): () => void
+  set(path: string, content: Uint8Array | FileChange): () => void
 }
+/** Gets what a file has, or nothing if there is none, and gives what it shall have. It must not write into it. */
+export type FileChange = (before: Uint8Array | undefined) => Uint8Array | undefined
 
 /** New windows over the game. What the original has is a `Layout`. */
 export interface Windows {
   /** Shows a component until the answer is called. An error takes only this window away. */
-  add(name: string, content: React.ComponentType): () => void
+  add(name: string, content: React.ComponentType, complain?: Complain): () => void
   /** React for those who bring their own code, and what app/windows offers with it. */
   react(): Promise<typeof React & WindowTools>
 }
@@ -459,10 +538,10 @@ export type ArtName =
 
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
-  /** What can have another key, with the name of its key now. */
-  list(): readonly { action: number; name: string; key: string }[]
+  /** What can have another key, with the name of its key now. Those of mods have a name for `action`. */
+  list(): readonly { action: number | string; name: string; key: string }[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
-  change(action: number, event: KeyboardEvent): boolean
+  change(action: number | string, event: KeyboardEvent): boolean
   reset(): void
 }
 
@@ -486,6 +565,8 @@ export interface Report {
   }
   /** What is in the file, in a sentence. */
   readonly content: string
+  /** That mods have run, in a sentence. */
+  readonly mods?: string
   /** Makes the file and hands it to the browser. The answer is its name. */
   save(): Promise<string>
   /** Who gets the file: opens him in Discord, or copies his number there. */
@@ -497,11 +578,11 @@ export interface Report {
 /** What the lists of saved games show. */
 export interface Save {
   /**
-   * 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. Then come the same
-   * three for each other tab that is open.
+   * 1 to 8 are the player's places, 9 a quick save, 10 and 11 automatic ones, and so on up to 20. The
+   * tabs that are open share those.
    */
   slot: number
-  /** As the original's lists show it: places 9 to 11 have fixed ones. */
+  /** As the original's lists show it: places from 9 on have fixed ones. */
   name: string
   /** 0 for the star map. */
   mission: number
@@ -520,13 +601,16 @@ export interface Saves {
   /** Load it, in place of what is on. False if there is no such save: then nothing happens. */
   load(slot: number): boolean
   remove(slot: number): void
-  /** Load what this page has saved or loaded last, after an error. False if there is nothing. */
-  goBack(): boolean
+  /**
+   * Loads what this page has saved or loaded last, after an error. Nothing if there is none, or if the
+   * error has come again since that save was loaded so.
+   */
+  back(): (() => void) | undefined
   /**
    * The automatic save. The game does not notice it. It never takes the place of a campaign that
-   * has come further. `now`: the page may close at any moment.
+   * has come further. `now`: the page may close at any moment. Over when the save is in the list.
    */
-  auto(now?: boolean): void
+  auto(now?: boolean): Promise<void>
   /** A save as a file to keep. */
   file(slot: number): Promise<Blob | undefined>
   /** Puts such a file into the first empty place. Without an answer it is no save or all are full. */
@@ -545,23 +629,161 @@ export type Action = (game: Game, down: boolean) => void
 /** Chooses the sample for a cue, or none. */
 export type Cue = (game: Game, object: number, flags: number) => number | undefined
 
-/** What a mod gets. Everything it adds goes away with it. */
+/** mod.json. */
+export interface ModInfo {
+  /** Small letters, digits and `-`. It stays the same for good. */
+  id: string
+  name: string
+  version: string
+  by?: string
+  about?: string
+  /** The connection that it was written for, see `GAME` in app/mods/order.ts. */
+  game: number
+  /** The module, `main.js` as a rule. A mod with nothing but files needs none. */
+  main?: string
+  /** Mods that must run before it, with their lowest versions. */
+  needs?: Record<string, string>
+  /** Mods that come before it if they are there. */
+  after?: string[]
+  /** Names of its missions by their numbers, for the button that plays them. */
+  missions?: Record<string, string>
+  /** All of its files. Only for a mod that is added by the address of this file. */
+  files?: string[]
+}
+
+/** The list of mods, for the page of the settings. */
+export interface Mods {
+  readonly all: readonly ModState[]
+  on(change: () => void): () => void
+  /** Fetches the list. It is empty before, because without mods nobody needs it. */
+  look(): Promise<void>
+  /** On or off, now and for good. */
+  set(id: string, on: boolean): void
+  /** From an address, a zip file, or the files of a folder. It asks the player first. */
+  add(from: string | File | readonly File[]): Promise<void>
+  /** Takes one that the player has added out of the browser. */
+  remove(id: string): void
+  play(mission: number): void
+}
+export interface ModState {
+  info: ModInfo
+  /** The player wants it. */
+  on: boolean
+  runs: boolean
+  /** Why it does not run, or was switched off. */
+  problem?: string
+  /** The player has added it, so he can take it away. */
+  added: boolean
+  missions: Record<string, string>
+}
+
+/** Values by name, for all that JSON can hold. */
+export interface Keep {
+  // oxlint-disable-next-line typescript/no-explicit-any -- the mod knows what it has kept
+  get(name: string): any
+  set(name: string, value: unknown): void
+}
+
+/** What a mod gets. Everything it adds through this goes away with it. See app/docs/mods.md. */
 export interface Api extends Pick<Mod, 'hook' | 'on'> {
-  game: Game
-  /** Replace or add a game file. */
-  file(path: string, content: Uint8Array): void
-  layout: Access<Layout>
-  action: Access<Action>
-  cue: Access<Cue>
-  /** They go away with the mod. A second React in the page would break the hooks of the first. */
-  windows: Windows
-  settings: Settings
-  three: typeof THREE
-  tsl: typeof TSL
+  readonly info: ModInfo
+  /** The rules: read, call, give orders. What is written or hooked past this object stays. */
+  readonly game: Game
+  /** Other numbers in a record of the memory, such as the price of a spell, until the mod goes. */
+  change<T extends { readonly address: number }>(
+    record: T,
+    values: Partial<Omit<T, 'address'>>
+  ): void
+
+  /** Replaces, changes or adds a file of the game. */
+  file(path: string, content: Uint8Array | FileChange): void
+  /** A file of the mod, by its path in its folder. */
+  read(path: string): Uint8Array | undefined
+  /** A mission of its own. */
+  level(level: Level): void
+  play(mission: number): void
+  /** Another shape for a model, whenever a mission loads the models. */
+  model(number: number, change: (model: Model) => void): void
+
+  /** Every element of the interface. */
+  readonly layout: Access<Layout>
+  /** Short ways to write what an element shows. */
+  readonly items: typeof Items
+  /** Replaces a picture of a file such as `hfx0-0`, or adds a file with pictures of your own. */
+  pictures(file: string, pictures: Drawn[] | Record<number, Drawn>): void
+
+  readonly action: Access<Action> & { key(name: string, key: Bound): void }
+
+  /** What a cue plays, by its number in `sound_cues`, or by a name of your own. */
+  readonly cue: Access<Cue>
+  /** Makes a sound that a cue can play, and gives its number. See `Sound.sample`. A file that is missing is an error. */
+  sound(content: Uint8Array | Float32Array | undefined): Promise<number>
+  hear(cue: number | string, object?: number): void
+
+  readonly picture: {
+    tile(number: number, tile: Drawn): void
+    layer(make: (world: World) => Part): void
+    shade(what: Shaded, shade: Shade): void
+    read(png: Uint8Array): Promise<Drawn>
+  }
+
+  readonly windows: Windows
+  /** They stand on the page Mods if they name no other, and their names are the mod's own. */
+  readonly settings: Omit<Settings, 'add'> & {
+    add(setting: Omit<Setting, 'page'> & { page?: string }): () => void
+  }
+
+  /** Stays in the browser. */
+  readonly kept: Keep
+  /** Stays with the game that runs: it is empty in a new mission, and comes back with a saved game. */
+  readonly saved: Keep
+  /** Something of your own to take back at the end, such as a timer. */
+  done(undo: () => void): void
 }
 
 /** A mod's way to one group of places: add one with a new name, or hook one of ours. */
 export interface Access<T extends (...given: never[]) => unknown> {
   add(name: string, content: T): void
   hook(name: string, hook: PlaceHook<T>): void
+}
+
+/** A model in memory. Numbers written here are seen at once. */
+export interface Model {
+  readonly record: Records['model']
+  /** x to the right, y up and z away of each point. */
+  readonly points: Int16Array
+  readonly faces: readonly Records['facs0_struct'][]
+}
+
+/** Something that stands in a mission from the start. See original/docs/missions.md. */
+export interface Placed {
+  /** `object.class`: 1 a person, 2 a building, 5 scenery and so on. */
+  class: number
+  model: number
+  /** -1: nobody's. */
+  tribe?: number
+  /** In cells, 0 to 128. */
+  x: number
+  y: number
+  /** 2048 around. */
+  angle?: number
+}
+export interface Level {
+  /** 100 to 255. */
+  number: number
+  name: string
+  /** Letter of the landscape, `c` if there is none. */
+  land?: string
+  /** Set of models, 2 or 6. */
+  models?: number
+  /** How many tribes take part, with Blue. */
+  tribes?: number
+  /** Scripts and attributes of the computer tribes, by the number of the original's `cpscr` files. */
+  scripts?: number[]
+  /** What Blue knows, by number. */
+  spells?: number[]
+  buildings?: number[]
+  /** Height of the corner of each cell: 0 and below is sea, 1,024 a high mountain. */
+  height(x: number, y: number): number
+  objects: Placed[]
 }

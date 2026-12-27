@@ -6,11 +6,11 @@
 void mark_tribe_colored_models(void)
 
 {
-  *(byte *)&objs0_mem[0x1e].flags = (byte)objs0_mem[0x1e].flags | 1;
-  *(byte *)&objs0_mem[0x8f].flags = (byte)objs0_mem[0x8f].flags | 1;
-  *(byte *)&objs0_mem[0x90].flags = (byte)objs0_mem[0x90].flags | 1;
-  *(byte *)&objs0_mem[0x90].flags = (byte)objs0_mem[0x90].flags | 1;
-  *(byte *)&objs0_mem[0x3e].flags = (byte)objs0_mem[0x3e].flags | 1;
-  *(byte *)&objs0_mem[0x45].flags = (byte)objs0_mem[0x45].flags | 1;
+  *(byte *)&models[0x1e].flags = (byte)models[0x1e].flags | 1;
+  *(byte *)&models[0x8f].flags = (byte)models[0x8f].flags | 1;
+  *(byte *)&models[0x90].flags = (byte)models[0x90].flags | 1;
+  *(byte *)&models[0x90].flags = (byte)models[0x90].flags | 1;
+  *(byte *)&models[0x3e].flags = (byte)models[0x3e].flags | 1;
+  *(byte *)&models[0x45].flags = (byte)models[0x45].flags | 1;
   return;
 }

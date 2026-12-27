@@ -46,7 +46,7 @@ static inline void splash(T_object *object, uint scale, T_position standing, T_p
 {
   if (!(object->flags3 & (SPLASHES | DUST))) return;
   int dust = !(object->flags3 & SPLASHES);
-  T_objs0_struct *model = objs0_mem + (short)object->sprite;
+  T_model *model = models + (short)object->sprite;
   ushort angle = object->angle + way_shown(object, object->angle_change) & 0x7ff;
   ushort tilt = *(ushort *)&object->field_0x6c, roll = *(ushort *)&object->field_0x6e;
   T_matrix3x3 m;

@@ -11,7 +11,8 @@ The name comes from the Stone Heads of the game.
 - **The game runs from the title page to the credits:** all 25 missions, tutorial, star map, saves, encyclopaedia, films and Rolling Demo.
 - **The rules are those of the original program,** converted to C and step by step to small C++, compiled to WebAssembly and compared with the original turn by turn.
 - **Picture, interface and controls are new.** They look like the original at first, and offer more: sharper land, wide screens, touch.
-- **Being built:** mods, and a new look with modern light, clouds and water.
+- **Mods load,** and [app/docs/mods.md](app/docs/mods.md) says how to make one in five minutes.
+- **Being built:** a new look with modern light, clouds and water.
 
 [PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together.
 
@@ -21,8 +22,9 @@ The name comes from the Stone Heads of the game.
 | --- | --- |
 | `original/` | The original program: names, records, one short document per system, and its rules in C, later in small C++ |
 | `game/` | The rules as WebAssembly, and the one connection to them |
-| `app/` | The browser part: picture, interface, controls, sound, saves |
-| `judge/` | Runs the original program in an emulator and compares it with ours |
+| `app/` | The browser part: picture, interface, controls, sound, saves, mods |
+| `mods/` | Mods that come with the page, for now one example |
+| `judge/` | Runs the original program in an emulator and compares it with ours: [all commands](judge/README.md) |
 | `tools/` | Packs the game's files, takes pictures of the page, measures speed |
 
 ## Run it
@@ -38,7 +40,9 @@ python original/build.py wasm
 pnpm run dev
 ```
 
-`pnpm run check` is the one check before a change goes in. Without the game's files it leaves out the tests that need them. `python judge/trial.py .tools/game missions` lets the original play all missions; [game/README.md](game/README.md) and [app/docs/plan.md](app/docs/plan.md) list the other comparisons.
+Then open `http://localhost:5173/`. `?mission=5` begins with a mission; [plan.md](app/docs/plan.md) has the other addresses. After a change of the rules or a pull, run `python original/build.py wasm` again.
+
+`pnpm run check` is the one check before a change goes in. Without the game's files and the built rules it leaves out the tests that need them. `pnpm run judge 5` compares mission 5 with the original.
 
 The complete previous version is at commit `77228bbf`.
 

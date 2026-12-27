@@ -32,19 +32,19 @@ void step_camera_motion(void)
   frame_1c.local_14 = 0;
   frame_1c.local_8 = 0;
   frame_1c.local_c = 0;
-  if (DAT_0089bc17 != '\0') {
+  if (camera_glides != '\0') {
     if (draw_mode == 2) {
       frame_1c.local_14 = 2;
     }
     else {
       frame_1c.local_1c = game_state.tribes[player_tribe].camera_x;
       frame_1c.local_1a = game_state.tribes[player_tribe].camera_y;
-      local_24 = calc_distance_toroidal((short *)&frame_1c.local_1c,(short *)&DAT_0089bbff);
+      local_24 = calc_distance_toroidal((short *)&frame_1c.local_1c,(short *)&camera_goal_x);
       if (local_24 < 4) {
         local_24 = 0;
       }
-      uVar11 = (uint)(ushort)(DAT_0089bbff - frame_1c.local_1c);
-      uVar4 = (uint)(ushort)(DAT_0089bc01 - frame_1c.local_1a);
+      uVar11 = (uint)(ushort)(camera_goal_x - frame_1c.local_1c);
+      uVar4 = (uint)(ushort)(camera_goal_y - frame_1c.local_1a);
       if (0x7fff < uVar11) {
         uVar11 = uVar11 - 0x10000;
       }
@@ -53,9 +53,9 @@ void step_camera_motion(void)
       }
       uVar2 = calc_angle(uVar11,-uVar4);
       frame_1c.local_4 = uVar2 & 0x7ff;
-      sVar3 = angle_distance(cam_1_angle_related,game_state.tribes[player_tribe].camera_angle);
+      sVar3 = angle_distance(camera_goal_angle,game_state.tribes[player_tribe].camera_angle);
       frame_1c.local_18 = (int)sVar3;
-      sVar3 = turn_direction(cam_1_angle_related,game_state.tribes[player_tribe].camera_angle);
+      sVar3 = turn_direction(camera_goal_angle,game_state.tribes[player_tribe].camera_angle);
       frame_1c.local_10 = (int)sVar3;
       if (DAT_0089bc1c == '\0') {
         iVar13 = (int)DAT_0089bc13 * (int)(short)(&DAT_0059bbd0)[DAT_0089bc1d];
@@ -193,19 +193,19 @@ void step_camera_motion(void)
         }
       }
     }
-    uVar2 = DAT_0089bc01;
+    uVar2 = camera_goal_y;
     if (frame_1c.local_14 != 0) {
-      DAT_0089bc17 = '\0';
+      camera_glides = '\0';
       if ((DAT_0089bc0f == 0) && (DAT_0089bc11 == 0)) {
-        cam_1_angle_related = game_state.tribes[player_tribe].camera_angle;
+        camera_goal_angle = game_state.tribes[player_tribe].camera_angle;
       }
       iVar13 = (int)player_tribe;
       puVar1 = &game_state.tribes[iVar13].camera_x;
-      bVar16 = -1 < cam_1_angle_related;
-      *puVar1 = DAT_0089bbff;
+      bVar16 = -1 < camera_goal_angle;
+      *puVar1 = camera_goal_x;
       game_state.tribes[iVar13].camera_y = uVar2;
       if (bVar16) {
-        game_state.tribes[iVar13].camera_angle = cam_1_angle_related;
+        game_state.tribes[iVar13].camera_angle = camera_goal_angle;
       }
       set_star_camera((short *)puVar1);
       rebuild_all_near_tiles = 1;

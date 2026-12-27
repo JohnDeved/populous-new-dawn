@@ -9,7 +9,7 @@ import type { Game, Image, Pointed } from '../../game/game.ts'
 import { readImage, writeImage } from '../../game/image.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
 import { GAME_OPTIONS, GLOBE, NO_FOOTSTEPS, NO_HINTS } from '../../game/situation.ts'
-import { unzip } from './zip.ts'
+import { isZip, unzip } from '../zip.ts'
 
 /** Name of the recording in the report of a player. */
 export const IN_REPORT = 'recording.gz'
@@ -57,8 +57,10 @@ export interface Recording {
    * the place of the start of a single mission.
    */
   memory?: string
-  /** What else can have changed the rules: mods, cheats and settings that are not the standard. */
+  /** What else can have changed the rules: cheats, and settings that are not the standard. */
   changed?: string[]
+  /** Names and versions of the mods that ran. Without them the game goes another way. */
+  mods?: string[]
   /** The rules stopped with this error in the last tick. */
   error?: string
   /**
@@ -72,6 +74,8 @@ export interface Recording {
   moments: Moment[]
   /** `checksum` after this many ticks. */
   sums: [ticks: number, sum: number][]
+  /** The sums are those of the original, which has played this game too: judge/replay.py --confirm. */
+  confirmed?: boolean
 }
 
 /** What the interface and the player's own keys tell the rules by writing it, as i32. */
@@ -101,11 +105,11 @@ const FREE = 0
 const [OBJECTS, ORDERS, ROUTES, FAILED_ROUTES] = [2000, 800, 401, 8]
 /** The route that is being built, from the start of the state. */
 const NEW_ROUTE = 0xb8654
-/** Orders whose `b` is never set: enter a building, guard the Shaman. */
-const WITHOUT_B = new Set([8, 0x1e])
+/** Orders whose `b` is never set: enter a building, attack an object, guard the Shaman. */
+const WITHOUT_B = new Set([8, 0x1c, 0x1e])
 const MIX = 0x9e3779b1
-/** First byte of a packed file, and of a zip. */
-const [GZIP, ZIP] = [0x1f, 0x50]
+/** First byte of a packed file. */
+const GZIP = 0x1f
 /** Letters that `String.fromCharCode` takes at once. */
 const MANY = 0x8000
 
@@ -305,16 +309,19 @@ export async function gunzip(content: BlobPart): Promise<Uint8Array<ArrayBuffer>
 export const pack = (recording: Recording): Promise<Uint8Array<ArrayBuffer>> =>
   gzip(JSON.stringify(recording))
 
-/** Some hosts unpack such a file themselves. The report of a player has one in it. */
-export async function unpack(file: Response): Promise<Recording> {
-  let content = new Uint8Array(await file.arrayBuffer())
-  if (content[0] === ZIP) {
-    const found = unzip(content).get(IN_REPORT)
-    if (!found) throw new Error('This report has no recorded game')
-    content = found
-  }
-  if (content[0] === GZIP) content = await gunzip(content)
-  return JSON.parse(new TextDecoder().decode(content)) as Recording
+/** What is in a file: the report of a player with a recording in it, or only a recording. */
+export const readReport = async (
+  content: Uint8Array<ArrayBuffer>
+): Promise<Map<string, Uint8Array<ArrayBuffer>>> =>
+  isZip(content) ? unzip(content) : new Map([[IN_REPORT, content]])
+
+/** The recording in such a file. */
+export async function unpack(file: Uint8Array<ArrayBuffer>): Promise<Recording> {
+  const content = (await readReport(file)).get(IN_REPORT)
+  if (!content) throw new Error('This report has no recorded game')
+  // Some hosts unpack it themselves
+  const text = content[0] === GZIP ? await gunzip(content) : content
+  return JSON.parse(new TextDecoder().decode(text)) as Recording
 }
 
 /** For `Recording.memory`. */

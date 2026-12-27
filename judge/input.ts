@@ -1,14 +1,14 @@
 // The other half of input.py: does what the player does, tick by tick, and writes the memory after each
 import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { createFiles } from '../app/files/files.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE, type Pointed } from '../game/input.ts'
 import { FINE_LAND, GOOD_SOUND, MENUS, PLAYING } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 import { createHands } from './hands.ts'
 import type { Drawn } from './lists.ts'
+import { packedFiles } from './packs.ts'
 import type { Watch } from './sequence.ts'
 import { Listener } from './sound.ts'
 
@@ -37,7 +37,7 @@ interface Tick {
 /** For demo.py. The original draws these with the land, which it leaves out, or as a pointer of Windows. */
 const ON_SCREEN = /^(?!pointer$|infoPanels|brackets)/
 
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 const game = new Game(readProgram(), {
   readFile: path => files.read(path) ?? readGameFile(path),
   complain: error => {

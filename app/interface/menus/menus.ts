@@ -2,17 +2,29 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
-import { OPTIONS, TITLE_PAGE } from '../../../game/situation.ts'
+import { MOUSE_MODE, OPTIONS, TITLE_PAGE } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, screenOf, WIDTH } from '../../screen.ts'
 import { type Item, sprite, text, TILE } from '../items.ts'
 import { beside, pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
-import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
+import { type FontOf, type Part, partsOf, type State, under } from './rows.ts'
 
 const SIZES = ['20we', '33we']
-const FONTS: Record<State, string> = { plain: 'feft', lit: 'fehi', heading: 'felo', off: 'feti' }
+const FONTS: Record<State, string> = {
+  plain: 'feft',
+  lit: 'fehi',
+  heading: 'felo',
+  column: 'feti',
+  // The original has gold letters here, which look like those of a heading or a chosen row
+  off: 'feft',
+}
+/**
+ * Opacity of a row that does nothing now, as in the original's menu over a game. It also has no shadow,
+ * so it lies back in the wall.
+ */
+const FAINT = 1 / 3
 const SHADOWS = 'fesd'
 /** Places of the title and of its shadow. */
 const [TITLE, TITLE_SHADOW] = [
@@ -142,7 +154,8 @@ const menu: Layout = (game, screen, pointer) => {
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))
   // Letters of a list have no shadow
   for (const part of parts)
-    if (part.kind === 'text' && part.entry === undefined) items.push(...shadow(part, light))
+    if (part.kind === 'text' && part.entry === undefined && part.state !== 'off')
+      items.push(...shadow(part, light))
   const cast = pictureOf('felgsden', 0)
   const behind = [
     lean(TITLE_SHADOW.x, cast.width, light.x, MOST_ACROSS),
@@ -158,7 +171,10 @@ const menu: Layout = (game, screen, pointer) => {
     )
   }
   for (const part of parts)
-    if (part.kind === 'text') items.push(text(part.font, part.text, part.x, part.y))
+    if (part.kind === 'text') {
+      const opacity = part.state === 'off' ? FAINT : 1
+      items.push(text(part.font, part.text, part.x, part.y, { opacity }))
+    }
   const title = pictureOf('felgspen', 0)
   items.push(sprite(0, TITLE.x, TITLE.y, { file: 'felgspen' }))
   items.push(sprite(1, TITLE.x + title.width, TITLE.y, { file: 'felgspen' }))
@@ -172,8 +188,6 @@ const menu: Layout = (game, screen, pointer) => {
 
 /** What the pointer is on, for the rules. */
 export function menuUnder(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
-  // While the cursor keys choose, the original looks for nothing under the pointer
-  if (!(game.globals.menu_flags & MOUSE_MODE)) return {}
   const { left, top } = cornerOf(screen)
   const parts = partsOf(game, game.globals.menu, frontFont)
   return under(parts, Math.floor(x) - left, Math.floor(y) - top)

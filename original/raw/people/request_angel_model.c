@@ -19,7 +19,7 @@ void request_angel_model(T_person *person,int param_2,char param_3)
     set_object_model(obj,4,uVar4);
     uVar4 = *obj;
     iVar5 = (int)(short)uVar4;
-    bVar3 = objs0_mem[iVar5].morph_index;
+    bVar3 = models[iVar5].morph_index;
     person->selection_flags = (char)uVar4;
     person->tree_delay = (char)(uVar4 >> 8);
     person->morph = bVar3;
@@ -71,7 +71,7 @@ LAB_004de4a2:
     return;
   }
   set_object_model(obj,4,uVar4);
-  person->morph = objs0_mem[(short)*obj].morph_index;
+  person->morph = models[(short)*obj].morph_index;
   uVar4 = person->render_flags;
   person->render_flags = uVar4 | 0x8000;
   person->render_flags = uVar4 | 0x8080;

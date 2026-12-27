@@ -8,7 +8,13 @@ export interface Memory {
   /** Of a saved game: the version of its form, and when it was saved, as in `Date.now()`. */
   version?: number
   date?: number
+  /** And which game it was, see app/saves/saves.ts. */
+  campaign?: string
+  home?: number
+  /** The mods that ran then, and what they keep with the game. */
+  mods?: SavedMods
 }
+export type SavedMods = Record<string, { name: string; version: string; saved?: object }>
 
 /**
  * Reads a memory that was saved here or by judge/picture.py, already unpacked: a line of JSON with

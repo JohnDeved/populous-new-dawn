@@ -40,18 +40,18 @@ void step_opening_camera(void)
       lock_input(0);
       bVar2 = true;
       local_4 = 0xed001b00;
-      if (((DAT_0089bc17 != '\0') && (DAT_0089bbff == 0x1b00)) &&
-         ((DAT_0089bc01 == 0xed00 && (cam_1_angle_related == 0x211)))) {
+      if (((camera_glides != '\0') && (camera_goal_x == 0x1b00)) &&
+         ((camera_goal_y == 0xed00 && (camera_goal_angle == 0x211)))) {
         bVar2 = false;
       }
       if (bVar2) {
-        DAT_0089bc17 = '\0';
+        camera_glides = '\0';
         plan_camera_motion(&local_4,0x211);
       }
       cancel_flyby();
       DAT_0089bbfb = 0x40;
       PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-      DAT_0089c6e3 = 0;
+      camera_spin = 0;
       PART(game_state,838940,1) = 0;
       return;
     case '\x04':
@@ -69,18 +69,18 @@ void step_opening_camera(void)
       DAT_0089bbf8 = DAT_0089bbf8 + '\x01';
       lock_input(0);
       bVar2 = true;
-      if ((((DAT_0089bc17 != '\0') && (DAT_0089bbf3 == DAT_0089bbff)) &&
-          (DAT_0089bbf5 == DAT_0089bc01)) && (cam_1_angle_related == DAT_0089bbf9)) {
+      if ((((camera_glides != '\0') && (DAT_0089bbf3 == camera_goal_x)) &&
+          (DAT_0089bbf5 == camera_goal_y)) && (camera_goal_angle == DAT_0089bbf9)) {
         bVar2 = false;
       }
       if (bVar2) {
-        DAT_0089bc17 = '\0';
+        camera_glides = '\0';
         plan_camera_motion(&DAT_0089bbf3,CONCAT22(extraout_var,DAT_0089bbf9));
       }
       cancel_flyby();
       DAT_0089bbfb = 0x10;
       PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-      DAT_0089c6e3 = 0;
+      camera_spin = 0;
       PART(game_state,838940,1) = 0;
       return;
     case '\x06':
@@ -153,7 +153,7 @@ LAB_0041bc2f:
   }
 LAB_0041bc61:
   while ((((world_view_step != 0 || (view_change_left != '\0')) || (DAT_0089ce35 != '\0')) ||
-         (DAT_0089bc17 != '\0'))) {
+         (camera_glides != '\0'))) {
     step_world_view();
     step_view_transition();
     if (DAT_0089ce35 != '\0') {
@@ -177,7 +177,7 @@ LAB_0041bc61:
   world_view_step = 0;
   view_change_left = 0;
   DAT_0089ce35 = 0;
-  DAT_0089bc17 = 0;
+  camera_glides = 0;
   while (globe_rolls != 0) {
     step_globe_morph();
   }

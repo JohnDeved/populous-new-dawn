@@ -59,7 +59,7 @@ ushort cell_top_height(ushort x,ushort y)
     poVar4 = object_by_id[uVar9];
     while (uVar12 = (undefined2)(uVar9 >> 0x10), poVar4 != (T_object *)0x0) {
       if ((poVar4->class == 5) || (poVar4->class == 2)) {
-        iVar10 = (int)objs0_mem[(short)poVar4->sprite].bounds_max[1] / 2;
+        iVar10 = (int)models[(short)poVar4->sprite].bounds_max[1] / 2;
         return CONCAT22((short)((uint)iVar10 >> 0x10),sVar13 + (short)iVar10);
       }
       uVar9 = (uint)poVar4->cell_next;
@@ -68,7 +68,7 @@ ushort cell_top_height(ushort x,ushort y)
   }
   uVar6 = (&game_state.cells[0].building)[uVar7 * 2] & 0x3ff;
   if ((uVar6 != 0) && ((uVar8 & 0x200) != 0)) {
-    iVar10 = (int)objs0_mem[(short)object_by_id[uVar6]->sprite].bounds_max[1] / 2;
+    iVar10 = (int)models[(short)object_by_id[uVar6]->sprite].bounds_max[1] / 2;
     return CONCAT22((short)((uint)iVar10 >> 0x10),sVar13 + (short)iVar10);
   }
   return CONCAT22(uVar12,sVar13);

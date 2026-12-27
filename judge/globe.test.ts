@@ -1,17 +1,17 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import { GLOBE } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
-import { createFiles } from '../app/files/files.ts'
 import type { Camera, Moment } from '../app/parts.ts'
 import { screenOf } from '../app/screen.ts'
 import { Disc, RADIUS } from '../app/picture/disc.ts'
 import { flatCell } from '../app/picture/globe.ts'
+import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
 const ENTER = 28
@@ -49,7 +49,7 @@ test('land that lies flat fills wide windows', () => {
 
 /** The world view of mission 1 at so many pictures per second: a place of the map by time. */
 async function play(rate: number, act: (game: Game, tick: number) => void) {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   const game = new Game(readProgram(), { readFile: files.read })
   await files.load('core', 'mission 1')
   game.boot()

@@ -58,7 +58,7 @@ void set_person_animation(T_person *object,short index_obj_indexes_table)
   if ((person_types[bVar2].flags & 1) != 0) {
     *(byte *)&object->render_flags = (byte)object->render_flags | 0x80;
   }
-  if (vstart_related[(short)object->sprite].frame_count <= object->frame) {
+  if (animation_directions[(short)object->sprite].frame_count <= object->frame) {
     object->frame = 0;
   }
   uVar6 = object->flags4;

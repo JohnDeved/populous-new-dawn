@@ -20,11 +20,6 @@ HOOKABLE void initialize_path_line(const PathNode *from, const PathNode *to) {
 // 00421ff0
 HOOKABLE Direction next_line_direction() { return path_line.next(); }
 
-static bool is_walkable(HalfCell place) {
-  const u32 number = place.y * 256 + place.x;
-  return game_state.walk_map_pointer[number / 8] >> number % 8 & 1;
-}
-
 /** From land into water: only by boarding a boat that lies there. */
 static Obstacle step_into_water(const Cell &cell, PathProbe &last) {
   if (!terrain_of(cell).is(Terrain::coast) || !may_change_vehicle) return Obstacle::water;

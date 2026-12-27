@@ -6,16 +6,16 @@
 import { Copy } from '../../game/copy.ts'
 import { showsDemo } from '../../game/demo.ts'
 import type { Game } from '../../game/game.ts'
-import { writeImage } from '../../game/image.ts'
+import { type SavedMods, writeImage } from '../../game/image.ts'
 import { canSave, saveApart } from '../../game/save.ts'
 import { inMission, isMenuOpen } from '../../game/situation.ts'
-import type { Complaint, OwnRow, Part, Report, Settings } from '../parts.ts'
+import type { Complaint, Mods, OwnRow, Part, Report, Settings } from '../parts.ts'
+import { zip } from '../zip.ts'
 import { wordsOf } from './console.ts'
 import type { Machine } from './machine.ts'
 import { showPlain } from './plain.ts'
 import { Recorder } from './record.ts'
 import { gzip, IN_REPORT, pack } from './recording.ts'
-import { zip } from './zip.ts'
 
 /** Number of the one in Discord who gets the reports. */
 const DISCORD = '124948849893703680'
@@ -57,6 +57,8 @@ interface Needs {
   draw(): HTMLCanvasElement | undefined
   /** Only asked for a report, because it takes a moment. */
   machine(): Machine
+  /** `save` is what a saved game has of them. */
+  mods: Pick<Mods, 'all' | 'on'> & { save(): SavedMods | undefined }
   /** The last lines of the console. */
   lines: readonly string[]
   /**
@@ -79,7 +81,7 @@ export interface Reports extends Part {
 }
 
 export function createReports(needs: Needs): Reports {
-  const { game, settings, isGame, files, row, lines } = needs
+  const { game, settings, isGame, files, row, lines, mods } = needs
   /** After all others that hook the camera. */
   const recorder = isGame ? new Recorder(game, undefined, { always: true }) : undefined
   /** The mission after its last whole turn. */
@@ -91,6 +93,13 @@ export function createReports(needs: Needs): Reports {
   let stopped: Stopped | undefined
   /** The game as it was after an error, before anything else has touched it. */
   let kept: Content | undefined
+  /** Names and versions of the mods that have run since the mission began. */
+  const ran = new Set<string>()
+
+  function addMods() {
+    for (const { info, runs } of mods.all) if (runs) ran.add(`${info.name} ${info.version}`)
+  }
+  mods.on(addMods)
 
   function look() {
     forget()
@@ -113,7 +122,9 @@ export function createReports(needs: Needs): Reports {
 
   /** The game that runs, as a save. */
   function save(): Content | undefined {
-    return canSave(game) ? writeImage(saveApart(game, files)) : undefined
+    if (!canSave(game)) return undefined
+    const own = mods.save()
+    return writeImage({ ...saveApart(game, files), ...(own && { mods: own }) })
   }
 
   async function make(): Promise<[name: string, content: Blob]> {
@@ -139,7 +150,7 @@ export function createReports(needs: Needs): Reports {
       return saved && gzip(saved)
     })
     const rules = changed.filter(one => one.rules).map(({ name }) => name)
-    const [recording, earlier] = (await recorder?.whole(rules).catch(() => [])) ?? []
+    const [recording, earlier] = (await recorder?.whole(rules, [...ran]).catch(() => [])) ?? []
     await add(IN_REPORT, () => recording && pack(recording))
     if (earlier) await add(`earlier-${IN_REPORT}`, () => pack(earlier))
 
@@ -159,6 +170,7 @@ export function createReports(needs: Needs): Reports {
           ? 'It can be seen in picture.png'
           : 'picture.png may not show it',
       ...(stopped && { error: stopped.error }),
+      mods: ran.size ? [...ran] : undefined,
       mission,
       start: recording?.start,
       turn: state.turn,
@@ -187,6 +199,7 @@ export function createReports(needs: Needs): Reports {
           return complaint
         },
         ...(stopped && { stopped }),
+        ...(ran.size && { mods: aboutMods([...ran], Boolean(stopped)) }),
         content: `The file has ${
           !recorder?.result
             ? ''
@@ -290,6 +303,8 @@ export function createReports(needs: Needs): Reports {
     mission() {
       if (!recorder || showsDemo(game)) return
       recorder.start()
+      ran.clear()
+      addMods()
       good ??= new Copy(game)
       good.take()
     },
@@ -328,6 +343,10 @@ export function reportStart(given: unknown, lines: readonly string[]): void {
     close: () => {},
   })
 }
+
+/** Two things that the player should know. */
+const aboutMods = (mods: readonly string[], isOver: boolean) =>
+  `Mods are on, and the file names them: ${mods.join(', ')}.${isOver ? ' With ?mods=off in the address the game starts without them.' : ''}`
 
 /** What each report has. */
 const describe = ({ kind, visible, words }: Complaint, now: Date) => ({

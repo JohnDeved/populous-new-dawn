@@ -12,7 +12,7 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 3. **The world needs about ten draw calls**, however many objects there are: sky 3, land 1, models 2, everything half transparent 1, globe or overlays 1 to 3.
 4. **The whole map's land texture stays on the card.** No tile cache, no coarse tiles that become sharp later. Only changed cells are baked again.
 5. **Very wide screens have no holes.** All cells within 44 cells around the camera are drawn, in every view. At 32:9, drawing 60 cells instead changed no pixel by more than 8 of 255 [T, normal view]. The other views were calculated only.
-6. **Smooth motion:** everything is shown between its last two turns, at the display's own rate, one tick late. Effects still change picture 40 times per second as in the original.
+6. **Smooth motion:** everything is shown between its last two turns, at the display's own rate, one tick late. The original moves only what has a velocity. Ours moves all: also stones that rise, trees that grow, buildings that shake, boats that rock, shots, sparks, and people who are put somewhere near. Effects still change picture 40 times per second as in the original.
 7. **WebGPU and WebGL2 use the same shaders**, written once in TSL. In all four scenes the scores below the horizon were equal on both [T].
 
 ## 2. Corrections and additions to drawing.md
@@ -217,7 +217,7 @@ Three steps: the formula of drawing.md chapter 5 up to the palette number, then 
 Changed cells are written into the big texture one by one (`tiles.ts`), those beside each other together. Three.js would send the whole texture again, or need a pass that draws into it: on a phone such a pass loads and stores all 64 MB, for a single footprint.
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
-- The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
+- The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. For each cell it counts how many lie on each pixel, so that painting does not walk through a long list. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
 - Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. The original paints at most 150 in a picture. A version in C is not needed.
 - `judge/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
 
@@ -553,28 +553,14 @@ For weak devices: a lower resolution of the world, land detail Low, no smoothed 
 
 ## 13. Mods
 
-Not built. Mods will get `api.picture`, the same object our own code uses. Everything a mod adds is removed when it is switched off. [P]
+[mods.md](mods.md) says what mods can do and how. Their part of the picture is `own.ts`. It outlives a lost graphics card.
 
-```js
-api.picture.sprites.set('hfx', 1057, image, { scale: 4 })      // replace; or .add(image) gives a new number
-api.picture.tiles.set(92, image)                               // model tile, any square size
-api.picture.models.set(45, { points, faces })                  // the original's fields by name
-api.picture.models.add('zeppelin', await api.gltf('ship.glb')) // gives a number for object.sprite
-api.picture.land.detail(bank, bytes)                           // or replace disp0-X.dat as a file
-api.picture.shade('land.colour', (colour, at) => colour.mul(at.wetness))
-api.picture.effects.add('embers', { on: 'spell:firestorm', make(ctx) { ... } })
-api.picture.lights.add({ x, y, height, colour, radius, turns: 6 })
-api.picture.passes.add('grain', { after: 'world', node })
-```
-
-- **Shader hooks** are functions from node to node. Names: `land.height`, `land.colour`, `water.height`, `water.colour`, `model.point`, `model.colour`, `sprite.colour`, `sky.colour`, `distance`, `final`. They are chained in mod order and the material is built once, before the mission starts. `at` offers: cell, place on the map, height, distance, time, light, normal, tribe.
-- A hook that fails to compile is dropped, the material is built again without it, and the mod gets the message.
-- **Own objects:** `effects` gets a Three.js group plus `ctx.place(x, y, height)`, which applies bend and projection, and `ctx.paint(bias)` for the right order. Any mesh whose material uses these two sits correctly in the world.
-- **Replacing a file** (`files/data/hfx0-0.dat`) works without code, because all loaders read through `files.read`.
-- Models from glTF need one texture and triangles only. Up to 65,535 points per model.
-- More than 256 tiles: the array grows. WebGL2 promises only 256 layers, real devices have 2,048 as a rule. If one has fewer, the mod's tiles are refused with a message.
-- One larger tile makes all layers larger: 128 x 128 for 256 tiles is 16 MB, 256 x 256 is 64 MB.
-- New picture numbers start at 0x4000, so they cannot meet the original's.
+- **Files** (`hfx0-0`, `hspr0-0`, `bl320-X`, `disp0-X` and all others) come from `files.read`, mods first. They are read when a mission starts.
+- **Tiles** of the models in full colour lie over those of the landscape, before finer ones are made of them.
+- **Shades** are functions from node to node: `land`, `models`, `sorted`, `sky`, and `world` for the finished picture. They run in the order of the mods. Without one the shaders are the same as before, to the letter. With one for `world` the picture takes the way through a target of its own, as with a filter.
+- **Layers** draw things of their own in the world. `View.smooth` gives them a depth that fits between the buckets of the original.
+- **Models** are changed in the game's memory, after the rules have loaded them and before we read them.
+- Not there: more than 256 tiles, larger tiles for one model, pictures of people in full colour, lights, and hooks on places instead of colours.
 
 ## 14. File formats
 

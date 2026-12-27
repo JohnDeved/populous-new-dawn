@@ -64,8 +64,8 @@ void step_messages(void)
           PART(frame_38.local_38,0,2) = ((pmVar12->target_cell & 0xfe) + 1) * 0x100;
           local_3a = pmVar12->target_cell & 0xfefe;
           PART(frame_38.local_38,2,2) = ((local_3a >> 8) + 1) * 0x100;
-          if (((DAT_0089bc17 == '\0') || (((DAT_0089bbff ^ (ushort)frame_38.local_38) & 0xfe00) != 0)) ||
-             (((DAT_0089bc01 ^ PART(frame_38.local_38,2,2)) & 0xfe00) != 0)) {
+          if (((camera_glides == '\0') || (((camera_goal_x ^ (ushort)frame_38.local_38) & 0xfe00) != 0)) ||
+             (((camera_goal_y ^ PART(frame_38.local_38,2,2)) & 0xfe00) != 0)) {
             PART(frame_38.local_24,0,2) = game_state.tribes[player_tribe].camera_x;
             PART(frame_38.local_24,2,2) = game_state.tribes[player_tribe].camera_y;
             iVar7 = calc_squared_distance_toroidal((T_position *)&frame_38.local_24,(T_position *)&frame_38.local_38);

@@ -215,7 +215,7 @@ char step_angel(T_person *person)
       if (iVar29 < 0x18) {
         if (0 < iVar29) {
           *(int *)&body->anchor_x =
-               (int)(objs0_mem[(short)body->sprite].scale * iVar29) / 0x18;
+               (int)(models[(short)body->sprite].scale * iVar29) / 0x18;
         }
       }
       else {
@@ -643,7 +643,7 @@ LAB_004dc4bb:
       pbVar2 = (byte *)((int)&body->render_flags + 1);
       *pbVar2 = *pbVar2 | 2;
     }
-    iVar29 = objs0_mem[(short)body->sprite].scale * (int)person->timer;
+    iVar29 = models[(short)body->sprite].scale * (int)person->timer;
     iVar29 = iVar29 + (iVar29 >> 0x1f & 0xfU);
     iVar26 = iVar29 >> 4;
     body->anchor_x = (short)iVar26;
@@ -860,7 +860,7 @@ LAB_004dcadb:
       uVar22 = body->render_flags;
       body->render_flags = uVar22 & 0xefff;
       body->render_flags = uVar22 & 0xebff;
-      body->morph = objs0_mem[(short)*puVar32].morph_index;
+      body->morph = models[(short)*puVar32].morph_index;
       uVar22 = body->render_flags;
       body->render_flags = uVar22 | 0x8000;
       body->render_flags = uVar22 | 0x8080;

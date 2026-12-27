@@ -46,7 +46,7 @@ OUTSIDE = {
         'fepointe_sprite_file_ext pls_panel_sprites pls_tx_mem star_map_bodies star_map_buttons star_map_button_count '
         'star_map_circle_missing star_map_cosines star_map_eye star_map_flags star_map_handlers star_map_look '
         'star_map_nodes star_map_node_count star_map_rings star_map_seconds star_map_sines star_map_stars star_map_time',
-    'land tiles': 'anibl0_mem bl320_sprite_pointers',
+    'land tiles': 'tile_animations bl320_sprite_pointers',
     'screen': 'screen_pixel_bits',
     'a list of files, with what the original remembers of an open one':
         'data_point0_0_dat_sprite model_files shapes_resource sky_0_filename_template',
@@ -166,8 +166,12 @@ def different_memory(original, ours):
 
     outside = ' '.join(OUTSIDE.values()).split()
     for name, at, length in used_globals():
-        if name not in outside:
-            yield from compare(name, original.read(at, length), ours.read(at, length))
+        if name in outside:
+            continue
+        both = original.read(at, length), ours.read(at, length)
+        if name == 'landing_places':  # two bytes of each come from memory that nothing has set, see swap.filler
+            both = (np.frombuffer(one, np.uint8).reshape(-1, size('path_node'))[:, :8].tobytes() for one in both)
+        yield from compare(name, *both)
     while waiting:
         name, block = waiting.pop()
         content = original.read(block, original.sizes[block])

@@ -6,11 +6,6 @@ import type { Box } from '../items.ts'
 
 export type Button = Records['button']
 
-/** Open panels from back to front: number of the panel as i16, in steps of 6 bytes. */
-const ORDER = 0x684220
-/** One more than there are, because the first place stays empty. */
-const COUNT = 0x684508
-const PANELS = 0x68425e
 const PANEL_SIZE = 62
 /** Fields of a panel. */
 const [WAIT, PLACE, SIZE, DRAW, STATE, VISIBLE] = [4, 14, 22, 30, 46, 50]
@@ -23,11 +18,13 @@ const STEPS = 4
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {
   if (!inMission(game) || !game.showsPanel) return
-  const { data } = game.rules
-  for (let i = 1; i < data.getInt16(COUNT, true); i++) {
-    const panel = PANELS + PANEL_SIZE * data.getInt16(ORDER + 6 * i, true)
+  const { globals, rules } = game
+  const { data } = rules
+  const [panels, order] = [rules.address('panels'), rules.address('panel_order')]
+  for (let i = 1; i < globals.open_panel_end; i++) {
+    const panel = panels + PANEL_SIZE * data.getInt16(order + 6 * i, true)
     if (!data.getInt32(panel + STATE, true) || !data.getInt32(panel + VISIBLE, true)) continue
-    const row = game.rules.address('panel_table') + PANEL_SIZE * data.getInt16(panel + ROW, true)
+    const row = rules.address('panel_table') + PANEL_SIZE * data.getInt16(panel + ROW, true)
     const glass =
       data.getInt32(panel + STATE, true) !== OPEN &&
       data.getInt16(panel + WAIT, true) !== 0 &&

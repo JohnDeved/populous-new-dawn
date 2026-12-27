@@ -26,7 +26,7 @@ void building_queue_point(T_building *param_1,int param_2,ushort *param_3)
   struct __attribute__((packed)) { ushort local_2c; ushort local_2a; T_position local_28; char gap_20[2]; T_position local_20; char gap_18[2]; uint local_18; uint local_14; char gap_e[2]; uint local_e; char gap_8[2]; uint local_8; int local_4; } frame_2c;
 
   uVar5 = param_1->anchor_x;
-  psVar13 = shapes + objs0_mem[(short)param_1->sprite].shapes
+  psVar13 = shapes + models[(short)param_1->sprite].shapes
                      [(short)((int)((int)(short)param_1->angle +
                                    ((int)(short)param_1->angle >> 0x1f & 0x1ffU)) >> 9)];
   bVar1 = psVar13->origin_x;
