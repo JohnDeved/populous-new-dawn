@@ -189,8 +189,9 @@ GAME_FUNCTION void deliver_reward(Object *object) {
     if (!taker) return;
     reward.winner = taker->tribe;
     reward.timer = turns_until_award;
-    reward.hide_timer = 1;
+    reward.hide_timer = 6;  // only a mod that changes play_sound sees this
     play_sound(nullptr, reward_cue, 1);
+    reward.hide_timer = 1;
     return;
   }
   if (reward.hide_timer != 0 && --reward.hide_timer == 0) hide_reward(*object);
