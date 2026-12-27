@@ -25,8 +25,10 @@ import type { Node } from 'three/webgpu'
 const [FROM, FULL] = [1.5, 5]
 /** At a flat angle the eye goes at most so many squares aside for one down. */
 const FLATTEST = 2.5
-/** Squares that the eye passes at most, and the sun. */
-const [STEPS, SUNNY] = [16, 4]
+/** Squares that the eye passes at most, and a light. */
+const [STEPS, SHADES] = [16, 4]
+/** Less than this, in squares, makes no shade. */
+const LOW = 0.4
 /** Light that is left on the side of a square, and in the shadow of another one. */
 const [SIDES, SHADED] = [0.55, 0.4]
 
@@ -48,7 +50,7 @@ export function sunk(
   depthOf: (square: Node<'vec2'>) => Node<'float'>,
   place: Node<'vec2'>,
   much: Node<'float'>,
-  { right, down, out }: Surface,
+  surface: Surface,
   look: Node<'vec3'>,
   toSun: Node<'vec3'>
 ): Node<'vec4'> {
@@ -56,14 +58,7 @@ export function sunk(
     const found = vec4(place, 1, 1).toVar()
     If(much.greaterThan(0.01), () => {
       const deepAt = (square: Node<'vec2'>) => depthOf(square).mul(much)
-      /** Squares to the right and down for one into the surface. */
-      const wayOf = (from: Node<'vec3'>) => {
-        const aside = vec2(dot(right, from), dot(down, from))
-          .div(dot(out, from).abs().max(0.05))
-          .toVar()
-        return aside.mul(min(float(FLATTEST).div(aside.length().max(0.001)), 1))
-      }
-      const way = wayOf(look).toVar()
+      const way = wayOf(surface, look).toVar()
       const step = sign(way).toVar()
       const slow = vec2(1).div(way.abs().max(0.0001)).toVar()
       const square = floor(place).toVar()
@@ -93,24 +88,42 @@ export function sunk(
           .mul(much)
           .oneMinus()
       )
-      // The way back up to the sun
-      const up = wayOf(toSun).toVar()
-      If(deep.greaterThan(0.4).and(dot(out, toSun).greaterThan(0)), () => {
-        Loop(SUNNY, ({ i }: { i: Node<'int'> }) => {
-          const part = float(i).add(0.5).div(SUNNY).toVar()
-          const over = deepAt(floor(at.add(up.mul(deep).mul(part))))
-          If(over.add(0.4).lessThan(deep.mul(part.oneMinus())), () => {
-            found.z.assign(mixed(much))
-            Break()
-          })
-        })
-      })
+      found.z.assign(passes(deepAt, at, deep, surface, toSun))
     })
     return found
   })()
 }
 
+/** How much of a light comes to a place that is so `deep`, on its way `to` there past other squares. */
+export function passes(
+  depthOf: (square: Node<'vec2'>) => Node<'float'>,
+  place: Node<'vec2'>,
+  deep: Node<'float'>,
+  surface: Surface,
+  to: Node<'vec3'>
+): Node<'float'> {
+  return Fn(() => {
+    const light = float(1).toVar()
+    If(deep.greaterThan(LOW).and(dot(surface.out, to).greaterThan(0)), () => {
+      const up = wayOf(surface, to).mul(deep).toVar()
+      Loop(SHADES, ({ i }: { i: Node<'int'> }) => {
+        const part = float(i).add(0.5).div(SHADES).toVar()
+        const over = depthOf(floor(place.add(up.mul(part))))
+        If(over.add(LOW).lessThan(deep.mul(part.oneMinus())), () => {
+          light.assign(SHADED)
+          Break()
+        })
+      })
+    })
+    return light
+  })()
+}
+
+/** Squares to the right and down for one into the surface, or out of it. */
+function wayOf({ right, down, out }: Surface, to: Node<'vec3'>): Node<'vec2'> {
+  const aside = vec2(dot(right, to), dot(down, to)).div(dot(out, to).abs().max(0.05)).toVar()
+  return aside.mul(min(float(FLATTEST).div(aside.length().max(0.001)), 1))
+}
+
 /** How much of the depth is there, if a square is so many pixels of the screen `wide`. */
 export const closeUp = (wide: Node<'float'>): Node<'float'> => wide.smoothstep(FROM, FULL)
-
-const mixed = (much: Node<'float'>) => much.mul(1 - SHADED).oneMinus()

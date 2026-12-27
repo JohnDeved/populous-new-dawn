@@ -130,6 +130,8 @@ const [TURNED, STRAIGHT, OWN, OTHER] = [0.12, 0.5, 60, 160]
 const RELIEF = [6, 4] as const
 /** The sky is so much darker where parts of a model meet, and in the cracks of its relief. */
 const [HIDDEN, CRACKS] = [0.65, 0.6]
+/** Lamps weaker than this make no shade in the joints of a relief. */
+const LAMP = 0.05
 /** Leaves: so much of the light on them does not ask for their side, and so bright this is. */
 const [THIN, THROUGH] = [0.5, 0.7]
 
@@ -439,6 +441,11 @@ export class Hd {
     const relief = skin.relief().toVar()
     const bent = skin.bent(normal, relief).toVar()
     const near = lamps.light(point, bent).toVar()
+    // Joints are in the shade of the squares beside them, also from a fire
+    If(
+      near.r.max(near.b).greaterThan(LAMP),
+      () => void near.rgb.mulAssign(skin.passes(lamps.way(point)))
+    )
     const toSun = dot(normal, air.toSun).toVar()
     const cast = shadow.softLight(point, normal).toVar()
     const counts = max(toSun.smoothstep(TURNED, STRAIGHT), cast.y.smoothstep(OWN, OTHER))
