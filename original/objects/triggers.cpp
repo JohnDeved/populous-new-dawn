@@ -42,7 +42,6 @@ GAME_FUNCTION void update_stone_head(const Object *trigger, Object *head, i8 has
   if (!head) head = stone_head_at(trigger->position, true);
   if (!head) return;
   const TriggerPart &part = trigger->as_trigger;
-  const bool is_on = part.has(TriggerFlag::on), someone_prays = part.has(TriggerFlag::someone_prays);
   HeadLook &look = head->as_scenery.head_look;
   if (part.kind == TriggerKind::shaman_worship) {
     look = HeadLook::shaman;
@@ -56,18 +55,19 @@ GAME_FUNCTION void update_stone_head(const Object *trigger, Object *head, i8 has
     look = HeadLook::gives_shot;
     head->sprite = 45;
     if (anew) show_head(*head, Drawing::morphing_model, 45);
-    if (is_on) release_animation(head);
+    if (part.has(TriggerFlag::on)) release_animation(head);
     else hold_head(*head, 1);
   } else if (part.has(TriggerFlag::gives_knowledge)) {
     look = HeadLook::gives_knowledge;
-    if (is_on && someone_prays) show_head(*head, Drawing::morphing_model, 146);
+    if (part.has(TriggerFlag::on) && part.has(TriggerFlag::someone_prays))
+      show_head(*head, Drawing::morphing_model, 146);
     else show_head(*head, Drawing::model, 147);
   } else {
     look = HeadLook::other;
     head->sprite = 149;
     if (anew) show_head(*head, Drawing::morphing_model, 149);
-    if (is_on && someone_prays) release_animation(head);
-    else hold_head(*head, is_on ? 7 : 1);
+    if (part.has(TriggerFlag::on) && part.has(TriggerFlag::someone_prays)) release_animation(head);
+    else hold_head(*head, part.has(TriggerFlag::on) ? 7 : 1);
   }
 }
 
@@ -352,15 +352,18 @@ static bool must_wait(Object &object, const Object &source) {
   return false;
 }
 
+static bool gives_to_leader(const TriggerPart &trigger) {
+  return trigger.give_to_worshippers && trigger.leader != TriggerPart::no_leader;
+}
+
 /** Make a copy of a linked object. */
 static void give(Object &object, const Object &source) {
   const TriggerPart &trigger = object.as_trigger;
-  const bool to_leader = trigger.give_to_worshippers && trigger.leader != TriggerPart::no_leader;
-  const TribeId tribe = to_leader ? TribeId(trigger.leader) : source.tribe;
+  const TribeId tribe = gives_to_leader(trigger) ? TribeId(trigger.leader) : source.tribe;
   Object *const copy = create_object(source.kind, source.model, u8(tribe), &source.position);
   if (!copy) return;
   copy_object_template(copy, &source);
-  if (to_leader) copy->tribe = tribe;
+  if (gives_to_leader(trigger)) copy->tribe = tribe;
   step_object(copy);
   if (trigger.leader == TriggerPart::no_leader) return;
   if (!copy->is(GeneralModel::reward) || copy->as_reward.automatic != 1) return;
@@ -373,7 +376,7 @@ static void give(Object &object, const Object &source) {
 static void delete_with_links(Object &object) {
   for (const ObjectId &link : object.as_trigger.links) {
     if (link == ObjectId::none || trigger_link_shared(&object, link)) continue;
-    find(link)->set(Flag3::already_released);
+    find(link)->set(Flag3::closed);
     delete_object(find(link));
   }
   delete_object(&object);

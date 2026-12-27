@@ -1,14 +1,14 @@
 """Compares functions with the original in situations that no played mission reaches.
 
-python judge/invented.py GAME_FOLDER boats|wood|counts|objects|triggers|guards [--mission 5] [--turns 60] [--seed 1] [--rounds 40]
-                           [--seconds 60] [--order]
+python judge/invented.py GAME_FOLDER boats|wood|counts|objects|triggers|guards [--mission 5]
+                          [--turns 60] [--seed 1] [--rounds 40] [--seconds 60] [--order]
 
 calls.py repeats calls from a game. Here the state itself is mixed up first: people sit in boats, routes
 lead over water, searches for wood are half done, objects belong to other tribes. Then every function of
 the topic gets arguments that fit, in the original and in ours. "covered" is the part of the original
-function that ran. --order also compares which functions of the game each call reaches, in which order and with
-what, sounds too, which leave no trace in memory. That takes several times as long. A new system adds a topic of its own at the end of this file, or in a file like
-invented_objects.py.
+function that ran. --order also compares which functions of the game each call reaches, in which order and
+with what, sounds too, which leave no trace in memory. That takes several times as long. A new system adds
+a topic of its own at the end of this file, or in a file like invented_objects.py.
 """
 import argparse
 import json
