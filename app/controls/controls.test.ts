@@ -96,7 +96,8 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       touch() {},
       inPanel: () => undefined,
       under: () => ({}),
-      wheel: (by: number) => book.open && heard.push(`scroll ${by}`) > 0,
+      wheel: (by: number, notches: number) =>
+        book.open && heard.push(`scroll ${by} ${notches}`) > 0,
     } as unknown as Interface,
     {
       mission: () => {},
@@ -467,7 +468,11 @@ test('an open book takes the wheel, also while the rules take no input', () => {
   fire('wheel', { deltaY: 2 })
   fire('wheel', { deltaY: -3, deltaMode: 1 })
   // And no step nearer or farther
-  assert.deepEqual(tick(), ['scroll 2', 'scroll -99', [1, 1]])
+  assert.deepEqual(tick(), ['scroll 2 0', 'scroll -99 -1', [1, 1]])
+  // One notch is one entry of a list, however far it is, and a trackpad collects its way
+  for (const deltaY of [100, 120, 300, 50, 50]) fire('wheel', { deltaY })
+  const all = ['scroll 100 1', 'scroll 120 1', 'scroll 300 3', 'scroll 50 0', 'scroll 50 1']
+  assert.deepEqual(tick(), [...all, [1, 1]])
 })
 
 test('the edges of the screen scroll as the player wants, and wide ones have theirs further out', () => {

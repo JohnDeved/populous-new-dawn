@@ -361,7 +361,7 @@ Events come as press and release, in order, with time. "Letter" keys follow the 
 
 Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`, `]`, apostrophe, comma, F2 to F7, F10, F12, Print Screen, Alt+V.
 
-While input is **locked** (flights of scripts, result, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
+While input is **locked** (flights of scripts, result) only Esc, Shift+Esc and Space work. While a message box opens or is open, only Enter does something: it closes the box. Esc then opens no menu. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
 **The Rolling Demo** ends with any key, any mouse button and any finger that goes down, also with keys that the original's table does not have. Only F, F11 and the button of a phone switch the full screen and let it go on. F5 loads the page again.
 
@@ -389,7 +389,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 | Extra | Rule |
 | --- | --- |
-| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
+| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page. In a menu with a list that has more entries than it shows, one notch moves the list by one entry, as its arrows do, but not while a name is typed |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels, on the land only. Then the release does **not** deselect: the rules hear of it on an empty corner of the control panel. The press still inspects as in the original, but a started drag closes that panel |
 | F | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
 | T, for "to them" | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
