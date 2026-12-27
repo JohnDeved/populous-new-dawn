@@ -1,6 +1,6 @@
 """Compares functions with the original in situations that no played mission reaches.
 
-python judge/invented.py GAME_FOLDER boats|wood|counts|ground [--mission 5] [--turns 60] [--seed 1] [--rounds 40]
+python judge/invented.py GAME_FOLDER boats|wood|counts|ground|vehicles [--mission 5] [--turns 60] [--seed 1] [--rounds 40]
                            [--seconds 60]
 
 calls.py repeats calls from a game. Here the state itself is mixed up first: people sit in boats, routes
@@ -528,7 +528,7 @@ def begin_ground(s):
 
 
 def ground(s):
-    """Movement on foot and through the air, vehicles, and all that changes or reads the ground."""
+    """Movement on foot and through the air, and all that changes or reads the ground."""
     s.begin()
     people, things, vehicles = s.objects[PERSON], s.objects[SCENERY], s.objects[VEHICLE]
     houses = s.objects.get(BUILDING, people)
@@ -583,7 +583,6 @@ def ground(s):
     s.call('positions_overlap', A, s.below(900), B, s.below(900))
     more_ground(s, near, cell)
     leave_building(s, mover, s.one(houses))
-    move_vehicles(s, houses)
 
 
 def enter_building(s, house):
@@ -617,16 +616,18 @@ def leave_building(s, person, house):
     s.call('step_obstacle_steering', person)
 
 
-def move_vehicles(s, houses):
+def vehicles(s):
     """Boats and balloons with and without a driver, near obstacles, others and their goals."""
+    s.begin()
+    s.o.set_u32(address('level_flags'), s.o.u32(address('level_flags')) ^ s.one((0, 4)))
     vehicles = s.objects[VEHICLE]
     for at in s.random.sample(vehicles, min(6, len(vehicles))):
         is_boat, driver, other = s.get('vehicle', 'model', at) < 3, s.one(s.objects[PERSON]), s.one(vehicles)
-        for name, values in (('speed', (0, 1, 2, 60, 110, 500, 500)), ('avoid_turn', (0, 0, 68, -68)), ('collision_timer', (0, 0, 5)),
-                             ('blocked_steps', (0, 1, 7, 24, 25)), ('replan_delay', (0, 1, 9)), ('counter', (1, 8)),
+        for name, values in (('speed', (0, 1, 110, 500, 500, 500, 500)), ('avoid_turn', (0, 0, 68, -68)), ('collision_timer', (0, 0, 0, 5)),
+                             ('blocked_steps', (0, 1, 7, 24, 25)), ('replan_delay', (0, 0, 0, 1, 9)), ('counter', (1, 8)),
                              ('push_height', (0, 0, 5))):
             s.set('vehicle', name, at, s.one(values))
-        s.set('vehicle', 'navigation_flags', at, s.one((0, 0, 1, 0x101, 4, 0x80000, 0x80000)))
+        s.set('vehicle', 'navigation_flags', at, s.one((0, 0, 0, 0, 1, 0x101, 4, 0x80000, 0x80000) if is_boat else (0, 4, 0x80000)))
         s.set('vehicle', 'heading', at, s.below(2048))
         s.set('vehicle', 'angle', at, s.below(2048))
         s.set('vehicle', 'tribe', at, 0)
@@ -640,9 +641,9 @@ def move_vehicles(s, houses):
             s.point(A, s.near(s.cell(other), 1))
             s.o.set_u16(A + 4, 300)
             s.run('move_object', at, A)
-        for _ in range(12):  # shores, and coasts where nobody can land
+        for _ in range(16):  # shores, and coasts where nobody can land
             cell = s.near(s.cell(at), 4)
-            s.set('cell', 'category', s.row('cells', 'cell', (cell >> 9) * 128 + (cell & 0xFF) // 2), s.one((0, 1, 1, 4, 10, 13)))
+            s.set('cell', 'category', s.row('cells', 'cell', (cell >> 9) * 128 + (cell & 0xFF) // 2), s.one((0, 0, 1, 4, 10, 13)))
         s.call('coast_vehicle', at)
         s.call('adjust_balloon_height', at)
         s.call('step_boat_physics' if is_boat else 'step_balloon_physics', at)
@@ -715,7 +716,28 @@ def more_ground(s, near, cell):
         s.call('reveal_cells', mode, cell)
     if s.chance(4):
         s.call('reveal_cells', s.below(2), cell)
+    search_cells(s)
     burn_and_light(s, near, cell)
+
+
+def search_cells(s):
+    """Searches ring by ring and square by square, often at the end of a ring."""
+    for kind in (1, 2, 2):
+        first = s.below(33) if s.chance(4) else s.below(6)
+        angle, last = s.below(4096), first + s.below(4) - 1
+        s.call('start_cell_search', kind, angle, first, max(0, last))
+        slot = 1
+        while s.o.u8(search := address('cell_searches') + slot * size('cell_search')) and slot < 15:
+            slot += 1
+        s.run('start_cell_search', kind, angle, first, max(0, last))
+        ring = s.get('cell_search', 'ring', search)
+        cells = s.o.u16(address('ring_search_table') + 4 * ring + 2) if kind == 2 else 2 * ring
+        s.set('cell_search', 'step', search, s.one((0, 1, max(0, cells - 1), cells)))
+        if kind == 1:
+            s.set('cell_search', 'side', search, s.below(4))
+        for _ in range(3):
+            s.call('next_search_cell', slot, A, B)
+            s.run('next_search_cell', slot, A, B)
 
 
 def burn_and_light(s, near, cell):
@@ -820,7 +842,8 @@ def counts(s):
     s.call('detect_firewarrior_target', shooter, s.near(s.cell(target), 2), around, around, s.below(2), s.below(2))
 
 
-TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None), ground=(ground, begin_ground))
+TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None), ground=(ground, begin_ground),
+              vehicles=(vehicles, None))
 
 
 def main():
