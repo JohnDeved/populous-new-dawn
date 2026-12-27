@@ -42,6 +42,8 @@ const RISES = 2.5
 const CALMER = 0.2
 /** How the detail moves the rows, as in `Painter`: per row, and the least and most of it. */
 const DETAIL = { grows: 3, less: 64, least: 320, most: 1024 }
+/** The sand shows through the water up to so many texels from the shore. */
+const SHALLOW = 80
 /** Turns of the game between two waves, texels from the shore where they begin, and how far they run up. */
 const [EVERY, COMES, RUNS] = [66, 88, 10]
 /** Turns of the game that count, so that numbers stay small. */
@@ -55,17 +57,10 @@ const DRIFT = [
   [0.018, 0.006],
   [-0.011, 0.014],
 ] as const
-/**
- * The sun in the water: how steep the broad waves are close by and at the horizon, how large and soft it is
- * as a slope of the water, and how bright.
- */
-const [CLOSE, AWAY, SOFT, BRIGHT] = [0.085, 0.016, 0.034, 1.25]
-/** Its light on the water, beside that on the land. */
-const WARM = [1, 0.84, 0.58] as const
-/** Under a cloud so much of the light on the land is left. There is no sun in the water there. */
-const CLOUDED = 0.72
-/** For a try: A smooth, B in whole texels, C as B and half as bright. */
-const TRY = new URLSearchParams(location.search).get('sun') ?? 'none'
+/** Dashes that the sun makes: so many rows of them in a cell, and how much longer than high each is. */
+const [ROWS, LONGER] = [30, 5]
+/** In the normal view, which is flatter, only this much of their length is seen, or they look stretched. */
+const SHORT = 0.6
 /** Rows of the ground that are sea and sand, and the darkness of flat ground. */
 const [SEA, SAND, EVEN] = [[68, 82], [150, 170], 128] as const
 /** A sea with so much more red than green is lava. The colour of its hottest part, and how it shines. */
@@ -86,6 +81,8 @@ export interface Pixel {
   point: Node<'vec3'>
   /** Place on the map, in cells. */
   cells: Node<'vec2'>
+  /** What the land there says in its shine: it stays where no water is. */
+  shine: Node<'float'>
 }
 
 /** What is known of a pixel once the pictures are read. */
@@ -121,6 +118,11 @@ export class Water {
   /** Counts the waves that have come, with the part of the next one. */
   private readonly tide = uniform(0)
   private readonly drift = DRIFT.map(() => uniform(new Vector2()))
+  /** Dashes change with it, and so much of their length is seen. */
+  private readonly beat = uniform(0)
+  private readonly long = uniform(1)
+  /** To the right on the map. */
+  private readonly across = uniform(new Vector2())
   /** On the map, toward the sun. */
   private readonly sunward = uniform(new Vector2())
   /** The sea of the landscape, and where the sand shows through. */
@@ -169,9 +171,12 @@ export class Water {
   }
 
   /** A new picture. `turns`: of the game, with the part of the next one. `close`: 0 in the normal view, up to 1. */
-  look(turns: number): void {
+  look(turns: number, right: { x: number; z: number }, close: number): void {
     const now = turns % PERIOD
     this.tide.value = now / EVERY
+    this.beat.value = now / 2
+    this.long.value = SHORT + (1 - SHORT) * close
+    this.across.value.set(right.x, right.z)
     this.sunward.value.set(Math.sin(this.air.around), Math.cos(this.air.around))
     for (let i = 0; i < DRIFT.length; i++) {
       const [x, y] = DRIFT[i]!
@@ -221,9 +226,8 @@ export class Water {
         away.assign(mix(above.sub(uneven.mul(CALMER)), far, smooth))
         line.assign(mix(above.sub(uneven.mul(CALMER)), far, smooth))
         if (!pixel.wet) wet.assign(away.add(0.5).clamp(0, 1))
-        // Where it is shallow the sand shows through, in steps with an uneven edge
-        const step = away.div(17).add(first.z.mul(0.9)).add(0.15)
-        deep.assign(floor(step).div(4).clamp(0, 1))
+        // Where it is shallow the sand shows through, less and less with no step
+        deep.assign(smoothstep(-6, SHALLOW, far.add(first.z.sub(0.5).mul(10))))
         // Pools behind the beach have no waves
         const open = smoothstep(0.2, 0.46, shore.w)
           .mul(smoothstep(-16, -5, far))
@@ -243,15 +247,16 @@ export class Water {
       const white = this.foam.mul(mix(light, vec3(1), molten))
       const shown = mix(all, white, foam.min(0.94))
       const glows = foam.max(wet.mul(0.5)).mul(molten).mul(0.5)
-      // Foam and shallow water are no mirror, and at a flat angle water is more of one
+      // A clear mirror at a flat angle, less when looking down. It begins at the shore, not under foam
       const look = point.add(this.eye).toVar()
       const down = look.y.abs().div(look.length()).oneMinus()
       const flat = down.div(this.eye.y.abs().div(this.horizon).oneMinus()).clamp(0, 1)
       const share = mix(0.28, 0.58, flat.pow(4))
         .mul(wet)
         .mul(foam.oneMinus())
-        .mul(away.sub(1).div(16).clamp(0, 1))
-      const shine = select(molten.add(this.foggy).greaterThan(0), glows, mirrors(share))
+        .mul(smoothstep(-1, 60, away))
+      const said = select(molten.add(this.foggy).greaterThan(0), glows, mirrors(share))
+      const shine = select(wet.max(foam).greaterThan(0.5), said, pixel.shine)
       // In the fog the painted ground knows how dark it is
       const dim = dot(painted, vec3(1))
         .div(dot(this.sea, vec3(1)).max(0.001))
@@ -263,7 +268,7 @@ export class Water {
   /** Water without its foam. `picture`: the original's. */
   private surface(place: Place, picture: Node<'vec3'>): Node<'vec3'> {
     const { air, eye, horizon, level, hue, shallow, molten } = this
-    const { light, point, far, deep, first, second } = place
+    const { light, point, at, away, far, deep, first, second } = place
     const darker = far.sub(90).div(140).clamp(0, 1).mul(-0.14).add(1)
     const water = mix(shallow, picture.mul(darker), deep.mul(0.75).add(0.25))
     // Three steps of light on the small waves
@@ -279,49 +284,38 @@ export class Water {
     const mirrored = mix(hue.mul(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, HUE)
     const share = flat.mul(flat).mul(0.14).add(0.02).add(steps.max(0).mul(0.03))
     const shown = mix(mix(lit, mirrored, share), glows, molten).toVar()
-    if (level.glints && TRY !== 'none')
-      shown.addAssign(this.sunIn(place, seen, flat).mul(molten.oneMinus()))
+    if (level.glints) {
+      const toward = dot(seen.xz.normalize(), this.sunward).max(0)
+      // None at the horizon, where they would join into a white band
+      const path = toward
+        .pow(90)
+        .mul(distance)
+        .mul(distance)
+        .mul(away.sub(10).div(50).clamp(0, 1))
+        .mul(smoothstep(0.45, 0.95, flat).oneMinus())
+        .toVar()
+      If(path.mul(molten.oneMinus()).greaterThan(0.01), () => {
+        shown.addAssign(this.dashes(at, path.mul(slope.mul(1.4).add(0.8))).mul(air.light))
+      })
+    }
     return shown
   }
 
-  /**
-   * The sun as a soft light in the mirrored sky. It stands just over the horizon there, so it is closed far
-   * away. Toward us only few of the broad waves are steep enough to show it.
-   */
-  private sunIn(
-    { cells, at, light, away }: Place,
-    from: Node<'vec3'>,
-    flat: Node<'float'>
-  ): Node<'vec3'> {
-    const { air, eye, horizon, waves, drift, sunward } = this
-    const here = TRY === 'A' ? cells : at
-    const moved = here.sub(cells).mul(256)
-    const seen = from.add(vec3(moved.x, 0, moved.y)).normalize()
-    const high = eye.y.abs().div(horizon).toVar()
-    const wide = high.mul(high).oneMinus().sqrt()
-    const half = vec3(sunward.x.mul(wide), high, sunward.y.mul(wide)).sub(seen).toVar()
-    const wanted = half.xz.div(half.y).negate()
-    const slopes = texture(waves, here.add(drift[1]!).mul(WIDER))
-      .level(float(0))
-      .xy.sub(0.5)
-      .mul(vec2(-1, 1))
-    const steep = mix(CLOSE, AWAY, flat.pow(0.7)).mul(255 / 52)
-    const miss = slopes.mul(steep).sub(wanted).toVar()
-    const sun = dot(miss, miss)
-      .div(-2 * SOFT ** 2)
-      .exp()
-    const above = light.b.sub(air.above.b).div(air.light.b.mul(air.toSun.y))
-    const reached = above
-      .sub(CLOUDED)
-      .div(1 - CLOUDED)
-      .clamp(0, 1)
-    const fades = smoothstep(0.08, 0.7, flat).mul(away.sub(16).div(80).clamp(0, 1))
-    return air.light.mul(vec3(...WARM)).mul(
-      sun
-        .mul(reached)
-        .mul(fades)
-        .mul(TRY === 'C' ? BRIGHT / 2 : BRIGHT)
-    )
+  /** Short flat dashes that lie across the view. */
+  private dashes(cells: Node<'vec2'>, path: Node<'float'>): Node<'float'> {
+    const { across, beat, long } = this
+    const right = dot(cells, across).mul(ROWS / LONGER)
+    const down = cells.x.mul(across.y).sub(cells.y.mul(across.x)).mul(ROWS)
+    const at = vec2(right, down).floor().toVar()
+    const change = beat.add(at.x.mul(0.37)).add(at.y.mul(0.73)).floor()
+    const seed = sin(at.x.mul(12.9898).add(at.y.mul(78.233)).add(change.mul(3.7)))
+      .mul(43758.5453)
+      .fract()
+    // The more there are, the more of them are weak
+    const share = path.mul(0.3).max(0.0001)
+    const isLong = right.fract().sub(0.5).abs().lessThan(long.mul(0.5))
+    const bright = seed.sub(share.oneMinus()).div(share).max(0).mul(path.add(0.1))
+    return select(isLong, bright, 0)
   }
 
   /** The waves at a place: how far the present one has come, its number, and how strong each is there. */
@@ -342,8 +336,9 @@ export class Water {
   }
 
   /**
-   * How wet the sand is at the middle of a texel, in cells: 1 where the last wave has just been, less while
-   * it dries, and never dry at the water itself. `uneven` moves the border, -1 to 1.
+   * How wet the sand is at the middle of a texel, in cells: x is 1 where the last wave has just been, less
+   * while it dries, and never 0 at the water itself. y is the film of water that a wave leaves behind its edge
+   * when it runs back, for some seconds. `uneven` moves the border, -1 to 1.
    */
   readonly wetness = (at: Node<'vec2'>, uneven: Node<'float'>): Node<'float'> =>
     Fn(() => {

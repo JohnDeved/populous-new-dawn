@@ -294,7 +294,7 @@ export class Hd {
     this.wind.look((tick + moment.tickPart) / 40, view.right.value)
     // How close the camera is: 0 in the normal view, 1 twice as close
     const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
-    this.water.look(turns)
+    this.water.look(turns, view.right.value, close)
     this.clouds.look(view.camera.value, dt)
     heaven.look(camera, region, view, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.rays?.look(region, view)
