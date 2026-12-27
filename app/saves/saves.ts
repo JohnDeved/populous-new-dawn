@@ -18,10 +18,9 @@ import {
   save,
   saveQuietly,
   statePath,
-  TUTORIAL,
   wonMissions,
 } from '../../game/save.ts'
-import { LOST, STAR_MAP, WON } from '../../game/situation.ts'
+import { LOST, PLAYING, STAR_MAP, TUTORIAL, WON } from '../../game/situation.ts'
 import type { Files, Save, Saves } from '../parts.ts'
 import type { Store } from './store.ts'
 
@@ -43,8 +42,6 @@ const [FAILED, QUICK_LOAD, QUICK_SAVE] = [228, 229, 230]
 const [NO_NAME, QUICK_NAME, AUTOMATIC_NAME] = [284, 1183, 264]
 /** Ticks that a note stays at the edge of the screen. */
 const NOTE = 16
-/** Bits of `session_flags`: won, lost. The rules forget them when they load. */
-const OUTCOME = WON | LOST
 /** First byte of a save that is not packed. */
 const OPEN = 0x7b
 
@@ -57,6 +54,8 @@ interface Needs {
   change(setUp: () => Promise<void>): unknown
   /** Something stands in memory, and it is whole. */
   ready(): boolean
+  /** Shows the player an error where the game has no line for it. */
+  tell(error: unknown): void
 }
 
 type Content = Uint8Array<ArrayBuffer>
@@ -65,7 +64,7 @@ interface Place extends Save {
 }
 
 export function createSaves(needs: Needs): Saves {
-  const { game, files, folder, change, ready } = needs
+  const { game, files, folder, change, ready, tell } = needs
   const { globals, rules } = game
   /** Their records are in `folder` too, where the menus read the names. */
   const places = new Map<number, Place>()
@@ -190,12 +189,13 @@ export function createSaves(needs: Needs): Saves {
       } catch (error) {
         if (!before) throw error
         // What was on goes on. The rules have asked for the screen of the save by now
-        console.error(error)
         rules.call('set_interface_state', screen, screen, 0, 0)
         rules.call('set_interface_state_3', phase)
-        globals.session_flags |= session_flags & OUTCOME
-        say(QUICK_LOAD, FAILED)
-        return
+        // The rules forget the outcome when they load
+        globals.session_flags |= session_flags & (WON | LOST)
+        if (screen !== PLAYING) return tell(error)
+        console.error(error)
+        return say(QUICK_LOAD, FAILED)
       }
       folder.files.set(recordPath(slot), record.slice()).set(statePath(slot, record), state)
       loads = true

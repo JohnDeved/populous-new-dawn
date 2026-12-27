@@ -6,7 +6,20 @@
  * because the player leaves the full screen with a key of the browser. Then the setting follows.
  */
 import type { Game } from '../game/game.ts'
-import { inMission } from '../game/situation.ts'
+import { showsDemo } from '../game/demo.ts'
+import {
+  AUTOCAST,
+  FINE_LAND,
+  FLIPPED,
+  GOOD_SOUND,
+  inMission,
+  LETS_GO,
+  NO_FOOTSTEPS,
+  NO_HINTS,
+  ROTATES,
+  SCROLLS,
+  SKY,
+} from '../game/situation.ts'
 import { isFull, setFull } from './full-screen.ts'
 import type { Controls, Part, Setting, Settings, Sound } from './parts.ts'
 
@@ -51,19 +64,19 @@ const LOUDNESS = {
 
 /** The original's, by the names of our settings. */
 const HELD = {
-  'stay selected': bit('level_flags', 0x100000, true),
-  autocast: bit('level_flags', 0x20000),
-  'scrolling tooltips': bit('level_flags', 0x40000),
-  hints: bit('session_flags_2', 8, true),
-  'rotation with ctrl': bit('level_flags', 0x200000),
-  'flip rotation': bit('level_flags', 0x80000),
-  sky: bit('level_flags_2', 0x8000),
-  footprints: bit('level_flags_2', 0x10000, true),
+  'stay selected': bit('level_flags', LETS_GO, true),
+  autocast: bit('level_flags', AUTOCAST),
+  'scrolling tooltips': bit('level_flags', SCROLLS),
+  hints: bit('session_flags_2', NO_HINTS, true),
+  'rotation with ctrl': bit('level_flags', ROTATES),
+  'flip rotation': bit('level_flags', FLIPPED),
+  sky: bit('level_flags_2', SKY),
+  footprints: bit('level_flags_2', NO_FOOTSTEPS, true),
   'sound on': onOff('sound_on'),
   'sound volume': number('sound_volume'),
   'music on': onOff('music_mode'),
   'music volume': number('music_volume'),
-  'good sound': bit('level_flags', 0x4000000),
+  'good sound': bit('level_flags', GOOD_SOUND),
   'tutorial seen': bit('level_flags', 0x400000),
 }
 type HeldName = keyof typeof HELD
@@ -170,8 +183,6 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
   ],
 }
 
-/** Bit of `level_flags_2`. The picture has settings of its own for the land. */
-const FINE_LAND = 0x80000000
 /** Command of a tribe: so many turns more for each packet of orders. Its answer takes this many turns. */
 const [CHANGE_SPEED, ANSWERS] = [0x15, 3]
 const FASTEST = 5
@@ -321,7 +332,7 @@ export function addSettings(wishes: Wishes): Part {
   game.hooks.add('apply_default_options', {
     after() {
       started = true
-      // On a fast computer it chooses fine land itself
+      // On a fast computer it chooses fine land itself. The picture has settings of its own for that
       globals.level_flags_2 |= FINE_LAND
       own.forEach(put)
     },
@@ -343,7 +354,8 @@ export function addSettings(wishes: Wishes): Part {
       if (read('tutorial seen')) settings.set('tutorial seen', true)
       // A new level has set back some of the others
       own.forEach(put)
-      speed = settings.get('game speed')
+      // Its orders do not count in the Rolling Demo
+      speed = showsDemo(game) ? undefined : settings.get('game speed')
       waits = 0
     },
     tick({ turn }) {

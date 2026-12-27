@@ -12,7 +12,8 @@ const index: PackIndex = {
     'land c': { file: 'land-c.2.pack', files: { 'data/c.dat': [0, 1] } },
   },
   missions: { 5: ['core', 'land c'] },
-  sounds: { 5: ['core'] },
+  demos: { 1: ['core'] },
+  sounds: { c: ['core'] },
   films: { outro: ['outro-1.3.film', 'outro-2.4.film'] },
 }
 const folder: Record<string, Uint8Array<ArrayBuffer>> = {
@@ -45,11 +46,37 @@ test('packs are fetched once, a mission brings its packs, and what failed is tri
     'land-c.2.pack',
     'land-c.2.pack',
   ])
-  await files.load('sounds 5')
+  await files.load('sounds c', 'demo 1')
   assert.equal(asked.length, 5)
+  await files.keep('sounds c')
+  assert.deepEqual([files.read('data/c.dat'), text(files.read('data/b.dat'))], [undefined, 'bbb'])
+  await files.load('mission 5')
+  assert.equal(text(files.read('data/c.dat')), 'c')
+  assert.equal(asked.length, 6)
   await assert.rejects(files.load('mission 7'), /no pack mission 7/)
   assert.deepEqual(await files.film('outro'), ['outro-1.3.film', 'outro-2.4.film'])
   await assert.rejects(files.film('intro'), /no film intro/)
+})
+
+test('who waits for packs finds them, and they go the next time', async () => {
+  const [asked, arrives] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  const files = createFiles(async name => {
+    if (name === 'land-c.2.pack') {
+      asked.resolve()
+      await arrives.promise
+    }
+    return new Response(folder[name]!)
+  })
+  // The first is there long before the second
+  const found = files
+    .load('core', 'land c')
+    .then(() => ['data/a.dat', 'data/c.dat'].map(path => text(files.read(path))))
+  await asked.promise
+  await files.keep()
+  arrives.resolve()
+  assert.deepEqual(await found, ['aa', 'c'])
+  await files.keep('core')
+  assert.deepEqual([text(files.read('data/a.dat')), files.read('data/c.dat')], ['aa', undefined])
 })
 
 test('the file of a mod comes first, also if its pack loads later', async () => {

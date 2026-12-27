@@ -1,6 +1,6 @@
 // Keys and mouse buttons. keys_held, keys_down and keys_up go by scan code, 0xf0 to 0xf2 is the mouse
 #pragma once
-#include "common.h"
+#include "../demo/demo.h"
 
 enum { ON_PRESS = 1, WHILE_HELD = 2, ON_RELEASE = 4, SCAN_CODE = 8 };  // key_binding.events
 enum { SHIFT = 1, CTRL = 2, ALT = 4, ANY_MODIFIER = 0x40 };            // key_binding.modifiers
@@ -31,10 +31,4 @@ SMALL void remember_key(int key, int down)
   keys_held[key] = down;
   keys_down[key] = down != 0;
   keys_up[key] = down == 0;
-}
-
-// A key or button while a demo plays
-SMALL void end_demo(int down)
-{
-  if (down && demo_flags & 4 && DAT_0098f750 != 3) stop_demo();
 }

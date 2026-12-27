@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 
-const FOLDER = '.tools/game'
+/** GAME names another folder, for demo.py. */
+const FOLDER = process.env.GAME ?? '.tools/game'
 /** The names on the disc mix upper and lower case. */
 const names = new Map(
   readdirSync(FOLDER, { recursive: true, encoding: 'utf8' }).map(name => [name.toLowerCase(), name])

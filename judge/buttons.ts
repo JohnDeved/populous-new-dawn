@@ -7,9 +7,10 @@
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page.
  */
-import { chromium } from 'playwright-core'
+import { openBrowser } from '../tools/browser.ts'
 import type { Picture } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
+import { MOUSE } from '../game/input.ts'
 
 /** What main.tsx puts into the page, and what `prepare` adds. */
 declare const game: Game
@@ -32,14 +33,10 @@ declare const probe: {
 const [scene = 'm10', ...size] = process.argv.slice(2)
 const [width, height] = [Number(size[0] ?? 1280), Number(size[1] ?? 720)]
 const scale = Math.min(width / 640, height / 480)
-const [LEFT, RIGHT] = [0xf0, 0xf1]
 /** Ids of the tabs. */
 const TABS = [39, 38, 40]
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  args: ['--no-sandbox', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
-})
+const browser = await openBrowser()
 const page = await browser.newPage({ viewport: { width, height } })
 let bad = 0
 page.on('pageerror', error => {
@@ -134,8 +131,8 @@ for (const tab of TABS) {
   await page.mouse.move(400 * scale, 100 * scale)
   await page.evaluate(id => probe.open(id), tab)
   for (const { id, x, y } of await page.evaluate(() => probe.buttons())) {
-    for (const button of [LEFT, RIGHT]) {
-      const name = button === LEFT ? 'left' : 'right'
+    for (const button of [MOUSE.left, MOUSE.right]) {
+      const name = button === MOUSE.left ? 'left' : 'right'
       await page.mouse.move((x + 0.5) * scale, (y + 0.5) * scale)
       await page.evaluate(
         async press => {

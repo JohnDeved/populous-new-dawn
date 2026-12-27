@@ -34,8 +34,8 @@ SIZES = dict(level_number=2, level_number_1b=1, sound_on=1, sound_volume=1, musi
              exit_requested=1, interface_state=1, interface_state_2=1, interface_state_3=1, player_tribe=1)
 POINTER_SHOWN = 0x40  # bit of menu_flags: Windows draws the arrow
 CAMPAIGN = address('campaign_record'), 5016
-# Rows that the hands leave alone: Options, Rolling Demo, Coming Soon and the service of the network
-OTHERS = {0: (5, 6, 8), 4: (4,)}
+# Rows that the hands leave alone: Options, Rolling Demo, which demo.py compares, and the service of the network
+OTHERS = {0: (5, 6), 4: (4,)}
 # Lists of saved games belong to app/saves
 VALUES = {3: (1, 2), 14: (1,)}
 TYPES = {KEYS[letter]: letter for letter in 'abcdefghijklmnopqrstuvwxyz0123456789'} | {KEYS['space']: ' '}

@@ -3,7 +3,7 @@
  * ambience and the voices of weak people. It knows nothing of Web Audio, see `Output`.
  */
 import type { Game } from '../../game/game.ts'
-import { GLOBE, STAR_MAP } from '../../game/situation.ts'
+import { GLOBE, GOOD_SOUND, STAR_MAP } from '../../game/situation.ts'
 import type { Heard } from '../parts.ts'
 import { type Choose, FLAG, type Output, TREES, type Voice, Voices, WEAK } from './voices.ts'
 
@@ -18,8 +18,7 @@ const SEA_OF_18 = 0xd5
 const LOUDEST = 3
 /** How rare the sounds of nature are: one in so many pictures of the original. */
 const [EVERY_GULL, EVERY_TREE, EVERY_SPACE] = [256, 128, 128]
-/** A bit of `level_flags` and of `object.flags3`. */
-const GOOD_SOUND = 0x4000000
+/** Bit of `object.flags3`. */
 const IS_WEAK = 0x1000
 
 export class Desk {

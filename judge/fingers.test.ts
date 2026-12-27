@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked } from '../game/built.ts'
-import { BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND } from '../game/situation.ts'
+import { BUILDING_IN_HAND, NO_PLACE, SELECTED, SPELL_IN_HAND } from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
@@ -14,8 +14,6 @@ const [PERSON, BRAVE, SHAMAN] = [1, 2, 7]
 /** Buttons of the control panel. */
 const [HUT, BUILDINGS, SPELLS, BLAST] = [2, 39, 38, 14]
 const NOTHING = 0
-/** Bit of `session_flags`: the building in hand cannot stand there. */
-const BLOCKED = 0x200000
 /** Units of the map for one of the screen, and the middle of the world on the screen. */
 const [LARGE, MIDDLE_X, MIDDLE_Y] = [32, 370, 240]
 /** Longer than a finger rests before it is the right button. */
@@ -245,9 +243,9 @@ test('fingers give the same orders as the mouse', { skip }, async context => {
       }
       const { x, y } = picture.pick(at.x, at.y).ground
       const plan = [0x10000 | (y & 0xff00) | (x >> 8), model, turn, globals.player_tribe] as const
-      globals.session_flags &= ~BLOCKED
+      globals.session_flags &= ~NO_PLACE
       rules.call('apply_plan_to_ground', ...plan, 0)
-      const isFree = !(globals.session_flags & BLOCKED)
+      const isFree = !(globals.session_flags & NO_PLACE)
       rules.call('apply_plan_to_ground', ...plan, 1)
       if (isFree) return at
     }

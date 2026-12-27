@@ -127,7 +127,12 @@ export class Listener implements Output {
     this.effects = readFileSync(`${folder}/sound/soundd2.sdt`)
     this.fights = readFileSync(`${folder}/sound/popfightnew.sdt`)
     const water = readFileSync(`${folder}/data/watdisp.dat`)
-    this.heard = new Glance(game, { read: () => water, set: () => () => {}, load: async () => {} })
+    this.heard = new Glance(game, {
+      read: () => water,
+      set: () => () => {},
+      load: async () => {},
+      keep: async () => {},
+    })
     const cues = allCues(game, this.lot.take)
     this.desk = new Desk(
       game,
