@@ -3,7 +3,7 @@
  * unit; the graphics card enlarges the result. It needs no browser, so tests run it too.
  */
 import type { Game } from '../../game/game.ts'
-import { MENUS } from '../../game/situation.ts'
+import { MENUS, TITLE_PAGE } from '../../game/situation.ts'
 import { letter } from './fonts.ts'
 import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
 import { contentOf, coveredPart, HOLE, type Picture, pictureOf, WALL } from './pictures.ts'
@@ -35,7 +35,7 @@ export function paint(game: Game, all: readonly Item[], box: Box): Painting {
 function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
   // Before a game the arrow has the colours of the wall
   const { interface_state: screen, menu } = globals
-  const own = screen === MENUS && contentOf(menu === STARTUP ? 'fepal1' : 'fepal0')
+  const own = screen === MENUS && contentOf(menu === TITLE_PAGE ? 'fepal1' : 'fepal0')
   const palette = own || rules.bytes.subarray(globals.pal0_mem)
   const tints = rules.bytes.subarray(globals.al0_mem)
 
@@ -88,8 +88,6 @@ const WALLS = new Map([
 ])
 export const isWall = (item: Item): item is SpriteItem =>
   item.kind === 'sprite' && WALLS.has(item.file)
-/** The menu with the companies. It has pictures of its own. */
-export const STARTUP = 20
 
 /**
  * The menus before a game, on the whole screen. The original paints them in 256 colours: shadows,

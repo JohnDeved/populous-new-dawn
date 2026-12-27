@@ -14,12 +14,19 @@ import { type Views, views } from './views.ts'
 import {
   BOX_CLOSES,
   BOX_OPENS,
+  CREDITS,
   GLOBE,
   isBookOpen,
+  LEFT,
   MENU_OPEN,
+  MENUS,
+  NO_CAMPAIGN,
   NO_PANEL,
   PLAYING,
+  RUNS,
+  SET_UP,
   showsBox,
+  STAR_MAP,
 } from './situation.ts'
 
 export interface Program {
@@ -80,16 +87,16 @@ const WHOLE_MAP = 64
 const OBJECTS = 2000
 /** No `landscape_bank` has this number. */
 const NO_LAND = 0xff
-/** Bit of `game_flags`: single missions. */
-const NO_CAMPAIGN = 1
 /** `change_display_setting`: one of the five views of the land. */
 const NEW_VIEW = 12
 /** Number of the text "Generating Level". */
 const GENERATING = 239
-/** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
-const [SET_UP, RUNNING, LEFT] = [1, 3, 5]
 /** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */
-const SCREENS: Record<number, string> = { 7: 'draw_fe', 10: 'draw_star_map', 12: 'draw_credits' }
+const SCREENS: Record<number, string> = {
+  [MENUS]: 'draw_fe',
+  [STAR_MAP]: 'draw_star_map',
+  [CREDITS]: 'draw_credits',
+}
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 
@@ -139,7 +146,7 @@ export class Game {
       },
       // Between two demos the land changes while the game runs. A mission is set up later
       load_tiled_landscape: () => {
-        if (this.globals.demo_flags) this.openTiles()
+        if (showsDemo(this)) this.openTiles()
       },
       operator_new: size => this.rules.allocate(size!),
       // No texts here: button n is at (n, 0). The interface lays out the real box
@@ -222,6 +229,8 @@ export class Game {
    */
   demo(): void {
     this.load('Rolling Demo', () => {
+      // A list that runs already would not begin again
+      this.endDemo()
       this.input.start()
       this.rules.call('start_demo', 0)
       this.run('stop_music', 'set_interface_state_3_1')
@@ -255,7 +264,7 @@ export class Game {
     this.write('landscape_mode', TILED_LAND)
     this.rules.call('update_cell_shading', 0, WHOLE_MAP)
     this.run('apply_view_preset')
-    this.rules.call('set_interface_state_3', RUNNING)
+    this.rules.call('set_interface_state_3', RUNS)
     this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
     this.run('queue_order_packet', 'clear_staged_packets')
     if (this.read('sound_on')) this.run('turn_sound_on')

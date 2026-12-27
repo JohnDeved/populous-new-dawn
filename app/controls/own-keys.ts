@@ -5,6 +5,7 @@
  */
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
+import { KEYS_MENU, LOAD_MENU, OPTIONS } from '../../game/situation.ts'
 import type { Keys } from './keys.ts'
 
 /** Where the browser keeps them. */
@@ -23,9 +24,6 @@ const MODIFIERS = ['Shift', 'Ctrl', 'Alt']
 const MODIFIER_KEYS = new Set([0x1d, 0x2a, 0x36, 0x38, 0x9d, 0xb8])
 const ESC = 1
 
-/** A menu that only network games open. */
-const MENU = 5
-const [LOAD_MENU, OPTIONS] = [3, 13]
 /** Rows of the menu Load Game, which ours is made of: its title, list, button and Back. */
 const PARTS = [
   { row: 0, size: 0x2c },
@@ -162,7 +160,7 @@ export function ownKeys(game: Game, keys: Keys): void {
       value: addressOf('take_palette_row'),
       y: BUTTON_Y,
     })
-    Object.assign(game.list('menus', 'menu')[MENU]!, {
+    Object.assign(game.list('menus', 'menu')[KEYS_MENU]!, {
       row_count: PARTS.length,
       rows: rowsAt,
       back: addressOf('take_filtering_row'),
@@ -236,8 +234,8 @@ export function ownKeys(game: Game, keys: Keys): void {
     list ??= build()
     list.chosen = list.first = 0
     fill()
-    game.list('menus', 'menu')[MENU]!.list = 0
-    rules.call('open_menu', MENU)
+    game.list('menus', 'menu')[KEYS_MENU]!.list = 0
+    rules.call('open_menu', KEYS_MENU)
   })
   mod.on('take_filtering_row', () => {
     rules.call('open_menu', OPTIONS)

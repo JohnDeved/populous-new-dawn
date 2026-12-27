@@ -36,7 +36,7 @@ import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
-import { CREDITS, NO_PANEL, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { CREDITS, NO_PANEL, PLAYING, SET_UP, STAR_MAP } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
@@ -337,7 +337,5 @@ function main() {
   if (seen.size) console.log(`Nobody draws yet: ${[...seen].toSorted().join(' ')}`)
   process.exitCode = bad ? 1 : 0
 }
-/** `interface_state_3` before the first picture of a screen. */
-const SET_UP = 1
 
 if (import.meta.main) main()

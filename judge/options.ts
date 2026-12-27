@@ -15,11 +15,14 @@ import {
   FINE_LAND,
   FLIPPED,
   GOOD_SOUND,
+  KEYS_MENU,
   LETS_GO,
   LOCKED,
+  MAIN_MENU,
   MENU_OPEN,
   MENUS,
   NO_FOOTSTEPS,
+  OPTIONS,
   PAUSED,
   PLAYING,
   ROTATES,
@@ -37,17 +40,16 @@ const [width, height] = process.argv.slice(2).length
   : [800, 600]
 const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
 const ESC = 'Escape'
-/** Menu 13, and its pages. */
-const OPTIONS = 13
+/** Pages of the options. */
 const [GAME, SOUND, GRAPHICS, DIRECT3D] = [0, 1, 2, 3]
 /** Rows that open a page. */
 const PAGES = [25, 27, 29, 31]
 const SLIDER = 13
 const RESOLUTION = 12
-/** Our row for own keys, and the menu it opens. */
-const [DEFINE_KEYS, KEYS] = [20, 5]
-/** The main menu, and its row for the options. */
-const [MAIN, MAIN_OPTIONS] = [0, 5]
+/** Our row for own keys. */
+const DEFINE_KEYS = 20
+/** Row of the main menu for the options. */
+const MAIN_OPTIONS = 5
 
 interface Case {
   page: number
@@ -304,7 +306,7 @@ await clickRow(16, 4)
 await clickRow(OPTIONS, PAGES[GRAPHICS]!)
 await clickRow(OPTIONS, PAGES[DIRECT3D]!)
 await clickRow(OPTIONS, DEFINE_KEYS)
-await clickRow(KEYS, 2)
+await clickRow(KEYS_MENU, 2)
 await leave()
 report(!(await pauses()), 'Pause is not on U after Reset')
 
@@ -312,8 +314,8 @@ report(!(await pauses()), 'Pause is not on U after Reset')
 await page.goto(`${PAGE}?webgl`)
 await untilShows(page, MENUS)
 await page.keyboard.press('Enter')
-await untilShows(page, MENUS, MAIN)
-await clickRow(MAIN, MAIN_OPTIONS)
+await untilShows(page, MENUS, MAIN_MENU)
+await clickRow(MAIN_MENU, MAIN_OPTIONS)
 for (const [tab, row] of [
   [GRAPHICS, 13],
   [DIRECT3D, 24],

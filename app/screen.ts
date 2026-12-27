@@ -84,6 +84,25 @@ export function screenOf(
   }
 }
 
+export const sameScreen = (a: Screen | undefined, b: Screen): boolean =>
+  a === b ||
+  (a !== undefined &&
+    a.scale === b.scale &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.panel === b.panel &&
+    a.ratio === b.ratio &&
+    a.zoom === b.zoom &&
+    a.fingers === b.fingers &&
+    a.full === b.full &&
+    a.fold === b.fold &&
+    a.above === b.above &&
+    a.below === b.below &&
+    a.edges.left === b.edges.left &&
+    a.edges.top === b.edges.top &&
+    a.edges.right === b.edges.right &&
+    a.edges.bottom === b.edges.bottom)
+
 /** The same window for what is drawn larger than the world. It has fewer units. */
 export function enlarged(screen: Screen, zoom = screen.zoom): Screen {
   if (zoom === 1) return screen

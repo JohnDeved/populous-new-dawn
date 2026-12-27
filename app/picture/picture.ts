@@ -8,7 +8,7 @@ import {
   WebGPURenderer,
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import { PLAYING } from '../../game/situation.ts'
+import { PLAYING, STAR_MAP } from '../../game/situation.ts'
 import type { Files, Inside, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
@@ -63,7 +63,7 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
  * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. Its meshes are
  * only on this screen with `layers.set(interface_state)`.
  */
-const ON_SCREEN: Record<number, readonly unknown[]> = { 10: [space] }
+const ON_SCREEN: Record<number, readonly unknown[]> = { [STAR_MAP]: [space] }
 
 /**
  * From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone

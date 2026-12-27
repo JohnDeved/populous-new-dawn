@@ -11,7 +11,16 @@
  */
 import type { Picture } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
-import { MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
+import {
+  FIRST_TIME,
+  GAME_MENU,
+  MAIN_MENU,
+  MENUS,
+  PLAYING,
+  QUIT_GAME,
+  STAR_MAP,
+  TITLE_PAGE,
+} from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { shows } from './screens.ts'
 
@@ -20,8 +29,6 @@ declare const game: Game
 declare const picture: Picture
 
 const [rounds = 3, width = 640, height = 480] = process.argv.slice(2).map(Number)
-/** Menus: the title page, the main one, New Game, the one over a game and the question there. */
-const [TITLE, MAIN, QUESTION, OVER_GAME, QUIT] = [20, 0, 2, 16, 19]
 /** Things of the browser that come and go. More than this is growth: a share, and a number. */
 const [SHARE, FEW] = [0.1, 4]
 
@@ -62,13 +69,13 @@ async function used() {
   return { heap: usedSize, ...more }
 }
 
-await shows(page, MENUS, TITLE)
+await shows(page, MENUS, TITLE_PAGE)
 await click(4, 4)
 let before: Awaited<ReturnType<typeof used>> | undefined
 for (let round = 1; round <= rounds; round++) {
-  await shows(page, MENUS, MAIN)
+  await shows(page, MENUS, MAIN_MENU)
   await click(320, 152)
-  await shows(page, MENUS, QUESTION)
+  await shows(page, MENUS, FIRST_TIME)
   await click(304, 382)
   await shows(page, STAR_MAP)
   await page.waitForTimeout(500)
@@ -76,12 +83,12 @@ for (let round = 1; round <= rounds; round++) {
   await shows(page, PLAYING)
   await page.waitForTimeout(2000)
   await page.keyboard.press('Escape', { delay: 100 })
-  await shows(page, PLAYING, OVER_GAME)
+  await shows(page, PLAYING, GAME_MENU)
   await page.waitForTimeout(600)
   await click(320, 353)
-  await shows(page, PLAYING, QUIT)
+  await shows(page, PLAYING, QUIT_GAME)
   await click(304, 203)
-  await shows(page, MENUS, MAIN)
+  await shows(page, MENUS, MAIN_MENU)
   const now = await used()
   console.log(`round ${round}: ${JSON.stringify(now)}`)
   if (round > 2 && before)

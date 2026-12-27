@@ -4,10 +4,11 @@
  *     node judge/rolling.ts [demos] [width height]
  *
  * It clicks the row, goes into the full screen and out with F, which must not end the demo, watches so
- * many demos, each with its first and last seconds, and ends the last one with a key. Between two demos nothing may be loaded, and the picture must not stand still for
- * long. Then demos that begin by themselves end with a click and a tap, and the
- * trailer with a key. After each,
- * the main menu must be back, with the player's options, saved games and campaign as before.
+ * many demos, each with its first and last seconds, and ends the last one with a key. Between two demos
+ * nothing may be loaded, and the picture must not stand still for long. Then demos that begin by
+ * themselves end with a click, a tap and keys that the original's table does not have, and the trailer
+ * ends with a key. After each, the main menu must be back, with the player's options, saved games and
+ * campaign as before.
  * `pnpm run dev` has to run, or PAGE is the address of the page.
  */
 import { mkdirSync } from 'node:fs'
@@ -15,7 +16,16 @@ import type { Flow } from '../app/flow.ts'
 import type { Films } from '../app/interface/film/films.ts'
 import type { Saves } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
-import { FINE_LAND, GAME_OPTIONS, MENUS, NO_FOOTSTEPS, PLAYING, SKY } from '../game/situation.ts'
+import {
+  DEMO_PLAYS,
+  FINE_LAND,
+  GAME_OPTIONS,
+  MAIN_MENU,
+  MENUS,
+  NO_FOOTSTEPS,
+  PLAYING,
+  SKY,
+} from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { shows } from './screens.ts'
 
@@ -27,10 +37,6 @@ declare const films: Films
 
 const [demos = 5, width = 640, height = 480] = process.argv.slice(2).map(Number)
 const OUT = 'work/rolling'
-/** The main menu. */
-const MAIN = 0
-/** Bit of `demo_flags`: a recorded game plays. */
-const PLAYS = 0x10
 /** Milliseconds: how long to wait, and between two looks. */
 const [PATIENCE, REST] = [60_000, 100]
 /** Turns of a demo to watch before its end. */
@@ -76,7 +82,7 @@ const own = () =>
     [SKY | NO_FOOTSTEPS | FINE_LAND, GAME_OPTIONS] as const
   )
 async function menuIsBack(after: string) {
-  await shows(page, MENUS, MAIN)
+  await shows(page, MENUS, MAIN_MENU)
   await page.waitForTimeout(500)
   const now = await own()
   if (now !== before) problems.push(`${after} has changed ${before} -> ${now}`)
@@ -86,7 +92,7 @@ async function menuIsBack(after: string) {
 // A key ends the first film and the title page
 await shows(page, MENUS)
 await page.keyboard.press('Enter', { delay: REST })
-await shows(page, MENUS, MAIN)
+await shows(page, MENUS, MAIN_MENU)
 await page.waitForTimeout(500)
 const before = await own()
 
@@ -109,7 +115,7 @@ await page.evaluate(plays => {
     }
   }
   look()
-}, PLAYS)
+}, DEMO_PLAYS)
 await click(320, 302)
 await shows(page, PLAYING)
 await page.waitForTimeout(1000)
@@ -118,7 +124,7 @@ for (const wanted of [true, false]) {
   await page.waitForTimeout(1000)
   const [full, plays] = await page.evaluate(
     bit => [document.fullscreenElement !== null, (game.globals.demo_flags & bit) !== 0],
-    PLAYS
+    DEMO_PLAYS
   )
   if (full !== wanted || !plays) problems.push(`F: full screen ${full}, the demo plays ${plays}`)
 }
@@ -153,6 +159,8 @@ const [x, y] = [width / 2, height / 2]
 for (const [what, touches] of Object.entries({
   'a click': () => page.mouse.click(x, y, { delay: REST }),
   'a tap': () => page.touchscreen.tap(x, y),
+  F12: () => page.keyboard.press('F12', { delay: REST }),
+  'the keypad': () => page.keyboard.press('NumpadDivide', { delay: REST }),
 })) {
   await page.evaluate(idle => void (game.globals.menu_idle_since -= idle), IDLE)
   await shows(page, PLAYING)

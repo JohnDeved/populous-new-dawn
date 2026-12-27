@@ -20,6 +20,7 @@ import { createServer } from 'vite'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { NEAR_GROUND } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng, writePng, type Pixels } from './png.ts'
 import { turnPartOf } from './scene.ts'
@@ -176,7 +177,7 @@ function readScene(scene: string) {
   const whole = readPng(readFileSync(`${file}.png`))
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${file}.memory`))).image)
-  const nearGround = game.globals.draw_mode === 0
+  const nearGround = game.globals.draw_mode === NEAR_GROUND
   const { speed_x, speed_y } = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
   /** Then the original's round map is one picture behind, and cannot be compared. */
   const turns = !nearGround && (game.globals.globe_recentre_left || speed_x || speed_y)

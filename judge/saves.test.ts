@@ -4,7 +4,16 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
-import { isBookOpen, MENUS, PAUSED, PLAYING, QUESTION, STAR_MAP, WON } from '../game/situation.ts'
+import {
+  isBookOpen,
+  LOAD_MENU,
+  MENUS,
+  PAUSED,
+  PLAYING,
+  QUESTION,
+  STAR_MAP,
+  WON,
+} from '../game/situation.ts'
 import { createFiles } from '../app/files/files.ts'
 import { AUTOMATIC, createSaves, Folder, QUICK } from '../app/saves/saves.ts'
 import type { Saves } from '../app/parts.ts'
@@ -13,7 +22,6 @@ import type { Store } from '../app/saves/store.ts'
 /** Actions of F9, F8 and of the answer. */
 const [QUICK_SAVE, QUICK_LOAD, YES] = [0x42, 0x40, 0x9c]
 /** Number of the menu with the saved games. */
-const LOAD_MENU = 3
 /** Address of the body that the star map proposes. */
 const NEXT_BODY = 0x5f13ac
 /** With this level the original goes to the star map. */

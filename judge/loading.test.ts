@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
-import { CREDITS, MENUS } from '../game/situation.ts'
+import { CREDITS, MENUS, SET_UP } from '../game/situation.ts'
 import { createFiles } from '../app/files/files.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { loading } from '../app/interface/result/loading.ts'
@@ -11,7 +11,7 @@ import { screenOf } from '../app/screen.ts'
 
 const skip = !isBuilt() || !isPacked()
 const screen = screenOf({ width: 640, height: 480, ratio: 1 })
-const [ESC, SET_UP] = [1, 1]
+const ESC = 1
 
 test('after the credits it is only black, after a mission the logo shows', { skip }, async () => {
   const files = createFiles(async name => new Response(readPack(name)))

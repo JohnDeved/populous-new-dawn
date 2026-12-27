@@ -17,10 +17,14 @@ import {
   CREDITS,
   ENCYCLOPAEDIA,
   LOCKED,
+  MAIN_MENU,
   MENU_OPEN,
   MENUS,
+  OPTIONS,
   PLAYING,
+  RUNS,
   STAR_MAP,
+  TITLE_PAGE,
 } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 
@@ -31,8 +35,6 @@ declare const interfaces: Interface
 declare const films: Films
 
 const FOLDER = 'work/full-screen'
-/** Numbers of menus. */
-const [MAIN, OPTIONS, TITLE] = [0, 13, 20]
 /** The row Full Screen of the options. */
 const ROW = 22
 
@@ -55,17 +57,20 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
   const say = (good: boolean, what: string, value?: unknown) =>
     report(good, `${name}: ${what}`, value)
   const state = () =>
-    page.evaluate(opens => {
-      const { interface_state, interface_state_3, menu, level_flags_1 } = game.globals
-      return {
-        ready: flow.ready && interface_state_3 === 3,
-        screen: interface_state,
-        menu,
-        over: (level_flags_1 & opens) !== 0,
-        film: films.playing,
-        full: document.fullscreenElement !== null,
-      }
-    }, MENU_OPEN)
+    page.evaluate(
+      ([opens, runs]) => {
+        const { interface_state, interface_state_3, menu, level_flags_1 } = game.globals
+        return {
+          ready: flow.ready && interface_state_3 === runs,
+          screen: interface_state,
+          menu,
+          over: (level_flags_1 & opens!) !== 0,
+          film: films.playing,
+          full: document.fullscreenElement !== null,
+        }
+      },
+      [MENU_OPEN, RUNS]
+    )
   type State = Awaited<ReturnType<typeof state>>
   async function until(what: string, right: (now: State) => boolean) {
     let now: State | undefined
@@ -160,7 +165,7 @@ async function desktop() {
     await page.keyboard.press('KeyX')
     await page.waitForTimeout(500)
   }
-  await until('title page', isMenu(TITLE))
+  await until('title page', isMenu(TITLE_PAGE))
   await page.mouse.move(500, 600)
   await toggles('title page')
   await photo('title')
@@ -171,7 +176,7 @@ async function desktop() {
   await page.mouse.click(at.x, at.y)
   await until('the button fills the screen', now => now.full)
   await page.waitForTimeout(500)
-  say(isMenu(TITLE)(await state()), 'and the title page stays')
+  say(isMenu(TITLE_PAGE)(await state()), 'and the title page stays')
   say(await isGone(), 'the button is gone')
   await page.keyboard.press('Control+KeyF')
   say((await state()).full, 'Ctrl+F is not ours')
@@ -180,7 +185,7 @@ async function desktop() {
   say((await button()) !== undefined, 'left without us, the button is back')
 
   await page.keyboard.press('KeyX')
-  await until('main menu', isMenu(MAIN))
+  await until('main menu', isMenu(MAIN_MENU))
   await toggles('main menu')
   await page.waitForTimeout(500)
   await photo('main')
@@ -266,11 +271,11 @@ async function phone() {
     await page.touchscreen.tap(...corner)
     await page.waitForTimeout(500)
   }
-  await until('title page', isMenu(TITLE))
+  await until('title page', isMenu(TITLE_PAGE))
   say(!(await state()).full, 'a tap that ends a film does not fill the screen')
   await photo('title')
   await page.touchscreen.tap(...corner)
-  await until('the first tap goes to the main menu', isMenu(MAIN))
+  await until('the first tap goes to the main menu', isMenu(MAIN_MENU))
   await until('and fills the screen', now => now.full)
   const turned = await page.evaluate(() => Reflect.get(globalThis, 'turned'))
   say(turned[0] === 'landscape', 'the phone lies on its side', turned)
@@ -331,14 +336,17 @@ async function iPhone() {
     await page.touchscreen.tap(6, 320)
     await page.waitForTimeout(500)
   }
-  await until('title page', isMenu(TITLE))
+  await until('title page', isMenu(TITLE_PAGE))
   const at = (await button())!
   await page.touchscreen.tap(at.x, at.y)
   await page.waitForTimeout(700)
   await photo('advice')
-  say(isMenu(TITLE)(await state()), 'the button tells how to get there, and the title page stays')
+  say(
+    isMenu(TITLE_PAGE)(await state()),
+    'the button tells how to get there, and the title page stays'
+  )
   await page.touchscreen.tap(6, 320)
-  await until('the next tap goes on', isMenu(MAIN))
+  await until('the next tap goes on', isMenu(MAIN_MENU))
   await page.waitForTimeout(700)
   await photo('main')
   await showOptions()

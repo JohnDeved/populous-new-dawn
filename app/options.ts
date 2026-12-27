@@ -8,7 +8,14 @@
 import type { Game } from '../game/game.ts'
 import type { EventName } from '../game/events.ts'
 import type { Globals, Records } from '../game/names.ts'
-import { FINE_LAND, GAME_OPTIONS, GOOD_SOUND, NO_FOOTSTEPS, SKY } from '../game/situation.ts'
+import {
+  FINE_LAND,
+  GAME_OPTIONS,
+  GOOD_SOUND,
+  NO_FOOTSTEPS,
+  OPTIONS,
+  SKY,
+} from '../game/situation.ts'
 import { canFill, isFull, setFull } from './full-screen.ts'
 import type { Controls, Part, Picture } from './parts.ts'
 import { HEIGHT, WIDTH } from './screen.ts'
@@ -28,8 +35,7 @@ const KEPT = {
 type Kept = keyof typeof KEPT
 const names = Object.keys(KEPT) as Kept[]
 
-/** Rows of the options, menu 13. */
-const OPTIONS = 13
+/** Rows of the options. */
 const [SOUND_QUALITY, RESOLUTION, SKY_ROW, FOOTSTEPS, LAND_DETAIL] = [11, 12, 13, 14, 16]
 const QUICK_DEFAULTS = 19
 /** The original never shows these, and its page Direct3D Options has the row for the device. */

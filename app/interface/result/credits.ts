@@ -1,14 +1,12 @@
 /** The credits: headings and names that move up over a dark screen, and begin again at the end. */
 import type { Game } from '../../../game/game.ts'
-import { CREDITS } from '../../../game/situation.ts'
+import { CREDITS, RUNS } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { lineHeight, MENU, PLAIN, widthOf, wrap } from '../fonts.ts'
 import { area, type Item, text } from '../items.ts'
 import { colour } from '../looks.ts'
 
-/** `interface_state_3` while it runs. */
-const RUNS = 3
 /** Free lines of the screen above a heading. */
 const ABOVE_HEADING = 30
 /** A line higher than this is not drawn any more. */

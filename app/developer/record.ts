@@ -1,5 +1,6 @@
+import { showsDemo } from '../../game/demo.ts'
 import type { Game } from '../../game/game.ts'
-import { GAME_OPTIONS } from '../../game/situation.ts'
+import { GAME_OPTIONS, NO_CAMPAIGN } from '../../game/situation.ts'
 import type { Controls, Part } from '../parts.ts'
 import {
   checksum,
@@ -14,8 +15,6 @@ import {
 
 /** Turns between two checksums. */
 const SUM_EVERY = 24
-/** Bit of `game_flags`: single missions. */
-const NO_CAMPAIGN = 1
 const CAMPAIGN_SIZE = 5016
 
 /**
@@ -258,7 +257,7 @@ export function createRecorder(game: Game, controls: Controls): Part {
     // The camera stands in the rules only with the first picture, so this comes before any tick
     mission() {
       // Another mission begins with traces of the first one, and a recording does not hold them
-      if (!recorder.result && !game.globals.demo_flags) recorder.start()
+      if (!recorder.result && !showsDemo(game)) recorder.start()
     },
   }
 }

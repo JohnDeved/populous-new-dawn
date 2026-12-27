@@ -1,13 +1,31 @@
 /**
- * What the rules show now, and the numbers of their memory that say so. A number that several files
- * need stands here, and nowhere else.
+ * What the rules show now, and the numbers of their memory that say so. Such a number that several
+ * files need stands here, and nowhere else.
  */
 import type { Game } from './game.ts'
 
 /** `interface_state`: a mission, the menus before one, the star map, the credits. */
 export const [PLAYING, MENUS, STAR_MAP, CREDITS] = [2, 7, 10, 12]
-/** `draw_mode`: the world view. */
-export const GLOBE = 2
+/** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
+export const [SET_UP, RUNS, LEFT] = [1, 3, 5]
+/**
+ * `menu`: the main one, the question about the tutorial, saved games, one that only network games
+ * open and that shows the keys here, options, the one over a game, Quit Game, the title page.
+ */
+export const [
+  MAIN_MENU,
+  FIRST_TIME,
+  LOAD_MENU,
+  KEYS_MENU,
+  OPTIONS,
+  GAME_MENU,
+  QUIT_GAME,
+  TITLE_PAGE,
+] = [0, 2, 3, 5, 13, 16, 19, 20]
+/** Missions of the campaign. */
+export const MISSIONS = 25
+/** `draw_mode`: on the ground, and the world view. */
+export const [NEAR_GROUND, GLOBE] = [0, 2]
 /** `pointer_tool`: a building in hand, people selected, a spell in hand. */
 export const [BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND] = [7, 0xc, 0xd]
 /**
@@ -26,8 +44,10 @@ export const NO_PLACE = 0x200000
 export const [HAS_WON, HAS_LOST] = [0x40000, 0x20000]
 /** Bit of `load_level_flags`: the tutorial. */
 export const TUTORIAL = 0x4000000
-/** Bit of `game_flags`: the player shapes land, and has a panel for that. */
-export const LAND_SHAPING = 0x20
+/** Bits of `demo_flags`: the line of the Rolling Demo shows and a key ends it, a recorded game plays. */
+export const [DEMO_SHOWS, DEMO_PLAYS] = [4, 0x10]
+/** Bits of `game_flags`: single missions, and the player shapes land and has a panel for that. */
+export const [NO_CAMPAIGN, LAND_SHAPING] = [1, 0x20]
 /**
  * Bits of `level_flags`, chosen by the player in the options: autocast, tooltips that scroll, flipped
  * rotation, people do not stay selected after an order, rotation.

@@ -33,15 +33,8 @@ const [CROSSED, FOOTPRINT, MARKED, EARLIER] = [1, 0x200, 0x100000, 0x100]
 /** Cells to each side with land in the picture. */
 const SIDE = 40
 
-/**
- * Pairs out of order that are known: a triangle whose depth is a hair from the next bucket, and two
- * triangles at the same place.
- */
-const KNOWN: Record<string, number> = {
-  m3: 1,
-  'spell-firestorm': 2,
-  'spell-firestorm-late': 1,
-}
+/** Pairs out of order that are known: a triangle whose depth is a hair from the next bucket. */
+const KNOWN: Record<string, number> = { m3: 1 }
 /** Here a triangle is so thin that the original, which rounds more, sees its back and leaves it out. */
 const THIN = 'm4'
 
@@ -200,16 +193,18 @@ for (const scene of scenes(named)) {
     const land = texture?.startsWith('land')
     if (!points || !(land || texture?.startsWith('model'))) return
     const corners = points.flatMap(([x, y]) => [x + left, y + 0.5])
-    let [best, least] = [-1, Infinity]
+    let [best, least, nearest] = [-1, Infinity, CLOSE]
     for (let i = 0; i < count; i++) {
       const kind = data[i * ENTRY + 15]! - TILE_KIND
       if (kind < 0 || (kind === LAND) !== land || taken[i]) continue
-      if (distance(data, i * ENTRY, corners) > CLOSE) continue
-      // Of several at the same place: this light, this tile, the first painted
+      const away = distance(data, i * ENTRY, corners)
+      if (away > CLOSE) continue
+      // Of several there: this light, this tile, the nearest, the first painted
       let wrong = 0
       if (!land && !sameLight(data[i * ENTRY + 14]! % LAST, colour)) wrong += 2
       if (!land && (tiles.get(texture!) ?? kind + TILE_KIND) !== kind + TILE_KIND) wrong += 1
-      if (wrong < least) [best, least] = [i, wrong]
+      if (wrong < least || (wrong === least && away < nearest))
+        [best, least, nearest] = [i, wrong, away]
     }
     if (best < 0) {
       if (!land) here.unknown++

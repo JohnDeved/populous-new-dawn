@@ -18,14 +18,14 @@
 import { Clock, SHOW_TURN, type Tick } from '../game/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../game/demo.ts'
 import type { Game } from '../game/game.ts'
-import { landOf, MENUS, PLAYING } from '../game/situation.ts'
+import { CREDITS, landOf, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
 const PACKS: Record<number, string[]> = {
-  7: ['menu'],
-  10: ['menu', 'star map', 'levels'],
-  12: ['menu'],
+  [MENUS]: ['menu'],
+  [STAR_MAP]: ['menu', 'star map', 'levels'],
+  [CREDITS]: ['menu'],
 }
 /** Stay in memory while a mission runs, because the way back leads there. */
 const ALWAYS = ['menu', 'star map', 'levels']
@@ -35,8 +35,7 @@ const SOON = ['star map', 'mission 1']
 const GONE = [4, 4] as const
 /** Bit of `menu_item.flags`. */
 const GREY = 0x10
-/** Number of the tutorial. */
-const TUTORIAL = 79
+const TUTORIAL_MISSION = 79
 /** With this number a result leads back to the star map. */
 const NO_MISSION = 54
 /** Menu with the single levels. The original has it, but no row that opens it. */
@@ -141,7 +140,7 @@ export function createFlow(needs: Needs): Flow {
   )
   game.hooks.add(
     'start_tutorial',
-    ask('tutorial', () => TUTORIAL)
+    ask('tutorial', () => TUTORIAL_MISSION)
   )
   game.hooks.add('start_demo', {
     replace(original, item) {
@@ -313,12 +312,9 @@ export function createFlow(needs: Needs): Flow {
       for (const due of clock.advance(time, () => game.tickLength)) {
         const inMission = globals.interface_state === PLAYING
         if (!ahead && demoEnds(game)) {
-          // They have not come in time. If they never do, the menu comes
-          void change(async () => {
-            await files.load(`demo ${nextDemo(game)}`).catch(() => endList(game))
-            ahead = true
-          })
-          return
+          // They have not come in time, and may never do. So the menu comes
+          endList(game)
+          ahead = true
         }
         if (due === SHOW_TURN) {
           if (inMission) for (const part of parts) part.turn?.()

@@ -2,11 +2,11 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
+import { TITLE_PAGE } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import { type Item, sprite, text, TILE } from '../items.ts'
-import { STARTUP } from '../paint.ts'
 import { pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
@@ -93,7 +93,7 @@ function* shadow(words: Part & { kind: 'text' }, light: Light): Generator<Item> 
   }
 }
 
-const wallOf = ({ globals }: Game) => `febackg${globals.menu === STARTUP ? 1 : 0}`
+const wallOf = ({ globals }: Game) => `febackg${globals.menu === TITLE_PAGE ? 1 : 0}`
 
 /** The wall goes on beside its picture. */
 function* wall(game: Game, screen: Screen): Generator<Item> {

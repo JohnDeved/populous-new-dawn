@@ -21,6 +21,7 @@ import { AUTOMATIC, createSaves, Folder } from '../app/saves/saves.ts'
 import type { Store } from '../app/saves/store.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { MISSIONS } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { createPlayer } from './player.ts'
 
@@ -55,7 +56,6 @@ const NOT_KEPT = {
 const notKept = new Set(Object.values(NOT_KEPT).join(' ').split(/\s+/))
 /** All data of the original, the state among it. */
 const [DATA, DATA_END] = [0x580000, 0xd0d000]
-const MISSIONS = 25
 /** This bit of it says that there is the note. */
 const NOTE = { name: 'status_flags', bit: 1 }
 /** What opens over a game. */
