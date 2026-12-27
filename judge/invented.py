@@ -855,6 +855,8 @@ def tribes(s):
         for axis in 'xy':
             s.o.set_u16(address(f'camera_goal_{axis}'), s.get('object', axis, own) + s.one((0, 0, 0, 1)))
         s.o.set_u16(address('camera_goal_angle'), 0xFFFF)
+    for spell in range(31):  # how many shots, and how many of them are gifts
+        s.set('tribe', 'saved_stock', s.row('tribes', 'tribe', number), s.below(256), spell)
     s.call('end_land_shaping')
     s.call('reset_tribe_camera', tribe)
 
