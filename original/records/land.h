@@ -82,7 +82,8 @@ enum class CellFlag : u32 {
   ground_changed = 0x20000,  // under a building
   burns = 0x40000,
   scenery_blocks_walking = 0x80000,
-  flat_beach = 0x1000000,  // boats can land here
+  unknown_100000 = 0x100000,  // vehicles are not boarded there, but nothing sets it
+  flat_beach = 0x1000000,     // boats can land here
   burnt = 0x4000000,
   burnt_new = 0x8000000,  // set with burnt, but nothing reads it
 };

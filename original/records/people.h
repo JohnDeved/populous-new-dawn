@@ -54,6 +54,7 @@ enum class Assignment : u16 {
   has_listeners = 0x40,
   shows_jump = 0x80,  // into or out of a vehicle
   order_aux_begins = 0x100,
+  keeps_pose = 0x200,    // in a vehicle
   goes_to_work = 0x800,  // on the way into a school or workshop
   keeps_wood = 0x8000,   // for the next order to fetch some
 };

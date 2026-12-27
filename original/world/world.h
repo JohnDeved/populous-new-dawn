@@ -1,7 +1,7 @@
 // The ground, and searches over cells.
 #pragma once
+#include "math/math.h"
 #include "records/land.h"
-#include "records/matrices.h"
 
 struct Object;
 
@@ -62,4 +62,9 @@ extern "C" {
 /** A point further on in a direction. Angle 0 is +y and 512 is +x. */
 inline MapPoint moved_toward(MapPoint point, u32 angle, i32 distance) {
   return point.moved(sine(angle) * distance >> 16, cosine(angle) * distance >> 16);
+}
+
+/** Angle of the shorter way between two points. */
+inline u16 angle_toward(MapPoint from, MapPoint to) {
+  return calc_angle(i16(to.x - from.x), -i16(to.y - from.y)) & 2047;
 }

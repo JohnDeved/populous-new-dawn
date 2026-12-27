@@ -1,6 +1,7 @@
 // Orders of people, and guard posts.
 #pragma once
 #include "records/objects.h"
+#include "records/orders.h"
 
 extern "C" {
   /** An order nobody uses, 0 if there is none. */

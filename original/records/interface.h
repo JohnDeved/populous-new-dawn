@@ -28,6 +28,17 @@ struct SoundCue {
 };
 static_assert(sizeof(SoundCue) == 0xc);
 
+/** Where the player looked and pointed when he gave an order. */
+struct CameraPlace {
+  MapPoint camera;
+  i16 camera_height;
+  u16 pointer_x, pointer_y;
+  u16 camera_angle;
+  u8 draw_mode;
+  u8 flags;  // 1: it is filled in
+};
+static_assert(sizeof(CameraPlace) == 0xe);
+
 #pragma pack(pop)
 
 extern "C" {
