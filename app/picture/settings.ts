@@ -81,7 +81,7 @@ export function graphicsSettings(picture: Picture): Setting[] {
       page: PAGE,
       group: WORLD,
       label: 'Land and water detail',
-      hint: 'Ultra is sharper than the original at any size.',
+      hint: 'Ultra is sharper than the original at any size. For strong graphics cards.',
       choices: [
         ['low', 'Low'],
         ['high', 'High'],
@@ -115,10 +115,8 @@ export function graphicsSettings(picture: Picture): Setting[] {
       label: 'Smooth edges',
       hint: 'For the world only. The interface is always sharp.',
       get choices() {
-        const now = picture.looks.smooth === 'automatic' ? picture.smooth : undefined
-        const label = now ? `Automatic (${EDGE_NAMES[now]})` : 'Automatic'
         return [
-          ['automatic', label],
+          ['automatic', `Automatic (${EDGE_NAMES[picture.automatic]})`],
           ...smooth.map(name => [name, EDGE_NAMES[name]] as const),
         ] as const
       },
@@ -130,7 +128,7 @@ export function graphicsSettings(picture: Picture): Setting[] {
       page: PAGE,
       group: EDGES,
       label: 'World resolution',
-      hint: 'Less is faster, more is finer. The interface always has all pixels.',
+      hint: 'Less than 100 % is faster. More is finer, for strong graphics cards. The interface always has all pixels.',
       range: { from: 0.5, to: 2, step: 0.1, show: percent },
       standard: STANDARD.sharpness,
       set: sharpness => picture.change({ sharpness }),

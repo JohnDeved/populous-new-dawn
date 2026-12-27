@@ -74,12 +74,17 @@ const ON_SCREEN: Record<number, readonly unknown[]> = { 10: [space] }
  * the most. WebGPU knows only four samples or none.
  */
 const FINE = 2.5
+/** A world with so many more pixels than the window needs no smoothing, and its samples would be many. */
+const MANY = 1.5
 
 /** Room for the pictures of a large battle, because the card's buffer grows anew. */
 const BATTLE = 8192
 
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
+
+/** The layers over the world, without and with the control panel. */
+const [ALONE, WITH_PANEL] = [[OVER], [ON_PANEL, OVER]]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -103,6 +108,8 @@ export async function createPicture(
   let over: Over | undefined
   let final: Final | undefined
   const looks: Looks = { ...STANDARD }
+  /** The moment for what has another number of pixels than the window. */
+  const resized = { screen: {} } as Moment
   let style = ''
 
   function offers(smooth: Smooth): boolean {
@@ -110,10 +117,11 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
+  const automatic = () => (devicePixelRatio < FINE && looks.sharpness < MANY ? 'msaa4' : 'off')
   function smoothNow(): Exclude<Smooth, 'automatic'> {
     if (exact) return 'off'
     const { smooth } = looks
-    if (smooth === 'automatic') return devicePixelRatio < FINE ? 'msaa4' : 'off'
+    if (smooth === 'automatic') return automatic()
     return offers(smooth) ? smooth : 'msaa4'
   }
   let smooth = smoothNow()
@@ -146,6 +154,9 @@ export async function createPicture(
     // Nobody has to work out matrices for each picture
     const scene = new Scene()
     scene.matrixWorldAutoUpdate = false
+    final = new Final(game, renderer, scene, camera, looks)
+    await final.restyle(smooth)
+    // From here on without a pause, or a picture is drawn before anything is loaded
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact)
     const things = new Things(game, exact ? originalPart(game) : undefined)
@@ -174,8 +185,6 @@ export async function createPicture(
     inside = { renderer, timer: new GPUTimer(renderer), layers: named }
     pointer = new Pointer(made)
     over = new Over(made)
-    final = new Final(renderer, scene, camera, looks)
-    await final.restyle(smooth)
   }
 
   /**
@@ -214,6 +223,7 @@ export async function createPicture(
       colours.mission()
       ground.mission()
       await Promise.all(layers.map(layer => layer.mission?.()))
+      await final!.restyle(smooth)
       await dress(stage)
       if (!prepared) await final!.prepare()
       prepared = true
@@ -262,6 +272,15 @@ export async function createPicture(
     renderer.setClearColor(empty.setRGB(red, green, blue, LinearSRGBColorSpace), 1)
   }
 
+  /** The same moment with more or fewer pixels for a unit. */
+  function scaled(moment: Moment, factor: number): Moment {
+    if (factor === 1) return moment
+    const { screen: own } = resized
+    Object.assign(own, moment.screen).scale *= factor
+    Object.assign(resized, moment).screen = own
+    return resized
+  }
+
   /** Moving to another monitor changes the pixels without an event, so look every time. */
   function fit(renderer: WebGPURenderer, screen: Screen) {
     const width = Math.round(screen.width * screen.scale)
@@ -288,17 +307,30 @@ export async function createPicture(
     get smooth() {
       return smooth
     },
+    get automatic() {
+      return automatic()
+    },
     offers,
-    about: () => describe(looks, smooth),
+    // What is there, even if something could not be loaded
+    about: () =>
+      describe(
+        {
+          ...looks,
+          land: looks.land === 'ultra' && !stage?.relief.ready ? 'high' : looks.land,
+          models: stage && stage.banks.tiles.scale > 1 ? 'ultra' : 'high',
+        },
+        final?.smooth ?? smooth
+      ),
     change(given) {
       if (exact) return
       Object.assign(looks, given)
+      const before = smooth
       smooth = smoothNow()
       // What the window itself does can only be chosen when it is made
       if (isPlain() && built !== wanted()) return renew()
       next(async () => {
-        await final?.restyle(smooth)
-        if (stage && prepared) await dress(stage)
+        if (smooth !== before) await final?.restyle(smooth)
+        if (stage && prepared && styleOf(looks) !== style) await dress(stage)
       }).catch((error: unknown) => game.complain(error, 'picture'))
     },
     through(x, y, width, height) {
@@ -320,7 +352,7 @@ export async function createPicture(
         drawn.forEach(layer => layer.draw?.(world))
         over?.look(moment, picture.over)
         const shown = drawn.length ? game.globals.interface_state : undefined
-        final.draw({ world: shown, over: [OVER], left: 0 }, line)
+        final.draw(shown, ALONE, 0, line)
         return
       }
       clear(stage)
@@ -338,8 +370,7 @@ export async function createPicture(
       // The control panel hides the world behind it. Only its round map is drawn there,
       // together with the interface
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
-      const panel = left ? [ON_PANEL, OVER] : [OVER]
-      final.draw({ world: onGlobe ? ON_GLOBE : 0, over: panel, left }, line)
+      final.draw(onGlobe ? ON_GLOBE : 0, left ? WITH_PANEL : ALONE, left, line)
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
@@ -351,9 +382,3 @@ export async function createPicture(
 
 /** The camera's rotation starts the record of the tribe. */
 const matrixOf = (game: Game) => new Int32Array(game.rules.memory.buffer, game.player.address, 9)
-
-/** The same moment for what is drawn with more or fewer pixels than the window has. */
-const scaled = (moment: Moment, factor: number): Moment =>
-  factor === 1
-    ? moment
-    : { ...moment, screen: { ...moment.screen, scale: moment.screen.scale * factor } }

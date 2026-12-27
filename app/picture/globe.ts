@@ -1,5 +1,6 @@
 import { floor, texture } from 'three/tsl'
 import type { Game } from '../../game/game.ts'
+import type { Moment } from '../parts.ts'
 import { enlarged } from '../screen.ts'
 import { crisp, Slope } from './crisp.ts'
 import { Flat } from './flat.ts'
@@ -33,6 +34,8 @@ export function globe(stage: Stage): Layer {
   })
   /** The land may have changed since it was painted. */
   let old = true
+  /** With a screen of its own. */
+  const own = {} as Moment
   const paint = () => {
     old = false
     tiles.look(game, ground)
@@ -71,12 +74,12 @@ export function globe(stage: Stage): Layer {
       // The globe is always as large as it can be. Only its flat map becomes as small as the ground
       const { seen } = moment.screen
       const screen = enlarged(moment.screen, seen)
-      moment = { ...moment, screen }
-      disc.look(moment, flatCell(game) / seen)
+      Object.assign(own, moment).screen = screen
+      disc.look(own, flatCell(game) / seen)
       land.look(disc, screen)
-      stars.draw(moment)
+      stars.draw(own)
       over.clear()
-      marks.draw(moment)
+      marks.draw(own)
       over.show(screen.width, screen.height)
     },
   }

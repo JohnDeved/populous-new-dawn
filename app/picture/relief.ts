@@ -212,7 +212,10 @@ export async function finer(order: Order): Promise<Answer> {
   const { promise, resolve, reject } = Promise.withResolvers<Answer>()
   const worker = new Worker(new URL('./finer-worker.ts', import.meta.url), { type: 'module' })
   worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => resolve(data))
-  worker.addEventListener('error', ({ message }) => reject(new Error(message)))
+  // There is no message if the file could not be loaded
+  worker.addEventListener('error', ({ message }) =>
+    reject(new Error(message || 'The finer textures cannot be made'))
+  )
   worker.postMessage(order, [])
   try {
     return await promise

@@ -331,18 +331,23 @@ export class Banks {
   async restyle({ models, modelPixels: pixels }: Looks): Promise<boolean> {
     const { texels, landscape, tiles } = this
     // Clean squares half as wide, or four times as much for smooth ones
-    const times = models === 'high' ? 0 : pixels ? 1 : 2
-    const scale = 2 ** times
-    const same = scale === tiles.scale && pixels === tiles.pixels
+    let times = models === 'high' ? 0 : pixels ? 1 : 2
+    const isSame = () => 2 ** times === tiles.scale && pixels === tiles.pixels
     const names = ['bl320', 'pal0', 'al0', 'disp0'].map(landscape.pathOf)
     // Always asked, because it remembers them
-    if (!this.changed(5, ...names) && same) return false
+    if (!this.changed(5, ...names) && isSame()) return false
     let content = texels
     if (times) {
       const { buffer, byteOffset, length } = landscape.file('disp0')
       const detail = pixels ? undefined : new Int8Array(buffer, byteOffset, length)
-      content = (await finer({ tiles: [texels, TILE, times, detail] })).tiles!
+      try {
+        content = (await finer({ tiles: [texels, TILE, times, detail, this.even()] })).tiles!
+      } catch (error) {
+        times = 0
+        this.game.complain(error, 'models')
+      }
     }
+    const [scale, same] = [2 ** times, isSame()]
     if (same) tiles.texture.image.data = content
     else {
       tiles.texture.dispose()
@@ -351,6 +356,20 @@ export class Banks {
     }
     this.tiles.texture.needsUpdate = true
     return !same
+  }
+
+  /** Tiles without a grain, one number each: light, smoke and flames. In a flame it would jump. */
+  private even(): Uint8Array {
+    const { rules } = this.game
+    const alpha = rules.address('tile_is_alpha')
+    const even = Uint8Array.from({ length: TILES }, (_, tile) =>
+      rules.data.getUint32(alpha + 4 * tile, true)
+    )
+    for (const { flags, frames, frame_count: count } of this.moving) {
+      if (flags & 1) break
+      for (let i = 0; i < count; i++) even[rules.bytes[frames + i]!] = 1
+    }
+    return even
   }
 
   /** Reads a tile. `place` is 0 to 1 across it. The original leaves out half a texel at each edge. */
