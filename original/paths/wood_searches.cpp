@@ -387,22 +387,20 @@ GAME_FUNCTION void update_timber_availability(TimberSearch *search) {
   }
 }
 
-static void to_number(TimberCandidate *&link) {
-  if (link) link = reinterpret_cast<TimberCandidate *>(link - plan.timber_candidates + 1);
-}
-
-static void to_link(TimberCandidate *&number) {
-  if (number) number = &plan.timber_candidates[reinterpret_cast<uintptr_t>(number) - 1];
+/** Between a link and the number of the record, counted from 1. */
+static void convert(TimberCandidate *&link, bool to_number) {
+  if (!link) return;
+  if (to_number) link = reinterpret_cast<TimberCandidate *>(link - plan.timber_candidates + 1);
+  else link = &plan.timber_candidates[reinterpret_cast<uintptr_t>(link) - 1];
 }
 
 // 00494930
-/** In a saved file the links are numbers, counted from 1. */
+/** In a saved file the links are numbers. */
 GAME_FUNCTION void convert_timber_links(i8 to_numbers) {
   if (to_numbers != 0 && to_numbers != 1) return;
-  void (*const convert)(TimberCandidate *&) = to_numbers ? to_number : to_link;
   for (TimberCandidate &candidate : plan.timber_candidates) {
-    convert(candidate.previous);
-    convert(candidate.next);
+    convert(candidate.previous, to_numbers);
+    convert(candidate.next, to_numbers);
   }
-  for (TimberSearch &search : plan.timber_searches) convert(search.first);
+  for (TimberSearch &search : plan.timber_searches) convert(search.first, to_numbers);
 }
