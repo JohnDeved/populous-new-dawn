@@ -241,7 +241,7 @@ const SHOWS: Record<string, string> = {
   'tube mask': 'picture.looks.tube.mask',
   'tube glow': 'picture.looks.tube.glow',
   'tube curve': 'picture.looks.tube.curve',
-  performance: 'Boolean(document.querySelector("canvas:not(body > canvas)"))',
+  performance: 'Boolean(document.querySelector(".box canvas"))',
   'full screen': 'Boolean(document.fullscreenElement)',
   'sound behind': 'settings.get("sound behind")',
 }
