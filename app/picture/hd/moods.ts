@@ -51,6 +51,8 @@ export class Air {
   readonly dark = tone()
   /** How much wider the clouds are, darkness of their shadows. */
   readonly cover = uniform(new Vector2())
+  /** 1 where one closed layer of streaks is in place of single clouds. */
+  readonly closed = uniform(0)
   readonly haze = tone()
   readonly hazy = uniform(0)
   /** How much of the night is in the sky, 0 to 1. The disc in it is the moon if this is 1. */

@@ -38,9 +38,9 @@ import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
 const LEVELS = {
-  high: { by: 3, steps: 90, finest: 0.0032, toSun: [45, 130, 300] },
-  medium: { by: 4, steps: 60, finest: 0.005, toSun: [60, 240] },
-  low: { by: 6, steps: 36, finest: 0.009, toSun: [130] },
+  high: { by: 3, steps: 90, finest: 0.0042, toSun: [130, 400, 950] },
+  medium: { by: 4, steps: 60, finest: 0.0065, toSun: [180, 700] },
+  low: { by: 6, steps: 36, finest: 0.011, toSun: [380] },
 } satisfies Record<HdLevel, Care & { by: number }>
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120
