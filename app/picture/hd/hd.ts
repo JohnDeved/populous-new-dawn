@@ -41,7 +41,7 @@ import { Film } from './film.ts'
 import { Heaven } from './heaven.ts'
 import { Lamps } from './lamps.ts'
 import { both, lightFormat, toLight } from './light.ts'
-import { Air, type Mood, moodOf, MOODS } from './moods.ts'
+import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
 import { SunShadow } from './sun.ts'
 
@@ -55,8 +55,6 @@ const LEVELS = {
   medium: { shadow: 2048, soft: false, rests: true, lamps: 32, glow: 3, blur: true },
   low: { shadow: 1024, soft: false, rests: true, lamps: 16, glow: 2, blur: false },
 } satisfies Record<HdLevel, object>
-/** Marks and bars keep their colour, as bright as a sheet of paper in the last step. */
-const PAPER = 1.15
 /** Radius of soft distance as a part of the height: in the normal view, and close up. */
 const [FAR, CLOSE] = [0.003, 0.011]
 /** In the normal view so much of the way to the horizon is sharp. */
@@ -92,7 +90,6 @@ export class Hd {
   private readonly region = new Region()
   private readonly heaven: Heaven
   private film: Film | undefined
-  private mood: Mood | undefined
   /** No shader uses it. */
   private readonly camera = new OrthographicCamera()
   private readonly horizon = uniform(1)
@@ -116,6 +113,7 @@ export class Hd {
     )
     this.lamps = new Lamps(renderer, own.lamps, this.heaven.sunlit)
     this.normal = game.view('view_settings', game.rules.address('vconfig_dat_mem'))
+    this.air.show(PLAIN)
     this.mission()
   }
 
@@ -168,11 +166,9 @@ export class Hd {
   }
 
   /** A new picture begins, after `View.look` and before the layers. */
-  look({ camera, dt }: Moment, { hdHours, hdBlur, hdGlow }: Looks): void {
+  look({ camera, dt }: Moment, { hdBlur, hdGlow }: Looks): void {
     const { stage, air, region, shadow, lamps, heaven, film } = this
-    const { view, colours, game } = stage
-    const mood = hdHours === 'automatic' ? moodOf(colours.bank) : MOODS[hdHours]
-    if (mood !== this.mood) air.show((this.mood = mood))
+    const { view, game } = stage
     region.look(view)
     const { x, y } = view.camera.value
     shadow.look(region, x / 2, y / 2, view.right.value)
@@ -346,7 +342,7 @@ export class Hd {
     const all = Fn(() => {
       const plain = seen.toVar()
       const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
-      const shown = colour.mul(PAPER).toVar()
+      const shown = colour.toVar()
       If(kind.greaterThanEqual(SHINES), () => {
         // Stronger colours, or all fire would be white
         shown.assign(colour.mul(mix(colour, vec3(1), 0.3)).mul(strength))

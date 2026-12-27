@@ -8,7 +8,7 @@ import { EYE, View } from '../view.ts'
 import { HEAPS, paintHeaps, paintHigh } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { Lamps } from './lamps.ts'
-import { moodOf, MOODS } from './moods.ts'
+import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
 import { snapped } from './sun.ts'
 
@@ -118,11 +118,11 @@ test('with too many lights the farthest ones go, and those that nearly go are we
   assert.ok(data[8 + 4]! > 0 && data[8 + 4]! < 0.2 * before)
 })
 
-test('each landscape begins in one mood', () => {
-  const all = [...'0123456789abcdefghijklmnopqrstuvwxyz'].map(moodOf)
-  assert.equal(new Set(all).size, Object.keys(MOODS).length)
-  assert.equal(moodOf('c'), MOODS.day)
-  assert.equal(moodOf('s'), MOODS.violet)
+test('flat ground in the sun has the colour of the original', () => {
+  const air = new Air()
+  air.show(PLAIN)
+  const all = air.light.value.clone().multiplyScalar(air.toSun.value.y).add(air.above.value)
+  for (const part of all.toArray()) assert.ok(Math.abs(part * PLAIN.exposure - 1) < 0.04, `${part}`)
 })
 
 test('the ground of 2D-HD is calm, and says what is water, land and lava', () => {

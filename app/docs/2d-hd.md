@@ -4,7 +4,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 
 ## Decided by the owner
 
-- **Colours:** those of the original. The first form with bold, cinematic moods did not work: sand was no longer sand. Light, shadows and glow are new, the colours of land, people and sky stay those of each landscape.
+- **Colours:** those of the original. The first form with bold, cinematic moods did not work: sand was no longer sand. Light, shadows and glow are new, the colours of land, people and sky stay those of each landscape. The owner chose the plainest of three trials.
 - **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, about 20 minutes for a day. Nights are bright enough to play. A setting stops the time.
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
@@ -20,7 +20,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 
 1. **Hard pixels:** textures and sprites are drawn as clean squares (`crisp.ts`). Light, shadow edges, haze and blur are soft. New particles are small squares of whole texels, in colours that go with the palette.
 2. **One picture:** sprites get the same light, shadow and haze as the ground they stand on. Without that they look cut out.
-3. **Light in linear colours, with room above white,** and one place at the end that brings it to the screen: exposure, colour mood, glow.
+3. **Light in linear colours, with room above white.** The last step only holds back what is very bright: no tint, no other contrast. Flat ground in the sun has exactly the colour of the original.
 4. **A price for everything.** Each effect has a number in the table below, measured on real cards with the speed test. All together: at most 3 ms per picture on an Apple M1 Pro at 3600 x 1956, and 144 pictures per second at 1440p on a mid-range PC.
 5. **Three levels:** High, Medium and Low, chosen by themselves from the time of the card and changed slowly, never in the middle of a movement. Low has light, one shadow map and glow.
 6. **Half or quarter size** for glow, blur, rays and haze. No method that needs several old pictures: people jump from pose to pose and would leave trails. No ray tracing.
@@ -46,7 +46,7 @@ After each step: pictures, the price, and the owner looks.
 
 | File | Holds |
 | --- | --- |
-| `moods.ts` | each mood as one row of numbers, which landscape begins with which, and the uniforms of the mood that shows |
+| `moods.ts` | the light of the world as one row of numbers, and its uniforms |
 | `region.ts` | the circle of land that is seen, and the horizon in the picture |
 | `sun.ts` | the map of shadows |
 | `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
@@ -58,7 +58,7 @@ After each step: pictures, the price, and the owner looks.
 **One picture:** shadows of the sun, lights, sky, world, soft distance (2 passes), glow (7), window.
 
 - **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
-- **Moods:** day, evening, purple evening, red evening, before a storm, night with a moon. The colour of the original's sky says with which a landscape begins. Fire and spells have a strength of their own in each: weak by day, strong at night.
+- **The light** is one row of numbers, nearly white. The sun stands where the light comes from that the original has painted into its land. The sky and the haze have the colours of the landscape's own sky.
 - **Shadows** know only the flat world (`View.worldPoint`). The map lies along the light and on whole texels of the land, so it stands still while the camera moves and turns. Leaves and fences cast with their holes. People are cards that face the sun, with their own pictures as the shape.
 - **The painted light is left out:** cells are baked for flat ground (`Painter.isFlat`), so the slopes and the shadows of buildings come from the sun. Only lava keeps its darkness: that is how it cools down.
 - **Calm ground:** the original rounds each shade of the ground to its 256 colours, so rows beside each other jump in hue. Strong light shows that as confetti. 2D-HD takes the mean of nine shades, and keeps the light and dark grain. The opacity of a baked pixel says what it is: 0 water, a half land, up to 1 hot lava.

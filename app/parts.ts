@@ -182,8 +182,6 @@ export interface Looks {
   tube: Tube
   /** Modern light on hard pixels, see app/docs/2d-hd.md. */
   hd: 'off' | HdLevel
-  /** The time of the day: that of the landscape in the original, or one for all. */
-  hdHours: Hours
   /** How soft the distance is, and how much bright things glow, from 0 to 2. 1 is usual. */
   hdBlur: number
   hdGlow: number
@@ -191,8 +189,6 @@ export interface Looks {
 
 /** How much the look 2D-HD asks of the card. */
 export type HdLevel = 'low' | 'medium' | 'high'
-export type Hours = 'automatic' | 'day' | 'evening' | 'violet' | 'red' | 'storm' | 'night'
-
 /** The picture of a tube, as the screens of 1998 made it. All but `kind` from 0 to 1. */
 export interface Tube {
   /** A television has a coarser mask, a softer picture and rounder glass. */

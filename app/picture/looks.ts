@@ -16,7 +16,6 @@ export const STANDARD: Looks = {
   seen: 1,
   tube: { kind: 'off', lines: 0.7, mask: 0.5, glow: 0.5, curve: 0 },
   hd: 'off',
-  hdHours: 'automatic',
   hdBlur: 1,
   hdGlow: 1,
 }
@@ -58,10 +57,7 @@ export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): st
     `pixels: ${pixels.join(' ') || 'none'}`,
     ...(looks.hd === 'off'
       ? []
-      : [
-          `2D-HD ${looks.hd}, hours ${looks.hdHours}`,
-          `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`,
-        ]),
+      : [`2D-HD ${looks.hd}`, `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`]),
     kind === 'off' ? 'no CRT' : `CRT ${kind}, ${screen.join(', ')}`,
   ].join(', ')
 }
