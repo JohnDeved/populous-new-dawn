@@ -24,7 +24,8 @@ import {
   NodeMaterial,
   Vector4,
 } from 'three/webgpu'
-import type { Complain, OwnPicture, Part, Shade, Shaded, Thing, World } from '../parts.ts'
+import type { Tick } from '../../game/clock.ts'
+import type { Complain, Moment, OwnPicture, Part, Shade, Shaded, Thing, World } from '../parts.ts'
 import type * as Kit from './kit.ts'
 import { MAP } from './ground.ts'
 import { readPng } from './png.ts'
@@ -107,7 +108,9 @@ export class Own implements OwnPicture {
     for (const one of this.shades) {
       if (one.what !== what || one.off) continue
       try {
-        colour = one.shade(colour, this.kit)
+        const other = one.shade(colour, this.kit) as Node<'vec3'> | undefined
+        if (!other?.isNode) throw new Error('A shade has to give a colour, made with kit.tsl')
+        colour = other
       } catch (error) {
         one.off = true
         one.complain(error, `shade ${what}`)
@@ -134,16 +137,15 @@ export class Own implements OwnPicture {
       this.begin(one)
     }
   }
-  mission = () => this.each(part => part.mission?.())
-  tick: NonNullable<Part['tick']> = tick => this.each(part => part.tick?.(tick))
-  turn = () => this.each(part => part.turn?.())
-  draw: NonNullable<Part['draw']> = moment => this.each(part => part.draw?.(moment))
+  mission = () => this.each('mission')
+  tick: NonNullable<Part['tick']> = tick => this.each('tick', tick)
+  turn = () => this.each('turn')
+  draw: NonNullable<Part['draw']> = moment => this.each('draw', moment)
 
-  private each(act: (part: Part) => void): void {
+  private each(what: keyof Part, given?: Tick | Moment): void {
     for (const one of this.layers) {
-      if (!one.part) continue
       try {
-        act(one.part)
+        one.part?.[what]?.(given as Tick & Moment)
       } catch (error) {
         this.end(one)
         one.complain(error, 'layer')

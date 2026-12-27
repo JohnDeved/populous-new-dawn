@@ -26,6 +26,9 @@
 .pop-over {
   --width: calc(480 * var(--u));
   --dark: 0.5;
+  /* Letters and sides of the tabs */
+  --tab-size: calc(16 * var(--u));
+  --tab-side: calc(6 * var(--u));
   position: absolute;
   inset: 0;
   display: flex;
@@ -71,6 +74,8 @@
 .pop-left {
   --width: clamp(346 * var(--u), 40%, 400 * var(--u));
   --dark: 0.66;
+  --tab-size: calc(13 * var(--u));
+  --tab-side: calc(4 * var(--u));
   justify-content: flex-start;
   background: linear-gradient(
     to right,
@@ -307,6 +312,7 @@
   position: relative;
   display: flex;
   padding-bottom: calc(3 * var(--u));
+  font-size: var(--tab-size);
 
   &::after {
     content: '';
@@ -320,7 +326,7 @@
     flex: 1;
     min-height: var(--row);
     border: calc(8 * var(--u)) solid transparent;
-    border-width: calc(4 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u));
+    border-width: calc(4 * var(--u)) var(--tab-side) calc(2 * var(--u));
     border-image: var(--tab) 33.333% 41.667% fill / calc(8 * var(--u)) calc(10 * var(--u));
     background: none;
     outline: none;
@@ -374,13 +380,11 @@
   }
 }
 
-/* On a phone the tabs are narrow, so that all of them have room */
+/* On a phone the tabs are narrow as at the side, so that all of them have room */
 @media (max-height: 320px), (max-width: 480px) {
-  .pop-tabs {
-    font-size: calc(13 * var(--u));
-    button {
-      border-width: calc(4 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
-    }
+  .pop-over {
+    --tab-size: calc(13 * var(--u));
+    --tab-side: calc(4 * var(--u));
   }
 }
 /* On one that lies on its side the last row stands beside them */

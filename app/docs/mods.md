@@ -55,7 +55,7 @@ files/       files of the game, by their paths, such as files/data/hfx0-0.dat
 
 **Order:** by `id`, but behind what it needs. Hooks on one function run in this order too, and a higher `priority` runs first. A mod that is switched on later comes last until the page is loaded again.
 
-**When:** files count before the program starts. `main.js` runs right after, so all tables of the game are in memory, but no mission. The page waits for a promise. Models, textures of the land and level files are read when a mission starts, so a change of them shows in the next one.
+**When:** files count before the program starts. `main.js` runs right after, so all tables of the game are in memory, but no mission. The page waits for a promise, but only 20 seconds, then the mod is off. So never wait for a mission in it: none starts before. Use `api.on('mission', ...)`. Models, textures of the land and level files are read when a mission starts, so a change of them shows in the next one.
 
 ## 3. What a mod can do
 
@@ -105,7 +105,7 @@ api.action.add('boost', (game, down) => down && game.rules.call('add_mana', game
 api.action.key('boost', { label: 'Boost', key: 'Ctrl+B' })
 ```
 
-A key is a letter, a digit or a `KeyboardEvent.code` such as `F6`, with `Ctrl+`, `Alt+` or `Shift+`. It comes before the game's own. The player finds it on the page Controls and can choose another. With `always: true` it also works in the menus. Our own extra keys are the actions `find` and `spell 8`, `spell 14`, `spell 4` and `spell 19`, and can be hooked.
+A key is a letter, a digit or a `KeyboardEvent.code` such as `F6`, with `Ctrl+`, `Alt+` or `Shift+`. If the game uses it itself, the action has no key, and the console says so. To do something else in place of an order of the game, hook `process_cmd`. The player finds the action on the page Controls and can choose another key. Free letters are J, K, O and U. With `always: true` it also works in the menus. Our own extra keys are the actions `find` and `spell 8`, `spell 14`, `spell 4` and `spell 19`, and can be hooked.
 
 ### Sounds
 
@@ -207,10 +207,10 @@ Good places to begin: `step_person`, `init_person`, `add_mana`, `step_hut_birth`
 
 ## 5. Finding errors
 
-- **The console** names the mod and the function, and the line in your file. The hook with the error is off from then on, and the game's own function runs. After the third error the whole mod goes, the page says so, and the list keeps the reason. Switch it on again there.
-- **The mod does not start:** the list says why, such as a mod that it needs.
+- **The console** names the mod and the function, and the line in your file. The hook with the error is off from then on, and the game's own function runs. An item that cannot be drawn and a shade that gives no colour count as errors too. After the third error the whole mod goes, the page says so, and the list keeps the reason. Switch it on again there.
+- **The mod does not start:** the list says why, such as a mod that it needs. If something in mod.json is wrong, the page says what.
 - **Nothing happens:** the function may not run then. `api.hook('name', { before: ({ args }) => console.log(args) })` tells.
-- **The page hangs:** a loop in the mod does not end. Close the page. The next start is without mods, and says so. `?mods=off` does the same at any time.
+- **The page hangs:** a loop in the mod does not end. Close the page. The next start is without mods, and says so. If `main.js` waits for something that never comes, the mod is off after 20 seconds. `?mods=off` does the same at any time.
 - **One moment again and again:** `?scene=NAME&mods=rich&run` begins with a saved moment of `.tools/reference`.
 - **A saved game** notes the mods that ran. If one of them is off when it is loaded, the page says so.
 

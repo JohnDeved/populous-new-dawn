@@ -74,7 +74,7 @@ export default async function feast(api) {
   api.action.add('banner', (_, down) => {
     if (down) shows = !shows
   })
-  api.action.key('banner', { label: 'Feast: banner', key: 'B' })
+  api.action.key('banner', { label: 'Feast: banner', key: 'J' })
   api.layout.add('feast', (_, { width }) => {
     if (!shows || game.globals.interface_state !== 2) return []
     const words = `Born today: ${born()}`
@@ -140,7 +140,7 @@ export default async function feast(api) {
       close = undefined
     }
   })
-  api.action.key('window', { label: 'Feast: window', key: 'Shift+B' })
+  api.action.key('window', { label: 'Feast: window', key: 'Shift+J' })
 
   // A mission: a ring of land around a lake, with a hill in the north
   api.level({

@@ -17,7 +17,7 @@ const complain = (_: unknown, name: string) => complaints.push(name)
 
 /** Real pixels of the sheets in a picture, and what is to be painted of each. */
 function seen(element: Element, tickPart = 1) {
-  const view = { game: { complain }, screen, moment: { tickPart, turnPart: 1 } } as unknown as View
+  const view = { screen, moment: { tickPart, turnPart: 1 } } as unknown as View
   const found: { x: number; width: number; changed: unknown }[] = []
   const sheet: Card['sheet'] = (one, x, _y, width) => {
     found.push({ x, width, changed: one.changed })
@@ -28,7 +28,7 @@ function seen(element: Element, tickPart = 1) {
 }
 
 test('sheets that stand still meet at a whole pixel, and a moving one keeps its size', () => {
-  const element = new Element('test')
+  const element = new Element('test', complain)
   show(element, [red(0, 11), red(11, 10, { glide: 'one' }), red(21, 10)])
   const [first, second, third] = seen(element)
   assert.deepEqual([first!.x, first!.width], [0, 25])
@@ -40,7 +40,7 @@ test('sheets that stand still meet at a whole pixel, and a moving one keeps its 
 })
 
 test('only what looks different is painted again', () => {
-  const element = new Element('test')
+  const element = new Element('test', complain)
   const two = (right: string) => [red(0, 10), area(right, box(10, 0, 5, 9))]
   show(element, two('#00ff00'))
   assert.deepEqual(seen(element)[0]!.changed, box(0, 0, 15, 9))
@@ -52,7 +52,7 @@ test('only what looks different is painted again', () => {
 })
 
 test('nothing far beside the window is painted', () => {
-  const element = new Element('test')
+  const element = new Element('test', complain)
   show(element, [red(-9000, 90_000)])
   assert.deepEqual(seen(element)[0]!.changed, box(-640, 0, 3 * 640, 9))
   show(element, [red(9000, 9)])
@@ -60,7 +60,7 @@ test('nothing far beside the window is painted', () => {
 })
 
 test('a part that cannot be drawn stops no other one', () => {
-  const element = new Element('test')
+  const element = new Element('test', complain)
   show(element, [{ kind: 'model', flies: 1 } as unknown as Item, red(0, 9)])
   assert.equal(seen(element).length, 1)
   assert.equal(seen(element).length, 1)

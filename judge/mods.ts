@@ -32,7 +32,7 @@ function report(good: boolean, what: string, value: unknown = '') {
 }
 
 const context = await browser.newContext({ viewport: { width: 960, height: 540 } })
-const page = await context.newPage()
+let page = await context.newPage()
 let asked: string[] = []
 page.on('request', request => asked.push(request.url()))
 let complaints: string[] = []
@@ -114,7 +114,7 @@ for (let free = 0; free < 3; free++) {
   }
   await page.waitForTimeout(400)
 }
-await page.keyboard.press('b')
+await page.keyboard.press('j')
 const hides = () =>
   !interfaces.layouts.get('feast')!(game, { width: 853, height: 480 } as never).length
 const hidden = await page.waitForFunction(hides, undefined, { timeout: 10_000 }).catch(() => false)
@@ -177,12 +177,73 @@ complaints = []
 await load('?mission=1')
 report(String(await there()) === String(plain) && !(await running()).length, 'also after a reload')
 await page.evaluate(() => saves.load(1))
-await page.waitForTimeout(2500)
+await page.waitForFunction(() => flow.ready && document.getElementById('message')!.textContent)
 report(
-  await page.evaluate(() => flow.ready && game.globals.level_number === 1),
-  'a saved game of its mission leaves on what is on',
+  (await message()) === 'This game was saved with mods that are not on now: Feast Day 1.0' &&
+    (await page.evaluate(() => flow.ready && game.globals.level_number === 1)),
+  'a saved game of its mission leaves on what is on, and says which mod is missing',
   complaints.splice(0).map(line => line.slice(0, 60))
 )
+
+// Broken without an error of their own ---------------------------------------------------------
+
+const WRONG: Record<string, [code: string, names: string]> = {
+  nothing: ["api.layout.add('x', () => [null])", 'x'],
+  nowhere: ["api.layout.add('x', () => [api.items.text('f00t3-0', 'abc', NaN, 8)])", 'x'],
+  unknown: ["api.layout.add('x', () => [{ kind: 'dot', x: 1, y: 1, width: 9, height: 9 }])", 'x'],
+  hook: ["api.layout.hook('panel.lower', { after: call => (call.result = 5) })", 'panel.lower'],
+  land: ["api.picture.shade('land', () => {})", 'shade land'],
+  world: ["api.picture.shade('world', () => 5)", 'shade world'],
+}
+const wrong = (id: string) => ({ id, name: id, version: '1.0', game: 1 })
+const others = {
+  ...Object.fromEntries(Object.entries(WRONG).map(([id, [code]]) => [id, code])),
+  slow: 'return new Promise(() => {})',
+  good: '',
+}
+await page.route(`${PAGE}mods/**`, route => {
+  const [id, file] = new URL(route.request().url()).pathname.split('/').slice(-2)
+  if (file === 'index.json') {
+    const list = Object.keys(others).map(one => [one, { info: wrong(one), files: ['main.js'] }])
+    const number = { info: { ...wrong('number'), needs: { good: 1 } }, files: [] }
+    // The page complains of it whenever it looks at the list
+    const isAsked = page.url().includes('number')
+    return route.fulfill({ json: { ...(isAsked && { number }), ...Object.fromEntries(list) } })
+  }
+  const code = others[id as keyof typeof others]
+  return route.fulfill({
+    contentType: 'text/javascript',
+    body: `export default api => { ${code} }`,
+  })
+})
+for (const [id, [, name]] of Object.entries(WRONG)) {
+  complaints = []
+  await load(`?mission=1&mods=${id}`)
+  await page.waitForFunction(() => game.state.turn > 10, undefined, { timeout: 60_000 })
+  const told = complaints.filter(line => line.endsWith(`${id}: ${name}`))
+  await page.screenshot({ path: `work/mods-wrong-${id}.png` })
+  report(told.length === 1 && complaints.length === 1, `${id}: one complaint names it`, complaints)
+}
+await load('?mission=1&mods=slow,number,good')
+report(
+  (await running()).join() === 'good' && /slow: did not start.*20 seconds/.test((await message())!),
+  'a mod that never gets ready is off, and the game starts',
+  await message()
+)
+await page.evaluate(() => mods.set('slow', true))
+await page.waitForTimeout(500)
+await page.evaluate(() => (mods.set('slow', false), mods.set('good', false)))
+await page.waitForFunction(() => !mods.running.length, undefined, { timeout: 5000 })
+report(true, 'one that still starts can be switched off, and others do not wait')
+await load('?mission=1&mods=number,good')
+report(
+  (await running()).join() === 'good' && /mods\/number: .*`needs`/.test((await message())!),
+  'a wrong mod.json is named, and the others run',
+  await message()
+)
+await page.unroute(`${PAGE}mods/**`)
+await load('?mission=1')
+complaints = []
 
 // Files, addresses and errors ------------------------------------------------------------------
 
@@ -295,6 +356,18 @@ report(
 )
 await load('?mission=1')
 report((await running()).length === 1, 'and the next one tries again')
+// Two tabs at once: the mark belongs to the first one
+await page.close({ runBeforeUnload: false })
+const tabs = [await context.newPage(), await context.newPage()]
+await tabs[0]!.goto(`${PAGE}?mission=1`, { waitUntil: 'commit' })
+await tabs[0]!.waitForFunction(() => localStorage.getItem('mods start'))
+await tabs[1]!.goto(`${PAGE}?mission=1`)
+for (const tab of tabs) {
+  await tab.waitForFunction('globalThis.drawn && flow.ready', undefined, { timeout: 90_000 })
+  report((await tab.evaluate(() => mods.running.length)) === 1, 'it runs in both of two tabs')
+}
+await tabs[1]!.close()
+page = tabs[0]!
 await load('?mission=1&mods=off')
 report(!(await running()).length, '?mods=off')
 await load('?scene=m1')

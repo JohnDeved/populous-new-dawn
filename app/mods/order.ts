@@ -5,6 +5,24 @@ export const GAME = 1
 /** The module of a mod, if mod.json names no other. */
 export const MAIN = 'main.js'
 
+const isText = (value: unknown) => typeof value === 'string'
+const isList = (value: unknown) => Array.isArray(value) && value.every(isText)
+const isTable = (value: unknown) =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(isText)
+/** What mod.json can have besides, and what it has to be. */
+const MORE = {
+  by: [isText, 'a text'],
+  about: [isText, 'a text'],
+  main: [isText, 'a text'],
+  needs: [isTable, 'names with texts, such as { "boats": "1.2" }'],
+  after: [isList, 'a list of texts'],
+  missions: [isTable, 'numbers with texts, such as { "200": "The Ring" }'],
+  files: [isList, 'a list of texts'],
+} as const
+
 /** Checks mod.json. Throws if something of it is missing or wrong. */
 export function readInfo(content: unknown): ModInfo {
   const info = content as Partial<ModInfo> | null
@@ -14,6 +32,11 @@ export function readInfo(content: unknown): ModInfo {
   if (!/^[a-z0-9-]+$/.test(info.id!))
     throw new Error('In mod.json `id` may only have small letters, digits and -')
   if (typeof info.game !== 'number') throw new Error('mod.json has no `game`, the number is now 1')
+  for (const [name, [isRight, what]] of Object.entries(MORE)) {
+    const value = info[name as keyof typeof MORE]
+    if (value !== undefined && !isRight(value))
+      throw new Error(`In mod.json \`${name}\` has to be ${what}`)
+  }
   return info as ModInfo
 }
 

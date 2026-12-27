@@ -24,10 +24,19 @@ const inOrder = (key: string) => {
 /** Actions by name, and the keys of those that mods have added. */
 export class OwnActions extends Places<Action> implements Actions {
   private readonly bound = new Map<string, Bound & { first: string }>()
+  /** Whether the game does something on this key already. own-keys.ts knows it. */
+  isTaken = (_key: string): boolean => false
 
+  /** On a key of the game an action would take an order away from the player, so it gets none. */
   bind(name: string, { label, key, always = false }: Bound): () => void {
-    const first = inOrder(key)
-    const own = { label, always, first, key: read()[name] ?? first }
+    const wanted = inOrder(key)
+    const first = this.isTaken(wanted) ? '' : wanted
+    if (!first)
+      console.warn(
+        `${label}: the game uses ${wanted} itself. Choose another key on the page Controls`
+      )
+    const chosen = read()[name]
+    const own = { label, always, first, key: chosen && !this.isTaken(chosen) ? chosen : first }
     this.bound.set(name, own)
     return () => {
       if (this.bound.get(name) === own) this.bound.delete(name)

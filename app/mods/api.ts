@@ -74,7 +74,13 @@ export function createApi(needs: Needs, own: Own): Api {
     add: (name, content) =>
       places &&
       once(name, content, safe =>
-        places.add(name, (nothing ? (...given) => safe(...given) ?? nothing(...given) : safe) as T)
+        places.add(
+          name,
+          (nothing ? (...given) => safe(...given) ?? nothing(...given) : safe) as T,
+          {
+            complain,
+          }
+        )
       ),
     hook: (name, hook) => void (places && keep(places.hook(name, hook, complain))),
   })
@@ -174,6 +180,7 @@ export function createApi(needs: Needs, own: Own): Api {
 
     cue: access(sound.cues),
     async sound(content) {
+      if (!content) throw new Error('This mod has no such sound')
       const number = samples++
       setFile(`sound/effects/${number}`, await sound.sample(content))
       return number

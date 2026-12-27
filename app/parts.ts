@@ -178,7 +178,7 @@ export type Shade = (colour: THREE.Node<'vec3'>, kit: typeof Kit) => THREE.Node<
 
 /** For a layer of a mod. */
 export interface World {
-  /** The part of Three.js that is in the page, and all of TSL. */
+  /** The parts of Three.js and of TSL that are in the page, see kit.ts and tsl.ts. */
   kit: typeof Kit
   /**
    * A thing that stands in the world like a model: x to the right, y up, z away, 256 for the width of a
@@ -420,7 +420,7 @@ export interface Actions extends Places<Action> {
 }
 export interface Bound {
   label: string
-  /** Before the game's own actions get it. The player can choose another. */
+  /** One that the game does not use, or the action has none. The player can choose another. */
   key: string
   /** Also in the menus, and while the game takes no input. */
   always?: boolean
@@ -646,8 +646,8 @@ export interface Api extends Pick<Mod, 'hook' | 'on'> {
 
   /** What a cue plays, by its number in `sound_cues`, or by a name of your own. */
   readonly cue: Access<Cue>
-  /** Makes a sound that a cue can play, and gives its number. See `Sound.sample`. */
-  sound(content: Uint8Array | Float32Array): Promise<number>
+  /** Makes a sound that a cue can play, and gives its number. See `Sound.sample`. A file that is missing is an error. */
+  sound(content: Uint8Array | Float32Array | undefined): Promise<number>
   hear(cue: number | string, object?: number): void
 
   readonly picture: {

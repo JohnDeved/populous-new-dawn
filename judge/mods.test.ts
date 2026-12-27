@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { OwnActions } from '../app/controls/actions.ts'
+import { Keys } from '../app/controls/keys.ts'
+import { createOwnKeys } from '../app/controls/own-keys.ts'
 import * as items from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { forgetOldFiles, pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { createApi, type Needs } from '../app/mods/api.ts'
 import { withPictures } from '../app/mods/bank.ts'
-import { compare, order } from '../app/mods/order.ts'
+import { compare, order, readInfo } from '../app/mods/order.ts'
 import { readFiles, unzip } from '../app/mods/source.ts'
 import type { Drawn, ModInfo } from '../app/parts.ts'
 import { createSaves, Folder } from '../app/saves/saves.ts'
@@ -53,6 +55,19 @@ test('mods start by name, but behind those that they need', () => {
     ),
     [1, 0, -1]
   )
+})
+
+test('mod.json is checked before anything uses it', () => {
+  const given = mod('a', { needs: { b: '1.2' }, after: [], missions: { 200: 'Ring' } })
+  assert.equal(readInfo(given), given)
+  for (const [name, value] of Object.entries({
+    needs: { b: 1.2 },
+    after: null,
+    main: 5,
+    missions: ['Ring'],
+    files: 'main.js',
+  }))
+    assert.throws(() => readInfo({ ...given, [name]: value }), new RegExp(`\`${name}\``))
 })
 
 test('a zip file gives the files of the folder with mod.json', async () => {
@@ -268,6 +283,35 @@ test('a mod with three errors goes, and the game goes on', { skip }, async () =>
   assert.equal(errors.length, 3)
 })
 
+test('what a mod breaks without an error of its own is put down to it', { skip }, async () => {
+  const { errors, needs, start } = await begin()
+  const { layouts } = needs.interfaces
+  const own = layouts.get('panel.mana')
+  const { api } = start('bad')
+  const wrong = new Error('no place')
+  assert.equal(layouts.fail('panel.mana', wrong), false)
+  api.layout.add('panel.mana', () => [null as never])
+  api.layout.hook('panel.mana', { after() {} })
+  api.layout.hook('panel.spells', { after() {} })
+  assert.ok(layouts.fail('panel.mana', wrong) && layouts.fail('panel.spells', wrong))
+  assert.deepEqual(errors, ['BAD: panel.mana: no place', 'BAD: panel.spells: no place'])
+  assert.equal(layouts.fail('panel.spells', wrong), false)
+  assert.equal(layouts.get('panel.mana') === undefined, own === undefined)
+})
+
+test('a key that the game uses is not given to a mod', { skip }, async () => {
+  const { game } = await begin()
+  const actions = new OwnActions()
+  const keys = new Keys(game)
+  createOwnKeys(game, keys, actions)
+  game.rules.call('set_up_menus')
+  const free = 'J K O U F6 Ctrl+B Shift+B Ctrl+7'.split(' ')
+  const used = 'B G Y Z Shift+Z F8 1 Shift+1 7 T F W Ctrl+A Escape ArrowUp Space'.split(' ')
+  assert.deepEqual([...free, ...used].filter(actions.isTaken), used)
+  actions.bind('mine', { label: 'Mine', key: 'B' })
+  assert.equal(actions.keys()[0]!.key, '')
+})
+
 test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
   const { game, folder, start } = await begin()
   const { api, own } = start()
@@ -301,7 +345,7 @@ test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
     change: setUp => (changed = changed.then(setUp)),
     ready: () => true,
     tell: error => assert.fail(String(error)),
-    mods: { save: () => keeps, load: given => (loaded = given) },
+    mods: { save: () => keeps, missing: () => undefined, load: given => (loaded = given) },
   })
   await saves.opened
   game.start(200, 'single')
