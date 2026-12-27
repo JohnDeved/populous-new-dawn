@@ -4,9 +4,9 @@ import type { Pointed } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
-import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
+import { cornerOf, HEIGHT, screenOf, WIDTH } from '../../screen.ts'
 import { type Item, sprite, text, TILE } from '../items.ts'
-import { pictureOf } from '../pictures.ts'
+import { beside, pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
@@ -94,11 +94,11 @@ function* shadow(words: Part & { kind: 'text' }, light: Light): Generator<Item> 
   }
 }
 
-const wallOf = ({ globals }: Game) => `febackg${globals.menu === STARTUP ? 1 : 0}`
+/** The wall of the menus, and that of the title page. */
+const WALLS = ['febackg0', 'febackg1'] as const
 
 /** The wall goes on beside its picture. */
-function* wall(game: Game, screen: Screen): Generator<Item> {
-  const file = wallOf(game)
+function* wall(file: string, screen: Screen): Generator<Item> {
   yield sprite(0, 0, 0, { file })
   const { left, top } = cornerOf(screen)
   for (let i = 0; i * STRIP < left; i++)
@@ -111,6 +111,26 @@ function* wall(game: Game, screen: Screen): Generator<Item> {
     yield sprite(i, 0, HEIGHT + i * STRIP, { file: `${file} bottom` })
 }
 
+/** Milliseconds after which the page gets its turn. */
+const STEP = 10
+const pause = () => new Promise(done => setTimeout(done))
+
+/** Makes what goes on beside the walls, step by step: all at once would hold the page up. */
+export async function prepareWalls(): Promise<void> {
+  const screen = screenOf({ width: innerWidth, height: innerHeight, ratio: 1 })
+  let since = 0
+  beside()
+  for (const file of WALLS) {
+    // Each step asks how large the next strip is, and that makes it
+    const strips = wall(file, screen)
+    while (!strips.next().done) {
+      if (performance.now() - since < STEP) continue
+      await pause()
+      since = performance.now()
+    }
+  }
+}
+
 const menu: Layout = (game, screen, pointer) => {
   const { globals } = game
   const parts = [...partsOf(game, globals.menu, frontFont)]
@@ -118,7 +138,7 @@ const menu: Layout = (game, screen, pointer) => {
   const at = pointer && { x: Math.floor(pointer.x) - left, y: Math.floor(pointer.y) - top }
   const light = lightOf(game, parts, at)
   const mouse = globals.menu_flags & MOUSE_MODE
-  const items: Item[] = [...wall(game, screen)]
+  const items: Item[] = [...wall(WALLS[globals.menu === STARTUP ? 1 : 0], screen)]
   for (const part of parts) {
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))
     if (part.kind !== 'slider') continue
