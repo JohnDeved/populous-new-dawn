@@ -1,4 +1,5 @@
 /** Lines of text over the picture: status, questions, the end of a mission, the clock. */
+import { showsDemo } from '../../../game/demo.ts'
 import type { Game } from '../../../game/game.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
@@ -8,8 +9,6 @@ import { type Item, text } from '../items.ts'
 const [LOCKED, STATISTICS_OPEN] = [0x10000000, 0x20]
 /** Bits of `input_lock_owners`: a script or the end of a mission leads the camera. */
 const LED = 0xce
-/** Bit of `demo_flags`: only its own line shows. */
-const DEMO = 4
 const ROLLING_DEMO = 334
 /** `status_flags`: a note for some pictures, the line of the pause, at the left edge. */
 const [NOTE, PAUSE, LEFT] = [1, 2, 4]
@@ -31,13 +30,13 @@ const bottom = ({ height }: Screen) => Math.floor(height) - lineHeight(PLAIN)
 
 /** In the lower right corner: "Paused", "Flyby mode" or a short note. */
 export const status: Layout = (game, screen) => {
-  const { demo_flags, level_flags_1, input_lock_owners, status_flags, status_line, pause_line } =
-    game.globals
+  const { level_flags_1, input_lock_owners, status_flags, status_line, pause_line } = game.globals
   const line = (words: string, edge: number): Item[] => {
     const right = Math.floor(screen.width) - edge - widthOf(PLAIN, words)
     return [text(PLAIN, words, edge && status_flags & LEFT ? 0 : right, bottom(screen))]
   }
-  if (demo_flags & DEMO) return []
+  // Only its own line shows
+  if (showsDemo(game)) return []
   if (level_flags_1 & LOCKED && !(status_flags & NOTE) && input_lock_owners & LED)
     return line(game.text(FLYBY_MODE), 0)
   if (!(status_flags & (NOTE | PAUSE))) return []
@@ -77,9 +76,9 @@ const [LEVEL_COMPLETE, LEVEL_FAILED, PRESS_SPACE] = [248, 249, 250]
 
 /** "Level Complete", "Press Space Bar". */
 export const resultLine: Layout = (game, screen) => {
-  const { session_flags, level_flags_1, demo_flags } = game.globals
+  const { session_flags, level_flags_1 } = game.globals
   if (!(session_flags & (WON | LOST)) || level_flags_1 & STATISTICS_OPEN) return []
-  if (demo_flags & DEMO || !blink(game, EVERY_SIX)) return []
+  if (showsDemo(game) || !blink(game, EVERY_SIX)) return []
   const y = Math.floor((bottom(screen) * 7) / 8)
   const view = Math.floor(screen.width) - screen.panel
   return [session_flags & WON ? LEVEL_COMPLETE : LEVEL_FAILED, PRESS_SPACE].map((number, i) => {
@@ -91,7 +90,7 @@ export const resultLine: Layout = (game, screen) => {
 
 /** It blinks in the lower right corner (004b4260). */
 export const demo: Layout = (game, screen) => {
-  if (!(game.globals.demo_flags & DEMO) || !blink(game, EVERY_FOUR)) return []
+  if (!showsDemo(game) || !blink(game, EVERY_FOUR)) return []
   const words = game.text(ROLLING_DEMO)
   return [text(PLAIN, words, Math.floor(screen.width) - widthOf(PLAIN, words), bottom(screen))]
 }

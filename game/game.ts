@@ -3,6 +3,7 @@
  * sound, controls and mods. All of them use this class.
  */
 import { boot } from './boot.ts'
+import { showsDemo } from './demo.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
 import { Input, MENU_OPEN, NO_PANEL, type Pointed } from './input.ts'
@@ -32,12 +33,14 @@ export type { Pointed }
 /** Copies of parts of the memory, with their addresses. */
 export type Image = { address: number; content: Uint8Array }[]
 
+/** Bit of `frame_limiters` */
+const DEMO_LIMIT = 2
 /**
  * Ticks per second by the bits of `frame_limiters`: the demo, flying rewards, script flights. The
  * first one that is set counts (0049cfe0).
  */
 const SLOW = [
-  [2, 14],
+  [DEMO_LIMIT, 14],
   [4, 20],
   [1, 24],
 ] as const
@@ -190,6 +193,7 @@ export class Game {
     if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
       throw new Error('No campaign has begun')
     this.load(`Mission ${mission}`, () => {
+      this.endDemo()
       this.input.start()
       if (how === 'single') {
         this.write('level_number', mission)
@@ -219,6 +223,15 @@ export class Game {
       this.run('stop_music', 'set_interface_state_3_1')
       this.setUp()
     })
+  }
+
+  /** Another game takes the place of the Rolling Demo, which the player cannot do in the original. */
+  endDemo(): void {
+    if (!showsDemo(this)) return
+    this.run('stop_demo')
+    this.globals.turns_per_second = this.globals.turns_per_second_before
+    this.globals.demo_start = 0
+    this.rules.call('release_frame_limit', DEMO_LIMIT)
   }
 
   /**
