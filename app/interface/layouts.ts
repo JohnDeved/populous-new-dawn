@@ -12,10 +12,11 @@ import { world } from './world/world.ts'
 
 /**
  * All elements of the interface by name. `instead` names the functions of the original that an
- * element stands for; judge/lists.ts compares it with what they drew.
+ * element stands for; judge/lists.ts compares it with what they drew. Hooks get copies of the
+ * items, because many are the same in every tick, see `kept`.
  */
 export function allLayouts(complain?: (error: unknown, name: string) => void): Places<Layout> {
-  const layouts = new Places<Layout>(complain)
+  const layouts = new Places<Layout>(complain, structuredClone)
   for (const group of [panel, messages, world, menus, gameMenu, starMap, result, encyclopaedia])
     group(layouts)
   return layouts

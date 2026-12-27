@@ -53,7 +53,7 @@ export function messages(layouts: Places<Layout>): void {
 | a model without perspective | `kind: 'model'`, always with `flies`. `modelOf` makes it. With `spin` it turns evenly between two turns | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
-| something that is the same in most ticks, such as broken lines or the frame of a button | `kept(make)`: gives the last result again while it is given the same. `keptFor(make)` does so for each thing, for example each box. A list with the very same items costs nothing more | `kept.ts` |
+| something that is the same in most ticks, such as broken lines or the frame of a button | `kept(make)`: gives the last result again while it is given the same. `keptFor(make)` does so for each thing, for example each box. A list with the very same items costs nothing more. So never change an item that comes from there: copy it | `kept.ts` |
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
 | the gold and blue bar of a charge | `charge(game, box, cost, mana)` | `panel/charge.ts` |
 
@@ -762,7 +762,7 @@ Lay everything out in whole units with the integer formulas of this page, then m
 
 **Crisp drawing.** Pixels stay pixels. At a whole scale: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
 
-**Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `layout.add`. Pictures and tables are read from files and memory each time, so a mod changes them there.
+**Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `layout.add`. A hook gets copies of our items in every tick, so it may change them in place. Pictures and tables are read from files and memory each time, so a mod changes them there.
 
 **State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `unit_type_array_building` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `original/names.json`, not from this page.
 

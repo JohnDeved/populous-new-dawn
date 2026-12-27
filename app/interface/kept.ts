@@ -14,7 +14,8 @@ function isSame(last: Last, given: readonly unknown[]): boolean {
 
 /**
  * Gives the last result of `make` again while it is given the same and the picture files stay the
- * same. For what takes work or room, and is asked for in every tick. Nobody may change the result.
+ * same. For what takes work or room, and is asked for in every tick. Our own code may not change the
+ * result. Hooks on a layout get a copy.
  */
 export function kept<Given extends unknown[], Made>(
   make: (...given: Given) => Made
