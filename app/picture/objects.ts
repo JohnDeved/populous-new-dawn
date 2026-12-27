@@ -63,7 +63,10 @@ export class Things {
   private readonly types: number
   /** Class, model and address of the object whose place is known. */
   private readonly known = new Int32Array(IDS)
-  private turnBefore = 0
+  /** The turn whose places these are. */
+  shownTurn = 0
+  /** No turn has come since: everything stands, for example in a pause. */
+  stands = false
   /** Turns that the rules are ahead of the places here: 1 for a moment after each turn. */
   ahead = 0
   private stale = true
@@ -82,22 +85,23 @@ export class Things {
   /** A new mission: forget all places. */
   mission(): void {
     this.known.fill(0)
-    this.turnBefore = -1
+    this.shownTurn = -1
     this.turn()
   }
 
   /** The rules have moved on. */
   tick(): void {
     this.stale = true
-    this.ahead = this.game.state.turn - this.turnBefore
+    this.ahead = this.game.state.turn - this.shownTurn
   }
 
   /** The shown time has reached the last turn: take over where everything goes. */
   turn(): void {
     const { turn } = this.game.state
-    if (turn === this.turnBefore) return this.stand()
-    const several = turn - this.turnBefore > 1
-    this.turnBefore = turn
+    if (turn === this.shownTurn) return this.stand()
+    this.stands = false
+    const several = turn - this.shownTurn > 1
+    this.shownTurn = turn
     this.ahead = 0
     const { data } = this.game.rules
     const table = this.game.globals.object_by_id
@@ -111,6 +115,7 @@ export class Things {
 
   /** No turn was played, as in a pause: everything stays at the end of its way. */
   private stand(): void {
+    this.stands = true
     for (const way of [this.dx, this.dy, this.dheight, this.dangle]) way.fill(0)
     this.stale = true
   }
