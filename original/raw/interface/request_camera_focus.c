@@ -11,12 +11,12 @@ void request_camera_focus(ushort *param_1,ushort param_2,char param_3)
   int iVar3;
 
   bVar2 = true;
-  if ((((DAT_0089bc17 != '\0') && (*param_1 == DAT_0089bbff)) && (param_1[1] == DAT_0089bc01)) &&
-     ((cam_1_angle_related == param_2 && (param_3 == '\0')))) {
+  if ((((camera_glides != '\0') && (*param_1 == camera_goal_x)) && (param_1[1] == camera_goal_y)) &&
+     ((camera_goal_angle == param_2 && (param_3 == '\0')))) {
     bVar2 = false;
   }
   if (bVar2) {
-    DAT_0089bc17 = '\0';
+    camera_glides = '\0';
     if (param_3 == '\0') {
       plan_camera_motion(param_1,param_2);
     }
@@ -34,7 +34,7 @@ void request_camera_focus(ushort *param_1,ushort param_2,char param_3)
   }
   cancel_flyby();
   PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-  DAT_0089c6e3 = 0;
+  camera_spin = 0;
   PART(game_state,838940,1) = 0;
   return;
 }

@@ -46,7 +46,7 @@ LAB_004adc52:
   screen_coord_3_x = *puVar2;
   screen_coord_3_y = puVar2[1];
   if (camera_drag == '\x01') {
-    DAT_0089bc17 = 0;
+    camera_glides = 0;
     cancel_flyby();
     start_camera_spin(0);
     PART(game_state,838940,1) = 0;
@@ -67,7 +67,7 @@ LAB_004adc52:
     camera_drag_y = puVar2[1];
   }
   else if (camera_drag == '\x02') {
-    DAT_0089bc17 = 0;
+    camera_glides = 0;
     DAT_0089ce35 = 0;
     start_camera_spin(0);
     set_follow_camera_mode(0,0,0);

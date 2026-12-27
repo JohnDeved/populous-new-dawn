@@ -117,15 +117,15 @@ class Call:
     def words(self, count): return struct.unpack_from(f'<{count}I', self.stack, 4)
 
 
-def record(mission, memory, functions, names, options):
-    """Play and remember calls: the first ones, then ever fewer."""
+def record(mission, memory, functions, names, options, growth=1.6):
+    """Play and remember calls: the first ones, then ever fewer. `growth` 1 would keep all."""
     calls, seen = {n: [] for n in names}, dict.fromkeys(names, 0)
     by_address = {functions[n][0]: n for n in names}
 
     def hit(_cpu, at, _size, _data):
         name = by_address[at]
         seen[name] += 1
-        if len(calls[name]) < options.samples and seen[name] >= 1.6 ** len(calls[name]):
+        if len(calls[name]) < options.samples and seen[name] >= growth ** len(calls[name]):
             calls[name].append(Call(mission.o, memory))
 
     player, hooks = Player(mission, options.seed), []
@@ -212,11 +212,9 @@ def result_by_chance(call, o, memory, at, mask):
     return not isinstance(results[0], str) and not isinstance(results[1], str) and bool((results[0] ^ results[1]) & mask)
 
 
-def compare(mission, memory, functions, header, name, calls, chance=()):
-    """Return (calls compared, covered blocks, first difference or None). `chance`: addresses on the
-    stack where the original leaves a byte that it never set."""
+def expect(mission, memory, functions, name, calls):
+    """Repeat calls in the original. Return (calls with their results, covered blocks)."""
     o, at, length = mission.o, functions[name][0], FUNCTIONS[functions[name][0]]['size']
-    returns, kinds = signature(name, header)
     blocks = set()
     hook = o.cpu.hook_add(UC_HOOK_BLOCK, lambda _c, a, n, _d: blocks.add((a - at, n)), begin=at, end=at + length - 1)
     o.cpu.ctl_remove_cache(at, at + length)
@@ -226,6 +224,14 @@ def compare(mission, memory, functions, header, name, calls, chance=()):
             tests.append((call, result))
     o.cpu.hook_del(hook)
     o.cpu.ctl_remove_cache(at, at + length)
+    return tests, sorted(blocks)
+
+
+def first_problem(mission, memory, functions, header, name, tests, chance=()):
+    """Repeat calls in ours. Return the first difference, or None. `chance`: addresses on the stack
+    where the original leaves a byte that it never set."""
+    o, at = mission.o, functions[name][0]
+    returns, kinds = signature(name, header)
     code = o.read(at, 5)
     swap(mission, functions, name)
     first = 4 + 4 * (len(kinds) if kinds is not None else 12)  # our function may reuse its arguments
@@ -250,7 +256,13 @@ def compare(mission, memory, functions, header, name, calls, chance=()):
             problem = f'call {n + 1}, {name}({", ".join(hex(w) for w in call.words(len(kinds or [])))}): {found}'
             break
     patch(mission, at, code)
-    return len(tests), sorted(blocks), problem
+    return problem
+
+
+def compare(mission, memory, functions, header, name, calls, chance=()):
+    """Return (calls compared, covered blocks, first difference or None)."""
+    tests, blocks = expect(mission, memory, functions, name, calls)
+    return len(tests), blocks, first_problem(mission, memory, functions, header, name, tests, chance)
 
 
 def covered(name, functions, blocks):

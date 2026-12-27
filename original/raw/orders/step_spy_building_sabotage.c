@@ -124,7 +124,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
         person->frame_time = 1;
         person->timer =
              (draw_types[person->draw_type].step + 1) *
-             (ushort)vstart_related[(short)person->sprite].frame_count;
+             (ushort)animation_directions[(short)person->sprite].frame_count;
       }
       sVar4 = person->timer + -1;
       person->timer = sVar4;

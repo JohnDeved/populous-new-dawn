@@ -13,7 +13,7 @@ void face_building_inside(T_object *object,T_building *building)
   uint uVar3;
   uint uVar4;
 
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   uVar4 = (uint)(ushort)((((short)shapes[sVar1].inside_x + (ushort)shapes[sVar1].origin_x * -4) *

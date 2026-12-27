@@ -202,7 +202,7 @@ LAB_0040c29b:
                   }
                   if ((char)in_EAX != '\0') {
                     if ((uVar10 == 0) && (uVar10 = allocate_person_order(), uVar10 != 0)) {
-                      sVar1 = objs0_mem[(short)building->sprite].shapes
+                      sVar1 = models[(short)building->sprite].shapes
                               [(short)((int)((int)(short)building->angle +
                                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
                       frame_c.local_4 = CONCAT11((char)((ushort)(((short)shapes[sVar1].outside_y +

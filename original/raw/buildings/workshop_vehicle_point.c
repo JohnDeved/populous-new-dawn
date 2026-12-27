@@ -24,7 +24,7 @@ void workshop_vehicle_point(T_building *building,ushort *param_2)
     angle = building->angle - 0x200 & 0x7ff;
     length = 0x500;
   }
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   frame_8.local_8.y = ((short)shapes[sVar1].inside_y + (ushort)shapes[sVar1].origin_y * -4) * 0x40 +

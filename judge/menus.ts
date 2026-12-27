@@ -5,13 +5,13 @@ import { createInterface } from 'node:readline'
 import { menuUnder } from '../app/interface/menus/menus.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { screenOf } from '../app/screen.ts'
-import { readPack, readProgram } from '../game/built.ts'
-import { createFiles } from '../app/files/files.ts'
+import { readProgram } from '../game/built.ts'
 import type { EventName } from '../game/events.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import { FINE_LAND, GOOD_SOUND, MENUS } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
+import { packedFiles } from './packs.ts'
 
 interface Tick {
   milliseconds: number
@@ -23,7 +23,7 @@ interface Tick {
 
 const FIRST = 0x580000
 
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 await files.load('core')
 const readFile = (path: string) => files.read(path) ?? readGameFile(path)
 readPicturesFrom(readFile)

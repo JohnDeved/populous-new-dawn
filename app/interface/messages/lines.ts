@@ -16,8 +16,6 @@ const [BLINKS, NOT_FROM_PLAYERS] = [1, 2]
 const NOBODY = -1
 /** The line of the script stands right at the edge, all others so far from it. */
 const EDGE = 2
-/** Names of the players, 32 bytes each. */
-const NAMES = 0x894da6
 const FLYBY_MODE = 271
 
 /** `hover_blink` has neighbours that turn on and off after other numbers of turns. */
@@ -42,7 +40,10 @@ export const status: Layout = (game, screen) => {
   const shown = game.view('status_line', status_flags & NOTE ? status_line : pause_line)
   if (shown.kind & NOT_FROM_PLAYERS && shown.tribe !== NOBODY) return []
   if (shown.kind & BLINKS && blink(game, EVERY_TWO)) return []
-  const from = shown.tribe === NOBODY ? '' : `[${game.words(NAMES + 32 * shown.tribe)}]`
+  const from =
+    shown.tribe === NOBODY
+      ? ''
+      : `[${game.words(game.rules.address('player_names') + 32 * shown.tribe)}]`
   return line(from + game.words(shown.text), EDGE)
 }
 
@@ -56,14 +57,13 @@ export const armageddon: Layout = (game, screen) =>
     ? [text(PLAIN, game.text(ARMAGEDDON_TEXT), 0, bottom(screen))]
     : []
 
-/** Which question it is, a byte: restart, quick load, quick save. */
-const WHICH = 0x89ce5a
+/** Texts by `open_question`: restart, quick load, quick save. */
 const QUESTIONS = [0, 251, 229, 230]
 const SURE = 252
 
 export const question: Layout = (game, screen) => {
   if (!(game.globals.session_flags & QUESTION) || !blink(game, EVERY_FOUR)) return []
-  const asked = game.text(QUESTIONS[game.rules.bytes[WHICH]!] ?? 0)
+  const asked = game.text(QUESTIONS[game.globals.open_question] ?? 0)
   return [text(PLAIN, `${asked}. ${game.text(SURE)}`, 2, bottom(screen))]
 }
 

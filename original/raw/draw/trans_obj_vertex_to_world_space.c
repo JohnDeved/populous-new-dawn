@@ -10,7 +10,7 @@ trans_obj_vertex_to_world_space(T_object *object,T_coords_short_3 *out_coords,in
   short sVar3;
   undefined2 uVar4;
   undefined2 uVar5;
-  T_objs0_struct *poVar6;
+  T_model *poVar6;
   int iVar7;
   int iVar8;
   uint uVar9;
@@ -20,19 +20,19 @@ trans_obj_vertex_to_world_space(T_object *object,T_coords_short_3 *out_coords,in
   short sStack_2a;
   T_matrix3x3 local_24;
 
-  poVar6 = objs0_mem;
+  poVar6 = models;
   if ((object->render_flags & 8) == 0) {
     uVar9 = (uint)(short)object->sprite;
   }
   else {
-    uVar9 = (uint)morph0_mem[object->morph * 4 + 1].obj_index_2;
+    uVar9 = (uint)morphs[object->morph].parts[0].from;
   }
   uVar2 = object->angle;
   uVar4 = object->x;
   uVar5 = object->y;
   sVar3 = object->height;
   if ((object->render_flags & 0x200) == 0) {
-    uVar10 = objs0_mem[uVar9].scale;
+    uVar10 = models[uVar9].scale;
   }
   else {
     uVar10 = *(uint *)&object->field_0x68;

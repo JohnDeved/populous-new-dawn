@@ -21,7 +21,7 @@ void damage_building_by_person(T_building *building,T_object *object)
     if ((building->tribe == player_tribe) && (attack_alert == 0)) {
       attack_alert = 1;
       local_2 = CONCAT11((char)(building->y >> 8),(char)(building->x >> 8)) & 0xfefe;
-      _DAT_0089c6e5 = local_2;
+      attack_alert_cell = local_2;
       puVar1 = &game_state.tribes[player_tribe].flags;
       *puVar1 = *puVar1 | 0x8000;
     }

@@ -23,9 +23,10 @@ import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { firstPicture } from './interface/result/loading.ts'
+import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, GIVES_UP, GOES_BACK, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
-import type { Moment, Part } from './parts.ts'
+import type { Controls, Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
@@ -34,6 +35,7 @@ import { createSaves, Folder } from './saves/saves.ts'
 import { openStore } from './saves/store.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound/first.ts'
+import { askForMod } from './windows/mods/ask.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createWindows } from './windows/windows.ts'
 
@@ -106,7 +108,7 @@ async function start() {
   const player = recording && new Watch(game, camera, recording)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
-  const controls = test ?? player ?? createControls(game, picture, interfaces, camera)
+  const controls: Controls = test ?? player ?? createControls(game, picture, interfaces, camera)
   const show = (films = createFilms(
     game,
     async name => {
@@ -117,6 +119,8 @@ async function start() {
   ))
   const needed = Object.entries({ picture, interface: interfaces, controls })
   const parts = needed.map(([name, part]) => careful(part, name, complain, true))
+  /** While files come it draws alone. */
+  const [painter] = parts
   const add = (name: string, part: Part) => void parts.push(careful(part, name, complain))
   add('sound', sound)
   if (address.has('state')) add('state', createState(game))
@@ -139,6 +143,28 @@ async function start() {
     const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
+  const forMods = address.get('mods')
+  const plain =
+    Boolean(scene ?? watched) || ['record', 'exact', 'speedtest'].some(one => address.has(one))
+  const mods = createMods({
+    game,
+    files,
+    picture,
+    interfaces,
+    controls,
+    sound,
+    windows,
+    settings,
+    fetched: async path => readAll(await line.fetched(path)),
+    // What is compared or measured has none, unless the address asks for them
+    only: forMods === null ? (plain ? [] : undefined) : forMods.split(','),
+    play: mission => void flow.play(mission),
+    ask: (...given) => askForMod(windows, ...given),
+    tell: notes.fail,
+  })
+  notes.mods = () => mods.running
+  // It brings what a saved game has for the others
+  parts.unshift(careful(mods.part, 'mods', complain))
   const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
@@ -154,7 +180,15 @@ async function start() {
       steady: Boolean(test ?? player),
     })
   )
-  const page = createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys, notes.fail)
+  const page = createSettingsWindow({
+    game,
+    windows,
+    settings,
+    presets: PRESETS,
+    controls,
+    mods,
+    tell: notes.fail,
+  })
   add('settings window', page)
   if (address.has('performance')) measure(true)
 
@@ -170,6 +204,7 @@ async function start() {
     controls,
     camera,
     prepare,
+    around: mods.around,
     fail: notes.fail,
     rescue(error) {
       const back = saves.back()
@@ -192,6 +227,7 @@ async function start() {
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
     tell: notes.fail,
+    mods,
   })
   const isGame = !scene && !test && !player
   if (isGame) add('automatic save', saveByItself(game, saves))
@@ -205,8 +241,11 @@ async function start() {
   const showScene = (name: string) =>
     flow.change(async () => {
       const { image, milliseconds } = await loadScene(name)
+      if (mods.wanted) await files.load('core')
+      await mods.around.files()
       game.restore(image)
       game.milliseconds = milliseconds
+      await mods.around.run()
       const { interface_state: on } = game.globals
       if (on === STAR_MAP) game.rules.call('draw_star_map')
       if (on !== PLAYING) return
@@ -235,7 +274,7 @@ async function start() {
     // The page may have to be loaded again
     if (isGame) void saves.auto()
     notes.tell(
-      'The graphics card does not answer. The game waits for it, and tries again by itself.'
+      `The graphics card does not answer. The game waits for it, and tries again by itself.${notes.hint()}`
     )
     return false
   }
@@ -270,7 +309,7 @@ async function start() {
     })
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen, loads }
-    if (loads) return parts[0]!.draw!(moment)
+    if (loads) return painter!.draw!(moment)
     player?.show(picture, interfaces, moment)
     for (const part of parts) part.draw?.(moment)
     notes.begun()
@@ -301,8 +340,10 @@ async function start() {
     play,
     restart,
     saves,
+    mods,
   }
   Object.assign(globalThis, forConsole)
+  dropMods(mods, notes.fail)
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))

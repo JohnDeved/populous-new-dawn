@@ -19,7 +19,7 @@ from picture import KEYS
 
 LEFT = 5  # interface_state_3
 # These change when the original loads the pictures of a land. Most hold places in memory
-NEXT_LAND = 'sky_0_filename_template', 'anibl0_mem', 'bl320_sprite_pointers', 'global_string_buffer', \
+NEXT_LAND = 'sky_0_filename_template', 'tile_animations', 'bl320_sprite_pointers', 'global_string_buffer', \
     'rebuild_all_near_tiles'
 # What a script does when its mission is decided. Then the line, the camera, the numbers, and the next screen
 WINS, LOSES = (f'set game_state.tribes[0].flags {flag:#x}' for flag in (0x40000, 0x20000))

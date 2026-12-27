@@ -236,7 +236,7 @@ LAB_0051947e:
               person->frame_time = 1;
               person->timer =
                    (draw_types[person->draw_type].step + 1) *
-                   (ushort)vstart_related[(short)person->sprite].frame_count;
+                   (ushort)animation_directions[(short)person->sprite].frame_count;
               if (((person->target != 0) &&
                   (ppVar2 = (T_person *)object_by_id[person->target], (ppVar2->flags2 & 1) == 0)) &&
                  (ppVar2->class != 0)) {
@@ -368,7 +368,7 @@ LAB_005198ea:
               else {
                 person->timer =
                      (draw_types[person->draw_type].step + 1) *
-                     (ushort)vstart_related[(short)person->sprite].frame_count;
+                     (ushort)animation_directions[(short)person->sprite].frame_count;
               }
             }
             sVar13 = person->timer + -1;

@@ -42,7 +42,7 @@ void step_hut_birth(T_building *building)
   if (allowed == 0) {
     return;
   }
-  shape = objs0_mem[(short)building->sprite].shapes[(short)building->angle / 0x200];
+  shape = models[(short)building->sprite].shapes[(short)building->angle / 0x200];
   place.x = building->anchor_x - shapes[shape].origin_x * 0x100 + shapes[shape].inside_x * 0x40;
   place.y = building->anchor_y - shapes[shape].origin_y * 0x100 + shapes[shape].inside_y * 0x40;
   place.height = 0;
@@ -68,7 +68,7 @@ void step_hut_birth(T_building *building)
     wild->state = 3;
     init_object_state(wild);
   }
-  shape = objs0_mem[(short)building->sprite].shapes[(short)building->angle / 0x200];
+  shape = models[(short)building->sprite].shapes[(short)building->angle / 0x200];
   place.x = building->anchor_x - shapes[shape].origin_x * 0x100 + shapes[shape].outside_x * 0x40;
   place.y = building->anchor_y - shapes[shape].origin_y * 0x100 + shapes[shape].outside_y * 0x40;
   place.height = 0;

@@ -1,20 +1,20 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
-import { createFiles } from '../app/files/files.ts'
 import { Moving } from '../app/picture/moving.ts'
 import { Things } from '../app/picture/objects.ts'
 import { way } from '../app/picture/view.ts'
+import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
 const PERSON = 1
 
 for (const rate of [60, 144]) {
   test(`people start and stop evenly on the maps, ${rate} pictures`, { skip }, async () => {
-    const files = createFiles(async name => new Response(readPack(name)))
+    const files = packedFiles()
     const game = new Game(readProgram(), { readFile: files.read })
     await files.load('core', 'mission 1')
     game.boot()

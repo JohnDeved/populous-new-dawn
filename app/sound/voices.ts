@@ -3,6 +3,7 @@
  * and how loud and from which side each is heard. What plays them is an `Output`.
  */
 import type { Game } from '../../game/game.ts'
+import { angleOf } from '../../game/shared.ts'
 import { GLOBE, GOOD_SOUND, PAUSED, STAR_MAP } from '../../game/situation.ts'
 
 /** Flags of a request, and of the voice that comes of it. */
@@ -101,6 +102,8 @@ const CIRCLING = new Set([0x71, 0x72, 0x9e, 0xb4, 0xcb, 0xcc, 0xcd, 0xce, 0xd0, 
 const ONLY_ONE = new Set([
   3, 4, 6, 0x4e, 0x4f, 0x51, 0x52, 0x53, 0xa3, 0xa4, 0xa9, 0xaa, 0xad, 0xaf, 0xb5, 0xbe, 0xbf, 0xc0,
 ])
+/** From here on a number is none of the original's, but one of a mod's cues. */
+export const OWN_CUE = 0x100
 /** Boats and balloons sound in one state only. */
 const [BOAT, BALLOON] = [0x4f, 0x4e]
 const [SAILS, FLIES] = [3, 4]
@@ -143,6 +146,8 @@ export class Voices {
   private readonly tribeSize: number
   private readonly sine: number
   private readonly cosine: number
+  /** The row of cues with other numbers, those of mods: at once, and as loud as most. */
+  private own: number | undefined
   private fights = 0
   private noise = 0
   /** Where the listener stands. */
@@ -191,7 +196,7 @@ export class Voices {
     if (!this.output.ready || !globals.sound_on || (paused && !(flags & FLAG.paused))) return
     if (this.inGlobe && (address || OUTDOORS.includes(cue))) return
 
-    const entry = this.at(this.entry, this.table + cue * this.cueSize)
+    const entry = this.at(this.entry, this.rowOf(cue))
     const id = address ? this.at(this.thing, address).id : 0
     if (id && ONLY_ONE.has(cue) && this.sounds(id)) return
     let distance = -1
@@ -284,7 +289,7 @@ export class Voices {
       if (here && cue === BOAT && thing.state !== SAILS) this.end(voice, true)
       if (here && cue === BALLOON && thing.state !== FLIES) this.end(voice, true)
       if (voice.waiting) {
-        const frame = this.at(this.entry, this.table + voice.cue * this.cueSize).start_frame
+        const frame = this.at(this.entry, this.rowOf(voice.cue)).start_frame
         if (here && frame !== AT_ONCE && thing.frame !== frame) continue
         const shown = !(voice.flags & FLAG.sprite) || thing.sprite === voice.picture
         const begins = voice.object ? here && shown : true
@@ -443,6 +448,16 @@ export class Voices {
     return !(flags2 & GONE) && kind !== 0
   }
 
+  private rowOf(cue: number): number {
+    if (cue < OWN_CUE) return this.table + cue * this.cueSize
+    if (this.own === undefined) {
+      this.own = this.game.rules.allocate(this.cueSize)
+      this.at(this.entry, this.own)
+      Object.assign(this.entry, { start_frame: AT_ONCE, count: 1, priority: 64, volume: 100 })
+    }
+    return this.own
+  }
+
   private at<View extends { address: number }>(view: View, address: number): View {
     view.address = address
     return view
@@ -451,16 +466,6 @@ export class Voices {
 
 /** 127 at the listener, 0 where hearing ends. */
 const nearness = (distance: number) => (Math.floor((RANGE - distance) / STEP) * 127) >> 16
-
-/** Angle of a way, clockwise from up (00586074). */
-function angleOf(x: number, y: number): number {
-  const [wide, high] = [Math.abs(x), Math.abs(y)]
-  const slope = Math.floor((256 * Math.min(wide, high)) / Math.max(wide, high, 1)) / 256
-  const steep = Math.floor((Math.atan(slope) * HALF_TURN) / Math.PI)
-  const up = wide < high ? steep : QUARTER - steep
-  if (y < 0) return x < 0 ? TURN - up : up
-  return x < 0 ? HALF_TURN + up : HALF_TURN - up
-}
 
 /** The short way around the map. */
 const short = (way: number) => (way << 16) >> 16

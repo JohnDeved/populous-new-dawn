@@ -2,11 +2,10 @@
 // the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import { BOX_OPEN } from '../game/situation.ts'
-import { createFiles } from '../app/files/files.ts'
 import { screensOf } from '../app/interface/zoom.ts'
 import { screenOf } from '../app/screen.ts'
 import type { Box } from '../app/interface/items.ts'
@@ -15,11 +14,12 @@ import { messageBox, placeButtons } from '../app/interface/messages/box.ts'
 import { nameAt, placeInRules } from '../app/interface/messages/messages.ts'
 import { messageAt, tabBox } from '../app/interface/messages/tabs.ts'
 import type { Screen } from '../app/parts.ts'
+import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
 
 async function started(mission: number): Promise<Game> {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   readPicturesFrom(files.read)
   await files.load('core', `mission ${mission}`)
   const game = new Game(readProgram(), { readFile: files.read })
