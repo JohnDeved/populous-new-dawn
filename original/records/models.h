@@ -7,6 +7,18 @@ enum class AnimationMode : u8 { still, sprites, person, model_sequence, morph };
 
 enum class DrawKind : u8 { sprite = 1, model = 3, staged_model = 4, person = 10, debris = 12 };
 
+/** Rows of `draw_types` that code asks for by number. */
+enum class Drawing : u8 {
+  sprite,
+  model = 2,
+  morphing_model = 4,
+  hidden = 7,
+  panel_figure = 9,
+  staged_model,
+  fading_halo = 40,
+  reward_glow = 43,
+};
+
 #pragma pack(push, 1)
 
 /** What every object has that is drawn as a 3D object. Buildings use the same places. */

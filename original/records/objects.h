@@ -69,11 +69,13 @@ enum class Flag3 : u32 {
   set_up = 0x4,
   hit_by_push = 0x8,
   visited = 0x10,               // mark for the walk of one function over a list
+  already_released = 0x40,      // a building that was a template: it has left the map before
   measures_velocity = 0x100,    // velocity is the way of the last move
   measures_whole_turn = 0x200,  // its step function measures it instead of move_object
   has_depth_bias = 0x400,       // in `morph`
   low = 0x1000,                 // life at a quarter, or a school with hardly any mana
   never_boards = 0x2000,        // by himself
+  linked = 0x4000,              // hangs on another object
   has_shield = 0x8000,
   shoots_on_landing = 0x10000,
   animates_per_turn = 0x40000,  // and not per picture
@@ -223,6 +225,7 @@ struct Object {
     BodyPart as_body;
     MarchingFormationPart as_marching_formation;
     GuardHelperPart as_guard_helper;
+    PanelFigurePart as_panel_figure;
     WoodHelperPart as_wood_helper;
     MeleeEncounterPart as_melee_encounter;
     FightPart as_fight;
