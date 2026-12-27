@@ -122,6 +122,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 | --- | --- |
 | `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the rules hear, what they change, what earlier versions kept |
 | `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
+| `node judge/cheat-window.ts` | the window of `?cheats`: its key, folding and dragging, that time and weather never reach the rules, and which keys its buttons press |
 | `node judge/windows.ts` | windows without `Window`: what they keep and what the game gets |
 
 Not tried: Safari and Firefox, and a real touch screen.

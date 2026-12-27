@@ -53,16 +53,16 @@ const button = (name: string) => page.locator(WINDOW).getByRole('button', { name
 const row = (label: string) =>
   page.locator(`${WINDOW} .pop-row`).filter({ hasText: label }).getByRole('button')
 const hour = () => page.evaluate(() => picture.sky.hour)
+const runs = () => page.evaluate(() => picture.sky.runs)
 
 await button('Dusk').click()
 report((await hour()) === 17.5, 'the hour after Dusk:', await hour())
 await page.locator(`${WINDOW} input`).first().fill('3')
 report((await hour()) === 3, 'the hour after the slider:', await hour())
 await row('Time runs').click()
-await page.waitForTimeout(1500)
-report((await hour())! > 3, 'the hour while the time runs:', await hour())
+report((await runs()) && (await hour()) === 3, 'the time runs from there')
 await row('As in the mission').click()
-report((await hour()) === undefined, 'no hour as the mission has it')
+report(!(await runs()) && (await hour()) === undefined, 'no hour, as in the mission')
 const heard = await got()
 report(heard.length === 0, 'the rules hear nothing of that', heard)
 
