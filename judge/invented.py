@@ -503,6 +503,13 @@ def counts(s):
     s.call('detect_firewarrior_target', shooter, s.near(s.cell(target), 2), around, around, s.below(2), s.below(2))
 
 
+def make(s, name, at):
+    """Set up an object. It must not be in a cell yet, or it follows itself there for ever."""
+    s.run('remove_object_from_cell', at)
+    s.call(name, at)
+    s.run('insert_object_in_cell', at, at + offset('object', 'x'))
+
+
 def put(s, record, at, **values):
     for name, value in values.items():
         s.set(record, name, at, value)
@@ -569,6 +576,8 @@ def mix_crew(s, vehicle):
             s.flip('person', 'flags2', person, 1)
         if s.chance(6):
             s.flip('person', 'assignment', person, 0x200)
+    # A wrong count would never end: the crew is thrown out until it is 0
+    count = sum(s.get('vehicle', 'seats', vehicle, seat) != 0 for seat in range(5))
     s.set('vehicle', 'passenger_count', vehicle, count)
     if count:
         s.run('choose_vehicle_driver', vehicle)  # somebody sits in the first seat
@@ -585,8 +594,9 @@ def vehicles(s):
     for vehicle in (s.one(some), s.one(some)):
         for name in ('step_vehicle', 'init_vehicle_state', 'age_vehicle', 'vehicle_boardable', 'balloon_can_board',
                      'move_passengers', 'choose_vehicle_driver', 'step_resting_vehicle', 'settle_resting_vehicle',
-                     'passenger_coming', 'dip_vehicle', 'place_new_vehicle', 'refresh_passenger_poses'):
+                     'passenger_coming', 'dip_vehicle', 'refresh_passenger_poses'):
             s.call(name, vehicle)
+        make(s, 'place_new_vehicle', vehicle)
         s.call('slide_to_landing', vehicle, 12)
         s.call('vehicle_unload_ready', vehicle, s.below(2), s.below(2))
         s.call('find_vehicle_exit', vehicle, A)
@@ -601,7 +611,8 @@ def vehicles(s):
             top = address('creation_args_top')
             s.o.write(s.o.u32(top), struct.pack('<5i', s.below(2), 0, 0, 0, 0))
             s.o.set_u32(top, s.o.u32(top) + 20)
-            s.call('init_vehicle', vehicle)
+            s.set('vehicle', 'flags3', vehicle, 0)
+            make(s, 'init_vehicle', vehicle)
             s.o.set_u32(top, s.o.u32(top) - 20)
 
         s.call('damage_vehicle', vehicle, s.random.randint(-1, 3), 50)
@@ -728,6 +739,17 @@ def tribes(s):
         for i in range(4):
             put(s, 'tribe', s.row('tribes', 'tribe', i), defeat_timer=s.one((0, 0, 0, 1, 97)), people_count=s.one((0, 5, 5)))
             s.set('game_state', 'alliances', STATE, s.one((15, 15, s.below(16))), i)
+        s.call('process_outcome')
+        s.call('refresh_result_flags')
+    # Won alone, won with allies, and lost, for the local player
+    player = s.o.u8(address('player_tribe'))
+    for session, flags, people in ((0, 0, 0), (0, 0x40000, 5), (8, 0, 0), (8, 0, 5), (0x4000000, 0x20000, 5)):
+        s.o.set_u32(address('session_flags'), session)
+        s.set('game_state', 'turn', STATE, 32)
+        for i in range(4):
+            put(s, 'tribe', s.row('tribes', 'tribe', i), active=1, defeat_timer=0, flags=flags, flags2=0,
+                people_count=5 if i == player else people)
+            s.set('game_state', 'alliances', STATE, 15, i)
         s.call('process_outcome')
         s.call('refresh_result_flags')
     s.call('count_living_tribes')
@@ -867,15 +889,15 @@ def scenery(s):
         s.set('scenery', 'flags2', at, s.get('scenery', 'flags2', at) & ~0x100000)
         if (model := s.get('scenery', 'model', at)) in (10, 17):
             give(s, at, *((s.below(2), s.below(2), s.one((8, 32)), s.below(2)) if model == 10 else (5, 2, 9)))
-            s.call('init_scenery', at)
+            make(s, 'init_scenery', at)
             if model == 10:
-                s.call('create_scenery_fire', at)
+                make(s, 'create_scenery_fire', at)
             top = address('creation_args_top')
             s.o.set_u32(top, s.o.u32(top) - 20)
             s.flip('scenery', 'flags2', at, 0x400)
-        s.call('init_scenery', at)
+        make(s, 'init_scenery', at)
         if name := MAKERS.get(model):
-            s.call(name, at)
+            make(s, name, at)
 
     for number in range(4):
         s.set('game_state', 'start_ground_changed', STATE, 0, number)
@@ -896,8 +918,8 @@ def scenery(s):
         put(s, 'scenery', at, model=s.one((1, 2, 7, 13, 13, 14, 16, 18)), flags2=0, state=1, counter=s.one((16, 32, 3)),
             burn_timer=s.one((0, 1, 2)), wood=s.one((0, 120, 400)))
         s.call('step_standing_scenery', at)
-        s.call('init_standing_scenery', at)
-        s.call('init_scenery', at)
+        make(s, 'init_standing_scenery', at)
+        make(s, 'init_scenery', at)
         s.point(at + offset('object', 'x'), s.one(cells_of(s, *s.one(((1, 1), (2, 15), (0, 0))))))
         s.set('scenery', 'height', at, s.one((0, -100, -545, -560)))
         s.call('step_sinking_scenery', at)
@@ -913,7 +935,7 @@ def scenery(s):
     s.set('person', 'vehicle', person, s.one((0, 0, s.ident(s.one(s.objects[VEHICLE])))))
     s.call('search_wood_route', person, s.point(A, s.near(s.cell(s.one(some)), 4)), 0, 8, s.below(3))
     everybody = [person, *some[:2], *s.objects.get(BUILDING, [])[:2], *s.objects.get(9, [])[:2]]
-    s.set('person', 'cargo', person, s.one((0, 100, 300)))
+    put(s, 'person', person, cargo=s.one((0, 0, 100, 300)), model=2)
     if house := s.objects.get(BUILDING):
         put(s, 'building', house[0], model=s.one((13, 15, 1)), progress=s.one((0, 100, 5000)))
     for source in everybody:

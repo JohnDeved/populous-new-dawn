@@ -55,7 +55,7 @@ RULES = {
 }
 
 # Where the invented states begin: boats need water, tribes and scenery need buildings
-MISSIONS = dict(boats=15, tribes=3, scenery=3)
+MISSIONS = dict(boats=15, tribes=12, scenery=9)
 
 def enums():
     """Values of the enums in records/: name -> their names."""
@@ -170,7 +170,7 @@ class Calls:
             recorded = calls.record(self.mission, self.memory, functions, sorted(functions), settings, growth=1.05)
         self.memory.look()
         self.name = f'{topic} in mission {mission}' if topic else f'calls in mission {mission}'
-        host.SECONDS = 4
+        host.SECONDS, calls.BUDGET = 4, 8
         self.tests, covered = {}, []
         for name in functions:
             tests, blocks = calls.expect(self.mission, self.memory, functions, name, recorded.get(name, []))
