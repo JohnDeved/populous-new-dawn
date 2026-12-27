@@ -155,11 +155,12 @@ class Compiler:
         lines = [line for line in lines if not is_global.match(line)]
         if missing := outside - self.address.keys():
             raise SystemExit(f'{source.stem}: no address for {" ".join(sorted(missing))}')
-        called, valued, defined, direct = {}, set(), [], {}
+        called, valued, defined, direct, helpers = {}, set(), [], {}, set()
         for number, line in enumerate(lines):
             if line.startswith(('define', 'declare')) and '@llvm.' not in line:
                 name, *types = signature(line)
                 if not is_ours(name):
+                    helpers.add(name)
                     continue
                 called[name] = types
                 if line.startswith('define'):
@@ -171,6 +172,8 @@ class Compiler:
 
         def value(match):
             name = match[1]
+            if name in helpers:
+                raise SystemExit(f'{source}: a call through a pointer finds only functions of the game, not {name}')
             if name in called:
                 valued.add(name)
             elif name not in outside:
@@ -196,6 +199,8 @@ class Compiler:
                 out.append(f'  %slot{number} = load ptr, ptr @slot_{name}, align 4')
                 line = f'{line[:call.start(1)]}%slot{number}({rest}'
                 out.append(re.sub(r'\b(must)?tail call', 'call', line))
+            elif call and call[1] == '@' and call[2] in helpers:
+                out.append(line[:call.start(3)] + re.sub(r'@(\w+)\b', value, call[3]))
             elif call and call[1] == '%':
                 out += self.indirect(line, number, value)
             else:
