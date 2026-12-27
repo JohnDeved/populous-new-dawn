@@ -120,17 +120,15 @@ export function winThirteen(p: Quick, show = false): void {
   convert(cell(117, 80), 11)
   send(SHAMAN, cell(113, 86))
   p.until(() => p.shots(CONVERT), 750)
-  by(727)
-  if (p.shots(CONVERT)) convert(cell(101, 80), 8)
+  // Save the last Convert for the Matak coast. Give both bridges a head start.
   p.charge(LAND_BRIDGE, true)
   p.charge(CONVERT, false)
+  by(727)
+  if (p.shots(CONVERT)) convert(cell(101, 80), 8)
   send(SHAMAN, cell(109, 85))
   p.until(() => p.people(BLUE, PREACHER).length >= 2 || p.turn >= 1060)
   say(`March with ${p.braves().length} Braves`)
   send(BRAVE, pass, cell(96.5, 91.5))
-  p.charge(BLAST, true)
-  p.until(() => p.shots(BLAST) >= 3, 1200)
-  p.charge(BLAST, false)
   look(cell(98, 90))
 
   // Take both huts and send the Preachers to the builders at the southern one.
@@ -173,8 +171,11 @@ export function winThirteen(p: Quick, show = false): void {
   p.charge(EARTHQUAKE, false)
   send(PREACHER, shoal)
   send(BRAVE, cell(93, 87), shoal)
-  p.charge(EARTHQUAKE, false)
-  p.until(() => p.shots(LAND_BRIDGE) || p.turn >= 3200)
+  while (!p.shots(LAND_BRIDGE) && p.turn < 3200 && !done()) {
+    p.charge(EARTHQUAKE, false)
+    const next = p.turn + 41
+    p.until(() => p.shots(LAND_BRIDGE) || p.turn >= next || done())
+  }
   if (!p.shots(LAND_BRIDGE)) return
   p.charge(SWARM, true)
   p.charge(LAND_BRIDGE, false)
@@ -215,9 +216,11 @@ export function winThirteen(p: Quick, show = false): void {
     cell(51, 98),
   ]
   const start = p.turn
-  for (let i = 0; start + i * 96 < 5300; i++) {
-    by(start + i * 96)
+  for (let i = 0; start + i * 48 < 4400; i++) {
+    by(start + i * 48)
     if (done()) return
+    if (p.shots(BLAST) < 2) p.charge(BLAST, true)
+    if (p.shots(BLAST) >= 3) p.charge(BLAST, false)
     if (i === 2) send(PREACHER, cell(63, 90))
     if (i === 4) send(SHAMAN, cell(65, 91))
     if (i === 7) {
