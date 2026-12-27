@@ -47,7 +47,7 @@ import type { Hd } from './hd/hd.ts'
 import type { Lamps } from './hd/lamps.ts'
 import { toLight } from './hd/light.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
-import { Tiles } from './tiles.ts'
+import { printed, Tiles } from './tiles.ts'
 import { cellNode, STEP } from './view.ts'
 
 /** Cells from the camera to the edge. More than any view shows, also on very wide screens. */
@@ -187,7 +187,14 @@ export function land(stage: Stage): Layer {
         }
         If(wet.not(), () => {
           own.assign(there)
-          if (fine) own.rgb.assign(mix(fine, own.rgb, own.a.mul(2).sub(1).abs()))
+          if (fine)
+            own.rgb.assign(
+              mix(
+                fine,
+                own.rgb,
+                own.a.mul(255).round().mod(2).max(own.a.lessThan(0.3).select(1, 0))
+              )
+            )
         })
         return inLight(hd, own.rgb, own.a, cells, at, up, met)
       }
@@ -231,7 +238,8 @@ export function land(stage: Stage): Layer {
       at,
       up,
       kind.mul(2).min(1),
-      texel => tiles!.at(texel).rgb
+      texel => tiles!.light(texel, float(0)),
+      printed(kind)
     )
     const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
     // Texels shade each other. Some light always comes from the sky

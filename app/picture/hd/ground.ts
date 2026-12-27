@@ -92,10 +92,10 @@ const DUNES: Record<string, [wide: number, ripples: number]> = {
 }
 const DUNE = [0.5, 0] as const
 /**
- * So many texels the lightest and the darkest places of the painting lie apart in height, and how deep a path is
- * worn. On sand the normals say enough.
+ * So many texels the lightest and the darkest places of the painting lie apart in height. On sand the normals say
+ * enough, and paths are only painted.
  */
-const HIGH = { rock: 4, earth: 2.6, snow: 2.4, sand: 0, path: 2, lava: 4 }
+const HIGH = { rock: 4, earth: 2.6, snow: 2.4, sand: 0, lava: 4 }
 /** Single grains of the painting do not count, only forms of a few texels: the smaller copy to ask, on rock and on earth. */
 const FORMS = [0.8, 1.2] as const
 /** So fast light and dark become height: on rock, and elsewhere. */
@@ -494,7 +494,7 @@ export class Materials {
       const usual = dot(mean.rgb, vec3(0.3, 0.6, 0.1)).max(0.02)
       const low = tiles.light(at, forms).div(usual).sub(1).mul(stands).negate().add(0.5).clamp(0, 1)
       // Steps of whole texels, so each has a side that one sees
-      return low.mul(all).add(mean.a.mul(HIGH.path)).add(0.5).floor()
+      return low.mul(all).add(0.5).floor()
     }
     const surface = {
       right: vec3(1, 0, 0).sub(up.mul(up.x)),
@@ -516,7 +516,8 @@ export class Materials {
     up: Node<'vec3'>,
     land: Node<'float'>,
     wetAt: (place: Node<'vec2'>, height: Node<'float'>, uneven: Node<'float'>) => Node<'vec2'>,
-    painted?: (place: Node<'vec2'>) => Node<'vec3'>
+    painted: (place: Node<'vec2'>) => Node<'float'>,
+    prints: Node<'float'>
   ): Ground {
     const slope = new Slope(cells)
     // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
@@ -531,7 +532,9 @@ export class Materials {
     const { x: grains, z: rock, w: wet } = made
     // The height there, along the slope of the land
     const height = point.y.sub(dot(up.xz.div(up.y), place.sub(cells)).mul(256)).toVar()
-    const shore = wetAt(place, height, relief.z).mul(grains).toVar()
+    const shore = wetAt(place, height, relief.z)
+      .mul(grains.max(rock.mul(wet.oneMinus())))
+      .toVar()
     const strand = shore.x
     // Water stays longest in the hollows
     const film = shore.y.mul(relief.z.mul(-0.9).add(0.55).clamp(0.1, 1)).toVar()
@@ -577,7 +580,11 @@ export class Materials {
     // Dark joints are a little darker still
     const usual = toLight(texture(this.colour.texture, place.div(MAP)).level(float(0)).rgb)
     const sum = vec3(0.3, 0.6, 0.1)
-    const beside = dot(own, sum).div(dot(usual, sum).max(0.004)).sub(1).clamp(-0.5, 0.5)
+    const beside = dot(own, sum)
+      .div(prints.pow(2.2))
+      .div(dot(usual, sum).max(0.004))
+      .sub(1)
+      .clamp(-0.5, 0.5)
     tone.addAssign(beside.mul(stone.mul(JOINTS[0]).add(soil.mul(JOINTS[1]))))
     // What is painted light stands out, one step for each painted texel
     const large = seenAlone(slope).toVar()
@@ -587,16 +594,13 @@ export class Materials {
       .add(grains.mul(cold.oneMinus()).mul(PAINTED[2]))
       .mul(large)
       .toVar()
-    if (painted) {
-      If(coarse.greaterThan(0.02), () => {
-        const high = (x: number, y: number) =>
-          dot(painted(place.add(vec2(x, y).div(FINE))), vec3(0.3, 0.6, 0.1))
-        const here = high(0, 0).toVar()
-        const rises = vec2(high(1, 0), high(0, 1)).sub(here).div(here.add(0.1)).clamp(-0.5, 0.5)
-        const all = rises.mul(coarse).toVar()
-        bump.addAssign(vec3(all.x, 0, all.y))
-      })
-    }
+    If(coarse.greaterThan(0.02), () => {
+      const high = (x: number, y: number) => painted(place.add(vec2(x, y).div(FINE)))
+      const here = high(0, 0).toVar()
+      const rises = vec2(high(1, 0), high(0, 1)).sub(here).div(here.add(0.1)).clamp(-0.5, 0.5)
+      const all = rises.mul(coarse).toVar()
+      bump.addAssign(vec3(all.x, 0, all.y))
+    })
     const snow = grains.mul(cold).mul(up.y.smoothstep(0.75, 0.93)).mul(this.snowy).toVar()
     If(snow.greaterThan(0.02), () => {
       // Snow is a thick layer: it ends in a soft bank that has its own light and shade
@@ -851,7 +855,7 @@ function pictures(): Promise<Uint8Array<ArrayBuffer>> {
 
 /**
  * The relief of a landscape from its detail (`disp0`), as bytes around 128: the slope to the right and
- * down, and the height compared with its surroundings.
+ * down, and the height compared with its surroundings. The fourth number is that of patches.ts.
  */
 export function paintRelief(detail: Uint8Array, out: Uint8Array): void {
   const at = (x: number, y: number) =>
@@ -871,9 +875,11 @@ export function paintRelief(detail: Uint8Array, out: Uint8Array): void {
     out[4 * i + 2] = byteOf((at(x, y) - around / 4) / 128)
   }
   const usual = Math.sqrt(sum / (2 * RELIEF * RELIEF)) || 1
+  const wanders = patches()
   for (let i = 0; i < RELIEF * RELIEF; i++) {
     out[4 * i] = byteOf((slopes[2 * i]! / usual) * (UNEVEN / SLOPES))
     out[4 * i + 1] = byteOf((slopes[2 * i + 1]! / usual) * (UNEVEN / SLOPES))
+    out[4 * i + 3] = byteOf(2 * wanders[i]!)
   }
 }
 

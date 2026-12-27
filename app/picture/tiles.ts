@@ -1,6 +1,6 @@
 import { dot, float, fwidth, texture, vec3 } from 'three/tsl'
 import type { Node, WebGPURenderer } from 'three/webgpu'
-import { FINE, type Painter } from './bake.ts'
+import { FINE, type Painter, PRINTS } from './bake.ts'
 import { CellTexture } from './cells.ts'
 import { crisp, Slope } from './crisp.ts'
 import { MAP } from './ground.ts'
@@ -26,6 +26,10 @@ export function eachRun(
     left -= run
   }
 }
+
+/** How much brighter footprints make a pixel with this opacity, see `kindOf`. */
+export const printed = (kind: Node<'float'>): Node<'float'> =>
+  kind.mul(255).sub(128).div(2).sub(PRINTS.none).mul(PRINTS.step).add(1).clamp(0.7, 1.5)
 
 /** The painted ground of the whole map as one texture on the card. Changed cells are written into it. */
 export class Tiles {
@@ -60,14 +64,10 @@ export class Tiles {
     map.write((cell % MAP) * side, Math.floor(cell / MAP) * side, width, side, bytes)
   }
 
-  /** The pixel at a place of the map, in cells. */
-  at(place: Node<'vec2'>): Node<'vec4'> {
-    return texture(this.map.texture, place.div(MAP)).level(float(0))
-  }
-
-  /** The light and dark at a place of the map, in cells, 0 to 1. `level`: of the smaller copies, for pixels. */
+  /** The light and dark at a place of the map, in cells, 0 to 1, for its relief: without footprints. `level`: of the smaller copies, for pixels. */
   light(place: Node<'vec2'>, level: Node<'float'>): Node<'float'> {
-    return dot(texture(this.map.texture, place.div(MAP)).level(level).rgb, vec3(0.3, 0.6, 0.1))
+    const { rgb, a } = texture(this.map.texture, place.div(MAP)).level(level).toVar()
+    return dot(rgb, vec3(0.3, 0.6, 0.1)).div(printed(a))
   }
 
   /** Colour of the ground, and what it is, see `Painter.isFlat`. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. `met`: what is seen there instead, in texels of the map. */
