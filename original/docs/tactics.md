@@ -17,7 +17,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 3 | `?watch=speedrun-3` | 2702325425 | 480 | 39.840 | 4 and 5 |
 | 4 | `?watch=speedrun-4` | 3284084999 | 944 | 78.352 | 6 and 4 |
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
-| 6 | `?watch=speedrun-6` | 2489962030 | 2768 | 229.744 | 0 and 0 |
+| 6 | `?watch=speedrun-6` | 2489962030 | 2752 | 228.416 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -99,7 +99,7 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 ## War
 
-- **Attack both villages at once.** In Mission 6 send the Warriors across the bridge via (85,92) and (95,83). Aim Firestorm at the standing hut near (79.5,99.5). Send the Braves south while the Shaman walks into range. She cast it on 2187. Aiming at the unfinished Warrior Hut left seven Chumara alive in an earlier run. After the Blasts on 2414 and 2587 look east at once. The last order to the Warriors went out on 2626 and the last Matak died on 2761. Waiting until 2674 for that order cost 16 turns. [R, M]
+- **Attack both villages at once.** In Mission 6 send the Warriors across the bridge via (85,92) and (95,83). Aim Firestorm at the standing hut near (79.5,99.5). Send the Braves south while the Shaman walks into range. She cast it on 2187. Aiming at the unfinished Warrior Hut left seven Chumara alive in an earlier run. After the Blasts on 2414 and 2587 look east at once. The Warriors took the order near (104,72) on 2626. Waiting until 2674 cost 16 turns. Left to finish by themselves, they won on 2768. Calling them again on 2638 to chase the worker nearest (95,71) brought the win forward to 2752. [R, M]
 - **Meet them at the edge of their village.** The defenders do not come together, they come out one after the other. Eight to fourteen Warriors in one group beat 27 Matak that way, six of them Warriors. Ten fell before the army stood in the village. [R, M]
 - **Send all Warriors at the same goal,** the nearest enemy outside, then the nearest building. [O]
 - **The Shaman is not needed for the win, but she saves time.** Without her the last enemies sit in their huts, and Warriors need minutes to pull those down. [R, M]
