@@ -1,6 +1,7 @@
 /**
  * More depth for the models than their few faces have: normals that are rounded where faces meet,
- * darkness where parts of a model come close to each other, and the relief of what is painted on them.
+ * darkness where parts of a model come close to each other, and the relief of what is painted on them. In the
+ * pixel style there is one normal for each square of the picture, so light and colour have the same edges.
  */
 import {
   cos,
@@ -12,6 +13,7 @@ import {
   int,
   ivec2,
   max,
+  select,
   sin,
   texture,
   textureLoad,
@@ -22,7 +24,7 @@ import {
 } from 'three/tsl'
 import { DataArrayTexture, DataTexture, type Node, RepeatWrapping } from 'three/webgpu'
 import type { Banks, Models } from '../banks.ts'
-import { Slope, withCopies } from '../crisp.ts'
+import { crisp, Slope, withCopies } from '../crisp.ts'
 import { finer } from '../relief.ts'
 import { ROW } from './corners.ts'
 import { SIDE } from './reliefs.ts'
@@ -30,8 +32,13 @@ import { SIDE } from './reliefs.ts'
 /** The relief of what has none. */
 const FLAT = vec4(128 / 255, 128 / 255, 1, 0)
 
+/** A square is at most so many pixels of the screen wide, or it is seen from its edge. */
+const FAR = 64
+
 /** A pixel of the surface of a model. Ask for it before anything branches. */
 export interface Skin {
+  /** What a value is in the middle of the square that is drawn here. Also before anything branches. */
+  once(value: Node<'vec4'>): Node<'vec4'>
   /** Bends a normal by the relief that is painted here. */
   bent(normal: Node<'vec3'>, relief: Node<'vec4'>): Node<'vec3'>
   /** Reads the relief: how steep it is, how open, and whether it is leaves. */
@@ -44,6 +51,8 @@ export class Depth {
     new DataArrayTexture(new Uint8Array(256 * SIDE * SIDE * 4).fill(128), SIDE, SIDE, 256)
   )
   private models: Models | undefined
+  /** The tiles as they are drawn, see `Banks.tiles`. */
+  private tiles: Pick<Banks['tiles'], 'scale' | 'pixels'> = { scale: 1, pixels: false }
   /** How much the relief bends the normal. */
   readonly steep = uniform(1)
   private readonly hasRelief: boolean
@@ -60,14 +69,20 @@ export class Depth {
   }
 
   /** The models and tiles of a mission. They are new after each time that the banks have read them. */
-  async take({ models, texels }: Banks): Promise<void> {
-    if (models === this.models) return
+  async take({ models, tiles, texels: plain }: Banks): Promise<void> {
+    const { scale, pixels } = tiles
+    const isSame = scale === this.tiles.scale && pixels === this.tiles.pixels
+    if (models === this.models && isSame) return
     this.models = models
-    const { corners, reliefs } = await finer({ models, texels })
+    this.tiles = { scale, pixels }
+    const side = SIDE * (pixels ? scale : 1)
+    const texels = pixels ? (tiles.texture.image.data as Uint8Array) : plain
+    const { corners, reliefs } = await finer({ models, texels, side })
     const height = corners!.length / 4 / ROW
     if (this.corners.image.height !== height) this.corners.dispose()
     this.corners.image = { data: corners!, width: ROW, height }
-    this.reliefs.image.data = reliefs!
+    if (this.reliefs.image.width !== side) this.reliefs.dispose()
+    Object.assign(this.reliefs.image, { data: reliefs!, width: side, height: side })
     this.corners.needsUpdate = this.reliefs.needsUpdate = true
   }
 
@@ -100,10 +115,32 @@ export class Depth {
       .add(0.5 / SIDE)
       .toVar()
     const slope = new Slope(inside)
+    const { scale, pixels } = this.tiles
+    const side = SIDE * scale
+    // Also as `Banks.tile`: the same squares
+    const place = inside.mul(side).sub((scale - 1) / 2)
+    const square = (pixels ? crisp(place) : place).toVar()
     return {
+      once: value => {
+        if (!pixels) return value
+        // So many pixels of the screen to the right and down it is to the middle of the square
+        const [right, under] = [slope.across.mul(side).toVar(), slope.down.mul(side).toVar()]
+        const way = square.sub(place).toVar()
+        const area = right.x.mul(under.y).sub(right.y.mul(under.x)).toVar()
+        const by = vec2(
+          way.x.mul(under.y).sub(way.y.mul(under.x)),
+          right.x.mul(way.y).sub(right.y.mul(way.x))
+        )
+          .div(select(area.abs().lessThan(1e-6), 1e-6, area))
+          .clamp(-FAR, FAR)
+          .toVar()
+        const [toRight, toUnder] = [vec4(dFdx(value)), vec4(dFdy(value))]
+        return value.add(toRight.mul(by.x)).add(toUnder.mul(by.y))
+      },
       relief: () => {
         if (!this.hasRelief) return FLAT
-        const read = texture(this.reliefs, inside).depth(int(tile.add(0.5)))
+        const at = pixels ? square.div(side) : inside
+        const read = texture(this.reliefs, at).depth(int(tile.add(0.5)))
         return read.grad(slope.across, slope.down)
       },
       bent: (normal, relief) => {

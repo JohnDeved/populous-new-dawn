@@ -343,7 +343,9 @@ function createMaterial(
       const colour = toLight(mods.colour('models', litTile(banks, paint.x, tile, float(32)).rgb))
       const at = place.div(uv.z).toVar()
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
-      return colour.mul(hd.onModel(at.xyz, side.xyz.normalize(), at.w, skin).add(side.w))
+      const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
+      const light = hd.onModel(at.xyz, middle.xyz.normalize(), middle.w, skin)
+      return colour.mul(light.add(side.w))
     })()
     material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0), true)
   } else {

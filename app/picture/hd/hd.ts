@@ -116,8 +116,6 @@ const SOLID = 0.6
  * from all sides they get.
  */
 const [AROUND, GAIN, ALL] = [0.15, 1.5, 0.8]
-/** Light that comes back from the sunny ground to a side that is turned away from the sun, at the most. */
-const BOUNCE = 0.3
 /** How much the relief changes the sun on it, and in the shade the light from above. */
 const [ROUGH, UPWARD] = [0.8, 0.45]
 /**
@@ -457,8 +455,7 @@ export class Hd {
       .mul(tilt.y.mul(UPWARD).add(1).max(0.3))
       .mul(ALL)
     const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
-    const around = this.open(normal).add(air.light.mul(toSun.negate().max(0)).mul(BOUNCE))
-    return air.light.mul(sun).add(around.mul(open)).add(this.tamed(near.rgb))
+    return air.light.mul(sun).add(this.open(normal).mul(open)).add(this.tamed(near.rgb))
   }
 
   /**
@@ -499,7 +496,7 @@ export class Hd {
   /** People, effects and all else in the sorted list. `seen` is its colour multiplied by its opacity. */
   readonly sorted = (seen: Node<'vec4'>, kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
     const { air, front } = this
-    const { point, stood, high, distance, rim, isSmoke, turned, skin } = entry
+    const { point, stood, high, distance, rim, isSmoke, skin } = entry
     const strength = kind.sub(SHINES)
     const blinds = strength.smoothstep(2.4, 4)
     const all = Fn(() => {
@@ -507,6 +504,7 @@ export class Hd {
       const across = vec3(dFdx(point)).toVar()
       const down = vec3(dFdy(point)).toVar()
       const face = skin()
+      const turned = face.once(entry.turned).toVar()
       const plain = seen.toVar()
       const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
       const shown = colour.toVar()
