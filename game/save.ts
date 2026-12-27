@@ -159,7 +159,7 @@ export function readSave(content: Uint8Array): SavedGame {
 }
 
 /** The two files of the original in a save. */
-export const filesOf = ({ image }: SavedGame) => ({
+export const filesOf = ({ image }: Pick<SavedGame, 'image'>) => ({
   state: image[0]!.content,
   record: image[1]!.content,
 })
@@ -191,6 +191,9 @@ export function saveQuietly(game: Game, slot: number, act = () => void save(game
   }
 }
 
+/** Takes the name that the player has typed for a save out of a campaign record. */
+export const forgetName = (record: Uint8Array): unknown => record.fill(0, NAME, NAME + LETTERS + 1)
+
 /** The original has no such place. */
 const APART = 99
 /**
@@ -209,7 +212,7 @@ export function saveApart(game: Game, files: Map<string, Uint8Array>): SavedGame
     saved = capture(game, paths.map(path => files.get(path)).find(Boolean)!, record.slice())
     for (const path of [recordPath(APART), ...paths]) files.delete(path)
   })
-  filesOf(saved!).record.fill(0, NAME, NAME + LETTERS + 1)
+  forgetName(filesOf(saved!).record)
   return saved!
 }
 

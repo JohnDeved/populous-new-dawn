@@ -427,6 +427,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       return true
     },
     pressOwnRow(x, y) {
+      // Nor does anything take a press under a window that is on its way
+      if (ownRow.covered) return true
       if (!screen || !onOwnRow(x, y)) return false
       ownRow.act?.()
       return true

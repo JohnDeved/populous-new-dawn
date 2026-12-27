@@ -81,8 +81,11 @@ export function Window({
   function onKeyDown(event: KeyboardEvent) {
     const { key, shiftKey, ctrlKey, altKey, metaKey, repeat } = event
     if (event.defaultPrevented) return
-    if ((event.target as Element).matches(TYPES) && !LEAVES.includes(key)) return
-    if (key === 'Escape') onClose()
+    const types = (event.target as Element).matches(TYPES)
+    if (types && !LEAVES.includes(key)) return
+    // From a field Esc only leads back to the window
+    if (key === 'Escape' && types) frame.current!.focus()
+    else if (key === 'Escape') onClose()
     else if (key === 'ArrowDown' || key === 'ArrowUp') go(key === 'ArrowDown')
     else if (key === 'Tab') go(!shiftKey)
     else if (key === 'PageDown' || key === 'PageUp')

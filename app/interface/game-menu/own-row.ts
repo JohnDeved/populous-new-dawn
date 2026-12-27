@@ -61,6 +61,8 @@ export function createOwnRow(game: Game): OwnMenuRow {
     },
     holds: (x, y) => isShown() && holds(box, x, y),
     takesKey(code) {
+      // The window over it may still be on its way
+      if (row.covered) return true
       if (!isShown()) return false
       const { chosen: at } = game.list('menus', 'menu')[GAME_MENU]!
       const [up, down] = [KEYS.up.includes(code), KEYS.down.includes(code)]

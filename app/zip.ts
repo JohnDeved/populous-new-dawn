@@ -71,16 +71,31 @@ export const isZip = (content: Uint8Array): boolean =>
 const [STORED, DEFLATED] = [0, 8]
 const words = new TextDecoder()
 
+/** Bytes: the longest note at the end of a zip file, and the most that one may hold, unpacked. */
+const [NOTE, MOST] = [0xffff, 200_000_000]
+const damaged = (cause?: unknown) => new Error('This zip file is damaged', { cause })
+
 /** Any zip file. The list of files stands at the end. Folders are in it too, and are left out. */
 export async function unzip(content: Content): Promise<Map<string, Content>> {
+  try {
+    return await read(content)
+  } catch (error) {
+    // A place in it lies behind its end
+    throw error instanceof RangeError ? damaged(error) : error
+  }
+}
+
+async function read(content: Content): Promise<Map<string, Content>> {
   const data = new DataView(content.buffer, content.byteOffset, content.length)
   let end = content.length - END_SIZE
-  while (end >= 0 && data.getUint32(end, true) !== END) end--
-  if (end < 0) throw new Error('This zip file is damaged')
+  const first = Math.max(end - NOTE, 0)
+  while (end >= first && data.getUint32(end, true) !== END) end--
+  if (end < first) throw damaged()
   const files = new Map<string, Content>()
+  let room = MOST
   let at = data.getUint32(end + 16, true)
   for (let left = data.getUint16(end + 10, true); left; left--) {
-    if (data.getUint32(at, true) !== ENTRY) throw new Error('This zip file is damaged')
+    if (data.getUint32(at, true) !== ENTRY) throw damaged()
     const way = data.getUint16(at + 10, true)
     const packed = data.getUint32(at + 20, true)
     const [name, extra, note] = [28, 30, 32].map(place => data.getUint16(at + place, true)) as [
@@ -96,14 +111,32 @@ export async function unzip(content: Content): Promise<Map<string, Content>> {
     if (path.endsWith('/')) continue
     if (way !== STORED && way !== DEFLATED)
       throw new Error(`${path} is packed in a way that this page does not know`)
+    if (start + packed > content.length) throw damaged()
     const part = content.slice(start, start + packed)
-    files.set(path, way === STORED ? part : await inflate(part))
+    const file = way === STORED ? part : await inflate(part, room)
+    room -= file.length
+    files.set(path, file)
   }
   return files
 }
-const inflate = async (part: Content) =>
-  new Uint8Array(
-    await new Response(
-      new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    ).arrayBuffer()
-  )
+
+/** `room`: it stops there, because a small file can be endless when it is unpacked. */
+async function inflate(part: Content, room: number): Promise<Content> {
+  const stream = new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+  const pieces: Content[] = []
+  let size = 0
+  const reader = stream.getReader()
+  for (;;) {
+    const { value, done } = await reader.read().catch((error: unknown) => {
+      throw damaged(error)
+    })
+    if (done) break
+    size += value.length
+    if (size > room) {
+      void reader.cancel()
+      throw new Error('This zip file is too large')
+    }
+    pieces.push(value)
+  }
+  return new Uint8Array(await new Blob(pieces).arrayBuffer())
+}

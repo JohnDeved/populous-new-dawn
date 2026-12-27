@@ -3,14 +3,16 @@ import type { Report } from '../parts.ts'
 const LOOK = `position: fixed; inset: 0; z-index: 103; overflow: auto; box-sizing: border-box; padding: 5vh 5vw;
   background: #100a04; color: #f0e4c0; font: 17px/1.5 Georgia, serif; touch-action: auto`
 const PART = 'display: block; box-sizing: border-box; margin: 6px 0 14px; font: inherit'
-/** Nothing of it is for the game. */
-const EVENTS = 'keydown keyup pointerdown pointerup mousedown mouseup wheel'.split(' ')
+/** These are not for the game. It may hear that a key comes up, which it saw go down. */
+const EVENTS = 'keydown pointerdown pointerup mousedown mouseup wheel'.split(' ')
 
 /** The window for a report with nothing but the browser, for when React or the picture does not work. */
 export function showPlain(report: Report): () => void {
   const { stopped, complaint, kinds, mods } = report
   const box = document.createElement('div')
   box.style.cssText = LOOK
+  // So that the keys come here and not to the game
+  box.tabIndex = -1
   for (const event of EVENTS) box.addEventListener(event, one => one.stopPropagation())
   function add<Name extends keyof HTMLElementTagNameMap>(
     name: Name,
@@ -68,6 +70,12 @@ export function showPlain(report: Report): () => void {
   })
   for (const [name, go] of stopped?.ways ?? [['Back', report.close]]) button(name, go)
   const said = add('output')
+  box.addEventListener('keydown', ({ key, target }) => {
+    if (key !== 'Escape') return
+    if (target === box) report.close()
+    else box.focus()
+  })
   document.body.append(box)
+  box.focus()
   return () => box.remove()
 }
