@@ -221,9 +221,7 @@ export class Heaven {
       // Low it is large, warm and dull, high small and white
       const size = mix(SUN, MOON, night).mul(low.mul(0.9).add(1)).toVar()
       const disc = smoothstep(size.mul(0.8), size.mul(1.12), away).oneMinus()
-      const own = mix(light, vec3(1), low.mul(-0.45).add(0.6)).mul(
-        mix(mix(5, 2.1, low), 1.6, night)
-      )
+      const own = mix(light, vec3(1), low.mul(-0.6).add(0.6)).mul(mix(mix(5, 1.5, low), 1.6, night))
       // In the haze over the edge of the land
       const veiled = mix(own, air.haze, exp(above.max(0).div(-0.02)).mul(0.35))
       colour.assign(mix(colour, veiled, disc.mul(free)))

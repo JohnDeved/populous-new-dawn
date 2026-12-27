@@ -51,6 +51,11 @@ const THIN = 30
 const FARTHER = [4000, 4200, 5300] as const
 /** On this way of the eye, in octaves, all clouds get so much lower and thinner, see `Clouds.size`. */
 const [OUT, SMALL] = [[1.2, 2.2], 0.17] as const
+/**
+ * While the eye goes out above the clouds one still plays under them. So over the middle of the picture they
+ * are veils of this part: it begins and ends between these places of the zoom.
+ */
+const [OVER, BEGINS, ENDS] = [0.12, [0.4, 0.9], [1.4, 1.9]] as const
 /** Units to the next cloud where `Clouds.inside` is -1. */
 const ROOM = 400
 /** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
@@ -75,6 +80,8 @@ export class Sight {
   private readonly eye = uniform(0)
   /** See `FARTHER`. */
   private readonly farther = uniform(0)
+  /** See `OVER`, 0 to 1. */
+  private readonly over = uniform(0)
   /** On the way out to the whole world, 0 to 1. */
   out = 0
 
@@ -89,6 +96,8 @@ export class Sight {
       number,
     ]
     this.clouds.rough.value.set(large, fine)
+    const { value: back } = this.view.back
+    this.over.value = ramp(BEGINS, back) * (1 - ramp(ENDS, back))
     const [by, from, to] = FARTHER
     this.farther.value = by * Math.min(Math.max((eye - from) / (to - from), 0), 1)
   }
@@ -142,6 +151,9 @@ export class Sight {
     // The distance counts straight ahead. The way to the side is so much longer
     const wide = dot(slope, slope).add(1).sqrt().toVar()
     const far = down[3]!.max(wide.reciprocal().mul(NEAR[0])).toVar()
+    // Of the clouds before the land
+    const middle = smoothstep(0.35, 1.05, slope.mul(this.view.zoom).length()).oneMinus()
+    const thin = mix(1, OVER, middle.mul(this.over)).toVar()
     // What is seen through all clouds so far, and through the one that the line is in
     const [left, through] = [float(1).toVar(), float(1).toVar()]
     /** 1 in a cloud that is not a veil. */
@@ -165,7 +177,8 @@ export class Sight {
         const place = this.placeAt(slope, far).toVar()
         const real = far.mul(wide).toVar()
         const clear = smoothstep(NEAR[2], NEAR[3], real.sub(this.farther)).toVar()
-        const full = mix(smoothstep(NEAR[0], NEAR[1], real).mul(VEIL), 1, clear).toVar()
+        const whole = clear.mul(select(far.lessThan(up[0]!), thin, 1))
+        const full = mix(smoothstep(NEAR[0], NEAR[1], real).mul(VEIL), 1, whole).toVar()
         const level = clouds.levelAt(place.y)
         const inside = clouds.inside(place, level, true).toVar()
         // How far it would be from an eye as near as in the normal view
@@ -187,9 +200,9 @@ export class Sight {
             bright,
             tone.x.mul(2).sub(1).max(0)
           ).add(light.mul(tone.y).mul(air.dull.x.oneMinus()))
-          const thin = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
+          const hazy = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
           const own = mix(light, painted, clear)
-          sum.addAssign(mix(air.low, own, exp(thin.mul(thin).negate())).mul(share))
+          sum.addAssign(mix(air.low, own, exp(hazy.mul(hazy).negate())).mul(share))
           this.far.addAssign(far.mul(share))
           through.mulAssign(seen)
           hidden.addAssign(share)
@@ -217,7 +230,7 @@ export class Sight {
     If(over.greaterThan(0).and(layer.greaterThan(0)).and(layer.lessThan(land)), () => {
       const place = this.placeAt(slope, layer)
       const colour = mix(air.dark, air.bright, clouds.streaks(place.xz))
-      const thin = layer
+      const hazy = layer
         .mul(wide)
         .sub(this.view.back)
         .add(EYE)
@@ -225,7 +238,7 @@ export class Sight {
         .max(0)
         .div(AIR[1])
         .toVar()
-      const clear = exp(thin.mul(thin).negate()).mul(0.9)
+      const clear = exp(hazy.mul(hazy).negate()).mul(0.9)
       const share = clear.mul(over).mul(hidden.oneMinus()).toVar()
       sum.addAssign(colour.mul(share))
       hidden.addAssign(share)
