@@ -25,7 +25,7 @@ import {
 import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import type { Box } from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
-import { menuUnder } from './menus/menus.ts'
+import { menuUnder, prepareWalls } from './menus/menus.ts'
 import { isButton, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
@@ -325,7 +325,10 @@ export function createInterface(
     layouts,
     art: artOf(game),
     mission: begin,
-    screen: begin,
+    async screen() {
+      begin()
+      if (game.globals.interface_state === MENUS) await prepareWalls()
+    },
     turn() {
       early = false
       for (const element of elements.values()) element.turn()
