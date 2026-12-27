@@ -32,7 +32,10 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import { compile, covering, lightFormat } from './light.ts'
+import type { Mirror } from './mirror.ts'
 import type { Air } from './moods.ts'
+import type { Flock } from './flock.ts'
+import type { Rays } from './rays.ts'
 
 /** Soft distance and the largest glow are worked out on a quarter of the size each way. */
 const SMALLER = 4
@@ -75,9 +78,12 @@ export class Film {
   private readonly renderer: WebGPURenderer
   private readonly air: Air
   private readonly world: RenderTarget
+  private readonly mirror: Mirror
   private readonly passes: Pass[] = []
   private readonly blurred: RenderTarget | undefined
   private readonly shining: RenderTarget
+  private readonly flock: Flock
+  private readonly rays: Rays | undefined
   /** Below this part of the picture, 0 to 1 from above, nothing is soft. */
   top = 1
   /** Height of the picture for one of its width. */
@@ -89,11 +95,17 @@ export class Film {
     renderer: WebGPURenderer,
     air: Air,
     world: RenderTarget,
-    { glow, blur }: { glow: number; blur: boolean }
+    { glow, blur }: { glow: number; blur: boolean },
+    mirror: Mirror,
+    flock: Flock,
+    rays?: Rays
   ) {
+    this.flock = flock
+    this.rays = rays
     this.renderer = renderer
     this.air = air
     this.world = world
+    this.mirror = mirror
     if (blur) {
       const small = target()
       this.blurred = target()
@@ -174,7 +186,7 @@ export class Film {
   }
 
   private colour = (place: Node<'vec2'>) => texture(this.world.textures[0]!, place).level(float(0))
-  /** Distance from the eye in EYE, and how much a pixel shines. */
+  /** Distance from the eye in EYE, and how much a pixel shines. See `isSky`. */
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
   /** How soft a distance is, 0 to 1. Beside the world there is no distance, and nothing soft. */
@@ -228,7 +240,7 @@ export class Film {
         [1, 1],
       ] as const) {
         const at = here().add(vec2(x, y).mul(pixel)).toVar()
-        const colour = this.colour(at).rgb.mul(this.second(at).y).toVar()
+        const colour = this.colour(at).rgb.mul(this.second(at).y.max(0)).toVar()
         // One bright pixel must not flash when it comes and goes
         sum.addAssign(colour.div(max(colour.r, colour.g, colour.b).mul(0.12).add(1)))
       }
@@ -238,16 +250,21 @@ export class Film {
 
   /** The colour of a pixel of the screen. */
   readonly shown: Node<'vec4'> = Fn(() => {
-    const { air, blurred, shining, glow } = this
+    const { air, blurred, shining, glow, rays } = this
     const at = here()
-    const colour = this.colour(at).rgb.toVar()
+    const second = this.second(at).toVar()
+    const colour = this.mirror.over(this.colour(at).rgb, second.xy, at).toVar()
     if (blurred) {
-      const soft = this.softness(this.second(at).x).toVar()
+      const soft = this.softness(second.x).toVar()
       const all = texture(blurred.texture, at).level(float(0))
       const mixed = smoothstep(0, 0.45, soft).mul(this.soft.greaterThan(0).select(1, 0))
       colour.assign(mix(colour, all.rgb.div(all.a.max(0.0005)), mixed))
     }
-    colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow))
+    colour.assign(this.flock.over(colour, at))
+    if (rays) colour.addAssign(rays.light(at, second.xy))
+    // What shines keeps its own colours: the glow lies around it
+    const around = smoothstep(0, 0.6, second.y).mul(0.9).oneMinus()
+    colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow).mul(around))
     // Darker toward the corners, a little
     const aside = at.sub(0.5)
     colour.mulAssign(float(1).sub(dot(aside, aside).mul(0.55)))

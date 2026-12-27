@@ -255,8 +255,8 @@ export async function createPicture(
     try {
       // First, so that the land is painted once
       await dressHd(stage)
-      stage.hd?.mission()
       colours.mission()
+      if (stage.hd) await stage.hd.mission()
       ground.mission(picture.wholeFeet && !exact)
       await Promise.all(layers.map(layer => layer.mission?.()))
       await final!.restyle(smooth)
@@ -298,6 +298,7 @@ export async function createPicture(
   async function dress(on: Stage) {
     await dressHd(on)
     const newTiles = await on.banks.restyle(looks)
+    await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
     const now = styleOf(looks)
     if (!newTiles && now === style) return
     style = now
@@ -320,6 +321,7 @@ export async function createPicture(
       try {
         hdFile ??= await import('./hd/hd.ts')
         on.hd = new hdFile.Hd(on, level)
+        if (on.colours.bank) await on.hd.mission()
         on.scene.add(on.hd.sky)
       } catch (error) {
         game.complain(error, '2D-HD')

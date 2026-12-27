@@ -8,17 +8,17 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, about 20 minutes for a day. Nights are bright enough to play. A setting stops the time.
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
-- **A new sky with real clouds.** The first one, painted as pixel pictures, did not work and goes. Clouds have a body in space, are lit by the sun, drift, and cast shadows on the land. Where the light falls right, rays come through their gaps. The colours of the sky behind them come from the original's sky of each landscape.
+- **Real clouds around the planet.** They are bodies in one shell around the small world, above the camera of all views on the ground, and never among buildings and hills. They come up from behind the horizon, pass overhead with their flat, darker undersides, and go down on the other side. Each has its place on the map, drifts around the world with one wind, and throws a clear shadow of its shape. Behind them is only the sky, in the colours of the original's sky of each landscape. From higher up one looks down on them. Rays of the sun as a star around its disc did not work: too much, and not tasteful. Light in the air may be there, but only so faint that one notices it at a second look.
 - **Soft shadows on buildings:** no hard edges at their corners or across their walls, or the small painted models look worse than in the original.
 - **Relief for all textures:** normals made from the textures of ground and models, so thatch, wood and stone have depth, and buildings too.
 - **Water with waves at the shore:** they roll in, break, leave foam and wet sand, and draw back.
-- **Materials:** sand that glitters toward the light, grass that has real depth and moves in the wind, stone, rock, wet ground and lava that each take the light in their own way.
+- **Materials:** sand that glitters toward the light, grass that has real depth and moves in the wind, stone, rock, wet ground and lava that each take the light in their own way. They may look real and need not be pixels.
 - **Free zoom, down to a small planet.** The view goes smoothly from close up to far away, not in steps. Far out the land curves into a small round world with its hills, buildings and the sky around it. People and things become icons there, as on the round map. It is a setting of its own: on in 2D-HD, possible in every look. Without it the steps and the world view of the original stay.
 - **Speed comes first.**
 
 ## Rules
 
-1. **Hard pixels:** textures and sprites are drawn as clean squares (`crisp.ts`). Light, shadow edges, haze and blur are soft. New particles are small squares of whole texels, in colours that go with the palette.
+1. **Hard pixels for people, buildings and the pictures of the original:** they are drawn as clean squares (`crisp.ts`). The ground is not: its materials are as fine as the screen, and its colours run smoothly from texel to texel. It is the stage for the pixels, so it stays calm. Light, shadow edges, haze and blur are soft. New particles are small squares of whole texels, in colours that go with the palette.
 2. **One picture:** sprites get the same light, shadow and haze as the ground they stand on. Without that they look cut out.
 3. **Light in linear colours, with room above white.** The last step only holds back what is very bright: no tint, no other contrast. Flat ground in the sun has exactly the colour of the original.
 4. **A price for everything.** Each effect has a number in the table below, measured on real cards with the speed test. All together: at most 3 ms per picture on an Apple M1 Pro at 3600 x 1956, and 144 pictures per second at 1440p on a mid-range PC.
@@ -49,44 +49,118 @@ After each step: pictures, the price, and the owner looks.
 | --- | --- |
 | `moods.ts` | the light of the world as one row of numbers, and its uniforms |
 | `region.ts` | the circle of land that is seen, and the horizon in the picture |
-| `sun.ts` | the map of shadows |
+| `sun.ts` | the two maps of shadows, a sharp and a soft one |
+| `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
+| `depth.ts` | both on the card, and how a shader asks for them |
 | `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
 | `lamps.ts` | the map of lights |
-| `heaven.ts`, `clouds.ts` | the sky, and its pictures of clouds, made by code |
+| `hues.ts` | the colours of the original's sky of each landscape |
+| `clouds.ts` | the clouds as a field in space, and their shadows |
+| `sight.ts` | the way of a look through that field |
+| `flock.ts` | the clouds seen from above them |
+| `heaven.ts` | the sky: colours, stars, sun, and the clouds before it |
+| `rays.ts` | light in the air, switched off |
+| `ground.ts` | what the ground is made of, its relief, and how each kind takes the light |
+| `details.ts` | the small repeating pictures of it: ripples, rock, soil, crust and glitter |
+| `grass.ts` | tufts that stand on it |
+| `shore.ts` | how far each corner of the map is from the shore |
+| `water.ts` | the sea and the waves at the shore |
+| `wakes.ts` | foam behind boats, rings around swimmers and splashes |
 | `film.ts` | soft distance, glow, and from light to the colours of the screen |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
-**One picture:** shadows of the sun, lights, sky, world, soft distance (2 passes), glow (7), window.
+**One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (2 passes), glow (7), window.
 
 - **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
 - **The light** is one row of numbers, nearly white. The sun stands where the light comes from that the original has painted into its land. The sky and the haze have the colours of the landscape's own sky.
 - **Shadows** know only the flat world (`View.worldPoint`). The map lies along the light and on whole texels of the land, so it stands still while the camera moves and turns. Leaves and fences cast with their holes. People are cards that face the sun, with their own pictures as the shape.
-- **The painted light is left out:** cells are baked for flat ground (`Painter.isFlat`), so the slopes and the shadows of buildings come from the sun. Only lava keeps its darkness: that is how it cools down.
+- **Soft shadows:** beside the sharp map lies a small one, half as wide. It holds the height of what the sun meets and its square, both blurred, so one read gives wide soft edges (a variance shadow map). Heights in place of depths, because flat land then has one value everywhere, and nothing has to be moved off its own surface to stay free of stripes. Models only read the soft map. A thin sharp line cut their small pictures to pieces. The ground reads the soft one too, and the sharp one only inside a shadow whose thing is less than 260 units high: so a shadow is clear at the feet and soft at the head. A person reads the soft map once for his whole card. Both maps lie on whole texels of the soft one.
+- **Light on models:** strong, with a clearly lit side and a shaded one that is about half as bright on the screen, and never black. The owner has approved this light. The light runs softly around the body and does not show its few faces. The sun is stronger on them than on the ground, so a side in the sun is as bright as in the original. The relief only makes places on a side lighter and darker, never the whole side: the form comes first.
+- **Rounded normals:** faces with a common edge that bend less than about 70 degrees are one round form, and all that meet at a corner of it have one normal there. So are the four walls of a tower or a post, but not a board, whose sides are much narrower than its front. At other edges a little of the other side is mixed in: they stay, but are not hard. More than half of all faces of the models are in the sorted list, because their tile has holes. They get the same normals: the list says which triangle it is and how it is turned, in the number for its kind of light (`faceOf`).
+- **No shadow of a form on itself:** where a side turns away from the sun, the map of shadows would draw the corners of the mesh. There only the smooth light counts. The map counts where the side meets the sun, and wherever the thing that casts is well above, such as eaves or a tower.
+- **Openness:** each corner looks in 14 directions, up to 190 units of its model far, for the ground and the other faces. Under a roof, in a corner and at the foot of a wall there is less light of the sky.
+- **Relief:** the height of a texel is its brightness beside that of the texels around it. Groups count more than single texels, posts are round toward their holes, a tile is flat at its edges, where it meets another one, and a texel in quite another colour than its tile counts as painted on: signs of a tribe stay flat. The light on it is smooth, the squares of colour stay hard. It has smaller copies, so far away it is flat. It is made from the original's 32 x 32 texels, also for finer tiles, and is read through the number of the tile that shows, so flames and the like have their own. Green texels are leaves, and let light through.
+- **The foot of buildings and trees:** the ground beside them is up to half darker, by the shade that the game itself keeps for each corner of the map.
+- **Fire** has the colours of its picture. Only the glow around it is strong.
+- **Tried and left out:** a parallax for tiles close up. It costs one more read, was hardly seen, and moved the frames of doors. People that are rounded from the outline of their picture: hardly seen beside the edge of light that they have already.
+- **The painted light:** cells are baked without the shadows of buildings (`Painter.isFlat`). The light of slopes stays: in the original it also changes the hue, so a bright side is another colour and not only a brighter one. The sun changes such a side less, or its light would count twice. Lava keeps all of its darkness: that is how it cools down.
 - **Calm ground:** the original rounds each shade of the ground to its 256 colours, so rows beside each other jump in hue. Strong light shows that as confetti. 2D-HD takes the mean of nine shades, and keeps the light and dark grain. The opacity of a baked pixel says what it is: 0 water, a half land, up to 1 hot lava.
-- **Lights** are not looped over. They are drawn from above into a small map of the land: the sum of their colours, and the mean way to them. A pixel reads two texels, however many lights there are. A burning building is one light, and so are 16 cells of lava. If there are too many, those that matter least go (strength over distance), and they are faded before. Where many lights meet their sum is limited. The map also holds the shadows of the high clouds.
+- **What the ground is made of** (`Materials`): grains, plants, rock and wet, 0 to 1 each, 8 x 8 texels for a cell, blended. The colours of the landscape decide (`madeOf`), so it works for all of them: bright and pale is sand or snow, green has grass, strong brown has some dry tufts. Steep land and cliffs are rock, swamps are wet. Where people have walked less grows. A second picture of that size holds the mean colour, for the grass. Both are painted with the cell. No material changes the colour of the ground.
+- **The colour of the ground** is read between its texels, and from a place that the relief pushes aside a little. So no squares show, and no border between sand and grass is a straight line. The large shapes stay those of the original.
+- **The wide relief:** one picture of 256 x 256 texels for each landscape, made from the detail that the original paints the land with (`disp0`). So its bumps lie where the painted ones are. It holds the slope, the height and wide ripples of the wind. The painted bumps are weaker for it (`GRAIN`).
+- **The fine relief** (`details.ts`): pictures of 512 x 512 texels for 2 x 2 cells, painted once by code in a thread of their own: ripples of sand, layers of rock, soil with stones, plates with cracks. Each texel holds the slope, the height and one number for the colour. They have smaller copies, so far away they are flat and nothing flickers. A pixel only reads those that its ground is made of, mostly one.
+- **Sand** has ripples that wander, split and end, on flat dry places. Near the sea it is smooth and darker. Snow has only wide drifts.
+- **Grains** that glitter are tiny points, about 2 pixels wide and some pixels apart, whatever the distance. A fifth picture says how each of them lies. Only those flash that send the sun into the eye, so there are many toward the sun, none away from it and none in the shade. They come and go softly when the camera moves or turns, and nothing changes while it stands still.
+- **Rock** takes its picture from the side, so layers lie level around a mountain. Flat rock has cracked plates. Close up on High its cracks have depth: three more reads find what is seen in them.
+- **Swamp** is dark mud with pools between it. The sky and the sun lie on them.
+- **Lava** is a crust of dark plates with light from the cracks. Where it is hot in the original's painting there is little crust, where it is cooler more. Many squares of it beside each other throw no more light than one.
+- **Grass:** 36 tufts of 8 blades in a full cell on High. A blade bends and ends in a point. It has the colour of its ground, from half its light at the foot to more than all at the tip, and against the sun light comes through the tip. The processor only lists cells in the picture that have plants, with a number for how dense they are, and never a tuft. The shader gives each tuft its place and size by chance numbers, always the same. With the distance the tufts with the highest numbers shrink into the ground first, so nothing pops. A picture with very much grass makes all of it thinner. Gusts are two waves that run over the map.
+- **Grass and people:** a map of who stands where presses it down around them. Near people it has the depth of people, so it can cover a foot and is covered by them, and elsewhere that of its triangle of the land. Nothing grows under buildings, plans and the place of a building in hand.
+- **Lights** are not looped over. They are drawn from above into a small map of the land: the sum of their colours, and the mean way to them. A pixel reads two texels, however many lights there are. A burning building is one light, and so are 16 cells of lava. If there are too many, those that matter least go (strength over distance), and they are faded before. Where many lights meet their sum is limited. The map also holds the shadows of the clouds.
 - **The entries of the sorted list** say where they stand and how light falls on them (`Sorted.light`): as they are, for marks and bars; upright; a face of a model; or shining. A person has one light for his whole card, worked out for its corners and not for its pixels. The edge toward the sun is light of its own, so it is also seen on black hair.
-- **The sky** is a picture of 1024 x 256 texels around the camera's direction, painted anew each time and shown with crisp edges. A texel belongs to a direction of the world. The lowest row lies on the horizon, which is a formula: `rise - fall * sqrt(1 + s * s)`. The high clouds are the ones whose shadows pass over the land. The heaps at the horizon are too far away to throw one. Each mission has heaps of its own, and at first the sun stands free beside one.
-- **Water:** the sky in it only on the open sea. Pools and the shore stay dark. The sparks are short dashes on the way to the sun.
+- **Colours of the sky:** the backdrop of the original (`dsky0-Xb`), row by row. Its sides are the sky, and the glow in its middle stands under our sun. The clouds have the bright, the middle and the dark colours of the original's two cloud pictures. The landscape without a backdrop (mission 18) has one closed layer. Dark skies have stars, the darkest a moon. The disc stands lower than its light comes from, or it would never be seen.
+- **The clouds** are one field in space over the map. A picture of 256 x 256 goes once around the world and says where heaps stand and how high they grow. One of 64 x 64 x 64, read in two sizes, gives them billows. Code makes both once. The wind moves the field over the map, so what goes away on one side comes back on the other, without a seam.
+- **A shell around the planet:** the feet of the clouds are 6800 camera units high, the tops at most 8100. The eye is at 3960 in the normal view, 3460 close up, 5360 in the high view and 6500 at the way to the world view. A test checks that. A line of sight bends as the land does (`View.unbend`): over the flat map it is a curve that comes down, turns at the horizon and rises behind it. Where it goes through the shell follows from one square root, so the shader only looks there: in large steps where nothing is near, in small ones at a cloud, until nothing behind is seen any more. At each step in a cloud it looks a few times toward the sun.
+- **What that shows:** the camera looks down, and sees 7 degrees of sky. There the shell is about 20,000 units away, so far around the planet that it stands askew. The clouds in the picture are the ones that will be overhead next. The shadows on the land belong to clouds overhead that are not in the picture.
+- **The sky** is painted into a small picture of the directions around the camera and shown soft behind the world. So it costs the same in every window, the land's edge stays sharp, and texels keep their direction while the camera turns. While the camera stands it is painted only every second picture.
+- **An eye above the clouds** has them between itself and the land. Then `flock.ts` draws them on a smaller picture that lies over the world. No land reaches them, so nothing has to be compared. Clouds nearer than 2600 units become thin and are gone at 300, so the eye passes through the shell without white. No view of today is that high. It was tried with `EYE` in `view.ts` set to 30,000.
+- **Shadows of clouds** come from the same field, along the light of the sun, 34 cells away from the cloud. They take 95 % of the sun and 40 % of the light of the sky. A cloud reads its billows twice as dense in height as along the ground: so far around the planet both add up in the picture, and it would look drawn out.
+- **Light in the air** (`rays.ts`): the haze is brighter where the sun comes in, and stays clear behind towers, trees and hills and below clouds. A few places on the way from the eye are looked up in the map of shadows and that of the clouds, on a fifth of the size each way. Nothing lies before what is near the camera. It follows the height of the sun. **It is switched off:** `RAYS` in `rays.ts` is 0, and then nothing of it is built. With the sun at 38 degrees it only makes far buildings paler, and shows no shafts. It is meant for a low sun, when the time of the day moves.
+- **Water:** see its own chapter below.
 - **Haze** counts cells of land from the point that the camera looks at, the same in all views. No building loses more than 60 % of its colour.
 - **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. In the normal view only the last seventh of the way to the horizon is soft, and the two passes only draw the rows down to there.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
 - **Shaders** are built before the first picture. If the player chooses 2D-HD or another level in the middle of a mission, the last picture stays until they are there.
 - **The world view, the star map and the menus** are drawn as in the other looks.
 
+## Water
+
+**The original's picture of the sea leads everywhere**, with its place, its pattern and its wave table, which moves the corners. Everything else is worked out for whole texels of the land, 32 to a cell, so foam, glints and wet sand are clean squares.
+
+- **The shore is where it is painted.** The ground becomes land at a certain row of its table, 125 to 145 in the 36 landscapes (`Painter.landRow`). The row of a pixel is the height between the corners, plus the detail (`disp0`). The picture of the sea carries that detail in its opacity. So the shader knows the way to the painted edge in texels, and foam lies exactly on it. It has the opacity of the baked ground to say what is water and what is land.
+- **Distance to the shore** (`shore.ts`): 128 x 128 corners with four numbers: row, distance in cells up to 8, beach or cliff, and how much of the 15 x 15 cells around is sea. It is made from the heights when a mission begins. When land changes, only the corners up to 10 cells around the change are worked out again. A cliff is a coast with ground of more than 130 to 270 units beside it.
+- **Waves at a beach:** one comes every 66 turns, 5.5 seconds. It begins 88 texels out as a crest with a dark hollow before it, breaks in the last half of its way, and leaves a net of foam. While the next one comes it runs up to 10 texels up the sand, and draws back. The sand under it is darker, takes a little of the sky, and dries. Three slow sines over the map give each stretch its own time, and make waves strong here and leave them out there. They follow a calmer line than the painted edge, or each small island of it would have foam.
+- **Pools and harbours** have little sea around them, so they are calm. **Cliffs** have a thin restless line of foam in place of waves.
+- **Shallow water** is lighter, in steps with an uneven edge. Far out it is darker.
+- **The sky** is only a hint in the water, on crests and toward the horizon, and mostly as brightness: a fifth of its hue. The sparks are short dashes on the way to the sun.
+- **Seas of lava** (landscapes t and u, known by their colour) shine by themselves. They have no sky in them, and their foam is the hottest lava.
+- **Boats** leave two arms of foam. People who go under and splashes make rings. Each is a flat square on the water, painted after the land and before the models, up to 48 of them. They take places and speeds from `things`.
+- **Foam and glitter are in the pixel style on purpose.** The owner has seen the sun in real, fine waves and liked the dashes better. So the foam at the shore, the wakes, the rings and the sparks keep whole texels, also where other shaders of 2D-HD do not.
+- All movement counts turns of the game, so it stands still in a pause.
+
+**Price**, counted in the shader that Three.js builds. A pixel of land asks one number and is done, and a corner reads one texel in place of four. A pixel of water has 4 reads (sea, two layers of small waves, shore), and about 200 steps of arithmetic, 70 more within three cells of the shore, 290 more on beaches that are open to the waves, and 50 to 100 more on the way to the sun. With half of 3600 x 1956 as water, a tenth of that at beaches, this is 14 million reads and about 0.9 billion steps: calculated 0.3 to 0.4 ms on an Apple M1 Pro. The time has to be taken on a real one. There is no pass of its own. Memory: 128 KB for the shore and 87 KB for the small waves. The processor compares the corners once per turn. All distances took 11 to 20 ms in Node on a busy machine, once when a mission begins. A spell in one place works out a small part of them.
+
+**Medium** leaves out the second layer of small waves: 3 reads. **Low** also has no waves that roll in, only the thin line of foam, no sparks and no wakes.
+
 **Price of High at 3600 x 1956** (7 million pixels). Counted and calculated, not measured. The time still has to be taken on real cards.
 
 | Effect | Passes | Size | Reads | Memory |
 | --- | ---: | --- | --- | ---: |
-| World in light, with distance and shine | 0 more | full | 4 for the shadow and 2 for the lights on each pixel of land and models. People and effects read them per corner | 84 MB, and 338 MB for 4 samples. Cards that draw in tiles (Apple, phones) can keep the samples out of memory |
-| Shadows of the sun | 1 | 2048 x 2048 | 1 per texel that is covered | 12 MB |
-| Lights and shadows of clouds | 1 | 256 x 256 | 1 | 1 MB |
-| Sky | 1 | 1024 x 256 | 9, and 1 on the screen | 3.3 MB |
+| World in light, with distance and shine | 0 more | full | For the shadow 1 on models, 1 on land and 4 where a shadow begins at its thing. 1 for the relief of models. 2 for the lights. People and effects read them per corner | 84 MB, and 338 MB for 4 samples. Cards that draw in tiles (Apple, phones) can keep the samples out of memory |
+| Shadows of the sun | 1 | 1536 x 1536 | 1 per texel that is covered | 9 MB |
+| Their blur | 2 | 768 x 768 | 4 | 4.7 MB |
+| Relief and corners of the models | 0 | 256 tiles of 32 x 32 | | 1.6 MB |
+| Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
+| Sky with its clouds | 1 | 1024 x 288 | 24 to 47 on average, 104 under closed clouds, and 1 on the screen | 2.4 MB |
+| Clouds below the eye, only there | 1 | quarter each way | 26 on average, and 1 on the screen | 3.5 MB |
 | Soft distance | 2 | quarter each way | 8 and 17, so 1.6 for each pixel of the screen, and about 0.7 in the normal view | 7 MB |
+| Ground | 0 more | full | for each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 5, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
+| Grass | 0 more | full | at most about 130,000 triangles, in a meadow without end. 14 reads for a corner, none for a pixel | 0.2 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
 | Last step | 0 more, it is drawn with the interface | full | 4 | |
 
-**The processor** has more to do: 14 calls of `render` in place of 2, each with some work and garbage of Three.js, 16 bytes more for each entry of the sorted list, and up to 48 lights. The cells are searched for lava once per turn of the game. Our own code makes nearly no garbage. Buffers go to the card once per picture.
+**Sky and clouds together**, in millions of reads per picture, counted in the shaders:
 
-**Medium:** one read for the shadow in place of four, the map of shadows only every second picture while the camera stands still, 32 lights, glow in three sizes. **Low:** also a map of shadows of half the size, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, and a world of at most 2.4 million pixels.
+| | High | Medium | Low |
+| --- | ---: | ---: | ---: |
+| Normal view, close up | 9 to 15 | 7 | 1.4 |
+| High view, without sky | 0.4 | 0.4 | 0.4 |
+| Above the clouds | 21 | 13 | 3.5 |
 
-**Not yet:** the level does not choose itself; it is High until the player changes it. There are no materials, no weather, and the time does not move.
+An M1 Pro could do 15 million reads in a tenth of a millisecond. With the arithmetic it should be 0.3 to 0.5 ms on High. That is calculated, not measured. The light in the air would add 12 million on High.
+
+**The processor** has more to do: 16 calls of `render` in place of 2, each with some work and garbage of Three.js, 16 bytes more for each entry of the sorted list, and up to 48 lights. The list of cells with grass takes about 0.05 ms, and a changed cell about twice as long to paint as in the other looks. The cells are searched for lava once per turn of the game. Our own code makes nearly no garbage. Buffers go to the card once per picture.
+
+**Medium:** half the grass, flat cracks, maps of shadows with 1024 and 512 texels a side, only every second picture while the camera stands still, one read of the sharp one in place of three, no relief on models, because its read would cost more than all that Medium saves here, 32 lights, glow in three sizes. The sky has 768 x 216 texels with 26 reads, every third picture while the camera stands. **Low:** no grass, maps of 512 and 256 texels, only the soft one is read, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, a sky of 512 x 144 texels with 13 reads, every second picture, and a world of at most 2.4 million pixels.
+
+**Not yet:** the level does not choose itself; it is High until the player changes it. There is no weather, and the time does not move.

@@ -1,0 +1,95 @@
+/** The colours of the original's sky of a landscape: its backdrop row by row, and those of its clouds. */
+import { Color } from 'three/webgpu'
+import type { Colours } from '../colours.ts'
+import { type Pixels, readPng } from '../png.ts'
+import type { Files } from '../../parts.ts'
+
+/** Rows of the backdrop, from the horizon up. */
+export const ROWS = 32
+/** The first colour of the single sky without a backdrop, as in sky.ts. */
+const SINGLE = 112
+
+export interface Hues {
+  /** Red, green and blue of each row in linear light: beside the sun and then under it, row by row. */
+  rows: Float32Array
+  /** Clouds where the sun meets them, their body, and where it does not come. */
+  clouds: [bright: Color, body: Color, dark: Color]
+  /** One layer of clouds hides all the sky. */
+  isClosed: boolean
+}
+
+export async function huesOf(files: Files, colours: Colours): Promise<Hues> {
+  const picture = async (name: string) => {
+    const file = files.read(`data/d3d/dsky0-${colours.bank}${name}.png`)
+    return file && readPng(file)
+  }
+  const back = await picture('b')
+  if (!back) {
+    const all = single(colours)
+    const clouds = cloudsOf([all])
+    const even = clouds[1].clone().lerp(clouds[0], 0.5)
+    const rows = Float32Array.from({ length: ROWS * 6 }, (_, i) => even.toArray()[i % 3]!)
+    return { rows, clouds, isClosed: true }
+  }
+  const [one, two] = await Promise.all([picture('1'), picture('2')])
+  const layers = [one, two].filter(layer => layer !== undefined)
+  return { rows: rowsOf(back), clouds: cloudsOf(layers), isClosed: false }
+}
+
+/** The glow at the foot of the picture stands in the middle. Its sides are the sky without it. */
+function rowsOf({ width, height, data }: Pixels): Float32Array {
+  const rows = new Float32Array(ROWS * 6)
+  const [high, wide] = [height / ROWS, width / 8]
+  const mean = (from: number, row: number, to: number) => {
+    const sum = [0, 0, 0]
+    for (let y = row * high; y < (row + 1) * high; y++) {
+      for (let x = from; x < from + wide; x++) {
+        for (let i = 0; i < 3; i++) sum[i]! += data[(y * width + x) * 4 + i]!
+      }
+    }
+    const [red, green, blue] = sum.map(all => all / high / wide / 255) as [number, number, number]
+    new Color().setRGB(red, green, blue, 'srgb').toArray(rows, to)
+  }
+  for (let row = 0; row < ROWS; row++) {
+    const to = 6 * (ROWS - 1 - row)
+    mean(0, row, to)
+    mean((width - wide) / 2, row, to + 3)
+  }
+  return rows
+}
+
+/** Bright and dark places of the clouds, each the mean of many texels. */
+function cloudsOf(layers: Pixels[]): Hues['clouds'] {
+  /** Texels by their brightness: sums of the three colours and how many. */
+  const sums = Array.from({ length: 256 }, () => [0, 0, 0, 0])
+  for (const { data } of layers) {
+    for (let i = 0; i < data.length; i += 4 * 7) {
+      const [red, green, blue, seen] = data.subarray(i, i + 4) as unknown as number[]
+      if (seen! < 60) continue
+      const sum = sums[Math.floor((red! * 2 + green! * 5 + blue!) / 8)]!
+      const parts = [red! * seen!, green! * seen!, blue! * seen!, seen!]
+      parts.forEach((part, k) => (sum[k]! += part))
+    }
+  }
+  const all = sums.reduce((count, sum) => count + sum[3]!, 0) || 1
+  /** The mean of the texels between two ranks, 0 to 1. */
+  const between = (from: number, to: number) => {
+    const mean = [0, 0, 0, 0.0001]
+    let rank = 0
+    for (const sum of sums) {
+      const start = rank / all
+      const end = (rank += sum[3]!) / all
+      const share = Math.max(Math.min(end, to) - Math.max(start, from), 0) / (end - start || 1)
+      sum.forEach((part, i) => (mean[i]! += share * part))
+    }
+    const [red, green, blue] = mean.map(part => part / mean[3]! / 255) as [number, number, number]
+    return new Color().setRGB(red, green, blue, 'srgb')
+  }
+  return [between(0.75, 1), between(0.35, 0.7), between(0, 0.25)]
+}
+
+function single(colours: Colours): Pixels {
+  const file = colours.file('sky0')
+  const pixels = Uint32Array.from(file, one => colours.pixels[(one + SINGLE) & 255]!)
+  return { width: 512, height: file.length / 512, data: new Uint8Array(pixels.buffer) }
+}

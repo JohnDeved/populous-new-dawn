@@ -1,13 +1,34 @@
-/** Pictures of clouds, made by code: heaps as they stand over the horizon, and high ones from below. */
+/**
+ * The clouds: one field of heaps over the map that drifts with the wind. The sky shows it, the land has
+ * its shadows, and rays come through its gaps. Two pictures made by code hold it: where heaps stand and
+ * how high they grow, and the billows of their sides. A place in it counts in camera units.
+ */
+import { float, Fn, If, max, texture, texture3D, uniform, vec3 } from 'three/tsl'
+import {
+  Data3DTexture,
+  DataTexture,
+  LinearFilter,
+  type Node,
+  RedFormat,
+  RepeatWrapping,
+  type Vector2,
+  Vector3,
+} from 'three/webgpu'
+import type { Air } from './moods.ts'
 
-/** The heaps: a band all around, near ones in the lower rows, far ones above them. */
-export const HEAPS = { width: 1024, near: 176, far: 72 }
-const HEIGHT = HEAPS.near + HEAPS.far
-/** Sides of the picture of the high clouds. */
-export const HIGH = 256
-
-/** Clouds with their foot above this row float, and it is not flat. */
-const FLOATS = 10
+/**
+ * The feet of the clouds are so high over the land, and the highest tops. That is over the camera in every
+ * view on the ground, so nothing of them is ever between it and the land. See `eyeOf` in flock.ts.
+ */
+export const [FOOT, TOP] = [6800, 8100]
+/** Once around the map, in camera units. A cloud that goes away on one side comes back on the other. */
+export const SPAN = 32768
+/** The billows repeat after these units, which fit into it: those that make the shape, and small ones. */
+const [BILLOW, FINE] = [4096, 1024]
+/** Units that the clouds drift in a second, and that their billows rise in them. */
+const [EAST, SOUTH, RISE] = [115, 70, 14]
+/** Sides of both pictures. */
+const [HEAPS, SIDE] = [256, 64]
 
 /** The same row of numbers each time, 0 to 1. */
 export function dice(seed: number): () => number {
@@ -20,101 +41,35 @@ export function dice(seed: number): () => number {
   }
 }
 
-/**
- * Heaps of balls with a flat foot. A texel says which way it faces, as red, green and blue from -1 to 1:
- * right, up and toward us. So the sun can light them from anywhere. Opacity 0 is sky; in a cloud it
- * says how high above its foot a texel is, so that undersides are dark. Each `seed` gives other clouds.
- */
-export function paintHeaps(seed: number): Uint8Array<ArrayBuffer> {
-  const { width, near } = HEAPS
-  const data = new Uint8Array(width * HEIGHT * 4)
-  const depth = new Float32Array(width * HEIGHT)
-  const random = dice(seed)
-  /** Rows that the foot of the present cloud is higher, by the column from its left end. */
-  const lifts = new Uint8Array(width)
-  let left = 0
-  /** `foot` and `top` are rows of the whole picture, the ball stands at `x`, `y` in front by `z`. */
-  const ball = (x: number, y: number, z: number, size: number, foot: number, top: number) => {
-    for (let row = Math.max(Math.floor(y - size), foot); row <= y + size; row++) {
-      if (row >= top) break
-      for (let column = Math.floor(x - size); column <= x + size; column++) {
-        const [right, up] = [(column + 0.5 - x) / size, (row + 0.5 - y) / size]
-        // Steps along the edge, as if it were drawn by hand
-        const bump = 0.07 * Math.sin(9 * Math.atan2(up, right) + x)
-        const rest = 1 + bump - right * right - up * up
-        if (rest <= 0) continue
-        if (row < foot + lifts[Math.min(Math.max(column - left, 0), width - 1)]!) continue
-        const at = row * width + (((column % width) + width) % width)
-        const toward = Math.sqrt(Math.min(rest, 1))
-        const front = z + toward * size
-        if (data[4 * at + 3] && front <= depth[at]!) continue
-        depth[at] = front
-        const length = Math.hypot(right, up, toward)
-        data[4 * at] = 127.5 + (127.5 * right) / length
-        data[4 * at + 1] = 127.5 + (127.5 * up) / length
-        data[4 * at + 2] = 127.5 + (127.5 * toward) / length
-        data[4 * at + 3] = Math.min(60 + (195 * (row - foot)) / Math.max(size * 2.2, 1), 255)
-      }
+/** By their rank, from 0 to 255: so "a third of the sky" is a third of the texels. */
+function ranked(values: Float32Array): Uint8Array<ArrayBuffer> {
+  const sorted = values.toSorted()
+  const steps = Float32Array.from(
+    { length: 255 },
+    (_, i) => sorted[((i + 1) * values.length) >> 8]!
+  )
+  return Uint8Array.from(values, value => {
+    let [low, high] = [0, 255]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (steps[middle]! <= value) low = middle + 1
+      else high = middle
     }
-  }
-  const heap = (x: number, foot: number, wide: number, high: number, top: number) => {
-    left = Math.floor(x - wide * 1.3)
-    const [slow, start] = [0.09 + 0.06 * random(), 7 * random()]
-    for (let i = 0; i < lifts.length; i++) {
-      const aside = Math.abs((left + i - x) / (wide * 1.1))
-      const waves = 1.5 + Math.sin(i * slow + start) + 0.8 * Math.sin(i * slow * 2.7 + 2 * start)
-      const rises = Math.min(aside ** 4 * high * 0.45, 60)
-      lifts[i] = foot > FLOATS && foot < near ? Math.max(1.4 * waves + rises, 0) : 0
-    }
-    // A few large balls make its shape, many small ones its edge
-    const balls = Math.round(10 + wide / 5)
-    for (let i = 0; i < balls; i++) {
-      const aside = (random() + random() + random()) / 1.5 - 1
-      const most = high * (1 - Math.abs(aside) ** 1.6)
-      const size = Math.max((0.2 + 0.24 * random()) * most, 2.5)
-      const up = Math.max(most - size, 0) * random() ** 0.7
-      ball(x + aside * wide, foot + up, random() * 6, size, foot, top)
-      for (let k = 0; k < 7; k++) {
-        const angle = Math.PI * (0.05 + 0.9 * random())
-        const small = size * (0.22 + 0.24 * random())
-        ball(
-          x + aside * wide + Math.cos(angle) * size * 0.9,
-          foot + up + Math.sin(angle) * size * 0.9,
-          random() * 6,
-          small,
-          foot,
-          top
-        )
-      }
-    }
-  }
-  // Large and small ones in turn, with room between them
-  for (let x = 0, i = 0; x < width - 40; i++) {
-    const large = i % 3 === 0
-    const wide = large ? 62 + 34 * random() : 22 + 26 * random()
-    const high = large ? 62 + 40 * random() : 18 + 20 * random()
-    heap(x + wide, Math.round(6 + (large ? 6 : 34) * random()), wide, high, near)
-    x += 2 * wide + 24 + 60 * random()
-  }
-  for (let x = 0; x < width;) {
-    const wide = 16 + 34 * random()
-    heap(x + wide, near + 2, wide, 9 + 26 * random(), HEIGHT)
-    x += wide * (1.1 + 1.1 * random())
-  }
-  return data
+    return low
+  })
 }
 
 const eased = (part: number) => part * part * (3 - 2 * part)
 
-/** Soft patches that repeat at the edges, as numbers from 0 to 255, evenly many of each. */
-export function paintHigh(): Uint8Array<ArrayBuffer> {
+/** Where heaps stand: soft hills that repeat at the edges. */
+export function paintHeaps(): Uint8Array<ArrayBuffer> {
   const random = dice(3)
-  const sum = new Float32Array(HIGH * HIGH)
-  for (let cells = 4, strength = 1; cells <= 64; cells *= 2, strength *= 0.55) {
+  const sum = new Float32Array(HEAPS * HEAPS)
+  for (let cells = 8, strength = 1; cells <= 32; cells *= 2, strength *= 0.5) {
     const grid = Float32Array.from({ length: cells * cells }, random)
     const at = (x: number, y: number) => grid[(y % cells) * cells + (x % cells)]!
     for (let i = 0; i < sum.length; i++) {
-      const [x, y] = [((i % HIGH) / HIGH) * cells, (Math.floor(i / HIGH) / HIGH) * cells]
+      const [x, y] = [((i % HEAPS) / HEAPS) * cells, (Math.floor(i / HEAPS) / HEAPS) * cells]
       const [left, top] = [Math.floor(x), Math.floor(y)]
       const [u, v] = [eased(x - left), eased(y - top)]
       const above = at(left, top) * (1 - u) + at(left + 1, top) * u
@@ -122,9 +77,143 @@ export function paintHigh(): Uint8Array<ArrayBuffer> {
       sum[i]! += strength * (above * (1 - v) + below * v)
     }
   }
-  // By their rank: then "half of the sky" is half of the texels
-  const order = Uint32Array.from(sum, (_, i) => i).toSorted((a, b) => sum[a]! - sum[b]!)
-  const data = new Uint8Array(sum.length)
-  order.forEach((at, rank) => (data[at] = (rank * 256) / order.length))
-  return data
+  return ranked(sum)
 }
+
+/** Balls of three sizes that touch each other, and repeat at all sides. */
+export function paintBillows(): Uint8Array<ArrayBuffer> {
+  const random = dice(5)
+  const sum = new Float32Array(SIDE ** 3)
+  for (const [cells, strength] of [
+    [4, 1],
+    [8, 0.5],
+    [16, 0.22],
+  ] as const) {
+    const balls = Float32Array.from({ length: 3 * cells ** 3 }, random)
+    const size = SIDE / cells
+    /** Nearest ball of each texel, squared, in cells. */
+    const near = new Float32Array(sum.length).fill(9)
+    for (let ball = 0; ball < cells ** 3; ball++) {
+      const place = [ball % cells, Math.floor(ball / cells) % cells, Math.floor(ball / cells ** 2)]
+      const middle = place.map((cell, i) => (cell + balls[3 * ball + i]!) * size - 0.5)
+      const [fromX, fromY, fromZ] = middle.map(one => Math.ceil(one - 1.25 * size)) as [
+        number,
+        number,
+        number,
+      ]
+      const all = Math.floor(2.5 * size)
+      for (let z = fromZ; z <= fromZ + all; z++) {
+        for (let y = fromY; y <= fromY + all; y++) {
+          const beside = (z - middle[2]!) ** 2 + (y - middle[1]!) ** 2
+          const row = ((z & (SIDE - 1)) * SIDE + (y & (SIDE - 1))) * SIDE
+          for (let x = fromX; x <= fromX + all; x++) {
+            const at = row + (x & (SIDE - 1))
+            near[at] = Math.min(near[at]!, (beside + (x - middle[0]!) ** 2) / size ** 2)
+          }
+        }
+      }
+    }
+    for (let i = 0; i < sum.length; i++) sum[i]! -= strength * Math.sqrt(near[i]!)
+  }
+  return ranked(sum)
+}
+
+/** Both pictures, painted once. They take a moment, and never change. */
+let painted: { heaps: Uint8Array<ArrayBuffer>; billows: Uint8Array<ArrayBuffer> } | undefined
+
+export class Clouds {
+  private readonly heaps: DataTexture
+  private readonly billows: Data3DTexture
+  private readonly air: Air
+  /** The camera in the field, and how far the billows have risen. */
+  readonly at = uniform(new Vector3())
+  /** How far the wind has taken them, and how far the billows have risen. */
+  private readonly wind = new Float64Array(3)
+
+  constructor(air: Air) {
+    this.air = air
+    painted ??= { heaps: paintHeaps(), billows: paintBillows() }
+    this.heaps = new DataTexture(painted.heaps, HEAPS, HEAPS, RedFormat)
+    this.billows = new Data3DTexture(painted.billows, SIDE, SIDE, SIDE)
+    this.billows.format = RedFormat
+    this.billows.wrapR = RepeatWrapping
+    for (const picture of [this.heaps, this.billows]) {
+      picture.wrapS = picture.wrapT = RepeatWrapping
+      picture.magFilter = picture.minFilter = LinearFilter
+      picture.unpackAlignment = 1
+      picture.needsUpdate = true
+    }
+  }
+
+  dispose(): void {
+    this.heaps.dispose()
+    this.billows.dispose()
+  }
+
+  /** Other clouds stand over each mission at first. */
+  mission(seed: number): void {
+    const random = dice(seed)
+    for (let i = 0; i < 2; i++) this.wind[i] = SPAN * random()
+  }
+
+  /** `camera` is in units of the map. */
+  look(camera: Vector2, dt: number): void {
+    const { wind, at } = this
+    wind[0] = around(wind[0]! + EAST * dt, SPAN)
+    wind[1] = around(wind[1]! + SOUTH * dt, SPAN)
+    wind[2] = around(wind[2]! + RISE * dt, BILLOW)
+    at.value.set(
+      around(camera.x / 2 - wind[0]!, SPAN),
+      wind[2]!,
+      around(camera.y / 2 - wind[1]!, SPAN)
+    )
+  }
+
+  /**
+   * How far inside of a cloud a place is: above 0 inside, below outside. `point` is a place in the
+   * field, and its height. `fine`: with the small billows of the edge.
+   */
+  readonly inside = (point: Node<'vec3'>, fine: boolean): Node<'float'> => {
+    const { air, at } = this
+    const heap = texture(this.heaps, point.xz.div(SPAN)).level(float(0)).r
+    const grown = heap.add(air.cover.x).sub(1).mul(4.5).min(1.7)
+    const up = high(point.y).toVar()
+    const all = grown
+      .sub(up.mul(2))
+      // The foot is flat, with a round edge
+      .sub(up.mul(-10).add(1).max(0).mul(0.8))
+      .toVar()
+    // Billows only take away. So far outside they are not looked up
+    If(all.greaterThan(-0.3), () => {
+      // Lower than wide: far around the planet a height and a way along the ground add up in the picture
+      const place = point
+        .sub(vec3(0, at.y, 0))
+        .mul(vec3(1, 2, 1))
+        .toVar()
+      const read = (one: Node<'vec3'>) => texture3D(this.billows, one).level(float(0)).r
+      all.subAssign(read(place.div(BILLOW)).oneMinus().mul(0.95))
+      if (!fine) return
+      If(all.greaterThan(-0.2), () => {
+        all.subAssign(read(place.zxy.div(FINE)).oneMinus().mul(0.26))
+      })
+    })
+    return all
+  }
+
+  /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
+  readonly sunlit = Fn(([place]: [Node<'vec2'>]) => {
+    const { air, at } = this
+    const { toSun: to } = air
+    const way = to.div(to.y).toVar()
+    const ground = vec3(place.x.add(at.x), 0, place.y.add(at.z)).toVar()
+    const sum = [0.12, 0.3, 0.5]
+      .map(part => this.inside(ground.add(way.mul(FOOT + (TOP - FOOT) * part)), false))
+      .map(inside => max(inside.add(0.05), 0))
+      .reduce((one, two) => one.add(two))
+    return sum.mul(3.5).negate().exp().oneMinus().mul(air.cover.y).oneMinus()
+  })
+}
+
+/** A height in the clouds: 0 at their feet, 1 at the highest top. */
+export const high = (height: Node<'float'>) => height.sub(FOOT).div(TOP - FOOT)
+const around = (place: number, all: number) => place - all * Math.floor(place / all)

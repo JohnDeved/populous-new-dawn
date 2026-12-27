@@ -132,8 +132,10 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
   const uv = varying(vec3(0))
   /** Tile and light. */
   const paint = varying(vec2(0))
-  /** For 2D-HD: the flat place with the weight, and its normal and how much it shines. */
-  const [place, side] = hd && !casts ? [varying(vec3(0)), varying(vec4(0))] : []
+  /** For 2D-HD: the flat place and how open it lies, with the weight. Its normal and how much it shines. */
+  const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
+  /** Of what casts: its height, for the map of the sun. */
+  const high = varying(vec4(0))
 
   const body = field('body')
   const shape = field('shape')
@@ -141,15 +143,9 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
   const blast = field('blast')
   const headingFirst = isSet(look.x, HEADING_FIRST)
 
-  /** A point of the model, turned as it stands: right, up and away on the map, in camera units. */
-  const pointOf = (number: Node<'float'>, angle: Node<'float'>) => {
-    const one = fetch(points, int(shape.z.add(number))).xyz
-    const two = fetch(points, int(shape.w.add(number))).xyz
-    const way = body.w.add(blast.w.mul(ground.part.sub(1)))
-    const step = two.sub(one).mul(way).toVar()
-    // The original cuts the way from one shape to the other to whole numbers (0040cc60)
-    if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
-    const p = whole(one.add(step).mul(body.z)).toVar()
+  /** Turned as the model stands. */
+  const standing = (given: Node<'vec3'>, angle: Node<'float'>) => {
+    const p = given.toVar()
     const heading = () => void p.assign(turned(p.xzy, angle).xzy)
     If(headingFirst, heading)
     If(body.x.notEqual(0).or(body.y.notEqual(0)), () => {
@@ -157,7 +153,18 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
       p.assign(turned(p.yxz, body.y).yxz)
     })
     If(headingFirst.not(), heading)
-    return whole(p).toVar()
+    return p
+  }
+
+  /** A point of the model as it stands: right, up and away on the map, in camera units. */
+  const pointOf = (number: Node<'float'>, angle: Node<'float'>) => {
+    const one = fetch(points, int(shape.z.add(number))).xyz
+    const two = fetch(points, int(shape.w.add(number))).xyz
+    const way = body.w.add(blast.w.mul(ground.part.sub(1)))
+    const step = two.sub(one).mul(way).toVar()
+    // The original cuts the way from one shape to the other to whole numbers (0040cc60)
+    if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
+    return whole(standing(whole(one.add(step).mul(body.z)), angle)).toVar()
   }
 
   /** Light of a triangle: its own for each quarter turn, or from its present direction. */
@@ -254,7 +261,9 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
           const shown = textureLoad(shownTiles, ivec2(int(tile), int(0)), int(0)).x
           paint.assign(vec2(select(isSet(bits, PLAIN), float(TILES), shown), 32))
           uv.assign(vec3(pick(sources.xy, sources.zw, more.xy), 1))
-          out.assign(hd!.shadow.clip(pick(...corners)))
+          const point = pick(...corners).toVar()
+          high.assign(hd!.shadow.height(point))
+          out.assign(hd!.shadow.clip(point))
           return
         }
         const bent = (p: Node<'vec3'>) => view.bend(p).toVar()
@@ -277,12 +286,14 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
           const mine = pick(...seen).toVar()
           const weight = view.weight(mine).toVar()
           uv.assign(vec3(pick(sources.xy, sources.zw, more.xy).mul(weight), weight))
-          if (place && side) {
-            place.assign(pick(...corners).mul(weight))
+          if (hd && place && side) {
+            const round = hd.depth.corner(int(shape.x).add(triangle), corner).toVar()
+            place.assign(vec4(pick(...corners), round.w).mul(weight))
             const flat = cross(corners[1].sub(corners[0]), corners[2].sub(corners[0])).toVar()
-            const normal = flat.div(max(flat.length(), 0.001)).toVar()
+            const known = dot(round.xyz, round.xyz).greaterThan(0.2)
+            const normal = select(known, standing(round.xyz, now.w), flat.normalize())
             // Toward the eye, also for the backs of unfinished buildings
-            const away = dot(normal, corners[0].add(view.ahead.mul(EYE)))
+            const away = dot(flat, corners[0].add(view.ahead.mul(EYE)))
             const lit = select(look.w.lessThan(0), 0, look.w.div(80))
             const own = select(isSet(bits, BRIGHT), 1.5, lit)
             side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
@@ -302,14 +313,17 @@ function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false
   if (casts) {
     material.fragmentNode = Fn(() => {
       litTile(banks, paint.x, uv.xy, paint.y).a.lessThan(0.5).discard()
-      return vec4(1)
+      return high
     })()
     return material
   }
   if (hd && place && side) {
     const seen = Fn(() => {
-      const colour = toLight(litTile(banks, paint.x, uv.xy.div(uv.z), float(32)).rgb)
-      return colour.mul(hd.light(place.div(uv.z), side.xyz).add(side.w))
+      const tile = uv.xy.div(uv.z).toVar()
+      const colour = toLight(litTile(banks, paint.x, tile, float(32)).rgb)
+      const at = place.div(uv.z).toVar()
+      const skin = hd.depth.skin(at.xyz, tile, paint.x)
+      return colour.mul(hd.onModel(at.xyz, side.xyz.normalize(), at.w, skin).add(side.w))
     })()
     material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0), true)
   } else {

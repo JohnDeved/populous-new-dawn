@@ -27,7 +27,7 @@ import {
 import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Lamps } from './hd/lamps.ts'
-import { SIDE, SHINES, type Sorted } from './sorted.ts'
+import { faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { bucketOf, meanOf, STEP, type View } from './view.ts'
@@ -651,7 +651,8 @@ export class Triangles {
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
       const shines = bits & BRIGHT && !this.cut
-      list.light(shines ? SHINES + FLAME : SIDE, depths[0]!, depths[1]!, depths[2]!)
+      const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
+      list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
       if (shines && lamps) this.shineOn()
       let opacity = 1
       if (!this.cut) opacity = bits & GLASS ? PANE : bits & SOFT ? 1 : 0

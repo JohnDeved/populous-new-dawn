@@ -10,7 +10,6 @@ import {
   If,
   max,
   min,
-  mix,
   select,
   mod,
   texture,
@@ -25,6 +24,7 @@ import {
   DataTexture,
   DoubleSide,
   FrontSide,
+  Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LessDepth,
@@ -58,10 +58,10 @@ const FOOTPRINT = 0x100
  * original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
-/** How bright the hottest lava is in 2D-HD. */
-const LAVA_LIGHT = 2.2
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
 const [POOL, FULL] = [4, 5]
+/** For 2D-HD: the shade of the original that is all of it, and how much light this takes at the most. */
+const [SHADED, CONTACT] = [6, 0.5]
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
@@ -87,9 +87,13 @@ export function land(stage: Stage): Layer {
   const warm = varyingProperty('vec3', 'landWarm')
   const cell = varyingProperty('vec2', 'landCell')
   const sea = varyingProperty('float', 'landSea')
-  /** For 2D-HD: 1 on the open sea, 0 at the shore and on pools. */
-  const wide = varyingProperty('float', 'landWide')
+  /** For 2D-HD: more than 0 where water can come to. */
+  const near = varyingProperty('float', 'landNear')
+  /** For 2D-HD: how dark it is beside what stands there, 0 to 1. */
+  const dark = varyingProperty('float', 'landDark')
 
+  /** What it writes there. */
+  const cast = varyingProperty('vec4', 'landCast')
   /** `casts`: into the map of the sun. */
   const placed = (casts: boolean) =>
     Fn(() => {
@@ -104,13 +108,23 @@ export function land(stage: Stage): Layer {
         const { x: height, y: light } = ground.corner(at).toVar()
         const flat = view.worldPoint(at.mul(512), height)
         const bent = view.bend(flat).toVar()
-        return { corner, light, flat, bent, footprint: has(ground.cell(at).x, BIT.footprint) }
+        const dim = stage.hd ? ground.shade(at) : float(0)
+        return {
+          corner,
+          light,
+          dim,
+          flat,
+          bent,
+          footprint: has(ground.cell(at).x, BIT.footprint),
+        }
       }
       const [a, b, c] = [find('first'), find('second'), find('third')]
       const own = attribute<'vec3'>('position', 'vec3')
       const { hd } = stage
       if (hd && casts) {
-        return hd.shadow.clip(a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)))
+        const flat = a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).toVar()
+        cast.assign(hd.shadow.height(flat))
+        return hd.shadow.clip(flat)
       }
       const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
       const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))
@@ -131,15 +145,13 @@ export function land(stage: Stage): Layer {
       cell.assign(mod(here, MAP))
       sea.assign(has(bits, BIT.sea))
       if (hd) {
+        const dim = a.dim.mul(own.x).add(b.dim.mul(own.y)).add(c.dim.mul(own.z))
+        dark.assign(dim.div(SHADED).min(1).mul(flat))
         point.assign(a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).mul(flat))
         const high = (x: number, y: number) => ground.corner(here.add(corner).add(vec2(x, y))).x
         const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
-        const isSea = (x: number, y: number) =>
-          has(ground.cell(here.add(corner).add(vec2(x, y))).x, BIT.sea)
-        // Cells around the corner, one farther than those that touch it
-        const around = isSea(-2, -1).add(isSea(0, -2)).add(isSea(1, 0)).add(isSea(-1, 1)).div(4)
-        wide.assign(around.mul(around).mul(flat))
+        near.assign(hd.water.near(here.add(corner)).mul(flat))
       }
       const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
       const bias = isUnder.mul(FOOTPRINT)
@@ -158,10 +170,9 @@ export function land(stage: Stage): Layer {
       const { landPixels, waterPixels } = looks
       const painted = tiles?.colour(whole, landPixels ? flat : inside)
       if (hd && painted) {
-        const both = vec4(0).toVar()
-        const open = waterAt(whole, flat, inside)
-        If(wet, () => void both.assign(vec4(open, 0))).Else(() => void both.assign(painted))
-        return inLight(hd, both.rgb, both.a, whole.add(flat))
+        const own = vec4(0).toVar()
+        If(wet.not(), () => void own.assign(painted))
+        return inLight(hd, own.rgb, own.a, whole.add(flat), true)
       }
       const colour = painted
         ? select(wet, waterAt(whole, flat, inside), painted.rgb)
@@ -170,7 +181,7 @@ export function land(stage: Stage): Layer {
             wet,
             landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
           )
-      if (hd) return inLight(hd, colour, select(wet, 0, 0.5), whole.add(flat))
+      if (hd) return inLight(hd, colour, float(0.5), whole.add(flat), false)
       return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
     })()
     material.fragmentNode = hd ? hd.closed(seen.rgb, float(1).div(weight), seen.a) : seen
@@ -179,26 +190,33 @@ export function land(stage: Stage): Layer {
       const caster = new NodeMaterial()
       caster.side = DoubleSide
       caster.vertexNode = placed(true)()
-      caster.fragmentNode = vec4(1)
+      caster.fragmentNode = cast
       hd.cast(mesh, caster)
     }
     material.needsUpdate = true
   }
-  /** For 2D-HD: the light of a pixel, and how much it shines. `kind`: see `Painter.isFlat`. */
-  const inLight = (hd: Hd, colour: Node<'vec3'>, kind: Node<'float'>, cells: Node<'vec2'>) => {
+  /**
+   * For 2D-HD: the light of a pixel, and how much it shines. `kind`: see `Painter.isFlat`, if `knows` the
+   * ground says with it what is water.
+   */
+  const inLight = (
+    hd: Hd,
+    colour: Node<'vec3'>,
+    kind: Node<'float'>,
+    cells: Node<'vec2'>,
+    knows: boolean
+  ) => {
     const own = toLight(colour).toVar()
     const at = point.div(weight).toVar()
     const up = normal.div(weight).normalize().toVar()
-    const light = hd.light(at, up).toVar()
-    const all = own.mul(light).toVar()
-    const hot = kind.mul(2).sub(1.02).max(0).toVar()
-    If(kind.lessThan(0.3), () => {
-      const wet = hd.water(own, light, at, up, cells, wide.div(weight))
-      all.assign(mix(wet, all, kind.div(0.3)))
-    }).Else(() => {
-      all.addAssign(own.mul(hot).mul(LAVA_LIGHT))
-    })
-    return vec4(all, hot.mul(0.35))
+    const made = hd.onLand(own, cells, at, up, kind.mul(2).min(1))
+    const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
+    const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
+    const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
+    const pixel = { land: all.rgb, painted: own, light, point: at, cells, ...(knows && { wet }) }
+    const shown = hd.water.over(pixel, water, looks.waterPixels)
+    If(near.greaterThan(0).or(wet.greaterThan(0)), () => void all.assign(shown))
+    return all
   }
   const waterAt = (whole: Node<'vec2'>, flat: Node<'vec2'>, inside: Node<'vec2'>) => {
     if (!looks.waterPixels) return texture(water, whole.add(inside).div(8)).level(float(0)).rgb
@@ -215,7 +233,14 @@ export function land(stage: Stage): Layer {
     const side = wantedSide()
     const { landPixels, waterPixels } = looks
     painter.isFlat = Boolean(stage.hd)
+    painter.painted = stage.hd?.materials.add
     painter.look(game, ground, side)
+    wakes.clear()
+    if (stage.hd?.wakes) wakes.add(stage.hd.wakes.mesh)
+    if (stage.hd) {
+      stage.hd.water.load(colours, painter.landRow, ground.fog)
+      stage.hd.water.shore.look(painter.rows, painter.landRow)
+    }
     const finest = relief.ready && looks.land === 'ultra'
     const style = `${finest} ${side} ${landPixels} ${waterPixels}`
     const other = style !== shown || shownFor !== stage.hd
@@ -224,6 +249,8 @@ export function land(stage: Stage): Layer {
     if (other) {
       tiles?.dispose()
       water.dispose()
+      water = emptyWater()
+      if (waterPixels) withCopies(water)
       tiles = undefined
       painter.addAll()
     }
@@ -232,12 +259,11 @@ export function land(stage: Stage): Layer {
       if (other) {
         relief.rest()
         tiles = new Tiles(renderer, painter, landPixels)
-        water = emptyWater()
-        if (waterPixels) withCopies(water)
       }
       tiles!.update(Infinity)
-      paintWater(water, colours)
     }
+    stage.hd?.materials.update(painter)
+    if (!finest || stage.hd) paintWater(water, colours, painter.isFlat)
     if (other) paint()
   }
   /** Takes the tables that the finest land needs. Without them it stays as the original's. */
@@ -251,6 +277,8 @@ export function land(stage: Stage): Layer {
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.land
   stage.scene.add(mesh)
+  const wakes = new Group()
+  stage.scene.add(wakes)
 
   const isDrawn = originalPart(game)
   const cells = geometry.getAttribute('cell') as InstancedBufferAttribute
@@ -281,9 +309,11 @@ export function land(stage: Stage): Layer {
     turn() {
       if (painter.side === wantedSide()) painter.look(game, ground, painter.side)
       else show()
-      if (stage.hd) pools.turn()
+      if (!stage.hd) return
+      stage.hd.water.shore.look(painter.rows, painter.landRow)
+      pools.turn()
     },
-    draw({ camera, dt }) {
+    draw({ camera, dt, turnPart }) {
       mesh.visible = camera.globe === 0
       if (exact) leaveOut()
       const most = Math.ceil(dt * Math.max(PAINTED, FASTER * painter.count)) || 1
@@ -292,7 +322,10 @@ export function land(stage: Stage): Layer {
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
       const { hd } = stage
-      if (hd && mesh.visible) pools.shine(hd.lamps)
+      hd?.materials.update(painter)
+      if (!hd || !mesh.visible) return
+      pools.shine(hd.lamps)
+      hd.wakes?.look(turnPart)
     },
   }
 }
@@ -327,7 +360,9 @@ class Pools {
           height += hot * data.getInt16(cell + HEIGHT, true)
         }
         if (!count) continue
-        found.push((x / count) * 512, (y / count) * 512, height / count + 120, count / FULL)
+        // Many squares beside each other are no brighter than one
+        const strength = Math.min(count / FULL, FULL / count)
+        found.push((x / count) * 512, (y / count) * 512, height / count + 120, strength)
       }
     }
   }
@@ -335,8 +370,7 @@ class Pools {
   shine(lamps: Lamps): void {
     const { found } = this
     for (let i = 0; i < found.length; i += 4) {
-      const strength = Math.min(found[i + 3]!, 1)
-      lamps.add(found[i]!, found[i + 1]!, found[i + 2]!, LAMP.lava, strength, i)
+      lamps.add(found[i]!, found[i + 1]!, found[i + 2]!, LAMP.lava, found[i + 3]!, i)
     }
   }
 }
@@ -377,14 +411,18 @@ function emptyWater(): DataTexture {
   return water
 }
 
-/** The water's picture, made once per landscape. It does not move; the corners do (004bdcb0). */
-function paintWater(water: DataTexture, colours: Colours): void {
+/**
+ * The water's picture, made once per landscape. It does not move; the corners do (004bdcb0). For 2D-HD
+ * the opacity is the detail of the ground there, 0 to 255 for -128 to 127.
+ */
+function paintWater(water: DataTexture, colours: Colours, detailed: boolean): void {
   const heights = colours.file('bigf0')
   const { buffer, byteOffset, length } = colours.file('disp0')
   const detail = new Int8Array(buffer, byteOffset, length)
   const pixels = new Uint32Array(water.image.data!.buffer)
   for (let i = 0; i < pixels.length; i++) {
     pixels[i] = colours.pixels[heights[((75 + ((425 * detail[i]!) >> 10)) << 8) + 128]!]!
+    if (detailed) pixels[i] = (pixels[i]! & 0xffffff) | ((detail[i]! + 128) << 24)
   }
   water.needsUpdate = true
 }
