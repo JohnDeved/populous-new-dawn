@@ -6,6 +6,7 @@ import { openSound } from './sound.ts'
 
 /** What a browser takes as a wish to hear something. Of the keys not Escape. */
 const WISHES = ['pointerup', 'mousedown', 'keydown'] as const
+const TRIES = 3
 
 /**
  * Browsers play nothing before the first click or key, and write a warning for each try. So the
@@ -17,12 +18,19 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
   /** A mission or another screen has begun already. */
   let began = false
   let behind = false
+  /** Some devices give no sound, or only later. */
+  let tries = TRIES
 
   function wake() {
     if (sound) return sound.settle()
-    if (navigator.userActivation?.hasBeenActive === false) return
-    sound = openSound(game, files, picture, cues)
-    if (began) sound.begin()
+    if (navigator.userActivation?.hasBeenActive === false || !tries) return
+    try {
+      sound = openSound(game, files, picture, cues)
+      if (began) sound.begin()
+    } catch (error) {
+      tries--
+      game.complain(error, 'sound')
+    }
   }
   function begin() {
     began = true

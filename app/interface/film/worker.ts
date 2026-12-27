@@ -14,6 +14,8 @@ export type Answer =
   /** Left and right side. */
   | { sound: Float32Array<ArrayBuffer>[] }
   | { pictures: number }
+  /** All files are there. */
+  | { loaded: true }
   | { problem: string }
 
 /** So many pictures are ready before their time, about half a second. */
@@ -55,6 +57,7 @@ async function load(files: string[]) {
     }
   }
   complete = true
+  tell({ loaded: true })
   wake()
 }
 
