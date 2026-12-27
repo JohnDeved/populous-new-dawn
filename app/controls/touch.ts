@@ -502,7 +502,11 @@ export function createTouch(
     // The browser only allows it in the moment of a touch
     if (event.pointerType !== 'touch') return
     const { x, y } = placeOf(event)
-    if (event.pointerId === fills && interfaces.at(x, y) === 'touch.full') fillScreen()
+    if (event.pointerId === fills) {
+      // Some browsers give the next finger the same number
+      fills = undefined
+      if (interfaces.at(x, y) === 'touch.full') fillScreen()
+    }
     goes(event.pointerId, event.timeStamp, false)
     typing.show(hands.types, true)
   })

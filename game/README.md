@@ -25,7 +25,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
 | `input.ts` | Pointer, keys and mouse buttons for the rules |
-| `situation.ts` | What the rules show now: the world, a page over it, what is in hand |
+| `situation.ts` | What the rules show now: which screen, a page over the world, what is in hand; and the numbers that say so |
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
 | `library.ts` | Files, texts and memory for the rules |
