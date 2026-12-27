@@ -68,6 +68,8 @@ export class Person {
   /** How far the pointer goes in each tick, in pixels. */
   private readonly way = { x: 0, y: 0 }
   private events: (() => void)[] = []
+  /** What else happens in every tick, where the rules read their input. */
+  also = () => {}
 
   constructor(game: Game, camera: CameraMan) {
     this.game = game
@@ -88,7 +90,13 @@ export class Person {
       camera.move(length / 1000, this.moves, game.globals.camera_drag as Drag, way.x, way.y)
       camera.before()
       game.point(this.pointed)
-      game.tick({ turn, controls: () => this.events.splice(0).forEach(act => act()) })
+      game.tick({
+        turn,
+        controls: () => {
+          this.events.splice(0).forEach(act => act())
+          this.also()
+        },
+      })
       camera.after()
       if (turn) camera.turn()
       camera.at(1, 1)

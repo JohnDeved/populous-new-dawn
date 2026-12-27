@@ -10,7 +10,9 @@
  * differs then: it plays the same file in the original, and this one as its other half with --memory.
  */
 import { readdirSync, readFileSync, writeSync } from 'node:fs'
+import { relative } from 'node:path'
 import { createInterface } from 'node:readline'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SUM_EVERY } from '../app/developer/record.ts'
 import {
   checksum,
@@ -32,6 +34,7 @@ import { LOST, WON } from '../game/situation.ts'
 import { packedFiles } from './packs.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
+const HERE = pathToFileURL(`${process.cwd()}/`)
 const BLAST = 2
 /** Turns between two sums of the original: SUM_EVERY of judge/replay.py. */
 const CONFIRMED_EVERY = 8
@@ -45,15 +48,17 @@ export const readRecording = (file: string | URL): Promise<Recording> => unpack(
 export async function begin(
   from: Pick<Recording, 'mission' | 'start' | 'land'> & Partial<Recording>
 ) {
-  const { mission, campaign, memory, milliseconds = 0, frames = 0, land } = from
+  const { mission, campaign, memory, milliseconds = 0, frames = 0, land, demo } = from
   const start = startOf(from)
+  // The game's list of demos has more than one
+  const list = new TextEncoder().encode(`MONTYPE_GAME ${demo} 0\r\nMONTYPE_RESTART 0 0\r\n`)
   const game = new Game(program, {
-    readFile: files.read,
+    readFile: path => (demo && path === 'rddata/rdmn001.dat' ? list : files.read(path)),
     complain(error) {
       throw error
     },
   })
-  await files.load('core', `mission ${mission}`)
+  await files.load('core', demo ? `demo ${demo}` : `mission ${mission}`)
   game.boot()
   game.milliseconds = milliseconds
   game.globals.frame_counter = frames
@@ -63,8 +68,13 @@ export async function begin(
     if (campaign) game.rules.bytes.set(Buffer.from(campaign, 'hex'), record)
   }
   if (!land) leaveLandOut(game)
-  game.start(mission, start)
-  setUp(game, from, memory ? await unpackMemory(memory) : undefined)
+  if (demo) {
+    game.demo()
+    game.globals.cosmetic_random = 0 // as judge/demo.py
+  } else {
+    game.start(mission, start)
+    setUp(game, from, memory ? await unpackMemory(memory) : undefined)
+  }
   return game
 }
 
@@ -116,7 +126,7 @@ export async function replay(recording: Recording, requireWin = false) {
     return { game, won, blastFull, unusedMana, difference }
   }
   const { sums, turns, moments } = recording
-  if (sums[0]?.[0] !== 0) return result('missing first checksum')
+  if (sums[0]?.[0] !== 0 && !recording.demo) return result('missing first checksum')
   if (requireWin) {
     // Recorder can stop mid-tick on a level change. Only a timed win needs the final sum.
     if (sums.at(-1)?.[0] !== recording.ticks) return result('missing last checksum')
@@ -258,6 +268,13 @@ async function main(names: string[], wins = false) {
             `won on turn ${won} (${((won * TURN) / 1000).toFixed(3)} s)`
           : '')
     )
+    if (difference)
+      console.log(
+        '     What differs: python judge/' +
+          (recording.demo
+            ? `demo.py .tools/game --list ${recording.demo}`
+            : `replay.py .tools/game ${relative(process.cwd(), fileURLToPath(new URL(name, HERE)))}`)
+      )
   }
 }
 
