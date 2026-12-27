@@ -349,7 +349,7 @@ export function createControls(
   addEventListener('focus', () => (away = false))
   addEventListener('contextmenu', event => event.preventDefault())
 
-  addEventListener('pointermove', event => {
+  function follow(event: PointerEvent) {
     if (event.pointerType === 'touch') return
     none = false
     const [x, y] = [event.clientX * unit, event.clientY * unit]
@@ -362,7 +362,10 @@ export function createControls(
     pointer.inside = known = true
     if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS) return
     if (!locked()) startTurning()
-  })
+  }
+  addEventListener('pointermove', follow)
+  // A pen can touch the glass without a movement before
+  addEventListener('pointerdown', follow)
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false))
   // Outside of the window too the pointer is ours until the button comes up
   addEventListener('pointerdown', ({ target, pointerId, pointerType }) => {

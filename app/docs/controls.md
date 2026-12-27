@@ -483,7 +483,7 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 - **Three fingers tap:** only the performance display.
 - **Typing:** names of saved games open the keyboard of the device. A first touch may need a second one on an iPhone, because Safari shows it only in the moment of a touch.
 - **The page** never scrolls, zooms, marks text or opens a menu. `manifest.webmanifest` lets it stand on the home screen, without the bars of the browser.
-- **Mouse and pen** go on working at any time. The device used last decides whether the buttons show and how large the panel is.
+- **Mouse and pen** go on working at any time. A pen counts as a mouse. Where the browser reports it as a touch, as on a phone, only its taps arrive, as clicks: it cannot drag there. The device used last decides whether the buttons show and how large the panel is.
 
 ### 8.1 Small windows
 

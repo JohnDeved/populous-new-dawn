@@ -511,9 +511,10 @@ export function createTouch(
     typing.show(hands.types, true)
   })
   addEventListener('pointercancel', event => goes(event.pointerId, event.timeStamp, true))
-  // No second click from the mouse that browsers make up, no zoom, no selected text
+  // No zoom, no selected text, and no second click from the mouse that browsers make up. But a pen
+  // makes the same events, and needs that click
   for (const name of ['touchstart', 'touchend', 'gesturestart'])
-    addEventListener(name, event => isOnPage(event) || event.preventDefault(), {
+    addEventListener(name, event => used && !isOnPage(event) && event.preventDefault(), {
       passive: false,
     })
 
@@ -534,8 +535,8 @@ export function createTouch(
     },
 
     tick() {
+      typing.show(used && hands.types)
       if (!used) return
-      typing.show(hands.types)
       pinch.tick()
       if (globals.pointer_tool === 0 && modifier && modifier.finger === undefined) release()
       if (doing !== 'nothing') return

@@ -50,19 +50,29 @@ export class ScreenView implements View {
   drag: View['drag']
   private view!: View
   private zoom = 1
+  private readonly points = { pointer: { x: 0, y: 0 }, drag: { x: 0, y: 0 } }
 
   of(view: View, screen: Screen): View {
     const zoom = screen.scale / view.screen.scale
     if (zoom === 1) return view
-    const { game, moment, pointer, drag } = view
+    const { game, moment } = view
     this.view = view
     this.screen = screen
     this.zoom = zoom
     this.game = game
     this.moment = moment
-    this.pointer = pointer && { x: pointer.x / zoom, y: pointer.y / zoom }
-    this.drag = drag && { x: drag.x / zoom, y: drag.y / zoom }
+    this.pointer = this.point('pointer')
+    this.drag = this.point('drag')
     return this
+  }
+
+  private point(which: 'pointer' | 'drag'): View['pointer'] {
+    const from = this.view[which]
+    if (!from) return undefined
+    const point = this.points[which]
+    point.x = from.x / this.zoom
+    point.y = from.y / this.zoom
+    return point
   }
 
   readonly project: View['project'] = (x, y, height, given) => {
@@ -87,18 +97,17 @@ export class LargeCard implements Card {
   }
 
   /** Its places are pixels. */
-  sheet: Card['sheet'] = (...given) => this.card.sheet(...given)
+  sheet: Card['sheet'] = (sheet, x, y, width, height, left, right) =>
+    this.card.sheet(sheet, x, y, width, height, left, right)
 
-  picture(...given: Parameters<Card['picture']>): void {
-    const [number, x, y, width, height, ...more] = given
+  picture: Card['picture'] = (number, x, y, width, height, opacity, tint) => {
     const { card, zoom } = this
-    card.picture(number, x * zoom, y * zoom, width * zoom, height * zoom, ...more)
+    card.picture(number, x * zoom, y * zoom, width * zoom, height * zoom, opacity, tint)
   }
 
-  turned(...given: Parameters<Card['turned']>): void {
-    const [number, x, y, width, height, ...more] = given
+  turned: Card['turned'] = (number, x, y, width, height, angle, opacity) => {
     const { card, zoom } = this
-    card.turned(number, x * zoom, y * zoom, width * zoom, height * zoom, ...more)
+    card.turned(number, x * zoom, y * zoom, width * zoom, height * zoom, angle, opacity)
   }
 
   triangle(corners: ArrayLike<number>, tile: number, light: number, opacity: number): void {
