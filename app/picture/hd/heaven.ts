@@ -10,6 +10,7 @@ import {
   floor,
   Fn,
   hash,
+  If,
   max,
   mix,
   positionGeometry,
@@ -47,6 +48,7 @@ import { type Hues, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import type { Region } from './region.ts'
+import { Stars } from './stars.ts'
 
 /**
  * Size of the picture. A new one comes with every so many
@@ -77,14 +79,16 @@ const HIGH = 0.13
 /** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
 const NIGHT = 0.15
 /** `Mood.cover` where the original has one closed layer. Its land is as bright as any other. */
-const CLOSED = [0.6, 0.15]
-/** Radius of the sun and of the moon, and room of a star, in radians. */
-const [SUN, MOON, STAR] = [0.009, 0.008, 0.009]
+const CLOSED = [0, 0.15]
+/** Radius of the sun and of the moon, in radians. */
+const [SUN, MOON] = [0.009, 0.008]
 
 export class Heaven {
   readonly mesh: Mesh
   private readonly renderer: WebGPURenderer
   private readonly air: Air
+  private readonly view: View
+  private readonly stars = new Stars()
   private readonly own: Level
   private readonly target: RenderTarget
   private readonly painting: QuadMesh
@@ -117,6 +121,7 @@ export class Heaven {
   ) {
     this.renderer = renderer
     this.air = air
+    this.view = view
     this.own = LEVELS[level]
     this.rows = new DataTexture(new Uint16Array(ROWS * 8), 2, ROWS, undefined, HalfFloatType)
     this.rows.magFilter = this.rows.minFilter = LinearFilter
@@ -138,7 +143,19 @@ export class Heaven {
     const seen = Fn(() => {
       // Less than a step of the screen, so that no edges show in a calm sky
       const grain = hash(floor(screenCoordinate.xy).dot(vec2(1, 4001))).sub(0.5)
-      return this.colour(slope).mul(grain.mul(0.012).add(1))
+      const colour = this.colour(slope).toVar()
+      const pixel = slope.y.fwidth().toVar()
+      // Stars are where it is dark, and fade in the bright air low down
+      const above = slope.y.sub(this.edgeAt(slope.x)).toVar()
+      const dark = smoothstep(0.06, 0.15, colour.dot(vec3(0.3, 0.6, 0.1)))
+        .oneMinus()
+        .mul(smoothstep(0.01, 0.09, above))
+        .toVar()
+      If(dark.greaterThan(0), () => {
+        const low = above.div(0.3).oneMinus().clamp(0, 1)
+        colour.addAssign(this.stars.points(this.direction(slope), low, pixel).mul(dark))
+      })
+      return colour.mul(grain.mul(0.012).add(1))
     })()
     material.fragmentNode = output(seen)
     this.mesh = new Mesh(new PlaneGeometry(2, 2), material)
@@ -162,6 +179,12 @@ export class Heaven {
     const { x, y } = this.placeOf(slope)
     const place = vec2(x, y.min(painted.sub(0.5).div(own.tall)))
     return texture(this.target.texture, place).level(float(0)).rgb
+  }
+
+  /** The direction in the world of one of the view, right and up from ahead. */
+  private direction({ x, y }: Node<'vec2'>): Node<'vec3'> {
+    const { right, up, ahead } = this.view
+    return right.mul(x).add(up.mul(y)).add(ahead).normalize()
   }
 
   /** Where the water sees the sky: as far above the horizon as it is below it. */
@@ -194,6 +217,7 @@ export class Heaven {
     air.haze.value.copy(air.low.value)
     const { r, g, b } = air.low.value
     air.night.value = Math.max(r, g, b) < NIGHT ? 1 : 0
+    air.closed.value = Number(isClosed)
     air.cover.value.fromArray(isClosed ? CLOSED : PLAIN.cover)
     const [bright, body, dark] = clouds
     air.bright.value.copy(bright).multiplyScalar(1.15)
@@ -211,9 +235,10 @@ export class Heaven {
     this.mesh.geometry.dispose()
   }
 
-  /** `sharpest`: texels in a radian are never more. */
-  look(camera: Camera, { rise, fall }: Region, view: View, sharpest = Infinity): void {
-    const { own, used, from } = this
+  /** A new picture, `dt` seconds after the last. `sharpest`: texels in a radian are never more. */
+  look(camera: Camera, { rise, fall }: Region, dt: number, sharpest = Infinity): void {
+    const { own, used, from, view } = this
+    this.stars.look(view.camera.value, dt)
     const { around, toSun } = this.air
     this.sun.value.set(around, Math.asin(toSun.value.y))
     this.horizon.value.set(rise, fall)
@@ -297,21 +322,9 @@ export class Heaven {
       const colour = behind.toVar()
 
       const { night } = air
-      const cell = vec2(around, height).div(STAR).toVar()
-      const seed = floor(cell).dot(vec2(1, 811)).toVar()
-      const spot = cell.fract().sub(
-        vec2(hash(seed), hash(seed.add(0.5)))
-          .mul(0.5)
-          .add(0.25)
-      )
-      const star = smoothstep(0, 0.22, spot.length())
-        .oneMinus()
-        .mul(smoothstep(0.86, 1, hash(seed.add(7))))
-      const dark = max(behind.r, behind.g, behind.b).mul(-10).add(1).max(0)
-      colour.addAssign(star.mul(dark))
 
-      const pale = max(air.light.r, air.light.g, air.light.b).max(0.001)
-      const light = air.light.div(pale).toVar()
+      const most = max(air.light.r, air.light.g, air.light.b).max(0.001)
+      const light = air.light.div(most).toVar()
       const size = mix(SUN, MOON, night)
       const disc = smoothstep(size.mul(0.45), size.mul(1.35), away).oneMinus()
       const shine = exp(away.mul(-10))
