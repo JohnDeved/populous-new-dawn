@@ -98,7 +98,7 @@ export class Machine {
     const { game } = this
     const { width, height } = screen
     return [
-      `Populous: New Dawn, version ${import.meta.env.VITE_VERSION ?? 'unknown'}`,
+      `Populous: Stonehead, version ${import.meta.env.VITE_VERSION ?? 'unknown'}`,
       `Mission ${game.read('level_number')}, turn ${game.state.turn}`,
       navigator.userAgent,
       `Screen ${width} x ${height}, ${devicePixelRatio} pixels per CSS pixel, window ${innerWidth} x ${innerHeight}`,

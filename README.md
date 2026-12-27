@@ -1,16 +1,17 @@
-# Populous: New Dawn
+# Populous: Stonehead
 
-A browser remake of Populous: The Beginning (1998) for desktop computers.
+Populous: The Beginning (1998) in the browser, for desktop computers, tablets and phones. It plays exactly like the original.
 
-**[Play the current version](https://populous-new-dawn.webtorrent.workers.dev/)**
+**[Play it](https://stonehead.app/)**
+
+The name comes from the Stone Heads of the game.
 
 ## Status
 
-The project is being rebuilt on the rules of the original program. They are converted to C, compiled to WebAssembly and compared with the original turn by turn.
-
-- **On this branch the game runs from the title page to the credits:** all 25 missions, menus, star map, saves, encyclopaedia and films. Mods, light and shadows are still to come.
-- **The link above runs the previous version**, commit `77228bbf`. It is unfinished, and its rules differ from the original. It stays online until the new version is better.
-- **Saved games and campaign progress will start fresh** with the new version.
+- **The game runs from the title page to the credits:** all 25 missions, tutorial, star map, saves, encyclopaedia, films and Rolling Demo.
+- **The rules are those of the original program,** converted to C and step by step to small C++, compiled to WebAssembly and compared with the original turn by turn.
+- **Picture, interface and controls are new.** They look like the original at first, and offer more: sharper land, wide screens, touch.
+- **Being built:** mods, and a new look with modern light, clouds and water.
 
 [PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together.
 
@@ -39,7 +40,7 @@ pnpm run dev
 
 `pnpm run check` is the one check before a change goes in. Without the game's files it leaves out the tests that need them. `python judge/trial.py .tools/game missions` lets the original play all missions; [game/README.md](game/README.md) and [app/docs/plan.md](app/docs/plan.md) list the other comparisons.
 
-The complete previous version is at commit [`77228bbf`](https://github.com/JohnDeved/populous-new-dawn/tree/77228bbfe42eb9760fb5f545bf5588563354dd88).
+The complete previous version is at commit `77228bbf`.
 
 ## Credits
 
