@@ -340,26 +340,33 @@ export class Water {
    * while it dries, and never 0 at the water itself. y is the film of water that a wave leaves behind its edge
    * when it runs back, for some seconds. `uneven` moves the border, -1 to 1.
    */
-  readonly wetness = (at: Node<'vec2'>, uneven: Node<'float'>): Node<'float'> =>
+  readonly wetness = (at: Node<'vec2'>, uneven: Node<'float'>): Node<'vec2'> =>
     Fn(() => {
       const shore = texture(this.shore.map, at.add(0.5).div(MAP)).level(float(0)).toVar()
-      const damp = float(0).toVar()
+      const damp = vec2(0).toVar()
       const far = shore.y.mul(TEXELS)
       If(far.greaterThan(-4 * RUNS).and(far.lessThan(RUNS)), () => {
         // From the smooth shore, so that the strip is as wide everywhere
         const line = far.add(uneven.mul(3)).toVar()
-        damp.assign(smoothstep(-12, -5, line).mul(0.8))
+        damp.x.assign(smoothstep(-12, -5, line).mul(0.8))
         if (!this.level.rolls) return
         const open = smoothstep(0.2, 0.46, shore.w).mul(shore.z)
         const { part, wave, strong } = this.wavesAt(at, open)
-        const upTo = (reach: Node<'float'>) => smoothstep(-3, 3, line.add(reach.mul(2.2 * RUNS)))
+        const upTo = (reach: Node<'float'>) =>
+          smoothstep(-3, 3, line.add(reach.mul(2.2 * RUNS))).toVar()
         const up = part.div(0.24).oneMinus().max(0)
-        const now = upTo(strong(wave.sub(1)).mul(up.mul(up).oneMinus()))
+        const own = strong(wave.sub(1)).toVar()
+        const now = upTo(own.mul(up.mul(up).oneMinus()))
         const before = upTo(strong(wave.sub(2)))
           .mul(up)
           .mul(0.35)
         const dries = smoothstep(0.35, 1, part).mul(0.5).oneMinus()
-        damp.assign(damp.max(now.mul(dries)).max(before))
+        damp.x.assign(damp.x.max(now.mul(dries)).max(before))
+        // The film is left where the edge has just been
+        const back = smoothstep(0.24, 0.8, part)
+        const bare = line.add(own.mul(back.oneMinus()).mul(2.2 * RUNS)).negate()
+        const fresh = smoothstep(-4, 1, bare).mul(smoothstep(4, 20, bare).oneMinus())
+        damp.y.assign(now.mul(fresh).mul(smoothstep(0.75, 1, part).oneMinus()))
       })
       return damp
     })()
