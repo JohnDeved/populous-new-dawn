@@ -29,6 +29,7 @@ import {
   LinearMipmapLinearFilter,
   type Node,
   RepeatWrapping,
+  Vector2,
 } from 'three/webgpu'
 import {
   CLIFF_ROW,
@@ -36,10 +37,12 @@ import {
   FINE,
   GROUND_ROW,
   LAVA,
+  madeOf,
   type Painter,
+  ramp,
   ROWS,
-  sandOf,
   STEPS,
+  WATERY,
 } from '../bake.ts'
 import { CellTexture } from '../cells.ts'
 import type { Colours } from '../colours.ts'
@@ -68,6 +71,20 @@ const TILE = SIDE / FINE
 const NARROW = 0.05
 /** Texels that a pixel covers when they no longer flash one by one. */
 const TINY = [0.45, 0.9] as const
+/** A grain of sand has facets this far apart, as a slope, so some shine from everywhere. */
+const FACETS = 0.55
+/** Only grains brighter than this flash: away from the sun, and toward it. */
+const RARE = [0.72, 0.3] as const
+/**
+ * How strong the wide bumps are on the sand of a landscape, and ripples on what is painted there. The detail of
+ * the first two is ripples of the wind. That of `p` has folds like cloth.
+ */
+const DUNES: Record<string, [wide: number, ripples: number]> = {
+  l: [0.5, 1],
+  m: [0.5, 1],
+  p: [0.2, 0],
+}
+const DUNE = [0.5, 0] as const
 /** So much of the sheen on wet sand shows, 0 to 1. None until the owner has seen it. */
 const SHEEN = 0
 /** The colour of sand that flashes. That of snow is white. */
@@ -76,8 +93,8 @@ const GOLDEN = vec3(1, 0.85, 0.6)
 const [LAVA_LIGHT, LAVA_GLOW] = [0.9, 0.03]
 /** A path is half as deep as it gets after so many steps on each pixel, and its sides are so steep. */
 const [WORN, DEEP] = [0.3, 1.3]
-/** How far painted light and dark stand out: on earth and grass, and on rock. */
-const PAINTED = [0.7, 1.3] as const
+/** How far painted light and dark stand out: on earth and grass, on rock, and on sand. */
+const PAINTED = [0.7, 1.3, 0.5] as const
 /** Half a part of a cell. */
 const HALF = 0.5 / PARTS
 /** How steep the banks are in which snow ends. */
@@ -111,31 +128,10 @@ export interface Ground {
   /** The middle of its texel, in cells, and if that is large enough on the screen to flash, 0 to 1. */
   place: Node<'vec2'>
   large: Node<'float'>
+  /** The first texel of its grain of sand, in cells. Far away a grain is a few texels, or nobody sees it. */
+  grain: Node<'vec2'>
   /** From -1 in the cracks of lava to 1 in the middle of a plate of its crust. */
   plate: Node<'float'>
-}
-
-const ramp = (from: number, to: number, value: number) => {
-  const part = Math.min(Math.max((value - from) / (to - from), 0), 1)
-  return part * part * (3 - 2 * part)
-}
-
-/**
- * What ground of this colour is made of, 0 to 1: grains and plants. Its red, green and blue go from 0 to
- * 255. Bright and pale ground is sand or snow, green has grass, and strong brown some dry tufts.
- */
-export function madeOf(red: number, green: number, blue: number): [grains: number, plants: number] {
-  const bright = Math.max(red, green, blue, 1)
-  const strong = 1 - Math.min(red, green, blue) / bright
-  const isGreen =
-    ramp(-0.17, -0.02, (green - red) / bright) *
-    ramp(-0.05, 0.1, (green - blue) / bright) *
-    Math.max(ramp(0.28, 0.5, strong), ramp(0.04, 0.2, (green - red) / bright)) *
-    ramp(190, 140, bright)
-  const isDry =
-    ramp(0.4, 0.6, strong) * ramp(0.1, 0.3, (green - blue) / bright) * ramp(170, 120, bright)
-  const isPale = ramp(95, 150, bright) * ramp(0.62, 0.4, strong)
-  return [isPale * (1 - isGreen), Math.max(isGreen, 0.35 * isDry)]
 }
 
 export class Materials {
@@ -159,6 +155,8 @@ export class Materials {
   readonly ready: Promise<void>
   /** 1 in a landscape with snow. */
   readonly snowy = uniform(0)
+  /** See DUNES. */
+  private readonly dunes = uniform(new Vector2())
   private bank = ''
   /** For each row and step of cliffs: grains and plants, 0 to 255. */
   private readonly table = new Uint8Array(2 * ROWS * STEPS)
@@ -253,8 +251,8 @@ export class Materials {
       const calm = painter.calmOf(step, EVEN)
       for (let row = 0; row < ROWS; row++) {
         const at = 4 * row
-        if (calm[at + 3]) continue
-        const [grains, plants] = madeOf(calm[at]!, calm[at + 1]!, calm[at + 2]!)
+        if (calm[at + 3] === WATERY) continue
+        const [grains, plants] = madeOf(calm[at]!, calm[at + 1]!, calm[at + 2]!, painter.isDesert)
         if (!step && grains > 0.5 && calm[at + 2]! >= calm[at]!) cold++
         this.table[2 * (step * ROWS + row)] = 255 * grains
         this.table[2 * (step * ROWS + row) + 1] = 255 * plants
@@ -263,6 +261,7 @@ export class Materials {
     this.snowy.value = Number(cold > COLD_ROWS)
     this.detail = colours.file('disp0')
     paintRelief(this.detail, this.relief.image.data as Uint8Array)
+    this.dunes.value.set(...(DUNES[colours.bank] ?? DUNE))
     this.relief.needsUpdate = true
     for (let cell = 0; cell < CELLS; cell++) this.add(cell)
   }
@@ -298,13 +297,12 @@ export class Materials {
     const [across, down] = [high(b) + high(d), high(cell) + high(c)]
     const steep = Math.hypot(across - down, high(c) + high(d) - high(cell) - high(b)) / 512
     const slope = ramp(STEEP[0], STEEP[1], steep)
-    const corners = [high(cell), high(b), high(c), high(d)]
-    const isCoast = Math.max(cliffs[cell]!, cliffs[b]!, cliffs[c]!, cliffs[d]!) < LAVA
-    const sandy = sandOf(Math.max(...corners) - Math.min(...corners))
+    const steepest = Math.max(cliffs[cell]!, cliffs[b]!, cliffs[c]!, cliffs[d]!)
+    const isCoast = steepest < LAVA
+    const [sandA, sandB, sandC, sandD] = [cell, b, c, d].map(corner => painter.sandAt(corner))
     // The shore is known once there are colours
     painter.calmOf(0, EVEN)
     const { shore } = painter
-    const away = (corner: number) => painter.away[4 * corner + 1] ?? 0
     const { onPixels } = this.stage.footprints
     let isTrodden = false
     for (let i = 0; i < 9; i++)
@@ -341,7 +339,7 @@ export class Materials {
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
       const worn = isTrodden ? this.wornAt(cell, x, y) : 0
       const beach = isCoast
-        ? ramp(-0.18, 0.18, sandy + away(cell) * ka + away(b) * kb + away(c) * kc + away(d) * kd)
+        ? ramp(-0.18, 0.18, sandA! * ka + sandB! * kb + sandC! * kc + sandD! * kd)
         : 0
       const grown =
         Math.max(plants / 4, 160 * wet) * bare * (1 - ramp(0.25, 0.75, worn)) * (1 - beach)
@@ -460,7 +458,7 @@ export class Materials {
     const cold = coldOf(own).toVar()
 
     // The wide bumps, weaker on steep land where they are drawn out
-    const strong = grains.mul(-0.3).sub(wet.mul(0.5)).add(0.8).mul(up.y.mul(up.y))
+    const strong = mix(0.8, this.dunes.x, grains).sub(wet.mul(0.5)).mul(up.y.mul(up.y))
     const wide = relief.xy.mul(SLOPES).mul(strong)
     bump.assign(vec3(wide.x, 0, wide.y))
 
@@ -468,7 +466,12 @@ export class Materials {
       // Ripples only lie on flat dry sand. Snow has hardly any
       const flat = up.y.smoothstep(0.93, 0.985).mul(grains).mul(cold.mul(-0.8).add(1))
       const ripples = this.look(SAND, place, slope)
-      const all = ripples.xy.mul(STEEPEST * 0.55).mul(flat)
+      // And where nothing else is painted
+      const even = relief.xy.length().smoothstep(0.15, 0.5).oneMinus()
+      const all = ripples.xy
+        .mul(STEEPEST * 0.55)
+        .mul(flat)
+        .mul(even.max(this.dunes.y))
       bump.addAssign(vec3(all.x, 0, all.y))
       tone.addAssign(ripples.z.mul(flat).mul(0.04).add(ripples.w.mul(grains).mul(0.035)))
     })
@@ -486,9 +489,14 @@ export class Materials {
       plate.assign(crust.w)
     })
     const stone = rock.sub(lava).toVar()
-    // Earth, grass and rock: what is painted light stands out, one step for each painted texel
+    // What is painted light stands out, one step for each painted texel
     const large = seenAlone(slope).toVar()
-    const coarse = soil.mul(PAINTED[0]).add(stone.mul(PAINTED[1])).mul(large).toVar()
+    const coarse = soil
+      .mul(PAINTED[0])
+      .add(stone.mul(PAINTED[1]))
+      .add(grains.mul(cold.oneMinus()).mul(PAINTED[2]))
+      .mul(large)
+      .toVar()
     if (painted) {
       If(coarse.greaterThan(0.02), () => {
         const high = (x: number, y: number) =>
@@ -530,7 +538,10 @@ export class Materials {
     const side = up.mul(vec3(has.oneMinus(), 1, has.oneMinus()))
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
     const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
-    return { normal, made, tone, cold, snow, worn, strand, film, pool, place, large, plate }
+    const small = texelsOf(slope).mul(1.4).log2().floor().clamp(0, 3).exp2().toVar()
+    const grain = cells.mul(FINE).div(small).floor().mul(small).add(0.5).div(FINE).toVar()
+    const spots = { place, large, grain }
+    return { normal, made, tone, cold, snow, worn, strand, film, pool, plate, ...spots }
   }
 
   /**
@@ -570,6 +581,35 @@ export class Materials {
   }
 
   /**
+   * How bright a grain of sand or snow flashes, 0 for most: single ones everywhere, and many where the ground
+   * looks toward the sun. `half` and `share`: see `glitter`.
+   */
+  private sparkle(
+    grain: Node<'vec2'>,
+    normal: Node<'vec3'>,
+    half: Node<'vec3'>,
+    share: Node<'float'>
+  ): Node<'float'> {
+    const bright = float(0).toVar()
+    If(share.greaterThan(0.02), () => {
+      const luck = signed(
+        texture(this.details, grain.div(TILE)).depth(int(CHANCE)).level(float(0))
+      ).toVar()
+      const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
+      const toward = dot(side, side).smoothstep(0.02, 0.4).oneMinus()
+      const rare = mix(RARE[0], RARE[1], toward).toVar()
+      const off = side.sub(luck.xy).div(FACETS).add(0.5).fract().sub(0.5).mul(FACETS).toVar()
+      const flash = dot(off, off)
+        .div(NARROW * NARROW)
+        .oneMinus()
+        .max(0)
+      const own = luck.z.mul(0.5).add(0.5).sub(rare).max(0).div(rare.oneMinus())
+      bright.assign(flash.mul(own).mul(share))
+    })
+    return bright
+  }
+
+  /**
    * Light that comes back from this ground, and how much of it shines. `light` is all that falls on it,
    * `own` its colour, and `eye` the way from the eye to it.
    */
@@ -600,10 +640,10 @@ export class Materials {
     const shine = float(0).toVar()
 
     // Sand and snow glitter, but only where they are dry
-    const dry = sunny.mul(grains).mul(strand.oneMinus()).mul(large)
-    const flash = this.glitter(place, normal, half, dry).toVar()
-    seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(flash))
-    shine.assign(flash.mul(0.03))
+    const dry = sunny.mul(grains).mul(strand.oneMinus())
+    const flash = this.sparkle(ground.grain, normal, half, dry).toVar()
+    seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(flash).mul(2.5))
+    shine.assign(flash.mul(0.05))
     If(strand.greaterThan(0.02), () => {
       // Wet sand is dark and smooth, and its colour is stronger. The sun is a wide soft sheen on it
       const strong = own
@@ -662,13 +702,14 @@ export class Materials {
 }
 
 /** 1 where texels are large enough on the screen to flash one by one, 0 where they are not. `slope`: of cells. */
-export const seenAlone = ({ across, down }: Slope): Node<'float'> =>
-  across
-    .length()
-    .max(down.length())
-    .mul(FINE)
+export const seenAlone = (slope: Slope): Node<'float'> =>
+  texelsOf(slope)
     .smoothstep(...TINY)
     .oneMinus()
+
+/** Texels of the land that a pixel covers. */
+const texelsOf = ({ across, down }: Slope): Node<'float'> =>
+  across.length().max(down.length()).mul(FINE)
 
 /** The height of a path that is worn so deep: a rim at first, then a floor. */
 const floorOf = (worn: Node<'float'>) => worn.mul(worn.oneMinus().pow(2).mul(2.5).sub(1))
