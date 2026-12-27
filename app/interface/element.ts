@@ -103,6 +103,12 @@ const CELL = 512
 /** From 0 to 1. */
 const share = (value: number) => Math.min(Math.max(value, 0), 1)
 
+/**
+ * The original cuts a place on the ground to whole units, and `project` has the middle of a pixel at
+ * a half. So what hangs there stands half a unit nearer to the corner, and up to one more by the cut.
+ */
+export const CUT = 1
+
 const NO_WAY = { x: 0, y: 0, height: 0 }
 
 /** Where a point was one turn ago, as far as we know: on the same way. */
@@ -185,7 +191,10 @@ class Painting implements Part, Sheet {
       const back = moment.turnPart - 1
       const place = { x: x + way.x * back, y: y + way.y * back, height: height + way.height * back }
       anchor = project(place.x, place.y, place.height)
-      if (anchor && spot.behindLand) [left, right] = this.beforeLand(view, place, anchor)
+      if (anchor && !moment.camera.globe) {
+        if (spot.behindLand) [left, right] = this.beforeLand(view, place, anchor)
+        anchor = { x: anchor.x - CUT, y: anchor.y - CUT }
+      }
     }
     anchor &&= originOf(items[0]!, anchor, screen)
     this.anchor = anchor
@@ -221,16 +230,15 @@ class Painting implements Part, Sheet {
   private beforeLand(view: View, place: Place, anchor: Point): [left: number, right: number] {
     const { box } = this
     const { camera } = view.moment
-    if (camera.globe) return [1, 1]
     const { x, y, height } = place
     const angle = (camera.angle * Math.PI) / 1024
     const beside = view.project(x + CELL * Math.cos(angle), y - CELL * Math.sin(angle), height)
     const unit = beside && CELL / (beside.x - anchor.x)
     if (!unit) return [1, 1]
-    const top = anchor.y + box.y
+    const top = anchor.y - CUT + box.y
     const seen = (aside: number) =>
       share((landBefore(view, place, aside * unit) - top) / box.height)
-    return [seen(box.x), seen(box.x + box.width)]
+    return [seen(box.x - CUT), seen(box.x - CUT + box.width)]
   }
 }
 

@@ -2,7 +2,7 @@ import { type Game, MENUS, PLAYING, STAR_MAP } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
 import type { Pointed } from '../../game/input.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
-import { Element, type View } from './element.ts'
+import { CUT, Element, type View } from './element.ts'
 import type { Item } from './items.ts'
 import { isOpen, stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
@@ -81,7 +81,7 @@ export function createInterface(
       const seen =
         at && at.x > screen!.panel && at.x < screen!.width && at.y > 0 && at.y < screen!.height
       if (!seen) return original(place!, reward!)
-      const start = inOriginal(screen!, at.x, at.y)
+      const start = inOriginal(screen!, at.x - CUT, at.y - CUT)
       game.rules.data.setInt16(place!, start.x, true)
       game.rules.data.setInt16(place! + 2, start.y, true)
       return 1

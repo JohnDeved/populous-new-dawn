@@ -64,7 +64,7 @@ export function messages(layouts: Places<Layout>): void {
 - What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
 - **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own sheet, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. For many small things, and for all that turns, use `flies` instead. The order of the list still counts: items behind the part in the list lie over it.
-- **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
+- **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture. As in the original a place on the ground is cut to whole units, counted from the middle of a pixel (`CUT` in `element.ts`):
   - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a sheet of its own.
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the sheet is painted anew each time. Two points need two names: a sheet stands where its first item says.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
@@ -84,6 +84,7 @@ export function messages(layouts: Places<Layout>): void {
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `python judge/book.py .tools/game` lets the original draw every page of the encyclopaedia from top to end, in a mission where little is known and in one where much is, and compares lists, links and scrolling.
 - `node judge/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building. Run it for a tall window such as `700 900` too.
+- `node judge/look.ts panel-horizon` compares info panels in the running page with the original's picture: their place, and where land cuts them.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/windows.ts` tries new windows in the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
