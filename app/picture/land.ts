@@ -213,7 +213,8 @@ export function land(stage: Stage): Layer {
     const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
     const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
-    const pixel = { land: all.rgb, painted: own, light, point: at, cells, ...(knows && { wet }) }
+    const there = { land: all.rgb, shine: all.a, painted: own, light, point: at, cells }
+    const pixel = { ...there, ...(knows && { wet }) }
     const shown = hd.water.over(pixel, water, looks.waterPixels)
     If(near.greaterThan(0).or(wet.greaterThan(0)), () => void all.assign(shown))
     return all

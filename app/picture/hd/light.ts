@@ -27,9 +27,9 @@ export const lightFormat = ({ backend }: WebGPURenderer): object => {
 export const both = (one: Node<'vec4'>, two: Node<'vec4'>): Node<'vec4'> =>
   outputStruct(one, two) as unknown as Node<'vec4'>
 
-/** Is a pixel of the world sky, by the second number of its second picture? That is -1 there. */
+/** Is a pixel of the world sky, by the second number of its second picture? That is -1 there, and less is wet: see mirror.ts. */
 export const isSky = (shine: Node<'float'>): Node<'bool'> =>
-  shine.lessThan(-0.5).and(shine.greaterThan(-1.5))
+  shine.lessThan(-0.5).and(shine.greaterThan(-1.02))
 
 /**
  * Lies over a whole target. Draw it with `render` of the renderer: its own would take another shader than
