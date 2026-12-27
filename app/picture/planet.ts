@@ -10,12 +10,14 @@ import { type Layer, ON_WORLD, PASS, type Stage } from './stage.ts'
 import { ramp, ZOOM } from './view.ts'
 
 /** The eye is so many octaves farther away than in the normal view when marks of people come, and those of buildings. */
-const PEOPLE = [1.5, 1.95] as const
-const BUILDINGS = [2.15, 2.6] as const
+const PEOPLE = [1.35, 1.8] as const
+const BUILDINGS = [1.25, 1.6] as const
 /** Cells from the camera in which something can be seen: up to the edge of the ball. */
 const EDGE = 52
 /** A mark is seen until the ball hides so much of its place, in camera units. */
 const BEHIND = 30
+/** Roofs are about so high, in camera units, and half an icon in units of the screen. */
+const [ROOF, HALF] = [330, 8]
 
 /** Nobody is large enough to be seen without his mark. */
 export const areMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): boolean =>
@@ -36,7 +38,7 @@ export function planet(stage: Stage): Layer {
       const back = view.back.value
       const [people, buildings] = [ramp(PEOPLE, back), ramp(BUILDINGS, back)]
       flat.clear()
-      if (stage.hd && people) {
+      if (stage.hd && (people || buildings)) {
         const screen = enlarged(moment.screen, moment.screen.seen)
         Object.assign(own, moment).screen = screen
         place.look(moment)
@@ -87,11 +89,17 @@ class OnBall implements OnScreen {
     this.find(x, y)
     return this.found
   }
+  /** An icon stands with its foot over the roof. */
+  above(x: number, y: number): { x: number; y: number } {
+    this.find(x, y, ROOF)
+    this.found.y -= HALF
+    return this.found
+  }
   clamped = (x: number, y: number): { x: number; y: number } => this.locate(x, y)
 
-  private find(x: number, y: number): boolean {
+  private find(x: number, y: number, over = 0): boolean {
     const { view, ground } = this.stage
-    if (!view.locate(x, y, ground.heightAt(x, y))) return false
+    if (!view.locate(x, y, ground.heightAt(x, y) + over)) return false
     this.found.x = view.found.x / this.seen
     this.found.y = view.found.y / this.seen
     return true
