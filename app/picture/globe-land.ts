@@ -42,6 +42,7 @@ const [LIT, DARK] = [1.05, 1.6]
 
 export class GlobeLand {
   readonly mesh: Mesh
+  private readonly material: NodeMaterial
   private readonly exact: boolean
   private triangles?: GlobeMesh
   /** Half the size of the screen, and the middle of the globe from its middle. */
@@ -59,33 +60,43 @@ export class GlobeLand {
 
   constructor(picture: DataTexture, exact: boolean) {
     this.exact = exact
-    const material = new NodeMaterial()
+    const material = (this.material = new NodeMaterial())
     material.depthTest = material.depthWrite = false
     // Or Three.js draws it before everything half transparent
     material.transparent = true
     const geometry = new BufferGeometry()
     if (exact) this.inTriangles(material, geometry, picture)
-    else this.overAll(material, geometry, picture)
+    else this.overAll(material, geometry, cell => smooth(picture, cell.mul(TEXELS)))
     this.mesh = new Mesh(geometry, material)
     this.mesh.frustumCulled = false
   }
 
+  /** The ground's colours come from here now. `cell` is a place on the map in cells. */
+  restyle(colour: Ground): void {
+    this.material.fragmentNode = this.shown(colour)
+    this.material.needsUpdate = true
+  }
+
   /** One triangle that covers the screen. */
-  private overAll(material: NodeMaterial, geometry: BufferGeometry, picture: DataTexture): void {
-    const { half, centre, middle, rim, scale } = this
+  private overAll(material: NodeMaterial, geometry: BufferGeometry, colour: Ground): void {
     const corner = attribute<'vec3'>('position', 'vec3').xy
-    /** From the middle, in units of the screen. Up is north. */
-    const place = varying(corner.mul(half).sub(centre))
     material.vertexNode = vec4(corner, 0, 1)
-    material.fragmentNode = Fn(() => {
-      const far = place.length().toVar()
-      const cell = middle.add(place.div(max(far, 0.001)).mul(this.cellsAt(far)))
-      const light = this.light(place).toVar()
-      const inside = rim.sub(far).mul(scale).add(0.5)
-      return vec4(lit(picture, cell.mul(TEXELS), light, whiteOf(light)), clamp(inside, 0, 1))
-    })()
+    material.fragmentNode = this.shown(colour)
     const corners = new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0])
     geometry.setAttribute('position', new BufferAttribute(corners, 3))
+  }
+
+  private shown(colour: Ground): Node<'vec4'> {
+    const { half, centre, middle, rim, scale } = this
+    /** From the middle, in units of the screen. Up is north. */
+    const place = varying(attribute<'vec3'>('position', 'vec3').xy.mul(half).sub(centre))
+    return Fn(() => {
+      const far = place.length().toVar()
+      const cell = middle.add(place.div(max(far, 0.001)).mul(this.cellsAt(far))).toVar()
+      const light = this.light(place).toVar()
+      const inside = rim.sub(far).mul(scale).add(0.5)
+      return vec4(lit(colour(cell), light, whiteOf(light)), clamp(inside, 0, 1))
+    })()
   }
 
   /** The original's triangles. They run light and white straight across, in whole numbers. */
@@ -105,7 +116,7 @@ export class GlobeLand {
     )
     material.side = DoubleSide
     material.vertexNode = vec4(corner.xy.add(centre).div(half), 0, 1)
-    material.fragmentNode = vec4(lit(picture, look.xy, look.z, look.w), 1)
+    material.fragmentNode = vec4(lit(smooth(picture, look.xy), look.z, look.w), 1)
     const corners = new BufferAttribute(triangles.corners, CORNER).setUsage(DynamicDrawUsage)
     geometry.setAttribute('corner', corners)
   }
@@ -175,14 +186,14 @@ export class GlobeLand {
   }
 }
 
+/** Colour of the ground at a place on the map, in cells. */
+type Ground = (cell: Node<'vec2'>) => Node<'vec3'>
+
+export const smooth = (picture: DataTexture, texel: Node<'vec2'>): Node<'vec3'> =>
+  texture(picture, texel.div(MAP * TEXELS)).level(float(0)).rgb
+
 /** The land's colour in this light: 255 is the colour itself. */
-function lit(
-  picture: DataTexture,
-  texel: Node<'vec2'>,
-  light: Node<'float'>,
-  white: Node<'float'>
-): Node<'vec3'> {
-  const colour = texture(picture, texel.div(MAP * TEXELS)).level(float(0)).rgb
+function lit(colour: Node<'vec3'>, light: Node<'float'>, white: Node<'float'>): Node<'vec3'> {
   return colour.mul(min(light, 255).div(255)).add(white.div(255))
 }
 

@@ -25,6 +25,8 @@ interface Window {
   edges?: Edges
   /** The player uses his fingers. */
   fingers?: boolean
+  /** So large he wants what they press, 1 for the usual size. */
+  finger?: number
   full?: Screen['full']
 }
 
@@ -33,36 +35,40 @@ const units = (value: number) => Math.round(value * 1e6) / 1e6
 
 /**
  * One scale for world and interface: 640 x 480 fits into the window. What is left shows more
- * of the world, at the sides as a rule. A larger `size` than 640 x 480 is the player's own wish: he
- * sees more of the world, and all of it smaller.
+ * of the world, at the sides as a rule. With `seen` above 1 the player wants to see more of the
+ * world: then only that is smaller, and `zoom` enlarges what a mission has over it.
  *
- * On a small window a finger is too large for this. There `zoom` enlarges what a mission has over
- * the world, and only that: control panel, messages, tooltips.
+ * On a small window a finger is too large for this scale. There `zoom` enlarges control panel,
+ * messages and tooltips even more.
  */
-export function screenOf(
-  window: Window,
-  { size = [WIDTH, HEIGHT] as readonly [number, number], panel = PANEL } = {}
-): Screen {
-  const { ratio, fingers = false, edges = NO_EDGES, full } = window
+export function screenOf(window: Window, { seen = 1, panel = PANEL } = {}): Screen {
+  const { ratio, fingers = false, finger = 1, edges = NO_EDGES, full } = window
   const [width, height] = [Math.round(window.width * ratio), Math.round(window.height * ratio)]
-  const scale = Math.min(width / size[0], height / size[1])
+  const own = Math.min(width / WIDTH, height / HEIGHT)
+  const scale = own / seen
   const screen = {
     width: units(width / scale),
     height: units(height / scale),
     scale,
     ratio,
-    panel,
+    panel: panel * seen,
     fingers,
     full,
+    zoom: seen,
+    seen,
+    fold: 0,
+    edges: NO_EDGES,
+    above: 0,
+    below: 0,
   }
-  if (!fingers) return { ...screen, zoom: 1, fold: 0, edges: NO_EDGES, above: 0, below: 0 }
+  if (!fingers) return screen
 
-  const unit = scale / ratio
+  const unit = own / ratio
   const free = (window.height - edges.top - edges.bottom) / unit
-  const large = Math.max(FINGER / unit, 1)
+  const large = Math.max((finger * FINGER) / unit, 1)
   let [zoom, fold] = [Math.min(large, free / HEIGHT), 0]
   if (panel && zoom * unit < LOW) {
-    const room = Math.min(free / (HEIGHT - LOWER), (screen.width * WIDEST) / (2 * panel))
+    const room = Math.min(free / (HEIGHT - LOWER), (width * WIDEST) / (own * 2 * panel))
     if (room > zoom) [zoom, fold] = [Math.min(large, room), LOWER]
   }
   const inUnits = (edge: number) => Math.ceil(edge / unit / zoom)
@@ -75,12 +81,11 @@ export function screenOf(
   const columns = fold ? 2 : 1
   return {
     ...screen,
-    panel: panel && (panel * columns + around.left) * zoom,
-    zoom,
+    finger,
+    panel: panel && (panel * columns + around.left) * zoom * seen,
+    zoom: zoom * seen,
     fold,
     edges: around,
-    above: 0,
-    below: 0,
   }
 }
 
@@ -102,14 +107,16 @@ export function enlarged(screen: Screen, zoom = screen.zoom): Screen {
       bottom: Math.ceil(edges.bottom * less),
     },
     zoom: 1,
+    seen: 1,
   }
 }
 
-/** Large enough for fingers, if the window is not too narrow for all 640 units. */
+/** The interface's own size, and for fingers larger, if the window is not too narrow for all 640 units. */
 export function widened(screen: Screen): Screen {
-  const { scale, ratio, fingers, width } = screen
-  const unit = scale / ratio
-  return fingers && unit < LOW ? enlarged(screen, Math.min(FINGER / unit, width / WIDTH)) : screen
+  const { scale, ratio, fingers, width, seen } = screen
+  const unit = (scale * seen) / ratio
+  const more = fingers && unit < LOW ? Math.min(FINGER / unit, width / seen / WIDTH) : 1
+  return enlarged(screen, seen * more)
 }
 
 /**

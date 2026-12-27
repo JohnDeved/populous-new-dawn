@@ -90,20 +90,8 @@ export const shown = {
   change_screen_mode: event('Another resolution', 'width', 'height', 'bits'),
   exit_program: event('The game cannot go on', 'reason'),
 
-  // Rows of the menu over the game whose work is not part of the rules. They get their item
+  // A row of the menu over the game whose work is not part of the rules
   restart_level: event('Start the level again', 'item'),
-  show_resolution_row: event('Options open: size of the interface', 'item'),
-  take_resolution_row: event('Another size', 'item'),
-  take_quick_defaults_row: event('A better or faster picture', 'item'),
-  take_device_row: event('Our row of the options in place of the graphics card: own keys', 'item'),
-  take_palette_row: event('Our page of keys: a click on a key, or on Reset', 'item'),
-  take_filtering_row: event('Our page of keys: back', 'item'),
-  show_smooth_edges_row: event('Options open: smooth edges', 'item'),
-  take_smooth_edges_row: event('Smooth edges on or off', 'item'),
-  show_reduced_screen_row: event('Our row: which keys move the camera', 'item'),
-  take_reduced_screen_row: event('Other keys', 'item'),
-  show_sky_detail_row: event('Our row: is this the full screen', 'item'),
-  take_sky_detail_row: event('Full screen on or off', 'item'),
 
   draw_credits_text: event('The credits have moved'),
 
@@ -128,11 +116,14 @@ export type Listener<Name extends EventName> = (
 ) => void
 
 /**
- * Calls without a meaning here: options that are never shown, the network, memory of the
+ * Calls without a meaning here: rows of the options, because we have our own, the network, memory of the
  * original's drawing code, and functions that do nothing.
  */
 export const ignored = new Set(
-  `show_palette_row show_filtering_row show_quick_defaults_row show_device_row FUN_00413db0
+  `show_palette_row take_palette_row show_filtering_row take_filtering_row show_quick_defaults_row
+  take_quick_defaults_row show_device_row take_device_row show_resolution_row take_resolution_row
+  show_smooth_edges_row take_smooth_edges_row show_reduced_screen_row take_reduced_screen_row
+  show_sky_detail_row take_sky_detail_row FUN_00413db0
   FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810 FUN_00414a20 FUN_00414f20 FUN_004154a0
   FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0 FUN_004164b0 FUN_00416550 FUN_00458710
   FUN_004a2950 _fclose _fread _fwrite blank_screen clear_panel_effects

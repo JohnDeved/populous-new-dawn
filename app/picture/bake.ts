@@ -15,9 +15,14 @@ const SEEN = 8
 /** Rows of `bigf0` where flat ground and cliffs of height 0 begin, and the last one for cliffs. */
 const [GROUND_ROW, CLIFF_ROW, LAST_ROW] = [75, 150, 1022]
 /** Row of `fade0` that changes nothing. Row 0 is ground that nobody has seen. */
-const PLAIN = 32
+export const SEEN_ROW = 32
 /** Each footprint is so many rows brighter, up to the last. */
-const [MARK, MOST_MARKS] = [3, 12]
+const MARK = 3
+export const MOST_MARKS = 12
+/** So much larger they are in a picture of their own, or its smaller copies would lose them. */
+export const MARKED = 20
+/** The picture of the water is made from this row and darkness, and shows the detail so strong (004bdcb0). */
+export const SEA = { row: GROUND_ROW, dark: 128, strength: 425 }
 /** Bits of `level_flags_2`: fine land, and no footprints. */
 const [FINE_LAND, NO_FOOTPRINTS] = [0x80000000, 0x10000]
 /** Fraction bits of a value on its way through a cell. They hold every step exactly. */
@@ -36,6 +41,8 @@ export class Painter {
   side = FINE
   /** How many cells have to be painted. */
   count = 0
+  /** Counts whenever a corner has changed. */
+  version = 0
 
   /** These cells, in the order of their change: a ring that begins at `oldest`. */
   private readonly changed = new Uint16Array(CELLS)
@@ -65,6 +72,7 @@ export class Painter {
 
   /** Take the tables of a landscape. All cells have to be painted. */
   load(colours: Colours): void {
+    this.version++
     this.heights = colours.file('bigf0')
     this.slopes = colours.file('cliff0')
     this.fades = colours.file('fade0')
@@ -74,14 +82,13 @@ export class Painter {
     this.addAll()
   }
 
-  /** Compare the corners with the memory. A corner belongs to four cells. */
-  look(game: Game, ground: Ground): void {
+  /** Compare the corners with the memory. A corner belongs to four cells. `side`: of a cell, in pixels. */
+  look(game: Game, ground: Ground, side = sideOf(game)): void {
     const { bytes, data } = game.rules
     const { rows, darkness, cliffs, seen, newest, footprints } = this
     const { fog } = ground
     const { level_flags_2: options } = game.globals
     if (options & NO_FOOTPRINTS) footprints?.clear()
-    const side = options & FINE_LAND ? FINE : COARSE
     if (side !== this.side) {
       this.side = side
       this.addAll()
@@ -96,7 +103,7 @@ export class Painter {
       const cliff = bytes[cell + CLIFF]!
       const row = cliff ? Math.min(height + CLIFF_ROW, LAST_ROW) : height + GROUND_ROW
       const dark = bytes[cell + DARKNESS]!
-      const fade = fog && !(bytes[cell]! & SEEN) ? 0 : PLAIN
+      const fade = fog && !(bytes[cell]! & SEEN) ? 0 : SEEN_ROW
       if (row === rows[i] && dark === darkness[i] && cliff === cliffs[i] && fade === seen[i]) {
         continue
       }
@@ -104,6 +111,7 @@ export class Painter {
       darkness[i] = dark
       cliffs[i] = cliff
       seen[i] = fade
+      this.version++
       const left = beside(i, -1)
       this.add(i)
       this.add(left)
@@ -118,7 +126,7 @@ export class Painter {
     this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
   }
 
-  private addAll(): void {
+  addAll(): void {
     for (let i = 0; i < CELLS; i++) this.add(i)
   }
 
@@ -179,7 +187,7 @@ export class Painter {
         // The tables of cliffs have one row for four steps
         let colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
         colour = fades[((fade >> FRACTION) << 8) + colour]!
-        if (marked) colour = fades[((PLAIN + marks[y * texels + x]!) << 8) + colour]!
+        if (marked) colour = fades[((SEEN_ROW + marks[y * texels + x]!) << 8) + colour]!
         out[at + x] = pixels[colour]!
         row += rowStep
         dark += darkStep
@@ -187,6 +195,26 @@ export class Painter {
         fade += fadeStep
       }
       at += width
+    }
+  }
+
+  /** Row, darkness, cliff and fog of all corners. */
+  corners(out: Float32Array): void {
+    const { rows, darkness, cliffs, seen } = this
+    for (let i = 0; i < CELLS; i++) {
+      out[4 * i] = rows[i]!
+      out[4 * i + 1] = darkness[i]!
+      out[4 * i + 2] = cliffs[i]!
+      out[4 * i + 3] = seen[i]!
+    }
+  }
+
+  /** Only the footprints of a cell, up to MOST_MARKS * MARKED, into a picture that is `width` wide. */
+  paintMarks(cell: number, out: Uint8Array, at: number, width: number): void {
+    const { side, marks } = this
+    if (!this.countMarks(cell)) marks.fill(0)
+    for (let y = 0; y < side; y++) {
+      for (let x = 0; x < side; x++) out[at + y * width + x] = marks[y * side + x]! * MARKED
     }
   }
 
@@ -207,6 +235,9 @@ export class Painter {
     return true
   }
 }
+
+/** What the original's option Landscape Detail says. */
+export const sideOf = ({ globals }: Game) => (globals.level_flags_2 & FINE_LAND ? FINE : COARSE)
 
 /** The next cell to the right (1) or left (-1), around the world. */
 export const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))

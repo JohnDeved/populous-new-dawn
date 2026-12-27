@@ -22,7 +22,7 @@ const NARROW = 640
 /** Letters in the first column of the table. */
 const NAMES = 23
 /** What the browser remembers. */
-const [SHOWN, LESS] = ['performance', 'performance less']
+const LESS = 'performance less'
 
 const NOTES = `Processor and card work side by side, so the slower one counts.
 Turns come 12, ticks 40 times a second. Worst 1 %: one picture in a hundred took longer.`
@@ -90,7 +90,11 @@ export function createPerformance(game: Game, parts: Watched): Watch {
   }
 }
 
-export function showPerformance(watch: Watch): void {
+/**
+ * Gives what shows or hides it. `wish` carries out the player's own, with a key, a tap or the button in
+ * the display: it leads back here, by way of the settings.
+ */
+export function showPerformance(watch: Watch, wish: (on: boolean) => void): (on: boolean) => void {
   const { meter } = watch
   const box = createBox()
   const rates = addText(box)
@@ -128,7 +132,6 @@ export function showPerformance(watch: Watch): void {
 
   function show(on: boolean) {
     if (on === box.isConnected) return
-    remember(SHOWN, on)
     watch.measure(on)
     clearInterval(timer)
     if (on) {
@@ -151,7 +154,7 @@ export function showPerformance(watch: Watch): void {
   })
   addButton(box, 'Speed test', startSpeedTest)
   const size = addButton(box, '', () => showLess(!box.classList.contains('less')))
-  addButton(box, 'Close', () => show(false))
+  addButton(box, 'Close', () => wish(false))
   showLess(remembers(LESS) ?? innerWidth < NARROW)
 
   // Before the game hears of the key
@@ -161,12 +164,12 @@ export function showPerformance(watch: Watch): void {
       if (event.code !== 'F3') return
       event.preventDefault()
       event.stopImmediatePropagation()
-      if (!event.repeat) show(!box.isConnected)
+      if (!event.repeat) wish(!box.isConnected)
     },
     { capture: true }
   )
-  onThreeFingers(() => show(!box.isConnected))
-  if (new URLSearchParams(location.search).has('performance') || remembers(SHOWN)) show(true)
+  onThreeFingers(() => wish(!box.isConnected))
+  return show
 }
 
 /** The test wants a fresh page, so that it finds the same game on every machine. */

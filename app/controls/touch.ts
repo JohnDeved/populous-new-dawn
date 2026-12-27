@@ -26,6 +26,8 @@ import { Typing } from './typing.ts'
 export interface Hands {
   /** Units per CSS pixel. */
   readonly unit: number
+  /** What a finger is on. */
+  placeOf(event: PointerEvent): Place
   /** Middle of the world on the screen, and its lower end. */
   readonly middle: Place
   readonly bottom: number
@@ -278,9 +280,8 @@ export function createTouch(
   function choose(finger: Finger) {
     doing = 'chooses'
     pointAtButton(finger)
-    const { button, handle } = interfaces.under(finger.x, finger.y)
-    // A slider goes with the finger, and an arrow moves a text for as long as it is held
-    if (handle || button !== undefined) return holdDown(LEFT)
+    // An arrow moves a text for as long as it is held
+    if (interfaces.under(finger.x, finger.y).button !== undefined) return holdDown(LEFT)
     if (!covered()) timer = setTimeout(rest, REST, finger)
   }
   function pointAtButton(finger: Finger): Place {
@@ -472,10 +473,7 @@ export function createTouch(
     } else if (doing === 'looks') look()
   }
 
-  const placeOf = ({ clientX, clientY }: PointerEvent): Place => ({
-    x: clientX * hands.unit,
-    y: clientY * hands.unit,
-  })
+  const { placeOf } = hands
   addEventListener('pointerdown', event => {
     used = event.pointerType === 'touch'
     if (!used || isOnPage(event)) return
@@ -503,9 +501,13 @@ export function createTouch(
   // No zoom, no selected text, and no second click from the mouse that browsers make up. But a pen
   // makes the same events, and needs that click
   for (const name of ['touchstart', 'touchend', 'gesturestart'])
-    addEventListener(name, event => used && !isOnPage(event) && event.preventDefault(), {
-      passive: false,
-    })
+    addEventListener(
+      name,
+      event => used && !isOnPage(event) && event.cancelable && event.preventDefault(),
+      {
+        passive: false,
+      }
+    )
 
   return {
     get used() {

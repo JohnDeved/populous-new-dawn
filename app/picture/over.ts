@@ -37,6 +37,11 @@ export class Over implements Card {
     this.flights.push(this.newFlight())
   }
 
+  /** The tiles of the models are other ones. */
+  restyle(): void {
+    for (const { drawing } of this.flights) drawing.restyle()
+  }
+
   /** Takes down what `draw` wants to show in this picture. */
   look(moment: Moment, draw: Picture['over']): void {
     const { width, height, scale } = moment.screen
@@ -93,9 +98,8 @@ export class Over implements Card {
   }
 
   private newFlight(): Flight {
-    const { banks, exact } = this.stage
-    const list = new Sorted(banks)
-    const drawing = new SortedDrawing(list, banks, exact)
+    const list = new Sorted(this.stage.banks)
+    const drawing = new SortedDrawing(list, this.stage)
     this.add(drawing.mesh)
     return { list, drawing }
   }

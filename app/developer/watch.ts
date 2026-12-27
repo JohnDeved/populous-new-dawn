@@ -37,6 +37,8 @@ export class Watch implements Controls {
   /** It goes on without a player. */
   readonly away = false
   readonly originalKeys = false
+  edge = 'off' as const
+  readonly ownKeys = { list: () => [], change: () => false, reset() {} }
   readonly fingers = false
   private readonly game: Game
   private readonly camera: Moves

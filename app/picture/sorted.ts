@@ -10,7 +10,6 @@ import {
   mix,
   mod,
   select,
-  texture,
   textureLoad,
   uniform,
   varying,
@@ -21,7 +20,6 @@ import {
 } from 'three/tsl'
 import {
   CustomBlending,
-  type DataArrayTexture,
   DoubleSide,
   InstancedBufferGeometry,
   BufferAttribute,
@@ -35,10 +33,9 @@ import {
   Vector2,
   type Node,
 } from 'three/webgpu'
-import type { Part } from '../parts.ts'
 import { type Banks, EFFECTS, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
-import { PASS, type Stage } from './stage.ts'
+import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { paintOf } from './view.ts'
 
@@ -313,26 +310,37 @@ export class Sorted {
 }
 
 /** Draws the list of the world. Last of its layers. */
-export function sorted({ banks, exact, scene, sorted: list }: Stage): Part {
-  const drawing = new SortedDrawing(list, banks, exact)
-  scene.add(drawing.mesh)
-  return { draw: ({ screen }) => drawing.show(screen.width, screen.height) }
+export function sorted(stage: Stage): Layer {
+  const drawing = new SortedDrawing(stage.sorted, stage)
+  stage.scene.add(drawing.mesh)
+  const restyle = () => drawing.restyle(!stage.looks.spritePixels)
+  restyle()
+  return { restyle, draw: ({ screen }) => drawing.show(screen.width, screen.height) }
 }
 
 /** The mesh of a list. */
 export class SortedDrawing {
   readonly mesh = new Mesh(new InstancedBufferGeometry())
   private readonly list: Sorted
+  private readonly stage: Pick<Stage, 'banks' | 'exact'>
   /** Half the size of the picture, in units. */
   private readonly half = uniform(new Vector2())
   private instances?: InstancedInterleavedBuffer
 
-  constructor(list: Sorted, banks: Banks, exact: boolean) {
+  constructor(list: Sorted, stage: Pick<Stage, 'banks' | 'exact'>) {
     this.list = list
-    this.mesh.material = createMaterial(banks, this.half, exact)
+    this.stage = stage
+    this.restyle()
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = PASS.sorted
     this.allocate(list.buffer.data)
+  }
+
+  /** The tiles are other ones, or pictures are to be `smooth`: blended, with round outlines. */
+  restyle(smooth = false): void {
+    const { banks, exact } = this.stage
+    ;(this.mesh.material as NodeMaterial).dispose()
+    this.mesh.material = createMaterial(banks, this.half, exact, smooth && !exact)
   }
 
   /** Bring all into order for a picture of this size, in units. */
@@ -365,7 +373,12 @@ export class SortedDrawing {
   }
 }
 
-function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeMaterial {
+function createMaterial(
+  banks: Banks,
+  half: Node<'vec2'>,
+  exact: boolean,
+  smooth: boolean
+): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   const material = new NodeMaterial()
   material.vertexNode = Fn(() => {
@@ -407,7 +420,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     )
   })()
 
-  const { store, colours, tiles } = banks
+  const { store, colours } = banks
   /** One texel of a picture, its colour multiplied by its opacity. */
   const texel = Fn(([place, kind]: [Node<'vec2'>, Node<'float'>]) => {
     const file = floor(kind.div(2))
@@ -424,8 +437,9 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
   const picture = Fn(([given, tint]: [Node<'float'>, Node<'float'>]) => {
     const blended = given.greaterThanEqual(BLENDED)
     const rest = select(blended, given.sub(BLENDED), given)
-    const turned = rest.greaterThanEqual(TURNED)
-    const kind = select(turned, rest.sub(TURNED), rest).toVar()
+    const isTurned = rest.greaterThanEqual(TURNED)
+    const kind = select(isTurned, rest.sub(TURNED), rest).toVar()
+    const turned = smooth ? isTurned.or(kind.mod(2).lessThan(0.5)) : isTurned
     const seam = floor(uv.add(0.5))
     const size = fwidth(uv)
     const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
@@ -452,7 +466,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
       .mul(select(gone, 0, 1))
   })
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
-    const lit = litTile(tiles, number, uv, light.min(32)).toVar()
+    const lit = litTile(banks, number, uv, light.min(32)).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
@@ -461,7 +475,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     )
     const colour = select(
       light.lessThan(COLOUR - 0.5),
-      litTile(tiles, number, uv, light).rgb,
+      litTile(banks, number, uv, light).rgb,
       marked
     )
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
@@ -506,19 +520,15 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
   return material
 }
 
-/**
- * Colour and opacity of a model tile in some light. Number `TILES` is white. The original leaves
- * out half a texel at each edge of a tile.
- */
+/** Colour and opacity of a model tile in some light. Number `TILES` is white. */
 export function litTile(
-  tiles: DataArrayTexture,
+  banks: Banks,
   number: Node<'float'>,
   place: Node<'vec2'>,
   light: Node<'float'>
 ): Node<'vec4'> {
   const layer = int(floor(number.add(0.5)))
-  const inside = place.mul(31 / 32).add(1 / 64)
-  const texel = texture(tiles, inside).depth(layer).level(int(0)).toVar()
+  const texel = banks.tile(place, layer).toVar()
   const colour = select(layer.equal(TILES), vec3(1), texel.rgb)
   return vec4(
     colour.mul(shade(light)).add(glow(light)).min(1),

@@ -8,13 +8,14 @@ import {
   isMenuOpen,
   LOCKED,
   MENUS,
+  showsOptions,
 } from '../../game/situation.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { FIND, Keys } from './keys.ts'
-import { ownKeys } from './own-keys.ts'
+import { createOwnKeys } from './own-keys.ts'
 import { isOnPage } from './page.ts'
 import { createTouch } from './touch.ts'
 
@@ -22,6 +23,8 @@ import { createTouch } from './touch.ts'
 const [WIDTH, HEIGHT] = [640, 480]
 /** A place on the control panel without a button. A click there does nothing. */
 const NOWHERE = { x: 1, y: HEIGHT - 2 }
+/** CSS pixels at the edge that scroll in a window, where the pointer does not stop at the last one. */
+const EDGE = 6
 /** Way in units before a press of the right button becomes a drag. */
 const DRAG_STARTS = 6
 /**
@@ -36,6 +39,8 @@ const LINE = 33
 const [DRAG_START, DRAG_END, INSPECT_END] = [0x99, 0x9a, 0x73]
 const [NEARER, HIGHER, HOME] = [0x2a, 0x2b, 0x96]
 const FLIES = 0x16
+/** Code of the key. */
+const ESC = 1
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
 /** Spells that the original has no key for: Firestorm, Earthquake, Tornado, Magical Shield. */
@@ -75,7 +80,7 @@ export function createControls(
 ): Controls {
   const { globals, rules } = game
   const keys = new Keys(game)
-  ownKeys(game, keys)
+  const ownKeys = createOwnKeys(game, keys)
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
   /** The browser has told where the pointer is. */
@@ -93,7 +98,7 @@ export function createControls(
   let told = { x: 0, y: 0 }
   /** Units per CSS pixel, and the size of the window in units. */
   let unit = 1
-  const size = { width: WIDTH, height: HEIGHT, panel: 0 }
+  const size = { width: WIDTH, height: HEIGHT, panel: 0, seen: 1 }
   /** Mouse buttons that are down. */
   const buttons = new Set<number>()
   /** The middle button is down, or the right one drags. */
@@ -106,6 +111,7 @@ export function createControls(
   const wheel = { way: 0, time: 0, done: false }
   /** Another window is in front. */
   let away = false
+  let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
 
@@ -130,15 +136,22 @@ export function createControls(
   const playing = () => inMission(game)
   const locked = () => !playing() || isMenuOpen(game) || Boolean(globals.level_flags_1 & LOCKED)
 
-  /** The outermost pixels scroll in fullscreen. In a window they are too hard to hit. */
+  /** The outermost pixels scroll. */
   function edges(): number {
     if (!pointer.inside || globals.camera_drag || shift.x || shift.y) return 0
-    if (!isFull()) return 0
+    if (scrolls === 'off' || (scrolls === 'full' && !isFull())) return 0
     const { x, y } = pointer
-    const [right, bottom] = [(innerWidth - 1) * unit, (innerHeight - 1) * unit]
-    const sideways = x < unit ? LEFT : x >= right ? RIGHT : 0
-    const bits = sideways | (y < unit ? FORWARD : y >= bottom ? BACK : 0)
+    const wide = isFull() ? 1 : EDGE
+    const [right, bottom] = [(innerWidth - wide) * unit, (innerHeight - wide) * unit]
+    const sideways = x < wide * unit ? LEFT : x >= right ? RIGHT : 0
+    const bits = sideways | (y < wide * unit ? FORWARD : y >= bottom ? BACK : 0)
     return bits && !isBookOpen(game) ? bits : 0
+  }
+
+  /** What the pointer is on, in units. */
+  function placeOf({ clientX, clientY }: MouseEvent) {
+    const { x, y } = picture.through(clientX, clientY, innerWidth, innerHeight)
+    return { x: x * unit, y: y * unit }
   }
 
   /** The pointer on the game's own screen. */
@@ -149,13 +162,18 @@ export function createControls(
     const holdsMap = (shift.x || shift.y) !== 0
     const onPanel = interfaces.inPanel(x, y, holdsMap)
     if (onPanel) ({ x, y } = onPanel)
-    else if (!interfaces.at(x, y)) {
-      if (globals.draw_mode === GLOBE || !playing()) {
+    else {
+      // From here on as if the world had its full size
+      const { width, height, seen } = size
+      const inWorld = interfaces.at(x, y) === undefined
+      x /= seen
+      y /= seen
+      if (inWorld && (globals.draw_mode === GLOBE || !playing())) {
         // It stands in the middle, and its way counts. So do the menus
-        x -= (size.width - WIDTH) / 2
-        y -= (size.height - HEIGHT) / 2
-      } else {
-        y *= HEIGHT / size.height
+        x -= (width / seen - WIDTH) / 2
+        y -= (height / seen - HEIGHT) / 2
+      } else if (inWorld) {
+        y *= (HEIGHT * seen) / height
       }
     }
     const edge = edges()
@@ -180,7 +198,8 @@ export function createControls(
 
   function pushKey(code: number, down: boolean, typed?: string) {
     const held = Number(down)
-    const act = () => game.key(code, down, typed)
+    // Our settings lie over the options of the original, whose rows nobody sees
+    const act = () => (down && code !== ESC && showsOptions(game)) || game.key(code, down, typed)
     waiting.push({ code, down, state: [held, held, 1 - held], act })
   }
   /** What the original has no key for, so it does not look whether the input is locked. */
@@ -221,8 +240,10 @@ export function createControls(
 
   /** What went down on its button, or on the title page of a phone. */
   let fills: { pointerId: number; onButton: boolean } | undefined
-  const isOnFull = (event: PointerEvent) =>
-    !isOnPage(event) && interfaces.at(event.clientX * unit, event.clientY * unit) === 'touch.full'
+  const isOnFull = (event: PointerEvent) => {
+    const { x, y } = placeOf(event)
+    return !isOnPage(event) && interfaces.at(x, y) === 'touch.full'
+  }
   /**
    * The first tap of a player on a phone only leaves the title page, and the bars of the browser take a
    * third of his window. So it fills the screen too.
@@ -238,6 +259,7 @@ export function createControls(
     get unit() {
       return unit
     },
+    placeOf,
     get middle() {
       return { x: (size.panel + size.width) / 2, y: size.height / 2 }
     },
@@ -384,7 +406,7 @@ export function createControls(
   function follow(event: PointerEvent) {
     if (event.pointerType === 'touch') return
     none = false
-    const [x, y] = [event.clientX * unit, event.clientY * unit]
+    const { x, y } = placeOf(event)
     if (drags) {
       pointer.wayX += x - pointer.x
       pointer.wayY += y - pointer.y
@@ -392,7 +414,7 @@ export function createControls(
     pointer.x = x
     pointer.y = y
     pointer.inside = known = true
-    if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS) return
+    if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS * size.seen) return
     if (!locked()) startTurning()
   }
   addEventListener('pointermove', follow)
@@ -484,6 +506,13 @@ export function createControls(
     set originalKeys(wanted) {
       keys.original = wanted
     },
+    get edge() {
+      return scrolls
+    },
+    set edge(wanted) {
+      scrolls = wanted
+    },
+    ownKeys,
     get fingers() {
       return touch.used
     },
@@ -532,11 +561,12 @@ export function createControls(
 
     turn: () => camera.turn(),
 
-    draw({ screen: { ratio, scale, width, height, panel } }: Moment) {
+    draw({ screen: { ratio, scale, width, height, panel, seen } }: Moment) {
       unit = ratio / scale
       size.width = width
       size.height = height
       size.panel = panel
+      size.seen = seen
     },
   }
 }

@@ -84,8 +84,6 @@ const [BY_LETTER, CHEAT] = [0x10, 2]
 const CTRL_OR_ALT = 6
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
-/** Where the browser keeps the player's wish. If it refuses, the wish lasts until the page closes. */
-const SETTING = 'original keys'
 /** `interface_state_3` while a mission runs. */
 const RUNNING = 3
 
@@ -98,25 +96,11 @@ export class Keys {
   private letters = new Set<string>()
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
-  private originals = false
+  /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
+  original = false
 
   constructor(game: Game) {
     this.game = game
-    try {
-      this.originals = localStorage.getItem(SETTING) !== null
-    } catch {}
-  }
-
-  /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
-  get original(): boolean {
-    return this.originals
-  }
-  set original(wanted: boolean) {
-    this.originals = wanted
-    try {
-      if (wanted) localStorage.setItem(SETTING, 'yes')
-      else localStorage.removeItem(SETTING)
-    } catch {}
   }
 
   mission(): void {
@@ -150,21 +134,18 @@ export class Keys {
    * What the rules hear in a mission when this key goes down, for the player who chooses a key.
    * Nothing if it moves the camera, or does something that the original does not know.
    */
-  heard(code: number): number | undefined {
-    const place = PLACES[code - 1] ?? ''
-    if (EXTRA.has(place) || (!this.original && MOVING.has(place))) return undefined
-    return this.exchanged(code, LETTERS)
+  heard(key: string, typed: string): number | undefined {
+    if (!this.original && MOVING.has(key)) return undefined
+    const code = this.find(key, typed.toLowerCase())
+    if (code === undefined || code === codeOf('Escape')) return undefined
+    return EXTRA.has(PLACES[code - 1] ?? '') ? undefined : code
   }
 
   /** The key that the player presses for this code. */
   pressed(code: number): number {
-    return this.exchanged(code, new Map([...LETTERS].map(([own, theirs]) => [theirs, own])))
-  }
-
-  private exchanged(code: number, letters: ReadonlyMap<string, string>): number {
     const letter = LETTER.exec(PLACES[code - 1] ?? '')?.[1]!.toLowerCase()
-    const other = this.original || !letter ? undefined : letters.get(letter)
-    return other ? codeOf(`Key${other.toUpperCase()}`) : code
+    const own = this.original ? undefined : [...LETTERS].find(([, theirs]) => theirs === letter)
+    return own ? codeOf(`Key${own[0].toUpperCase()}`) : code
   }
 
   /** A text is typed. */

@@ -49,7 +49,7 @@ export function createHands(game: Game, kind: 'new' | 'original') {
   let point: Pointed
   const controls = createControls(
     game,
-    { pick: () => point } as unknown as Picture,
+    { pick: () => point, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
     // Everything is where the original has it, and the right button never turns the view
     { at: () => 'all', inPanel: () => undefined, under: () => ({}) } as unknown as Interface,
     // The rules move the camera
@@ -57,7 +57,7 @@ export function createHands(game: Game, kind: 'new' | 'original') {
   )
   controls.originalKeys = kind === 'original'
   controls.mission!()
-  controls.draw!({ screen: { ratio: 1, scale: 1, width: 640, height: 480 } } as Moment)
+  controls.draw!({ screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480 } } as Moment)
   const keys = { ...KEYS }
   // Statistics on I, scatter on R
   if (kind === 'new') [keys[0x1f], keys[0x20]] = [keys[0x17]!, keys[0x13]!]

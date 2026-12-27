@@ -397,14 +397,15 @@ As in `platform.md` 3: the state, the four places outside it, the about 25 furth
 ## 7. Screen
 
 ```
-scale  = min(width / 640, height / 480)      in screen pixels, not rounded. The player can choose a smaller one
+own    = min(width / 640, height / 480)      in screen pixels, not rounded: the interface always has this size
+scale  = own / seen                          the world. seen is 1, or up to 2 if the player wants to see more of it
 units  = window size / scale                 so 853 x 480 on a 16:9 screen
 view   = everything right of the panel (100 units)
 ```
 
 - **The panel can be gone:** in the menu during a game, on the statistics after winning or losing, and in the demo. Then it takes 0 units, the view starts at the left edge, and the middle of the world, the glass and all centred text move 50 units. Read the width each tick (`session_flags` & 4), never write 100.
 - All layout is done in whole units and multiplied once.
-- The world has the same scale: the original's 540 x 480 view stands in the middle of the view, and more land shows at the sides. With a smaller panel the world fills the free space.
+- The world has the interface's scale unless the player wants to see more: the original's 540 x 480 view stands in the middle of the view, and more land shows at the sides. With a smaller panel the world fills the free space.
 - C keeps thinking the screen is 640 x 480. The pointer goes to C in units from the top left. On wide screens x would pass 639 long before the real edge, and C would scroll. So `controls` gives at most 638 until the pointer is really at the edge.
 
 ## 8. Picture and interface
@@ -568,9 +569,9 @@ Hooks and events for mods work from step 0. `Places` is used by every step, so s
 | 8 | An automatic save, and saves as files to keep. The original has no such menu entry; without it an iPad can lose saves after a week | automatic save on; files in the developer menu |
 
 | 9 | Rows of the main menu that have nothing behind them today. All rows stay, or the menu no longer looks like the original | **Multiplayer:** the original's own page "No multiplayer services available". **Rolling Demo** and **Coming Soon** (a trailer for another game): in the original's colour for rows that are not available; demos later. **Quit:** asks as in the original, then the title page, because a page cannot close itself. **Tutorial:** starts, proven in phase 4 |
-| 10 | Rows of the options that mean something else in a browser | **Screen Resolution** chooses the size of the interface. **Direct3D Options** opens the modern options. Sky, Footsteps, Landscape Detail, Quick Defaults and Sound quality do what they did |
+| 10 | Rows of the options that mean something else in a browser | **Decided:** a page of our own in place of all of them, see `settings.md` |
 
-Already decided by `PLAN.md`: fine land, exact saves. Kept as in the original without asking: no double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6. Edge scrolling works in fullscreen; in a window it is an option.
+Already decided by `PLAN.md`: fine land, exact saves. Kept as in the original without asking: no double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6. Edge scrolling works in a window too, with a setting.
 
 ## 12. What was checked for this plan
 
