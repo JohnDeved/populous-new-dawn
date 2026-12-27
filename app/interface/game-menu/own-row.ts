@@ -1,10 +1,10 @@
 import type { Game } from '../../../game/game.ts'
-import { GAME_MENU, isMenuOpen } from '../../../game/situation.ts'
+import { GAME_MENU, isMenuOpen, MOUSE_MODE } from '../../../game/situation.ts'
 import type { OwnRow } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { widthOf } from '../fonts.ts'
 import type { Box } from '../items.ts'
-import { holds, MOUSE_MODE, type Part } from '../menus/rows.ts'
+import { holds, type Part } from '../menus/rows.ts'
 import { pictureOf } from '../pictures.ts'
 
 const WORDS = 'Report a Bug'

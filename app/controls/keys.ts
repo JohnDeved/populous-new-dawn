@@ -152,6 +152,12 @@ export class Keys {
     return EXTRA.has(PLACES[code - 1] ?? '') ? undefined : code
   }
 
+  /** Whether this key moves the camera, or does what the original has no key for. `held` as in `modifiers`. */
+  isOurs(place: string, held: number): boolean {
+    if (!this.originalKeys && MOVING.has(place)) return true
+    return place === 'Escape' || (EXTRA.has(place) && !(held & CTRL_OR_ALT))
+  }
+
   /** The key that the player presses for this code. */
   pressed(code: number): number {
     const letter = LETTER.exec(PLACES[code - 1] ?? '')?.[1]!.toLowerCase()

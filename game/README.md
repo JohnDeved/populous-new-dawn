@@ -18,15 +18,7 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node judge/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
     python judge/replay.py .tools/game judge/recordings/mission-2.gz     the same game in the original, every tick compared
 
-The page records every mission while it is played. A recording holds what reached the rules and checksums of the state. One that begins with a save, in a campaign or after another mission also holds the memory of the mission at that moment, as a save does; no other part of the original.
-
-**The report of a player** is a zip file with such a recording, see "Reports of players" in `app/docs/platform.md`. All of these take it as it is:
-
-    node judge/replay.ts stonehead-report-...zip                         says what the player wrote, and plays the game: the same, or between which turns it differs. After a crash it must stop in the last tick
-    python judge/replay.py .tools/game stonehead-report-...zip           the same game in the original, every tick compared: where the rules are wrong. --every 100 is faster
-    http://localhost:5173/?watch=/work/stonehead-report-...zip           shows the game in the page, from a folder of the project
-
-`save.gz` in it is the game at the end of the recording. The page opens it with `?saves` in the address, "Open a file". `node judge/report.ts` tries all of this, from the window in the page to the replay.
+The page records every mission while it is played. A recording holds what reached the rules and checksums of the state. One that begins with a save, in a campaign or after another mission also holds the memory of the mission at that moment, as a save does; no other part of the original. The reports of players have one in them, see [judge/README.md](../judge/README.md).
 
 | File | Holds |
 | --- | --- |
@@ -41,6 +33,7 @@ The page records every mission while it is played. A recording holds what reache
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
 | `library.ts` | Files, texts and memory for the rules |
+| `shared.ts` | Two routines of the original that several parts of the page need: headings, and the rows of pictures |
 | `views.ts` | Records in memory as objects with named fields |
 | `rules.ts` | The WebAssembly module, its memory and its slots |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
@@ -78,6 +71,8 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
 
 ## A mod
+
+[app/docs/mods.md](../app/docs/mods.md) is the page for makers of mods. In a mod `api.hook` and `api.on` do what is here `mod.hook` and `mod.on`.
 
     const mod = game.mod()
 

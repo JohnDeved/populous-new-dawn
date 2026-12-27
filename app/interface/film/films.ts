@@ -1,5 +1,6 @@
 /** Films over the whole window, as the original's player (0057a9a0) shows them. */
 import type { Game } from '../../../game/game.ts'
+import { isHeard, onFront } from '../../front.ts'
 import type { FilmPicture } from './tqi.ts'
 import type { Answer, Order } from './worker.ts'
 
@@ -122,21 +123,23 @@ async function show(files: Promise<string[]>, news: News): Promise<void> {
   const settle = () => {
     const change = document.hidden ? context?.suspend() : context?.resume()
     change?.catch(() => {})
+    // Behind another window the original's film goes on without a sound
+    if (run) run.volume.gain.value = Number(isHeard())
   }
-  document.addEventListener('visibilitychange', settle)
+  const forgetFront = onFront(settle)
   try {
     context = new AudioContext({ sampleRate: RATE })
-    settle()
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
     run = new Run(film, context, worker, ended, news)
+    settle()
     files.then(run.load, ended.reject)
     await ended.promise
   } finally {
     if (run) run.over = true
     news.loads = news.waits = false
     forget()
-    document.removeEventListener('visibilitychange', settle)
+    forgetFront()
     worker?.terminate()
     context?.close().catch(() => {})
     film.remove()
@@ -176,6 +179,7 @@ function listen(press: () => void): () => void {
 /** Shows the pictures at their time. The sound is the clock. */
 class Run {
   over = false
+  readonly volume: GainNode
   private readonly canvas = document.createElement('canvas')
   private readonly paper: CanvasRenderingContext2D
   private readonly context: AudioContext
@@ -209,6 +213,8 @@ class Run {
     film.append(this.canvas)
     this.paper = this.canvas.getContext('2d', { alpha: false })!
     this.context = context
+    this.volume = new GainNode(context)
+    this.volume.connect(context.destination)
     this.worker = worker
     this.ended = ended
     this.news = news
@@ -288,7 +294,7 @@ class Run {
       const buffer = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: RATE })
       sides.forEach((samples, side) => buffer.copyToChannel(samples, side))
       const source = new AudioBufferSourceNode(context, { buffer })
-      source.connect(context.destination)
+      source.connect(this.volume)
       // After a break of the connection picture and sound go on together
       const late = context.currentTime - (this.start + this.heard)
       if (late > 0) this.start += late + SOON

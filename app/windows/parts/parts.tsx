@@ -52,7 +52,7 @@ export function Window({
   place?: 'middle' | 'left'
   title?: string
   onClose(): void
-  children: ReactNode
+  children?: ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
   /** What was pressed last. A label or a grey part does not get the keys, but they go on from there. */
@@ -107,11 +107,11 @@ export function Window({
   )
 }
 
-export const Heading = ({ children }: { children: ReactNode }) => (
+export const Heading = ({ children }: { children?: ReactNode }) => (
   <h2 className="pop-heading">{children}</h2>
 )
 
-export const Text = ({ small, children }: { small?: boolean; children: ReactNode }) => (
+export const Text = ({ small, children }: { small?: boolean; children?: ReactNode }) => (
   <p className={small ? 'pop-text pop-small' : 'pop-text'}>{children}</p>
 )
 
@@ -119,7 +119,7 @@ export function Button({
   onClick,
   disabled,
   children,
-}: Common & { onClick(): void; children: ReactNode }) {
+}: Common & { onClick(): void; children?: ReactNode }) {
   return (
     <button type="button" className="pop-button" {...{ onClick, disabled }}>
       {children}
@@ -342,7 +342,7 @@ export function Tabs({
 const [SCROLL, EVERY, BAR] = [7, 25, 24]
 
 /** Everything in it scrolls, with the bar of the original's encyclopaedia. Its arrows are on the handle. */
-export function List({ children }: { children: ReactNode }) {
+export function List({ children }: { children?: ReactNode }) {
   const pane = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLElement>(null)
   const handle = useRef<HTMLDivElement>(null)
@@ -458,6 +458,35 @@ export function KeyField({
   )
 }
 
+/** A line to type into. Enter takes it. */
+export function Field({
+  value,
+  onChange,
+  onEnter,
+  placeholder,
+}: {
+  value: string
+  onChange(value: string): void
+  onEnter?(): void
+  placeholder?: string
+}) {
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter') onEnter?.()
+    // The others are letters, and not for the window
+    if (['Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+    event.stopPropagation()
+  }
+  return (
+    <input
+      type="text"
+      className="pop-field"
+      spellCheck={false}
+      onChange={event => onChange(event.target.value)}
+      {...{ value, placeholder, onKeyDown }}
+    />
+  )
+}
+
 /** Something with its name on the left. `missing`: why it is not here, then it is grey. */
 export function Row({
   label,
@@ -468,7 +497,7 @@ export function Row({
   label: string
   hint?: string | undefined
   missing?: string | undefined
-  children: ReactNode
+  children?: ReactNode
 }) {
   const below = missing ?? hint
   return (

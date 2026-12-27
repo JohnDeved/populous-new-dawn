@@ -10,16 +10,18 @@ const EVERY = 3 * 60_000
  */
 export function saveByItself(game: Game, saves: Saves): Part {
   setInterval(() => {
-    if (!document.hidden) saves.auto()
+    if (!document.hidden) void saves.auto()
   }, EVERY)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saves.auto(true)
+    if (document.hidden) void saves.auto(true)
   })
+  // When a page closes, browsers often drop what it writes after this moment
+  addEventListener('beforeunload', () => void saves.auto(true))
   let screen = 0
   return {
     tick() {
       const { interface_state: now } = game.globals
-      if (now === STAR_MAP && screen !== STAR_MAP) saves.auto()
+      if (now === STAR_MAP && screen !== STAR_MAP) void saves.auto()
       screen = now
     },
   }

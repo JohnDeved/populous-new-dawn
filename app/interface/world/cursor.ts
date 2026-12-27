@@ -11,6 +11,7 @@ import {
   MENU_OPEN,
   MENUS,
   NO_PLACE,
+  MOUSE_MODE,
   PLAYING,
   SELECTED,
   SPELL_IN_HAND,
@@ -21,7 +22,6 @@ import type { Layout } from '../../parts.ts'
 import { NUMBERS, SMALL, widthOf } from '../fonts.ts'
 import { type Item, sprite, text } from '../items.ts'
 import { rowOf } from '../panel/parts.ts'
-import { MOUSE_MODE } from '../menus/rows.ts'
 
 const POINTERS = 'point0-0'
 /** Pictures at the place where the middle button went down: for moving, and for turning. */

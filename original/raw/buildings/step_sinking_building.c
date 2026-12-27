@@ -66,7 +66,7 @@ void step_sinking_building(T_building *building)
   building_inside_point(building,(short *)middle);
   middle[0] = (middle[0] & 0xfe00) + 0x100;
   middle[1] = (middle[1] & 0xfe00) + 0x100;
-  shape = shapes + objs0_mem[(short)building->sprite].shapes[(short)building->angle / 0x200];
+  shape = shapes + models[(short)building->sprite].shapes[(short)building->angle / 0x200];
   row_x = (building->anchor_x >> 8 & 0xfe) - shape->origin_x;
   y = (building->anchor_y >> 8 & 0xfe) - shape->origin_y;
   mask = shape->mask;

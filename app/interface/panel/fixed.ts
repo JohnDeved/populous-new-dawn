@@ -114,8 +114,8 @@ const nearby: ButtonLayout = (button, game) => {
 const MANA_BLINK = 1
 /** `hover_blink` and its neighbours turn on and off, each number of turns has its own. */
 const EVERY_SIX_TURNS = 4
-/** Colours of the bar behind and before its end, left and right of the mark. */
-const MANA_COLOURS = [0x5cd2ac, 0x5cd2b2] as const
+/** Bytes from the colours left of the mark to those right of it, in `mana_bar_colours`. */
+const RIGHT_OF_MARK = 6
 /** The mark: so much of what is needed, in 1/256. */
 const ENOUGH = 200
 
@@ -137,7 +137,8 @@ const mana: ButtonLayout = (button, game) => {
   const blink = wasted && !rules.bytes[rules.address('hover_blink') + EVERY_SIX_TURNS]
   const ink = (colours: number, filled: number) =>
     colour(game, blink ? 'red' : rules.bytes[colours + filled]!)
-  const [near, far] = MANA_COLOURS
+  const near = rules.address('mana_bar_colours')
+  const far = near + RIGHT_OF_MARK
   return manaBar(
     box,
     pictures,
@@ -314,7 +315,7 @@ function standing(
 ): Item[] {
   const direction = ((game.player.camera_angle - shaman.angle - 0x380) & 0x700) >> 8
   const row = shaman.sprite + direction + shaman.tribe * DIRECTIONS
-  const start = rowOf(game, game.globals.vstart_related, 'vstart_struct', row)
+  const start = rowOf(game, game.globals.animation_directions, 'animation_direction', row)
   return layersOf(game, start, shaman.frame, x, y, inPortrait)
 }
 
@@ -325,7 +326,7 @@ const inPortrait = ({ flags }: Layer) => Boolean(flags & 0x1f0) || ((flags >> 8)
 /** One picture of an animation: the layers that `shows` lets through. */
 export function layersOf(
   game: Game,
-  start: Records['vstart_struct'],
+  start: Records['animation_direction'],
   step: number,
   x: number,
   y: number,

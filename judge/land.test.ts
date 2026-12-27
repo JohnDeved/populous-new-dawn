@@ -1,14 +1,14 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { FINE_LAND } from '../game/situation.ts'
-import { createFiles } from '../app/files/files.ts'
 import { FINE, Painter } from '../app/picture/bake.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Footprints } from '../app/picture/footprints.ts'
 import { Ground, MAP } from '../app/picture/ground.ts'
+import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
 /** `object.class` of an effect, and models of effects that change the land. */
@@ -18,7 +18,7 @@ const [CELLS, SIZE] = [MAP * MAP, FINE * FINE]
 
 /** Mission 10 with fine land. */
 async function start() {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   const game = new Game(readProgram(), { readFile: files.read })
   await files.load('core', 'mission 10')
   game.boot()

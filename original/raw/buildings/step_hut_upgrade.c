@@ -116,7 +116,7 @@ void step_hut_upgrade(T_building *building)
   if (carrier == (T_person *)0x0) {
     return;
   }
-  shape = shapes + objs0_mem[(short)building->sprite].shapes[(short)building->angle / 0x200];
+  shape = shapes + models[(short)building->sprite].shapes[(short)building->angle / 0x200];
   cell = CONCAT11((ushort)((shape->outside_y - shape->origin_y * 4) * 0x40 + building->anchor_y) >> 8,
                   (ushort)((shape->outside_x - shape->origin_x * 4) * 0x40 + building->anchor_x) >> 8)
          & 0xfefe;

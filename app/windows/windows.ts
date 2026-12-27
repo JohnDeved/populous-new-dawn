@@ -25,11 +25,11 @@ export function createWindows(game: Game, art: Art, click: () => void): Windows 
       const { useGame, parts, React } = await load()
       return { ...React, useGame, parts }
     },
-    add(name, Content) {
+    add(name, Content, complain = game.complain) {
       let gone = false
       load().then(
-        ({ put }) => gone || put(name, Content),
-        error => game.complain(error, name)
+        ({ put }) => gone || put(name, Content, complain),
+        error => complain(error, name)
       )
       return () => {
         gone = true

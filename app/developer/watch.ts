@@ -35,7 +35,9 @@ export async function loadRecording(name: string): Promise<Recording> {
       ? new URL(name, location.origin)
       : undefined
   if (!file) throw new Error(`No recorded game has the name ${name}: ${Object.keys(GAMES)}`)
-  return unpack(await fetch(file))
+  const answer = await fetch(file)
+  if (!answer.ok) throw new Error(`${name} could not be loaded: ${answer.status}`)
+  return unpack(new Uint8Array(await answer.arrayBuffer()))
 }
 
 type Pointer = Extract<Step, ['point', unknown]>[1]

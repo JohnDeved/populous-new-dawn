@@ -62,9 +62,9 @@ void clear_level_state(void)
   _DAT_0089bbfb = 0;
   world_view_step = 0;
   DAT_0089ce35 = 0;
-  (*(uint32_t *)&DAT_0089bbff) = 0;
+  (*(uint32_t *)&camera_goal_x) = 0;
   (*(uint32_t *)&cam_1_x) = 0;
-  (*(uint32_t *)&cam_1_angle_related) = 0;
+  (*(uint32_t *)&camera_goal_angle) = 0;
   reset_globe();
   session_flags = session_flags & 0xffbfdfff;
   clear_hovered_things();

@@ -20,24 +20,24 @@ void building_model_position(T_building *building)
   uVar1 = building->sprite;
   iVar4 = (int)(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
-  psVar7 = shapes + objs0_mem[(short)uVar1].shapes[iVar4];
+  psVar7 = shapes + models[(short)uVar1].shapes[iVar4];
   uVar8 = frame_10.local_10.x;
   switch(iVar4) {
   case 0:
-    frame_10.local_10.x = objs0_mem[(short)uVar1].f11 - objs0_mem[(short)uVar1].bounds_min[0];
-    uVar8 = objs0_mem[(short)uVar1].f13 - objs0_mem[(short)uVar1].bounds_min[2];
+    frame_10.local_10.x = models[(short)uVar1].f11 - models[(short)uVar1].bounds_min[0];
+    uVar8 = models[(short)uVar1].f13 - models[(short)uVar1].bounds_min[2];
     break;
   case 1:
-    frame_10.local_10.x = objs0_mem[(short)uVar1].f13 - objs0_mem[(short)uVar1].bounds_min[2];
-    uVar8 = (objs0_mem[(short)uVar1].bounds_min[0] - objs0_mem[(short)uVar1].f11) + 0x200;
+    frame_10.local_10.x = models[(short)uVar1].f13 - models[(short)uVar1].bounds_min[2];
+    uVar8 = (models[(short)uVar1].bounds_min[0] - models[(short)uVar1].f11) + 0x200;
     break;
   case 2:
-    frame_10.local_10.x = (objs0_mem[(short)uVar1].bounds_min[0] - objs0_mem[(short)uVar1].f11) + 0x200;
-    uVar8 = (objs0_mem[(short)uVar1].bounds_min[2] - objs0_mem[(short)uVar1].f13) + 0x200;
+    frame_10.local_10.x = (models[(short)uVar1].bounds_min[0] - models[(short)uVar1].f11) + 0x200;
+    uVar8 = (models[(short)uVar1].bounds_min[2] - models[(short)uVar1].f13) + 0x200;
     break;
   case 3:
-    frame_10.local_10.x = (objs0_mem[(short)uVar1].bounds_min[2] - objs0_mem[(short)uVar1].f13) + 0x200;
-    uVar8 = objs0_mem[(short)uVar1].f11 - objs0_mem[(short)uVar1].bounds_min[0];
+    frame_10.local_10.x = (models[(short)uVar1].bounds_min[2] - models[(short)uVar1].f13) + 0x200;
+    uVar8 = models[(short)uVar1].f11 - models[(short)uVar1].bounds_min[0];
   }
   sVar5 = building->anchor_x + frame_10.local_10.x;
   sVar6 = building->anchor_y + uVar8;

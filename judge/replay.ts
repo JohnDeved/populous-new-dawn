@@ -5,49 +5,39 @@
  *     node judge/replay.ts stonehead-report-...zip   the report of a player, as it is
  *     node judge/replay.ts --wins [FILE ...]   check the clock and time the first victory
  *
- * The page puts one into each report, see game/README.md. judge/games.ts makes some without a page.
+ * The page puts one into each report, see judge/README.md. judge/games.ts makes some without a page.
  * The sums in a file say between which turns the state goes another way. judge/replay.py says what
  * differs then: it plays the same file in the original, and this one as its other half with --memory.
  */
 import { readdirSync, readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { gunzipSync } from 'node:zlib'
 import { SUM_EVERY } from '../app/developer/record.ts'
 import {
   checksum,
   IN_REPORT,
   leaveLandOut,
   Playback,
+  readReport,
   type Recording,
   setUp,
   startOf,
+  unpack,
   unpackMemory,
 } from '../app/developer/recording.ts'
-import { unzip } from '../app/developer/zip.ts'
-import { createFiles } from '../app/files/files.ts'
 import { stepPanels } from '../app/interface/world/info-panels.ts'
-import { readPack, readProgram } from '../game/built.ts'
+import { readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { LOST, WON } from '../game/situation.ts'
+import { packedFiles } from './packs.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const BLAST = 2
-/** First byte of a packed file. A zip has another. */
-const GZIP = 0x1f
 const program = readProgram()
-const files = createFiles(async name => new Response(readPack(name)))
+const files = packedFiles()
 
-/** What a file has: the report of a player with the recording in it, or only a recording. */
-export const filesOf = (file: string | URL): Map<string, Uint8Array> => {
-  const content = new Uint8Array(readFileSync(file))
-  return content[0] === GZIP ? new Map([[IN_REPORT, content]]) : unzip(content)
-}
-export function readRecording(file: string | URL): Recording {
-  const content = filesOf(file).get(IN_REPORT)
-  if (!content) throw new Error('This report has no recorded game')
-  return JSON.parse(gunzipSync(content).toString()) as Recording
-}
+const read = (file: string | URL) => new Uint8Array(readFileSync(file))
+export const readRecording = (file: string | URL): Promise<Recording> => unpack(read(file))
 
 /** A game that has begun as the recording says. */
 export async function begin(
@@ -210,7 +200,7 @@ async function besideTheOriginal(file: string) {
         ranges: [start: number, end: number][]
       }
       if (!playback) {
-        const recording = readRecording(file)
+        const recording = await readRecording(file)
         if (parts) {
           game = new Game(program)
           if (!recording.land) leaveLandOut(game)
@@ -238,7 +228,7 @@ async function main(names: string[], wins = false) {
         .map(name => new URL(name, FOLDER))
   if (!wanted.length) throw new Error('No recordings found')
   for (const name of wanted) {
-    const contents = filesOf(name)
+    const contents = await readReport(read(name))
     const report = contents.get('report.json')
     if (report) {
       const { kind, words, version, picture } = JSON.parse(Buffer.from(report).toString())
@@ -249,7 +239,7 @@ async function main(names: string[], wins = false) {
       continue
     }
     const before = performance.now()
-    const recording = readRecording(name)
+    const recording = await readRecording(name)
     const { game, difference, won, blastFull, unusedMana } = await replay(recording, wins)
     if (difference) process.exitCode = 1
     const people = Array.from({ length: game.state.tribe_count }, (_, i) => game.tribe(i))
@@ -257,6 +247,7 @@ async function main(names: string[], wins = false) {
       `${difference ? 'BAD ' : '    '}${String(name).replace(/.*\//, '')}: mission ${recording.mission}, ` +
         `${recording.ticks} ticks, ${game.state.turn} turns, people ${people.map(tribe => tribe.people_count).join(' ')}, ` +
         `${((performance.now() - before) / 1000).toFixed(1)} s: ${difference ?? 'the same'}` +
+        (recording.mods ? `, but it was played with ${recording.mods.join(', ')}` : '') +
         (recording.error ? `, stops with ${recording.error}` : '') +
         (wins && !difference && won !== undefined
           ? `, ${recording.start}, seed ${recording.random}, ${recording.sums.length} checks, ` +

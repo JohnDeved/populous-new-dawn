@@ -35,11 +35,11 @@ void panel_height_offset(T_info_panel *panel,T_object *object)
       uVar2 = object->sprite;
       if ((object->render_flags & 0x200) != 0) {
         *(short *)&panel->field_0x8 =
-             (short)((int)((int)(objs0_mem[(short)uVar2].bounds_max[1] / 2) *
-                          objs0_mem[(short)uVar2].scale) / (int)objs0_mem[(short)uVar2].scale);
+             (short)((int)((int)(models[(short)uVar2].bounds_max[1] / 2) *
+                          models[(short)uVar2].scale) / (int)models[(short)uVar2].scale);
         return;
       }
-      *(short *)&panel->field_0x8 = objs0_mem[(short)uVar2].bounds_max[1] / 2;
+      *(short *)&panel->field_0x8 = models[(short)uVar2].bounds_max[1] / 2;
       return;
     }
     *(undefined2 *)&panel->field_0x8 = 0x40;

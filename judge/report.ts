@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import type { CameraMan } from '../app/controls/camera.ts'
 import type { Reports } from '../app/developer/report.ts'
+import { unzip } from '../app/zip.ts'
 import type { Flow } from '../app/flow.ts'
 import type { Interface, Saves, Settings } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
@@ -19,7 +20,7 @@ import { MAIN_MENU, MENU_OPEN, MENUS, OPTIONS } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { gunzipSync } from 'node:zlib'
 import { shows } from './screens.ts'
-import { begin, filesOf, readRecording, replay } from './replay.ts'
+import { begin, readRecording, replay } from './replay.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
@@ -118,8 +119,9 @@ async function report(page: Page, name: string, kind: string) {
   await saved.saveAs(path)
   await page.waitForSelector('text=Please send this file on Discord')
   await photo(page, `${name}-sent`)
-  const files = filesOf(path)
-  const { length } = readFileSync(path)
+  const content = new Uint8Array(readFileSync(path))
+  const { length } = content
+  const files = await unzip(content)
   const told = JSON.parse(Buffer.from(files.get('report.json')!).toString())
   check(told.kind === kind && told.words === WORDS, `${name}: ${saved.suggestedFilename()}`, {
     bytes: length,
@@ -133,7 +135,7 @@ async function report(page: Page, name: string, kind: string) {
 
 /** The recording plays in Node as it did in the page, and the save has a turn of its end. */
 async function again({ path, files, told }: Awaited<ReturnType<typeof report>>) {
-  const recording = readRecording(path)
+  const recording = await readRecording(path)
   const { game: other, difference } = await replay(recording)
   const checked = recording.sums.at(-1)![0]
   check(!difference, `the same after ${recording.ticks} ticks, checked to tick ${checked}`, {
@@ -255,7 +257,7 @@ if (runs('loaded')) {
 
 if (runs('watch') && last) {
   // The page plays it too, from the folder of the project
-  const recording = readRecording(last)
+  const recording = await readRecording(last)
   const page = await open(`?watch=/${last}`, false, undefined, blank =>
     blank.addInitScript(sums => {
       let made: Game | undefined
@@ -319,7 +321,7 @@ if (runs('broken')) {
   await window(page)
   const made = await report(page, 'broken', 'stopped')
   check(Boolean(made.told.error), `the error is in it: ${made.told.error}`)
-  const recording = readRecording(made.path)
+  const recording = await readRecording(made.path)
   check(Boolean(recording.error) && recording.ticks >= 1500, 'the last tick failed', {
     ticks: recording.ticks,
   })
@@ -350,9 +352,9 @@ if (runs('plain')) {
   await breakStart(page)
   await page.waitForSelector('text=The game has stopped', { timeout: 30_000 })
   const made = await report(page, 'plain', 'stopped')
-  const { error } = readRecording(made.path)
+  const { error } = await readRecording(made.path)
   check(Boolean(error) && made.files.has('save.gz'), 'all is in it', error)
-  const { difference } = await replay(readRecording(made.path))
+  const { difference } = await replay(await readRecording(made.path))
   check(!difference, 'it stops in the same tick here', difference)
   await press(page, 'Menu')
   await page.waitForFunction(menus => flow.ready && game.globals.interface_state === menus, MENUS)

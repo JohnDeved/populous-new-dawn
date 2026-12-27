@@ -8,7 +8,7 @@ const EVENTS = 'keydown keyup pointerdown pointerup mousedown mouseup wheel'.spl
 
 /** The window for a report with nothing but the browser, for when React or the picture does not work. */
 export function showPlain(report: Report): () => void {
-  const { stopped, complaint, kinds } = report
+  const { stopped, complaint, kinds, mods } = report
   const box = document.createElement('div')
   box.style.cssText = LOOK
   for (const event of EVENTS) box.addEventListener(event, one => one.stopPropagation())
@@ -46,6 +46,7 @@ export function showPlain(report: Report): () => void {
   words.style.width = '100%'
   words.value = complaint.words
   add('small', report.content)
+  if (mods) add('small', mods)
   const save = button('Save the report', async () => {
     Object.assign(complaint, {
       kind: kind.value,

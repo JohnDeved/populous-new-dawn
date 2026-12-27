@@ -119,7 +119,7 @@ const turned = (p: Node<'vec3'>, angle: Node<'float'>) => {
 }
 
 /** Draws the closed faces. The others are in the sorted list. */
-function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
+function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMaterial {
   const { triangles, points, shownTiles, lights: lightTable } = banks
   // Rounds down in exact pictures. The sum of floats may lie a hair too low
   const whole = (value: Node<'vec3'>) => (exact ? floor(value.add(0.002)) : value)
@@ -132,6 +132,7 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
   const shape = field('shape')
   const look = field('look')
   const blast = field('blast')
+  const sway = field('sway')
   const headingFirst = isSet(look.x, HEADING_FIRST)
 
   /** A point of the model, turned as it stands: right, up and away on the map, in camera units. */
@@ -142,12 +143,13 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
     const step = two.sub(one).mul(way).toVar()
     // The original cuts the way from one shape to the other to whole numbers (0040cc60)
     if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
-    const p = whole(one.add(step).mul(body.z)).toVar()
+    const stands = body.xyz.add(sway.xyz.mul(ground.part.sub(1))).toVar()
+    const p = whole(one.add(step).mul(stands.z)).toVar()
     const heading = () => void p.assign(turned(p.xzy, angle).xzy)
     If(headingFirst, heading)
-    If(body.x.notEqual(0).or(body.y.notEqual(0)), () => {
-      p.assign(turned(p.zyx, body.x).zyx)
-      p.assign(turned(p.yxz, body.y).yxz)
+    If(stands.x.notEqual(0).or(stands.y.notEqual(0)), () => {
+      p.assign(turned(p.zyx, stands.x).zyx)
+      p.assign(turned(p.yxz, stands.y).yxz)
     })
     If(headingFirst.not(), heading)
     return whole(p).toVar()
@@ -267,7 +269,10 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
     return out
   })()
 
-  material.fragmentNode = Fn(() => vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1))()
+  material.fragmentNode = Fn(() => {
+    const { rgb } = litTile(banks, paint.x, uv.xy.div(uv.z), paint.y)
+    return vec4(mods.colour('models', rgb), 1)
+  })()
   material.side = DoubleSide
   // At the same place in a bucket the first is on top
   material.depthFunc = LessDepth

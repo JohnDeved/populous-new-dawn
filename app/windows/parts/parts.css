@@ -26,6 +26,9 @@
 .pop-over {
   --width: calc(480 * var(--u));
   --dark: 0.5;
+  /* Letters and sides of the tabs */
+  --tab-size: calc(16 * var(--u));
+  --tab-side: calc(6 * var(--u));
   position: absolute;
   inset: 0;
   display: flex;
@@ -73,6 +76,8 @@
 .pop-left {
   --width: clamp(346 * var(--u), 40%, 400 * var(--u));
   --dark: 0.66;
+  --tab-size: calc(13 * var(--u));
+  --tab-side: calc(4 * var(--u));
   justify-content: flex-start;
   background: linear-gradient(
     to right,
@@ -183,9 +188,11 @@
 }
 
 /* What is typed, and a list of the browser, in the frame of a slider */
+.pop-field,
 .pop-select,
 .pop-words {
   box-sizing: border-box;
+  padding: 0;
   border: 0 solid transparent;
   border-width: calc(4 * var(--u)) calc(7 * var(--u));
   border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
@@ -193,10 +200,18 @@
   outline: none;
   font: inherit;
   color: inherit;
-  cursor: inherit;
+}
+.pop-field {
+  width: calc(190 * var(--u));
+  min-height: calc(var(--row) - 6 * var(--u));
+}
+.pop-field::placeholder {
+  color: inherit;
+  opacity: 0.5;
 }
 .pop-select {
   appearance: none;
+  cursor: inherit;
   width: calc(190 * var(--u));
   padding-right: calc(16 * var(--u));
   min-height: calc(var(--row) - 2 * var(--u));
@@ -353,6 +368,7 @@
   position: relative;
   display: flex;
   padding-bottom: calc(3 * var(--u));
+  font-size: var(--tab-size);
 
   &::after {
     content: '';
@@ -366,7 +382,7 @@
     flex: 1;
     min-height: var(--row);
     border: calc(8 * var(--u)) solid transparent;
-    border-width: calc(4 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u));
+    border-width: calc(4 * var(--u)) var(--tab-side) calc(2 * var(--u));
     border-image: var(--tab) 33.333% 41.667% fill / calc(8 * var(--u)) calc(10 * var(--u));
     background: none;
     outline: none;
@@ -420,10 +436,17 @@
   }
 }
 
-/* On a phone the last row stands beside the tabs */
+/* On a phone the tabs are narrow as at the side, so that all of them have room */
+@media (max-height: 320px), (max-width: 480px) {
+  .pop-over {
+    --tab-size: calc(13 * var(--u));
+    --tab-side: calc(4 * var(--u));
+  }
+}
+/* On one that lies on its side the last row stands beside them */
 @media (max-height: 320px) {
   .pop-left {
-    --width: calc(400 * var(--u));
+    --width: calc(420 * var(--u));
   }
   .pop-window:has(> .pop-tabs) {
     display: grid;

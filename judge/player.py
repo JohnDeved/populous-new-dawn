@@ -94,7 +94,8 @@ class Player:
         who, house, here = value('object', 'id', person), value('object', 'id', building), cell(person)
         model = value('object', 'model', person)
         if code in (0x2B, 0x43):
-            return house, who
+            # Without a building nobody. A person would be read like one, and memory that nobody has set
+            return house if building is not person else 0, who
         if code in (0x2A, 0x4E, 0x7B):
             return r.randrange(8), who
         if code in (0x40, 0x61, 0x67):
@@ -145,7 +146,8 @@ def launch_vehicles(mission, count, seed):
     """Boats and balloons near the people of every tribe, who may all board them."""
     if not count:
         return
-    o, r, place_at = mission.o, random.Random(seed), mission.o.allocate(size('position'))
+    # Without a seed too, two games must get the same ones
+    o, r, place_at = mission.o, random.Random(seed or 1), mission.o.allocate(size('position'))
     for tribe in range(4):
         at = STATE + offset('game_state', 'tribes') + tribe * size('tribe') + offset('tribe', 'flags')
         o.set_u32(at, o.u32(at) | 0x20)

@@ -5,14 +5,15 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
-import { OPTIONS } from '../../../game/situation.ts'
+import { MOUSE_MODE, OPTIONS } from '../../../game/situation.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 
 /** How a text looks: as it is, chosen or under the pointer, a heading, or not available. */
-export type State = 'plain' | 'lit' | 'heading' | 'off'
+/** `column`: heads of columns. `off`: a row that does nothing now. */
+export type State = 'plain' | 'lit' | 'heading' | 'column' | 'off'
 /** Font of a text by its size, 1 small or 2 large. */
 export type FontOf = (size: number, state: State) => string
 
@@ -41,8 +42,6 @@ const [HEADING, LINE, OPENS, BUTTON, LIST] = [2, 3, 4, 5, 6]
 const [HIDDEN, GREY] = [2, 0x10]
 /** Of a list: names are typed into it, empty places say so, it has arrows. */
 const [TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x20, 0x80]
-/** Bit of `menu_flags`: the pointer counts, not the cursor keys. */
-export const MOUSE_MODE = 0x20
 /** Numbers of texts. */
 const EMPTY = 345
 /** Inner edge of the boxes of lists. */
@@ -146,7 +145,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
 
     if (kind === HEADING) {
       const heading = game.view('menu_heading', at)
-      const state = heading.style === 1 ? 'lit' : heading.style === 3 ? 'off' : 'heading'
+      const state = heading.style === 1 ? 'lit' : heading.style === 3 ? 'column' : 'heading'
       const font = fontOf(heading.size, state)
       const middle = along(heading.x, heading.from_x, WIDTH)
       let top = along(moved.get(row) ?? heading.y, heading.from_y, HEIGHT)
@@ -170,7 +169,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       const plain = fontOf(button.size, 'plain')
       const box = place(button, widthOf(plain, text), heightOf(plain, text), moved.get(row))
       let state: State = byKeys || pointed(box) ? 'lit' : 'plain'
-      if (button.flags & GREY) state = kind === BUTTON ? 'off' : 'heading'
+      if (button.flags & GREY) state = 'off'
       yield { kind: 'text', row, text, font: fontOf(button.size, state), state, ...box }
     } else if (kind === LIST) {
       yield* listParts(game, row, game.view('menu_list', at), fontOf, pointed, chosen === row)
@@ -236,15 +235,36 @@ export function isButton(game: Game, row: number): boolean {
   return kind !== HEADING && kind !== LINE
 }
 
-/** Where the name stands that is typed now, in rows of the page. */
-export function typedAt(game: Game): number | undefined {
-  const { typed_text: typed, menu } = game.globals
-  if (!typed) return undefined
-  const { rows, row_count: count } = game.list('menus', 'menu')[menu]!
+/** The lists of the open menu that are shown. */
+function* listsOf(game: Game): Generator<Records['menu_list']> {
+  const { rows, row_count: count } = game.list('menus', 'menu')[game.globals.menu]!
   for (let row = 0; row < count; row++) {
     const { kind, item } = game.view('menu_row', rows + 8 * row)
     if (kind !== LIST) continue
     const list = game.view('menu_list', item)
+    if (!(list.flags & HIDDEN)) yield list
+  }
+}
+
+/**
+ * Moves the list of the open menu by so many entries, as its arrows do. A name that is typed stays in
+ * its place. False: no list has more entries than it shows.
+ */
+export function scrollList(game: Game, by: number): boolean {
+  for (const list of listsOf(game)) {
+    const last = list.count - list.shown
+    if (!(list.flags & SCROLLS) || last <= 0) continue
+    if (!game.globals.typed_text) list.first = Math.min(Math.max(list.first + by, 0), last)
+    return true
+  }
+  return false
+}
+
+/** Where the name stands that is typed now, in rows of the page. */
+export function typedAt(game: Game): number | undefined {
+  const { typed_text: typed } = game.globals
+  if (!typed) return undefined
+  for (const list of listsOf(game)) {
     const line = (typed - list.entries) / game.sizeOf('menu_entry') - list.first
     if (line < 0 || line >= list.shown) continue
     const { y, height } = place(list, list.columns * TILE, list.rows * TILE)
@@ -261,7 +281,7 @@ export function under(
 ): Pick<Pointed, 'row' | 'entryOfList'> {
   let found = {}
   for (const part of parts) {
-    if (part.kind === 'box' || part.state === 'off') continue
+    if (part.kind === 'box' || part.state === 'column' || part.state === 'off') continue
     const { row, entry } = part
     if (holds(part.area ?? part, x, y))
       found = { row, ...(entry !== undefined && { entryOfList: entry }) }

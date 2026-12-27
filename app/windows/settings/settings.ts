@@ -5,22 +5,28 @@
  */
 import type { Game } from '../../../game/game.ts'
 import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../game/situation.ts'
-import type { OwnKeys, Part, Settings, Windows } from '../../parts.ts'
+import type { Controls, Mods, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
 const NO_PAGE =
   'The settings do not come. There may be a new version, so please load the page again, or look at the connection'
 
-/** `tell` shows the player an error, `onReport` the window for a report. */
-export function createSettingsWindow(
-  game: Game,
-  windows: Windows,
-  settings: Settings,
-  presets: Presets,
-  ownKeys: OwnKeys,
-  tell: (error: Error) => void,
-  onReport?: () => void
-): Part {
+interface Needs {
+  game: Game
+  windows: Windows
+  settings: Settings
+  presets: Presets
+  controls: Pick<Controls, 'ownKeys'>
+  mods: Mods
+  /** Shows the player an error. */
+  tell(error: Error): void
+  /** Opens the window for a report. */
+  onReport(): void
+}
+
+export function createSettingsWindow(needs: Needs): Part {
+  const { game, windows, settings, presets, controls, mods, tell, onReport } = needs
+  const { ownKeys } = controls
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
   let near = false
@@ -33,7 +39,15 @@ export function createSettingsWindow(
     const [{ createElement }, { SettingsPage }] = await load()
     if (gone) return
     close = windows.add('settings', () =>
-      createElement(SettingsPage, { settings, presets, ownKeys, beside, onClose: back, onReport })
+      createElement(SettingsPage, {
+        settings,
+        presets,
+        ownKeys,
+        mods,
+        beside,
+        onClose: back,
+        onReport,
+      })
     )
   }
   return {

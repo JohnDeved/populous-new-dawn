@@ -13,7 +13,7 @@ interface Given {
 
 /** Asks what is wrong, and then says where the file goes. */
 export function ReportPage({ report, beside, onShown, onGone }: Given) {
-  const { kinds, stopped, complaint, content } = report
+  const { kinds, stopped, complaint, content, mods } = report
   const [, setCount] = useState(0)
   const [state, setState] = useState<'open' | 'works' | 'failed'>('open')
   const [name, setName] = useState('')
@@ -62,6 +62,7 @@ export function ReportPage({ report, beside, onShown, onGone }: Given) {
             <Heading>What is wrong, and what did you do before?</Heading>
             <Words value={complaint.words} onChange={words => change({ words })} />
             <Text small>{content}</Text>
+            {mods && <Text small>{mods}</Text>}
             {state === 'failed' && <Text>The report could not be made. Please try it again.</Text>}
           </>
         )}

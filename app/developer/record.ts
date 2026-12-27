@@ -286,8 +286,11 @@ export class Recorder {
     return { ...recording, sums: [...sums, [recording.ticks, checksum(game)]] }
   }
 
-  /** With `always`: this recording, and the one before it if there is one. `changed`: see `Recording`. */
-  async whole(changed: readonly string[] = []): Promise<Recording[]> {
+  /**
+   * With `always`: this recording, and the one before it if there is one. `changed` and `mods`: see
+   * `Recording`.
+   */
+  async whole(changed: readonly string[] = [], mods: readonly string[] = []): Promise<Recording[]> {
     const { result, part, earlier } = this
     const all = part ? [{ ...part, recording: result! }] : []
     if (earlier) all.push(earlier)
@@ -305,6 +308,7 @@ export class Recorder {
           turns: recording.turns.slice(),
           moments: [...first, ...last],
           ...(more.length && { changed: more }),
+          ...(mods.length && { mods: [...mods] }),
           ...(copy && { memory: await packMemory(copy.image, recording.milliseconds) }),
         }
       })

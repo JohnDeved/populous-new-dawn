@@ -24,7 +24,7 @@ void clear_ended_assault(T_building *building)
        cosmetic_random = uVar2 | uVar7 * 0x80000, (uVar2 & 3) == 0)) {
       play_sound(building,0x34,0);
     }
-    iVar8 = (int)objs0_mem[(short)building->sprite].shapes
+    iVar8 = (int)models[(short)building->sprite].shapes
                  [(short)((int)((int)(short)building->angle +
                                ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
     uVar4 = CONCAT11((char)(building->anchor_y >> 8),(char)(building->anchor_x >> 8));

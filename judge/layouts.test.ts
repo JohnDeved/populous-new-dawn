@@ -1,17 +1,17 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
-import { createFiles } from '../app/files/files.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { screenOf } from '../app/screen.ts'
+import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
 
 test('a hook that moves the items of the panel does it once per tick', { skip }, async () => {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   await files.load('core', 'mission 1')
   const game = new Game(readProgram(), { readFile: files.read })
   readPicturesFrom(files.read)

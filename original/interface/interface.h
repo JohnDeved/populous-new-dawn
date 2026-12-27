@@ -1,0 +1,30 @@
+// The control panel, messages and what the player points with.
+#pragma once
+#include "records/tribes.h"
+
+extern "C" {
+  /** A message as a tab. The answer is its number as an i8, -1 for none. */
+  u32 add_message(u8 kind);
+  void set_message_tribe(i8 message, i8 tribe);
+  /** Where a click on it leads. */
+  void set_message_place(i8 message, const MapPoint *point, u16 angle);
+  /** Whether the hint about unused mana may be shown: once, in levels 6 to 10. */
+  i32 mana_hint_allowed();
+
+  i32 open_panel(i32 panel);
+  void close_panel(i32 panel);
+  void validate_info_panels();
+  void choose_spells_panel(i8 land_shaping);
+  void show_spells_tab();
+  void disable_buildings_tab();
+  void disable_followers_tab();
+  void enable_all_tabs();
+  void start_reward_flight(Object *reward);
+
+  void set_pointer_tool(i16 tool, Tribe *tribe);
+  void set_tribe_command(u8 tribe, u16 command, u32 a, u32 b);
+  void unlock_input(u32 owners);
+  void begin_result_camera(TribeId tribe);
+  /** Let the camera glide to a place. Angle 0xffff keeps its own. */
+  void plan_camera_motion(const MapPoint *point, u16 angle);
+}

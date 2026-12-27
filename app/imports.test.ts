@@ -4,7 +4,7 @@ import { dirname, join, normalize } from 'node:path'
 import { test } from 'node:test'
 
 /** The parts of the app never import each other. What they share is in these files. */
-const SHARED = ['app/parts.ts', 'app/screen.ts', 'app/full-screen.ts']
+const SHARED = ['app/parts.ts', 'app/screen.ts', 'app/full-screen.ts', 'app/front.ts', 'app/zip.ts']
 /** Files that put the parts together. */
 const TOP = ['app/main.tsx', 'app/notes.ts', 'app/parts.ts', 'app/imports.test.ts']
 /** And their tests. */
@@ -13,6 +13,7 @@ const TESTS = [
   'app/flow.test.ts',
   'app/settings.test.ts',
   'app/own-settings.test.ts',
+  'app/zip.test.ts',
 ]
 /** Packages and who may use them. */
 const PACKAGES: Record<string, string[]> = {

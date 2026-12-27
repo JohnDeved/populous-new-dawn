@@ -9,19 +9,23 @@
     python judge/calls.py .tools/game NAME --mission 5
     python judge/swap.py .tools/game --mission 5 --turns 300 --seed 1 --narrow
     python judge/invented.py .tools/game boats --mission 5
+    python judge/prove.py .tools/game NAME
+    python judge/mutate.py .tools/game NAME --topic boats
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1
     node judge/turns.ts --mission 5 --functions 12
     python judge/picture.py .tools/game --out help.png --do "mission 1; intro; key f1; frames 3"
 
-The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). Both compare the records and globals of the C++ with `names.json`, and the second compares its functions with `raw/original.h`. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `invented.py` does the same in states that no game reaches, such as half-done searches or full boats. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. With `--vehicles 30` the player also has boats and balloons to use. `browser.py` does the same with the rules in WebAssembly. `input.py` plays random keys, clicks, drags, buttons and menus in both, and compares the interface too, picture by picture. `--opening` starts with the tour of the mission. A normal run hardly reads the encyclopaedia, so after a change there also run it with `--more help=30,script=3 --ticks 700` and a few seeds. `turns.ts` measures how long turns take, which functions take the time and what the dearest turn does. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface.
+The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). Both compare the records and globals of the C++ with `names.json`, and the second compares its functions with `raw/original.h`. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `invented.py` does the same in states that no game reaches, such as half-done searches or full boats. `prove.py` plays nothing: it shows for all inputs that the machine code of a function does the same as the original's, or says why it cannot. `mutate.py` puts small mistakes into a copy of our C++ and says which of them the comparisons notice. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. With `--vehicles 30` the player also has boats and balloons to use. `browser.py` does the same with the rules in WebAssembly. `input.py` plays random keys, clicks, drags, buttons and menus in both, and compares the interface too, picture by picture. `--opening` starts with the tour of the mission. A normal run hardly reads the encyclopaedia, so after a change there also run it with `--more help=30,script=3 --ticks 700` and a few seeds. `turns.ts` measures how long turns take, which functions take the time and what the dearest turn does. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface. The one for the browser compiles only files that have changed, or that take in a changed header. It compares contents, not times.
 
 ## Where the two may differ
 
-In these places the original uses memory it never set, so its result is chance. Ours uses 0 or keeps the sensible value.
+In these places the original uses memory it never set, so its result is chance, or it stops with an error. Ours uses 0 or keeps the sensible value.
 
 | Function | The original |
 | --- | --- |
 | `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
+| `step_shaman_guards` | When the last guard loses his order in the same turn, it divides by 0 and stops. Ours goes on |
+| `deliver_reward` | A lasting reward that is no building, mana or spell is counted under a number left by chance. Ours does not count it. No level has one |
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
 | `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |
 

@@ -2,12 +2,8 @@
 import { type Line, NotLoaded } from './files/line.ts'
 
 /** What a key or a click does after an error. */
-export const [TRIES, GOES_BACK, RESTARTS] = [
-  'tries again',
-  'brings back the last save',
-  'loads the page again',
-] as const
-export type Key = typeof TRIES | typeof GOES_BACK | typeof RESTARTS
+export const [TRIES, RESTARTS] = ['tries again', 'loads the page again'] as const
+export type Key = typeof TRIES | typeof RESTARTS
 
 const NO_LINE = 'The connection is gone. The game tries again by itself.'
 const MISSING =
@@ -15,9 +11,9 @@ const MISSING =
 const NOTHING_COMES = 'The files of the game do not come. Please look at the connection'
 /**
  * In milliseconds: how often we look; how long nothing moves before something should; the time to read
- * what has happened; and how soon a file is wanted again.
+ * what has happened, and what is said while the game goes on; and how soon a file is wanted again.
  */
-const [LOOK, LATE, READING, AGAIN] = [200, 1500, 1000, 10_000]
+const [LOOK, LATE, READING, STAYS, AGAIN] = [200, 1500, 1000, 6000, 10_000]
 
 const wordsOf = (error: unknown): string =>
   error instanceof NotLoaded
@@ -58,12 +54,20 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     if (error === undefined) return tell()
     complain(error, 'page')
     const words = wordsOf(error)
-    const what = does === GOES_BACK ? `The game has stopped because of an error (${words})` : words
-    tell(`${what}.${does ? ` A key or a click ${does}.` : ''}`)
+    tell(
+      `${words}.${does && !isLine(error) ? hint() : ''}${does ? ` A key or a click ${does}.` : ''}`
+    )
     // Nobody has to sit beside it
     if (isLine(error)) timer = setTimeout(press, AGAIN)
   }
   const isLine = (error: unknown) => key === TRIES && error instanceof NotLoaded && !error.missing
+
+  /** To be said with an error that can be the fault of a mod. */
+  function hint(): string {
+    const mods = notes.mods()
+    if (!mods.length) return ''
+    return ` These mods run: ${mods.join(', ')}. With ?mods=off in the address it starts without them.`
+  }
 
   function press() {
     if (key === RESTARTS) location.reload()
@@ -72,7 +76,7 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
   for (const name of ['keydown', 'pointerdown'])
     addEventListener(name, () => {
       // Whoever plays presses keys all the time, and should read it first
-      if (!key || performance.now() - since > READING) press()
+      if (performance.now() - since > (key ? READING : STAYS)) press()
     })
   addEventListener('online', () => {
     if (key === TRIES) press()
@@ -92,8 +96,11 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
   const notes = {
     tell,
     fail,
+    hint,
     /** For a key or a click. */
     press: () => {},
+    /** Names of the mods that run. */
+    mods: (): readonly string[] => [],
     /** The player waits, and nothing moves. */
     waits: () => false,
     /** Tries it until it works. */

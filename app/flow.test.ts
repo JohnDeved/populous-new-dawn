@@ -49,7 +49,10 @@ function pretend() {
     controls,
     camera: { before() {}, after() {} },
     fail: error => void (error && errors.push(error)),
-    rescue: () => void flow.play(2),
+    rescue(error) {
+      errors.push(error)
+      return () => void flow.play(2)
+    },
   })
   let time = 0
   /** One tick for each key, 0 for none. */
