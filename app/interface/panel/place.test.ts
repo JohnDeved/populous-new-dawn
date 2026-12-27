@@ -56,6 +56,20 @@ test('each place of the panel is found again, and what fills the rest has no but
   }
 })
 
+test('a phone held sideways has a larger panel for a player who wants larger buttons', () => {
+  for (const [width, height] of [
+    [757, 348],
+    [844, 390],
+    [932, 430],
+  ] as const) {
+    const window = { width, height, ratio: 1, fingers: true }
+    const [usual, wanted] = [screenOf(window), screenOf({ ...window, finger: 1.5 })]
+    assert.equal(usual.fold, 0)
+    assert.ok(wanted.fold > 0 && wanted.zoom > usual.zoom * 1.5, `${width}: ${wanted.zoom}`)
+    assert.ok(wanted.panel <= wanted.width / 3 + 1e-6)
+  }
+})
+
 test('with a mouse a small window looks as in the original', () => {
   const { zoom, fold, panel } = screenOf({ width: 757, height: 248, ratio: 1 })
   assert.deepEqual([zoom, fold, panel], [1, 0, PANEL])
