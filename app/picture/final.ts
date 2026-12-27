@@ -21,7 +21,7 @@ import {
 import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
 import type { Hd } from './hd/hd.ts'
-import { ON_GROUND } from './stage.ts'
+import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
 import { TubePicture } from './tube.ts'
 
@@ -29,8 +29,6 @@ import { TubePicture } from './tube.ts'
 const SAMPLES: Partial<Record<Smooth, number>> = { msaa2: 2, msaa4: 4, msaa8: 8 }
 /** So many pixels around its place `enlarged` reads. */
 const BESIDE = 3
-/** The layer of the finished world. */
-const SHOWN = 11
 /** The world is never wider or higher. Some cards have less. */
 const LARGEST = 8192
 /** On the level Low of 2D-HD the world has no more pixels than this. */

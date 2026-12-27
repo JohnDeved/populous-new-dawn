@@ -58,6 +58,8 @@ import { patches } from './patches.ts'
 import { closeUp, sunk } from './sunk.ts'
 import type { Air } from './moods.ts'
 import type { Trails } from './trails.ts'
+import type { Weather } from './weather.ts'
+import { weathered } from './wet.ts'
 
 const CELLS = MAP * MAP
 /** Texels along each side of a cell in both pictures. */
@@ -194,6 +196,8 @@ export class Materials {
   private turn = -1
   /** Where people walk just now. */
   trails: Trails | undefined
+  /** What it leaves on the ground. */
+  weather: Weather | undefined
   private readonly bytes = [
     new Uint8Array(4 * PARTS * PARTS * MAP),
     new Uint8Array(4 * PARTS * PARTS * MAP),
@@ -811,6 +815,11 @@ export class Materials {
       const hot = heat.mul(covered.oneMinus()).mul(rock).mul(wet)
       shine.addAssign(hot.mul(LAVA_GLOW))
     })
+    if (this.weather) {
+      const bare = wet.max(strand).oneMinus()
+      const there = { seen, plants, light, normal, tone, bare, white: snow, toEye, half, sunny }
+      weathered(this.weather, air, there)
+    }
     return vec4(seen, shine)
   }
 }

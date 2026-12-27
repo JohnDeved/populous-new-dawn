@@ -253,7 +253,10 @@ export interface Looks {
   /** How soft the distance is, and how much bright things glow, from 0 to 2. 1 is usual. */
   hdBlur: number
   hdGlow: number
+  hdWeather: Weathers
 }
+/** The weather of 2D-HD: one that comes and goes, always the same one, or none. */
+export type Weathers = 'changing' | 'clear' | 'sun' | 'rain' | 'storm' | 'snow' | 'off'
 
 /** The time of the day in 2D-HD. Anybody may write it, at any time. */
 export interface Sky {

@@ -160,6 +160,7 @@ export class Heaven {
       const dark = smoothstep(0.06, 0.15, colour.dot(vec3(0.3, 0.6, 0.1)))
         .oneMinus()
         .mul(smoothstep(0, mix(0.09, 0.03, out), above))
+        .mul(this.air.dull.x.oneMinus())
         .toVar()
       If(dark.greaterThan(0), () => {
         const low = above.div(0.3).oneMinus().clamp(0, 1)
@@ -325,10 +326,18 @@ export class Heaven {
         .clamp(0, 1)
         .mul((ROWS - 1) / ROWS)
         .add(0.5 / ROWS)
-      const behind = texture(this.rows, vec2(under.mul(0.5).add(0.25), row))
-        .level(float(0))
-        .rgb.toVar()
+      const painted = texture(this.rows, vec2(under.mul(0.5).add(0.25), row)).level(float(0)).rgb
+      const behind = air.veiled(painted.toVar()).toVar()
       const colour = behind.toVar()
+      // Far lightning lights a part of the sky, most of all low down
+      const { x: struck, y: flash } = air.strike
+      const lit = smoothstep(0, 0.9, aside(around, struck).abs()).oneMinus().mul(flash)
+      colour.addAssign(
+        vec3(0.42, 0.47, 0.6)
+          .mul(lit)
+          .mul(exp(height.max(0).mul(-4)))
+      )
+      const free = air.dull.x.oneMinus().toVar()
 
       const { night } = air
 
@@ -345,8 +354,10 @@ export class Heaven {
           .mul(air.glow())
           .mul(shine)
           .mul(mix(1, 0.35, night))
+          .mul(free)
       )
-      colour.assign(mix(colour, mix(light, vec3(1), 0.6).mul(mix(5, 1.6, night)), disc))
+      const bright = mix(light, vec3(1), 0.6).mul(mix(5, 1.6, night))
+      colour.assign(mix(colour, bright, disc.mul(free)))
 
       // The air over the edge of the land
       const low = height.div(0.03).oneMinus().clamp(0, 1)

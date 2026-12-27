@@ -40,6 +40,7 @@ import { Depth, type Skin } from './depth.ts'
 import { Daytime } from './daytime.ts'
 import { Film } from './film.ts'
 import { Grass } from './grass.ts'
+import { Falls } from './falls.ts'
 import { Forces } from './forces.ts'
 import { Trails } from './trails.ts'
 import { type Ground, Materials } from './ground.ts'
@@ -58,6 +59,8 @@ import { Smoke } from './smoke.ts'
 import { SunShadow } from './sun.ts'
 import { Wakes } from './wakes.ts'
 import { Water } from './water.ts'
+import { Weather } from './weather.ts'
+import { weatheredRoof } from './wet.ts'
 import { Wind } from './wind.ts'
 
 /** What each level leaves out. */
@@ -115,6 +118,8 @@ const SHARP = [1.1, 1.05] as const
 /** On this way of the eye, in octaves, the ball gets its day and its night, and so dark is the night. */
 const WHOLE = [1, 2.2] as const
 const SHADY = 0.72
+/** On this way a closed layer of clouds opens. */
+const OPENS = [0.4, 1.3] as const
 /** On this way the water stops to mirror. */
 const MIRRORS = [0.5, 1.4] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
@@ -176,6 +181,7 @@ export class Hd {
   readonly depth: Depth
   readonly wind = new Wind()
   readonly smoke: Smoke
+  readonly weather = new Weather()
   private readonly stage: Stage
   private readonly air = new Air()
   private readonly day = new Daytime()
@@ -191,6 +197,7 @@ export class Hd {
   /** What pushes grass and leaves besides the wind. */
   readonly forces: Forces | undefined
   private film: Film | undefined
+  private falls: Falls | undefined
   private flock: Flock | undefined
   private rays: Rays | undefined
   private mirror: Mirror | undefined
@@ -229,6 +236,7 @@ export class Hd {
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air, own.deep)
+    this.materials.weather = this.weather
     if (own.grass) {
       this.trails = new Trails(stage)
       this.materials.trails = this.trails
@@ -250,6 +258,8 @@ export class Hd {
     this.air.show(PLAIN)
     this.heaven.dye(hues)
     this.day.mission(hues)
+    const { level_number } = game.globals
+    this.weather.mission(level_number, colours.bank, this.stage.looks.hdWeather, this.air)
   }
 
   /** The mesh of the sky, for the scene of the world. */
@@ -273,6 +283,7 @@ export class Hd {
     this.flock?.dispose()
     this.film?.dispose()
     this.rays?.dispose()
+    this.falls?.dispose()
   }
 
   /** The light of the world, and beside it the distance and what shines. */
@@ -292,6 +303,7 @@ export class Hd {
     this.film?.dispose()
     this.flock?.dispose()
     this.rays?.dispose()
+    this.falls?.dispose()
     const { renderer, view } = this.stage
     const { air, region, shadow, lamps, sight, heaven } = this
     const distances = world.textures[1]!
@@ -306,6 +318,15 @@ export class Hd {
       const up = region.mirrored(slope).toVar()
       return flock.before(heaven.colour(up), up)
     })
+    this.falls = new Falls(
+      this.stage,
+      this.weather,
+      air,
+      this.wind,
+      distances,
+      place => this.clouds.billow(place),
+      this.level
+    )
     this.film = new Film(renderer, air, world, own, this.mirror, flock, this.rays)
     return world
   }
@@ -322,13 +343,14 @@ export class Hd {
   }
 
   /** A new picture begins, after `View.look` and before the layers. */
-  look(moment: Moment, { hdBlur, hdGlow }: Looks): void {
+  look(moment: Moment, { hdBlur, hdGlow, hdWeather }: Looks): void {
     const { camera, screen, dt, turnPart } = moment
     const { stage, air, region, shadow, lamps, heaven, film, depth } = this
     const { view, game } = stage
     const { frame_counter: tick } = game.globals
     const seconds = (tick + moment.tickPart) / 40
-    this.day.look(seconds, stage.sky, air, heaven)
+    const { weather } = this
+    if (this.day.look(seconds, stage.sky, air, heaven)) weather.takes(air)
     region.look(view)
     const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
@@ -336,7 +358,11 @@ export class Hd {
     shadow.look(region, x / 2, y / 2, view.right.value)
     lamps.look(region, x / 2, y / 2)
     lamps.begin(x, y, tick)
-    this.wind.look(seconds, view.right.value)
+    weather.look(seconds, hdWeather, air)
+    // Seen from far above a closed layer would hide the land
+    air.overcast.value *= 1 - ramp(OPENS, view.back.value)
+    this.falls?.look(screen, seconds)
+    this.wind.look(weather.blown, view.right.value, weather.now.wind)
     /** How large all is, beside the normal view. */
     const size = ((camera.scale / this.normal.scale) * EYE) / view.back.value
     // How close the camera is: 0 in the normal view, 1 twice as close
@@ -368,7 +394,7 @@ export class Hd {
     film.glow.value = 0.75 * hdGlow
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
     const last = Math.max(HAZE[1], ((horizon - 1) * back) / 256)
-    this.haze.value.set((HAZE[0] * last) / HAZE[1], last)
+    this.haze.value.set((HAZE[0] * last * (1 - weather.now.near)) / HAZE[1], last)
   }
 
   /** Builds the shaders of all but the world, which the scene of the world does. */
@@ -480,10 +506,11 @@ export class Hd {
   }
 
   /**
-   * All light on a model. `normal` is rounded toward its neighbours, `skin` and `relief` are what is painted
+   * A place on a model in all its light. `own` is its colour, `normal` is rounded toward its neighbours, `skin` and `relief` are what is painted
    * on it, and `free` is how much of the sky it sees past the other parts of its model.
    */
   readonly onModel = (
+    own: Node<'vec3'>,
     point: Node<'vec3'>,
     normal: Node<'vec3'>,
     free: Node<'float'>,
@@ -519,7 +546,10 @@ export class Hd {
       .mul(ALL)
     const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
     const all = air.light.mul(sun).add(this.open(normal).mul(open)).mul(this.sided(point))
-    return all.add(this.tamed(near.rgb)).mul(skin.shade)
+    const light = all.add(this.tamed(near.rgb)).mul(skin.shade).toVar()
+    const seen = own.mul(light).toVar()
+    weatheredRoof(this.weather, air, seen, light, bent.y, relief.z, free)
+    return seen
   }
 
   /**
@@ -598,7 +628,7 @@ export class Hd {
             side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
             free.assign(turned.w)
           })
-          shown.assign(colour.mul(this.onModel(point, side, free, face)))
+          shown.assign(this.onModel(colour, point, side, free, face))
         })
         .ElseIf(kind.greaterThan(AS_IT_IS), () => {
           const sun = air.light.mul(stood.a).toVar()
