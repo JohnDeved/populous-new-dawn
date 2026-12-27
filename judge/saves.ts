@@ -95,6 +95,7 @@ async function run(kept: Map<number, Uint8Array>) {
     store: Promise.resolve(store),
     change: setUp => (changed = changed.then(setUp)),
     ready: () => true,
+    tell: console.error,
   })
   await saves.opened
   return {

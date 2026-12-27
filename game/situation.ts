@@ -1,4 +1,7 @@
-/** What the rules show now, and the numbers that say so. */
+/**
+ * What the rules show now, and the numbers of their memory that say so. A number that several files
+ * need stands here, and nowhere else.
+ */
 import type { Game } from './game.ts'
 
 /** `interface_state`: a mission, the menus before one, the star map, the credits. */
@@ -14,15 +17,28 @@ export const [BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND] = [7, 0xc, 0xd]
 export const [STATISTICS_OPEN, LOCKED, MENU_OPEN] = [0x20, 0x10000000, 0x80000000]
 /**
  * Bits of `session_flags`: the game is paused, the control panel is hidden, for example after the end
- * of a level, and the mission is won or lost.
+ * of a level, the mission is won or lost, and a question waits for yes or no.
  */
-export const [PAUSED, NO_PANEL, WON, LOST] = [2, 4, 0x2000000, 0x4000000]
+export const [PAUSED, NO_PANEL, WON, LOST, QUESTION] = [2, 4, 0x2000000, 0x4000000, 0x80000000]
+/** Bit of `load_level_flags`: the tutorial. */
+export const TUTORIAL = 0x4000000
+/** Bit of `game_flags`: the player shapes land, and has a panel for that. */
+export const LAND_SHAPING = 0x20
+/**
+ * Bits of `level_flags`, chosen by the player in the options: autocast, tooltips that scroll, flipped
+ * rotation, no staying selected, rotation.
+ */
+export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
+/** One more: the good quality of the sound. */
+export const GOOD_SOUND = 0x4000000
+/** Bits of `level_flags_2`, chosen by the player too: sky, no footsteps, fine land. */
+export const [SKY, NO_FOOTSTEPS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
 /** Bits of `star_map_flags`: the camera closes in on a level, and a menu is open over the map. */
 export const [CLOSING_IN, STAR_MAP_MENU] = [4, 0x100]
 /** `message_box_state` */
 export const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 /** `window_is_open`: the encyclopaedia. */
-const ENCYCLOPAEDIA = 2
+export const ENCYCLOPAEDIA = 2
 
 export const inMission = ({ globals }: Game): boolean => globals.interface_state === PLAYING
 

@@ -6,12 +6,11 @@ import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import { type Item, sprite, text, TILE } from '../items.ts'
+import { STARTUP } from '../paint.ts'
 import { pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
 import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
-/** Menu 20: the page with the companies has its own set of pictures. */
-const STARTUP = 20
 const SIZES = ['20we', '33we']
 const FONTS: Record<State, string> = { plain: 'feft', lit: 'fehi', heading: 'felo', off: 'feti' }
 const SHADOWS = 'fesd'

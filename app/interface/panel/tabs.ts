@@ -1,7 +1,9 @@
 /** The buttons of the three tabs: spells, buildings and followers. */
 import type { Game } from '../../../game/game.ts'
+import { LAND_SHAPING } from '../../../game/situation.ts'
 import { type Box, centred, GLASS, HFX, type Item, sprite } from '../items.ts'
-import { BUILDING_BUTTON, BUTTON, GIFT_BUTTON, SMALL_BUTTON, cream } from '../looks.ts'
+import { keptFor } from '../kept.ts'
+import { BUILDING_BUTTON, BUTTON, cream, frameRow, GIFT_BUTTON, SMALL_BUTTON } from '../looks.ts'
 import { pictureOf } from '../pictures.ts'
 import { type Button, boxOf, toX, toY } from './buttons.ts'
 import { charge } from './charge.ts'
@@ -12,13 +14,14 @@ import {
   countsNearby,
   FOLLOWERS,
   followers,
-  frameOf,
+  iconOf,
   isHeld,
-  LAND_SHAPING,
   type Look,
   meter,
   type Part,
+  rowFor,
   rowOf,
+  windowOf,
 } from './parts.ts'
 
 /** `button.state` */
@@ -53,35 +56,61 @@ export function drawSpell(game: Game, button: Look, number: number, box: Box): I
   const known = profile.spells & (1 << number)
   // A few shots of a spell that the tribe does not know
   const gift = !shaping && !known && button.state !== REWARD && button.key !== 0
-  const items = [frameOf(game, button, gift ? GIFT_BUTTON : BUTTON, box)]
-  if (button.state === REWARD) return [...items, centred(UNKNOWN_SPELL, box, { opacity: GLASS })]
+  const pictures = frameRow(game, rowFor(button, gift ? GIFT_BUTTON : BUTTON))
+  const enabled = Boolean(button.enabled)
+  if (button.state === REWARD)
+    return [windowOf(box, pictures, enabled), centred(UNKNOWN_SPELL, box, { opacity: GLASS })]
 
   const held = isHeld(button)
   const stock = rules.bytes[profile.spell_stock + number]!
   const [shots, gifts] = [stock & 15, stock >> 4]
   const most = shaping ? type.shaping_max_stock : type.max_stock
-  const top = box.y + (box.height >> 4)
-  const [first, step] = SHOTS[most - 1] ?? [0, 0]
   const empty = gift ? ROOM_IN_GIFT + Number(held) : held ? ROOM_HELD : ROOM
-  for (let i = 0; i < most; i++) {
-    const picture = i >= shots ? empty : i < gifts || shaping ? GIFT : SHOT
-    items.push(sprite(picture, box.x + first + i * step, top))
-  }
-
   const waits = number !== 0 && !(profile.paused_spells & (1 << (number - 1)))
   const off = !button.enabled || (!held && !waits && !shots)
   const icon = off ? type.icon_inactive : held ? type.icon_pressed : type.icon
-  const bar = chargeBox(box)
-  // In the middle between shots and bar
-  const { height } = sprite(ROOM, 0, 0)
-  items.push(centred(icon, { ...box, y: top + height, height: bar.y - top - height }))
+  const still = shotsAndIcon(
+    box,
+    windowOf(box, pictures, enabled),
+    icon,
+    empty,
+    most,
+    shots,
+    shaping ? most : gifts
+  )
   if (rules.call('spell_can_charge', number) & 0xff && known && waits && !shaping && !held) {
+    const bar = chargeBox(box)
     const mana = rules.data.getInt32(game.player.spell_progress + 4 * number, true)
     const spark = (end: number) => (shots < most ? sparkle(game, bar, button.key, end) : [])
-    items.push(meter(game, bar), ...charge(game, bar, type.cost, mana, spark))
+    return [...still, meter(game, bar), ...charge(game, bar, type.cost, mana, spark)]
   }
-  return items
+  return still
 }
+
+/** The frame of a spell, `most` places for shots, of which some hold gifts, and the icon. */
+const shotsAndIcon = keptFor(
+  (
+    box: Box,
+    window: Item,
+    icon: number,
+    empty: number,
+    most: number,
+    shots: number,
+    gifts: number
+  ): Item[] => {
+    const items = [window]
+    const top = box.y + (box.height >> 4)
+    const [first, step] = SHOTS[most - 1] ?? [0, 0]
+    for (let i = 0; i < most; i++) {
+      const picture = i >= shots ? empty : i < gifts ? GIFT : SHOT
+      items.push(sprite(picture, box.x + first + i * step, top))
+    }
+    // In the middle between shots and bar
+    const under = top + pictureOf(HFX, ROOM).height
+    items.push(centred(icon, { ...box, y: under, height: chargeBox(box).y - under }))
+    return items
+  }
+)
 
 /** Place of the bar at the bottom of a button. */
 function chargeBox({ x, y, width, height }: Box): Box {
@@ -128,7 +157,7 @@ const building: ButtonLayout = (button, game) => {
   const items = [buttonFrame(game, button, BUILDING_BUTTON)]
   if (button.tooltip_when_enabled && button.picture) {
     const change = !button.enabled ? DISABLED : isHeld(button) ? PRESSED : 0
-    items.push(centred(button.picture + change, box))
+    items.push(iconOf(box, button.picture + change))
   }
   if (button.state === REWARD) items.push(centred(UNKNOWN_BUILDING, box))
   if (button.state === SINGLE_USE && game.globals.frame_counter & 2) {
@@ -152,7 +181,7 @@ const COUNTERS = 6
 
 const field = (game: Game, button: Button, picture: number, count: number) => [
   buttonFrame(game, button, SMALL_BUTTON),
-  ...followers(game, boxOf(game, button), picture, count),
+  ...followers(boxOf(game, button), picture, count, countsNearby(game)),
 ]
 
 const taskTable = (game: Game) =>

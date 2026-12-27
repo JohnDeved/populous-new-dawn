@@ -150,7 +150,7 @@ Our formulas against the original's own code in the emulator, in map units and a
 
 The remaining error is the original's rounding down in every step (up to 1 unit per axis and tick). It does not grow with the frame rate. The worst case is a fifth of a cell after more than 20 cells of way. At 144 and 0.1 s the press itself is 14 pictures, not exactly 0.1 s.
 
-These numbers come from the first trial. What runs now, against recordings of the original's whole main loop:
+That was the formulas alone. What runs, against recordings of the original's whole main loop:
 
 - **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
 - **The hands** at 40, 60 and 144 pictures per second, worst: the same as in the table, for the middle button 30 units on a way of 1,049, and 2 of 2,048 when turning. All of this is the original's rounding.
@@ -363,7 +363,7 @@ Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`
 
 While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
-**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F, T and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
+**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who heard that key before, with Shift, Ctrl and Alt held or not, gets the one that is free now. When W, A, S and D move the camera again, an action on a key that is gone gets back what it had at first, or shows no key if that is taken. The keys of the camera, F, T and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
 
 ### 5.1 Keys that move the camera
 
@@ -383,7 +383,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.
 
-### 5.2 Extras from `app/README.md`
+### 5.2 Extras
 
 | Extra | Rule |
 | --- | --- |
@@ -433,8 +433,8 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 ## 7. Browser details
 
-- Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, so offer **pointer lock** in fullscreen with our own cursor. Then the map joystick (2.7) also works exactly.
-- In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
+- Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, which **pointer lock** with our own cursor would stop; not built. The map joystick (2.7) would then work exactly, too.
+- In a window the edge does not scroll: the outermost pixel is too hard to hit.
 - Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
 - Buttons, links and fields of the page keep their clicks and keys, and without a mission Tab goes through them.
 - The browser does not get the context menu, middle-click scrolling, Tab in a mission, and the keys of the game. Together with Ctrl or Alt it keeps all but those that mean something there: movement, 1 to 6, Enter, Esc. F5, F11 and F12 are always the browser's.
@@ -519,12 +519,11 @@ The original needs 480 rows. On a phone with the bars of its browser that is hal
 
 Without fingers a small window looks as before.
 
-## 9. For the owner to decide
+## 9. Decided
 
-1. **W, A, S, D.** Decided: they move the camera from the start, Q and E turn it. A switch brings back the original keys (5.1).
-2. **Lost clicks.** Only one order per turn (83 ms) counts. Classic mode keeps this. Proposal for the list of fixes, on by default: keep a second and third packet for the next turns.
-3. **Double click** does not exist in the original. Proposal: leave it out, or offer "all of the same kind nearby" as a listed extra.
-4. **Edge scrolling in a window:** on, as in chapter 7, or only in fullscreen?
+- W, A, S, D move the camera from the start, Q and E turn it. A switch brings back the original keys (5.1).
+- One order per turn (83 ms), and no double click, as in the original. A queue for the clicks that are lost goes on the list of fixes for phase 6.
+- The edge of the screen scrolls only in fullscreen.
 
 ## 10. What was checked, and how
 

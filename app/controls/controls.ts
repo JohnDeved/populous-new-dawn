@@ -479,10 +479,10 @@ export function createControls(
 
   return {
     get originalKeys() {
-      return keys.original
+      return keys.originalKeys
     },
     set originalKeys(wanted) {
-      keys.original = wanted
+      keys.originalKeys = wanted
     },
     get fingers() {
       return touch.used

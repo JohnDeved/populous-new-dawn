@@ -23,6 +23,7 @@ const [BAR, KNOB, LIT_KNOB] = [0, 1, 2]
 const menu: Layout = (game, screen) => {
   if (!isMenuOpen(game)) return []
   const { globals, rules } = game
+  // The menu stands in the middle of the whole screen. Its places count from there
   const { left, top } = cornerOf(screen)
   const sine = rules.data.getInt32(rules.address('maybe_sin') + 4 * globals.menu_fade, true)
   const all = (sine * 255) >> 16

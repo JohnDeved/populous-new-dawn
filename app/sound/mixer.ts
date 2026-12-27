@@ -56,6 +56,7 @@ interface Part {
 }
 /** A sample, decoded once. */
 interface Ready {
+  name: string
   /** A mod can bring another one. */
   file: Uint8Array
   buffer: AudioBuffer
@@ -264,6 +265,12 @@ export class Mixer implements Output {
     }
   }
 
+  /** Lets go of samples whose files are gone. */
+  forget(): void {
+    for (const [key, { name, file }] of this.samples)
+      if (this.files.read(name) !== file) this.samples.delete(key)
+  }
+
   /** Nothing if it is not loaded. */
   private sample({ sample, fights }: Voice): Ready | undefined {
     const name = fights ? 'sound/popfightnew.sdt' : `sound/effects/${sample}`
@@ -275,7 +282,7 @@ export class Mixer implements Output {
     if (!one) return undefined
     const { loopStart, loopEnd, rate } = describe(one)
     const buffer = toBuffer(one)
-    const ready = { file, buffer, loopStart: loopStart / rate, loopEnd: loopEnd / rate }
+    const ready = { name, file, buffer, loopStart: loopStart / rate, loopEnd: loopEnd / rate }
     this.samples.set(key, ready)
     return ready
   }

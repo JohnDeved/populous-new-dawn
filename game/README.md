@@ -24,8 +24,8 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | `boot.ts` | What the program does before the main menu |
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
-| `input.ts` | Pointer, keys and mouse buttons for the rules |
-| `situation.ts` | What the rules show now: which screen, a page over the world, what is in hand; and the numbers that say so |
+| `input.ts` | Pointer, keys and mouse buttons for the rules, and the codes of the buttons |
+| `situation.ts` | What the rules show now: which screen, a page over the world, what is in hand. And the numbers for that: screens, bits of flags, options. A number of the original that more than one file needs stands here |
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
 | `library.ts` | Files, texts and memory for the rules |

@@ -12,7 +12,7 @@ import {
 } from '../../game/situation.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
 import { cornerOf, HEIGHT, pageOf, WIDTH } from '../screen.ts'
-import { Element, type View } from './element.ts'
+import { CUT, Element, type View } from './element.ts'
 import {
   forgetPages,
   isInBook,
@@ -21,7 +21,7 @@ import {
   stepBook,
 } from './encyclopaedia/encyclopaedia.ts'
 import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
-import type { Box } from './items.ts'
+import type { Box, Item } from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
 import { menuUnder } from './menus/menus.ts'
 import { isButton, tabOf, typedAt } from './menus/rows.ts'
@@ -42,6 +42,7 @@ import { LargeCard, nearestPlace, placeOn, type Screens, screensOf, ScreenView }
 
 /** `draw_mode` */
 const ON_GROUND = 0
+const NOTHING: Item[] = []
 
 /** Groups of elements that are larger than the world on a small window, see `screenOf`. */
 const ENLARGED = new Set([
@@ -144,7 +145,7 @@ export function createInterface(
       if (!seen) return original(place!, reward!)
       const { large } = screens
       const from = placeOn(screens, large, at.x, at.y)
-      const start = inOriginal(large, from.x, from.y)
+      const start = inOriginal(large, from.x - CUT, from.y - CUT)
       game.rules.data.setInt16(place!, start.x, true)
       game.rules.data.setInt16(place! + 2, start.y, true)
       return 1
@@ -216,9 +217,11 @@ export function createInterface(
     }
     // A screen has its palette only after its first tick
     const begins = !loads && game.begins
-    for (const [name, element] of elements) {
-      if (begins || !belongsTo(name, game.globals.interface_state, loads)) {
-        element.show([], early, on)
+    const { interface_state } = game.globals
+    for (const element of elements.values()) {
+      const { name } = element
+      if (begins || !belongsTo(name, interface_state, loads)) {
+        element.show(NOTHING, early, on)
         continue
       }
       try {
@@ -286,7 +289,11 @@ export function createInterface(
     whole.ratio === now.ratio &&
     whole.fingers === now.fingers &&
     whole.full === now.full &&
-    whole.fold === now.fold
+    whole.fold === now.fold &&
+    whole.edges.left === now.edges.left &&
+    whole.edges.top === now.edges.top &&
+    whole.edges.right === now.edges.right &&
+    whole.edges.bottom === now.edges.bottom
 
   /** The colours can be others. */
   function begin() {
@@ -340,8 +347,9 @@ export function createInterface(
     over(given, moment) {
       const changed = loads !== Boolean(moment.loads) || !sameScreen(moment.screen)
       ;({ loads = false } = moment)
-      if (old || changed) show(moment.screen)
-      whole = moment.screen
+      // The same one, as long as it is, or everything would be laid out anew
+      if (changed) whole = moment.screen
+      if (old || changed) show(whole)
       screen = screens.plain
       elements.get('pointer')!.hidden = system.draw(game, screen, pointer) || touched
       const { project } = picture

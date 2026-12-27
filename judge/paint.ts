@@ -11,14 +11,15 @@
  * judge/flight.ts compares what flies.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { crc32, deflateSync, gunzipSync, inflateSync } from 'node:zlib'
+import { gunzipSync } from 'node:zlib'
 import type { Box, Item } from '../app/interface/items.ts'
-import { paint } from '../app/interface/paint.ts'
+import { paint, STARTUP } from '../app/interface/paint.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { readGameFile } from './files.ts'
+import { readPng, writePng } from './png.ts'
 
 type Edges = [left: number, top: number, right: number, bottom: number]
 type Drawn = Item & { by: string; layer?: string; texture?: string; box?: Edges }
@@ -40,6 +41,11 @@ const edges = ({ x, y, width, height }: Box): Edges => [x, y, x + width, y + hei
 /** Places of the map and of models. They are not in the picture behind, so glass there does not count. */
 const foreign = ({ draws }: List): Edges[] =>
   draws.flatMap(({ layer, texture, box }) => (!layer && texture && box ? [box] : []))
+
+/** Here an info panel sinks behind the sea. The card cuts it, so judge/look.ts compares it. */
+const SINKS = 'panel-horizon'
+const hanging = ({ draws }: List): Edges[] =>
+  draws.flatMap(item => ('width' in item && item.by === 'draw_info_panel' ? [edges(item)] : []))
 
 /** A turned picture reaches as far as a corner of its box, all around. */
 function turned(item: Drawn): Drawn {
@@ -78,63 +84,6 @@ const isIn = (boxes: Edges[], x: number, y: number) =>
     ([left, top, right, bottom]) => x >= left - 1 && x <= right && y >= top - 1 && y <= bottom
   )
 
-/** Width, height and the red, green and blue of every pixel. Reads only what Pillow writes. */
-function readPng(path: string) {
-  const file = readFileSync(path)
-  const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)]
-  const parts: Buffer[] = []
-  for (let at = 8; at < file.length; at += 12 + file.readUInt32BE(at)) {
-    if (file.toString('latin1', at + 4, at + 8) === 'IDAT')
-      parts.push(file.subarray(at + 8, at + 8 + file.readUInt32BE(at)))
-  }
-  const raw = inflateSync(Buffer.concat(parts))
-  const row = 3 * width
-  const pixels = new Uint8Array(row * height)
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (row + 1)]!
-    for (let i = 0; i < row; i++) {
-      const to = y * row + i
-      const left = i < 3 ? 0 : pixels[to - 3]!
-      const above = y ? pixels[to - row]! : 0
-      const corner = i < 3 || !y ? 0 : pixels[to - row - 3]!
-      const guess = left + above - corner
-      const [a, b, c] = [left, above, corner].map(value => Math.abs(guess - value))
-      const nearest = a! <= b! && a! <= c! ? left : b! <= c! ? above : corner
-      pixels[to] =
-        raw[y * (row + 1) + 1 + i]! + [0, left, above, (left + above) >> 1, nearest][filter]!
-    }
-  }
-  return { width, height, pixels }
-}
-
-const chunk = (name: string, content: Uint8Array) => {
-  const body = Buffer.concat([Buffer.from(name), content])
-  const [length, check] = [Buffer.alloc(4), Buffer.alloc(4)]
-  length.writeUInt32BE(content.length)
-  check.writeUInt32BE(crc32(body))
-  return Buffer.concat([length, body, check])
-}
-
-function writePng(path: string, width: number, height: number, pixels: Uint8Array): void {
-  const head = Buffer.alloc(13)
-  head.writeUInt32BE(width, 0)
-  head.writeUInt32BE(height, 4)
-  head.set([8, 2], 8)
-  const rows = Buffer.alloc((3 * width + 1) * height)
-  for (let y = 0; y < height; y++)
-    rows.set(pixels.subarray(3 * width * y, 3 * width * (y + 1)), y * (3 * width + 1) + 1)
-  const start = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-  writeFileSync(
-    path,
-    Buffer.concat([
-      start,
-      chunk('IHDR', head),
-      chunk('IDAT', deflateSync(rows)),
-      chunk('IEND', Buffer.alloc(0)),
-    ])
-  )
-}
-
 /** The list leaves white out and rounds how often a picture fits. */
 function whole(item: Drawn): Item {
   if (item.kind === 'sprite' && item.repeat) {
@@ -169,22 +118,23 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   const items = list.draws.filter(({ layer, texture }) => !layer && !texture).map(whole)
   // The wall behind the menus is copied and never drawn
   if (list.draws.some(({ by }) => by === 'draw_main_menu')) {
-    const wall = scene === 'title' ? 'febackg1' : 'febackg0'
+    const wall = game.globals.menu === STARTUP ? 'febackg1' : 'febackg0'
     items.unshift({ kind: 'sprite', file: wall, picture: 0, x: 0, y: 0, width, height })
   }
   if (list.pointer) items.push({ kind: 'sprite', ...list.pointer, ...sizeOf(list.pointer) })
   const { pixels } = paint(game, items, { x: 0, y: 0, width, height })
-  const wanted = readPng(`${FOLDER}/${scene}.png`).pixels
+  const wanted = readPng(readFileSync(`${FOLDER}/${scene}.png`)).data
   const behind = `${FOLDER}/${scene}.world.png`
-  const world = existsSync(behind) && readPng(behind).pixels
+  const world = existsSync(behind) && readPng(readFileSync(behind)).data
   const limit = limits(list)
   const others = foreign(list)
+  if (scene === SINKS) others.push(...hanging(list))
   let [seen, glass, wrong, most] = [0, 0, 0, 0]
   const shown = Uint8Array.from(wanted, value => value >> 1)
   for (let i = 0; i < width * height; i++) {
     const opacity = pixels[4 * i + 3]! / 255
     if (!opacity || (opacity < 1 && !world)) continue
-    if (opacity < 1 && isIn(others, i % width, Math.floor(i / width))) continue
+    if ((opacity < 1 || scene === SINKS) && isIn(others, i % width, Math.floor(i / width))) continue
     seen++
     if (opacity < 1) glass++
     let off = 0
@@ -201,7 +151,7 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   console.log(`${scene}: ${seen} pixels, ${glass} of them glass, ${result}`)
   if (!wrong) continue
   bad++
-  writePng(`work/paint-${scene}.png`, width, height, shown)
+  writeFileSync(`work/paint-${scene}.png`, writePng({ width, height, data: shown }))
 }
 process.exitCode = bad ? 1 : 0
 

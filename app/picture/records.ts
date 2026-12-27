@@ -297,7 +297,7 @@ export class Points {
    * The point, and of the model its middle, height and angle between the two turns, with sine and
    * cosine. An array, because fractions in fields are garbage.
    */
-  private readonly now = new Float64Array(9)
+  readonly now = new Float64Array(9)
   /** Units of the map. */
   get x(): number {
     return this.now[0]!
@@ -502,7 +502,7 @@ export class Triangles {
     let sum = 0
     for (let i = 0; i < 3; i++) {
       points.take(triangles[t + i]! | 0)
-      if (!view.locate(points.x, points.y, points.height)) return false
+      if (!view.locateAt(points.now)) return false
       corners[3 * i] = points.x / 2
       corners[3 * i + 1] = points.height
       corners[3 * i + 2] = points.y / 2

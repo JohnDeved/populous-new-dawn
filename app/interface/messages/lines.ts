@@ -1,6 +1,6 @@
 /** Lines of text over the picture: status, questions, the end of a mission, the clock. */
 import type { Game } from '../../../game/game.ts'
-import { LOCKED, LOST, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
+import { LOCKED, LOST, QUESTION, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
 import { type Item, text } from '../items.ts'
@@ -56,16 +56,14 @@ export const armageddon: Layout = (game, screen) =>
     ? [text(PLAIN, game.text(ARMAGEDDON_TEXT), 0, bottom(screen))]
     : []
 
-/** Bit of `session_flags`: a question waits for yes or no. */
-const ASKS = 0x80000000
 /** Which question it is, a byte: restart, quick load, quick save. */
-const QUESTION = 0x89ce5a
+const WHICH = 0x89ce5a
 const QUESTIONS = [0, 251, 229, 230]
 const SURE = 252
 
 export const question: Layout = (game, screen) => {
-  if (!(game.globals.session_flags & ASKS) || !blink(game, EVERY_FOUR)) return []
-  const asked = game.text(QUESTIONS[game.rules.bytes[QUESTION]!] ?? 0)
+  if (!(game.globals.session_flags & QUESTION) || !blink(game, EVERY_FOUR)) return []
+  const asked = game.text(QUESTIONS[game.rules.bytes[WHICH]!] ?? 0)
   return [text(PLAIN, `${asked}. ${game.text(SURE)}`, 2, bottom(screen))]
 }
 

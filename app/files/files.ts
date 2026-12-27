@@ -15,6 +15,13 @@ export interface PackedFiles extends Files {
   film(name: string): Promise<string[]>
 }
 
+/** Names of packs, also for those that a mission needs. */
+const packsOf = ({ missions, sounds }: PackIndex, names: string[]) =>
+  names.flatMap(name => {
+    const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
+    return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
+  })
+
 /**
  * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the
  * folder with the packs.
@@ -35,35 +42,43 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Packe
     return index
   }
 
-  async function unpack(name: string) {
+  async function unpack(name: string): Promise<[path: string, content: Uint8Array][]> {
     const pack = (await readIndex()).packs[name]
     if (!pack) throw new Error(`There is no pack ${name}`)
     const { body } = await fetched(pack.file)
     const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
     const whole = new Uint8Array(await new Response(unpacked).arrayBuffer())
-    for (const [path, [start, length]] of Object.entries(pack.files)) {
-      files.set(path, whole.subarray(start, start + length))
-    }
+    return Object.entries(pack.files).map(([path, [start, length]]) => [
+      path,
+      whole.subarray(start, start + length),
+    ])
   }
 
   function load(name: string): Promise<void> {
-    let pack = loading.get(name)
-    if (!pack) {
-      pack = unpack(name)
-      loading.set(name, pack)
-      pack.catch(() => loading.delete(name))
-    }
+    const before = loading.get(name)
+    if (before) return before
+    // `keep` may let go of it while it is on its way
+    const isWanted = () => loading.get(name) === pack
+    const pack = unpack(name).then(found => {
+      if (isWanted()) for (const [path, content] of found) files.set(path, content)
+    })
+    loading.set(name, pack)
+    pack.catch(() => isWanted() && loading.delete(name))
     return pack
   }
 
   return {
     async load(...names) {
-      const { missions, sounds } = await readIndex()
-      const packs = names.flatMap(name => {
-        const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
-        return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
-      })
-      await Promise.all(packs.map(load))
+      await Promise.all(packsOf(await readIndex(), names).map(load))
+    },
+    async keep(...names) {
+      const known = await readIndex()
+      const kept = new Set(packsOf(known, names))
+      for (const name of loading.keys()) {
+        if (kept.has(name)) continue
+        loading.delete(name)
+        for (const path of Object.keys(known.packs[name]!.files)) files.delete(path)
+      }
     },
     read: path => own.get(path) ?? files.get(path),
     async film(name) {

@@ -13,8 +13,9 @@ export const loading: Layout = (game, screen) => {
   const [width, height] = [Math.floor(screen.width), Math.floor(screen.height)]
   const black = area('#000000', { x: 0, y: 0, width: width + 1, height: height + 1 })
   const { interface_state, menus_to_set_up } = game.globals
-  // Nothing more before the first menu and before the credits
-  if (interface_state === CREDITS || (interface_state === MENUS && menus_to_set_up)) return [black]
+  // Nothing more before the first menu, and before and after the credits
+  const first = menus_to_set_up || game.lastScreen === CREDITS
+  if (interface_state === CREDITS || (interface_state === MENUS && first)) return [black]
   const logo = sprite(0, 0, 0, { file: PICTURE, shape_only: true, colour: WHITE })
   logo.x = (width - logo.width) >> 1
   logo.y = (height - logo.height) >> 1

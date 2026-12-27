@@ -55,32 +55,32 @@ game state in WebAssembly memory
 
 The picture **only reads** the state. It never writes to it. Two kinds of drawing code in the original change the state (animation steps, splashes and dust). They belong to the rules side, see chapter 9.
 
-| File in `app/picture/` | Holds | Lines, about |
-| --- | --- | ---: |
-| `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth | 230 |
-| `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them | 150 |
-| `land.ts`, `bake.ts`, `tiles.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked | 600 |
-| `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder | 130 |
-| `banks.ts` | sprites, animations, model tiles, triangles and points | 580 |
-| `objects.ts` | the objects around the camera in the original's order, and their places between two turns | 270 |
-| `records.ts` | what the shaders know of each model; places of its triangles and light for the processor | 480 |
-| `models.ts` | shader and draw call of the closed faces, models for the interface | 420 |
-| `sprites.ts` | people, effects, tornadoes and smoke | 330 |
-| `sorted.ts` | the sorted list and its shaders | 340 |
-| `shadows.ts` | shadows, swamp, the ring of a spell's reach | 270 |
-| `spells.ts` | lightning, insects, debris | 270 |
-| `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light | 560 |
-| `pick.ts`, `facet.ts` | what is under the pointer; a triangle of the land for the processor | 380 |
-| `sky.ts` | backdrop, clouds, flash | 330 |
-| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 480 |
-| `globe-mesh.ts`, `whole-map.ts` | the original's triangles of the globe and pixels of the round map, for exact pictures | 190 |
-| `marks.ts` | everything that lies on the globe | 690 |
-| `space.ts` | the star map | 500 |
-| `map.ts`, `dots.ts` | round map and its dots | 310 |
-| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 380 |
-| `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
-
-About 3,500 lines.
+| File in `app/picture/` | Holds |
+| --- | --- |
+| `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth |
+| `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them |
+| `land.ts`, `bake.ts`, `tiles.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked |
+| `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder |
+| `banks.ts` | sprites, animations, model tiles, triangles and points |
+| `objects.ts` | the objects around the camera in the original's order, and their places between two turns |
+| `records.ts` | what the shaders know of each model; places of its triangles and light for the processor |
+| `models.ts` | shader and draw call of the closed faces, models for the interface |
+| `sprites.ts` | people, effects, tornadoes and smoke |
+| `sorted.ts` | the sorted list and its shaders |
+| `shadows.ts` | shadows, swamp, the ring of a spell's reach |
+| `spells.ts` | lightning, insects, debris |
+| `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
+| `pick.ts`, `facet.ts` | what is under the pointer; a triangle of the land for the processor |
+| `sky.ts` | backdrop, clouds, flash |
+| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection |
+| `globe-mesh.ts`, `whole-map.ts` | the original's triangles of the globe and pixels of the round map, for exact pictures |
+| `marks.ts` | everything that lies on the globe |
+| `space.ts` | the star map |
+| `map.ts`, `dots.ts` | round map and its dots |
+| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps |
+| `over.ts`, `sheets.ts` | the interface over the world: its painted sheets on one texture, and what flies between them |
+| `heard.ts` | what of the world is in view, for the sound |
+| `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use |
 
 **Rules for all of it**
 
@@ -246,7 +246,7 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
 - **Debris** (kind 12): one triangle or square each, always in the sorted list. Between two turns it goes on turning, which the original does not do. [T]
 
-Models in the encyclopaedia and what flies to the control panel are drawn over the world in the same picture (`over.ts`). The interface hands over their triangles and pictures, and they go through a sorted list of their own, between its painted sheets (`plan.md` 8).
+Models in the encyclopaedia and what flies to the control panel are drawn over the world in the same picture (`over.ts`). The interface hands over their triangles and pictures, and they go through a sorted list of their own, between its painted sheets.
 
 ## 7. People, effects, shadows
 
@@ -414,6 +414,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 - `S` may be any number. Whole and half steps look best for people.
 - The pixel ratio of the display is part of the canvas size. Let the player lower the resolution of the world to 75 or 50 % without touching the interface: the world then goes into a smaller target first, and the interface is drawn over it at full size.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
+- **Shaders** are built while a screen loads, for a mission, the star map and the menus (`prepare` in `picture.ts`). Else the first picture that needs one would wait.
 - A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. So nobody may keep the canvas or a texture outside the layers.
 
 ## 11. Where we do not match exactly
@@ -436,7 +437,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 ## 12. Modern options
 
-Off by default. None is built now. What the first version must already do for them:
+Off by default. Only smooth edges are built. What the standard picture already does for the others:
 
 | Prepared now | For |
 | --- | --- |
@@ -450,7 +451,7 @@ Off by default. None is built now. What the first version must already do for th
 
 | Option | How | Cost |
 | --- | --- | --- |
-| Smooth edges | multisampling, on by default. With WebGPU it ran in the trial [T] | low |
+| Smooth edges | multisampling, on by default, with a switch in the options | low |
 | Real shadows | one map of the visible 44 cells from the sun's fixed direction (1,1,1); land and models cast; people as upright cards. Replaces shadow sprites and the painted shade | medium |
 | Lights | list of up to 32 lights per picture: place, height, colour, radius. The rules' `terrain_light` records come first, then fires, Firestorm, Lightning, shots. Per pixel on land and models | medium |
 | Water | replaces only the colour of sea pixels: moving normals, sky reflection from the cloud plane, foam from the coast bits. Waves and coast stay where the rules have them | medium |
@@ -465,7 +466,7 @@ Three levels for weak devices: resolution of the world, 16 or 32 texels per cell
 
 ## 13. Mods
 
-Mods get `api.picture`, the same object our own code uses. Everything a mod adds is removed when it is switched off. [P]
+Not built. Mods will get `api.picture`, the same object our own code uses. Everything a mod adds is removed when it is switched off. [P]
 
 ```js
 api.picture.sprites.set('hfx', 1057, image, { scale: 4 })      // replace; or .add(image) gives a new number
@@ -490,7 +491,7 @@ api.picture.passes.add('grain', { after: 'world', node })
 
 ## 14. File formats
 
-In drawing.md with the corrections of chapter 2. In short, as the trial reads them [T]:
+In drawing.md with the corrections of chapter 2. In short [T]:
 
 | File | Reading |
 | --- | --- |
@@ -585,7 +586,7 @@ Six comparisons:
 5. **All around a model,** `python judge/turning.py`, then `node judge/turning.ts`: the camera turns around every kind of model, also on slopes and while it sinks. The triangles must be the original's, and at each pixel the same thing must be in front. It also finds holes, in the original and in ours as the player sees it. `judge/turning-page.ts` checks that the card shows the same, in any window.
 6. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
-**Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
+**Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and four villages.
 
 | Area | Now | Limit |
 | --- | --- | --- |
@@ -606,34 +607,17 @@ What is left are single pixels on the edges of triangles, and the fine places of
 
 `look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. What is left are single pixels at edges, and the outlines of people in near views.
 
-The trial's numbers for the starts of missions 1, 5, 10 and 22:
-
-| Area | Now | Limit to start with |
-| --- | --- | --- |
-| Below row 195: average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
-| Below row 195: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
-
-The scene with 1.6 % is the one with large sparkles. Exact mode has the halved sprites now.
-
 Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader` for WebGPU without a graphics card. Without them everything WebGPU draws stays black.
 
-**Scenes needed,** about 30: each view preset at two angles; a change of view half way; globe closed, half open, open; each landscape bank once; coast and fog (missions 9, 18); construction stages 0 to 3 and damage; each spell at three moments; tornado, swamp, shield, Bloodlust, ghost, flying people; boats and balloons; hover, plan, marks; a crowd of 200; stone heads and Angel.
+**Without the original:** wide windows show no sky below land (paint it magenta and count: none at 1920 x 1080 and 3440 x 1440 in missions 1 and 10, in views 0, 2, 3 and 4 at two angles each [T]); 40, 60, 144 and uneven pictures give the same places for the same time; a mission loaded ten times keeps its memory.
 
-**Without the original:** wide windows show no sky below land (paint it magenta and count: none at 1920 x 1080 and 3440 x 1440 in missions 1 and 10, in views 0, 2, 3 and 4 at two angles each [T]); 40, 60, 144 and uneven pictures give the same places for the same time; in mission 10 a picture leaves about 45 KB of garbage and a tick about 50 KB; a mission loaded ten times keeps its memory.
+The pictures of the original are game art and do not belong into the repository. So the comparison runs where the game is installed, and `pnpm run check` stays without it.
 
-The pictures of the original are game art. Whether they may lie in the repository goes with the owner's decision on the original files (`platform.md`). Until then the comparison runs where the game is installed, and `pnpm run check` stays without it.
-
-## 18. For the owner to decide
-
-1. **Same section of the world on every screen size, scaled up?** I recommend yes, with more at the sides. The original's own large modes show much more land with tiny people.
-2. **Smooth edges on by default?** I recommend yes, with a switch.
-
-## 19. Not checked
+## 17. Not checked
 
 - Speed in Safari, Firefox, on tablets and on ordinary Windows PCs.
 - Drawn, but nothing in the game makes one: linked objects (draw type 27). Not drawn, for the same reason: walls (draw type 33, building 10).
 - View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
-- All of chapter 13.
 - Whether real cards of 1998 drew land edges with clamping or with the inset.
 - Mode 3, 22 and 32 faces and the glow of building lights in a picture.

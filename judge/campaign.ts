@@ -10,11 +10,14 @@
 import { createServer } from 'vite'
 import cases from '../game/campaign.json' with { type: 'json' }
 import { openBrowser } from '../tools/browser.ts'
+import { shows } from './screens.ts'
 import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
 
 const last = Number(process.argv[2] ?? 25)
 /** Pixels of a unit. The original's 640 x 480 stand in the middle. */
 const [SCALE, WIDTH, HEIGHT] = [1.5, 1280, 720]
+/** Menus: the main one, and the question whether to play the tutorial. */
+const [MAIN, QUESTION] = [0, 2]
 /** The player's tribe has won, in the flags of the tribe. */
 const HAS_WON = 0x40000
 const LEVELS = 25
@@ -30,18 +33,6 @@ page.on('pageerror', error => {
   console.log(`  ${error.message}`)
 })
 
-/** A film ends with the next key. */
-const FILM = 'document.body.lastElementChild?.style.zIndex === "100"'
-async function until(what: string) {
-  for (;;) {
-    await page.waitForFunction(`${what} || ${FILM}`, undefined, { timeout: 90_000, polling: 100 })
-    if (await page.evaluate(what)) return
-    await page.keyboard.press('Shift')
-  }
-}
-/** It is on, and has had its first tick. */
-const screen = (number: number) =>
-  until(`globalThis.flow?.ready && game.globals.interface_state === ${number} && !game.begins`)
 const pause = () => page.waitForTimeout(200)
 async function click(x: number, y: number) {
   await page.mouse.move(WIDTH / 2 + (x - 320) * SCALE, y * SCALE)
@@ -76,21 +67,20 @@ function check(won: number, level: number, [chosen, next, open]: [number, number
 }
 
 await page.goto(process.env.PAGE ?? server!.resolvedUrls!.local[0]!)
-await screen(MENUS)
+await shows(page, MENUS)
 await page.evaluate(
-  `game.events.on('play_video', () => globalThis.films = (globalThis.films ?? 0) + 1)`
+  `game.events.on('play_video', () => globalThis.asked = (globalThis.asked ?? 0) + 1)`
 )
 await page.keyboard.press('Enter')
-await until('game.globals.menu === 0')
+await shows(page, MENUS, MAIN)
 await click(320, 152)
-// No, not the tutorial
-await until('game.globals.menu === 2')
+await shows(page, MENUS, QUESTION)
 await click(320, 383)
-await screen(STAR_MAP)
+await shows(page, STAR_MAP)
 let won = 0
 for (let level = (await starMap())[0]; level <= last;) {
   await click(596, 448)
-  await screen(PLAYING)
+  await shows(page, PLAYING)
   const [number, how] = await page.evaluate<[number, number]>(
     '[game.globals.level_number, game.state.game_flags & 1]'
   )
@@ -103,14 +93,14 @@ for (let level = (await starMap())[0]; level <= last;) {
     await page.waitForTimeout(400)
   }
   if (level === LEVELS) break
-  await screen(STAR_MAP)
+  await shows(page, STAR_MAP)
   const now = await starMap()
   check(won, level, now)
   won |= 1 << (level - 1)
   level = now[0]
 }
-if (last === LEVELS) await screen(CREDITS)
-console.log(`${await page.evaluate('globalThis.films ?? 0')} films asked for`)
+if (last === LEVELS) await shows(page, CREDITS)
+console.log(`${await page.evaluate('globalThis.asked ?? 0')} films asked for`)
 await browser.close()
 await server?.close()
 console.log(...(wrong.length ? wrong : ['All worlds open as in the original']))

@@ -94,6 +94,7 @@ let [good, bad, all, unasked] = [0, 0, 0, 0]
 for (const { name, moment, stage } of scenes(positionals)) {
   const file = `${values.from}/${name}.json`
   if (!existsSync(file)) {
+    // Nothing is marked there
     if (stage.game.globals.draw_mode === GLOBE) continue
     unasked++
     console.log(`${name}: not asked`)

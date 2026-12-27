@@ -1,7 +1,7 @@
 import { LONGEST } from '../game/clock.ts'
 import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
-import { GLOBE, inMission, NO_PANEL, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { FINE_LAND, GLOBE, inMission, NO_PANEL, PLAYING, STAR_MAP } from '../game/situation.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
@@ -16,7 +16,7 @@ import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
-import { createOptions, FINE_LAND } from './options.ts'
+import { createOptions } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { readEdges, screenOf } from './screen.ts'
@@ -61,7 +61,7 @@ async function loadScene(name: string) {
 
 const message = document.getElementById('message')!
 
-/** Says why nothing goes on. Without an error it does again. */
+/** Says what does not work. Without an error all is well again. */
 function fail(error?: unknown): void {
   message.textContent = error instanceof Error ? error.message : String(error ?? '')
   if (error) console.error(error)
@@ -104,7 +104,7 @@ async function start() {
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
 
-  if (address.has('record') && !scene) parts.push(createRecorder(game))
+  if (address.has('record') && !scene) parts.push(createRecorder(game, controls))
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   parts.push(watch)
   if (test) test.begin(watch)
@@ -115,7 +115,8 @@ async function start() {
     test?.open()
   }
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
-  for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
+  const press = () => (flow.ready ? fail() : flow.retry())
+  for (const name of ['keydown', 'pointerdown']) addEventListener(name, press)
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
   const saves = createSaves({
     game,
@@ -125,6 +126,7 @@ async function start() {
     // With ?missions a save can be the first thing
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
+    tell: fail,
   })
   if (!scene && !test) parts.push(saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
@@ -197,7 +199,18 @@ async function start() {
   // For the console, and for the browser runs of the judge
   const windows = createWindows(game)
   const { play, restart } = flow
-  const forConsole = { game, picture, interfaces, camera, windows, flow, play, restart, saves }
+  const forConsole = {
+    game,
+    picture,
+    interfaces,
+    camera,
+    windows,
+    films,
+    flow,
+    play,
+    restart,
+    saves,
+  }
   Object.assign(globalThis, forConsole)
   requestAnimationFrame(loop)
   if (scene) await show(scene)

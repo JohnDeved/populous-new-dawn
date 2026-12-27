@@ -37,6 +37,7 @@ const LIMITS = {
   edge: { mean: 3, far: 0.01 },
   sky: { mean: 2, far: 0.005 },
   map: { mean: 1, far: 0.005 },
+  panel: { mean: 2, far: 0.02 },
   space: { mean: 1, far: 0.005 },
 }
 /** Scenes of the star map. All of their picture counts, with the panel. */
@@ -47,6 +48,10 @@ const [SUN, GLOW] = [3, 1.2]
 const POINTER = 27
 /** Rows of the round map in the control panel, down to its buttons. */
 const MAP_ROWS = 84
+/** People carry their info panel in steps in the original, and smoothly in ours. */
+const WALKS = new Set(['order-planned', 'panel-orders', 'panel-site', 'panel-site-behind'])
+/** They follow the pointer, which the page does not have here. */
+const AT_POINTER = new Set(['draw_tooltip_window', 'draw_pointer_cursor'])
 /** Share of the land that may be off between WebGPU and WebGL2. */
 const BACKENDS = 0.001
 /** Pictures to take until two are equal. Only `exact` has to stand still: else the clouds move. */
@@ -123,8 +128,11 @@ function sideBySide(ours: Pixels, theirs: Pixels): Pixels {
   return out
 }
 
-/** Opens a scene and takes its picture as soon as it stands still, without and with the interface. */
-async function photograph(browser: Browser, address: string, mustStand: boolean) {
+/**
+ * Opens a scene and takes its picture as soon as it stands still, without and with the interface.
+ * The original moves sparkles while it draws them, so after the memory was written.
+ */
+async function photograph(browser: Browser, address: string, mustStand: boolean, sparkles = false) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } })
   page.on('pageerror', error => console.log(`  ${address}: ${error.message}`))
   try {
@@ -140,7 +148,15 @@ async function photograph(browser: Browser, address: string, mustStand: boolean)
       now = (await page.screenshot()).toString('base64')
     }
     if (mustStand && now !== last) throw new Error('does not stand still')
-    await page.evaluate('picture.over = over, new Promise(drawn => setTimeout(drawn, 500))')
+    await page.evaluate('void (picture.over = over)')
+    if (sparkles) {
+      await page.evaluate("game.rules.call('step_reward_flights', 0)")
+      // Another size and back, so the interface reads the memory again
+      await page.setViewportSize({ width: 2 * WIDTH, height: HEIGHT })
+      await page.waitForTimeout(500)
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT })
+    }
+    await page.waitForTimeout(500)
     return { world: readPng(Buffer.from(now, 'base64')), all: readPng(await page.screenshot()) }
   } finally {
     await page.close()
@@ -151,8 +167,8 @@ const program = readProgram()
 /** The view preset in use. */
 const VIEW = 0x88f004
 /**
- * The original's picture, its row of the horizon: 0 in the world view, where all is land. And how
- * far people were on the way of the last turn.
+ * The original's picture, its row of the horizon: 0 in the world view, where all is land. How far
+ * people were on the way of the last turn, and whether sparkles fly.
  */
 function readScene(scene: string) {
   const file = `${values.from}/${scene}`
@@ -169,6 +185,38 @@ function readScene(scene: string) {
     whole: turns ? undefined : whole,
     horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0,
     part: turnPartOf(game),
+    sparkles: game.view('mana_flight', game.rules.address('reward_sparkles')).active !== 0,
+  }
+}
+
+/** What the original has drawn, with the places on the screen. */
+interface List {
+  draws: ({ by: string } & Partial<Record<'x' | 'y' | 'width' | 'height', number>>)[]
+  pointer: { x: number; y: number } | null
+}
+/** Where the info panels stand, all in one box, and what lies over them there. */
+function panelsIn(scene: string): { box: Box; over: Box[] } | undefined {
+  if (WALKS.has(scene)) return undefined
+  const { draws, pointer } = JSON.parse(
+    readFileSync(`${values.from}/${scene}.json`, 'utf8')
+  ) as List
+  const boxes = (is: (by: string) => boolean) =>
+    draws.flatMap(({ by, x, y, width, height }) =>
+      is(by) && width !== undefined ? [[x!, y!, x! + width, y! + height!] satisfies Box] : []
+    )
+  const panels = boxes(by => by === 'draw_info_panel')
+  if (!panels.length) return undefined
+  const edge = (i: number) => panels.map(box => box[i]!)
+  const over = boxes(by => AT_POINTER.has(by))
+  if (pointer) over.push([pointer.x, pointer.y, pointer.x + POINTER, pointer.y + POINTER])
+  return {
+    box: [
+      Math.max(Math.min(...edge(0)), PANEL),
+      Math.max(Math.min(...edge(1)), 0),
+      Math.min(Math.max(...edge(2)), WIDTH),
+      Math.min(Math.max(...edge(3)), HEIGHT),
+    ],
+    over,
   }
 }
 
@@ -256,11 +304,12 @@ for (const scene of scenes) {
     report(true, `${scene}: ${(error as Error).message}`)
     continue
   }
-  const { theirs, whole, horizon, part } = original
+  const { theirs, whole, horizon, part, sparkles } = original
   if (theirs.width !== WIDTH) {
     skipped.push(scene)
     continue
   }
+  const panels = panelsIn(scene)
   const edge = Math.max(horizon - EDGE, 0)
   const areas = { land: [horizon, HEIGHT], edge: [edge, horizon], sky: [0, edge] } as const
   for (const options of values.look) {
@@ -275,7 +324,7 @@ for (const scene of scenes) {
       ].join('.')
       const address = `${root}?scene=${scene}&part=${part}&${look}${backend === 'webgl' ? '&webgl' : ''}`
       try {
-        const { world: ours, all } = await photograph(browser, address, exact)
+        const { world: ours, all } = await photograph(browser, address, exact, sparkles)
         pictures.push(ours)
         compared++
         writeFileSync(`${OUT}/${name}.png`, writePng(sideBySide(ours, theirs)))
@@ -288,6 +337,10 @@ for (const scene of scenes) {
           judged(area as keyof typeof areas, score(ours, theirs, top, bottom))
         )
         if (whole) parts.push(judged('map', score(all, whole, 0, MAP_ROWS, 0, PANEL)))
+        if (whole && panels) {
+          const [left, top, right, bottom] = panels.box
+          parts.push(judged('panel', score(all, whole, top, bottom, left, right, panels.over)))
+        }
         report(wrong, `${name}: ${parts.join(', ')}`)
       } catch (error) {
         report(true, `${name}: ${(error as Error).message}`)
