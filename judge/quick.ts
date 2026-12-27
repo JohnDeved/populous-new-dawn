@@ -9,7 +9,14 @@ import { TURN } from '../game/clock.ts'
 import type { Game, Pointed } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import type { Records } from '../game/names.ts'
-import { BOX_OPEN, LOCKED, SELECTED as PEOPLE, SPELL_IN_HAND, WON } from '../game/situation.ts'
+import {
+  BOX_OPEN,
+  BUILDING_IN_HAND,
+  LOCKED,
+  SELECTED as PEOPLE,
+  SPELL_IN_HAND,
+  WON,
+} from '../game/situation.ts'
 import { apart, Eye, openFiles, type Place } from './eye.ts'
 import { begin } from './replay.ts'
 
@@ -27,9 +34,18 @@ const KEY = {
   ctrl: 0x1d,
   shift: 0x2a,
   shaman: 0x34,
+  space: 0x39,
   north: 0x52,
   spells: 0xc7,
+  buildings: 0xd2,
 }
+/** On the control panel: the portrait of the Shaman, and the row with a field for each kind of people. */
+const [PORTRAIT, KINDS] = [
+  { x: 47, y: 131 },
+  { y: 165, from: -8, width: 16 },
+]
+/** Bit of `session_flags`: the building in hand does not fit there. */
+const BLOCKED = 0x200000
 const STEERING = [
   [FORWARD, 0xc8],
   [BACK, 0xd0],
@@ -44,8 +60,8 @@ const IS_SELECTED = 0x80
 const [LEFT_EDGE, RIGHT_EDGE, TOP, BOTTOM] = [122, 637, 2, 477]
 /** Pixels around the people in a box. */
 const ROOM = 12
-/** Something hangs if a game takes more ticks. */
-const TOO_LONG = 5500
+/** Something hangs if no turn comes for so many ticks. */
+const TOO_LONG = 600
 
 /** The middle of the map is cell 0, 0. */
 export const cell = (x: number, y: number): Place => ({
@@ -63,7 +79,9 @@ export class Quick {
   private readonly camera: CameraMan
   private events: (() => void)[] = []
   private pointed: Pointed = { screen: { x: 320, y: 240 } }
+  /** Ticks since a turn, and that turn. */
   private ticks = 0
+  private known = 0
   private time = 0
   private lastTurn: number | undefined
   private moves = 0
@@ -113,6 +131,8 @@ export class Quick {
     const { game, camera } = this
     const { globals } = game
     for (; ticks > 0; ticks--) {
+      if (this.turn !== this.known) this.ticks = 0
+      this.known = this.turn
       if (++this.ticks > TOO_LONG) throw new Error(`Nothing goes on at turn ${this.turn}`)
       const length = game.tickLength
       this.time += length
@@ -184,6 +204,10 @@ export class Quick {
       this.pointed = found
       break
     }
+    // The rules decide in one picture what a click in the next one means
+    this.wait(2)
+    this.eye.look()
+    this.pointed = find() ?? this.pointed
     if (held) this.key(held, true)
     this.mouse(true)
     this.eye.look()
@@ -262,7 +286,7 @@ export class Quick {
     this.wait(30)
   }
 
-  private isSelected({ id }: Thing): boolean {
+  isSelected({ id }: Thing): boolean {
     return (
       (this.game.view('person', this.game.object(id)!.address).selection_flags & IS_SELECTED) !== 0
     )
@@ -284,14 +308,15 @@ export class Quick {
     }
     return false
   }
+  /** Select him too. */
+  add(one: Thing): void {
+    if (this.click(this.on(one), 40, KEY.ctrl)) this.until(() => this.isSelected(one), 10)
+  }
   /** Select these people one after the other, and keep them as the group with this number. */
   store(group: number, [first, ...others]: Thing[]): void {
     if (!first) return
     this.pick(first)
-    for (const one of others) {
-      this.click(this.on(one), 40, KEY.ctrl)
-      this.until(() => this.isSelected(one), 10)
-    }
+    for (const one of others) this.add(one)
     this.press(KEY.group + group - 1, KEY.shift)
     this.nextTurn()
   }
@@ -343,16 +368,68 @@ export class Quick {
     this.click(find, ticks, more ? KEY.ctrl : undefined)
     this.nextTurn()
   }
-  /** Press the button of a spell. */
-  private button(spell: number): boolean {
+  /** Click on a place of the control panel. */
+  private panel(screen: Place, held?: number): void {
+    this.pointed = { screen }
+    this.wait()
+    if (held) this.key(held, true)
+    this.mouse(true)
+    this.mouse(false)
+    if (held) this.key(held, false)
+    this.nextTurn()
+  }
+  /** Select the Shaman by her portrait. */
+  her(): void {
+    this.panel(PORTRAIT)
+  }
+  /** Select people of a kind by the row on the control panel, also those in huts: all, five or one. */
+  kind(model: number, many: 'all' | 'five' | 'one' = 'all'): void {
+    this.drop()
+    const { y, from, width } = KINDS
+    const held = { all: KEY.shift, five: KEY.ctrl, one: undefined }[many]
+    this.panel({ x: from + model * width, y }, held)
+  }
+  selected(): Someone[] {
+    return this.people(0).filter(one => this.isSelected(one))
+  }
+
+  /** Put up a building close to a place. False: it fits nowhere, or nobody knows it yet. */
+  build(model: number, by: Place): boolean {
+    const { globals } = this.game
+    this.drop()
+    this.press(KEY.buildings)
+    this.wait(6)
+    if (!this.button('click_building_button', model)) return false
+    this.go(by, 1200)
+    for (let i = 0; i < 160; i++) {
+      const far = 460 * Math.sqrt(i)
+      const place = { x: by.x + far * Math.cos(2.4 * i), y: by.y + far * Math.sin(2.4 * i) }
+      this.eye.look()
+      const found = this.eye.findGround(place, 400)
+      if (!found) continue
+      this.pointed = found
+      this.wait(2)
+      if (globals.session_flags & BLOCKED) continue
+      this.mouse(true)
+      this.mouse(false)
+      this.nextTurn()
+      if (globals.pointer_tool !== BUILDING_IN_HAND) return true
+    }
+    this.press(KEY.escape, KEY.shift)
+    return false
+  }
+
+  /** Press the button of a spell or a building on the open tab. */
+  private button(calls: 'click_spell_button' | 'click_building_button', wanted: number): boolean {
     const { rules } = this.game
     const { data } = rules
     for (let id = 1; id < 128; id++) {
       const address = rules.call('find_button', id)
       if (!address) continue
       const { on_left, key, click_place, size } = this.game.view('button', address)
-      if (on_left !== rules.address('click_spell_button')) continue
-      if (rules.call('spell_order', key) !== spell) continue
+      if (on_left !== rules.address(calls)) continue
+      const its = calls === 'click_spell_button' ? rules.call('spell_order', key) : key
+      if (its !== wanted) continue
       const middle = (i: number, whole: number) => {
         const start = data.getInt32(click_place + 4 * i, true)
         return Math.floor(((start + data.getInt32(size + 4 * i, true) / 2) * whole) / 0x10000)
@@ -369,9 +446,9 @@ export class Quick {
     const { globals } = this.game
     const shots = this.shots(spell)
     if (!shots) return false
-    if (!this.button(spell)) {
+    if (!this.button('click_spell_button', spell)) {
       this.press(KEY.spells)
-      if (!this.button(spell)) return false
+      if (!this.button('click_spell_button', spell)) return false
     }
     this.until(() => globals.pointer_tool === SPELL_IN_HAND, 8)
     this.click(find, ticks)

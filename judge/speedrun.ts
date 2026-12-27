@@ -30,12 +30,12 @@ const [TOGETHER, INDOORS] = [900, 1200]
 /** What nobody can work out: found with --try. */
 const CHOICES = {
   /** Turns from the first bridge until all go, and from the second. */
-  first: 16,
+  first: 28,
   second: 30,
   /** Ticks more, for other luck. */
   luck: 6,
   /** Distance of the Shaman from the north shore when she casts the second bridge. */
-  early: 2400,
+  early: 2700,
   /** Cells from which she casts Blast, and turns until the next one. */
   range: 5.1,
   pause: 12,
