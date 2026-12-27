@@ -61,7 +61,7 @@ POINTED = ('target_cell', 4), ('pointer_cell_x', 0x2E), ('preview_cell', 4), ('r
 # The drawing also takes random numbers of this kind
 FROM_OURS = [(address(name), address(name) + length) for name, length in (('cosmetic_random', 4), *POINTED)]
 # The original sets some of these when it draws a new mission for the first time
-FIRST_PICTURE = 'spell_shots_moved', 'globe_tex_struct', 'landscape_texture_minimap', '899f8b (pal0_mem_2_size'
+FIRST_PICTURE = 'spell_shots_moved', 'globe_tex_struct', 'landscape_texture_minimap', 'pal0_mem_2_size'
 # These too, and they change later: textures of models, which judge/input.py compares, and names of files
 CHANGED_BY_PICTURES = ('bl320_sprite_bank_1', 1024), ('bl320_sprite_bank_2', 1024), ('global_string_buffer', 270)
 # These only draw. Without them the original plays several times as fast
