@@ -6,40 +6,38 @@ A browser remake of Populous: The Beginning (1998) for desktop computers.
 
 ## Status
 
-The project is being rebuilt. The game rules are rewritten in small C++ from the original program and compared with it turn by turn.
+The project is being rebuilt on the rules of the original program. They are converted to C, compiled to WebAssembly and compared with the original turn by turn.
 
-- **There is no playable game on this branch yet.** The browser game returns once Mission 1 works on the new rules.
-- **The link above runs the previous version**, commit `77228bbf`. It is unfinished: the first missions can be played, later ones only in part, and its rules differ from the original. It stays online until the new version is better.
+- **On this branch the game runs from the title page to the credits:** all 25 missions, menus, star map, saves, encyclopaedia and films. Touch, mods and modern graphics are still to come.
+- **The link above runs the previous version**, commit `77228bbf`. It is unfinished, and its rules differ from the original. It stays online until the new version is better.
 - **Saved games and campaign progress will start fresh** with the new version.
 
-[PLAN.md](PLAN.md) has the decisions, the phases and what comes next.
+[PLAN.md](PLAN.md) has the decisions, the phases and what comes next. [app/docs/plan.md](app/docs/plan.md) says how the browser part fits together.
 
 ## What is here
 
 | Folder | Content |
 | --- | --- |
-| `original/` | The original program: names, records, one short document per system, and later its rules in C++ |
-| `judge/` | Runs the original program in an emulator and compares every turn |
-| `app/` | The browser part, for now an empty page and notes |
+| `original/` | The original program: names, records, one short document per system, and its rules in C, later in small C++ |
+| `game/` | The rules as WebAssembly, and the one connection to them |
+| `app/` | The browser part: picture, interface, controls, sound, saves |
+| `judge/` | Runs the original program in an emulator and compares it with ours |
+| `tools/` | Packs the game's files, takes pictures of the page, measures speed |
 
 ## Run it
 
-The checks need Node 24 and pnpm 11:
+It needs Node 24, pnpm 11, Python 3 and clang with WebAssembly. `get_game.py` downloads the original game from a community server into `.tools/game` and checks it:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run check
-```
-
-The judge needs Python 3 and the original game. `get_game.py` downloads it from a community server into `.tools/game` and checks it:
-
-```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r judge/requirements.txt
 python judge/get_game.py
-python judge/trial.py .tools/game rules
-python judge/trial.py .tools/game missions
+python original/build.py wasm
+pnpm run dev
 ```
+
+`pnpm run check` is the one check before a change goes in. Without the game's files it leaves out the tests that need them. `python judge/trial.py .tools/game missions` lets the original play all missions; [game/README.md](game/README.md) and [app/docs/plan.md](app/docs/plan.md) list the other comparisons.
 
 The complete previous version is at commit [`77228bbf`](https://github.com/JohnDeved/populous-new-dawn/tree/77228bbfe42eb9760fb5f545bf5588563354dd88).
 
