@@ -96,7 +96,12 @@ export function winEleven(p: Quick, show = false): void {
   const yard = () => ready(BOAT_HOUSE)
   const train = () => {
     const hut = school()
-    if (!hut || !box(hut, 5)) return
+    if (!hut) return
+    // A group packed against the north wall can leave no bare ground to start a box.
+    if (!box(hut, 5)) {
+      p.kind(BRAVE, 'five')
+      p.wait(6)
+    }
     p.go(hut, 1000)
     p.order(p.on(hut), 6, true)
     walk(cell(11, 38.5))
@@ -153,7 +158,7 @@ export function winEleven(p: Quick, show = false): void {
     walk(cell(10, 36))
     p.drop()
   }
-  if (!reach(start + 95)) return
+  if (!reach(start + 95) || !p.until(() => p.people(BLUE, PREACHER).length >= 2, 1750)) return
   for (const kind of [SHAMAN, PREACHER]) {
     p.drop()
     if (kind === SHAMAN) p.her()
@@ -224,7 +229,8 @@ export function winEleven(p: Quick, show = false): void {
   }
 
   // Leave the listeners alone. Select converts one by one so neither sermon is interrupted.
-  const finish = 3510
+  const returnToChumara = 3300
+  const finish = 3440
   const exposed = (o: Target) =>
     (o.tribe === CHUMARA || o.tribe === MATAK) &&
     p.visible(o) &&
@@ -283,13 +289,19 @@ export function winEleven(p: Quick, show = false): void {
           p.drop()
           p.group(2, captain)
           p.wait(5)
-          p.insist(
-            () => (listener.tribe === MATAK && p.visible(listener) ? p.on(listener)() : undefined),
-            6
-          )
+          const there = () =>
+            listener.class === PERSON && listener.tribe === MATAK && p.visible(listener)
+              ? p.on(listener)()
+              : undefined
+          p.insist(there, 6)
           p.drop()
-          called = true
           say('Send group 2 after the listener')
+          all()
+          p.insist(there, 6)
+          p.drop()
+          last[tribe] = p.turn
+          called = true
+          say('Follow with the Braves')
           continue
         }
       }
@@ -321,14 +333,11 @@ export function winEleven(p: Quick, show = false): void {
       }
       if (
         target &&
+        (p.turn <= finish || target.class === PERSON) &&
         p.turn >= (tribe === CHUMARA ? 2420 : 2600) &&
         army.length >= 3 &&
         p.turn > last[tribe] + (p.turn > finish ? 69 : 230)
       ) {
-        if (p.turn > finish && target.class === BUILDING) {
-          p.wait(17)
-          continue
-        }
         attack(by, target)
         last[tribe] = p.turn
         continue
@@ -344,7 +353,9 @@ export function winEleven(p: Quick, show = false): void {
   while (playing() && p.turn < 5200) {
     if (p.turn < finish) visit(CHUMARA, Math.min(finish, p.turn + 235))
     else if (p.turn > finish + 360) visit(CHUMARA, p.turn + 235)
-    if (playing()) visit(MATAK, p.turn + 235)
+    // Head back for the Chumara Shaman while our Matak listeners are still seated.
+    const leave = p.turn < returnToChumara ? Math.min(returnToChumara, p.turn + 235) : p.turn + 235
+    if (playing()) visit(MATAK, leave)
     land()
   }
 }
