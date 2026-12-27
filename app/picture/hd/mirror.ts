@@ -68,6 +68,12 @@ const grown = (need: Node<'float'>, has: number) =>
 export const mirrorsSand = (share: Node<'float'>): Node<'float'> =>
   select(share.greaterThan(0.01), share.min(SAND.most).add(WET).negate(), 0)
 
+/**
+ * Gives the colour of what is mirrored. `place` in the picture is the same for a whole block, `smooth` runs on
+ * inside of it.
+ */
+export type Found = (place: Node<'vec2'>, smooth: Node<'vec2'>) => Node<'vec3'>
+
 export class Mirror {
   private readonly view: View
   private readonly world: RenderTarget
@@ -131,22 +137,37 @@ export class Mirror {
 
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
-  readonly over = (colour: Node<'vec3'>, second: Node<'vec2'>, at: Node<'vec2'>): Node<'vec3'> => {
-    return Fn(() => {
-      const all = this.seen(colour, second, at, this.now).toVar()
+  readonly over = (
+    colour: Node<'vec3'>,
+    second: Node<'vec2'>,
+    at: Node<'vec2'>,
+    found: Found = place => this.sharp(place)
+  ): Node<'vec3'> =>
+    Fn(() => {
+      const all = this.seen(colour, second, at, this.now, found).toVar()
       If(this.rest.greaterThan(0).and(second.y.lessThan(-1.02)), () => {
-        all.assign(mix(all, this.seen(colour, second, at, this.old), this.rest))
+        all.assign(mix(all, this.seen(colour, second, at, this.old, found), this.rest))
       })
       return all
     })()
+
+  /** A place of the finished picture. */
+  private sharp(place: Node<'vec2'>): Node<'vec3'> {
+    return texture(this.world.textures[0]!, place).level(float(0)).rgb
   }
 
   /**
    * The colour of a pixel with what it mirrors. `lying`: how the blocks lie, see `now`. All in the space of the
    * bent world, with the eye at 0, 0, 0.
    */
-  private seen = Fn(
-    ([colour, second, at, lying]: [Node<'vec3'>, Node<'vec2'>, Node<'vec2'>, Node<'vec4'>]) => {
+  private seen(
+    colour: Node<'vec3'>,
+    second: Node<'vec2'>,
+    at: Node<'vec2'>,
+    lying: Node<'vec4'>,
+    found: Found
+  ): Node<'vec3'> {
+    return Fn(() => {
       const { view, steps } = this
       const [along, camera] = [lying.xy, lying.zw]
       const { up, ahead, right, curvature, middle, zoom } = view
@@ -227,10 +248,10 @@ export class Mirror {
           const met = float(0).toVar()
           const behind = (one: Node<'float'>) => {
             const point = over(one).toVar()
-            const found = this.second(placeOf(point)).toVar()
+            const thing = this.second(placeOf(point)).toVar()
             // Water and sky are no things, and neither are the pixels at their edges
-            const isThing = found.y.greaterThan(-0.1).and(found.x.greaterThan(0.01))
-            return select(isThing, point.z.sub(found.x.mul(EYE)), 0)
+            const isThing = thing.y.greaterThan(-0.1).and(thing.x.greaterThan(0.01))
+            return select(isThing, point.z.sub(thing.x.mul(EYE)), 0)
           }
           Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
             part.assign(float(i).add(1).div(steps).pow(SHORTER).mul(most))
@@ -253,13 +274,14 @@ export class Mirror {
             const last = behind(part).toVar()
             const isMet = last.greaterThan(0).and(last.lessThan(SURE))
             const place = placeOf(over(part)).toVar()
-            const found = texture(this.world.textures[0]!, place).level(float(0)).rgb
+            const inside = at.sub(placeOf(start)).mul(vec2(1, -1))
+            const mirrored = found(place, place.add(inside))
             // Softly to the sky where the picture ends
             const side = smoothstep(0, 0.02, place.x.sub(this.left)).mul(
               smoothstep(0, 0.02, place.x.oneMinus())
             )
             const known = select(isMet, side, 0).toVar()
-            shown.assign(mix(shown, found, known))
+            shown.assign(mix(shown, mirrored, known))
             weight.assign(mix(weight, 1, known))
           })
         }
@@ -275,6 +297,6 @@ export class Mirror {
         )
       })
       return all
-    }
-  )
+    })()
+  }
 }
