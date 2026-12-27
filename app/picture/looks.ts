@@ -10,6 +10,7 @@ export const STANDARD: Looks = {
   // They were always drawn so, only sharper than the original's when they are large
   spritePixels: true,
   skyPixels: false,
+  byDistance: false,
   smooth: 'automatic',
   sharpness: 1,
   seen: 1,
@@ -46,6 +47,7 @@ export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): st
     `edges ${EDGE_NAMES[smooth]}`,
     `resolution ${percent(sharpness)}`,
     `view ${percent(seen)}`,
+    `people ${looks.byDistance ? 'by distance' : 'of one size'}`,
     `pixels: ${pixels.join(' ') || 'none'}`,
     kind === 'off' ? 'no CRT' : `CRT ${kind}, ${screen.join(', ')}`,
   ].join(', ')
@@ -61,4 +63,5 @@ export const styleOf = (looks: Looks): string =>
     looks.modelPixels,
     looks.spritePixels,
     looks.skyPixels,
+    looks.byDistance,
   ])

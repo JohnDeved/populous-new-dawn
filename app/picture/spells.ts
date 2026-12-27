@@ -2,19 +2,20 @@ import type { Moment, Part } from '../parts.ts'
 import { BRIGHT, GLASS, MODES, offsets, PLAIN, SOFT, TILES } from './banks.ts'
 import { BOLT, DEBRIS, INSECTS } from './objects.ts'
 import { CUT, DARKER, PANE, ROUND } from './records.ts'
-import { FAR, type Painted, snapped } from './sprites.ts'
+import { Size } from './size.ts'
+import type { Painted } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { bucketOf, meanOf, STEP } from './view.ts'
 
 /** Added to the depth of bolts and insects. */
 const BIAS = -128
-/** Half the width of a bolt and of its branches, and opacity of the bolt. */
+/** Half the width of a bolt and of its branches, in texels, and opacity of the bolt. */
 const [WIDE, THIN, BRIGHTNESS] = [4, 2, 200 / 255]
-/** Length of the first branches, height of one step, and the shortest branch, in units. */
+/** Length of the first branches, height of one step, and the shortest branch, in texels. */
 const [BRANCH, STEP_DOWN, SHORTEST] = [100, 12, 4]
-/** Numbers of a bolt: bucket, thing, and both ends on the screen. */
-const BOLT_SIZE = 6
+/** Numbers of a bolt: bucket, thing, both ends on the screen, and units for a texel there. */
+const BOLT_SIZE = 7
 /** An insect flies with five others beside it. Its picture hangs here. */
 const [OTHERS, LEFT, ABOVE] = [5, 5, 10]
 /** Fields of insects: place of the first of the others, and palette number. */
@@ -38,6 +39,7 @@ const HALVES = [0, 2, 3, 0, 1, 2]
 /** What spells and blasts add, as entries of the sorted list. */
 export class Spells {
   private readonly stage: Painted
+  private readonly size: Size
   private readonly at
   private readonly face
   private readonly faceSize: number
@@ -53,6 +55,7 @@ export class Spells {
 
   constructor(stage: Painted) {
     this.stage = stage
+    this.size = new Size(stage)
     const { game } = stage
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'building') }
     this.face = offsets(game, 'facs0_struct')
@@ -63,6 +66,7 @@ export class Spells {
   draw(moment: Moment): void {
     const { things } = this.stage
     this.count = 0
+    this.size.look(moment)
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind === BOLT) this.bolt(i, moment)
@@ -72,36 +76,44 @@ export class Spells {
     if (this.count) this.lightning()
   }
 
-  /** The original draws nothing that hangs above the picture. And here far beside it. */
-  private outside({ screen }: Moment): boolean {
+  /**
+   * Something stands at the place that was found last. The original draws nothing that hangs above
+   * the picture. And here far beside it.
+   */
+  private outside({ screen }: Moment, bucket: number): boolean {
     const { found } = this.stage.view
-    return found.y < 0 || found.x < screen.panel - FAR || found.x > screen.width + FAR
+    this.size.stand(bucket)
+    const { room } = this.size
+    return found.y < 0 || found.x < screen.panel - room || found.x > screen.width + room
   }
 
   /** One of the segments between the sky and the target. */
   private bolt(i: number, moment: Moment): void {
-    const { game, things, view, exact } = this.stage
+    const { game, view, things } = this.stage
     const { data } = game.rules
-    const { at } = this
+    const { at, size } = this
     const address = things.address[i]!
     const x = data.getUint16(address + at.x, true)
     const y = data.getUint16(address + at.y, true)
     const height = data.getInt16(address + at.height, true)
-    if (!view.locate(x, y, height) || this.outside(moment)) return
+    if (!view.locate(x, y, height)) return
+    const { found } = view
+    const bucket = bucketOf(found.depth, BIAS)
+    if (this.outside(moment, bucket)) return
     if (this.count * BOLT_SIZE === this.bolts.length) this.bolts = twice(this.bolts)
     const { bolts } = this
-    const { found } = view
-    const { panel, scale } = moment.screen
+    const { panel } = moment.screen
     const to = this.count++ * BOLT_SIZE
-    bolts[to] = bucketOf(found.depth, BIAS)
+    bolts[to] = bucket
     bolts[to + 1] = i
-    bolts[to + 2] = snapped(found.x, panel, scale, exact)
-    bolts[to + 3] = snapped(found.y, 0, scale, exact)
+    bolts[to + 2] = size.place(found.x, panel)
+    bolts[to + 3] = size.place(found.y, 0)
+    bolts[to + 6] = size.unit
     const endX = x + data.getInt16(address + at.push_x, true)
     const endY = y + data.getInt16(address + at.push_y, true)
     view.locate(endX, endY, height + data.getInt16(address + at.push_height, true))
-    bolts[to + 4] = snapped(found.x, panel, scale, exact)
-    bolts[to + 5] = snapped(found.y, 0, scale, exact)
+    bolts[to + 4] = size.place(found.x, panel)
+    bolts[to + 5] = size.place(found.y, 0)
   }
 
   /**
@@ -122,18 +134,26 @@ export class Spells {
       const x = bolts[at + 2]!
       const y = bolts[at + 3]!
       const thing = bolts[at + 1]!
+      const unit = bolts[at + 6]!
       sorted.begin(bolts[at]!, things.cell[thing]!, STEP.sprite, thing)
-      sorted.strip(x, y, bolts[at + 4]!, bolts[at + 5]!, WIDE, BRIGHTNESS)
-      this.branch(x, y, 0, 0, BRANCH)
+      sorted.strip(x, y, bolts[at + 4]!, bolts[at + 5]!, WIDE * unit, BRIGHTNESS)
+      this.branch(x, y, unit, 0, 0, BRANCH)
       bolts[at] = -1
     }
   }
 
   /**
    * A branch falls to one side, and new ones leave it (00475350). It begins `right` and `down` of
-   * the start of its bolt.
+   * the start of its bolt, in texels of so many units.
    */
-  private branch(x: number, y: number, right: number, down: number, length: number): void {
+  private branch(
+    x: number,
+    y: number,
+    unit: number,
+    right: number,
+    down: number,
+    length: number
+  ): void {
     if (length <= SHORTEST) return
     const { sorted } = this.stage
     const side = this.next() & 1 ? 1 : -1
@@ -142,9 +162,10 @@ export class Spells {
     for (let i = 0; i < steps; i++) {
       const from = right
       right += side * (this.next() % STEP_DOWN)
-      sorted.strip(x + from, y + down, x + right, y + down + STEP_DOWN, THIN, 1)
+      const top = y + down * unit
       down += STEP_DOWN
-      if (!(this.next() & 3)) this.branch(x, y, right, down, half)
+      sorted.strip(x + from * unit, top, x + right * unit, y + down * unit, THIN * unit, 1)
+      if (!(this.next() & 3)) this.branch(x, y, unit, right, down, half)
     }
   }
 
@@ -157,6 +178,7 @@ export class Spells {
 
   /** Six insects of a swarm. */
   private insects(i: number, moment: Moment): void {
+    const { size } = this
     const { game, sorted, things, view, exact } = this.stage
     const { data, bytes } = game.rules
     const address = things.address[i]!
@@ -165,12 +187,16 @@ export class Spells {
       const beside = address + BESIDE + 4 * (one - 1)
       const x = one ? things.shownX + data.getInt16(beside, true) : things.shownX
       const y = one ? things.shownY + data.getInt16(beside + 2, true) : things.shownY
-      if (!view.locate(x, y, things.shownHeight) || this.outside(moment)) continue
+      if (!view.locate(x, y, things.shownHeight)) continue
       const { found } = view
-      sorted.begin(bucketOf(found.depth, BIAS), things.cell[i]!, STEP.sprite, i)
+      const bucket = bucketOf(found.depth, BIAS)
+      if (this.outside(moment, bucket)) continue
+      const { unit } = size
+      sorted.begin(bucket, things.cell[i]!, STEP.sprite, i)
       sorted.insect(
-        snapped(found.x, moment.screen.panel, moment.screen.scale, exact) - LEFT,
-        snapped(found.y, 0, moment.screen.scale, exact) - ABOVE,
+        size.place(found.x, moment.screen.panel) - LEFT * unit,
+        size.place(found.y, 0) - ABOVE * unit,
+        unit,
         bytes[address + COLOUR]!
       )
     }

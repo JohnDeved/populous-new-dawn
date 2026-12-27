@@ -166,23 +166,49 @@ export class Pointer {
     return (data.getUint16(address + this.at.render_flags, true) & POINTED) !== 0
   }
 
+  /**
+   * Who is drawn smaller than in the original is still found in all the room that he has there. But
+   * whoever is right under the pointer comes first, and then only the nearest one counts.
+   */
   private findSprites(): void {
-    const { x, y, moment, at } = this
-    const { things, game } = this.stage
-    const { bytes } = game.rules
+    const { x, y, moment } = this
+    const { things } = this.stage
     const { frame } = things
     const across = x + moment!.screen.panel
+    let [near, least] = [-1, Infinity]
     for (let i = 0; i < things.count; i++) {
       const from = FRAME * i
       const width = frame[from + 2]!
-      if (!width || across < frame[from]! || across > frame[from]! + width) continue
-      if (y < frame[from + 1]! || y > frame[from + 1]! + frame[from + 3]!) continue
-      if (!this.isPointed(i)) continue
-      const address = things.address[i]!
-      const isPerson = bytes[address + at.class] === PERSON
-      if (isPerson && game.rules.call('person_in_completed_tower', address)) continue
-      this.add(SPRITE, things.id[i]!, frame[from + 4]!, things.cell[i]!)
+      if (!width) continue
+      const left = frame[from]!
+      const top = frame[from + 1]!
+      const height = frame[from + 3]!
+      // How far the pointer is beside the picture
+      const aside = Math.max(left - across, across - left - width, 0)
+      const above = Math.max(top - y, 0)
+      const below = Math.max(y - top - height, 0)
+      const away = aside * aside + above * above + below * below
+      if (away > least || below) continue
+      const more = away && Math.max(1 / frame[from + 5]! - 1, 0)
+      if (aside > (width / 2) * more || above > height * more) continue
+      if (!this.isPointed(i) || this.isInTower(i)) continue
+      near = away ? i : -1
+      least = away
+      if (!away) this.addSprite(i)
     }
+    if (near >= 0) this.addSprite(near)
+  }
+
+  private addSprite(i: number): void {
+    const { things } = this.stage
+    this.add(SPRITE, things.id[i]!, things.frame[FRAME * i + 4]!, things.cell[i]!)
+  }
+
+  private isInTower(i: number): boolean {
+    const { things, game } = this.stage
+    const address = things.address[i]!
+    if (game.rules.bytes[address + this.at.class] !== PERSON) return false
+    return game.rules.call('person_in_completed_tower', address) !== 0
   }
 
   private findModels(moment: Moment): void {

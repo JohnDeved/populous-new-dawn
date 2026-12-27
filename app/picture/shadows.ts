@@ -6,7 +6,8 @@ import type { Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import { DEBRIS, EFFECT, MODEL, PERSON, SWAMP, type Things, TORNADO } from './objects.ts'
 import type { Ground } from './ground.ts'
-import { FAR, GHOST, SCALED, sizeByCamera, snapped } from './sprites.ts'
+import { Size } from './size.ts'
+import { GHOST } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, REACH, STEP, type View } from './view.ts'
 import { SPELL_IN_HAND } from '../../game/situation.ts'
@@ -44,7 +45,7 @@ const AFTER_ALL = (2 * REACH + 2) * (2 * REACH + 1) - 1
 /** What is needed to list them, without a graphics card. */
 export type Lying = Pick<
   Stage,
-  'game' | 'banks' | 'view' | 'exact' | 'things' | 'sorted' | 'ground'
+  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'ground'
 >
 
 export class Shadows {
@@ -55,13 +56,10 @@ export class Shadows {
   private readonly ground: Ground
   private readonly at
   private readonly cell
-  private readonly preset
+  private readonly size: Size
   private moment!: Moment
-  private scaled = false
-  /** Of the place that `stand` has found last. */
-  private x = 0
-  private y = 0
-  private bucket = 0
+  /** The place that `stand` has found last. In an array, because fractions in fields are garbage. */
+  private readonly place = new Float64Array(2)
   /** Angle of the first light of the ring. */
   private angle = 0
 
@@ -73,7 +71,7 @@ export class Shadows {
     this.ground = stage.ground
     this.at = offsets(stage.game, 'object')
     this.cell = offsets(stage.game, 'cell')
-    this.preset = stage.game.view('vconfig_struct', stage.game.rules.address('current_view'))
+    this.size = new Size(stage, true)
   }
 
   mission(): void {
@@ -86,10 +84,10 @@ export class Shadows {
 
   draw(moment: Moment): void {
     const { things, at } = this
-    const { rules, globals } = this.stage.game
+    const { rules } = this.stage.game
     if (moment.camera.globe) return
     this.moment = moment
-    this.scaled = (globals.level_flags_1 & SCALED) !== 0
+    this.size.look(moment)
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       const address = things.address[i]!
@@ -188,37 +186,43 @@ export class Shadows {
     step: number,
     order?: number
   ): boolean {
-    const { view, moment, stage } = this
+    const { view, moment, stage, size, place } = this
     const { screen } = moment
     if (!view.locate(x, y, this.ground.heightAt(x, y) + above)) return false
     const { found } = view
-    if (found.y < 0 || found.y > screen.height + FAR) return false
-    if (found.x < screen.panel - FAR || found.x > screen.width + FAR) return false
-    this.x = snapped(found.x, screen.panel, screen.scale, stage.exact)
-    this.y = snapped(found.y, 0, screen.scale, stage.exact)
-    this.bucket = bucketOf(found.depth, bias)
-    stage.sorted.begin(this.bucket, cell, step, order)
+    const bucket = bucketOf(found.depth, bias)
+    size.stand(bucket)
+    const { room } = size
+    if (found.y < 0 || found.y > screen.height + room) return false
+    if (found.x < screen.panel - room || found.x > screen.width + room) return false
+    place[0] = size.place(found.x, screen.panel)
+    place[1] = size.place(found.y, 0)
+    stage.sorted.begin(bucket, cell, step, order)
     return true
   }
 
   private dark(picture: number): void {
-    this.y += BELOW
-    this.picture(picture, false, true, GHOST)
-    this.y -= BELOW
+    this.picture(picture, false, true, GHOST, BELOW * this.size.unit)
   }
 
-  /** A picture in the middle above the place. With light its bytes are colour and opacity. */
-  private picture(number: number, light: boolean, follows = true, opacity = 1): void {
+  /**
+   * A picture in the middle above the place, or a little `below` it. With light its bytes are colour
+   * and opacity. In the original's views that come close not all `follow` the camera.
+   */
+  private picture(number: number, light: boolean, follows = true, opacity = 1, below = 0): void {
+    const { size, place } = this
     const pictures = this.banks.pictures[EFFECTS]!
-    const width = this.size(pictures.width[number]!, follows)
-    const height = this.size(pictures.height[number]!, follows)
+    const wide = pictures.width[number]!
+    const high = pictures.height[number]!
+    const width = follows ? size.of(wide) : wide * size.unit
+    const height = follows ? size.of(high) : high * size.unit
     const tint = light ? this.banks.tint(0) : undefined
-    const left = this.x - Math.trunc(width / 2)
+    const left = place[0]! - size.cut(width / 2)
     this.stage.sorted.picture(
       EFFECTS,
       number,
       left,
-      this.y - height,
+      place[1]! + below - height,
       width,
       height,
       false,
@@ -226,13 +230,6 @@ export class Shadows {
       light,
       tint
     )
-  }
-
-  private size(size: number, follows: boolean): number {
-    if (!this.scaled || !follows) return size
-    const { bucket, moment } = this
-    const { sprite_reference_scale: reference } = this.preset
-    return Math.floor(sizeByCamera(size * 16, bucket, moment.camera.scale, reference) / 16)
   }
 }
 

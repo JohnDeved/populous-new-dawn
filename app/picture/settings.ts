@@ -19,6 +19,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
   Original: {
     ...styles(false),
     'people style': true,
+    'people size': false,
     'land detail': 'high',
     'model detail': 'high',
   },
@@ -107,6 +108,19 @@ export function graphicsSettings(picture: Picture): Setting[] {
     },
     style('model style', 'modelPixels', 'Buildings and objects style'),
     style('people style', 'spritePixels', 'People and effects style'),
+    {
+      name: 'people size',
+      page: PAGE,
+      group: WORLD,
+      label: 'Size of people and effects',
+      hint: 'In the original they are as large far away as near. By distance they get smaller there, as buildings and trees do.',
+      choices: [
+        [false, 'As in the original'],
+        [true, 'By distance'],
+      ],
+      standard: STANDARD.byDistance,
+      set: byDistance => picture.change({ byDistance }),
+    },
     style('sky style', 'skyPixels', 'Sky style'),
     {
       name: 'smooth edges',

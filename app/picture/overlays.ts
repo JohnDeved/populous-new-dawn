@@ -307,22 +307,23 @@ export class Marks {
     const thick = globals.pointer_mark_object === id && !(clock & 1)
     const light = thick ? 15 : 15 - Math.abs((clock % 12) - 2 * (clock % 6))
     const colour = this.banks.mix(BRACKETS)
-    let [left, top, width, tall] = things.frame.subarray(
+    let [left, top, width, tall, , share] = things.frame.subarray(
       FRAME * i,
-      FRAME * i + 4
-    ) as unknown as Four
+      FRAME * (i + 1)
+    ) as unknown as Frame
+    const long = LONG * Math.min(share, 1)
     for (let line = 0; line < (thick ? 4 : 2); line++) {
       const [right, bottom] = [left + width, top + tall]
       const add = (cx: number, cy: number, wide: number, high: number) =>
         sorted.area(cx, cy, wide, high, colour, (light * 16) / 255)
-      add(left, top, LONG, 1)
-      add(left, top, 1, LONG)
-      add(right - LONG, top, LONG, 1)
-      add(right, top, 1, LONG)
-      add(left, bottom, LONG, 1)
-      add(left, bottom - LONG, 1, LONG)
-      add(right - LONG, bottom, LONG, 1)
-      add(right, bottom - LONG, 1, LONG)
+      add(left, top, long, 1)
+      add(left, top, 1, long)
+      add(right - long, top, long, 1)
+      add(right, top, 1, long)
+      add(left, bottom, long, 1)
+      add(left, bottom - long, 1, long)
+      add(right - long, bottom, long, 1)
+      add(right, bottom - long, 1, long)
       left--
       top--
       width += 2
@@ -344,7 +345,8 @@ function put(end: End, x: number, y: number, depth: number): void {
   end.depth = depth
 }
 
-type Four = [number, number, number, number]
+/** What `Things.painted` has kept. */
+type Frame = [number, number, number, number, number, number]
 
 /** Marks on the world. */
 export function overlays(stage: Stage): Part {
