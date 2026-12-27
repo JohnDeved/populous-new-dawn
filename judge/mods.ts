@@ -287,7 +287,11 @@ report(
   await message()
 )
 const turn = await page.evaluate(() => game.state.turn)
-await page.waitForFunction(from => game.state.turn > from + 10, turn)
+// The box after the tour of the mission stops the game until a key
+while ((await page.evaluate(() => game.state.turn)) <= turn + 10) {
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(400)
+}
 report(true, 'the game goes on')
 report(
   complaints.filter(line => line.includes('Breaks')).length === 3,
