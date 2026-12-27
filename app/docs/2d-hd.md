@@ -8,7 +8,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, 10 minutes of play for a day, six and a half of them for the sun. Nights are bright enough to play. A setting stops the time, which is the standard until the hours have been tried in some missions.
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
-- **Real clouds over the world.** The sky has none of its own. They are bodies in the world, puffy and billowing, at three heights: small ones low over the land, large ones high above. They stand still in the world and only drift. What one plays on lies behind a light veil at most. They cast plain shadows on land, water, houses and people. No star of beams around the sun, and no disc that follows the view: the sun stands where its light comes from.
+- **Real clouds over the world.** The sky has none of its own. They are bodies in the world, puffy and billowing, at three heights: small ones low over the land, large ones high above. They stand still in the world and only drift. What one plays on lies behind a light veil at most. They cast plain shadows on land, water, houses and people. No star of beams around the sun, and no disc that sticks to the view: the sun stands where its light comes from.
 - **Soft shadows on buildings:** no hard edges at their corners or across their walls, or the small painted models look worse than in the original.
 - **Relief for all textures:** normals made from the textures of ground and models, so thatch, wood and stone have depth, and buildings too.
 - **Water with waves at the shore:** they roll in, break, leave foam and wet sand, and draw back.
@@ -114,7 +114,8 @@ After each step: pictures, the price, and the owner looks.
 - **The entries of the sorted list** say where they stand and how light falls on them (`Sorted.light`): as they are, for marks and bars; upright; a face of a model; or shining. A person has one light for his whole card, worked out for its corners and not for its pixels. The edge toward the sun is light of its own, so it is also seen on black hair.
 - **Colours of the sky:** the backdrop of the original (`dsky0-Xb`), row by row, as one sees it there: under a veil of its two layers of clouds, by their mean colour and opacity. The land hides its lowest fifth, where the colours are strongest, so it is left out. The glow at its foot goes half around the horizon. The clouds have the bright, the middle and the dark colours of the original's two cloud pictures.
 - **The sky** is painted into a small picture of the directions around the camera and shown soft behind the world. So it costs the same in every window, and the land's edge stays sharp. While the camera stands it is painted only every second picture. The sun is 38 degrees high, and so in no picture of today's views.
-- **Stars** (`stars.ts`) are where the sky is dark, and fade in the bright air low down: few bright ones, some of middle size, and more that one only finds when looking for them. Each is worked out for the pixel, from cells on a cube around the camera, so it is one or two pixels wide in every window. They twinkle, each in its own time. The whole sky of them turns once in 20 minutes, and under the camera as it goes over the round land.
+- **Stars** (`stars.ts`) are where the sky is dark, and fade in the bright air low down: few bright ones, some of middle size, and more that one only finds when looking for them. Each is worked out for the pixel, from cells on a cube around the camera, so it is one or two pixels wide in every window. They twinkle, each in its own time. The whole sky of them turns once in 20 minutes, or as fast as the moon when the day runs.
+- **Sun and moon** (`disc.ts`) stand the same way around as light and shadows, so each shadow points away from the disc. The camera looks down on a small ball, and sees the edge of the land far below level. So the disc is as high over that edge as the sun is over flat ground, and it sinks into the sea just when its light ends. From 36 degrees up it stands exactly where the light comes from, which is out of the picture in the normal view. As the camera goes over the land, sun, moon and stars move by up to 6 degrees together, or they would stick to the screen. That comes around with the map.
 - **The clouds** are one field over the map. A picture of 512 x 512 goes once around the world and says how high the heaps rise at each place, with a number for each of the three levels: each cloud is a dozen domes that stand in each other. One of 64 x 64 x 64, read in two sizes, takes billows away from them. Code makes both once. Each level has its own wind, so they move against each other. What goes away on one side of the map comes back on the other.
 - **Where they fly:** the undersides are 1500, 2600 and 4400 camera units high, a cloud up to 200 more or less. This never changes with the camera, or clouds would shoot up when one comes near. The camera looks down, so in the normal view low clouds come into the picture 11,300 units away and high ones 19,000 units away. Nearer ones are above the upper edge.
 - **Near ones are veils:** what the camera looks at is 6500 units away in all views of the game. Up to 3200 units there is nothing, up to 7200 a veil of 8 %, and from 8500 on a cloud is full. More can lie behind a veil. A veil is all light, or it would look like smoke.
@@ -145,7 +146,7 @@ After each step: pictures, the price, and the owner looks.
 - **On the planet** (z over 1.7) nobody gets an order. Dragging holds the land, the middle button turns it, a click flies down to that place.
 - **Marks** (`app/picture/planet.ts`): the original's marks of its world view lie on the ball. Each building that one may see has its picture over the roof from z = 1.3 on, always of the same size, with an edge in the colour of its tribe. Where several would lie on each other they move aside, or the most important one stays. People are marks from z = 1.4 on. What is seen of enemies and in the fog follows the same rules. Where all people are marks their pictures are not drawn.
 - **Around it** is space with the same stars, and a thin light of the air over its edge. The ball has a side toward the sun and one in the shade.
-- **The levels of the clouds** come down to a sixth of their height while the eye goes far out, and all clouds get smaller, so that they lie flat on the ball and no large one hides a village.
+- **The levels of the clouds** come down to a sixth of their height while the eye goes far out, and all clouds get smaller, so that they lie flat on the ball and no large one hides a village. Their finest billows go, because they would be crumbs there, and their picture gets finer.
 - **Sounds** of the land fade between z = 1 and 1.7.
 
 | Number | Where | What it does |
@@ -208,14 +209,14 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 | Relief and corners of the models | 0 | 256 tiles of 64 x 64 | | 5.8 MB |
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
-| Clouds | 1 | a third each way | not counted yet | 7.7 MB |
+| Clouds | 1 | a third each way, far out up to 1.8 million pixels | 30, high up 52, far out 23 | 7.7 MB |
 | Soft distance | 2 | quarter each way | 8 and 17, so 1.6 for each pixel of the screen, and about 0.7 in the normal view | 7 MB |
 | Ground | 0 more | full | for each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 5, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
 | Grass | 0 more | full | at most about 130,000 triangles, in a meadow without end. 14 reads for a corner, none for a pixel | 0.2 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
 | Last step | 0 more, it is drawn with the interface | full | 4 | |
 
-The price of the clouds has to be counted again.
+The reads of the clouds are the mean of all pixels, counted by the same march in numbers. Up to 250 are needed at the edge of a cloud.
 
 **The processor** has more to do: 16 calls of `render` in place of 2, each with some work and garbage of Three.js, 16 bytes more for each entry of the sorted list, and up to 48 lights. The list of cells with grass takes about 0.05 ms, and a changed cell about twice as long to paint as in the other looks. The cells are searched for lava once per turn of the game. Our own code makes nearly no garbage. Buffers go to the card once per picture.
 
