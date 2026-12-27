@@ -246,6 +246,8 @@ export interface Interface extends Part {
   movePage(way: number): boolean
   /** Where a finger points, or none. There is no arrow then, only what hangs beside it. */
   touch(at?: { x: number; y: number }): void
+  /** Somebody else has the pointer, such as a recorded player. We draw it then, not the browser. */
+  guide(at: { x: number; y: number } | undefined): void
 }
 
 export interface Controls extends Part {

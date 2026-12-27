@@ -259,11 +259,11 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 
 ### Routes to try for a win
 
-**Not tried in the original.** They worked in an inexact copy of the game, so fights and enemies may go differently.
+**Not tried in the original,** but for the first one. They worked in an inexact copy of the game, so fights and enemies may go differently. Single tricks stand in [tactics](tactics.md).
 
 | No. | What the player does |
 | ---: | --- |
-| 1 | A Brave prays at the southern head for Land Bridge. The Shaman bridges north, Blasts the lone Dakini guard and learns the Warrior Hut at the Vault. A follower earns 4 Lightnings. Build the hut, train Warriors, bridge to the Dakini, Lightning on their Shaman, kill everybody. |
+| 1 | A Brave prays at the southern head for Land Bridge. The Shaman bridges north, Blasts the lone Dakini guard and learns the Warrior Hut at the Vault. A follower earns 4 Lightnings. Build the hut, train Warriors, bridge to the Dakini, Lightning on their Shaman, kill everybody.<br>**In under a minute** (`judge/speedrun.ts`): no building at all. Two Land Bridges from the first head, one Blast drowns the Warrior at the shore, the next one at their Shaman calls the others out of the hut, and Blasts throw them into the sea. |
 | 2 | Build a Warrior Hut and two huts. The Shaman prays at the Totem for the bridge, then with a Brave at the Tornado head. Train about 24 Warriors. Three Tornadoes on the Matak village, then the Warriors kill people and buildings. |
 | 3 | The Shaman learns the Temple. Build it and train 5 Braves as Preachers. Swarm and Blast against the Chumara Preachers. The Preachers pray at the Erode Totem and cross. Then huts, a Warrior Hut and waves of about 9 Warriors, enemy Preachers first. |
 | 4 | The Shaman earns 4 Converts and turns a wild man into a Brave, learns the Tower at a Vault, has one built and manned. Then she and all Braves attack the Matak one after the other. |
