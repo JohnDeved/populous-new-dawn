@@ -2,6 +2,7 @@
 import type { Game } from '../../game/game.ts'
 import {
   isBookOpen,
+  LAND_SHAPING,
   LOCKED,
   SELECTED,
   showsBox,
@@ -287,7 +288,8 @@ const NO_LIGHT = 0x40000000
 export function isPointing(game: Game): boolean {
   const { globals, state } = game
   if (showsBox(game) || globals.info_panel_pointed) return false
-  if (globals.level_flags_1 & (LOCKED | STATISTICS_OPEN) || state.game_flags & 0x20) return false
+  if (globals.level_flags_1 & (LOCKED | STATISTICS_OPEN) || state.game_flags & LAND_SHAPING)
+    return false
   return !isBookOpen(game)
 }
 

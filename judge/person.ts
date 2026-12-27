@@ -9,7 +9,7 @@ import { TURN } from '../game/clock.ts'
 import type { Game, Pointed } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import type { Records } from '../game/names.ts'
-import { BOX_OPEN, LOCKED } from '../game/situation.ts'
+import { BOX_OPEN, LOCKED, NO_PLACE } from '../game/situation.ts'
 
 export type Thing = Records['object']
 export interface Place {
@@ -41,8 +41,6 @@ const STEERING = [
   [RIGHT, 0xd1],
   [TURN_RIGHT, 0xcd],
 ] as const
-/** Bit of `session_flags`. */
-const NO_GROUND = 0x200000
 /** The world begins behind the control panel, on the original's screen. */
 const [LEFT_EDGE, WIDTH, HEIGHT] = [120, 640, 480]
 /** Units per pixel in the middle of the picture, about. */
@@ -393,7 +391,7 @@ export class Person {
       const far = 512 * Math.sqrt(i) * 0.9
       this.aim({ x: by.x + far * Math.cos(2.4 * i), y: by.y + far * Math.sin(2.4 * i) })
       this.wait(2)
-      if (globals.session_flags & NO_GROUND) continue
+      if (globals.session_flags & NO_PLACE) continue
       const plans = this.own(PLAN).length
       this.click()
       this.wait(8)

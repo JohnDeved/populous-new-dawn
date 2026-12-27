@@ -35,6 +35,8 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Packe
   /** Files of mods. They come before those of the game, also before packs that load later. */
   const own = new Map<string, Uint8Array>()
   const loading = new Map<string, Promise<void>>()
+  /** Packs of each call of `load` that is not done. Who waits for them finds them, whatever `keep` says. */
+  const waits = new Set<string[]>()
   let index: Promise<PackIndex> | undefined
 
   function readIndex(): Promise<PackIndex> {
@@ -46,38 +48,38 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Packe
     return index
   }
 
-  async function unpack(name: string): Promise<[path: string, content: Uint8Array][]> {
+  async function unpack(name: string): Promise<void> {
     const pack = (await readIndex()).packs[name]
     if (!pack) throw new Error(`There is no pack ${name}`)
     const { body } = await fetched(pack.file)
     const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
     const whole = new Uint8Array(await new Response(unpacked).arrayBuffer())
-    return Object.entries(pack.files).map(([path, [start, length]]) => [
-      path,
-      whole.subarray(start, start + length),
-    ])
+    for (const [path, [start, length]] of Object.entries(pack.files)) {
+      files.set(path, whole.subarray(start, start + length))
+    }
   }
 
   function load(name: string): Promise<void> {
-    const before = loading.get(name)
-    if (before) return before
-    // `keep` may let go of it while it is on its way
-    const isWanted = () => loading.get(name) === pack
-    const pack = unpack(name).then(found => {
-      if (isWanted()) for (const [path, content] of found) files.set(path, content)
-    })
-    loading.set(name, pack)
-    pack.catch(() => isWanted() && loading.delete(name))
+    let pack = loading.get(name)
+    if (!pack) {
+      pack = unpack(name)
+      loading.set(name, pack)
+      pack.catch(() => loading.delete(name))
+    }
     return pack
   }
 
   return {
     async load(...names) {
-      await Promise.all(packsOf(await readIndex(), names).map(load))
+      const packs = packsOf(await readIndex(), names)
+      const coming = packs.map(load)
+      waits.add(packs)
+      void Promise.allSettled(coming).then(() => waits.delete(packs))
+      await Promise.all(coming)
     },
     async keep(...names) {
       const known = await readIndex()
-      const kept = new Set(packsOf(known, names))
+      const kept = new Set([...packsOf(known, names), ...[...waits].flat()])
       for (const name of loading.keys()) {
         if (kept.has(name)) continue
         loading.delete(name)

@@ -1,6 +1,6 @@
 /** The tooltip: what is under the pointer, or for a while a note at a place of the map. */
 import type { Game } from '../../../game/game.ts'
-import { isBookOpen, STATISTICS_OPEN } from '../../../game/situation.ts'
+import { isBookOpen, SCROLLS, STATISTICS_OPEN } from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
@@ -8,8 +8,6 @@ import { above, area, type Box, frame, type Item, type Spot, text } from '../ite
 import { kept } from '../kept.ts'
 import { colour, frameRow, TOOLTIP } from '../looks.ts'
 
-/** Bit of `level_flags`: the option of one line that runs through. */
-const ONE_LINE = 0x40000
 const BACKGROUND = 0x98
 /** Letters that the original's buffer holds for a line. */
 const ROOM = 128
@@ -32,7 +30,7 @@ export const tooltip: Layout = game => {
   const place = words && placeOf(game)
   if (!place) return []
   const { globals } = game
-  const oneLine = Boolean(globals.level_flags & ONE_LINE)
+  const oneLine = Boolean(globals.level_flags & SCROLLS)
   const { width, lines } = oneLine ? running(game, words) : wrapped(words)
   const high = lineHeight(SMALL)
   const height = lines.length * high
@@ -129,7 +127,7 @@ export function runTooltip(game: Game): void {
   const { globals, rules } = game
   const original = shownText(game)
   if (!original) return
-  if (!(globals.level_flags & ONE_LINE)) {
+  if (!(globals.level_flags & SCROLLS)) {
     globals.tooltip_scroll = 0
     return
   }

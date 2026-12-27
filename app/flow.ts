@@ -278,9 +278,11 @@ export function createFlow(needs: Needs): Flow {
     files.load(`demo ${nextDemo(game)}`).then(done, () => {})
   }
 
-  /** While no mission runs there is nothing to restart. */
+  /** While no mission of the player runs there is nothing to restart. */
   const restart = () =>
-    ready && globals.interface_state === PLAYING ? change(() => game.restart()) : busy
+    ready && globals.interface_state === PLAYING && !showsDemo(game)
+      ? change(() => game.restart())
+      : busy
 
   function stop(error: unknown) {
     ready = loads = false

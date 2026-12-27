@@ -11,7 +11,7 @@
  *     python judge/marks.py .tools/game work/marks-new --from work/new
  *     SCENES=work/new node judge/marks.ts --from work/marks-new
  *
- * Where a border of the box is close to a corner of cells, thin parts can differ: see chapter 16 of
+ * Where a border of the box is close to a corner of cells, thin parts can differ: see chapter 7 of
  * app/docs/picture.md.
  */
 import { existsSync, readFileSync } from 'node:fs'

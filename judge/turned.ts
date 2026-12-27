@@ -17,11 +17,11 @@ import type { Moment, Screen } from '../app/parts.ts'
 import { PANEL } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { NO_PANEL } from '../game/situation.ts'
 import { readImage } from '../game/image.ts'
 import { files, turnPartOf } from './scene.ts'
 
 /** Bit of `session_flags`. */
-const NO_PANEL = 4
 /** What stands at a pixel. */
 export const [NOTHING, GROUND, MODEL, OTHER] = [0, 1, 2, 3]
 

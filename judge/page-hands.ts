@@ -14,6 +14,7 @@ import {
   BUILDING_IN_HAND,
   LOCKED,
   MENU_OPEN,
+  NO_PLACE,
   PAUSED,
   SELECTED,
   SPELL_IN_HAND,
@@ -45,8 +46,6 @@ const size = { width: width || 640, height: height || 480 }
 const FOLDER = 'work/hands'
 const [PERSON, BUILDING, PLAN, SPELL] = [1, 2, 9, 11]
 const [BRAVE, FIREWARRIOR, SHAMAN, FIREWARRIOR_CAMP] = [2, 6, 7, 8]
-/** Bit of `session_flags`: the building in hand cannot stand there. */
-const BLOCKED = 0x200000
 /** `set_tribe_command`: an order to all who are selected. */
 const ORDER = 0x57
 /** Milliseconds until a brave has walked to the camp and is trained. */
@@ -103,7 +102,7 @@ const state = () =>
         angle: player.camera_angle,
       }
     },
-    [PERSON, BUILDING, PLAN, SPELL, BLOCKED, LOCKED, MENU_OPEN, PAUSED] as const
+    [PERSON, BUILDING, PLAN, SPELL, NO_PLACE, LOCKED, MENU_OPEN, PAUSED] as const
   )
 type State = Awaited<ReturnType<typeof state>>
 
@@ -388,7 +387,7 @@ async function freeGround() {
       }
       return found.toSorted((one, other) => one.way - other.way)
     },
-    [BLOCKED, 16] as const
+    [NO_PLACE, 16] as const
   )
   for (const cell of cells) {
     await look(cell)

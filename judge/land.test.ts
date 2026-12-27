@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { FINE_LAND } from '../game/situation.ts'
 import { createFiles } from '../app/files/files.ts'
 import { FINE, Painter } from '../app/picture/bake.ts'
 import { Colours } from '../app/picture/colours.ts'
@@ -22,7 +23,7 @@ async function start() {
   await files.load('core', 'mission 10')
   game.boot()
   game.start(10, 'single')
-  game.globals.level_flags_2 |= 0x80000000
+  game.globals.level_flags_2 |= FINE_LAND
   const colours = new Colours(game, files)
   colours.mission()
   const footprints = new Footprints(game)

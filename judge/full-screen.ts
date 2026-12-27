@@ -9,23 +9,32 @@
 import { mkdirSync } from 'node:fs'
 import type { BrowserContextOptions } from 'playwright-core'
 import type { Flow } from '../app/flow.ts'
+import type { Films } from '../app/interface/film/films.ts'
 import type { Interface } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
-import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
+import {
+  BOX_OPEN,
+  CREDITS,
+  ENCYCLOPAEDIA,
+  LOCKED,
+  MENU_OPEN,
+  MENUS,
+  PLAYING,
+  STAR_MAP,
+} from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
 declare const flow: Flow
 declare const interfaces: Interface
+declare const films: Films
 
 const FOLDER = 'work/full-screen'
 /** Numbers of menus. */
 const [MAIN, OPTIONS, TITLE] = [0, 13, 20]
 /** The row Full Screen of the options. */
 const ROW = 22
-/** `window_is_open` */
-const ENCYCLOPAEDIA = 2
 
 mkdirSync(FOLDER, { recursive: true })
 const browser = await openBrowser()
@@ -46,17 +55,17 @@ async function open(name: string, options: BrowserContextOptions, before?: () =>
   const say = (good: boolean, what: string, value?: unknown) =>
     report(good, `${name}: ${what}`, value)
   const state = () =>
-    page.evaluate(film => {
+    page.evaluate(opens => {
       const { interface_state, interface_state_3, menu, level_flags_1 } = game.globals
       return {
         ready: flow.ready && interface_state_3 === 3,
         screen: interface_state,
         menu,
-        over: level_flags_1 >>> 31 === 1,
-        film: document.querySelector(film) !== null,
+        over: (level_flags_1 & opens) !== 0,
+        film: films.playing,
         full: document.fullscreenElement !== null,
       }
-    }, 'body > div[style*="z-index: 100"]')
+    }, MENU_OPEN)
   type State = Awaited<ReturnType<typeof state>>
   async function until(what: string, right: (now: State) => boolean) {
     let now: State | undefined
@@ -206,15 +215,18 @@ async function desktop() {
   say((await button()) === undefined, 'no button lies over a mission')
   await page.keyboard.press('KeyF')
   await until('full', now => now.full)
-  await page.evaluate(() => {
-    while (game.globals.message_box_state || game.globals.level_flags_1 & 0x10000000) {
-      if (game.globals.message_box_state === 2) {
-        game.key(0x1c, true)
-        game.key(0x1c, false)
+  await page.evaluate(
+    ([locked, opened]) => {
+      while (game.globals.message_box_state || game.globals.level_flags_1 & locked) {
+        if (game.globals.message_box_state === opened) {
+          game.key(0x1c, true)
+          game.key(0x1c, false)
+        }
+        game.tick({ turn: true })
       }
-      game.tick({ turn: true })
-    }
-  })
+    },
+    [LOCKED, BOX_OPEN] as const
+  )
   await page.keyboard.press('Escape')
   await until('Esc opens the menu', now => now.over)
   say((await state()).full, 'and the page stays full')
