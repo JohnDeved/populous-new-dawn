@@ -4,12 +4,13 @@ import { apart } from './eye.ts'
 import { cell, near, type Quick, type Someone } from './quick.ts'
 
 const [BLAST, LIGHTNING, LAND_BRIDGE, CONVERT] = [2, 3, 12, 17]
-const [WILD, BRAVE, PREACHER, SHAMAN] = [1, 2, 4, 7]
+const [WILD, BRAVE, WARRIOR, PREACHER, SHAMAN] = [1, 2, 3, 4, 7]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [BLUE, CHUMARA, MATAK] = [0, 2, 3]
 const [TOWER, TEMPLE, FINISHED] = [4, 5, 2]
 const [SWIMS, DYING, HOUSED, LISTENS] = [2, 3, 21, 23]
-const PREACHERS = 5
+const [FIREWARRIORS, PREACHERS] = [4, 5]
+const ERODE = 10
 
 type Target = Records['object'] | Someone
 
@@ -298,5 +299,43 @@ export function winTwelve(p: Quick, show = false): void {
   if (!after(3840)) return
   look(17, 97)
   if (!after(3970)) return
-  say('Regroup above the Matak coast')
+
+  // Winning Erode from the Matak starts its charge. Keep the mana for Lightning.
+  p.charge(ERODE, false)
+
+  // A tower on the ridge extends Land Bridge far enough to reach the Dakini.
+  const ridge = cell(10.5, 114.5)
+  look(10, 114)
+  if (!p.build(TOWER, ridge)) return
+  if (!p.until(site, 30)) return
+  const post = site()!
+  say('Tower at ' + post.x / 512 + ',' + post.y / 512)
+  p.kind(BRAVE)
+  p.wait(5)
+  const ridgeTree = near(
+    p.things(SCENERY).filter(o => o.model < 7 && p.visible(o)),
+    post
+  )[0]
+  if (ridgeTree) p.order(p.on(ridgeTree), 8, true)
+  p.go(post, 1400)
+  p.order(p.at(post, 500), 8)
+  p.drop()
+  march(18, 103, true)
+  walk(10.5, 115)
+  send(PREACHERS, 11, 115)
+  send(WARRIOR, 10, 115)
+  send(FIREWARRIORS, 10, 116)
+  const ridgeTower = () => p.things(BUILDING, TOWER, BLUE).find(o => o.state === FINISHED)
+  if (!p.until(ridgeTower, 2800)) return
+  say('Ridge tower ready')
+  const keep = ridgeTower()!
+  p.drop()
+  p.her()
+  p.go(keep, 1200)
+  p.wait(5)
+  p.order(p.on(keep), 8)
+  p.drop()
+
+  if (!p.until(() => p.shaman()?.state === HOUSED, 1600)) return
+  say('Shaman inside the tower')
 }
