@@ -94,6 +94,8 @@ export class Hands {
   angle = 0
   /** Part of the speed that is left after a tick, from the option for scrolling. */
   keep = 0.59375
+  /** So much farther away than in the normal view is the eye. */
+  far = 1
   private readonly forward = new Glide()
   private readonly left = new Glide()
   private readonly turn = new Glide()
@@ -104,12 +106,13 @@ export class Hands {
    */
   move(dt: number, heading: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
     if (dt <= 0) return
-    const { keep } = this
-    const move = bits & FAST ? MOVE * FASTER : MOVE
+    const { keep, far } = this
+    // Over the whole world as fast as it is still easy to stop
+    const move = (bits & FAST ? MOVE * FASTER : MOVE) * Math.sqrt(far)
     let forward, left
     if (drag === PANS) {
-      forward = this.forward.drag(dt, dy * PAN, keep)
-      left = this.left.drag(dt, dx * PAN, keep)
+      forward = this.forward.drag(dt, dy * PAN * far, keep)
+      left = this.left.drag(dt, dx * PAN * far, keep)
     } else {
       forward = this.forward.step(dt, side(bits, FORWARD, BACK) * move, keep)
       left = this.left.step(dt, side(bits, LEFT, RIGHT) * move, keep)

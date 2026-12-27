@@ -105,6 +105,8 @@ async function start() {
   const interfaces = createInterface(game, files, picture)
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
+  camera.landAt = picture.landAt
+  if (address.has('steep')) camera.zoom.tilts = 'steep'
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
   const player = recording && new Watch(game, camera, recording)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
@@ -308,12 +310,14 @@ async function start() {
     const shown = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
     camera.isFree = hd !== 'off' && !look.exact
-    const tall = innerHeight / innerWidth
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
-      ...(playing && { seen: camera.isFree ? camera.free(dt, seen) : camera.widen(seen, tall) }),
+      ...(playing && {
+        seen: camera.isFree ? seen : camera.widen(seen, innerHeight / innerWidth),
+      }),
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
+    if (playing && camera.isFree) camera.free(dt, screen)
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen, loads }
     if (loads) return painter!.draw!(moment)

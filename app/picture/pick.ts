@@ -4,7 +4,6 @@
  * pointer, bring it into the order of painting, and go through it in the same way.
  */
 import type { Pointed } from '../../game/game.ts'
-import { GLOBE } from '../../game/situation.ts'
 import type { Moment } from '../parts.ts'
 import { offsets } from './banks.ts'
 import { Facet, HALVES, side } from './facet.ts'
@@ -24,6 +23,8 @@ const PERSON = 1
 const [LOWEST, HIGHEST] = [-300, 1500]
 /** Along the line of sight, in units of depth: half a cell. */
 const STRIDES = 128
+/** What the ball of 2D-HD hides by more than this, in camera units, is behind it. */
+const BEHIND = 400
 /** Models follow the ground. That may move their points by this. */
 const SLOPE = 300
 /** What can be hit, in the order in which it is queued for a cell. */
@@ -84,15 +85,15 @@ export class Pointer {
     height: number,
     found = { x: 0, y: 0 }
   ): { x: number; y: number } | undefined {
-    const { game, view, disc } = this.stage
-    if (game.globals.draw_mode === GLOBE) {
+    const { view, disc } = this.stage
+    if (this.moment?.camera.globe) {
       if (!disc?.shows(x, y)) return undefined
       const seen = this.moment?.screen.seen ?? 1
       disc.locate(x, y)
       found.x = disc.found.x * seen
       found.y = disc.found.y * seen
     } else {
-      if (!view.locate(x, y, height)) return undefined
+      if (!view.locate(x, y, height) || view.isHidden(BEHIND)) return undefined
       ;({ x: found.x, y: found.y } = view.found)
     }
     return found
@@ -101,9 +102,9 @@ export class Pointer {
   /** The original's `hovered_person` is any person or effect, and `hovered_model` any model. */
   pick(x: number, y: number): Pointed {
     const pointed: Pointed = { screen: { x, y } }
-    const { moment, stage } = this
+    const { moment } = this
     if (!moment) return pointed
-    if (stage.game.globals.draw_mode === GLOBE) {
+    if (moment.camera.globe) {
       const ground = this.onGlobe(x, y, moment)
       return ground ? { ...pointed, ground } : pointed
     }

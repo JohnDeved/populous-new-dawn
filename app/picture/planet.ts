@@ -1,0 +1,99 @@
+/**
+ * Far out people and buildings of 2D-HD are too small to know them. There the marks of the original's world
+ * view lie on the ball: what is seen of enemies and in the fog follows the same rules.
+ */
+import type { Moment } from '../parts.ts'
+import { enlarged } from '../screen.ts'
+import { Flat } from './flat.ts'
+import { Marks, type OnScreen } from './marks.ts'
+import { type Layer, ON_WORLD, PASS, type Stage } from './stage.ts'
+import { ramp, ZOOM } from './view.ts'
+
+/** The eye is so many octaves farther away than in the normal view when marks of people come, and those of buildings. */
+const PEOPLE = [1.5, 1.95] as const
+const BUILDINGS = [2.15, 2.6] as const
+/** Cells from the camera in which something can be seen: up to the edge of the ball. */
+const EDGE = 52
+/** A mark is seen until the ball hides so much of its place, in camera units. */
+const BEHIND = 30
+
+/** Nobody is large enough to be seen without his mark. */
+export const areMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): boolean =>
+  hd !== undefined && ramp(PEOPLE, view.back.value) === 1
+
+export function planet(stage: Stage): Layer {
+  const { scene, banks, exact, view } = stage
+  const flat = new Flat(banks, exact)
+  const place = new OnBall(stage)
+  const marks = new Marks({ ...stage, disc: place }, flat)
+  flat.mesh.layers.set(ON_WORLD)
+  flat.mesh.renderOrder = PASS.over
+  scene.add(flat.mesh)
+  const own = {} as Moment
+  return {
+    mission: () => marks.mission(),
+    draw(moment) {
+      const back = view.back.value
+      const [people, buildings] = [ramp(PEOPLE, back), ramp(BUILDINGS, back)]
+      flat.clear()
+      if (stage.hd && people) {
+        const screen = enlarged(moment.screen, moment.screen.seen)
+        Object.assign(own, moment).screen = screen
+        place.look(moment)
+        marks.fades = { people, buildings, ranges: false }
+        marks.draw(own)
+      }
+      const { width, height, seen } = moment.screen
+      flat.show(width / seen, height / seen)
+    },
+  }
+}
+
+/** Where a place of the map is on the ball, in units of the interface. */
+class OnBall implements OnScreen {
+  x = 0
+  y = 0
+  readonly centre = { x: 0, y: 0 }
+  readonly flat = 0
+  readonly edge = EDGE
+  radius = 0
+  readonly found = { x: 0, y: 0 }
+  private readonly stage: Pick<Stage, 'view' | 'ground'>
+  private seen = 1
+
+  constructor(stage: OnBall['stage']) {
+    this.stage = stage
+  }
+
+  look({ camera, screen }: Moment): void {
+    const { view } = this.stage
+    const { radius } = view
+    this.x = camera.x
+    this.y = camera.y
+    this.seen = screen.seen
+    const size = (camera.scale * ZOOM) / screen.seen
+    const { x: under, y: before } = view.core.value
+    this.centre.x = ((screen.panel + screen.width) / 2 + camera.centreX) / screen.seen
+    this.centre.y =
+      (screen.height / 2 + camera.centreY) / screen.seen + (Math.max(under, 0) / before) * size
+    const free = under * under + before * before - radius.value ** 2
+    this.radius = (radius.value / Math.sqrt(Math.max(free, 1))) * size
+  }
+
+  shows(x: number, y: number): boolean {
+    return this.find(x, y) && !this.stage.view.isHidden(BEHIND)
+  }
+  locate(x: number, y: number): { x: number; y: number } {
+    this.find(x, y)
+    return this.found
+  }
+  clamped = (x: number, y: number): { x: number; y: number } => this.locate(x, y)
+
+  private find(x: number, y: number): boolean {
+    const { view, ground } = this.stage
+    if (!view.locate(x, y, ground.heightAt(x, y))) return false
+    this.found.x = view.found.x / this.seen
+    this.found.y = view.found.y / this.seen
+    return true
+  }
+}

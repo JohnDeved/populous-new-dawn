@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Clock, SHOW_TURN } from '../../game/clock.ts'
 import type { Game } from '../../game/game.ts'
-import type { Camera } from '../parts.ts'
+import type { Camera, Screen } from '../parts.ts'
 import { CameraMan } from './camera.ts'
 
 const RATES = [[25], [1000 / 60], [1000 / 144], [3, 40, 11, 90]]
@@ -257,6 +257,8 @@ test('a jump is not blended', () => {
   }
 })
 
+const SCREEN = { seen: 1, width: 640, height: 480, panel: 100 } as Screen
+
 /** The free zoom needs the records of all views. Here the near one is twice as large, the high one looks down. */
 function pretendFree() {
   const world = pretend()
@@ -268,10 +270,34 @@ function pretendFree() {
     { ...record, scale: 40_786 },
     { ...record, scale: 39_250, pitch: 1732 },
   ]
-  Object.assign(camera, { views: { all: () => views, forget() {} } })
+  Object.assign(camera, { views: { normal: () => views[1], forget() {} } })
+  const { player, globals } = world
+  Object.assign(globals, {
+    globe_rolls: 0,
+    globe_recentre_left: 0,
+    globe_flat_goal: 0,
+    load_level_flags: 0,
+  })
+  let before = 0
+  Object.assign(camera['game'], {
+    // Into the world view and back, where the rules look north
+    action() {
+      const out = globals.draw_mode !== 2
+      globals.draw_mode = out ? 2 : 0
+      if (out) before = player.camera_angle
+      player.camera_angle = out ? 0 : before
+    },
+  })
+  Object.assign(camera['game'].rules, {
+    call(name: string, _: number, preset: number) {
+      if (name === 'calc_point_height') return 0
+      globals.vconfig_index_start = preset
+      world.view.pitch = views[[3, 0, 2].indexOf(preset)]!.pitch
+    },
+  })
   const picture = (dt = 0.02) => {
     const shown = camera.at(1, 1)
-    camera.free(dt, 1)
+    camera.free(dt, SCREEN)
     return shown
   }
   camera.mission()
@@ -279,33 +305,67 @@ function pretendFree() {
   return { ...world, picture }
 }
 
-test('the free zoom goes toward the place under the pointer, also over the edge of the map', () => {
-  const { camera, picture, player, tick } = pretendFree()
-  player.camera_x = 65_000
-  picture()
-  camera.turnWheel(-1e6, false, { x: 1000, y: 800 })
-  camera.turnWheel(-1e6, false, { x: 1000, y: 800 })
-  for (let i = 0; i < 200; i++) picture()
-  const { x, y, scale } = picture()
-  assert.ok(Math.abs(scale / 81_572 - 1) < 1e-3)
-  // Twice as large, so half of the way
-  assert.ok(Math.abs(near(x - 65_000) - 768) < 5 && Math.abs(near(y) - 400) < 5, `${x}, ${y}`)
-  tick(() => {})
-  assert.ok(Math.abs(near(player.camera_x - x)) < 1)
-})
-
 test('the rules lead the free zoom when they change the view, but not when they get one from us', () => {
   const { camera, picture, view } = pretendFree()
   view.pitch = 1988
   for (let i = 0; i < 200; i++) picture()
   assert.equal(camera.zoom.z, -1)
   camera.zoom.go(0.8, 0)
-  Object.assign(camera, { game: { ...camera['game'], rules: { call: () => (view.pitch = 1732) } } })
-  camera.give(2)
+  for (let i = 0; i < 20; i++) picture()
+  camera.due!()
+  assert.equal(view.pitch, 1732)
   picture()
   assert.equal(camera.zoom.target, 0.8)
-  // On the way to the world view the rules show theirs
-  view.pitch = 1600
-  for (let i = 0; i < 100; i++) picture()
-  assert.ok(Math.abs(picture().pitch - 1932) < 1e-3)
+  assert.equal(camera.due, undefined)
+})
+
+test('the zoom goes out to the whole world and back to where it was, by the key, the rules and a click', () => {
+  const { camera, picture, globals } = pretendFree()
+  const rest = () => {
+    for (let i = 0; i < 300; i++) picture()
+    return camera.zoom.z
+  }
+  camera.zoom.go(-0.3, 0)
+  camera.leap()
+  const most = rest()
+  assert.ok(most > 2.5 && most < 3.2 && camera.isFar)
+  camera.leap()
+  assert.equal(rest(), -0.3)
+  // The rules go there with a script or a button, and come back
+  globals.world_view_step = 0xb
+  assert.equal(rest(), most)
+  Object.assign(globals, { draw_mode: 2, world_view_step: 0, globe_flat_goal: 0 })
+  assert.equal(rest(), most)
+  assert.equal(camera.due, undefined)
+  Object.assign(globals, { globe_flat_goal: 256 })
+  assert.equal(rest(), -0.3)
+  Object.assign(globals, { draw_mode: 0, globe_flat_goal: 0 })
+  camera.leap()
+  rest()
+  camera.visit({ x: 65_000, y: 700 })
+  assert.equal(rest(), -0.3)
+  const { x, y } = picture()
+  assert.ok(Math.abs(near(x - 65_000)) < 20 && Math.abs(near(y - 700)) < 20)
+})
+
+test('out of the world view of the rules the player still looks where he looked', () => {
+  const { camera, picture, globals, player, tick } = pretendFree()
+  player.camera_angle = 700
+  tick(() => {})
+  Object.assign(globals, { load_level_flags: 0x4000000 })
+  camera.zoom.go(2.5, 0)
+  const angles: number[] = []
+  const see = () => angles.push(Math.round(picture().angle))
+  see()
+  tick(() => camera.due!())
+  assert.equal(globals.draw_mode, 2)
+  assert.equal(player.camera_angle, 0)
+  see()
+  tick(() => {})
+  see()
+  camera.zoom.go(0, 0)
+  tick(() => camera.due!())
+  assert.equal(globals.draw_mode, 0)
+  see()
+  assert.deepEqual(angles, [700, 700, 700, 700])
 })

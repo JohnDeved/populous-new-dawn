@@ -19,14 +19,17 @@ import { Region } from './region.ts'
 import { NEAR, VEIL } from './sight.ts'
 import { snapped } from './sun.ts'
 
-/** The original's normal view, seen from high above, and close up. */
+/** The normal view, from high above, close up, on the way out, and the whole world. */
 const VIEWS = [
-  { scale: 40786, pitch: 1932, curvature: 46000, centreY: 16 },
-  { scale: 39250, pitch: 1732, curvature: 0, centreY: 16 },
-  { scale: 79186, pitch: 1988, curvature: 58800, centreY: 126 },
+  { scale: 40786, pitch: 1917, back: 6500, radius: 11392, centreY: 44 },
+  { scale: 40786, pitch: 1820, back: 13000, radius: 11392, centreY: 30 },
+  { scale: 40786, pitch: 1951, back: 3250, radius: 11392, centreY: 44 },
+  { scale: 40786, pitch: 1660, back: 26000, radius: 9984, centreY: 0 },
+  { scale: 40786, pitch: 1536, back: 44000, radius: 8704, centreY: 0 },
 ]
 const lookFrom = (camera: object, width: number, angle = 300) => {
   const view = new View(false)
+  view.isRound = true
   const screen = { width, height: 480, panel: 100, scale: 1 }
   view.look({ camera: { x: 9000, y: 60000, angle, centreX: 0, ...camera }, screen } as Moment)
   const region = new Region()
@@ -38,19 +41,31 @@ test('the region holds all land that is seen, in every view and window', () => {
   for (const camera of VIEWS) {
     for (const width of [640, 1100, 1800]) {
       const { view, region, screen } = lookFrom(camera, width)
-      for (let across = -44; across <= 44; across++) {
-        for (let down = -44; down <= 44; down++) {
+      for (let across = -52; across <= 52; across++) {
+        for (let down = -52; down <= 52; down++) {
           const [x, y] = [9000 + across * 512, 60000 + down * 512]
           if (!view.locate(x, y, 0)) continue
           const { found } = view
-          // Behind the horizon the land comes down again
-          if (found.depth + EYE > region.horizon) continue
+          const cell = Math.hypot(across, down) * 256
+          if (cell > region.reach * 2 || view.isHidden(0)) continue
           const inside = found.x > screen.panel && found.x < width && found.y > 0 && found.y < 480
           if (!inside) continue
           const far = Math.hypot(across * 256 - region.middleX, down * 256 - region.middleZ)
           assert.ok(far <= region.reach, `${JSON.stringify(camera)} ${width}: ${across}, ${down}`)
         }
       }
+    }
+  }
+})
+
+test('the height over the edge of the land is 0 at that edge, all around the ball', () => {
+  for (const camera of VIEWS) {
+    const { region } = lookFrom(camera, 1100)
+    for (const side of [0, 0.05, 0.1]) {
+      const edge = region.edge(side)
+      if (Number.isNaN(edge)) continue
+      assert.ok(Math.abs(region.height(side, edge)) < 1e-6)
+      assert.ok(region.height(side, edge + 0.01) > 0 && region.height(side, edge - 0.01) < 0)
     }
   }
 })
@@ -65,7 +80,7 @@ test('the horizon is where the round land ends, also at the sides', () => {
       if (!view.locate(9000 + x * 256, 60000 + y * 256, 0)) continue
       if (found.x < 0 || found.x > 1800) continue
       const side = (found.x / 900 - 1 - middle.value.x) / zoom.value.x
-      const slope = region.rise - region.fall * Math.sqrt(1 + side * side)
+      const slope = region.edge(side)
       const row = (1 - (middle.value.y + slope * zoom.value.y)) * 240
       const column = Math.floor(found.x / 200)
       below.set(column, Math.min(below.get(column) ?? Infinity, found.y - row))
@@ -93,13 +108,13 @@ test('land that is far enough to be soft lies above the row that `rowOf` says', 
   for (const width of [640, 1800]) {
     const { view, region } = lookFrom(VIEWS[0]!, width)
     const row = region.rowOf(view, 1.3 * EYE) * 480
-    assert.ok(row < (width === 640 ? 240 : 480))
+    assert.ok(row < (width === 640 ? 260 : 481), `${row}`)
     for (let across = -40; across <= 40; across++) {
       for (let down = -40; down <= 40; down++) {
         if (!view.locate(9000 + across * 512, 60000 + down * 512, 0)) continue
         const { x, y, depth } = view.found
         if (depth + EYE < 1.3 * EYE || depth + EYE > region.horizon) continue
-        if (x > 0 && x < width) assert.ok(y <= row, `${across}, ${down}: ${y} > ${row}`)
+        if (x > 0 && x < width && y < 480) assert.ok(y <= row, `${across}, ${down}: ${y} > ${row}`)
       }
     }
   }

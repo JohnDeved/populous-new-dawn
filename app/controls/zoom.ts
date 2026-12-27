@@ -1,13 +1,15 @@
 /**
- * The free zoom of 2D-HD as one number: -1 close up, 0 the normal view, 1 the high one, and more far out.
- * No browser and no game in here. app/docs/2d-hd.md says why.
+ * The free zoom of 2D-HD as one number: how many octaves farther away the eye is than in the normal view. So -1
+ * is twice as near, and all is twice as large. The lens stays the same. No browser and no game in here.
  */
+import type { Camera } from '../parts.ts'
 import type { View } from './views.ts'
 
-/** The three views of the rules. */
+/** The places at which the rules have their three views. The whole world is at about 2.9, see `Zoom.most`. */
 export const [CLOSE, NORMAL, HIGH] = [-1, 0, 1]
-/** Their numbers in the rules, from close to high. */
+/** Their numbers in the rules, and how these look down: see `Camera.pitch`. */
 export const PRESETS = [3, 0, 2]
+const PITCHES = [1988, 1932, 1732, 1536]
 /** Pixels of the wheel for a whole step, and the most that one event counts: a part of a step. */
 const [WHEEL, MOST] = [360, 0.6]
 /** A pinch on a trackpad comes in much smaller numbers. */
@@ -16,10 +18,27 @@ const PINCH = 70
 const [HELD, PRESSED] = [1.6, 0.25]
 /** Seconds to 1/e of the way: for the wheel and keys, for fingers, and where the rules lead. */
 export const [SOFT, FINGERS, LED] = [0.09, 0.03, 0.25]
+/** Steps in a second, at the most, where the rules lead. */
+const FASTEST = 3.6
 /** The rules get the next view after this many seconds of rest, and so far beyond the middle between two. */
 const [RESTS, PLAY] = [0.3, 0.1]
-/** The high view shows this much more than the original's, or the zoom would nearly stand still before it. */
-const MORE = 0.25
+/** As `EYE` in view.ts. */
+export const EYE = 6500
+/**
+ * At these places the camera looks down by so many degrees: little and evenly, as most of the way is distance.
+ * The second is steeper all the way.
+ */
+const PLACES = [-1, 0, 1, 2, 2.65]
+export const TILTS = { calm: [17, 23, 40, 66, 90], steep: [28, 38, 48, 68, 90] }
+/** So far the player can tilt the view himself, in degrees. Farther out than this place he cannot. */
+const [LEAST, LARGEST, UPRIGHT] = [12, 65, 1.5]
+/** The size of the world, in cells: as the original bends its land, and smaller far out. */
+const CELL = 256
+const SIZES = [44.5, 44.5, 44.5, 39, 34]
+/** Units of the screen from its middle down to the point that the camera looks at. Then more of the sky is seen. */
+const LOWER = [44, 44, 30, 0, 0]
+/** The world takes this part of the smaller side of the picture, from its middle to its edge. */
+const FILLS = 0.45
 
 /** A smooth curve through points that never turns back between them. */
 export class Curve {
@@ -58,37 +77,40 @@ export class Zoom {
   /** What is shown, and what the player wants. */
   z = NORMAL
   target = NORMAL
+  /** The whole world is in the picture. */
+  most = 3
+  /** The last place among the views of the rules that the player has wanted. */
+  ground = NORMAL
+  /** How far the player has tilted the view, in degrees. */
+  tilted = 0
+  /** It goes back to the usual tilt. */
+  levels = false
   /** Seconds to 1/e of the way there. */
   private pace = SOFT
   /** Held keys: 1 out, -1 in. */
   private held = 0
   /** Seconds since the target has moved. */
   private rested = 0
-  /** Octaves that all is smaller than in the normal view, and the other numbers of the views. */
-  private smaller = new Curve([-1, 0, 1], [-0.957, 0, 0.305])
-  private curves: Record<'pitch' | 'centreY' | 'horizon' | 'curvature', Curve> | undefined
-  private normal = 0
-  private known: readonly View[] = []
+  private lines = 0
+  private pitches = new Curve(PLACES, TILTS.calm, 0)
+  private readonly radius = new Curve(PLACES, SIZES, 0)
+  private readonly lower = new Curve(PLACES, LOWER, 0)
 
-  /** The three views, from close to high. They depend on how much of the world the player wants to see. */
-  learn(views: readonly View[]): void {
-    if (views === this.known) return
-    this.known = views
-    const steps = [CLOSE, NORMAL, HIGH]
-    const curve = (value: (view: View) => number) => new Curve(steps, views.map(value))
-    this.normal = views[1]!.scale
-    this.smaller = new Curve(
-      steps,
-      views.map(({ scale }, i) => Math.log2(this.normal / scale) + (i === 2 ? MORE : 0))
-    )
-    const { curvature } = views[1]!
-    this.curves = {
-      pitch: curve(({ pitch }) => pitch),
-      centreY: curve(({ centreY }) => centreY),
-      horizon: curve(({ horizon }) => horizon),
-      // The world is round from high above too
-      curvature: curve(view => view.curvature || curvature),
-    }
+  set tilts(wanted: keyof typeof TILTS) {
+    this.pitches = new Curve(PLACES, TILTS[wanted], 0)
+  }
+
+  /** The size of the picture in units of the screen, without the control panel, and `Camera.scale`. */
+  fit(width: number, height: number, scale: number): void {
+    const lines = Math.min(width, height)
+    if (lines === this.lines) return
+    const wasOut = this.lines > 0 && this.target === this.most
+    this.lines = lines
+    const slope = (FILLS * lines * 32) / scale
+    const radius = SIZES.at(-1)! * CELL
+    const back = radius * (Math.sqrt(1 + 1 / slope ** 2) - 1)
+    this.most = Math.max(Math.log2(back / EYE), HIGH)
+    if (wasOut || this.target > this.most) this.target = this.most
   }
 
   /** The wheel turns by so many pixels. `pinch`: two fingers on a trackpad. */
@@ -109,21 +131,28 @@ export class Zoom {
 
   /** To this place, at once with a pace of 0. */
   go(target: number, pace: number): void {
-    this.target = Math.min(Math.max(target, CLOSE), HIGH)
+    this.target = Math.min(Math.max(target, CLOSE), this.most)
+    if (this.target <= HIGH) this.ground = this.target
     this.pace = pace
     this.rested = 0
     if (!pace) this.z = this.target
   }
 
-  /** One picture. Gives the part of the way to a held place that the camera makes with it. */
-  step(dt: number): number {
+  /** One picture. */
+  step(dt: number): void {
     if (this.held) this.by(this.held * HELD * dt)
     this.rested += dt
-    const before = this.smaller.of(this.z)
     const left = this.target - this.z
     if (Math.abs(left) < 1e-4) this.z = this.target
-    else this.z += left * (1 - Math.exp(-dt / this.pace))
-    return 1 - 2 ** (this.smaller.of(this.z) - before)
+    else {
+      const way = left * (1 - Math.exp(-dt / this.pace))
+      const most = this.pace === LED ? FASTEST * dt : Infinity
+      this.z += Math.min(Math.max(way, -most), most)
+    }
+    if (this.z > UPRIGHT) this.levels = true
+    if (!this.levels) return
+    this.tilted *= Math.exp(-dt / LED)
+    this.levels = Math.abs(this.tilted) > 0.01
   }
 
   /** Whether the player's hands move it now. */
@@ -135,36 +164,45 @@ export class Zoom {
   due(preset: number): number | undefined {
     if (this.rested < RESTS || this.held) return undefined
     const now = PRESETS.indexOf(preset) - 1
-    if (now < CLOSE || Math.abs(this.target - now) < 0.5 + PLAY) return undefined
-    return PRESETS[Math.round(this.target) + 1]!
+    const wanted = Math.min(this.target, HIGH)
+    if (now < CLOSE || Math.abs(wanted - now) < 0.5 + PLAY) return undefined
+    return PRESETS[Math.round(wanted) + 1]!
   }
 
-  /** The place whose view looks down like this. */
+  /** The player tilts the view by so many degrees, down if above 0. */
+  tilt(by: number): void {
+    if (this.z > UPRIGHT) return
+    this.levels = false
+    const own = this.pitches.of(this.z)
+    this.tilted = Math.min(Math.max(own + this.tilted + by, LEAST), LARGEST) - own
+  }
+
+  /** The place at which the rules look down like this. */
   placeOf(pitch: number): number {
-    let [low, high] = [CLOSE, HIGH]
-    if (!this.curves) return NORMAL
-    for (let i = 0; i < 24; i++) {
-      const middle = (low + high) / 2
-      if (this.curves.pitch.of(middle) > pitch) low = middle
-      else high = middle
-    }
-    return Math.abs(high - Math.round(high)) < 1e-3 ? Math.round(high) : high
+    const next = PITCHES.findIndex(one => pitch >= one)
+    if (next <= 0) return next ? this.most : CLOSE
+    const [from, to] = [PITCHES[next - 1]!, PITCHES[next]!]
+    const end = next === PITCHES.length - 1 ? this.most : next - 1
+    return next - 2 + ((from - pitch) / (from - to)) * (end - next + 2)
   }
 
-  /** Whether a view looks down more steeply than all of these: it is on the way to the world view. */
-  isBeyond(pitch: number): boolean {
-    return this.curves !== undefined && pitch < this.curves.pitch.of(HIGH) - 1
+  /** How the camera looks down now, in degrees. */
+  get pitch(): number {
+    const own = this.pitches.of(this.z)
+    const most = Math.max(own, LARGEST)
+    return Math.min(Math.max(own + this.tilted, LEAST), most)
   }
 
-  /** Puts its view into a camera, or only a part of it. */
-  show(camera: Omit<View, 'seen'>, part = 1): void {
-    const { z, curves, normal, smaller } = this
-    if (!curves || part <= 0) return
-    const mix = (from: number, to: number) => from + (to - from) * part
-    camera.scale = mix(camera.scale, normal * 2 ** -smaller.of(z))
-    camera.pitch = mix(camera.pitch, curves.pitch.of(z))
-    camera.centreY = mix(camera.centreY, curves.centreY.of(z))
-    camera.horizon = mix(camera.horizon, curves.horizon.of(z))
-    camera.curvature = mix(camera.curvature, curves.curvature.of(z))
+  /** Puts its view into a camera. `normal`: the one of the rules. `steeper`: it looks down at least so much. */
+  show(camera: Camera, normal: View, steeper = 0): void {
+    const { z } = this
+    const pitch = Math.max(this.pitch, steeper)
+    camera.scale = normal.scale
+    camera.pitch = 2048 - (pitch * 1024) / 180
+    camera.curvature = normal.curvature
+    camera.centreX = 0
+    camera.centreY = this.lower.of(z) * normal.seen
+    camera.back = EYE * 2 ** z
+    camera.radius = this.radius.of(z) * CELL
   }
 }

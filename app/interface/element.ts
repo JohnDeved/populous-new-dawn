@@ -42,6 +42,9 @@ interface Part {
 }
 
 /** The parts of an element: one for what stands still, one for each that moves. */
+/** The eye is farther away than in the high view, see `Camera.back`. */
+const HIGH = 8000
+
 export class Element {
   /** Somebody else shows it. */
   hidden = false
@@ -197,7 +200,9 @@ class Painting implements Part, Sheet {
       const place = { x: x + way.x * back, y: y + way.y * back, height: height + way.height * back }
       anchor = project(place.x, place.y, place.height)
       if (anchor && !moment.camera.globe) {
-        if (spot.behindLand) [left, right] = this.beforeLand(view, place, anchor)
+        // From high above the land hides nothing
+        const isHigh = (moment.camera.back ?? 0) > HIGH
+        if (spot.behindLand && !isHigh) [left, right] = this.beforeLand(view, place, anchor)
         anchor = { x: anchor.x - CUT, y: anchor.y - CUT }
       }
     }

@@ -5,6 +5,7 @@
  */
 import {
   atan,
+  dot,
   exp,
   float,
   floor,
@@ -16,7 +17,6 @@ import {
   positionGeometry,
   screenCoordinate,
   smoothstep,
-  sqrt,
   texture,
   uniform,
   varying,
@@ -43,7 +43,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Camera, HdLevel } from '../../parts.ts'
-import type { View } from '../view.ts'
+import { ramp, type View } from '../view.ts'
 import { type Hues, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
@@ -78,6 +78,10 @@ const [BELOW, BESIDE] = [4, 16]
 const HIGH = 0.13
 /** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
 const NIGHT = 0.15
+/** Octaves farther than in the normal view: between them the sky turns into space. */
+const OUT = [1, 2.3] as const
+/** The air over the edge of the whole world loses a third of its light in so many radians: near and far. */
+const GLOW = [0.0055, 0.03] as const
 /** `Mood.cover` where the original has one closed layer. Its land is as bright as any other. */
 const CLOSED = [0, 0.15]
 /** Radius of the sun and of the moon, in radians. */
@@ -88,6 +92,7 @@ export class Heaven {
   private readonly renderer: WebGPURenderer
   private readonly air: Air
   private readonly view: View
+  private readonly region: Region
   private readonly stars = new Stars()
   private readonly own: Level
   private readonly target: RenderTarget
@@ -104,8 +109,8 @@ export class Heaven {
   private readonly ahead = uniform(0)
   /** The sun in the sky: around, above the horizon. */
   private readonly sun = uniform(new Vector2())
-  /** `Region.rise` and `fall`. */
-  private readonly horizon = uniform(new Vector2())
+  /** On the way out to the whole world, 0 to 1. There is no sky then, but space. */
+  private readonly out = uniform(0)
   /** The part of the picture that is seen, in texels. */
   private readonly used = new Vector4()
   /** Pictures since the last one was painted. The camera of the one before: place, angle and size. */
@@ -116,12 +121,14 @@ export class Heaven {
     renderer: WebGPURenderer,
     air: Air,
     view: View,
+    region: Region,
     level: HdLevel,
     output: (colour: Node<'vec3'>) => Node<'vec4'>
   ) {
     this.renderer = renderer
     this.air = air
     this.view = view
+    this.region = region
     this.own = LEVELS[level]
     this.rows = new DataTexture(new Uint16Array(ROWS * 8), 2, ROWS, undefined, HalfFloatType)
     this.rows.magFilter = this.rows.minFilter = LinearFilter
@@ -143,13 +150,16 @@ export class Heaven {
     const seen = Fn(() => {
       // Less than a step of the screen, so that no edges show in a calm sky
       const grain = hash(floor(screenCoordinate.xy).dot(vec2(1, 4001))).sub(0.5)
-      const colour = this.colour(slope).toVar()
+      const colour = vec3(0).toVar()
+      const { out } = this
       const pixel = slope.y.fwidth().toVar()
+      const above = this.region.heightOf(slope).toVar()
+      If(out.lessThan(1), () => void colour.assign(this.colour(slope)))
+      If(out.greaterThan(0), () => void colour.assign(mix(colour, this.space(slope, above), out)))
       // Stars are where it is dark, and fade in the bright air low down
-      const above = slope.y.sub(this.edgeAt(slope.x)).toVar()
       const dark = smoothstep(0.06, 0.15, colour.dot(vec3(0.3, 0.6, 0.1)))
         .oneMinus()
-        .mul(smoothstep(0.01, 0.09, above))
+        .mul(smoothstep(0, mix(0.09, 0.03, out), above))
         .toVar()
       If(dark.greaterThan(0), () => {
         const low = above.div(0.3).oneMinus().clamp(0, 1)
@@ -162,10 +172,17 @@ export class Heaven {
     this.mesh.frustumCulled = false
   }
 
-  /** How high the horizon is so far to the side. */
-  private edgeAt(side: Node<'float'>): Node<'float'> {
-    const { x: rise, y: fall } = this.horizon
-    return rise.sub(fall.mul(sqrt(side.mul(side).add(1))))
+  /** What is around the whole world: dark, and the light of its air over its edge. */
+  private space(slope: Node<'vec2'>, above: Node<'float'>): Node<'vec3'> {
+    const { air, view } = this
+    const height = above.max(0)
+    const glow = exp(height.div(-GLOW[0])).add(exp(height.div(-GLOW[1])).mul(0.15))
+    // Bright on the side of the sun
+    const out = slope.add(vec2(0, view.core.x.div(view.core.y))).normalize()
+    const toSun = vec2(dot(air.toSun, view.right), dot(air.toSun, view.up)).normalize()
+    const lit = mix(0.08, 0.75, smoothstep(-0.9, 0.9, dot(out, toSun)))
+    const deep = air.high.mul(0.05).add(vec3(0.002, 0.003, 0.008))
+    return deep.add(mix(air.haze, air.middle, 0.3).mul(glow.mul(lit)))
   }
 
   /** How far a direction of the view is around from that of the sun, in radians. */
@@ -187,18 +204,11 @@ export class Heaven {
     return right.mul(x).add(up.mul(y)).add(ahead).normalize()
   }
 
-  /** Where the water sees the sky: as far above the horizon as it is below it. */
-  mirrored({ x, y }: Node<'vec2'>): Node<'vec2'> {
-    return vec2(x, this.edgeAt(x).mul(2).sub(y))
-  }
-
   /** Where a direction of the view lies in the picture, 0 to 1. `slope`: right and up from ahead. */
-  private placeOf({ x, y }: Node<'vec2'>, lowest = 0.5): Node<'vec2'> {
-    const { shown, own } = this
-    const column = atan(x).sub(shown.x).mul(shown.y)
-    const row = atan(y.sub(this.edgeAt(x)))
-      .mul(shown.y)
-      .add(BELOW)
+  private placeOf(slope: Node<'vec2'>, lowest = 0.5): Node<'vec2'> {
+    const { shown, own, region } = this
+    const column = atan(slope.x).sub(shown.x).mul(shown.y)
+    const row = region.heightOf(slope).mul(shown.y).add(BELOW)
     return vec2(column, row.clamp(lowest, own.tall - 0.5)).div(vec2(own.wide, own.tall))
   }
 
@@ -236,19 +246,18 @@ export class Heaven {
   }
 
   /** A new picture, `dt` seconds after the last. `sharpest`: texels in a radian are never more. */
-  look(camera: Camera, { rise, fall }: Region, dt: number, sharpest = Infinity): void {
-    const { own, used, from, view } = this
+  look(camera: Camera, dt: number, sharpest = Infinity): void {
+    const { own, used, from, view, region } = this
+    this.out.value = ramp(OUT, view.back.value)
     this.stars.look(view.camera.value, dt)
     const { around, rise: high } = this.air
     this.sun.value.set(around, high)
-    this.horizon.value.set(rise, fall)
     const { middle, zoom } = view
     const left = Math.atan((-1 - middle.value.x) / zoom.value.x)
     const right = Math.atan((1 - middle.value.x) / zoom.value.x)
     const side = Math.max(-left, right)
-    const top = Math.atan(
-      (1 - middle.value.y) / zoom.value.y - rise + fall * Math.hypot(1, Math.tan(side))
-    )
+    const upper = (1 - middle.value.y) / zoom.value.y
+    const top = Math.max(region.height(0, upper), region.height(Math.tan(side), upper))
     const size = Math.min(
       (own.wide - 2 * BESIDE) / (right - left),
       (own.tall - BELOW - 1) / Math.max(top, 0.05),
@@ -285,7 +294,7 @@ export class Heaven {
   draw(camera: OrthographicCamera): void {
     const { renderer, target, used, from, shown } = this
     const isDue = ++this.age >= this.own.rests[this.stands ? 1 : 0]
-    if (isDue) {
+    if (isDue && this.out.value < 1) {
       this.age = 0
       target.scissorTest = true
       target.scissor.copy(used)

@@ -27,6 +27,7 @@ import { objects, Things } from './objects.ts'
 import { Over } from './over.ts'
 import { Own } from './own.ts'
 import { overlays } from './overlays.ts'
+import { planet } from './planet.ts'
 import { Pointer } from './pick.ts'
 import { Records } from './records.ts'
 import { Relief } from './relief.ts'
@@ -36,9 +37,9 @@ import { sorted, Sorted } from './sorted.ts'
 import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { type Layer, ON_GLOBE, ON_GROUND, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { type Layer, ON_GLOBE, ON_GROUND, ON_PANEL, ON_WORLD, OVER, type Stage } from './stage.ts'
 import { throughGlass } from './tube.ts'
-import { View } from './view.ts'
+import { landAt, ramp, View } from './view.ts'
 
 /**
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
@@ -54,6 +55,7 @@ const NAMED = {
   spells,
   overlays,
   sorted,
+  planet,
   globe,
   map,
   space,
@@ -86,11 +88,14 @@ const MANY_FAILURES = 60
 /** Room for the pictures of a large battle, because the card's buffer grows anew. */
 const BATTLE = 8192
 
+/** So many octaves farther than in the normal view the eye leaves the sounds of the land. */
+const LEAVES = [1, 1.7] as const
+
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 
-/** The layers over the world, without and with the control panel. */
-const [ALONE, WITH_PANEL] = [[OVER], [ON_PANEL, OVER]]
+/** The layers over another screen, and over the world without and with the control panel. */
+const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON_PANEL, OVER]]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -324,13 +329,16 @@ export async function createPicture(
     const before = on.hd
     if (before) on.scene.remove(before.sky)
     on.hd = undefined
+    on.view.isRound = false
     if (level !== 'off') {
       try {
         hdFile ??= await import('./hd/hd.ts')
+        on.view.isRound = true
         on.hd = new hdFile.Hd(on, level)
         if (on.colours.bank) await on.hd.mission()
         on.scene.add(on.hd.sky)
       } catch (error) {
+        on.view.isRound = false
         game.complain(error, '2D-HD')
       }
     }
@@ -440,7 +448,7 @@ export async function createPicture(
     // The control panel hides the world behind it. Only its round map is drawn there,
     // together with the interface
     const left = Math.floor(moment.screen.panel * moment.screen.scale)
-    last.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : ALONE, left, line)
+    last.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : IN_MISSION, left, line)
   }
 
   mods.changed = tiles =>
@@ -520,8 +528,12 @@ export async function createPicture(
       }
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
+    landAt,
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: new Look(game, files),
+    get far() {
+      return stage?.hd ? ramp(LEAVES, stage.view.back.value) : 0
+    },
     inside: () => inside,
   }
   return picture

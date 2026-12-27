@@ -7,6 +7,7 @@ import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
 import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
+import { areMarks } from './planet.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
@@ -101,6 +102,7 @@ export class Sprites {
     this.camera = camera
     this.written = screen.seen
     size.look(moment)
+    if (areMarks(this.stage)) return
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue

@@ -66,6 +66,8 @@ export interface Camera {
   /** With the free zoom of 2D-HD: how far away the eye is, and the size of the world. In camera units. */
   back?: number
   radius?: number
+  /** It looks at a point so high over the map. */
+  raise?: number
 }
 
 /**
@@ -125,10 +127,24 @@ export interface Picture extends Part {
     height: number,
     found?: { x: number; y: number }
   ): { x: number; y: number } | undefined
+  /**
+   * For the free zoom: the place of the map at this height that another camera has at a place of the screen. It
+   * comes in `found`. False: only sky is there.
+   */
+  landAt(
+    camera: Camera,
+    screen: Screen,
+    x: number,
+    y: number,
+    height: number,
+    found: { x: number; y: number }
+  ): boolean
   /** What is at this place of the screen, in units. */
   pick(x: number, y: number): Pointed
   /** What of the world is in view, for the sound. */
   readonly heard: Heard
+  /** How far the free zoom has left the land behind, 0 to 1: nothing is heard from there. */
+  readonly far: number
   /** Where the round map belongs, in units. The control panel sets it. */
   mapAt?: { x: number; y: number; width: number; height: number }
   /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */

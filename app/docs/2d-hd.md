@@ -13,7 +13,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Relief for all textures:** normals made from the textures of ground and models, so thatch, wood and stone have depth, and buildings too.
 - **Water with waves at the shore:** they roll in, break, leave foam and wet sand, and draw back.
 - **Materials:** sand that glitters toward the light, grass that has real depth and moves in the wind, stone, rock, wet ground and lava that each take the light in their own way. They may look real and need not be pixels.
-- **Free zoom, down to a small planet.** The view goes smoothly from close up to far away, not in steps. Far out the land curves into a small round world with its hills, buildings and the sky around it. People and things become icons there, as on the round map. It is a setting of its own: on in 2D-HD, possible in every look. Without it the steps and the world view of the original stay.
+- **Free zoom, down to a small planet.** The view goes smoothly from close up to far away, not in steps. Far out the land curves into a small round world with its hills, buildings and the sky around it. People and things become icons there, as on the round map. It belongs to 2D-HD, without a setting of its own. In the other looks the steps and the world view of the original stay.
 - **Speed comes first.**
 
 ## Rules
@@ -49,7 +49,7 @@ After each step: pictures, the price, and the owner looks.
 | --- | --- |
 | `moods.ts` | the light of the world as one row of numbers, and its uniforms |
 | `daytime.ts` | the light of an hour of the day over that of the mission. Without an hour it writes nothing |
-| `region.ts` | the circle of land that is seen, and the horizon in the picture |
+| `region.ts` | the circle of land that is seen, and where the ball of the world ends in the picture |
 | `sun.ts` | the two maps of shadows, a sharp and a soft one |
 | `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
 | `depth.ts` | both on the card, and how a shader asks for them |
@@ -108,7 +108,7 @@ After each step: pictures, the price, and the owner looks.
 - **The clouds** are one field over the map. A picture of 384 x 384 goes once around the world and says how high the heaps rise at each place: each cloud is a dozen domes that stand in each other. One of 64 x 64 x 64, read in two sizes, takes billows away from them. Code makes both once. The wind moves the field over the map, so what goes away on one side comes back on the other.
 - **Where they fly:** around the camera the undersides are 4300 camera units high, just above the eye, which is at 3960 in the normal view. A layer of that height everywhere would only be seen 20,000 units away, as a backdrop, because the camera looks down. So far clouds are lower: from 8800 units on their undersides are at 850, over the land behind the horizon. Each cloud has one height, by the distance of its middle, and so stays whole as it rises.
 - **From higher up,** as in the highest view, the layer sinks below the eye, up to 2100 units. There clouds are veils of a tenth, and nothing right before the eye. A veil is as bright as a cloud in the sun, or it would look like smoke.
-- **Drawing them:** a line of sight bends as the land does (`View.unbend`). Over the flat map it is a curve that comes down, turns at the horizon and rises again, and one square root says where it meets the layer. There the shader goes in large steps where nothing is near and in small ones in a cloud. In a cloud it looks a few times toward the sun. This is done on a third of the size each way, with the distance of what is seen. The last step compares that with the distance of each pixel of the world, so towers and hills before a cloud have sharp edges. The water mirrors the same picture.
+- **Drawing them:** the layer is a ball around the ball of the land, so one square root says where a line of sight meets it, going in and coming out. There the shader goes in large steps where nothing is near and in small ones in a cloud. In a cloud it looks a few times toward the sun. This is done on a third of the size each way, with the distance of what is seen. The last step compares that with the distance of each pixel of the world, so towers and hills before a cloud have sharp edges. The water mirrors the same picture.
 - **Shadows of clouds** come from the same field, on the map of lights. They fall steeper than the sun, 4 cells beside the place below their cloud. They are a little wider than the clouds, so that about a quarter of the land lies in one, and take 80 % of the sun and a third of the light of the sky.
 - **Zooming out** later goes up through this layer. The clouds near the eye are thin veils at that moment, so nothing turns white. Farther up they have to become full again, seen from above, with their shadows on the land below.
 - **Light in the air** (`rays.ts`): the haze is brighter where the sun comes in, and stays clear behind towers, trees and hills and below clouds. A few places on the way from the eye are looked up in the map of shadows and that of the clouds, on a fifth of the size each way. Nothing lies before what is near the camera. It follows the height of the sun. **It is switched off:** `RAYS` in `rays.ts` is 0, and then nothing of it is built. With the sun at 38 degrees it only makes far buildings paler, and shows no shafts. It is meant for a low sun, when the time of the day moves.
@@ -117,7 +117,36 @@ After each step: pictures, the price, and the owner looks.
 - **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. In the normal view only the last seventh of the way to the horizon is soft, and the two passes only draw the rows down to there.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
 - **Shaders** are built before the first picture. If the player chooses 2D-HD or another level in the middle of a mission, the last picture stays until they are there.
-- **The world view, the star map and the menus** are drawn as in the other looks.
+- **The star map and the menus** are drawn as in the other looks.
+
+## Free zoom and planet
+
+**One number,** `z` in `app/controls/zoom.ts`: how many octaves farther away the eye is than in the normal view. -1 is close up, twice as large, 1 is high up, and about 2.7 is the whole world. The lens stays the same, so most of the way is distance and not turning.
+
+- **The tilt** changes little and evenly, as in strategy games of today: 17 degrees close up, 23 in the normal view, 40 high up, 90 over the planet. So the sky stays in the picture up to a little beyond the normal view. `TILTS` also has a steeper row, with `?steep` in the address. The original's three tilts only count for the rules.
+- **The player tilts it too:** the middle or the right button held turns the view, and tilts it with up and down, 12 to 65 degrees. That stays until he goes far out.
+- **The camera looks at the land** and not at the sea below it, at the mean height of the hills around, and follows that softly. So nothing sinks or rises while the view tilts. Where a hill would come before the eye it looks down more steeply.
+- **What is under the pointer** stays there to the pixel, except far out on the way away.
+- **The land is a ball** (`app/picture/ball.ts`), in the zoom and in all views of 2D-HD. A place keeps its direction and its way over the ground from the point that the camera looks at. Near the ground the ball has a radius of 44.5 cells, as the original bends its land in the normal view, and far out 34. So the map is flat for the rules, the light and the shadows, and only the last step lays it around the ball. `View.toward` turns the look of the eye back into the flat map, for all light that depends on it.
+- **Distances** in the shaders are 1 where the camera looks (`View.back`), whatever the zoom.
+- **The rules** never get free numbers. Once the zoom has rested for 0.3 seconds they get the nearest of their three views, and nobody sees it. Far out they stay in the high one and do not go into their own world view, because that stops the music, turns the view to the north and lets go of what is in hand. Only the tutorial waits for it, so there they do. If the rules change the view, by a script, the opening or the button of the panel, the zoom follows them.
+- **Enter** goes out to the whole world and back to where one was.
+- **On the planet** (z over 1.7) nobody gets an order. Dragging holds the land, the middle button turns it, a click flies down to that place.
+- **Marks** (`app/picture/planet.ts`): the original's marks of its world view lie on the ball, for people from z = 1.5 on, for buildings from 2.2, when they are no larger than their marks. What is seen of enemies and in the fog follows the same rules. Where all people are marks their pictures are not drawn.
+- **Around it** is space with the same stars, and a thin light of the air over its edge. The ball has a side toward the sun and one in the shade.
+- **The layer of clouds** sinks to its own height while the eye goes up through it.
+- **Sounds** of the land fade between z = 1 and 1.7.
+
+| Number | Where | What it does |
+| --- | --- | --- |
+| `WHEEL`, `HELD`, `PRESSED`, `SOFT` | `zoom.ts` | how fast wheel and keys are, and how soft |
+| `FILLS` | `zoom.ts` | how large the whole world is in the picture |
+| `SIZES` | `zoom.ts` | how round the land is, from close up to far out |
+| `TILTS`, `LOWER` | `zoom.ts` | how the view tilts, and how far below the middle the point is that it looks at |
+| `PEOPLE`, `BUILDINGS` | `planet.ts` | when marks come, in octaves farther than in the normal view |
+| `WHOLE`, `SHADY` | `hd.ts` | when the shade of the ball comes, and how dark it is |
+| `MIRRORS` | `hd.ts` | when the water stops to mirror |
+| `OUT`, `GLOW` | `heaven.ts` | when the sky turns into space, and how thick the air is |
 
 ## Water
 

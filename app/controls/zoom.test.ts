@@ -1,48 +1,58 @@
 // The free zoom goes evenly through the three views of the original.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { Camera } from '../parts.ts'
 import type { View } from './views.ts'
-import { CLOSE, HIGH, NORMAL, SOFT, Zoom } from './zoom.ts'
+import { CLOSE, NORMAL, SOFT, TILTS, Zoom } from './zoom.ts'
 
-const VIEWS: View[] = [
-  { curvature: 58800, scale: 79186, pitch: 1988, centreY: 126, horizon: 343, seen: 1 },
-  { curvature: 46000, scale: 40786, pitch: 1932, centreY: 16, horizon: 195, seen: 1 },
-  { curvature: 0, scale: 39250, pitch: 1732, centreY: 16, horizon: 0, seen: 1 },
-]
+const NORMAL_VIEW: View = {
+  curvature: 46000,
+  scale: 40786,
+  pitch: 1932,
+  centreY: 16,
+  horizon: 195,
+  seen: 1,
+}
 const begin = (z = NORMAL) => {
   const zoom = new Zoom()
-  zoom.learn(VIEWS)
+  zoom.fit(540, 480, NORMAL_VIEW.scale)
   zoom.go(z, 0)
   return zoom
 }
-const shownAt = (z: number) => {
-  const camera = { ...VIEWS[1]! }
-  begin(z).show(camera)
-  return camera
+const shownAt = (z: number, tilts: keyof typeof TILTS) => {
+  const camera = { back: 0, radius: 0, pitch: 0, scale: 0, centreY: 0 } as Required<Camera>
+  const zoom = begin(z)
+  zoom.tilts = tilts
+  zoom.show(camera, NORMAL_VIEW)
+  return { ...camera, down: ((2048 - camera.pitch) * 180) / 1024 }
 }
 
-test('close up and in the normal view it shows what the original shows, high up a little more', () => {
-  for (const [i, z] of [CLOSE, NORMAL].entries()) assert.deepEqual(shownAt(z), VIEWS[i])
-  const high = shownAt(HIGH)
-  assert.equal(high.pitch, 1732)
-  assert.ok(high.scale < 39250 && high.scale > 0.8 * 39250)
-})
+for (const tilts of ['calm', 'steep'] as const)
+  test(`all gets evenly smaller, and the view tilts little by little, never back, ${tilts}`, () => {
+    const step = 0.02
+    let before = shownAt(CLOSE, tilts)
+    for (let z = CLOSE + step; z <= 2.6; z += step) {
+      const now = shownAt(z, tilts)
+      assert.equal(now.scale, NORMAL_VIEW.scale)
+      assert.ok(Math.abs(Math.log2(now.back / before.back) - step) < 1e-9)
+      const tilt = (now.down - before.down) / step
+      assert.ok(tilt > -1e-9 && tilt < 60, `${tilt} degrees for a step at ${z}`)
+      before = now
+    }
+    assert.ok(Math.abs(shownAt(4, tilts).down - 90) < 1e-9)
+  })
 
-test('size and tilt change all the way, never back and never in a jump', () => {
-  const step = 0.02
-  let [before, fastest, slowest] = [shownAt(CLOSE), 0, Infinity]
-  for (let z = CLOSE + step; z <= HIGH + 1e-9; z += step) {
-    const now = shownAt(z)
-    const smaller = Math.log2(before.scale / now.scale) / step
-    const tilt = (before.pitch - now.pitch) / step
-    assert.ok(smaller > 0 && tilt > 0, `at ${z}`)
-    // Half a step of size is as much to see as 20 degrees
-    const speed = smaller + (tilt * 180) / 1024 / 40
-    fastest = Math.max(fastest, speed)
-    slowest = Math.min(slowest, speed)
-    before = now
-  }
-  assert.ok(fastest < 2.2 * slowest, `${slowest} to ${fastest}`)
+test('the player tilts the view within limits, and that ends far out', () => {
+  const zoom = begin()
+  zoom.tilt(-90)
+  assert.equal(zoom.pitch, 12)
+  zoom.tilt(200)
+  assert.equal(zoom.pitch, 65)
+  zoom.tilt(-25)
+  assert.equal(zoom.pitch, 40)
+  zoom.go(2, 0)
+  for (let i = 0; i < 200; i++) zoom.step(0.02)
+  assert.ok(Math.abs(zoom.tilted) < 1e-3)
 })
 
 test('it takes the same time and way at any frame rate, and ends where the player wants', () => {
@@ -56,14 +66,6 @@ test('it takes the same time and way at any frame rate, and ends where the playe
     return early
   })
   for (const way of ways) assert.ok(Math.abs(way + (100 / 360) * 0.63) < 0.02, String(way))
-})
-
-test('the way toward a place adds up to as much as it is larger', () => {
-  const zoom = begin()
-  zoom.go(CLOSE, SOFT)
-  let left = 1
-  for (let i = 0; i < 300; i++) left *= 1 - zoom.step(1 / 60)
-  assert.ok(Math.abs(left - VIEWS[1]!.scale / VIEWS[0]!.scale) < 1e-3)
 })
 
 test('the rules get the nearest view once the zoom rests, and not to and fro', () => {
@@ -84,10 +86,15 @@ test('the rules get the nearest view once the zoom rests, and not to and fro', (
   assert.equal(zoom.due(4), undefined)
 })
 
-test('it finds the place of a view by how that looks down', () => {
+test('it finds the place at which the rules look down like this', () => {
   const zoom = begin()
-  for (const [i, { pitch }] of VIEWS.entries()) assert.equal(zoom.placeOf(pitch), i - 1)
-  const between = zoom.placeOf(1960)
-  assert.ok(between > CLOSE && between < NORMAL)
-  assert.ok(!zoom.isBeyond(1732) && zoom.isBeyond(1700))
+  for (const [pitch, place] of [
+    [1988, -1],
+    [1960, -0.5],
+    [1932, 0],
+    [1832, 0.5],
+    [1732, 1],
+    [1536, zoom.most],
+  ])
+    assert.ok(Math.abs(zoom.placeOf(pitch!) - place!) < 1e-9, `${pitch}: ${zoom.placeOf(pitch!)}`)
 })

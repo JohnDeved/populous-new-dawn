@@ -59,6 +59,8 @@ export function rgb({ pixels }: Colours, number: number): number {
  */
 export class Flat {
   count = 0
+  /** What is added from now on shows only so much. */
+  fade = 1
   data = new Float32Array(256 * STRIDE)
   readonly mesh = new Mesh(new InstancedBufferGeometry())
   private readonly banks: Banks
@@ -119,7 +121,7 @@ export class Flat {
   ): void {
     const at = this.entry(ax, ay, bx, by, cx, cy, dx, dy)
     this.data[at + 12] = colour
-    this.data[at + 13] = opacity
+    this.data[at + 13] = opacity * this.fade
     this.data[at + 14] = PLAIN
   }
 
@@ -180,7 +182,7 @@ export class Flat {
     data[at + 10] = pictures.left[number]! + pictures.storeWidth[number]! - edge
     data[at + 11] = pictures.top[number]! + pictures.storeHeight[number]! - edge
     data[at + 12] = colour
-    data[at + 13] = opacity
+    data[at + 13] = opacity * this.fade
     data[at + 14] = kind
     data[at + 15] = blended ? 1 : 0
   }

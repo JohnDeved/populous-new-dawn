@@ -70,6 +70,7 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
       band.fade()
     },
     draw() {
+      desk.voices.quiet = picture.far
       mixer.step()
       // In a mission the rules say when, see desk.ts
       if (game.read('interface_state') !== PLAYING) desk.voices.update()

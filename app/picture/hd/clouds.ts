@@ -207,6 +207,11 @@ export class Clouds {
   private readonly air: Air
   /** For each level the camera in it, and how far the billows have risen. */
   readonly at = LEVELS.map(() => uniform(new Vector3()))
+  /**
+   * All heights are so much smaller far out, or the clouds would be rings around the small ball of the world. Only
+   * `Sight` and `sunlit` know that: a place counts as if it were 1.
+   */
+  readonly size = uniform(1)
   /** How far the wind has taken each, and the billows. */
   private readonly wind = new Float64Array(2 * LEVELS.length)
   private risen = 0
@@ -329,7 +334,7 @@ export class Clouds {
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
   readonly sunlit = Fn(([place]: [Node<'vec2'>]) => {
     const { toSun, cover } = this.air
-    const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(ASIDE)
+    const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(this.size.mul(ASIDE))
     const shade = float(0).toVar()
     LEVELS.forEach(({ foot, thick }, i) => {
       const at = this.at[i]!

@@ -123,7 +123,7 @@ interface Pass {
 const peakOf = (light: Node<'vec3'>) => max(light.r, light.g, light.b)
 
 export class Film {
-  /** Distances from the eye, in EYE: the largest disc before, sharp from, sharp to, the largest behind. */
+  /** Distances from the eye, 1 where the camera looks: the largest disc before, sharp from, sharp to, the largest behind. */
   readonly sharp = uniform(new Vector4(0, 0, 10, 11))
   /** Radius of the largest disc, as a part of the height of the picture, and in pixels. */
   readonly soft = uniform(0)
@@ -275,7 +275,7 @@ export class Film {
   }
 
   private colour = (place: Node<'vec2'>) => texture(this.world.textures[0]!, place).level(float(0))
-  /** Distance from the eye in EYE, and how much a pixel shines. See `isSky`. */
+  /** Distance from the eye, 1 where the camera looks, and how much a pixel shines. See `isSky`. */
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
   /**

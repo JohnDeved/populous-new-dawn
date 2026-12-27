@@ -31,7 +31,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { HdLevel } from '../../parts.ts'
-import { EYE, type View } from '../view.ts'
+import type { View } from '../view.ts'
 import type { Heaven } from './heaven.ts'
 import { both, compile, covering } from './light.ts'
 import type { Care, Sight } from './sight.ts'
@@ -62,7 +62,7 @@ export class Flock {
   /** One pixel of the small picture, as a part of it. */
   private readonly pixel = uniform(new Vector2())
 
-  /** `distances`: from the eye in EYE, and beside it the number for `isSky`. */
+  /** `distances`: from the eye, 1 where the camera looks, and beside it the number for `isSky`. */
   constructor(
     renderer: WebGPURenderer,
     view: View,
@@ -88,13 +88,13 @@ export class Flock {
       const land = float(0).toVar()
       for (const [x, y] of CORNERS) {
         const at = screenUV.add(vec2(x, y).mul(this.pixel))
-        const { distance, sky } = parts(texture(distances, at).level(float(0)).xy.toVar())
+        const { distance, sky } = this.parts(texture(distances, at).level(float(0)).xy.toVar())
         land.assign(max(land, select(sky.greaterThan(0), 1e5, distance)))
       }
       return sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), own)
     })()
     // In this order: the second is worked out in the first
-    this.quad = covering(both(seen, vec4(sight.far, 0, 0, 1)))
+    this.quad = covering(both(seen, vec4(sight.far.div(view.back), 0, 0, 1)))
   }
 
   dispose(): void {
@@ -133,12 +133,26 @@ export class Flock {
     const all = colour.toVar()
     const there = seen.a.oneMinus().toVar()
     If(there.greaterThan(0.004), () => {
-      const far = texture(reach, place).level(float(0)).r.div(there)
-      const { distance, sky } = parts(second)
+      const far = texture(reach, place).level(float(0)).r.div(there).mul(this.view.back)
+      const { distance, sky } = this.parts(second)
       const share = mix(smoothstep(-DEPTH, DEPTH, distance.sub(far)), 1, sky).toVar()
       all.assign(colour.mul(there.mul(share).oneMinus()).add(seen.rgb.mul(share)))
     })
     return all
+  }
+
+  /**
+   * How far the land of a pixel is, in camera units, and how much of it is sky, 0 to 1. At an edge before the
+   * sky it is a mixture of both, and the sky counts there as 1 far and -1 bright. See `isSky`.
+   */
+  private parts(second: Node<'vec2'>): { distance: Node<'float'>; sky: Node<'float'> } {
+    const part = select(second.y.greaterThan(-1.5), second.y.negate().clamp(0, 1), 0)
+    // Nothing is drawn under the control panel. Clouds go on there, or they would end before its edge
+    const sky = select(second.x.lessThan(0.001), 1, part).toVar()
+    return {
+      sky,
+      distance: second.x.sub(sky).div(sky.oneMinus().max(0.02)).mul(this.view.back).toVar(),
+    }
   }
 
   /** The sky as the water mirrors it, with the clouds that stand in the picture in this direction. */
@@ -150,15 +164,4 @@ export class Flock {
     const known = smoothstep(0, 0.05, place.y).toVar()
     return sky.mul(mix(1, seen.a, known)).add(seen.rgb.mul(known))
   }
-}
-
-/**
- * How far the land of a pixel is, in camera units, and how much of it is sky, 0 to 1. At an edge before the
- * sky it is a mixture of both, and the sky counts there as 1 far and -1 bright. See `isSky`.
- */
-function parts(second: Node<'vec2'>): { distance: Node<'float'>; sky: Node<'float'> } {
-  const part = select(second.y.greaterThan(-1.5), second.y.negate().clamp(0, 1), 0)
-  // Nothing is drawn under the control panel. Clouds go on there, or they would end before its edge
-  const sky = select(second.x.lessThan(0.001), 1, part).toVar()
-  return { sky, distance: second.x.sub(sky).div(sky.oneMinus().max(0.02)).mul(EYE).toVar() }
 }

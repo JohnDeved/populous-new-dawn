@@ -5,7 +5,6 @@ import { SPELL_IN_HAND } from '../../game/situation.ts'
 import type { Moment } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
-import { type Disc, RADIUS } from './disc.ts'
 import { FOG, SEEN } from './dots.ts'
 import { ALPHA, type Flat, PICTURE, rgb, SHAPE } from './flat.ts'
 import { Moving } from './moving.ts'
@@ -77,6 +76,22 @@ const [ENEMY_VIEW, PREACHES] = [0x400, 0x500]
 /** The ring around a spell pulses about twice a second, 2048 is once around. */
 const PULSE = 4000
 
+/** The world view, or the ball of 2D-HD. Places on the screen are units, and good until the next one is asked for. */
+export interface OnScreen {
+  /** Point of the map in the middle, and cells from there to the edge. */
+  readonly x: number
+  readonly y: number
+  readonly edge: number
+  /** The disc on the screen. */
+  readonly centre: { x: number; y: number }
+  readonly radius: number
+  readonly flat: number
+  shows(x: number, y: number): boolean
+  locate(x: number, y: number): { x: number; y: number }
+  /** The corner of a cell, that may lie beyond the edge. */
+  clamped(x: number, y: number): { x: number; y: number }
+}
+
 /**
  * Everything that lies on the globe: ranges, tinted cells, pictures of buildings and vehicles,
  * and marks for people, trees and effects. The original goes over the cells of the disc and
@@ -87,7 +102,7 @@ export class Marks {
   private readonly banks: Banks
   private readonly colours: Colours
   private readonly moving: Moving
-  private readonly disc: Disc
+  private readonly disc: OnScreen
   private readonly flat: Flat
   private readonly exact: boolean
   private readonly at
@@ -111,6 +126,8 @@ export class Marks {
   /** Buildings with a cell on the globe that may be seen, by id. */
   private readonly standing = new Uint8Array(2048)
   private turnPart = 1
+  /** So much of the marks shows, and whether one sees how far Towers and spells reach. */
+  fades = { people: 1, buildings: 1, ranges: true }
   /** Asked for each object, so found once per picture. */
   private showsIcon!: GameFunction
   private shownTribe!: GameFunction
@@ -129,7 +146,7 @@ export class Marks {
   private y = 0
 
   constructor(
-    stage: Pick<Stage, 'game' | 'banks' | 'colours' | 'things' | 'disc' | 'exact'>,
+    stage: Pick<Stage, 'game' | 'banks' | 'colours' | 'things' | 'exact'> & { disc: OnScreen },
     flat: Flat
   ) {
     const { game } = stage
@@ -177,11 +194,15 @@ export class Marks {
     this.pulse = this.exact
       ? globe_ring_angle + (sky_tick_counter >> 4)
       : (this.pulse + dt * PULSE) % 2048
-    this.ranges()
+    const { flat, fades } = this
+    flat.fade = fades.people
+    if (fades.ranges) this.ranges()
     this.count = 0
     this.standing.fill(0)
+    flat.fade = fades.buildings
     this.cells()
-    this.pictures()
+    if (fades.buildings) this.pictures()
+    flat.fade = fades.people
     this.collected()
   }
 
@@ -280,12 +301,13 @@ export class Marks {
     const reach = Math.ceil(disc.edge)
     for (let row = top - reach; row <= top + reach; row++) {
       for (let column = left - reach; column <= left + reach; column++) {
-        if (!disc.shows(column * 512 + halfX, row * 512 + halfY)) continue
         const cell = start + 16 * ((row & 127) * 128 + (column & 127))
         const flags = data.getUint32(cell, true)
-        if (flags & (PREVIEW | FOOTPRINT | PLAN) && (!fog || flags & SEEN))
-          this.building(cell, column * 512, row * 512, flags)
+        const isBuilt = flags & (PREVIEW | FOOTPRINT | PLAN) && (!fog || flags & SEEN)
         const first = data.getUint16(cell + FIRST_OBJECT, true)
+        if (!isBuilt && !first) continue
+        if (!disc.shows(column * 512 + halfX, row * 512 + halfY)) continue
+        if (isBuilt) this.building(cell, column * 512, row * 512, flags)
         if (first) this.sort(cell, first)
       }
     }
@@ -426,7 +448,8 @@ export class Marks {
       const { x, y } = this.placed()
       let [width, height] = [widths[picture]!, heights[picture]!]
       const [right, down] = [width >> 1, height >> 1]
-      const far = ((x - right - disc.centre.x) ** 2 + (y - down - disc.centre.y) ** 2) / RADIUS ** 2
+      const far =
+        ((x - right - disc.centre.x) ** 2 + (y - down - disc.centre.y) ** 2) / disc.radius ** 2
       let [left, top] = [x - right, y - down]
       if (far > 0.5) {
         const size = 1.5 - Math.min(far, 1)

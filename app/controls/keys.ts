@@ -96,6 +96,8 @@ const [BY_LETTER, CHEAT] = [0x10, 2]
 const CTRL_OR_ALT = 6
 /** Actions of the original: a step nearer or higher. */
 export const [NEARER, HIGHER] = [0x2a, 0x2b]
+/** Into the world view and back, with a change of the view and at once. */
+const LEAPS = [0x15, 0xc5]
 /** `key_binding.modifiers`: the three that it needs, and no look at them at all. */
 const [NEEDED, ANY] = [7, 0x40]
 /** Whether an action hears its key while these are held (00489470). */
@@ -114,8 +116,8 @@ export class Keys {
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
   private originals = false
-  /** Keys of the original for a step nearer or higher. */
-  private zooms: { code: number; modifiers: number; way: number }[] = []
+  /** Keys of the original for a step nearer or higher, and for the world view. */
+  private zooms: { code: number; modifiers: number; action: number }[] = []
   /** `originalKeys` has another value. */
   switched?: () => void
 
@@ -148,12 +150,8 @@ export class Keys {
     )
     for (const own of ['f', 't']) this.letters.add(own)
     this.zooms = rows
-      .filter(({ action, key }) => key && (action === NEARER || action === HIGHER))
-      .map(row => ({
-        code: this.codeOf(row),
-        modifiers: row.modifiers,
-        way: row.action === HIGHER ? 1 : -1,
-      }))
+      .filter(({ action, key }) => key && [NEARER, HIGHER, ...LEAPS].includes(action))
+      .map(row => ({ code: this.codeOf(row), modifiers: row.modifiers, action: row.action }))
     this.combined = new Set(
       rows
         .filter(({ modifiers, gate }) => modifiers & CTRL_OR_ALT && !(gate & CHEAT))
@@ -161,10 +159,11 @@ export class Keys {
     )
   }
 
-  /** 1 if this key goes higher, -1 nearer, else 0. `held` as in `modifiers`. */
-  zoomOf(code: number, held: number): number {
-    const own = this.zooms.find(one => one.code === code && hears(one, held))
-    return own?.way ?? 0
+  /** What this key does with the view: a step nearer or higher, or into the world view. `held` as in `modifiers`. */
+  zoomOf(code: number, held: number): 'nearer' | 'higher' | 'leap' | undefined {
+    const action = this.zooms.find(one => one.code === code && hears(one, held))?.action
+    if (action === undefined) return undefined
+    return action === NEARER ? 'nearer' : action === HIGHER ? 'higher' : 'leap'
   }
 
   /** Scan code of a row of the table. */

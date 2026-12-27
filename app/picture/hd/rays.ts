@@ -29,7 +29,7 @@ import {
   Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { EYE, type View } from '../view.ts'
+import type { View } from '../view.ts'
 import type { Lamps } from './lamps.ts'
 import { compile, covering, isSky } from './light.ts'
 import type { Air } from './moods.ts'
@@ -47,7 +47,7 @@ const SMALLER = 5
 const HIGH = 900
 /** The way of a pixel of the sky ends so far behind the horizon. All ways begin at this part of them. */
 const [BEHIND, BEGINS] = [1.2, 0.5]
-/** Up to this distance from the eye, in EYE, there is nothing of it before the land, people and buildings. */
+/** Up to this distance from the eye, as parts of `View.back`, there is nothing of it before the land, people and buildings. */
 const CLEAR = 1.08
 
 export class Rays {
@@ -57,31 +57,31 @@ export class Rays {
   private readonly grainy = target()
   private readonly smooth = target()
   private readonly quads: [QuadMesh, QuadMesh]
-  /** From the eye to the horizon, in EYE. */
+  /** From the eye to the horizon, as parts of `View.back`. */
   private readonly horizon = uniform(1)
-  private readonly edge = uniform(new Vector2())
   private readonly pixel = uniform(new Vector2())
   /** More with a low sun, and none while it is behind the camera. */
   private readonly strength = uniform(0)
 
-  /** `distances`: from the eye in EYE, and beside it the number for `isSky`. */
+  /** `distances`: from the eye as parts of `View.back`, and beside it the number for `isSky`. */
   constructor(
     renderer: WebGPURenderer,
     air: Air,
     view: View,
     shadow: SunShadow,
     lamps: Lamps,
+    region: Region,
     distances: RenderTarget['texture'],
     steps: number
   ) {
     this.renderer = renderer
     this.air = air
-    const { horizon, edge } = this
+    const { horizon } = this
     const lit = Fn(() => {
       const { toSun } = air
       const place = screenUV.mul(vec2(2, -2)).add(vec2(-1, 1)).toVar()
       const seen = texture(distances, screenUV).level(float(0)).toVar()
-      const end = isSky(seen.y).select(horizon.mul(BEHIND), seen.x).mul(EYE).toVar()
+      const end = isSky(seen.y).select(horizon.mul(BEHIND), seen.x).mul(view.back).toVar()
       // Each of 4 x 4 pixels begins elsewhere, and the second pass takes their mean
       const { x, y } = screenCoordinate.xy.floor().mod(4)
       const shift = x.add(y.mul(4)).mul(7).mod(16).add(0.5).div(16)
@@ -90,7 +90,7 @@ export class Rays {
       let all: Node<'float'> = float(0.001)
       for (let i = 0; i < steps; i++) {
         const far = end.mul(BEGINS).add(step.mul(shift.add(i)))
-        const at = view.unbend(place, far.sub(EYE)).toVar()
+        const at = view.unbend(place, far.sub(view.back)).toVar()
         const thick = exp(at.y.max(0).div(-HIGH)).toVar()
         const under = at.sub(toSun.mul(at.y.div(toSun.y)))
         // The land only has a part of the clouds' shade, the air has all of it
@@ -102,7 +102,7 @@ export class Rays {
       const way = view.ahead.add(view.right.mul(slope.x)).add(view.up.mul(slope.y))
       const flat = dot(normalize(vec2(way.x, way.z)), normalize(vec2(toSun.x, toSun.z)))
       const toward = flat.mul(0.5).add(0.5).pow(4)
-      const above = slope.y.sub(edge.x.sub(edge.y.mul(slope.x.mul(slope.x).add(1).sqrt())))
+      const above = region.heightOf(slope)
       return light
         .div(all)
         .mul(toward)
@@ -132,13 +132,13 @@ export class Rays {
     this.pixel.value.set(1 / wide, 1 / high)
   }
 
-  look({ horizon, rise, fall }: Region, view: View): void {
-    const { x, z } = view.ahead.value
+  look({ horizon }: Region, view: View): void {
+    // Where the camera looks over the ground, also from right above
+    const [x, z] = [-view.right.value.z, view.right.value.x]
     const { x: sunX, y: high, z: sunZ } = this.air.toSun.value
-    const ahead = (x * sunX + z * sunZ) / (Math.hypot(x, z) * Math.hypot(sunX, sunZ) || 1)
+    const ahead = (x * sunX + z * sunZ) / (Math.hypot(sunX, sunZ) || 1)
     this.strength.value = RAYS * Math.min(Math.max(ahead * 2, 0), 1) * (1 - high) ** 1.5
-    this.horizon.value = Math.max(horizon / EYE, CLEAR + 0.01)
-    this.edge.value.set(rise, fall)
+    this.horizon.value = Math.max(horizon / view.back.value, CLEAR + 0.01)
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {

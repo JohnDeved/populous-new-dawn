@@ -66,7 +66,7 @@ import {
 } from './records.ts'
 import { litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
-import { EYE, STEP } from './view.ts'
+import { STEP } from './view.ts'
 
 /**
  * Height of the ground at a place of the map, or `other` where models do not follow it. In exact
@@ -313,7 +313,7 @@ function createMaterial(
             const known = dot(round.xyz, round.xyz).greaterThan(0.2)
             const normal = select(known, standing(round.xyz, now.w), flat.normalize())
             // Toward the eye, also for the backs of unfinished buildings
-            const away = dot(flat, corners[0].add(view.ahead.mul(EYE)))
+            const away = dot(flat, view.toward(corners[0]))
             const lit = select(look.w.lessThan(0), 0, look.w.div(80))
             const own = select(isSet(bits, BRIGHT), 1.5, lit)
             side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))

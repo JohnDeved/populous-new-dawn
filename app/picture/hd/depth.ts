@@ -75,14 +75,14 @@ export class Depth {
   readonly steep = uniform(1)
   private readonly hasRelief: boolean
 
-  /** From the eye to the point that the camera looks at. */
-  private readonly eye: Node<'vec3'>
+  /** From the eye to a place, see `View.toward`. */
+  private readonly toward: (point: Node<'vec3'>) => Node<'vec3'>
   private readonly toSun: Node<'vec3'>
 
   /** Without `relief` tiles are flat, which saves a read for each pixel of a model. */
-  constructor(relief: boolean, eye: Node<'vec3'>, toSun: Node<'vec3'>) {
+  constructor(relief: boolean, toward: Depth['toward'], toSun: Node<'vec3'>) {
     this.hasRelief = relief
-    this.eye = eye
+    this.toward = toward
     this.toSun = toSun
     this.reliefs.wrapS = this.reliefs.wrapT = RepeatWrapping
   }
@@ -156,7 +156,7 @@ export class Depth {
       float(1),
     ]
     if (pixels && this.hasRelief) {
-      const look = point.add(this.eye).normalize().toVar()
+      const look = this.toward(point).normalize().toVar()
       const flat = cross(across, down).toVar()
       const out = flat.div(flat.length().max(1e-9)).toVar()
       out.mulAssign(select(dot(out, look).greaterThan(0), -1, 1))
