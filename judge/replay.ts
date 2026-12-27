@@ -59,13 +59,47 @@ export async function begin(
   return game
 }
 
+/**
+ * Mana lost when the rules split it between training and spells, including rounding.
+ * A finished charge moves mana from progress to stock. Count both sides of that move.
+ */
+function watchMana(game: Game, unused: (amount: number) => void) {
+  const { rules } = game
+  const blue = game.tribe(0)
+  const costs = game.list('spell_table', 'spell_type').map(spell => spell.cost)
+  const balance = () =>
+    blue.mana_pending +
+    blue.mana_available +
+    blue.spell_progress_total +
+    rules.call('stored_training_mana', blue.address) +
+    costs.reduce((total, cost, i) => total + cost * rules.call('get_spell_stock', 0, i), 0)
+  let before = 0
+  return game.hooks.add('distribute_mana', {
+    before({ tribe }) {
+      if (tribe.address === blue.address) before = balance()
+    },
+    after({ tribe }) {
+      if (tribe.address === blue.address) unused(Math.max(0, before - balance()))
+    },
+  })
+}
+
 /** Count the first tick with the flag. The recording runs on to show the celebration. */
 export async function replay(recording: Recording, requireWin = false) {
   const game = await begin(recording)
   const playback = new Playback(game, recording)
   let won: number | undefined
   let blastFull = 0
-  const result = (difference?: string) => ({ game, won, blastFull, difference })
+  let unusedMana = 0
+  const stop =
+    requireWin &&
+    watchMana(game, amount => {
+      if (won === undefined) unusedMana += amount
+    })
+  const result = (difference?: string) => {
+    if (stop) stop()
+    return { game, won, blastFull, unusedMana, difference }
+  }
   const { sums, turns, moments } = recording
   if (sums[0]?.[0] !== 0) return result('missing first checksum')
   if (requireWin) {
@@ -174,7 +208,7 @@ async function main(names: string[], wins = false) {
   for (const name of wanted) {
     const before = performance.now()
     const recording = readRecording(name)
-    const { game, difference, won, blastFull } = await replay(recording, wins)
+    const { game, difference, won, blastFull, unusedMana } = await replay(recording, wins)
     if (difference) process.exitCode = 1
     const people = Array.from({ length: game.state.tribe_count }, (_, i) => game.tribe(i))
     console.log(
@@ -183,7 +217,8 @@ async function main(names: string[], wins = false) {
         `${((performance.now() - before) / 1000).toFixed(1)} s: ${difference ?? 'the same'}` +
         (wins && !difference && won !== undefined
           ? `, ${recording.start}, seed ${recording.random}, ${recording.sums.length} checks, ` +
-            `Blast full for ${blastFull} turns, won on turn ${won} (${((won * TURN) / 1000).toFixed(3)} s)`
+            `Blast full for ${blastFull} turns, ${unusedMana} unused mana, ` +
+            `won on turn ${won} (${((won * TURN) / 1000).toFixed(3)} s)`
           : '')
     )
   }

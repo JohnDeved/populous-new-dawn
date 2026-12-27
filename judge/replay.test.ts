@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
+import type { Pointed } from '../game/game.ts'
 import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
@@ -63,6 +64,62 @@ test('each speedrun wins from the usual start on the page clock', { skip }, asyn
     assert.equal(difference, undefined)
     assert.ok(won && won < game.state.turn, 'the celebration does not count')
   }
+})
+
+test(
+  'each speedrun clicks what the picture shows on both press and release',
+  { skip },
+  async () => {
+    const { begin, readRecording } = await import('./replay.ts')
+    const { Eye, openFiles, WORLD } = await import('./eye.ts')
+    for (const mission of SPEEDRUNS) {
+      const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
+      const game = await begin(file)
+      const eye = new Eye(game, await openFiles(mission))
+      const playback = new Playback(game, file)
+      let point: Pointed | undefined
+      for (const { tick, before = [], during = [] } of file.moments) {
+        for (const [kind, value] of [...before, ...during]) {
+          if (kind === 'point') point = value
+          if (kind !== 'mouse') continue
+          assert.ok(point)
+          const { x, y } = point.screen
+          assert.ok(x >= 0 && x < WORLD[2] && y >= 0 && y < WORLD[3])
+          if (x < WORLD[0]) {
+            assert.deepEqual(point, { screen: { x, y } })
+            continue
+          }
+          while (playback.ticks < tick) assert.ok(playback.step())
+          eye.look()
+          assert.deepEqual(eye.under(x, y), point, `mission ${mission} at tick ${tick}`)
+        }
+      }
+    }
+  }
+)
+
+test('a speedrun can use mana while Blast is full', { skip }, async () => {
+  const { Quick } = await import('./quick.ts')
+  const { replay } = await import('./replay.ts')
+  const [LIGHTNING, SWARM] = [3, 5]
+  // Death From Above starts with four Blasts. Pause the two other spells in the second game.
+  const opening = async (pause: boolean) => {
+    const p = await Quick.start(5)
+    assert.ok(p.until(() => p.free))
+    if (pause) {
+      assert.ok(p.charge(SWARM, false))
+      assert.ok(p.charge(LIGHTNING, false))
+    }
+    assert.ok(p.until(() => p.turn === 100))
+    const { game, difference, blastFull, unusedMana } = await replay(p.recorder!.result!, true)
+    assert.equal(difference, 'no victory')
+    assert.equal(blastFull, 100)
+    return { unusedMana, charged: game.tribe(0).spell_progress_total }
+  }
+  const on = await opening(false)
+  const off = await opening(true)
+  assert.ok(on.unusedMana < off.unusedMana)
+  assert.equal(on.charged - off.charged, off.unusedMana - on.unusedMana)
 })
 
 test('the speedrun check rejects a missed win, wrong timing or a gap', { skip }, async () => {
