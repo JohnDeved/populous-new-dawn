@@ -568,9 +568,9 @@ Hooks and events for mods work from step 0. `Places` is used by every step, so s
 | 8 | An automatic save, and saves as files to keep. The original has no such menu entry; without it an iPad can lose saves after a week | automatic save on; files in the developer menu |
 
 | 9 | Rows of the main menu that have nothing behind them today. All rows stay, or the menu no longer looks like the original | **Multiplayer:** the original's own page "No multiplayer services available". **Rolling Demo** and **Coming Soon** (a trailer for another game): in the original's colour for rows that are not available; demos later. **Quit:** asks as in the original, then the title page, because a page cannot close itself. **Tutorial:** starts, proven in phase 4 |
-| 10 | Rows of the options that mean something else in a browser | **Screen Resolution** chooses the size of the interface. **Direct3D Options** opens the modern options. Sky, Footsteps, Landscape Detail, Quick Defaults and Sound quality do what they did |
+| 10 | Rows of the options that mean something else in a browser | **Decided:** a page of our own in place of all of them, see `settings.md` |
 
-Already decided by `PLAN.md`: fine land, exact saves. Kept as in the original without asking: no double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6. Edge scrolling works in fullscreen; in a window it is an option.
+Already decided by `PLAN.md`: fine land, exact saves. Kept as in the original without asking: no double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6. Edge scrolling works in a window too, with a setting.
 
 ## 12. What was checked for this plan
 

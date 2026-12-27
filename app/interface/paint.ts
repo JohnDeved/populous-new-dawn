@@ -19,23 +19,26 @@ type Dot = (at: number, value: number) => void
 /** Gives the way an item colours its pixels. */
 type Ink = (item: PaintedItem) => Dot
 
-/** Leaves models out, they belong to the graphics card. */
-export function paint(game: Game, all: readonly Item[], box: Box): Painting {
+/**
+ * Leaves models out, they belong to the graphics card. `asInMission`: in the colours of a mission, also
+ * in a menu before one.
+ */
+export function paint(game: Game, all: readonly Item[], box: Box, asInMission = false): Painting {
   const items = all.filter(item => item.kind !== 'model')
   const pixels = new Uint8ClampedArray(4 * box.width * box.height)
   const wall = items.find(isWall)
   if (wall) paintMenu(pixels, items, box, wall)
-  else draw(items, box, colours(game, pixels))
+  else draw(items, box, colours(game, pixels, asInMission))
   return { box, pixels }
 }
 
 // Colours ------------------------------------------------------------------------------------
 
 /** Everything but the menus before a game: full colours, one over the other. */
-function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
+function colours({ rules, globals }: Game, pixels: Uint8ClampedArray, asInMission: boolean): Ink {
   // Before a game the arrow and the sides have the colours of the wall
   const { interface_state: screen, menu } = globals
-  const own = screen === MENUS && contentOf(menu === STARTUP ? 'fepal1' : 'fepal0')
+  const own = screen === MENUS && !asInMission && contentOf(menu === STARTUP ? 'fepal1' : 'fepal0')
   const palette = own || rules.bytes.subarray(globals.pal0_mem)
   const tints = rules.bytes.subarray(globals.al0_mem)
 

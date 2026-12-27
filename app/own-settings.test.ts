@@ -1,0 +1,141 @@
+// What the rules hear of the settings, and what the settings hear of the rules.
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import type { Game } from '../game/game.ts'
+import type { Controls, Sound } from './parts.ts'
+import { addSettings, takeOver } from './own-settings.ts'
+import { createSettings } from './settings.ts'
+
+const [NO_STAYING, AUTOCAST, TUTORIAL_SEEN, GOOD_SOUND] = [0x100000, 0x20000, 0x400000, 0x4000000]
+const [SKY, NO_FOOTPRINTS] = [0x8000, 0x10000]
+const QUIET = 8
+
+let kept: Map<string, string>
+beforeEach(() => {
+  kept = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (name: string) => kept.get(name) ?? null,
+      setItem: (name: string, value: string) => void kept.set(name, value),
+      removeItem: (name: string) => void kept.delete(name),
+    },
+  })
+  Object.assign(globalThis, { matchMedia: () => ({ matches: false }), document: {} })
+})
+
+/** A page whose program has not started yet. */
+function open() {
+  const globals = {
+    level_flags: 1,
+    level_flags_2: 0,
+    session_flags_2: 0,
+    sound_on: 0,
+    sound_volume: 1,
+    music_mode: 0,
+    music_volume: 1,
+    extra_turns: 0,
+    interface_state: 2,
+  }
+  const [calls, orders]: [string[], number[]] = [[], []]
+  let start: () => void
+  const game = {
+    globals,
+    hooks: { add: (_: string, { after }: { after(): void }) => (start = after) },
+    rules: { call: (name: string) => void calls.push(name) },
+    order: (_: number, by: number) => void orders.push(by),
+  }
+  const settings = createSettings()
+  takeOver(settings)
+  const controls = {} as Controls
+  const part = addSettings({
+    game: game as unknown as Game,
+    settings,
+    controls,
+    sound: {} as Sound,
+    size() {},
+    measure() {},
+  })
+  const tick = (turn = true) => part.tick!({ turn, seconds: 0 } as never)
+  return { settings, globals, controls, calls, orders, part, tick, start: () => start() }
+}
+
+test('the rules get the settings when the program starts, and not before', () => {
+  const { settings, globals, start, tick } = open()
+  settings.set('sound volume', 50)
+  tick()
+  assert.deepEqual([globals.level_flags, globals.sound_volume], [1, 1])
+  start()
+  assert.equal(globals.level_flags, 1 | AUTOCAST | GOOD_SOUND)
+  assert.equal(globals.level_flags_2, SKY)
+  assert.deepEqual([globals.sound_on, globals.sound_volume], [1, 50])
+  settings.set('stay selected', false)
+  settings.set('footprints', false)
+  assert.equal(globals.level_flags, 1 | AUTOCAST | GOOD_SOUND | NO_STAYING)
+  assert.equal(globals.level_flags_2, SKY | NO_FOOTPRINTS)
+})
+
+test('a key of the original changes a setting too', () => {
+  const { settings, globals, start, tick } = open()
+  start()
+  globals.level_flags |= NO_STAYING | TUTORIAL_SEEN
+  tick()
+  assert.equal(settings.get('stay selected'), false)
+  // New Game does not ask again
+  assert.equal(open().settings.get('tutorial seen'), true)
+})
+
+test('a new level does not forget the settings', () => {
+  const { settings, globals, start, part, tick } = open()
+  start()
+  settings.set('hints', false)
+  assert.equal(globals.session_flags_2, QUIET)
+  globals.session_flags_2 = 0
+  part.mission!()
+  tick()
+  assert.equal(globals.session_flags_2, QUIET)
+  assert.equal(settings.get('hints'), false)
+})
+
+test('sounds stop and the music begins at once', () => {
+  const { settings, calls, start } = open()
+  start()
+  assert.deepEqual(calls, [])
+  settings.set('sound on', false)
+  settings.set('music on', false)
+  settings.set('music on', true)
+  assert.deepEqual(calls, ['stop_sounds_at_once', 'stop_music', 'start_level_music'])
+})
+
+test('the speed is one order, and the keys of the original change it as well', () => {
+  const { settings, globals, orders, start, part, tick } = open()
+  start()
+  settings.set('game speed', 3)
+  part.mission!()
+  tick(false)
+  assert.deepEqual(orders, [])
+  tick()
+  tick()
+  assert.deepEqual(orders, [2])
+  globals.extra_turns = 2
+  tick()
+  globals.extra_turns = 3
+  tick()
+  assert.equal(settings.get('game speed'), 4)
+  assert.deepEqual(orders, [2])
+})
+
+test('players keep what they had before', () => {
+  const old = { level_flags: NO_STAYING | TUTORIAL_SEEN, level_flags_2: NO_FOOTPRINTS }
+  kept.set('options', JSON.stringify({ ...old, sound_on: 0, music_volume: 9, size: 1, sharp: 1 }))
+  kept.set('original keys', 'yes')
+  kept.set('performance', 'true')
+  const { settings, controls } = open()
+  const names = ['stay selected', 'autocast', 'tutorial seen', 'sky', 'footprints', 'sound on']
+  assert.deepEqual(names.map(settings.get), [false, false, true, false, false, false])
+  assert.deepEqual([settings.get('music volume'), settings.get('sound volume')], [9, 127])
+  assert.deepEqual([settings.get('smooth edges'), settings.get('world seen')], ['off', 1.25])
+  assert.equal(controls.originalKeys, true)
+  assert.equal(settings.get('performance'), true)
+  assert.deepEqual([...kept.keys()], ['settings'])
+})

@@ -647,13 +647,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - The world keeps the pointer where it was when the menu opened: `pointer_x` stands still and only `menu_pointer_x` moves. Who stands at that place in the grown view is marked, nobody under the menu's pointer is [T].
 - An earlier pause survives. Closing brings back the panel.
 
-**What the options do** (`app/options.ts`). All rows of the pages Game and Sound and the rows Sky, Footsteps and Landscape Detail are the original's: converted C sets the bit or the number, and picture and sound read it. The browser keeps them, and gives them back right after `apply_default_options`, where the original reads `config00.dat`. The default is the original's on a fast computer: fine land and good sound. `node judge/options.ts` changes every row in the running page with the mouse, looks at memory and picture, and loads the page again.
-
-| Row | Here |
-| --- | --- |
-| Screen Resolution | 640 x 480, 800 x 600, 1024 x 768, 1280 x 960: so large a screen of the original fits into the window, in a mission only. A larger one shows more of the world, and all of it smaller, text and panel too. Only those are offered at which a pixel of the original is still a pixel of the display |
-| Quick Defaults | as in the original: Low is no sky, no footsteps, coarse land and simple sound; High is also 800 x 600 |
-| Direct3D Options | the original's rows for the graphics card and for filtering are gone. In their place stand rows that the original has in its table and never shows: Anti-Aliasing, and with words of ours Full Screen and W A S D Keys. Define Keys is a text of the original without a row; it opens the page of `controls.md` 5 |
+**The options** are not drawn, neither here nor before a game: a page of our own lies there, see `settings.md`. For the rules menu 13 is open, so all of the above holds for it too. The tables of the original's pages in 8.3 and the sliders are only here for reading its lists and pictures.
 
 ## 10. Star map
 

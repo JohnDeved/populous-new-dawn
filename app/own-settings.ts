@@ -1,0 +1,377 @@
+/**
+ * Our own settings for the game, the controls and the sound. The graphics have theirs in app/picture.
+ *
+ * Many belong to the original, which keeps them in its memory and in the file CONFIG00. So the memory
+ * gets them when the program has started, and some also change there: by a key of the original, or
+ * because the player leaves the full screen with a key of the browser. Then the setting follows.
+ */
+import type { Game } from '../game/game.ts'
+import { inMission } from '../game/situation.ts'
+import { isFull, setFull } from './full-screen.ts'
+import type { Controls, Part, Setting, Settings, Sound } from './parts.ts'
+
+/** What the original keeps of them. */
+interface Memory {
+  level_flags: number
+  level_flags_2: number
+  session_flags_2: number
+  sound_on: number
+  sound_volume: number
+  music_mode: number
+  music_volume: number
+}
+type Value = boolean | number
+
+/** How the original holds a setting. */
+interface Held {
+  at: keyof Memory
+  read(held: number): Value
+  /** The new content of the memory. */
+  write(held: number, value: Value): number
+}
+
+/** `off`: the bit means that it is off. */
+const bit = (at: keyof Memory, mask: number, off = false): Held => ({
+  at,
+  read: held => ((held & mask) !== 0) !== off,
+  write: (held, value) => (value === off ? held & ~mask : held | mask),
+})
+const number = (at: keyof Memory): Held => ({ at, read: held => held, write: (_, value) => +value })
+const onOff = (at: keyof Memory): Held => ({ ...number(at), read: held => held !== 0 })
+
+const LOUDEST = 127
+const LOUDNESS = {
+  range: {
+    from: 0,
+    to: LOUDEST,
+    step: 1,
+    show: (value: number) => `${Math.round((100 * value) / LOUDEST)} %`,
+  },
+}
+
+/** The original's, by the names of our settings. */
+const HELD = {
+  'stay selected': bit('level_flags', 0x100000, true),
+  autocast: bit('level_flags', 0x20000),
+  'scrolling tooltips': bit('level_flags', 0x40000),
+  hints: bit('session_flags_2', 8, true),
+  'rotation with ctrl': bit('level_flags', 0x200000),
+  'flip rotation': bit('level_flags', 0x80000),
+  sky: bit('level_flags_2', 0x8000),
+  footprints: bit('level_flags_2', 0x10000, true),
+  'sound on': onOff('sound_on'),
+  'sound volume': number('sound_volume'),
+  'music on': onOff('music_mode'),
+  'music volume': number('music_volume'),
+  'good sound': bit('level_flags', 0x4000000),
+  'tutorial seen': bit('level_flags', 0x400000),
+}
+type HeldName = keyof typeof HELD
+const heldNames = Object.keys(HELD) as HeldName[]
+
+/** `set` of those in HELD writes the memory. */
+type Plain = Omit<Setting, 'set'> & { name: HeldName }
+const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]> = {
+  game: [
+    {
+      name: 'stay selected',
+      page: 'Game',
+      group: 'Followers',
+      label: 'Stay selected',
+      hint: 'They wait for the next order after each one.',
+      standard: true,
+    },
+    {
+      name: 'autocast',
+      page: 'Game',
+      group: 'Followers',
+      label: 'Autocast',
+      hint: 'If a spell cannot reach, the Shaman walks there and casts it. Else she only walks.',
+      standard: true,
+    },
+    {
+      name: 'hints',
+      page: 'Game',
+      group: 'Messages',
+      label: 'Hints and alarms',
+      hint: 'The tabs that explain something new, or tell of an attack.',
+      standard: true,
+    },
+    {
+      name: 'scrolling tooltips',
+      page: 'Game',
+      group: 'Messages',
+      label: 'Tooltips',
+      choices: [
+        [false, 'Whole'],
+        [true, 'Scrolling'],
+      ],
+      standard: false,
+    },
+    // Nobody sees it. New Game asks for the tutorial until it was started once
+    {
+      name: 'tutorial seen',
+      page: 'Game',
+      label: '',
+      standard: false,
+      shown: () => false,
+    },
+  ],
+  controls: [
+    {
+      name: 'rotation with ctrl',
+      page: 'Controls',
+      group: 'Camera',
+      label: 'Turn with',
+      choices: [
+        [false, 'Arrows'],
+        [true, 'Ctrl + arrows'],
+      ],
+      standard: false,
+    },
+    {
+      name: 'flip rotation',
+      page: 'Controls',
+      group: 'Camera',
+      label: 'Flip rotation',
+      standard: false,
+    },
+  ],
+  graphics: [
+    { name: 'sky', page: 'Graphics', group: 'World', label: 'Sky', standard: true },
+    { name: 'footprints', page: 'Graphics', group: 'World', label: 'Footprints', standard: true },
+  ],
+  sound: [
+    { name: 'sound on', page: 'Sound', group: 'Sounds', label: 'Sounds', standard: true },
+    {
+      name: 'sound volume',
+      page: 'Sound',
+      group: 'Sounds',
+      label: 'Volume',
+      ...LOUDNESS,
+      standard: LOUDEST,
+    },
+    {
+      name: 'good sound',
+      page: 'Sound',
+      group: 'Sounds',
+      label: 'Wind and waves',
+      standard: true,
+    },
+    { name: 'music on', page: 'Sound', group: 'Music', label: 'Music', standard: true },
+    {
+      name: 'music volume',
+      page: 'Sound',
+      group: 'Music',
+      label: 'Volume',
+      ...LOUDNESS,
+      standard: 55,
+    },
+  ],
+}
+
+/** Command of a tribe: so many turns more for each packet of orders. Its answer takes this many turns. */
+const [CHANGE_SPEED, ANSWERS] = [0x15, 3]
+const FASTEST = 5
+
+/** Settings that others carry out. */
+export interface Wishes {
+  game: Game
+  settings: Settings
+  controls: Pick<Controls, 'originalKeys' | 'edge'>
+  sound: Pick<Sound, 'behind'>
+  /** Of what fingers press, 1 for the usual size. */
+  size(of: number): void
+  /** The performance display. */
+  measure(on: boolean): void
+}
+
+export function addSettings({ game, settings, controls, sound, size, measure }: Wishes): Part {
+  const { globals, rules } = game
+  /** The program has started here. A scene of the original keeps its own. */
+  let started = false
+  const read = (name: HeldName) => HELD[name].read(globals[HELD[name].at])
+  /** What the memory had in the last tick. */
+  const last = new Map<HeldName, Value>()
+
+  function put(name: HeldName) {
+    const { at, write } = HELD[name]
+    globals[at] = write(globals[at], settings.get(name))
+    last.set(name, read(name))
+  }
+  const addAll = (list: Plain[]) => {
+    for (const plain of list) {
+      const { name } = plain
+      settings.add({
+        ...plain,
+        set() {
+          if (!started || read(name) === settings.get(name)) return
+          put(name)
+          if (name === 'sound on' && !globals.sound_on) rules.call('stop_sounds_at_once')
+          if (name === 'music on')
+            rules.call(globals.music_mode ? 'start_level_music' : 'stop_music')
+        },
+      })
+    }
+  }
+
+  addAll(FROM_ORIGINAL.game)
+  settings.add({
+    name: 'game speed',
+    page: 'Game',
+    group: 'Time',
+    label: 'Speed',
+    hint: 'Also Shift with + and -.',
+    range: { from: 1, to: FASTEST, step: 1, show: value => `${value} x` },
+    standard: 1,
+    set() {},
+  })
+
+  settings.add({
+    name: 'original keys',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Move with',
+    hint: 'The arrows always move it. With the original keys S is for statistics and D scatters.',
+    choices: [
+      [false, 'W A S D'],
+      [true, 'Original keys'],
+    ],
+    standard: false,
+    set: value => void (controls.originalKeys = value),
+  })
+  addAll(FROM_ORIGINAL.controls)
+  settings.add({
+    name: 'edge scrolling',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Edge scrolling',
+    hint: 'The view moves while the pointer is at the edge.',
+    choices: [
+      ['on', 'Always'],
+      ['full', 'Full screen'],
+      ['off', 'Never'],
+    ],
+    standard: 'on',
+    set: value => void (controls.edge = value),
+  })
+  settings.add({
+    name: 'touch size',
+    page: 'Controls',
+    group: 'Touch',
+    label: 'Size of buttons',
+    range: { from: 0.75, to: 1.5, step: 0.05, show: value => `${Math.round(100 * value)} %` },
+    standard: 1,
+    set: size,
+    missing: () => (navigator.maxTouchPoints ? undefined : 'This device has no touch screen.'),
+  })
+
+  settings.add({
+    name: 'full screen',
+    page: 'Graphics',
+    group: 'Screen',
+    label: 'Full screen',
+    hint: 'Also with F.',
+    standard: false,
+    set(value: boolean) {
+      // A browser only does it for a click or a key, not when the page starts
+      if (value !== isFull() && (!value || navigator.userActivation?.isActive)) void setFull(value)
+    },
+    missing: () =>
+      document.fullscreenEnabled || isFull() ? undefined : 'This browser does not offer it.',
+  })
+  addAll(FROM_ORIGINAL.graphics)
+  settings.add({
+    name: 'performance',
+    page: 'Graphics',
+    group: 'Screen',
+    label: 'Performance',
+    hint: 'Also with F3, or a tap with three fingers.',
+    standard: false,
+    set: measure,
+  })
+
+  addAll(FROM_ORIGINAL.sound)
+  settings.add({
+    name: 'sound behind',
+    page: 'Sound',
+    group: 'Music',
+    label: 'In the background',
+    hint: 'Sounds and music go on while another window is in front.',
+    standard: false,
+    set: value => void (sound.behind = value),
+  })
+
+  // The original reads its file here
+  game.hooks.add('apply_default_options', {
+    after() {
+      started = true
+      heldNames.forEach(put)
+    },
+  })
+
+  /** Of the rules, in the last tick. They set it back with each mission. */
+  let speed = 1
+  /** Turns until our command must have come through. */
+  let waits = 0
+  function followSpeed() {
+    const now = globals.extra_turns + 1
+    const wanted: number = settings.get('game speed')
+    if (waits) waits--
+    // A key of the original
+    if (now !== speed && !waits && now !== wanted) settings.set('game speed', now)
+    else if (now === wanted) waits = 0
+    else if (!waits) {
+      game.order(CHANGE_SPEED, wanted - now)
+      waits = ANSWERS
+    }
+    speed = now
+  }
+
+  return {
+    mission() {
+      // A new level has set them back
+      if (started) heldNames.forEach(put)
+      speed = globals.extra_turns + 1
+      waits = 0
+    },
+    tick({ turn }) {
+      const full = isFull()
+      if (settings.get('full screen') !== full) settings.set('full screen', full)
+      if (!started) return
+      for (const name of heldNames) {
+        const now = read(name)
+        if (now === last.get(name)) continue
+        last.set(name, now)
+        settings.set(name, now)
+      }
+      if (turn && inMission(game)) followSpeed()
+    },
+  }
+}
+
+/** Where the settings were before, and the sizes of the screen that one of them meant. */
+const [OPTIONS, ORIGINAL_KEYS, PERFORMANCE] = ['options', 'original keys', 'performance']
+const SIZES = [1, 1.25, 1.6, 2]
+
+/** Players keep what they have chosen on the pages of the original. Before anybody adds a setting. */
+export function takeOver(settings: Settings): void {
+  try {
+    const options = localStorage.getItem(OPTIONS)
+    if (options) {
+      const old = { ...JSON.parse(options) } as Partial<Memory> & { size?: number; sharp?: number }
+      for (const name of heldNames) {
+        const { at, read } = HELD[name]
+        const held = old[at]
+        if (held !== undefined) settings.set(name, read(held))
+      }
+      if (old.sharp) settings.set('smooth edges', 'off')
+      if (old.size) settings.set('world seen', SIZES[old.size])
+    }
+    if (localStorage.getItem(ORIGINAL_KEYS) !== null) settings.set('original keys', true)
+    if (localStorage.getItem(PERFORMANCE) === 'true') settings.set('performance', true)
+    for (const place of [OPTIONS, ORIGINAL_KEYS, PERFORMANCE]) localStorage.removeItem(place)
+  } catch {
+    // Broken, or the browser refuses
+  }
+}

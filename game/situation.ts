@@ -21,6 +21,8 @@ export const [NO_PANEL, WON, LOST] = [4, 0x2000000, 0x4000000]
 export const STAR_MAP_MENU = 0x100
 /** `message_box_state`: the box is open. */
 export const BOX_OPEN = 2
+/** `menu`: the options of the original. */
+export const OPTIONS = 13
 /** `window_is_open`: the encyclopaedia. */
 const ENCYCLOPAEDIA = 2
 
@@ -30,6 +32,11 @@ export const isBookOpen = (game: Game): boolean =>
   inMission(game) && game.rules.call('window_is_open', ENCYCLOPAEDIA) !== 0
 
 export const isMenuOpen = ({ globals }: Game): boolean => (globals.level_flags_1 & MENU_OPEN) !== 0
+
+/** The options are open. We have settings of our own in their place, see app/windows/settings. */
+export const showsOptions = (game: Game): boolean =>
+  game.globals.menu === OPTIONS &&
+  (game.globals.interface_state === MENUS || (inMission(game) && isMenuOpen(game)))
 
 /** The player sees a page or another screen instead of the world, or a menu over it. */
 export const isCovered = (game: Game): boolean =>

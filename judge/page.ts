@@ -26,8 +26,10 @@ import { runTooltip } from '../app/interface/messages/tooltip.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { stepCursor } from '../app/interface/world/cursor.ts'
 import { stepPanels } from '../app/interface/world/info-panels.ts'
-import { createOptions } from '../app/options.ts'
-import type { Controls, Picture } from '../app/parts.ts'
+import { addSettings } from '../app/own-settings.ts'
+import type { Controls, Picture, Sound } from '../app/parts.ts'
+import { graphicsSettings } from '../app/picture/settings.ts'
+import { createSettings } from '../app/settings.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
 import { MENU_OPEN } from '../game/situation.ts'
@@ -203,8 +205,12 @@ function sizeOfFiles(): number {
 const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
-// The page gives the rules what the player has chosen, and its rows in the menu
-createOptions(game, { smooth: true } as Picture, { originalKeys: false } as Controls)
+// The page gives the rules what a new player has chosen
+Object.assign(globalThis, { matchMedia: () => ({ matches: false }), document: {} })
+const settings = createSettings()
+for (const setting of graphicsSettings({} as Picture, game)) settings.add(setting)
+const nobody = { controls: {} as Controls, sound: {} as Sound, size() {}, measure() {} }
+addSettings({ game, settings, ...nobody })
 // What else it does to the memory: the place of a message box
 readPicturesFrom(files.read)
 game.answers.lay_out_message_box = () => placeButtons(game)
