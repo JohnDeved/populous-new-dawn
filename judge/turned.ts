@@ -172,8 +172,8 @@ export class Ours {
     this.ground = new Ground(game, files)
   }
 
-  /** The triangles in the original's part of the map, from back to front. */
-  triangles({ changed, id }: Turned, screen: Screen, exact: boolean): Triangle[] {
+  /** The triangles from back to front: of the original's part of the map, or of all that we draw. */
+  triangles({ changed, id }: Turned, screen: Screen, exact: boolean, all = false): Triangle[] {
     const { game, banks, things, ground, part } = this
     const { rules } = game
     this.before = change(rules.bytes, changed, this.before)
@@ -186,7 +186,7 @@ export class Ours {
     const matrix = new Int32Array(rules.memory.buffer, game.player.address, 9)
     view.look(moment, exact ? matrix : undefined)
     things.gather(view.cell.value.x, view.cell.value.y)
-    const isDrawn = originalPart(game)
+    const isDrawn = all ? () => true : originalPart(game)
     const out: Triangle[] = []
     const stage = { game, banks, view, ground, exact }
     const add = (what: number, from: Facet | Triangles, cell: number, step: number, soft = false) =>
