@@ -34,6 +34,35 @@ test('the wall goes on with the light of its edge', () => {
   }
 })
 
+const grain = ({ width, pixels }: Picture) =>
+  mean(pixels.map((value, i) => 100 * Math.abs(value - (pixels[i + width] ?? value))))
+
+test('the wall goes on with the same grain, and without a pattern', () => {
+  const strip = continued(wall, palette)('left', 1)
+  const { width, pixels } = strip
+  const part = grain(strip) / grain(wall)
+  assert.ok(part > 0.8 && part < 1.25, String(part))
+  const lines = [0, 1].map(odd => mean(pixels.filter((_, i) => Math.floor(i / width) % 2 === odd)))
+  assert.ok(Math.abs(lines[0]! - lines[1]!) < 0.5, String(lines))
+})
+
+test('the grain is as strong as it is at the edge', () => {
+  // It gets stronger to the right
+  const rough = {
+    ...wall,
+    pixels: wall.pixels.map((_, i) => 90 + ((((i * 7919) >> 3) % 9) - 4) * (1 + (i % WIDTH) / 160)),
+  }
+  const strips = continued(rough, palette)
+  for (const [side, from] of [
+    ['left', 0],
+    ['right', WIDTH - STRIP],
+  ] as const) {
+    const inside = rough.pixels.filter((_, i) => i % WIDTH >= from && i % WIDTH < from + STRIP)
+    const part = grain(strips(side, 0)) / grain({ width: STRIP, height: HEIGHT, pixels: inside })
+    assert.ok(part > 0.8 && part < 1.25, `${side}: ${part}`)
+  }
+})
+
 test('the first strip goes on from the picture that is shown, the others are the same', () => {
   const strips = continued(wall, palette)
   const lighter = { ...wall, pixels: wall.pixels.map(value => value + 20) }

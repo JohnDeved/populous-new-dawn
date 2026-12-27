@@ -75,13 +75,14 @@ export function forgetOldFiles(): boolean {
  */
 export const WALL = 'febackg0'
 let beyond: ReturnType<typeof continued> | undefined
+/** Makes what the strips have in common, if nobody has asked for one yet. */
+export const beside = () => (beyond ??= continued(pictureOf(WALL, 0), contentOf('fepal0')!))
 
 /** A picture of a file by its number. One that does not exist has no size. */
 export function pictureOf(file: string, number: number): Picture {
   const space = file.indexOf(' ')
   if (space > 0) {
-    beyond ??= continued(pictureOf(WALL, 0), contentOf('fepal0')!)
-    return beyond(file.slice(space + 1) as Side, number, pictureOf(file.slice(0, space), 0))
+    return beside()(file.slice(space + 1) as Side, number, pictureOf(file.slice(0, space), 0))
   }
   const { content, pictures } = bankOf(file)
   if (!content) return NOTHING
