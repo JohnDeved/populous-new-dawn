@@ -242,6 +242,7 @@ export class Hd {
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air, own.deep && isDeep)
     this.water.materials = this.materials
+    this.water.light = this.light
     this.materials.weather = this.weather
     if (own.grass) {
       this.trails = new Trails(stage)
