@@ -37,11 +37,17 @@ constexpr i32 distance_round(u8 a, u8 b) {
   return straight > 128 ? 256 - straight : straight;
 }
 
+/** The way from one place on an axis of the map to another, the shorter way round the world. */
+constexpr i32 way_round(u16 from, u16 to) { return i16(to - from); }
+
 /** The longer side and half of the shorter one, in half cells. */
 constexpr i32 rough_distance(HalfCell a, HalfCell b) {
   const i32 x = distance_round(a.x, b.x), y = distance_round(a.y, b.y);
   return larger(x, y) + smaller(x, y) / 2;
 }
+
+/** Row in tables that have one entry for each cell. */
+constexpr i32 cell_row(HalfCell place) { return (place.y >> 1) * map_cells + (place.x >> 1); }
 
 #pragma pack(push, 1)
 
@@ -127,6 +133,15 @@ struct TerrainCategory {
 };
 static_assert(sizeof(TerrainCategory) == 0xe);
 
+/** An entry in a list of cells, such as those of a building's ground plan. */
+struct FoundCell {
+  Cell *cell;
+  PackedCell place;
+  u8 shape;  // bits of ShapeCell
+  u8 unknown_7;
+};
+static_assert(sizeof(FoundCell) == 0x8);
+
 /** A light on the ground. It moves with its object. */
 struct TerrainLight {
   u8 is_used;
@@ -143,11 +158,12 @@ struct TerrainLight {
 static_assert(sizeof(TerrainLight) == 0x3d);
 
 enum class BurntKind : u8 { none, building_shape, rectangle };
+enum class BurntPhase : u8 { lasts = 1, fades, gone };
 
 struct BurntGround {
   u16 age;
   BurntKind kind;
-  u8 phase;
+  BurntPhase phase;
   u8 shape;  // row of `shapes`, or the width
   u8 height;
   PackedCell cell;

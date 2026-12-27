@@ -230,10 +230,16 @@ inline void clear(SessionFlag2 flag) { session_flags_2 &= ~u32(flag); }
 inline void clear(LevelFlag1 flag) { level_flags_1 &= ~u32(flag); }
 
 /** The cell that holds a place on the walking grid. */
-inline Cell &cell_at(HalfCell place) { return game_state.cells[(place.y >> 1) * map_cells + (place.x >> 1)]; }
+inline Cell &cell_at(HalfCell place) { return game_state.cells[cell_row(place)]; }
 inline Cell &cell_at(PackedCell place) { return cell_at(unpacked(place)); }
 
 inline const TerrainCategory &terrain_of(const Cell &cell) { return terrain_categories[cell.category & 0xf]; }
+
+/** Whether the walk map in use lets people walk in this half cell. */
+inline bool is_walkable(HalfCell place) {
+  const u32 number = place.y * 256 + place.x;
+  return game_state.walk_map_pointer[number / 8] >> number % 8 & 1;
+}
 
 /**
  * Number -1 and 255 mean nobody. The original looks them up all the same, and so reads and writes memory of

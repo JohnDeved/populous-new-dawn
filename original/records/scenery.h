@@ -109,6 +109,7 @@ enum class SceneryTypeFlag : u32 {
   model_by_place = 0x2000,  // one of four
   uses_first_palette = 0x4000,
   can_be_picked = 0x8000,
+  low = 0x10000,  // an Angel flies over it as if it were not there
   shows_through_fog = 0x20000,
   marks_cell = 0x80000,
   blocks_walking = 0x100000,

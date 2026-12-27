@@ -45,7 +45,7 @@ GAME_FUNCTION void draw_walk_speed(Object *person) {
 - A result that is not a number or a plain yes gets an `enum class`, such as `RouteSearch::none`. Several flags of which only one can be set are an `enum class` too.
 - `clang-format -i FILE` puts a file into shape, by `original/.clang-format`.
 - Helpers are `static` and small, one question or one step each: `is_past`, `can_leave_obstacle`, `count_vehicle`. Inside, a reference means that there is an object, a pointer that there may be none. Return early, no `goto`, no pointers to helpers.
-- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail. `enter_state`, `place_on_ground`, `take_creation_args`, `give_creation_args`, `find_living` and `tribe_at` are there already.
+- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail. `enter_state`, `place_on_ground`, `take_creation_args`, `give_creation_args`, `find_living` and `tribe_at` are there already. For ways and angles `movement.h` and `world.h` have `angle_between`, `turned`, `direction_to`, `moved_toward` and `way_round`.
 
 ## Names
 
@@ -69,7 +69,7 @@ GAME_FUNCTION void draw_walk_speed(Object *person) {
 | Flags | One `enum class` per flag word, `Flag2`, `Flag3`, `Flag4`: `person->has(Flag4::ghost)`, `set`, `clear`. The type finds the word. Bits that are always tested together get one name. States, models and kinds are `enum class` too |
 | Lists | `for (Object *o = first; o; o = o->next_in_list)`, in a cell `o = next_in_cell(*o)`. Some loops of the original read the next object before the body, most after it. Keep that. `add_to(list, object)` puts one in front |
 | Cells | `PackedCell` in records and at the border. To calculate: `unpacked(cell).moved(2, 0)`, a `HalfCell` whose `u8` wrap at the edge of the map by themselves. Then `cell_at(place)`. One cell is 2 half cells or 512 units |
-| Angles | `u16`, 0 to 2047, 0 is +y and 512 is +x. After adding `& 2047`. `calc_angle` counts y the other way: pass `dx, -dy` |
+| Angles | `u16`, 0 to 2047, 0 is +y and 512 is +x. After adding `& 2047`. `calc_angle` counts y the other way: use `direction_to`, or pass `dx, -dy` |
 | Fixed numbers | Say the unit: `share` of 256, sines of 65536. Keep where each term is rounded and cut to 16 bits. `>> 8` rounds down, `/ 256` toward zero, and `%` of a `u32` differs from that of an `i32` |
 | Random | `next_random(game_state.random)`, or `cosmetic_random` where the original uses that. As many draws, in the same order, under the same conditions. **One draw per statement:** C++ does not say which half of a sum or which argument comes first. The same goes for calls that change something |
 | Tables | The original's table in memory, not a copy in the code. Mods can change it |

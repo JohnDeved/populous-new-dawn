@@ -271,6 +271,7 @@
    ["0x55", "u16", "waypoint_y"],
    ["0x57", "u16", "turn_to_x", "point to turn to, or an angle when flags2 & 0x80"],
    ["0x59", "u16", "turn_to_y"],
+   ["0x5b", "i16", "turn_to_height", "shots and effects fly to a point in the air"],
    ["0x5d", "u16", "heading"],
    ["0x5f", "i16", "speed"],
    ["0x61", "i16", "motion_timer", "obstacle steering turns left"],
@@ -859,6 +860,10 @@
    ["0x6", "i16", "step", "cells of this ring that were given out"],
    ["0x8", "i16", "ring_end", "byte behind the last cell of the ring"],
    ["0xa", "i16", "next_cell", "byte in the list of cells"]]},
+  "found_cell": {"size": "0x8", "confidence": "confirmed", "fields": [
+   ["0x0", "cell *", "cell"],
+   ["0x4", "u16", "place", "packed cell"],
+   ["0x6", "u8", "shape", "bits of the ground plan, only from shape_cells"]]},
   "cell_ring": {"size": "0x4", "confidence": "confirmed", "fields": [
    ["0x0", "i16", "first", "byte in the list of cells"],
    ["0x2", "i16", "count"]]},
