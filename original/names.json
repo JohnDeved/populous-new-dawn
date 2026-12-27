@@ -2231,7 +2231,6 @@
    ["0x70", "i16", "age", "turns; it vanishes after 3001"]]}
  },
  "globals": {
-  "00586034": {"name": "square_root_starts", "type": "u16[32]", "confidence": "confirmed", "purpose": "where isqrt begins, by the number's highest bit"},
   "005861b4": {"name": "angles_by_ratio", "type": "i16[257]", "confidence": "confirmed", "purpose": "angle of a slope of n / 256"},
   "0058f0b0": {"name": "sprite_file_ext_vtable", "type": "u8 *", "confidence": "hint"},
   "0058f0c0": {"name": "sprite_file_def_vtable", "type": "u8 *", "confidence": "hint"},
