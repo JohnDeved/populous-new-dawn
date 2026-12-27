@@ -16,6 +16,7 @@ import { winSeven } from './mission7.ts'
 import { winEight } from './mission8.ts'
 import { winNine } from './mission9.ts'
 import { winTen } from './mission10.ts'
+import { winThirteen } from './mission13.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
 
@@ -377,7 +378,7 @@ if (import.meta.main) {
     if (!/^\d+$/.test(text) || Number(text) > 0xffffffff) throw new Error(`Invalid seed "${text}"`)
     return Number(text)
   })
-  const withLand = { 8: winEight, 9: winNine, 10: winTen }
+  const withLand = { 8: winEight, 9: winNine, 10: winTen, 13: winThirteen }
   const wins: Record<string, (p: Quick, show: boolean) => void> = {
     1: winOne,
     2: winTwo,

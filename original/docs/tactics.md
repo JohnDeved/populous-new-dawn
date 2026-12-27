@@ -6,7 +6,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Recorded wins
 
-Run `node judge/wins.ts --show` to play and save all ten, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+Run `node judge/wins.ts --show` to play and save all the routes, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
 Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Campaign unlocks are untested. [R]
 
@@ -22,10 +22,11 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 8 | `?watch=speedrun-8` | 660087295 | 1968 | 163.344 | 6 and 6 |
 | 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | 4 and 6 |
 | 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | 2 and 4 |
+| 13 | `?watch=speedrun-13` | 1996194725 | 4144 | 343.952 | Pending |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. Retry particular starts with `node judge/wins.ts 10 --seed 17,7605666 --show`. This prints the orders and the mana left over without replacing the Watch recording. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
-Missions 8 to 10 keep the page's terrain effects. A splash can take an object number that a later click needs. Run `node --test --test-concurrency=1 judge/replay.test.ts` with the packs and built rules to check the timing, panel, keys and clicks. These three routes have been tried in Watch and the converted rules only. [R]
+The recordings from Mission 8 onwards keep the page's terrain effects. A splash can take an object number that a later click needs. Run `node --test --test-concurrency=1 judge/replay.test.ts` with the packs and built rules to check the timing, panel, keys and clicks. These three routes have been tried in Watch and the converted rules only. [R]
 
 ### 8. Continental Divide
 
@@ -45,6 +46,12 @@ Missions 8 to 10 keep the page's terrain effects. A splash can take an object nu
 - **Bring the driver back.** The new boat comes with a Brave. Let it glide out, steer back to (21,124.5) and board group 2 before the Warriors. All five seats fill by 410. Use group 2 to steer past (14,14) and then (4,8). One order straight to the shore can send them the long way around the world. Order the Warriors inland to (1,114) on 540, then the driver and the Preachers on 572 and 584. [R, M]
 - **Let the converts pray.** Four Warriors alone died on this landing. The two Preachers can turn the Firewarriors. The second Totem at (1.5,113.5) starts rising on 742. It needs two worshippers. Watch the follower row for new Firewarriors and Shift-click the Totem with them while the Preachers finish their sermons. If the second Totem never rises, check the first. On seed 7605666 the Shaman was still aboard. Selecting her portrait and clicking the first Totem again got her ashore. [R, M]
 - **Check the shelf.** Pause Convert early. With three Blasts saved, start charging Invisibility and pause Blast. Sail the Shaman back before the village sinks. The second Totem fires on 1554. Send a converted Firewarrior up to (1,108) and click the runner on the pass. This run needed no cast. A slower trial left a Brave on the eastern shelf. A Blast just east of him at (10,99.5) dislodged him. [R, M]
+
+### 13. Aerial Bombardment
+
+- **Split the woodcutters.** Queue the tree at (118.5,30.5) and the Temple for all the Braves. Ctrl-click their portrait to send five to the tree at (118.5,26.5) and back to the same plan. Send the Shaman ahead to Convert. Queue the pass at (126.5,81) before the village to avoid the cliff. [R,M]
+- **Use the shoal.** Take the two Matak huts and walk the Shaman to (87.5,93.5). Cast Land Bridge to (80.5,96.5). After the Matak fall, pause the newly unlocked Earthquake so the second bridge charges sooner. Rally the converts on the shoal before they walk home. Bridge to (73.5,92.5) and send the Preachers first. [R,M]
+- **Leave the listeners alone.** Blast the Shaman and the Firewarriors threatening the Preachers. Use Swarm on huts to bring the last defenders outside. [R,M]
 
 ## Time
 

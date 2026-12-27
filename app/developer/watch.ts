@@ -19,6 +19,7 @@ const GAMES: Record<string, URL> = {
   'speedrun-8': new URL('../../judge/recordings/speedrun-8.gz', import.meta.url),
   'speedrun-9': new URL('../../judge/recordings/speedrun-9.gz', import.meta.url),
   'speedrun-10': new URL('../../judge/recordings/speedrun-10.gz', import.meta.url),
+  'speedrun-13': new URL('../../judge/recordings/speedrun-13.gz', import.meta.url),
 }
 /** So many ticks before a click the shown pointer is on its way there. */
 const AHEAD = 10
