@@ -276,7 +276,7 @@ function createMaterial(
           const isLeaf = tile.equal(CROWN).or(tile.equal(PALM)).or(hangs).and(isSet(bits, SOFT))
           If(isLeaf.and(sway.w.greaterThan(0.5)), () => {
             const way = point.xz.sub(near.xz).toVar()
-            const cells = now.xy.add(way.mul(2)).div(512).toVar()
+            const cells = now.xy.div(512).toVar()
             const low = select(hangs, pick(sources.xy, sources.zw, more.xy).y, 0)
             const over = point.y.sub(now.z).toVar()
             const palm = tile.equal(PALM)

@@ -31,16 +31,18 @@ export const [CROWN, HANGING, PALM] = [129, 136, 231]
 /** The left half of the second one is bark. */
 export const BARK = 0.49
 /**
- * Leaves sway like one soft body: slow waves of time and place, so corners beside each other move nearly
- * alike. Radians in a second, and in a cell to the right, down and up, and where each begins.
+ * A crown sways as one soft body: slow waves of time, with another beginning for each tree. Radians in a
+ * second, in a cell from tree to tree to the right and down, and where each begins.
  */
 const SWAYS = [
-  [2.4, 1.1, 0.7, 1, 0],
-  [1.7, -0.6, 1.3, 0.3, 1.3],
-  [2.1, 0.9, -1, 1.3, 2.6],
+  [2.4, 1.1, 0.7, 0],
+  [1.7, -0.6, 1.3, 1.3],
+  [2.1, 0.9, -1, 2.6],
 ] as const
+/** One side of a crown is so little ahead of the other, in radians for a cell, and hanging ends so much late. */
+const [AHEAD, LATE] = [0.08, 0.25]
 /** How far, as a part of the height of a tree: in calm air, and so much more in a gust. */
-const [STILL, BLOWN] = [0.013, 0.023]
+const [STILL, BLOWN] = [0.012, 0.016]
 /** The height of a tree, how far its crown reaches, and the middle of a palm's leaves, in units of a model. */
 const [TALL, RIM, HEART] = [600, 210, 463]
 /** From this height the top of a crown moves too, by so much of it. */
@@ -105,25 +107,30 @@ export class Wind {
   }
 
   /**
-   * How far a corner of leaves is moved, in camera units: right, up and down on the map. `place` on the map in
+   * How far a corner of leaves is moved, in camera units: right, up and down on the map. `trunk` on the map in
    * cells, `high` above the foot of the tree and `way` from its trunk in camera units. `size`: scale of the
    * model. `low`: 1 at the lower end of what hangs, else 0.
    */
   sways(
-    place: Node<'vec2'>,
+    trunk: Node<'vec2'>,
     high: Node<'float'>,
     way: Node<'vec2'>,
     size: Node<'float'>,
     low: Node<'float'>,
     isPalm: Node<'bool'>
   ): Node<'vec3'> {
+    const own = way.x
+      .add(way.y)
+      .mul(AHEAD / 256)
+      .sub(low.mul(LATE))
+      .toVar()
     const wave = (i: 0 | 1 | 2) => {
-      const [speed, right, down, up, first] = SWAYS[i]
-      const at = dot(vec3(place, high.div(256)), vec3(right, down, up))
-      return sin(this.seconds.mul(speed).add(at).add(first)).toVar()
+      const [speed, right, down, first] = SWAYS[i]
+      const at = dot(trunk, vec2(right, down)).add(first).add(own)
+      return sin(this.seconds.mul(speed).add(at)).toVar()
     }
     const [one, two, three] = [wave(0), wave(1), wave(2)]
-    const gust = this.swell(place).toVar()
+    const gust = this.swell(trunk).toVar()
     const most = size.mul(TALL).mul(gust.mul(BLOWN).add(STILL)).toVar()
     const flat = vec2(one.mul(0.65).add(two.mul(0.35)), two.mul(0.65).add(three.mul(0.35)))
       .add(vec2(...WAY).mul(gust.mul(PUSH)))
@@ -159,11 +166,12 @@ export class Wind {
     isPalm: boolean
   ): void {
     const { value: seconds } = this.seconds
-    const [x, y, high] = [at[0]! / 512, at[1]! / 512, at[2]! - foot]
+    const [x, y, high] = [trunkX / 512, trunkY / 512, at[2]! - foot]
     const [wayX, wayY] = [(at[0]! - trunkX) / 2, (at[1]! - trunkY) / 2]
+    const own = ((wayX + wayY) / 256) * AHEAD - low * LATE
     const wave = (i: 0 | 1 | 2) => {
-      const [speed, right, down, up, first] = SWAYS[i]
-      return Math.sin(seconds * speed + x * right + y * down + (high / 256) * up + first)
+      const [speed, right, down, first] = SWAYS[i]
+      return Math.sin(seconds * speed + x * right + y * down + first + own)
     }
     const [one, two, three] = [wave(0), wave(1), wave(2)]
     const gust = this.swellAt(x, y)
