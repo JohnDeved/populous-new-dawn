@@ -31,7 +31,7 @@ import { sorted, Sorted } from './sorted.ts'
 import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { ON_GLOBE, ON_GROUND, ON_PANEL, OVER, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -101,14 +101,15 @@ export async function createPicture(
   const isSmooth = () => !exact && (wish ?? devicePixelRatio < FINE)
   let wanted = isSmooth()
   let built = false
-  /** All shaders are there. */
-  let prepared = false
+  /** Layers of the camera whose shaders are there. */
+  const prepared = new Set<number>()
   /** The card is gone, or the edges are to look different. */
   let stale = false
 
   async function build() {
     built = wanted
-    prepared = stale = false
+    stale = false
+    prepared.clear()
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
@@ -185,23 +186,10 @@ export async function createPicture(
   async function mission() {
     if (!stage) return
     const { colours, ground } = stage
-    try {
-      colours.mission()
-      ground.mission()
-      await Promise.all(layers.map(layer => layer.mission?.()))
-      if (!prepared) await prepare(stage)
-      prepared = true
-    } catch (error) {
-      // If the card went meanwhile, the next step does it again
-      if (!stale) throw error
-    }
-  }
-
-  /** Builds the shaders. Else the first picture that needs one would wait for it. */
-  async function prepare({ renderer, scene }: Stage) {
-    camera.layers.enableAll()
-    for (const mesh of scene.children) mesh.visible = true
-    await renderer.compileAsync(scene, camera)
+    colours.mission()
+    ground.mission()
+    await Promise.all(layers.map(layer => layer.mission?.()))
+    await prepare(stage, [ON_GROUND, ON_GLOBE, ON_PANEL, OVER])
   }
 
   const onScreen = () => {
@@ -210,16 +198,32 @@ export async function createPicture(
   }
 
   async function other() {
-    if (stage) await Promise.all(onScreen().map(layer => layer.screen?.()))
+    if (!stage) return
+    await Promise.all(onScreen().map(layer => layer.screen?.()))
+    await prepare(stage, [game.globals.interface_state, OVER])
+  }
+
+  /** Builds the shaders. Else the first picture that needs one would wait for it. */
+  async function prepare({ renderer, scene }: Stage, drawn: number[]) {
+    if (drawn.every(one => prepared.has(one))) return
+    camera.layers.disableAll()
+    drawn.forEach(one => camera.layers.enable(one))
+    for (const mesh of scene.children) mesh.visible ||= mesh.layers.test(camera.layers)
+    await renderer.compileAsync(scene, camera)
+    drawn.forEach(one => prepared.add(one))
   }
 
   /** A mission or another screen begins. */
   async function bring(step: () => Promise<void>) {
-    begin = step
+    begin = () =>
+      step().catch((error: unknown) => {
+        // If the card went meanwhile, the next step does it again
+        if (!stale) throw error
+      })
     // Browsers also change it when the player zooms, so not in the middle of a mission
     wanted = isSmooth()
     stale ||= !stage || built !== wanted
-    await next(() => (stale ? rebuild() : step()))
+    await next(() => (stale ? rebuild() : begin!()))
     // The card may have gone meanwhile
     await work
   }
@@ -294,7 +298,7 @@ export async function createPicture(
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
       renderer.setScissor(left, 0, canvas.width - left, canvas.height)
       renderer.setScissorTest(left > 0)
-      camera.layers.set(onGlobe ? ON_GLOBE : 0)
+      camera.layers.set(onGlobe ? ON_GLOBE : ON_GROUND)
       if (!left) camera.layers.enable(OVER)
       renderer.render(scene, camera)
       if (left) {

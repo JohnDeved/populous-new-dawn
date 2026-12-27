@@ -45,7 +45,7 @@ export interface Stage {
  * The world is drawn from two sides. Meshes for the world view need `layers.set(ON_GLOBE)`, others
  * are only on the ground.
  */
-export const ON_GLOBE = 1
+export const [ON_GROUND, ON_GLOBE] = [0, 1]
 /** The round map, the only thing behind the control panel. */
 export const ON_PANEL = 2
 /** The interface and what flies over it, in all views. */
