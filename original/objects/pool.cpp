@@ -200,7 +200,7 @@ static i32 kept_numbers(Kind kind, u8 model) {
       case EffectModel::dust:
       case EffectModel::splash:
       case EffectModel::hut_smoke_puff: return 20;
-      case EffectModel::stone_debris: return 32;
+      case EffectModel::ground_dust: return 32;
       case EffectModel::hut_smoke: return 10;
       default: return 0;
     }
@@ -320,7 +320,7 @@ static bool changes_palette(const Object &flash) { return flash.sprite == 0x21 |
 static void delete_effect(Object &effect) {
   switch (effect.effect_model) {
     case EffectModel::dust:
-    case EffectModel::stone_debris:
+    case EffectModel::ground_dust:
     case EffectModel::sparkle:
     case EffectModel::splash:
     case EffectModel::hut_smoke:
