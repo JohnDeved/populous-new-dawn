@@ -5,8 +5,11 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
 import type { Pointed } from '../game/game.ts'
+import { MOUSE } from '../game/input.ts'
 import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
+import { Keys } from '../app/controls/keys.ts'
+import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { Recorder } from '../app/developer/record.ts'
 import {
   checksum,
@@ -22,7 +25,13 @@ import { loadRecording } from '../app/developer/watch.ts'
 const KEEP_PLACE = 0x20
 
 const skip = !isBuilt() || !isPacked()
-const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7]
+/** First win turns with the terrain effects of the page. */
+const WITH_LAND = new Map([
+  [8, 1968],
+  [9, 2304],
+  [10, 1776],
+])
+const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
 test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {
   const local = t.mock.method(globalThis, 'fetch', async (file: URL) => {
@@ -35,6 +44,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
     assert.equal(recording.mission, mission)
     assert.equal(recording.start, 'single')
     assert.equal(recording.campaign, undefined)
+    assert.equal(recording.land, WITH_LAND.has(mission))
     for (const { before = [], during = [] } of recording.moments) {
       for (const step of [...before, ...during]) {
         if (step[0] === 'set')
@@ -46,7 +56,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
       }
     }
   }
-  for (const name of ['win-2', 'constructor'])
+  for (const name of ['constructor', ...SPEEDRUNS.map(mission => `win-${mission}`)])
     await assert.rejects(loadRecording(name), /No recorded game/)
   assert.equal(local.mock.callCount(), SPEEDRUNS.length)
 })
@@ -55,14 +65,18 @@ test('each speedrun wins from the usual start on the page clock', { skip }, asyn
   const { begin, readRecording, replay } = await import('./replay.ts')
   for (const mission of SPEEDRUNS) {
     const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
-    const start = await begin({ mission, start: 'single', land: false })
+    const start = await begin({ mission, start: 'single', land: file.land })
     assert.equal(file.random, start.state.random)
     assert.equal(file.milliseconds, start.milliseconds)
     assert.equal(file.frames, start.globals.frame_counter)
     assert.equal(file.options, start.globals.level_flags & GAME_OPTIONS)
-    const { game, difference, won } = await replay(file, true)
+    const { game, difference, won, blastFull } = await replay(file, true)
     assert.equal(difference, undefined)
     assert.ok(won && won < game.state.turn, 'the celebration does not count')
+    if (WITH_LAND.has(mission)) {
+      assert.equal(won, WITH_LAND.get(mission))
+      assert.equal(blastFull, 0)
+    }
   }
 })
 
@@ -77,8 +91,37 @@ test(
       const game = await begin(file)
       const eye = new Eye(game, await openFiles(mission))
       const playback = new Playback(game, file)
+      const sums = new Map(file.sums)
+      const reach = (tick: number) => {
+        while (playback.ticks < tick) {
+          assert.ok(playback.step())
+          if (!file.land) continue
+          // The page checks if a boat can unload while its panel is open. This can change its flags.
+          stepPanels(game)
+          const sum = sums.get(playback.ticks)
+          if (sum !== undefined)
+            assert.equal(checksum(game), sum, `mission ${mission} at tick ${playback.ticks}`)
+        }
+      }
+      const keys = new Keys(game)
+      const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
+        Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
+      const allowed = new Set(places.map(place => keys.press(place, '')))
+      const held = new Set<number>()
       let point: Pointed | undefined
       for (const { tick, before = [], during = [] } of file.moments) {
+        if (file.land) {
+          for (const [kind] of before)
+            assert.ok(kind === 'point' || kind === 'set' || kind === 'bits')
+          for (const [kind, code, down] of during) {
+            assert.ok(kind === 'mouse' || kind === 'key')
+            if (kind === 'mouse') assert.ok(code === MOUSE.left || code === MOUSE.right)
+            else assert.ok(Number.isInteger(code) && allowed.has(code), `key ${code}`)
+            assert.equal(down, held.has(code) ? 0 : 1)
+            if (down) held.add(code)
+            else held.delete(code)
+          }
+        }
         for (const [kind, value] of [...before, ...during]) {
           if (kind === 'point') point = value
           if (kind !== 'mouse') continue
@@ -89,11 +132,13 @@ test(
             assert.deepEqual(point, { screen: { x, y } })
             continue
           }
-          while (playback.ticks < tick) assert.ok(playback.step())
+          reach(tick)
           eye.look()
           assert.deepEqual(eye.under(x, y), point, `mission ${mission} at tick ${tick}`)
         }
       }
+      assert.equal(held.size, 0)
+      if (file.land) reach(file.ticks)
     }
   }
 )
