@@ -7,7 +7,9 @@ import {
   isCovered,
   isMenuOpen,
   LOCKED,
+  MENUS,
 } from '../../game/situation.ts'
+import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
@@ -43,6 +45,10 @@ const READY = 3
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
+/** Number of the menu that is the title page. */
+const TITLE_PAGE = 20
+/** The shorter side of a phone is less than this, in CSS pixels. */
+const PHONE = 600
 /** Bit of `session_flags`: other people play too, so the game never waits. */
 const NETWORK = 8
 
@@ -100,8 +106,6 @@ export function createControls(
   const wheel = { way: 0, time: 0, done: false }
   /** Another window is in front. */
   let away = false
-  /** By the browser's own key. The page's own way there sets `fullscreenElement`. */
-  const fullscreen = matchMedia('(display-mode: fullscreen)')
   /** In order. */
   const waiting: Event[] = []
 
@@ -129,7 +133,7 @@ export function createControls(
   /** The outermost pixels scroll in fullscreen. In a window they are too hard to hit. */
   function edges(): number {
     if (!pointer.inside || globals.camera_drag || shift.x || shift.y) return 0
-    if (!fullscreen.matches && !document.fullscreenElement) return 0
+    if (!isFull()) return 0
     const { x, y } = pointer
     const [right, bottom] = [(innerWidth - 1) * unit, (innerHeight - 1) * unit]
     const sideways = x < unit ? LEFT : x >= right ? RIGHT : 0
@@ -212,6 +216,23 @@ export function createControls(
       act: () => game.mouse(MOUSE.right, false),
     })
   }
+
+  // The full screen
+
+  /** What went down on its button, or on the title page of a phone. */
+  let fills: { pointerId: number; onButton: boolean } | undefined
+  const isOnFull = (event: PointerEvent) =>
+    !isOnPage(event) && interfaces.at(event.clientX * unit, event.clientY * unit) === 'touch.full'
+  /**
+   * The first tap of a player on a phone only leaves the title page, and the bars of the browser take a
+   * third of his window. So it fills the screen too.
+   */
+  const opensPhone = ({ pointerType }: PointerEvent) =>
+    pointerType === 'touch' &&
+    Math.min(screen.width, screen.height) < PHONE &&
+    globals.interface_state === MENUS &&
+    globals.menu === TITLE_PAGE &&
+    mayFill()
 
   const touch = createTouch(game, picture, interfaces, camera, {
     get unit() {
@@ -318,6 +339,17 @@ export function createControls(
     }
   }
 
+  // Before all others, because a film ends with any key. The rules do not hear of it
+  addEventListener(
+    'keydown',
+    event => {
+      if (isOnPage(event) || !keys.asksForFull(event)) return
+      event.stopImmediatePropagation()
+      event.preventDefault()
+      if (!event.repeat) toggleFull()
+    },
+    true
+  )
   addEventListener('keydown', event => {
     const { code: place, key: typed, metaKey, ctrlKey, altKey, repeat } = event
     // On a Mac no key comes up again while Command is held
@@ -368,15 +400,24 @@ export function createControls(
   addEventListener('pointerdown', follow)
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false))
   // Outside of the window too the pointer is ours until the button comes up
-  addEventListener('pointerdown', ({ target, pointerId, pointerType }) => {
+  addEventListener('pointerdown', event => {
     // Not every phone says that the window is in front again
     away = false
+    const { target, pointerId, pointerType, button } = event
     if (target instanceof Element && pointerType !== 'touch') target.setPointerCapture(pointerId)
+    const onButton = button === FIRST && isOnFull(event)
+    if (!onButton) hideAdvice()
+    fills = onButton || opensPhone(event) ? { pointerId, onButton } : undefined
+  })
+  addEventListener('pointerup', event => {
+    if (event.pointerId !== fills?.pointerId) return
+    if (!fills.onButton || isOnFull(event)) toggleFull()
+    fills = undefined
   })
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
     const { button, shiftKey, ctrlKey, altKey } = event
-    if (!(button in BUTTONS) || isOnPage(event)) return
+    if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
     buttons.add(button)

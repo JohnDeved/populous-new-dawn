@@ -79,6 +79,11 @@ export interface Screen {
   /** The player uses his fingers. */
   fingers: boolean
   /**
+   * The button for the full screen shows, the mouse is on it, or it says how to get there. Nothing:
+   * there is no way, or no need.
+   */
+  full?: 'button' | 'lit' | 'advice' | undefined
+  /**
    * So much larger than the world is what a mission shows over it. Not 1 only if the player uses his
    * fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
    */

@@ -25,6 +25,7 @@ interface Window {
   edges?: Edges
   /** The player uses his fingers. */
   fingers?: boolean
+  full?: Screen['full']
 }
 
 /** Without the rounding error that would make 479.99999999999994 of 480. */
@@ -42,7 +43,7 @@ export function screenOf(
   window: Window,
   { size = [WIDTH, HEIGHT] as readonly [number, number], panel = PANEL } = {}
 ): Screen {
-  const { ratio, fingers = false, edges = NO_EDGES } = window
+  const { ratio, fingers = false, edges = NO_EDGES, full } = window
   const [width, height] = [Math.round(window.width * ratio), Math.round(window.height * ratio)]
   const scale = Math.min(width / size[0], height / size[1])
   const screen = {
@@ -52,6 +53,7 @@ export function screenOf(
     ratio,
     panel,
     fingers,
+    full,
   }
   if (!fingers) return { ...screen, zoom: 1, fold: 0, edges: NO_EDGES, above: 0, below: 0 }
 
@@ -156,21 +158,4 @@ export function readEdges(): () => Edges {
   }
   new ResizeObserver(read).observe(probe, { box: 'border-box' })
   return () => edges
-}
-
-/**
- * The page fills the screen, and a phone lies on its side where the browser can turn it: the
- * original's picture is wide. Browsers only allow this in the moment of a click or touch.
- */
-export async function fillScreen(): Promise<void> {
-  try {
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-    // Else Esc leaves it and never opens the menu. Only Chromium can
-    const { keyboard } = navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }
-    await keyboard?.lock?.(['Escape'])
-    const { orientation } = screen as { orientation?: { lock?(to: string): Promise<void> } }
-    await orientation?.lock?.('landscape')
-  } catch {
-    // The browser does not allow it here
-  }
 }

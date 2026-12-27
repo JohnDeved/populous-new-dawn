@@ -247,14 +247,14 @@ for (const [one, wanted] of left) {
   report(now === wanted, `${one.name} after a reload: ${now}`)
 }
 
-// Own keys: Pause gets T, and keeps it
+// Own keys: Pause gets U, and keeps it
 const pauses = async () => {
   const paused = () => page.evaluate(bit => game.globals.session_flags & bit, PAUSED)
   const before = await paused()
-  await page.keyboard.press('t')
+  await page.keyboard.press('u')
   await ticks(4)
   const after = await paused()
-  await page.keyboard.press('t')
+  await page.keyboard.press('u')
   await ticks(4)
   return !before && Boolean(after)
 }
@@ -273,13 +273,13 @@ await page.screenshot({ path: 'work/option-key-waits.png' })
 // The camera keeps this one, and the page goes on waiting
 await page.keyboard.press('ArrowUp')
 await ticks(4)
-await page.keyboard.press('t')
+await page.keyboard.press('u')
 await ticks(4)
 await page.screenshot({ path: 'work/option-key-taken.png' })
 await leave()
-report(await pauses(), 'Pause is on T')
+report(await pauses(), 'Pause is on U')
 await open()
-report(await pauses(), 'Pause is on T after a reload')
+report(await pauses(), 'Pause is on U after a reload')
 await page.keyboard.press(ESC)
 await ticks(10)
 await clickRow(16, 4)
@@ -288,7 +288,7 @@ await clickRow(OPTIONS, PAGES[DIRECT3D]!)
 await clickRow(OPTIONS, DEFINE_KEYS)
 await clickRow(KEYS, 2)
 await leave()
-report(!(await pauses()), 'Pause is not on T after Reset')
+report(!(await pauses()), 'Pause is not on U after Reset')
 
 // The same pages in the main menu
 await page.goto(`${PAGE}?webgl`)
