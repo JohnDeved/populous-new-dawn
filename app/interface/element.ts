@@ -126,8 +126,11 @@ class Painting implements Part, Sheet {
   }
 
   show(items: readonly PaintedItem[], early: boolean, screen: Screen): void {
-    // Shadows and glow of a menu reach over the edge of its wall, but are only seen on it
-    const box = nearby(around(isWall(items[0]!) ? items.slice(0, 1) : items), screen)
+    const { width, height } = screen
+    // A menu before a game is the whole screen
+    const box = isWall(items[0]!)
+      ? { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) }
+      : nearby(around(items), screen)
     this.items = items
     this.from = this.from ? this.box : box
     this.box = box
