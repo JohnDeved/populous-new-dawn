@@ -168,7 +168,8 @@ export function createReports(needs: Needs): Reports {
     await add(IN_REPORT, () => recording && pack(recording))
     const left = () =>
       [...parts.values()].reduce((room, content) => room - (content?.length ?? 0), MOST - WORDS)
-    const before = earlier && (await pack(earlier))
+    // It may be missing: the report is worth sending without it
+    const before = earlier && (await pack(earlier).catch(() => undefined))
     if (before && before.length < left() - PICTURE) parts.set(`earlier-${IN_REPORT}`, before)
     await add('picture.png', async () => seen && picture(await seen, left()))
 
