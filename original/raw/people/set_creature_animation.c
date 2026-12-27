@@ -33,7 +33,7 @@ void set_creature_animation(T_object *object)
                        person_animations[sVar1 * 2]);
       bVar2 = object->counter & 3;
       object->frame = bVar2;
-      if (vstart_related[(short)object->sprite].frame_count <= bVar2) {
+      if (animation_directions[(short)object->sprite].frame_count <= bVar2) {
         object->frame = 0;
       }
     }

@@ -128,7 +128,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 set_person_animation_row(person_00,10);
                 person_00->timer =
                      (draw_types[person_00->draw_type].step + 1) *
-                     (ushort)vstart_related[(short)person_00->sprite].frame_count;
+                     (ushort)animation_directions[(short)person_00->sprite].frame_count;
                 uVar8 = (uint)(ushort)(ppVar12->x - person_00->x);
                 uVar10 = (uint)(ushort)(ppVar12->y - person_00->y);
                 if (0x7fff < uVar8) {

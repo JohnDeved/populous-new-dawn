@@ -21,7 +21,7 @@ void end_site_smoke(T_person *person)
 
   if (person->class == 2) {
     uVar2 = person->tree_delay;
-    uVar5 = (uint)objs0_mem[(short)person->sprite].shapes
+    uVar5 = (uint)models[(short)person->sprite].shapes
                   [(short)((int)((int)(short)person->angle +
                                 ((int)(short)person->angle >> 0x1f & 0x1ffU)) >> 9)];
     uVar3 = person->previous_state;

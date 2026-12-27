@@ -91,7 +91,7 @@ function animation(game: Game, number: number) {
   const at = rules.address('person_animations') + 4 * number
   const [row, type] = [rules.data.getInt16(at, true), rules.data.getInt16(at + 2, true)]
   return {
-    start: rowOf(game, globals.vstart_related, 'vstart_struct', row),
+    start: rowOf(game, globals.animation_directions, 'animation_direction', row),
     type: rowOf(game, rules.address('draw_types'), 'draw_type', type),
   }
 }

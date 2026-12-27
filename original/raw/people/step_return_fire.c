@@ -68,7 +68,7 @@ byte step_return_fire(T_person *person)
       person->frame = 0;
       person->timer =
            (draw_types[person->draw_type].step + 1) *
-           (ushort)vstart_related[(short)person->sprite].frame_count;
+           (ushort)animation_directions[(short)person->sprite].frame_count;
       if ((person->vehicle == 0) || ((person->flags4 & 0x2000000) == 0)) {
         bVar4 = false;
       }

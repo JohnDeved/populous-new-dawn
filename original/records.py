@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 STAMP = HERE / 'out/records.txt'
 PART = 0x68  # where the bytes of one kind of object begin
-OWN = 'HalfCell MapPoint CornerHeights TribeCounts WoodSearches WoodRings RouteMeasure'.split()
+OWN = 'HalfCell MapPoint CornerHeights TribeCounts WoodSearches WoodRings RouteMeasure CameraPlace'.split()
 SIZES = dict(u8=1, i8=1, char=1, u16=2, i16=2, wchar=2, u32=4, i32=4, f32=4, f64=8)
 
 
@@ -89,11 +89,23 @@ def compare(record, rows, structs, signs):
     return wrong, checks
 
 
+def statements(text):
+    """Each `extern` of a global, on one line. Functions and `extern "C" {` are none."""
+    text = re.sub(r'//[^\n]*|/\*.*?\*/', '', text, flags=re.S)
+    parts = (' '.join(part.split()) for part in re.split('[;{}]', text))
+    return [part for part in parts if part.startswith('extern ') and part != 'extern "C"' and '(' not in part]
+
+
 def compare_globals(text, known, structs, signs):
     """The same for `extern Object *boats, *balloons;`."""
     wrong, checks = [], []
-    for base, names in re.findall(r'^\s*extern (\w+) ([^;(]+);', re.sub(r'//.*', '', text), re.M):
-        for star, name, counts in re.findall(r'(\**)(\w+)((?:\[\w*\])*)(?:,|$)', names):
+    for line in statements(text):
+        shape = re.fullmatch(r'extern (\w+) ?((?:\*?\w+(?:\[[^\]]*\])*(?:, )?)+)', line)
+        if not shape:
+            wrong.append(f'write this as `extern u32 name;`: {line}')
+            continue
+        base = shape[1]
+        for star, name, counts in re.findall(r'(\**)(\w+)((?:\[[^\]]*\])*)(?:, |$)', shape[2]):
             kind = known.get(name)
             if not kind:
                 wrong.append(f'{name} has no type in names.json')
@@ -105,16 +117,16 @@ def compare_globals(text, known, structs, signs):
                 wrong.append(f'{name} is {base}, but {kind} in names.json')
             if '[]' not in counts:
                 checks.append(f'static_assert(sizeof({name}) == {size_of(kind, structs)}, "{name}");')
-            if '[' in counts and given in SIZES and base not in OWN:
-                checks.append(f'static_assert(sizeof({name}[0]) == {SIZES[given]}, "{name}[0]");')
+            if '[' in counts and not star and given in SIZES and base not in OWN:
+                item = name + '[0]' * counts.count('[')
+                checks.append(f'static_assert(sizeof({item}) == {SIZES[given]}, "{item}");')
     return wrong, checks
 
 
 def misplaced(source):
     """Globals that are not in records/, or const."""
-    lines = re.findall(r'^\s*extern (?!"C")[^(;]*;', source.read_text(), re.M)
-    return [f'{source.relative_to(HERE)}: {" ".join(line.split())} belongs into records/, and without const'
-            for line in lines if source.parent.name != 'records' or ' const ' in line]
+    return [f'{source.relative_to(HERE)}: {line} belongs into records/, and without const'
+            for line in statements(source.read_text()) if source.parent.name != 'records' or ' const ' in line]
 
 
 def check():

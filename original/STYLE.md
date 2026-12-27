@@ -45,19 +45,19 @@ HOOKABLE void draw_walk_speed(Object *person) {
 - A result that is not a number or a plain yes gets an `enum class`, such as `RouteSearch::none`. Several flags of which only one can be set are an `enum class` too.
 - `clang-format -i FILE` puts a file into shape, by `original/.clang-format`.
 - Helpers are `static` and small, one question or one step each: `is_past`, `can_leave_obstacle`, `count_vehicle`. Inside, a reference means that there is an object, a pointer that there may be none. Return early, no `goto`, no pointers to helpers.
-- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail.
+- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail. `enter_state`, `change_state` for people, `place_on_ground`, `take_creation_args`, `give_creation_args`, `find_living`, `tribe_at`, `cell_of`, `insert_in_own_cell` and `set_picture` are there already. For ways and angles `movement.h` and `world.h` have `angle_between`, `turned`, `direction_to`, `moved_toward`, `way_round` and `angle_when_moving`.
 
 ## Names
 
 - A function, global or field has the name it has in `names.json`. TypeScript, the judge and mods use it too. Change a missing or wrong name there first. `class` is a word of C++, so the field is called `kind`. Fields that belong together may form a record: `goal.x` is goal_x, and `position.x` is x.
 - Say what a thing is in the game: `shooter`, `lowest`, `range`. No abbreviations. Yes or no reads like a statement: `is_known_to`, `may_attack`, `flies`, `wants_route`. One thing has one word everywhere: wood is not also wood.
 - Do not guess. What nobody understands is called `unknown`.
-- Comments give the reason, the unit or the quirk. **A quirk always gets one,** or somebody will tidy it away: a tribe of -1 or 255 as an index, a range test that passes everything, a counter that nobody reads.
+- Comments give the reason, the unit or the quirk. **A quirk always gets one,** or somebody will tidy it away: a tribe of -1 or 255 as an index (`tribe_at`), a range test that passes everything, a counter that nobody reads.
 
 ## Records
 
 - Every object is an `Object`. Bytes 0x68 on are a union with one part for each record of `names.json`: `object.as_person.life`, `object.as_vehicle.seats`. A part is named like the record (`PersonPart`, `GuardPostPart`) and stands in the header of its topic; `objects.h` only includes it. **Never read the part of another kind.** No casts between records, no byte offsets in functions.
-- Each record has a `static_assert` for its size. `original/records.py` compares name, place, size and sign of every field with `names.json`; the build starts it. A record that is not in `names.json` is an error, except the few of our own that the script lists. Gaps are written with offsets: `u8 unknown_68[0x9c - 0x68];`. Fill a gap only with fields that you use.
+- Each record has a `static_assert` for its size. `original/records.py` compares name, place, size and sign of every field with `names.json`; the build starts it. A record that is not in `names.json` is an error, except the few of our own that the script lists. Gaps are written with offsets: `u8 unknown_68[0x9c - 0x68];`. Fill a gap with the names that `names.json` has.
 - **Globals are declared once, in the header of their topic in `records/`,** such as `boats` and `boat_count` in `vehicles.h`. A `.cpp` file has no `extern`. None is `const`, not even a table: the compiler would keep its value across calls, but a mod can change it. The build checks both, and the type.
 - Numbers of objects are `ObjectId`, tribes `TribeId`. `find(id)` looks one up, `find_living(id)` also tests that it is still there. Use the one the original has.
 - How many objects, orders or people there can be is written only in the records. No function has a 2000, an own table by object number, or a number of an object in fewer than 16 bits.
@@ -69,7 +69,7 @@ HOOKABLE void draw_walk_speed(Object *person) {
 | Flags | One `enum class` per flag word, `Flag2`, `Flag3`, `Flag4`: `person->has(Flag4::ghost)`, `set`, `clear`. The type finds the word. Bits that are always tested together get one name. States, models and kinds are `enum class` too |
 | Lists | `for (Object *o = first; o; o = o->next_in_list)`, in a cell `o = next_in_cell(*o)`. Some loops of the original read the next object before the body, most after it. Keep that. `add_to(list, object)` puts one in front |
 | Cells | `PackedCell` in records and at the border. To calculate: `unpacked(cell).moved(2, 0)`, a `HalfCell` whose `u8` wrap at the edge of the map by themselves. Then `cell_at(place)`. One cell is 2 half cells or 512 units |
-| Angles | `u16`, 0 to 2047, 0 is +y and 512 is +x. After adding `& 2047`. `calc_angle` counts y the other way: pass `dx, -dy` |
+| Angles | `u16`, 0 to 2047, 0 is +y and 512 is +x. After adding `& 2047`. `calc_angle` counts y the other way: use `direction_to`, or pass `dx, -dy` |
 | Fixed numbers | Say the unit: `share` of 256, sines of 65536. Keep where each term is rounded and cut to 16 bits. `>> 8` rounds down, `/ 256` toward zero, and `%` of a `u32` differs from that of an `i32` |
 | Random | `next_random(game_state.random)`, or `cosmetic_random` where the original uses that. As many draws, in the same order, under the same conditions. **One draw per statement:** C++ does not say which half of a sum or which argument comes first. The same goes for calls that change something |
 | Tables | The original's table in memory, not a copy in the code. Mods can change it |
@@ -81,13 +81,14 @@ HOOKABLE void draw_walk_speed(Object *person) {
 3. **Never:** a value from memory kept in a local across a call that may change it.
 4. **Everything else needs a number:** caches, tables of our own, SIMD, a second path for a common case. `judge/turns.ts` plays the same turns with several builds in turn, and the smallest time of each turn counts. Give it the old build twice, several missions, and at least two seeds for each. Report the mean, the 99 % value and the dearest turn. A gain that is not clearly larger than that difference does not count, and the simpler code stays. A trick that stays gets a comment with its reason.
 
-The dearest turns are full of path searches that find nothing: 7 people ordered to an island try 130,000 steps in one turn. Clean C++ took a third off them, and 0 to 11 % off the average turn, depending on mission and seed. Most functions cannot be felt in a turn, so write them for the reader.
+The dearest turns are full of path searches that find nothing: 7 people ordered to an island try 130,000 steps in one turn. Clean C++ took a third off them, and mostly 0 to 14 % off the average turn, depending on mission and seed. Most functions cannot be felt in a turn, so write them for the reader.
 
 ## Proof, then delete
 
 1. Read the C, the page in `docs/` and all callers. Write the C++ and delete the C file in the same change. Its line in `raw/original.h` stays: C callers and `judge/calls.py` read it.
 2. Build both: `python original/build.py` and `python original/build.py wasm`. A new line in `raw/original.h` compiles all C anew, which takes minutes.
-3. `judge/calls.py .tools/game NAME` with missions that use the function. Look at "covered". What no game reaches needs a situation: `judge/invented.py` mixes up boats, wood searches and lists of objects, and a system adds its own topic there. `--invent` is a last resort. Say in the pull request what stays uncovered.
-4. `judge/swap.py --narrow` and `judge/browser.py`, both with `--seed`, in several missions that use it. Without `--vehicles 30` nobody ever sits in a boat or balloon. `judge/input.py` too if it belongs to the interface.
-5. Put a small mistake into the C++ once. If the tests do not notice, they prove nothing yet.
-6. Somebody else compares it with the C line by line: signs, order of calls, quirks. `pnpm run check` passes.
+3. **`judge/prove.py .tools/game NAME` first.** It compares both machine codes with symbols instead of numbers. "proven" means the same for every input and all memory, and nothing more is needed for that function. "DIFFERS" is a mistake until you know better. "open" comes with a reason, such as a loop or a local given to another function. Then the next steps are the way.
+4. `judge/calls.py .tools/game NAME` with missions that use the function. Look at "covered". What no game reaches needs a situation: `judge/invented.py` mixes up boats, wood searches, ground, objects, triggers, guards, tribes and scenery, and a system adds its own topic there. `--order` also compares what each function calls, and with what: sounds leave no trace in memory. `--invent` is a last resort. Say in the pull request what stays uncovered.
+5. `judge/swap.py --narrow` and `judge/browser.py`, both with `--seed`, in several missions that use it. Without `--vehicles 30` nobody ever sits in a boat or balloon. `judge/input.py` too if it belongs to the interface.
+6. **`judge/mutate.py .tools/game NAME` with the comparisons you rely on:** `--calls 5,12` for real calls, `--topic boats` for invented ones, `--play 12` for games. It puts ten small mistakes into a copy of your C++, one after the other. Look at each "MISSED". Either it makes no difference in any state of the game, or your comparisons have a gap. Then use another mission or extend `invented.py`. Do this for every function that is not proven.
+7. Somebody else compares it with the C line by line: signs, order of calls, quirks. `pnpm run check` passes.

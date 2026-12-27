@@ -74,14 +74,14 @@ void clear_arena_objects(T_object *object)
       poVar7 = first_object;
     }
   }
-  if (poVar7 < unit_array_ptr_end_1) {
+  if (poVar7 < objects_end) {
     do {
       if ((poVar7->flags2 & 1) != 0) {
         poVar7->class = 0;
         poVar7->flags2 = poVar7->flags2 & 0xfffffffe;
       }
       poVar7 = poVar7 + 1;
-    } while (poVar7 < unit_array_ptr_end_1);
+    } while (poVar7 < objects_end);
   }
   rebuild_object_lists();
   return;

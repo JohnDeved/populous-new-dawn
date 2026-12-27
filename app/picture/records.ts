@@ -75,7 +75,7 @@ const CHANGING = [
   [62, 62, 0],
 ] as const
 /**
- * `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. It
+ * `morphs`: size of a morph, number of its parts, their lengths, and the parts prepared. It
  * begins with the number of the model that it changes.
  */
 const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
@@ -126,7 +126,7 @@ export class Records {
     this.banks = banks
     this.things = things
     this.at = offsets(game, 'object')
-    this.morphs = game.rules.address('morph0_mem')
+    this.morphs = game.rules.address('morphs')
   }
 
   /** A new mission. */
