@@ -8,7 +8,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, about 20 minutes for a day. Nights are bright enough to play. A setting stops the time.
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
-- **Real clouds around the planet.** They are bodies in one shell around the small world, above the camera of all views on the ground, and never among buildings and hills. They come up from behind the horizon, pass overhead with their flat, darker undersides, and go down on the other side. Each has its place on the map, drifts around the world with one wind, and throws a clear shadow of its shape. Behind them is only the sky, in the colours of the original's sky of each landscape. From higher up one looks down on them. Rays of the sun as a star around its disc did not work: too much, and not tasteful. Light in the air may be there, but only so faint that one notices it at a second look.
+- **Real clouds over the world.** The sky has none of its own. They are bodies in the world, puffy and billowing: they float over the far land, rise as they come, and pass over our heads. In the normal view and in closer ones none is ever before the land. They cast plain shadows on land, water, houses and people. From higher up they are light veils below the eye. No star of beams around the sun, and no disc that follows the view: the sun stands where its light comes from.
 - **Soft shadows on buildings:** no hard edges at their corners or across their walls, or the small painted models look worse than in the original.
 - **Relief for all textures:** normals made from the textures of ground and models, so thatch, wood and stone have depth, and buildings too.
 - **Water with waves at the shore:** they roll in, break, leave foam and wet sand, and draw back.
@@ -57,8 +57,8 @@ After each step: pictures, the price, and the owner looks.
 | `hues.ts` | the colours of the original's sky of each landscape |
 | `clouds.ts` | the clouds as a field in space, and their shadows |
 | `sight.ts` | the way of a look through that field |
-| `flock.ts` | the clouds seen from above them |
-| `heaven.ts` | the sky: colours, stars, sun, and the clouds before it |
+| `flock.ts` | the clouds in the picture, before or behind what stands there |
+| `heaven.ts` | the sky: colours, stars, sun |
 | `rays.ts` | light in the air, switched off |
 | `ground.ts` | what the ground is made of, its relief, and how each kind takes the light |
 | `details.ts` | the small repeating pictures of it: ripples, rock, soil, crust and glitter |
@@ -98,13 +98,14 @@ After each step: pictures, the price, and the owner looks.
 - **Grass and people:** a map of who stands where presses it down around them. Near people it has the depth of people, so it can cover a foot and is covered by them, and elsewhere that of its triangle of the land. Nothing grows under buildings, plans and the place of a building in hand.
 - **Lights** are not looped over. They are drawn from above into a small map of the land: the sum of their colours, and the mean way to them. A pixel reads two texels, however many lights there are. A burning building is one light, and so are 16 cells of lava. If there are too many, those that matter least go (strength over distance), and they are faded before. Where many lights meet their sum is limited. The map also holds the shadows of the clouds.
 - **The entries of the sorted list** say where they stand and how light falls on them (`Sorted.light`): as they are, for marks and bars; upright; a face of a model; or shining. A person has one light for his whole card, worked out for its corners and not for its pixels. The edge toward the sun is light of its own, so it is also seen on black hair.
-- **Colours of the sky:** the backdrop of the original (`dsky0-Xb`), row by row. Its sides are the sky, and the glow in its middle stands under our sun. The clouds have the bright, the middle and the dark colours of the original's two cloud pictures. The landscape without a backdrop (mission 18) has one closed layer. Dark skies have stars, the darkest a moon. The disc stands lower than its light comes from, or it would never be seen.
-- **The clouds** are one field in space over the map. A picture of 256 x 256 goes once around the world and says where heaps stand and how high they grow. One of 64 x 64 x 64, read in two sizes, gives them billows. Code makes both once. The wind moves the field over the map, so what goes away on one side comes back on the other, without a seam.
-- **A shell around the planet:** the feet of the clouds are 6800 camera units high, the tops at most 8100. The eye is at 3960 in the normal view, 3460 close up, 5360 in the high view and 6500 at the way to the world view. A test checks that. A line of sight bends as the land does (`View.unbend`): over the flat map it is a curve that comes down, turns at the horizon and rises behind it. Where it goes through the shell follows from one square root, so the shader only looks there: in large steps where nothing is near, in small ones at a cloud, until nothing behind is seen any more. At each step in a cloud it looks a few times toward the sun.
-- **What that shows:** the camera looks down, and sees 7 degrees of sky. There the shell is about 20,000 units away, so far around the planet that it stands askew. The clouds in the picture are the ones that will be overhead next. The shadows on the land belong to clouds overhead that are not in the picture.
-- **The sky** is painted into a small picture of the directions around the camera and shown soft behind the world. So it costs the same in every window, the land's edge stays sharp, and texels keep their direction while the camera turns. While the camera stands it is painted only every second picture.
-- **An eye above the clouds** has them between itself and the land. Then `flock.ts` draws them on a smaller picture that lies over the world. No land reaches them, so nothing has to be compared. Clouds nearer than 2600 units become thin and are gone at 300, so the eye passes through the shell without white. No view of today is that high. It was tried with `EYE` in `view.ts` set to 30,000.
-- **Shadows of clouds** come from the same field, along the light of the sun, 34 cells away from the cloud. They take 95 % of the sun and 40 % of the light of the sky. A cloud reads its billows twice as dense in height as along the ground: so far around the planet both add up in the picture, and it would look drawn out.
+- **Colours of the sky:** the backdrop of the original (`dsky0-Xb`), row by row, as one sees it there: under a veil of its two layers of clouds, by their mean colour and opacity. The land hides its lowest fifth, where the colours are strongest, so it is left out. The glow at its foot goes half around the horizon. The clouds have the bright, the middle and the dark colours of the original's two cloud pictures. Dark skies have stars.
+- **The sky** is painted into a small picture of the directions around the camera and shown soft behind the world. So it costs the same in every window, and the land's edge stays sharp. While the camera stands it is painted only every second picture. The sun is 38 degrees high, and so in no picture of today's views.
+- **The clouds** are one field over the map. A picture of 384 x 384 goes once around the world and says how high the heaps rise at each place: each cloud is a dozen domes that stand in each other. One of 64 x 64 x 64, read in two sizes, takes billows away from them. Code makes both once. The wind moves the field over the map, so what goes away on one side comes back on the other.
+- **Where they fly:** around the camera the undersides are 4300 camera units high, just above the eye, which is at 3960 in the normal view. A layer of that height everywhere would only be seen 20,000 units away, as a backdrop, because the camera looks down. So far clouds are lower: from 8800 units on their undersides are at 850, over the land behind the horizon. Each cloud has one height, by the distance of its middle, and so stays whole as it rises.
+- **From higher up,** as in the highest view, the layer sinks below the eye, up to 2100 units. There clouds are veils of a tenth, and nothing right before the eye. A veil is as bright as a cloud in the sun, or it would look like smoke.
+- **Drawing them:** a line of sight bends as the land does (`View.unbend`). Over the flat map it is a curve that comes down, turns at the horizon and rises again, and one square root says where it meets the layer. There the shader goes in large steps where nothing is near and in small ones in a cloud. In a cloud it looks a few times toward the sun. This is done on a third of the size each way, with the distance of what is seen. The last step compares that with the distance of each pixel of the world, so towers and hills before a cloud have sharp edges. The water mirrors the same picture.
+- **Shadows of clouds** come from the same field, on the map of lights. They fall steeper than the sun, 4 cells beside the place below their cloud. They are a little wider than the clouds, so that about a quarter of the land lies in one, and take 80 % of the sun and a third of the light of the sky.
+- **Zooming out** later goes up through this layer. The clouds near the eye are thin veils at that moment, so nothing turns white. Farther up they have to become full again, seen from above, with their shadows on the land below.
 - **Light in the air** (`rays.ts`): the haze is brighter where the sun comes in, and stays clear behind towers, trees and hills and below clouds. A few places on the way from the eye are looked up in the map of shadows and that of the clouds, on a fifth of the size each way. Nothing lies before what is near the camera. It follows the height of the sun. **It is switched off:** `RAYS` in `rays.ts` is 0, and then nothing of it is built. With the sun at 38 degrees it only makes far buildings paler, and shows no shafts. It is meant for a low sun, when the time of the day moves.
 - **Water:** see its own chapter below.
 - **Haze** counts cells of land from the point that the camera looks at, the same in all views. No building loses more than 60 % of its colour.
@@ -141,26 +142,18 @@ After each step: pictures, the price, and the owner looks.
 | Their blur | 2 | 768 x 768 | 4 | 4.7 MB |
 | Relief and corners of the models | 0 | 256 tiles of 32 x 32 | | 1.6 MB |
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
-| Sky with its clouds | 1 | 1024 x 288 | 24 to 47 on average, 104 under closed clouds, and 1 on the screen | 2.4 MB |
-| Clouds below the eye, only there | 1 | quarter each way | 26 on average, and 1 on the screen | 3.5 MB |
+| Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
+| Clouds | 1 | a third each way | not counted yet | 7.7 MB |
 | Soft distance | 2 | quarter each way | 8 and 17, so 1.6 for each pixel of the screen, and about 0.7 in the normal view | 7 MB |
 | Ground | 0 more | full | for each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 5, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
 | Grass | 0 more | full | at most about 130,000 triangles, in a meadow without end. 14 reads for a corner, none for a pixel | 0.2 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
 | Last step | 0 more, it is drawn with the interface | full | 4 | |
 
-**Sky and clouds together**, in millions of reads per picture, counted in the shaders:
-
-| | High | Medium | Low |
-| --- | ---: | ---: | ---: |
-| Normal view, close up | 9 to 15 | 7 | 1.4 |
-| High view, without sky | 0.4 | 0.4 | 0.4 |
-| Above the clouds | 21 | 13 | 3.5 |
-
-An M1 Pro could do 15 million reads in a tenth of a millisecond. With the arithmetic it should be 0.3 to 0.5 ms on High. That is calculated, not measured. The light in the air would add 12 million on High.
+The price of the clouds has to be counted again.
 
 **The processor** has more to do: 16 calls of `render` in place of 2, each with some work and garbage of Three.js, 16 bytes more for each entry of the sorted list, and up to 48 lights. The list of cells with grass takes about 0.05 ms, and a changed cell about twice as long to paint as in the other looks. The cells are searched for lava once per turn of the game. Our own code makes nearly no garbage. Buffers go to the card once per picture.
 
-**Medium:** half the grass, flat cracks, maps of shadows with 1024 and 512 texels a side, only every second picture while the camera stands still, one read of the sharp one in place of three, no relief on models, because its read would cost more than all that Medium saves here, 32 lights, glow in three sizes. The sky has 768 x 216 texels with 26 reads, every third picture while the camera stands. **Low:** no grass, maps of 512 and 256 texels, only the soft one is read, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, a sky of 512 x 144 texels with 13 reads, every second picture, and a world of at most 2.4 million pixels.
+**Medium:** half the grass, flat cracks, maps of shadows with 1024 and 512 texels a side, only every second picture while the camera stands still, one read of the sharp one in place of three, no relief on models, because its read would cost more than all that Medium saves here, 32 lights, glow in three sizes. The sky has 768 x 216 texels. The clouds have a quarter of the size each way. **Low:** no grass, maps of 512 and 256 texels, only the soft one is read, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, a sky of 512 x 144 texels and clouds on a sixth of the size each way, every second picture, and a world of at most 2.4 million pixels.
 
 **Not yet:** the level does not choose itself; it is High until the player changes it. There is no weather, and the time does not move.
