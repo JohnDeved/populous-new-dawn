@@ -44,7 +44,7 @@ export const PLAIN = 0x2000
 export const FROM_BELOW = 0x4000
 /** The second half of a square: its corners are the 1st, 3rd and 4th. */
 export const SECOND = 0x8000
-/** Not seen itself, only its cut through an unfinished or damaged building: doors. */
+/** Only its cut in an unfinished or damaged building is seen: the doorway of a Large Hut. */
 export const HIDDEN = 0x10000
 /** Steps of a model in a bucket, see STEP in view.ts. A few models have more changes. */
 const MOST_STEPS = STEP.mark - STEP.model - 1

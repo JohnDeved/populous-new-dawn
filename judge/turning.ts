@@ -40,10 +40,11 @@ const { positionals, values } = parseArgs({
     draw: { type: 'string' },
   },
 })
-/** The original rounds the places of corners more often, at worst by this many pixels. */
-const CLOSE = 0.4
-/** Triangles smaller than this, in pixels, are seen from their edge. Rounding decides if they are seen. */
-const THIN = 1
+/**
+ * The original rounds the places of corners more often: at worst by one unit of the map, which is
+ * so many pixels in the nearest view.
+ */
+const CLOSE = 0.45
 /** So many pixels rounding can move from one thing to the other. */
 const EDGES = 12
 /**
@@ -68,8 +69,16 @@ function isAt(ours: Float64Array, theirs: Float64Array): boolean {
   return false
 }
 
-const areaOf = ({ screen: [ax, ay, bx, by, cx, cy] }: Triangle) =>
-  Math.abs((bx! - ax!) * (cy! - ay!) - (by! - ay!) * (cx! - ax!)) / 2
+/** Thinner than rounding moves a corner: seen from the edge, and rounding decides whether it is drawn. */
+function isThin({ screen: [ax, ay, bx, by, cx, cy] }: Triangle): boolean {
+  const twice = Math.abs((bx! - ax!) * (cy! - ay!) - (by! - ay!) * (cx! - ax!))
+  const [a, b, c] = [
+    Math.hypot(bx! - ax!, by! - ay!),
+    Math.hypot(cx! - bx!, cy! - by!),
+    Math.hypot(ax! - cx!, ay! - cy!),
+  ]
+  return twice <= CLOSE * Math.max(a, b, c)
+}
 
 const count = (picture: Uint8Array, isCounted: (what: number, at: number) => boolean) =>
   picture.reduce((sum, what, at) => sum + Number(isCounted(what, at)), 0)
@@ -125,10 +134,10 @@ for (const { scene, pictures } of turned(values.from, positionals, values.only))
       if (one.what !== MODEL) continue
       total.triangles++
       const at = left.findIndex(other => isAt(other.screen, one.screen))
-      if (at < 0) missing += Number(areaOf(one) > THIN)
+      if (at < 0) missing += Number(!isThin(one))
       else left.splice(at, 1)
     }
-    const more = left.filter(one => areaOf(one) > THIN).length
+    const more = left.filter(one => !isThin(one)).length
     const [original, repeated, shown] = [theirs, exact, smooth].map(all => painted(all, screen))
     const [truth, shownTruth] = [inFront(exact, screen), inFront(smooth, screen)]
     const isOther = (at: number) => original![at] !== repeated![at]

@@ -52,7 +52,10 @@ const BLAST_CELL = 0x61
 const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TRIBE] = [
   0x68, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
 ]
-/** `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. */
+/**
+ * `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. It
+ * begins with the number of the model that it changes.
+ */
 const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 
 /**
@@ -210,6 +213,9 @@ export class Records {
     this.mix = 0
     if (!(flags & MORPHS)) return
     const { data, bytes } = this.game.rules
+    const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
+    // The hoist beside a hut names a morph for another model. It stands still in the original
+    if (data.getInt32(morph, true) !== model) return
     if (flags & ONCE) {
       const length = bytes[address + LENGTH]!
       const step = flags & HELD ? length : data.getInt16(address + FRAME, true) >> 2
@@ -218,7 +224,6 @@ export class Records {
       this.mix = length ? step / length : 0
       return
     }
-    const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
     const last = data.getInt32(morph + MORPH.parts, true) - 1
     const time = data.getUint16(address + this.at.frame_time, true) >> 2
     // What runs on to a frame is stopped there by `draw_land`. Beside its window it stands there

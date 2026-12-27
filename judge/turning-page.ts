@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util'
 import { screenOf } from '../app/screen.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng } from './png.ts'
-import { GROUND, inFront, MODEL, nameOf, Ours, painted, turned } from './turned.ts'
+import { change, GROUND, inFront, MODEL, nameOf, Ours, painted, turned } from './turned.ts'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -66,10 +66,9 @@ for (const { scene, pictures } of turned(values.from, positionals, values.only))
   await page.waitForFunction('globalThis.drawn', undefined, { timeout: 90_000 })
   await page.evaluate(PLAIN)
   for (const picture of pictures) {
-    await page.evaluate(`{
-      for (const [at, content] of ${JSON.stringify(picture.changed)})
-        game.rules.bytes.set(content.match(/../g).map(byte => parseInt(byte, 16)), at)
-    }`)
+    await page.evaluate(
+      `globalThis.before = (${change})(game.rules.bytes, ${JSON.stringify(picture.changed)}, globalThis.before ?? []), 0`
+    )
     await page.evaluate(FRAMES)
     const shot = await page.screenshot()
     const { data } = readPng(shot)

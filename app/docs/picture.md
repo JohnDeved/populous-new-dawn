@@ -239,8 +239,8 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
 - **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
-- **Morphs:** two models of the bank and a mix value per object. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently.
-- **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. Doors have faces without a mode, which only the pointer finds; their cut is seen all the same (`HIDDEN` in `banks.ts`). [T]
+- **Morphs:** two models of the bank and a mix value per object. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself.
+- **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. The doorway of a Large Hut is a face without a mode, which only the pointer finds; its cut is seen all the same (`HIDDEN` in `banks.ts`). [T]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
