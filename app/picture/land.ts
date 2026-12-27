@@ -26,15 +26,17 @@ import {
   LessDepth,
   LinearFilter,
   Mesh,
+  type Node,
   NodeMaterial,
   RepeatWrapping,
   Vector2,
 } from 'three/webgpu'
-import type { Part } from '../parts.ts'
+import { COARSE, FINE, Painter, sideOf } from './bake.ts'
 import { type Colours, glow, shade } from './colours.ts'
+import { crisp, Slope, withCopies } from './crisp.ts'
 import { originalPart } from './exact.ts'
 import { BIT, has, MAP } from './ground.ts'
-import { PASS, type Stage } from './stage.ts'
+import { type Layer, PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'
 import { cellNode, STEP } from './view.ts'
 
@@ -52,12 +54,12 @@ const [PAINTED, FASTER] = [2400, 8]
 const WATER = 256
 
 /** Land and water. */
-export function land(stage: Stage): Part {
-  const { game, view, ground, colours, exact } = stage
-  const tiles = new Tiles(stage.renderer, stage.footprints)
-  const water = new DataTexture(new Uint8Array(WATER ** 2 * 4), WATER, WATER)
-  water.magFilter = water.minFilter = LinearFilter
-  water.wrapS = water.wrapT = RepeatWrapping
+export function land(stage: Stage): Layer {
+  const { game, view, ground, colours, exact, looks, relief, renderer } = stage
+  const painter = new Painter(stage.footprints)
+  /** One of both: the painted ground on the card, or what makes it anew for each pixel. */
+  let tiles: Tiles | undefined
+  let water = emptyWater()
   /** Where light begins to fall with the distance, and how fast. */
   const dimming = uniform(new Vector2())
 
@@ -109,14 +111,67 @@ export function land(stage: Stage): Part {
     return view.clip(bent, view.paint(depths, bias, cellNode(offset), STEP.land))
   })()
 
-  material.fragmentNode = Fn(() => {
-    const inside = place.div(weight).clamp(0, 1).toVar()
-    const whole = cell.round().toVar()
-    const wet = texture(water, whole.add(inside).div(8)).level(float(0)).rgb
-    const dry = tiles.colour(whole, inside)
-    const colour = select(sea.greaterThan(0.5), wet, dry)
-    return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
-  })()
+  /** The colour of a pixel, by what the player has chosen. */
+  const paint = () => {
+    material.fragmentNode = Fn(() => {
+      const flat = place.div(weight).toVar()
+      const inside = flat.clamp(0, 1).toVar()
+      const whole = cell.round().toVar()
+      const wet = sea.greaterThan(0.5).toVar()
+      const { landPixels, waterPixels } = looks
+      const colour = tiles
+        ? select(wet, waterAt(whole, flat, inside), tiles.colour(whole, landPixels ? flat : inside))
+        : relief.colour(
+            whole.add(flat),
+            wet,
+            landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
+          )
+      return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
+    })()
+    material.needsUpdate = true
+  }
+  const waterAt = (whole: Node<'vec2'>, flat: Node<'vec2'>, inside: Node<'vec2'>) => {
+    if (!looks.waterPixels) return texture(water, whole.add(inside).div(8)).level(float(0)).rgb
+    const at = whole.add(flat).div(8)
+    const slope = new Slope(at)
+    return texture(water, crisp(at.mul(WATER)).div(WATER)).grad(slope.across, slope.down).rgb
+  }
+
+  const wantedSide = () => (exact ? sideOf(game) : looks.land === 'low' ? COARSE : FINE)
+  let shown = ''
+  /** Makes what the present choice needs, with all cells in it. */
+  function show() {
+    const side = wantedSide()
+    const { landPixels, waterPixels } = looks
+    painter.look(game, ground, side)
+    const finest = relief.ready && looks.land === 'ultra'
+    const style = `${finest} ${side} ${landPixels} ${waterPixels}`
+    const other = style !== shown
+    shown = style
+    if (other) {
+      tiles?.dispose()
+      water.dispose()
+      tiles = undefined
+      painter.addAll()
+    }
+    if (finest) relief.update(painter, Infinity)
+    else {
+      if (other) {
+        relief.rest()
+        tiles = new Tiles(renderer, painter, landPixels)
+        water = emptyWater()
+        if (waterPixels) withCopies(water)
+      }
+      tiles!.update(Infinity)
+      paintWater(water, colours)
+    }
+    if (other) paint()
+  }
+  /** Takes the tables that the finest land needs. Without them it stays as the original's. */
+  const prepare = () =>
+    looks.land === 'ultra'
+      ? relief.load(colours).catch((error: unknown) => game.complain(error, 'land'))
+      : undefined
 
   const geometry = disc()
   const mesh = new Mesh(geometry, material)
@@ -136,18 +191,29 @@ export function land(stage: Stage): Part {
     cells.needsUpdate = true
     geometry.instanceCount = count
   }
+  let begun = false
   return {
-    mission() {
-      tiles.painter.load(colours)
-      tiles.painter.look(game, ground)
-      tiles.update(Infinity)
-      paintWater(water, colours)
+    async mission() {
+      begun = true
+      painter.load(colours)
+      await prepare()
+      show()
     },
-    turn: () => tiles.painter.look(game, ground),
+    async restyle() {
+      if (!begun) return
+      await prepare()
+      show()
+    },
+    turn() {
+      if (painter.side === wantedSide()) painter.look(game, ground, painter.side)
+      else show()
+    },
     draw({ camera, dt }) {
       mesh.visible = camera.globe === 0
       if (exact) leaveOut()
-      tiles.update(Math.ceil(dt * Math.max(PAINTED, FASTER * tiles.painter.count)) || 1)
+      const most = Math.ceil(dt * Math.max(PAINTED, FASTER * painter.count)) || 1
+      if (tiles) tiles.update(most)
+      else relief.update(painter, most)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
     },
@@ -181,6 +247,13 @@ function disc(): InstancedBufferGeometry {
   geometry.setAttribute('cell', new InstancedBufferAttribute(new Float32Array(cells.flat()), 2))
   geometry.instanceCount = cells.length
   return geometry
+}
+
+function emptyWater(): DataTexture {
+  const water = new DataTexture(new Uint8Array(WATER ** 2 * 4), WATER, WATER)
+  water.magFilter = water.minFilter = LinearFilter
+  water.wrapS = water.wrapT = RepeatWrapping
+  return water
 }
 
 /** The water's picture, made once per landscape. It does not move; the corners do (004bdcb0). */

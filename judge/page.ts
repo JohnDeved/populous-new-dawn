@@ -27,8 +27,7 @@ import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { stepCursor } from '../app/interface/world/cursor.ts'
 import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { addSettings } from '../app/own-settings.ts'
-import type { Controls, Picture, Sound } from '../app/parts.ts'
-import { graphicsSettings } from '../app/picture/settings.ts'
+import type { Controls, Sound } from '../app/parts.ts'
 import { createSettings } from '../app/settings.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
@@ -208,7 +207,6 @@ const camera = new CameraMan(game)
 // The page gives the rules what a new player has chosen
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }), document: {} })
 const settings = createSettings()
-for (const setting of graphicsSettings({} as Picture, game)) settings.add(setting)
 const nobody = { controls: {} as Controls, sound: {} as Sound, size() {}, measure() {} }
 addSettings({ game, settings, ...nobody })
 // What else it does to the memory: the place of a message box

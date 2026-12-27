@@ -39,7 +39,8 @@ function lose() {
 }
 const DEEDS: Record<string, () => void> = {
   'the card goes': lose,
-  'the smoothing changes': () => (picture.smooth = !picture.smooth),
+  'the smoothing changes': () =>
+    picture.change({ smooth: picture.smooth === 'off' ? 'msaa4' : 'off' }),
 }
 
 mkdirSync(FOLDER, { recursive: true })

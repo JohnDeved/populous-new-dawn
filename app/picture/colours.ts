@@ -37,8 +37,10 @@ export class Colours {
 
   /** A file of the landscape, such as `disp0`. */
   file(name: string): Uint8Array {
-    return needed(this.files, `data/${name}-${this.bank}.dat`)
+    return needed(this.files, this.pathOf(name))
   }
+
+  readonly pathOf = (name: string) => `data/${name}-${this.bank}.dat`
 }
 
 /** The original takes landscape 0 where a palette is missing (0042a140). */

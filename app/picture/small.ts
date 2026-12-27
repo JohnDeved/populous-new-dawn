@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, RepeatWrapping } from 'three/webgpu'
 import { beside, Painter } from './bake.ts'
+import { withCopies } from './crisp.ts'
 import { MAP } from './ground.ts'
 
 /** Pixels along each side of a cell. */
@@ -16,6 +17,13 @@ export class SmallLand extends Painter {
     super()
     this.picture.magFilter = this.picture.minFilter = LinearFilter
     this.picture.wrapS = this.picture.wrapT = RepeatWrapping
+  }
+
+  /** From now on the card also has smaller copies of it. */
+  withCopies(): DataTexture {
+    this.picture.dispose()
+    this.picture.needsUpdate = true
+    return withCopies(this.picture)
   }
 
   update(): void {

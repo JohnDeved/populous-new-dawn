@@ -7,7 +7,7 @@ import { addSettings, takeOver } from './own-settings.ts'
 import { createSettings } from './settings.ts'
 
 const [NO_STAYING, AUTOCAST, TUTORIAL_SEEN, GOOD_SOUND] = [0x100000, 0x20000, 0x400000, 0x4000000]
-const [SKY, NO_FOOTPRINTS] = [0x8000, 0x10000]
+const [SKY, NO_FOOTPRINTS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
 const QUIET = 8
 
 let kept: Map<string, string>
@@ -67,12 +67,12 @@ test('the rules get the settings when the program starts, and not before', () =>
   assert.deepEqual([globals.level_flags, globals.sound_volume], [1, 1])
   start()
   assert.equal(globals.level_flags, 1 | AUTOCAST | GOOD_SOUND)
-  assert.equal(globals.level_flags_2, SKY)
+  assert.equal(globals.level_flags_2, SKY | FINE_LAND)
   assert.deepEqual([globals.sound_on, globals.sound_volume], [1, 50])
   settings.set('stay selected', false)
   settings.set('footprints', false)
   assert.equal(globals.level_flags, 1 | AUTOCAST | GOOD_SOUND | NO_STAYING)
-  assert.equal(globals.level_flags_2, SKY | NO_FOOTPRINTS)
+  assert.equal(globals.level_flags_2, SKY | NO_FOOTPRINTS | FINE_LAND)
 })
 
 test('a key of the original changes a setting too', () => {

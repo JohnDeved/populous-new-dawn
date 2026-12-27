@@ -117,10 +117,9 @@ export function createInterface(
   addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
     if (!screen || pointerType === 'touch') return
     touched = false
-    pointer = {
-      x: (clientX * screen.ratio) / screen.scale,
-      y: (clientY * screen.ratio) / screen.scale,
-    }
+    const { ratio, scale } = screen
+    const at = picture.through(clientX, clientY, innerWidth, innerHeight)
+    pointer = { x: (at.x * ratio) / scale, y: (at.y * ratio) / scale }
   })
   document.documentElement.addEventListener('pointerleave', () => (pointer = undefined))
   game.answers.draw_info_panel = (...given) => {
@@ -158,7 +157,7 @@ export function createInterface(
     if (name === STAR_MAP_PAGE) return screens.page
     const group = name.split('.')[0]!
     if (ENLARGED.has(group)) return screens.large
-    return PAGES.has(group) ? screens.page : screens.plain
+    return PAGES.has(group) ? screens.page : screens.own
   }
 
   /** What is a page now. */
@@ -334,7 +333,9 @@ export function createInterface(
       if (old || changed) show(moment.screen)
       whole = moment.screen
       screen = screens.plain
-      elements.get('pointer')!.hidden = system.draw(game, screen, pointer) || touched
+      const { own } = screens
+      const at = pointer && placeOn(screens, own, pointer.x, pointer.y)
+      elements.get('pointer')!.hidden = system.draw(game, own, at) || touched
       const { project } = picture
       const all: View = { game, screen, moment, project, pointer, drag }
       for (const [name, element] of elements) {

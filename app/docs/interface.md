@@ -746,7 +746,7 @@ All with flag 1 (not placed). In the pause only 0x6a of the encyclopaedia sounds
 
 One number `k` for the whole interface; one **unit** is one original pixel.
 
-- `k = height / 480`, on screens narrower than 4:3 `width / 640`. The player can choose a smaller one. It is **not** rounded: at 1080 lines k = 2.25 and the panel fills the height exactly as at 640 x 480. (`app/README.md` rounds down to half steps; then 60 units stay free below the panel. If the owner wants the smaller size, the lower panel's frame grows down to the edge; buttons keep their places.)
+- `k = height / 480`, on screens narrower than 4:3 `width / 640`. The player cannot change it: `View` in the settings makes only the world smaller. It is **not** rounded: at 1080 lines k = 2.25 and the panel fills the height exactly as at 640 x 480. (`app/README.md` rounds down to half steps; then 60 units stay free below the panel. If the owner wants the smaller size, the lower panel's frame grows down to the edge; buttons keep their places.)
 - Lay everything out in whole units with the integer formulas of this page, then multiply once. Never lay out in CSS pixels.
 
 | Element | On a wide screen |

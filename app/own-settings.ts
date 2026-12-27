@@ -170,6 +170,8 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
   ],
 }
 
+/** Bit of `level_flags_2`. The picture has settings of its own for the land. */
+const FINE_LAND = 0x80000000
 /** Command of a tribe: so many turns more for each packet of orders. Its answer takes this many turns. */
 const [CHANGE_SPEED, ANSWERS] = [0x15, 3]
 const FASTEST = 5
@@ -306,6 +308,8 @@ export function addSettings({ game, settings, controls, sound, size, measure }: 
   game.hooks.add('apply_default_options', {
     after() {
       started = true
+      // On a fast computer it chooses fine land itself
+      globals.level_flags_2 |= FINE_LAND
       heldNames.forEach(put)
     },
   })

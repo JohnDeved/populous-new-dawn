@@ -84,10 +84,12 @@ export interface Screen {
   /** The button for the full screen shows, or with it how to get there. Nothing: there is no way, or no need. */
   full?: 'button' | 'advice' | undefined
   /**
-   * So much larger than the world is what a mission shows over it. Not 1 only if the player uses his
-   * fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
+   * So much larger than the world is what a mission shows over it: `seen`, and more if the player uses
+   * his fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
    */
   zoom: number
+  /** So much smaller than at 640 x 480 the player wants the world, to see more of it. */
+  seen: number
   /** From this row on the control panel goes on in a second column. 0: it has only one. */
   fold: number
   /** What a notch and round corners take from the window, in units of `enlarged`. */
@@ -123,14 +125,57 @@ export interface Picture extends Part {
   mapAt?: { x: number; y: number; width: number; height: number }
   /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */
   over?: (card: Card, moment: Moment) => void
-  /**
-   * Smooth edges of land and models. Another value takes effect a moment later. Undefined: only
-   * where the pixels are large enough to see the steps.
-   */
-  get smooth(): boolean
-  set smooth(wish: boolean | undefined)
+  /** How it looks now. */
+  readonly looks: Readonly<Looks>
+  /** Some of it is to look different, now or a moment later. */
+  change(looks: Partial<Looks>): void
+  /** What `smooth` comes to here, if it is left to us. */
+  readonly smooth: Exclude<Smooth, 'automatic'>
+  /** Whether this card can do it. */
+  offers(smooth: Smooth): boolean
+  /** What is chosen, in few words. */
+  about(): string
+  /** What is seen at a place of the window: a filter can bend the picture. Any unit, given its size. */
+  through(x: number, y: number, width: number, height: number): { x: number; y: number }
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
+}
+
+/** Ways to smooth edges, with how often each looks at a pixel. */
+export type Smooth = 'automatic' | 'off' | 'msaa2' | 'msaa4' | 'msaa8' | 'fxaa' | 'smaa' | 'ssaa'
+
+/** What the player can choose for the picture. app/picture/settings.ts has names and hints. */
+export interface Looks {
+  /** Detail of land and water: the original's two, and finer than its files. */
+  land: 'low' | 'high' | 'ultra'
+  /** Detail of buildings, trees and all other models. */
+  models: 'high' | 'ultra'
+  /** Texels as clean squares, not blended with those beside them. */
+  landPixels: boolean
+  waterPixels: boolean
+  modelPixels: boolean
+  spritePixels: boolean
+  skyPixels: boolean
+  smooth: Smooth
+  /** The world has so many pixels for one of the window, along each side. */
+  sharpness: number
+  /** So much smaller the world is than the interface: 1 shows as much as 640 x 480, 2 as 1280 x 960. */
+  seen: number
+  tube: Tube
+}
+
+/** The picture of a tube, as the screens of 1998 made it. All but `kind` from 0 to 1. */
+export interface Tube {
+  /** A television has a coarser mask, a softer picture and rounder glass. */
+  kind: 'off' | 'monitor' | 'television'
+  /** Dark gaps between the 480 lines. */
+  lines: number
+  /** Red, green and blue strips. */
+  mask: number
+  /** Soft light around what is bright. */
+  glow: number
+  /** The glass is round, and dark in the corners. */
+  curve: number
 }
 
 /** A painted picture. The graphics card keeps it, and asks for what it does not have. */

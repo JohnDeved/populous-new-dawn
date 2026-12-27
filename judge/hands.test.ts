@@ -85,13 +85,13 @@ function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) 
   const camera = new CameraMan(game)
   const controls = createControls(
     game,
-    { pick: under } as unknown as Picture,
+    { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
     { at: () => undefined, inPanel: () => undefined, under: () => ({}) } as unknown as Interface,
     camera
   )
   controls.mission!()
   controls.draw!({
-    screen: { ratio: 1, scale: 1, width: 640, height: 480, panel: 100 },
+    screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: 100 },
   } as Moment)
   camera.at(1, 1)
   return { page, camera, controls }

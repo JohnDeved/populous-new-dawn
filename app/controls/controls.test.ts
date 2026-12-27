@@ -78,7 +78,10 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
   const moves: number[][] = []
   const controls = createControls(
     game as unknown as Game,
-    { pick: (x: number) => ({ person: x }) } as unknown as Picture,
+    {
+      pick: (x: number) => ({ person: x }),
+      through: (x: number, y: number) => ({ x, y }),
+    } as unknown as Picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : x > 610 && x < 640 ? 'touch.full' : undefined),
       near: () => undefined,
@@ -93,7 +96,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     } as unknown as CameraMan
   )
   controls.mission!()
-  controls.draw!({ screen: { ratio: 1, scale: 1, ...size } } as Moment)
+  controls.draw!({ screen: { ratio: 1, scale: 1, seen: 1, ...size } } as Moment)
   return {
     ...browser,
     page,

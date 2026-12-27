@@ -59,7 +59,10 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | --- | --- | ---: |
 | `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth | 230 |
 | `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them | 150 |
-| `land.ts`, `bake.ts`, `tiles.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked | 600 |
+| `land.ts`, `bake.ts`, `tiles.ts`, `cells.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked | 700 |
+| `looks.ts`, `settings.ts` | the player's choices for the picture, their standard values, names and hints (chapter 12) | 200 |
+| `relief.ts`, `finer.ts`, `finer-worker.ts`, `crisp.ts` | land finer than its files; tables and tiles enlarged once, in a thread of its own; texels as clean squares | 650 |
+| `final.ts`, `tube.ts` | what lies between the world and the window: another number of pixels, smoothed edges, a tube | 450 |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder | 130 |
 | `banks.ts` | sprites, animations, model tiles, triangles and points | 580 |
 | `objects.ts` | the objects around the camera in the original's order, and their places between two turns | 270 |
@@ -408,7 +411,8 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 **This differs from the original on purpose.** Its large modes keep people and huts at the same number of pixels and show far more land; at 1920 x 1080 this leaves black areas at the sides of the land [T, `draw/b80.png`]. Pictures for 1280 x 1024 have their own presets. We take the 640 x 480 record for all sizes, so the game looks and plays as the owner knows it, only sharper. A "see more" slider is simply a smaller S.
 
 - `S` may be any number. Whole and half steps look best for people.
-- The pixel ratio of the display is part of the canvas size. Let the player lower the resolution of the world to 75 or 50 % without touching the interface: the world then goes into a smaller target first, and the interface is drawn over it at full size.
+- **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 960. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
+- The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`): then it goes into a target of its own first, and the interface is drawn over it at full size.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. So nobody may keep the canvas or a texture outside the layers.
 
@@ -420,7 +424,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Smooth places instead of whole pixels, correct perspective on textures | needed for smooth motion; exact mode has the old way |
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
-| Edges are smoothed (4 samples) | jagged edges are not a look anyone misses. Not where the display has 2.5 pixels or more for each CSS pixel: nobody sees the steps there, and it costs a phone the most. `Picture.smooth` overrules that. WebGPU knows only 4 samples or none |
+| Edges are smoothed (4 samples) | jagged edges are not a look anyone misses. Not where the display has 2.5 pixels or more for each CSS pixel: nobody sees the steps there, and it costs a phone the most. The player can choose otherwise |
 | Two things in the same bucket, 6 or more columns apart | may swap, but they do not touch |
 | Light of a face just between two directions | may be the next one: the original cuts its angles. 27 of 33,296 triangles |
 | Picture while the frame rate changes, first second, pause | the original jumps |
@@ -430,15 +434,72 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 **Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 
-## 12. Modern options
+## 12. The player's choices
 
-Off by default. None is built now. What the first version must already do for them:
+`Picture.looks` holds them, `Picture.change` sets some of them, and `app/picture/settings.ts` lists them as `Setting` objects for the settings page. With the standard values nothing below is on the card, and the picture is the same as without it. `?set=land detail:ultra,tube:monitor` in the address tries them, and `?set=Pixel art` one of the `PRESETS`, which set several at once.
+
+A choice that needs other shaders reaches the layers through `Layer.restyle`. Only a change of the card's own four samples needs a new canvas.
+
+### Land
+
+The original paints a cell from its corners and four tables (chapter 5). Its highest detail, 32 texels, is all that `disp0` has: 256 x 256 numbers for 8 x 8 cells. In the normal view at 1440 lines a texel covers about 5 pixels. Half of what looks like mush are the dots from which `bigf0` mixes its colours.
+
+**Ultra** works out the same formula for each pixel of the screen (`relief.ts`). So there is no texture of the whole map, only
+
+| Table | Size |
+| --- | --- |
+| corners: row, darkness, cliff, fog | 128 x 128, 4 floats |
+| detail: height, slope, two kinds of grain, with smaller copies | 1024 x 1024 RGBA8 |
+| `bigf0` through `cliff0`, in full colours | 128 x 576 x 8 RGBA8 |
+| footprints, with smaller copies | 4096 x 4096 R8 |
+
+That is 30 MB of the card instead of 64. It costs 4 reads of numbers and 3 of colours for each pixel in place of one, so it is for cards that are not the weakest.
+
+- **Detail:** `disp0` is enlarged four times along its edges (`finer.ts`): a new value comes from the direction in which least changes, and then soft edges are made narrow again. The slope is measured over half the way of the original.
+- **Colours:** each place of `bigf0` is the mean of those around it, so its dots become the colours that they stand for.
+- **Grain** goes on where the detail ends: `disp0` less a softer copy of itself, four times as fine. It moves darkness and height a little. In the distance the smaller copies take it away.
+- **Fog and footprints** are one factor for each of the three colours, measured in `fade0`.
+- The globe uses the same shader.
+
+**Pixels** shows each texel as a clean square (`crisp` in `crisp.ts`): colours mix only within one pixel of the screen at its edges. That edge is what keeps it calm while the camera moves. Far away the card takes smaller copies, eight reads at flat angles. Then the big texture needs them too, a third more memory; `cells.ts` makes them cell by cell. With Ultra the squares are 64 to a cell. The globe has its own squares, 8 to a cell, which are about as large on the screen as those on the ground.
+
+### Buildings and objects
+
+Their tiles are 32 x 32. **Ultra** enlarges them four times in the same way as the detail, and adds smaller copies for the distance. All 256 are 22 MB. **Pixels** shows clean squares, with Ultra half as wide. The light of a face is one number in the original's tables, so there is nothing finer to work out for a pixel.
+
+People and effects always were clean squares; **Smooth** blends them and gives them round outlines. The sky as **Pixels** has the original's small pictures.
+
+### Edges
+
+| Method | How | Looks at | Remark |
+| --- | --- | --- | --- |
+| Automatic | MSAA 4x, or nothing from 2.5 pixels per CSS pixel on | | standard |
+| MSAA 2x, 8x | WebGL 2 only: WebGPU knows 4 | edges of triangles | |
+| MSAA 4x | by the window itself | edges of triangles | |
+| FXAA | one pass | all pixels | also softens what is fine inside the land |
+| SMAA | three passes | all pixels | leaves the land alone |
+| SSAA 2x | four times as many pixels | everything | for strong cards |
+
+None of them touches the interface. Methods that use the last pictures are not there: people and effects jump from picture to picture and would leave trails.
+
+### Tube
+
+`tube.ts` shows the finished picture, interface included, as a tube of 1998 with 480 lines did. One pass, and two on a sixteenth of the pixels for the light in the glass.
+
+- **Beams** are wider where the picture is bright. They are added as light, and their sum is as bright as the picture.
+- **No patterns:** a beam counts as wide as itself and a pixel together. Below 3 pixels for a line the gaps get weaker, below 1.8 there are none.
+- **The mask** is made of whole pixels of the display: strips for a monitor, holes for a television. Bright places hide it, as they do on a real one.
+- **Curved glass** bends the picture. `Picture.through` bends the pointer's place in the same way.
+
+### Later
+
+What the first version already does for effects of light:
 
 | Prepared now | For |
 | --- | --- |
 | Vertex shaders are built from three functions: `worldPoint` (flat map, blended), `bend`, `paint`. | shadow maps use only the first |
 | `worldPoint`, normal and real distance are available to every material | light, fog, ambient occlusion |
-| The final picture goes through one Three.js post processing chain, which is empty by default and then costs nothing | bloom and so on |
+| The final picture can go through passes (`final.ts`), and without any it costs nothing | bloom and so on |
 | Colour, light and distance are separate steps in the material | replace one of them |
 | Tile baking can leave out the painted shadow of buildings (`object_shadow` in `darkness`) | real shadows would double it |
 
@@ -446,7 +507,6 @@ Off by default. None is built now. What the first version must already do for th
 
 | Option | How | Cost |
 | --- | --- | --- |
-| Smooth edges | multisampling, on by default. With WebGPU it ran in the trial [T] | low |
 | Real shadows | one map of the visible 44 cells from the sun's fixed direction (1,1,1); land and models cast; people as upright cards. Replaces shadow sprites and the painted shade | medium |
 | Lights | list of up to 32 lights per picture: place, height, colour, radius. The rules' `terrain_light` records come first, then fires, Firestorm, Lightning, shots. Per pixel on land and models | medium |
 | Water | replaces only the colour of sea pixels: moving normals, sky reflection from the cloud plane, foam from the coast bits. Waves and coast stay where the rules have them | medium |
@@ -457,7 +517,7 @@ Off by default. None is built now. What the first version must already do for th
 
 Light and blending in the standard picture use raw screen values. The options calculate in linear light and convert back at the end, so they need no second set of textures.
 
-Three levels for weak devices: resolution of the world, 16 or 32 texels per cell, multisampling.
+For weak devices: a lower resolution of the world, land detail Low, no smoothed edges.
 
 ## 13. Mods
 
