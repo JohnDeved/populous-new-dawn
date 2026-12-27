@@ -448,11 +448,11 @@ export interface OwnKeys {
 /** What the lists of saved games show. */
 export interface Save {
   /**
-   * 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. Then come the same
-   * three for each other tab that is open.
+   * 1 to 8 are the player's places, 9 a quick save, 10 and 11 automatic ones, and so on up to 20. The
+   * tabs that are open share those.
    */
   slot: number
-  /** As the original's lists show it: places 9 to 11 have fixed ones. */
+  /** As the original's lists show it: places from 9 on have fixed ones. */
   name: string
   /** 0 for the star map. */
   mission: number
@@ -471,13 +471,16 @@ export interface Saves {
   /** Load it, in place of what is on. False if there is no such save: then nothing happens. */
   load(slot: number): boolean
   remove(slot: number): void
-  /** Load what this page has saved or loaded last, after an error. False if there is nothing. */
-  goBack(): boolean
+  /**
+   * Loads what this page has saved or loaded last, after an error. Nothing if there is none, or if the
+   * error has come again since that save was loaded so.
+   */
+  back(): (() => void) | undefined
   /**
    * The automatic save. The game does not notice it. It never takes the place of a campaign that
-   * has come further. `now`: the page may close at any moment.
+   * has come further. `now`: the page may close at any moment. Over when the save is in the list.
    */
-  auto(now?: boolean): void
+  auto(now?: boolean): Promise<void>
   /** A save as a file to keep. */
   file(slot: number): Promise<Blob | undefined>
   /** Puts such a file into the first empty place. Without an answer it is no save or all are full. */

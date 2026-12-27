@@ -23,7 +23,7 @@ import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { firstPicture } from './interface/result/loading.ts'
-import { createNotes, RESTARTS } from './notes.ts'
+import { createNotes, GIVES_UP, GOES_BACK, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
@@ -171,7 +171,11 @@ async function start() {
     camera,
     prepare,
     fail: notes.fail,
-    rescue: () => void (saves.goBack() || flow.title()),
+    rescue(error) {
+      const back = saves.back()
+      notes.fail(error, back ? GOES_BACK : GIVES_UP)
+      return back ?? (() => void flow.title())
+    },
   })
   notes.press = () => {
     if (!flow.ready) flow.retry()
@@ -229,7 +233,7 @@ async function start() {
     if (now - lost < PATIENCE || told) return false
     told = true
     // The page may have to be loaded again
-    if (isGame) saves.auto()
+    if (isGame) void saves.auto()
     notes.tell(
       'The graphics card does not answer. The game waits for it, and tries again by itself.'
     )

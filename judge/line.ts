@@ -5,8 +5,8 @@
  *     pnpm exec vite build --mode game --outDir work/dist
  *     node judge/line.ts [Mbit/s] [address]     default: 1 and the title page
  *
- * Pictures go to work/line/. It breaks the line twice: for a while in the middle of a file, and once
- * before the program itself is there.
+ * Pictures go to work/line/. It breaks the line twice in the middle of a file. Then once before the
+ * program itself is there, and once so that nobody hears of it.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
@@ -28,11 +28,14 @@ const TYPES: Record<string, string> = {
 const [STEP, SHARE] = [100, (Number(speed) * 1e6) / 8 / 10]
 
 let works = true
+/** Requests stay open without an answer, as if the line had gone without a word. */
+let hangs = false
 /** Answers under way: what is left of each. */
 const answers = new Map<ServerResponse, Buffer>()
 const begun: string[] = []
 const server = createServer((request, response) => {
   if (!works) return request.socket.destroy()
+  if (hangs) return
   const path = decodeURIComponent(request.url!.split('?')[0]!)
   const file = `${DIST}${path === '/' ? '/index.html' : path}`
   if (!existsSync(file)) return response.writeHead(404).end()
@@ -119,11 +122,19 @@ async function look(page: Page, name: string, events: Record<number, () => void>
   check(false, `${name}: not ready`)
 }
 
-const back = () => void (works = true)
+const back = () => {
+  works = true
+  hangs = false
+}
+const hang = () => {
+  hangs = true
+  answers.clear()
+}
 const tests: [string, Record<number, () => void>][] = [
   ['slow', {}],
   ['breaks', { 6: cut, 14: back, 18: cut, 58: back }],
   ['program', { 0.2: cut, 8: back }],
+  ['hangs', { 0.2: hang, 10: back }],
 ]
 for (const [name, events] of tests) {
   begun.length = 0

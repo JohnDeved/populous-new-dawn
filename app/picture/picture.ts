@@ -138,9 +138,9 @@ export async function createPicture(
   const prepared = new Set<number>()
   /** The card is gone, or the edges are to look different. */
   let stale = false
-  /** Pictures that could not be drawn, one after the other. */
+  /** Pictures that could not be drawn, one after the other. A new beginning alone does not end them. */
   let failures = 0
-  /** The next try to get the card back, and how long it waits if that fails too. */
+  /** The next try to get the card back, and how long the one after it waits. */
   let again: ReturnType<typeof setTimeout> | undefined
   let wait = AGAIN
 
@@ -215,15 +215,18 @@ export async function createPicture(
     try {
       await build()
       await begin?.()
-      failures = 0
-      wait = AGAIN
     } catch (error) {
-      stale = true
-      // The system may need a while, for example for a new driver
-      again = setTimeout(renew, wait)
-      wait = Math.min(2 * wait, LONGEST)
+      renewLater()
       throw new Error('The graphics card does not answer', { cause: error })
     }
+  }
+
+  /** The system may need a while, for example for a new driver. */
+  function renewLater() {
+    stale = true
+    clearTimeout(again)
+    again = setTimeout(renew, wait)
+    wait = Math.min(2 * wait, LONGEST)
   }
 
   /** Rebuilding and bringing in a mission wait for each other. */
@@ -428,7 +431,7 @@ export async function createPicture(
       return { x: place.x * width, y: place.y * height }
     },
     get works() {
-      return Boolean(stage) && !stale
+      return Boolean(stage) && !stale && failures < MANY_FAILURES
     },
     renew: () => void (stale && renew()),
     draw(moment) {
@@ -436,9 +439,10 @@ export async function createPicture(
       try {
         show(moment, stage, final)
         failures = 0
+        wait = AGAIN
       } catch (error) {
-        // Perhaps a new beginning helps
-        if (++failures === MANY_FAILURES) renew()
+        // Perhaps a new beginning helps. If not, the next one comes later each time
+        if (++failures >= MANY_FAILURES) renewLater()
         throw error
       }
     },
