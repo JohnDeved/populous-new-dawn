@@ -2,7 +2,7 @@
  * The wind over the land: gusts that run through grass and leaves. Once for shaders and once in numbers,
  * because the processor places the leaves of the trees.
  */
-import { dot, select, sin, uniform, vec2, vec3 } from 'three/tsl'
+import { cos, dot, select, sin, uniform, vec2, vec3 } from 'three/tsl'
 import { type Node, Vector2, type Vector3 } from 'three/webgpu'
 import { MAP } from '../ground.ts'
 
@@ -19,6 +19,8 @@ const [CALM, FULL] = [-0.1, 0.9]
 export const WAY = [0.86, 0.5] as const
 /** Radians in a cell for one wave around the map. */
 const ROUND = (2 * Math.PI) / MAP
+/** A tree bends faster than it comes back: by so much, 0 to 1. */
+const SKEW = 0.5
 /** After so many seconds the time begins again, or a shader would count it too roughly. */
 const LONG = 3600
 /** So many times faster than the second wave things tremble. */
@@ -81,16 +83,25 @@ export class Wind {
     return sin(this.now.y.mul(FAST).add(own.mul(2 * Math.PI)))
   }
 
+  /**
+   * How strong the gusts are on something as slow as a tree, 0 to 1: strong where both waves come together.
+   * It rises in about two seconds and falls in four.
+   */
+  private swell(place: Node<'vec2'>): Node<'float'> {
+    const { x, y } = this.now
+    const [one, two] = WAVES
+    const apart = x.sub(y).sub(dot(place, vec2(one[0] - two[0], one[1] - two[1])).mul(ROUND))
+    return cos(apart.add(cos(apart).mul(SKEW)))
+      .mul(0.5)
+      .add(0.5)
+  }
+
   /** The same in numbers. */
-  gustAt(x: number, y: number): number {
+  private swellAt(x: number, y: number): number {
     const { value } = this.now
-    let sum = 0
-    for (let i = 0; i < 2; i++) {
-      const [across, down] = WAVES[i]!
-      sum += Math.sin((x * across + y * down) * ROUND - (i ? value.y : value.x)) * SHARES[i]!
-    }
-    const part = Math.min(Math.max((sum - CALM) / (FULL - CALM), 0), 1)
-    return part * part * (3 - 2 * part)
+    const [one, two] = WAVES
+    const apart = value.x - value.y - (x * (one[0] - two[0]) + y * (one[1] - two[1])) * ROUND
+    return 0.5 + 0.5 * Math.cos(apart + Math.cos(apart) * SKEW)
   }
 
   /**
@@ -112,7 +123,7 @@ export class Wind {
       return sin(this.seconds.mul(speed).add(at).add(first)).toVar()
     }
     const [one, two, three] = [wave(0), wave(1), wave(2)]
-    const gust = this.gust(place).toVar()
+    const gust = this.swell(place).toVar()
     const most = size.mul(TALL).mul(gust.mul(BLOWN).add(STILL)).toVar()
     const flat = vec2(one.mul(0.65).add(two.mul(0.35)), two.mul(0.65).add(three.mul(0.35)))
       .add(vec2(...WAY).mul(gust.mul(PUSH)))
@@ -155,7 +166,7 @@ export class Wind {
       return Math.sin(seconds * speed + x * right + y * down + (high / 256) * up + first)
     }
     const [one, two, three] = [wave(0), wave(1), wave(2)]
-    const gust = this.gustAt(x, y)
+    const gust = this.swellAt(x, y)
     const most = size * TALL * (STILL + BLOWN * gust)
     const flatX = (one * 0.65 + two * 0.35 + WAY[0] * gust * PUSH) * most
     const flatY = (two * 0.65 + three * 0.35 + WAY[1] * gust * PUSH) * most
