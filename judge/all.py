@@ -50,10 +50,10 @@ def recordings():
 
 
 def ours(options):
-    files = [file for file, recording in recordings() if recording.get('confirmed')]
-    for i in range(options.at_once):
-        if some := files[i::options.at_once]:
-            yield len(some), 'replay.ts', *some
+    files = [(recording['ticks'], file) for file, recording in recordings() if recording.get('confirmed')]
+    for number in range(1, options.at_once + 1):
+        if some := share(files, number, options.at_once):
+            yield len(some), 'replay.ts', *(file for _, file in some)
 
 
 def new(options):
