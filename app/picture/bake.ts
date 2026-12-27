@@ -266,7 +266,8 @@ export class Painter {
         const rough = flat + ((strength[flat]! * bump) >> 10)
         const brighter = marks ? Math.min(MARK * marks[y * texels + x]!, MOST_MARKS) : 0
         if (isFlat) {
-          const bright = (fade >> FRACTION) + brighter
+          // Its paths have a depth of their own, see hd/ground.ts
+          const bright = fade >> FRACTION
           out[at + x] = isCoast
             ? this.shored(flat, (strength[flat]! * bump) >> 10, shade, sloped, bright, sand)
             : this.calmed(rough, cliff >> FRACTION, shade, sloped, bright)

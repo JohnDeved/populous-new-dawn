@@ -48,6 +48,7 @@ import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
 import { byteOf, CHANCE, CRUST, PICTURES, ROCK, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
 import type { Air } from './moods.ts'
+import type { Trails } from './trails.ts'
 
 const CELLS = MAP * MAP
 /** Texels along each side of a cell in both pictures. */
@@ -66,12 +67,16 @@ const TILE = SIDE / FINE
 const NARROW = 0.05
 /** Texels that a pixel covers when they no longer flash one by one. */
 const TINY = [0.45, 0.9] as const
+/** So much of the sheen on wet sand shows, 0 to 1. None until the owner has seen it. */
+const SHEEN = 0
 /** The colour of sand that flashes. That of snow is white. */
 const GOLDEN = vec3(1, 0.85, 0.6)
 /** Light of lava, so that its red just stays red, and how much of it glows. */
 const [LAVA_LIGHT, LAVA_GLOW] = [0.9, 0.03]
-/** From the mean brightness of footprints to how much they tread down. */
-const TREADS = 1 / 45
+/** A path is half as deep as it gets after so many steps on each pixel, and its sides are so steep. */
+const [WORN, DEEP] = [0.3, 2.6]
+/** The hue of bare earth, as bright as the grass that grew there. */
+const EARTH = vec3(1.3, 0.92, 0.6)
 /** The class of effects, and which of them is a swamp. It lies on 3 x 3 cells. */
 const [EFFECTS, SWAMP] = [7, 18]
 
@@ -85,8 +90,11 @@ export interface Ground {
   tone: Node<'float'>
   /** 1 for snow: grains without a warm colour. */
   cold: Node<'float'>
-  /** 1 where waves have made the sand wet. */
+  /** So far a path is worn into it, 0 to 1. */
+  worn: Node<'float'>
+  /** 1 where waves have made the sand wet, and 1 where a film of water still lies on it. */
   strand: Node<'float'>
+  film: Node<'float'>
   /** 1 where water stands in a swamp. */
   pool: Node<'float'>
   /** The middle of its texel, in cells, and if that is large enough on the screen to flash, 0 to 1. */
@@ -151,8 +159,8 @@ export class Materials {
   private swamps = new Uint8Array(CELLS)
   private marked = new Uint8Array(CELLS)
   private turn = -1
-  /** The footprints of a cell. */
-  private readonly marks = new Uint8Array(FINE * FINE)
+  /** Where people walk just now. */
+  trails: Trails | undefined
   private readonly bytes = [
     new Uint8Array(4 * PARTS * PARTS * MAP),
     new Uint8Array(4 * PARTS * PARTS * MAP),
@@ -281,8 +289,10 @@ export class Materials {
     painter.calmOf(0, EVEN)
     const { shore } = painter
     const away = (corner: number) => painter.away[4 * corner + 1] ?? 0
-    const isTrodden = this.stage.footprints.last[cell]! >= 0
-    if (isTrodden) painter.paintMarks(cell, this.marks, 0, painter.side)
+    const { onPixels } = this.stage.footprints
+    let isTrodden = false
+    for (let i = 0; i < 9; i++)
+      isTrodden ||= Boolean(onPixels[beside(cell, (i % 3) - 1, Math.floor(i / 3) - 1)])
     const isWet = this.swampsNear(cell)
     const step = FINE / PARTS
     let most = 0
@@ -313,16 +323,17 @@ export class Materials {
       const rock = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope)
       const bare = isLava ? 0 : 1 - rock
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
-      const trodden = isTrodden ? this.troddenAt(x, y, painter.side) : 0
+      const worn = isTrodden ? this.wornAt(cell, x, y) : 0
       const beach = isCoast
         ? ramp(-0.18, 0.18, sandy + away(cell) * ka + away(b) * kb + away(c) * kc + away(d) * kd)
         : 0
-      const grown = Math.max(plants / 4, 160 * wet) * bare * (1 - trodden) * (1 - beach)
+      const grown =
+        Math.max(plants / 4, 160 * wet) * bare * (1 - ramp(0.1, 0.55, worn)) * (1 - beach)
       const to = 4 * (y * width + at + x)
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
       colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach
       colour[to + 2] = (blue / 4) * (1 - beach) + shore.sand[2]! * beach
-      colour[to + 3] = 255
+      colour[to + 3] = 255 * worn
       made[to] = Math.max(grains / 4, 255 * beach) * bare * (1 - wet)
       made[to + 1] = grown
       made[to + 2] = 255 * rock
@@ -332,15 +343,28 @@ export class Materials {
     this.plants[cell] = most
   }
 
-  /** So much people have trodden down what grows in this part of the cell, 0 to 1. */
-  private troddenAt(x: number, y: number, side: number): number {
-    const { marks } = this
-    const step = side / PARTS
+  /**
+   * How deep people have worn a path in this part of the cell, 0 to 1: a little after some steps, and never
+   * more than the ground gives way. The parts around count too, also those of the cells beside it, so it is
+   * one path and no row of squares.
+   */
+  private wornAt(cell: number, x: number, y: number): number {
+    const { onPixels } = this.stage.footprints
+    const step = FINE / PARTS
     let sum = 0
-    for (let i = 0; i < step * step; i++) {
-      sum += marks[(y * step + Math.floor(i / step)) * side + x * step + (i % step)]!
+    for (let i = 0; i < 9; i++) {
+      const [right, below] = [x + (i % 3) - 1, y + Math.floor(i / 3) - 1]
+      const [column, row] = [Math.floor(right / PARTS), Math.floor(below / PARTS)]
+      const pixels = onPixels[beside(cell, column, row)]
+      if (!pixels) continue
+      const from = (below - row * PARTS) * step * FINE + (right - column * PARTS) * step
+      const share = (i % 3 === 1 ? 2 : 1) * (i > 2 && i < 6 ? 2 : 1)
+      for (let k = 0; k < step * step; k++) {
+        sum += share * pixels[from + (k % step) + Math.floor(k / step) * FINE]!
+      }
     }
-    return Math.min((sum / (step * step)) * TREADS, 0.85)
+    const mean = sum / (16 * step * step)
+    return mean / (mean + WORN)
   }
 
   private swampsNear(cell: number): boolean {
@@ -359,6 +383,12 @@ export class Materials {
       (has(0, 0) * (1 - right) + has(1, 0) * right) * (1 - low) +
       (has(0, 1) * (1 - right) + has(1, 1) * right) * low
     return ramp(0.2, 0.8, sum)
+  }
+
+  /** How far a path is worn at a place, in cells, with the steps of just now. */
+  private worn(place: Node<'vec2'>): Node<'float'> {
+    const old = texture(this.colour.texture, place.div(MAP)).level(float(0)).a
+    return this.trails ? old.add(this.trails.stamped(place)).min(1) : old
   }
 
   /** One of the pictures of details. */
@@ -380,7 +410,7 @@ export class Materials {
     point: Node<'vec3'>,
     up: Node<'vec3'>,
     land: Node<'float'>,
-    wetAt: (place: Node<'vec2'>, height: Node<'float'>, uneven: Node<'float'>) => Node<'float'>
+    wetAt: (place: Node<'vec2'>, height: Node<'float'>, uneven: Node<'float'>) => Node<'vec2'>
   ): Ground {
     const slope = new Slope(cells)
     // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
@@ -394,7 +424,10 @@ export class Materials {
     const { x: grains, z: rock, w: wet } = made
     // The height there, along the slope of the land
     const height = point.y.sub(dot(up.xz.div(up.y), place.sub(cells)).mul(256)).toVar()
-    const strand = wetAt(place, height, relief.z).mul(grains).toVar()
+    const shore = wetAt(place, height, relief.z).mul(grains).toVar()
+    const strand = shore.x
+    // Water stays longest in the hollows
+    const film = shore.y.mul(relief.z.mul(-0.9).add(0.55).clamp(0.1, 1)).toVar()
     /** The slopes of all bumps, and what they do to the colour. */
     const bump = vec3(0).toVar()
     const tone = relief.z.mul(0.08).toVar()
@@ -447,13 +480,28 @@ export class Materials {
       tone.addAssign(layers.w.mul(strength).mul(0.4))
     })
 
+    // Paths sink into the ground: a flat floor, a border that rises a little and crumbles
+    const worn = this.worn(place).toVar()
+    If(worn.greaterThan(0.01), () => {
+      const gives = soil.add(grains.mul(mix(0.75, 1.3, cold))).add(rock.mul(0.1))
+      const weak = gives.mul(strand.oneMinus()).toVar()
+      const here = floorOf(worn).toVar()
+      const right = floorOf(this.worn(place.add(vec2(1 / PARTS, 0)))).sub(here)
+      const below = floorOf(this.worn(place.add(vec2(0, 1 / PARTS)))).sub(here)
+      // Its own bumps are trodden flat
+      bump.mulAssign(worn.mul(weak).mul(0.6).oneMinus())
+      bump.addAssign(vec3(right, 0, below).mul(DEEP).mul(weak))
+      tone.addAssign(here.mul(weak).mul(0.28))
+      worn.mulAssign(weak.min(1))
+    })
+
     // A slope has some of its light painted on it, so there the sun changes less
     const painted = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
     const side = up.mul(vec3(painted.oneMinus(), 1, painted.oneMinus()))
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
     const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
     const large = seenAlone(slope).toVar()
-    return { normal, made, tone, cold, strand, pool, place, large, plate }
+    return { normal, made, tone, cold, worn, strand, film, pool, place, large, plate }
   }
 
   /**
@@ -497,15 +545,18 @@ export class Materials {
    * `own` its colour, and `eye` the way from the eye to it.
    */
   shown(
-    own: Node<'vec3'>,
+    painted: Node<'vec3'>,
     light: Node<'vec3'>,
     ground: Ground,
     eye: Node<'vec3'>,
     dense: Node<'float'>
   ): Node<'vec4'> {
     const { air } = this
-    const { normal, made, tone, cold, strand, pool, plate, place, large } = ground
+    const { normal, made, tone, cold, worn, strand, film, pool, plate, place, large } = ground
     const { x: grains, y: plants, z: rock, w: wet } = made
+    // Where a path is grass is worn down to earth
+    const earth = EARTH.mul(dot(painted, vec3(0.3, 0.6, 0.1)))
+    const own = mix(painted, earth, worn.mul(plants.add(0.35).min(1)).mul(0.85)).toVar()
     // What of the light is the sun: nothing glitters in the shadow
     const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
     const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1).toVar()
@@ -528,11 +579,28 @@ export class Materials {
         .div(max(own.r, own.g, own.b).max(0.001))
         .mul(0.5)
         .add(0.5)
-      const film = seen
+      const wetSand = seen
         .mul(strong)
-        .mul(0.7)
+        .mul(0.52)
         .add(air.light.mul(facing.pow(26)).mul(sunny).mul(0.05))
-      seen.assign(mix(seen, film, strand))
+      const before = seen.toVar()
+      seen.assign(mix(before, wetSand, strand))
+      // The film shows the sky at the horizon, hardly from above and more at a flat angle, and is never
+      // brighter than dry sand. Some of its texels send the sun into the eye
+      const share = toEye.y.oneMinus().pow(3).mul(0.6).add(0.03).mul(film).mul(SHEEN)
+      const shown = mix(seen, mix(air.low, air.haze, 0.5), share).toVar()
+      const sum = vec3(0.3, 0.6, 0.1)
+      seen.assign(shown.mul(dot(before, sum).div(dot(shown, sum).max(0.001)).min(1)))
+      const glints = this.glitter(
+        place,
+        normal,
+        half,
+        film
+          .mul(sunny)
+          .mul(large)
+          .mul(0.8 * SHEEN)
+      )
+      seen.addAssign(GOLDEN.mul(air.light).mul(glints))
     })
     If(rock.greaterThan(0.02), () => {
       const dull = own.mul(facing.pow(18)).mul(rock.mul(wet.oneMinus())).mul(0.9)
@@ -570,6 +638,9 @@ export const seenAlone = ({ across, down }: Slope): Node<'float'> =>
     .mul(FINE)
     .smoothstep(...TINY)
     .oneMinus()
+
+/** The height of a path that is worn so deep: a rim at first, then a floor. */
+const floorOf = (worn: Node<'float'>) => worn.mul(worn.oneMinus().pow(2).mul(1.5).sub(1))
 
 /** A read of bytes around 128, as -1 to 1. */
 const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)

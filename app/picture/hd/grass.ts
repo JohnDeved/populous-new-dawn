@@ -25,30 +25,26 @@ import {
 } from 'three/tsl'
 import {
   BufferAttribute,
-  DataTexture,
   DoubleSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LessDepth,
-  LinearFilter,
   Mesh,
   type Node,
   NodeMaterial,
-  RepeatWrapping,
-  RGFormat,
   StreamDrawUsage,
-  Vector2,
   Vector3,
 } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import { BIT, has, MAP } from '../ground.ts'
-import { EFFECT, PERSON } from '../objects.ts'
 import { PASS, type Stage } from '../stage.ts'
 import { cellNode, EYE, STEP, ZOOM } from '../view.ts'
 import type { Materials } from './ground.ts'
 import type { Hd } from './hd.ts'
 import { toLight } from './light.ts'
 import type { Air } from './moods.ts'
+import type { Trails } from './trails.ts'
+import { WAY } from './wind.ts'
 
 /** Cells from the camera's to the farthest with grass. */
 const REACH = 20
@@ -75,18 +71,15 @@ const BARE = 0x200 | 0x400 | 0x80 | 0x100 | 0x800
 const CELL = 16
 /** Seconds in which it grows again after a plan is gone. */
 const GROWS = 0.6
-/** Texels along each side of the map of who stands where, and how far a person presses, in texels. */
-const [PRESSED, FOOT] = [256, 1.5]
-/** Two waves of wind that run over the map: how many to the right and down, and cells in a second. */
-const WAVES = [
-  [15, 9, 4],
-  [-7, 20, 2.6],
-] as const
+/** Where somebody stands or has just been blades are so much lower, and beside it they move so far aside, in
+ * texels. They feel him from so far, in cells. */
+const [LOWER, ASIDE, FEELS] = [0.9, 5, 0.17]
 
 export class Grass {
   private readonly stage: Stage
   private readonly materials: Materials
   private readonly air: Air
+  private readonly trails: Trails
   private readonly mesh: Mesh
   private readonly geometry = new InstancedBufferGeometry()
   /** Cell from the camera's, number of the four tufts among those of the cell, and how grown they are. */
@@ -96,28 +89,17 @@ export class Grass {
   /** Cells around the camera, the nearest first. */
   private readonly around: Int8Array
   private readonly grown = new Float32Array(MAP * MAP).fill(1)
-  /** Who stands where, a turn ago and now. */
-  private readonly pressed = new DataTexture(
-    new Uint8Array(2 * PRESSED * PRESSED),
-    PRESSED,
-    PRESSED,
-    RGFormat
-  )
-  private version = -1
   /** At the point that the camera looks at: how large all is, and pixels of a texel. How dense all grass is. */
   private readonly size = uniform(new Vector3(0, 0, 1))
-  /** Where both waves of the wind are, in radians. */
-  private readonly wind = uniform(new Vector2())
 
-  constructor(stage: Stage, hd: Hd, air: Air, materials: Materials, most: number) {
+  constructor(stage: Stage, hd: Hd, air: Air, materials: Materials, trails: Trails, most: number) {
     this.stage = stage
+    this.trails = trails
     this.air = air
     this.materials = materials
     this.most = most
     this.around = circle(REACH)
-    const { geometry, pressed } = this
-    pressed.magFilter = pressed.minFilter = LinearFilter
-    pressed.wrapS = pressed.wrapT = RepeatWrapping
+    const { geometry } = this
     const corners: number[] = []
     const indices: number[] = []
     for (let tuft = 0; tuft < TUFTS; tuft++) {
@@ -146,7 +128,6 @@ export class Grass {
     this.stage.scene.remove(this.mesh)
     this.geometry.dispose()
     ;(this.mesh.material as NodeMaterial).dispose()
-    this.pressed.dispose()
   }
 
   /** So dense grass is at this distance from the eye, in EYE: 0 to 1. */
@@ -164,17 +145,12 @@ export class Grass {
   }
 
   /** A new picture. `size`: how large all is compared with the normal view. */
-  look({ camera, screen, tickPart, dt }: Moment, size: number): void {
-    const { stage, mesh } = this
+  look({ camera, screen, dt }: Moment, size: number): void {
+    const { mesh } = this
     const { value } = this.size
     value.set(size, ((TEXEL * camera.scale * ZOOM) / EYE) * screen.scale, value.z)
-    const time = (stage.game.globals.frame_counter + tickPart) / 40
-    const phase = ([across, down, speed]: readonly [number, number, number]) =>
-      (time * speed * Math.hypot(across, down) * ((2 * Math.PI) / MAP)) % (2 * Math.PI)
-    this.wind.value.set(phase(WAVES[0]), phase(WAVES[1]))
     mesh.visible = camera.globe === 0 && this.densityAt(0.75) > 0
     if (!mesh.visible) return
-    this.press()
     this.list(screen, dt)
   }
 
@@ -225,27 +201,8 @@ export class Grass {
     this.patches.needsUpdate = true
   }
 
-  /** Marks where people and effects stand, once for each turn. */
-  private press(): void {
-    const { things } = this.stage
-    const { shownTurn, count, id, kind, x, y, dx, dy } = things
-    // The list grows when the camera moves
-    const version = shownTurn * 4096 + count
-    if (version === this.version) return
-    this.version = version
-    const bytes = this.pressed.image.data as Uint8Array
-    bytes.fill(0)
-    for (let i = 0; i < count; i++) {
-      if (kind[i] !== PERSON && kind[i] !== EFFECT) continue
-      const one = id[i]!
-      stamp(bytes, 0, x[one]! - dx[one]!, y[one]! - dy[one]!)
-      stamp(bytes, 1, x[one]!, y[one]!)
-    }
-    this.pressed.needsUpdate = true
-  }
-
   private material(hd: Hd): NodeMaterial {
-    const { stage, materials, wind, most, air } = this
+    const { stage, materials, most, air, trails } = this
     const { view, ground } = stage
     const root = varyingProperty('vec3', 'grassRoot')
     const tip = varyingProperty('vec3', 'grassTip')
@@ -294,8 +251,12 @@ export class Grass {
       const rank = number.add(0.5).div(most * TUFTS)
       const dense = made.y.mul(this.density(distance)).toVar()
       const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(patch.w).toVar()
-      const { x: before, y: now } = texture(this.pressed, place.div(MAP)).level(float(0))
-      const pressed = mix(before, now, ground.part).toVar()
+      const pressed = trails.pressed(place).toVar()
+      const beside = (x: number, y: number) => trails.pressed(place.add(vec2(x, y)))
+      const from = vec2(
+        beside(-FEELS, 0).sub(beside(FEELS, 0)),
+        beside(0, -FEELS).sub(beside(0, FEELS))
+      )
 
       // Reeds of a swamp are higher
       const inside = corner.z.div(BLADES)
@@ -305,20 +266,17 @@ export class Grass {
       const texels = floor(
         tall.mul(kind.x.mul(0.6).add(0.7)).mul(made.w.mul(0.8).add(1)).add(0.5)
       ).toVar()
-      const high = texels.mul(TEXEL).mul(grows).mul(pressed.mul(0.8).oneMinus()).toVar()
+      const high = texels.mul(TEXEL).mul(grows).mul(pressed.mul(LOWER).oneMinus()).toVar()
 
       // Gusts run over the land. A blade also leans and trembles a little by itself
-      const wave = (i: 0 | 1) =>
-        sin(
-          dot(place, vec2(WAVES[i][0], WAVES[i][1]))
-            .mul((2 * Math.PI) / MAP)
-            .sub(i ? wind.y : wind.x)
-        )
-      const gust = wave(0).mul(0.6).add(wave(1).mul(0.4)).smoothstep(-0.1, 0.9).toVar()
-      const tremble = sin(wind.y.mul(9).add(seed.y.mul(6.3))).mul(gust.mul(0.12).add(0.03))
-      const lean = aside.mul(0.35).add(vec2(0.86, 0.5).mul(gust.mul(0.7).add(tremble)))
+      const gust = hd.wind.gust(place).toVar()
+      const tremble = hd.wind.tremble(seed.y).mul(gust.mul(0.12).add(0.03))
+      const lean = aside.mul(0.35).add(vec2(...WAY).mul(gust.mul(0.7).add(tremble)))
       const isUpper = corner.y.greaterThan(1.5)
-      const off = lean.mul(high).mul(select(isUpper, 0.6, 0.1))
+      const off = lean
+        .mul(high)
+        .mul(select(isUpper, 0.6, 0.1))
+        .add(from.mul(ASIDE * TEXEL).mul(select(isUpper, 1, 0.35)))
       const rows = select(
         corner.y.equal(0),
         0,
@@ -397,20 +355,6 @@ const chance = (place: Node<'vec2'>): Node<'vec3'> => {
 const ramp = ([from, to]: readonly [number, number], value: number) => {
   const part = Math.min(Math.max((value - from) / (to - from), 0), 1)
   return part * part * (3 - 2 * part)
-}
-
-/** Somebody stands at a place of the map. */
-function stamp(bytes: Uint8Array, which: 0 | 1, x: number, y: number): void {
-  const u = (x / 65536) * PRESSED - 0.5
-  const v = (y / 65536) * PRESSED - 0.5
-  for (let i = 0; i < 16; i++) {
-    const column = Math.floor(u) - 1 + (i & 3)
-    const row = Math.floor(v) - 1 + (i >> 2)
-    const near = 1.15 - Math.hypot(column - u, row - v) / FOOT
-    if (near <= 0) continue
-    const at = 2 * ((row & (PRESSED - 1)) * PRESSED + (column & (PRESSED - 1))) + which
-    bytes[at] = Math.max(bytes[at]!, 255 * Math.min(near, 1))
-  }
 }
 
 /** Column and row of the cells of a circle, those in the middle first. */

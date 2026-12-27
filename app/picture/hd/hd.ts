@@ -38,6 +38,7 @@ import { EYE } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
 import { Film } from './film.ts'
 import { Grass } from './grass.ts'
+import { Trails } from './trails.ts'
 import { type Ground, Materials } from './ground.ts'
 import { Clouds } from './clouds.ts'
 import { Flock } from './flock.ts'
@@ -167,6 +168,8 @@ export class Hd {
   /** What the ground is made of, and what grows on it. */
   readonly materials: Materials
   private readonly grass: Grass | undefined
+  /** Where people have been. */
+  private readonly trails: Trails | undefined
   private film: Film | undefined
   private flock: Flock | undefined
   private rays: Rays | undefined
@@ -200,7 +203,11 @@ export class Hd {
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air)
-    if (own.grass) this.grass = new Grass(stage, this, this.air, this.materials, own.grass)
+    if (own.grass) {
+      this.trails = new Trails(stage)
+      this.materials.trails = this.trails
+      this.grass = new Grass(stage, this, this.air, this.materials, this.trails, own.grass)
+    }
     this.normal = game.view('view_settings', game.rules.address('vconfig_dat_mem'))
     this.air.show(PLAIN)
   }
@@ -226,6 +233,7 @@ export class Hd {
     this.wakes?.dispose()
     this.materials.dispose()
     this.grass?.dispose()
+    this.trails?.dispose()
     this.clouds.dispose()
     this.flock?.dispose()
     this.film?.dispose()
@@ -324,6 +332,7 @@ export class Hd {
   /** Builds the shaders of all but the world, which the scene of the world does. */
   async prepare(): Promise<void> {
     await this.materials.ready
+    await this.trails?.prepare(this.camera)
     await this.shadow.prepare(this.camera)
     await this.lamps.prepare(this.camera)
     await this.heaven.prepare(this.camera)
@@ -334,6 +343,7 @@ export class Hd {
 
   /** What the world needs before it is drawn. After the layers. */
   before(): void {
+    this.trails?.draw(this.camera)
     this.shadow.draw(this.camera)
     this.lamps.draw(this.camera)
     this.heaven.draw(this.camera)
