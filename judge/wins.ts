@@ -12,6 +12,7 @@ import { winFour } from './mission4.ts'
 import { winFive } from './mission5.ts'
 import { winSix } from './mission6.ts'
 import { winSeven } from './mission7.ts'
+import { winFourteen } from './mission14.ts'
 import { winFifteen } from './mission15.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
@@ -371,6 +372,7 @@ if (import.meta.main) {
   })
   // These routes rely on the same terrain effects and object numbers as Watch.
   const withLand = {
+    14: winFourteen,
     15: winFifteen,
   }
   const wins: Record<string, (p: Quick, show: boolean) => void> = {
