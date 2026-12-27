@@ -13,11 +13,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import type { Box, Item } from '../app/interface/items.ts'
-import { paint, STARTUP } from '../app/interface/paint.ts'
+import { paint } from '../app/interface/paint.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { TITLE_PAGE } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 import { readPng, writePng } from './png.ts'
 
@@ -118,7 +119,7 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   const items = list.draws.filter(({ layer, texture }) => !layer && !texture).map(whole)
   // The wall behind the menus is copied and never drawn
   if (list.draws.some(({ by }) => by === 'draw_main_menu')) {
-    const wall = game.globals.menu === STARTUP ? 'febackg1' : 'febackg0'
+    const wall = game.globals.menu === TITLE_PAGE ? 'febackg1' : 'febackg0'
     items.unshift({ kind: 'sprite', file: wall, picture: 0, x: 0, y: 0, width, height })
   }
   if (list.pointer) items.push({ kind: 'sprite', ...list.pointer, ...sizeOf(list.pointer) })

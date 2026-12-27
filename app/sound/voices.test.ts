@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../game/built.ts'
 import { Game } from '../../game/game.ts'
-import { GOOD_SOUND } from '../../game/situation.ts'
+import { GOOD_SOUND, PAUSED } from '../../game/situation.ts'
 import { FLAG, type Output, type Voice, Voices } from './voices.ts'
 
 const [NEAR, FAR, BURNS] = [0x10, 0x11, 0x51]
@@ -54,7 +54,7 @@ test(
     output.now = 250
     assert.ok(voices.play(NEAR, objects[2]!.address))
     assert.equal(voices.play(FAR, objects[13]!.address), undefined)
-    game.globals.session_flags = 2
+    game.globals.session_flags = PAUSED
     assert.equal(voices.play(FAR, objects[1]!.address), undefined)
   }
 )

@@ -12,7 +12,7 @@ const VIEW = 12
 /** What of `change_display_setting` leads to another view: one by its number, or the next one. */
 const SETS_VIEW = [VIEW, 15]
 /** Actions of the original: a step nearer or higher. */
-const [NEARER, HIGHER] = [0x2a, 0x2b]
+export const [NEARER, HIGHER] = [0x2a, 0x2b]
 /** Part by which the way between two fingers changes before it counts. */
 const STARTS = 0.08
 /** So far beyond the highest view the world view opens, and with so much of a pinch it closes. */

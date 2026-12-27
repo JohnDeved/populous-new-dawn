@@ -622,7 +622,7 @@ Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because
 - Text entry (names of saves): caret `_` behind the text, 250 ms on and off, at most 31 letters.
 - Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
 - Not available with us, in the colour of `feti33we`: Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
-- Rolling Demo: the rules play it (`original/raw/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself, and a demo that runs is the last one.
+- Rolling Demo: the rules play it (`original/raw/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself. If the files of the next demo are not there when one ends, the menu comes.
 - Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]
 

@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline'
 import { createFiles } from '../app/files/files.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
-import type { Pointed } from '../game/input.ts'
+import { MOUSE, type Pointed } from '../game/input.ts'
 import { FINE_LAND, GOOD_SOUND, MENUS, PLAYING } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 import { createHands } from './hands.ts'
@@ -56,7 +56,7 @@ function play(turn: boolean, point: Tick['point'], keys: Tick['keys']) {
     turn,
     controls() {
       for (const [code, down] of keys)
-        if (code >= 0xf0) game.mouse(code, down > 0)
+        if (code >= MOUSE.left) game.mouse(code, down > 0)
         else game.key(code, down > 0)
     },
   })

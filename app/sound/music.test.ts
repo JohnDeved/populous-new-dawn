@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game } from '../../game/game.ts'
+import { MENUS } from '../../game/situation.ts'
 import { Music } from './music.ts'
 
 /** Music in a mission, and the drones and drums that it starts. */
@@ -51,7 +52,7 @@ test('a mission begins with drone and drums of its own, not with those of the me
   music.step()
   assert.deepEqual(started, [[2, 0]])
   music.done()
-  globals.interface_state = 7
+  globals.interface_state = MENUS
   music.step()
   assert.deepEqual(started[1], [1])
 })

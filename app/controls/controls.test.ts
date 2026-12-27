@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game, Pointed } from '../../game/game.ts'
-import { LOCKED, MENU_OPEN, MENUS } from '../../game/situation.ts'
+import {
+  DEMO_SHOWS,
+  LOCKED,
+  MAIN_MENU,
+  MENU_OPEN,
+  MENUS,
+  TITLE_PAGE,
+} from '../../game/situation.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
@@ -183,9 +190,14 @@ test('keys go by letter, those that move by place', () => {
   assert.deepEqual(actions(tick()), [HOME])
   tick()
   assert.equal(heard('Tab', 'Tab'), undefined)
-  // Any key ends the Rolling Demo
-  globals.demo_flags = 4
+  assert.equal(heard('NumpadDivide', '/'), undefined)
+  // Any key ends the Rolling Demo, but for the browser's own two
+  globals.demo_flags = DEMO_SHOWS
   assert.equal(heard('Tab', 'Tab'), 'f')
+  assert.equal(heard('NumpadDivide', '/'), 'f')
+  assert.equal(heard('IntlBackslash', '<'), 'f')
+  assert.equal(heard('F5', 'F5'), undefined)
+  assert.equal(heard('F11', 'F11'), undefined)
   globals.demo_flags = 0
 
   controls.originalKeys = true
@@ -271,10 +283,10 @@ test('the first tap on the title page of a phone fills the screen, once in a vis
   tap()
   Object.assign(globalThis, { screen: { width: 390, height: 844 } })
   tap('mouse')
-  globals.menu = 0
+  globals.menu = MAIN_MENU
   tap()
   assert.deepEqual(page.asked, [])
-  globals.menu = 20
+  globals.menu = TITLE_PAGE
   // A film was here when the finger went down
   fire('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 300, clientY: 200 })
   assert.deepEqual(page.asked, [])

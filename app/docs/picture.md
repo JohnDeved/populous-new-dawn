@@ -136,7 +136,7 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 - Each value is a whole number below 2^23. It is exact in a 32-bit float and in a 24-bit depth buffer. All three corners get the same depth, so nothing depends on how a card interpolates.
 - **Among the faces of models** no number is needed: closed faces are drawn in the order of the original's queue with "less", so the first stays on top. Between closed and half transparent faces of one model the step counts up at each change from one to the other. Models with more than six changes share the last step.
 
-`judge/models.ts` checks this against the original's list: 92,266 things in all 190 scenes with a view of the ground, and only 7 pairs that overlap are in another order [T]. They are triangles whose depth is a hair from the next bucket, twins at the same place, and dust.
+`judge/models.ts` checks this against the original's list: 124,953 things in 250 scenes with a view of the ground, and only one pair that overlaps is in another order, in `m3` [T]. It is a triangle whose depth is a hair from the next bucket.
 
 ### Holes at the foot of a model
 
@@ -260,7 +260,7 @@ Copy the place and the way of the last turn, for all objects, in `Part.turn()`. 
 
 ### Per picture
 
-Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,738 in all, with shadows, swamps and rings (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
+Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,738 in all, with shadows, swamps and rings (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws, and shows one of them only in its next picture. The same happens to a splash beside a boat in `demo-5`. All others of 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people, are the same [T].
 
 - **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 scale by distance (00476090).
 - **Rounding:** the original cuts the anchor to whole original pixels. We round to whole **screen** pixels: sharp, and three times finer at 1440p.

@@ -1,9 +1,8 @@
 /** Waits for a screen of the page, as a player does who has no patience for films. */
 import type { Page } from 'playwright-core'
+import { RUNS } from '../game/situation.ts'
 
 const FILM = 'globalThis.films?.playing'
-/** `interface_state_3` of a screen that has begun. */
-const RUNS = 3
 
 /**
  * Until this screen runs, a number of `interface_state`, and this menu is open. A film that comes

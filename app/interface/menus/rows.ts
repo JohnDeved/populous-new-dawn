@@ -5,6 +5,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
+import { OPTIONS } from '../../../game/situation.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
@@ -295,7 +296,6 @@ export function typedAt(game: Game): number | undefined {
 }
 
 /** The pages of the options are one menu. Its first item keeps the number of the page. */
-const OPTIONS = 13
 export function tabOf(game: Game): number {
   if (game.globals.menu !== OPTIONS) return 0
   const { rows } = game.list('menus', 'menu')[OPTIONS]!

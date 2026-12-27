@@ -9,9 +9,8 @@ import { isBuilt, readProgram } from './built.ts'
  */
 import cases from './campaign.json' with { type: 'json' }
 import { Game } from './game.ts'
-import { WON as WON_NOW } from './situation.ts'
+import { MISSIONS, WON as WON_NOW } from './situation.ts'
 
-const LEVELS = 25
 const [WON, OPEN] = [1, 4]
 const [FIRST_RECORD, RECORD] = [0x60, 0xa4]
 
@@ -21,13 +20,13 @@ test('the levels open as in the original', { skip: !isBuilt() }, () => {
   const game = new Game(readProgram())
   const { globals, rules } = game
   const size = game.sizeOf('star_map_body')
-  globals.star_map_bodies = rules.allocate(LEVELS * size)
-  globals.star_map_body_count = LEVELS
-  const bodies = game.list('star_map_bodies', 'star_map_body', LEVELS)
-  bodies.forEach((body, i) => (body.level = LEVELS - i))
+  globals.star_map_bodies = rules.allocate(MISSIONS * size)
+  globals.star_map_body_count = MISSIONS
+  const bodies = game.list('star_map_bodies', 'star_map_body', MISSIONS)
+  bodies.forEach((body, i) => (body.level = MISSIONS - i))
   const flagsOf = (level: number) =>
     rules.address('campaign_record') + FIRST_RECORD + (level - 1) * RECORD
-  const levels = Array.from({ length: LEVELS }, (_, i) => i + 1)
+  const levels = Array.from({ length: MISSIONS }, (_, i) => i + 1)
   for (const line of cases) {
     const [won, open, now, after, next, screen] = line.split(' ') as string[]
     for (const level of levels) {

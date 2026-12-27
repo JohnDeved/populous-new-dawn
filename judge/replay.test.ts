@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
-import { BOX_OPEN, LETS_GO } from '../game/situation.ts'
+import { BOX_OPEN, KEYS_MENU, LETS_GO } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
@@ -12,7 +12,7 @@ import { checksum, pack, Playback, type Recording } from '../app/developer/recor
 const KEEP_PLACE = 0x20
 
 /** The menu that is our page Define Keys, and a scan code. */
-const [KEYS_MENU, W] = [5, 0x11]
+const W = 0x11
 
 const skip = !isBuilt() || !isPacked()
 

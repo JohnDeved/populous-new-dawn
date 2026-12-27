@@ -77,7 +77,7 @@ const TURNS_PAGE = 0.6
 /** `object.class` */
 const PERSON = 1
 /** Actions of the original: the middle button goes down at a place, and comes up. */
-const [DRAG_START, DRAG_END] = [0x99, 0x9a]
+export const [DRAG_START, DRAG_END] = [0x99, 0x9a]
 /** A row of the screen where that button moves the land. Further down it turns the view. */
 const MOVES = 100
 

@@ -1,4 +1,4 @@
-const MISSIONS = 25
+import { MISSIONS } from '../../game/situation.ts'
 
 /** A row of numbers, one for each mission: `?missions` in the address. */
 export function createMissions(play: (mission: number) => void) {

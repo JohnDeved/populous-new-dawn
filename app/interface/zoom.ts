@@ -2,7 +2,7 @@
 import type { Game } from '../../game/game.ts'
 import { inMission } from '../../game/situation.ts'
 import type { Card, Moment, Screen } from '../parts.ts'
-import { enlarged, pageOf, PANEL, widened } from '../screen.ts'
+import { enlarged, pageOf, PANEL, sameScreen, widened } from '../screen.ts'
 import type { View } from './element.ts'
 import { screenOfBox } from './messages/box.ts'
 
@@ -33,6 +33,14 @@ export function screensOf(game: Game, screen: Screen, above?: number, types = fa
     // It lies over the panel, and stands where it stands beside the original's
     page: { ...page, panel: Math.min(screen.panel, PANEL) },
   }
+}
+
+/** What is as before stays the same object, or every element would be laid out anew in every tick. */
+export function keepSame(before: Screens | undefined, now: Screens): Screens {
+  if (!before) return now
+  const same = (kind: keyof Screens) =>
+    sameScreen(before[kind], now[kind]) ? before[kind] : now[kind]
+  return { plain: same('plain'), large: same('large'), box: same('box'), page: same('page') }
 }
 
 /** A place of the window on one of its screens. */

@@ -8,6 +8,7 @@ import {
   isMenuOpen,
   LOCKED,
   MENUS,
+  TITLE_PAGE,
 } from '../../game/situation.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
@@ -16,7 +17,8 @@ import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.t
 import { FIND, Keys } from './keys.ts'
 import { ownKeys } from './own-keys.ts'
 import { isOnPage } from './page.ts'
-import { createTouch } from './touch.ts'
+import { HIGHER, NEARER } from './pinch.ts'
+import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 
 /** The game's own screen. Its last pixels scroll. */
 const [WIDTH, HEIGHT] = [640, 480]
@@ -33,8 +35,7 @@ const [NOTCH, SWIPE] = [30, 100]
 /** CSS pixels in a line. Some browsers count the wheel in lines. */
 const LINE = 33
 /** Numbers of actions of the original (process_cmd), and of a camera command. */
-const [DRAG_START, DRAG_END, INSPECT_END] = [0x99, 0x9a, 0x73]
-const [NEARER, HIGHER, HOME] = [0x2a, 0x2b, 0x96]
+const [INSPECT_END, HOME] = [0x73, 0x96]
 const FLIES = 0x16
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
@@ -45,8 +46,6 @@ const READY = 3
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
-/** Number of the menu that is the title page. */
-const TITLE_PAGE = 20
 /** The shorter side of a phone is less than this, in CSS pixels. */
 const PHONE = 600
 /** Bit of `session_flags`: other people play too, so the game never waits. */

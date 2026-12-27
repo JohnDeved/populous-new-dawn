@@ -6,6 +6,7 @@ import {
   BUILDING_IN_HAND,
   LOCKED,
   MENU_OPEN,
+  SELECTED,
   SPELL_IN_HAND,
   STATISTICS_OPEN,
   WON,
@@ -314,7 +315,7 @@ test('from the button straight to the land, and back to the panel to put it away
 
 test('a button for Ctrl counts for the next tap, or as long as a finger holds it', context => {
   const { globals, down, up, wait, listen } = pretend(context)
-  globals.pointer_tool = 0xc
+  globals.pointer_tool = SELECTED
   down(620, 50, 3)
   up(620, 50, 3)
   assert.deepEqual(words(listen()), [`${CTRL} down`])
