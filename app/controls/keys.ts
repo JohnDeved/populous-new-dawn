@@ -41,8 +41,10 @@ for (const place of ['Tab', 'F5']) codes.delete(place)
 const codeOf = (place: string) => codes.get(place)!
 /** In the menus before a game it goes to a list. */
 const TAB = 0x0f
-/** Flies to the first selected person. The original has nothing on it. */
-export const FIND = codeOf('KeyF')
+/** Flies to the first selected person. The original only has a cheat on it. */
+export const FIND = codeOf('KeyT')
+/** The full screen. The original has nothing on it. */
+const FULL = codeOf('KeyF')
 
 /**
  * Keys that move the camera besides the arrows, by their place: forward, left, back, right, and
@@ -61,8 +63,8 @@ const LETTERS = new Map([
   ['i', 's'],
   ['r', 'd'],
 ])
-/** Keys that do something that the original has no key for: find, and spells. */
-const EXTRA = new Set(['KeyF', 'Digit7', 'Digit8', 'Digit9', 'Digit0'])
+/** Keys that do something that the original has no key for: full screen, find, and spells. */
+const EXTRA = new Set(['KeyF', 'KeyT', 'Digit7', 'Digit8', 'Digit9', 'Digit0'])
 const LETTER = /^Key(.)$/
 /** What the key of + types with Shift, by its place, where that is not + or =. */
 const SHIFTED_PLUS = new Set(['BracketRight*', 'BracketLeft*', 'Minus?'])
@@ -130,7 +132,8 @@ export class Keys {
         .filter(({ events, gate }) => events & BY_LETTER && !(gate & CHEAT))
         .map(({ key }) => String.fromCharCode(key).toLowerCase())
         .filter(key => key >= 'a' && key <= 'z')
-    ).add('f')
+    )
+    for (const own of ['f', 't']) this.letters.add(own)
     this.combined = new Set(
       rows
         .filter(({ modifiers, gate }) => modifiers & CTRL_OR_ALT && !(gate & CHEAT))
@@ -179,6 +182,12 @@ export class Keys {
     const code = this.find(place, typed.toLowerCase())
     if (code !== undefined) this.down.set(place, code)
     return code
+  }
+
+  /** The player wants the full screen, or no longer. With Ctrl or Command the browser searches. */
+  asksForFull({ code: place, key: typed, ctrlKey, altKey, metaKey }: KeyboardEvent): boolean {
+    if (ctrlKey || altKey || metaKey || this.types) return false
+    return this.find(place, typed.toLowerCase()) === FULL
   }
 
   /** Whether the browser must not use this key. */

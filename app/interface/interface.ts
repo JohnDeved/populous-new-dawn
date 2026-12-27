@@ -272,6 +272,7 @@ export function createInterface(
     whole.panel === now.panel &&
     whole.ratio === now.ratio &&
     whole.fingers === now.fingers &&
+    whole.full === now.full &&
     whole.fold === now.fold
 
   /** The colours can be others. */
