@@ -1,48 +1,80 @@
 name: Preview
 
 # Builds the game for a pull request. preview-publish.yml then puts it on its own address.
+# On main it only fills the caches: pull requests may read those of main, but not each other's.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: preview-${{ github.event.pull_request.number }}
+  group: preview-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The commit itself, not GitHub's trial merge with main
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - name: Tools
         run: |
-          sudo apt-get update -q && sudo apt-get install -qy clang-18 lld-18
-          for tool in clang wasm-ld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
+          # The machine has them already. An update may take them away one day
+          type clang-18 wasm-ld-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18 lld-18; }
+          for tool in clang clang++ wasm-ld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
           npm install --global "$(node -p "require('./package.json').packageManager")"
           pnpm install --frozen-lockfile
+
+      # The key names all that tools/pack.ts is made of. A file that it newly imports belongs here too
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: packs
+        with:
+          path: packs
+          key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: game
+        if: ${{ !steps.packs.outputs.cache-hit }}
+        with:
+          path: .tools/game
+          key: game-${{ hashFiles('judge/get_game.py') }}
       - name: The original game, checked by its hash
+        if: ${{ !steps.packs.outputs.cache-hit && !steps.game.outputs.cache-hit }}
         run: |
           python3 -m venv .venv && .venv/bin/pip install -q binary-refinery==0.10.11
           .venv/bin/python judge/get_game.py
-      - name: Build
+      - name: Packs
+        if: ${{ !steps.packs.outputs.cache-hit }}
+        run: node tools/pack.ts
+
+      # Starts with what the last build has made. original/wasm.py compiles only what has changed
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: original/out/wasm
+          key: rules-${{ hashFiles('original/**') }}
+          restore-keys: rules-
+      - name: Rules
         run: |
           python3 original/build.py wasm
           node tools/types.ts
-          node tools/pack.ts
-          pnpm exec vite build --mode game
+
+      - name: Page
+        if: github.event_name == 'pull_request'
+        run: pnpm exec vite build --mode game
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
         with:
           name: page
           path: dist
           retention-days: 1
+          compression-level: 0 # nearly all of it is packed already
