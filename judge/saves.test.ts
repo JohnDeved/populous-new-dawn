@@ -467,16 +467,16 @@ test('the list to load shows automatic saves without scrolling', { skip }, async
     return Array.from({ length: at(list + COUNT) }, (_, i) => {
       const entry = at(list + ENTRIES) + i * ENTRY
       const name = Buffer.from(rules.bytes.subarray(entry, entry + SLOT)).toString('utf16le')
-      return `${at(entry + SLOT)} ${name.split('\0')[0]}`
+      return `${at(entry + SLOT)} ${name.split('\0')[0]}`.replace(/  \d\d:\d\d$/, ', its time')
     })
   }
   start()
   assert.equal(rows().length, QUICK, 'all places, as in the original')
   saves.auto()
-  assert.deepEqual(rows(), ['10 Auto Quick Save 1'])
+  assert.deepEqual(rows(), ['10 Auto Quick Save 1, its time'])
   saves.save(3, 'Mine')
   saves.save(QUICK)
-  assert.deepEqual(rows(), ['3 Mine', '9 Quicksave', '10 Auto Quick Save 1'])
+  assert.deepEqual(rows(), ['3 Mine', '9 Quicksave', '10 Auto Quick Save 1, its time'])
 
   rules.data.setUint32(list + CHOSEN, 2, true)
   rules.call('delete_picked_game')

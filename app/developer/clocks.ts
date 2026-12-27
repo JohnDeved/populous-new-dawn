@@ -82,20 +82,28 @@ export class Clocks {
     const { meter } = this
     const { render } = renderer
     const section = meter.section('to the card')
+    let draws = false
     this.replace(renderer, 'render', (...given: Parameters<typeof render>) => {
+      // What smooths edges draws while it is drawn, and is part of that
+      if (draws) return render.apply(renderer, given)
       meter.enter(section)
       const asks = this.unanswered < ASKED
       if (asks) timer.begin()
-      render.apply(renderer, given)
-      if (asks) {
-        const picture = meter.count - 1
-        void timer.end().then(answer => {
-          if (answer) meter.addCard(picture, answer.delta)
-          this.unanswered = answer ? 0 : this.unanswered + 1
-          this.cardAnswers = answer !== null || (this.cardAnswers ?? false)
-        })
+      draws = true
+      try {
+        render.apply(renderer, given)
+      } finally {
+        draws = false
+        if (asks) {
+          const picture = meter.count - 1
+          void timer.end().then(answer => {
+            if (answer) meter.addCard(picture, answer.delta)
+            this.unanswered = answer ? 0 : this.unanswered + 1
+            this.cardAnswers = answer !== null || (this.cardAnswers ?? false)
+          })
+        }
+        meter.leave()
       }
-      meter.leave()
     })
   }
 
