@@ -5,13 +5,11 @@
  */
 import {
   attribute,
-  dot,
   float,
   Fn,
   If,
   max,
   min,
-  mix,
   select,
   mod,
   texture,
@@ -47,6 +45,7 @@ import type { Hd } from './hd/hd.ts'
 import type { Lamps } from './hd/lamps.ts'
 import { toLight } from './hd/light.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
+import { SQUARES } from './relief.ts'
 import { printed, Tiles } from './tiles.ts'
 import { cellNode, EYE, REACH as LAST, STEP } from './view.ts'
 
@@ -78,7 +77,7 @@ export function land(stage: Stage): Layer {
   const normal = varyingProperty('vec3', 'landNormal')
   /** The painted ground on the card. */
   let tiles: Tiles | undefined
-  /** The ground is made anew for each pixel. 2D-HD has both: only the painted one knows shore and beach. */
+  /** The ground is made anew for each pixel. 2D-HD has both: the painted one gives heights and normals. */
   let finest = false
   let water = emptyWater()
   /** Where light begins to fall with the distance, and how fast. */
@@ -185,24 +184,13 @@ export function land(stage: Stage): Layer {
         const cells = whole.add(flat).toVar()
         const at = point.div(weight).toVar()
         const up = normal.div(weight).normalize().toVar()
-        const met = landPixels ? hd.meets(tiles!, cells, at, up) : undefined
-        const there = met ? tiles!.colour(whole, flat, met.xy).toVar() : painted
-        const fine = finest && relief.colour(cells, wet, landPixels).toVar()
-        if (fine && met) {
-          // The finer colours take the light of the texel that is met
-          fine.mulAssign(lightOf(there).div(lightOf(painted)).clamp(0.5, 2))
-        }
-        If(wet.not(), () => {
-          own.assign(there)
-          if (fine)
-            own.rgb.assign(
-              mix(
-                fine,
-                own.rgb,
-                own.a.mul(255).round().mod(2).max(own.a.lessThan(0.3).select(1, 0))
-              )
-            )
-        })
+        const squares = finest ? SQUARES : FINE
+        const met = landPixels ? hd.meets(tiles!, cells, at, up, squares) : undefined
+        const slope = new Slope(cells)
+        const there = finest
+          ? relief.coast(cells, wet, landPixels, hd.materials.wander, met?.xy).toVar()
+          : (met ? tiles!.at(met.xy, slope) : painted).toVar()
+        If(wet.not(), () => void own.assign(there))
         return inLight(hd, own.rgb, own.a, cells, at, up, met)
       }
       const colour = painted
@@ -250,7 +238,7 @@ export function land(stage: Stage): Layer {
     )
     const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
     // Texels shade each other. Some light always comes from the sky
-    if (met) light.mulAssign(met.w.mul(met.z.mul(0.75).add(0.25)))
+    if (met) light.mulAssign(met.w.mul(0.6).add(0.4).mul(met.z.mul(0.75).add(0.25)))
     const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
     const there = { land: all.rgb, shine: all.a, painted: own, light, point: at, cells }
@@ -380,8 +368,6 @@ export function land(stage: Stage): Layer {
     },
   }
 }
-
-const lightOf = (colour: Node<'vec4'>) => dot(colour.rgb, vec3(0.3, 0.6, 0.1)).add(0.02)
 
 /** Lava throws light: a lamp for each square of cells that has some. */
 class Pools {

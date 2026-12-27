@@ -16,6 +16,7 @@ import {
   min,
   mix,
   normalize,
+  select,
   sin,
   smoothstep,
   texture,
@@ -112,6 +113,8 @@ const GOLDEN = vec3(1, 0.85, 0.6)
 const [LAVA_LIGHT, LAVA_GLOW] = [0.9, 0.03]
 /** A path is half as deep as it gets after so many steps on each pixel, and its sides are so steep. */
 const [WORN, DEEP] = [0.3, 1.3]
+/** Land is a wall where its normal looks up less than this, and units of height along each side of a cell. */
+const [WALL, WIDE] = [0.78, 256]
 /** How far painted light and dark stand out: on earth and grass, on rock, and on sand. */
 const PAINTED = [0.7, 1.3, 0.5] as const
 /** Half a part of a cell. */
@@ -459,6 +462,12 @@ export class Materials {
     return this.trails ? old.add(this.trails.stamped(place)).min(1) : old
   }
 
+  /** How far a border between two kinds of ground moves at a place, in cells, -0.5 to 0.5: see patches.ts. */
+  readonly wander = (place: Node<'vec2'>): Node<'float'> => {
+    const read = texture(this.details, place.div(TILE)).depth(int(PICTURES)).level(float(0))
+    return signed(read).a.div(2)
+  }
+
   /** One of the pictures of details. */
   private look(picture: number, at: Node<'vec2'>, slope: Slope): Node<'vec4'> {
     return signed(
@@ -469,17 +478,26 @@ export class Materials {
   }
 
   /**
-   * What the eye sees at a place, in cells, where texels lie at different heights: what is painted light stands
-   * up, and dark cracks and paths are low. `look`: from the eye to it. See `sunk` for the four numbers.
+   * What the eye sees at a place, in cells. Texels lie at different heights: what is painted light stands up, and
+   * dark cracks are low. On steep land they are squares along the face, not the long stripes of a map from above.
+   * `height`: of the place. `look`: from the eye to it. `squares`: along each side of a cell. Gives the place that
+   * is seen, how much sun comes there, and how much of all light.
    */
   meets(
     tiles: Tiles,
     cells: Node<'vec2'>,
+    height: Node<'float'>,
     up: Node<'vec3'>,
-    look: Node<'vec3'>
+    look: Node<'vec3'>,
+    squares: number
   ): Node<'vec4'> | undefined {
-    if (!this.isDeep || tiles.side !== FINE) return undefined
-    const much = closeUp(float(1).div(texelsOf(new Slope(cells)).max(0.001))).toVar()
+    if (tiles.side !== FINE) return undefined
+    const { face, onMap, surface, isSteep } = faceOf(cells, height, up)
+    const width = fwidth(face).mul(squares).toVar()
+    const found = vec4(face.mul(squares), 1, 1).toVar()
+    const placeOf = (square: Node<'vec2'>) => onMap(crisp(square, width).div(squares))
+    if (!this.isDeep) return vec4(placeOf(found.xy), 1, 1).toVar()
+    const much = closeUp(float(1).div(max(width.x, width.y, 0.001))).toVar()
     const made = texture(this.made.texture, cells.div(MAP)).level(float(0)).toVar()
     const colour = texture(this.colour.texture, cells.div(MAP)).level(float(0)).rgb
     const sand = mix(HIGH.sand, HIGH.snow, whiteOf(toLight(colour)).mul(this.frosty))
@@ -492,20 +510,21 @@ export class Materials {
       .toVar()
     const stands = mix(mix(STANDS[1], STANDS[0], rock), -1, lava).toVar()
     const forms = mix(FORMS[1], FORMS[0], rock).toVar()
-    const depthOf = (texel: Node<'vec2'>) => {
-      const at = texel.add(0.5).div(FINE)
-      const mean = texture(this.colour.texture, at.div(MAP)).level(float(0)).toVar()
-      const usual = dot(mean.rgb, vec3(0.3, 0.6, 0.1)).max(0.02)
+    const depthOf = (square: Node<'vec2'>) => {
+      const at = onMap(square.add(0.5).div(squares))
+      const mean = texture(this.colour.texture, at.div(MAP)).level(float(0)).rgb
+      const usual = dot(mean, vec3(0.3, 0.6, 0.1)).max(0.02)
       const low = tiles.light(at, forms).div(usual).sub(1).mul(stands).negate().add(0.5).clamp(0, 1)
-      // Steps of whole texels, so each has a side that one sees
-      return low.mul(all).add(0.5).floor()
+      // Whole steps, so each has a side that one sees
+      return low
+        .mul(all)
+        .mul(squares / FINE)
+        .add(0.5)
+        .floor()
     }
-    const surface = {
-      right: vec3(1, 0, 0).sub(up.mul(up.x)),
-      down: vec3(0, 0, 1).sub(up.mul(up.z)),
-      out: up,
-    }
-    return sunk(depthOf, cells.mul(FINE), much, surface, look, this.air.toSun).toVar()
+    void isSteep
+    found.assign(sunk(depthOf, found.xy, much, surface, look, this.air.toSun))
+    return vec4(placeOf(found.xy), found.zw).toVar()
   }
 
   /**
@@ -526,9 +545,7 @@ export class Materials {
     const slope = new Slope(cells)
     // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
     const texels = cells.mul(FINE)
-    const place = crisp(met ?? texels, fwidth(texels))
-      .div(FINE)
-      .toVar()
+    const place = (met ?? crisp(texels).div(FINE)).toVar()
     const relief = this.look(PICTURES, place, slope)
     const made = texture(this.made.texture, place.div(MAP))
       .grad(slope.across.div(MAP), slope.down.div(MAP))
@@ -637,7 +654,13 @@ export class Materials {
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
     const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
     const small = texelsOf(slope).mul(1.4).log2().floor().clamp(0, 3).exp2().toVar()
-    const grain = (met ?? texels).div(small).floor().mul(small).add(0.5).div(FINE).toVar()
+    const grain = (met?.mul(FINE) ?? texels)
+      .div(small)
+      .floor()
+      .mul(small)
+      .add(0.5)
+      .div(FINE)
+      .toVar()
     const spots = { place, large, grain }
     return { normal, made, tone, cold, snow, worn, strand, film, pool, plate, ...spots }
   }
@@ -823,6 +846,36 @@ export class Materials {
     return vec4(seen, shine)
   }
 }
+
+/**
+ * How squares lie on the land: on its map, and on steep land on the wall itself, seen from its own side, with the
+ * height as the way down. `face`: the place there, in cells. `onMap`: from there back to the map.
+ */
+function faceOf(cells: Node<'vec2'>, height: Node<'float'>, up: Node<'vec3'>) {
+  const isSteep = up.y.lessThan(WALL).toVar()
+  const isAcross = up.x.abs().greaterThan(up.z.abs()).toVar()
+  const low = height.div(-WIDE).toVar()
+  const aside = select(isAcross, cells.y, cells.x).toVar()
+  const face = select(isSteep, vec2(aside, low), cells).toVar()
+  /** How much lower the land gets for each cell to the right and down. */
+  const falls = up.xz.div(up.y).toVar()
+  const onMap = (place: Node<'vec2'>): Node<'vec2'> => {
+    const [along, down] = [place.x.sub(aside), place.y.sub(low)]
+    const right = cells.x.add(down.sub(along.mul(falls.y)).div(steepest(falls.x)))
+    const below = cells.y.add(down.sub(along.mul(falls.x)).div(steepest(falls.y)))
+    const wall = select(isAcross, vec2(right, place.x), vec2(place.x, below))
+    return select(isSteep, wall, place)
+  }
+  /** Along the face, and out of it. */
+  const on = (way: Node<'vec3'>) => way.sub(up.mul(dot(way, up)))
+  const [x, y, z] = [vec3(1, 0, 0), vec3(0, -1, 0), vec3(0, 0, 1)]
+  const right = on(select(isSteep.and(isAcross), z, x))
+  const down = on(select(isSteep, y, z))
+  return { face, onMap, isSteep, surface: { right, down, out: up } }
+}
+
+/** For a division: never 0, with the sign that it has. */
+const steepest = (fall: Node<'float'>) => select(fall.lessThan(0), fall.min(-0.05), fall.max(0.05))
 
 /** 1 where texels are large enough on the screen to flash one by one, 0 where they are not. `slope`: of cells. */
 export const seenAlone = (slope: Slope): Node<'float'> =>
