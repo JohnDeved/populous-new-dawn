@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Vector2, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import type { Game } from '../../../game/game.ts'
-import { madeOf, Painter } from '../bake.ts'
+import { madeOf, Painter, sandOf } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
@@ -169,6 +169,12 @@ test('the ground of 2D-HD is calm, and says what is water, land and lava', () =>
   assert.equal(land, 128)
   assert.deepEqual(painted(400, 224), [255, 128, 0, 255])
   assert.equal(painted(400, 128)[3], 128)
+})
+
+test('the beach of mission 14 keeps the colour that the owner likes', () => {
+  // The first land of its landscape
+  const sand = sandOf([35.7, 43.2, 34.5], false)
+  sand.forEach((part, i) => assert.ok(Math.abs(part - [82, 93, 74][i]!) < 3, `${sand}`))
 })
 
 test('slopes keep their painted light in 2D-HD, and shadows of buildings do not count', () => {
