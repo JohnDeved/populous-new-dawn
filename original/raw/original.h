@@ -35,7 +35,8 @@ typedef long double float10;
 #define CONCAT21(h, l) ((uint32_t)(uint16_t)(h) << 8 | (uint8_t)(l))
 #define CONCAT22(h, l) ((uint32_t)(uint16_t)(h) << 16 | (uint16_t)(l))
 #define CONCAT31(h, l) ((uint32_t)(h) << 8 | (uint8_t)(l))
-#define CONCAT44(h, l) ((uint64_t)(uint32_t)(h) << 32 | (uint32_t)(l))
+// Signed, because the program divides such pairs with idiv
+#define CONCAT44(h, l) ((int64_t)((uint64_t)(uint32_t)(h) << 32 | (uint32_t)(l)))
 #define SUB41(x, n) ((uint8_t)((uint32_t)(x) >> 8 * (n)))
 #define SUB42(x, n) ((uint16_t)((uint32_t)(x) >> 8 * (n)))
 #define SUB21(x, n) ((uint8_t)((uint16_t)(x) >> 8 * (n)))
