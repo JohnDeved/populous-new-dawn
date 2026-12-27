@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game } from '../../game/game.ts'
-import type { Camera } from '../parts.ts'
-import { Views } from './views.ts'
+import { type Changing, Views } from './views.ts'
 
 /** From `vconfig0.dat`: curvature, scale, pitch, centre and row of the horizon of each view. */
 const RECORDS: Record<number, number[]> = {
@@ -23,7 +22,16 @@ const [NORMAL, HIGH, NEAR] = [0, 2, 3]
 const [WIDE, UPRIGHT] = [3 / 4, 844 / 390]
 
 const camera = ([curvature, scale, pitch, centreY, horizon]: number[]) =>
-  ({ curvature, scale, pitch, centreY, horizon }) as Camera
+  ({
+    curvature,
+    scale,
+    pitch,
+    centreY,
+    horizon,
+    lateCurvature: curvature,
+    nextScale: scale,
+    nextPitch: pitch,
+  }) as Changing
 const game = {
   rules: { address: () => 0 },
   sizeOf: () => 1,
@@ -33,7 +41,7 @@ const game = {
   },
 } as unknown as Game
 
-const near = (a: Camera, b: number[]) => {
+const near = (a: Changing, b: number[]) => {
   const { curvature, scale, pitch, centreY, horizon } = a
   for (const [i, value] of [curvature, scale, pitch, centreY, horizon].entries())
     assert.ok(Math.abs(value - b[i]!) < 1e-3, `${value} is not ${b[i]}`)
@@ -43,6 +51,10 @@ const record = (number: number, lines: number) => {
   const [curvature, scale, pitch, centreY, row] = RECORDS[number]!
   return [curvature!, scale!, pitch!, centreY!, row! - lines / 2 + 240]
 }
+
+/** So far on the way to the high view. */
+const between = (part: number, from = RECORDS[NORMAL]!, to = RECORDS[HIGH]!) =>
+  from.map((value, i) => value + (to[i]! - value) * part)
 
 test('at the sizes of the original a view is the one of that resolution', () => {
   const views = new Views(game)
@@ -66,6 +78,16 @@ test('on the way between two views it is on the way between those of that resolu
     shown,
     from.map((value, i) => (value + to[i]!) / 2)
   )
+})
+
+test('while a view changes, size and middle are one step behind, as in the original', () => {
+  const [now, late] = [camera(between(0.5)), camera(between(0.4))]
+  const { scale, pitch, centreY } = late
+  const shown = { ...now, scale, pitch, centreY, lateCurvature: late.curvature }
+  new Views(game).widen(shown, 2, WIDE)
+  const parts = [record(15 + NORMAL, 1024), record(15 + HIGH, 1024)] as const
+  const [wanted, before] = [between(0.5, ...parts), between(0.4, ...parts)]
+  near(shown, [wanted[0]!, before[1]!, before[2]!, before[3]!, wanted[4]!])
 })
 
 test('in an upright window only the high view shows less of the world', () => {
