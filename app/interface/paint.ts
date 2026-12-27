@@ -5,7 +5,7 @@
 import { type Game, MENUS } from '../../game/game.ts'
 import { letter } from './fonts.ts'
 import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
-import { contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
+import { coveredPart, contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
 
 /** Red, green, blue and opacity of every pixel, for the part of the screen in `box`. */
 export interface Painting {
@@ -89,8 +89,8 @@ export const isWall = (item: Item): item is SpriteItem =>
   item.kind === 'sprite' && WALLS.has(item.file)
 /** Shadows and glass never touch it, in the original too. Counted from the top of the wall. */
 const LAST_LINE = 479
-/** Menu with pictures of its own. */
-const STARTUP = 20
+/** The menu with the companies. It has pictures of its own. */
+export const STARTUP = 20
 
 /**
  * The menus before a game. The original paints them in 256 colours: shadows, glow and carved
@@ -202,7 +202,8 @@ const ROUNDING = 1e-3
  * Which column (or row) of a picture each pixel shows, or HOLE.
  *
  * Two quirks of the original's textures. A mirrored picture lies one pixel further right, and
- * loses its last column. A picture repeats only by powers of two: a wider one, such as the
+ * loses the last column that is not empty: the original cuts the rest off (`empty`, columns before
+ * the first that is not). A picture repeats only by powers of two: a wider one, such as the
  * tabs' edge of 10, is cut to the power below and squeezed to half of that.
  */
 function texels(
@@ -213,7 +214,8 @@ function texels(
   length: number,
   size: number,
   repeat: number,
-  mirrored: boolean
+  mirrored: boolean,
+  empty: number
 ): void {
   let [step, period] = [(repeat * size) / length, size]
   if (repeat !== 1 && size & (size - 1)) {
@@ -221,17 +223,27 @@ function texels(
     step = (repeat * 2 * period) / length
   }
   for (let at = from; at < to; at++) {
-    const along = (at - start) * step
-    const texel = Math.floor((mirrored ? size - along : along) + ROUNDING)
-    into[at - from] = mirrored ? (texel < size ? texel : HOLE) : texel % period
+    const along = mirrored ? size - (at - start) * step : (at - start) * step
+    const texel = Math.floor(along + ROUNDING)
+    const shows = !mirrored || (texel < size && along > empty + ROUNDING)
+    into[at - from] = shows ? texel % period : HOLE
   }
 }
 
 let [columns, rows] = [new Int16Array(2048), new Int16Array(2048)]
 
+/** The parts of mirrored pictures that are not empty. They are the Shaman's, again and again. */
+const parts = new WeakMap<Picture, ReturnType<typeof coveredPart>>()
+function partOf(picture: Picture) {
+  let part = parts.get(picture)
+  if (!part) parts.set(picture, (part = coveredPart(picture)))
+  return part
+}
+const WHOLE = { x: 0, y: 0 }
+
 /** A picture in a box: stretched, or repeated as often as `repeat` says. */
 function stretch(
-  { width, height, pixels }: Picture,
+  picture: Picture,
   at: Box,
   [across, down]: [number, number] = [1, 1],
   mirror: string | undefined,
@@ -239,15 +251,18 @@ function stretch(
   view: View,
   dot: Dot
 ): void {
+  const { width, height, pixels } = picture
   if (!width || !height) return
+  const empty = mirror ? partOf(picture) : WHOLE
   const left = Math.max(at.x, view.left)
   const right = Math.min(at.x + at.width, view.right)
   const top = Math.max(at.y, view.top)
   const bottom = Math.min(at.y + at.height, view.bottom)
   if (right - left > columns.length) columns = new Int16Array(right - left)
   if (bottom - top > rows.length) rows = new Int16Array(bottom - top)
-  texels(columns, left, right, at.x, at.width, width, across, mirror === 'x' || mirror === 'b')
-  texels(rows, top, bottom, at.y, at.height, height, down, mirror === 'y' || mirror === 'b')
+  const [sideways, upside] = [mirror === 'x' || mirror === 'b', mirror === 'y' || mirror === 'b']
+  texels(columns, left, right, at.x, at.width, width, across, sideways, empty.x)
+  texels(rows, top, bottom, at.y, at.height, height, down, upside, empty.y)
   for (let y = top; y < bottom; y++) {
     const row = rows[y - top]!
     if (row === HOLE) continue
