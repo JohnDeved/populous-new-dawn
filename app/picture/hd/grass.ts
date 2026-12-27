@@ -296,7 +296,7 @@ export class Grass {
       // Gusts run over the land. A blade also leans and trembles a little by itself
       const gust = hd.wind.gust(place).toVar()
       const tremble = hd.wind.tremble(seed.y).mul(gust.mul(0.12).add(0.03))
-      const lean = aside.mul(0.35).add(vec2(...WAY).mul(gust.mul(0.7).add(tremble)))
+      const lean = aside.mul(0.35).add(vec2(...WAY).mul(gust.mul(0.7).min(1.2).add(tremble)))
       const isUpper = corner.y.greaterThan(1.5)
       const off = lean
         .mul(high)
@@ -314,7 +314,11 @@ export class Grass {
         0,
         select(corner.y.equal(3), texels, texels.div(2).ceil())
       ).toVar()
-      const raised = high.mul(rows).div(texels)
+      // The farther aside, the lower
+      const raised = high
+        .mul(rows)
+        .div(texels)
+        .mul(from.length().div(FARTHEST).pow(2).mul(0.5).oneMinus())
       const point = foot
         .add(normalize(vec3(view.right.x, 0, view.right.z)).mul(corner.x.sub(0.5).mul(TEXEL)))
         .add(vec3(off.x, raised, off.y))
@@ -335,7 +339,7 @@ export class Grass {
       // Every blade has a shade of its own, one of three
       own.mulAssign(floor(seed.z.mul(3)).mul(0.13).add(0.87))
       root.assign(own.mul(light).mul(0.5))
-      tip.assign(own.mul(light.mul(1.12).add(through)).mul(gust.mul(0.35).add(0.95)))
+      tip.assign(own.mul(light.mul(1.12).add(through)).mul(gust.min(1).mul(0.35).add(0.95)))
       up.assign(vec3(rows, texels, distance))
       // Before its own triangle of the land, which has the depth of its middle
       const depthOf = (x: number, y: number, above: Node<'float'>) =>
