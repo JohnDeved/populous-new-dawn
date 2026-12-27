@@ -11,7 +11,7 @@ static i32 climb(i32 a, i32 b, i32 c, i32 d) {
 }
 
 // 00422bd0
-GAME_FUNCTION bool terrain_quarter_passable(PackedCell quarter, i32 steepest) {
+HOOKABLE bool terrain_quarter_passable(PackedCell quarter, i32 steepest) {
   const HalfCell place = unpacked(quarter);
   const auto [own, plus_y, plus_xy, plus_x] = corner_heights(place);
   const bool far_x = place.x & 1, far_y = place.y & 1;
@@ -39,7 +39,7 @@ static void update_walk_mask(u8 *mask, i32 steepest, HalfCell first, i32 side) {
 }
 
 // 00422a60
-GAME_FUNCTION void update_walk_masks(PackedCell cell, i16 radius) {
+HOOKABLE void update_walk_masks(PackedCell cell, i16 radius) {
   const HalfCell first = unpacked(cell).moved(-2 * radius, -2 * radius);
   const i32 side = 4 * radius + 1;
   update_walk_mask(game_state.steep_walk_mask, steep_walk_limit, first, side);
@@ -54,7 +54,7 @@ static bool is_walkable_ground(HalfCell place, i32 steepest) {
 }
 
 // 00518070
-GAME_FUNCTION u32 path_cell_blocked(PackedCell cell_number) {
+HOOKABLE u32 path_cell_blocked(PackedCell cell_number) {
   const Object *const person = game_state.path_person;
   const Cell &cell = cell_at(cell_number);
   const bool on_building = cell.has(CellFlag::building);

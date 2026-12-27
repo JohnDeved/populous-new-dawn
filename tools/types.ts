@@ -29,7 +29,7 @@ const converted = new Set(
       if (path.endsWith('.c')) return path.split('/').at(-1)!.slice(0, -2)
       if (!path.endsWith('.cpp')) return []
       const text = readFileSync(here(`original/${path}`), 'utf8')
-      return [...text.matchAll(/^GAME_FUNCTION .*?(\w+)\(/gm)].map(match => match[1]!)
+      return [...text.matchAll(/^HOOKABLE .*?(\w+)\(/gm)].map(match => match[1]!)
     })
 )
 const known = Object.values(functions).filter(({ name }) => name && converted.has(name))

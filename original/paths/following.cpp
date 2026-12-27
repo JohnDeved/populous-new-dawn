@@ -216,7 +216,7 @@ static void approach_landing(Object &vehicle, MapPoint place) {
 }
 
 // 004eadc0
-GAME_FUNCTION void advance_route(Object *person) {
+HOOKABLE void advance_route(Object *person) {
   if (person->route == 0 || person->has(Flag2::airborne)) return;
   const Route &route = game_state.routes[person->route];
   Object *const vehicle = is_aboard(*person) ? find(person->as_person.vehicle) : nullptr;
@@ -250,7 +250,7 @@ GAME_FUNCTION void advance_route(Object *person) {
 static bool is_near_on_axis(u16 a, u16 b) { return distance(i16(a), i16(b)) < 1040; }
 
 // 004eb9a0
-GAME_FUNCTION void arrive_with_vehicle(Object *vehicle, Object *person) {
+HOOKABLE void arrive_with_vehicle(Object *vehicle, Object *person) {
   vehicle->as_vehicle.clear(NavigationFlag::at_landing);
   if (!is_near_on_axis(person->waypoint.x, vehicle->position.x)) return;
   if (!is_near_on_axis(person->waypoint.y, vehicle->position.y)) return;
@@ -266,7 +266,7 @@ GAME_FUNCTION void arrive_with_vehicle(Object *vehicle, Object *person) {
 
 // 004ebab0
 // For a balloon the original asks for a boat too
-GAME_FUNCTION u8 route_vehicle_available(const Object *person) {
+HOOKABLE u8 route_vehicle_available(const Object *person) {
   const Route &route = game_state.routes[person->route];
   const auto has_boat = [&](const RoutePoint &point) {
     return boarding_boat(person, &cell_at(point.place())) != nullptr;

@@ -177,7 +177,7 @@ export async function createPicture(
       relief: new Relief(renderer),
       banks,
       things,
-      records: new Records(game, banks, things),
+      records: new Records(game, banks, things, exact),
       sorted: new Sorted(banks, BATTLE),
     }
     const made = stage
