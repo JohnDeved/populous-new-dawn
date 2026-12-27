@@ -1,8 +1,10 @@
+import { apart } from './eye.ts'
 import { cell, near, type Quick } from './quick.ts'
 
 const [BRAVE, SHAMAN] = [2, 7]
 const [BLAST, SWARM] = [2, 5]
 const [BUILDING, TOWER] = [2, 4]
+const [SWIMS, DYING, HOUSED] = [2, 3, 21]
 const CHUMARA = 2
 
 /** Crisis of Faith. Get to the Chumara Shaman before her first Convert. */
@@ -16,13 +18,16 @@ export function winThree(p: Quick, show = false): void {
     p.order(p.at(to, 450), 8, more)
   }
 
+  // Put the mana into Blast while the Braves gather at the circle.
+  p.until(() => p.free && p.turn >= 1)
+  p.charge(SWARM, false)
+
   // Queue the bend in the road. A direct order takes a detour along the bank.
   p.until(() => p.free && p.turn >= 20)
   p.kind(BRAVE)
-  walk(17, 71, true)
+  walk(18, 72, true)
   walk(14, 61)
   say(`${p.selected().length} Braves go south`)
-  p.charge(SWARM, false)
   p.drop()
   p.until(() => p.turn >= 54)
   p.her()
@@ -51,19 +56,46 @@ export function winThree(p: Quick, show = false): void {
     }
   }
 
-  // The builders come back to the same tower for each log. Blast it as they gather.
+  // Resume Swarm just before the first shot. The fourth Blast will charge during the fight.
   p.go(cell(118, 47), 1200)
-  // Share the mana again before Blast fills up.
-  p.until(() => p.turn >= 350)
+  p.until(() => p.turn >= 380)
   p.charge(SWARM, true)
-  for (const turn of [421, 436, 451]) {
-    p.until(() => p.turn >= turn)
-    const tower = p.things(BUILDING, TOWER, CHUMARA).find(one => p.visible(one))
-    if (!tower) break
+
+  // Catch the first builders as they bring logs to the unfinished tower.
+  p.until(() => p.turn >= 421)
+  const tower = p.things(BUILDING, TOWER, CHUMARA).find(one => p.visible(one))
+  if (tower) {
     p.go(tower, 1800)
     if (p.cast(BLAST, p.on(tower), 8)) say('Blast at the builders')
     else p.drop()
   }
+
+  // Aim at the builders on the hill. Blast follows a person even as he falls.
+  const builders = () =>
+    p
+      .people(CHUMARA, BRAVE)
+      .filter(one => p.visible(one) && ![SWIMS, DYING, HOUSED].includes(one.state))
+  for (const turn of [435, 448]) {
+    p.until(() => p.turn >= turn)
+    const id = builders().toSorted((a, b) => b.y - a.y)[0]?.id
+    if (id === undefined) break
+    const follow = () => {
+      const current = builders().find(one => one.id === id)
+      return current && p.on(current)()
+    }
+    if (p.cast(BLAST, follow, 8)) say('Blast the builder on the hill')
+    else p.drop()
+  }
+
+  // The last one is out of range. Aim just south of his path so he crosses the wave.
+  const edge = cell(116.8, 47.5)
+  p.go(edge, 1800)
+  p.until(() => p.turn >= 460)
+  if (builders().some(one => apart(one, edge) < 3 * 512)) {
+    if (p.cast(BLAST, p.at(edge, 300), 8)) say('Blast beside the path')
+    else p.drop()
+  }
+
   // A missed interception can leave her free to Convert a second army.
   p.until(() => p.won || p.turn >= 1200, 4000)
 }

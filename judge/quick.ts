@@ -283,10 +283,11 @@ export class Quick {
     return rules.bytes[this.game.view('tribe_profile', state.profiles).spell_stock + spell]! & 15
   }
 
-  /** Move the camera with the arrow keys, until the place is this close to its middle. */
-  go(to: Place, close: number): void {
+  /** Pan with the arrow keys. Stop when close enough or when a moving target leaves the picture. */
+  go(to: Place, close: number, visible?: () => boolean): void {
     const { player } = this.game
     for (let i = 0; i < 400; i++) {
+      if (visible && !visible()) break
       const angle = (player.camera_angle * Math.PI) / 1024
       const x = short(to.x - player.camera_x)
       const y = short(to.y - player.camera_y)
@@ -508,13 +509,15 @@ export class Quick {
 
 const short = (way: number) => (way << 16) >> 16
 
-/** One recorded win, or six other starts without replacing the file. */
+/** One recorded win, or two sets of six starts without replacing the file. */
 export async function runRoute(
   mission: number,
   play: (p: Quick, show: boolean) => void,
   { show = false, starts = false } = {}
 ) {
-  const seeds = starts ? Array.from({ length: 6 }, (_, i) => (i + 1) * 0x1234567) : [undefined]
+  const seeds = starts
+    ? [0x1234567, 0x13579b].flatMap(step => Array.from({ length: 6 }, (_, i) => (i + 1) * step))
+    : [undefined]
   for (const seed of seeds) {
     const p = await Quick.start(mission, seed)
     const label = `Mission ${mission}, seed ${p.game.state.random}`

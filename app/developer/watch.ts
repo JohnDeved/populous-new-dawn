@@ -12,12 +12,13 @@ const GAMES: Record<string, URL> = {
   'speedrun-1': new URL('../../judge/recordings/speedrun-1.gz', import.meta.url),
   'speedrun-2': new URL('../../judge/recordings/speedrun-2.gz', import.meta.url),
   'speedrun-3': new URL('../../judge/recordings/speedrun-3.gz', import.meta.url),
+  'speedrun-4': new URL('../../judge/recordings/speedrun-4.gz', import.meta.url),
 }
 /** So many ticks before a click the shown pointer is on its way there. */
 const AHEAD = 10
 
 export async function loadRecording(name: string): Promise<Recording> {
-  const file = GAMES[name]
+  const file = Object.hasOwn(GAMES, name) ? GAMES[name] : undefined
   if (!file) throw new Error(`No recorded game has the name ${name}: ${Object.keys(GAMES)}`)
   return unpack(await fetch(file))
 }
@@ -60,7 +61,12 @@ export class Watch implements Controls {
     for (const { tick, before = [], during = [] } of recording.moments)
       for (const step of [...before, ...during]) {
         if (step[0] === 'point') at = step[1]
-        else if (step[0] === 'mouse' && step[1] === MOUSE.left && step[2] && at)
+        else if (
+          step[0] === 'mouse' &&
+          (step[1] === MOUSE.left || step[1] === MOUSE.right) &&
+          step[2] &&
+          at
+        )
           this.clicks.push({ tick, at })
       }
     const { point } = game

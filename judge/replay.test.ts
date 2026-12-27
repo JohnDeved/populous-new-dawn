@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
-import { BOX_OPEN, LETS_GO, NO_HINTS } from '../game/situation.ts'
+import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import {
@@ -14,19 +14,24 @@ import {
   type Recording,
   TOLD,
   TOLD_BITS,
-  unpack,
 } from '../app/developer/recording.ts'
+import { loadRecording } from '../app/developer/watch.ts'
 
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
 
 const skip = !isBuilt() || !isPacked()
+const SPEEDRUNS = [1, 2, 3, 4]
 
-test('the three speedruns use only keys, clicks and the settings written by Recorder', async () => {
-  for (const [i, name] of ['speedrun-1', 'speedrun-2', 'speedrun-3'].entries()) {
-    const file = readFileSync(new URL(`recordings/${name}.gz`, import.meta.url))
-    const recording = await unpack(new Response(file))
-    assert.equal(recording.mission, i + 1)
+test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {
+  const local = t.mock.method(globalThis, 'fetch', async (file: URL) => {
+    assert.equal(file.protocol, 'file:')
+    return new Response(readFileSync(file))
+  })
+  for (const mission of SPEEDRUNS) {
+    const name = `speedrun-${mission}`
+    const recording = await loadRecording(name)
+    assert.equal(recording.mission, mission)
     assert.equal(recording.start, 'single')
     assert.equal(recording.campaign, undefined)
     for (const { before = [], during = [] } of recording.moments) {
@@ -40,15 +45,29 @@ test('the three speedruns use only keys, clicks and the settings written by Reco
       }
     }
   }
+  for (const name of ['win-2', 'constructor'])
+    await assert.rejects(loadRecording(name), /No recorded game/)
+  assert.equal(local.mock.callCount(), SPEEDRUNS.length)
 })
 
-test('a speedrun needs a win, the normal clock and a complete recording', { skip }, async () => {
+test('each speedrun wins from the usual start on the page clock', { skip }, async () => {
+  const { begin, readRecording, replay } = await import('./replay.ts')
+  for (const mission of SPEEDRUNS) {
+    const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
+    const start = await begin({ mission, start: 'single', land: false })
+    assert.equal(file.random, start.state.random)
+    assert.equal(file.milliseconds, start.milliseconds)
+    assert.equal(file.frames, start.globals.frame_counter)
+    assert.equal(file.options, start.globals.level_flags & GAME_OPTIONS)
+    const { game, difference, won } = await replay(file, true)
+    assert.equal(difference, undefined)
+    assert.ok(won && won < game.state.turn, 'the celebration does not count')
+  }
+})
+
+test('the speedrun check rejects a missed win, wrong timing or a gap', { skip }, async () => {
   const { readRecording, replay } = await import('./replay.ts')
   const file = readRecording(new URL('recordings/speedrun-1.gz', import.meta.url))
-  const { game, difference, won } = await replay(file, true)
-  assert.equal(difference, undefined)
-  assert.ok(won && won < game.state.turn, 'the celebration does not count')
-
   const start = { ...file, ticks: 0, turns: [], moments: [], sums: file.sums.slice(0, 1) }
   assert.equal((await replay(start, true)).difference, 'no victory')
   const rejects = async (change: Partial<Recording>, reason: RegExp) => {
@@ -57,7 +76,10 @@ test('a speedrun needs a win, the normal clock and a complete recording', { skip
   }
   const { sums, moments } = file
   await rejects({ turns: [] }, /timing/)
-  await rejects({ sums: sums.slice(0, -1) }, /last/)
+  const partial = { sums: sums.slice(0, -1) }
+  assert.equal((await replay({ ...file, ...partial })).difference, undefined)
+  await rejects(partial, /last/)
+  await rejects({ sums: sums.slice(1) }, /first/)
   await rejects({ sums: [sums[0]!, ...sums] }, /bad checksum tick/)
   await rejects({ sums: [sums[0]!, ...sums.slice(2)] }, /missing checksum/)
   await rejects({ moments: [...moments, { tick: file.ticks }] }, /bad input tick/)
