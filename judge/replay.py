@@ -38,6 +38,7 @@ CAMERA_MOVED = 0x43E25E  # behind the one call of step_camera_input
 TURN_ENDS = 0x4A4B6F  # behind the one call of main_loop_outer
 GLOBE = 2
 MOUSE_MODE = 0x20  # bit of menu_flags
+SLIDER = 13  # kind of row in a menu
 OPTIONS = 0x3E0000  # bits of level_flags, GAME_OPTIONS in game/input.ts
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
@@ -252,6 +253,9 @@ class Replay(Pair):
             kind, item = struct.unpack('<2I', o.read(o.u32(menu + offset('menu', 'rows')) + 8 * row, 8))
             if kind in CLICKABLE:
                 o.set_u32(item + offset('menu_item', 'pointed'), row == pointed)
+            if kind == SLIDER:  # the page shows none, but the original has drawn it
+                o.set_u32(item + offset('menu_item', 'pointed'), 0)
+                o.set_u32(item + offset('menu_item', 'handle_pointed'), 0)
 
     @property
     def menu_open(self): return self.get('level_flags_1') >> 31
