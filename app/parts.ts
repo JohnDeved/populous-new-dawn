@@ -698,7 +698,7 @@ export interface Access<T extends (...given: never[]) => unknown> {
 
 /** A model in memory. Numbers written here are seen at once. */
 export interface Model {
-  readonly record: Records['objs0_struct']
+  readonly record: Records['model']
   /** x to the right, y up and z away of each point. */
   readonly points: Int16Array
   readonly faces: readonly Records['facs0_struct'][]

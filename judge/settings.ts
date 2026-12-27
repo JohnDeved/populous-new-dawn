@@ -22,6 +22,7 @@ import {
   LETS_GO,
   LOCKED,
   MAIN_MENU,
+  MENU_OPEN,
   MENUS,
   NO_FOOTSTEPS,
   NO_HINTS,
@@ -485,20 +486,32 @@ if (runs('keys')) {
   await field('Pause').click()
   await page.keyboard.press('Escape')
   say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
+  /** Does the key begin and end the pause? A busy machine needs a while to hear it. */
   const pauses = async (key: string) => {
-    const paused = () => page.evaluate(bit => (game.globals.session_flags & bit) !== 0, PAUSED)
+    const becomes = (wanted: boolean) =>
+      page
+        .waitForFunction(
+          ([bit, to]) => ((game.globals.session_flags & bit) !== 0) === to,
+          [PAUSED, wanted] as const,
+          { timeout: 3000 }
+        )
+        .then(
+          () => true,
+          () => false
+        )
     await page.keyboard.press(key, { delay: 60 })
-    await page.waitForTimeout(400)
-    const now = await paused()
-    if (now) await page.keyboard.press(key, { delay: 60 })
-    await page.waitForTimeout(400)
-    return now
+    if (!(await becomes(true))) return false
+    await page.keyboard.press(key, { delay: 60 })
+    return becomes(false)
   }
+  /** Out of the settings and of the menu over the game. */
   const close = async () => {
-    for (let i = 0; i < 2; i++) {
-      await page.keyboard.press('Escape')
-      await page.waitForTimeout(400)
-    }
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.pop-window', { state: 'detached' })
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(bit => !(game.globals.level_flags_1 & bit), MENU_OPEN)
+    await page.waitForTimeout(400)
   }
   await close()
   say((await pauses('u')) && !(await pauses('p')), 'Pause is on U')
