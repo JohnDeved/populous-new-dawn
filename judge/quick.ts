@@ -92,7 +92,7 @@ export class Quick {
   /** Inside of what closes a box or ends a tour. */
   private busy = false
 
-  private constructor(game: Game, eye: Eye, record: boolean) {
+  private constructor(game: Game, eye: Eye, record: boolean, land: boolean) {
     this.game = game
     this.eye = eye
     this.camera = new CameraMan(game)
@@ -111,14 +111,22 @@ export class Quick {
       priority: -1,
     })
     if (record) {
-      this.recorder = new Recorder(game, false)
+      this.recorder = new Recorder(game, land)
       this.recorder.start()
     }
   }
-  /** Trials can skip writing down the input. They still play every tick. */
-  static async start(mission: number, random?: number, record = true): Promise<Quick> {
-    const game = await begin({ mission, start: 'single', land: false, random })
-    return new Quick(game, new Eye(game, await openFiles(mission)), record)
+  /**
+   * Trials can skip writing down the input. They still play every tick.
+   * With land, splashes and dust take object numbers as they do on the page.
+   */
+  static async start(
+    mission: number,
+    random?: number,
+    record = true,
+    land = false
+  ): Promise<Quick> {
+    const game = await begin({ mission, start: 'single', land, random })
+    return new Quick(game, new Eye(game, await openFiles(mission)), record, land)
   }
 
   get turn(): number {
@@ -518,13 +526,13 @@ const short = (way: number) => (way << 16) >> 16
 export async function runRoute(
   mission: number,
   play: (p: Quick, show: boolean) => void,
-  { show = false, starts = false } = {}
+  { show = false, starts = false, land = false } = {}
 ) {
   const seeds = starts
     ? [0x1234567, 0x13579b].flatMap(step => Array.from({ length: 6 }, (_, i) => (i + 1) * step))
     : [undefined]
   for (const seed of seeds) {
-    const p = await Quick.start(mission, seed)
+    const p = await Quick.start(mission, seed, true, land)
     const label = `Mission ${mission}, seed ${p.game.state.random}`
     play(p, show)
     if (p.wonAt === undefined) {
