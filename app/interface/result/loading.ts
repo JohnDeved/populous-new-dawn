@@ -1,4 +1,4 @@
-import { CREDITS, MENUS } from '../../../game/game.ts'
+import { CREDITS, MENUS } from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { lineHeight, widthOf } from '../fonts.ts'
 import { area, sprite, text } from '../items.ts'

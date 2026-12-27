@@ -14,6 +14,7 @@ import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { NO_PANEL } from '../game/situation.ts'
 
 /** A line of the list of what the original drew. */
 export interface Drawn {
@@ -39,7 +40,7 @@ export interface Drawn {
 const FOLDER = process.env.SCENES ?? '.tools/reference'
 const GAME = '.tools/game'
 /** `session_flags` */
-const [PAUSED, NO_PANEL] = [2, 4]
+const PAUSED = 2
 
 const names = new Map(
   readdirSync(GAME, { recursive: true, encoding: 'utf8' }).map(name => [name.toLowerCase(), name])

@@ -1,7 +1,7 @@
 import { LONGEST } from '../game/clock.ts'
-import { Game, PLAYING, type Program, STAR_MAP } from '../game/game.ts'
+import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
-import { NO_PANEL } from '../game/input.ts'
+import { GLOBE, inMission, NO_PANEL, PLAYING, STAR_MAP } from '../game/situation.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
@@ -13,20 +13,18 @@ import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
+import { offer } from './full-screen.ts'
 import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { createOptions, FINE_LAND } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
-import { screenOf } from './screen.ts'
+import { readEdges, screenOf } from './screen.ts'
 import { saveByItself } from './saves/auto.ts'
 import { createSaves, Folder } from './saves/saves.ts'
 import { openStore } from './saves/store.ts'
 import { createSound } from './sound/first.ts'
 import { createWindows } from './windows/windows.ts'
-
-/** `draw_mode`: the world view. */
-const GLOBE = 2
 
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
@@ -148,6 +146,7 @@ async function start() {
       await files.load('core', `mission ${game.globals.level_number}`)
     })
 
+  const edges = readEdges()
   let last = performance.now()
   /** Of the game, in milliseconds. It stands still while another window is in front. */
   let time = 0
@@ -163,13 +162,19 @@ async function start() {
       flow.run(time)
     }
     if (!flow.ready && !flow.loads) return
-    const { interface_state, session_flags } = game.globals
-    const window = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }
-    const inMission = interface_state === PLAYING
+    const window = {
+      width: innerWidth,
+      height: innerHeight,
+      ratio: devicePixelRatio,
+      edges: edges(),
+      fingers: controls.fingers,
+      full: offer(),
+    }
+    const playing = inMission(game)
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
-      ...(inMission && { size: options.size(window) }),
-      ...((session_flags & NO_PANEL || !inMission) && { panel: 0 }),
+      ...(playing && { size: options.size(window) }),
+      ...((game.globals.session_flags & NO_PANEL || !playing) && { panel: 0 }),
     })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
@@ -191,7 +196,8 @@ async function start() {
   // For the console, and for the browser runs of the judge
   const windows = createWindows(game)
   const { play, restart } = flow
-  Object.assign(globalThis, { game, picture, camera, windows, flow, play, restart, saves })
+  const forConsole = { game, picture, interfaces, camera, windows, flow, play, restart, saves }
+  Object.assign(globalThis, forConsole)
   requestAnimationFrame(loop)
   if (scene) await show(scene)
   else if (first) await play(first)

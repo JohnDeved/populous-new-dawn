@@ -1,9 +1,9 @@
 /** Message tabs: they fall down the left edge of the view and lie on top of each other. */
 import type { Game } from '../../../game/game.ts'
-import { NO_PANEL } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
+import { NO_PANEL } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { HEIGHT, PANEL } from '../../screen.ts'
+import { HEIGHT } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf } from '../fonts.ts'
 import { area, type Box, frame, HFX, isIn, type Item, outline, sprite, text } from '../items.ts'
 import { frameRow, LIGHT, SMALL_BUTTON, tribeColour } from '../looks.ts'
@@ -42,7 +42,7 @@ export function lower({ height }: Screen, { y }: Message): number {
 
 /** Place of a tab. Its frame is one unit higher than that, because the original rounds both ends. */
 export const tabBox = (screen: Screen, message: Message): Box => ({
-  x: PANEL,
+  x: Math.ceil(screen.panel),
   y: toY(message.y) + lower(screen, message),
   width: WIDTH,
   height: toY(message.height),

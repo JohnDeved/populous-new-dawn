@@ -2,10 +2,19 @@
  * What the player's devices do, for the rules: where the pointer is and what is under it, keys and
  * mouse buttons. What a key or click means is decided by the rules (`handle_input` 004aa4e0).
  */
-import { type Game, MENUS, STAR_MAP } from './game.ts'
+import type { Game } from './game.ts'
 import type { Globals, Records } from './names.ts'
 import type { Rules } from './rules.ts'
 import type { Views } from './views.ts'
+import {
+  BOX_OPEN,
+  LOCKED,
+  MENU_OPEN,
+  MENUS,
+  NO_PANEL,
+  STAR_MAP,
+  STAR_MAP_MENU,
+} from './situation.ts'
 
 /** What the pointer is on, as the picture and the interface see it. */
 export interface Pointed {
@@ -49,25 +58,15 @@ export interface Pointed {
 /** `code` of a mouse button for `Input.key`. */
 export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
 
-/** Bit of `level_flags_1`: the menu over the game is open. */
-export const MENU_OPEN = 0x80000000
 /**
  * Bits of `level_flags`, chosen by the player in the options: autocast, tooltips that scroll, flipped
  * rotation, no staying selected, rotation.
  */
 export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
-/** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
-export const NO_PANEL = 4
-/** Bit of `star_map_flags`: a menu is open over it. */
-const STAR_MAP_MENU = 0x100
 /** Bytes of a row of a menu. */
 const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
 const GROUND = 4
-/** Bit of `level_flags_1`: the rules take no input, for example while a flight or a box shows. */
-const LOCKED = 0x10000000
-/** `message_box_state`: the box is open. */
-const BOX_OPEN = 2
 /** Kinds of rows. The others only show something. */
 const [LIST, SLIDER] = [6, 13]
 const CLICKABLE = new Set([4, 5, 8, 9, 10, 11, 12, SLIDER])

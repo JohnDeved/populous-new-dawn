@@ -769,7 +769,7 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 | Menus | 640 x 480 stage in the middle. The wall goes on at both sides: the outer 100 pixels of `febackg0` mirrored, then as they are, and so on, on the title page too, getting darker to 60 % at the edge of the screen. The same above and below on a high screen. Text, shadows, title and glow only in the middle |
 | Star map | the projection keeps its 400 units and centre, more sky left and right; panel 638 wide in the middle at the bottom |
 | Loading, credits | black, centred |
-| Safe areas, touch | tabs, panel buttons and box buttons react 6 units outside their picture when touched; pictures do not grow |
+| Safe areas, touch | With fingers on a small window what a mission has over the world is larger, and in a low one the panel stands in two columns: `controls.md`, 8.1. Buttons react 14 CSS pixels around their picture; pictures do not grow |
 
 **Crisp drawing.** Pixels stay pixels. At a whole k: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
 

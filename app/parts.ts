@@ -76,6 +76,29 @@ export interface Screen {
   ratio: number
   /** Width of the control panel in units, 0 if it is hidden. The world begins there. */
   panel: number
+  /** The player uses his fingers. */
+  fingers: boolean
+  /** The button for the full screen shows, or with it how to get there. Nothing: there is no way, or no need. */
+  full?: 'button' | 'advice' | undefined
+  /**
+   * So much larger than the world is what a mission shows over it. Not 1 only if the player uses his
+   * fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
+   */
+  zoom: number
+  /** From this row on the control panel goes on in a second column. 0: it has only one. */
+  fold: number
+  /** What a notch and round corners take from the window, in units of `enlarged`. */
+  edges: Edges
+  /** Rows of a page that are above and below the window, see `pageOf` (app/screen.ts). */
+  above: number
+  below: number
+}
+
+export interface Edges {
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
 export interface Picture extends Part {
@@ -203,6 +226,23 @@ export interface Interface extends Part {
    * another place on the original's screen. It counts more than the pointer's own place.
    */
   under(x: number, y: number): Partial<Pointed>
+  /**
+   * The nearest place that takes a click, not farther away than `room`, all in units. Nothing if
+   * there is none.
+   */
+  near(x: number, y: number, room: number): { x: number; y: number } | undefined
+  /**
+   * The place on the original's control panel for one on ours, which can be larger and in two
+   * columns. `beyond`: a drag began there and goes on beside it.
+   */
+  inPanel(x: number, y: number, beyond?: boolean): { x: number; y: number } | undefined
+  /**
+   * A page of the menus that is larger than the window moves up by so many units. False: there is no
+   * such page.
+   */
+  movePage(way: number): boolean
+  /** Where a finger points, or none. There is no arrow then, only what hangs beside it. */
+  touch(at?: { x: number; y: number }): void
 }
 
 export interface Controls extends Part {
@@ -210,6 +250,8 @@ export interface Controls extends Part {
   originalKeys: boolean
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
+  /** The player uses his fingers. Then what he hits is larger, see `Screen.zoom`. */
+  readonly fingers: boolean
   /** The player's hands on the camera, once per picture. */
   move(dt: number): void
   /** Before each tick: tell the rules what is under the pointer, or under a waiting click. */
