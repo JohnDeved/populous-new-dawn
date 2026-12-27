@@ -42,8 +42,6 @@ const LEVELS = {
   medium: { by: 4, steps: 60, finest: 0.005, toSun: [60, 240] },
   low: { by: 6, steps: 36, finest: 0.009, toSun: [130] },
 } satisfies Record<HdLevel, Care & { by: number }>
-/** The clouds are being made anew. */
-const IS_ON: boolean = false
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120
 /** Places in a small pixel where the world is looked up. */
@@ -115,7 +113,6 @@ export class Flock {
   }
 
   draw(camera: OrthographicCamera): void {
-    if (!IS_ON) return
     this.renderer.setRenderTarget(this.target)
     this.renderer.render(this.quad, camera)
   }
@@ -130,7 +127,6 @@ export class Flock {
   over(colour: Node<'vec3'>, place: Node<'vec2'>, second: Node<'vec2'>): Node<'vec3'> {
     const [light, reach] = this.target.textures as [Texture, Texture]
     const seen = texture(light, place).level(float(0)).toVar()
-    if (!IS_ON) return colour
     const all = colour.toVar()
     const there = seen.a.oneMinus().toVar()
     If(there.greaterThan(0.004), () => {
@@ -144,7 +140,6 @@ export class Flock {
 
   /** The sky as the water mirrors it, with the clouds that stand in the picture in this direction. */
   before(sky: Node<'vec3'>, slope: Node<'vec2'>): Node<'vec3'> {
-    if (!IS_ON) return sky
     const { middle, zoom } = this.view
     const place = slope.mul(zoom).add(middle).sub(vec2(-1, 1)).div(vec2(2, -2)).toVar()
     const seen = texture(this.target.textures[0]!, place).level(float(0)).toVar()
