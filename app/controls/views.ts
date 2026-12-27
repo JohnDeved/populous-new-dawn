@@ -9,6 +9,8 @@ const SEEN = [1, 1.25, 1.6, 2]
 const LINES = [480, 600, 768, 1024]
 /** Records of a resolution, and those in use: normal, high, near, and the one on the way to the globe. */
 const [RECORDS, VIEWS] = [5, [0, 2, 3, 4]]
+/** The three that the player goes through, from near to high. */
+const STEPS = [3, 0, 2]
 /**
  * Half of 640 x 480. From the point the camera looks at back to the eye, the land around that point, a
  * bit less than it is drawn, and units of the screen for one of `scale`: see app/picture/view.ts.
@@ -27,7 +29,10 @@ export interface Changing extends Camera {
   nextScale: number
   nextPitch: number
 }
-interface View extends Pick<Camera, 'curvature' | 'scale' | 'pitch' | 'centreY' | 'horizon'> {
+export interface View extends Pick<
+  Camera,
+  'curvature' | 'scale' | 'pitch' | 'centreY' | 'horizon'
+> {
   seen: number
 }
 
@@ -43,6 +48,8 @@ export class Views {
   /** Where the four views are, and what is added to each of them. */
   private places: Place[] = []
   private ways: View[] = []
+  private steps: View[] = []
+  private stepsFor = 0
 
   constructor(game: Game) {
     this.game = game
@@ -51,6 +58,15 @@ export class Views {
   /** Other records may stand in memory. */
   forget(): void {
     this.wanted = 1
+    this.steps = []
+  }
+
+  /** Near, normal and high, for the free zoom. The same list until something changes. */
+  all(seen: number): readonly View[] {
+    if (!this.steps.length || seen !== this.stepsFor)
+      this.steps = STEPS.map(view => this.between(view, seen))
+    this.stepsFor = seen
+    return this.steps
   }
 
   /**

@@ -94,6 +94,13 @@ const WITH_CTRL = new Set(
 const [BY_LETTER, CHEAT] = [0x10, 2]
 /** `modifiers` of a row. */
 const CTRL_OR_ALT = 6
+/** Actions of the original: a step nearer or higher. */
+export const [NEARER, HIGHER] = [0x2a, 0x2b]
+/** `key_binding.modifiers`: the three that it needs, and no look at them at all. */
+const [NEEDED, ANY] = [7, 0x40]
+/** Whether an action hears its key while these are held (00489470). */
+export const hears = ({ modifiers }: { modifiers: number }, held: number) =>
+  (modifiers & ANY) !== 0 || ((modifiers ^ held) & NEEDED & ~(modifiers >> 3)) === 0
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
 
@@ -107,6 +114,8 @@ export class Keys {
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
   private originals = false
+  /** Keys of the original for a step nearer or higher. */
+  private zooms: { code: number; modifiers: number; way: number }[] = []
   /** `originalKeys` has another value. */
   switched?: () => void
 
@@ -138,11 +147,24 @@ export class Keys {
         .filter(key => key >= 'a' && key <= 'z')
     )
     for (const own of ['f', 't']) this.letters.add(own)
+    this.zooms = rows
+      .filter(({ action, key }) => key && (action === NEARER || action === HIGHER))
+      .map(row => ({
+        code: this.codeOf(row),
+        modifiers: row.modifiers,
+        way: row.action === HIGHER ? 1 : -1,
+      }))
     this.combined = new Set(
       rows
         .filter(({ modifiers, gate }) => modifiers & CTRL_OR_ALT && !(gate & CHEAT))
         .map(row => this.codeOf(row))
     )
+  }
+
+  /** 1 if this key goes higher, -1 nearer, else 0. `held` as in `modifiers`. */
+  zoomOf(code: number, held: number): number {
+    const own = this.zooms.find(one => one.code === code && hears(one, held))
+    return own?.way ?? 0
   }
 
   /** Scan code of a row of the table. */

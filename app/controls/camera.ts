@@ -4,6 +4,7 @@ import { GLOBE } from '../../game/situation.ts'
 import type { Camera } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG } from './hands.ts'
 import { type Changing, Views } from './views.ts'
+import { FINGERS, LED, Zoom } from './zoom.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -24,8 +25,14 @@ const FLAT = 0x100
 const GLIDES = 0x400
 /** Bit of `flags2` of a person who rides or is inside something. */
 const INSIDE = 0x800
+/** `change_display_setting`: one of the views, with 1 as the last argument at once. */
+const VIEW_BY_NUMBER = 12
+/** The free zoom moves the camera toward the pointer no faster than this in a picture. */
+const LONGEST = 1500
+/** Seconds to 1/e of the way between the free zoom and the way of the rules to the world view. */
+const LEAVES = 0.08
 
-type Field = Exclude<keyof Changing, 'preset' | 'shake'>
+type Field = Exclude<keyof Changing, 'preset' | 'shake' | 'back' | 'radius'>
 const VIEW = [
   'curvature',
   'scale',
@@ -91,6 +98,15 @@ export class CameraMan {
   private readonly apart = { x: 0, y: 0 }
   private readonly fades = { x: 0, y: 0 }
   private readonly shown: Changing = { ...nowhere(), preset: 0 }
+  /** The player zooms without steps, as in 2D-HD, and not from view to view. */
+  isFree = false
+  readonly zoom = new Zoom()
+  /** The place of the map that stays where it is while the zoom changes. */
+  private toward: { x: number; y: number } | undefined
+  /** How the view of the rules looks down, as the zoom knows it. It leads the zoom when it changes. */
+  private led = NaN
+  /** So far the way to the world view shows in place of the free zoom, 0 to 1. */
+  private leaves = 0
 
   constructor(game: Game) {
     this.game = game
@@ -143,6 +159,8 @@ export class CameraMan {
   mission(): void {
     this.hands.stop()
     this.views.forget()
+    this.zoom.hold(0)
+    this.led = NaN
     this.ticked = this.follows = this.onPerson = this.person.known = false
     this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
@@ -275,6 +293,66 @@ export class CameraMan {
    */
   widen(wanted: number, tall: number): number {
     return this.views.widen(this.shown, wanted, tall)
+  }
+
+  /** The wheel turns, over this place of the map if there is one. `pinch`: two fingers on a trackpad. */
+  turnWheel(way: number, pinch: boolean, over?: { x: number; y: number }): void {
+    this.toward = over
+    this.zoom.wheel(way, pinch)
+  }
+  /** Fingers want this place of the zoom. The land sticks to them already. */
+  pinch(place: number): void {
+    this.toward = undefined
+    this.zoom.go(place, FINGERS)
+  }
+  /** A key for the zoom goes down, 1 to go out and -1 to go in, or comes up. */
+  hold(way: number): void {
+    this.toward = undefined
+    this.zoom.hold(way)
+  }
+
+  /** The view that the rules should have now, once per tick. */
+  get due(): number | undefined {
+    const { zoom, game } = this
+    const { view_change_left, world_view_step, vconfig_index_start, draw_mode } = game.globals
+    if (!this.isFree || view_change_left || world_view_step || draw_mode === GLOBE) return undefined
+    return zoom.due(vconfig_index_start)
+  }
+  /** The rules get this view, and nobody sees it. */
+  give(preset: number): void {
+    this.game.rules.call('change_display_setting', VIEW_BY_NUMBER, preset, 1)
+    this.led = this.view.pitch
+  }
+
+  /** After `at`: the free zoom in place of the views of the rules. `seen`: see `Screen`. */
+  free(dt: number, seen: number): number {
+    const { zoom, view, shown, hands, state, game, toward } = this
+    zoom.learn(this.views.all(seen))
+    const { pitch } = view
+    const isAway = shown.globe > 0 || zoom.isBeyond(pitch)
+    if (pitch !== this.led && !isAway) {
+      zoom.go(zoom.placeOf(pitch), Number.isNaN(this.led) ? 0 : LED)
+      this.toward = undefined
+    }
+    this.led = pitch
+    const share = zoom.step(dt)
+    if (toward && share && !state.camera_follows && !game.globals.camera_glides) {
+      const [x, y] = [
+        near(toward.x - shown.x, WORLD) * share,
+        near(toward.y - shown.y, WORLD) * share,
+      ]
+      const part = Math.min(LONGEST / Math.hypot(x, y), 1)
+      hands.x += x * part
+      hands.y += y * part
+      shown.x = wrap(shown.x + x * part, WORLD)
+      shown.y = wrap(shown.y + y * part, WORLD)
+    }
+    const { leaves } = this
+    this.leaves =
+      shown.globe > 0 ? 1 : Number(isAway) + (leaves - Number(isAway)) * Math.exp(-dt / LEAVES)
+    if (this.leaves < 0.001) this.leaves = 0
+    zoom.show(shown, 1 - this.leaves)
+    return seen
   }
 
   /** `late`: the curvature one step before, which counts while a view changes. */

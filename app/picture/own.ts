@@ -187,7 +187,7 @@ function worldOf(stage: Stage, kit: typeof Kit, meshes: Mesh[]): World {
   const { cell } = view
   /** From a place seen from the camera to the screen, `at` is where it stands on the map. */
   const clip = (point: Node<'vec3'>, at: Node<'vec2'>) => {
-    const bent = view.bend(point).toVar()
+    const bent = view.bend(point, true).toVar()
     const away = mod(
       floor(at.div(512))
         .sub(cell)

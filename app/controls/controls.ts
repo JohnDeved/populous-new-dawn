@@ -19,10 +19,9 @@ import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
-import { FIND, Keys } from './keys.ts'
+import { FIND, HIGHER, Keys, NEARER } from './keys.ts'
 import { createOwnKeys } from './own-keys.ts'
 import { isOnPage } from './page.ts'
-import { HIGHER, NEARER } from './pinch.ts'
 import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 
 /** The game's own screen. Its last pixels scroll. */
@@ -123,6 +122,10 @@ export function createControls(
    * a list has moved.
    */
   const wheel = { way: 0, time: 0, done: false, small: 0 }
+  /** Where the wheel has turned last, and the land that was there: it stays there. */
+  const aimed: { x: number; y: number; ground?: Pointed['ground'] } = { x: -1, y: -1 }
+  /** The place of the key that zooms now. */
+  let zooming: string | undefined
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
@@ -318,6 +321,8 @@ export function createControls(
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
     keys.forget()
+    zooming = undefined
+    camera.zoom?.hold(0)
     const stopped = [...acting.values()]
     acting.clear()
     touch.forget()
@@ -414,7 +419,12 @@ export function createControls(
     }
     if (!repeat) {
       const code = keys.press(place, typed)
-      if (code !== undefined) pushKey(code, true, typed)
+      const zooms = code !== undefined && isFree() && !keys.types && !locked()
+      const way = zooms ? keys.zoomOf(code, heldWith(event)) : 0
+      if (way) {
+        zooming = place
+        camera.hold(way)
+      } else if (code !== undefined) pushKey(code, true, typed)
       if (!ctrlKey && !altKey && !keys.types && !keys.cheats) {
         const spell = SPELL_KEYS[place]
         if (spell) pushAction(`spell ${spell}`)
@@ -427,6 +437,10 @@ export function createControls(
     const action = acting.get(event.code)
     if (action && acting.delete(event.code)) return pushAction(action, false)
     const code = keys.release(event.code)
+    if (event.code === zooming) {
+      zooming = undefined
+      return camera.hold(0)
+    }
     if (code === undefined) return
     pushKey(code, false)
     // Alt alone opens the browser's menu
@@ -505,13 +519,18 @@ export function createControls(
     }
   })
 
-  addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
-    // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
-    if (!deltaY || ctrlKey || !isInFront()) return
+  addEventListener('wheel', turnWheel, { passive: false })
+  function turnWheel(event: WheelEvent) {
+    const { deltaY, deltaMode, ctrlKey, timeStamp } = event
+    // With Ctrl, and for a pinch on a trackpad, the browser zooms the page. With the free zoom we do
+    if (ctrlKey && isFree() && !isOnPage(event)) event.preventDefault()
+    else if (ctrlKey) return
+    if (!deltaY || !isInFront()) return
     const way = deltaMode ? deltaY * LINE : deltaY
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
+    if (isFree()) return camera.turnWheel(way, ctrlKey, landUnder(rested))
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
@@ -522,7 +541,18 @@ export function createControls(
     if (wheel.done || Math.abs(wheel.way) < NOTCH) return
     pushExtra(() => game.action(deltaY < 0 ? NEARER : HIGHER))
     wheel.done = true
-  })
+  }
+
+  /** The player zooms without steps. On the old globe the rules lead. */
+  const isFree = () => camera.isFree && globals.draw_mode !== GLOBE
+  /** The land under the pointer. While the wheel turns there it stays the same. */
+  function landUnder(rested: boolean): Pointed['ground'] {
+    const { x, y } = pointer
+    if (!known || interfaces.at(x, y)) return undefined
+    if (rested || x !== aimed.x || y !== aimed.y)
+      Object.assign(aimed, { x, y, ground: picture.pick(x, y).ground })
+    return aimed.ground
+  }
 
   function notchesOf(way: number, rested: boolean): number {
     const far = Math.abs(way)
@@ -593,6 +623,8 @@ export function createControls(
 
     aim() {
       touch.tick()
+      const { due } = camera
+      if (due !== undefined) pushExtra(() => camera.give(due))
       const { pointed } = waiting.find(({ at }) => at)?.at ?? { pointed: look() }
       told = pointed.screen
       game.point(pointed)
@@ -633,6 +665,10 @@ export function createControls(
     },
   }
 }
+
+/** Shift, Ctrl and Alt as in `key_binding.modifiers`. */
+const heldWith = ({ shiftKey, ctrlKey, altKey }: KeyboardEvent) =>
+  Number(shiftKey) + 2 * Number(ctrlKey) + 4 * Number(altKey)
 
 /** A coordinate of the pointer. On the edge the rules scroll, so only a real one counts. */
 const along = (way: number, last: number, low: number, high: number) =>
