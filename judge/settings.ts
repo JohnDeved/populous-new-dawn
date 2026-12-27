@@ -150,7 +150,7 @@ async function scrollDown(page: Page, fingers: boolean): Promise<boolean> {
       await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     } else {
       await page.mouse.move(x + width / 4, y + height / 2)
-      await page.mouse.wheel(0, 200)
+      await page.mouse.wheel(0, height)
     }
     await page.waitForTimeout(80)
     before = await left()

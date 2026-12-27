@@ -275,6 +275,8 @@ for (const [tab, first] of [
 }
 await tap((await inWindow('Back'))!)
 await until('the main menu again', isMenu(MAIN))
+// It moves under the finger from its first picture on
+await wait(1000)
 await press('Credits', { row: 'Credits' })
 await until('the credits', now => now.screen === CREDITS && now.phase === 3)
 await wait(1500)
