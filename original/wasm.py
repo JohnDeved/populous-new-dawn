@@ -20,10 +20,13 @@ Functions outside the rules stay imports: the browser part answers them.
 Next to rules.wasm, rules.json lists every function with its types, and the
 records and globals of names.json, for game/.
 """
+import hashlib
 import json
+import os
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -41,7 +44,7 @@ IR = ['--target=wasm32', '-O2', '-Wno-override-module', '-c']
 LINK = ('--no-entry --export-table --growable-table --import-memory --allow-undefined --stack-first '
         '-z stack-size=1048576 --global-base=1048576 --no-check-features').split()
 EXPORTS = ('call_address', '__stack_pointer')
-WORKERS = 2
+WORKERS = os.cpu_count() if os.environ.get('CI') else 2  # other work shares our own machines
 ARGUMENTS = 8  # as many as any function called through a pointer takes
 SHORT = {('i8', 's'): 'i8', ('i8', 'z'): 'u8', ('i16', 's'): 'i16', ('i16', 'z'): 'u16', ('i1', 'z'): 'u8'}
 
@@ -88,11 +91,27 @@ def part(source):
     return source.stem if source.suffix == '.c' else '.'.join(source.relative_to(HERE).with_suffix('').parts)
 
 
+@lru_cache(None)
+def included(file):
+    """The headers of ours that a file names itself."""
+    names = re.findall(r'^\s*#\s*include\s+"([^"]+)"', file.read_text(), re.M)
+    places = ([(folder / name).resolve() for folder in (file.parent, HERE)] for name in names)
+    return [p for both in places for p in [p for p in both if p.exists()][:1]]
+
+
 def headers(source):
-    """The headers a source file can depend on."""
-    if source.suffix == '.c':
-        return [HEADER]
-    return [h for h in HERE.glob('*/*.h') if h.parent.name not in ('raw', 'out')]
+    """All headers that a source file takes in, also through others."""
+    found, left = set(), [source]
+    while left:
+        new = set(included(left.pop())) - found
+        found |= new
+        left += new
+    return sorted(found)
+
+
+@lru_cache(None)
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
 def is_ours(name):
@@ -103,6 +122,9 @@ def is_ours(name):
 class Compiler:
     def __init__(self):
         self.address = known_addresses()
+        # What every file depends on
+        self.base = [digest(Path(__file__)), digest(HEADER), self.address, run('clang', '-v')]
+        self.base = hashlib.sha256(json.dumps(self.base).encode()).hexdigest()
         self.own = set()
         self.functions = {}  # name -> (parameters, result)
         self.valued = set()  # functions our code uses as values
@@ -119,10 +141,13 @@ class Compiler:
 
     def compile_file(self, source):
         ir, target, notes = (PARTS / f'{part(source)}.{end}' for end in ('ll', 'o', 'json'))
-        needs = source, Path(__file__), *headers(source)
-        if not notes.exists() or notes.stat().st_mtime < max(p.stat().st_mtime for p in needs):
-            notes.write_text(json.dumps(self.translate(source, ir, target)))
-        return json.loads(notes.read_text())
+        # By content, because in a fresh checkout every file is new
+        key = [self.base, digest(source), *(f'{h.name} {digest(h)}' for h in headers(source))]
+        known = json.loads(notes.read_text()) if notes.exists() and target.exists() else None
+        if not known or known[0] != key:
+            known = [key, *self.translate(source, ir, target)]
+            notes.write_text(json.dumps(known))
+        return known[1:]
 
     def compare(self, sources, made):
         """The linker does not notice a wrong sign or width. So compare C++ with raw/original.h."""
