@@ -1,6 +1,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout } from '../../parts.ts'
+import { HEIGHT } from '../../screen.ts'
 import type { Box, Item } from '../items.ts'
 import {
   boxOf,
@@ -72,15 +73,13 @@ function buttonsOf(part: Part): Layout {
   }
 }
 
-/** Height of the original's screen. On a higher one the background goes on to the end. */
-const HEIGHT = 480
-
 const lower: Layout = (game, screen) => {
   const items: Item[] = []
   const background = addressOf(game, 'draw_panel_background')
   eachPanel(game, (one, glass) => {
     if (drawnBy(game, one) !== background) return
     const box = { ...panelBox(game, one) }
+    // On a higher screen the background goes on to the end
     if (box.y + box.height === HEIGHT) box.height += Math.max(0, Math.ceil(screen.height) - HEIGHT)
     items.push(...lowerPanel(game, box, glass))
   })

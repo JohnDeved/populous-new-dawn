@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import type { Box, Item } from '../app/interface/items.ts'
-import { paint } from '../app/interface/paint.ts'
+import { paint, STARTUP } from '../app/interface/paint.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
@@ -35,8 +35,6 @@ const CLOSE = 2
 /** The pointer and the panel of the star map went through 16-bit surfaces. */
 const CLOSE_16_BIT = 8
 const ANYTHING = 255
-/** Number of the menu that is the title page. */
-const STARTUP = 20
 
 const edges = ({ x, y, width, height }: Box): Edges => [x, y, x + width, y + height]
 
