@@ -8,6 +8,9 @@ export interface Memory {
   /** Of a saved game: the version of its form, and when it was saved, as in `Date.now()`. */
   version?: number
   date?: number
+  /** And which game it was, see app/saves/saves.ts. */
+  campaign?: string
+  home?: number
 }
 
 /**

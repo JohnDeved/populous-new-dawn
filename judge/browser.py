@@ -166,8 +166,12 @@ def different_memory(original, ours):
 
     outside = ' '.join(OUTSIDE.values()).split()
     for name, at, length in used_globals():
-        if name not in outside:
-            yield from compare(name, original.read(at, length), ours.read(at, length))
+        if name in outside:
+            continue
+        both = original.read(at, length), ours.read(at, length)
+        if name == 'landing_places':  # two bytes of each come from memory that nothing has set, see swap.filler
+            both = (np.frombuffer(one, np.uint8).reshape(-1, size('path_node'))[:, :8].tobytes() for one in both)
+        yield from compare(name, *both)
     while waiting:
         name, block = waiting.pop()
         content = original.read(block, original.sizes[block])

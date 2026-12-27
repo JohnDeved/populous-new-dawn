@@ -28,7 +28,7 @@ export const SEA = { row: GROUND_ROW, dark: 128, strength: 425 }
 const FRACTION = 10
 const ONE = 1 << FRACTION
 /** Units of the map along each side of a cell. */
-const CELL_SIZE = 512
+export const CELL_SIZE = 512
 
 /**
  * Paints the ground: every cell has its own picture, made from the corners of the cell and the
@@ -53,7 +53,8 @@ export class Painter {
   protected readonly seen = new Int32Array(CELLS)
   /** The newest footprint of each cell. */
   private readonly newest = new Int32Array(CELLS)
-  private readonly marks = new Uint8Array(FINE * FINE)
+  /** How many footprints are on each coarse pixel of a cell. */
+  private readonly marks = new Uint16Array(COARSE * COARSE)
   /** How strong the detail shows in each row. */
   protected readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
     Math.min(Math.max(3 * row - 64, 320), 1024)
@@ -146,8 +147,8 @@ export class Painter {
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
-    const { side: texels, marks } = this
-    const marked = this.countMarks(cell)
+    const { side: texels } = this
+    const marks = this.marksOf(cell)
     // The corners: this one, to the right, below, and both
     const a = cell
     const b = beside(cell, 1)
@@ -186,7 +187,10 @@ export class Painter {
         // The tables of cliffs have one row for four steps
         let colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
         colour = fades[((fade >> FRACTION) << 8) + colour]!
-        if (marked) colour = fades[((SEEN_ROW + marks[y * texels + x]!) << 8) + colour]!
+        if (marks) {
+          const brighter = Math.min(MARK * marks[y * texels + x]!, MOST_MARKS)
+          colour = fades[((SEEN_ROW + brighter) << 8) + colour]!
+        }
         out[at + x] = pixels[colour]!
         row += rowStep
         dark += darkStep
@@ -210,28 +214,28 @@ export class Painter {
 
   /** Only the footprints of a cell, up to MOST_MARKS * MARKED, into a picture that is `width` wide. */
   paintMarks(cell: number, out: Uint8Array, at: number, width: number): void {
-    const { side, marks } = this
-    if (!this.countMarks(cell)) marks.fill(0)
-    for (let y = 0; y < side; y++) {
-      for (let x = 0; x < side; x++) out[at + y * width + x] = marks[y * side + x]! * MARKED
+    const { side } = this
+    const marks = this.marksOf(cell)
+    for (let y = 0; y < side; y++, at += width) {
+      for (let x = 0; x < side; x++) {
+        out[at + x] = marks ? Math.min(MARK * marks[y * side + x]!, MOST_MARKS) * MARKED : 0
+      }
     }
   }
 
-  /** How many rows brighter each pixel of a cell is. False if nobody has walked here. */
-  private countMarks(cell: number): boolean {
-    const { marks, side: texels } = this
-    let mark = this.footprints?.first[cell] ?? -1
-    if (mark < 0) return false
-    const { next, place } = this.footprints!
-    marks.fill(0)
-    const size = CELL_SIZE / texels
-    for (; mark >= 0; mark = next[mark]!) {
-      const x = (place[mark]! & (CELL_SIZE - 1)) / size
-      const y = ((place[mark]! >>> 16) & (CELL_SIZE - 1)) / size
-      const pixel = (y | 0) * texels + (x | 0)
-      marks[pixel] = Math.min(marks[pixel]! + MARK, MOST_MARKS)
+  /** How many footprints are on each pixel of a cell. Nothing if nobody has walked here. */
+  private marksOf(cell: number): Uint16Array | undefined {
+    const pixels = this.footprints?.onPixels[cell]
+    if (!pixels || this.side === FINE) return pixels
+    const { marks } = this
+    for (let y = 0; y < COARSE; y++) {
+      for (let x = 0; x < COARSE; x++) {
+        const at = 2 * (y * FINE + x)
+        marks[y * COARSE + x] =
+          pixels[at]! + pixels[at + 1]! + pixels[at + FINE]! + pixels[at + FINE + 1]!
+      }
     }
-    return true
+    return marks
   }
 }
 

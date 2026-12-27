@@ -26,6 +26,7 @@
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `game/`, `parts.ts` |
 | `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `game/`, `parts.ts`, `full-screen.ts` |
 | `app/full-screen.ts` | the one way into the full screen and out | |
+| `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
 | `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts` |
 | `app/picture/` | land, models, people, effects, sky, globe, map, star map | also `three` |

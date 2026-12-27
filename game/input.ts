@@ -11,6 +11,7 @@ import {
   LOCKED,
   MENU_OPEN,
   MENUS,
+  MOUSE_MODE,
   NO_PANEL,
   STAR_MAP,
   STAR_MAP_MENU,
@@ -223,8 +224,10 @@ export class Input {
     )
   }
 
-  private pointAtRow({ row: pointed, entryOfList }: Pointed): void {
-    const { menu } = this.globals
+  private pointAtRow({ row: under, entryOfList }: Pointed): void {
+    const { menu, menu_flags } = this.globals
+    // While the keys count, the original looks for nothing under the pointer (004fe4b0)
+    const pointed = menu_flags & MOUSE_MODE ? under : undefined
     if (menu !== this.rowsOf) this.readRows(menu)
     this.globals.menu_pointer_on_row = Number(pointed !== undefined)
     for (let row = 0; row < this.rows.length; row++) {

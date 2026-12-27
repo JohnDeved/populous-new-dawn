@@ -27,8 +27,7 @@ FOLDER = 'c:\\pop3.cd\\save\\'
 # The rest of what a mission needs before its first turn (004a4960)
 BEGIN = (('set_interface_state_2_3', 2), ('set_interface_state_3_1',), ('set_interface_state_3', 3),
          ('queue_order_packet',), ('clear_staged_packets',))
-# Bytes that a search for paths copies and never reads, see `filler` in swap.py; which picture is drawn
-UNIMPORTANT = {f'DAT_{0x651378 + 10 * i:08x}' for i in range(8)} | {'current_frame_buffer'}
+UNIMPORTANT = {'current_frame_buffer'}  # which picture is drawn
 
 # For the star map the original loads land 0 and models 1, which nothing shows. Ours does not
 BANK = offset('game_state', 'landscape_bank')

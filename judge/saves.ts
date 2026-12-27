@@ -157,7 +157,7 @@ async function inNode(mission: number, how: How, seed: number): Promise<Result> 
   if (values.open) one.open(values.open)
   if (!one.saves.save(PLACE, 'Judge')) throw new Error('Saving does not work')
   const before = one.memory()
-  one.saves.auto()
+  await one.saves.auto()
   const traces = difference(before, one.memory())
   one.game.rules.call('leave_pause_menu')
   await one.saves.file(PLACE)
@@ -248,7 +248,7 @@ async function inPage(page: Page, mission: number, how: How, seed: number): Prom
   const end = await page.evaluate(() => (globalThis as unknown as InPage).game.state.turn)
   await page.reload()
   await open()
-  const automatic = await load(AUTOMATIC[0])
+  const automatic = await load(AUTOMATIC)
   await load(PLACE)
   const two = await play(more, -seed)
   return {

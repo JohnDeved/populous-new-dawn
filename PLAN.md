@@ -112,6 +112,8 @@ First steps, each one visible in the browser:
 3. Main menu, star map, sound, saves, winning and losing. All 25 missions start.
 4. Tablets, modern picture options, and a first example mod.
 
+**Reports of players:** every mission is recorded while it is played, as long as that costs nothing one can notice. The menu during a mission has a row to report a bug: a description, what kind of problem it is, and whether it can be seen right now. The recording goes with it, so that the original can play the same game beside ours. If the rules crash, the same window opens by itself.
+
 **Done when** the owner can play the campaign from the main menu, it looks and controls like the original, and long games with random orders match in all missions.
 
 ### 4. Every rule proven
