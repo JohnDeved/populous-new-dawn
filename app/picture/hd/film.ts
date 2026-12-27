@@ -268,27 +268,27 @@ function spreadOut(from: RenderTarget, pixel: Node<'vec2'>, strength: number): N
   )
 }
 
-/** Light becomes a colour of the screen: a curve as film has it, then the tints of the mood. */
+/** The brightest colour that is shown as it is. What is brighter comes ever closer to the end. */
+const HELD = 0.75
+
+/** Light becomes a colour of the screen. Its hue stays, only what is bright is held back. */
 const developed = (light: Node<'vec3'>, air: Air): Node<'vec3'> => {
-  const x = light.mul(air.exposure).mul(0.8)
+  const x = light.mul(air.exposure).toVar()
   const peak = max(x.r, x.g, x.b, 0.0001).toVar()
-  // The last one is the brightest of the three
-  const all = vec4(x, peak).toVar()
-  const curves = all
-    .mul(all.mul(2.51).add(0.03))
-    .div(all.mul(all.mul(2.43).add(0.59)).add(0.14))
-    .clamp(0, 1)
-    .toVar()
-  // Each colour by itself would make every fire white. Bright ones keep their hue, and take some white
-  const kept = mix(x.mul(curves.a.div(peak)), vec3(curves.a), smoothstep(1, 9, peak).mul(0.4))
-  const curve = mix(curves.rgb, kept, smoothstep(0.7, 2.5, peak)).toVar()
-  const grey = dot(curve, vec3(0.2126, 0.7152, 0.0722)).toVar()
-  const strong = mix(vec3(grey), curve, air.colour).max(0)
-  // Dark places take one colour, bright ones another
-  const tinted = strong
-    .mul(mix(vec3(1), air.heights, grey.mul(0.6)))
-    .add(air.depths.mul(grey.oneMinus().pow(4)).mul(0.35))
-  return toScreen(tinted.clamp(0, 1))
+  const over = peak
+    .sub(HELD)
+    .max(0)
+    .div(1 - HELD)
+  const held = peak.min(HELD).add(
+    over
+      .negate()
+      .exp()
+      .oneMinus()
+      .mul(1 - HELD)
+  )
+  // Very bright light takes some white, or fire would be flat
+  const white = over.mul(0.12).clamp(0, 0.6)
+  return toScreen(mix(x.mul(held.div(peak)), vec3(held), white).clamp(0, 1))
 }
 
 const toScreen = (light: Node<'vec3'>) =>
