@@ -31,10 +31,11 @@ export interface Store {
     now?: boolean
   ): Promise<boolean>
   /**
-   * Takes a number that no other tab has, until this page closes. A tab that sleeps keeps its own.
+   * Holds a place for this tab, until it releases it or closes. A tab that sleeps keeps its own.
    * False: another tab has it.
    */
-  hold(number: number): Promise<boolean>
+  hold(slot: number): Promise<boolean>
+  release(slot: number): Promise<void>
   /** Somebody else may have changed something. */
   changed?: () => void
   /** A newer version of the page takes over. This is the last moment to save. */
@@ -50,6 +51,8 @@ export async function openStore(): Promise<Store> {
   let outdated = false
   /** The browser may close it, for example while the device sleeps. */
   let base: IDBDatabase | undefined
+  /** What gives a place back. */
+  const locks = new Map<number, () => Promise<void>>()
 
   async function connect(): Promise<IDBDatabase> {
     if (outdated) throw new Error(OUTDATED)
@@ -132,18 +135,28 @@ export async function openStore(): Promise<Store> {
     put: (slot, content, before, now = false) =>
       // Without locks it is not sure that nobody else writes there
       lasting(on => write(on, slot, content, before, now && 'locks' in navigator)),
-    hold(number) {
+    hold(slot) {
       // They are missing without https
       if (!('locks' in navigator)) return Promise.resolve(true)
       return new Promise((done, failed) => {
-        navigator.locks
-          .request(`${NAME} ${number}`, { ifAvailable: true }, lock => {
+        const over: Promise<void> = navigator.locks.request(
+          `${NAME} ${slot}`,
+          { ifAvailable: true },
+          lock => {
             done(Boolean(lock))
-            return lock ? new Promise(() => {}) : undefined
-          })
-          .catch(failed)
+            if (!lock) return
+            return new Promise<void>(free => {
+              locks.set(slot, () => {
+                free()
+                return over
+              })
+            })
+          }
+        )
+        over.catch(failed)
       })
     },
+    release: async slot => locks.get(slot)?.(),
   }
   await connect()
   others.addEventListener('message', () => store.changed?.())

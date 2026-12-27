@@ -26,10 +26,11 @@ const server = process.env.PAGE
     ).listen()
 const root = process.env.PAGE ?? server!.resolvedUrls!.local[0]!
 const browser = await openBrowser()
-const context = await browser.newContext({ viewport: { width: 480, height: 360 } })
+const newStorage = () => browser.newContext({ viewport: { width: 480, height: 360 } })
+const context = await newStorage()
 
-async function open(): Promise<Page> {
-  const page = await context.newPage()
+async function open(where = context): Promise<Page> {
+  const page = await where.newPage()
   page.on('pageerror', error => console.log('ERROR', error.message))
   await page.goto(`${root}?missions`)
   await page.waitForFunction(() => 'saves' in globalThis, undefined, { timeout: 60_000 })
@@ -44,7 +45,7 @@ const campaign = (page: Page, won: number) =>
     await flow.play(1, 'campaign')
     const record = game.rules.address('campaign_record')
     for (let i = 0; i < count; i++) game.rules.bytes[record + 0x60 + i * 0xa4]! |= 1
-    saves.auto()
+    await saves.auto()
   }, won)
 const quiet = (page: Page) => page.waitForTimeout(700)
 const slots = (page: Page) => page.evaluate(() => saves.list().map(({ slot }) => slot))
@@ -62,6 +63,35 @@ async function wins(page: Page, slot: number): Promise<number> {
   }, slot)
 }
 
+/** The won missions of all saves, by place. */
+async function kept(page: Page) {
+  const found: Record<number, number> = {}
+  for (const slot of await slots(page)) found[slot] = await wins(page, slot)
+  return found
+}
+
+// Two campaigns, and the pages are closed. One page goes on with the second, then with a new one
+const other = await newStorage()
+for (const [page, won] of [
+  [await open(other), 2],
+  [await open(other), 5],
+] as const) {
+  await campaign(page, won)
+  await quiet(page)
+}
+for (const page of other.pages()) await page.close()
+const alone = await open(other)
+assert.equal(await wins(alone, 11), 5)
+await alone.waitForFunction(() => flow.ready)
+await alone.evaluate(() => saves.auto())
+await quiet(alone)
+await campaign(alone, 3)
+await quiet(alone)
+const apart = await kept(alone)
+console.log('campaigns after each other, won missions by place:', JSON.stringify(apart))
+assert.deepEqual(apart, { 10: 2, 11: 5, 13: 3 })
+await other.close()
+
 const [one, two] = [await open(), await open()]
 await campaign(two, 5)
 await campaign(one, 1)
@@ -71,11 +101,9 @@ for (let i = 0; i < 3; i++)
 await quiet(one)
 assert.deepEqual([await slots(one), await slots(two)], [await slots(two), await slots(one)])
 const third = await open()
-const all = await slots(third)
-const won: number[] = []
-for (const slot of all) won.push(await wins(third, slot))
-console.log(`two tabs: places ${all}, won missions ${won}`)
-assert.deepEqual(won.toSorted(), [1, 5])
+const both = await kept(third)
+console.log('two tabs, won missions by place:', JSON.stringify(both))
+assert.deepEqual(both, { 10: 5, 11: 1 })
 
 // Both go on from the same save and save by hand in the same place at the same moment
 for (const page of [one, two]) await page.evaluate(() => saves.load(10))

@@ -2,12 +2,13 @@
 import { type Line, NotLoaded } from './files/line.ts'
 
 /** What a key or a click does after an error. */
-export const [TRIES, GOES_BACK, RESTARTS] = [
+export const [TRIES, GOES_BACK, GIVES_UP, RESTARTS] = [
   'tries again',
   'brings back the last save',
+  'leads to the title page. An older saved game may work',
   'loads the page again',
 ] as const
-export type Key = typeof TRIES | typeof GOES_BACK | typeof RESTARTS
+export type Key = typeof TRIES | typeof GOES_BACK | typeof GIVES_UP | typeof RESTARTS
 
 const NO_LINE = 'The connection is gone. The game tries again by itself.'
 const MISSING =
@@ -15,9 +16,9 @@ const MISSING =
 const NOTHING_COMES = 'The files of the game do not come. Please look at the connection'
 /**
  * In milliseconds: how often we look; how long nothing moves before something should; the time to read
- * what has happened; and how soon a file is wanted again.
+ * what has happened, and what is said while the game goes on; and how soon a file is wanted again.
  */
-const [LOOK, LATE, READING, AGAIN] = [200, 1500, 1000, 10_000]
+const [LOOK, LATE, READING, STAYS, AGAIN] = [200, 1500, 1000, 6000, 10_000]
 
 const wordsOf = (error: unknown): string =>
   error instanceof NotLoaded
@@ -58,7 +59,8 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     if (error === undefined) return tell()
     complain(error, 'page')
     const words = wordsOf(error)
-    const what = does === GOES_BACK ? `The game has stopped because of an error (${words})` : words
+    const isRules = does === GOES_BACK || does === GIVES_UP
+    const what = isRules ? `The game has stopped because of an error (${words})` : words
     tell(`${what}.${does ? ` A key or a click ${does}.` : ''}`)
     // Nobody has to sit beside it
     if (isLine(error)) timer = setTimeout(press, AGAIN)
@@ -72,7 +74,7 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
   for (const name of ['keydown', 'pointerdown'])
     addEventListener(name, () => {
       // Whoever plays presses keys all the time, and should read it first
-      if (!key || performance.now() - since > READING) press()
+      if (performance.now() - since > (key ? READING : STAYS)) press()
     })
   addEventListener('online', () => {
     if (key === TRIES) press()

@@ -10,8 +10,8 @@ import {
   capture,
   describe,
   filesOf,
+  isSingle,
   readSave,
-  isSameGame,
   recordOf,
   recordPath,
   resume,
@@ -42,15 +42,13 @@ export class Folder {
 }
 
 /**
- * Places of the first tab: the quick save and two automatic ones. Each other tab that is open has
- * its own three behind them, see `LAST_SHARED_PLACE` in original/raw/frontend/saves.h. So no tab
- * writes where another one does.
+ * Behind the places of the player come those that tabs hold for themselves: a quick save, two
+ * automatic ones, and so on, see original/raw/frontend/saves.h. Each open tab holds one for its quick
+ * save, and one for the automatic saves of the game that runs there.
  */
-export const QUICK = 9
-export const AUTOMATIC = [10, 11] as const
-const [TABS, EACH] = [4, 3]
-/** Places of the player. */
-const OWN = 8
+const [OWN, LAST, EACH] = [8, 20, 3]
+/** The first of each kind. */
+export const [QUICK, AUTOMATIC] = [9, 10]
 /** Texts of the language file. */
 const [FAILED, QUICK_LOAD, QUICK_SAVE] = [228, 229, 230]
 /** Texts that stand for a name: of a save without one, of the quick save, of the automatic one. */
@@ -61,8 +59,13 @@ const NOTE = 16
 const OPEN = 0x7b
 
 const NOTHING_KEPT = 'This browser does not keep saved games. They are gone when the page closes'
-const TOO_MANY = 'The game is open in too many tabs. This one cannot save by itself'
-const ALL_FULL = 'There is no free place to save. Please delete some old games'
+const TOO_MANY =
+  'The game is open in too many tabs for a quick save here. Please save with the menu'
+const NO_AUTOMATIC =
+  'All places for automatic saves are in use by other games. Please save this one yourself'
+const ALL_FULL = 'All places are full. Please save over an old game'
+/** So often the player hears that there is no automatic save, in milliseconds. */
+const REMIND = 10 * 60_000
 
 interface Needs {
   game: Game
@@ -77,9 +80,16 @@ interface Needs {
   tell(error: unknown): void
 }
 
-interface Place extends Save {
+interface Place extends Save, Origin {
   record: Uint8Array
   content: Promise<Content>
+}
+/** Which game it is. */
+interface Origin {
+  /** Made when a campaign or a single mission begins. All saves that come of it have the same. */
+  campaign: string
+  /** Where the game had its automatic saves. */
+  home: number | undefined
 }
 
 export function createSaves(needs: Needs): Saves {
@@ -93,12 +103,25 @@ export function createSaves(needs: Needs): Saves {
   let listed = new Map<number, Content>()
   /** How many saves are on their way to a place. */
   const coming = new Map<number, number>()
-  /** Numbers of tabs whose places are ours, and of those that another tab uses all the same. */
-  const [ours, lost]: [number[], Set<number>] = [[], new Set()]
+  /** Places that this tab holds, and those that another tab uses all the same. */
+  const [held, lost] = [new Set<number>(), new Set<number>()]
+  /** The one for our quick saves. */
+  let quickPlace: number | undefined
+  /** The game that runs, and when it was saved if it was loaded. */
+  let origin: Origin = { campaign: newName(), home: undefined }
+  let since = 0
+  /** Its home is ours. */
+  let holds = false
+  /** The search for one. */
+  let seeking: Promise<void> | undefined
+  /** All that is on its way to the browser, and then the homes that we have left. */
+  let writes: Promise<unknown> = Promise.resolve()
   /** The quick save there is one of this page. */
   let quick: Place | undefined
   /** What this page has saved or loaded last. */
   let latest: Place | undefined
+  /** An error has brought us back to it. */
+  let tried: Place | undefined
   /** If the browser keeps nothing, saves last as long as the page. */
   let store: Store | undefined
   /** We know what the browser has kept. */
@@ -109,8 +132,8 @@ export function createSaves(needs: Needs): Saves {
   let hurry = false
   /** The browser knows that these shall stay. */
   let asked = false
-  /** The player knows why there is no automatic save. */
-  let warned = false
+  /** When the player has heard why there is no automatic save. */
+  let warned = -Infinity
   /** The player has chosen a row, and not simply the last quick save. */
   let picked = false
   /** He has typed the name for one. */
@@ -128,28 +151,45 @@ export function createSaves(needs: Needs): Saves {
       }
       await refresh()
     } finally {
-      await claim().catch(console.error)
+      await claimQuick().catch(console.error)
       known = true
     }
   }
 
-  /** Three more places that no other tab uses. */
-  async function claim(): Promise<boolean> {
-    for (let tab = 0; tab < TABS; tab++) {
-      if (ours.includes(tab) || lost.has(tab)) continue
-      if (store && !(await store.hold(tab))) continue
-      ours.push(tab)
-      return true
-    }
-    return false
+  async function hold(slot: number): Promise<boolean> {
+    const isFree = !store || (await store.hold(slot))
+    if (isFree) held.add(slot)
+    return isFree
   }
 
-  /** Without locks two tabs can have the same places. The one that notices leaves them. */
-  function leave(slot: number) {
-    const at = ours.indexOf(tabOf(slot))
-    if (at >= 0) ours.splice(at, 1).forEach(tab => lost.add(tab))
+  async function claimQuick() {
+    for (let slot = QUICK; !quickPlace && slot <= LAST; slot += EACH)
+      if (!lost.has(slot) && (await hold(slot))) quickPlace = slot
   }
-  const isOurs = (slot: number) => slot <= OWN || ours.includes(tabOf(slot))
+
+  /** Another game runs now. `date`: when it was saved. */
+  function begin(next: Origin, date = 0) {
+    const { home } = origin
+    origin = next
+    since = date
+    if (!holds || (home === next.home && goesOn(places.get(home!)))) return
+    holds = false
+    // The saves of the last one still arrive there
+    writes = writes.then(() => {
+      held.delete(home!)
+      return store?.release(home!)
+    })
+  }
+  const newGame = () => begin({ campaign: newName(), home: undefined })
+
+  /** Without locks two tabs can have the same place. The one that notices leaves it. */
+  function leave(slot: number) {
+    if (!held.delete(slot)) return
+    lost.add(slot)
+    if (slot === quickPlace) quickPlace = undefined
+    if (slot === origin.home) holds = false
+  }
+  const isOurs = (slot: number) => slot <= OWN || held.has(slot)
 
   /** Other tabs save and delete too. */
   async function refresh() {
@@ -184,7 +224,7 @@ export function createSaves(needs: Needs): Saves {
       if (saved) take(slot, saved, content!)
       else forget(slot)
     }
-    if (known && !ours.length) await claim()
+    if (known) await claimQuick()
     if (news.size) listAgain()
   }
 
@@ -203,16 +243,39 @@ export function createSaves(needs: Needs): Saves {
     for (let row = 0; row < list.count; row++) if (slotAt(row) === chosen) list.chosen = row
   }
 
-  function note(slot: number, record: Uint8Array, date: number, content: Promise<Content>): Place {
-    const own = record.slice()
-    folder.files.set(recordPath(slot), own)
-    const { name, mission } = describe(own)
-    const place = { slot, name, mission, date, content, record: own }
+  /** Saves that no player has named can have the same name in the list, so there they get their date. */
+  function tellApart(at: number) {
+    const { entries, count } = game.view('menu_list', at)
+    const rows = Array.from({ length: count }, (_, row) => {
+      const entry = entries + row * game.sizeOf('menu_entry')
+      const place = places.get(game.view('menu_entry', entry).value)
+      return { entry, place, name: game.words(entry) }
+    })
+    for (const { entry, place, name } of rows)
+      if (place && place.slot > OWN && rows.filter(row => row.name === name).length > 1)
+        rules.writeText(entry, `${name}, ${dateOf(place.date)}`)
+  }
+
+  function note(given: Omit<Place, 'name' | 'mission'>): Place {
+    const { slot } = given
+    const record = given.record.slice()
+    folder.files.set(recordPath(slot), record)
+    const { name, mission } = describe(record)
+    const place = { ...given, record, name, mission }
     places.set(slot, place)
     return place
   }
-  const take = (slot: number, saved: SavedGame, content: Content) =>
-    note(slot, filesOf(saved).record, saved.date, Promise.resolve(content))
+  function take(slot: number, saved: SavedGame, content: Content): Place {
+    const { date, campaign = String(slot), home } = saved
+    return note({
+      slot,
+      date,
+      campaign,
+      home: isAutomatic(slot) ? slot : home,
+      record: filesOf(saved).record,
+      content: Promise.resolve(content),
+    })
+  }
 
   function forget(slot: number) {
     places.delete(slot)
@@ -269,10 +332,10 @@ export function createSaves(needs: Needs): Saves {
     kept.delete(slot)
     if (slot > OWN) leave(slot)
     await refresh()
-    if (isAutomatic(slot)) return automatic()
-    const to = slot <= OWN ? emptyPlace() : ours.length && quickPlace()
-    if (!to) throw new Error(ALL_FULL)
-    const moved = note(to, place.record, place.date, place.content)
+    if (isAutomatic(slot)) return void automatic().catch(warn)
+    const to = slot <= OWN ? emptyPlace() : quickPlace
+    if (!to) throw new Error(slot <= OWN ? ALL_FULL : TOO_MANY)
+    const moved = note({ ...place, slot: to })
     if (quick === place) quick = moved
     if (latest === place) latest = moved
     listAgain()
@@ -284,7 +347,6 @@ export function createSaves(needs: Needs): Saves {
     const empty = Array.from({ length: OWN }, (_, i) => i + 1).filter(slot => !places.has(slot))
     return empty.find(slot => !kept.has(slot)) ?? empty[0]
   }
-  const quickPlace = () => QUICK + EACH * (ours[0] ?? 0)
 
   /** The rules have written the files of a place. `isTaken`: see `put`. */
   function keep(slot: number, isTaken: boolean) {
@@ -292,9 +354,9 @@ export function createSaves(needs: Needs): Saves {
     // The star map after a mission is only in place 0
     const state = [slot, 0].map(place => folder.files.get(statePath(place, record))).find(Boolean)!
     forgetStates(slot, record)
-    const saved = capture(game, state, record)
+    const saved = { ...capture(game, state, record), ...origin }
     const content = writeImage(saved)
-    const place = note(slot, record, saved.date, pack(content))
+    const place = note({ ...origin, slot, record, date: saved.date, content: pack(content) })
     latest = place
     if (isQuick(slot)) quick = place
     if (hurry && store) {
@@ -305,7 +367,7 @@ export function createSaves(needs: Needs): Saves {
       work = Promise.all([work, atOnce])
     }
     // If the page stays, the packed one takes its place
-    void put(slot, place, isTaken)
+    writes = Promise.all([writes, put(slot, place, isTaken)])
   }
 
   /**
@@ -332,45 +394,76 @@ export function createSaves(needs: Needs): Saves {
       .catch(console.error)
   }
 
-  /**
-   * An automatic save takes the place of the one that this game goes on from: all missions that are
-   * won there are won here too. If there is none, it takes an empty place or one without won
-   * missions. So neither a new campaign nor a single mission costs an old campaign. `last`: there
-   * are no more places, so the one of a campaign that has not come as far goes too.
-   */
-  function automaticPlace(last: boolean): number | undefined {
-    const now = recordOf(game)
-    const won = wonMissions(now)
-    const all = ours
-      .flatMap(tab => AUTOMATIC.map(slot => slot + EACH * tab))
-      .map(slot => {
-        const record = folder.files.get(recordPath(slot))
-        const before = record ? wonMissions(record) : []
-        const goesOn = record !== undefined && isSameGame(record, now)
-        // One that this version cannot read goes after the empty ones and the older ones
-        const date = places.get(slot)?.date ?? (kept.has(slot) ? Infinity : 0)
-        return { slot, goesOn, won: before, date }
-      })
-      .toSorted((a, b) => a.won.length - b.won.length || a.date - b.date || a.slot - b.slot)
-    const from = all.findLast(
-      place => place.goesOn && place.won.every(mission => won.includes(mission))
-    )
-    const [first] = all
-    const isFree = first && first.won.length < (last ? won.length : 1)
-    return (from ?? (isFree ? first : undefined))?.slot
+  /** All missions that are won in this save are won in the game that runs too. */
+  function goesOn(place: Place | undefined): place is Place {
+    if (place?.campaign !== origin.campaign) return false
+    const won = wonMissions(recordOf(game))
+    return wonMissions(place.record).every(mission => won.includes(mission))
   }
 
+  /**
+   * Where the game that runs can have its automatic saves. If it comes from a save, that is where it
+   * had them before, unless something newer is there: another tab has gone on. Else an empty place. If
+   * there is none, an older save of the same campaign goes, or else one without won missions, or the
+   * campaign that has come least far, if this one has come further. `taken`: by other tabs.
+   */
+  function automaticPlace(taken: ReadonlySet<number>): number | undefined {
+    const home = places.get(origin.home!)
+    if (home && !taken.has(home.slot) && home.date <= since && goesOn(home)) return home.slot
+    const all = Array.from({ length: LAST }, (_, i) => i + 1)
+      .filter(slot => isAutomatic(slot) && !taken.has(slot))
+      .map(slot => {
+        const place = places.get(slot)
+        // One that this version cannot read goes last of those
+        if (!place) return { slot, won: 0, rank: kept.has(slot) ? 2 : 0, date: Infinity }
+        const { record, date } = place
+        return { slot, won: wonMissions(record).length, rank: isSingle(record) ? 1 : 2, date }
+      })
+      .toSorted((a, b) => a.won - b.won || a.rank - b.rank || a.date - b.date || a.slot - b.slot)
+    const [first] = all
+    if (!first || (!first.won && !first.rank)) return first?.slot
+    const older = all.find(({ slot }) => goesOn(places.get(slot)))
+    const isBehind = !first.won || first.won < wonMissions(recordOf(game)).length
+    return older?.slot ?? (isBehind ? first.slot : undefined)
+  }
+
+  /** Finds such a place and holds it, so that a save is quick when the page closes. */
+  async function seek() {
+    await opened
+    await writes
+    const taken = new Set(lost)
+    while (!holds && canSave(game)) {
+      const slot = automaticPlace(taken)
+      if (!slot) return
+      if (!(await hold(slot))) {
+        taken.add(slot)
+        continue
+      }
+      // The tab that had it before may have saved there
+      await refresh().catch(console.error)
+      if (automaticPlace(taken) === slot) {
+        origin = { ...origin, home: slot }
+        holds = true
+      } else {
+        held.delete(slot)
+        await store?.release(slot)
+      }
+    }
+  }
+  const findHome = () => (seeking ??= seek().finally(() => (seeking = undefined)))
+
   /** `now`: the page may close at any moment. */
-  function automatic(now = false, last = false) {
-    if (!known || !ready() || !canSave(game)) return
-    const slot = automaticPlace(last)
-    if (!slot) {
-      if (last) return warn(new Error(ours.length ? ALL_FULL : TOO_MANY))
-      return void claim().then(more => automatic(now, !more), warn)
+  async function automatic(now = false): Promise<void> {
+    const isWhole = () => known && ready() && canSave(game)
+    if (!isWhole()) return
+    if (!holds) {
+      await findHome()
+      if (!isWhole()) return
+      if (!holds) return warn(new Error(NO_AUTOMATIC))
     }
     hurry = now
     try {
-      saveQuietly(game, slot)
+      saveQuietly(game, origin.home!)
     } finally {
       hurry = false
     }
@@ -378,8 +471,9 @@ export function createSaves(needs: Needs): Saves {
 
   /** The game goes on, but the player should know that nothing is saved by itself. */
   function warn(error: unknown) {
-    if (!warned) tell(error)
-    warned = true
+    if (performance.now() - warned < REMIND) return
+    warned = performance.now()
+    tell(error)
   }
 
   function load(slot: number): boolean {
@@ -414,6 +508,7 @@ export function createSaves(needs: Needs): Saves {
       loads = true
       try {
         resume(game, slot, saved)
+        begin({ campaign: place.campaign, home: place.home }, place.date)
       } finally {
         loads = false
         forgetStates(slot, record)
@@ -428,8 +523,7 @@ export function createSaves(needs: Needs): Saves {
   function say(what: number, how: number) {
     const words = `${game.text(what)}: ${game.text(how)}`
     rules.borrow(2 * words.length + 2, at => {
-      for (let i = 0; i <= words.length; i++)
-        rules.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
+      rules.writeText(at, words)
       rules.call('show_status_text', at, NOTE, -1, 0)
     })
   }
@@ -445,18 +539,27 @@ export function createSaves(needs: Needs): Saves {
     before(call) {
       if (call.args[0] !== QUICK) return
       // There are too many tabs
-      if (known && !ours.length) {
+      if (known && !quickPlace) {
         call.skip = true
         tell(new Error(TOO_MANY))
+        void claimQuick().catch(console.error)
       }
-      call.args[0] = quickPlace()
+      call.args[0] = quickPlace ?? QUICK
     },
     after({ args: [slot], result }) {
       // The list that the player has seen may be old
       if (result) keep(slot!, typed && !same(kept.get(slot!), listed.get(slot!)))
     },
   })
-  game.hooks.add('list_saves', { after: () => void (listed = new Map(kept)) })
+  game.hooks.add('create_campaign_record', { after: newGame })
+  game.hooks.add('start_single_level', { after: newGame })
+  game.events.on('mission', () => void findHome().catch(console.error))
+  game.hooks.add('list_saves', {
+    after({ args: [list] }) {
+      listed = new Map(kept)
+      tellApart(list!)
+    },
+  })
   game.hooks.add('name_typed', {
     before: () => void (typed = true),
     after: () => void (typed = false),
@@ -503,11 +606,15 @@ export function createSaves(needs: Needs): Saves {
     save: (slot, name) => ready() && canSave(game) && save(game, slot, name),
     load,
     remove,
-    goBack() {
-      if (latest) go(latest)
-      return Boolean(latest)
+    back() {
+      const place = latest
+      if (!place || place === tried) return undefined
+      return () => {
+        tried = place
+        go(place)
+      }
     },
-    auto: now => automatic(now),
+    auto: now => automatic(now).catch(warn),
     async file(slot) {
       const content = await places.get(slot)?.content
       return content && new Blob([content[0] === OPEN ? await pack(content) : content])
@@ -529,9 +636,21 @@ export function createSaves(needs: Needs): Saves {
   }
 }
 
-const tabOf = (slot: number) => Math.floor((slot - QUICK) / EACH)
 const isQuick = (slot: number) => slot >= QUICK && (slot - QUICK) % EACH === 0
 const isAutomatic = (slot: number) => slot > QUICK && !isQuick(slot)
+
+const newName = () => Math.random().toString(36).slice(2)
+/** Month, day and time, in letters that all fonts of the game have. */
+function dateOf(time: number): string {
+  const date = new Date(time)
+  const [month, day, hour, minute] = [
+    date.getMonth() + 1,
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+  ].map(part => String(part).padStart(2, '0'))
+  return `${month}-${day} ${hour}:${minute}`
+}
 
 async function through(content: Content, stream: ReadableWritablePair<Uint8Array, BufferSource>) {
   const changed = new Blob([content]).stream().pipeThrough(stream)
