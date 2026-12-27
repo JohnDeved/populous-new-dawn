@@ -86,7 +86,7 @@ T_person * launch_vehicle_person(int param_1,int param_2,short *param_3)
       }
       *(byte *)&person->assignment = (byte)person->assignment | 0x80;
       person->animation_turns =
-           vstart_related[(short)person_animations[(uint)local_5 * 2]].frame_count *
+           animation_directions[(short)person_animations[(uint)local_5 * 2]].frame_count *
            (draw_types[person->draw_type].step + 1);
       *(char *)(param_1 + 0x9e) = *(char *)(param_1 + 0x9e) + -1;
       *(undefined2 *)(param_1 + 0x7a + iVar7 * 2) = 0;

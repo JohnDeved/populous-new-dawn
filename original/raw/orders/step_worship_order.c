@@ -231,7 +231,7 @@ LAB_0043bf7a:
       uVar9 = person->flags2;
       if ((uVar9 & 0x40000000) == 0) {
         if ((person->frame_time == 0) &&
-           ((int)(vstart_related[(short)person->sprite].frame_count - 1) <= (int)(uint)person->frame
+           ((int)(animation_directions[(short)person->sprite].frame_count - 1) <= (int)(uint)person->frame
            )) {
           person->substate = 3;
           person->flags2 = uVar9 | 0x40000000;

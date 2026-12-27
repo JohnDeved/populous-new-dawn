@@ -31,7 +31,7 @@ void init_building_state(T_building *building)
     if (poVar3 != (T_object *)0x0) {
       set_object_model(&poVar3->sprite,10,(ushort)hut_annex_models[poVar3->substate].model);
       if ((poVar3->render_flags & 8) != 0) {
-        poVar3->morph = objs0_mem[(short)poVar3->sprite].morph_index;
+        poVar3->morph = models[(short)poVar3->sprite].morph_index;
       }
     }
     ensure_repair_plan(building);

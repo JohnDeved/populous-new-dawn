@@ -20,18 +20,18 @@ void queue_terrain_update(undefined4 cell,undefined4 radius,undefined4 redraw)
   for (rows = size; rows != 0; rows = rows + -1) {
     x = left;
     for (columns = size; columns != 0; columns = columns + -1) {
-      _DAT_0068c6d0 = _DAT_0068c6d0 + 1;
-      marked = (byte *)update_landscape_block_array + (y >> 1) * 0x80 + (x >> 1);
+      cells_asked_to_mark = cells_asked_to_mark + 1;
+      marked = (byte *)is_cell_marked + (y >> 1) * 0x80 + (x >> 1);
       if (*marked == 0) {
-        marked_cells[level_land_counter_1] = CONCAT11(y,x);
-        ((byte *)land_conditional_array)[level_land_counter_1] = (byte)redraw;
-        level_land_counter_1 = level_land_counter_1 + 1;
+        marked_cells[marked_cell_count] = CONCAT11(y,x);
+        ((byte *)marked_cell_redraws)[marked_cell_count] = (byte)redraw;
+        marked_cell_count = marked_cell_count + 1;
         *marked = 1;
       }
       else {
-        level_land_counter_2 = level_land_counter_2 + 1;
+        repeated_mark_count = repeated_mark_count + 1;
       }
-      if (level_land_counter_1 == 0x400) {
+      if (marked_cell_count == 0x400) {
         process_terrain_updates();
       }
       x = x + 2;

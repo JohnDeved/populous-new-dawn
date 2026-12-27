@@ -47,17 +47,17 @@ void end_land_shaping(void)
     ppVar2 = game_state.tribes[player_tribe].shaman;
     if (ppVar2 != (T_person *)0x0) {
       bVar3 = true;
-      if ((((DAT_0089bc17 != '\0') && (ppVar2->x == DAT_0089bbff)) && (ppVar2->y == DAT_0089bc01))
-         && (cam_1_angle_related == -1)) {
+      if ((((camera_glides != '\0') && (ppVar2->x == camera_goal_x)) && (ppVar2->y == camera_goal_y))
+         && (camera_goal_angle == -1)) {
         bVar3 = false;
       }
       if (bVar3) {
-        DAT_0089bc17 = '\0';
+        camera_glides = '\0';
         plan_camera_motion(&ppVar2->x,0xffffffff);
       }
       cancel_flyby();
       PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-      DAT_0089c6e3 = 0;
+      camera_spin = 0;
       PART(game_state,838940,1) = 0;
     }
     close_panel(fixed_panel);

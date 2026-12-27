@@ -9,22 +9,22 @@ void prepare_morphs(void)
   ushort uVar1;
   T_object *poVar2;
   short sVar3;
-  T_objs0_struct *poVar4;
+  T_model *poVar4;
   int iVar5;
   T_morph0_struct *pmVar6;
   undefined4 *puVar7;
   int iVar8;
   short *psVar9;
 
-  poVar4 = objs0_mem;
-  if (objs0_mem < obj_mem_end) {
+  poVar4 = models;
+  if (models < obj_mem_end) {
     do {
       poVar4->flags = poVar4->flags & 0xff7f;
       poVar4 = poVar4 + 1;
     } while (poVar4 < obj_mem_end);
   }
   iVar5 = 0;
-  pmVar6 = morph0_mem;
+  pmVar6 = morphs;
   do {
     poVar2 = objects_active;
     if ((uint *)pmVar6->obj_index_1 != (uint *)0xffffffff) {
@@ -67,9 +67,9 @@ void prepare_morphs(void)
             iVar8 = iVar8 + 1;
           } while (iVar8 < *(int *)&pmVar6->field_0x4);
         }
-        objs0_mem[(int)pmVar6->obj_index_1].morph_index = (byte)iVar5;
-        *(byte *)&objs0_mem[(int)pmVar6->obj_index_1].flags =
-             (byte)objs0_mem[(int)pmVar6->obj_index_1].flags | 0x80;
+        models[(int)pmVar6->obj_index_1].morph_index = (byte)iVar5;
+        *(byte *)&models[(int)pmVar6->obj_index_1].flags =
+             (byte)models[(int)pmVar6->obj_index_1].flags | 0x80;
       }
     }
     pmVar6 = pmVar6 + 4;

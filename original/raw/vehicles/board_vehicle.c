@@ -45,7 +45,7 @@ undefined1 board_vehicle(T_person *person,T_vehicle *vehicle)
     }
     *(byte *)&person->assignment = (byte)person->assignment | 0x80;
     person->animation_turns =
-         vstart_related[(short)person_animations[(uint)local_4 * 2]].frame_count *
+         animation_directions[(short)person_animations[(uint)local_4 * 2]].frame_count *
          (draw_types[person->draw_type].step + 1);
     person->flags4 = person->flags4 | 0x400;
     person->vehicle = vehicle->id;

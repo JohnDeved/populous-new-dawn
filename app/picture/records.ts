@@ -61,7 +61,7 @@ const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TR
   0x68, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
 ]
 /**
- * `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. It
+ * `morphs`: size of a morph, number of its parts, their lengths, and the parts prepared. It
  * begins with the number of the model that it changes.
  */
 const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
@@ -107,7 +107,7 @@ export class Records {
     this.banks = banks
     this.things = things
     this.at = offsets(game, 'object')
-    this.morphs = game.rules.address('morph0_mem')
+    this.morphs = game.rules.address('morphs')
   }
 
   /** Take the models from the list of objects. */

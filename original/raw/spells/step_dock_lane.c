@@ -52,12 +52,12 @@ void step_dock_lane(T_object *object)
     local_352 = CONCAT22(PART(local_352,2,2),
                          CONCAT11((char)(pbVar14->anchor_y >> 8),(undefined1)local_352)) &
                 0xfffffeff;
-    frame_344.local_334 = shapes + objs0_mem[(short)pbVar14->sprite].shapes[frame_344.local_338];
+    frame_344.local_334 = shapes + models[(short)pbVar14->sprite].shapes[frame_344.local_338];
     PART(local_34c,0,1) = (char)local_352;
     PART(local_34c,1,1) = (char)(local_352 >> 8);
     PART(local_34c,0,2) =
          CONCAT11(PART(local_34c,1,1) - frame_344.local_334->origin_y,(char)local_34c - frame_344.local_334->origin_x);
-    shape_cells((int)objs0_mem[(short)pbVar14->sprite].shapes[frame_344.local_338],(ushort)local_34c,
+    shape_cells((int)models[(short)pbVar14->sprite].shapes[frame_344.local_338],(ushort)local_34c,
                 &frame_344.local_324.height,&frame_344.local_33c);
     PART(frame_344.local_344,4,4) = 0;
     bVar3 = false;

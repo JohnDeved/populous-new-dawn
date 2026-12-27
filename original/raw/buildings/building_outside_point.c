@@ -12,7 +12,7 @@ void building_outside_point(T_building *building,short *point)
   short sVar4;
 
   psVar2 = shapes;
-  sVar1 = objs0_mem[(short)building->sprite].shapes
+  sVar1 = models[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
   sVar3 = building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;

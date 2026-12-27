@@ -12,7 +12,7 @@ int collapse_building_faces
   short sVar2;
   ushort uVar3;
   bool bVar4;
-  T_objs0_struct *poVar5;
+  T_model *poVar5;
   byte bVar6;
   T_object *object;
   uint uVar7;
@@ -37,7 +37,7 @@ int collapse_building_faces
   int local_3c;
   struct __attribute__((packed)) { T_position local_38; char gap_30[2]; int local_30; int local_2c; int local_28; T_matrix3x3 local_24; } frame_38;
 
-  poVar5 = objs0_mem;
+  poVar5 = models;
   if (((char)param_4 < '\0') || (param_3 == '\0')) {
     bVar4 = true;
   }
@@ -48,10 +48,10 @@ int collapse_building_faces
     uVar8 = (uint)*(short *)(param_1 + 0x33);
   }
   else {
-    uVar8 = (uint)morph0_mem[*(char *)(param_1 + 0x3b) * 4 + 1].obj_index_2;
+    uVar8 = (uint)morphs[*(char *)(param_1 + 0x3b) * 4 + 1].obj_index_2;
   }
   sVar1 = *(short *)(param_1 + 0x26);
-  uVar7 = objs0_mem[uVar8].scale;
+  uVar7 = models[uVar8].scale;
   if (sVar1 != 0) {
     set_identity_matrix(&frame_38.local_24);
     rotate_basis(&frame_38.local_24,-*(short *)(param_1 + 0x26),'\x02');
@@ -93,8 +93,8 @@ int collapse_building_faces
   local_48 = 0;
   local_50 = 0;
   local_70 = 0;
-  uVar3 = objs0_mem[*(short *)(param_1 + 0x33)].facs_num;
-  pfVar17 = objs0_mem[*(short *)(param_1 + 0x33)].facs0_ptr;
+  uVar3 = models[*(short *)(param_1 + 0x33)].facs_num;
+  pfVar17 = models[*(short *)(param_1 + 0x33)].facs0_ptr;
   if (0 < (short)uVar3) {
     do {
       if ((0 < param_7) && (param_7 <= local_70)) {

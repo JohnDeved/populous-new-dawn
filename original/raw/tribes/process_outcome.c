@@ -161,7 +161,7 @@ LAB_00419294:
       }
     }
 LAB_0041945d:
-    FUN_004164b0(iVar13,local_4);
+    send_network_result(iVar13,local_4);
     return;
   }
   if (game_state.tribes[iVar9].defeat_timer != 0) {

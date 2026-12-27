@@ -34,7 +34,7 @@ void level_building_ground(T_building *object)
 
   iVar13 = (int)(short)((int)((int)(short)object->angle +
                              ((int)(short)object->angle >> 0x1f & 0x1ffU)) >> 9);
-  frame_28.local_18 = shapes + objs0_mem[(short)object->sprite].shapes[iVar13];
+  frame_28.local_18 = shapes + models[(short)object->sprite].shapes[iVar13];
   frame_28.local_28 = (T_shape_entry *)(CONCAT31(((B3 *)((uint8_t *)&(frame_28.local_28) + 1))->v,(char)(object->anchor_x >> 8)) & 0xfffffffe);
   frame_28.local_28 = (T_shape_entry *)
              (CONCAT22(PART(frame_28.local_28,2,2),CONCAT11((char)(object->anchor_y >> 8),(undefined1)frame_28.local_28))

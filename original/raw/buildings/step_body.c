@@ -107,7 +107,7 @@ void step_body(T_person *person)
       if (iVar11 != 0x6c) {
         person->frame_time = 0;
         person->render_flags = (ushort)CONCAT31((int3)(uVar10 >> 8),uVar6) | 2;
-        person->frame = vstart_related[(short)person_animations[iVar11 * 2]].frame_count - 1;
+        person->frame = animation_directions[(short)person_animations[iVar11 * 2]].frame_count - 1;
       }
     }
     sVar8 = person->height + 0x28;

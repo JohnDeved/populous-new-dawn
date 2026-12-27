@@ -172,6 +172,7 @@ extern "C" {
   // Written, but nothing reads them
   extern u8 line_in_vehicle;
   extern u32 person_path_searches, path_attempts, path_obstacles_met, path_steps_taken, paths_too_long;
+  extern u32 all_person_path_searches, all_path_attempts, all_paths_too_long;
   extern u8 unknown_006513e0[39278];
 }
 

@@ -294,7 +294,7 @@ function standing(
 ): Item[] {
   const direction = ((game.player.camera_angle - shaman.angle - 0x380) & 0x700) >> 8
   const row = shaman.sprite + direction + shaman.tribe * DIRECTIONS
-  const start = rowOf(game, game.globals.vstart_related, 'vstart_struct', row)
+  const start = rowOf(game, game.globals.animation_directions, 'animation_direction', row)
   return layersOf(game, start, shaman.frame, x, y, inPortrait)
 }
 
@@ -305,7 +305,7 @@ const inPortrait = ({ flags }: Layer) => Boolean(flags & 0x1f0) || ((flags >> 8)
 /** One picture of an animation: the layers that `shows` lets through. */
 export function layersOf(
   game: Game,
-  start: Records['vstart_struct'],
+  start: Records['animation_direction'],
   step: number,
   x: number,
   y: number,

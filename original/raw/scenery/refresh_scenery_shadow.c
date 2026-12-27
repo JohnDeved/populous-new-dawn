@@ -26,7 +26,7 @@ void refresh_scenery_shadow(T_object *object)
   undefined1 uStack_b;
   undefined2 uStack_a;
 
-  iVar9 = (int)objs0_mem[(short)object->sprite].shapes[0];
+  iVar9 = (int)models[(short)object->sprite].shapes[0];
   if (iVar9 == 0) {
     iVar9 = 1;
   }

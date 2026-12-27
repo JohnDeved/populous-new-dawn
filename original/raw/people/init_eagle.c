@@ -37,7 +37,7 @@ void init_eagle(T_object *object)
   }
   insert_object_in_cell(object,&object->x);
   set_object_model(&object->sprite,4,0);
-  bVar1 = objs0_mem->morph_index;
+  bVar1 = models->morph_index;
   object->flags3 = object->flags3 | 0x100000;
   object->morph = bVar1;
   return;

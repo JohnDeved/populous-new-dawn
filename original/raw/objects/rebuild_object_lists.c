@@ -15,8 +15,8 @@ void rebuild_object_lists(void)
   objects_dying = (T_object *)0x0;
   object_count = 0;
   object_count_low = 0;
-  poVar2 = unit_array_ptr_2;
-  if (unit_array_ptr_2 < unit_array_ptr_3) {
+  poVar2 = first_primary_object;
+  if (first_primary_object < primary_objects_end) {
     do {
       if (poVar2->class == 0) {
         if ((poVar2->flags2 & 1) != 0) {
@@ -61,14 +61,14 @@ joined_r0x004ee3d4:
         }
       }
       poVar2 = poVar2 + 1;
-    } while (poVar2 < unit_array_ptr_3);
+    } while (poVar2 < primary_objects_end);
   }
   free_secondary_objects = (T_object *)0x0;
   secondary_objects_active = (T_object *)0x0;
   secondary_object_count = 0;
   guard_post_count = 0;
   poVar2 = first_secondary_object;
-  if (first_secondary_object < unit_array_ptr_end_2) {
+  if (first_secondary_object < secondary_objects_end) {
     do {
       if (poVar2->class == 0) {
         poVar2->next = free_secondary_objects;
@@ -88,7 +88,7 @@ joined_r0x004ee3d4:
         secondary_object_count = secondary_object_count + 1;
       }
       poVar2 = poVar2 + 1;
-    } while (poVar2 < unit_array_ptr_end_2);
+    } while (poVar2 < secondary_objects_end);
   }
   return;
 }

@@ -11,7 +11,7 @@ start_model_morph(T_object *object,int obj_index,ushort anim_index_1,ushort anim
   ushort uVar2;
 
   object->sprite = (ushort)obj_index;
-  bVar1 = objs0_mem[obj_index].morph_index;
+  bVar1 = models[obj_index].morph_index;
   object->draw_type = 4;
   object->morph = bVar1;
   uVar2 = object->render_flags;

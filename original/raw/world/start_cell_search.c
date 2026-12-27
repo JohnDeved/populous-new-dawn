@@ -15,7 +15,7 @@ byte start_cell_search(char type,ushort param_2,byte param_3,byte param_4)
 
   bVar4 = 1;
   bVar2 = false;
-  pcVar5 = cell_search_ARRAY_0089290d + 1;
+  pcVar5 = cell_searches + 1;
   do {
     if (pcVar5->enabled == 0) {
       bVar2 = true;
@@ -50,11 +50,11 @@ byte start_cell_search(char type,ushort param_2,byte param_3,byte param_4)
       *(undefined2 *)&pcVar5->field_0x6 = 0;
       iVar1 = (uint)(byte)pcVar5->field_0x2 * 4;
       *(short *)&pcVar5->field_0x8 =
-           *(short *)(mwsearch_mem + iVar1 + 2) * 2 + *(short *)(mwsearch_mem + iVar1);
-      iVar3 = (int)*(short *)(mwsearch_mem + iVar1 + 2) * (int)*(short *)&pcVar5->field_0x4;
+           *(short *)(ring_search_table + iVar1 + 2) * 2 + *(short *)(ring_search_table + iVar1);
+      iVar3 = (int)*(short *)(ring_search_table + iVar1 + 2) * (int)*(short *)&pcVar5->field_0x4;
       *(short *)&pcVar5->field_0xa =
            (short)((int)(iVar3 + (iVar3 >> 0x1f & 0x7ffU)) >> 0xb) * 2 +
-           *(short *)(mwsearch_mem + iVar1);
+           *(short *)(ring_search_table + iVar1);
     }
   }
   return !bVar2 - 1U & bVar4;

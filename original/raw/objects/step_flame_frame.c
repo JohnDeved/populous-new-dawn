@@ -10,7 +10,7 @@ void step_flame_frame(int param_1)
 
   bVar1 = *(char *)(param_1 + 0x39) + 1;
   *(byte *)(param_1 + 0x39) = bVar1;
-  if ((int)anibl0_mem[1].frame_count <= (int)(uint)bVar1) {
+  if ((int)tile_animations[1].frame_count <= (int)(uint)bVar1) {
     *(undefined1 *)(param_1 + 0x39) = 0;
   }
   return;

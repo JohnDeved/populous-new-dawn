@@ -15,13 +15,13 @@ void clear_objects_and_cells(void)
   uint uVar7;
 
   poVar4 = first_object;
-  if (first_object < unit_array_ptr_end_1) {
+  if (first_object < objects_end) {
     do {
       poVar4->class = 0;
       poVar5 = poVar4 + 1;
       poVar4->flags2 = poVar4->flags2 & 0xfffffffe;
       poVar4 = poVar5;
-    } while (poVar5 < unit_array_ptr_end_1);
+    } while (poVar5 < objects_end);
   }
   for (uVar7 = 0; (int)uVar7 < 0x10000; uVar7 = uVar7 + 1) {
     uVar6 = (uVar7 & 0xfe) * 2 | uVar7 & 0xfe00;

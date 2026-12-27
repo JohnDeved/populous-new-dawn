@@ -11,6 +11,6 @@ void load_ring_search_table(void)
   reset_global_palettes_4a3200();
   no_file_message();
   file_name_validation(global_string_buffer,s_data_MWSEARCH_DAT_005ca880);
-  read_file_to_mem(global_string_buffer,mwsearch_mem,0x2080,local_4);
+  read_file_to_mem(global_string_buffer,ring_search_table,0x2080,local_4);
   return;
 }

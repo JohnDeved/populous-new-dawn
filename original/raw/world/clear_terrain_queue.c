@@ -16,16 +16,16 @@ void clear_terrain_queue(void)
     puVar2[1] = 0;
     puVar2 = puVar2 + 2;
   }
-  puVar3 = land_conditional_array;
+  puVar3 = marked_cell_redraws;
   for (iVar1 = 0x100; iVar1 != 0; iVar1 = iVar1 + -1) {
     *puVar3 = 0;
     puVar3 = puVar3 + 1;
   }
-  puVar3 = update_landscape_block_array;
+  puVar3 = is_cell_marked;
   for (iVar1 = 0x1000; iVar1 != 0; iVar1 = iVar1 + -1) {
     *puVar3 = 0;
     puVar3 = puVar3 + 1;
   }
-  level_land_counter_1 = 0;
+  marked_cell_count = 0;
   return;
 }

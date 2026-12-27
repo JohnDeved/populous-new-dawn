@@ -6,13 +6,13 @@
 void step_animated_tiles(void)
 
 {
-  T_anibl0_struct *paVar1;
+  T_tile_animation *paVar1;
   byte bVar2;
   void *pvVar3;
   uint uVar4;
 
-  paVar1 = anibl0_mem;
-  bVar2 = anibl0_mem[0].flags;
+  paVar1 = tile_animations;
+  bVar2 = tile_animations[0].flags;
   while ((bVar2 & 1) == 0) {
     if (paVar1->frame_count != 0) {
       bVar2 = paVar1->counter + 1;

@@ -145,7 +145,8 @@ def launch_vehicles(mission, count, seed):
     """Boats and balloons near the people of every tribe, who may all board them."""
     if not count:
         return
-    o, r, place_at = mission.o, random.Random(seed), mission.o.allocate(size('position'))
+    # Without a seed too, two games must get the same ones
+    o, r, place_at = mission.o, random.Random(seed or 1), mission.o.allocate(size('position'))
     for tribe in range(4):
         at = STATE + offset('game_state', 'tribes') + tribe * size('tribe') + offset('tribe', 'flags')
         o.set_u32(at, o.u32(at) | 0x20)

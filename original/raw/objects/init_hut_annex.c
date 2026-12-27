@@ -58,7 +58,7 @@ void init_hut_annex(T_object *param_1)
     PART(local_8,2,2) = param_1->y;
   }
   else {
-    local_14 = shapes + objs0_mem[iVar2].shapes[(int)(iVar6 + (iVar6 >> 0x1f & 0x1ffU)) >> 9];
+    local_14 = shapes + models[iVar2].shapes[(int)(iVar6 + (iVar6 >> 0x1f & 0x1ffU)) >> 9];
     local_8 = CONCAT22(*(short *)&poVar5->field_0x7c + (ushort)local_14->origin_y * -0x100,
                        *(short *)&poVar5->field_0x7a + (ushort)local_14->origin_x * -0x100);
   }

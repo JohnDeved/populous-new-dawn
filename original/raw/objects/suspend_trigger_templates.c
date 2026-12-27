@@ -17,7 +17,7 @@ void suspend_trigger_templates(void)
   int local_4;
 
   local_8 = first_object;
-  if (first_object < unit_array_ptr_end_1) {
+  if (first_object < objects_end) {
     do {
       if ((local_8->class == 6) && (local_8->model == 6)) {
         local_4 = 10;
@@ -106,7 +106,7 @@ void suspend_trigger_templates(void)
         } while (local_4 != 0);
       }
       local_8 = local_8 + 1;
-    } while (local_8 < unit_array_ptr_end_1);
+    } while (local_8 < objects_end);
   }
   return;
 }
