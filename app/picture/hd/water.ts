@@ -39,7 +39,7 @@ const TEXELS = 32
 /** The ground at the shore rises so many rows with each texel. */
 const RISES = 2.5
 /** Waves follow so much of the painted edge, or each of its small islands would have foam. */
-const CALMER = 0.3
+const CALMER = 0.2
 /** How the detail moves the rows, as in `Painter`: per row, and the least and most of it. */
 const DETAIL = { grows: 3, less: 64, least: 320, most: 1024 }
 /** Turns of the game between two waves, texels from the shore where they begin, and how far they run up. */

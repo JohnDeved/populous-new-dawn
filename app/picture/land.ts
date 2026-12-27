@@ -239,7 +239,10 @@ export function land(stage: Stage): Layer {
     if (stage.hd?.wakes) wakes.add(stage.hd.wakes.mesh)
     if (stage.hd) {
       stage.hd.water.load(colours, painter.landRow, ground.fog)
-      stage.hd.water.shore.look(painter.rows, painter.landRow)
+      const { shore } = stage.hd.water
+      painter.away = shore.numbers
+      shore.moved = painter.refresh
+      shore.look(painter.rows, painter.landRow)
     }
     const finest = relief.ready && looks.land === 'ultra'
     const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition}`

@@ -6,6 +6,7 @@
  * one light of its own. Only the light that falls on them is soft.
  */
 import {
+  cos,
   dot,
   float,
   If,
@@ -14,6 +15,7 @@ import {
   mix,
   normalize,
   select,
+  sin,
   smoothstep,
   texture,
   vec2,
@@ -87,7 +89,7 @@ export interface Ground {
   strand: Node<'float'>
   /** 1 where water stands in a swamp. */
   pool: Node<'float'>
-  /** The middle of its texel, in cells, and how large that is on the screen: 1 if it can flash. */
+  /** The middle of its texel, in cells, and if that is large enough on the screen to flash, 0 to 1. */
   place: Node<'vec2'>
   large: Node<'float'>
   /** From -1 in the cracks of lava to 1 in the middle of a plate of its crust. */
@@ -273,11 +275,12 @@ export class Materials {
     const steep = Math.hypot(across - down, high(c) + high(d) - high(cell) - high(b)) / 512
     const slope = ramp(STEEP[0], STEEP[1], steep)
     const corners = [high(cell), high(b), high(c), high(d)]
-    const isCoast = !(cliffs[cell]! | cliffs[b]! | cliffs[c]! | cliffs[d]!)
+    const isCoast = Math.max(cliffs[cell]!, cliffs[b]!, cliffs[c]!, cliffs[d]!) < LAVA
     const sandy = sandOf(Math.max(...corners) - Math.min(...corners))
     // The shore is known once there are colours
     painter.calmOf(0, EVEN)
     const { shore } = painter
+    const away = (corner: number) => painter.away[4 * corner + 1] ?? 0
     const isTrodden = this.stage.footprints.last[cell]! >= 0
     if (isTrodden) painter.paintMarks(cell, this.marks, 0, painter.side)
     const isWet = this.swampsNear(cell)
@@ -311,7 +314,9 @@ export class Materials {
       const bare = isLava ? 0 : 1 - rock
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
       const trodden = isTrodden ? this.troddenAt(x, y, painter.side) : 0
-      const beach = isCoast ? ramp(sandy + 14, sandy - 14, row - shore.row) : 0
+      const beach = isCoast
+        ? ramp(-0.18, 0.18, sandy + away(cell) * ka + away(b) * kb + away(c) * kc + away(d) * kd)
+        : 0
       const grown = Math.max(plants / 4, 160 * wet) * bare * (1 - trodden) * (1 - beach)
       const to = 4 * (y * width + at + x)
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
@@ -447,12 +452,44 @@ export class Materials {
     const side = up.mul(vec3(painted.oneMinus(), 1, painted.oneMinus()))
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
     const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
-    const size = slope.across.length().max(slope.down.length()).mul(FINE)
-    const large = size
-      .smoothstep(...TINY)
-      .oneMinus()
-      .toVar()
+    const large = seenAlone(slope).toVar()
     return { normal, made, tone, cold, strand, pool, place, large, plate }
+  }
+
+  /**
+   * How bright a texel of the land flashes that sends the sun into the eye, 0 for most: single ones, in groups
+   * where the ground itself looks toward the sun. `place` is the middle of the texel in cells, `half` the
+   * middle between the ways to the sun and to the eye, `share` how much there is of it, 0 to 1. `turn`, in
+   * radians, turns every grain, each at a speed of its own, so on water others flash all the time.
+   */
+  glitter(
+    place: Node<'vec2'>,
+    normal: Node<'vec3'>,
+    half: Node<'vec3'>,
+    share: Node<'float'>,
+    turn?: Node<'float'>
+  ): Node<'float'> {
+    const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
+    const most = dot(side, side).smoothstep(0.02, 0.16).oneMinus().mul(share).toVar()
+    const bright = float(0).toVar()
+    If(most.greaterThan(0.02), () => {
+      const luck = signed(
+        texture(this.details, place.div(TILE)).depth(int(CHANCE)).level(float(0))
+      ).toVar()
+      const lies = luck.xy.toVar()
+      if (turn) {
+        const angle = turn.mul(luck.z.add(1.5)).toVar()
+        const [s, c] = [sin(angle), cos(angle)]
+        lies.assign(vec2(luck.x.mul(c).sub(luck.y.mul(s)), luck.x.mul(s).add(luck.y.mul(c))))
+      }
+      const off = side.sub(lies)
+      const flash = dot(off, off)
+        .div(NARROW * NARROW)
+        .oneMinus()
+        .max(0)
+      bright.assign(flash.mul(luck.z.mul(0.5).add(0.5)).mul(most))
+    })
+    return bright
   }
 
   /**
@@ -480,29 +517,16 @@ export class Materials {
     const facing = dot(normal, half).max(0).toVar()
     const shine = float(0).toVar()
 
-    // Single texels of sand and snow that send the sun into the eye. In groups, where the ground itself looks
-    // toward the sun, on its dry part and none in the shade
-    const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
-    const lies = dot(side, side).smoothstep(0.02, 0.16).oneMinus().mul(sunny)
-    const glitters = lies.mul(grains).mul(strand.oneMinus()).mul(large).toVar()
-    If(glitters.greaterThan(0.02), () => {
-      const luck = signed(
-        texture(this.details, place.div(TILE)).depth(int(CHANCE)).level(float(0))
-      ).toVar()
-      const off = side.sub(luck.xy)
-      const flash = dot(off, off)
-        .div(NARROW * NARROW)
-        .oneMinus()
-        .max(0)
-      const bright = flash.mul(luck.z.mul(0.5).add(0.5)).mul(glitters).toVar()
-      seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(bright))
-      shine.assign(bright.mul(0.03))
-    })
+    // Sand and snow glitter, but only where they are dry
+    const dry = sunny.mul(grains).mul(strand.oneMinus()).mul(large)
+    const flash = this.glitter(place, normal, half, dry).toVar()
+    seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(flash))
+    shine.assign(flash.mul(0.03))
     If(strand.greaterThan(0.02), () => {
       // Wet sand is dark and smooth: a wide sheen of the sun, and at a flat angle a hint of the sky
-      const flat = toEye.y.oneMinus().pow(3).mul(0.3)
-      const film = mix(seen.mul(0.58), air.middle, flat).add(
-        air.light.mul(facing.pow(26)).mul(sunny).mul(0.16)
+      const flat = toEye.y.oneMinus().pow(3).mul(0.14)
+      const film = mix(seen.mul(0.46), air.middle, flat).add(
+        air.light.mul(facing.pow(26)).mul(sunny).mul(0.07)
       )
       seen.assign(mix(seen, film, strand))
     })
@@ -533,6 +557,15 @@ export class Materials {
     return vec4(seen, shine)
   }
 }
+
+/** 1 where texels are large enough on the screen to flash one by one, 0 where they are not. `slope`: of cells. */
+export const seenAlone = ({ across, down }: Slope): Node<'float'> =>
+  across
+    .length()
+    .max(down.length())
+    .mul(FINE)
+    .smoothstep(...TINY)
+    .oneMinus()
 
 /** A read of bytes around 128, as -1 to 1. */
 const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)
