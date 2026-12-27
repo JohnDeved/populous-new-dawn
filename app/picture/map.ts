@@ -35,6 +35,7 @@ type MapPlace = NonNullable<Picture['mapAt']>
 
 /** Pixels of the screen for a pixel of the map: 5/6 of it are seen. */
 const ENLARGED = 6 / 5
+const SIZE = [WIDTH, HEIGHT] as const
 /** Bytes of a cell, and where its parts are. */
 const [CELL, CELL_HEIGHT, CLIFF, DARKNESS] = [16, 4, 10, 13]
 /** Rows of `bigf0` where flat ground and cliffs begin, its last row, and the column of flat ground. */
@@ -68,7 +69,7 @@ export function map(stage: Stage): Part {
         flat.clear()
       }
       const angle = ((2047 - camera.angle) * Math.PI) / 1024
-      flat.turn(place, angle, ENLARGED)
+      flat.turn(place, SIZE, angle, ENLARGED)
       flat.show(width, height)
       land.look(place, angle, screen, camera)
     },
