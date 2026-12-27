@@ -38,6 +38,7 @@ from swap import BUILD, filler, load, patch, swap
 
 DATA, DATA_END = 0x596000, 0xD0B000  # everything the program writes, except stack and heap
 PAGE = 0x1000
+DEMO_STATISTICS = range(0x98F71E, 0x98F72A)  # the original only writes these, so ours does not
 BUDGET = 1.5  # seconds for the calls of one function; invented ones may never end
 RESULTS = BUILD / 'calls.json'
 HEADER = Path(__file__).parents[1] / 'original/raw/original.h'
@@ -193,12 +194,22 @@ def first_change(expected, actual):
             if state is None:
                 state = b''.join(expected)[STATE - DATA:][:STATE_SIZE]
             changed += [(DATA + i * PAGE + n, a[n], b[n]) for n in range(PAGE)
-                        if a[n] != b[n] and not filler(DATA + i * PAGE + n - STATE, state)]
+                        if a[n] != b[n] and not filler(DATA + i * PAGE + n - STATE, state)
+                        and DATA + i * PAGE + n not in DEMO_STATISTICS]
     if not changed:
         return None
     at, a, b = changed[0]
     where = place('game_state', at - STATE, state) if 0 <= at - STATE < STATE_SIZE else f'{at:08x}'
     return f'{where} {a} -> {b}, {len(changed)} bytes'
+
+
+def result_by_chance(call, o, memory, at, mask):
+    """Whether the result is what lay on the stack: it changes with the unused bytes below the call."""
+    results = []
+    for byte in b'\x00', b'\xff':
+        o.write(call.esp - 0x400, byte * 0x400)
+        results.append(call.run(o, memory, at)[0])
+    return not isinstance(results[0], str) and not isinstance(results[1], str) and bool((results[0] ^ results[1]) & mask)
 
 
 def compare(mission, memory, functions, header, name, calls, chance=()):
@@ -230,7 +241,11 @@ def compare(mission, memory, functions, header, name, calls, chance=()):
                 (i for i in range(first, len(stack)) if stack[i] != actual[2][i] and call.esp + i not in chance), 0):
             found = f'writes something else to {call.esp + byte:08x} through a pointer, {stack[byte]} -> {actual[2][byte]}'
         elif (eax ^ actual[0]) & mask:
-            found = f'returns {eax & mask:#x} -> {actual[0] & mask:#x}'
+            ours = o.read(at, 5)
+            patch(mission, at, code)
+            if not result_by_chance(call, o, memory, at, mask):
+                found = f'returns {eax & mask:#x} -> {actual[0] & mask:#x}'
+            patch(mission, at, ours)
         if found:
             problem = f'call {n + 1}, {name}({", ".join(hex(w) for w in call.words(len(kinds or [])))}): {found}'
             break
