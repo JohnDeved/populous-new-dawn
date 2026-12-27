@@ -1,10 +1,10 @@
 /** Where models stand and how they look now, for the shaders and for the processor. */
 import type { Game } from '../../game/game.ts'
 import {
-  BOX_OPEN,
   isBookOpen,
   LOCKED,
   SELECTED,
+  showsBox,
   SPELL_IN_HAND,
   STATISTICS_OPEN,
 } from '../../game/situation.ts'
@@ -280,8 +280,7 @@ const NO_LIGHT = 0x40000000
 /** Does the pointer mean something in the world now (0046e030)? */
 export function isPointing(game: Game): boolean {
   const { globals, state } = game
-  const box = globals.message_box_state
-  if (box === BOX_OPEN || box === 3 || globals.info_panel_pointed) return false
+  if (showsBox(game) || globals.info_panel_pointed) return false
   if (globals.level_flags_1 & (LOCKED | STATISTICS_OPEN) || state.game_flags & 0x20) return false
   return !isBookOpen(game)
 }

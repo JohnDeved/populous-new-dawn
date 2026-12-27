@@ -1,7 +1,7 @@
 /** Message tabs: they fall down the left edge of the view and lie on top of each other. */
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
-import { NO_PANEL } from '../../../game/situation.ts'
+import { NO_PANEL, showsBox } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf } from '../fonts.ts'
@@ -62,9 +62,6 @@ function* shownMessages(game: Game): Generator<Message> {
 export const messageTabs: Layout = (game, screen) =>
   [...shownMessages(game)].flatMap(message => tab(game, screen, message))
 
-/** `message_box_state`: open, and opening. */
-const BOX_SHOWS = [2, 3]
-
 function tab(game: Game, screen: Screen, message: Message): Item[] {
   const { globals, rules } = game
   const { flags, tribe } = message
@@ -72,7 +69,7 @@ function tab(game: Game, screen: Screen, message: Message): Item[] {
   const kind = rowOf(game, rules.address('message_kinds'), 'message_kind', message.kind)
   const read =
     flags & HAS_TEXT &&
-    BOX_SHOWS.includes(globals.message_box_state) &&
+    showsBox(game) &&
     messageAt(game, globals.message_box_tab).address === message.address
   const held = Boolean(flags & PRESSED || read)
   const look = { glide: `tab ${message.serial}` }

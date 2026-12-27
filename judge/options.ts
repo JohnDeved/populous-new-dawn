@@ -10,6 +10,7 @@
 import { mkdirSync } from 'node:fs'
 import type { Game } from '../game/game.ts'
 import type { Globals } from '../game/names.ts'
+import { LOCKED, MENU_OPEN, PAUSED, PLAYING } from '../game/situation.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng } from './png.ts'
 
@@ -145,7 +146,7 @@ async function open() {
   // Skip the flight and close the first box, until the player has the ground before him
   const box = () => page.evaluate(() => game.globals.message_box_state)
   const flies = () =>
-    page.evaluate(() => game.globals.level_flags_1 & 0x10000000 || game.globals.draw_mode)
+    page.evaluate(bit => game.globals.level_flags_1 & bit || game.globals.draw_mode, LOCKED)
   while (await flies()) {
     await page.keyboard.press((await box()) ? 'Enter' : 'Space')
     await ticks(10)
@@ -155,7 +156,10 @@ async function open() {
 
 /** Clicks at a place of the original's screen, which stands in the middle of the window. */
 async function click(x: number, y: number) {
-  const inMission = await page.evaluate(() => game.globals.interface_state === 2)
+  const inMission = await page.evaluate(
+    playing => game.globals.interface_state === playing,
+    PLAYING
+  )
   const size = inMission ? ((await page.evaluate('resolution()')) as string) : '640 x 480'
   const [across, down] = size.split(' x ').map(Number)
   const zoom = Math.min(width! / across!, height! / down!)
@@ -245,7 +249,7 @@ for (const [one, wanted] of left) {
 
 // Own keys: Pause gets T, and keeps it
 const pauses = async () => {
-  const paused = () => page.evaluate(() => game.globals.session_flags & 2)
+  const paused = () => page.evaluate(bit => game.globals.session_flags & bit, PAUSED)
   const before = await paused()
   await page.keyboard.press('t')
   await ticks(4)
@@ -255,7 +259,7 @@ const pauses = async () => {
   return !before && Boolean(after)
 }
 const leave = async () => {
-  while (await page.evaluate(() => game.globals.level_flags_1 & 0x80000000)) {
+  while (await page.evaluate(bit => game.globals.level_flags_1 & bit, MENU_OPEN)) {
     await page.keyboard.press(ESC)
     await ticks(4)
   }

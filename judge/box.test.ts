@@ -5,12 +5,13 @@ import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
+import { BOX_OPEN } from '../game/situation.ts'
 import { createFiles } from '../app/files/files.ts'
 import { screensOf } from '../app/interface/zoom.ts'
 import { screenOf } from '../app/screen.ts'
 import type { Box } from '../app/interface/items.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
-import { messageBox, OPEN, placeButtons } from '../app/interface/messages/box.ts'
+import { messageBox, placeButtons } from '../app/interface/messages/box.ts'
 import { nameAt, placeInRules } from '../app/interface/messages/messages.ts'
 import { messageAt, tabBox } from '../app/interface/messages/tabs.ts'
 import type { Screen } from '../app/parts.ts'
@@ -31,7 +32,7 @@ async function started(mission: number): Promise<Game> {
 /** A mission whose first message box has just opened. */
 async function openedBox(mission: number): Promise<Game> {
   const game = await started(mission)
-  for (let tick = 0; game.globals.message_box_state !== OPEN; tick++) {
+  for (let tick = 0; game.globals.message_box_state !== BOX_OPEN; tick++) {
     assert.ok(tick < 4000, 'no message box')
     game.tick({ turn: tick % 3 === 0 })
   }
@@ -84,7 +85,7 @@ for (const mission of [5, 12]) {
       // Beside the button, and where it stands on the original's screen
       click(x - button.width * zoom, y)
       if (width / height > 1.5) click(230, y)
-      assert.equal(game.globals.message_box_state, OPEN)
+      assert.equal(game.globals.message_box_state, BOX_OPEN)
       click(x, y)
       for (let tick = 0; tick < 40; tick++) game.tick({ turn: tick % 3 === 0 })
       assert.equal(game.globals.message_box_state, 0)

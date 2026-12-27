@@ -1,6 +1,6 @@
 /** The page with the numbers of a mission: key I (S with the original keys) while it runs, Space when it is decided. */
 import type { Game } from '../../../game/game.ts'
-import { inMission, LOST, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
+import { inMission, LOST, PAUSED, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { PLAIN, widthOf } from '../fonts.ts'
 import {
@@ -21,8 +21,6 @@ import { blink, EVERY_FOUR, EVERY_SIX } from '../messages/lines.ts'
 import { rowOf } from '../panel/parts.ts'
 import { pictureOf } from '../pictures.ts'
 
-/** Bit of `session_flags` */
-const PAUSED = 2
 /** Bit of `load_level_flags`: the clock already shows the time that has gone. */
 const CLOCK_STOPPED = 0x200
 
