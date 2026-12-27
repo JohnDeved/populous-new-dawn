@@ -131,3 +131,20 @@ test('new land is never shown without the water on it, and its shore moves slowl
   assert.ok(Math.abs(before - shore.numbers[4 * (row * MAP + column) + 1]!) < 0.01)
   assert.deepEqual(read(1).slice(0, 3), [0, 0, 0])
 })
+
+test('where land rises the old shore is told that it is one no more', () => {
+  const [wide, narrow] = [20, 32]
+  const rows = mapOf(x => x < wide)
+  const shore = new Shore()
+  shore.look(rows, LAND)
+  const told = new Set<number>()
+  shore.moved = corner => void told.add(corner)
+  const before = shore.numbers.slice()
+  mapOf(x => x < narrow).forEach((row, i) => (rows[i] = row))
+  shore.look(rows, LAND)
+  for (let i = 0; i < MAP * MAP; i++) {
+    const had = before[4 * i + DISTANCE]!
+    if (had > -3 && had < 0 && shore.numbers[4 * i + DISTANCE]! < had - 1) assert.ok(told.has(i))
+  }
+  assert.ok(told.has(60 * MAP + wide - 1))
+})

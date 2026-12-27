@@ -129,7 +129,10 @@ export class Shore {
         const at = 4 * corner
         numbers[at] = this.rows[corner]!
         const distance = smooth(away, i, wide)
-        if (Math.abs(distance - numbers[at + 1]!) > 0.05 && distance > -3) this.moved?.(corner)
+        // Also what was near the shore and is not any more: its sand has to go
+        const before = numbers[at + 1]!
+        const isNear = Math.max(distance, before) > -3
+        if (isNear && Math.abs(distance - before) > 0.05) this.moved?.(corner)
         numbers[at + 1] = distance
         numbers[at + 2] = smooth(beach, i, wide)
         numbers[at + 3] = this.open(x + BORDER, y + BORDER, wide)
