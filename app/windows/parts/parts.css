@@ -58,8 +58,10 @@
   }
   footer {
     display: flex;
+    flex-wrap: wrap;
     gap: calc(6 * var(--u));
     justify-content: center;
+    white-space: nowrap;
   }
 }
 .pop-buttons {
@@ -178,6 +180,69 @@
 }
 .pop-button:active:not(:disabled) {
   border-image-source: var(--button-held);
+}
+
+/* What is typed, and a list of the browser, in the frame of a slider */
+.pop-select,
+.pop-words {
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  border-width: calc(4 * var(--u)) calc(7 * var(--u));
+  border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+  background: none;
+  outline: none;
+  font: inherit;
+  color: inherit;
+  cursor: inherit;
+}
+.pop-select {
+  appearance: none;
+  width: calc(190 * var(--u));
+  padding-right: calc(16 * var(--u));
+  min-height: calc(var(--row) - 2 * var(--u));
+
+  option {
+    background: #2a1c0c;
+    color: var(--cream);
+  }
+}
+.pop-row > .pop-select {
+  grid-area: 1 / 2;
+}
+/* An arrow, as a list of the browser has one */
+.pop-row:has(> .pop-select)::after {
+  content: '';
+  grid-area: 1 / 2;
+  justify-self: end;
+  margin-right: calc(10 * var(--u));
+  border: calc(5 * var(--u)) solid transparent;
+  border-top-color: var(--cream);
+  border-bottom: 0;
+  pointer-events: none;
+}
+.pop-words {
+  display: block;
+  width: 100%;
+  resize: none;
+  /* The letters of the original end with Latin 1 */
+  font-family: Populous, Georgia, serif;
+}
+.pop-select:focus-visible,
+.pop-words:focus {
+  outline: calc(1 * var(--u)) solid var(--cream);
+}
+/* On an upright phone the keyboard on the glass covers the lower part */
+@media (pointer: coarse) and (max-aspect-ratio: 1) {
+  .pop-over:has(textarea) {
+    align-items: flex-start;
+    .pop-window {
+      height: 58%;
+    }
+  }
+}
+/* Only the last window shows, or their words would lie over each other */
+.pop-over:has(~ .pop-over) {
+  visibility: hidden;
 }
 
 /* The bar and the knob of the original's sliders. A switch is a short one */

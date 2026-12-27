@@ -69,7 +69,7 @@ const REST = [
 const [STATE, STATE_SIZE] = [0x89d178, 0xd1964]
 const [RECORD, RECORD_SIZE] = [0x89a3a9, 0x1398]
 /** Parts of a save, in this order. */
-const PARTS: readonly (readonly [address: number, length: number])[] = [
+export const PARTS: readonly (readonly [address: number, length: number])[] = [
   [STATE, STATE_SIZE],
   [RECORD, RECORD_SIZE],
   ...REST.map(([from, to]) => [from, to - from] as const),
@@ -175,7 +175,7 @@ export function save(game: Game, slot: number, name?: string): boolean {
 }
 
 /** The same without a trace: the state stays as it is, and the sound goes on. */
-export function saveQuietly(game: Game, slot: number): void {
+export function saveQuietly(game: Game, slot: number, act = () => void save(game, slot)): void {
   const { events, globals, rules } = game
   const [state, record] = PARTS.slice(0, 2).map(([from, length]) =>
     rules.bytes.slice(from, from + length)
@@ -183,13 +183,35 @@ export function saveQuietly(game: Game, slot: number): void {
   const { sound_on: sound } = globals
   events.silent = true
   try {
-    save(game, slot)
+    act()
   } finally {
     events.silent = false
     globals.sound_on = sound
     rules.bytes.set(state!, STATE)
     rules.bytes.set(record!, RECORD)
   }
+}
+
+/** The original has no such place. */
+const APART = 99
+/**
+ * The same for a file that goes to somebody else. It belongs to no place and has no name. `files`: where
+ * `writeFile` of the game puts them.
+ */
+export function saveApart(game: Game, files: Map<string, Uint8Array>): SavedGame {
+  const { rules } = game
+  let saved: SavedGame | undefined
+  saveQuietly(game, APART, () => {
+    // Nobody who listens to saves shall hear of it
+    if (!rules.guarded(() => rules.original('save_game')(APART)))
+      throw new Error('The game cannot be saved now')
+    const record = files.get(recordPath(APART))!
+    const paths = [APART, 0].map(slot => statePath(slot, record))
+    saved = capture(game, paths.map(path => files.get(path)).find(Boolean)!, record.slice())
+    for (const path of [recordPath(APART), ...paths]) files.delete(path)
+  })
+  filesOf(saved!).record.fill(0, NAME, NAME + LETTERS + 1)
+  return saved!
 }
 
 /** Whether there is something to save: a mission or the star map, but no tutorial and no demo. */

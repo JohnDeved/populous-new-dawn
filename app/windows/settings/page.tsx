@@ -27,13 +27,16 @@ interface Given {
   /** A mission runs: the window leaves the world free. */
   beside: boolean
   onClose(): void
+  /** Opens the window for a report. */
+  onReport?: (() => void) | undefined
 }
 
 /** The page that was open last. */
 let last = PAGES[0]!
 
 /** Everything that somebody has added to the settings, by page and heading. */
-export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Given) {
+export function SettingsPage(given: Given) {
+  const { settings, presets, ownKeys, beside, onClose, onReport } = given
   const [chosen, setChosen] = useState(last)
   /** Counts the changes. Each may show or hide others, so all are drawn. */
   const [, setCount] = useState(0)
@@ -95,6 +98,7 @@ export function SettingsPage({ settings, presets, ownKeys, beside, onClose }: Gi
       </List>
       <footer>
         <Button onClick={onClose}>Back</Button>
+        {onReport && <Button onClick={onReport}>Report a Bug</Button>}
       </footer>
     </Window>
   )

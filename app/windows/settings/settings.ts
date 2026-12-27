@@ -11,14 +11,15 @@ import type { Presets } from './presets.ts'
 const NO_PAGE =
   'The settings do not come. There may be a new version, so please load the page again, or look at the connection'
 
-/** `tell` shows the player an error. */
+/** `tell` shows the player an error, `onReport` the window for a report. */
 export function createSettingsWindow(
   game: Game,
   windows: Windows,
   settings: Settings,
   presets: Presets,
   ownKeys: OwnKeys,
-  tell: (error: Error) => void
+  tell: (error: Error) => void,
+  onReport?: () => void
 ): Part {
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
@@ -32,7 +33,7 @@ export function createSettingsWindow(
     const [{ createElement }, { SettingsPage }] = await load()
     if (gone) return
     close = windows.add('settings', () =>
-      createElement(SettingsPage, { settings, presets, ownKeys, beside, onClose: back })
+      createElement(SettingsPage, { settings, presets, ownKeys, beside, onClose: back, onReport })
     )
   }
   return {

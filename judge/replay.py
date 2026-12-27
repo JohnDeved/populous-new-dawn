@@ -2,8 +2,8 @@
 
 python judge/replay.py GAME_FOLDER FILE [--ticks N] [--every 1]
 
-Build first with original/build.py wasm; needs node 24. The page writes such files with ?record in its
-address, judge/games.ts makes some without a page. The original starts the mission and runs its own main
+Build first with original/build.py wasm; needs node 24. FILE is a recording, or the report of a player as it
+is, see judge/README.md. judge/games.ts makes some without a page. The original starts the mission and runs its own main
 loop, with a pretend graphics card (picture.py), and gets what the page gave to its rules, at the same
 places. After every tick all data that our C code knows must agree, as in input.py; the first difference
 is told as turn, object and field. The state must also have the sums that the page wrote down.
@@ -13,11 +13,13 @@ It takes about as long as the game did. --every 100 compares only after each so 
 how far it is. The first difference then lies somewhere in between.
 """
 import argparse
+import base64
 import gzip
 import json
 import struct
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -58,6 +60,24 @@ CHANGED_BY_PICTURES = ('bl320_sprite_bank_1', 1024), ('bl320_sprite_bank_2', 102
 # These only draw. Without them the original plays several times as fast
 DRAWS = '''draw_glyph_d3d draw_sprite draw_sprite_scaled draw_line draw_wide_line draw_vertical_line fill_rect
     draw_window_frame draw_button_frame'''.split()
+
+
+def read(file):
+    """The recording in a file, or in the report of a player."""
+    if zipfile.is_zipfile(file):
+        with zipfile.ZipFile(file) as report:
+            packed = report.read('recording.gz')
+    else:
+        packed = Path(file).read_bytes()
+    return json.loads(gzip.decompress(packed))
+
+
+def copied(memory):
+    """The parts of the memory in a recording that did not begin with the mission: address and content."""
+    head, content = gzip.decompress(base64.b64decode(memory)).split(b'\n', 1)
+    for start, length in json.loads(head)['parts']:
+        yield start, content[:length]
+        content = content[length:]
 
 
 def checksum(state):
@@ -127,7 +147,7 @@ class Replay(Pair):
 
     def __init__(self, game, file):
         self.file = file
-        self.recording = recording = json.loads(gzip.decompress(Path(file).read_bytes()))
+        self.recording = recording = read(file)
         self.picture = picture = Picture(game)
         self.o = o = picture.o
         picture.turning = not recording['land']  # do not draw the land
@@ -174,7 +194,10 @@ class Replay(Pair):
             o.set_u32(address(name), 40)
         o.set_u32(address('frame_counter'), recording['frames'])  # the new objects remember it
         o.milliseconds = recording['milliseconds']
-        if recording['start'] == 'campaign':
+        memory = recording.get('memory')
+        if recording['start'] == 'tutorial':
+            o.call(FUNCTION['start_tutorial_from_menu'])
+        elif recording['start'] == 'campaign' and not memory:
             o.call(FUNCTION['start_campaign'])
             o.write(address('campaign_record'), bytes.fromhex(recording['campaign']))
             o.call(FUNCTION['start_campaign_level'], recording['mission'])
@@ -191,8 +214,12 @@ class Replay(Pair):
         if (screen := [o.u16(address(name)) for name in ('screen_width', 'screen_height')]) != [640, 480]:
             raise Halt(f'the original plays at {screen}')
         o.milliseconds = recording['milliseconds']
-        o.set_u32(STATE + offset('game_state', 'random'), recording['random'])
-        o.set_u32(STATE + offset('game_state', 'level_clock'), recording['milliseconds'])
+        if memory:
+            for start, content in copied(memory):
+                o.write(start, content)
+        else:
+            o.set_u32(STATE + offset('game_state', 'random'), recording['random'])
+            o.set_u32(STATE + offset('game_state', 'level_clock'), recording['milliseconds'])
         if 'options' in recording:
             flags = address('level_flags')
             o.set_u32(flags, o.u32(flags) & ~OPTIONS | recording['options'])
