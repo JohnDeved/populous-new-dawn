@@ -168,6 +168,15 @@
     <canvas></canvas>
     <div id="loader"><b>Loading...</b><i></i></div>
     <output id="message"></output>
+    <script>
+      // In words that every browser can read. The newest things that the game needs, without a polyfill
+      if (!window.DecompressionStream || !Promise.withResolvers || !Map.groupBy || ![].toSorted) {
+        window.tooOld = true
+        document.getElementById('loader').hidden = true
+        document.getElementById('message').textContent =
+          'This browser is too old for the game. Please update it.'
+      }
+    </script>
     <script type="module" src="/app/main.tsx"></script>
   </body>
 </html>

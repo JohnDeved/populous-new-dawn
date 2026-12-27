@@ -414,6 +414,8 @@ So after the state and the record come about 100 KB of other places, listed in `
 | 60 pictures one after the other cannot be drawn | the same as a lost card |
 | An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. A key brings back what this page has saved or loaded last, or the title page |
 | The start of the page | a key loads it again |
+| The browser is too old | `index.html` says so before anything else, in a script that every browser can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
+| The page of the settings does not come, for example in a tab from before a new version | the player hears that loading the page again may help, and is back in the menu |
 
 **Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, and one that breaks before the program is there. `node judge/lost.ts` takes the card away.
 

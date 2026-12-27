@@ -8,12 +8,17 @@ import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../game/situat
 import type { OwnKeys, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
+const NO_PAGE =
+  'The settings do not come. There may be a new version, so please load the page again, or look at the connection'
+
+/** `tell` shows the player an error. */
 export function createSettingsWindow(
   game: Game,
   windows: Windows,
   settings: Settings,
   presets: Presets,
-  ownKeys: OwnKeys
+  ownKeys: OwnKeys,
+  tell: (error: Error) => void
 ): Part {
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
@@ -42,7 +47,7 @@ export function createSettingsWindow(
       if (isOpen === Boolean(close)) return
       if (isOpen)
         open(inMission(game)).catch((error: unknown) => {
-          game.complain(error, 'settings')
+          tell(new Error(NO_PAGE, { cause: error }))
           back()
         })
       else {
