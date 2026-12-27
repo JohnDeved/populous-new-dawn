@@ -6,9 +6,9 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Recorded wins
 
-Run `node judge/wins.ts --show` to play and save all seven, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+Run `node judge/wins.ts --show` to play and save all the routes, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
-Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Campaign unlocks are untested. [R]
+Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. Mission 15 records them as Watch does. Campaign unlocks are untested. [R]
 
 | Mission | Watch | Starting seed | Win turn | Game seconds | Wins on two sets of six starts |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -19,6 +19,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 | 6 | `?watch=speedrun-6` | 2489962030 | 2736 | 227.088 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
+| 15 | `?watch=speedrun-15` | 1888156079 | 3136 | 260.288 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -60,6 +61,9 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Boat
 
+- **Bring the pilot back to shore.** In Mission 15 queue the tree at (110,11) before the Boat Hut. Ctrl-click the Brave button twice, once for each school. Rally the graduates at (105.5,14.5). The first Boat stops too far out. Send it back to (107,14). Shift-click the Warriors, click the Boat, then do the same for the Preachers. Two of each boarded by turn 500. One order to (66,10) landed both Preachers within earshot of the guards. [R, M]
+- **Call up the converts as they join.** In Mission 15 move on turn 1560 while the sermons are still going. Shift-click the Warriors before each attack on the towers at (61,4), (61,14) and (54,9). Five Warriors reached the first, nine the second and ten the third. Allow 12 more turns to close on the last Firewarrior, then attack the Prison. The Shaman got out on turn 2360. Starting the attack at 1300 interrupted the sermons. Waiting until 2110 delayed the rescue to 3192. [R, M]
+- **Order Volcano from the Obelisk.** The Shaman walks into range of (37,8). In Mission 15 she cast Volcano on 2752, which also triggered the Erode Totem. Use Lightning on the two repair crews near (53,9) and (60,14). The shots left on 2786 and 2821. Aiming Volcano at (34,8) instead delayed the win from 3136 to 3392. [R, M]
 - **Send the Boat for the Shaman.** In Mission 5 the Tower puts the wild people near (107.8,27.7) in Convert range. Shift-click the Braves row as soon as the first one joins and send him to the Boat head. When the Boat appears, select all three Braves, Ctrl-click the Boat, then click (109,15). Wait until it has almost crossed before sending the Shaman aboard. Sending her too early left her trying to walk to the far bank. [R, M]
 - **Give the Boat a waypoint.** Ctrl-click the Boat and the water at (99,30), then click the statue at (83,65). A direct order took the long way around the world and landed on the wrong side of the island. Cast Swarm at the beach patrol on the approach. If a guard is still beside the Boat, give Swarm five more pulses, 40 turns. On seed 17 one extra pulse left her in the water. Five won on 1669. [R, M]
 - **Insist on the landing.** When Swarm follows a patrol and the beach is clear, select the Shaman and Shift-click the statue as soon as the Boat stops. [Shift tells her to keep the order](orders.md). Enemies can still attack her. She stepped out on turn 785. The game ended on 1435. Waiting a turn and clicking normally won on 1438. [R, M]

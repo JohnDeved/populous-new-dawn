@@ -1,5 +1,5 @@
 /**
- * Play and record the early missions with keys and clicks. See original/docs/tactics.md.
+ * Play and record missions with keys and clicks. See original/docs/tactics.md.
  *
  *     node judge/wins.ts [MISSION ...] [--show]    play and verify the recordings
  *     node judge/wins.ts [MISSION ...] --starts    test twelve seeds without saving
@@ -12,6 +12,7 @@ import { winFour } from './mission4.ts'
 import { winFive } from './mission5.ts'
 import { winSix } from './mission6.ts'
 import { winSeven } from './mission7.ts'
+import { winFifteen } from './mission15.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
 
@@ -368,6 +369,10 @@ if (import.meta.main) {
     allowPositionals: true,
     options: { show: { type: 'boolean' }, starts: { type: 'boolean' } },
   })
+  // These routes rely on the same terrain effects and object numbers as Watch.
+  const withLand = {
+    15: winFifteen,
+  }
   const wins: Record<string, (p: Quick, show: boolean) => void> = {
     1: winOne,
     2: winTwo,
@@ -376,9 +381,13 @@ if (import.meta.main) {
     5: winFive,
     6: winSix,
     7: winSeven,
+    ...withLand,
   }
   for (const mission of positionals)
     if (!Object.hasOwn(wins, mission)) throw new Error(`No route for mission ${mission}`)
   for (const mission of positionals.length ? positionals : Object.keys(wins))
-    await runRoute(Number(mission), wins[mission]!, values)
+    await runRoute(Number(mission), wins[mission]!, {
+      ...values,
+      land: Object.hasOwn(withLand, mission),
+    })
 }

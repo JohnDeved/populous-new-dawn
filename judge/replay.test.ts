@@ -22,7 +22,9 @@ import { loadRecording } from '../app/developer/watch.ts'
 const KEEP_PLACE = 0x20
 
 const skip = !isBuilt() || !isPacked()
-const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7]
+// First winning turn for each route recorded with the terrain effects of Watch.
+const WITH_LAND = new Map([[15, 3136]])
+const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
 test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {
   const local = t.mock.method(globalThis, 'fetch', async (file: URL) => {
@@ -34,6 +36,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
     const recording = await loadRecording(name)
     assert.equal(recording.mission, mission)
     assert.equal(recording.start, 'single')
+    assert.equal(recording.land, WITH_LAND.has(mission))
     assert.equal(recording.campaign, undefined)
     for (const { before = [], during = [] } of recording.moments) {
       for (const step of [...before, ...during]) {
@@ -55,7 +58,7 @@ test('each speedrun wins from the usual start on the page clock', { skip }, asyn
   const { begin, readRecording, replay } = await import('./replay.ts')
   for (const mission of SPEEDRUNS) {
     const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
-    const start = await begin({ mission, start: 'single', land: false })
+    const start = await begin({ mission, start: 'single', land: file.land })
     assert.equal(file.random, start.state.random)
     assert.equal(file.milliseconds, start.milliseconds)
     assert.equal(file.frames, start.globals.frame_counter)
@@ -63,6 +66,7 @@ test('each speedrun wins from the usual start on the page clock', { skip }, asyn
     const { game, difference, won } = await replay(file, true)
     assert.equal(difference, undefined)
     assert.ok(won && won < game.state.turn, 'the celebration does not count')
+    if (WITH_LAND.has(mission)) assert.equal(won, WITH_LAND.get(mission))
   }
 })
 
