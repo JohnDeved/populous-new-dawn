@@ -152,15 +152,11 @@ export class Marks {
 
   mission(): void {
     const { game } = this
-    this.creatures = game
-      .list('creature_types', 'creature_type')
-      .map(type => type.colour)
+    this.creatures = game.list('creature_types', 'creature_type').map(type => type.colour)
     this.trees = game
       .list('scenery_types', 'scenery_type')
       .map(type => (type.flags & GIVES_WOOD) !== 0)
-    this.boats = game
-      .list('vehicle_types', 'vehicle_type')
-      .map(type => !(type.flags & FLIES))
+    this.boats = game.list('vehicle_types', 'vehicle_type').map(type => !(type.flags & FLIES))
     this.ringed = game.list('spell_table', 'spell_type').map(type => !(type.flags2 & NO_RING))
     this.tribes = [0, 1, 2, 3].map(number => game.tribe(number))
     this.places = game.list('building_types', 'building_type')[TOWER]!.slots

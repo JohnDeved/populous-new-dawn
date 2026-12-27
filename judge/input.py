@@ -31,7 +31,7 @@ from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import host
 from host import Halt
-from names import NAMES, RECORDS, address, offset, place, size, value
+from names import CODE, NAMES, RECORDS, address, offset, place, size, value
 from original import OBJECT_COUNT, OBJECT_SIZE, OBJECTS, STATE, STATE_SIZE, TURN_PLAYED
 from picture import EVENTS, FUNCTION, KEYS, POINTER, Picture
 from swap import filler
@@ -91,10 +91,10 @@ def fields(kind):
 
 
 def watched():
-    """Which bytes of the original's data our C code names, as a mask."""
+    """Which bytes of the original's data our code names, as a mask."""
     text = (RAW / 'original.h').read_text()
     used = set(re.findall(r'\w+', '\n'.join(re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S)
-                                            for p in RAW.glob('*/*.[ch]') if p.stem not in PICTURE_ONLY)))
+                                            for p in CODE if p.stem not in PICTURE_ONLY)))
     known = {item['name']: int(at, 16) for at, item in NAMES['globals'].items() if item.get('name')}
     simple = dict(uint8_t=1, int8_t=1, char=1, uint16_t=2, int16_t=2, wchar_t=2)
     mask = np.zeros(DATA[1] - DATA[0], bool)

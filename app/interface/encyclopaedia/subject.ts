@@ -54,9 +54,7 @@ export function subject(game: Game, pane: Box): Item[] {
     case PERSON:
       return person(game, number, middle, pane.y + (pane.height >> 1))
     case BUILDING:
-      return model(
-        rowOf(game, globals.building_types, 'building_type', number).first_model
-      )
+      return model(rowOf(game, globals.building_types, 'building_type', number).first_model)
     case VEHICLE:
       return model(rowOf(game, globals.vehicle_types, 'vehicle_type', number).mesh)
     case SCENERY: {
