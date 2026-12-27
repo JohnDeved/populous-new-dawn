@@ -2,9 +2,11 @@
  * Plays recorded games with the rules in WebAssembly, and compares the state with what was recorded.
  *
  *     node judge/replay.ts [FILE ...]      without files: all of judge/recordings/
+ *     node judge/replay.ts stonehead-report-...zip   the report of a player, as it is
  *     node judge/replay.ts --wins [FILE ...]   check the clock and time the first victory
  *
- * The page writes such files with `?record` in its address, judge/games.ts makes some without a page.
+ * The page puts one into each report, see judge/README.md, and `?record` in its address gives a button for
+ * one. judge/games.ts makes some without a page.
  * The sums in a file say between which turns the state goes another way. judge/replay.py says what
  * differs then: it plays the same file in the original, and this one as its other half with --memory.
  */
@@ -14,12 +16,17 @@ import { gunzipSync } from 'node:zlib'
 import { SUM_EVERY } from '../app/developer/record.ts'
 import {
   checksum,
+  IN_REPORT,
   leaveLandOut,
   Playback,
   type Recording,
   setUp,
+  startOf,
+  unpackMemory,
 } from '../app/developer/recording.ts'
+import { unzip } from '../app/developer/zip.ts'
 import { createFiles } from '../app/files/files.ts'
+import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
@@ -27,17 +34,28 @@ import { LOST, WON } from '../game/situation.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const BLAST = 2
+/** First byte of a packed file. A zip has another. */
+const GZIP = 0x1f
 const program = readProgram()
 const files = createFiles(async name => new Response(readPack(name)))
 
-export const readRecording = (file: string | URL): Recording =>
-  JSON.parse(gunzipSync(readFileSync(file)).toString()) as Recording
+/** What a file has: the report of a player with the recording in it, or only a recording. */
+export const filesOf = (file: string | URL): Map<string, Uint8Array> => {
+  const content = new Uint8Array(readFileSync(file))
+  return content[0] === GZIP ? new Map([[IN_REPORT, content]]) : unzip(content)
+}
+export function readRecording(file: string | URL): Recording {
+  const content = filesOf(file).get(IN_REPORT)
+  if (!content) throw new Error('This report has no recorded game')
+  return JSON.parse(gunzipSync(content).toString()) as Recording
+}
 
 /** A game that has begun as the recording says. */
 export async function begin(
   from: Pick<Recording, 'mission' | 'start' | 'land'> & Partial<Recording>
 ) {
-  const { mission, start, campaign, milliseconds = 0, frames = 0, land } = from
+  const { mission, campaign, memory, milliseconds = 0, frames = 0, land } = from
+  const start = startOf(from)
   const game = new Game(program, {
     readFile: files.read,
     complain(error) {
@@ -55,7 +73,7 @@ export async function begin(
   }
   if (!land) leaveLandOut(game)
   game.start(mission, start)
-  setUp(game, from)
+  setUp(game, from, memory ? await unpackMemory(memory) : undefined)
   return game
 }
 
@@ -82,6 +100,12 @@ function watchMana(game: Game, unused: (amount: number) => void) {
       if (tribe.address === blue.address) unused(Math.max(0, before - balance()))
     },
   })
+}
+
+/** The next tick, after what the page does behind the last one: an open panel of a boat changes it. */
+function step(playback: Playback, game: Game, { land }: Recording): void {
+  if (land) stepPanels(game)
+  playback.step()
 }
 
 /** Count the first tick with the flag. The recording runs on to show the celebration. */
@@ -140,7 +164,7 @@ export async function replay(recording: Recording, requireWin = false) {
           previous = tick
         }
       }
-      playback.step()
+      step(playback, game, recording)
       // Other spells and training may still spend mana while Blast is full.
       if (requireWin && won === undefined && game.state.turn !== measured) {
         measured = game.state.turn
@@ -154,6 +178,15 @@ export async function replay(recording: Recording, requireWin = false) {
     agreed = turn
   }
   if (requireWin && next !== turns.length) return result('extra turns')
+  // The report of a player goes on to where he opened the window, or to the error
+  try {
+    while (!playback.over) step(playback, game, recording)
+  } catch (error) {
+    // Browsers have other words for it, but it is the last tick
+    const same = playback.over && recording.error
+    return result(same ? undefined : `tick ${playback.ticks} of ${recording.ticks}: ${error}`)
+  }
+  if (recording.error) return result(`it does not stop with ${recording.error}`)
   if (requireWin && (won === undefined || !(game.globals.session_flags & WON)))
     return result('no victory')
   return result()
@@ -188,7 +221,7 @@ async function besideTheOriginal(file: string) {
           game.milliseconds = recording.milliseconds
         } else game = await begin(recording)
         playback = new Playback(game, recording)
-      } else playback.step()
+      } else step(playback, game!, playback.recording)
       const { bytes } = game!.rules
       answer(Buffer.concat(ranges.map(([start, end]) => bytes.subarray(start, end))))
     } catch (error) {
@@ -206,6 +239,11 @@ async function main(names: string[], wins = false) {
         .map(name => new URL(name, FOLDER))
   if (!wanted.length) throw new Error('No recordings found')
   for (const name of wanted) {
+    const report = filesOf(name).get('report.json')
+    if (report) {
+      const { kind, words, version, picture } = JSON.parse(Buffer.from(report).toString())
+      console.log(`${kind}: ${words || 'no words'}\n(version ${version}. ${picture})`)
+    }
     const before = performance.now()
     const recording = readRecording(name)
     const { game, difference, won, blastFull, unusedMana } = await replay(recording, wins)
@@ -215,6 +253,7 @@ async function main(names: string[], wins = false) {
       `${difference ? 'BAD ' : '    '}${String(name).replace(/.*\//, '')}: mission ${recording.mission}, ` +
         `${recording.ticks} ticks, ${game.state.turn} turns, people ${people.map(tribe => tribe.people_count).join(' ')}, ` +
         `${((performance.now() - before) / 1000).toFixed(1)} s: ${difference ?? 'the same'}` +
+        (recording.error ? `, stops with ${recording.error}` : '') +
         (wins && !difference && won !== undefined
           ? `, ${recording.start}, seed ${recording.random}, ${recording.sums.length} checks, ` +
             `Blast full for ${blastFull} turns, ${unusedMana} unused mana, ` +

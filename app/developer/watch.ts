@@ -1,5 +1,5 @@
 import { TURN } from '../../game/clock.ts'
-import type { Game } from '../../game/game.ts'
+import type { Game, Image } from '../../game/game.ts'
 import { MOUSE } from '../../game/input.ts'
 import { WON } from '../../game/situation.ts'
 import type { Controls, Interface, Moment, Picture, Screen } from '../parts.ts'
@@ -7,7 +7,10 @@ import { PANEL, WIDTH } from '../screen.ts'
 import { addButton, addText, createBox } from './box.ts'
 import { Playback, type Recording, setUp, type Step, unpack } from './recording.ts'
 
-/** Recorded games, by the name in the address: `?watch=speedrun-1`. */
+/**
+ * Recorded games, by the name in the address: `?watch=speedrun-1`. A file of this host works too, also the
+ * report of a player: `?watch=/work/stonehead-report-...zip`.
+ */
 const GAMES: Record<string, URL> = {
   'speedrun-1': new URL('../../judge/recordings/speedrun-1.gz', import.meta.url),
   'speedrun-2': new URL('../../judge/recordings/speedrun-2.gz', import.meta.url),
@@ -26,7 +29,11 @@ const GAMES: Record<string, URL> = {
 const AHEAD = 10
 
 export async function loadRecording(name: string): Promise<Recording> {
-  const file = Object.hasOwn(GAMES, name) ? GAMES[name] : undefined
+  const file = Object.hasOwn(GAMES, name)
+    ? GAMES[name]
+    : /^\/[^/\\].*\.(gz|zip)$/.test(name)
+      ? new URL(name, location.origin)
+      : undefined
   if (!file) throw new Error(`No recorded game has the name ${name}: ${Object.keys(GAMES)}`)
   return unpack(await fetch(file))
 }
@@ -53,6 +60,7 @@ export class Watch implements Controls {
   private readonly game: Game
   private readonly camera: Moves
   private readonly recording: Recording
+  private readonly memory: Image | undefined
   private playback: Playback | undefined
   private pointer: Pointer | undefined
   /** Ticks in which a button goes down, and where. */
@@ -61,10 +69,12 @@ export class Watch implements Controls {
   private readonly text: HTMLElement
   private won = 0
 
-  constructor(game: Game, camera: Moves, recording: Recording) {
+  /** `memory`: that of the recording, unpacked. */
+  constructor(game: Game, camera: Moves, recording: Recording, memory?: Image) {
     this.game = game
     this.camera = camera
     this.recording = recording
+    this.memory = memory
     let at: Pointer | undefined
     for (const { tick, before = [], during = [] } of recording.moments)
       for (const step of [...before, ...during]) {
@@ -91,7 +101,7 @@ export class Watch implements Controls {
 
   /** The mission has just been started: its random number and options are those of the recording. */
   begin(): void {
-    setUp(this.game, this.recording)
+    setUp(this.game, this.recording, this.memory)
     this.playback = new Playback(this.game, this.recording)
   }
 
@@ -103,10 +113,11 @@ export class Watch implements Controls {
     this.camera.turn()
   }
 
-  aim(): void {
+  aim(): boolean | void {
     const { playback, game } = this
-    if (playback && !playback.over) playback.before()
     if (!this.won && game.globals.session_flags & WON) this.won = game.state.turn
+    // The clock would come to the same, unless the recording has begun between two turns
+    if (playback && !playback.over) return playback.before()
   }
   deliver(): void {
     const { playback, recording } = this

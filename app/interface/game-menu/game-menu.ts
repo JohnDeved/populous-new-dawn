@@ -7,6 +7,7 @@ import { cornerOf } from '../../screen.ts'
 import { MENU, PLAIN } from '../fonts.ts'
 import { glass, type Item, text } from '../items.ts'
 import { type FontOf, type Part, partsOf, type State, under } from '../menus/rows.ts'
+import type { OwnMenuRow } from './own-row.ts'
 
 const SMALL = 1
 /** Here the letters keep their colours, and what is not lit is dimmer. */
@@ -16,7 +17,7 @@ const OPACITY: Record<State, number> = { plain: 2, lit: 3, heading: 3, off: 1 }
 /** `menu_fade` when the menu is all there. */
 const ALL = 512
 
-const menu: Layout = (game, screen) => {
+const menu = (game: Game, screen: Screen, own?: OwnMenuRow): Item[] => {
   if (!isMenuOpen(game)) return []
   const { globals, rules } = game
   // The menu stands in the middle of the whole screen. Its places count from there
@@ -30,12 +31,13 @@ const menu: Layout = (game, screen) => {
     const opacity = Math.trunc((all * OPACITY[part.state]) / 3) / 255
     return [text(part.font, part.text, x, y, { opacity })]
   }
-  return [...partsOf(game, globals.menu, fontOf)].flatMap(itemsOf)
+  const parts = [...partsOf(game, globals.menu, fontOf)]
+  return (own ? own.among(parts, MENU) : parts).flatMap(itemsOf)
 }
 
 /** The menu during a game. */
-export function gameMenu(layouts: Places<Layout>): void {
-  layouts.add('gameMenu', menu, {
+export function gameMenu(layouts: Places<Layout>, own?: OwnMenuRow): void {
+  layouts.add('gameMenu', (game, screen) => menu(game, screen, own), {
     instead: ['draw_menu_text', 'set_texture_and_draw_indexed_3'],
   })
 }

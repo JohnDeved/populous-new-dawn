@@ -308,3 +308,74 @@ test(
     assert.equal(await play(recording), recording.sums.at(-1)![1])
   }
 )
+
+test(
+  'the recorder of the page begins anywhere, and its last tick is the one that fails',
+  { skip },
+  async () => {
+    const { begin, replay } = await import('./replay.ts')
+    const { Person } = await import('./person.ts')
+    const game = await begin({ mission: 3, start: 'single', land: true })
+    const camera = new CameraMan(game)
+    const person = new Person(game, camera)
+    const recorder = new Recorder(game, true, { always: true })
+    person.begin()
+    person.select(person.own(1).slice(0, 3))
+    // The page starts it with every mission and every save, whatever was before
+    recorder.start()
+    const { x, y } = person.own(1)[0]!
+    // Enough for some that are packed on the way
+    for (let i = 0; i < 900; i++) {
+      person.aim({ x: x + 10 * i, y })
+      person.wait()
+      if (i % 100 === 0) person.send({ x: x + 3000, y: y + 3 * i })
+    }
+    recorder.mark()
+    person.wait(60)
+    const [recording, more] = await recorder.whole(['a mod'])
+    assert.equal(more, undefined)
+    assert.deepEqual(recording!.changed, ['a mod'])
+    assert.ok(recording!.moments.length > 400)
+    assert.ok(recording!.sums.length > 1)
+    assert.ok((await pack(recording!)).length < 150_000)
+    const { difference, game: again } = await replay(recording!)
+    assert.equal(difference, undefined)
+    assert.equal(checksum(again), checksum(game))
+
+    const stop = game.hooks.add('main_loop_inner', {
+      replace() {
+        throw new Error('broken')
+      },
+    })
+    assert.throws(() => person.wait(20), /broken/)
+    recorder.fail('Error: broken')
+    stop()
+    const [failed] = await recorder.whole()
+    assert.equal(failed!.error, 'Error: broken')
+    // Without the error the last tick is played to its end
+    assert.match((await replay(failed!)).difference ?? '', /does not stop/)
+    assert.ok(failed!.ticks > recording!.ticks)
+    assert.equal(recorder.result!.ticks, failed!.ticks)
+    person.wait(5)
+    assert.equal(recorder.result!.ticks, failed!.ticks)
+  }
+)
+
+test('after many hours the last of them are there, in two recordings', { skip }, async () => {
+  const { begin, replay } = await import('./replay.ts')
+  const { Person } = await import('./person.ts')
+  const game = await begin({ mission: 2, start: 'single', land: true })
+  const person = new Person(game, new CameraMan(game))
+  const recorder = new Recorder(game, true, { always: true, longest: 200 })
+  recorder.start()
+  person.begin()
+  const { x, y } = person.own(1)[0]!
+  // Keys are held when the next one begins
+  for (let i = 0; i < 6; i++) person.go({ x: x + 12_000 * (i & 1), y })
+  recorder.mark()
+  person.wait(50)
+  const all = await recorder.whole()
+  assert.equal(all.length, 2)
+  assert.ok(all[1]!.ticks >= 200)
+  for (const recording of all) assert.equal((await replay(recording)).difference, undefined)
+})

@@ -24,6 +24,7 @@ import {
   stepBook,
 } from './encyclopaedia/encyclopaedia.ts'
 import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
+import { createOwnRow } from './game-menu/own-row.ts'
 import type { Box, Item } from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
@@ -96,7 +97,8 @@ export function createInterface(
   picture: Picture
 ): Interface & { layouts: Places<Layout> } {
   readPicturesFrom(files.read)
-  const layouts = allLayouts(game.complain)
+  const ownRow = createOwnRow(game)
+  const layouts = allLayouts(game.complain, ownRow)
   game.answers.lay_out_message_box = () => placeButtons(game)
   game.answers.draw_credits_text = () => repeatCredits(game, screen)
   /** From back to front. */
@@ -280,6 +282,12 @@ export function createInterface(
     return pointedInBook(game, screens.page, at.x, at.y)
   }
 
+  function onOwnRow(x: number, y: number): boolean {
+    const at = placeOn(screens, screens.page, x, y)
+    const { left, top } = cornerOf(screens.page)
+    return ownRow.holds(at.x - left, at.y - top)
+  }
+
   /** A click here does something, apart from the world. */
   function takesClickAt(x: number, y: number): boolean {
     const { entry, row, button, link } = made.under(x, y)
@@ -288,7 +296,7 @@ export function createInterface(
     const { large, box } = screens
     const at = placeOn(screens, large, x, y)
     if (!inMission(game)) return isOnStarMapButton(game, large, at.x, at.y)
-    if (isMenuOpen(game)) return false
+    if (isMenuOpen(game)) return onOwnRow(x, y)
     const name = coverAt(x, y)
     if (name === 'messageBox') {
       const there = placeOn(screens, box, x, y)
@@ -331,6 +339,7 @@ export function createInterface(
   const made: Interface & { layouts: Places<Layout> } = {
     layouts,
     art: artOf(game),
+    ownRow,
     mission: begin,
     async screen() {
       begin()
@@ -404,6 +413,11 @@ export function createInterface(
       if (!screen || !isBookOpen(game)) return false
       const { panel, scale } = screens.page
       scrollBook(game, panel, (by * screen.scale) / scale)
+      return true
+    },
+    pressOwnRow(x, y) {
+      if (!screen || !onOwnRow(x, y)) return false
+      ownRow.act?.()
       return true
     },
     movePage(way) {

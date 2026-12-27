@@ -5,11 +5,16 @@
  * The page writes one (record.ts), judge/replay.ts plays it in Node and judge/replay.py in the
  * original program.
  */
-import type { Game, Pointed } from '../../game/game.ts'
+import type { Game, Image, Pointed } from '../../game/game.ts'
+import { readImage, writeImage } from '../../game/image.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
-import { GAME_OPTIONS, GLOBE, NO_HINTS } from '../../game/situation.ts'
+import { GAME_OPTIONS, GLOBE, NO_FOOTSTEPS, NO_HINTS } from '../../game/situation.ts'
+import { unzip } from './zip.ts'
 
-export type Start = 'campaign' | 'single'
+/** Name of the recording in the report of a player. */
+export const IN_REPORT = 'recording.gz'
+
+export type Start = 'campaign' | 'single' | 'tutorial'
 
 /**
  * Something that reaches the rules, as a call of `Game`, of a function of the rules, or a value. `set` holds
@@ -47,6 +52,16 @@ export interface Recording {
   /** What the player had chosen, bits `GAME_OPTIONS` of `level_flags`. */
   options?: number
   /**
+   * The mission had a past when the recording began: a save, a campaign, or another mission before it.
+   * This is a copy of what belongs to it (game/copy.ts), from `writeImage`, packed, in base64. It takes
+   * the place of the start of a single mission.
+   */
+  memory?: string
+  /** What else can have changed the rules: mods, cheats and settings that are not the standard. */
+  changed?: string[]
+  /** The rules stopped with this error in the last tick. */
+  error?: string
+  /**
    * While it draws the land the original also changes the state: splashes, dust, the wobble after
    * a blast. True if that is a part of this game.
    */
@@ -74,6 +89,8 @@ export const TOLD = [
 export const TOLD_BITS = [
   ['level_flags', GAME_OPTIONS],
   ['session_flags_2', NO_HINTS],
+  // Footprints are objects
+  ['level_flags_2', NO_FOOTSTEPS],
 ] as const satisfies [GlobalName, number][]
 
 /** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */
@@ -87,8 +104,13 @@ const NEW_ROUTE = 0xb8654
 /** Orders whose `b` is never set: enter a building, guard the Shaman. */
 const WITHOUT_B = new Set([8, 0x1e])
 const MIX = 0x9e3779b1
-/** First byte of a packed file. */
-const GZIP = 0x1f
+/** First byte of a packed file, and of a zip. */
+const [GZIP, ZIP] = [0x1f, 0x50]
+/** Letters that `String.fromCharCode` takes at once. */
+const MANY = 0x8000
+
+/** The checksum works in it. */
+let scratch = new Uint8Array()
 
 /**
  * One number for the whole state of the game. Left out are bytes that the original copies from
@@ -96,7 +118,10 @@ const GZIP = 0x1f
  */
 export function checksum(game: Game): number {
   const { rules, state } = game
-  const content = rules.bytes.slice(state.address, state.address + game.sizeOf('game_state'))
+  const length = game.sizeOf('game_state')
+  if (scratch.length !== length) scratch = new Uint8Array(length)
+  const content = scratch
+  content.set(rules.bytes.subarray(state.address, state.address + length))
   const clear = (start: number, size: number, count: number, places: number[]) => {
     for (let i = 0; i < count; i++)
       for (const place of places) content[start - state.address + i * size + place] = 0
@@ -126,6 +151,10 @@ export function checksum(game: Game): number {
   return sum >>> 0
 }
 
+/** How a mission is started for a recording. What it brings from a campaign is in its memory. */
+export const startOf = ({ start, memory }: Pick<Recording, 'start' | 'memory'>): Start =>
+  memory && start === 'campaign' ? 'single' : start
+
 /** Whether these rules do what the drawing of the land changes, see `Recording.land`. */
 export function drawsLand({ rules }: Game): boolean {
   const { draw_land: known } = rules.description.functions
@@ -144,7 +173,7 @@ export class Playback {
   /** Ticks played so far. */
   ticks = 0
   private readonly game: Game
-  private readonly recording: Recording
+  readonly recording: Recording
   private readonly turns = new Set<number>()
   private readonly told = new Map<string, number[]>()
   private next = 0
@@ -249,8 +278,12 @@ export class Playback {
   }
 }
 
-/** The state in which the recorded mission began, as far as another start can differ from it. */
-export function setUp(game: Game, recording: Partial<Recording>): void {
+/**
+ * The state in which the recorded mission began, as far as another start can differ from it. `image` is
+ * its `memory`, unpacked.
+ */
+export function setUp(game: Game, recording: Partial<Recording>, image?: Image): void {
+  if (image) game.restore(image)
   const { globals, state } = game
   const { milliseconds, frames, random, options } = recording
   if (milliseconds !== undefined) game.milliseconds = milliseconds
@@ -259,18 +292,40 @@ export function setUp(game: Game, recording: Partial<Recording>): void {
   if (options !== undefined) globals.level_flags = (globals.level_flags & ~GAME_OPTIONS) | options
 }
 
-/** The recording as a file: JSON, packed. */
-export async function pack(recording: Recording): Promise<Uint8Array> {
-  const packed = new Blob([JSON.stringify(recording)])
-    .stream()
-    .pipeThrough(new CompressionStream('gzip'))
+export async function gzip(content: BlobPart): Promise<Uint8Array<ArrayBuffer>> {
+  const packed = new Blob([content]).stream().pipeThrough(new CompressionStream('gzip'))
   return new Uint8Array(await new Response(packed).arrayBuffer())
 }
-
-/** Some hosts unpack such a file themselves. */
-export async function unpack(file: Response): Promise<Recording> {
-  const content = new Uint8Array(await file.arrayBuffer())
-  if (content[0] !== GZIP) return JSON.parse(new TextDecoder().decode(content)) as Recording
+export async function gunzip(content: BlobPart): Promise<Uint8Array<ArrayBuffer>> {
   const unpacked = new Blob([content]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return (await new Response(unpacked).json()) as Recording
+  return new Uint8Array(await new Response(unpacked).arrayBuffer())
+}
+
+/** The recording as a file: JSON, packed. */
+export const pack = (recording: Recording): Promise<Uint8Array<ArrayBuffer>> =>
+  gzip(JSON.stringify(recording))
+
+/** Some hosts unpack such a file themselves. The report of a player has one in it. */
+export async function unpack(file: Response): Promise<Recording> {
+  let content = new Uint8Array(await file.arrayBuffer())
+  if (content[0] === ZIP) {
+    const found = unzip(content).get(IN_REPORT)
+    if (!found) throw new Error('This report has no recorded game')
+    content = found
+  }
+  if (content[0] === GZIP) content = await gunzip(content)
+  return JSON.parse(new TextDecoder().decode(content)) as Recording
+}
+
+/** For `Recording.memory`. */
+export async function packMemory(image: Image, milliseconds: number): Promise<string> {
+  const packed = await gzip(writeImage({ image, milliseconds }))
+  let letters = ''
+  for (let at = 0; at < packed.length; at += MANY)
+    letters += String.fromCharCode(...packed.subarray(at, at + MANY))
+  return btoa(letters)
+}
+export async function unpackMemory(memory: string): Promise<Image> {
+  const packed = Uint8Array.from(atob(memory), letter => letter.charCodeAt(0))
+  return readImage(await gunzip(packed)).image
 }

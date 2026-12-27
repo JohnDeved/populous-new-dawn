@@ -19,11 +19,15 @@ import { toggleFull } from '../../full-screen.ts'
 import './parts.css'
 
 /** What the keys can choose. The small buttons of a choice belong to it. */
-const CHOSEN = ':is(button, input, [tabindex="0"]):not(:disabled, [tabindex="-1"])'
+const CHOSEN =
+  ':is(button, input, select, textarea, [tabindex="0"]):not(:disabled, [tabindex="-1"])'
 
 interface Common {
   disabled?: boolean | undefined
 }
+
+/** What types, or opens a list of the browser: only these keys are for the window then. */
+const [TYPES, LEAVES] = ['select, textarea', ['Escape', 'Tab']]
 
 /** The part of a `List` that scrolls. */
 const PANE = '.pop-list > div'
@@ -77,6 +81,7 @@ export function Window({
   function onKeyDown(event: KeyboardEvent) {
     const { key, shiftKey, ctrlKey, altKey, metaKey, repeat } = event
     if (event.defaultPrevented) return
+    if ((event.target as Element).matches(TYPES) && !LEAVES.includes(key)) return
     if (key === 'Escape') onClose()
     else if (key === 'ArrowDown' || key === 'ArrowUp') go(key === 'ArrowDown')
     else if (key === 'Tab') go(!shiftKey)
@@ -196,6 +201,46 @@ export function Choice<T>({
       <span onClick={() => go(1)}>{choices[now]?.[1]}</span>
       {arrow(1)}
     </div>
+  )
+}
+
+/** One of many, with the list of the browser. */
+export function Select({
+  value,
+  choices,
+  onChange,
+  disabled,
+}: Common & {
+  value: string
+  choices: readonly (readonly [value: string, label: string])[]
+  onChange(value: string): void
+}) {
+  return (
+    <select
+      className="pop-select"
+      onChange={event => onChange(event.target.value)}
+      {...{ value, disabled }}
+    >
+      {choices.map(([one, label]) => (
+        <option key={one} value={one}>
+          {label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/** Room for some lines. */
+export function Words({ value, onChange }: { value: string; onChange(value: string): void }) {
+  return (
+    <textarea
+      className="pop-words"
+      rows={5}
+      onChange={event => onChange(event.target.value)}
+      // The keyboard on the glass may cover it
+      onFocus={({ target }) => target.scrollIntoView({ block: 'nearest' })}
+      {...{ value }}
+    />
   )
 }
 
