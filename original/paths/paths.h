@@ -96,8 +96,14 @@ inline void turn_to(Object &person, MapPoint point) {
   person.clear(Flag2::turns_to_angle);
 }
 
-/** Move a point on the coast by a cell, against its shore_direction. */
-inline void leave_coast(MapPoint &point) {
-  const u32 angle = shore_direction(&point) * 256 + 1024;
-  point = point.moved(sine(angle) * cell_size >> 16, cosine(angle) * cell_size >> 16);
-}
+/** Where a route begins and ends on the map. */
+struct RouteEnds {
+  MapPoint start, goal;
+  bool start_is_moved = false, goal_is_moved = false;
+};
+
+/**
+ * Move the ends out of buildings and off the coast. A passenger starts where his vehicle is. The two cells are
+ * those of the first ends.
+ */
+RouteEnds correct_ends(Object &person, RouteEnds ends, HalfCell start_place, HalfCell goal_place);

@@ -85,41 +85,51 @@ static void remember_failure(HalfCell from, HalfCell to) {
   oldest->to_y = to.corner().y;
 }
 
-// 004ea6b0
-/** Move the ends out of buildings and off the coast. A passenger starts where his vehicle is. */
-GAME_FUNCTION void correct_route_endpoints(Object *person, RoutePoint *from, RoutePoint *to) {
-  MapPoint start = corner_of_cell(from->place()), goal = corner_of_cell(to->place());
-  const Cell &start_cell = cell_at(from->place()), &goal_cell = cell_at(to->place());
-  bool is_moved = false;
+/** Move a point on the coast by a cell, against its shore_direction. */
+static void leave_coast(MapPoint &point) {
+  const u32 angle = shore_direction(&point) * 256 + 1024;
+  point = point.moved(sine(angle) * cell_size >> 16, cosine(angle) * cell_size >> 16);
+}
+
+RouteEnds correct_ends(Object &person, RouteEnds ends, HalfCell start_place, HalfCell goal_place) {
+  const Cell &start_cell = cell_at(start_place), &goal_cell = cell_at(goal_place);
   if (start_cell.has(CellFlag::building)) {
-    is_moved = true;
-    building_outside_point(find(start_cell.building_id()), &start);
+    ends.start_is_moved = true;
+    building_outside_point(find(start_cell.building_id()), &ends.start);
   }
   if (goal_cell.has(CellFlag::building)) {
-    game_state.path_person = person;
-    if (path_cell_blocked(to->place().packed())) {
-      is_moved = true;
-      building_outside_point(find(goal_cell.building_id()), &goal);
+    game_state.path_person = &person;
+    if (path_cell_blocked(goal_place.packed())) {
+      ends.goal_is_moved = true;
+      building_outside_point(find(goal_cell.building_id()), &ends.goal);
     }
   }
-  if (person->person.vehicle != ObjectId::none) {
-    is_moved = true;
-    start = find(person->person.vehicle)->position.point();
-  } else {
-    if (terrain_of(start_cell).is(Terrain::coast)) {
-      is_moved = true;
-      leave_coast(start);
-    }
-    if (terrain_of(goal_cell).is(Terrain::coast)) {
-      is_moved = true;
-      leave_coast(goal);
-    }
+  if (person.person.vehicle != ObjectId::none) {
+    ends.start_is_moved = true;
+    ends.start = find(person.person.vehicle)->position.point();
+    return ends;
   }
-  if (!is_moved) return;
-  from->x = start.half_cell().x;
-  from->y = start.half_cell().y;
-  to->x = goal.half_cell().x;
-  to->y = goal.half_cell().y;
+  if (terrain_of(start_cell).is(Terrain::coast)) {
+    ends.start_is_moved = true;
+    leave_coast(ends.start);
+  }
+  if (terrain_of(goal_cell).is(Terrain::coast)) {
+    ends.goal_is_moved = true;
+    leave_coast(ends.goal);
+  }
+  return ends;
+}
+
+// 004ea6b0
+/** The same for a route from cell to cell. */
+GAME_FUNCTION void correct_route_endpoints(Object *person, RoutePoint *from, RoutePoint *to) {
+  const RouteEnds given{corner_of_cell(from->place()), corner_of_cell(to->place())};
+  const RouteEnds ends = correct_ends(*person, given, from->place(), to->place());
+  if (!ends.start_is_moved && !ends.goal_is_moved) return;
+  from->x = ends.start.half_cell().x;
+  from->y = ends.start.half_cell().y;
+  to->x = ends.goal.half_cell().x;
+  to->y = ends.goal.half_cell().y;
 }
 
 // 004ea920

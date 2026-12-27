@@ -1,5 +1,4 @@
 // Where a person wants to go, and the choice of a route there.
-#include "../buildings/buildings.h"
 #include "../vehicles/vehicles.h"
 #include "paths.h"
 
@@ -54,32 +53,15 @@ static bool plan_route(Object &person) {
   // Inside of a building he walks straight
   if (own_cell.building_id() != ObjectId::none && own_cell.building_id() == goal_cell.building_id()) return false;
 
-  MapPoint start = person.position.point(), goal = person.goal;
-  bool goal_is_moved = false;
-  if (own_cell.has(CellFlag::building)) building_outside_point(find(own_cell.building_id()), &start);
-  if (goal_cell.has(CellFlag::building)) {
-    game_state.path_person = &person;
-    if (path_cell_blocked(goal_place.packed())) {
-      goal_is_moved = true;
-      building_outside_point(find(goal_cell.building_id()), &goal);
-    }
-  }
-  if (person.person.vehicle != ObjectId::none) {
-    start = find(person.person.vehicle)->position.point();
-  } else {
-    if (terrain_of(own_cell).is(Terrain::coast)) leave_coast(start);
-    if (terrain_of(goal_cell).is(Terrain::coast)) {
-      goal_is_moved = true;
-      leave_coast(goal);
-    }
-  }
-  if (goal_is_moved) person.goal = goal;
-
-  RoutePoint from{start.half_cell().x, start.half_cell().y, 0, 0}, to{goal.half_cell().x, goal.half_cell().y, 0, 0};
+  const RouteEnds ends =
+      correct_ends(person, {person.position.point(), person.goal}, person.position.point().half_cell(), goal_place);
+  if (ends.goal_is_moved) person.goal = ends.goal;
+  const HalfCell start = ends.start.half_cell(), goal = ends.goal.half_cell();
+  RoutePoint from{start.x, start.y, 0, 0}, to{goal.x, goal.y, 0, 0};
   i16 number = reusable_person_route(&person, &from, &to);
   if (number == 0) number = build_person_route(&person, &from, &to, 0);
   person.recovery_counter = 0;
-  if (goal_is_moved) person.set(Flag4::goal_was_moved);
+  if (ends.goal_is_moved) person.set(Flag4::goal_was_moved);
   if (number == 0) return false;
 
   person.clear(Flag2::needs_route);

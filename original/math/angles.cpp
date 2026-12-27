@@ -2,7 +2,6 @@
 
 extern "C" {
   extern const i16 angles_by_ratio[257];
-  extern const u16 square_root_starts[32];
 }
 
 /** Angle between a direction and the axis it is closer to, 0 to 256. */
@@ -26,10 +25,5 @@ GAME_FUNCTION void circle_point(i32 radius, i32 steps, i32 index, i32 *x, i32 *y
 }
 
 // 00586000
-GAME_FUNCTION u32 isqrt(u32 number) {
-  if (number == 0) return 0;
-  const int highest_bit = 31 - __builtin_clz(number);
-  u32 root = square_root_starts[highest_bit];
-  while (i32(number / root) < i32(root)) root = (root + number / root) / 2;
-  return root;
-}
+/** The original comes closer by steps, from a table. The processor's own root is the same for all numbers. */
+GAME_FUNCTION u32 isqrt(u32 number) { return __builtin_elementwise_sqrt(double(number)); }
