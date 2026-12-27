@@ -47,6 +47,9 @@ PERSON, BUILDING, VEHICLE, SCENERY = 1, 2, 4, 5
 GROUND, LAND_CHANGED = 4, 0x80
 GLOBE_BITS = GROUND, GROUND | LAND_CHANGED
 FRAME = 25  # milliseconds
+# Arguments for new objects. One can be the address of a local, which lies in the stack of the one or the other
+ARGUMENTS, ARGUMENTS_SIZE, LOCAL = address('creation_args'), size('creation_args'), 0xC
+THEIR_STACK, OUR_STACK = range(host.STACK, host.STACK + host.STACK_SIZE), range(1, 0x100000)  # original/wasm.py
 # Pointed cell, its target and ground_cell. In the world view the drawing looks for them again
 CELLS = range(address('pointer_cell_x'), address('ground_cell') + 4)
 
@@ -329,6 +332,14 @@ class Pair:
                 return dict(topic=topic, contents=contents)
         return None
 
+    @staticmethod
+    def both_local(at, theirs, ours):
+        """Whether both have the address of a local here."""
+        place = (at - ARGUMENTS) % ARGUMENTS_SIZE & ~3
+        start = at - DATA[0] - (at - ARGUMENTS) % ARGUMENTS_SIZE + place
+        a, b = (struct.unpack_from('<I', memory, start)[0] for memory in (theirs, ours))
+        return place == LOCAL and a in THEIR_STACK and b in OUR_STACK
+
     def compare(self, theirs, ours):
         """New differences, as text."""
         if theirs == ours:
@@ -351,6 +362,8 @@ class Pair:
             if at in renewed:
                 continue
             if in_globe and at in CELLS:
+                continue
+            if ARGUMENTS <= at < ARGUMENTS + 32 * ARGUMENTS_SIZE and self.both_local(at, theirs, ours):
                 continue
             self.known.add(at)
             found.append(f'{named(at, theirs)}: {a[i]} -> {b[i]}')
