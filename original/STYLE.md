@@ -45,7 +45,7 @@ GAME_FUNCTION void draw_walk_speed(Object *person) {
 - A result that is not a number or a plain yes gets an `enum class`, such as `RouteSearch::none`. Several flags of which only one can be set are an `enum class` too.
 - `clang-format -i FILE` puts a file into shape, by `original/.clang-format`.
 - Helpers are `static` and small, one question or one step each: `is_past`, `can_leave_obstacle`, `count_vehicle`. Inside, a reference means that there is an object, a pointer that there may be none. Return early, no `goto`, no pointers to helpers.
-- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail. `enter_state`, `place_on_ground`, `take_creation_args`, `give_creation_args`, `find_living`, `tribe_at`, `cell_of`, `insert_in_own_cell` and `set_picture` are there already. For ways and angles `movement.h` and `world.h` have `angle_between`, `turned`, `direction_to`, `moved_toward` and `way_round`.
+- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail. `enter_state`, `change_state` for people, `place_on_ground`, `take_creation_args`, `give_creation_args`, `find_living`, `tribe_at`, `cell_of`, `insert_in_own_cell` and `set_picture` are there already. For ways and angles `movement.h` and `world.h` have `angle_between`, `turned`, `direction_to`, `moved_toward`, `way_round` and `angle_when_moving`.
 
 ## Names
 
