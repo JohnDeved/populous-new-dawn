@@ -34,9 +34,10 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 | 1 | **Light:** the world in linear colours, distance and normal beside it; the sun; one shadow map; people cast their own shape; light at the edge of sprites; colour moods for each landscape | 0 |
 | 2 | **Glowing things:** a list of lights from the state of the game (shots, Lightning, Firestorm, lava, burning houses and trees, torches), glow | 1 |
 | 3 | **Sky and depth:** sky, clouds and their shadows, haze, blur, rays of the sun | 1 |
-| 4 | **Water and materials:** reflections, foam, lava, wet ground, stone, trees in the wind | 1 |
-| 5 | **Day and night:** the way of the sun and moon, colours of the sky, stars, lit windows, fireflies | 1, 2, 3 |
-| 6 | **Weather:** rain, snow, mist, dark clouds that gather, dust and embers | 1, 3 |
+| 4 | **Free zoom and planet:** one number for the distance, one for the curve of the land; the whole map from far away with fewer details; icons; turn it by dragging, click to fly there; wheel toward the pointer, two fingers | 3 |
+| 5 | **Water and materials:** reflections, foam, lava, wet ground, stone, trees in the wind | 1 |
+| 6 | **Day and night:** the way of the sun and moon, colours of the sky, stars, lit windows, fireflies | 1, 2, 3 |
+| 7 | **Weather:** rain, snow, mist, dark clouds that gather, dust and embers | 1, 3 |
 
 After each step: pictures, the price, and the owner looks.
 
