@@ -2,7 +2,9 @@ import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, type Quick } from './quick.ts'
 
-const [BLAST, LIGHTNING, SWARM, INVISIBILITY, CONVERT, ARMAGEDDON] = [2, 3, 5, 6, 17, 18]
+const [BLAST, LIGHTNING, SWARM, INVISIBILITY, HYPNOTISE, CONVERT, ARMAGEDDON] = [
+  2, 3, 5, 6, 7, 17, 18,
+]
 const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [HUT, TEMPLE, FIRE_HUT, HEAD] = [1, 5, 8, 9]
@@ -122,6 +124,12 @@ export function winSeventeen(p: Quick, show = false): void {
     if (count === 59) pray(BRAVE)
     if (count === 74) p.charge(LIGHTNING, true)
     if (count === 126) march(5, 71)
+    // After Lightning, save a shot of Hypnotise for the last group around the head.
+    if (count === 142) {
+      p.charge(HYPNOTISE, true)
+      p.charge(LIGHTNING, false)
+      p.charge(SWARM, false)
+    }
     if (++count % 18 === 1 && turn >= 2100) {
       pray(BRAVE)
       pray(WARRIOR)
@@ -178,7 +186,19 @@ export function winSeventeen(p: Quick, show = false): void {
       }
     }
     if (p.shots(ARMAGEDDON)) break
-    if (p.shots(LIGHTNING) && target) {
+    if (p.shots(HYPNOTISE) && turn >= 5050) {
+      const targets = foes.filter(t => t.model !== SHAMAN && apart(t, she) < 8 * 512 && p.on(t)())
+      // Prefer a tight group with Firewarriors and Preachers for the arena.
+      const rank = (t: (typeof targets)[number]) =>
+        targets
+          .filter(o => apart(t, o) < 700)
+          .reduce((n, o) => n + (o.model === FIREWARRIOR ? 3 : o.model === PREACHER ? 2 : 1), 0)
+      const recruit = targets.toSorted((a, b) => rank(b) - rank(a))[0]
+      if (recruit) {
+        p.cast(HYPNOTISE, p.on(recruit), 3)
+        p.drop()
+      }
+    } else if (p.shots(LIGHTNING) && target) {
       p.cast(LIGHTNING, p.on(target), 1)
       p.drop()
     } else if (p.shots(SWARM) && turn - lastSwarm >= 100) {
@@ -190,9 +210,9 @@ export function winSeventeen(p: Quick, show = false): void {
     }
   }
   if (!p.shots(ARMAGEDDON)) return
-  if (!reach(p.turn + 24)) return
+  if (!reach(p.turn + 12)) return
   say('Armageddon from the pass')
-  const arena = cell(1, 71)
+  const arena = cell(3, 70)
   p.go(arena, 1300)
   p.cast(ARMAGEDDON, p.at(arena, 360), 6)
   p.drop()
