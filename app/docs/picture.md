@@ -626,22 +626,37 @@ F3, `&performance` in the address, or a tap with three fingers shows and hides i
 
 ### The speed test
 
-The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same game on every machine, about 40 seconds (`speedtest.ts`). Mission 25 has the largest army and towns: 408 people and 857 objects at the start.
+The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same scenes on every machine, about four minutes (`speedtest.ts`). `?speedtest=HD day,HD night` plays only these, and `?speedtest=2D-HD` those of one look. All scenes are in `stations.ts`:
 
-| Station | Shows |
+| Look | Scenes |
 | --- | --- |
-| Village | the own town, nothing happens |
-| Coast | a wide view with much sea |
-| Flight | the camera turns and moves all the time |
-| Battle | 320 more Warriors and Firewarriors fight |
-| Fire | two Firestorms, Volcano, Earthquake, Tornado and Lightning on the town |
-| High view | the same from above |
+| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view |
+| Ultra | the town once more |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; low sun over water; desert, storm, snow with unseen land, lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
 
-It stands in the place of the player's hands, so mouse and keys change nothing. It counts ticks, not time: 50 to settle down, then 200 that count. The picture that prepares the next station counts for none. A slow machine plays the same game, only longer. So the checksum of `game_state` at the end is the same everywhere with the same version; another one means that something besides the rules has changed the game.
+- **Each scene begins with a fresh mission.** So it is the same whatever was played before it. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
+- **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum of `game_state` at the end of a scene is the same everywhere with the same version; another one means that something besides the rules has changed the game.
+- **Then the world stands still** for about two seconds, and the same picture is drawn in groups that keep the card busy. A card that has little to do slows down, so only these times can be compared. The first picture of a group counts for nothing, because it wakes the card up, and only the quicker half of the groups counts, because other programs only add time.
+- **"Without":** in turns with the whole picture, one thing in the world is hidden, such as the land, the models, the sorted list or the grass. Meshes with a `name` take part.
+- **Each pass has its own time.** A card with tiles begins a pass before the last one has ended, so a pass counts from the end of all before it (`clocks.ts`). The names come from the files of 2D-HD (`Hd.drawers`) and from the textures that are drawn into. Beside it stands what the processor needs to hand the pass over.
+- **Without a graphics card** the still part has one picture of each kind, and the page says that no time means anything.
 
-"Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work, and cards slow down when they have little to do.
+"Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work.
 
-Measured in Chrome with WebGPU:
+**The report.** "Save the report" gives a zip file (`speedreport.ts`). Nothing is ever sent.
+
+| File | Holds |
+| --- | --- |
+| `report.md` | for reading: how to read it, all scenes in one table, the card in 2D-HD by who draws, and for each scene its passes, what each thing costs, the sections of the processor and the slowest pictures |
+| `report.json` | the same and more, not rounded |
+| `pictures.csv` | every live picture with the time of each section |
+| `scenes/` | what each scene looked like |
+
+    node tools/speed-compare.ts before.zip after.zip
+
+puts two reports of the same machine and window side by side, and shows what has changed by more than the noise. `judge/price.ts` does more for one change: it draws old and new code in turn, and finds pixels that differ.
+
+The first form of the test, with six scenes in the original's look one after the other, measured in Chrome with WebGPU:
 
 | Machine | Pixels | Pictures per second | Processor, ms | Card, ms |
 | --- | --- | --- | --- | --- |
@@ -651,7 +666,7 @@ Measured in Chrome with WebGPU:
 
 In the screenshot from the T4 the world is black, and only the interface shows. The test now reads back what the card has drawn, so the next run will tell if only the screenshot is wrong.
 
-`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. At the end it reads back a picture of the world from the card, from the page's canvas and from a screenshot, and counts the colours. If the card has drawn an empty picture it fails.
+`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers and the report. `--only="HD day,HD night"` picks scenes. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. At the end it reads back a picture of the world from the card, from the page's canvas and from a screenshot, and counts the colours. If the card has drawn an empty picture it fails.
 
 ## 16. Tests
 

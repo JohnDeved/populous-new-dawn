@@ -484,6 +484,9 @@ export async function createPicture(
     },
     looks,
     sky: wishes,
+    get settled() {
+      return work
+    },
     get smooth() {
       return smooth
     },

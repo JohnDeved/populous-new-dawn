@@ -37,7 +37,8 @@ export interface Still {
 
 export interface Scene extends Pick<Station, 'name' | 'about' | 'mission' | 'look' | 'hour'> {
   settings: string
-  /** Until the mission could be played, with shaders that were not there yet. */
+  /** Until the picture had this look, with its shaders, and then until the mission could be played. */
+  dressing: number
   loading: number
   live: Summary
   passes: Pass[]
@@ -199,10 +200,11 @@ export function markdown(result: SpeedResult): string {
         'draw calls',
         'triangles',
         'KB sent',
+        'look, s',
         'loading, s',
       ],
       scenes.map(scene => {
-        const { name, live, possible, calls, triangles, sent, loading, still } = scene
+        const { name, live, possible, calls, triangles, sent, dressing, loading, still } = scene
         return [
           name,
           digits(live.perSecond),
@@ -218,6 +220,7 @@ export function markdown(result: SpeedResult): string {
           String(calls),
           String(Math.round(triangles)),
           digits(sent / 1024, 0),
+          digits(dressing / 1000),
           digits(loading / 1000),
         ]
       })

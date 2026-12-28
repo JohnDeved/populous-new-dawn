@@ -289,7 +289,7 @@ export class Hd {
   }
 
   /** What draws passes of its own, by the names of the files. For measuring. */
-  get drawers(): Record<string, { draw(camera: OrthographicCamera): void } | undefined> {
+  get drawers(): Record<string, object | undefined> {
     const { trails, forces, shadow: sun, lamps, heaven, flock, rays, film } = this
     return { trails, forces, sun, lamps, heaven, flock, rays, film }
   }

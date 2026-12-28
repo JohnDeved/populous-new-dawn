@@ -24,10 +24,11 @@ const isClear = ({ before = 0, after = 0, noise }: Row) =>
 const sectionsOf = ({ live }: Scene) =>
   new Map(live.sections.map(({ name, average }) => [name, average]))
 
+const far = ({ before = 0, after = 0 }: Row) => Math.abs(after - before)
+
 /** Rows of two lists by name, the largest change first. */
 function rowsOf(before: Map<string, number>, after: Map<string, number>, noise: number): Row[] {
   const names = [...new Set([...before.keys(), ...after.keys()])]
-  const far = (row: Row) => Math.abs((row.after ?? 0) - (row.before ?? 0))
   return names
     .map(name => ({ name, before: before.get(name), after: after.get(name), noise }))
     .toSorted((a, b) => far(b) - far(a))
@@ -40,7 +41,11 @@ export function compare(before: SpeedResult, after: SpeedResult, all = false): s
     one === two || lines.push(`WARNING: another ${what}: ${one}, ${two}`)
   differs('card', before.card, after.card)
   differs('size', `${before.width} x ${before.height}`, `${after.width} x ${after.height}`)
-  differs('way to the card', before.webgpu ? 'WebGPU' : 'WebGL 2', after.webgpu ? 'WebGPU' : 'WebGL 2')
+  differs(
+    'way to the card',
+    before.webgpu ? 'WebGPU' : 'WebGL 2',
+    after.webgpu ? 'WebGPU' : 'WebGL 2'
+  )
   for (const { warnings, version } of [before, after])
     for (const warning of warnings) lines.push(`WARNING: ${version}: ${warning}`)
 
@@ -59,14 +64,22 @@ export function compare(before: SpeedResult, after: SpeedResult, all = false): s
         after: scene.live.work.average,
         noise: 0,
       },
-      { name: 'worst 1 % between pictures', before: old.live.hundredth, after: scene.live.hundredth, noise: 0 },
+      {
+        name: 'worst 1 % between pictures',
+        before: old.live.hundredth,
+        after: scene.live.hundredth,
+        noise: 0,
+      },
     ]
     const parts = [
       ...rowsOf(byDrawer(old.still.passes), byDrawer(scene.still.passes), noise).map(one => ({
         ...one,
         name: `card: ${one.name}`,
       })),
-      ...rowsOf(sectionsOf(old), sectionsOf(scene), 0).map(one => ({ ...one, name: `cpu: ${one.name}` })),
+      ...rowsOf(sectionsOf(old), sectionsOf(scene), 0).map(one => ({
+        ...one,
+        name: `cpu: ${one.name}`,
+      })),
     ]
     lines.push(`\n${scene.name}`, ...main.map(line))
     if (old.checksum !== scene.checksum) lines.push('  The rules played another game here')

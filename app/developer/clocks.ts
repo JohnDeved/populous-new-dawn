@@ -129,7 +129,11 @@ export class Clocks {
       writeBuffer.apply(queue, given)
     })
     this.replace(queue, 'writeTexture', (...given: Parameters<typeof writeTexture>) => {
-      add(given[1].byteLength)
+      const [, , { bytesPerRow = 0, rowsPerImage }] = given
+      const size = given[3] as GPUExtent3DDict | number[]
+      const [wide = 1, high = 1, deep = 1] =
+        Array.isArray(size) ? size : [size.width, size.height, size.depthOrArrayLayers]
+      add((bytesPerRow || wide) * (deep > 1 ? (rowsPerImage ?? high) : high) * deep)
       writeTexture.apply(queue, given)
     })
   }

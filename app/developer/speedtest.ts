@@ -99,8 +99,8 @@ export class SpeedTest implements Controls, Hand {
   private from = 0
   private to = 0
   private checksum = ''
-  /** What the scene waits for: its last tick. */
-  private over = Promise.withResolvers<void>()
+  /** The last tick of a scene. Not `over`: `Clocks` looks for methods of that name. */
+  private last = Promise.withResolvers<void>()
   private moment: Moment | undefined
   private done = false
   private readonly scenes: Scene[] = []
@@ -181,14 +181,18 @@ export class SpeedTest implements Controls, Hand {
     const { meter, machine } = watch!
     this.station = station
     this.ticks = 0
-    this.over = Promise.withResolvers()
-    const start = performance.now()
+    this.last = Promise.withResolvers()
+    let start = performance.now()
+    const since = () => -start + (start = performance.now())
+    // On the last mission, because its files go with it
     needs.dress(station.look, station.set ?? {})
+    await needs.picture.settled
+    const dressing = since()
     this.stands = false
     await needs.play(station.mission)
-    const loading = performance.now() - start
+    const loading = since()
     // `deliver` counts its ticks
-    await this.over.promise
+    await this.last.promise
     for (let i = 0; i < LATE; i++) await frame()
     const { from, to, checksum } = this
     const numbers = range(from, to)
@@ -210,6 +214,7 @@ export class SpeedTest implements Controls, Hand {
       look: station.look,
       ...(station.hour !== undefined && { hour: station.hour }),
       settings: needs.picture.about(),
+      dressing,
       loading,
       live,
       passes,
@@ -256,7 +261,7 @@ export class SpeedTest implements Controls, Hand {
     this.to = watch.meter.count - 1
     this.checksum = sumOf(game)
     this.stands = true
-    this.over.resolve()
+    this.last.resolve()
   }
 
   /** The free zoom and the time of the day. Neither reaches the rules. */
