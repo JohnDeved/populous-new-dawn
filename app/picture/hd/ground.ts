@@ -529,7 +529,8 @@ export class Materials {
   /**
    * What the ground is at a place of the map, in cells. `slope` is how it moves from pixel to pixel, because all of
    * this can stand behind a branch. `own` is its colour, `up` its normal, `land` 0 on water, `wetAt` how wet a
-   * texel is where it `isShore`, `painted` how bright a texel is, and `prints` how much brighter footprints make it.
+   * texel is where it `isShore`, `painted` how bright a texel is, `bright` the same for this one if it is known, and
+   * `prints` how much brighter footprints make it.
    * All is read in the middle of a texel. Only at its border two of them mix, within a pixel.
    */
   read(
@@ -540,6 +541,7 @@ export class Materials {
     land: Node<'float'>,
     isShore: Node<'bool'>,
     wetAt: (place: Node<'vec2'>, uneven: Node<'float'>) => Node<'vec2'>,
+    bright: Node<'float'> | undefined,
     painted: (place: Node<'vec2'>) => Node<'float'>,
     prints: Node<'float'>
   ): Ground {
@@ -616,7 +618,7 @@ export class Materials {
       .toVar()
     If(coarse.greaterThan(0.02), () => {
       const high = (x: number, y: number) => painted(place.add(vec2(x, y).div(FINE)))
-      const here = high(0, 0).toVar()
+      const here = (bright ?? high(0, 0)).toVar()
       const rises = vec2(high(1, 0), high(0, 1)).sub(here).div(here.add(0.1)).clamp(-0.5, 0.5)
       const all = rises.mul(coarse).toVar()
       bump.addAssign(vec3(all.x, 0, all.y))

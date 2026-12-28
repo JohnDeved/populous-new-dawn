@@ -47,7 +47,7 @@ import type { Lamps } from './hd/lamps.ts'
 import { toLight } from './hd/light.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { SQUARES } from './relief.ts'
-import { printed, Tiles } from './tiles.ts'
+import { lightOf, printed, Tiles } from './tiles.ts'
 import { cellNode, EYE, REACH as LAST, STEP } from './view.ts'
 
 /** Cells from the camera to the edge. More than any view shows, also on very wide screens. */
@@ -261,6 +261,8 @@ export function land(stage: Stage): Layer {
         kind.mul(2).min(1).mul(hd.water.dry(cells)),
         near.greaterThan(0),
         hd.water.wetness,
+        // It is only asked for where a texel is larger than a pixel, so this is the same as another read
+        finest ? undefined : lightOf(colour, kind),
         texel => tiles!.light(texel, float(0)),
         printed(kind)
       )

@@ -31,6 +31,10 @@ export function eachRun(
 export const printed = (kind: Node<'float'>): Node<'float'> =>
   kind.mul(255).sub(128).div(2).sub(PRINTS.none).mul(PRINTS.step).add(1).clamp(0.7, 1.5)
 
+/** How light a pixel is painted, 0 to 1, for its relief: without footprints. */
+export const lightOf = (colour: Node<'vec3'>, kind: Node<'float'>): Node<'float'> =>
+  dot(colour, vec3(0.3, 0.6, 0.1)).div(printed(kind))
+
 /** The painted ground of the whole map as one texture on the card. Changed cells are written into it. */
 export class Tiles {
   private readonly painter: Painter
@@ -64,10 +68,10 @@ export class Tiles {
     map.write((cell % MAP) * side, Math.floor(cell / MAP) * side, width, side, bytes)
   }
 
-  /** The light and dark at a place of the map, in cells, 0 to 1, for its relief: without footprints. `level`: of the smaller copies, for pixels. */
+  /** The light and dark at a place of the map, in cells, see `lightOf`. `level`: of the smaller copies, for pixels. */
   light(place: Node<'vec2'>, level: Node<'float'>): Node<'float'> {
     const { rgb, a } = texture(this.map.texture, place.div(MAP)).level(level).toVar()
-    return dot(rgb, vec3(0.3, 0.6, 0.1)).div(printed(a))
+    return lightOf(rgb, a)
   }
 
   /** Colour and opacity at a place of the map, in cells. `slope`: how it moves from pixel to pixel. */
