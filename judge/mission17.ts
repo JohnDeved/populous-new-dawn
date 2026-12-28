@@ -26,14 +26,15 @@ export function winSeventeen(p: Quick, show = false): void {
     p.her()
     walk(x, y)
   }
-  const train = (kind: number, task: 'idle' | 'housed' = 'idle', x = 112, y = 85) => {
+  const train = (kind: number, task: 'idle' | 'housed' = 'idle', x = 112, y = 85, rally = true) => {
     p.bravesByTask(task)
     if (!p.selected().length) return
     const school = p.things(BUILDING, kind, 0)[0]
     if (!school) return
     p.go(school, 1300)
     p.order(p.on(school), 8, true)
-    walk(x, y)
+    if (rally) walk(x, y)
+    else p.go(cell(x, y), 1300)
   }
   const convert = (x: number, y: number) => {
     const to = cell(x, y)
@@ -142,7 +143,7 @@ export function winSeventeen(p: Quick, show = false): void {
   if (!reach(350)) return
   say('Send the remaining converts through the Temple')
   march(1, 69)
-  train(TEMPLE, 'idle', 8, 66)
+  train(TEMPLE, 'idle', 8, 66, false)
   if (!reach(625)) return
   p.go(center, 1200)
   if (!reach(657)) return
@@ -190,8 +191,28 @@ export function winSeventeen(p: Quick, show = false): void {
         convertingUntil = p.turn + 280
       }
     }
-    if (count === 100) train(FIRE_HUT, 'idle', 3, 67)
-    if (count === 109) train(TEMPLE, 'idle', 1, 72)
+    if (count === 94) {
+      // Drag a box around all six new Braves. The idle row takes only five at once.
+      if (!reach(turn + 12)) return
+      p.drop()
+      const bank = cell(111, 70)
+      p.go(bank, 1100)
+      p.wait(4)
+      if (
+        !p.box(() =>
+          p.braves().filter(t => t.state !== HOUSED && p.visible(t) && apart(t, bank) < 6 * 512)
+        )
+      )
+        return
+      p.wait(4)
+      if (!p.selected().length) return
+      const school = p.things(BUILDING, FIRE_HUT, 0)[0]
+      if (!school) return
+      say('Send the bank recruits to the Firewarrior Hut')
+      p.go(school, 1300)
+      p.order(p.on(school), 8, true)
+      walk(5, 66)
+    }
     if (++count % 17 === 2 && turn >= 1000) reinforce()
     if (p.shots(INVISIBILITY) && !cloaked) {
       p.go(center, 1200)
@@ -214,8 +235,9 @@ export function winSeventeen(p: Quick, show = false): void {
     }
     if (apart(center, she) > 9 * 512) {
       if (p.turn >= nextMarch) {
-        march(3, 68)
-        nextMarch = p.turn + 125
+        if (count > 91) march(2, 69)
+        else march(3, 68)
+        nextMarch = p.turn + 150
       }
       continue
     }
