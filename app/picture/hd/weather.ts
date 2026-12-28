@@ -187,7 +187,7 @@ const COMES: Record<Climate, Kind[]> = {
   mild: ['overcast', 'rain', 'rain', 'mist', 'storm'],
   cold: ['snow', 'snow', 'snow', 'overcast', 'blizzard'],
   desert: ['dust', 'sun', 'sun', 'overcast'],
-  lava: ['ash', 'overcast', 'ash', 'storm'],
+  lava: ['ash', 'overcast', 'ash'],
 }
 /** Fair weather is one of these. */
 const FAIR: Record<Climate, Kind[]> = {

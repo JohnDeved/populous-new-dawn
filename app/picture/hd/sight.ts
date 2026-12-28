@@ -56,6 +56,11 @@ const FARTHER = [4000, 4200, 5300] as const
  */
 const [OUT, SMALL, SHEER] = [[1, 2.5], 0.17, 0.3] as const
 /**
+ * In the middle of the world, where one looks, only this part of them is left between these places of the zoom.
+ * They get denser from the first to the second of these parts of the way to its edge.
+ */
+const [CENTRE, OPENS, DENSER] = [0.32, [1, 1.6], [0.3, 0.95]] as const
+/**
  * Nothing of the clouds is before the land in the middle of the picture, where one plays: up to the first of these
  * parts of half the picture, and all of it from the second on. That ends between these places of the zoom.
  */
@@ -89,6 +94,9 @@ export class Sight {
   private readonly farther = uniform(0)
   /** See `SHEER`. */
   private readonly dense = uniform(1)
+  /** See `CENTRE`: what is gone there, and how far it is from the middle to the edge of the world, as a slope. */
+  private readonly gone = uniform(0)
+  private readonly edge = uniform(1)
   /** See `MIDDLE`, 0 to 1. */
   private readonly over = uniform(0)
   /** On the way out to the whole world, 0 to 1. */
@@ -101,6 +109,9 @@ export class Sight {
     this.clouds.size.value = 1 + (SMALL - 1) * out
     this.clouds.fine.value = ROUGH[1] + (SMOOTH - ROUGH[1]) * out
     this.dense.value = 1 - SHEER * out
+    this.gone.value = (1 - CENTRE) * ramp(OPENS, this.view.out)
+    const { value: radius } = this.view.radius
+    this.edge.value = Math.tan(Math.asin(radius / (radius + this.view.back.value)))
     const { value: back } = this.view.back
     this.over.value = 1 - ramp(ENDS, back)
     const [by, from, to] = FARTHER
@@ -190,7 +201,6 @@ export class Sight {
         const clear = smoothstep(NEAR[2], NEAR[3], real.sub(this.farther)).toVar()
         const full = mix(smoothstep(NEAR[0], NEAR[1], real).mul(VEIL), 1, clear)
           .mul(select(far.lessThan(up[0]!), thin, 1))
-          .mul(this.dense)
           .toVar()
         const level = clouds.levelAt(place.y)
         const inside = clouds.inside(place, level, true).toVar()
@@ -243,17 +253,23 @@ export class Sight {
           0,
           aside.mul(above).div(aside.add(above).max(0.001))
         )
-        // Not past the next level without a look
-        const next = down
-          .slice(1, 3)
-          .concat(up.slice(1, 3))
-          .reduceRight<Node<'float'>>((then, one) => select(far.lessThan(one), one, then), last)
+        // Not past the next level without a look: down from the highest, and up again
+        const next = [down[2]!, down[1]!, up[1]!, up[2]!].reduceRight<Node<'float'>>(
+          (then, one) => select(far.lessThan(one), one, then),
+          last
+        )
         before.assign(inside)
         moved.assign(far)
         far.assign(far.add(max(free, step)).min(next.max(far).add(1)))
         moved.assign(far.min(last).sub(moved))
       })
     })
+    // Only what is ready gets sheer. On the way all steps would go into the first cloud, which showed as cuts
+    const middle = smoothstep(DENSER[0], DENSER[1], slope.length().div(this.edge)).oneMinus()
+    const dense = this.dense.mul(middle.mul(this.gone).oneMinus()).toVar()
+    sum.mulAssign(dense)
+    hidden.mulAssign(dense)
+    this.far.mulAssign(dense)
     // One layer, at the height of the highest and behind all others
     const layer = at(LEVELS[2].foot).up
     const over = max(closed, air.overcast).toVar()
