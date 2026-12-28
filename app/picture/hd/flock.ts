@@ -203,13 +203,16 @@ export class Flock {
     }
     // Or the other half would be empty
     renderer.autoClear = !isHalf
-    if (!isFine) {
-      renderer.setRenderTarget(blocks)
-      renderer.render(this.scout, camera)
+    try {
+      if (!isFine) {
+        renderer.setRenderTarget(blocks)
+        renderer.render(this.scout, camera)
+      }
+      renderer.setRenderTarget(target)
+      renderer.render(this.quad, camera)
+    } finally {
+      renderer.autoClear = true
     }
-    renderer.setRenderTarget(target)
-    renderer.render(this.quad, camera)
-    renderer.autoClear = true
     this.isWhole = true
   }
 

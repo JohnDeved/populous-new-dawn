@@ -59,8 +59,8 @@ const [FARTHEST, MORE] = [64, 9]
 const FOOTPRINT = 0x100
 /**
  * Changed cells that are painted in a second. The others wait, so that footprints never hold a picture
- * up. When a Volcano changes many it goes faster: all wait about an eighth of a second then. The
- * original paints 150 in each of its pictures (004be330).
+ * up. When a Volcano changes many it goes faster: all wait about an eighth of a second then, or a quarter
+ * at 60 pictures a second. The original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
 /**
@@ -170,7 +170,7 @@ export function land(stage: Stage): Layer {
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
         near.assign(hd.water.near(here.add(corner)).mul(flat))
         if (wanted) {
-          const [one, two, three] = [a, b, c].map(({ corner: at }) => hd.water.near(here.add(at)))
+          const [one, two, three] = [a, b, c].map(({ corner: at }) => hd.water.wets(here.add(at)))
           const isWet = max(one!, two!, three!)
             .greaterThan(0)
             .or(has(bits, BIT.sea).greaterThan(0.5))
@@ -415,6 +415,8 @@ export function land(stage: Stage): Layer {
       begun = true
       painter.load(colours)
       await prepare()
+      // Or the land of the last mission would slowly turn into this one
+      stage.hd?.water.shore.forget()
       show()
     },
     async restyle() {

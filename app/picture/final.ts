@@ -361,9 +361,13 @@ export class Final {
     for (const one of layers) camera.layers.enable(one)
     const hidden = scene.children.filter(mesh => !mesh.visible && mesh.layers.test(camera.layers))
     for (const mesh of hidden) mesh.visible = true
+    const { depth } = renderer
     renderer.setRenderTarget(on ?? null)
+    // It asks here and not the target, and then builds shaders that no picture can use
+    if (on) renderer.depth = on.depthBuffer
     const done = renderer.compileAsync(scene, camera)
     renderer.setRenderTarget(null)
+    renderer.depth = depth
     await done
     // Who has nothing to show yet has no number of instances, and one such mesh stops a whole picture
     for (const mesh of hidden) mesh.visible = false

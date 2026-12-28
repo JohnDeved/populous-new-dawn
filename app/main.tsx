@@ -183,6 +183,7 @@ async function start() {
   for (const { name, choices, range, set } of settings.all) {
     if (!(name in wanted)) continue
     const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
+    if (choices && !known && !range) continue
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
   const forMods = address.get('mods')
