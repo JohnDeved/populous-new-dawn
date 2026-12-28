@@ -29,17 +29,20 @@ import {
   type NodeMaterial,
   type OrthographicCamera,
   type QuadMesh,
+  RedFormat,
   RenderTarget,
   RGFormat,
   Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
+import { unwrap } from '../ball.ts'
 import { ramp, type View } from '../view.ts'
 import { type Clouds, LEVELS } from './clouds.ts'
 import type { Heaven } from './heaven.ts'
 import { compile, covering, isSky } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
+import { lineOf } from './sight.ts'
 
 /** So much brighter is the air in a shaft than the air around it, and so much darker in the shade of a cloud. */
 const [LIGHT, SHADE] = [1.7, 1.4]
@@ -67,7 +70,7 @@ export class Rays {
   private readonly grainy = target()
   private readonly smooth = target()
   /** How much more light is at a place than around it, below 0 if it is less. */
-  private readonly shafts = target()
+  private readonly shafts = target(RedFormat)
   private readonly quads: [QuadMesh, QuadMesh, QuadMesh]
   /** The mip level of `smooth` with the mean around a place. */
   private readonly wide = uniform(0)
@@ -90,10 +93,12 @@ export class Rays {
     this.air = air
     const { horizon } = this
     const { back, radius } = view
-    /** So much of the sun reaches a place, given from the camera: past the land, and through the clouds. */
-    const reaching = (at: Node<'vec3'>): Node<'float'> => {
+    /**
+     * So much of the sun reaches a place on the ball, given from the camera and from the middle: past the land, and
+     * through the clouds.
+     */
+    const reaching = (at: Node<'vec3'>, from: Node<'vec3'>): Node<'float'> => {
       const { disc } = heaven
-      const from = at.add(vec3(0, view.raise.add(radius), 0)).toVar()
       const [along, square] = [dot(from, disc).toVar(), dot(from, from).toVar()]
       const passes = square.sub(along.mul(along)).max(0).sqrt().sub(radius)
       const light = along
@@ -105,7 +110,7 @@ export class Rays {
         const ahead = square.sub(level.mul(level)).toVar()
         If(ahead.lessThan(0).and(light.greaterThan(0.01)), () => {
           const far = along.mul(along).sub(ahead).sqrt().sub(along)
-          const place = view.flatten(this.seen(view, at.add(disc.mul(far))))
+          const place = unwrap(at.add(disc.mul(far)).toVar(), radius)
           light.mulAssign(clouds.open(place.xz, i))
         })
       })
@@ -131,24 +136,17 @@ export class Rays {
         .mul(smoothstep(CLEAR, CLEAR + 0.6, end))
         .toVar()
       If(counts.greaterThan(0.01), () => {
+        const { way, eye } = lineOf(view, slope)
         // Each of 4 x 4 pixels begins elsewhere, and the second pass takes their mean
         const { x, y } = screenCoordinate.xy.floor().mod(4)
         const shift = x.add(y.mul(4)).mul(7).mod(16).add(0.5).div(16)
         const step = end.sub(CLEAR).div(steps)
         for (let i = 0; i < steps; i++) {
           const far = step.mul(shift.add(i)).add(CLEAR).mul(back).toVar()
-          const at = view.right
-            .mul(slope.x)
-            .add(view.up.mul(slope.y))
-            .mul(far)
-            .add(view.ahead.mul(far.sub(back)))
-            .toVar()
-          const high = at
-            .add(vec3(0, view.raise.add(radius), 0))
-            .length()
-            .sub(radius)
-          const thick = exp(high.max(0).div(-HIGH)).toVar()
-          light.addAssign(reaching(at).mul(thick))
+          const at = way.mul(far).add(eye).toVar()
+          const from = at.add(vec3(0, radius, 0)).toVar()
+          const thick = exp(from.length().sub(radius).max(0).div(-HIGH)).toVar()
+          light.addAssign(reaching(at, from).mul(thick))
           all.addAssign(thick)
         }
       })
@@ -180,12 +178,6 @@ export class Rays {
     this.quads = [covering(lit), covering(mean), covering(apart)]
     this.smooth.texture.generateMipmaps = true
     this.smooth.texture.minFilter = LinearMipmapLinearFilter
-  }
-
-  /** A place from the camera as the camera sees it. */
-  private seen({ right, up, ahead }: View, at: Node<'vec3'>): Node<'vec3'> {
-    const place = at.toVar()
-    return vec3(dot(place, right), dot(place, up), dot(place, ahead)).toVar()
   }
 
   dispose(): void {
@@ -275,10 +267,10 @@ export class Rays {
   }
 }
 
-const target = () =>
+const target = (format: typeof RedFormat | typeof RGFormat = RGFormat) =>
   new RenderTarget(1, 1, {
     type: HalfFloatType,
-    format: RGFormat,
+    format,
     depthBuffer: false,
     magFilter: LinearFilter,
     minFilter: LinearFilter,
