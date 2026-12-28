@@ -42,6 +42,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 21 | `?watch=speedrun-21` | 1295672535 | 10400 | 863.200 | — |
 | 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
 | 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
+| 25 | `?watch=speedrun-25` | 1261350971 | 6496 | 539.168 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -95,6 +96,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Kill their Shaman first.** In Mission 21 she sits in the tower at (105,66) and stays there until she is hit. Her Swarms broke an army of 39 near (86,67). Aim Lightning at the tower: a click on her landed three cells short. She falls on turn 7531. [O for the route, R for the lost army, M]
 - **Mix in Preachers.** In Mission 21 an army of 37 Firewarriors alone lost, because the Preachers of the Dakini converted them. [R, M]
 - **Stop training before a siege.** In Mission 21 ending it on turn 5400 leaves the mana for the second Lightning. [O, M]
+
+## Without a Shaman
+
+- **Strike their Shamans before they move.** In Mission 25 all three stand still until about turn 58. Lightning on turns 17 to 51 kills them on their start cells. Later shots miss because they walk. [O for the route, R for later shots, M]
+- **Wait for the crowd.** In Mission 25 the 55 to 63 Dakini gather at (122,20) to (124,22) on turns 860 to 1000. Two Firestorms hit them there around 930. Smaller shots before that scatter them. The Chumara gather at the pass (50,80) from about 1160. [O for the route, R, M]
+- **One army against many, fives against few.** In Mission 25 it takes the Dakini by turn 3248, the Matak by 5168 and then the Chumara. [O, M]
+- **Keep the Temple.** Without Preachers 443 enemies were left on turn 4800 of Mission 25 instead of 277. [R, M]
 
 ## Alone
 
