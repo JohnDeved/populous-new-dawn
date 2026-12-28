@@ -14,6 +14,7 @@ import {
   min,
   mix,
   mod,
+  pow,
   screenUV,
   select,
   sin,
@@ -52,8 +53,8 @@ import { WAY, type Wind } from './wind.ts'
 
 /** How many there are of each kind at the most. */
 const LEVELS: Record<HdLevel, Record<Shape, number>> = {
-  high: { lines: 9000, flakes: 14_000, splashes: 2600, veils: 16 },
-  medium: { lines: 5000, flakes: 7000, splashes: 1000, veils: 9 },
+  high: { lines: 9000, flakes: 14_000, splashes: 4800, veils: 16 },
+  medium: { lines: 5000, flakes: 7000, splashes: 1800, veils: 9 },
   low: { lines: 2200, flakes: 2600, splashes: 0, veils: 0 },
 }
 /**
@@ -78,8 +79,16 @@ const DUST = [60, 7] as const
 const DRIVEN = [110, 6] as const
 /** Flakes have sides of so many camera units, from and to, and swing so far. */
 const [SMALL, LARGE, SWINGS] = [9, 30, 90]
-/** Splashes: the side of their box, how many in a second at one place, and how large. */
-const [FIELD, OFTEN, SPLASH] = [5120, 1.3, 42]
+/** Splashes: how many in a second at one place, and how large. */
+const [OFTEN, SPLASH] = [1.3, 42]
+/**
+ * They lie in three boxes in each other, each twice as large as the one before. This is the side of the smallest
+ * in the normal view. From twice as far away each is twice as large, up to so many times: that is the whole map.
+ * So the edges of the picture have them in every view.
+ */
+const [FIELD, DOUBLED] = [4096, 3]
+/** The middle of a box is this part of its side before the camera, but not farther. */
+const [FORWARD, FORWARD_MOST] = [0.25, 4096]
 /**
  * Veils of mist, dust or driven snow: half their width and height, the side of their box, how fast they drift
  * beside the wind in units a second, and how large their billows are.
@@ -487,9 +496,20 @@ export class Falls {
       // Each time at another place
       const own = lucky(4, floor(time).toUint())
       const camera = view.camera.div(2)
-      const from = view.ahead.xz.mul(400).sub(FIELD / 2)
-      const luck = vec2(own(1), own(2)).mul(FIELD)
-      const flat = mod(luck.sub(camera).sub(from), FIELD).add(from).toVar()
+      // The larger boxes have more of them, so none is seen to end. In the free zoom one after the other changes
+      // to the next box, and each keeps its place in between
+      const farther = view.back.div(EYE).max(1).log2()
+      const doubled = lucky(6)(0).mul(7).add(1).log2().add(farther).floor().min(DOUBLED)
+      const side = pow(2, doubled).mul(FIELD).toVar()
+      const from = view.ahead.xz
+        .normalize()
+        .mul(side.mul(FORWARD).min(FORWARD_MOST))
+        .sub(side.div(2))
+        .toVar()
+      const flat = mod(vec2(own(1), own(2)).mul(side).sub(camera).sub(from), side)
+        .add(from)
+        .toVar()
+      const beside = flat.sub(from).div(side).mul(2).sub(1).abs()
       const cells = flat.add(camera).div(256).toVar()
       const cell = floor(cells).toVar()
       const part = cells.sub(cell).toVar()
@@ -512,6 +532,7 @@ export class Falls {
       const all = this.strong.splashes
         .mul(smoothstep(3, 8, this.pixels(away).mul(SPLASH)))
         .mul(smoothstep(0.4, 1, age).oneMinus())
+        .mul(smoothstep(0.8, 1, max(beside.x, beside.y)).oneMinus())
         .mul(this.low)
         .toVar()
       at.assign(vec4(corner, away, age))
