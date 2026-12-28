@@ -5,6 +5,7 @@ import { CLIFF_ROW, GROUND_ROW } from '../bake.ts'
 import { MAP } from '../ground.ts'
 import { DRIES, RUNS_OFF } from './floods.ts'
 import { REACH, Shore } from './shore.ts'
+import { GLITTER } from './water.ts'
 
 const [SEA, LAND, SAND] = [GROUND_ROW, 128, CLIFF_ROW + 5]
 /** The way from a corner in the sea to the shore, in cells. */
@@ -147,4 +148,12 @@ test('where land rises the old shore is told that it is one no more', () => {
     if (had > -3 && had < 0 && shore.numbers[4 * i + DISTANCE]! < had - 1) assert.ok(told.has(i))
   }
   assert.ok(told.has(60 * MAP + wide - 1))
+})
+
+test('the glitter on the water stays as the owner likes it', () => {
+  const { layers, places, many, rows, longer, short, beat, grains } = GLITTER
+  assert.deepEqual(
+    [layers, places, many, rows, longer, short, beat, grains],
+    [5, 5, 0.42, 30, 5, 0.6, 7, 0.6]
+  )
 })
