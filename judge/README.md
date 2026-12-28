@@ -58,6 +58,7 @@ With the real mouse, keys and fingers in Chromium: `node judge/FILE`.
 | `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
 | `saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
 | `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
+| `price.ts` | what each pass of a picture costs a real card: ten frozen scenes, old and new code in turn |
 | `report.ts` | reports of players: the window, the file, and the replay of it |
 
 ## The report of a player
