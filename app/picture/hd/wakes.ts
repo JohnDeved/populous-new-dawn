@@ -56,6 +56,8 @@ export class Wakes {
   private readonly stage: Stage
   private readonly swims: boolean[]
   private count = 0
+  /** For each splash by its number: the turn when it was seen first, and last. Its own counter begins anywhere. */
+  private readonly splashes = new Map<number, { first: number; last: number }>()
   /** Middle from the camera and half its way; half its width, age of a ring or -1, strength. */
   private readonly data = new Float32Array(MOST * STRIDE)
   private readonly buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
@@ -160,7 +162,7 @@ export class Wakes {
     this.count = 0
     const { stage, swims, geometry, buffer } = this
     const { things, game } = stage
-    const { bytes, data } = game.rules
+    const { bytes } = game.rules
     const { at } = things
     const now = things.shownTurn + turnPart
     for (let i = 0; i < things.count && this.count < MOST; i++) {
@@ -175,7 +177,7 @@ export class Wakes {
       } else if (kind === PERSON && bytes[address + at.state] === DROWNS) {
         this.add(id, turnPart, ROUND, 0, 1, ((now + 7 * id) % RING) / RING)
       } else if (kind === EFFECT && model === SPLASH) {
-        const age = (data.getUint16(address + at.counter, true) + turnPart) / LASTS
+        const age = (this.agesOf(id, things.shownTurn) + turnPart) / LASTS
         if (age < 1) this.add(id, turnPart, ROUND, 0, 1, age)
       }
     }
@@ -184,6 +186,15 @@ export class Wakes {
     buffer.clearUpdateRanges()
     buffer.addUpdateRange(0, this.count * STRIDE)
     buffer.needsUpdate = true
+  }
+
+  /** So many turns a splash has been there. */
+  private agesOf(id: number, turn: number): number {
+    const known = this.splashes.get(id)
+    const isKnown = known && known.last <= turn && turn - known.last < 2
+    const first = isKnown ? known.first : turn
+    this.splashes.set(id, { first, last: turn })
+    return turn - first
   }
 
   /** `x` and `y`: half its way. A wake lies behind its boat. */

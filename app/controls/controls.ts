@@ -445,9 +445,11 @@ export function createControls(
         zooming = place
         if (zoom === 'leap') camera.leap()
         else camera.holdKey(zoom === 'higher' ? 1 : -1)
-        // The original has cheats on some of our own keys. They need the key for cheats
-      } else if (isOwn && globals.session_flags & CHEATS_ON) unheard.add(place)
-      else if (code !== undefined) pushKey(code, true, typed)
+        // The original has cheats on some of our own keys. They need the key for cheats. But any key closes the
+        // statistics and ends the Rolling Demo
+      } else if (isOwn && globals.session_flags & CHEATS_ON && isCalm && !showsDemo(game)) {
+        unheard.add(place)
+      } else if (code !== undefined) pushKey(code, true, typed)
       if (isOwn) pushAction(spell ? `spell ${spell}` : 'find')
     }
     if (keys.takes(event)) event.preventDefault()

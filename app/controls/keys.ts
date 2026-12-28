@@ -1,3 +1,4 @@
+import type { CheatWindow } from '../parts.ts'
 import { showsDemo } from '../../game/demo.ts'
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
@@ -51,6 +52,7 @@ const BROWSERS = new Set(['F5', 'F11'])
  */
 const isMac = navigator.platform.startsWith('Mac')
 const CHEATS = new Set(isMac ? ['Backquote', 'IntlBackslash'] : ['Backquote'])
+const CHEAT_WINDOW: CheatWindow = 'Cheats'
 const CHEAT_KEYS = new Map([
   ['Digit0', 0x57],
   ...[1, 2, 3, 4, 5].map(one => [`Digit${one}`, codes.get(`F${one}`) ?? 0] as const),
@@ -232,11 +234,14 @@ export class Keys {
 
   /** The key for cheats is held. */
   get cheats(): boolean {
-    return [...CHEATS].some(place => this.down.has(place))
+    return [CHEAT_WINDOW, ...CHEATS].some(place => this.isCheat(place) && this.down.has(place))
+  }
+  private isCheat(place: string): boolean {
+    return place === CHEAT_WINDOW || (CHEATS.has(place) && !this.noCheats)
   }
   private cheat(place: string): number | undefined {
-    if (this.noCheats || !inMission(this.game) || this.types) return undefined
-    if (CHEATS.has(place)) return TAB
+    if (!inMission(this.game) || this.types) return undefined
+    if (this.isCheat(place)) return TAB
     return this.cheats ? CHEAT_KEYS.get(place) : undefined
   }
 

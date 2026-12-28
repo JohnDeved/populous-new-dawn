@@ -471,4 +471,10 @@ test('T finds people also while the cheats of the original are on', { skip }, as
   const { turn } = game.state
   run(1)
   assert.ok(game.state.turn > turn, 'the original would pause')
+  key('KeyI', 'i')
+  run(0.5)
+  assert.ok(game.globals.level_flags_1 & STATISTICS_OPEN)
+  key('KeyT', 't')
+  run(0.5)
+  assert.ok(!(game.globals.level_flags_1 & STATISTICS_OPEN), 'any key closes them')
 })

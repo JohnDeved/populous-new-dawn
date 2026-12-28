@@ -61,6 +61,7 @@ import {
   WANDER,
   WIDE,
   WITHIN,
+  LAVA,
 } from './bake.ts'
 import { CellTexture } from './cells.ts'
 import type { Colours } from './colours.ts'
@@ -271,7 +272,8 @@ export class Relief {
       .add(found.w.mul(GRAIN.row / STEP).mul(uneven))
       .toVar()
     const sandy = mix(mix(a.sand, b.sand, part.x), mix(c.sand, d.sand, part.x), part.y).toVar()
-    const isBySea = sandy.greaterThan(SANDY - BY_SEA)
+    // Lava keeps its glow to the edge
+    const isBySea = sandy.greaterThan(SANDY - BY_SEA).and(cliff.lessThan(LAVA))
     const line = height.add(rise.mul(CALMER)).toVar()
     const isWater = line.lessThan(shore.x)
     if (wander)

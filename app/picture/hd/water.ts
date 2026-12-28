@@ -28,6 +28,7 @@ import {
   type VarNode,
   Vector2,
 } from 'three/webgpu'
+import { INLAND } from '../bake.ts'
 import type { HdLevel } from '../../parts.ts'
 import type { Colours } from '../colours.ts'
 import { crisp, Slope, withCopies } from '../crisp.ts'
@@ -254,7 +255,7 @@ export class Water {
       float(0)
     )
     const away = texture(this.shore.map, this.shore.placeOf(corner)).level(float(0)).y
-    return max(away.add(1.2), damp, flood)
+    return max(away.add(INLAND), damp, flood)
   }
 
   /** The same, also where land has just sunk: the shore comes after a change slowly, the row of a corner at once. */

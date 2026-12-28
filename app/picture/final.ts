@@ -381,9 +381,12 @@ export class Final {
     const done = renderer.compileAsync(scene, camera)
     renderer.setRenderTarget(null)
     renderer.depth = depth
-    await done
-    // Who has nothing to show yet has no number of instances, and one such mesh stops a whole picture
-    for (const mesh of hidden) mesh.visible = false
+    try {
+      await done
+    } finally {
+      // Who has nothing to show yet has no number of instances, and one such mesh stops a whole picture
+      for (const mesh of hidden) mesh.visible = false
+    }
   }
 
   /** Nothing is drawn left of this pixel. */
