@@ -2,6 +2,7 @@
  * The connection between the rules of the game and everything else: interface, picture,
  * sound, controls and mods. All of them use this class.
  */
+import { stepVehiclePanels } from './drawn-land.ts'
 import { boot } from './boot.ts'
 import { showsDemo } from './demo.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
@@ -433,6 +434,9 @@ export class Game {
     return !this.withoutPanel && !(this.globals.session_flags & NO_PANEL)
   }
 
+  /** Without what the drawing of the land changes, see `Recording.land`. */
+  landLeftOut = false
+
   /** Steps that the original takes while it draws. */
   private stepPictures(): void {
     if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
@@ -441,6 +445,7 @@ export class Game {
       // Splashes around boats, dust around what sinks, and the wobble after a blast
       this.run('draw_land')
     }
+    if (!this.landLeftOut) stepVehiclePanels(this)
     // Flights that lie behind the panel, and those in front of it
     this.rules.call('step_reward_flights', 1)
     this.withoutPanel = (this.globals.session_flags & NO_PANEL) !== 0

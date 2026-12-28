@@ -26,7 +26,6 @@ import {
   unpack,
   unpackMemory,
 } from '../app/developer/recording.ts'
-import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
@@ -104,12 +103,6 @@ function watchMana(game: Game, unused: (amount: number) => void) {
   })
 }
 
-/** The next tick, after what the page does behind the last one: an open panel of a boat changes it. */
-function step(playback: Playback, game: Game, { land }: Recording): void {
-  if (land) stepPanels(game)
-  playback.step()
-}
-
 /** Count the first tick with the flag. The recording runs on to show the celebration. */
 export async function replay(recording: Recording, requireWin = false, activity?: Activity) {
   const game = await begin(recording)
@@ -169,7 +162,7 @@ export async function replay(recording: Recording, requireWin = false, activity?
           previous = tick
         }
       }
-      step(playback, game, recording)
+      playback.step()
       // Other spells and training may still spend mana while Blast is full.
       if (requireWin && won === undefined && game.state.turn !== measured) {
         measured = game.state.turn
@@ -189,7 +182,7 @@ export async function replay(recording: Recording, requireWin = false, activity?
   if (requireWin && next !== turns.length) return result('extra turns')
   // The report of a player goes on to where he opened the window, or to the error
   try {
-    while (!playback.over) step(playback, game, recording)
+    while (!playback.over) playback.step()
   } catch (error) {
     // Browsers have other words for it, but it is the last tick
     const same = playback.over && recording.error
@@ -230,7 +223,7 @@ async function besideTheOriginal(file: string) {
           game.milliseconds = recording.milliseconds
         } else game = await begin(recording)
         playback = new Playback(game, recording)
-      } else step(playback, game!, playback.recording)
+      } else playback.step()
       const { bytes } = game!.rules
       answer(Buffer.concat(ranges.map(([start, end]) => bytes.subarray(start, end))))
     } catch (error) {
