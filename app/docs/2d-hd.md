@@ -71,6 +71,7 @@ After each step: pictures, the price, and the owner looks.
 | `water.ts` | the sea and the waves at the shore |
 | `wakes.ts` | foam behind boats, rings around swimmers and splashes |
 | `weather.ts` | the weather as a few numbers that change softly |
+| `mist.ts`, `unseen.ts` | the mist on land that nobody has seen, and how it opens. Only in missions 9 and 18 |
 | `falls.ts` | rain, snow, ash and dust |
 | `wet.ts` | wet ground, puddles and fresh snow |
 | `film.ts` | soft distance, discs of light, hot air, glow, and from light to the colours of the screen |
@@ -188,6 +189,18 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 | How many lines, flakes and splashes for each level | `LEVELS` in `falls.ts` |
 | Size and length of them, how much is left in the middle | `LONG`, `WIDE`, `SMALL`, `LARGE`, `MIDDLE` there |
 | How dark wet ground is, how it shines, how seldom puddles are | `DARK`, `SHEEN`, `SELDOM` in `wet.ts` |
+
+## Fog of war
+
+In missions 9 and 18 land that nobody has seen lies under a bank of mist, in place of the dark land of the original. The rules know nothing of it: people, buildings, trees and marks there are left out as before.
+
+- **The map** (`unseen.ts`): for each cell how deep it lies in the mist, from its distance to the nearest seen cell. The rules show a cell at once. The map follows at 2.6 cells a second, so the mist opens from the known land into the new, in one to two seconds. A second number lets people and trees of a new cell come out of the mist, in 0.4 seconds.
+- **The mist** (`mist.ts`) is a sheet with the shape of the land, drawn over it before all models. It goes 5 steps down through billows that drift against each other, and has the light, the shadows and the lamps of that place. About a fifth of the land shines through, so its form can still be seen. No more than 15 % lies on anything that has been seen.
+- **The sea** mirrors and foams only where it has been seen. No grass stands in the mist.
+- **Medium** has one step. **Low** has no mist, only dark land with a soft border.
+- **Other missions** build none of it: no picture, no shader and no read.
+- **Price:** at the most 24 reads and the light for a pixel in the mist in High, 6 and the light in Medium, 1 in Low, and 1 more for each pixel of a model or a person in these missions. The map takes about 3 ms in a turn that shows new cells.
+- **Numbers to turn** are at the top of `mist.ts`: `HIGH`, `BRIGHT`, `THROUGH`, `WISP`, and `WHOLE` for the width of the border. How fast it opens is `OPENS` in `unseen.ts`.
 
 ## Water
 

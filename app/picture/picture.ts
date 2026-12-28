@@ -140,7 +140,9 @@ export async function createPicture(
   }
   let smooth = smoothNow()
   /** The card draws into the window and smooths it by itself. That cannot change later. */
-  const styleNow = () => `${styleOf(looks)} ${mods.edition}`
+  const styleNow = () => `${styleOf(looks)} ${mods.edition} ${hidesNow()}`
+  /** 2D-HD has other shaders in a mission that hides what nobody has seen. */
+  const hidesNow = () => Boolean(stage?.hd && stage.ground.fog)
   const isPlain = () => Final.isPlain(looks, smooth, mods)
   const wanted = () => isPlain() && smooth === 'msaa4'
   let built = false
@@ -160,7 +162,7 @@ export async function createPicture(
     built = wanted()
     halfDressed = false
     prepared.clear()
-    style = `${styleOf(STANDARD)} ${mods.edition}`
+    style = `${styleOf(STANDARD)} ${mods.edition} false`
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
@@ -309,6 +311,7 @@ export async function createPicture(
   /** Every layer draws as the player wants it now. */
   async function dress(on: Stage) {
     await dressHd(on)
+    on.hd?.hides(on.ground.fog)
     const newTiles = await on.banks.restyle(looks)
     await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
     const now = styleNow()
@@ -473,6 +476,8 @@ export async function createPicture(
     turn() {
       stage?.ground.turn(picture.wholeFeet && !exact)
       each(layers, layer => layer.turn?.())
+      // The rules can begin to hide things in the middle of a mission
+      if (stage?.hd && hidesNow() !== Boolean(stage.hd.mist)) mods.changed?.(false)
     },
     looks,
     sky: wishes,
