@@ -202,6 +202,11 @@ export class Sight {
     return { at, placeAt: this.along(slope), wide, down, up, next, thin, from }
   }
 
+  /** 0 in a veil, 1 in a full cloud. */
+  private clear(real: Node<'float'>): Node<'float'> {
+    return smoothstep(NEAR[2], NEAR[3], real.sub(this.farther))
+  }
+
   /** How far it would be from an eye as near as in the normal view. */
   private near(real: Node<'float'>): Node<'float'> {
     return real.sub(this.view.back).add(EYE).max(2000)
@@ -223,8 +228,8 @@ export class Sight {
   }
 
   /**
-   * Between these distances there can be clouds in a direction and around it, 0 and 0 if there are none. `spread`:
-   * how wide around, for each unit of the way.
+   * Between these distances there can be clouds in a direction and around it, 0 and 0 if there are none, and 0 and the
+   * last one if they begin with a veil. `spread`: how wide around, for each unit of the way.
    */
   reach(slope: Node<'vec2'>, spread: Node<'float'>, { steps, finest }: Care): Node<'vec2'> {
     const { clouds, view } = this
@@ -242,11 +247,14 @@ export class Sight {
         If(far.greaterThanEqual(last), () => void Break())
         const place = placeAt(far).toVar()
         const level = clouds.levelAt(place.y)
-        const step = this.step(this.near(far.mul(wide)), level, finest).toVar()
+        const real = far.mul(wide).toVar()
+        const step = this.step(this.near(real), level, finest).toVar()
         const free = this.free(clouds.smooth(place, level), level).sub(far.mul(spread)).toVar()
         If(free.lessThan(step), () => {
-          first.assign(select(end.equal(0), far, first))
-          end.assign(far.add(step.mul(2)))
+          // Steps in a veil are so large that one would see where they begin. So there each pixel begins by itself
+          const veil = this.clear(real).oneMinus().mul(LARGER).toVar()
+          first.assign(select(end.equal(0).and(veil.equal(0)), far, first))
+          end.assign(far.add(step.add(veil).mul(2)))
         })
         far.assign(far.add(max(free, step)).min(next(far, last)))
       })
@@ -300,7 +308,7 @@ export class Sight {
         )
         const place = placeAt(far).toVar()
         const real = far.mul(wide).toVar()
-        const clear = smoothstep(NEAR[2], NEAR[3], real.sub(this.farther)).toVar()
+        const clear = this.clear(real).toVar()
         const full = mix(smoothstep(NEAR[0], NEAR[1], real).mul(VEIL), 1, clear)
           .mul(select(far.lessThan(up[0]!), thin, 1))
           .toVar()
