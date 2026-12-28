@@ -423,11 +423,11 @@ export function winEighteen(p: Quick, show = false): void {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(8323)) return
+  if (!reach(8321)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 124) % 128, she.y / 512)
+  cast(ARMAGEDDON, (she.x / 512 + 125) % 128, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
