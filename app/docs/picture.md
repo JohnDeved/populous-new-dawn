@@ -161,9 +161,9 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 
 | # | What | Depth test | Depth write |
 | ---: | --- | --- | --- |
-| 1 | sky: backdrop, two cloud layers | at far depth | no |
 | 2 | closed faces of models | yes | yes |
-| 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both, and its sky after them | yes | yes |
+| 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both | yes | yes |
+| 3.5 | sky: backdrop, two cloud layers. After the solid things, so only where nothing hides it. The sky of 2D-HD too | at far depth | no |
 | 4 | free for flat things on the land | yes | no |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
@@ -177,6 +177,8 @@ An entry has three corners with their places in a texture, 64 bytes: a rectangle
 Its material needs `forceSinglePass`. Without it Three.js draws a transparent mesh with two sides twice, first all backs and then all fronts, and the order is lost [T, `stage-1`].
 
 `Mesh.renderOrder` sets the order of the passes, and all meshes have `frustumCulled = false`.
+
+All of this and the interface over it are one render pass into the window (`final.ts`). The control panel hides the world behind it, so the pass begins with a scissor beside the panel, and the first mesh of the interface takes it away. After the pass the card forgets the four samples of each pixel and the depth. At 3600 x 1956 that is 225 MB which a card that draws in tiles does not write into its memory for each picture, and a second pass would write and read them once more.
 
 ## 5. Land and water
 
