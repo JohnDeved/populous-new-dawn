@@ -249,10 +249,13 @@ export class Shore {
   /** `x` and `y`: where the corner that asks is in the window. */
   private ask(own: number, next: number, x: number, y: number): void {
     const { nearX, nearY } = this
-    const [nextX, nextY] = [nearX[next]!, nearY[next]!]
+    const nextX = nearX[next]!
     if (nextX === NOWHERE) return
-    const [oldX, oldY] = [nearX[own]! - x, nearY[own]! - y]
-    const [newX, newY] = [nextX - x, nextY - y]
+    const nextY = nearY[next]!
+    const oldX = nearX[own]! - x
+    const oldY = nearY[own]! - y
+    const newX = nextX - x
+    const newY = nextY - y
     if (newX * newX + newY * newY >= oldX * oldX + oldY * oldY) return
     nearX[own] = nextX
     nearY[own] = nextY
