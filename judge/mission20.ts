@@ -883,6 +883,7 @@ export function winTwenty(p: Quick, show = false): void {
   }
   /** The rest from a boat. She can cast from it. */
   function* huntAtSea(): Job {
+    yield () => p.shaman()
     if (!p.shaman()?.vehicle) {
       say('The Shaman takes a boat')
       yield* trek(cell(4.5, 14.5), 5000)
@@ -914,7 +915,7 @@ export function winTwenty(p: Quick, show = false): void {
       }
       const { foe, at } = best
       say(`By boat to ${at} for ${crowdBy(foe)} at ${show2(foe)}`)
-      yield* voyage(boat, at, 1.2, () => apart(boat, foe) < 7 * 512)
+      yield* voyage(boat, at, 1.2, () => apart(boat, foe) < 8 * 512)
       yield () => p.shaman()?.state !== CASTS
       if (!(foe.class === PERSON && strike(foe)))
         swept.push({ x: foe.x, y: foe.y, turn: p.turn + 60 })
@@ -952,7 +953,10 @@ export function winTwenty(p: Quick, show = false): void {
     while (true) {
       yield pause(20)
       if (isBarren()) {
-        if (p.shaman()?.vehicle || !(yield* huntOnFoot())) yield* huntAtSea()
+        const she = p.shaman()
+        // Whoever comes back to life at home is closer to the boats than to the front
+        const isAtSea = she && (she.vehicle || apart(she, HOME) < 22 * 512)
+        if (!she || isAtSea || !(yield* huntOnFoot())) yield* huntAtSea()
       } else if (p.people(0).length < 110) yield* gather(() => !isWeak() || isBarren(), isSafe)
     }
   }
@@ -1610,6 +1614,11 @@ export function winTwenty(p: Quick, show = false): void {
     let boat: Records['object'] | undefined
     while (true) {
       yield pause(10)
+      if (isBarren()) {
+        // The Shaman needs the boat for the hunt
+        if (boat) busy.delete(boat.id)
+        return
+      }
       if (!boat || boat.class !== VEHICLE || (!aboard(boat).length && !isMoored(boat))) {
         if (boat) busy.delete(boat.id)
         ambush = false
@@ -1652,7 +1661,7 @@ export function winTwenty(p: Quick, show = false): void {
       ambush = true
       const party = new Set(aboard(boat).map(o => o.id))
       for (const id of party) taken.add(id)
-      yield within(400, () => raid(45).length > 3)
+      yield within(400, () => raid(45).length > 3 || isBarren())
       if (raid(47).length < 4) continue
       say(`A raid of ${raid(47).length}: go ashore`)
       yield* voyage(boat, OFFSHORE, 4)
