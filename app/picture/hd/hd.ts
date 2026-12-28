@@ -14,6 +14,7 @@ import {
   If,
   max,
   mix,
+  screenUV,
   select,
   uniform,
   vec3,
@@ -347,7 +348,7 @@ export class Hd {
     const { renderer, view } = this.stage
     const { air, region, sight, heaven } = this
     const distances = world.textures[1]!
-    const flock = new Flock(renderer, view, sight, heaven, distances, this.level)
+    const flock = new Flock(renderer, view, sight, heaven, region, distances, this.level)
     this.flock = flock
     const own = LEVELS[this.level]
     this.rays = own.rays
@@ -734,8 +735,12 @@ export class Hd {
       kind.sub(SHINES).mul(0.35).min(1),
       select(isSoul, 0.2, 0)
     )
-    // A soul is as sharp as its own place, not as the sky that one sees through it
-    const cover = select(isSoul, all.a.mul(4).min(1), all.a)
+    // A soul is as sharp as its own place, not as the sky that one sees through it. So is a sail before the water,
+    // or a part of the water's number would be left there: then the sail would mirror, or be sky with clouds
+    const isBefore = kind
+      .equal(SIDE)
+      .and(this.region.isOver(this.stage.view.slopeAt(screenUV), this.region.waves).not())
+    const cover = select(isSoul.or(isBefore), all.a.mul(4).min(1), all.a)
     return both(all, vec4(entry.distance, shine, 0, 1).mul(cover))
   }
 

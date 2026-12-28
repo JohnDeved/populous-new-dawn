@@ -263,8 +263,9 @@ export function land(stage: Stage): Layer {
         one.material = new NodeMaterial()
       }
     }
+    const cells = cell.round().add(place.div(weight))
+    if (hd?.wakes) hd.wakes.paint(geometry, placed(false)(), cells, float(1).div(weight))
     if (hd?.mist) {
-      const cells = cell.round().add(place.div(weight))
       mist.material.dispose()
       mist.material = hd.mist.material(point.div(weight), cells, float(1).div(weight))
       mist.material.vertexNode = placed(false)()

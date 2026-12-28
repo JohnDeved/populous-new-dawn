@@ -17,7 +17,7 @@ import { paintRelief } from './ground.ts'
 import { Lamps } from './lamps.ts'
 import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
-import { Region } from './region.ts'
+import { Region, WAVES } from './region.ts'
 import { NEAR, VEIL } from './sight.ts'
 import { placeAt, USUAL } from './daytime.ts'
 import { standing } from './disc.ts'
@@ -72,6 +72,23 @@ test('the height over the edge of the land is 0 at that edge, all around the bal
       assert.ok(Math.abs(region.height(side, edge)) < 1e-6)
       assert.ok(region.height(side, edge + 0.01) > 0 && region.height(side, edge - 0.01) < 0)
     }
+  }
+})
+
+test('`waves` is the angle at which a sea of that height ends, in every view', () => {
+  for (const camera of VIEWS) {
+    const { view, region } = lookFrom(camera, 1100)
+    let highest = -Infinity
+    for (let across = -60; across <= 60; across++) {
+      for (let down = -60; down <= 60; down++) {
+        if (!view.locate(9000 + across * 512, 60000 + down * 512, WAVES)) continue
+        const { found } = view
+        const far = found.depth + view.back.value
+        highest = Math.max(highest, region.height(found.across / far, found.above / far))
+      }
+    }
+    assert.ok(highest < region.waves.value + 1e-4, `${highest} over ${region.waves.value}`)
+    assert.ok(highest > region.waves.value - 0.002, `${highest} far below ${region.waves.value}`)
   }
 })
 
