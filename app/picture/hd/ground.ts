@@ -529,8 +529,8 @@ export class Materials {
   /**
    * What the ground is at a place of the map, in cells. `slope` is how it moves from pixel to pixel, because all of
    * this can stand behind a branch. `own` is its colour, `up` its normal, `land` 0 on water, `wetAt` how wet a
-   * texel is where it `isShore`, `painted` how bright a texel is, `bright` the same for this one if it is known, and
-   * `prints` how much brighter footprints make it.
+   * texel is where it `isShore`, if any can be, `painted` how bright a texel is, `bright` the same for this one
+   * if it is known, and `prints` how much brighter footprints make it.
    * All is read in the middle of a texel. Only at its border two of them mix, within a pixel.
    */
   read(
@@ -539,7 +539,7 @@ export class Materials {
     own: Node<'vec3'>,
     up: Node<'vec3'>,
     land: Node<'float'>,
-    isShore: Node<'bool'>,
+    isShore: Node<'bool'> | undefined,
     wetAt: (place: Node<'vec2'>, uneven: Node<'float'>) => Node<'vec2'>,
     bright: Node<'float'> | undefined,
     painted: (place: Node<'vec2'>) => Node<'float'>,
@@ -551,9 +551,11 @@ export class Materials {
       .toVar()
     const { x: grains, z: rock, w: wet } = made
     const shore = vec2(0).toVar()
-    If(isShore, () => {
-      shore.assign(wetAt(place, relief.z).mul(grains.max(rock.mul(wet.oneMinus()))))
-    })
+    if (isShore) {
+      If(isShore, () => {
+        shore.assign(wetAt(place, relief.z).mul(grains.max(rock.mul(wet.oneMinus()))))
+      })
+    }
     const strand = shore.x
     // Water stays longest in the hollows
     const film = shore.y.mul(relief.z.mul(-0.9).add(0.55).clamp(0.1, 1)).toVar()

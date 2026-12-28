@@ -20,6 +20,7 @@ import {
   vec4,
 } from 'three/tsl'
 import {
+  type BufferGeometry,
   HalfFloatType,
   LinearFilter,
   type Mesh,
@@ -364,10 +365,13 @@ export class Hd {
     return world
   }
 
-  /** The finished colours, for the last step. After `target`. */
-  get shown(): Node<'vec4'> {
-    return this.film!.shown
+  /** The finished colours, for the last step: in one shader, or in three that are quicker together. After `target`. */
+  get finished(): Pick<Film, 'shown' | 'upper' | 'lower' | 'watery' | 'split'> {
+    return this.film!
   }
+
+  /** The land that water can come to, as the world has it. The last step finds the pixels there that mirror. */
+  shores: { geometry: BufferGeometry; vertexNode: Node<'vec4'> } | undefined
 
   setSize(width: number, height: number): void {
     if (this.pixels !== width * height) this.still = 0
