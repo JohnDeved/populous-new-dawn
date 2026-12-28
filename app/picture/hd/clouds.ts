@@ -51,8 +51,8 @@ export const LARGE = 2700
 const ASIDE = 0.21
 /** The billows repeat after so many units, which fit into the map: large ones, and those of the edges. */
 const [BILLOW, FINE] = [2048, 512]
-/** So much they take away from the thickness, near and from far out. */
-export const [ROUGH, SMOOTH] = [[0.42, 0.16] as const, [0.2, 0.03] as const]
+/** So much both take away from the thickness, and the fine ones from far out, where they are only crumbs. */
+export const [ROUGH, SMOOTH] = [[0.42, 0.16], 0.03] as const
 /** Units that their billows rise in a second. */
 const RISE = 10
 
@@ -215,10 +215,8 @@ export class Clouds {
    * `Sight` and `sunlit` know that: a place counts as if it were 1.
    */
   readonly size = uniform(1)
-  /** So much lower all heaps are, as a part of the thickness: seen from far out clouds are smaller. */
-  readonly less = uniform(0)
-  /** So much the billows take away, large and fine ones. From far out they would only be crumbs. */
-  readonly rough = uniform(new Vector2(...ROUGH))
+  /** So much the fine billows take away now. */
+  readonly fine = uniform(ROUGH[1])
   /** How far the wind has taken each, and the billows. */
   private readonly wind = new Float64Array(2 * LEVELS.length)
   private risen = 0
@@ -296,7 +294,6 @@ export class Clouds {
         .add(this.air.cover.x)
         // The highest go where one layer comes in their place
         .sub(this.air.overcast.mul(mask.z).mul(2))
-        .sub(this.less)
     )
   }
 
@@ -331,11 +328,11 @@ export class Clouds {
     // Billows only take away. So outside they are not looked up
     If(all.greaterThan(0), () => {
       const billow = place.add(vec3(at.x, at.y.negate(), at.z)).toVar()
-      all.subAssign(this.billow(billow.div(BILLOW)).mul(this.rough.x))
+      all.subAssign(this.billow(billow.div(BILLOW)).mul(ROUGH[0]))
       if (!isFine) return
       If(
         all.greaterThan(0),
-        () => void all.subAssign(this.billow(billow.zxy.div(FINE)).mul(this.rough.y))
+        () => void all.subAssign(this.billow(billow.zxy.div(FINE)).mul(this.fine))
       )
     })
     return all
@@ -361,7 +358,7 @@ export class Clouds {
     If(heap.greaterThan(0), () => {
       const inside = vec3(place.x, foot + thick * 0.15, place.y)
       const billow = this.billow(inside.add(vec3(at.x, at.y.negate(), at.z)).div(BILLOW))
-      heap.subAssign(billow.mul(this.rough.x))
+      heap.subAssign(billow.mul(ROUGH[0]))
     })
     return smoothstep(-0.05, 0.12, heap).oneMinus()
   }
