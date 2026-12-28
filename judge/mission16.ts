@@ -4,7 +4,7 @@ import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
 const [BLAST, LIGHTNING, LAND_BRIDGE, EARTHQUAKE, CONVERT, BLOODLUST] = [2, 3, 12, 14, 17, 20]
 const [BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [2, 3, 4, 6, 7]
-const [PERSON, BUILDING, VEHICLE, SCENERY, PLAN] = [1, 2, 4, 5, 9]
+const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [HUT, TOWER, TEMPLE, CAMP, HEAD] = [1, 4, 5, 7, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
 const [DAKINI, CHUMARA, MATAK] = [1, 2, 3]
@@ -513,48 +513,59 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(11550)) return
   preach([86, 85])
   press(90, 87, CHUMARA)
+
+  // The head is a long walk. Leave as soon as the converts can hold the village.
+  if (!reach(11640)) return
+  march([83, 72], [82, 41], [70, 23], [54, 29])
+  const north: Point[] = [
+    [93, 78],
+    [101, 85],
+    [102, 81],
+    [99, 89],
+    [104, 90],
+  ]
+  const west: Point[] = [
+    [77, 100],
+    [73, 100],
+    [77, 104],
+    [81, 104],
+    [81, 95],
+  ]
+  const south: Point[] = [
+    [85, 112],
+    [95, 111],
+    [100, 100],
+    [96, 97],
+    [88, 101],
+  ]
   if (!reach(11750)) return
-  raze(FIREWARRIOR, [85, 112], [90, 113], [79, 109], [104, 115], [101, 119])
+  raze(FIREWARRIOR, ...south)
   if (!reach(11830)) return
-  raze(BRAVE, [77, 87], [77, 100], [73, 100], [77, 104], [81, 104], [81, 95])
+  raze(BRAVE, [77, 87], ...west)
   if (!reach(11940)) return
-  raze(WARRIOR, [93, 78], [101, 85], [102, 81], [104, 77], [100, 77], [99, 89], [104, 90])
+  raze(WARRIOR, ...north)
   if (!reach(12050)) return
   preach([81, 105], [95, 107], [104, 103])
-  if (!reach(12160)) return
-  march([83, 72], [82, 41], [70, 23], [54, 29])
-  // Check the balloon by the eastern shore before the final march. Its passenger joins the last charge.
-  if (!reach(12300)) return
-  const by = look(108, 54)
-  const balloon = near(
-    p
-      .things(VEHICLE, undefined, CHUMARA)
-      .filter(o => o.model >= 3 && p.visible(o) && apart(o, by) < 4 * 512),
-    by
-  )[0]
-  if (balloon) {
-    p.kind(FIREWARRIOR)
-    send(balloon)
-  }
-  if (!reach(12490)) return
-  raze(WARRIOR, [104, 77], [100, 77], [93, 78], [81, 86], [77, 87], [75, 78])
-  if (!reach(12570)) return
-  raze(BRAVE, [73, 100], [77, 104], [73, 104], [81, 104], [81, 95], [95, 111], [88, 106])
+  if (!reach(12275)) return
+  lightning(46, 33)
+  if (!reach(12450)) return
+  raze(FIREWARRIOR, ...south)
+  if (!reach(12560)) return
+  raze(BRAVE, ...west, ...south)
   if (!reach(12670)) return
-  if (p.until(() => p.shots(LIGHTNING), 950)) lightning(46, 33)
+  march([67, 23], [83, 41], [95, 48])
   if (!reach(12770)) return
-  raze(WARRIOR, [104, 90], [100, 100], [96, 97], [95, 111], [88, 106], [85, 112], [90, 113])
+  raze(WARRIOR, ...north, ...south)
   if (!reach(12880)) return
-  raze(FIREWARRIOR, [90, 120], [104, 115], [101, 119], [100, 107], [100, 100], [96, 97])
+  raze(FIREWARRIOR, ...south, ...north)
   if (!reach(13030)) return
-  raze(BRAVE, [81, 95], [81, 104], [85, 112], [95, 111], [88, 106], [100, 100])
+  raze(BRAVE, ...west, ...south, ...north)
   if (!reach(13150)) return
   fire(88, 93)
   preach([90, 102], [88, 93])
-
-  // Once the last hut falls the survivors rush the Shaman. Meet them in the pass.
+  // Meet the survivors as they cross the pass.
   if (!reach(13235)) return
-  march([67, 23], [83, 41], [95, 48])
+  lightning(90, 46)
   if (!reach(13310)) return
   attack(CHUMARA, 89, 93)
   if (!reach(13470)) return
@@ -563,7 +574,5 @@ export function winSixteen(p: Quick, show = false): void {
   raze(BRAVE, [95, 111], [101, 119], [104, 115])
   if (!reach(13650)) return
   lightning(92, 44)
-  if (!reach(13820)) return
-  lightning(89, 56)
-  reach(13900)
+  reach(13780)
 }
