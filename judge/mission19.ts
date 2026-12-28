@@ -4,7 +4,7 @@ import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
 const [SWARM, LAND_BRIDGE, CONVERT, SHIELD, TELEPORT] = [5, 12, 17, 19, 21]
 const SPELLS = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 15, 17, 19]
-const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [1, 2, 3, 4, 6]
+const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [BUILDING, SCENERY, PLAN] = [2, 5, 9]
 const [TEMPLE, FIRE_HUT, HEAD] = [5, 8, 9]
 const FINISHED = 2
@@ -13,6 +13,7 @@ const [SWIMS, DYING, HOUSED, LISTENS, AFLOAT, STRUCK] = [2, 3, 21, 23, 30, 44]
 const GUARDS = [11, 25]
 const [SETTLES, TRAINS] = [18, 8]
 const [INVISIBLE, SHIELDED] = [0x1000, 0x8000]
+type Point = [number, number]
 /** So many of each kind. */
 const [FIRES, PRIESTS] = [11, 11]
 /** Training starts when the Land Bridge is paid for. */
@@ -21,8 +22,15 @@ const DRAFT = 1650
 const [WAKE, STORM] = [2750, 3400]
 /** With so few enemies left the army splits up. */
 const FEW = 16
+/** Firewarriors go in so many groups. */
+const PARTS = 5
+/** This group looks after the north-west. */
+const WATCH = 5
+/** From this turn on the Warriors go for the hut of the Dakini Shaman. */
+const HERS = 4900
+/** With so few left the Preachers let their listeners go. */
+const LAST = 7
 const LATEST = 9000
-type Point = [number, number]
 
 /** Wild people whom one Convert here would reach. */
 const wildSize = (one: Someone, wild: Someone[]) =>
@@ -233,7 +241,7 @@ export function winNineteen(p: Quick, show = false): void {
   const EDGE: Point = [24, 102]
   const ISLE: Point = [46, 101]
   let meet = EDGE
-  /** Keep two people in each school until the army is large enough, and the others on patrol. */
+  /** Keep the schools supplied until the army is large enough, and the others on patrol. */
   const beat = () => {
     if (p.shots(TELEPORT)) {
       const back = near(
@@ -446,9 +454,10 @@ export function winNineteen(p: Quick, show = false): void {
   }
   /** Small groups look for the last enemies, each for somebody else. */
   const hunt = () => {
+    focus(SHIELD, SWARM)
     const groups = (kind: number, parts: number) => {
-      const row = p.people(0, kind).filter(t => t.x >> 9 > 53 && t.state !== HOUSED)
-      const size = Math.max(3, Math.ceil(row.length / parts))
+      const row = p.people(0, kind).filter(t => t.x >> 9 > 34 && t.state !== HOUSED)
+      const size = Math.max(2, Math.ceil(row.length / parts))
       const made: Someone[][] = []
       const left = new Set(row)
       while (left.size) {
@@ -460,30 +469,43 @@ export function winNineteen(p: Quick, show = false): void {
       return made
     }
     const stop = p.turn + 900
-    const squads = [...groups(FIREWARRIOR, 3), ...groups(WARRIOR, 2), ...groups(PREACHER, 2)]
-      .slice(0, 6)
-      .map((row, i) => ({
-        number: i + 1,
-        kind: row[0]!.model,
-        ids: row.map(t => t.id),
-        stored: false,
-        target: 0,
-        since: 0,
-      }))
+    // Six groups fit on the number keys. All Preachers or all Warriors need no number.
+    const squads = [
+      ...groups(FIREWARRIOR, PARTS).slice(0, 6),
+      ...groups(WARRIOR, 1),
+      ...groups(PREACHER, 1),
+    ].map((row, i) => ({
+      number: i + 1,
+      kind: row[0]!.model,
+      ids: row.map(t => t.id),
+      stored: false,
+      target: 0,
+      since: 0,
+    }))
     say(`Squads ${squads.map(t => `${t.kind}x${t.ids.length}`).join(' ')}`)
     let walked = 0
+    let hushed = 0
     while (playing() && p.turn < stop) {
       magic()
+      // Nobody can shoot a listener. When few others are left, the Preachers walk off.
+      const pious = p.people(1).filter(t => t.state === LISTENS)
+      if (pious.length && enemies().length <= LAST && p.turn > hushed + 90) {
+        hushed = p.turn
+        say(`${pious.length} still listen`)
+        all(PREACHER, [57, 100])
+      }
       for (const squad of squads) {
         const alive = p.people(0, squad.kind).filter(t => squad.ids.includes(t.id))
         if (!alive.length) continue
         const lead = near(alive, alive[alive.length >> 1]!)[0]!
         if (squad.kind === PREACHER && alive.some(preaching)) continue
+        if (squad.kind === PREACHER && enemies().length <= LAST) continue
         const taken = squads.filter(t => t !== squad).map(t => t.target)
         const foes = near(
-          enemies().filter(
+          [...enemies(), ...(enemies().length <= LAST ? pious : [])].filter(
             // Only Firewarriors reach the crews of the boats. A sermon needs people outdoors.
             t =>
+              (squad.number !== WATCH || (t.x >> 9 < 66 && t.y >> 9 < 93)) &&
               (squad.kind === FIREWARRIOR || t.state !== AFLOAT) &&
               (squad.kind !== PREACHER || t.state !== HOUSED)
           ),
@@ -495,12 +517,23 @@ export function winNineteen(p: Quick, show = false): void {
         const target =
           (squad.number === 1 && crew.find(t => t.id === squad.target)) ||
           (squad.number === 1 && crew[0]) ||
+          // Their Shaman sits in a hut in the south to the end.
+          (squad.kind === WARRIOR && p.turn > HERS && foes.find(t => t.model === SHAMAN)) ||
           foes.find(t => !taken.includes(t.id) && t.state !== AFLOAT) ||
           foes[0]
-        if (!target) continue
+        if (!target) {
+          // One group stays by the north-western houses.
+          if (squad.number !== WATCH || !squad.stored || apart(lead, cell(55, 84)) < 4 * 512)
+            continue
+          p.group(squad.number, lead)
+          walk([55, 84])
+          p.drop()
+          continue
+        }
         squad.target = target.id
         squad.since = p.turn
-        if (squad.stored) {
+        if (squad.kind !== FIREWARRIOR) p.kind(squad.kind)
+        else if (squad.stored) {
           p.drop()
           p.group(squad.number, lead)
         } else {
