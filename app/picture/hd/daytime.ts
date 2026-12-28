@@ -221,6 +221,8 @@ export class Daytime {
   private shownRest = 0
   /** Seconds until the light of the mission is gone. */
   private rest = 0
+  /** The hour to which the time has run. Another one in the sky is one that the player has picked. */
+  private ran: number | undefined
   /** The time of the last picture, the last turn, and when that was. */
   private time = NaN
   private turn = NaN
@@ -233,7 +235,7 @@ export class Daytime {
     this.time = NaN
     if (!sky.runs) return
     const seconds = (turn * TURN) / 1000
-    sky.hour = later(this.first, seconds, sky.minutes)
+    this.ran = sky.hour = later(this.first, seconds, sky.minutes)
     this.rest = Math.max(BLENDS - seconds, 0)
   }
 
@@ -251,6 +253,7 @@ export class Daytime {
     this.time = time
     if (turn !== this.turn) this.played = time
     this.turn = turn
+    if (sky.hour !== undefined && sky.hour !== this.ran) this.rest = 0
     if (!sky.runs) this.rest = 0
     else if (sky.hour === undefined) {
       sky.hour = this.first
@@ -261,6 +264,7 @@ export class Daytime {
     }
     const { hues, rest } = this
     const { hour } = sky
+    this.ran = hour
     if (!hues || (hour === this.shown && rest === this.shownRest)) return false
     this.shown = hour
     this.shownRest = rest
