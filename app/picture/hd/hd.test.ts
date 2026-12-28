@@ -366,6 +366,8 @@ test('the levels of the clouds do not touch, and what one plays on is behind vei
   LEVELS.forEach(({ foot, thick }, i) => {
     assert.ok(foot - VARIES >= BOUNDS[i]! && foot + thick + VARIES <= BOUNDS[i + 1]!, `level ${i}`)
   })
+  // No land is higher than 1024, and no roof is 400 over it
+  assert.ok(BOUNDS[0] > 1424)
   // The camera looks at a place that is EYE away in all views of the game
   assert.ok(VEIL < 0.1 && EYE < NEAR[2])
 })

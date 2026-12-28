@@ -705,7 +705,7 @@ export class Film {
       colour.assign(mix(colour, soft, part))
       colour.addAssign(this.lit(here()).mul(this.soft.greaterThan(0).select(1, 0)))
     }
-    if (rays) colour.addAssign(rays.light(at, second.xy))
+    if (rays) colour.assign(rays.over(colour, at, second.xy, this.flock.through(at)))
     // What shines keeps its own colours where it is sharp: the glow lies around it
     const around = smoothstep(0, 0.6, second.y).mul(0.9).mul(part.oneMinus()).oneMinus()
     colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow).mul(around))
