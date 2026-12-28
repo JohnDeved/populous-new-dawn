@@ -5,6 +5,7 @@
 import { cos, dot, select, sin, uniform, vec2, vec3 } from 'three/tsl'
 import { type Node, Vector2, type Vector3 } from 'three/webgpu'
 import { MAP } from '../ground.ts'
+import type { Forces } from './forces.ts'
 
 /** Two waves that run over the map: how many to the right and down, and cells in a second. */
 const WAVES = [
@@ -53,7 +54,15 @@ const [BRANCHES, TOP] = [300, 0.5]
 /** A gust also pushes them along by this part of the sway. */
 const PUSH = 0.5
 
+/** A blast pushes the leaves so far, as a part of the height of a tree. */
+const PUSHED = 0.05
+
 export class Wind {
+  /** What pushes besides the wind. */
+  forces: Forces | undefined
+  /** How it pushes the tree that was asked for last, and which one that is. */
+  private readonly pushed = new Float64Array(2)
+  private readonly asked = new Float64Array(3)
   /** Where both waves are, in radians. */
   private readonly now = uniform(new Vector2())
 
@@ -144,6 +153,7 @@ export class Wind {
     const flat = vec2(one.mul(0.65).add(two.mul(0.35)), two.mul(0.65).add(three.mul(0.35)))
       .add(vec2(...WAY).mul(gust.mul(PUSH)))
       .mul(most)
+      .add(this.forces ? limited(this.forces.at(trunk)).mul(size.mul(TALL * PUSHED)) : vec2(0))
       .toVar()
     const rim = way.length().div(size.mul(RIM)).min(1).toVar()
     const top = high
@@ -162,6 +172,19 @@ export class Wind {
     const side = nods.mul(high.sub(size.mul(HEART)))
     const palm = vec3(side.x, three.mul(most).mul(rim).sub(dot(way, nods)), side.y)
     return select(isPalm, palm, crown)
+  }
+
+  /** Works out `pushed`, once for each tree. */
+  private push(x: number, y: number, seconds: number): void {
+    const { asked, pushed } = this
+    if (!this.forces || (asked[0] === x && asked[1] === y && asked[2] === seconds)) return
+    asked[0] = x
+    asked[1] = y
+    asked[2] = seconds
+    this.forces.leanAt(x, y, pushed)
+    const less = 1 / Math.max(Math.hypot(pushed[0]!, pushed[1]!), 1)
+    pushed[0]! *= less
+    pushed[1]! *= less
   }
 
   /** The same in numbers: moves a place of the map and its height. `trunk`: x, y and height of the foot. */
@@ -185,8 +208,11 @@ export class Wind {
     const [one, two, three] = [wave(0), wave(1), wave(2)]
     const gust = this.swellAt(x, y)
     const most = size * TALL * (STILL + BLOWN * gust) * Math.min(this.strength.value, MOST)
-    const flatX = (one * 0.65 + two * 0.35 + WAY[0] * gust * PUSH) * most
-    const flatY = (two * 0.65 + three * 0.35 + WAY[1] * gust * PUSH) * most
+    const { pushed } = this
+    this.push(x, y, seconds)
+    const bends = size * TALL * PUSHED
+    const flatX = (one * 0.65 + two * 0.35 + WAY[0] * gust * PUSH) * most + pushed[0]! * bends
+    const flatY = (two * 0.65 + three * 0.35 + WAY[1] * gust * PUSH) * most + pushed[1]! * bends
     const rim = Math.min(Math.hypot(wayX, wayY) / (size * RIM), 1)
     if (isPalm) {
       const [nodX, nodY] = [(flatX * 2) / (size * RIM), (flatY * 2) / (size * RIM)]
@@ -203,6 +229,12 @@ export class Wind {
     at[1]! += 2 * flatY * share
     at[2]! += three * 0.5 * most * share
   }
+}
+
+/** A lean of at most 1. */
+const limited = (lean: Node<'vec2'>): Node<'vec2'> => {
+  const whole = lean.toVar()
+  return whole.div(whole.length().max(1))
 }
 
 /** Is a face with holes one of leaves? `u`: the least of the three places on its tile, 0 to 1. */

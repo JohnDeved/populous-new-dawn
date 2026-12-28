@@ -249,6 +249,7 @@ export class Hd {
       this.trails = new Trails(stage)
       this.materials.trails = this.trails
       this.forces = new Forces(stage)
+      this.wind.forces = this.forces
       const { air, materials, trails, forces } = this
       this.grass = new Grass(stage, this, air, materials, trails, forces, own.grass)
     }
@@ -537,11 +538,14 @@ export class Hd {
     const relief = skin.relief().toVar()
     const bent = skin.bent(normal, relief).toVar()
     const near = lamps.light(point, bent).toVar()
-    // Joints are in the shade of the squares beside them, also from a fire
-    If(
-      near.r.max(near.b).greaterThan(LAMP),
-      () => void near.rgb.mulAssign(skin.passes(lamps.way(point)))
-    )
+    /** How the relief leans out of its form. */
+    const tilt = bent.sub(normal.mul(dot(bent, normal))).toVar()
+    // A fire runs over the relief like the sun: joints are in the shade of the squares beside them
+    If(near.r.max(near.b).greaterThan(LAMP), () => {
+      const to = lamps.way(point).toVar()
+      const lit = dot(tilt, to.normalize()).mul(ROUGH).add(1).clamp(0.3, 1.7)
+      near.rgb.mulAssign(skin.passes(to).mul(lit))
+    })
     const toSun = dot(normal, air.toSun).toVar()
     const cast = shadow.softLight(point, normal).toVar()
     const counts = max(toSun.smoothstep(TURNED, STRAIGHT), cast.y.smoothstep(OWN, OTHER))
@@ -555,7 +559,6 @@ export class Hd {
       .div(1 + AROUND)
       .pow(1.5)
     // The relief makes a side lighter and darker in places, but not as a whole: the form comes first
-    const tilt = bent.sub(normal.mul(dot(bent, normal))).toVar()
     const rough = dot(tilt, air.toSun).mul(ROUGH).add(1).clamp(0.3, 1.7)
     const open = mix(1 - HIDDEN, 1, free)
       .mul(mix(1 - CRACKS, 1, relief.z))
