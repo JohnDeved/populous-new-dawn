@@ -365,6 +365,11 @@ export class Heaven {
   stands = false
   private turned = 0
 
+  /** The sky of the last one is not shown. */
+  mission(): void {
+    this.age = Infinity
+  }
+
   prepare(camera: OrthographicCamera): Promise<void> {
     return compile(this.renderer, this.painting, camera, this.target)
   }

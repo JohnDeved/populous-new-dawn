@@ -47,8 +47,10 @@ const BROWSERS = new Set(['F5', 'F11'])
 /**
  * The key below Escape, for cheats: it is the Tab of the original while it is held, and digits are the
  * F keys there, because Tab, F5 and F11 are the browser's. On a Mac with a key more it has the second name.
+ * Elsewhere that is the one beside Shift, which is easily hit.
  */
-const CHEATS = new Set(['Backquote', 'IntlBackslash'])
+const isMac = navigator.platform.startsWith('Mac')
+const CHEATS = new Set(isMac ? ['Backquote', 'IntlBackslash'] : ['Backquote'])
 const CHEAT_KEYS = new Map([
   ['Digit0', 0x57],
   ...[1, 2, 3, 4, 5].map(one => [`Digit${one}`, codes.get(`F${one}`) ?? 0] as const),
@@ -116,6 +118,8 @@ export class Keys {
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
   private originals = false
+  /** The player has chosen the key below Escape for something else. */
+  private noCheats = false
   /** Keys of the original for a step nearer or higher, and for the world view. */
   private zooms: { code: number; modifiers: number; action: number }[] = []
   /** `originalKeys` has another value. */
@@ -149,6 +153,9 @@ export class Keys {
         .filter(key => key >= 'a' && key <= 'z')
     )
     for (const own of ['f', 't']) this.letters.add(own)
+    this.noCheats = rows.some(
+      row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === codeOf('Backquote')
+    )
     this.zooms = rows
       .filter(({ action, key }) => key && [NEARER, HIGHER, ...LEAPS].includes(action))
       .map(row => ({ code: this.codeOf(row), modifiers: row.modifiers, action: row.action }))
@@ -228,7 +235,7 @@ export class Keys {
     return [...CHEATS].some(place => this.down.has(place))
   }
   private cheat(place: string): number | undefined {
-    if (!inMission(this.game) || this.types) return undefined
+    if (this.noCheats || !inMission(this.game) || this.types) return undefined
     if (CHEATS.has(place)) return TAB
     return this.cheats ? CHEAT_KEYS.get(place) : undefined
   }

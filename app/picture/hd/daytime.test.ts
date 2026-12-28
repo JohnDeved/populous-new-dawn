@@ -182,3 +182,9 @@ test('the grid of the shadows stays on the land, whatever the hour', () => {
     if (hour === USUAL) assert.ok(Math.abs(across.y) < 1e-9)
   }
 })
+
+test('another level keeps the hour, also one that stands still', () => {
+  const sky = { ...day(), hour: 22 }
+  new Daytime().mission(own, 500, sky, true)
+  assert.equal(sky.hour, 22)
+})

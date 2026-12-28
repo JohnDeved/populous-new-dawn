@@ -38,9 +38,21 @@ test('the key below Escape and digits are the cheats of the original', async t =
   press('Backquote', false)
   tap('Digit2')
   assert.ok(!isFree(), 'digits alone still pick groups')
-  press('IntlBackslash', true)
+  // Beside Shift on a PC, below Escape on some Macs
+  const isMac = navigator.platform.startsWith('Mac')
+  assert.equal(keys.press('IntlBackslash', '<') !== undefined, isMac)
+  keys.release('IntlBackslash')
+  press('Backquote', true)
   tap('Digit2')
   assert.ok(isFree())
   tap('Digit0')
   assert.ok(!(globals.session_flags & CHEATS_ON))
+  press('Backquote', false)
+
+  // Somebody has chosen it for something else
+  const row = game.list('default_key_bindings', 'key_binding').find(({ key }) => key)!
+  row.key = 0x29
+  row.events &= ~0x10
+  keys.learn()
+  assert.equal(keys.press('Backquote', '`'), 0x29)
 })
