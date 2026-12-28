@@ -190,9 +190,9 @@ export function winSeventeen(p: Quick, show = false): void {
     }
   }
   if (!p.shots(ARMAGEDDON)) return
-  if (!reach(p.turn + 6)) return
+  if (!reach(p.turn + 24)) return
   say('Armageddon from the pass')
-  const arena = cell(6, 69)
+  const arena = cell(1, 71)
   p.go(arena, 1300)
   p.cast(ARMAGEDDON, p.at(arena, 360), 6)
   p.drop()
