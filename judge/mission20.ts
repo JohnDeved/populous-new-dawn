@@ -52,8 +52,10 @@ const L = 0x26
  */
 const BATTERY: Point = [123.5, 127.5]
 const ALTAR: Point = [125.5, 127.5]
-/** With so few left the Dakini cannot hold their town any more. */
+/** The Dakini are too few to hold their town. */
 const FEW = 45
+/** So few that the Towers come next. */
+const LAST_ONES = 30
 /** So many begin the war. They leave from this turn on. */
 const [ARMY, EMBARK] = [46, 3800]
 /** The soldiers gather here, land there and wait for each other. */
@@ -604,12 +606,12 @@ export function winTwenty(p: Quick, show = false): void {
 
   // The jobs
   /** Everybody wild whom she can reach on foot. Ends when there are none, or when `stop` says so. */
-  function* gather(stop: () => unknown): Job {
+  function* gather(stop: () => unknown, where = atHome): Job {
     while (!stop()) {
       yield pause(3)
       const she = p.shaman()
       if (!she || [SWIMS, DYING, CASTS].includes(she.state)) continue
-      const wild = p.people(-1, WILD).filter(o => atHome(o) && !called(o))
+      const wild = p.people(-1, WILD).filter(o => where(o) && !called(o))
       if (!wild.length) return
       if (!p.shots(CONVERT)) continue
       const size = (o: Place) =>
@@ -765,6 +767,14 @@ export function winTwenty(p: Quick, show = false): void {
       yield within(500, () => !p.shaman() || p.shaman()!.state === BLOCKED)
       yield pause(20)
     }
+    // Their land is full of wild people by now
+    yield () => crossed && isWeak()
+    const isSafe = (o: Place) =>
+      isLinked(o) && !p.things(BUILDING, TOWER, 1).some(t => apart(t, o) < 9 * 512)
+    while (true) {
+      yield pause(20)
+      if (p.people(0).length < 110) yield* gather(() => !isWeak(), isSafe)
+    }
   }
   /** People without work walk to and fro. It earns nearly four times the mana, and nobody sets out for home. */
   function* stroll(): Job {
@@ -878,7 +888,7 @@ export function winTwenty(p: Quick, show = false): void {
     while (true) {
       const wanted = (spell: number, many: number) => p.shots(spell) < many
       const left = [...BRIDGES, LAST].filter(([, to]) => !isLinked(cell(...to))).length
-      p.charge(CONVERT, marches === Infinity && wanted(CONVERT, 3))
+      p.charge(CONVERT, (marches === Infinity || (crossed && isWeak())) && wanted(CONVERT, 3))
       // One after the other: the first that is not full
       const list: [number, number][] = [
         [LAND_BRIDGE, Math.min(left, 2)],
@@ -1115,7 +1125,15 @@ export function winTwenty(p: Quick, show = false): void {
   const troops = () =>
     p
       .people(0)
-      .filter(o => isSoldier(o) && !o.vehicle && (theirs(o) || apart(o, RALLY) < 9 * 512))
+      .filter(
+        o =>
+          !o.vehicle &&
+          (theirs(o)
+            ? isSoldier(o) || (o.model === BRAVE && isWeak())
+            : isSoldier(o) && apart(o, RALLY) < 9 * 512)
+      )
+  /** They cannot hold their town any more. */
+  const isWeak = () => p.people(1).length < FEW
   const centre = (group: Place[]): Place => {
     const [first] = group
     const mean = (get: (o: Place) => number) =>
@@ -1174,6 +1192,8 @@ export function winTwenty(p: Quick, show = false): void {
       }
       const houses = p.things(BUILDING, undefined, 1)
       const calm = (o: Place) => round(o, 5 * 512, army) === 0
+      // Whoever stands on a Tower is still in its cell for Lightning
+      const sentries = isWeak() ? p.people(1).filter(inTower) : []
       const shot =
         aim(
           FIRESTORM,
@@ -1191,6 +1211,8 @@ export function winTwenty(p: Quick, show = false): void {
           3,
           foes.filter(o => o.state !== LISTENS)
         ) ??
+        aim(LIGHTNING, () => 1, 1, sentries) ??
+        (p.shots(LIGHTNING) ? undefined : aim(SWARM, () => 1, 1, sentries)) ??
         aim(BLAST, o => (round(o, 1000, army) ? 0 : round(o, 600, foes)), 1, foes)
       if (shot) {
         go(shot.at, 1000)
@@ -1209,11 +1231,36 @@ export function winTwenty(p: Quick, show = false): void {
         continue
       }
       // She keeps a few steps behind them
-      if (army.length < 5 || she.order_state) continue
+      if (army.length < 5 || she.order_state || isWeak()) continue
       const middle = centre(army)
       if (apart(she, middle) > 6 * 512 || round(she, 4 * 512, foes) > 1) {
         const [back] = near(army, RALLY)
         if (back && apart(she, back) > 2 * 512) march([back.x / 512, back.y / 512])
+      }
+    }
+  }
+  /** So many cells along a way that people can walk, or nothing if there is none. */
+  const trail = (from: Place, to: Place, cells: number): Place | undefined => {
+    const { data } = game.rules
+    const height = (i: number) => data.getInt16(game.state.cells + 16 * i + HEIGHT, true)
+    const built = (i: number) =>
+      data.getUint32(game.state.cells + 16 * i, true) & (IS_BUILT | IS_PLANNED)
+    const start = numberOf(from)
+    const before = new Map([[start, -1]])
+    const middle = (i: number) => cell((i % SIDE) + 0.5, Math.floor(i / SIDE) + 0.5)
+    for (const i of before.keys()) {
+      if (apart(middle(i), to) < 2.3 * 512) {
+        const way = [i]
+        for (let k = before.get(i)!; k >= 0; k = before.get(k)!) way.unshift(k)
+        // Open ground, so that the click counts
+        const part = way.slice(1, cells + 1).toReversed()
+        return part.map(middle).find(isFree) ?? (part[0] === undefined ? to : middle(part[0]))
+      }
+      for (const [a, b] of AROUND) {
+        const next = place((i % SIDE) + a, Math.floor(i / SIDE) + b)
+        if (before.has(next) || kindOf(next) !== LAND || built(next)) continue
+        if (Math.abs(height(next) - height(i)) > 220) continue
+        before.set(next, i)
       }
     }
   }
@@ -1242,16 +1289,22 @@ export function winTwenty(p: Quick, show = false): void {
         continue
       }
       const middle = centre(army)
-      const isWeak = p.people(1).length < FEW
+      const weak = isWeak()
       if (goal && isGone(goal)) {
         goal = undefined
         asked = -999
       }
-      if (!goal || !isWeak || goal.class === PERSON) {
+      if (!goal || !weak || goal.class === PERSON) {
         const list = targets()
         const open = list.filter(o => (shunned.get(o.id) ?? 0) < p.turn)
-        const soft = open.filter(o => !(o.class === BUILDING && o.model === TOWER) && !inTower(o))
-        const [next] = near(isWeak && soft.length ? soft : open.length ? open : list, middle)
+        const isTower = (o: { class: number; model: number }) =>
+          o.class === BUILDING && o.model === TOWER
+        const last = p.people(1).length < LAST_ONES
+        const huts = open.filter(o => o.class === BUILDING && o.model < TOWER)
+        const soft = huts.length
+          ? huts
+          : open.filter(o => (last || !isTower(o)) && !inTower(o))
+        const [next] = near(weak && soft.length ? soft : open.length ? open : list, middle)
         if (!next) return
         if (next.id !== goal?.id) tries = 0
         goal = next
@@ -1261,9 +1314,9 @@ export function winTwenty(p: Quick, show = false): void {
       const comes = p
         .people(1)
         .some(o => o.state !== DYING && !(o.flags2 & INDOORS) && apart(o, middle) < 10 * 512)
-      const patience = isWeak ? (far < 5 ? 110 : 160) : comes ? 300 : far < 4.2 ? 150 : 0
+      const patience = weak ? (far < 7 ? 110 : 90) : comes ? 300 : far < 4.2 ? 150 : 0
       if (p.turn < asked + patience) continue
-      if (isWeak) {
+      if (weak) {
         // Do not run against a wall for ever
         tries = apart(stood, middle) < 512 ? tries + 1 : 0
         stood = { x: middle.x, y: middle.y }
@@ -1274,20 +1327,38 @@ export function winTwenty(p: Quick, show = false): void {
           continue
         }
       }
-      const kinds = [FIREWARRIOR, WARRIOR, PREACHER]
-      const storms = isWeak
-      const step = Math.min(1, (storms ? Math.max(far - 2, 0) : 3.5) / Math.max(far, 0.1))
-      const to = cell(
+      const kinds = [FIREWARRIOR, WARRIOR, PREACHER, ...(weak ? [BRAVE] : [])]
+      const storms = weak
+      // The Shaman reaches farther than a Tower. Leave the man up there to her.
+      const guarded =
+        goal.class === BUILDING &&
+        goal.model === TOWER &&
+        p.shots(LIGHTNING) + p.shots(SWARM) > 0 &&
+        p.people(1).some(o => inTower(o) && apart(o, goal!) < 512)
+      if (guarded && far < 10 && far > 7.5) {
+        yield pause(20)
+        continue
+      }
+      const least = guarded ? 9 : 2
+      const step = Math.min(1, (storms ? far - least : 3.5) / Math.max(far, 0.1))
+      const line = cell(
         middle.x / 512 + (way(goal.x, middle.x) / 512) * step,
         middle.y / 512 + (way(goal.y, middle.y) / 512) * step
       )
+      const isClose = far < 7
+      const to = weak && !isClose ? trail(middle, goal, 9) : line
+      if (!to) {
+        shunned.set(goal.id, p.turn + 2000)
+        goal = undefined
+        continue
+      }
       for (const kind of kinds) {
         if (!army.some(o => o.model === kind)) continue
         if (!pickNear(kind, middle)) continue
         if (storms && kind !== PREACHER) {
           go(goal, 1200)
           const it = goal
-          if (p.on(it)()) p.order(p.on(it), 6)
+          if (isClose && !guarded && p.on(it)()) p.order(p.on(it), 6)
           else walk([to.x / 512, to.y / 512])
         } else walk([to.x / 512, to.y / 512])
         p.drop()
@@ -1296,7 +1367,7 @@ export function winTwenty(p: Quick, show = false): void {
       say(
         `Army of ${army.length} at ${show2(middle)} ${storms ? 'attacks' : 'goes for'} ${goal.class}/${goal.model} at ${show2(goal)}`
       )
-      yield pause(isWeak ? 10 : 25)
+      yield pause(weak ? 10 : 25)
     }
   }
   /**
