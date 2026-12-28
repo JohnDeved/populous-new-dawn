@@ -1,3 +1,4 @@
+import type { CheatWindow } from '../parts.ts'
 import { showsDemo } from '../../game/demo.ts'
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
@@ -44,6 +45,18 @@ const codeOf = (place: string) => codes.get(place)!
 const TAB = 0x0f
 /** The browser reloads the page, or fills the screen as F does. Nobody else hears of them. */
 const BROWSERS = new Set(['F5', 'F11'])
+/**
+ * The key below Escape, for cheats: it is the Tab of the original while it is held, and digits are the
+ * F keys there, because Tab, F5 and F11 are the browser's. On a Mac with a key more it has the second name.
+ * Elsewhere that is the one beside Shift, which is easily hit.
+ */
+const isMac = navigator.platform.startsWith('Mac')
+const CHEATS = new Set(isMac ? ['Backquote', 'IntlBackslash'] : ['Backquote'])
+const CHEAT_WINDOW: CheatWindow = 'Cheats'
+const CHEAT_KEYS = new Map([
+  ['Digit0', 0x57],
+  ...[1, 2, 3, 4, 5].map(one => [`Digit${one}`, codes.get(`F${one}`) ?? 0] as const),
+])
 /** Flies to the first selected person. The original only has a cheat on it. */
 export const FIND = codeOf('KeyT')
 /** The full screen. The original has nothing on it. */
@@ -85,6 +98,15 @@ const WITH_CTRL = new Set(
 const [BY_LETTER, CHEAT] = [0x10, 2]
 /** `modifiers` of a row. */
 const CTRL_OR_ALT = 6
+/** Actions of the original: a step nearer or higher. */
+export const [NEARER, HIGHER] = [0x2a, 0x2b]
+/** Into the world view and back, with a change of the view and at once. */
+const LEAPS = [0x15, 0xc5]
+/** `key_binding.modifiers`: the three that it needs, and no look at them at all. */
+const [NEEDED, ANY] = [7, 0x40]
+/** Whether an action hears its key while these are held (00489470). */
+export const hears = ({ modifiers }: { modifiers: number }, held: number) =>
+  (modifiers & ANY) !== 0 || ((modifiers ^ held) & NEEDED & ~(modifiers >> 3)) === 0
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
 
@@ -98,6 +120,10 @@ export class Keys {
   /** Keys that the table wants together with Ctrl or Alt. */
   private combined = new Set<number>()
   private originals = false
+  /** The player has chosen the key below Escape for something else. */
+  private noCheats = false
+  /** Keys of the original for a step nearer or higher, and for the world view. */
+  private zooms: { code: number; modifiers: number; action: number }[] = []
   /** `originalKeys` has another value. */
   switched?: () => void
 
@@ -129,11 +155,24 @@ export class Keys {
         .filter(key => key >= 'a' && key <= 'z')
     )
     for (const own of ['f', 't']) this.letters.add(own)
+    this.noCheats = rows.some(
+      row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === codeOf('Backquote')
+    )
+    this.zooms = rows
+      .filter(({ action, key }) => key && [NEARER, HIGHER, ...LEAPS].includes(action))
+      .map(row => ({ code: this.codeOf(row), modifiers: row.modifiers, action: row.action }))
     this.combined = new Set(
       rows
         .filter(({ modifiers, gate }) => modifiers & CTRL_OR_ALT && !(gate & CHEAT))
         .map(row => this.codeOf(row))
     )
+  }
+
+  /** What this key does with the view: a step nearer or higher, or into the world view. `held` as in `modifiers`. */
+  zoomOf(code: number, held: number): 'nearer' | 'higher' | 'leap' | undefined {
+    const action = this.zooms.find(one => one.code === code && hears(one, held))?.action
+    if (action === undefined) return undefined
+    return action === NEARER ? 'nearer' : action === HIGHER ? 'higher' : 'leap'
   }
 
   /** Scan code of a row of the table. */
@@ -187,9 +226,23 @@ export class Keys {
    */
   press(place: string, typed: string): number | undefined {
     const ends = showsDemo(this.game) && !BROWSERS.has(place)
-    const code = this.find(place, typed.toLowerCase()) ?? (ends ? TAB : undefined)
+    const known = this.cheat(place) ?? this.find(place, typed.toLowerCase())
+    const code = known ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)
     return code
+  }
+
+  /** The key for cheats is held. */
+  get cheats(): boolean {
+    return [CHEAT_WINDOW, ...CHEATS].some(place => this.isCheat(place) && this.down.has(place))
+  }
+  private isCheat(place: string): boolean {
+    return place === CHEAT_WINDOW || (CHEATS.has(place) && !this.noCheats)
+  }
+  private cheat(place: string): number | undefined {
+    if (!inMission(this.game) || this.types) return undefined
+    if (this.isCheat(place)) return TAB
+    return this.cheats ? CHEAT_KEYS.get(place) : undefined
   }
 
   /** The player wants the full screen, or no longer. With Ctrl or Command the browser searches. */

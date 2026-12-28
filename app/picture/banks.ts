@@ -25,7 +25,8 @@ export const PEOPLE = 0
 export const EFFECTS = 1
 const PICTURES = ['data/hspr0-0.dat', 'data/hfx0-0.dat']
 const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
-const STORE = 2048
+/** Texels along each side of a store. */
+export const STORE = 2048
 /** The font of the group numbers. Its letters begin with the space. */
 const [DIGITS, FIRST_LETTER] = ['data/f00t8-0.dat', 32]
 const INSECT = 'data/d3d/insect.png'
@@ -46,6 +47,7 @@ export const NORMAL = 0x200
 export const SOFT = 0x400
 /** Glass. */
 export const GLASS = 0x800
+/** Never darker than its picture. */
 export const BRIGHT = 0x1000
 export const PLAIN = 0x2000
 export const FROM_BELOW = 0x4000
@@ -55,6 +57,11 @@ export const SECOND = 0x8000
 export const HIDDEN = 0x10000
 /** Steps of a model in a bucket, see STEP in view.ts. A few models have more changes. */
 const MOST_STEPS = STEP.mark - STEP.model - 1
+/**
+ * Tiles of bright faces that burn: flames and embers. The others, such as the wings of a Totem Pole, only
+ * never get dark in the original, so in 2D-HD they have the light of the world.
+ */
+export const BURNING = [92, 190] as const
 /** Modes of faces: original/docs/drawing.md, chapter 6. */
 export const MODES: Record<number, number> = {
   1: PLAIN,
@@ -163,7 +170,7 @@ export class Banks {
    */
   readonly colours = new DataTexture(new Uint8Array(256 * 2 * 4), 256, 2)
   /** Colour and opacity of the model tiles, one behind the other. */
-  private readonly texels = new Uint8Array(TILES * TILE * TILE * 4)
+  readonly texels = new Uint8Array(TILES * TILE * TILE * 4)
   /** The same for the card, as the player wants them. `scale` 1 is the original's size. */
   tiles = { texture: tileTexture(this.texels), scale: 1, pixels: false }
   /** Which tile is shown for a tile now: flames move. */

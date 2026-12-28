@@ -11,6 +11,7 @@ import {
   int,
   ivec2,
   max,
+  min,
   mod,
   select,
   sin,
@@ -24,19 +25,21 @@ import {
 import {
   BufferAttribute,
   DoubleSide,
-  DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
   LessDepth,
   Mesh,
   NodeMaterial,
+  StreamDrawUsage,
   type DataTexture,
   type Node,
 } from 'three/webgpu'
 import {
   BRIGHT,
+  BURNING,
   DIRECTION,
+  GLASS,
   FROM_BELOW as LIT_FROM_BELOW,
   NORMAL,
   PLAIN,
@@ -46,6 +49,8 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
+import { toLight } from './hd/light.ts'
+import { BARK, CROWN, HANGING, PALM } from './hd/wind.ts'
 import {
   BELOW,
   CELL,
@@ -60,7 +65,7 @@ import {
   STRIDE,
   Triangles,
 } from './records.ts'
-import { litTile } from './sorted.ts'
+import { FACE, GLOWS, litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
 
@@ -118,8 +123,14 @@ const turned = (p: Node<'vec3'>, angle: Node<'float'>) => {
   return vec3(p.x.mul(c).add(p.y.mul(s)), p.y.mul(c).sub(p.x.mul(s)), p.z)
 }
 
-/** Draws the closed faces. The others are in the sorted list. */
-function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMaterial {
+/**
+ * Draws the closed faces. The others are in the sorted list. `casts`: draws all that throws a shadow
+ * into the map of the sun, see `hd`.
+ */
+function createMaterial(
+  { banks, view, ground, exact, mods, hd }: Stage,
+  casts = false
+): NodeMaterial {
   const { triangles, points, shownTiles, lights: lightTable } = banks
   // Rounds down in exact pictures. The sum of floats may lie a hair too low
   const whole = (value: Node<'vec3'>) => (exact ? floor(value.add(0.002)) : value)
@@ -127,6 +138,13 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
   const uv = varying(vec3(0))
   /** Tile and light. */
   const paint = varying(vec2(0))
+  /**
+   * For 2D-HD: the flat place and how open it lies, with the weight. Its normal, and so much of its colour is
+   * added: below 0 because it burns, above 0 under the pointer.
+   */
+  const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
+  /** Of what casts: its height, for the map of the sun. */
+  const high = varying(vec4(0))
 
   const body = field('body')
   const shape = field('shape')
@@ -135,16 +153,11 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
   const sway = field('sway')
   const headingFirst = isSet(look.x, HEADING_FIRST)
 
-  /** A point of the model, turned as it stands: right, up and away on the map, in camera units. */
-  const pointOf = (number: Node<'float'>, angle: Node<'float'>) => {
-    const one = fetch(points, int(shape.z.add(number))).xyz
-    const two = fetch(points, int(shape.w.add(number))).xyz
-    const way = body.w.add(blast.w.mul(ground.part.sub(1)))
-    const step = two.sub(one).mul(way).toVar()
-    // The original cuts the way from one shape to the other to whole numbers (0040cc60)
-    if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
-    const stands = body.xyz.add(sway.xyz.mul(ground.part.sub(1))).toVar()
-    const p = whole(one.add(step).mul(stands.z)).toVar()
+  /** How it stands: its two angles and its size, on the way between two turns. */
+  const stands = body.xyz.add(sway.xyz.mul(ground.part.sub(1)))
+  /** Turned as the model stands. */
+  const standing = (given: Node<'vec3'>, angle: Node<'float'>) => {
+    const p = given.toVar()
     const heading = () => void p.assign(turned(p.xzy, angle).xzy)
     If(headingFirst, heading)
     If(stands.x.notEqual(0).or(stands.y.notEqual(0)), () => {
@@ -152,7 +165,18 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
       p.assign(turned(p.yxz, stands.y).yxz)
     })
     If(headingFirst.not(), heading)
-    return whole(p).toVar()
+    return p
+  }
+
+  /** A point of the model as it stands: right, up and away on the map, in camera units. */
+  const pointOf = (number: Node<'float'>, angle: Node<'float'>) => {
+    const one = fetch(points, int(shape.z.add(number))).xyz
+    const two = fetch(points, int(shape.w.add(number))).xyz
+    const way = body.w.add(blast.w.mul(ground.part.sub(1)))
+    const step = two.sub(one).mul(way).toVar()
+    // The original cuts the way from one shape to the other to whole numbers (0040cc60)
+    if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
+    return whole(standing(whole(one.add(step).mul(stands.z)), angle)).toVar()
   }
 
   /** Light of a triangle: its own for each quarter turn, or from its present direction. */
@@ -203,7 +227,12 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
       const cut = inStage(stages, look.z.add(4))
       const built = staged.not().or(inStage(stages, look.z).and(cut.not()))
 
-      If(built.and(isSet(bits, SOFT).not()), () => {
+      const wanted = casts
+        ? isSet(bits, GLASS)
+            .or(isSet(bits, SOFT).and(isSet(bits, BRIGHT)))
+            .not()
+        : isSet(bits, SOFT).not()
+      If(built.and(wanted), () => {
         const now = field('place')
           .add(field('step').mul(ground.part.sub(1)))
           .toVar()
@@ -238,6 +267,29 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
           return p
         }
         const corners = [cornerOf(numbers.x), cornerOf(numbers.y), cornerOf(numbers.z)] as const
+        if (casts) {
+          const tribe = select(isSet(bits, TRIBE_TILE), look.y, float(0))
+          const tile = mod(mod(bits, 256).add(tribe), 256)
+          const shown = textureLoad(shownTiles, ivec2(int(tile), int(0)), int(0)).x
+          paint.assign(vec2(select(isSet(bits, PLAIN), float(TILES), shown), 32))
+          uv.assign(vec3(pick(sources.xy, sources.zw, more.xy), 1))
+          const point = pick(...corners).toVar()
+          // As `isLeaf`: the shadow of leaves moves with them
+          const least = min(sources.x, sources.z, more.x)
+          const hangs = tile.equal(HANGING).and(least.greaterThan(BARK))
+          const isLeaf = tile.equal(CROWN).or(tile.equal(PALM)).or(hangs).and(isSet(bits, SOFT))
+          If(isLeaf.and(sway.w.greaterThan(0.5)), () => {
+            const way = point.xz.sub(near.xz).toVar()
+            const cells = now.xy.div(512).toVar()
+            const low = select(hangs, pick(sources.xy, sources.zw, more.xy).y, 0)
+            const over = point.y.sub(now.z).toVar()
+            const palm = tile.equal(PALM)
+            point.addAssign(hd!.wind.sways(cells, over, way, stands.z, low, palm))
+          })
+          high.assign(hd!.shadow.height(point))
+          out.assign(hd!.shadow.clip(point))
+          return
+        }
         const bent = (p: Node<'vec3'>) => view.bend(p).toVar()
         const seen = [bent(corners[0]), bent(corners[1]), bent(corners[2])] as const
         const placeOf = (p: Node<'vec3'>) => view.clip(p, float(0)).xy
@@ -258,6 +310,20 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
           const mine = pick(...seen).toVar()
           const weight = view.weight(mine).toVar()
           uv.assign(vec3(pick(sources.xy, sources.zw, more.xy).mul(weight), weight))
+          if (hd && place && side) {
+            const round = hd.depth.corner(int(shape.x).add(triangle), corner).toVar()
+            place.assign(vec4(pick(...corners), round.w).mul(weight))
+            const flat = cross(corners[1].sub(corners[0]), corners[2].sub(corners[0])).toVar()
+            const known = dot(round.xyz, round.xyz).greaterThan(0.2)
+            const normal = select(known, standing(round.xyz, now.w), flat.normalize())
+            // Toward the eye, also for the backs of unfinished buildings
+            const away = dot(flat, view.toward(corners[0]))
+            const lit = look.w.max(0).mul(GLOWS / FACE)
+            const usual = mod(bits, 256)
+            const burns = usual.equal(BURNING[0]).or(usual.equal(BURNING[1]))
+            const own = select(isSet(bits, BRIGHT).and(burns), -1.5, lit)
+            side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
+          }
           const depths = vec3(seen[0].z, seen[1].z, seen[2].z)
           const step = mod(more.w, 256).add(STEP.model)
           out.assign(
@@ -269,11 +335,32 @@ function createMaterial({ banks, view, ground, exact, mods }: Stage): NodeMateri
     return out
   })()
 
-  material.fragmentNode = Fn(() => {
-    const { rgb } = litTile(banks, paint.x, uv.xy.div(uv.z), paint.y)
-    return vec4(mods.colour('models', rgb), 1)
-  })()
   material.side = DoubleSide
+  if (casts) {
+    material.fragmentNode = Fn(() => {
+      litTile(banks, paint.x, uv.xy, paint.y).a.lessThan(0.5).discard()
+      return high
+    })()
+    return material
+  }
+  if (hd && place && side) {
+    const seen = Fn(() => {
+      const tile = uv.xy.div(uv.z).toVar()
+      const at = place.div(uv.z).toVar()
+      const skin = hd.depth.skin(at.xyz, tile, paint.x)
+      const painted = litTile(banks, paint.x, tile, float(32))
+      const colour = toLight(mods.colour('models', painted.rgb)).toVar()
+      const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
+      const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
+      return lit.add(colour.mul(side.w.abs()))
+    })()
+    material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.negate().sub(1).max(0), true)
+  } else {
+    material.fragmentNode = Fn(() => {
+      const { rgb } = litTile(banks, paint.x, uv.xy.div(uv.z), paint.y)
+      return vec4(mods.colour('models', rgb), 1)
+    })()
+  }
   // At the same place in a bucket the first is on top
   material.depthFunc = LessDepth
   material.toneMapped = false
@@ -294,6 +381,7 @@ export function models(stage: Stage): Layer {
   const mesh = new Mesh(new InstancedBufferGeometry(), createMaterial(stage))
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.models
+  mesh.name = 'models'
   scene.add(mesh)
   let version = -1
 
@@ -303,7 +391,8 @@ export function models(stage: Stage): Layer {
     const nothing = new Float32Array(PIECE * 3 * 3)
     geometry.setAttribute('position', new BufferAttribute(nothing, 3))
     const made = new InstancedInterleavedBuffer(data, STRIDE)
-    made.setUsage(DynamicDrawUsage)
+    // A new version goes to the card once. As a dynamic one it would go again for each pass
+    made.setUsage(StreamDrawUsage)
     FIELDS.forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(made, 4, 4 * i))
     )
@@ -326,8 +415,10 @@ export function models(stage: Stage): Layer {
     restyle() {
       mesh.material.dispose()
       mesh.material = createMaterial(stage)
+      stage.hd?.cast(mesh, createMaterial(stage, true))
     },
     draw({ turnPart, screen }) {
+      faces.wind = stage.hd?.wind
       if (things.version !== version) {
         version = things.version
         records.update()
@@ -335,7 +426,7 @@ export function models(stage: Stage): Layer {
       }
       for (let at = 0; at < records.count * STRIDE; at += STRIDE) {
         faces.of(records.data, at, turnPart)
-        if (faces.inPicture(screen)) faces.addTo(sorted)
+        if (faces.inPicture(screen)) faces.addTo(sorted, false, stage.hd?.lamps)
       }
     },
   }

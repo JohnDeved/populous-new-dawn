@@ -62,6 +62,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `land.ts`, `bake.ts`, `tiles.ts`, `cells.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked |
 | `looks.ts`, `settings.ts` | the player's choices for the picture, their standard values, names and hints (chapter 12) |
 | `relief.ts`, `finer.ts`, `finer-worker.ts`, `crisp.ts` | land finer than its files; tables and tiles enlarged once, in a thread of its own; texels as clean squares |
+| `hd/` | the look 2D-HD, only loaded for it: `2d-hd.md` |
 | `final.ts`, `tube.ts` | what lies between the world and the window: another number of pixels, smoothed edges, a tube |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder |
 | `banks.ts` | sprites, animations, model tiles, triangles and points |
@@ -71,6 +72,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sprites.ts` | people, effects, tornadoes and smoke |
 | `size.ts` | how large sprites are, and whether they stand on whole pixels |
 | `sorted.ts` | the sorted list and its shaders |
+| `finished.ts` | whole people and effects in their own colours, for 2D-HD |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach |
 | `spells.ts` | lightning, insects, debris |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
@@ -160,9 +162,9 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 
 | # | What | Depth test | Depth write |
 | ---: | --- | --- | --- |
-| 1 | sky: backdrop, two cloud layers | at far depth | no |
-| 2 | land and water | yes | yes |
-| 3 | closed faces of models | yes | yes |
+| 2 | closed faces of models | yes | yes |
+| 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both | yes | yes |
+| 3.5 | sky: backdrop, two cloud layers. After the solid things, so only where nothing hides it. The sky of 2D-HD too | at far depth | no |
 | 4 | free for flat things on the land | yes | no |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
@@ -176,6 +178,8 @@ An entry has three corners with their places in a texture, 64 bytes: a rectangle
 Its material needs `forceSinglePass`. Without it Three.js draws a transparent mesh with two sides twice, first all backs and then all fronts, and the order is lost [T, `stage-1`].
 
 `Mesh.renderOrder` sets the order of the passes, and all meshes have `frustumCulled = false`.
+
+All of this and the interface over it are one render pass into the window (`final.ts`). The control panel hides the world behind it, so the pass begins with a scissor beside the panel, and the first mesh of the interface takes it away. After the pass the card forgets the four samples of each pixel and the depth. At 3600 x 1956 that is 225 MB which a card that draws in tiles does not write into its memory for each picture, and a second pass would write and read them once more.
 
 ## 5. Land and water
 
@@ -429,7 +433,10 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 - `S` may be any number. Whole and half steps look best for people.
 - **View:** the player can see more of the world, up to twice as much each way (`Looks.seen`, `Screen.seen`). That is what the original's resolutions did: 125 % is 800 x 600, 160 % is 1024 x 768, 200 % is 1280 x 1024. For each of them the original has its own records of the views, with less sky and flatter land than 640 x 480 would give, and between them they are blended (`app/controls/views.ts`, `controls.md` 2.6). At 640, 800, 1024 and 1280 pixels the land is where the original draws it, in the normal, near and high view [T]. In a tall window the high view shows only as much as there is land. Only the world gets smaller. All that lies over it, and the globe, keep the size that they have at 480 lines.
-- The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`): then it goes into a target of its own first, and the interface is drawn over it at full size. That target is never wider or higher than 8192, or than the card allows.
+- The pixel ratio of the display is part of the canvas size. The world can have more or fewer pixels than the window (`Looks.sharpness`, the setting "World resolution"): then it goes into a target of its own first, and the interface is drawn over it at full size. That target is never wider or higher than 8192, or than the card allows.
+- **Auto**, the standard of that setting, gives the world of 2D-HD as many pixels as 2560 x 1440 has, or all if the window has fewer (`sharpnessFor` in `looks.ts`). So 3600 x 1956 gets 72 % each way and 3840 x 2160 gets 67 %. The style of the game shows little more with more of them. The other looks are cheap and keep all. The page shows what Auto comes to in this window. What a player has chosen stays.
+- **While the card has too much to do** (`strain.ts`) Auto goes down to as many as 1920 x 1080 has. A browser does not tell how long the card takes, so late pictures decide: four in a second, a quarter of a second or more from the first to the last, and none counts whose processor time was long. After 5 calm seconds the pixels come back. If that was too early, the next try waits twice as long, up to a minute. The change itself makes no picture late, because only the targets get another size. For that a world that could go down always has a target of its own colours, also at 100 %, which costs an M1 Pro up to 0.3 ms. A slower rhythm counts as that of the screen only after 512 pictures, so a card that is slow all the time is noticed too. A window that goes to a slower screen has fewer pixels for 10 to 20 seconds. With SSAA Auto never goes down. With more pixels than an M1 Pro can draw at 120 Hz (3600 x 1956), 49 instead of 736 pictures came late in 25 seconds of camera flight. The speed test never does this.
+- **Frame limit** (`pace.ts`): off is the standard. It leaves out whole refreshes, always as many, so the pictures stay evenly apart. The rate is the even one nearest to 60: 60 at 60, 120 and 240 Hz, 72 at 144, 55 at 165, 50 at 100, 45 at 90, and 75 at 75. On an M1 Pro at 120 Hz in 2D-HD all of 1,158 pictures stayed for two refreshes, the card had half the work and the processor three quarters. The performance display then takes the limit for the rhythm of the screen. Films and the speed test have no limit.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - **Shaders** are built while a screen loads, for a mission, the star map and the menus (`prepare` in `picture.ts`). Else the first picture that needs one would wait.
 - A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. If that fails, it is tried again and the game waits, see `platform.md` 3. So nobody may keep the canvas or a texture outside the layers.
@@ -505,7 +512,7 @@ In the original people and effects are as large far away as near. **By distance*
 
 | Method | How | Looks at | Remark |
 | --- | --- | --- | --- |
-| Automatic | MSAA 4x. Nothing from 2.5 pixels per CSS pixel on, or with a world resolution of 150 % and more | | standard. A world of 7680 x 4320 with four samples would be 1 GB |
+| Auto | MSAA 4x. Nothing from 2.5 pixels per CSS pixel on, or with a world resolution of 150 % and more | | standard. A world of 7680 x 4320 with four samples would be 1 GB |
 | MSAA 2x, 8x | WebGL 2 only: WebGPU knows 4 | edges of triangles | |
 | MSAA 4x | by the window itself | edges of triangles | |
 | FXAA | one pass | all pixels | also softens what is fine inside the land |
@@ -522,6 +529,10 @@ None of them touches the interface. Methods that use the last pictures are not t
 - **No patterns:** a beam counts as wide as itself and a pixel together. Below 3 pixels for a line it gets two or three whole ones, so all lines look the same: 540 lines at 1080 pixels. Below 2.2 the gaps get weaker, below 1.6 there are none. On curved glass whole pixels are not possible, so there they get weaker below 3 and are gone below 1.8.
 - **The mask** is made of whole pixels of the display: strips for a monitor, holes for a television. Bright places hide it, as they do on a real one.
 - **Curved glass** bends the picture. `Picture.through` bends the pointer's place in the same way.
+
+### 2D-HD
+
+Modern light on hard pixels: a sun with shadows, fire that shines, a new sky, soft distance. `2d-hd.md` says how it is built and what it costs. It changes the shaders of land, models and the sorted list. While it is off none of that is on the card: shaders, textures, draws and pixels are those from before.
 
 ### Later
 
@@ -619,22 +630,41 @@ F3, `&performance` in the address, or a tap with three fingers shows and hides i
 
 ### The speed test
 
-The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same game on every machine, about 40 seconds (`speedtest.ts`). Mission 25 has the largest army and towns: 408 people and 857 objects at the start.
+The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same scenes on every machine, about five minutes (`speedtest.ts`). `?speedtest=HD day,HD night` plays only these, and `?speedtest=2D-HD` those of one look. All scenes are in `stations.ts`:
 
-| Station | Shows |
+| Look | Scenes |
 | --- | --- |
-| Village | the own town, nothing happens |
-| Coast | a wide view with much sea |
-| Flight | the camera turns and moves all the time |
-| Battle | 320 more Warriors and Firewarriors fight |
-| Fire | two Firestorms, Volcano, Earthquake, Tornado and Lightning on the town |
-| High view | the same from above |
+| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view |
+| Ultra | the town once more |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
 
-It stands in the place of the player's hands, so mouse and keys change nothing. It counts ticks, not time: 50 to settle down, then 200 that count. The picture that prepares the next station counts for none. A slow machine plays the same game, only longer. So the checksum of `game_state` at the end is the same everywhere with the same version; another one means that something besides the rules has changed the game.
+- **Each scene begins with a fresh mission,** and with the state of the rules as it was before the first scene. So it is the same whatever was played before it: the rules take something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
+- **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.
+- **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum at the end of a scene is the same everywhere with the same version; another one means that something besides the rules has changed the game. It is the one of the recordings (`checksum` in recording.ts) and covers all of `game_state`.
+- **Then the world stands still** for about two seconds, and the same picture is drawn in groups that keep the card busy. A card that has little to do slows down, so only these times can be compared. The first picture of a group counts for nothing, because it wakes the card up, and only the quicker half of the groups counts, because other programs only add time.
+- **"Without":** in turns with the whole picture, one thing in the world is hidden, such as the land, the models, the sorted list or the grass. Meshes with a `name` take part.
+- **Each pass has its own time.** A card with tiles begins a pass before the last one has ended, so a pass counts from the end of all before it (`clocks.ts`). The names come from the files of 2D-HD (`Hd.drawers`) and from the textures that are drawn into. Beside it stands what the processor needs to hand the pass over.
+- **The clock of the card is checked:** a card cannot work longer than from one picture to the next. Chrome with WebGL on Apple's cards says it does, about 30 times too long, because it counts the whole picture anew for each pass. Then the report leaves out all times of the card and says so.
+- **Without a graphics card** the still part has one picture of each kind, and the page says that no time means anything.
 
-"Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work, and cards slow down when they have little to do.
+"Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work.
 
-Measured in Chrome with WebGPU:
+On an Apple M5 at 3600 x 1956 two runs of the same version differ by about 1 % for the card. The times agree with `judge/price.ts`, and with the plain time that 60 pictures without a pause take.
+
+**The report.** "Save the report" gives a zip file (`speedreport.ts`). Nothing is ever sent.
+
+| File | Holds |
+| --- | --- |
+| `report.md` | for reading: how to read it, all scenes in one table, the card in 2D-HD by who draws, and for each scene its passes, what each thing costs, the sections of the processor and the slowest pictures |
+| `report.json` | the same and more, not rounded |
+| `pictures.csv` | every live picture with the time of each section |
+| `scenes/` | what each scene looked like |
+
+    node tools/speed-compare.ts before.zip after.zip
+
+puts two reports of the same machine and window side by side, and shows what has changed by more than the noise. `judge/price.ts` does more for one change: it draws old and new code in turn, and finds pixels that differ.
+
+The first form of the test, with six scenes in the original's look one after the other, measured in Chrome with WebGPU:
 
 | Machine | Pixels | Pictures per second | Processor, ms | Card, ms |
 | --- | --- | --- | --- | --- |
@@ -644,7 +674,7 @@ Measured in Chrome with WebGPU:
 
 In the screenshot from the T4 the world is black, and only the interface shows. The test now reads back what the card has drawn, so the next run will tell if only the screenshot is wrong.
 
-`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. At the end it reads back a picture of the world from the card, from the page's canvas and from a screenshot, and counts the colours. If the card has drawn an empty picture it fails.
+`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers and the report. `--only="HD day,HD night"` picks scenes. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. At the end it reads back a picture of the world from the card, from the page's canvas and from a screenshot, and counts the colours. If the card has drawn an empty picture it fails.
 
 ## 16. Tests
 

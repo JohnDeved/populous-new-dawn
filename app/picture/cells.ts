@@ -77,7 +77,10 @@ export class CellTexture {
     else gl!.deleteTexture(old as WebGLTexture)
   }
 
-  /** Whole cells beside each other. The bytes are used up: the smaller copies are made in them. */
+  /**
+   * Whole cells beside each other, or any part if there are no smaller copies. The bytes are used up: the
+   * copies are made in them.
+   */
   write(x: number, y: number, width: number, height: number, bytes: Uint8Array<ArrayBuffer>): void {
     this.send(0, x, y, width, height, bytes)
     for (let level = 1; level < this.levels; level++) {

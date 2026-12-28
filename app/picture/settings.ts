@@ -1,8 +1,19 @@
 /** The player's choices for the picture. The settings page shows them, the browser keeps them. */
 import type { Looks, Picture, Setting, Smooth } from '../parts.ts'
 import { EDGE_NAMES, percent, STANDARD } from './looks.ts'
+import type { Pace } from './pace.ts'
 
-const [PAGE, WORLD, EDGES, TUBE] = ['Graphics', 'World', 'Sharpness', 'Screen of 1998']
+const [PAGE, SPEED, WORLD, HD, EDGES, TUBE] = [
+  'Graphics',
+  'Speed and sharpness',
+  'World',
+  '2D-HD',
+  'Edges',
+  'Screen of 1998',
+]
+/** Pixels of the world for one of the window that one can choose: 50 % to 200 %. */
+const SHARPNESS = Array.from({ length: 16 }, (_, i) => (5 + i) / 10)
+const LIMIT = 60
 
 /** Clean squares or not, in words. */
 const STYLES = [
@@ -22,17 +33,34 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'high',
     'model detail': 'high',
+    '2d-hd': 'off',
   },
   Ultra: {
     ...styles(false),
     'people style': true,
+    'people size': false,
     'land detail': 'ultra',
     'model detail': 'ultra',
+    '2d-hd': 'off',
   },
-  'Pixel art': { ...styles(true), 'land detail': 'high', 'model detail': 'high' },
+  'Pixel art': {
+    ...styles(true),
+    'people size': false,
+    'land detail': 'high',
+    'model detail': 'high',
+    '2d-hd': 'off',
+  },
+  '2D-HD': {
+    ...styles(true),
+    'people size': true,
+    'land detail': 'high',
+    'model detail': 'high',
+    '2d-hd': 'high',
+  },
 }
 
-export function graphicsSettings(picture: Picture): Setting[] {
+/** `pace`: not in the speed test, which draws as fast as it can. */
+export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
   const style = (
     name: string,
     look: 'landPixels' | 'waterPixels' | 'modelPixels' | 'spritePixels' | 'skyPixels',
@@ -56,12 +84,55 @@ export function graphicsSettings(picture: Picture): Setting[] {
     set: value => picture.change({ tube: { ...picture.looks.tube, [name]: value } }),
     shown: value => value('tube') !== 'off',
   })
+  const strength = (name: string, look: 'hdBlur' | 'hdGlow', label: string): Setting<number> => ({
+    name,
+    page: PAGE,
+    group: HD,
+    label,
+    range: { from: 0, to: 2, step: 0.1, show: percent },
+    standard: STANDARD[look],
+    set: value => picture.change({ [look]: value } as Partial<Looks>),
+    shown: value => value('2d-hd') !== 'off',
+  })
   const smooth = Object.keys(EDGE_NAMES).filter(name => picture.offers(name as Smooth)) as Exclude<
     Smooth,
     'automatic'
   >[]
 
+  const limit: Setting<number> = {
+    name: 'frame limit',
+    page: PAGE,
+    group: SPEED,
+    label: 'Frame limit',
+    hint: 'Fewer pictures, always the same time apart: a steady picture for less power and heat.',
+    get choices() {
+      return [
+        [0, 'Off'],
+        [LIMIT, `${pace!.rateFor(LIMIT)} per second`],
+      ] as const
+    },
+    standard: 0,
+    set: value => void (pace!.limit = value),
+  }
+
   return [
+    {
+      name: 'world resolution',
+      page: PAGE,
+      group: SPEED,
+      label: 'World resolution',
+      hint: 'Less is faster. Auto draws 2D-HD like 2560 x 1440 at most, and like 1920 x 1080 while the graphics card has too much to do. The interface always has all.',
+      get choices() {
+        return [
+          // Not broken before its sign, there is little room
+          ['auto', `Auto (${percent(picture.autoSharpness).replace(' ', '\u00a0')})`],
+          ...SHARPNESS.map(share => [share, percent(share)] as const),
+        ] as const
+      },
+      standard: STANDARD.sharpness,
+      set: sharpness => picture.change({ sharpness }),
+    },
+    ...(pace ? [limit] : []),
     {
       name: 'world seen',
       page: PAGE,
@@ -132,6 +203,56 @@ export function graphicsSettings(picture: Picture): Setting[] {
       set: whole => void (picture.wholeFeet = whole),
     },
     {
+      name: '2d-hd',
+      page: PAGE,
+      group: HD,
+      label: 'Modern light',
+      hint: 'Sun, shadows, glowing fire, a new sky and soft distance. Medium has harder shadows and a coarser blur, Low has no blur.',
+      choices: [
+        ['off', 'Off'],
+        ['low', 'Low'],
+        ['medium', 'Medium'],
+        ['high', 'High'],
+      ],
+      standard: STANDARD.hd,
+      set: hd => picture.change({ hd }),
+    },
+    strength('2d-hd blur', 'hdBlur', 'Soft distance'),
+    strength('2d-hd glow', 'hdGlow', 'Glow'),
+    {
+      name: '2d-hd time',
+      page: PAGE,
+      group: HD,
+      label: 'Day and night',
+      hint: 'A day takes 10 minutes. Some missions begin in the evening or at night. Only for the eye.',
+      choices: [
+        [true, 'Running'],
+        [false, 'Standing still'],
+      ],
+      standard: true,
+      set: runs => void (picture.sky.runs = runs),
+      shown: value => value('2d-hd') !== 'off',
+    },
+    {
+      name: '2d-hd weather',
+      page: PAGE,
+      group: HD,
+      label: 'Weather',
+      hint: 'Only for the eye. Changing has mostly fair days, and what else comes depends on the landscape.',
+      choices: [
+        ['changing', 'Changing'],
+        ['clear', 'Clear'],
+        ['sun', 'Blazing sun'],
+        ['rain', 'Rain'],
+        ['storm', 'Storm'],
+        ['snow', 'Snow'],
+        ['off', 'Off'],
+      ],
+      standard: STANDARD.hdWeather,
+      set: hdWeather => picture.change({ hdWeather }),
+      shown: value => value('2d-hd') !== 'off',
+    },
+    {
       name: 'smooth edges',
       page: PAGE,
       group: EDGES,
@@ -139,22 +260,12 @@ export function graphicsSettings(picture: Picture): Setting[] {
       hint: 'For the world only. The interface is always sharp.',
       get choices() {
         return [
-          ['automatic', `Automatic (${EDGE_NAMES[picture.automatic]})`],
+          ['automatic', `Auto (${EDGE_NAMES[picture.automatic]})`],
           ...smooth.map(name => [name, EDGE_NAMES[name]] as const),
         ] as const
       },
       standard: STANDARD.smooth,
       set: value => picture.change({ smooth: value }),
-    },
-    {
-      name: 'world resolution',
-      page: PAGE,
-      group: EDGES,
-      label: 'World resolution',
-      hint: 'Less than 100 % is faster. More is finer, for strong graphics cards. The interface always has all pixels.',
-      range: { from: 0.5, to: 2, step: 0.1, show: percent },
-      standard: STANDARD.sharpness,
-      set: sharpness => picture.change({ sharpness }),
     },
     {
       name: 'tube',

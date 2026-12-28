@@ -9,7 +9,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/parts.ts` | the types `Setting`, `Settings`, `OwnKeys`, `Art` |
 | `app/settings.ts` | the store: adds, keeps and carries out |
 | `app/own-settings.ts` | the settings of the game, the controls and the sound, and what players had before |
-| `app/picture/settings.ts` | those of the picture, and the looks (`PRESETS`) |
+| `app/picture/settings.ts` | those of the picture, the frame limit, and the looks (`PRESETS`) |
 | `app/windows/settings/` | the page: it shows whatever the store has |
 | `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
 | `app/windows/parts/` | the parts that windows are made of |
@@ -108,12 +108,22 @@ const close = api.windows.add('my mod', () => createElement(Counter, { onClose: 
 
 A name belongs to its mod: the store has it as `ID mana`. `page` puts the setting on another page, and `group` under another heading than the name of the mod. `settings.add` answers with a function that takes the setting away; its value stays in the store. [mods.md](mods.md) has the rest.
 
-## 5. Checks
+## 5. The window for cheats
+
+`?cheats` in the address, also with others: `?mission=10&set=2D-HD&cheats`. Without it there is no window, no key and no setting. It stays for all missions until the page is left.
+
+`app/windows/cheats/` stands at the right side while a mission runs, and the game goes on behind it. The title drags it, a click there folds it to a small tab and opens it again, and so does Shift with the key below Escape. The browser keeps its place. It is not there in menus, demos, recorded games, the speed test and games with others.
+
+- **Time of day and weather** are only for the eye, and only the look 2D-HD shows them. The window writes `Picture.sky` and the settings "Weather" and "Day and night". The hour is not kept: each mission begins at its own. Neither the rules nor recordings hear of it.
+- **Cheats of the original:** its buttons press the key below Escape with a digit (`controls.md`, chapter 5), so the game hears the same as from the keyboard, and a recorded game has them.
+
+## 6. Checks
 
 | Command | Checks |
 | --- | --- |
 | `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the rules hear, what they change, what earlier versions kept |
 | `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
+| `node judge/cheat-window.ts` | the window of `?cheats`: its key, folding and dragging, that time and weather never reach the rules, and which keys its buttons press |
 | `node judge/windows.ts` | windows without `Window`: what they keep and what the game gets |
 
 Not tried: Safari and Firefox, and a real touch screen.

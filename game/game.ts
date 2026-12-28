@@ -16,6 +16,7 @@ import {
   BOX_CLOSES,
   BOX_OPENS,
   CREDITS,
+  CHEATS_ON,
   GLOBE,
   isBookOpen,
   LEFT,
@@ -90,6 +91,9 @@ const OBJECTS = 2000
 const NO_LAND = 0xff
 /** `change_display_setting`: one of the five views of the land. */
 const NEW_VIEW = 12
+/** What the line to type into is for: the word that switches the cheats on. */
+const CHEAT_WORD = 5
+const CHEATS_TEXT = 'Cheats on'
 /** Number of the text "Generating Level". */
 const GENERATING = 239
 /** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */
@@ -126,6 +130,8 @@ export class Game {
   /** The `controls` of this tick. */
   private controls = () => {}
 
+  /** Where the words lie that the cheats are on. */
+  private cheats?: number
   constructor(
     program: Program,
     { readFile = () => undefined, writeFile = () => {}, complain = console.error }: Options = {}
@@ -155,6 +161,14 @@ export class Game {
         const places = this.rules.address('message_box_places')
         for (let i = 0; i < 12; i++)
           this.rules.data.setInt32(places + 4 * i, i % 2 ? 0 : i >> 2, true)
+      },
+      // The original waits for the word `swirl` here. The other lines are for chat in a network
+      open_text_prompt: (_kind, purpose) => {
+        if (purpose !== CHEAT_WORD) return
+        this.globals.session_flags |= CHEATS_ON
+        this.cheats ??= this.rules.allocate(2 * CHEATS_TEXT.length + 2)
+        this.rules.writeText(this.cheats, CHEATS_TEXT)
+        this.rules.call('show_status_text', this.cheats, 16, -1, 0)
       },
       is_resolution_640_480: () => 1,
       change_screen_mode: () => 1,
