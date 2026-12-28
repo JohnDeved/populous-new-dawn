@@ -144,7 +144,8 @@ export class Grass {
     geometry.setAttribute('group', this.patches)
     this.mesh = new Mesh(geometry, this.material(hd))
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = PASS.land + 0.5
+    // Before the land, so that the card skips what lies behind it
+    this.mesh.renderOrder = PASS.land - 0.5
     stage.scene.add(this.mesh)
   }
 

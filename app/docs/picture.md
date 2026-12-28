@@ -162,8 +162,8 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 | # | What | Depth test | Depth write |
 | ---: | --- | --- | --- |
 | 1 | sky: backdrop, two cloud layers | at far depth | no |
-| 2 | land and water | yes | yes |
-| 3 | closed faces of models | yes | yes |
+| 2 | closed faces of models | yes | yes |
+| 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both, and its sky after them | yes | yes |
 | 4 | free for flat things on the land | yes | no |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |

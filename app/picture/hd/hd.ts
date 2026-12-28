@@ -32,7 +32,7 @@ import {
 } from 'three/webgpu'
 import type { HdLevel, Looks, Moment } from '../../parts.ts'
 import { AS_IT_IS, DARK, SHINES, SIDE, SOUL, STANDS } from '../sorted.ts'
-import type { Stage } from '../stage.ts'
+import { PASS, type Stage } from '../stage.ts'
 import type { Tiles } from '../tiles.ts'
 import { upAt } from '../ball.ts'
 import { EYE, ramp } from '../view.ts'
@@ -241,6 +241,7 @@ export class Hd {
       // As sharp as what the camera looks at, and see `isSky`
       both(vec4(colour, 1), vec4(1, -1, 0, 1))
     )
+    this.heaven.mesh.renderOrder = PASS.behind
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air, own.deep && isDeep)
