@@ -11,7 +11,7 @@ import {
   type Node,
   RepeatWrapping,
 } from 'three/webgpu'
-import { CLIFF_ROW } from '../bake.ts'
+import { BY_SEA, CLIFF_ROW, STRAYS } from '../bake.ts'
 import { MAP } from '../ground.ts'
 import { Floods } from './floods.ts'
 
@@ -31,6 +31,8 @@ const BORDER = REACH + 1 + CALMED
 const SIDE = MAP + 2 * BORDER
 /** The picture has two parts, one above the other. Each has a row more at both sides, that of the other side. */
 const ROWS = MAP + 2
+/** So many rows above the shore ground may have the colour of water. */
+const LOWEST = 200
 /** The shore moves to a new place slowly: so much of the way in each turn. */
 const EASED = 0.07
 /** Farther than anything. */
@@ -136,7 +138,10 @@ export class Shore {
         const distance = smooth(away, i, wide)
         // Also what was near the shore and is not any more: its sand has to go
         const before = numbers[at + 1]!
-        const isNear = Math.max(distance, before) > -3
+        const most = Math.max(distance, before)
+        // Farther away only low ground looks different: it may have the colour of water there
+        const isLow = this.rows[corner]! < this.land + LOWEST
+        const isNear = most > -3 || (isLow && most > -BY_SEA - STRAYS - 2)
         if (isNear && Math.abs(distance - before) > 0.05) this.moved?.(corner)
         numbers[at + 1] = distance
         numbers[at + 2] = smooth(beach, i, wide)

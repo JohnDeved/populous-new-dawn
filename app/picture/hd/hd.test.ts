@@ -243,6 +243,32 @@ test('beaches of 2D-HD keep their width, and no ground beside the sea has the co
   assert.ok(strip > 0.98 * (3 / 8) && strip < 3.4 / 8, `${strip}`)
   painter.rows.set(flat)
   assert.ok(at(-6).blue > 0, 'far from the sea low ground is as in the original')
+  // The colour of water comes back little by little, not at the border of a cell
+  const red = (away: number) => {
+    painter.away = Float32Array.from({ length: 4 * 128 * 128 }, (_, i) => (i % 4 === 1 ? away : 0))
+    const cell = new Uint32Array(1024)
+    painter.paint(0, cell, 0, 32)
+    return cell.reduce((sum, one) => sum + (one & 255), 0) / 1024
+  }
+  const [near, between, far] = [red(-3), red(-4.5), red(-6)]
+  assert.ok(near > between + 5 && between > far + 5, `${near} ${between} ${far}`)
+  // Lava that is nearly cold has no hard edge to the rock beside it
+  painter.away = Float32Array.from({ length: 4 * 128 * 128 }, (_, i) => (i % 4 === 1 ? -1.9 : 0))
+  painter.cliffs.fill(132)
+  painter.cliffs.fill(124, 0, 1)
+  painter.cliffs.fill(124, 128, 129)
+  const cold = new Uint32Array(1024)
+  painter.paint(0, cold, 0, 32)
+  const columns = Array.from({ length: 32 }, (_, x) => {
+    let sum = 0
+    for (let y = 0; y < 32; y++) sum += cold[32 * y + x]! & 255
+    return sum / 32
+  })
+  for (let x = 1; x < 32; x++) {
+    const jump = Math.abs(columns[x]! - columns[x - 1]!)
+    assert.ok(jump < 25, `${x}: ${columns.map(Math.round).join(' ')}`)
+  }
+  painter.cliffs.fill(0)
   // Water reaches into a cell with lava at one corner, and no sand lies on the lava
   painter.rows.fill(140)
   painter.away = new Float32Array(4 * 128 * 128)
