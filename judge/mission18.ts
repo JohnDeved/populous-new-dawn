@@ -302,7 +302,7 @@ export function winEighteen(p: Quick, show = false): void {
     .things(BUILDING, SCHOOL, 0)
     .find(t => t.state === FINISHED && apart(t, cell(123, 2)) < 3000)
   if (westSchool) p.go(westSchool, 1300)
-  if (!reach(11540)) return
+  if (!reach(11360)) return
   say('Cover the Shaman as she closes on the Dakini patrol')
   march([14, 106])
   p.kind(FIREWARRIOR)
@@ -324,9 +324,9 @@ export function winEighteen(p: Quick, show = false): void {
       const shooters = group.filter(u => u.model === FIREWARRIOR)
       return (
         Math.min(6, group.length) +
-        Math.min(6, shooters.length) * 1.5 +
+        Math.min(6, shooters.length) * 3 +
         (t.model === FIREWARRIOR ? 1 : 0) -
-        Math.max(0, apart(t, she) / 512 - 7) * 3
+        Math.max(0, apart(t, she) / 512 - 7) * 0.5
       )
     }
     const target = foes.toSorted((a, b) => weight(b) - weight(a))[0]
@@ -334,26 +334,26 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 12)
     p.drop()
   }
-  if (!reach(11950)) return
+  if (!reach(11770)) return
   p.charge(SWAMP, true)
   look(20, 104)
   cast(SWAMP, 19, 104)
-  if (!reach(11992)) return
+  if (!reach(11812)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(12035)) return
+  if (!reach(11855)) return
   look(20, 104)
   hypnotise(103)
-  if (!reach(12080)) return
+  if (!reach(11900)) return
   hypnotise(104)
-  if (!reach(12125)) return
+  if (!reach(11945)) return
   look(20, 104)
   hypnotise(103)
-  if (!reach(12238)) return
+  if (!reach(12030)) return
   const she = p.shaman()
   if (!she) return
   say('Cast Armageddon while the recruits still count toward Blue’s army')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 3) % 128, (she.y / 512 + 127) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
