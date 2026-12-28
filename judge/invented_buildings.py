@@ -113,7 +113,7 @@ def enter(s, house, person, number, waits):
     put_fields(s, 'person', person, state=10, target=s.ident(house), work_target=s.ident(house) if not s.chance(9) else s.below(1800))
     send_in(s, number, house, person)
     before = s.memory.look()
-    for step in range(14):
+    for step in (*range(14), WAITS, WAITS, WAITS) if waits else range(14):
         s.memory.become(before)
         door = s.scratch + 0x40
         s.run(s.one(('building_outside_point', 'building_inside_point')), house, door)
@@ -149,6 +149,9 @@ def schools(s):
         put_fields(s, 'person', person, tribe=tribe, model=s.one((2, 2, 2, 3, 4, 5, 6, 7, product(s, model) or 2)), fight=0)
     fill_house(s, house, slots, people)
     waiting = [people.pop() for _ in range(s.one((0, 1, 1, 2, 3, 5, 8))) if people]
+    if s.chance(3):  # nobody who waits has anything to learn
+        for person in waiting:
+            s.set('person', 'model', person, product(s, model) or 2)
     for i, person in enumerate(waiting):
         make_wait(s, house, person, ORDERS[i % 4], i)
     chain = fill_queue(s, house, waiting)
