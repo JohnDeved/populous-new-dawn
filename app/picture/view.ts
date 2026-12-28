@@ -210,6 +210,11 @@ export class View {
     this.middle.value.set(this.centre.x / halfWidth - 1, 1 - this.centre.y / halfHeight)
   }
 
+  /** The direction of a place of the picture, 0 to 1 from its left top: right and up from ahead. */
+  slopeAt(place: Node<'vec2'>): Node<'vec2'> {
+    return place.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(this.middle).div(this.zoom)
+  }
+
   /** A place on the map, any time around the world, seen from the camera on a flat world. */
   worldPoint(map: Node<'vec2'>, height: Node<'float'>): Node<'vec3'> {
     const way = mod(map.sub(this.camera).add(32768), 65536).sub(32768).div(2)

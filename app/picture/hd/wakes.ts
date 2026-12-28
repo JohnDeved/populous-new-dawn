@@ -3,7 +3,7 @@
  * triangles of the water that it touches, with their own depths. So it lies on the water, and boats,
  * balloons and all else that hides the water hide it too.
  */
-import { attribute, dot, floor, Fn, mix, mod, select, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, Discard, dot, floor, Fn, mix, mod, varying, vec2, vec3, vec4 } from 'three/tsl'
 import {
   AddEquation,
   CustomBlending,
@@ -89,7 +89,7 @@ export class Wakes {
   ): void {
     const { geometry, water, air } = this
     for (const [name, one] of Object.entries(land.attributes)) {
-      if (!NAMES.includes(name)) geometry.setAttribute(name, one.clone())
+      if (!geometry.hasAttribute(name)) geometry.setAttribute(name, one.clone())
     }
     const wake = varying(attribute<'vec4'>('wake', 'vec4'))
     const own = varying(attribute<'vec4'>('kind', 'vec4'))
@@ -100,7 +100,6 @@ export class Wakes {
         .add(0.5)
         .mul(TEXEL / CELL)
         .toVar()
-      const { shore, net } = water.at(at)
       // The short way around the world
       const off = mod(
         at
@@ -115,6 +114,13 @@ export class Wakes {
       // Two arms that go apart, and what the boat has stirred up between them
       const behind = long.div(TEXEL).sub(dot(from, forward)).toVar()
       const aside = from.x.mul(forward.y).sub(from.y.mul(forward.x)).abs().toVar()
+      // The rest of its cells
+      const isInside = dot(from, forward)
+        .abs()
+        .lessThan(long.div(TEXEL))
+        .and(aside.lessThan(own.x.div(TEXEL)))
+      Discard(isInside.not())
+      const { shore, net } = water.at(at)
       const arms = aside.sub(behind.mul(0.2)).sub(4).abs().mul(0.24).add(behind.div(130)).sub(0.1)
       const stirred = aside.div(9).add(behind.div(60)).sub(0.05)
       const wakes = net.sub(arms.min(stirred)).sub(own.z.oneMinus().mul(0.5))
@@ -128,11 +134,7 @@ export class Wakes {
         .lessThan(0)
         .select(vec2(forward.y, forward.x.negate()).mul(armSide), from.normalize().mul(ringSide))
       const alpha = own.y.lessThan(0).select(wakes, rings).mul(8).add(0.5).clamp(0, 1).mul(shore)
-      const isInside = dot(from, forward)
-        .abs()
-        .lessThan(long.div(TEXEL))
-        .and(aside.lessThan(own.x.div(TEXEL)))
-      return vec3(select(isInside, alpha, 0), leans)
+      return vec3(alpha, leans)
     })().toVar()
     const alpha = seen.x
     const up = vec3(seen.y.mul(0.6), 1, seen.z.mul(0.6)).normalize()
