@@ -48,6 +48,8 @@ const [BENDS, TALLER, WIDE_WAVES] = [0.034, 2.4, [8, 32]] as const
 const TINY = [14, 70] as const
 /** What is mirrored is drawn out up and down by this part of the way to it, in so many reads. */
 const [DRAWN, READS] = [0.1, [-1, -0.6, -0.25, 0.1, 0.5, 1]] as const
+/** The farther off, the less each of them counts. */
+const countsAt = (off: number): number => 1 - 0.5 * Math.abs(off)
 /** So much more of a thing is mirrored than of the sky. */
 const CLEARER = 1.45
 /**
@@ -123,18 +125,18 @@ export class Mirror {
         const share = second.y.negate().sub(MIRRORS).div(FINER).clamp(0, 1).toVar()
         const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
         const far = second.x.mul(back).toVar()
-        const pixel = vec3(slopeOf.mul(far), far.sub(back)).toVar()
-        const flat = view.flatten(pixel).toVar()
-
+        const pixel = vec3(slopeOf.mul(far), far).toVar()
+        const flat = view.flatten(pixel.sub(vec3(0, 0, back)))
         const size = this.pixel.mul(far).toVar()
-        const ground = vec3(flat.x, LEVEL, flat.z).toVar()
-        const from = view.bend(ground).toVar()
-        /** The middle of the world. */
-        const middleOfAll = vec3(0, core.x.negate(), core.y.sub(back)).toVar()
+        /** The middle of the world, and from there to the water below the pixel. */
+        const centre = vec3(0, core.x.negate(), core.y).toVar()
+        const up = normalize(pixel.sub(centre)).toVar()
+        const high = radius.add(LEVEL).toVar()
+        const from = up.mul(high).toVar()
 
         // On along the look, now under the water. The place as high over it is what is seen there: so things
         // stand upright below themselves, though the land is a ball
-        const start = from.add(vec3(0, 0, back)).toVar()
+        const start = centre.add(from).toVar()
         const look = normalize(start).toVar()
         const cells = flat.xz.add(this.here).div(256)
         const [small, large] = WIDE_WAVES.map((wide, i) =>
@@ -155,69 +157,75 @@ export class Mirror {
           .mul(smoothstep(TINY[0], TINY[1], size).oneMinus())
           .add(large)
         look.assign(normalize(look.add(vec3(bent.y, bent.x.mul(TALLER), 0).mul(BENDS))))
-        const over = Fn(([way]: [Node<'float'>]) => {
-          const out = from.add(look.mul(way)).sub(middleOfAll).toVar()
-          const higher = radius.add(LEVEL).mul(2).div(out.length()).sub(1)
-          return middleOfAll.add(out.mul(higher)).add(vec3(0, 0, back))
-        })
-        const placeOf = (point: Node<'vec3'>) =>
-          point.xy.div(point.z).mul(zoom).add(middle).mul(vec2(0.5, -0.5)).add(0.5)
-        const ends = start.xy.div(start.z)
-        const shown = this.sky(ends).toVar()
-        const weight = float(SKY).toVar()
+        const shown = vec3(0).toVar()
+        /** So much of `shown` is a thing. The rest is sky. */
+        const known = float(0).toVar()
         if (steps) {
-          const falls = dot(look, from.sub(middleOfAll).normalize())
-          const most = float(HIGHEST).div(falls.negate().max(0.05)).min(LONG).toVar()
+          const most = float(HIGHEST).div(dot(look, up).negate().max(0.05)).min(LONG).toVar()
           const before = float(0).toVar()
           const part = float(0).toVar()
-          const met = float(0).toVar()
-          const behind = (one: Node<'float'>) => {
-            const point = over(one).toVar()
-            const thing = this.second(placeOf(point)).toVar()
+          /** Where the last look has met something in the picture, and so far behind it. */
+          const met = vec3(0).toVar()
+          const lookAt = (way: Node<'float'>) => {
+            const out = from.add(look.mul(way)).toVar()
+            const point = centre.add(out.mul(high.mul(2).div(out.length()).sub(1))).toVar()
+            const place = point.xy
+              .div(point.z)
+              .mul(zoom)
+              .add(middle)
+              .mul(vec2(0.5, -0.5))
+              .add(0.5)
+              .toVar()
+            const thing = this.second(place).toVar()
             // Water and sky are no things, and neither are the pixels at their edges
             const isThing = thing.y.greaterThan(-0.1).and(thing.x.greaterThan(0.01))
-            return select(isThing, point.z.sub(thing.x.mul(back)), 0)
+            return vec3(place, select(isThing, point.z.sub(thing.x.mul(back)), 0)).toVar()
           }
           Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
             part.assign(float(i).add(1).div(steps).pow(SHORTER).mul(most))
-            const deep = behind(part).toVar()
-            If(deep.greaterThan(SELF).and(deep.lessThan(HIDDEN[1])), () => {
-              met.assign(1)
+            const seen = lookAt(part)
+            If(seen.z.greaterThan(SELF).and(seen.z.lessThan(HIDDEN[1])), () => {
+              met.assign(seen)
               Break()
             })
             before.assign(part)
           })
-          If(met.greaterThan(0), () => {
+          If(met.z.greaterThan(0), () => {
             for (let i = 0; i < CLOSER; i++) {
               const half = before.add(part).div(2).toVar()
-              const deep = behind(half).toVar()
-              If(deep.greaterThan(SELF), () => void part.assign(half)).Else(
-                () => void before.assign(half)
-              )
+              const seen = lookAt(half)
+              If(seen.z.greaterThan(SELF), () => {
+                part.assign(half)
+                met.assign(seen)
+              }).Else(() => void before.assign(half))
             }
             // It is there, or it goes on behind the edge of what is in front
-            const sure = smoothstep(HIDDEN[0], HIDDEN[1], behind(part)).oneMinus()
-            const place = placeOf(over(part)).toVar()
-            // Every wave shows another height of the thing, so all of it is drawn out, more the farther it is
-            const long = part
-              .div(start.z)
-              .mul(zoom.y)
-              .mul(DRAWN / 2)
-            const mirrored = READS.map(up => {
-              const one = place.add(vec2(0, long.mul(up)))
-              return found(one).mul(1 - 0.5 * Math.abs(up))
-            })
-              .reduce((sum, one) => sum.add(one))
-              .div(READS.reduce<number>((sum, up) => sum + 1 - 0.5 * Math.abs(up), 0))
+            const sure = smoothstep(HIDDEN[0], HIDDEN[1], met.z).oneMinus()
             // Softly to the sky where the picture ends
-            const side = smoothstep(0, 0.02, place.x.sub(this.left)).mul(
-              smoothstep(0, 0.02, place.x.oneMinus())
+            const side = smoothstep(0, 0.02, met.x.sub(this.left)).mul(
+              smoothstep(0, 0.02, met.x.oneMinus())
             )
-            const known = side.mul(sure).toVar()
-            shown.assign(mix(shown, mirrored, known))
-            weight.assign(mix(weight, CLEARER, known))
+            known.assign(side.mul(sure))
+            If(known.greaterThan(0), () => {
+              // Every wave shows another height of the thing, so all of it is drawn out, more the farther it is
+              const long = part
+                .div(start.z)
+                .mul(zoom.y)
+                .mul(DRAWN / 2)
+                .toVar()
+              const mirrored = READS.map(off =>
+                found(met.xy.add(vec2(0, long.mul(off)))).mul(countsAt(off))
+              )
+                .reduce((sum, one) => sum.add(one))
+                .div(READS.reduce<number>((sum, off) => sum + countsAt(off), 0))
+              shown.assign(mirrored.mul(known))
+            })
           })
         }
+        If(known.lessThan(1), () => {
+          shown.addAssign(this.sky(start.xy.div(start.z)).mul(known.oneMinus()))
+        })
+        const weight = mix(SKY, CLEARER, known)
         const peak = max(shown.r, shown.g, shown.b)
         // Darker, and a little of the water in it. The sun keeps its light
         const tinted = mix(shown.mul(0.85), colour, 0.12)

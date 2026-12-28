@@ -8,6 +8,7 @@ import {
   floor,
   Fn,
   If,
+  max,
   mix,
   select,
   sin,
@@ -18,7 +19,15 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
-import { Color, DataTexture, type Node, RepeatWrapping, type Texture, Vector2 } from 'three/webgpu'
+import {
+  Color,
+  DataTexture,
+  type Node,
+  RepeatWrapping,
+  type Texture,
+  type VarNode,
+  Vector2,
+} from 'three/webgpu'
 import type { HdLevel } from '../../parts.ts'
 import type { Colours } from '../colours.ts'
 import { crisp, Slope, withCopies } from '../crisp.ts'
@@ -51,6 +60,8 @@ const DETAIL = { grows: 3, less: 64, least: 320, most: 1024 }
  */
 const FLOOR = { shelf: 1.8, falls: 6.2, most: 0.2 }
 const BROAD = 32
+/** With less of its light left the floor is not seen. */
+const UNSEEN = 0.001
 /** A sea as bright as this is clear. */
 const CLEAR = 0.034
 /** Turns until a streak of water that runs off begins again. */
@@ -103,8 +114,8 @@ const HUE = 0.2
 export interface Pixel {
   /** The land there, already in its light. */
   land: Node<'vec3'>
-  /** How much of the pixel is water, 0 to 1. Without it the height of the ground decides. */
-  wet?: Node<'float'>
+  /** How much of the pixel is water, 0 to 1. */
+  wet: Node<'float'>
   /** All light on it, and its flat place. */
   light: Node<'vec3'>
   point: Node<'vec3'>
@@ -118,22 +129,22 @@ export interface Pixel {
 
 /** What is known of a pixel once the pictures are read. */
 interface Place extends Pixel {
-  wet: Node<'float'>
   /** How far `cells` goes from one pixel to the next. */
   slope: Slope
   /** The middle of its texel, in cells. */
   at: Node<'vec2'>
   /**
-   * Texels to the shore, less than 0 on land: to the edge that is painted there, to a calmer line in it that
-   * the waves follow, and to the smooth shore of the heights.
+   * Texels to the shore, less than 0 on land: to a calm line in the edge that is painted there, and to the
+   * smooth shore of the heights.
    */
   away: Node<'float'>
-  line: Node<'float'>
   far: Node<'float'>
   /** 0 where the sand shows through, 1 where it is too deep for that. */
   deep: Node<'float'>
   /** How open the beach is to the waves, 0 to 1. */
   beach: Node<'float'>
+  /** From the eye to it, see `View.toward`. */
+  look: Node<'vec3'>
   /** The small waves: how steep across and down, holes in foam, height. */
   first: Node<'vec4'>
   second: Node<'vec4'>
@@ -257,19 +268,24 @@ export class Water {
 
   /** 0 where water still stands on new land, 1 on all other ground. */
   dry(cells: Node<'vec2'>): Node<'float'> {
+    return smoothstep(0, 0.3, this.floodAt(cells).x).oneMinus()
+  }
+
+  /** Water that still stands on new land, how wet that is, and foam: see `Floods`. All 0 most of the time. */
+  private floodAt(cells: Node<'vec2'>): Node<'vec4'> {
     return Fn(() => {
-      const dry = float(1).toVar()
+      const flood = vec4(0).toVar()
       If(this.floods.greaterThan(0), () => {
-        const flood = texture(this.shore.map, this.shore.placeOf(cells, 1)).level(float(0)).x
-        dry.assign(smoothstep(0, 0.3, flood).oneMinus())
+        const now = texture(this.shore.map, this.shore.placeOf(cells, 1)).level(float(0))
+        flood.assign(now)
       })
-      return dry
+      return flood
     })()
   }
 
   /** The finished light of a pixel at the shore or in the water, and how much it shines by itself. `picture`: of the sea. */
   over(pixel: Pixel, picture: Texture, pixels: boolean): Node<'vec4'> {
-    const { cells, land, light, point } = pixel
+    const { cells, land, point } = pixel
     const { level, waves, drift } = this
     const slope = new Slope(cells)
     const at = (pixels ? crisp(cells.mul(TEXELS)).div(TEXELS) : cells).toVar()
@@ -277,100 +293,115 @@ export class Water {
     const read = (from: Texture, way: Way, moved: Node<'vec2'> = vec2(0)) =>
       texture(from, way(at.add(moved))).grad(way(slope.across), way(slope.down))
     return Fn(() => {
+      const shown = vec4(land, pixel.shine).toVar()
       const own = read(picture, place => place.div(8)).toVar()
-      const first = read(waves, place => place.div(WAVE_CELLS), drift[0]).toVar()
-      const turned: Way = place => vec2(place.y, place.x.negate()).mul(WIDER)
-      const second = level.layers > 1 ? read(waves, turned, drift[1]).toVar() : first.wxzy
       const shore = texture(this.shore.map, this.shore.placeOf(at)).level(float(0)).toVar()
-
       const far = shore.y.mul(TEXELS).toVar()
-      const [away, line] = [far.toVar(), far.toVar()]
-      const wet = (pixel.wet ?? float(1)).toVar()
-      const [beach, deep, foam] = [float(0).toVar(), float(1).toVar(), float(0).toVar()]
+      const away = far.toVar()
+      const wet = pixel.wet.toVar()
+      const [open, beach] = [float(0).toVar(), float(0).toVar()]
       const bump = own.a.mul(255).sub(128).toVar()
-      // Water that still stands on new land, how wet that is, and foam (see `Floods`)
-      const flood = vec4(0).toVar()
-      If(this.floods.greaterThan(0), () => {
-        const now = texture(this.shore.map, this.shore.placeOf(at, 1)).level(float(0))
-        flood.assign(now)
-      })
+      const flood = this.floodAt(at).toVar()
       // So far out it is sea, also where the tile of new land is not painted yet
       wet.assign(wet.max(smoothstep(14, 26, far)))
-      // Most of the sea is too far out for all this
-      If(far.lessThan(SWELL + 8), () => {
+      // Most of the sea is too far out for the shore
+      const isNear = far.lessThan(SWELL + 8).toVar()
+      If(isNear, () => {
         const { grows, less, least, most } = DETAIL
         const rough = shore.x.mul(grows).sub(less).clamp(least, most).div(1024)
         // The water on new land falls, so at last it only stands in the cracks
         const row = mix(shore.x, UNDER, flood.x)
-        const above = this.land.sub(row).div(RISES).toVar()
+        const above = this.land.sub(row).div(RISES)
         const follows = mix(CALMER, 1.6, flood.w)
-        const uneven = bump.mul(rough).div(RISES).mul(follows).toVar()
-        const smooth = smoothstep(6, 44, far).toVar()
-        away.assign(mix(above.sub(uneven), far, smooth))
-        line.assign(mix(above.sub(uneven), far, smooth))
+        const uneven = bump.mul(rough).div(RISES).mul(follows)
+        away.assign(mix(above.sub(uneven), far, smoothstep(6, 44, far)))
         const under = away.add(0.5).clamp(0, 1)
-        if (pixel.wet) wet.assign(wet.max(select(flood.x.greaterThan(0.01), under, 0)))
-        else wet.assign(under)
-        if (level.floor) deep.assign(this.depthAt(at, far.div(TEXELS), shore.z))
-        // Where it is shallow the sand shows through, less and less with no step
-        else deep.assign(smoothstep(-6, SHALLOW, far.add(first.z.sub(0.5).mul(10))))
+        wet.assign(wet.max(select(flood.x.greaterThan(0.01), under, 0)))
         // Pools behind the beach have no waves
-        const open = smoothstep(0.2, 0.46, shore.w)
-          .mul(smoothstep(-16, -5, far))
-          .toVar()
+        open.assign(smoothstep(0.2, 0.46, shore.w).mul(smoothstep(-16, -5, far)))
         beach.assign(open.mul(shore.z))
-        // Cliffs, and beaches between two waves: a thin restless line
-        const restless = first.x.add(second.y).sub(1).mul(1.5).add(first.z)
-        const strength = mix(-2, mix(0.75, level.rolls ? 0.05 : 0.5, shore.z), open)
-        const thin = restless.add(strength).sub(away.div(2.4)).mul(4).clamp(0, 1)
-        foam.assign(thin.mul(away.add(1).clamp(0, 1)).mul(0.9))
       })
-      If(flood.w.greaterThan(0.01), () => {
-        // It boils where land breaks through or goes under, most of all along the edge of the water
-        const edge = away.abs().div(7).oneMinus().max(0).mul(0.45)
-        const spots = first.z.mul(0.55).add(second.z.mul(0.45))
-        const boils = spots.add(edge).add(flood.w.mul(0.42)).sub(0.98).mul(7).clamp(0, 1)
-        foam.assign(foam.max(boils.mul(wet).mul(0.92)))
-      })
-      const place: Place = { ...pixel, wet, slope, at, away, line, far, deep, beach, first, second }
-      const seen = this.surface(place, toLight(own.rgb)).toVar()
-      const ground = land.toVar()
-      If(flood.y.greaterThan(0.01), () => this.drains(place, picture, bump, flood, seen, ground))
-      const all = mix(ground, seen, wet).toVar()
-      const fold = float(0).toVar()
-      const front = float(0).toVar()
-      if (level.rolls)
-        If(beach.greaterThan(0.02), () => this.roll(place, seen, all, foam, fold, front))
-      const { molten } = this
-      if (pixel.open) foam.mulAssign(pixel.open)
-      const lit = light.toVar()
-      if (level.floor > 1 && RELIEF)
-        If(foam.greaterThan(0.05), () => {
-          lit.assign(this.light!(point, this.foamUp(place, front)))
+      // All other land stays as it is
+      const isReached = wet
+        .greaterThan(0)
+        .or(away.greaterThan(-1))
+        .or(beach.greaterThan(0.02))
+        .or(flood.y.greaterThan(0.01))
+      If(isReached, () => {
+        const first = read(waves, place => place.div(WAVE_CELLS), drift[0]).toVar()
+        const turned: Way = place => vec2(place.y, place.x.negate()).mul(WIDER)
+        const second = level.layers > 1 ? read(waves, turned, drift[1]).toVar() : first.wxzy
+        const [deep, foam] = [float(1).toVar(), float(0).toVar()]
+        If(isNear, () => {
+          if (level.floor) deep.assign(this.depthAt(at, far.div(TEXELS), shore.z))
+          // Where it is shallow the sand shows through, less and less with no step
+          else deep.assign(smoothstep(-6, SHALLOW, far.add(first.z.sub(0.5).mul(10))))
+          // Cliffs, and beaches between two waves: a thin restless line
+          const restless = first.x.add(second.y).sub(1).mul(1.5).add(first.z)
+          const strength = mix(-2, mix(0.75, level.rolls ? 0.05 : 0.5, shore.z), open)
+          const thin = restless.add(strength).sub(away.div(2.4)).mul(4).clamp(0, 1)
+          foam.assign(thin.mul(away.add(1).clamp(0, 1)).mul(0.9))
         })
-      const white = this.foam.mul(mix(lit, vec3(1), molten))
-      const shown = mix(all, white, foam.min(0.94))
-      const glows = foam.max(wet.mul(0.5)).mul(molten).mul(0.5)
-      // A clear mirror at a flat angle, less when looking down. It begins at the shore, not under foam
-      const look = this.toward(point).toVar()
-      const down = look.y.abs().div(look.length()).oneMinus()
-      const flat = down.div(STEEPEST).clamp(0, 1)
-      const share = mix(0.28, 0.58, flat.pow(4))
-        .mul(wet)
-        .mul(this.mirrors)
-        .mul(pixel.open ?? 1)
-        .mul(foam.oneMinus())
-        .mul(fold.mul(0.55).add(1))
-        .mul(
-          smoothstep(-1, 110, away)
-            .mul(0.5)
-            .add(0.5)
-            .mul(smoothstep(-1, 12, away))
-        )
-      const said = select(molten.greaterThan(0), glows, mirrors(share))
-      const shine = select(wet.max(foam).greaterThan(0.5), said, pixel.shine)
-      return vec4(shown, shine)
+        If(flood.w.greaterThan(0.01), () => {
+          // It boils where land breaks through or goes under, most of all along the edge of the water
+          const edge = away.abs().div(7).oneMinus().max(0).mul(0.45)
+          const spots = first.z.mul(0.55).add(second.z.mul(0.45))
+          const boils = spots.add(edge).add(flood.w.mul(0.42)).sub(0.98).mul(7).clamp(0, 1)
+          foam.assign(foam.max(boils.mul(wet).mul(0.92)))
+        })
+        const look = this.toward(point).toVar()
+        const waters = { slope, at, wet, away, far, deep, beach, look, first, second }
+        const place: Place = { ...pixel, ...waters }
+        const seen = this.surface(place, toLight(own.rgb)).toVar()
+        const ground = land.toVar()
+        If(flood.y.greaterThan(0.01), () => this.drains(place, picture, bump, flood, seen, ground))
+        const all = mix(ground, seen, wet).toVar()
+        const fold = float(0).toVar()
+        const front = float(0).toVar()
+        if (level.rolls)
+          If(beach.greaterThan(0.02), () => this.roll(place, seen, all, foam, fold, front))
+        shown.assign(this.finished(place, all, foam, fold, front))
+      })
+      return shown
     })()
+  }
+
+  /** `all`: water and land without foam. `fold`: see `roll`, and `front`: see `foamUp`. */
+  private finished(
+    place: Place,
+    all: Node<'vec3'>,
+    foam: VarNode<'float', Node<'float'>>,
+    fold: Node<'float'>,
+    front: Node<'float'>
+  ): Node<'vec4'> {
+    const { molten, level } = this
+    const { wet, away, light, point, look, open } = place
+    if (open) foam.mulAssign(open)
+    const lit = light.toVar()
+    if (level.floor > 1)
+      If(foam.greaterThan(0.05), () => {
+        lit.assign(this.light!(point, this.foamUp(place, front)))
+      })
+    const white = this.foam.mul(mix(lit, vec3(1), molten))
+    const glows = foam.max(wet.mul(0.5)).mul(molten).mul(0.5)
+    // A clear mirror at a flat angle, less when looking down. It begins at the shore, not under foam
+    const down = look.y.abs().div(look.length()).oneMinus()
+    const flat = down.div(STEEPEST).clamp(0, 1)
+    const share = mix(0.28, 0.58, flat.pow(4))
+      .mul(wet)
+      .mul(this.mirrors)
+      .mul(open ?? 1)
+      .mul(foam.oneMinus())
+      .mul(fold.mul(0.55).add(1))
+      .mul(
+        smoothstep(-1, 110, away)
+          .mul(0.5)
+          .add(0.5)
+          .mul(smoothstep(-1, 12, away))
+      )
+    const said = select(molten.greaterThan(0), glows, mirrors(share))
+    const shine = select(wet.max(foam).greaterThan(0.5), said, place.shine)
+    return vec4(mix(all, white, foam.min(0.94)), shine)
   }
 
   /**
@@ -470,7 +501,7 @@ export class Water {
   /** Water without its foam. `picture`: the original's. */
   private surface(place: Place, picture: Node<'vec3'>): Node<'vec3'> {
     const { air, horizon, level, hue, shallow, molten } = this
-    const { light, point, at, away, far, deep, first, second } = place
+    const { light, at, away, far, deep, first, second, look: seen } = place
     const darker = far.sub(90).div(140).clamp(0, 1).mul(-0.14).add(1)
     // Three steps of light on the small waves
     const slope = first.x.add(second.x).sub(1).toVar()
@@ -483,7 +514,6 @@ export class Water {
     const lit = water.mul(light).mul(steps.mul(0.075).add(0.92))
     const glows = picture.mul(steps.mul(0.14).add(1)).mul(SHINES)
     // The sky in it: a hint far away and on the crests, bright more than coloured
-    const seen = this.toward(point).toVar()
     const distance = seen.length().div(horizon).toVar()
     const flat = distance.sub(0.55).div(0.45).clamp(0, 1).toVar()
     const sky = mix(air.middle, air.low, flat.add(slope.mul(0.5)).clamp(0, 1)).toVar()
@@ -540,61 +570,65 @@ export class Water {
    * The floor seen through the water. Light loses the colours that the water has least of, the more the longer
    * its way: over sand it is pale and clear, and `deep` is all that is left out there.
    */
-  private through(
-    { at, light, point, deep: depth, first, slope: pixels }: Place,
-    slope: Node<'float'>,
-    deep: Node<'vec3'>
-  ): Node<'vec3'> {
-    const { air, level, hue, floorSand } = this
-    const look = this.toward(point).toVar()
-    const down = look.y.abs().div(look.length()).toVar()
+  private through(place: Place, slope: Node<'float'>, deep: Node<'vec3'>): Node<'vec3'> {
+    const { hue, floorSand } = this
+    const { look, deep: depth } = place
+    const down = look.y.abs().div(look.length())
+    const long = depth.mul(down.reciprocal().mul(0.35).add(0.65))
+    const left = hue.mul(-0.85).add(1.15).mul(long).mul(this.murky).negate().exp().toVar()
     const sand = vec3(floorSand).toVar()
-    if (level.floor > 1) {
-      // Where the look meets the floor, in whole texels. The small waves shake it a little
-      const bends = look.xz.normalize().mul(depth).mul(1.1).add(slope.mul(depth).mul(0.12))
-      const place = at.add(bends).mul(TEXELS).floor().add(0.5).div(TEXELS).toVar()
-      const near = seenAlone(pixels).toVar()
-      const grain = texture(this.waves, place.div(1.9)).level(float(0)).toVar()
-      const broad = texture(this.waves, place.div(BROAD * 0.6))
-        .level(float(0))
-        .toVar()
-      const ripples = grain.x
-        .sub(0.5)
-        .mul(0.55)
-        .add(grain.w.sub(0.5).mul(0.3))
-        .mul(near.mul(0.7).add(0.3))
-      sand.mulAssign(ripples.add(1))
-      // Stones and weed in patches, none on the first sand
-      const patch = broad.x
-        .mul(0.7)
-        .add(grain.w.mul(0.42))
-        .sub(0.66)
-        .mul(smoothstep(0.05, 0.16, depth))
-      const weed = vec3(0.3, 0.42, 0.24).mul(grain.w.add(0.4))
-      sand.assign(mix(sand, sand.mul(weed), patch.mul(12).clamp(0, 0.85)))
-      // A slow net of light, where the sun reaches the floor
-      const sun = light.b.sub(air.above.b).div(air.light.b.mul(air.toSun.y)).sub(0.4).clamp(0, 1)
-      const lines = texture(this.waves, place.div(WAVE_CELLS * 0.55).add(this.drift[1]))
-      const net = lines
-        .level(float(0))
-        .z.mul(0.62)
+    if (this.level.floor > 1)
+      If(max(left.r, left.g, left.b).greaterThan(UNSEEN), () => {
+        sand.mulAssign(this.floorAt(place, slope))
+      })
+    return mix(deep, sand, left)
+  }
+
+  /** What lies on the floor of the sea makes its sand so much brighter and darker. */
+  private floorAt({ at, light, look, deep, first, slope }: Place, wave: Node<'float'>) {
+    const { air } = this
+    // Where the look meets the floor, in whole texels. The small waves shake it a little
+    const bends = look.xz.normalize().mul(deep).mul(1.1).add(wave.mul(deep).mul(0.12))
+    const place = at.add(bends).mul(TEXELS).floor().add(0.5).div(TEXELS).toVar()
+    const near = seenAlone(slope).toVar()
+    const grain = texture(this.waves, place.div(1.9)).level(float(0)).toVar()
+    const broad = texture(this.waves, place.div(BROAD * 0.6))
+      .level(float(0))
+      .toVar()
+    const ripples = grain.x
+      .sub(0.5)
+      .mul(0.55)
+      .add(grain.w.sub(0.5).mul(0.3))
+      .mul(near.mul(0.7).add(0.3))
+    const all = vec3(ripples.add(1)).toVar()
+    // Stones and weed in patches, none on the first sand
+    const patch = broad.x
+      .mul(0.7)
+      .add(grain.w.mul(0.42))
+      .sub(0.66)
+      .mul(smoothstep(0.05, 0.16, deep))
+    const weed = vec3(0.3, 0.42, 0.24).mul(grain.w.add(0.4))
+    all.mulAssign(mix(vec3(1), weed, patch.mul(12).clamp(0, 0.85)))
+    // A slow net of light, where the sun reaches the floor
+    const sun = light.b.sub(air.above.b).div(air.light.b.mul(air.toSun.y)).sub(0.4).clamp(0, 1)
+    const bright = sun
+      .mul(near.mul(0.8).add(0.2))
+      .mul(smoothstep(0.01, 0.06, deep))
+      .mul(smoothstep(0.12, 0.5, deep).oneMinus())
+      .toVar()
+    If(bright.greaterThan(0), () => {
+      const lines = texture(this.waves, place.div(WAVE_CELLS * 0.55).add(this.drift[1]!)).level(
+        float(0)
+      )
+      const net = lines.z
+        .mul(0.62)
         .add(first.z.mul(0.38))
         .sub(broad.x.mul(0.3).add(0.46))
         .mul(7)
         .clamp(0, 1)
-        .mul(near.mul(0.8).add(0.2))
-        .mul(sun)
-        .mul(smoothstep(0.01, 0.06, depth))
-      sand.mulAssign(
-        net
-          .mul(smoothstep(0.12, 0.5, depth).oneMinus())
-          .mul(0.75)
-          .add(1)
-      )
-    }
-    const long = depth.mul(down.reciprocal().mul(0.35).add(0.65)).toVar()
-    const left = hue.mul(-0.85).add(1.15).mul(long).mul(this.murky).negate().exp()
-    return mix(deep, sand, left)
+      all.mulAssign(net.mul(bright).mul(0.75).add(1))
+    })
+    return all
   }
 
   /**
@@ -611,26 +645,26 @@ export class Water {
         .add(vec2(layer * 0.37, layer * 0.71))
         .toVar()
       const at = grid.floor().toVar()
-      const number = at.x
-        .mul(12.9898)
-        .add(at.y.mul(78.233))
-        .add(layer * 31.7)
-        .toVar()
-      const time = beat.add(number.sin().mul(43.7).fract()).toVar()
-      const seed = sin(number.add(time.floor().mul(3.7)))
-        .mul(43758.5453)
-        .fract()
       const off = grid.sub(at).sub(0.5).div(GLITTER.places).toVar()
       const aside = dot(off, across)
         .abs()
         .mul(GLITTER.rows / GLITTER.longer)
       const above = off.x.mul(across.y).sub(off.y.mul(across.x)).abs().mul(GLITTER.rows)
-      const isIn = aside.lessThan(long.mul(0.5)).and(above.lessThan(0.5))
-      // They come and go softly. The more there are, the more of them are weak
-      const part = time.fract().toVar()
-      const fades = smoothstep(0, 0.3, part).mul(smoothstep(0.7, 1, part).oneMinus())
-      const bright = seed.sub(share.oneMinus()).div(share).max(0).mul(fades)
-      all.assign(all.max(select(isIn, bright, 0)))
+      If(aside.lessThan(long.mul(0.5)).and(above.lessThan(0.5)), () => {
+        const number = at.x
+          .mul(12.9898)
+          .add(at.y.mul(78.233))
+          .add(layer * 31.7)
+          .toVar()
+        const time = beat.add(number.sin().mul(43.7).fract()).toVar()
+        const seed = sin(number.add(time.floor().mul(3.7)))
+          .mul(43758.5453)
+          .fract()
+        // They come and go softly. The more there are, the more of them are weak
+        const part = time.fract().toVar()
+        const fades = smoothstep(0, 0.3, part).mul(smoothstep(0.7, 1, part).oneMinus())
+        all.assign(all.max(seed.sub(share.oneMinus()).div(share).mul(fades)))
+      })
     }
     return all.mul(path.add(0.1)).mul(1.3)
   }
@@ -700,9 +734,9 @@ export class Water {
     fold: Node<'float'>,
     front: Node<'float'>
   ): void {
-    const { land, line, wet, beach, at, first, second } = place
+    const { land, away, wet, beach, at, first, second } = place
     const { part, wave, strong } = this.wavesAt(at, beach)
-    const shore = line.add(second.z.sub(0.5).mul(6)).toVar()
+    const shore = away.add(second.z.sub(0.5).mul(6)).toVar()
     const lace = first.z
 
     // The nearest of the waves that come, one behind the other: how far it has passed this place, and how far
