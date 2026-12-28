@@ -75,6 +75,8 @@ const CLOSED = 3.5
  */
 export const levelOf = (pixels: number): number =>
   Math.log2(1 + Math.max(pixels - CLOSED, 0) * APART[1])
+/** Height of a tile of the discs, as a part of the picture. */
+const tileOf = (soft: number): number => Math.max(TILE[0] * soft, TILE[1])
 /** Places evenly in the gap between the places, to fill it. */
 const GAP = Array.from({ length: 7 }, (_, i) => {
   const angle = (i / 7) * 2 * Math.PI
@@ -189,6 +191,8 @@ export class Film {
   private readonly used = uniform(new Vector2(1, 1))
   private readonly cell = uniform(new Vector2(1, 1))
   private readonly reads = uniform(1, 'int')
+  /** Height of a tile before it is rounded to whole pixels: else a light turns into a disc at another softness in each window. */
+  private readonly tile = uniform(1)
   /** So much smaller is the picture of the soft distance. */
   private readonly smaller: number
   /** Below this part of the picture, 0 to 1 from above, nothing is soft. */
@@ -315,8 +319,7 @@ export class Film {
 
   /** Pixels of the small picture along the side of a tile. Even, so that one read between four of them is their mean. */
   private readsOf(soft: number): number {
-    const high = Math.max(TILE[0] * soft, TILE[1]) * this.fitted.y
-    return 2 * Math.max(Math.round(high / this.smaller / 2), 1)
+    return 2 * Math.max(Math.round((tileOf(soft) * this.fitted.y) / this.smaller / 2), 1)
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -337,7 +340,8 @@ export class Film {
     this.discs.instanceCount = Math.ceil((used.value.x * used.value.y) / EACH)
     const isSoft = blurred && soft.value > 0
     // What is as soft as the horizon has the largest disc of all
-    const shines = isSoft && this.lens.value > DISC[0] * y
+    const tile = (this.tile.value = tileOf(this.lens.value))
+    const shines = isSoft && this.lens.value > DISC[0] * tile
     this.lowest.value = shines ? used.value.y * y + this.lens.value + (2 * smaller) / high : 0
     this.hidden.value = left - BESIDE / wide
     this.softer.value = top + MOVES
@@ -641,8 +645,7 @@ export class Film {
   }
 
   /** Whether what shines is so soft that it shows as a disc: 0 to 1. */
-  private isDisc = (size: Node<'float'>) =>
-    smoothstep(...DISC, size.mul(this.lens).div(this.cell.y))
+  private isDisc = (size: Node<'float'>) => smoothstep(...DISC, size.mul(this.lens).div(this.tile))
 
   /** The light of all discs at a place. */
   private lit = Fn(([place]: [Node<'vec2'>]) => {
