@@ -78,11 +78,18 @@ const TILE = SIDE / FINE
 const NARROW = 0.05
 /** Texels that a pixel covers when they no longer flash one by one. */
 const TINY = [0.45, 0.9] as const
-/** A grain of sand has facets this far apart, as a slope, so some shine from everywhere. */
-const FACETS = 0.55
-/** Only grains brighter than this flash: away from the sun, and toward it. Snow has more of them, and they flash longer. */
-const RARE = [0.74, 0.42] as const
-const [MORE, WIDER] = [0.22, 0.075]
+/** Snow: its crystals have facets this far apart, as a slope, so some flash from everywhere, for so wide a slope. */
+const [FACETS, WIDE_FLASH] = [0.55, 0.075]
+/** Only crystals brighter than this flash: away from the sun, and toward it. */
+const RARE = [0.52, 0.2] as const
+/**
+ * Sand glints only where the ground itself mirrors the sun into the eye: `thin` is the power that makes a band of
+ * it, and `lean` how much single grains lie another way. Of those only the brightest do, from the chance `from` on.
+ * Shores have fewer than deserts. Most are as `faint` as this, and one in twenty is bright.
+ */
+const GLINTS = { thin: 140, lean: 0.25, from: 0.48, shore: 0.6, faint: 0.13 }
+/** Two colours of them: amber and gold. */
+const [AMBER, GOLD] = [vec3(1, 0.52, 0.16), vec3(1, 0.76, 0.36)]
 /**
  * How strong the wide bumps are on the sand of a landscape, and ripples on what is painted there. The detail of
  * the first two is ripples of the wind. That of `p` has folds like cloth.
@@ -141,6 +148,8 @@ export interface Ground {
   /** The middle of its texel, in cells, and if that is large enough on the screen to flash, 0 to 1. */
   place: Node<'vec2'>
   large: Node<'float'>
+  /** 0 where a pixel covers so many texels that nothing is seen of them, up to 1. */
+  fine: Node<'float'>
   /** The first texel of its grain of sand, in cells. Far away a grain is a few texels, or nobody sees it. */
   grain: Node<'vec2'>
   /** From -1 in the cracks of lava to 1 in the middle of a plate of its crust. */
@@ -612,7 +621,8 @@ export class Materials {
       .add(0.5)
       .div(FINE)
       .toVar()
-    const spots = { place, large, grain }
+    const fine = texelsOf(slope).smoothstep(1.5, 4).oneMinus().toVar()
+    const spots = { place, large, fine, grain }
     return {
       normal,
       level: up.y,
@@ -663,37 +673,54 @@ export class Materials {
     return bright
   }
 
+  /** Light of the crystals of snow: many everywhere, and more where the ground looks toward the sun. */
+  private sparkle(grain: Node<'vec2'>, side: Node<'vec2'>, share: Node<'float'>): Node<'vec3'> {
+    const luck = this.luckAt(grain).toVar()
+    const toward = dot(side, side).smoothstep(0.02, 0.4).oneMinus()
+    const rare = mix(RARE[0], RARE[1], toward).toVar()
+    const off = side.sub(luck.xy).div(FACETS).add(0.5).fract().sub(0.5).mul(FACETS).toVar()
+    const flash = dot(off, off)
+      .div(WIDE_FLASH * WIDE_FLASH)
+      .oneMinus()
+      .max(0)
+    const own = luck.z.mul(0.5).add(0.5).sub(rare).max(0).div(rare.oneMinus())
+    // A crystal of ice splits the light: a little bluer or redder, by how it lies
+    const hue = vec3(luck.x, luck.y.mul(0.4), luck.x.negate().add(0.1)).mul(1.6).clamp(-0.45, 0.45)
+    return hue.add(1).mul(5).mul(flash.mul(own).mul(share))
+  }
+
   /**
-   * How bright a grain of sand or snow flashes, 0 for most: single ones everywhere, and many where the ground
-   * looks toward the sun. Snow, where `cold` is 1, has more. `half` and `share`: see `glitter`.
+   * How much a grain of sand glints, 0 to 1, and how golden: only where the ground catches the sun for the eye, so
+   * they lie in thin bands along ripples and dunes. `side`: how far the ground looks away from that, as a slope.
+   * `share`: how much sun comes there.
    */
-  private sparkle(
-    grain: Node<'vec2'>,
-    normal: Node<'vec3'>,
-    half: Node<'vec3'>,
-    share: Node<'float'>,
-    cold: Node<'float'>
-  ): Node<'vec3'> {
-    const bright = vec3(0).toVar()
-    If(share.greaterThan(0.02), () => {
-      const luck = signed(
-        texture(this.details, grain.div(TILE)).depth(int(CHANCE)).level(float(0))
-      ).toVar()
-      const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
-      const toward = dot(side, side).smoothstep(0.02, 0.4).oneMinus()
-      const rare = mix(RARE[0], RARE[1], toward).sub(cold.mul(MORE)).toVar()
-      const off = side.sub(luck.xy).div(FACETS).add(0.5).fract().sub(0.5).mul(FACETS).toVar()
-      const wide = mix(NARROW, WIDER, cold)
-      const flash = dot(off, off).div(wide.mul(wide)).oneMinus().max(0)
-      const own = luck.z.mul(0.5).add(0.5).sub(rare).max(0).div(rare.oneMinus())
-      // A crystal of ice splits the light: a little bluer or redder, by how it lies
-      const hue = vec3(luck.x, luck.y.mul(0.4), luck.x.negate().add(0.1))
-        .mul(1.6)
-        .clamp(-0.45, 0.45)
-      const colour = mix(GOLDEN.mul(2.5), hue.add(1).mul(5), cold)
-      bright.assign(colour.mul(flash.mul(own).mul(share)))
+  private glint(grain: Node<'vec2'>, side: Node<'vec2'>, share: Node<'float'>): Node<'vec2'> {
+    const { thin, lean, from, shore, faint } = GLINTS
+    const found = vec2(0).toVar()
+    If(share.greaterThan(0.02).and(dot(side, side).lessThan(0.2)), () => {
+      const luck = this.luckAt(grain).toVar()
+      const off = side.sub(luck.xy.mul(lean)).toVar()
+      const band = dot(off, off)
+        .add(1)
+        .pow(-thin / 2)
+      const least = mix(from, 1, this.frosty.mul(1 - shore))
+      const own = luck.z.mul(0.5).add(0.5).sub(least).max(0).div(least.oneMinus().max(0.01)).toVar()
+      const strong = select(
+        own.greaterThan(0),
+        own
+          .pow(14)
+          .mul(1 - faint)
+          .add(faint),
+        0
+      )
+      found.assign(vec2(band.mul(strong).mul(share), own))
     })
-    return bright
+    return found
+  }
+
+  /** How a grain lies, to the right and down, and how bright it is. */
+  private luckAt(grain: Node<'vec2'>): Node<'vec4'> {
+    return signed(texture(this.details, grain.div(TILE)).depth(int(CHANCE)).level(float(0)))
   }
 
   /** Thick bubbles grow in the water of a swamp and burst, each in whole texels. `still`: its light without them. */
@@ -772,10 +799,27 @@ export class Materials {
     })
 
     // Sand and snow glitter, but only where they are dry
-    const dry = sunny.mul(grains).mul(strand.oneMinus())
-    const flash = this.sparkle(ground.grain, normal, half, dry, cold).toVar()
+    const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
+    const dry = sunny.mul(grains).mul(strand.oneMinus()).toVar()
+    const flash = vec3(0).toVar()
+    If(dry.mul(cold).greaterThan(0.02), () => {
+      flash.assign(this.sparkle(ground.grain, side, dry.mul(cold)))
+    })
     seen.addAssign(air.light.mul(flash))
     shine.assign(flash.g.mul(0.02))
+    // Sand does it neither in the shade nor at night or in rain
+    const sun = sunny.div(air.toSun.y.max(0.1)).smoothstep(0.35, 0.8)
+    const comes = sun
+      .mul(grains.mul(strand.oneMinus()).mul(cold.oneMinus()))
+      .mul(air.night.mul(0.9).oneMinus())
+      .mul((this.weather?.wet ?? float(0)).oneMinus())
+      .mul(ground.fine)
+    const glint = this.glint(
+      select(large.greaterThan(0.5), place, ground.grain),
+      side,
+      comes
+    ).toVar()
+    seen.assign(mix(seen, mix(AMBER, GOLD, glint.y).mul(air.light).mul(1.15), glint.x))
     If(strand.greaterThan(0.02), () => {
       // Wet sand is dark and smooth, and its colour is stronger. The sun is a wide soft sheen on it
       const strong = own
