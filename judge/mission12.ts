@@ -24,10 +24,11 @@ const SWARMS = Number(process.env.SWARMS ?? 2)
 const LAST = Number(process.env.LAST ?? 7200)
 const JOLT = Number(process.env.JOLT ?? 8)
 const CROWD = process.env.CROWD === '1'
-const RETURN = process.env.RETURN === '1'
+const RETURN = Number(process.env.RETURN ?? 800)
+const MEND = Number(process.env.MEND ?? 1500)
 const HUNT = process.env.HUNT !== '0'
 const HELP = Number(process.env.HELP ?? 1350)
-const PUSH = Number(process.env.PUSH ?? 2200)
+const PUSH = Number(process.env.PUSH ?? 1500)
 const POSTS = (process.env.POSTS ?? '-2,-13.5/-5.5,-16.5').split('/').map(o => o.split(',').map(Number))
 const STORM = Number(process.env.STORM ?? 15)
 const END = Number(process.env.END ?? 12000)
@@ -394,13 +395,39 @@ export function winTwelve(p: Quick, show = false): void {
   const booked = new Set<number>()
   const since = [0, 0, 0, 0]
   const workers = new Set<number>()
+  const razed = { order: 0 }
+  /** A shot from a tower hardly hurts a Warrior. Send them to one tower after the other. */
+  const raze = () => {
+    if (p.turn < razed.order + 60) return
+    razed.order = p.turn
+    const men = [...ours(DAKINI, WARRIOR), ...ours(MATAK, WARRIOR)].filter(
+      o => ![25, 29, BLOCKED].includes(o.state)
+    )
+    const lead = men[0]
+    if (!lead) return
+    const inside = foes(DAKINI).filter(o => o.state === HOUSED)
+    const houses = p
+      .things(BUILDING, undefined, DAKINI)
+      .filter(o => inside.some(q => apart(q, o) < 900))
+    const rank = (o: Thing & { model: number }) =>
+      apart(o, lead) + (o.model === TOWER ? 0 : 12 * 512)
+    const goal = houses.toSorted((q, r) => rank(q) - rank(r))[0]
+    const target = goal ?? near(foes(DAKINI), lead)[0]
+    if (!target || !take(near(men, lead).slice(0, 12))) return
+    p.go(target, 1400)
+    if (p.visible(target)) p.insist(p.on(target), 6)
+    p.drop()
+    say(`${men.length} Warriors on ${target.class}/${target.model} at ${spot(target)}`)
+  }
   /** One look at an island: give orders to those who have nothing to do. */
   const press = (tribe: number) => {
     const all = foes(tribe).filter(o => island(o) === tribe)
     const outside = all.filter(open)
     const free1 = (o: Someone) => !booked.has(o.id) && !workers.has(o.id)
     const preachers = ours(tribe, PREACHER).filter(free1)
-    const men = [BRAVE, WARRIOR].flatMap(model => ours(tribe, model)).filter(free1)
+    const men = [BRAVE, WARRIOR]
+      .flatMap(model => ours(tribe, model))
+      .filter(o => free1(o) && !(pushing && o.model === WARRIOR))
     const shooters = ours(tribe, FIREWARRIOR).filter(
       o => free1(o) && p.turn > (hunters.get(o.id) ?? 0)
     )
@@ -408,7 +435,7 @@ export function winTwelve(p: Quick, show = false): void {
     const here = she && !she.vehicle && !booked.has(she.id) && island(she) === tribe ? she : undefined
     if (!all.length || !(preachers.length + men.length + shooters.length)) return
     const few = all.length < 5
-    const post = few || (tribe === DAKINI && pushing) ? undefined : LINES[tribe]![tribe === DAKINI ? Math.min(step[tribe]!, POSTS.length - 1) : step[tribe]!]
+    const post = few ? undefined : LINES[tribe]![tribe === DAKINI ? Math.min(step[tribe]!, POSTS.length - 1) : step[tribe]!]
     if (post) {
       // Go on when nobody comes any more.
       const calm = !outside.some(o => apart(o, post) < 8 * 512)
@@ -796,7 +823,7 @@ export function winTwelve(p: Quick, show = false): void {
       p.charge(ERODE, false)
       // Blast comes first. What is left over goes into one Land Bridge.
       const bridging = p.shots(BLAST) > 2 && !p.shots(LAND_BRIDGE)
-      if (p.shots(BLAST) < 2 || p.shots(LAND_BRIDGE)) p.charge(LAND_BRIDGE, false)
+      if (besieging || p.shots(BLAST) < 2 || p.shots(LAND_BRIDGE)) p.charge(LAND_BRIDGE, false)
       else if (bridging) p.charge(LAND_BRIDGE, true)
       for (const tribe of tribes) press(tribe)
       if (p.turn < now + 6) p.wait(8)
@@ -858,9 +885,27 @@ export function winTwelve(p: Quick, show = false): void {
       }
       if (storm) {
         // Their Shaman stands alone on the rock south of the tip. Her death pays a quarter of their mana.
+        if (p.turn > storm + MEND) rescue()
         const prey = foes(DAKINI).find(
-          o => o.model === SHAMAN && wrap(o.y) > -5.5 && wrap(o.x) > -7 && open(o)
+          o => o.model === SHAMAN && wrap(o.y) > -5.5 && wrap(o.y) < 4 && wrap(o.x) > -7 && wrap(o.x) < 1 && open(o)
         )
+        // Whoever followed her too far comes back.
+        if (!prey && hunters.size && p.turn > storm + MEND && p.turn > last.hunt + 30) {
+          last.hunt = p.turn
+          const lost = [...ours(MATAK, FIREWARRIOR), ...ours(CHUMARA, FIREWARRIOR)].filter(
+            o => hunters.has(o.id) && wrap(o.y) < 8
+          )
+          if (!lost.length) hunters.clear()
+          say(`${lost.length} hunters to call back ${lost.map(spot).join(' ')}`)
+          if (lost[0]) {
+            // The ridge hides them. The row on the panel finds them anywhere.
+            p.kind(FIREWARRIOR)
+            p.go(cell(-2, -12.5), 1300)
+            p.order(p.at(cell(-2, -12.5), 1100), 6)
+            p.drop()
+            say(`${lost.length} hunters come back`)
+          }
+        }
         if (prey && HUNT && p.turn > last.hunt + 55) {
           last.hunt = p.turn
           const guns = [...ours(DAKINI, FIREWARRIOR), ...ours(MATAK, FIREWARRIOR)].filter(
@@ -875,7 +920,7 @@ export function winTwelve(p: Quick, show = false): void {
             say(`${group.length} hunt the Shaman at ${spot(prey)}, life ${prey.life}`)
           }
         }
-        if (RETURN) {
+        if (p.turn > storm + RETURN) {
           bring()
           send2()
           if (ours(CHUMARA, BRAVE).length > 1) p.charge(SWARM, false)
@@ -884,7 +929,7 @@ export function winTwelve(p: Quick, show = false): void {
         if (p.turn > storm + PUSH) pushing = true
         if (p.turn > asked + 60) {
           asked = p.turn
-          const all = [...ours(MATAK, PREACHER), ...ours(MATAK, FIREWARRIOR), ...ours(MATAK, WARRIOR), ...(CROWD ? ours(MATAK, BRAVE) : [])]
+          const all = [...ours(MATAK, PREACHER), ...ours(MATAK, FIREWARRIOR), ...(pushing ? [] : ours(MATAK, WARRIOR)), ...(CROWD ? ours(MATAK, BRAVE) : [])]
           const late = all.filter(o => able(o) && p.turn > (hunters.get(o.id) ?? 0))
           const [lead] = late
           if (lead)
@@ -897,6 +942,7 @@ export function winTwelve(p: Quick, show = false): void {
             )
           if (she && island(she) === MATAK) call(cell(1.5, -12))
         }
+        if (pushing) raze()
         press(DAKINI)
         if (p.turn < now + 5) p.wait(6)
         continue
@@ -972,10 +1018,11 @@ export function winTwelve(p: Quick, show = false): void {
     if (p.turn < last.bring + 60) return
     const men = ours(MATAK, BRAVE).filter(o => ![25, 29, BLOCKED].includes(o.state))
     const boat = boats().find(
-      o => island(o) === MATAK && o.state === RESTS && !aboard(o).length && !loading.has(o.id)
+      o => island(o) === MATAK && o.state === RESTS && !aboard(o).length && p.game.object(o.id)
     )
     if (!boat || men.length < 3) return
     last.bring = p.turn
+    say(`Bring ${men.map(o => o.state + '@' + spot(o)).join(' ')}`)
     const here = near(
       men.filter(o => apart(o, quay) < 4.5 * 512),
       quay
