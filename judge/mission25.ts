@@ -1,6 +1,4 @@
-import type { Quick } from './quick.ts'
-
 /** The Beginning. */
-export function winTwentyFive(_: Quick): void {
+export function winTwentyFive(): void {
   throw new Error('Mission 25 has no route yet')
 }
