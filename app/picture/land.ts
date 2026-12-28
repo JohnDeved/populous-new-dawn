@@ -34,7 +34,7 @@ import {
 import { COARSE, FINE, Painter, sideOf } from './bake.ts'
 import { type Colours, glow, shade } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
-import { originalPart } from './exact.ts'
+import { originalPart } from '../../game/drawn-land.ts'
 import { BIT, has, MAP } from './ground.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'

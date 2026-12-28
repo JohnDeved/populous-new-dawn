@@ -7,6 +7,7 @@ import type { Game, Pointed } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import { GLOBE } from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
+import { originalPart } from '../../../game/drawn-land.ts'
 import { above, area, type Box, GLASS, HFX, isIn, type Item, sprite, type Spot } from '../items.ts'
 import { landEnd } from '../horizon.ts'
 import { colour } from '../looks.ts'
@@ -49,6 +50,8 @@ const TWO_ROWS = 8
 const CELL = 512
 /** `level_flags`, and the flag of cells that are to be seen. */
 const [FOG, SEEN] = [4, 8]
+/** `level_flags_2`: no land is drawn. */
+const NO_LAND = 4
 /** `render_flags` and `flags4` of what the world view leaves out. */
 const [HIDDEN, UNSEEN] = [0x10, 0x20000]
 
@@ -352,6 +355,9 @@ const wider = ({ x, y, width, height }: Box): Box => ({
 
 const way = (from: number, to: number) => ((to - from) << 16) >> 16
 
+/** From the cell of one coordinate to that of the other, the short way around the world. */
+const cellsTo = (from: number, to: number) => (((to >> 9) - (from >> 9)) << 25) >> 25
+
 const cellOf = (game: Game, { x, y }: Thing) =>
   game.view(
     'cell',
@@ -464,9 +470,32 @@ export function measurePanel(game: Game, address: number, about: number): void {
   panel.height = height + size(SMOKE).height
 }
 
-/** Once per tick: can people leave the vehicles that have a panel? The original asks as it draws. */
+/**
+ * Does the original draw this panel? Only with a cell of its own land (`draw_land`). That ends at the
+ * sides too, where ours goes on. In the world view it asks as we do.
+ */
+function isAsked(game: Game, helper: Thing): boolean {
+  const { globals, player } = game
+  if (globals.draw_mode === GLOBE) return isDrawn(game, helper, 0)
+  if (globals.level_flags_2 & NO_LAND) return false
+  const column = cellsTo(player.camera_x, helper.x)
+  const row = cellsTo(player.camera_y, helper.y)
+  if (!originalPart(game)(column, row)) return false
+  return !(globals.level_flags & FOG) || (cellOf(game, helper).flags & SEEN) !== 0
+}
+
+/**
+ * Once per tick: can people leave the vehicles that have a panel? The original asks as it draws, and
+ * the answer is part of the game. So it must not depend on how wide our picture is.
+ */
 export function stepPanels(game: Game): void {
-  for (const { object } of shown(game))
-    if (object.class === VEHICLE && game.view('vehicle', object.address).passenger_count)
+  if (!game.globals.info_panel_count) return
+  for (const panel of panelsOf(game)) {
+    if (!panel.used || panel.phase < 0) continue
+    const object = game.object(panel.object)
+    const helper = game.object(panel.panel_object)
+    if (!object || !helper || object.class !== VEHICLE || !isAsked(game, helper)) continue
+    if (game.view('vehicle', object.address).passenger_count)
       game.rules.call('vehicle_unload_ready', object.address, 0, 1)
+  }
 }
