@@ -81,7 +81,7 @@ test('no water stands higher over the edge of the land than `waves` says', () =>
     let highest = -Infinity
     for (let across = -60; across <= 60; across++) {
       for (let down = -60; down <= 60; down++) {
-        if (!view.locate(9000 + across * 512, 60000 + down * 512, 40)) continue
+        if (!view.locate(9000 + across * 512, 60000 + down * 512, 34)) continue
         const { found } = view
         const far = found.depth + view.back.value
         highest = Math.max(highest, region.height(found.across / far, found.above / far))

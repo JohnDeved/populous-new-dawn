@@ -22,8 +22,8 @@ const STEP = 1.19
 const MORE = 1.16
 /** Never more than what is drawn, in camera units. */
 const FARTHEST = 64 * 256
-/** No water at the horizon is higher than this, in camera units. */
-const WAVES = 40
+/** The water at the horizon stands so high, in camera units. */
+const WAVES = 34
 /** Places of the picture that are asked for their land, from its lower edge to the upper one. */
 const ROWS = 9
 
@@ -43,7 +43,7 @@ export class Region {
   private radius = 1
   /** Half of how wide the ball is as seen from the eye, in radians. */
   half = 1
-  /** So far above the edge of the flat land the tops of the waves reach, in radians. */
+  /** So far above the edge of the flat land the water ends, in radians. */
   readonly waves = uniform(0)
   /** The same for shaders, as parts of the way: down, ahead. Then sine and cosine of the angle of the ball. */
   private readonly ball = uniform(new Vector4(0, 1, 0, 1))
