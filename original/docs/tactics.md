@@ -23,8 +23,11 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 24880 | 2065.040 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 11328 | 940.224 | — |
+| 18 | `?watch=speedrun-18` | 2368830124 | 27808 | 2308.064 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
+
+For 16–18 we also tried the first seed of each set. On `0x1234567` Mission 17 won on turn 10736. On `0x13579b` it stopped with the battle still undecided. Both starts lost in Missions 16 and 18.
 
 ## Time
 
@@ -42,6 +45,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Growing
 
+- **Let the Dakini do the praying.** In Mission 18 the first six Braves can bring wood from (6,0) to a Drum Tower at (8,2). That gives room for a Temple across the neck. Cover the withdrawal with Swamps at (18,104) and (20,104). With 14 Firewarriors Blue lost on turn 27616. With 22 among Blue's 40 people, the Shaman and three Firewarriors survived Armageddon against armies of 117, 85 and 80. [R, M]
 - **Send new recruits for the second tree.** In Mission 14 Ctrl-click the tree at (44.5,10.5) before the Warrior Hut near (47,18). Cast Convert at (48.5,17.5) and (46.5,31.5). Box the new Braves by the second site and queue the tree at (44.5,28.5) before the same plan. Calling everyone back for that tree interrupted the first wood run. With four Converts there were eighteen Braves and the training orders were in by turn 582. [R, M]
 - **Take wood on the way.** In Mission 2 select all Braves, Ctrl-click the tree near (89,48), then click the plan at (87,51). When the last logs are on the way, send two empty-handed builders to the Tornado head. The camp finished on turn 592. Drag a box round the remaining builders, Ctrl-click the camp and click the inlet. Five Braves got both orders without interrupting the prayer. [R, M]
 - **Send the Warriors straight from training.** In Mission 6 queue the tree at (35.5,22.5) before the Warrior Hut plan. While the Shaman prays for Convert, select all ten builders again as soon as the hut opens. Ctrl-click the hut, (30,48), (38,70) and (60,85), then click (69,107). The first two Warriors were out on turns 645 and 809. Sending the ten untrained Braves ahead cost all ten by turn 1400. [R, M]
@@ -80,6 +84,7 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 ## Charging
 
+- **Leave time for the cast.** In Mission 18 both Swamps landed, on turns 18307 and 18423. The Shaman died before the next Firestorm went off. That shot and two Lightning shots went unused. Swamp filled again on turn 21179. There is time to switch spells while the Dakini pray. [R, M]
 - **Check where the mana went.** `node judge/replay.ts --wins` reports both the turns with Blast full and the mana left over when the game divides it among training and spells. This includes rounding. During the first 100 turns of Mission 5, Blast stayed full. With Lightning and Swarm charging, 26 mana went unused. Pausing both at the first opportunity raised that to 1,145. [R, M]
 - **Keep the next shot ready.** In Mission 3 right-click Swarm to pause it on turn 19 and resume on 382. Blast the tower on 424, two builders up the hill on 438 and 451, then the ground just south of the last one on 465. The same march won on 624 without spells, 512 with three shots at the tower, 496 by following the builders and 480 with the fourth shot. [R, M]
 - **Watch the cap.** `--wins` counts turns with Blast full. Training and other spells can still take mana. In Mission 2 Blast was full for 414 turns. Spending a shot on a Brave on turn 741 cut that to 302 turns. It also delayed the second Warrior from 833 to 905 and the first Tornado from 966 to 1028. That run took 2256 turns. Waiting until the second Warrior was ready cut the time to 1712. Changing the approach to the pass saved another 16 turns. [R, M]
