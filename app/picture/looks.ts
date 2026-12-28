@@ -24,16 +24,31 @@ export const STANDARD: Looks = {
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
 
+/** From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone the most. */
+export const FINE = 2.5
 /**
- * As many pixels as the world of 2D-HD gets by itself: nobody sees more on a screen that has them so close, and an
- * M1 Pro keeps its 120 pictures a second. A window of 2560 x 1440 has all of its own.
+ * As many pixels as the world of 2D-HD gets by itself: an M1 Pro keeps its 120 pictures a second. A window of
+ * 2560 x 1440 has all of its own.
  */
 const ENOUGH = 4.6e6
-/** What 'auto' comes to in a window of so many pixels: whole steps of the setting. The other looks are cheap. */
-export function sharpnessFor({ hd }: Pick<Looks, 'hd'>, width: number, height: number): number {
+/** Pixels of the world per CSS pixel that are enough where edges are smooth, and the least part of a fine screen. */
+const [CLOSE, LEAST] = [1.4, 0.7]
+/**
+ * What 'auto' comes to in a window of so many pixels, `ratio` of them per CSS pixel: whole steps of the setting. The
+ * other looks are cheap.
+ */
+export function sharpnessFor(
+  { hd }: Pick<Looks, 'hd'>,
+  width: number,
+  height: number,
+  ratio: number
+): number {
   if (hd === 'off') return 1
-  const share = Math.sqrt(ENOUGH / (width * height))
-  return Math.min(Math.max(Math.floor(10 * share) / 10, 0.5), 1)
+  const share = Math.max(Math.sqrt(ENOUGH / (width * height)), 0.5)
+  // Without smooth edges fewer pixels would show
+  const fine = ratio < FINE ? Math.max(CLOSE / ratio, LEAST) : 1
+  // 0.7 can be a bit less than that
+  return Math.floor(10 * Math.min(share, fine, 1) + 0.001) / 10
 }
 
 /**

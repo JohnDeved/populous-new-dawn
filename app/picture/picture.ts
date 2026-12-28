@@ -20,7 +20,7 @@ import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { Look } from './heard.ts'
 import { land } from './land.ts'
-import { describe, easedFrom, sharpnessFor, STANDARD, styleOf } from './looks.ts'
+import { describe, easedFrom, FINE, sharpnessFor, STANDARD, styleOf } from './looks.ts'
 import { map } from './map.ts'
 import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
@@ -72,11 +72,6 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
  */
 const ON_SCREEN: Record<number, readonly unknown[]> = { [STAR_MAP]: [space] }
 
-/**
- * From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone
- * the most. WebGPU knows only four samples or none.
- */
-const FINE = 2.5
 /** A world with so many more pixels than the window needs no smoothing, and its samples would be many. */
 const MANY = 1.5
 
@@ -131,11 +126,12 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
-  const autoSharpness = () => sharpnessFor(looks, canvas.width, canvas.height)
+  const autoSharpness = () => sharpnessFor(looks, canvas.width, canvas.height, devicePixelRatio)
   const sharpnessNow = () => {
     if (looks.sharpness !== 'auto') return looks.sharpness
     return isEased ? easedFrom(autoSharpness()) : autoSharpness()
   }
+  // WebGPU knows only four samples or none
   const automatic = () =>
     devicePixelRatio < FINE && sharpnessNow() < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
   function smoothNow(): Exclude<Smooth, 'automatic'> {
