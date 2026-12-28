@@ -23,10 +23,10 @@ test('the normal view has all its grass in small and large windows, and it only 
   assert.equal(leavesAt(0.4), 0)
 })
 
-test('grass begins in the haze, in each view after the same number of cells', () => {
+test('grass ends in each view after the same number of cells, most of it in the haze of the normal view', () => {
   for (const back of [EYE / 1.75, EYE, EYE / 0.75, 2 * EYE]) {
     const at = (cells: number) => densityOf(9, 1 + (cells * 256) / back, back)
-    // The haze begins after 6 cells and is full after 13.5
+    // In the normal view the haze begins after 6 cells and is full after 13.5
     assert.equal(at(6), 1)
     assert.ok(at(13.5) < 0.4, String(at(13.5)))
     assert.equal(at(18), 0)

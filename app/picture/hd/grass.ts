@@ -46,7 +46,7 @@ import type { Hd } from './hd.ts'
 import { toLight } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Trails } from './trails.ts'
-import { WHITE } from './wet.ts'
+import { weatheredMean, WHITE } from './wet.ts'
 import { WAY } from './wind.ts'
 
 /** Cells from the camera's to the farthest with grass. */
@@ -66,8 +66,8 @@ const WIDE = 17
  */
 const BEFORE = -40
 /**
- * Grass is full and ends so many cells behind the point that the camera looks at, as `HAZE` counts them. All
- * between lies in the haze, so nobody sees it come.
+ * Grass is full and ends so many cells behind the point that the camera looks at, as `HAZE` counts them. In the
+ * normal view all between lies in the haze, so nobody sees it come. Farther out the haze begins later.
  */
 const FAR = [7, 18] as const
 /** A tuft takes this part of the way between both to grow, the first ones begin first. */
@@ -77,7 +77,7 @@ const PIXELS = [0.7, 1.4] as const
 /** On the way out all of it stays until things are so large, beside the normal view, and it is gone at the first. */
 const LEAVES = [0.42, 0.72] as const
 /** Room for groups of tufts. With more of them than MANY full cells have, all grass gets thinner. */
-const [ROOM, MANY] = [4096, 200]
+const [ROOM, MANY] = [4096, 270]
 /** Bits of a cell with a building, a plan, or the place of the building in hand. */
 const BARE = 0x200 | 0x400 | 0x80 | 0x100 | 0x800
 /** Bytes of a cell. */
@@ -378,7 +378,13 @@ export class Grass {
           const { wet, fresh } = hd.weather
           own.mulAssign(wet.mul(-0.2).add(1))
           // It begins in the colour of the ground, so nobody sees where
-          const bare = toLight(ground8).mul(light).toVar()
+          const bare = weatheredMean(
+            hd.weather,
+            air,
+            toLight(ground8).mul(light),
+            light,
+            normal.y
+          ).toVar()
           const shown = near.smoothstep(0, 1).toVar()
           root.assign(mix(bare, mix(own, WHITE, fresh.mul(0.35)).mul(light).mul(0.5), shown))
           tip.assign(
