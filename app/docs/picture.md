@@ -632,16 +632,19 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 | --- | --- |
 | Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view |
 | Ultra | the town once more |
-| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; low sun over water; desert, storm, snow with unseen land, lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
 
-- **Each scene begins with a fresh mission.** So it is the same whatever was played before it. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
-- **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum of `game_state` at the end of a scene is the same everywhere with the same version; another one means that something besides the rules has changed the game.
+- **Each scene begins with a fresh mission.** So it is the same whatever was played before it. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
+- **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum at the end of a scene is the same everywhere with the same version; another one means that something besides the rules has changed the game. It covers the random number and all objects that live, not all of `game_state`: unused records still hold what the scene before has left there.
 - **Then the world stands still** for about two seconds, and the same picture is drawn in groups that keep the card busy. A card that has little to do slows down, so only these times can be compared. The first picture of a group counts for nothing, because it wakes the card up, and only the quicker half of the groups counts, because other programs only add time.
 - **"Without":** in turns with the whole picture, one thing in the world is hidden, such as the land, the models, the sorted list or the grass. Meshes with a `name` take part.
 - **Each pass has its own time.** A card with tiles begins a pass before the last one has ended, so a pass counts from the end of all before it (`clocks.ts`). The names come from the files of 2D-HD (`Hd.drawers`) and from the textures that are drawn into. Beside it stands what the processor needs to hand the pass over.
+- **The clock of the card is checked:** a card cannot work longer than from one picture to the next. Chrome with WebGL on Apple's cards says it does, about 30 times too long, because it counts the whole picture anew for each pass. Then the report leaves out all times of the card and says so.
 - **Without a graphics card** the still part has one picture of each kind, and the page says that no time means anything.
 
 "Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work.
+
+On an Apple M5 at 3600 x 1956 two runs of the same version differ by about 1 % for the card. The times agree with `judge/price.ts`, and with the plain time that 60 pictures without a pause take.
 
 **The report.** "Save the report" gives a zip file (`speedreport.ts`). Nothing is ever sent.
 

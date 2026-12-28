@@ -39,7 +39,7 @@
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
 | `mods/` | a folder for each mod that comes with the page | [types](../../mods/types.ts) only |
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
-| `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `speed.ts` | |
+| `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
 
 A part imports from `game/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
@@ -53,7 +53,7 @@ A part imports from `game/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
-| `&state`, `&performance`, `?speedtest` | numbers |
+| `&state`, `&performance`, `?speedtest`, `?speedtest=HD day,HD night` | numbers. The speed test can play some of its scenes only |
 | `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |
 | `?viewer` | the original's pictures of all scenes next to ours |
 
