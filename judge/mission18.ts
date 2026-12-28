@@ -96,15 +96,6 @@ export function winEighteen(p: Quick, show = false): void {
     p.drop()
     p.wait(4)
   }
-  const train = (model: number, to: Point, onDuty = true) => {
-    const trainer = finished(model)
-    if (!trainer) return
-    p.kind(BRAVE, 'five')
-    send(trainer)
-    if (onDuty) patrol(to, [to[0] - 2, to[1] + 1])
-    else walk(to)
-    p.wait(4)
-  }
   const hire = (model: number, to: Point, task: 'idle' | 'housed' = 'idle', onDuty = true) => {
     const trainer = finished(model)
     if (!trainer) return
@@ -116,15 +107,15 @@ export function winEighteen(p: Quick, show = false): void {
     else walk(to)
     p.wait(4)
   }
-  const schoolBatch = (front: boolean, task?: 'idle' | 'housed') => {
+  const schoolBatch = (front: boolean, task: 'idle' | 'housed' | 'five') => {
     const at = front ? cell(5, 116) : cell(123, 2)
     const trainer = p
       .things(BUILDING, SCHOOL, 0)
       .find(t => t.state === FINISHED && apart(t, at) < 2800)
     if (!trainer) return
     p.go(trainer, 1300)
-    if (!task) return
-    p.bravesByTask(task)
+    if (task === 'five') p.kind(BRAVE, task)
+    else p.bravesByTask(task)
     if (!p.selected().length) return
     send(trainer)
     patrol([120, 2], [118, 3])
@@ -241,30 +232,18 @@ export function winEighteen(p: Quick, show = false): void {
     [4, 121],
     [1, 1],
   ])
-  if (!reach(1530)) return
-  const grove1530 = look(7, 115)
-  const lost1530 = near(
-    p.people(-1).filter(t => p.visible(t) && p.on(t)()),
-    grove1530
-  )
-  const target1530 = lost1530.toSorted(
-    (a, b) =>
-      lost1530.filter(t => apart(t, b) < 1500).length -
-      lost1530.filter(t => apart(t, a) < 1500).length
-  )[0]
-  if (target1530 && p.shots(CONVERT)) cast(CONVERT, target1530.x / 512, target1530.y / 512)
-  if (!reach(1800)) return
-  const grove1800 = look(7, 115)
-  const lost1800 = near(
-    p.people(-1).filter(t => p.visible(t) && p.on(t)()),
-    grove1800
-  )
-  const target1800 = lost1800.toSorted(
-    (a, b) =>
-      lost1800.filter(t => apart(t, b) < 1500).length -
-      lost1800.filter(t => apart(t, a) < 1500).length
-  )[0]
-  if (target1800 && p.shots(CONVERT)) cast(CONVERT, target1800.x / 512, target1800.y / 512)
+  // Check for more wild people on the western bank and convert the largest group.
+  for (const turn of [1530, 1800]) {
+    if (!reach(turn)) return
+    const bank = look(7, 115)
+    const wild = near(
+      p.people(-1).filter(t => p.visible(t) && p.on(t)()),
+      bank
+    )
+    const size = (one: Someone) => wild.filter(t => apart(t, one) < 1500).length
+    const target = wild.toSorted((a, b) => size(b) - size(a))[0]
+    if (target && p.shots(CONVERT)) cast(CONVERT, target.x / 512, target.y / 512)
+  }
   focus(INVISIBILITY, CONVERT)
   if (!reach(1960)) return
   const shore = place(HUT, 19, 16)
@@ -315,14 +294,7 @@ export function winEighteen(p: Quick, show = false): void {
   p.charge(HYPNOTISE, true)
   if (!reach(4520)) return
   schoolBatch(false, 'idle')
-  if (!reach(5200)) return
-  schoolBatch(false, 'idle')
-  if (!reach(5420)) return
-  const extraHome = place(HUT, 23, 18)
-  if (extraHome) pair(extraHome, [24, 17])
-  if (!reach(5570)) return
-  schoolBatch(false, 'housed')
-  if (!reach(5600)) return
+  if (!reach(4670)) return
   p.charge(INVISIBILITY, false)
   if (!finished(TEMPLE)) return
   // Save the first seven as a group so the arriving Preachers can take the relief shift.
@@ -335,17 +307,12 @@ export function winEighteen(p: Quick, show = false): void {
   leader = p.selected()[0]
   walk([8, 114])
   p.wait(4)
-  // Keep the first Swamp and put the rest of the mana into Hypnotise and training.
-  if (!reach(5740)) return
-  p.charge(SWAMP, false)
-  if (!reach(5750)) return
-  schoolBatch(false, 'idle')
-  if (!reach(5830)) return
-  train(TEMPLE, [9, 113], false)
-  if (!reach(5940)) return
+  if (!reach(4800)) return
+  hire(TEMPLE, [9, 113], 'housed', false)
+  if (!reach(5000)) return
   say('Send the first group through the pass')
   pray()
-  if (!reach(6140)) return
+  if (!reach(5130)) return
   const byChapel = look(10, 110)
   const reserve = near(
     p
@@ -357,25 +324,30 @@ export function winEighteen(p: Quick, show = false): void {
     for (const fellow of reserve.slice(1)) p.add(fellow)
     walk([8, 114])
   }
+  if (!reach(5200)) return
+  schoolBatch(false, 'idle')
+  if (!reach(5420)) return
+  const extraHome = place(HUT, 23, 18)
+  if (extraHome) pair(extraHome, [24, 17])
+  if (!reach(5570)) return
+  schoolBatch(false, 'housed')
+  // Keep the first Swamp and put the rest of the mana into Hypnotise and training.
+  if (!reach(5740)) return
+  p.charge(SWAMP, false)
+  if (!reach(5750)) return
+  schoolBatch(false, 'idle')
+  if (!reach(6070)) return
+  say('Relieve the first group before the spell runs out')
+  pray(true)
+  march([9, 113])
   if (!reach(6250)) return
   schoolBatch(false, 'housed')
   if (!reach(6460)) return
   schoolBatch(true, 'idle')
   if (!reach(6700)) return
-  schoolBatch(false)
-  if (!reach(7010)) return
-  say('Relieve the first group before the spell runs out')
-  pray(true)
-  march([9, 113])
-  if (!reach(7510)) return
-  schoolBatch(true, 'idle')
-  if (!reach(7580)) return
-  schoolBatch(false, 'housed')
-  if (!reach(7800)) return
-  schoolBatch(true, 'housed')
-  if (!reach(8150)) return
-  if (!p.until(() => p.shots(ARMAGEDDON) > 0 || p.turn >= 8620, 1400)) return
-  if (!p.shots(ARMAGEDDON)) return
+  schoolBatch(false, 'idle')
+  if (!reach(7300)) return
+  if (!p.until(() => p.shots(ARMAGEDDON), 750)) return
   const frontGate = cell(5, 116)
   const retrain = near(
     p.things(BUILDING, SCHOOL, 0).filter(t => t.state === FINISHED),
@@ -385,17 +357,22 @@ export function winEighteen(p: Quick, show = false): void {
   p.kind(PREACHER)
   send(retrain)
   patrol([120, 2], [118, 3])
-  if (!reach(8165)) return
+  if (!reach(7510)) return
+  schoolBatch(true, 'idle')
+  if (!reach(7580)) return
+  schoolBatch(false, 'housed')
+  if (!reach(7800)) return
+  schoolBatch(true, 'housed')
+  if (!reach(8070)) return
   say('Cover the Shaman as she closes on the pass')
   p.kind(FIREWARRIOR)
-  patrol([14, 106], [13, 105])
+  patrol([15, 106], [14, 105])
   p.wait(4)
-  if (!reach(8250)) return
+  if (!reach(8135)) return
   schoolBatch(false, 'housed')
-  schoolBatch(false, 'housed')
-  if (!reach(8350)) return
+  if (!reach(8187)) return
   p.charge(SWAMP, true)
-  if (!reach(8420)) return
+  if (!reach(8195)) return
   march([15, 104])
   // Look for a cluster within range, especially one with Firewarriors.
   const hypnotise = () => {
@@ -435,20 +412,23 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 8)
     p.drop()
   }
-  if (!reach(8540)) return
+  if (!reach(8295)) return
   look(21, 104)
   cast(SWAMP, 19, 104)
-  // Watch the gap for a second group. Cast only if they are visible and in range.
+  // Watch the gap for three waves. Cast only if they are visible and in range.
   say('Take the reinforcements as they approach the pass')
-  for (const turn of [8600, 8650, 8700]) {
+  for (const turn of [8340, 8390, 8440]) {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(8746)) return
+  if (!reach(8470)) return
+  look(21, 104)
+  cast(SWAMP, 17, 103)
+  if (!reach(8532)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 126) % 128, (she.y / 512 + 2) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 125) % 128, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
