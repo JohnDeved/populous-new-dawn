@@ -63,7 +63,7 @@ const DAYLIGHT: Light = {
 }
 const NIGHT: Light = {
   light: ['#9db8ff', 0.3],
-  sky: ['#93adff', '#7484b8', 0.34],
+  sky: ['#93adff', '#7484b8', 0.42],
   hues: ['#1c2f5c', '#101f48', '#081230'],
   glow: ['#9db8ff', 0.02],
   clouds: ['#7389c0', '#465884', '#222d4e'],
