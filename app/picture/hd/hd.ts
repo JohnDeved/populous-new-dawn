@@ -111,7 +111,7 @@ const LEVELS = {
   },
 } satisfies Record<HdLevel, object>
 /** Radius of soft distance as a part of the height: in the normal view, and close up. */
-const [FAR, CLOSE] = [0.006, 0.036]
+const [FAR, CLOSE] = [0.003, 0.018]
 /** Higher up it gets less, and is gone where all is so many octaves smaller than in the normal view. */
 const GONE = 0.52
 /** So far behind what the camera looks at all is sharp, as parts of the way from the eye: in the normal view, and close up. */
