@@ -339,14 +339,17 @@ export function land(stage: Stage): Layer {
   const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.land
+  mesh.name = 'land and water'
   stage.scene.add(mesh)
   /** The mist of 2D-HD over it, before models. */
   const mist = new Mesh(geometry, new NodeMaterial())
   mist.frustumCulled = false
   mist.visible = false
   mist.renderOrder = PASS.land + 0.6
+  mist.name = 'mist'
   stage.scene.add(mist)
   const wakes = new Group()
+  wakes.name = 'wakes'
   stage.scene.add(wakes)
 
   const isDrawn = originalPart(game)

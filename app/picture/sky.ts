@@ -138,6 +138,7 @@ export function sky(stage: Stage): Layer {
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.behind
   mesh.visible = false
+  mesh.name = 'sky'
   stage.scene.add(mesh)
 
   const drift = new Drift(game)

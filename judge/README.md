@@ -77,5 +77,6 @@ A game that was played with mods goes another way without them; `node judge/repl
 | --- | --- |
 | `games.ts`, `wins.ts`, `speedrun.ts` | play games with hands and eyes, and write them to `recordings/` |
 | `turns.ts` | how long turns take, and which functions take the time |
+| `../tools/speed.ts`, `../tools/speed-compare.ts` | the speed test of the page without a window, and two of its reports side by side. See "The speed test" in `app/docs/picture.md` |
 
 What is not named here is a part of the others: `host.py`, `display.py` and `original.py` are the emulator, `names.py` reads `names.json`, and many `.py` files have their other half in a `.ts` file of the same name.

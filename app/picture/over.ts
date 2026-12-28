@@ -106,6 +106,7 @@ export class Over implements Card {
 
   private add(mesh: Object3D): void {
     mesh.layers.set(OVER)
+    mesh.name = 'interface'
     this.stage.scene.add(mesh)
   }
 

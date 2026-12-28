@@ -433,6 +433,7 @@ export function sorted(stage: Stage): Layer {
     const { a } = seen
     return vec4(mods.colour('sorted', seen.rgb.div(a.max(0.001))).mul(a), a)
   })
+  drawing.mesh.name = 'sorted list'
   stage.scene.add(drawing.mesh)
   const { looks } = stage
   const restyle = () => {

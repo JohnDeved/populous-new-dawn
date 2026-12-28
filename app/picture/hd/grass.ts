@@ -147,6 +147,7 @@ export class Grass {
     this.mesh.frustumCulled = false
     // Before the land, so that the card skips what lies behind it
     this.mesh.renderOrder = PASS.land - 0.5
+    this.mesh.name = 'grass'
     stage.scene.add(this.mesh)
   }
 
