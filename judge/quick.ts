@@ -41,6 +41,7 @@ const KEY = {
   space: 0x39,
   north: 0x52,
   spells: 0xc7,
+  followers: 0xc9,
   buildings: 0xd2,
 }
 const PORTRAIT = { x: 47, y: 131 }
@@ -448,6 +449,14 @@ export class Quick {
     this.drop()
     const held = { all: KEY.shift, five: KEY.ctrl, one: undefined }[many]
     this.panel({ x: 24 + column * 16, y: 165 }, held)
+  }
+  /** Page Up, then Ctrl-click the Brave column to take up to five with the same job. */
+  bravesByTask(task: 'idle' | 'housed'): void {
+    this.drop()
+    this.press(KEY.followers)
+    this.wait(16)
+    this.click(() => ({ screen: { x: 22, y: task === 'idle' ? 265 : 305 } }), 4, KEY.ctrl)
+    this.wait(6)
   }
   selected(): Someone[] {
     return this.people(0).filter(one => this.isSelected(one))
