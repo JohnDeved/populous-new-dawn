@@ -24,39 +24,18 @@ export const STANDARD: Looks = {
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
 
-/** From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone the most. */
-export const FINE = 2.5
-/**
- * As many pixels as the world of 2D-HD gets by itself: an M1 Pro keeps its 120 pictures a second. A window of
- * 2560 x 1440 has all of its own.
- */
-const ENOUGH = 4.6e6
-/** Pixels of the world per CSS pixel that are enough where edges are smooth, and the least part of a fine screen. */
-const [CLOSE, LEAST] = [1.4, 0.7]
-/**
- * What 'auto' comes to in a window of so many pixels, `ratio` of them per CSS pixel: whole steps of the setting. The
- * other looks are cheap.
- */
+/** The world of 2D-HD gets as many pixels by itself, and so many while the card has too much to do. */
+const [USUAL, FEWER] = [2560 * 1440, 1920 * 1080]
+/** What 'auto' comes to in a window of so many pixels. The other looks are cheap and keep all. */
 export function sharpnessFor(
   { hd }: Pick<Looks, 'hd'>,
   width: number,
   height: number,
-  ratio: number
+  isEased = false
 ): number {
   if (hd === 'off') return 1
-  const share = Math.max(Math.sqrt(ENOUGH / (width * height)), 0.5)
-  // Without smooth edges fewer pixels would show
-  const fine = ratio < FINE ? Math.max(CLOSE / ratio, LEAST) : 1
-  // 0.7 can be a bit less than that
-  return Math.floor(10 * Math.min(share, fine, 1) + 0.001) / 10
+  return Math.min(Math.sqrt((isEased ? FEWER : USUAL) / (width * height)), 1)
 }
-
-/**
- * What is left of it while the card has too much to do. A world with all pixels keeps them: it goes to the window
- * by a shorter way, and to change that takes new shaders, in the very moment that is hard already.
- */
-export const easedFrom = (sharpness: number): number =>
-  sharpness < 1 ? Math.max(Math.round(10 * sharpness - 1) / 10, 0.5) : 1
 
 export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
   off: 'Off',
