@@ -366,17 +366,22 @@ export class Clouds {
     return smoothstep(-0.05, 0.12, heap).oneMinus()
   }
 
+  /** Where the light that comes to a place, flat from the camera, meets a level. Its shadow lies the same way. */
+  over(place: Node<'vec3'>, level: number): Node<'vec3'> {
+    const { toSun } = this.air
+    const { foot, thick } = LEVELS[level]!
+    const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(this.size.mul(ASIDE))
+    const up = float(foot + thick * 0.1).sub(place.y)
+    return place.add(vec3(way.x, 1, way.y).mul(up))
+  }
+
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
   readonly sunlit = Fn(([place]: [Node<'vec2'>]) => {
-    const { toSun, cover } = this.air
-    const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(this.size.mul(ASIDE))
+    const { cover } = this.air
     const shade = float(0).toVar()
-    LEVELS.forEach(({ foot, thick }, i) => {
+    LEVELS.forEach((_, i) => {
       const at = this.at[i]!
-      const over = vec3(way.x, 1, way.y)
-        .mul(foot + thick * 0.1)
-        .add(vec3(place.x, 0, place.y))
-        .toVar()
+      const over = this.over(vec3(place.x, 0, place.y), i).toVar()
       const billow = this.billow(over.add(vec3(at.x, at.y.negate(), at.z)).div(BILLOW))
       // A little smaller than the cloud, so that much of the land stays in the sun
       const heap = this.heap(over.xz, { at: vec3(at), mask: MASKS[i]! }).sub(billow.mul(0.2))
