@@ -48,6 +48,7 @@ const PAUSES: Record<number, [turn: number, ticks: number][]> = {
     [13893, 36],
   ],
   14: [[321, 21]],
+  20: [[5000, 9]],
   21: [[4239, 18]],
   22: [[1319, 10]],
 }
