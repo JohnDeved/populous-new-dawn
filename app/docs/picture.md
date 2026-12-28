@@ -628,7 +628,7 @@ F3, `&performance` in the address, or a tap with three fingers shows and hides i
 
 ### The speed test
 
-The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same scenes on every machine, about four minutes (`speedtest.ts`). `?speedtest=HD day,HD night` plays only these, and `?speedtest=2D-HD` those of one look. All scenes are in `stations.ts`:
+The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same scenes on every machine, about five minutes (`speedtest.ts`). `?speedtest=HD day,HD night` plays only these, and `?speedtest=2D-HD` those of one look. All scenes are in `stations.ts`:
 
 | Look | Scenes |
 | --- | --- |
@@ -637,7 +637,7 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 | 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
 
 - **Each scene begins with a fresh mission,** and with the state of the rules as it was before the first scene. So it is the same whatever was played before it: the rules take something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
-- **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of all versions and screens can be compared.
+- **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.
 - **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum at the end of a scene is the same everywhere with the same version; another one means that something besides the rules has changed the game. It is the one of the recordings (`checksum` in recording.ts) and covers all of `game_state`.
 - **Then the world stands still** for about two seconds, and the same picture is drawn in groups that keep the card busy. A card that has little to do slows down, so only these times can be compared. The first picture of a group counts for nothing, because it wakes the card up, and only the quicker half of the groups counts, because other programs only add time.
 - **"Without":** in turns with the whole picture, one thing in the world is hidden, such as the land, the models, the sorted list or the grass. Meshes with a `name` take part.

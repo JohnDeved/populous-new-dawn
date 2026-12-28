@@ -37,6 +37,8 @@ export interface Still {
 
 export interface Scene extends Pick<Station, 'name' | 'about' | 'mission' | 'look' | 'hour'> {
   settings: string
+  /** Pixels of the world each way, for one of the window, such as "100 %" or "auto, 80 %". */
+  resolution: string
   /** Until the picture had this look, with its shaders, and then until the mission could be played. */
   dressing: number
   loading: number
@@ -82,7 +84,7 @@ const text = (content: string): Content => new TextEncoder().encode(content)
 
 const digits = (number: number | undefined, places = 1) =>
   number === undefined || !Number.isFinite(number) ? '-' : number.toFixed(places)
-const percent = (part: number) => `${Math.round(100 * part)} %`
+export const percent = (part: number) => `${Math.round(100 * part)} %`
 
 /** What a picture costs the card: at full speed if that is known. */
 export const cardOf = ({ still, live }: Scene): number | undefined =>
@@ -200,7 +202,10 @@ const HOW = `## How to read this
 
 export function markdown(result: SpeedResult): string {
   const { scenes, warnings, screen, width, height, webgpu, card, timed, version, date } = result
-  const light = scenes.filter(({ look }) => look === '2D-HD')
+  // The mean is only good for the same number of pixels
+  const light = scenes.filter(
+    ({ look, resolution }) => look === '2D-HD' && !resolution.startsWith('auto')
+  )
   return [
     '# Speed test of Populous: Stonehead\n',
     ...warnings.map(warning => `> **Warning:** ${warning}\n`),
@@ -214,6 +219,7 @@ export function markdown(result: SpeedResult): string {
     table(
       [
         'Scene',
+        'resolution',
         'per s',
         'middle',
         'worst 1 %',
@@ -231,9 +237,10 @@ export function markdown(result: SpeedResult): string {
         'loading, s',
       ],
       scenes.map(scene => {
-        const { name, live, calls, triangles, sent, dressing, loading, still } = scene
+        const { name, resolution, live, calls, triangles, sent, dressing, loading, still } = scene
         return [
           name,
+          resolution,
           digits(live.perSecond),
           digits(live.middle),
           digits(live.hundredth),

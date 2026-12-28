@@ -36,7 +36,7 @@ const { values: wants, positionals } = parseArgs({
 })
 const [address = 'http://localhost:5173/', out = 'work/speed.json'] = positionals
 const [width, height] = wants.size.split('x').map(Number) as [number, number]
-/** Milliseconds. The test takes four minutes on a fast machine. */
+/** Milliseconds. The test takes five minutes on a fast machine. */
 const LONGEST = wants.software ? 180 * 60_000 : 20 * 60_000
 /** Milliseconds until the browser has closed. */
 const CLOSES = 5000
