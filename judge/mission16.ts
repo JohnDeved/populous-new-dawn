@@ -178,8 +178,8 @@ export function winSixteen(p: Quick, show = false): void {
 
   if (!p.until(() => p.turn >= 17 && p.free)) return
   p.charge(BLAST, false)
-  const site = place(CAMP, 13.5, 11.5)
-  if (!site) return
+  const campSite = place(CAMP, 13.5, 11.5)
+  if (!campSite) return
   p.kind(BRAVE)
   const wood = look(18.5, 14.5)
   const tree = near(
@@ -187,8 +187,8 @@ export function winSixteen(p: Quick, show = false): void {
     wood
   )[0]
   if (tree) send(tree, true)
-  p.go(site, 1250)
-  p.order(p.at(site, 480), 8)
+  p.go(campSite, 1250)
+  p.order(p.at(campSite, 480), 8)
   release()
   say('Bring wood to the Warrior Hut')
 
@@ -291,287 +291,355 @@ export function winSixteen(p: Quick, show = false): void {
     [45, 112],
     [54, 115],
     [36, 106],
-    [40, 103],
-    [47, 112],
-    [55, 114],
-    [42, 112],
-    [36, 104],
-    [50, 118],
   ]
+  const taken = new Set<number>()
+  const selectAt = (x: number, y: number, n: number) => {
+    p.drop()
+    const center = look(x, y, 600)
+    const options = near(
+      p
+        .braves()
+        .filter(
+          o => p.visible(o) && apart(o, center) < 7 * 512 && !taken.has(o.id) && o.state !== HOUSED
+        ),
+      center
+    )
+    for (const one of options) {
+      if (p.selected().length >= n) break
+      if (p.isSelected(one) || !p.visible(one) || !p.on(one)()) continue
+      if (p.selected().length) p.add(one)
+      else if (p.click(p.on(one), 6)) p.until(() => p.isSelected(one), 6)
+    }
+  }
+  const assign = (site: Thing, treeBy?: Point) => {
+    if (!site || !p.selected().length) return
+    say('Team ' + p.selected().length + ' for ' + (site.x >> 9) + ',' + (site.y >> 9))
+    for (const one of p.selected()) taken.add(one.id)
+    if (treeBy) {
+      const by = look(...treeBy)
+      const trunk = near(
+        p.things(SCENERY).filter(o => o.model < 7 && p.visible(o) && apart(o, by) < 3 * 512),
+        by
+      )[0]
+      if (trunk) send(trunk, true)
+    }
+    p.go(site, 1250)
+    p.order(p.at(site, 480), 8)
+    release()
+  }
+
+  let flank: Thing[] = []
   for (const [i, hill] of hills.entries()) {
     if (!reach(ridge + 340 + i * 110)) return
     attack(MATAK, ...hill)
-    if (i === 9)
-      build(huts([5, 10], [4, 6], [4, 2], [8, 126], [12, 125], [16, 126], [2, 13], [0, 9]))
+    if (i === 9) {
+      say('Give the Temple crew a tree on the way')
+      const temple = place(TEMPLE, 5, 13)
+      if (!temple) return
+      p.kind(BRAVE, 'five')
+      assign(temple, [6, 15])
+    }
+    if (i === 10) flank = huts([5, 2], [13, 125], [16, 125])
+    if (i === 11 && flank[0]) {
+      selectAt(22, 2, 2)
+      assign(flank[0], [14, 115])
+    }
+    if (i === 13 && flank[1]) {
+      selectAt(22, 2, 2)
+      assign(flank[1], [20, 15])
+    }
   }
-  if (!reach(ridge + 2550)) return
-  say('Return through the pass')
-  // Bring the veterans through the pass. One new recruit fills out the group of six.
-  focus(EARTHQUAKE, LIGHTNING)
+  if (!reach(ridge + 1880)) return
+  demolish(MATAK, WARRIOR, [39, 105], [35, 104])
+  if (!reach(ridge + 2100)) return
+  if (flank[2]) {
+    selectAt(22, 2, 2)
+    assign(flank[2], [22, 17])
+  }
+  const headStrike = () => {
+    const prayer = look(46, 33)
+    const group = near(enemies(DAKINI), prayer)
+    const leader = group.find(o => o.model === SHAMAN) ?? group[0]
+    if (leader && p.shots(LIGHTNING)) {
+      p.cast(LIGHTNING, p.on(leader), 8)
+      p.drop()
+    }
+  }
+  const bless = (x: number, y: number) => {
+    const muster = look(x, y)
+    const point = near(
+      warriors().filter(o => p.visible(o) && apart(o, muster) < 4 * 512),
+      muster
+    )[0]
+    if (point && p.shots(BLOODLUST)) {
+      p.cast(BLOODLUST, p.on(point), 5)
+      p.drop()
+      if (!reach(p.turn + 14)) return
+    }
+  }
+
+  if (!reach(4088)) return
+  const church = school()
+  if (church) {
+    look(4, 13, 580)
+    p.wait(12)
+    p.kind(BRAVE)
+    if (p.selected().length) {
+      send(church, true)
+      walk([5, 12])
+    }
+  }
+  if (!reach(4170)) return
   p.kind(WARRIOR)
   walk([32, 125], [22, 126], [9, 9])
   march([32, 125], [22, 126], [9, 9])
-  if (!reach(4510)) return
-  look(13, 11)
-  p.kind(BRAVE, 'five')
-  train([9, 9])
-  if (!reach(4700)) return
-  const muster = look(8, 8)
-  if (!reach(4810)) return
-  const point = near(
-    warriors().filter(o => p.visible(o) && apart(o, muster) < 2048),
-    muster
-  )[0]
-  if (point && p.shots(BLOODLUST)) {
-    p.cast(BLOODLUST, p.on(point), 5)
-    p.drop()
-    if (!reach(p.turn + 14)) return
-  }
+  if (!reach(4650)) return
+  bless(8, 8)
   p.kind(WARRIOR)
   walk([0, 13], [113, 15])
   march([1, 13], [115, 14])
-  say('Meet the Dakini at the pass')
-
-  if (!reach(4980)) return
-  press(119, 14)
-  focus(LIGHTNING, EARTHQUAKE)
-  // Pull the builders off the blocked route behind the eastern huts.
-  const temple = place(TEMPLE, 3, 122)
-  if (temple) {
-    p.kind(BRAVE)
-    p.go(temple, 1250)
-    p.order(p.at(temple, 480), 8)
-    release()
-  }
-  look(114, 14)
-  if (!reach(5080)) return
+  if (!reach(4760)) return
+  preach([115, 14], [98, 23])
+  if (!reach(4880)) return
+  strike(98, 22, EARTHQUAKE)
+  if (!reach(4960)) return
   press(115, 14)
-  if (!reach(5200)) return
-  press(110, 15)
-  strike(98, 22)
-  if (!reach(5300)) return
-  press(104, 17)
-  if (!reach(5400)) return
-  press(99, 21)
-  strike(107, 28, EARTHQUAKE)
-  if (!reach(5550)) return
+  if (!reach(5060)) return
+  press(109, 16)
+  if (p.shots(EARTHQUAKE) === 2) march([109, 16], [104, 19])
+  if (!reach(5150)) return
+  press(105, 17)
+  focus(EARTHQUAKE, LIGHTNING)
+  if (!reach(5260)) return
+  press(99, 22)
+  if (!reach(5350)) return
+  if (p.shots(EARTHQUAKE) === 2) strike(102, 20, EARTHQUAKE)
+  if (!reach(5430)) return
   press(99, 25)
-  strike(96, 31, EARTHQUAKE)
-  focus(EARTHQUAKE, LIGHTNING)
-  say('Open the settlement with Lightning and two Earthquakes')
-  if (!reach(5700)) return
-  press(99, 34)
-  strike(101, 36, EARTHQUAKE)
-  if (!reach(5850)) return
-  press(102, 39)
-  strike(103, 41)
-  if (!reach(5990)) return
+
+  if (!reach(5520)) return
+  strike(99, 36, EARTHQUAKE)
+  if (!reach(5580)) return
+  preach([98, 24], [99, 36])
+  press(100, 33)
+  if (!reach(5740)) return
+  if (p.shots(EARTHQUAKE)) strike(99, 43, EARTHQUAKE)
   press(105, 43)
+  if (!reach(5880)) return
+  press(109, 44)
+  if (!reach(6020)) return
+  press(107, 40)
   if (!reach(6150)) return
-  press(100, 41)
-  p.kind(BRAVE, 'five')
-  train([99, 32])
-  if (!reach(6300)) return
-  press(95, 42)
+  if (p.shots(EARTHQUAKE)) strike(95, 49, EARTHQUAKE)
+  else strike(87, 53)
+  if (!reach(6320)) return
+  press(101, 42)
+  preach([98, 41])
   if (!reach(6490)) return
-  press(92, 42)
-  if (!reach(6880)) return
-  p.until(school, 1800)
-  const church = school()
-  if (church) {
-    // Center on the Temple before picking the Braves. A miss leaves a queue on the beach.
-    look(3, 122, 560)
-    p.wait(12)
-    p.kind(BRAVE)
-    send(church)
-    say('Train the builders as soon as the Temple opens')
-  }
-  if (!reach(7050)) return
-  march([28, 17], [34, 23], [40, 24])
-  if (!reach(7140)) return
-  press(99, 26)
-  // Lightning strikes the worshippers together. Click the Shaman, not the stone head.
-  if (!reach(7650)) return
-  const prayer = look(46, 33)
-  const group = near(enemies(DAKINI), prayer)
-  const leader = group.find(o => o.model === SHAMAN) ?? group[0]
-  if (leader && p.shots(LIGHTNING)) {
-    p.cast(LIGHTNING, p.on(leader), 8)
-    p.drop()
-  }
-  if (!reach(p.turn + 35)) return
-  focus(LIGHTNING, EARTHQUAKE)
-  if (!reach(7730)) return
-  march([63, 16], [82, 31])
-  press(102, 40)
-  if (!reach(7780)) return
-  preach([115, 14], [98, 23], [98, 32])
-  if (!reach(7860)) return
-  p.kind(BRAVE, 'five')
-  train([99, 33])
-  if (!reach(8000)) return
-  demolish(DAKINI, WARRIOR, [102, 41], [105, 45], [118, 42])
-  if (!reach(8090)) return
-  strike(79, 41)
-  if (!reach(8200)) return
-  strike(87, 53)
-  if (!reach(8310)) return
+  press(94, 43)
+  if (!reach(6650)) return
   press(87, 53)
-  if (!reach(8450)) return
-  preach([95, 26], [99, 41])
-  if (!reach(8560)) return
-  strike(94, 47, EARTHQUAKE)
-  if (!reach(8750)) return
-  press(104, 40)
-  if (!reach(8960)) return
-  const east = look(118, 42)
-  const tower = near(
-    p.things(BUILDING, TOWER, DAKINI).filter(o => p.visible(o)),
-    east
-  )[0]
-  if (tower) {
-    p.kind(WARRIOR)
-    send(tower)
+  const tower = (x: number, y: number) => {
+    const by = look(x, y)
+    const target = near(
+      p.things(BUILDING, TOWER, DAKINI).filter(o => p.visible(o) && apart(o, by) < 3 * 512),
+      by
+    )[0]
+    if (target) {
+      p.kind(WARRIOR)
+      send(target)
+    }
   }
-  if (!reach(9030)) return
-  preach([100, 42])
-  if (!reach(9160)) return
-  p.kind(WARRIOR)
-  walk([115, 38], [102, 38], [91, 52], [85, 70], [80, 81])
-  say('Leave the tower and head west of the Chumara village')
-  if (!reach(9220)) return
-  p.kind(BRAVE, 'five')
-  train([117, 121])
-  if (!reach(9320)) return
-  preach([98, 41], [84, 44], [83, 72], [80, 88])
-  if (!reach(9780)) return
-  march([83, 41], [84, 54], [84, 72], [79, 87])
-  if (!reach(9860)) return
-  fire(117, 121)
-  if (!reach(10050)) return
-  if (!p.until(() => p.shots(EARTHQUAKE), 380)) return
-  const quake = p.turn
-  cast(EARTHQUAKE, 89, 94)
-  focus(EARTHQUAKE, LIGHTNING)
-  if (!reach(quake + 70)) return
-  preach([89, 94])
-  press(90, 95, CHUMARA)
-  fire(85, 92)
-  // Turn back to the west before the lava spreads, and draw the survivors into the sermon.
-  if (!reach(10320)) return
-  preach([83, 88])
-  p.kind(WARRIOR)
-  walk([85, 86], [89, 95])
-  if (!reach(10400)) return
-  p.kind(BRAVE)
-  const second = school()
-  if (second) {
-    send(second, true)
-    walk([116, 119], [108, 114])
-  }
-  if (!reach(10470)) return
-  march([84, 89])
-  if (!reach(10510)) return
-  fire(88, 93)
-  if (!reach(10580)) return
-  p.kind(WARRIOR)
-  walk([82, 88])
-  if (!reach(10670)) return
-  cast(BLAST, 89, 94)
-  if (!reach(10830)) return
-  if (p.until(() => p.shots(LIGHTNING), 950)) lightning(89, 94)
-  if (!reach(11050)) return
-  press(89, 94, CHUMARA)
-  preach([89, 94])
-  fire(90, 94)
-  say('Return to the stone circle with the converts')
-  if (!reach(11250)) return
-  press(89, 94, CHUMARA)
-  if (!reach(11350)) return
-  raze(WARRIOR, [100, 107], [85, 112], [79, 109])
-  fire(92, 99)
-  if (!reach(11430)) return
-  // Page Up picks the new idle Braves without taking their companions out of training.
-  p.bravesByTask('idle')
-  if (p.selected().length) {
-    const row: Point[] = [
-      [77, 87],
-      [77, 100],
-      [73, 100],
-      [77, 104],
-    ]
-    for (const [x, y] of row) {
+  const assault = (model: number, ...sites: Point[]) => {
+    if (model === BRAVE) {
+      p.bravesByTask('idle')
+      if (!p.selected().length) return
+    } else p.kind(model)
+    for (const [x, y] of sites) {
       const by = look(x, y)
       const target = near(
-        standing(CHUMARA).filter(o => apart(o, by) < 3 * 512),
+        standing(DAKINI).filter(o => apart(o, by) < 3 * 512),
         by
       )[0]
       if (target) send(target, true)
     }
     release()
   }
-  if (!reach(11550)) return
-  preach([86, 85])
-  press(90, 87, CHUMARA)
 
-  // The head is a long walk. Leave as soon as the converts can hold the village.
-  if (!reach(11640)) return
-  march([83, 72], [82, 41], [70, 23], [54, 29])
+  // Follow the Shaman to the head. Send all the Preachers now so they can cross together.
+  if (!reach(6690)) return
+  march([82, 26], [65, 24], [55, 28])
+  if (!reach(6790)) return
+  fire(81, 40)
+  if (!reach(6840)) return
+  preach([84, 37], [63, 26], [50, 29])
+  if (!reach(6910)) return
+  tower(79, 41)
+  if (!reach(7030)) return
+  if (p.until(() => p.shots(LIGHTNING), 1050)) headStrike()
+  focus(LIGHTNING, LAND_BRIDGE)
+  if (!reach(7240)) return
+  // Switch as soon as the first bridge charges. The rest of the award goes to Earthquake.
+  if (!p.until(() => p.shots(LAND_BRIDGE), 300)) return
+  focus(LAND_BRIDGE, EARTHQUAKE)
+  march([57, 33])
+  if (!reach(7320)) return
+  press(99, 41)
+  if (!reach(7380)) return
+  if (p.until(() => p.shots(LAND_BRIDGE), 300)) cast(LAND_BRIDGE, 57.5, 41.5)
+  if (!reach(7460)) return
+  assault(BRAVE, [95, 29], [99, 31], [97, 36], [101, 36], [97, 40])
+  if (!reach(7520)) return
+  assault(FIREWARRIOR, [93, 41], [89, 41], [87, 48], [91, 48])
+  say('Cross the channel to the Chumara while the Warriors clear the towers')
+  if (!reach(7580)) return
+  const path: Point[] = [
+    [57, 43],
+    [55, 52],
+    [54, 71],
+    [67, 78],
+  ]
+  preach(...path, [73, 84])
+  if (!reach(7650)) return
+  march(...path, [78, 87])
+  if (!reach(7760)) return
+  tower(118, 42)
+  if (!reach(7840)) return
+  assault(BRAVE, [97, 36], [101, 36], [97, 40], [93, 41], [89, 41], [87, 48], [91, 48])
+  if (!reach(7900)) return
+  tower(118, 42)
+  if (!reach(8020)) return
+  assault(BRAVE, [95, 29], [99, 31], [97, 36], [101, 36], [97, 40])
+  if (!reach(8140)) return
+  assault(WARRIOR, [91, 48], [87, 48], [89, 41], [93, 41], [97, 40], [97, 36], [101, 36])
+  if (!reach(8250)) return
+  assault(BRAVE, [95, 29], [99, 31], [97, 36], [101, 36], [97, 40])
+  if (!reach(8340)) return
+  assault(BRAVE, [95, 29], [99, 31], [97, 36], [101, 36], [97, 40], [93, 41], [87, 48])
+  // Aim for the center of the village as the attack force returns.
+  if (!reach(8420)) return
+  if (p.until(() => p.shots(EARTHQUAKE), 480)) cast(EARTHQUAKE, 89.5, 93.5)
+  if (!reach(8510)) return
+  press(92, 43)
+  if (!reach(8600)) return
+  if (p.shots(EARTHQUAKE)) strike(88, 93, EARTHQUAKE, CHUMARA)
+  if (!reach(8700)) return
+  assault(BRAVE, [95, 29], [99, 31], [97, 36], [101, 36], [97, 40])
+
+  if (!reach(8745)) return
+  march([72, 96], [75, 100])
+  if (!reach(8820)) return
+  press(99, 40)
+  if (!reach(8895)) return
+  preach([77, 85], [81, 87])
+  if (!reach(8990)) return
+  p.kind(BRAVE)
+  train([116, 14], [107, 30])
+  if (!reach(9080)) return
+  press(106, 35)
+  if (!reach(9170)) return
+  fire(105, 46)
+  if (!reach(9270)) return
+  tower(118, 42)
+  if (!reach(9370)) return
+  cast(EARTHQUAKE, 97.5, 105.5)
+  focus(EARTHQUAKE, LIGHTNING)
+  if (!reach(9475)) return
+  press(106, 43)
+  if (!reach(9600)) return
+  fire(108, 50)
+  if (!reach(9710)) return
+  press(105, 34)
   const north: Point[] = [
-    [93, 78],
-    [101, 85],
-    [102, 81],
-    [99, 89],
-    [104, 90],
+    [75, 78],
+    [76, 82],
+    [81, 86],
+    [83, 82],
+    [83, 78],
+    [87, 82],
   ]
   const west: Point[] = [
     [77, 100],
-    [73, 100],
     [77, 104],
     [81, 104],
     [81, 95],
   ]
+
+  if (!reach(10000)) return
+  press(117, 42)
+  if (!reach(10100)) return
+  assault(WARRIOR, [99, 31], [97, 36], [101, 36], [95, 29])
+  if (!reach(10175)) return
+  cast(BLAST, 85, 104)
+  if (!reach(10320)) return
+  raze(BRAVE, ...north, [93, 78], [101, 85])
+  if (!reach(10400)) return
+  press(108, 42)
+  if (!reach(10485)) return
+  if (p.shots(LIGHTNING)) lightning(87, 92)
+  if (!reach(10590)) return
+  preach([79, 94], [77, 102])
+  if (!reach(10700)) return
+  press(107, 33)
+  // Convert the western builders while the Warriors sweep east.
+  const east: Point[] = [
+    [93, 78],
+    [101, 85],
+    [99, 89],
+    [104, 90],
+    [96, 97],
+    [104, 115],
+  ]
   const south: Point[] = [
     [85, 112],
-    [95, 111],
-    [100, 100],
-    [96, 97],
-    [88, 101],
+    [90, 113],
+    [79, 109],
+    [90, 120],
+    [101, 119],
+    [104, 115],
   ]
+  if (!reach(10800)) return
+  raze(BRAVE, ...west, [85, 112], [90, 113], [96, 97])
+  if (!reach(10900)) return
+  raze(WARRIOR, ...east)
+  if (!reach(11000)) return
+  lightning(87, 92)
+  if (!reach(11100)) return
+  preach([78, 103], [85, 106])
+  if (!reach(11330)) return
+  say('Return to the head before the Chumara finish praying')
+  march([86, 76], [84, 54], [83, 40], [57, 30])
+  if (!reach(11430)) return
+  raze(BRAVE, [81, 104], [81, 95], [77, 104], ...south)
+  if (!reach(11570)) return
+  preach([82, 90], [77, 106])
   if (!reach(11750)) return
-  raze(FIREWARRIOR, ...south)
-  if (!reach(11830)) return
-  raze(BRAVE, [77, 87], ...west)
-  if (!reach(11940)) return
-  raze(WARRIOR, ...north)
+  raze(WARRIOR, ...east, [104, 115], [101, 119], [90, 120])
+  if (!reach(11890)) return
+  raze(BRAVE, [73, 100], [73, 108], ...south)
   if (!reach(12050)) return
-  preach([81, 105], [95, 107], [104, 103])
-  if (!reach(12275)) return
   lightning(46, 33)
-  if (!reach(12450)) return
-  raze(FIREWARRIOR, ...south)
-  if (!reach(12560)) return
-  raze(BRAVE, [81, 95], [81, 104], [77, 104], [73, 100], ...south)
-  if (!reach(12670)) return
-  march([67, 23], [83, 41], [95, 50])
-  if (!reach(12770)) return
-  raze(WARRIOR, ...north, ...south)
-  if (!reach(12880)) return
-  raze(FIREWARRIOR, ...south, ...north)
-  if (!reach(13030)) return
-  raze(BRAVE, ...west, ...south, ...north)
-  if (!reach(13150)) return
-  fire(88, 93)
-  preach([90, 102], [88, 93])
-
-  // Help the Brave fighting a Firewarrior by the school, then take the next tower.
-  if (!reach(13212)) return
-  p.kind(BRAVE)
-  walk([86, 101])
-  if (!reach(13310)) return
-  raze(BRAVE, [88, 106], [79, 109], [90, 120])
-  // Let the last Brave catch up with the Shaman before striking the group.
-  if (!reach(13424)) return
-  lightning(95, 50)
-  reach(13520)
+  if (!reach(12190)) return
+  march([68, 41], [83, 41], [86, 69])
+  if (!reach(12270)) return
+  press(105, 92, CHUMARA)
+  if (!reach(12360)) return
+  raze(BRAVE, [90, 113], [79, 109], [90, 120], [101, 119], [104, 115])
+  if (!reach(12480)) return
+  preach([82, 95], [90, 92])
+  if (!reach(12570)) return
+  raze(WARRIOR, [105, 93], [104, 90], [104, 115], [101, 119], [90, 120])
+  // Two groups rush the pass. Lightning spares the caster when they surround her.
+  const defend = () => {
+    const her = p.shaman()
+    if (her) lightning(her.x / 512, her.y / 512)
+  }
+  if (!reach(12870)) return
+  defend()
+  raze(BRAVE, [79, 109], [90, 120], [101, 119], [104, 115])
+  if (!reach(13020)) return
+  defend()
+  if (!reach(13040)) return
+  attack(CHUMARA, 86, 94)
+  reach(13105)
 }
