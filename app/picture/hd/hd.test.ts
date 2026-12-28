@@ -11,6 +11,7 @@ import { EYE, View } from '../view.ts'
 import { BOUNDS, Clouds, LEVELS, paintHeaps, SPAN, VARIES } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
+import { levelOf } from './film.ts'
 import { forceOf, treads } from './forces.ts'
 import { paintRelief } from './ground.ts'
 import { Lamps } from './lamps.ts'
@@ -521,4 +522,15 @@ test('only people, what rolls or drives, and what really strikes moves the grass
   }
   assert.ok(forceOf(shot, 6) && !forceOf(shot, 1))
   assert.ok(forceOf(vehicle, 0, true) && !forceOf(vehicle, 0) && !forceOf(person, 2))
+})
+
+test('the blur reads smaller copies of the picture only when they are made', () => {
+  // The last row of the discs with few places must stay on the sharpest copy, or old clouds shine through
+  for (const [most, until] of [
+    [3, 3.5],
+    [2, 2.4],
+  ] as const) {
+    for (let pixels = 0; pixels <= until; pixels += 0.1) assert.equal(levelOf(pixels, most), 0)
+    assert.ok(levelOf(until + 0.2, most) > 0)
+  }
 })

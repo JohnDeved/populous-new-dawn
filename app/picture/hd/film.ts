@@ -68,6 +68,12 @@ const RINGS: Record<number, number> = { 2: 3, 4: 2 }
 const PLACES = 7
 /** The rings of a disc with 1, 2 and 3 of them are so far apart, as parts of its radius. So all three are equally soft. */
 const APART = [0.74, 0.415, 1 / 3.5] as const
+/**
+ * How small the copy is that a disc reads: of so many pixels, and with so many rings at most. Copies are only
+ * made when this is above 0 for the largest disc. Whoever reads one at another time sees an old picture.
+ */
+export const levelOf = (pixels: number, most: number): number =>
+  Math.log2(Math.max(pixels * APART[most - 1]!, 1))
 /** Places evenly in the gap between the places, to fill it. */
 const GAP = Array.from({ length: 7 }, (_, i) => {
   const angle = (i / 7) * 2 * Math.PI
@@ -331,8 +337,8 @@ export class Film {
     const shines = isSoft && this.lens.value > DISC[0] * y
     this.lowest.value = shines ? used.value.y * y + this.lens.value + (2 * smaller) / high : 0
     this.hidden.value = left - BESIDE / wide
-    // Else the places of a disc are so close that nothing lies between them
-    const isWide = this.pixels.value / smaller > RINGS[smaller]! + 0.5
+    // Else the places of a disc are so close that nothing lies between them, and nobody reads the smaller copies
+    const isWide = Boolean(blurred) && levelOf(this.pixels.value / smaller, RINGS[smaller]!) > 0
     if (blurred) passes[0]!.to.texture.mipmapsAutoUpdate = isWide
     // What is not drawn is black, and not soft
     const alpha = renderer.getClearAlpha()
@@ -447,7 +453,8 @@ export class Film {
           APART[0],
           select(rings.lessThan(3), APART[1], APART[2])
         ).toVar()
-        const level = log2(pixels.mul(apart).max(1)).toVar()
+        // Only the most rings read smaller copies, see `levelOf`: else these are not even made
+        const level = select(rings.lessThan(most), 0, log2(pixels.mul(apart).max(1))).toVar()
         apart.mulAssign(size)
         const radius = vec2(this.aspect, 1).mul(this.soft)
         for (let ring = 1; ring <= most; ring++) {
