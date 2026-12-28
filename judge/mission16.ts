@@ -448,30 +448,24 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(11800)) return
   press(81, 80, CHUMARA)
   say('Let the Preachers hold the crossroads')
-  // Pan south to the Temple before aiming back at the large hut. From here the
-  // Shaman releases the second Earthquake sixteen turns sooner.
-  if (!reach(12800)) return
+  // Order the second Earthquake early. The defenders interrupt the cast,
+  // leaving the shot ready for the return from the Bloodlust head.
+  if (!reach(12100)) return
   look(100, 107)
-  if (!reach(12850)) return
+  if (!reach(12150)) return
   strike(91, 97, EARTHQUAKE, CHUMARA)
   preach([79, 98])
   fire(85, 92)
   press(87, 92, CHUMARA)
-  if (!reach(13100)) return
+  if (!reach(12400)) return
   press(80, 98, CHUMARA)
-  if (!reach(13350)) return
+  if (!reach(12700)) return
   preach([80, 105])
   fire(80, 105)
   press(79, 109, CHUMARA)
-  // Save the partial Firestorm charge for the northern huts.
-  if (!reach(13550)) return
+  // Switch to Lightning for the worshippers as soon as the Shaman returns.
+  if (!reach(13000)) return
   focus(FIRESTORM, LIGHTNING)
-  if (!reach(13750)) return
-  press(94, 103, CHUMARA)
-  if (!reach(13900)) return
-  preach([93, 104])
-  fire(93, 103)
-
   const lightning = (x: number, y: number) => {
     if (!p.shots(LIGHTNING) || !p.shaman()) return
     const at = look(x, y)
@@ -502,72 +496,67 @@ export function winSixteen(p: Quick, show = false): void {
     }
     release()
   }
-  // Take the western route through Dakini land to reach the Bloodlust worshippers first.
-  if (!reach(14100)) return
-  press(100, 109, CHUMARA)
+  // Blast the invaders near home and take the western route through Dakini land.
+  if (!reach(13050)) return
+  cast(BLAST, 19, 126)
+  if (!reach(13150)) return
   march([1, 13], [115, 15], [100, 22], [72, 21], [54, 30])
-  // Send the Warriors towards the southern towers while the reinforcements train.
-  if (!reach(14300)) return
-  raze(WARRIOR, [101, 119], [90, 120], [100, 107], [85, 112], [90, 113], [95, 111], [100, 100])
-  preach([90, 113], [96, 108])
-  if (!reach(14700)) return
+  // Take the south first. Send Firewarriors along the western edge.
+  if (!reach(13350)) return
+  raze(
+    WARRIOR,
+    [90, 113],
+    [85, 112],
+    [79, 109],
+    [104, 115],
+    [100, 100],
+    [96, 97],
+    [99, 89],
+    [101, 85]
+  )
+  if (!reach(13500)) return
+  raze(FIREWARRIOR, [73, 100], [77, 100], [77, 87], [76, 82])
+  if (!reach(13650)) return
+  preach([95, 108], [107, 118], [118, 122], [3, 122])
+  if (!reach(13850)) return
   p.kind(BRAVE)
-  train([90, 113])
-  // Resume Firestorm as soon as one Lightning is ready for the worshippers.
-  if (!reach(14850)) return
-  focus(LIGHTNING, FIRESTORM)
-  if (!reach(15100)) return
+  train([3, 122], [118, 122])
+  if (!reach(13950)) return
+  p.until(() => p.shots(LIGHTNING), 550)
   lightning(46, 33)
-  if (!reach(15200)) return
-  // If the Temple survived, Shift-click it to keep attacking through skirmishes.
-  const gate = look(100, 107)
-  const target = near(
-    p.things(BUILDING, TEMPLE, CHUMARA).filter(o => p.visible(o) && o.state === FINISHED),
-    gate
-  )[0]
-  if (target) {
-    p.kind(WARRIOR)
-    p.insist(p.on(target), 8)
-    release()
-  }
-  if (!reach(15260)) return
+  focus(LIGHTNING, EARTHQUAKE)
+  if (!reach(14250)) return
   march([68, 24], [83, 27], [84, 44], [83, 73], [80, 82])
-  if (!reach(15500)) return
-  raze(WARRIOR, [90, 113], [95, 111], [100, 100], [99, 89], [101, 85], [102, 81], [93, 78])
-  if (!reach(15700)) return
+  if (!reach(14350)) return
+  raze(WARRIOR, [99, 89], [101, 85], [102, 81], [93, 78], [82, 78], [76, 82], [77, 87])
+  if (!reach(14450)) return
+  raze(FIREWARRIOR, [85, 112], [90, 113], [79, 109], [90, 120], [104, 115], [101, 119])
+  if (!reach(14600)) return
   raze(BRAVE, [85, 102], [73, 100], [81, 95], [77, 87])
-  // The Warriors are already in the east. Take that end first.
-  if (!reach(16400)) return
-  raze(WARRIOR, [102, 81], [104, 77], [100, 77], [93, 78], [75, 78])
-  // Catch the northern builders before they can finish the next row.
-  if (!reach(16480)) return
-  p.until(() => p.shots(FIRESTORM), 1600)
-  cast(FIRESTORM, 79, 84)
-  focus(FIRESTORM, LIGHTNING)
-  // Split the attack. Keep the Firewarriors on the southern ridge and send the Warriors north.
-  if (!reach(16650)) return
-  raze(FIREWARRIOR, [85, 112], [73, 108], [79, 109])
-  if (!reach(16750)) return
-  preach([82, 108])
-  // Let the Braves take the western huts while the Preacher works the south.
-  if (!reach(16850)) return
-  raze(BRAVE, [75, 78], [77, 87], [73, 108], [79, 109])
-  if (!reach(16980)) return
-  raze(WARRIOR, [104, 77], [100, 77], [93, 78], [75, 78], [77, 87])
-  if (!reach(17100)) return
-  preach([73, 107])
-  march([91, 78], [97, 78])
-  if (!reach(17250)) return
-  raze(BRAVE, [75, 78], [77, 87], [73, 108], [79, 109])
-  if (!reach(17350)) return
-  raze(FIREWARRIOR, [73, 108], [82, 108], [76, 82], [77, 87])
-  if (!reach(17460)) return
-  press(78, 83, CHUMARA)
-  march([87, 81])
-  if (!reach(17520)) return
-  p.kind(BRAVE)
-  walk([86, 83])
-  if (!reach(17590)) return
-  lightning(92, 83)
-  reach(17708)
+  // The Warriors are behind the huts. Aim at the large one on the near side.
+  if (!reach(14950)) return
+  strike(91, 97, EARTHQUAKE, CHUMARA)
+  if (!reach(15050)) return
+  raze(WARRIOR, [75, 78], [82, 78], [100, 77], [104, 77], [99, 89], [104, 90])
+  if (!reach(15150)) return
+  raze(FIREWARRIOR, [101, 119], [88, 106], [96, 97], [91, 97])
+  if (!reach(15250)) return
+  preach([95, 107], [98, 90], [101, 78])
+  if (!reach(15350)) return
+  strike(96, 97, EARTHQUAKE, CHUMARA)
+  if (!reach(15450)) return
+  raze(WARRIOR, [100, 77], [104, 77], [99, 89], [104, 90], [75, 78], [91, 97])
+  if (!reach(15600)) return
+  raze(FIREWARRIOR, [88, 106], [91, 97], [96, 97], [104, 90])
+  if (!reach(15780)) return
+  fire(85, 102)
+  if (!reach(15900)) return
+  raze(WARRIOR, [99, 89], [104, 90], [100, 77], [104, 77])
+  if (!reach(16000)) return
+  focus(EARTHQUAKE, LIGHTNING)
+  preach([95, 96], [84, 101])
+  // Let the last group close on the Shaman. One Lightning can catch all three.
+  if (!reach(16200)) return
+  lightning(77, 78)
+  reach(16316)
 }
