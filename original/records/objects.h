@@ -59,7 +59,7 @@ enum class Flag2 : u32 {
   ignores_its_ground = 0x2000000,  // the same bit on a building: a Vault that sinks
   has_light = 0x4000000,
   forgets_orders_on_landing = 0x8000000,
-  is_not_on_ground = 0x8000000,  // the same bit on a building: its first step puts it on the ground cells
+  waits_for_ground_plan = 0x8000000,  // the same bit on a building: its first step puts it on the ground cells
   unknown_10000000 = 0x10000000,  // set for lights, triggers and most effects, but no rule reads it
   leaves_building = 0x20000000,
   step_begins = 0x40000000,  // first turn of this substate

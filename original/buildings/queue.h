@@ -1,6 +1,6 @@
 // The queue before a school or workshop. People are linked by the numbers in `reservation_next`.
 #pragma once
-#include "orders/orders.h"
+#include "records/objects.h"
 
 /**
  * Number of who stands behind somebody, or none. It is not always a person who stands there: a trainee whose

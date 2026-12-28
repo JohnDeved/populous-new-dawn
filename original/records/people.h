@@ -123,6 +123,24 @@ struct PersonPart {
 };
 static_assert(sizeof(PersonPart) == 0xb3 - 0x68);
 
+/** How far a person is with the order to enter a building. His `substate`. */
+enum class EntryStep : u8 {
+  begins,
+  walks_to_door,
+  joins_queue,
+  waits,
+  goes_in,
+  is_in_door,
+  is_called,  // out of the queue
+  walks_from_queue,
+  is_turned_away,
+  walks_back,
+  begins_work,
+  works,
+  begins_training,
+  is_in_training,
+};
+
 enum class AngelStep : u8 { appears = 1, strikes = 6, shrinks = 7, ends = 8 };
 
 /** The Angel of Death is a person, but uses some fields in her own way. */

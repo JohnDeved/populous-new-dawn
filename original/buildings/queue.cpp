@@ -2,6 +2,7 @@
 #include "buildings/queue.h"
 
 #include "buildings/buildings.h"
+#include "orders/orders.h"
 
 /** Whether a person still wants to go in here, and has come to his place in the queue. */
 static bool waits_at(const Object &building, const Object &person) {
@@ -59,7 +60,7 @@ static void link_to_last(Object &building, Object &person) {
   }
 }
 
-/** Whether something stands in the queue that is no person, see next_in_queue. */
+/** Whether the last one still has a number, but of no living object. See next_in_queue. */
 static bool leads_nowhere(const Object &building) {
   const Object *last = first_in_queue(building);
   while (last && next_in_queue(*last) != ObjectId::none) last = behind(*last);

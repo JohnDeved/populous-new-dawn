@@ -1,7 +1,7 @@
 """Situations for invented.py: schools and workshops with their queues, and people who go in."""
 import struct
 
-from invented_objects import HELPER, ORDERS, become, begin, order, put_fields
+from invented_objects import HELPER, ORDERS, become, begin, order, put_fields, put_global
 from names import address, size
 from original import STATE
 from player import BUILDING, PERSON, SCENERY
@@ -12,6 +12,9 @@ FINISHED = 8
 ALIVE = 0x20000  # flags2: in the list of a cell
 SHOT = 8
 COMPUTER = 1
+VAULT, OPEN, SHUT = 18, 153, 155  # the last two are models of a Vault
+SINKS, FOLLOWS_LINK = 5, 6  # states of a building
+EARLY_VISIT = 0x40  # of level_flags_1
 
 
 def send_in(s, number, house, person):
@@ -36,6 +39,10 @@ def fill_queue(s, house, waiting):
     s.set('building', 'queue_head', house, s.ident(chain[0]) if chain else 0)
     for i, at in enumerate(chain):
         s.set('person', 'reservation_next', at, s.ident(chain[i + 1]) if i + 1 < len(chain) else 0)
+        if at not in waiting and s.chance(2):  # its own number, which leads out of this queue
+            other = s.one([p for p in s.objects[SCENERY] if p not in chain])
+            s.set('person', 'reservation_next', other, 0)
+            s.set('person', 'reservation_next', at, s.one((0, s.ident(other))))
         if at in waiting and s.chance(12):
             s.set('object', s.one(('class', 'flags2')), at, 1 if s.chance(2) else 0)
     return chain
@@ -102,6 +109,8 @@ def fill_house(s, house, slots, people):
 def near_goal(s, person, goal):
     """At his goal, nearly there, or somewhere else."""
     x, y = struct.unpack('<HH', s.o.read(goal, 4))
+    if s.chance(8):  # some of the places are then on the other side of 0x8000
+        x, y = s.one(((0x7FFB, y), (x, 0x8005), (0xFFFB, y)))
     far = s.one(((0, 0), (0, 0), (11, -11), (12, 0), (0, -12), (111, 100), (-112, 0), (0, 112), (1335, 900), (1336, 0), (0, -1336), (3000, 50)))
     s.o.write(s.scratch, struct.pack('<HHh', x + far[0] & 0xFFFF, y + far[1] & 0xFFFF, 60))
     s.run('move_object', person, s.scratch)
@@ -132,6 +141,22 @@ def enter(s, house, person, number, waits):
         if s.chance(3):
             s.set('person', 'model', person, product(s, s.get('object', 'model', house)))
         s.call('step_enter_building_order', person)
+    s.memory.become(before)
+
+
+def step_in_each_state(s, house):
+    before = s.memory.look()
+    for state in (1, 2, 2, 3, 4, SINKS, SINKS, FOLLOWS_LINK):
+        s.memory.become(before)
+        put_fields(s, 'building', house, state=state, counter=s.one((0, 8, 16, 32, 1)), damage=s.one((0, 0, 1, 2000)),
+                   phase_timer=s.one((0, 1, 2, 80, 120)))
+        if state == SINKS:
+            put_fields(s, 'building', house, model=VAULT, sprite=s.one((OPEN, SHUT, SHUT)), height=s.one((100, -793, -794, -795)), damage=0)
+        if state == FOLLOWS_LINK:
+            s.set('building', 'progress', house, s.one((0, s.ident(s.one(s.objects[SCENERY])), s.ident(s.one(s.objects[PERSON])))))
+        if s.chance(3):  # only a Vault waits for its later turn then
+            put_global(s, 'level_flags_1', s.o.u32(address('level_flags_1')) | EARLY_VISIT)
+        s.call('step_building', house)
     s.memory.become(before)
 
 
@@ -184,6 +209,7 @@ def schools(s):
         put_fields(s, 'building', house, building_flags=FINISHED, counter=16)
         s.call('step_training_conversion', house)
     s.call('step_building', house)
+    step_in_each_state(s, house)
     if waiting:
         enter(s, house, s.one(waiting), ORDERS[4], True)
     enter(s, house, other, ORDERS[5], False)
