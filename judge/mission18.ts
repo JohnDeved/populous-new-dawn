@@ -258,9 +258,9 @@ export function winEighteen(p: Quick, show = false): void {
   p.charge(HYPNOTISE, true)
   if (!reach(4520)) return
   schoolBatch(false, 'idle')
-  if (!reach(5100)) return
+  if (!reach(5200)) return
   schoolBatch(false, 'idle')
-  if (!reach(5250)) return
+  if (!reach(5420)) return
   const extraHome = place(HUT, 23, 18)
   if (extraHome) pair(extraHome, [24, 17])
   if (!reach(5570)) return
@@ -327,7 +327,7 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(8000)) return
   schoolBatch(false, 'idle')
   if (!reach(8120)) return
-  schoolBatch(true, 'idle')
+  schoolBatch(true)
   if (!reach(8250)) return
   if (!p.until(() => p.shots(ARMAGEDDON) > 0 || p.turn >= 8620, 1400)) return
   if (!p.shots(ARMAGEDDON)) return
@@ -347,20 +347,20 @@ export function winEighteen(p: Quick, show = false): void {
   schoolBatch(false, 'housed')
   schoolBatch(false, 'housed')
   if (!reach(8750)) return
-  schoolBatch(true)
+  schoolBatch(true, 'idle')
   if (!reach(8900)) return
   schoolBatch(false, 'housed')
   if (!reach(9120)) return
   schoolBatch(true, 'housed')
-  if (!reach(9330)) return
+  if (!reach(9230)) return
   say('Cover the Shaman as she closes on the pass')
   p.kind(FIREWARRIOR)
   patrol([14, 106], [13, 105])
   p.wait(4)
-  if (!reach(9530)) return
+  if (!reach(9365)) return
   schoolBatch(true, 'housed')
-  if (!reach(9625)) return
-  march([15, 104])
+  if (!reach(9490)) return
+  march([15, 105])
   // Look for a cluster within range, especially one with Firewarriors.
   const hypnotise = () => {
     const by = look(20, 104)
@@ -386,7 +386,7 @@ export function winEighteen(p: Quick, show = false): void {
       )
       const shooters = group.filter(u => u.model === FIREWARRIOR)
       return (
-        Math.min(6, shooters.length) * 4 +
+        Math.min(6, shooters.length) * 6 +
         Math.min(6, group.length) +
         (t.model === FIREWARRIOR ? 1 : 0) -
         Math.max(0, apart(t, she) / 512 - 7) * 0.55
@@ -399,23 +399,23 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 8)
     p.drop()
   }
-  if (!reach(9690)) return
+  if (!reach(9590)) return
   look(20, 104)
   cast(SWAMP, 18, 104)
   // Leave the second approach open until all three groups have joined Blue.
   say('Take the reinforcements before closing the pass')
-  for (const turn of [9744, 9795, 9845]) {
+  for (const turn of [9644, 9695, 9745]) {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(9875)) return
+  if (!reach(9775)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(9913)) return
+  if (!reach(9796)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 127) % 128, (she.y / 512 + 124) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, she.y / 512)
   reach(p.turn + 1800)
 }
