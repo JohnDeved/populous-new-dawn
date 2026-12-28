@@ -336,8 +336,7 @@ export async function createPicture(
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
   async function dressHd(on: Stage) {
     const level = exact ? 'off' : looks.hd
-    const isSame = level === (on.hd?.level ?? 'off')
-    if (isSame && (!on.hd || on.hd.isDeep === looks.hdDepth)) return
+    if (level === (on.hd?.level ?? 'off')) return
     const before = on.hd
     if (before) on.scene.remove(before.sky)
     on.hd = undefined
@@ -346,7 +345,7 @@ export async function createPicture(
       try {
         hdFile ??= await import('./hd/hd.ts')
         on.view.isRound = true
-        on.hd = new hdFile.Hd(on, level, looks.hdDepth)
+        on.hd = new hdFile.Hd(on, level)
         if (on.colours.bank) await on.hd.mission()
         on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)

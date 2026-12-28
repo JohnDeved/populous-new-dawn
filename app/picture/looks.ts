@@ -18,7 +18,6 @@ export const STANDARD: Looks = {
   hd: 'off',
   hdBlur: 1,
   hdGlow: 1,
-  hdDepth: false,
   hdWeather: 'changing',
 }
 
@@ -78,7 +77,7 @@ export function describe(
       ? []
       : [
           `2D-HD ${looks.hd}`,
-          `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}${looks.hdDepth ? ', depth' : ''}`,
+          `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`,
           `weather ${looks.hdWeather}`,
         ]),
     kind === 'off' ? 'no CRT' : `CRT ${kind}, ${screen.join(', ')}`,
@@ -97,5 +96,4 @@ export const styleOf = (looks: Looks): string =>
     looks.skyPixels,
     looks.byDistance,
     looks.hd,
-    looks.hdDepth,
   ])
