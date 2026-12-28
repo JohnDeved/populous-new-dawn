@@ -759,19 +759,16 @@ function createMaterial(
   /** And if this is a face of a model. What the pointer adds comes after its light. */
   let isFace: Node<'bool'> | undefined
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
-    const lit = litTile(banks, number, uv, light.min(32), square).toVar()
+    const isLit = light.lessThan(COLOUR - 0.5)
+    const most = select(isFace ? isFace.or(isLit.not()) : isLit.not(), light.min(FACE), light)
+    const lit = litTile(banks, number, uv, most, square).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
       own.rgb,
       lit.rgb.mul(vec3(1, 32 / 255, 32 / 255))
     )
-    const colour = select(
-      isFace ? isFace.or(light.lessThan(COLOUR - 0.5)) : light.lessThan(COLOUR - 0.5),
-      litTile(banks, number, uv, isFace ? select(isFace, light.min(FACE), light) : light, square)
-        .rgb,
-      marked
-    )
+    const colour = select(isFace ? isFace.or(isLit) : isLit, lit.rgb, marked)
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
   })
   const strip = Fn(() => {
@@ -827,6 +824,8 @@ function createMaterial(
         If(floor(look.w.add(0.5)).equal(PLUME), () => {
           all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
         })
+        // Half of what is painted are empty texels. They need no light
+        all.a.equal(0).discard()
         return all
       })()
     const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
