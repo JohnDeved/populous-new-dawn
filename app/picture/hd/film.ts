@@ -6,6 +6,7 @@
  * far too bright and small for that: its light is thrown as a disc of its own, one for each small tile.
  */
 import {
+  Discard,
   dot,
   float,
   floor,
@@ -56,7 +57,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import { BESIDE, both, compile, covering, lightFormat } from './light.ts'
-import type { Found, Mirror } from './mirror.ts'
+import { type Found, type Mirror, MIRRORS } from './mirror.ts'
 import type { Air } from './moods.ts'
 import type { Flock } from './flock.ts'
 import type { Rays } from './rays.ts'
@@ -140,6 +141,17 @@ const SMOOTH = {
   minFilter: LinearFilter,
 } as const
 const target = (format?: object) => new RenderTarget(1, 1, { ...SMOOTH, ...format })
+
+/**
+ * What a shader of the last step can show. A card is slower with a long shader for every pixel, also for those that
+ * skip most of it. So each part of the picture has one with only what can be there.
+ */
+interface Shows {
+  /** Soft distance, stars and hot air over the ground. Only the rows down to `split` have them. */
+  far: boolean
+  /** What lies in the water: always, never, or nothing but pixels that have it. */
+  water: boolean | 'only'
+}
 
 interface Pass {
   to: RenderTarget
@@ -694,24 +706,25 @@ export class Film {
    * The place that hot air shows at a place: it wavers and rises over far hot ground, up to a little above the
    * horizon, and over fire and lava. Nothing of it at what the camera looks at.
    */
-  private shimmering = Fn(([place]: [Node<'vec2'>]) => {
+  private shimmering(place: Node<'vec2'>, far: boolean): Node<'vec2'> {
     const { heat, time, soft, aspect } = this
     const below = texture(this.shining.texture, place.add(vec2(0, RISES))).level(float(0)).rgb
     // Fire is red, spells are not
     const strength = smoothstep(0.04, 0.6, below.r.sub(below.b)).mul(OVER_FIRE).toVar()
-    If(heat.greaterThan(0).and(place.y.lessThan(this.softer)), () => {
+    const ground = () => {
       const own = this.second(place).toVar()
-      const far = this.softness(own).toVar()
+      const over = this.softness(own).toVar()
       If(own.y.lessThan(-0.5).and(own.y.greaterThan(-1.02)), () => {
         // In the sky it ends softly over the land
-        far.assign(0)
+        over.assign(0)
         for (const up of [1, 2, 3]) {
           const land = this.second(place.add(vec2(0, 0.022 * up)))
-          far.addAssign(this.softness(land).mul(skyOf(land).oneMinus()).div(3))
+          over.addAssign(this.softness(land).mul(skyOf(land).oneMinus()).div(3))
         }
       })
-      strength.addAssign(far.mul(heat).mul(soft.mul(0.1).add(OVER_GROUND)))
-    })
+      strength.addAssign(over.mul(heat).mul(soft.mul(0.1).add(OVER_GROUND)))
+    }
+    if (far) If(heat.greaterThan(0).and(place.y.lessThan(this.softer)), ground)
     const shown = place.toVar()
     If(strength.greaterThan(STILL), () => {
       const x = place.x.div(aspect).toVar()
@@ -729,13 +742,15 @@ export class Film {
       shown.addAssign(waves.mul(strength).mul(vec2(aspect, 1)))
     })
     return shown
-  })
+  }
 
   /** The colour of a pixel of the screen, beside the control panel. */
-  private readonly beside = Fn(() => {
-    const { air, blurred, shining, glow, rays } = this
-    const at = this.shimmering(here()).toVar()
+  private beside({ far, water }: Shows): Node<'vec3'> {
+    const { air, shining, glow, rays } = this
+    const blurred = far ? this.blurred : undefined
+    const at = this.shimmering(here(), far).toVar()
     const second = this.second(at).toVar()
+    if (water === 'only') Discard(second.y.greaterThanEqual(-MIRRORS))
     const colour = vec3(0).toVar()
     const clouds = this.flock.at(at)
     /** So much of the colour is from the soft picture. */
@@ -812,13 +827,13 @@ export class Film {
     }
     If(part.lessThan(1), () => {
       colour.assign(this.colour(at).rgb)
-      colour.assign(this.mirror.over(colour, second.xy, at, found))
+      if (water) colour.assign(this.mirror.over(colour, second.xy, at, found))
       colour.assign(this.flock.over(colour, at, second.xy, clouds))
     })
     if (blurred) {
       colour.assign(mix(colour, soft, part))
-      colour.addAssign(this.lit(here()))
     }
+    if (this.blurred) colour.addAssign(this.lit(here()))
     if (rays) colour.assign(rays.over(colour, at, second.xy, clouds.a))
     // What shines keeps its own colours where it is sharp: the glow lies around it
     const around = smoothstep(0, 0.6, second.y).mul(0.9).mul(part.oneMinus()).oneMinus()
@@ -827,14 +842,24 @@ export class Film {
     const aside = at.sub(0.5)
     colour.mulAssign(float(1).sub(dot(aside, aside).mul(0.55)))
     return developed(colour, air)
-  })
+  }
 
   /** The colour of a pixel of the screen. */
-  readonly shown: Node<'vec4'> = Fn(() => {
-    const all = vec3(0).toVar()
-    If(here().x.greaterThan(this.hidden), () => void all.assign(this.beside()))
-    return vec4(all, 1)
-  })()
+  private shownWith = (shows: Shows): Node<'vec4'> =>
+    Fn(() => {
+      const all = vec3(0).toVar()
+      If(here().x.greaterThan(this.hidden), () => void all.assign(this.beside(shows)))
+      return vec4(all, 1)
+    })()
+
+  /** All that can be there, for the whole picture. */
+  readonly shown = this.shownWith({ far: true, water: true })
+  /** The same in three parts: the rows down to `split`, those below, and over both the pixels of water. */
+  readonly upper = this.shownWith({ far: true, water: false })
+  readonly lower = this.shownWith({ far: false, water: false })
+  readonly watery = this.shownWith({ far: true, water: 'only' })
+  /** Below this part of the picture nothing is far enough to be soft or to waver. */
+  readonly split = this.softer.clamp(0, 1)
 }
 
 /** A soft square of 13 pixels from 5 reads, for each step down or up. */

@@ -5,6 +5,7 @@
  */
 import {
   attribute,
+  bool,
   float,
   Fn,
   If,
@@ -104,7 +105,7 @@ export function land(stage: Stage): Layer {
   /** What it writes there. */
   const cast = varyingProperty('vec4', 'landCast')
   /** `casts`: into the map of the sun. */
-  const placed = (casts: boolean) =>
+  const placed = (casts: boolean, wanted?: Node<'float'>) =>
     Fn(() => {
       const offset = attribute<'vec2'>('cell', 'vec2')
       const here = offset.add(view.cell).toVar()
@@ -132,6 +133,8 @@ export function land(stage: Stage): Layer {
       const [a, b, c] = [find('first'), find('second'), find('third')]
       const own = attribute<'vec3'>('position', 'vec3')
       const { hd } = stage
+      /** For 2D-HD: this triangle belongs to the other one of both meshes. */
+      const other = bool(false).toVar()
       if (hd && casts) {
         const flat = a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).toVar()
         cast.assign(hd.shadow.height(flat))
@@ -161,6 +164,13 @@ export function land(stage: Stage): Layer {
         const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
         near.assign(hd.water.near(here.add(corner)).mul(flat))
+        if (wanted) {
+          const [one, two, three] = [a, b, c].map(({ corner: at }) => hd.water.near(here.add(at)))
+          const isWet = max(one!, two!, three!)
+            .greaterThan(0)
+            .or(has(bits, BIT.sea).greaterThan(0.5))
+          other.assign(select(isWet, 1, 0).notEqual(wanted))
+        }
         if (hd.mist) open.assign(hd.mist.open(here.add(corner)).mul(flat))
       } else {
         lit.assign(shade(light).mul(flat))
@@ -169,51 +179,64 @@ export function land(stage: Stage): Layer {
       const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
       const bias = isUnder.mul(FOOTPRINT)
       const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
-      return view.clip(
+      const clip = view.clip(
         bent,
         view.paint(depths, bias, cellNode(offset.clamp(-LAST, LAST)), STEP.land)
       )
+      // Beside the picture, all three corners in one place
+      return wanted ? select(other, vec4(2, 2, 0, 1), clip) : clip
     })
 
   /** The colour of a pixel, by what the player has chosen. */
   const paint = () => {
     const { hd } = stage
-    const seen = Fn(() => {
-      const flat = place.div(weight).toVar()
-      const inside = flat.clamp(0, 1).toVar()
-      const whole = cell.round().toVar()
-      const wet = sea.greaterThan(0.5).toVar()
-      const { landPixels, waterPixels } = looks
-      if (hd && tiles) {
-        const own = vec4(0).toVar()
-        const cells = whole.add(flat).toVar()
-        const at = point.div(weight).toVar()
-        const up = normal.div(weight).normalize().toVar()
-        const squares = finest ? SQUARES : FINE
-        const met = landPixels ? hd.meets(tiles, cells, at, up, squares) : undefined
-        const slope = new Slope(cells)
-        if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met.xy, slope)))
-        else {
-          const there = finest
-            ? relief.coast(cells, wet, landPixels, hd.materials.wander, met?.xy).toVar()
-            : tiles.colour(whole, landPixels ? flat : inside).toVar()
-          If(wet.not(), () => void own.assign(there))
+    const colourOf = (isDry: boolean) =>
+      Fn(() => {
+        const flat = place.div(weight).toVar()
+        const inside = flat.clamp(0, 1).toVar()
+        const whole = cell.round().toVar()
+        const wet = sea.greaterThan(0.5).toVar()
+        const { landPixels, waterPixels } = looks
+        if (hd && tiles) {
+          const own = vec4(0).toVar()
+          const cells = whole.add(flat).toVar()
+          const at = point.div(weight).toVar()
+          const up = normal.div(weight).normalize().toVar()
+          const squares = finest ? SQUARES : FINE
+          const met = landPixels ? hd.meets(tiles, cells, at, up, squares) : undefined
+          const slope = new Slope(cells)
+          if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met.xy, slope)))
+          else {
+            const there = finest
+              ? relief.coast(cells, wet, landPixels, hd.materials.wander, met?.xy).toVar()
+              : tiles.colour(whole, landPixels ? flat : inside).toVar()
+            If(wet.not(), () => void own.assign(there))
+          }
+          return inLight(hd, isDry, own.rgb, own.a, cells, slope, at, up, met)
         }
-        return inLight(hd, own.rgb, own.a, cells, slope, at, up, met)
-      }
-      const painted = tiles?.colour(whole, landPixels ? flat : inside)
-      const colour = painted
-        ? select(wet, waterAt(whole, flat, inside), painted.rgb)
-        : relief.colour(
-            whole.add(flat),
-            wet,
-            landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
-          )
-      return vec4(mods.colour('land', colour.mul(lit.div(weight)).add(warm.div(weight))), 1)
-    })()
+        const painted = tiles?.colour(whole, landPixels ? flat : inside)
+        const colour = painted
+          ? select(wet, waterAt(whole, flat, inside), painted.rgb)
+          : relief.colour(
+              whole.add(flat),
+              wet,
+              landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
+            )
+        return vec4(mods.colour('land', colour.mul(lit.div(weight)).add(warm.div(weight))), 1)
+      })()
+    const seen = colourOf(false)
     material.fragmentNode = hd ? hd.closed(seen.rgb, float(1).div(weight), seen.a) : seen
-    material.vertexNode = placed(false)()
+    const vertexNode = placed(false, hd && uniform(1))()
+    material.vertexNode = vertexNode
     if (hd) {
+      hd.shores = { geometry, vertexNode }
+      const shown = colourOf(true)
+      inland.material.dispose()
+      inland.material = new NodeMaterial()
+      inland.material.side = FrontSide
+      inland.material.depthFunc = LessDepth
+      inland.material.fragmentNode = hd.closed(shown.rgb, float(1).div(weight), shown.a)
+      inland.material.vertexNode = placed(false, uniform(0))()
       const caster = new NodeMaterial()
       caster.side = DoubleSide
       caster.vertexNode = placed(true)()
@@ -234,6 +257,7 @@ export function land(stage: Stage): Layer {
    */
   const inLight = (
     hd: Hd,
+    isDry: boolean,
     colour: Node<'vec3'>,
     kind: Node<'float'>,
     cells: Node<'vec2'>,
@@ -258,8 +282,8 @@ export function land(stage: Stage): Layer {
         spot,
         own,
         up,
-        kind.mul(2).min(1).mul(hd.water.dry(cells)),
-        near.greaterThan(0),
+        isDry ? kind.mul(2).min(1) : kind.mul(2).min(1).mul(hd.water.dry(cells)),
+        isDry ? undefined : near.greaterThan(0),
         hd.water.wetness,
         // It is only asked for where a texel is larger than a pixel, so this is the same as another read
         finest ? undefined : lightOf(colour, kind),
@@ -270,11 +294,13 @@ export function land(stage: Stage): Layer {
       all.assign(hd.fromLand(own, light, made, at, float(1).div(weight)))
       // Where all is water nothing of the ground is seen
     }).Else(() => void light.assign(falls(hd.materials.plain(up))))
-    const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
-    const there = { land: all.rgb, shine: all.a, light, point: at, cells }
-    const pixel = { ...there, wet, open: hd.mist && open.div(weight) }
-    const shown = hd.water.over(pixel, water, looks.waterPixels)
-    If(near.greaterThan(0).or(wet.greaterThan(0)), () => void all.assign(shown))
+    if (!isDry) {
+      const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
+      const there = { land: all.rgb, shine: all.a, light, point: at, cells }
+      const pixel = { ...there, wet, open: hd.mist && open.div(weight) }
+      const shown = hd.water.over(pixel, water, looks.waterPixels)
+      If(near.greaterThan(0).or(wet.greaterThan(0)), () => void all.assign(shown))
+    }
     // Nothing glitters through the mist
     if (hd.mist) {
       const most = mix(light.mul(0.45), vec3(1000), open.div(weight).clamp(0, 1))
@@ -341,6 +367,15 @@ export function land(stage: Stage): Layer {
   mesh.renderOrder = PASS.land
   mesh.name = 'land and water'
   stage.scene.add(mesh)
+  /**
+   * For 2D-HD: the land that no water can come to. Shaders with water in them are slow for every pixel, also where
+   * there is none, so this land has one of its own, and the other mesh leaves it out.
+   */
+  const inland = new Mesh(geometry, new NodeMaterial())
+  inland.frustumCulled = false
+  inland.visible = false
+  inland.renderOrder = PASS.land
+  stage.scene.add(inland)
   /** The mist of 2D-HD over it, before models. */
   const mist = new Mesh(geometry, new NodeMaterial())
   mist.frustumCulled = false
@@ -394,6 +429,7 @@ export function land(stage: Stage): Layer {
     },
     draw({ camera, dt, turnPart }) {
       mesh.visible = camera.globe === 0
+      inland.visible = mesh.visible && Boolean(stage.hd)
       mist.visible = mesh.visible && Boolean(stage.hd?.mist)
       if (exact) leaveOut()
       else {

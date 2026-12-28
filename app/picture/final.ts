@@ -3,8 +3,20 @@
  * pixels, smoothed edges, the glass of a tube. Without any of it the card draws into the window.
  */
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
-import { floor, Fn, positionGeometry, texture, uniform, uv, vec2, vec4 } from 'three/tsl'
 import {
+  float,
+  floor,
+  Fn,
+  mix,
+  positionGeometry,
+  texture,
+  uniform,
+  uv,
+  vec2,
+  vec4,
+} from 'three/tsl'
+import {
+  type BufferGeometry,
   type Camera,
   LinearFilter,
   type Material,
@@ -57,7 +69,7 @@ export class Final {
   /** Smooths the edges of the world, and shows it behind all that lies over it. */
   private smoothing: QuadMesh | undefined
   private method: { dispose(): void } | undefined
-  private shown: Mesh | undefined
+  private readonly shown: Mesh[] = []
   /** The world alone, the same with smooth edges, and all together. */
   private world: RenderTarget | undefined
   private smoothed: RenderTarget | undefined
@@ -72,6 +84,8 @@ export class Final {
   /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
   private made: Smooth = 'off'
   private madeFor: Hd | undefined
+  /** The land tells it only after it is painted. */
+  private shores: Hd['shores']
   private way: number | undefined
   private edition = 0
   private readonly largest: number
@@ -128,12 +142,14 @@ export class Final {
     const isOther = factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || isShaded || !isTube
     const own = Boolean(hd) || (!plain && isOther)
     const way = own ? Math.sign(factor - 1) : undefined
-    const isSame = smooth === this.made && way === this.way && hd === this.madeFor
+    const isSame =
+      smooth === this.made && way === this.way && hd === this.madeFor && hd?.shores === this.shores
     if (!isSame || edition !== this.edition || isTube !== Boolean(this.tube)) {
       this.drop()
       this.edition = edition
       this.made = smooth
       this.madeFor = hd
+      this.shores = hd?.shores
       this.way = way
       const samples = SAMPLES[smooth] ?? 0
       if (way !== undefined) {
@@ -171,11 +187,12 @@ export class Final {
     this.method?.dispose()
     ;(this.smoothing?.material as Material)?.dispose()
     this.smoothing = this.method = undefined
-    if (!this.shown) return
-    this.scene.remove(this.shown)
-    this.shown.geometry.dispose()
-    ;(this.shown.material as Material).dispose()
-    this.shown = undefined
+    for (const mesh of this.shown.splice(0)) {
+      this.scene.remove(mesh)
+      // The other geometry belongs to the land
+      if (mesh.geometry instanceof PlaneGeometry) mesh.geometry.dispose()
+      ;(mesh.material as Material).dispose()
+    }
   }
 
   /** `way`: the world has fewer pixels than the window (-1), as many (0) or more (1). */
@@ -186,7 +203,7 @@ export class Final {
     if (hd && (way || filters)) {
       // What follows works with colours of the screen
       this.developed = target(0, false)
-      this.developing = new QuadMesh(covering(hd.shown))
+      this.developing = new QuadMesh(covering(hd.finished.shown))
       source = texture(this.developed.texture)
     }
     if (filters) {
@@ -202,25 +219,40 @@ export class Final {
       source = texture(this.smoothed.texture)
     }
     const read = (place: Node<'vec2'>) => source.sample(place).rgb
-    // Drawn together with what lies over it: a pass of its own would miss the samples of the window
-    const material = covering(
-      Fn(() => {
-        const seen = !way
-          ? hd && !this.developed
-            ? hd.shown.rgb
-            : read(here())
-          : way < 0
-            ? enlarged(read, this.from)
-            : shrunk(read, this.to)
-        return vec4(this.mods.colour('world', seen), 1)
-      })()
-    )
-    material.vertexNode = vec4(positionGeometry.xy, 1, 1)
-    this.shown = new Mesh(new PlaneGeometry(2, 2), material)
-    this.shown.frustumCulled = false
-    this.shown.layers.set(SHOWN)
-    this.shown.renderOrder = -1
-    this.scene.add(this.shown)
+    const { x, y } = positionGeometry
+    const { shores } = this
+    if (hd && shores && !this.developed) {
+      const { upper, lower, watery, split } = hd.finished
+      /** From -1 to 1 in the rows between two parts of the picture, 0 above and 1 below. */
+      const rows = (from: Node<'float'>, to: Node<'float'>) =>
+        vec4(x, mix(to, from, y.mul(0.5).add(0.5)).mul(-2).add(1), 1, 1)
+      this.show(() => upper.rgb, rows(float(0), split))
+      this.show(() => lower.rgb, rows(split, float(1)))
+      this.show(() => watery.rgb, shores.vertexNode, shores.geometry, -0.9)
+      return
+    }
+    const seen = () => {
+      if (hd && !this.developed) return hd.finished.shown.rgb
+      return !way ? read(here()) : way < 0 ? enlarged(read, this.from) : shrunk(read, this.to)
+    }
+    this.show(seen, vec4(x, y, 1, 1))
+  }
+
+  /** Drawn together with what lies over the world: a pass of its own would miss the samples of the window. */
+  private show(
+    seen: () => Node<'vec3'>,
+    place: Node<'vec4'>,
+    geometry: BufferGeometry = new PlaneGeometry(2, 2),
+    order = -1
+  ): void {
+    const material = covering(Fn(() => vec4(this.mods.colour('world', seen()), 1))())
+    material.vertexNode = place
+    const mesh = new Mesh(geometry, material)
+    mesh.frustumCulled = false
+    mesh.layers.set(SHOWN)
+    mesh.renderOrder = order
+    this.scene.add(mesh)
+    this.shown.push(mesh)
   }
 
   /**
@@ -284,7 +316,7 @@ export class Final {
   async prepare(layers: readonly number[], over: readonly number[]): Promise<void> {
     const { hd } = this
     // It may have come just now
-    if (hd !== this.madeFor) this.fit(...this.fitted)
+    if (hd !== this.madeFor || hd?.shores !== this.shores) this.fit(...this.fitted)
     const { world, whole } = this
     if (hd && world) {
       const ground = layers.filter(layer => layer === ON_GROUND)

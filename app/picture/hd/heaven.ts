@@ -90,6 +90,9 @@ const RISES = 0.05
 /** Radius of the sun and of the moon, in radians. */
 const [SUN, MOON] = [0.009, 0.008]
 
+/** Two sizes that differ by less than a hundredth of a pixel anywhere in the picture. */
+const alike = (one: number, two: number) => Math.abs(one - two) <= 2e-6 * Math.abs(two)
+
 export class Heaven {
   readonly mesh: Mesh
   private readonly renderer: WebGPURenderer
@@ -334,8 +337,9 @@ export class Heaven {
     this.turned = this.ahead.value = turned
     const { seen } = this
     const { x: mapX, y: mapY } = view.camera.value
-    const isSame = seen[0] === mapX && seen[1] === mapY && seen[2] === turned && seen[3] === size
-    this.stands = isSame && seen[4] === top
+    const isSame = seen[0] === mapX && seen[1] === mapY && seen[2] === turned
+    // The view comes to rest ever more slowly, long after anybody could see that it moves
+    this.stands = isSame && alike(seen[3]!, size) && alike(seen[4]!, top)
     seen[0] = mapX
     seen[1] = mapY
     seen[2] = turned
