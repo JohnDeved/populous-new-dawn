@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { float, vec2, vec3, vec4 } from 'three/tsl'
+import { BufferAttribute, InstancedBufferGeometry, type NodeMaterial } from 'three/webgpu'
 import type { Stage } from '../stage.ts'
 import type { Air } from './moods.ts'
 import { Wakes } from './wakes.ts'
@@ -67,4 +69,28 @@ test('what stands still or flies leaves no foam', () => {
   assert.equal(wakeOf(1000, 1000, 2, 2, camera).cells.length, 0)
   const boat = wakeOf(1000, 1000, 60, 0, camera).cells
   assert.equal(new Set(boat.map(one => `${one[8]} ${one[9]}`)).size, boat.length, 'only the boat')
+})
+
+test('foam lies on the triangles of the land, with their depths', () => {
+  const things = { count: 0, at: {}, shownTurn: 0 }
+  const stage = {
+    things,
+    game: { list: () => [], rules: { bytes: [] } },
+    view: { camera: vec2(0, 0) },
+  }
+  const air = { light: vec3(1), below: vec3(0), above: vec3(1), toSun: vec3(0, 1, 0) }
+  const wakes = new Wakes(stage as unknown as Stage, {} as Water, air as unknown as Air)
+  const land = new InstancedBufferGeometry()
+  for (const name of ['position', 'first', 'second', 'third']) {
+    land.setAttribute(name, new BufferAttribute(new Float32Array(18), 3))
+  }
+  const place = vec4(1, 2, 3, 1)
+  wakes.paint(land, place, vec2(0, 0), float(1))
+  const { geometry } = wakes.mesh
+  const own = geometry.getAttribute('first')
+  assert.equal((wakes.mesh.material as NodeMaterial).vertexNode, place)
+  for (const name of Object.keys(land.attributes)) assert.ok(geometry.hasAttribute(name), name)
+  // For another land only the shader is new
+  wakes.paint(land, place, vec2(0, 0), float(1))
+  assert.equal(geometry.getAttribute('first'), own)
 })

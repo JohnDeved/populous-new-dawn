@@ -177,6 +177,8 @@ interface Pass {
   adds: boolean
 }
 
+/** A pixel with more sky than this turns as soft as the sky. */
+const MOSTLY = 0.6
 /** How much of a pixel is sky, see `isSky`. */
 const skyOf = (second: Node<'vec4'>) =>
   select(second.y.greaterThan(-1.02), second.y.negate().clamp(0, 1), 0)
@@ -407,7 +409,8 @@ export class Film {
   /**
    * How large the disc is that a lens makes of a point, 0 to 1: nothing at what the camera looks at, and
    * from there on it grows as in a real one, with the way from the sharp place divided by the distance.
-   * The sky is as soft as the horizon. At an edge before it a pixel is a mixture, see `isSky`.
+   * The sky is as soft as the horizon. At an edge before it and in a sail a pixel is a mixture, see `isSky`. That is
+   * as soft as what stands before the sky, or a near sail and thin ropes would be lost in soft clouds.
    */
   private softness(second: Node<'vec4'>): Node<'float'> {
     const { x: before, y: from, z: to, w: behind } = this.sharp
@@ -418,7 +421,8 @@ export class Film {
     const near = from.sub(distance).div(over).mul(before).div(from.sub(before).max(0.001))
     // Beside the world there is no distance
     const there = distance.greaterThan(0.001).select(1, 0)
-    return mix(max(far.clamp(0, 1), near.clamp(0, MOST_NEAR).mul(there)), 1, sky)
+    const own = max(far.clamp(0, 1), near.clamp(0, MOST_NEAR).mul(there))
+    return mix(own, 1, smoothstep(MOSTLY, 1, sky))
   }
 
   /**

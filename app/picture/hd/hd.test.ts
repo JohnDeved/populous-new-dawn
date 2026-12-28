@@ -75,6 +75,23 @@ test('the height over the edge of the land is 0 at that edge, all around the bal
   }
 })
 
+test('no water stands higher over the edge of the land than `waves` says', () => {
+  for (const camera of VIEWS) {
+    const { view, region } = lookFrom(camera, 1100)
+    let highest = -Infinity
+    for (let across = -60; across <= 60; across++) {
+      for (let down = -60; down <= 60; down++) {
+        if (!view.locate(9000 + across * 512, 60000 + down * 512, 40)) continue
+        const { found } = view
+        const far = found.depth + view.back.value
+        highest = Math.max(highest, region.height(found.across / far, found.above / far))
+      }
+    }
+    assert.ok(highest < region.waves.value + 1e-4, `${highest} over ${region.waves.value}`)
+    assert.ok(highest > region.waves.value - 0.002, `${highest} far below ${region.waves.value}`)
+  }
+})
+
 test('the horizon is where the round land ends, also at the sides', () => {
   const { view, region } = lookFrom(VIEWS[0]!, 1800)
   const { zoom, middle, found } = view
