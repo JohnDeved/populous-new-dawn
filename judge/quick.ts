@@ -4,6 +4,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { CameraMan } from '../app/controls/camera.ts'
+import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { BACK, type Drag, FORWARD, LEFT, RIGHT } from '../app/controls/hands.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { pack } from '../app/developer/recording.ts'
@@ -91,10 +92,12 @@ export class Quick {
   private moves = 0
   /** Inside of what closes a box or ends a tour. */
   private busy = false
+  private readonly land: boolean
 
   private constructor(game: Game, eye: Eye, record: boolean, land: boolean) {
     this.game = game
     this.eye = eye
+    this.land = land
     this.camera = new CameraMan(game)
     // As in app/interface/interface.ts: a reward flies from where the picture shows it
     game.hooks.add('reward_flight_start_point', {
@@ -158,6 +161,8 @@ export class Quick {
       this.lastTurn ??= length - TURN
       const turn = this.time >= this.lastTurn + TURN
       if (turn) this.lastTurn += TURN
+      // As the page and replay.ts: the open panel of a boat changes the state.
+      if (this.land) stepPanels(game)
       camera.move(length / 1000, this.moves, globals.camera_drag as Drag, 0, 0)
       camera.before()
       game.point(this.pointed)
