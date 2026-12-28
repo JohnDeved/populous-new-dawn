@@ -42,7 +42,7 @@ import { unwrap } from '../ball.ts'
 import { ramp, type View } from '../view.ts'
 import { type Clouds, LEVELS } from './clouds.ts'
 import type { Heaven } from './heaven.ts'
-import { compile, covering, isSky } from './light.ts'
+import { compile, covering, cut, isSky } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 import { lineOf } from './sight.ts'
@@ -282,10 +282,13 @@ export class Rays {
     for (const [i, quad] of quads.entries()) await compile(this.renderer, quad, camera, targets[i]!)
   }
 
-  draw(camera: OrthographicCamera): void {
+  /** Nothing is seen up to `left`, a part of the picture. */
+  draw(camera: OrthographicCamera, left: number): void {
     const { renderer, quads, targets } = this
     if (this.strength.value < LEAST) return
     for (const [i, quad] of quads.entries()) {
+      // The first is what the sun sees
+      if (i) cut(targets[i]!, left)
       renderer.setRenderTarget(targets[i]!)
       renderer.render(quad, camera)
     }

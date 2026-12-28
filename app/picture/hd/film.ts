@@ -55,7 +55,7 @@ import {
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { both, compile, covering, lightFormat } from './light.ts'
+import { BESIDE, both, compile, covering, lightFormat } from './light.ts'
 import type { Found, Mirror } from './mirror.ts'
 import type { Air } from './moods.ts'
 import type { Flock } from './flock.ts'
@@ -120,13 +120,13 @@ const TAKEN = 0.75
 const SPREAD = 0.6
 /** Hot air moves the picture so far, as a part of the height: over far ground, and over fire, which is so far below. */
 const [OVER_GROUND, OVER_FIRE, RISES] = [0.0015, 0.0018, 0.02]
+/** Hot air never moves the picture farther, and less than the second nobody sees. */
+const [MOVES, STILL] = [0.006, 0.00005]
 /** Discs in one instance. Cards are slow with many instances of only four corners. */
 const EACH = 1024
 /** The first passes: the small picture, its discs, their gaps filled, the tiles and their discs of light. */
 const [GATHERS, FILLS, TILED] = [1, 2, 3]
 const SOFT = TILED + 2 + DRAWN
-/** Nothing of the world is seen under the control panel. So many pixels before its edge are drawn, for what reads beside its place. */
-const BESIDE = 4
 
 /** 0 to 1, left above first. */
 const here = () => screenUV
@@ -195,6 +195,8 @@ export class Film {
   /** The control panel hides this part of it. Up to `hidden` nothing has to be drawn. */
   left = 0
   private readonly hidden = uniform(0)
+  /** As `top`, with room for hot air. */
+  private readonly softer = uniform(1)
   /** Height of the picture for one of its width. */
   private readonly aspect = uniform(1)
   /** One row of the picture, as a part of it. */
@@ -337,6 +339,7 @@ export class Film {
     const shines = isSoft && this.lens.value > DISC[0] * y
     this.lowest.value = shines ? used.value.y * y + this.lens.value + (2 * smaller) / high : 0
     this.hidden.value = left - BESIDE / wide
+    this.softer.value = top + MOVES
     // Else the places of a disc are so close that nothing lies between them, and nobody reads the smaller copies
     const isWide = Boolean(blurred) && levelOf(this.pixels.value / smaller, RINGS[smaller]!) > 0
     if (blurred) passes[0]!.to.texture.mipmapsAutoUpdate = isWide
@@ -693,7 +696,7 @@ export class Film {
     const below = texture(this.shining.texture, place.add(vec2(0, RISES))).level(float(0)).rgb
     // Fire is red, spells are not
     const strength = smoothstep(0.04, 0.6, below.r.sub(below.b)).mul(OVER_FIRE).toVar()
-    If(heat.greaterThan(0), () => {
+    If(heat.greaterThan(0).and(place.y.lessThan(this.softer)), () => {
       const own = this.second(place).toVar()
       const far = this.softness(own).toVar()
       If(own.y.lessThan(-0.5).and(own.y.greaterThan(-1.02)), () => {
@@ -707,7 +710,7 @@ export class Film {
       strength.addAssign(far.mul(heat).mul(soft.mul(0.1).add(OVER_GROUND)))
     })
     const shown = place.toVar()
-    If(strength.greaterThan(0), () => {
+    If(strength.greaterThan(STILL), () => {
       const x = place.x.div(aspect).toVar()
       const waves = vec2(
         sin(
@@ -731,11 +734,13 @@ export class Film {
     const at = this.shimmering(here()).toVar()
     const second = this.second(at).toVar()
     const colour = vec3(0).toVar()
+    const clouds = this.flock.at(at)
     /** So much of the colour is from the soft picture. */
     const part = float(0).toVar()
     const soft = vec3(0).toVar()
     if (blurred) {
-      const size = this.softness(second).toVar()
+      const size = float(0).toVar()
+      If(at.y.lessThan(this.softer), () => void size.assign(this.softness(second)))
       // Air and glass part red from blue, more toward the corners. Nothing of it where it is sharp
       const apart = at.sub(0.5).mul(size).mul(this.soft.div(APART_FROM).min(1)).mul(FRINGE).toVar()
       const read = (place: Node<'vec2'>) => texture(blurred.texture, place).level(float(0)).toVar()
@@ -777,7 +782,7 @@ export class Film {
                 .flat()
                 .map(one => skyOf(this.second(one)))
                 .reduce((one, two) => min(one, two))
-              star.mulAssign(this.flock.through(at).mul(isOpen.greaterThan(0.98).select(1, 0)))
+              star.mulAssign(clouds.a.mul(isOpen.greaterThan(0.98).select(1, 0)))
               soft.addAssign(star.max(0))
             })
           })
@@ -805,13 +810,13 @@ export class Film {
     If(part.lessThan(1), () => {
       colour.assign(this.colour(at).rgb)
       colour.assign(this.mirror.over(colour, second.xy, at, found))
-      colour.assign(this.flock.over(colour, at, second.xy))
+      colour.assign(this.flock.over(colour, at, second.xy, clouds))
     })
     if (blurred) {
       colour.assign(mix(colour, soft, part))
       colour.addAssign(this.lit(here()))
     }
-    if (rays) colour.assign(rays.over(colour, at, second.xy, this.flock.through(at)))
+    if (rays) colour.assign(rays.over(colour, at, second.xy, clouds.a))
     // What shines keeps its own colours where it is sharp: the glow lies around it
     const around = smoothstep(0, 0.6, second.y).mul(0.9).mul(part.oneMinus()).oneMinus()
     colour.addAssign(texture(shining.texture, at).level(float(0)).rgb.mul(glow).mul(around))

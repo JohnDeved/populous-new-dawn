@@ -43,6 +43,16 @@ export function covering(colour: Node<'vec4'>): QuadMesh {
   return new QuadMesh(material)
 }
 
+/** So many pixels before the edge of the control panel are drawn, for what reads beside its place. */
+export const BESIDE = 4
+
+/** Nothing of the world is seen under the control panel, up to `left` as a part of the picture. It is not drawn. */
+export function cut(target: RenderTarget, left: number): void {
+  const from = Math.max(Math.floor(target.width * left) - BESIDE, 0)
+  target.scissorTest = from > 0
+  target.scissor.set(from, 0, target.width - from, target.height)
+}
+
 /** Builds the shaders of what is drawn into this target, before the first picture needs them. */
 export async function compile(
   renderer: WebGPURenderer,

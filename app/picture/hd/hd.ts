@@ -187,6 +187,9 @@ export class Hd {
   private readonly air = new Air()
   private readonly day = new Daytime()
   private rested = false
+  /** Pictures since the camera or the size has changed. */
+  private still = 0
+  private pixels = 0
   private readonly region = new Region()
   private readonly clouds: Clouds
   private readonly sight: Sight
@@ -261,6 +264,7 @@ export class Hd {
 
   /** Another mission begins, or this look is new in one. The landscape is known. */
   async mission(): Promise<void> {
+    this.still = 0
     this.trails?.mission()
     this.forces?.mission()
     this.hides(this.stage.ground.fog)
@@ -323,6 +327,7 @@ export class Hd {
     world.storeMultisampledDepthBuffer = false
     Object.assign(world.textures[0]!, lightFormat(this.stage.renderer))
     world.textures[1]!.format = RGFormat
+    this.still = 0
     this.film?.dispose()
     this.flock?.dispose()
     this.rays?.dispose()
@@ -359,6 +364,8 @@ export class Hd {
   }
 
   setSize(width: number, height: number): void {
+    if (this.pixels !== width * height) this.still = 0
+    this.pixels = width * height
     this.film?.setSize(width, height)
     this.flock?.setSize(width, height)
     this.rays?.setSize(width, height)
@@ -453,9 +460,14 @@ export class Hd {
 
   /** What is worked out from the world. */
   after(): void {
-    this.flock?.draw(this.camera)
-    this.rays?.draw(this.camera)
-    this.film!.draw(this.camera)
+    const { camera } = this
+    const { left } = this.film!
+    // While the camera stands clouds and rays take turns. Both are slow, so nobody sees it
+    this.still = this.heaven.stands ? this.still + 1 : 0
+    const isFirst = this.still < 2
+    if (isFirst || this.still % 2) this.flock?.draw(camera, left)
+    if (isFirst || this.still % 2 === 0) this.rays?.draw(camera, left)
+    this.film!.draw(camera)
   }
 
   /** From the eye to a flat place, see `View.toward`. */

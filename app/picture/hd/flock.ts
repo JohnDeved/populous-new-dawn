@@ -30,14 +30,13 @@ import {
   RedFormat,
   RenderTarget,
   RGFormat,
-  type Texture,
   Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { HdLevel } from '../../parts.ts'
 import type { View } from '../view.ts'
 import type { Heaven } from './heaven.ts'
-import { both, compile, covering } from './light.ts'
+import { both, compile, covering, cut } from './light.ts'
 import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
@@ -88,6 +87,8 @@ export class Flock {
   private readonly part = uniform(new Vector2(1, 1))
   /** From the middle of a block to its corner, as a slope, and half of it more: `Sight.free` is not exact. Or 0. */
   private readonly spread = uniform(0)
+  /** The control panel ends here. */
+  private readonly left = uniform(0)
 
   /** `distances`: from the eye, 1 where the camera looks, and beside it the number for `isSky`. */
   constructor(
@@ -171,8 +172,10 @@ export class Flock {
     await compile(this.renderer, this.quad, camera, this.target)
   }
 
-  draw(camera: OrthographicCamera): void {
+  /** Nothing is seen up to `left`, a part of the picture. */
+  draw(camera: OrthographicCamera, left: number): void {
     this.sight.look()
+    this.left.value = left
     const isFine = this.sight.out > FINER[this.isFine ? 0 : 1]
     if (isFine !== this.isFine) {
       this.isFine = isFine
@@ -187,6 +190,7 @@ export class Flock {
       renderer.setRenderTarget(blocks)
       renderer.render(this.scout, camera)
     }
+    cut(target, left)
     renderer.setRenderTarget(target)
     renderer.render(this.quad, camera)
   }
@@ -197,15 +201,19 @@ export class Flock {
     return place.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
   }
 
-  /** How much of the sky is seen through the clouds at a place. */
-  through(place: Node<'vec2'>): Node<'float'> {
-    return texture(this.target.texture, place).level(float(0)).a
+  /** The light of the clouds at a place, and how much is seen through them. */
+  at(place: Node<'vec2'>): Node<'vec4'> {
+    return texture(this.target.texture, place).level(float(0)).toVar()
   }
 
-  /** The world with its clouds. `second`: as `distances`. */
-  over(colour: Node<'vec3'>, place: Node<'vec2'>, second: Node<'vec2'>): Node<'vec3'> {
-    const [light, reach] = this.target.textures as [Texture, Texture]
-    const seen = texture(light, place).level(float(0)).toVar()
+  /** The world with its clouds. `second`: as `distances`. `seen`: from `at`. */
+  over(
+    colour: Node<'vec3'>,
+    place: Node<'vec2'>,
+    second: Node<'vec2'>,
+    seen = this.at(place)
+  ): Node<'vec3'> {
+    const reach = this.target.textures[1]!
     const all = colour.toVar()
     const there = seen.a.oneMinus().toVar()
     If(there.greaterThan(0.004), () => {
@@ -236,8 +244,8 @@ export class Flock {
     const { middle, zoom } = this.view
     const place = slope.mul(zoom).add(middle).sub(vec2(-1, 1)).div(vec2(2, -2)).toVar()
     const seen = texture(this.target.textures[0]!, place).level(float(0)).toVar()
-    // Above the picture and beside it nothing is known. Under the control panel it goes on
-    const inside = vec3(place.y, place.x, place.x.oneMinus())
+    // Above the picture, beside it and under the control panel nothing is known
+    const inside = vec3(place.y, place.x.sub(this.left), place.x.oneMinus())
     const known = smoothstep(0, 0.06, min(inside.x, inside.y, inside.z)).toVar()
     return sky.mul(mix(1, seen.a, known)).add(seen.rgb.mul(known))
   }
