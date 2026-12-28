@@ -31,7 +31,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
-| 16 | `?watch=speedrun-16` | 956869899 | 22640 | 1879.120 | — |
+| 16 | `?watch=speedrun-16` | 956869899 | 22032 | 1828.656 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 7456 | 618.848 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 17904 | 1486.032 | — |
 
@@ -55,7 +55,8 @@ For 16–18 we also tried the first seed of each set. Both attempts at Mission 1
 
 ## Growing
 
-- **Send invisible Preachers in two waves.** In Mission 18 invisible Braves still stopped to listen to a sermon. One wave of Preachers managed 10964 of the 12600 prayer needed. Gather them at (8,114) and hide eight with two casts by turn 7693. Shift-click the head at (32,91). Cast again on 8773 and box the next five at home so the first group keeps praying. The head gave Armageddon on 10062. [R, M]
+- **Split up the worshippers as they come home.** In a Mission 16 trial two pairs started homes by the Warrior Hut. The six returning from the Bloodlust head split into three more pairs. Each pair went to a different tree first. Five homes stood on turn 2286, down from 3092. The Matak were still fighting on 4800, so the recorded run keeps the earlier attack. [R, M]
+- **Queue a patrol after training.** In Mission 18 Ctrl-click the school. Hold Ctrl and Alt together before clicking each of two patrol points. Five recruits got training followed by both patrol orders. In one trial with paired builders and patrols, Armageddon arrived 1424 turns earlier but seven Dakini survived the battle. [R, M]
 - **Send new recruits for the second tree.** In Mission 14 Ctrl-click the tree at (44.5,10.5) before the Warrior Hut near (47,18). Cast Convert at (48.5,17.5) and (46.5,31.5). Box the new Braves by the second site and queue the tree at (44.5,28.5) before the same plan. Calling everyone back for that tree interrupted the first wood run. With four Converts there were eighteen Braves and the training orders were in by turn 582. [R, M]
 - **Take wood on the way.** In Mission 2 select all Braves, Ctrl-click the tree near (89,48), then click the plan at (87,51). When the last logs are on the way, send two empty-handed builders to the Tornado head. The camp finished on turn 592. Drag a box round the remaining builders, Ctrl-click the camp and click the inlet. Five Braves got both orders without interrupting the prayer. [R, M]
 - **Send the Warriors straight from training.** In Mission 6 queue the tree at (35.5,22.5) before the Warrior Hut plan. While the Shaman prays for Convert, select all ten builders again as soon as the hut opens. Ctrl-click the hut, (30,48), (38,70) and (60,85), then click (69,107). The first two Warriors were out on turns 645 and 809. Sending the ten untrained Braves ahead cost all ten by turn 1400. [R, M]
@@ -67,6 +68,7 @@ For 16–18 we also tried the first seed of each set. Both attempts at Mission 1
 
 ## Praying
 
+- **Send invisible Preachers in two waves.** In Mission 18 invisible Braves still stopped to listen to a sermon. One wave of Preachers managed 10964 of the 12600 prayer needed. Gather them at (8,114) and hide eight with two casts by turn 7693. Shift-click the head at (32,91). Cast again on 8773 and box the next five at home so the first group keeps praying. The head gave Armageddon on 10062. [R, M]
 - **Protect the prayer with Swarm.** In Mission 17 give seven different pairs a tree and a hut each. All seven homes finished by turn 1917, down from 2691. Charge Swarm before Lightning. March on 2450 with two Swarms ready. Check the hill every 36 turns and cast within nine cells of the head. Armageddon was ready on 6283 and went off on 6321. The earlier march and spell changes saved 896 turns. [R, M]
 - **Send only as many as the head wants.** The panel of the head shows the number. In Mission 1 it is one: six more who pray gain nothing. One Brave prays, all others walk to where they are needed next. [O]
 - **Leave him there if the head can be used again.** The next Land Bridge is ready while the first one is crossed. [O]
@@ -75,7 +77,7 @@ For 16–18 we also tried the first seed of each set. Both attempts at Mission 1
 ## Land Bridge
 
 - **Cast back across a ridge.** In Mission 16 pan past the crest to (33,125). Aim Land Bridge back at (29.5,126.5). A click from the near side missed the far slope and sent the Warriors the long way through the Chumara. Five reached the Matak by turn 2100 with the crossing. [R, M]
-- **Turn the Braves back across the chase.** In Mission 16 send the Warriors against the hut at (93,78) and the Braves to (87,92). Once the last Firewarrior falls, send the Braves back to (79,86) on turn 22350. The Chumara Shaman ran into them chasing ours. The last Lightning order spent no charge. Leaving the Braves there until 22600 took 1264 turns longer. [R, M]
+- **Save Lightning for the last group.** In Mission 16 send the Warriors against the last northern hut on turn 21450. Send the Braves to (73,81) on 21590 and the Warriors there on 21724. Let them fight the Chumara Shaman. On 22000 three Braves and a Firewarrior were together near (78,78). Lightning on 22004 finished the fight 336 turns sooner than casting on 21903. The Shaman survived with 24 followers. [R, M]
 - **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
