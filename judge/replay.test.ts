@@ -50,7 +50,7 @@ const WITH_LAND = new Map([
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
-/** Only what a player can do: the pointer, keys, buttons, and settings. */
+/** Only steps that a player can make: the pointer, keys, buttons of the mouse, and settings. */
 function isPlayed({ moments }: Recording, name: string) {
   for (const { before = [], during = [] } of moments) {
     for (const step of [...before, ...during]) {

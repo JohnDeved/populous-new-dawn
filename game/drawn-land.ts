@@ -1,6 +1,5 @@
 import type { Game } from './game.ts'
 import type { Records } from './names.ts'
-import { GLOBE } from './situation.ts'
 
 /** The original's window of cells: 220 rows with the camera's cell in the middle. */
 const MIDDLE = 110
@@ -62,9 +61,9 @@ function isNearOnGlobe(game: Game, { x, y }: Thing): boolean {
 }
 
 /** Does the original draw the panel on this helper? Only with a cell that it visits. */
-function isDrawn(game: Game, helper: Thing): boolean {
+function isDrawn(game: Game, helper: Thing, onGlobe: boolean): boolean {
   const { globals, player } = game
-  if (globals.draw_mode === GLOBE) return isNearOnGlobe(game, helper) && isOnGlobe(game, helper)
+  if (onGlobe) return isNearOnGlobe(game, helper) && isOnGlobe(game, helper)
   if (globals.level_flags_2 & NO_LAND) return false
   const column = cellsTo(player.camera_x, helper.x)
   const row = cellsTo(player.camera_y, helper.y)
@@ -84,13 +83,13 @@ export function panelsOf(game: Game): Records['info_panel'][] {
  * Can people leave the vehicles that have an info panel? The original asks as it draws the panel, and
  * the answer is part of the game. So it must not depend on how wide our picture is.
  */
-export function stepVehiclePanels(game: Game): void {
+export function stepVehiclePanels(game: Game, onGlobe: boolean): void {
   if (!game.globals.info_panel_count) return
   for (const panel of panelsOf(game)) {
     if (!panel.used || panel.phase < 0) continue
     const object = game.object(panel.object)
     const helper = game.object(panel.panel_object)
-    if (!object || !helper || object.class !== VEHICLE || !isDrawn(game, helper)) continue
+    if (!object || !helper || object.class !== VEHICLE || !isDrawn(game, helper, onGlobe)) continue
     if (game.view('vehicle', object.address).passenger_count)
       game.rules.call('vehicle_unload_ready', object.address, 0, 1)
   }

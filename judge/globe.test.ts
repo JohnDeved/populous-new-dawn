@@ -63,7 +63,7 @@ test('the world view asks who can leave a boat up to 40 cells away', { skip }, a
   game.view('vehicle', boat.address).passenger_count = 1
   const [panel] = panelsOf(game)
   Object.assign(panel!, { used: 1, phase: 1, object: boat.id, panel_object: boat.id })
-  Object.assign(globals, { info_panel_count: 1, draw_mode: GLOBE, level_flags: 0 })
+  Object.assign(globals, { info_panel_count: 1, level_flags: 0 })
   const globe = game.view('tex_struct_1', rules.address('globe_tex_struct'))
   globe.sqrt_rel = 20480
   const cell = boat.x & ~511
@@ -75,7 +75,7 @@ test('the world view asks who can leave a boat up to 40 cells away', { skip }, a
         x: (cell + within - east * 512) & 0xffff,
         y: (boat.y & ~511) + within,
       })
-      stepVehiclePanels(game)
+      stepVehiclePanels(game, true)
       return asked
     })
   assert.deepEqual(seen(0, -41, -40, -39, 0, 39, 40, 41), [-39, 0, 39])
