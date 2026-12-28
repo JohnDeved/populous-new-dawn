@@ -1,20 +1,24 @@
 /**
- * Light in the air: the haze over the land is brighter where the sun comes in, and stays clear behind
- * towers, trees and hills and below clouds. So a shaft is only seen where something stands in the way. A
- * few places on the way from the eye to each pixel are looked up in the maps of shadows, on a small picture.
+ * Light in the air under a low sun: shafts where it comes through gaps of the clouds, and shade between them.
+ * From some places on the way behind each pixel one looks toward the disc, through the three levels of the
+ * clouds. All of it is parallel, so it fans out from the sun as in the open air. On a small picture.
  */
 import {
   dot,
   exp,
   float,
   Fn,
-  normalize,
+  If,
+  max,
+  min,
+  mix,
   screenCoordinate,
   screenUV,
   smoothstep,
   texture,
   uniform,
   vec2,
+  vec3,
   vec4,
 } from 'three/tsl'
 import {
@@ -24,43 +28,45 @@ import {
   type NodeMaterial,
   type OrthographicCamera,
   type QuadMesh,
-  RedFormat,
   RenderTarget,
+  RGFormat,
   Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
-import type { View } from '../view.ts'
-import type { Lamps } from './lamps.ts'
+import { ramp, type View } from '../view.ts'
+import { type Clouds, LEVELS } from './clouds.ts'
+import type { Heaven } from './heaven.ts'
 import { compile, covering, isSky } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
-import type { SunShadow } from './sun.ts'
 
-/**
- * How strong it is, from 0 to 1. With 0 nothing of it is built or drawn. The sun stands so high now that
- * there is hardly anything to see. For a low sun it is made.
- */
+/** How strong it is, from 0 to 1. With 0 nothing of it is built or drawn. */
 export const RAYS: number = 0
+/** So much brighter is the air in a shaft, and so much darker in the shade of a cloud, at the most. */
+const [LIGHT, SHADE] = [0.15, 0.32]
 /** So much smaller than the world is the picture, each way. */
 const SMALLER = 5
-/** The haze is a third as thick so many units higher. */
-const HIGH = 900
-/** The way of a pixel of the sky ends so far behind the horizon. All ways begin at this part of them. */
-const [BEHIND, BEGINS] = [1.2, 0.5]
-/** Up to this distance from the eye, as parts of `View.back`, there is nothing of it before the land, people and buildings. */
-const CLEAR = 1.08
+/** The air is a third as thick so many units higher. */
+const HIGH = 2600
+/** Up to the first distance, as parts of `View.back`, there is nothing before the land and who lives there. */
+const [CLEAR, BEHIND] = [1.25, 1.9]
+/** Radians of the sun over the horizon from which on it gets less, and none is left. */
+const [LOW, OVER] = [0.24, 0.6]
+/** What the moon does of it. */
+const MOON = 0.1
+/** From the high view on there is less of it, and none far out. */
+const OUT = [0.8, 1.6] as const
 
 export class Rays {
   private readonly renderer: WebGPURenderer
   private readonly air: Air
-  /** With the grain of its steps, and without. */
+  /** With the grain of its steps, and without: light that gets through, and how much it counts there. */
   private readonly grainy = target()
   private readonly smooth = target()
   private readonly quads: [QuadMesh, QuadMesh]
   /** From the eye to the horizon, as parts of `View.back`. */
   private readonly horizon = uniform(1)
   private readonly pixel = uniform(new Vector2())
-  /** More with a low sun, and none while it is behind the camera. */
   private readonly strength = uniform(0)
 
   /** `distances`: from the eye as parts of `View.back`, and beside it the number for `isSky`. */
@@ -68,55 +74,94 @@ export class Rays {
     renderer: WebGPURenderer,
     air: Air,
     view: View,
-    shadow: SunShadow,
-    lamps: Lamps,
-    region: Region,
+    clouds: Clouds,
+    heaven: Heaven,
     distances: RenderTarget['texture'],
     steps: number
   ) {
     this.renderer = renderer
     this.air = air
     const { horizon } = this
-    const lit = Fn(() => {
-      const { toSun } = air
-      const place = screenUV.mul(vec2(2, -2)).add(vec2(-1, 1)).toVar()
-      const seen = texture(distances, screenUV).level(float(0)).toVar()
-      const end = isSky(seen.y).select(horizon.mul(BEHIND), seen.x).mul(view.back).toVar()
-      // Each of 4 x 4 pixels begins elsewhere, and the second pass takes their mean
-      const { x, y } = screenCoordinate.xy.floor().mod(4)
-      const shift = x.add(y.mul(4)).mul(7).mod(16).add(0.5).div(16)
-      const step = end.mul((1 - BEGINS) / steps)
-      let light: Node<'float'> = float(0)
-      let all: Node<'float'> = float(0.001)
-      for (let i = 0; i < steps; i++) {
-        const far = end.mul(BEGINS).add(step.mul(shift.add(i)))
-        const at = view.unbend(place, far.sub(view.back)).toVar()
-        const thick = exp(at.y.max(0).div(-HIGH)).toVar()
-        const under = at.sub(toSun.mul(at.y.div(toSun.y)))
-        // The land only has a part of the clouds' shade, the air has all of it
-        const gap = lamps.sunny(under).oneMinus().div(air.cover.y.max(0.01)).oneMinus()
-        light = light.add(shadow.opens(at).mul(gap).mul(thick)).toVar()
-        all = all.add(thick).toVar()
-      }
-      const slope = place.sub(view.middle).div(view.zoom).toVar()
-      const way = view.ahead.add(view.right.mul(slope.x)).add(view.up.mul(slope.y))
-      const flat = dot(normalize(vec2(way.x, way.z)), normalize(vec2(toSun.x, toSun.z)))
-      const toward = flat.mul(0.5).add(0.5).pow(4)
-      const above = region.heightOf(slope)
+    const { back, radius } = view
+    /** So much of the sun reaches a place, given from the camera: past the land, and through the clouds. */
+    const reaching = (at: Node<'vec3'>): Node<'float'> => {
+      const { disc } = heaven
+      const from = at.add(vec3(0, view.raise.add(radius), 0)).toVar()
+      const [along, square] = [dot(from, disc).toVar(), dot(from, from).toVar()]
+      const passes = square.sub(along.mul(along)).max(0).sqrt().sub(radius)
+      const light = along
+        .lessThan(0)
+        .select(smoothstep(-150, 500, passes), 1)
+        .toVar()
+      LEVELS.forEach(({ foot, thick }, i) => {
+        const level = clouds.size.mul(foot + thick * 0.15).add(radius)
+        const ahead = square.sub(level.mul(level)).toVar()
+        If(ahead.lessThan(0).and(light.greaterThan(0.01)), () => {
+          const far = along.mul(along).sub(ahead).sqrt().sub(along)
+          const place = view.flatten(this.seen(view, at.add(disc.mul(far))))
+          light.mulAssign(clouds.open(place.xz, i))
+        })
+      })
       return light
-        .div(all)
-        .mul(toward)
-        .mul(exp(above.max(0).mul(-14)))
+    }
+    const lit = Fn(() => {
+      const slope = screenUV
+        .mul(vec2(2, -2))
+        .add(vec2(-1, 1))
+        .sub(view.middle)
+        .div(view.zoom)
+        .toVar()
+      const seen = texture(distances, screenUV).level(float(0)).toVar()
+      const sky = isSky(seen.y).toVar()
+      const last = horizon.mul(BEHIND)
+      const end = sky.select(last, min(seen.x, last)).toVar()
+      const light = float(0).toVar()
+      const all = float(0.001).toVar()
+      const away = heaven.toSun(slope).toVar()
+      // Most toward the sun. Right around it is only its calm glow, or a star would stand there
+      const counts = exp(away.mul(-1.5))
+        .mul(smoothstep(0.015, 0.12, away))
+        .mul(smoothstep(CLEAR, CLEAR + 0.6, end))
+        .toVar()
+      If(counts.greaterThan(0.01), () => {
+        // Each of 4 x 4 pixels begins elsewhere, and the second pass takes their mean
+        const { x, y } = screenCoordinate.xy.floor().mod(4)
+        const shift = x.add(y.mul(4)).mul(7).mod(16).add(0.5).div(16)
+        const step = end.sub(CLEAR).div(steps)
+        for (let i = 0; i < steps; i++) {
+          const far = step.mul(shift.add(i)).add(CLEAR).mul(back).toVar()
+          const at = view.right
+            .mul(slope.x)
+            .add(view.up.mul(slope.y))
+            .mul(far)
+            .add(view.ahead.mul(far.sub(back)))
+            .toVar()
+          const high = at
+            .add(vec3(0, view.raise.add(radius), 0))
+            .length()
+            .sub(radius)
+          const thick = exp(high.max(0).div(-HIGH)).toVar()
+          light.addAssign(reaching(at).mul(thick))
+          all.addAssign(thick)
+        }
+      })
+      return vec4(light.div(all), counts, 0, 1)
     })()
     const mean = Fn(() => {
       // Each read is the mean of four, so these are the 4 x 4 around the pixel
       const read = (right: number, down: number) =>
         texture(this.grainy.texture, screenUV.add(vec2(right, down).mul(this.pixel))).level(
           float(0)
-        ).r
+        )
       return read(-1.5, -1.5).add(read(0.5, -1.5)).add(read(-1.5, 0.5)).add(read(0.5, 0.5)).div(4)
     })()
-    this.quads = [covering(vec4(lit, 0, 0, 1)), covering(vec4(mean, 0, 0, 1))]
+    this.quads = [covering(lit), covering(mean)]
+  }
+
+  /** A place from the camera as the camera sees it. */
+  private seen({ right, up, ahead }: View, at: Node<'vec3'>): Node<'vec3'> {
+    const place = at.toVar()
+    return vec3(dot(place, right), dot(place, up), dot(place, ahead)).toVar()
   }
 
   dispose(): void {
@@ -133,12 +178,19 @@ export class Rays {
   }
 
   look({ horizon }: Region, view: View): void {
-    // Where the camera looks over the ground, also from right above
-    const [x, z] = [-view.right.value.z, view.right.value.x]
-    const { x: sunX, y: high, z: sunZ } = this.air.toSun.value
-    const ahead = (x * sunX + z * sunZ) / (Math.hypot(sunX, sunZ) || 1)
-    this.strength.value = RAYS * Math.min(Math.max(ahead * 2, 0), 1) * (1 - high) ** 1.5
-    this.horizon.value = Math.max(horizon / view.back.value, CLEAR + 0.01)
+    const { rise, night, light, closed, overcast } = this.air
+    const { value: back } = view.back
+    const { r, g, b } = light.value
+    const low = 1 - Math.min(Math.max((rise - LOW) / (OVER - LOW), 0), 1)
+    this.strength.value =
+      RAYS *
+      low *
+      // It goes with the light of the sun, which has its own when it sets
+      Math.min(Math.max(r, g, b) * 2, 1) *
+      (1 + (MOON - 1) * night.value) *
+      (1 - Math.max(closed.value, overcast.value)) *
+      (1 - ramp(OUT, back))
+    this.horizon.value = Math.max(horizon / back, CLEAR + 0.01)
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -148,7 +200,7 @@ export class Rays {
 
   draw(camera: OrthographicCamera): void {
     const { renderer, quads } = this
-    if (!this.strength.value) return
+    if (this.strength.value < 0.01) return
     renderer.setRenderTarget(this.grainy)
     renderer.render(quads[0], camera)
     renderer.setRenderTarget(this.smooth)
@@ -156,20 +208,38 @@ export class Rays {
   }
 
   /**
-   * What the air adds at a place of the picture. How much depends on the distance of each pixel itself, so a
-   * near tower keeps its sharp edge and its colours before a bright distance.
+   * The picture with it. How much depends on the distance of each pixel itself, so a near tower keeps its sharp
+   * edge and its colours. `free`: so much is seen between the clouds, which mostly stand before it.
    */
-  readonly light = (place: Node<'vec2'>, second: Node<'vec2'>): Node<'vec3'> => {
-    const far = isSky(second.y).select(1, smoothstep(CLEAR, this.horizon, second.x))
-    const lit = texture(this.smooth.texture, place).level(float(0)).r
-    return this.air.light.mul(this.air.glow()).mul(lit.mul(far).mul(this.strength).mul(0.7))
+  over(
+    colour: Node<'vec3'>,
+    place: Node<'vec2'>,
+    second: Node<'vec2'>,
+    free: Node<'float'>
+  ): Node<'vec3'> {
+    const { air, strength } = this
+    const all = colour.toVar()
+    If(strength.greaterThan(0.01), () => {
+      const { x: lit, y: counts } = texture(this.smooth.texture, place).level(float(0)).toVar()
+      const far = isSky(second.y).select(1, smoothstep(CLEAR, this.horizon, second.x))
+      const share = counts
+        .mul(far)
+        .mul(strength)
+        .mul(mix(0.4, 1, free))
+        .toVar()
+      const { r, g, b } = air.light
+      const own = air.light.div(max(r, g, b, 0.001))
+      all.mulAssign(lit.oneMinus().mul(share).mul(SHADE).oneMinus())
+      all.addAssign(own.mul(lit.mul(share).mul(LIGHT)))
+    })
+    return all
   }
 }
 
 const target = () =>
   new RenderTarget(1, 1, {
     type: HalfFloatType,
-    format: RedFormat,
+    format: RGFormat,
     depthBuffer: false,
     magFilter: LinearFilter,
     minFilter: LinearFilter,

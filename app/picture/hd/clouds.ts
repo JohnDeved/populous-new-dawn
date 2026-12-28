@@ -7,6 +7,7 @@ import {
   float,
   Fn,
   If,
+  property,
   select,
   sin,
   smoothstep,
@@ -37,13 +38,13 @@ import type { Air } from './moods.ts'
  * wide. `wind`: units that they drift in a second, east and south on the map.
  */
 export const LEVELS = [
-  { foot: 1500, thick: 600, count: 210, wide: [420, 1600], wind: [88, 22] },
-  { foot: 2600, thick: 1150, count: 55, wide: [650, 1700], wind: [62, 50] },
+  { foot: 1700, thick: 600, count: 210, wide: [420, 1600], wind: [88, 22] },
+  { foot: 2750, thick: 1150, count: 55, wide: [650, 1700], wind: [62, 50] },
   { foot: 4400, thick: 2700, count: 78, wide: [750, 2900], wind: [40, 34] },
 ] as const
 export const VARIES = 200
 /** Heights that no cloud reaches over or under: the lowest, between the levels, and the highest. */
-export const BOUNDS = [1300, 2300, 4100, 7300] as const
+export const BOUNDS = [1500, 2520, 4100, 7300] as const
 /** The thickness that the numbers for light count from. */
 export const LARGE = 2700
 /** A shadow lies so far beside its cloud, for each unit of height: much steeper than the sun, to be near it. */
@@ -262,6 +263,9 @@ export class Clouds {
     })
   }
 
+  /** After `inside`, in the same shader: the same without its billows. */
+  readonly hull = property('float')
+
   /** The level at a height. */
   levelAt(height: Node<'float'>): Level {
     const [isLow, isMiddle] = [height.lessThan(BOUNDS[1]), height.lessThan(BOUNDS[2])]
@@ -323,6 +327,7 @@ export class Clouds {
       // The foot is flat, with a round edge
       .sub(up.mul(-9).add(1).max(0).mul(0.3))
       .toVar()
+    this.hull.assign(all)
     // Billows only take away. So outside they are not looked up
     If(all.greaterThan(0), () => {
       const billow = place.add(vec3(at.x, at.y.negate(), at.z)).toVar()
@@ -345,6 +350,20 @@ export class Clouds {
     const fine = this.billow(vec3(at.x.mul(6), 0.4, bent.mul(15)))
     const finest = this.billow(vec3(at.x.mul(14), 0.7, bent.mul(33)))
     return smoothstep(0.1, 0.9, wide.mul(0.58).add(fine.mul(0.3)).add(finest.mul(0.12)))
+  }
+
+  /** So much light comes past the clouds of a level at a place on the map, given from the camera. */
+  open(place: Node<'vec2'>, level: number): Node<'float'> {
+    const at = vec3(this.at[level]!).toVar()
+    const { foot, thick } = LEVELS[level]!
+    const heap = this.heap(place, { at, mask: MASKS[level]! }).toVar()
+    // Its billows part the light
+    If(heap.greaterThan(0), () => {
+      const inside = vec3(place.x, foot + thick * 0.15, place.y)
+      const billow = this.billow(inside.add(vec3(at.x, at.y.negate(), at.z)).div(BILLOW))
+      heap.subAssign(billow.mul(this.rough.x))
+    })
+    return smoothstep(-0.05, 0.12, heap).oneMinus()
   }
 
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */

@@ -109,7 +109,7 @@ export class Heaven {
   /** Where the camera looks: around, in radians. */
   private readonly ahead = uniform(0)
   /** The disc of sun or moon: its direction in the world, where that is around, and 1 when it is low. */
-  private readonly disc = uniform(new Vector3(0, 1, 0))
+  readonly disc = uniform(new Vector3(0, 1, 0))
   private readonly around = uniform(0)
   private readonly low = uniform(0)
   /** On the way out to the whole world, 0 to 1. There is no sky then, but space. */

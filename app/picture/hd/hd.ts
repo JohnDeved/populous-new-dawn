@@ -312,14 +312,14 @@ export class Hd {
     this.rays?.dispose()
     this.falls?.dispose()
     const { renderer, view } = this.stage
-    const { air, region, shadow, lamps, sight, heaven } = this
+    const { air, region, sight, heaven } = this
     const distances = world.textures[1]!
     const flock = new Flock(renderer, view, sight, heaven, distances, this.level)
     this.flock = flock
     const own = LEVELS[this.level]
     this.rays =
       own.rays && RAYS
-        ? new Rays(renderer, air, view, shadow, lamps, region, distances, own.rays)
+        ? new Rays(renderer, air, view, this.clouds, heaven, distances, own.rays)
         : undefined
     this.mirror = new Mirror(view, world, this.level, this.water.waves, slope => {
       const up = region.mirrored(slope).toVar()
