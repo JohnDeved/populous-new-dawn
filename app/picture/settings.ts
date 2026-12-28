@@ -179,16 +179,13 @@ export function graphicsSettings(picture: Picture): Setting[] {
       page: PAGE,
       group: HD,
       label: 'Day and night',
-      hint: 'A mission begins in its own light, and from there a day takes 10 minutes. Only for the eye.',
+      hint: 'A day takes 10 minutes. Some missions begin in the evening or at night. Only for the eye.',
       choices: [
-        [false, 'As in the mission'],
         [true, 'Running'],
+        [false, 'Standing still'],
       ],
-      standard: false,
-      set(runs) {
-        picture.sky.runs = runs
-        if (!runs) picture.sky.hour = undefined
-      },
+      standard: true,
+      set: runs => void (picture.sky.runs = runs),
       shown: value => value('2d-hd') !== 'off',
     },
     {

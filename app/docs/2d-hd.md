@@ -5,7 +5,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 ## Decided by the owner
 
 - **Colours:** those of the original. The first form with bold, cinematic moods did not work: sand was no longer sand. Light, shadows and glow are new, the colours of land, people and sky stay those of each landscape. The owner chose the plainest of three trials.
-- **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, 10 minutes of play for a day, six and a half of them for the sun. Nights are bright enough to play. A setting stops the time, which is the standard until the hours have been tried in some missions.
+- **Day and night:** the sky and its light are our own in all missions, not those of the original: the owner found them better. Each mission only keeps the time of day that its sky was painted for, such as the evening of Mission 2, and the time goes on from there. A day is 10 minutes of play, six and a half of them for the sun. Nights are dark, and one can still play. A setting stops the time.
 - **Blur:** that of a real lens. In the normal view the far land and the sky are soft, close up it gets stronger, for the look of a model world, and high up there is none. What is near the camera stays nearly sharp. Lights out of focus are discs. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
 - **Real clouds over the world.** The sky has none of its own. They are bodies in the world, puffy and billowing, at three heights: small ones low over the land, large ones high above. They stand still in the world and only drift. What one plays on lies behind a light veil at most. They cast plain shadows on land, water, houses and people. No star of beams around the sun, and no disc that sticks to the view: the sun stands where its light comes from.
@@ -48,14 +48,14 @@ After each step: pictures, the price, and the owner looks.
 | File | Holds |
 | --- | --- |
 | `moods.ts` | the light of the world as one row of numbers, and its uniforms |
-| `daytime.ts` | the light of an hour of the day over that of the mission. Without an hour it writes nothing |
+| `daytime.ts` | the light and the sky of each hour, and the hour at which a mission begins |
 | `region.ts` | the circle of land that is seen, and where the ball of the world ends in the picture |
 | `sun.ts` | the two maps of shadows, a sharp and a soft one |
 | `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
 | `depth.ts` | both on the card, and how a shader asks for them |
 | `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
 | `lamps.ts` | the map of lights; sparkles close to each other are one steady light |
-| `hues.ts` | the colours of the original's sky of each landscape |
+| `hues.ts` | what colours a sky has, and for which time of the day that of the original is painted |
 | `clouds.ts` | the clouds as a field in space, and their shadows |
 | `sight.ts` | the way of a look through that field |
 | `flock.ts` | the clouds in the picture, before or behind what stands there |
@@ -80,8 +80,8 @@ After each step: pictures, the price, and the owner looks.
 **One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (3 passes) and its discs of light (5), glow (7), window.
 
 - **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
-- **An hour of the day** (`daytime.ts`, `Picture.sky`): each hour has a row of numbers for light, sky and clouds, and between them all runs smoothly. At 9 the sun, and at 21:22 the moon, stands where the light of a mission comes from. A sky that is red or dark in the original gets one of the day at noon. Sun and moon change places at 5:36 and 18:24, while neither gives light and no cloud casts a shadow. The light on the land is never flatter than 16 degrees, only the disc sinks to the horizon.
-- **The running day:** the setting "Day and night". A mission begins in exactly its own light, at 9, or at 21:22 if its sky is one of the night, as in missions 5, 7, 11 and 25 (`isDark`). Within a minute that light turns into the light of the hour. The time goes with the play: it stands still in a pause, and a faster game has no faster day. A saved game gets its hour back from its number of turns. Each picture has the light of its own moment, so nothing moves in steps. Medium and Low take a new one for every second picture, because their map of shadows rests in the other.
+- **An hour of the day** (`daytime.ts`, `Picture.sky`): each hour has a row of numbers for light, sky and clouds, and between them all runs smoothly. At 9 the sun, and at 21:22 the moon, stands where the light of a mission comes from. Sun and moon change places at 5:36 and 18:24, while neither gives light and no cloud casts a shadow. The light on the land is never flatter than 16 degrees, only the disc sinks to the horizon.
+- **The running day:** the setting "Day and night". It is the standard. A mission begins at 9, at 16:36 if its sky in the original is one of the evening (missions 2, 3, 10 and 21 to 24), or at 21:22 if it is one of the night (5, 7, 11 and 25), see `paintedFor`. The time goes with the play: it stands still in a pause, and a faster game has no faster day. A saved game gets its hour back from its number of turns. Each picture has the light of its own moment, so nothing moves in steps. Medium and Low take a new one for every second picture, because their map of shadows rests in the other.
 - **Shadows while the sun moves:** the sides of the map are two fixed directions on the land. A place in it is where the ray of light through a point meets the ground at height 0. So a texel is always the same piece of land, and only the shadows move over the grid. For the light of a mission this is the map that lies along the light. With a low sun some high land far away lies beside the map and is in the sun.
 - **The light** is one row of numbers, nearly white. The sun stands where the light comes from that the original has painted into its land. The sky and the haze have the colours of the landscape's own sky.
 - **Shadows** know only the flat world (`View.worldPoint`). The map lies along the light and on whole texels of the land, so it stands still while the camera moves and turns. Leaves and fences cast with their holes. People are cards that face the sun, with their own pictures as the shape.
