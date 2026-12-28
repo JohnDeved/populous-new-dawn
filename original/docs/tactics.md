@@ -35,7 +35,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 17648 | 1464.784 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 6576 | 545.808 | — |
-| 18 | `?watch=speedrun-18` | 2368830124 | 14592 | 1211.136 | — |
+| 18 | `?watch=speedrun-18` | 2368830124 | 14224 | 1180.592 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -107,6 +107,7 @@ Both versions won on turn 1435. The first difference in the original was on turn
 ## Charging
 
 - **Turn the raiders against the next group.** In Mission 18 bring the Firewarriors to the pass on 12520. Swamp (19,104) and (21,106). Click moving Dakini with Hypnotise on 13003, 13043 and 13091. Armageddon rebuilds each army from its current ranks. Cast on 13225, within the 440 turns of Hypnotise. The Shaman and fifteen Firewarriors survived. Compared with waiting to fight at home, this saved 2768 turns. Unused mana fell from 23446 to 17117. [R, M]
+- **Leave mana for training.** In Mission 18 pause Swamp on 8690 with two shots ready. When Hypnotise fills on 10368, the school can spend the spare mana. This produced 39 Firewarriors by 12500 instead of 31. Swamp (19,104), use three shots of Hypnotise on the moving patrol, then Swamp (21,102). Armageddon on 12847 saved 368 turns. Unused mana rose from 17117 to 73295 when the school could not spend all the surplus. [R, M]
 - **Check where the mana went.** `node judge/replay.ts --wins` reports both the turns with Blast full and the mana left over when the game divides it among training and spells. This includes rounding. During the first 100 turns of Mission 5, Blast stayed full. With Lightning and Swarm charging, 26 mana went unused. Pausing both at the first opportunity raised that to 1,145. [R, M]
 - **Keep the next shot ready.** In Mission 3 right-click Swarm to pause it on turn 19 and resume on 382. Blast the tower on 424, two builders up the hill on 438 and 451, then the ground just south of the last one on 465. The same march won on 624 without spells, 512 with three shots at the tower, 496 by following the builders and 480 with the fourth shot. [R, M]
 - **Watch the cap.** `--wins` counts turns with Blast full. Training and other spells can still take mana. In Mission 2 Blast was full for 414 turns. Spending a shot on a Brave on turn 741 cut that to 302 turns. It also delayed the second Warrior from 833 to 905 and the first Tornado from 966 to 1028. That run took 2256 turns. Waiting until the second Warrior was ready cut the time to 1712. Changing the approach to the pass saved another 16 turns. [R, M]
