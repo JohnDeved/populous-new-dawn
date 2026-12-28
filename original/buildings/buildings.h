@@ -77,7 +77,7 @@ extern "C" {
    * full one. But for a Shaman the first one inside has to leave a full one.
    */
   void enter_building(Object *person, Object *building);
-  /** Let a person out, or the first one inside if none is given. He stays where he is and turns to the door. */
+  /** Let a person out, or the first one inside if none is given. He stays and turns to the place beside the door. */
   Object *leave_building_slot(Object *building, Object *person);
 
   // The queue before a school or workshop, queue.cpp
