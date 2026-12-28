@@ -453,13 +453,15 @@ export class Game {
 
   /** Steps that the original takes while it draws. */
   private stepPictures(): void {
-    if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
+    // On the way out draw_globe already changes the mode, but still draws the globe
+    const onGlobe = this.globals.draw_mode === GLOBE
+    if (onGlobe) this.run('draw_globe')
     else {
       this.rules.call('set_land_view', this.rules.address('current_view'))
       // Splashes around boats, dust around what sinks, and the wobble after a blast
       this.run('draw_land')
     }
-    if (!this.landLeftOut || this.globals.draw_mode === GLOBE) stepVehiclePanels(this)
+    if (!this.landLeftOut || onGlobe) stepVehiclePanels(this, onGlobe)
     // Flights that lie behind the panel, and those in front of it
     this.rules.call('step_reward_flights', 1)
     this.withoutPanel = (this.globals.session_flags & NO_PANEL) !== 0
