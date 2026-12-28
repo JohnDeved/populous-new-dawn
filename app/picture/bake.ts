@@ -58,8 +58,10 @@ export const WALL = [0.75, 1.15] as const
 export const BESIDE = { much: 0.55, wide: 1 }
 /** Large pieces have a rim: so wide, and this dark outside of it. */
 export const RIM = { wide: 0.045, dark: 0.88 }
-/** So near to the sea, in cells, ground never has the colour of water. */
-export const BY_SEA = 4
+/** Lava at the sea turns to rock over so many steps of its heat. */
+const COOLED = 32
+/** So near to the sea, in cells, ground never has the colour of water. That ends over one cell, and strays by so much. */
+export const [BY_SEA, STRAYS] = [4, 0.5]
 /** Rows above the first land that ground there has at the least: the lowest are dark and flecked. */
 export const DRY = 26
 /**
@@ -178,7 +180,7 @@ export class Painter {
   private readonly footprints: Footprints | undefined
   /** Where people walk a cell changes many times a second, but only in the few texels under their feet. */
   private readonly kept = new Map<number, Kept>()
-  private readonly from = new Float64Array(26)
+  private readonly from = new Float64Array(29)
 
   constructor(footprints?: Footprints) {
     this.footprints = footprints
@@ -299,7 +301,13 @@ export class Painter {
     const d = beside(c, 1)
     const [highA, highB, highC, highD] = [a, b, c, d].map(corner => this.above(corner))
     const lowest = Math.min(highA!, highB!, highC!, highD!)
-    const isCoast = isFlat && lowest < COASTAL
+    // How far each corner is inside the sea, in cells: less than 0 on land
+    const [byA, byB, byC, byD] = [a, b, c, d].map(
+      corner => this.away[4 * corner + 1] ?? -2 * BY_SEA
+    )
+    // Steep land beside the sea has some sand higher up too
+    const isNear = Math.max(byA!, byB!, byC!, byD!) > -BY_SEA - 1 - STRAYS
+    const isCoast = isFlat && (lowest < COASTAL || isNear)
     const [sandA, sandB, sandC, sandD] = [a, b, c, d].map(corner =>
       isCoast ? this.sandAt(corner) : 0
     )
@@ -308,7 +316,6 @@ export class Painter {
     const [steepA, steepB, steepC, steepD] = [a, b, c, d].map(corner =>
       isCoast ? this.steepAt(corner) : 0
     )
-    const isBySea = [a, b, c, d].some(corner => this.away[4 * corner + 1]! > -BY_SEA)
     const kept = marks && texels === FINE ? this.keptOf(cell) : undefined
     const { from } = this
     if (kept) {
@@ -320,8 +327,8 @@ export class Painter {
         from[16 + i] = cliffs[corner]!
         from[20 + i] = seen[corner]!
       })
-      from[24] = Number(isBySea)
-      from[25] = Number(isFlat)
+      ;[byA!, byB!, byC!, byD!].forEach((value, i) => (from[24 + i] = isNear ? value : 0))
+      from[28] = Number(isFlat)
     }
     const isSame = kept?.from.every((value, i) => value === from[i])
     kept?.from.set(from)
@@ -364,6 +371,8 @@ export class Painter {
       const highStep = (highB! + ((highD! - highB!) * y) / texels - high) / texels
       const steepLeft = steepA! + ((steepC! - steepA!) * y) / texels
       const steepStep = (steepB! + ((steepD! - steepB!) * y) / texels - steepLeft) / texels
+      const byLeft = byA! + ((byC! - byA!) * y) / texels
+      const byStep = (byB! + ((byD! - byB!) * y) / texels - byLeft) / texels
       const grains = (((cell >> 7) * texels + y) & (GRAINS - 1)) * GRAINS
       row += rowStep * first
       dark += darkStep * first
@@ -400,7 +409,7 @@ export class Painter {
                 one,
                 left,
                 looseAt(loose[here + detailX + x * grain]!, steepHere, left),
-                isBySea
+                byLeft + byStep * x + wander * STRAYS + BY_SEA + 1
               )
             : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
         } else {
@@ -443,7 +452,7 @@ export class Painter {
    * A pixel at the coast for 2D-HD: water, sand or ground. The shore is a calm line, and beside it lies sand.
    * `flat` is its row without the detail, `rise` what that adds, `one` its place in `sands`, and `sandy` how far
    * it is from the end of the sand, in cells, and less than 0 beyond it. `loose` moves this end in small flecks.
-   * `isBySea`: no ground here has the colour of water.
+   * From 1 on, `dry` says that no ground here has the colour of water, and from 0 on that it has less of it.
    */
   private shored(
     flat: number,
@@ -456,10 +465,17 @@ export class Painter {
     one: number,
     sandy: number,
     loose: number,
-    isBySea: boolean
+    dry: number
   ): number {
     if (cliff >= LAVA) {
-      return this.calmed(Math.max(flat + rise, 0), cliff, shade, sloped, fade, trodden, one)
+      const lava = this.calmed(Math.max(flat + rise, 0), cliff, shade, sloped, fade, trodden, one)
+      const cool = 1 - (cliff - LAVA) / COOLED
+      if (dry <= 0 || cool <= 0) return lava
+      // Cold lava turns into the rock beside it, or its last cells would be dark squares
+      const above = Math.max(flat + rise, this.shore.land + DRY)
+      const own = this.calmed(above, LAVA - 1, shade, sloped, fade, trodden, one, true)
+      const rock = this.wetRock(own, flat)
+      return blend(lava, rock, cool * Math.min(dry, 1))
     }
     // First, because it also finds the shore of a new landscape
     const calm = this.calmOf(0, EVEN)
@@ -472,14 +488,20 @@ export class Painter {
       return pixelOf(calm[at]! * light, calm[at + 1]! * light, calm[at + 2]! * light, 0)
     }
     // No holes with water in the land
-    const row = Math.max(flat + rise, this.shore.land + (isBySea ? DRY : 0))
+    const row = Math.max(flat + rise, this.shore.land)
     const left = sandy + loose - rise * RAGGED
     const isEdge = Math.abs(sandy) < 0.15
     if (left < 0) {
-      const own = this.calmed(row, cliff, shade, sloped, fade, trodden, one, isBySea)
-      const ground = isBySea && cliff < LAVA ? this.wetRock(own, flat) : own
+      let ground = 0
+      if (dry < 1) ground = this.calmed(row, cliff, shade, sloped, fade, trodden, one)
+      if (dry > 0) {
+        const above = Math.max(row, this.shore.land + DRY)
+        const own = this.calmed(above, cliff, shade, sloped, fade, trodden, one, true)
+        const rock = this.wetRock(own, flat)
+        ground = dry < 1 ? blend(ground, rock, dry) : rock
+      }
       const much = BESIDE.much * Math.max(1 + left / BESIDE.wide, 0) ** 1.5
-      if (!much || cliff >= LAVA) return ground
+      if (!much) return ground
       // Sandy earth: on a path its sand gets darker as the beach does
       const damp = 1 - (DAMPED[1] * trodden) / MOST_MARKS
       const share = much * this.gains[fade]! * 0.85
@@ -726,7 +748,8 @@ export class Painter {
   sandAt(corner: number): number {
     const away = (one: number) => this.away[4 * one + 1] ?? -2 * SANDY
     const wide = SANDY + away(corner)
-    if (this.shore.isLava || this.cliffs[corner]! >= LAVA) return -2 * SANDY
+    if (this.shore.isLava) return -2 * SANDY
+    if (this.cliffs[corner]! >= LAVA) return Math.min(wide, -SANDY)
     if (wide < -1 || away(corner) > 0) return wide
     // Down to the sea, from corner to corner
     let at = corner
@@ -822,6 +845,12 @@ export function madeOf(
   return [Math.max(isPale, isWarm) * (1 - isGreen), Math.max(isGreen, isDesert ? 0 : 0.35 * isDry)]
 }
 
+/** So much of the second colour in the first one, 0 to 1. It stays the kind of land that the first one is. */
+function blend(first: number, second: number, much: number): number {
+  const part = (shift: number) =>
+    ((first >>> shift) & 255) * (1 - much) + ((second >>> shift) & 255) * much
+  return pixelOf(part(0), part(8), part(16), first >>> 24)
+}
 const pixelOf = (red: number, green: number, blue: number, kind: number) =>
   (Math.min(red, 255) |
     (Math.min(green, 255) << 8) |
