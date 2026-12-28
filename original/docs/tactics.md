@@ -31,6 +31,8 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 | 6 | `?watch=speedrun-6` | 2489962030 | 2736 | 227.088 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
+| 11 | `?watch=speedrun-11` | 1054728914 | 3600 | 298.800 | — |
+| 13 | `?watch=speedrun-13` | 1996194725 | 3312 | 274.896 | — |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 12800 | 1062.400 | — |
