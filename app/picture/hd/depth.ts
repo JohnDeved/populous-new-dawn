@@ -9,9 +9,7 @@ import {
   dFdx,
   dFdy,
   dot,
-  float,
   floor,
-  fwidth,
   int,
   ivec2,
   max,
@@ -30,31 +28,15 @@ import { crisp, Slope, withCopies } from '../crisp.ts'
 import { finer } from '../relief.ts'
 import { ROW } from './corners.ts'
 import { SIDE } from './reliefs.ts'
-import { closeUp, passes, sunk } from './sunk.ts'
 
 /** The relief of what has none. */
 const FLAT = vec4(128 / 255, 128 / 255, 1, 0)
 
-/**
- * The deepest joint, in squares of the finer tiles, in so many steps. The first begins where a square is a
- * little darker than those around it, so walls and signs stay flat.
- */
-const [DEEPEST, LEVELS, EARLY] = [7, 3, 0.35]
 /** A square is at most so many pixels of the screen wide, or it is seen from its edge. */
 const FAR = 64
 
-/** On a flat face nothing stands in the way of a light. */
-const free = (): Node<'float'> => float(1)
-
 /** A pixel of the surface of a model. Ask for it before anything branches. */
 export interface Skin {
-  /** The place on the tile that is seen, in squares: joints lie deeper. */
-  square: Node<'vec2'> | undefined
-  /** How much of the sun comes there past the squares beside it, and how much of all light. */
-  sun: Node<'float'>
-  /** The same for a light in this direction. Reads up to 5 times. */
-  passes(to: Node<'vec3'>): Node<'float'>
-  shade: Node<'float'>
   /** What a value is in the middle of the square that is drawn here. Also before anything branches. */
   once(value: Node<'vec4'>): Node<'vec4'>
   /** Bends a normal by the relief that is painted here. */
@@ -74,21 +56,10 @@ export class Depth {
   /** How much the relief bends the normal. */
   readonly steep = uniform(1)
   private readonly hasRelief: boolean
-  private readonly isDeep: boolean
 
-  /** From the eye to a place, see `View.toward`. */
-  private readonly toward: (point: Node<'vec3'>) => Node<'vec3'>
-  private readonly toSun: Node<'vec3'>
-
-  /**
-   * Without `relief` tiles are flat, which saves a read for each pixel of a model. With `isDeep` their
-   * squares also lie at different depths.
-   */
-  constructor(relief: boolean, isDeep: boolean, toward: Depth['toward'], toSun: Node<'vec3'>) {
+  /** Without `relief` tiles are flat, which saves a read for each pixel of a model. */
+  constructor(relief: boolean) {
     this.hasRelief = relief
-    this.isDeep = relief && isDeep
-    this.toward = toward
-    this.toSun = toSun
     this.reliefs.wrapS = this.reliefs.wrapT = RepeatWrapping
   }
 
@@ -135,13 +106,8 @@ export class Depth {
     return vec4(x.mul(c).add(z.mul(s)), y, z.mul(c).sub(x.mul(s)), w)
   }
 
-  /** `point`: the flat place. `uv`: the place on the tile with this number. `isFace`: 0 if this is no model. */
-  skin(
-    point: Node<'vec3'>,
-    uv: Node<'vec2'>,
-    tile: Node<'float'>,
-    isFace: Node<'float'> = float(1)
-  ): Skin {
+  /** `point`: the flat place. `uv`: the place on the tile with this number. */
+  skin(point: Node<'vec3'>, uv: Node<'vec2'>, tile: Node<'float'>): Skin {
     const [across, down] = [vec3(dFdx(point)).toVar(), vec3(dFdy(point)).toVar()]
     // As `Banks.tile`
     const inside = uv
@@ -153,73 +119,13 @@ export class Depth {
     const side = SIDE * scale
     // Also as `Banks.tile`: the same squares
     const place = inside.mul(side).sub((scale - 1) / 2)
-    const whole = (pixels ? crisp(place) : place).toVar()
-    let lampAt: Skin['passes'] = free
-    let [square, sun, shade]: [Node<'vec2'>, Node<'float'>, Node<'float'>] = [
-      whole,
-      float(1),
-      float(1),
-    ]
-    if (pixels && this.isDeep) {
-      const look = this.toward(point).normalize().toVar()
-      const flat = cross(across, down).toVar()
-      const out = flat.div(flat.length().max(1e-9)).toVar()
-      out.mulAssign(select(dot(out, look).greaterThan(0), -1, 1))
-      // Which way the tile runs on the surface: 1 along them is one square
-      const [one, two] = [cross(down, out).toVar(), cross(out, across).toVar()]
-      const right = one.mul(slope.across.x).add(two.mul(slope.down.x)).toVar()
-      const under = one.mul(slope.across.y).add(two.mul(slope.down.y)).toVar()
-      const size = right.length().mul(under.length()).max(1e-20).inverseSqrt()
-      const unit = size.mul(dot(one, across).sign()).toVar()
-      const surface = { right: right.mul(unit), down: under.mul(unit), out }
-      const width = fwidth(place).toVar()
-      const much = closeUp(float(1).div(width.x.max(width.y).max(0.001)))
-        .mul(isFace)
-        .toVar()
-      const layer = int(tile.add(0.5))
-      // At its edges a tile meets others, and is flat
-      const depthOf = (at: Node<'vec2'>) => {
-        const edge = at.x.min(at.y).min(
-          at.x
-            .max(at.y)
-            .oneMinus()
-            .add(side - 2)
-        )
-        const { z } = textureLoad(this.reliefs, ivec2(at.clamp(0, side - 1)), int(0)).depth(layer)
-        return select(
-          edge.lessThan(1),
-          0,
-          z
-            .oneMinus()
-            .mul(LEVELS)
-            .add(EARLY)
-            .floor()
-            .mul(DEEPEST / LEVELS)
-        )
-      }
-      const found = sunk(depthOf, place, much, surface, look, this.toSun).toVar()
-      square = crisp(found.xy, width).toVar()
-      lampAt = to =>
-        passes(
-          at => depthOf(at).mul(much),
-          found.xy,
-          depthOf(floor(found.xy)).mul(much),
-          surface,
-          to
-        )
-      sun = found.z
-      shade = found.w
-    }
+    const square = (pixels ? crisp(place) : place).toVar()
     return {
-      square: pixels ? square : undefined,
-      sun,
-      passes: lampAt,
-      shade,
       once: value => {
         if (!pixels) return value
         // So many pixels of the screen to the right and down it is to the middle of the square
         const [right, under] = [slope.across.mul(side).toVar(), slope.down.mul(side).toVar()]
-        const way = whole.sub(place).toVar()
+        const way = square.sub(place).toVar()
         const area = right.x.mul(under.y).sub(right.y.mul(under.x)).toVar()
         const by = vec2(
           way.x.mul(under.y).sub(way.y.mul(under.x)),

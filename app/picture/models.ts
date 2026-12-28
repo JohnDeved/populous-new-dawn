@@ -348,7 +348,7 @@ function createMaterial(
       const tile = uv.xy.div(uv.z).toVar()
       const at = place.div(uv.z).toVar()
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
-      const painted = litTile(banks, paint.x, tile, float(32), skin.square)
+      const painted = litTile(banks, paint.x, tile, float(32))
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)

@@ -9,7 +9,6 @@ import {
   cos,
   dot,
   float,
-  fwidth,
   If,
   int,
   max,
@@ -53,11 +52,9 @@ import type { Colours } from '../colours.ts'
 import { crisp, type Slope } from '../crisp.ts'
 import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
-import type { Tiles } from '../tiles.ts'
 import { byteOf, CHANCE, CRUST, PICTURES, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
 import { toLight } from './light.ts'
 import { patches } from './patches.ts'
-import { closeUp, sunk } from './sunk.ts'
 import type { Air } from './moods.ts'
 import type { Weather } from './weather.ts'
 import { weathered } from './wet.ts'
@@ -107,15 +104,6 @@ const DUNES: Record<string, [wide: number, ripples: number]> = {
   p: [0.2, 0],
 }
 const DUNE = [0.5, 0] as const
-/**
- * So many texels the lightest and the darkest places of the painting lie apart in height. On sand the normals say
- * enough, and paths are only painted.
- */
-const HIGH = { rock: 4, earth: 2.6, snow: 2.4, sand: 0, lava: 4 }
-/** Single grains of the painting do not count, only forms of a few texels: the smaller copy to ask, on rock and on earth. */
-const FORMS = [0.8, 1.2] as const
-/** So fast light and dark become height: on rock, and elsewhere. */
-const STANDS = [2.8, 1.8] as const
 /** How much darker dark places are painted, on rock and on earth: joints are seen from everywhere. */
 const JOINTS = [0.7, 0.35] as const
 /** So much of the sheen on wet sand shows, 0 to 1. None until the owner has seen it. */
@@ -172,7 +160,6 @@ export class Materials {
   readonly plants = new Uint8Array(CELLS)
   private readonly stage: Stage
   private readonly air: Air
-  private readonly isDeep: boolean
   /**
    * The pictures of `details.ts`, flat until they are there, and then the relief of the landscape: slope to the
    * right and down, and height. All in one, because a shader reads at most 16 textures, and that of the land
@@ -214,11 +201,9 @@ export class Materials {
     new Uint8Array(4 * PARTS * PARTS * MAP),
   ] as const
 
-  /** `isDeep`: texels lie at different heights. */
-  constructor(stage: Stage, air: Air, isDeep: boolean) {
+  constructor(stage: Stage, air: Air) {
     this.stage = stage
     this.air = air
-    this.isDeep = isDeep
     this.colour = new CellTexture(stage.renderer, PARTS, 4, true)
     this.made = new CellTexture(stage.renderer, PARTS, 4, true)
     const { details: one } = this
@@ -472,53 +457,19 @@ export class Materials {
   }
 
   /**
-   * What the eye sees at a place, in cells. Texels lie at different heights: what is painted light stands up, and
-   * dark cracks are low. On steep land they are squares along the face, not the long stripes of a map from above.
-   * `height`: of the place. `look`: from the eye to it. `squares`: along each side of a cell. Gives the place that
-   * is seen, how much sun comes there, and how much of all light.
+   * The middle of the square that is seen at a place, both in cells. On steep land they are squares along the face,
+   * not the long stripes of a map from above. `height`: of the place. `squares`: along each side of a cell.
    */
-  meets(
-    tiles: Tiles,
+  squareAt(
     cells: Node<'vec2'>,
     height: Node<'float'>,
     up: Node<'vec3'>,
-    look: Node<'vec3'>,
     squares: number
-  ): Node<'vec4'> | undefined {
-    if (tiles.side !== FINE) return undefined
-    const { face, onMap, surface, isSteep } = faceOf(cells, height, up)
-    const width = fwidth(face).mul(squares).toVar()
-    const found = vec4(face.mul(squares), 1, 1).toVar()
-    const placeOf = (square: Node<'vec2'>) => onMap(crisp(square, width).div(squares))
-    if (!this.isDeep) return vec4(placeOf(found.xy), 1, 1).toVar()
-    const much = closeUp(float(1).div(max(width.x, width.y, 0.001))).toVar()
-    const made = texture(this.made.texture, cells.div(MAP)).level(float(0)).toVar()
-    const colour = texture(this.colour.texture, cells.div(MAP)).level(float(0)).rgb
-    const sand = mix(HIGH.sand, HIGH.snow, whiteOf(toLight(colour)).mul(this.frosty))
-    const { x: grains, z: rock, w: wet } = made
-    // Swamps are level. Of lava the dark crust stands up, and what glows is low
-    const lava = rock.mul(wet).toVar()
-    const all = mix(mix(HIGH.earth, sand, grains), HIGH.rock, rock)
-      .mul(wet.oneMinus())
-      .add(lava.mul(HIGH.lava))
-      .toVar()
-    const stands = mix(mix(STANDS[1], STANDS[0], rock), -1, lava).toVar()
-    const forms = mix(FORMS[1], FORMS[0], rock).toVar()
-    const depthOf = (square: Node<'vec2'>) => {
-      const at = onMap(square.add(0.5).div(squares))
-      const mean = texture(this.colour.texture, at.div(MAP)).level(float(0)).rgb
-      const usual = dot(mean, vec3(0.3, 0.6, 0.1)).max(0.02)
-      const low = tiles.light(at, forms).div(usual).sub(1).mul(stands).negate().add(0.5).clamp(0, 1)
-      // Whole steps, so each has a side that one sees
-      return low
-        .mul(all)
-        .mul(squares / FINE)
-        .add(0.5)
-        .floor()
-    }
-    void isSteep
-    found.assign(sunk(depthOf, found.xy, much, surface, look, this.air.toSun))
-    return vec4(placeOf(found.xy), found.zw).toVar()
+  ): Node<'vec2'> {
+    const { face, onMap } = faceOf(cells, height, up)
+    // Before `onMap` branches, see `Slope`
+    const square = crisp(face.mul(squares)).div(squares).toVar()
+    return onMap(square).toVar()
   }
 
   /** The normal of the land without its relief. A slope has some of its light painted on it, so there the sun changes less. */
@@ -958,12 +909,7 @@ function faceOf(cells: Node<'vec2'>, height: Node<'float'>, up: Node<'vec3'>) {
     const wall = select(isAcross, vec2(right, place.x), vec2(place.x, below))
     return select(isSteep, wall, place)
   }
-  /** Along the face, and out of it. */
-  const on = (way: Node<'vec3'>) => way.sub(up.mul(dot(way, up)))
-  const [x, y, z] = [vec3(1, 0, 0), vec3(0, -1, 0), vec3(0, 0, 1)]
-  const right = on(select(isSteep.and(isAcross), z, x))
-  const down = on(select(isSteep, y, z))
-  return { face, onMap, isSteep, surface: { right, down, out: up } }
+  return { face, onMap }
 }
 
 /** `Materials.plain`, before it is of length 1. */
