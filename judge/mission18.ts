@@ -129,35 +129,6 @@ export function winEighteen(p: Quick, show = false): void {
     send(trainer)
     patrol([120, 2], [118, 3])
   }
-  // Invisible Braves can still stop to listen to a sermon. Preachers walk right past.
-  const cloak = () => {
-    const nearTower = look(8, 114)
-    const target = near(
-      p
-        .people(0, PREACHER)
-        .filter(
-          t => p.visible(t) && !(t.flags4 & hidden) && apart(t, nearTower) < 2300 && p.on(t)()
-        ),
-      nearTower
-    )[0]
-    if (!target) return
-    p.cast(INVISIBILITY, p.on(target), 6)
-    p.drop()
-    reach(p.turn + 28)
-  }
-  const pray = (relief = false) => {
-    cloak()
-    cloak()
-    look(10, 109)
-    p.drop()
-    if (relief) {
-      if (!p.box(() => p.people(0, PREACHER).filter(t => t.flags4 & hidden && p.visible(t)))) return
-    } else p.kind(PREACHER)
-    look(32, 91)
-    const head = p.things(SCENERY, HEAD).find(t => p.visible(t))
-    if (head) p.insist(p.on(head), 10)
-    p.drop()
-  }
   const hidden = 0x1000
   // The Tower can go up beyond the village. It makes room for four hut plans across the neck.
   if (!p.until(() => p.turn >= 17 && p.free)) return
@@ -259,12 +230,39 @@ export function winEighteen(p: Quick, show = false): void {
   p.charge(HYPNOTISE, true)
   if (!reach(4520)) return
   schoolBatch(false, 'idle')
-  if (!reach(5070)) return
-  schoolBatch(false, 'housed')
-  if (!reach(5380)) return
-  pair(forward, [15, 106], [8, 2])
-  if (!reach(5600)) return
+  if (!reach(5100)) return
   schoolBatch(false, 'idle')
+  if (!reach(5570)) return
+  schoolBatch(false, 'housed')
+  // Invisible Braves can still stop to listen to a sermon. Preachers walk right past.
+  const cloak = () => {
+    const nearTower = look(8, 114)
+    const target = near(
+      p
+        .people(0, PREACHER)
+        .filter(
+          t => p.visible(t) && !(t.flags4 & hidden) && apart(t, nearTower) < 2300 && p.on(t)()
+        ),
+      nearTower
+    )[0]
+    if (!target) return
+    p.cast(INVISIBILITY, p.on(target), 6)
+    p.drop()
+    reach(p.turn + 28)
+  }
+  const pray = (relief = false) => {
+    cloak()
+    cloak()
+    look(10, 109)
+    p.drop()
+    if (relief) {
+      if (!p.box(() => p.people(0, PREACHER).filter(t => t.flags4 & hidden && p.visible(t)))) return
+    } else p.kind(PREACHER)
+    look(32, 91)
+    const head = p.things(SCENERY, HEAD).find(t => p.visible(t))
+    if (head) p.insist(p.on(head), 10)
+    p.drop()
+  }
   if (!reach(5900)) return
   p.charge(INVISIBILITY, false)
   if (!finished(TEMPLE)) return
@@ -288,7 +286,7 @@ export function winEighteen(p: Quick, show = false): void {
   pray(true)
   march([9, 113])
   if (!reach(7510)) return
-  schoolBatch(true)
+  schoolBatch(true, 'idle')
   if (!reach(7580)) return
   schoolBatch(false, 'housed')
   if (!reach(7800)) return
@@ -296,8 +294,9 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(8000)) return
   schoolBatch(false, 'idle')
   if (!reach(8120)) return
-  schoolBatch(true)
-  if (!reach(8300)) return
+  schoolBatch(true, 'idle')
+  if (!reach(8350)) return
+  if (!p.until(() => p.shots(ARMAGEDDON) > 0 || p.turn >= 8620, 1400)) return
   if (!p.shots(ARMAGEDDON)) return
   const frontGate = cell(5, 116)
   const retrain = near(
@@ -326,12 +325,12 @@ export function winEighteen(p: Quick, show = false): void {
   schoolBatch(true, 'housed')
   if (!reach(9700)) return
   schoolBatch(false, 'idle')
-  if (!reach(9950)) return
+  if (!reach(9750)) return
   say('Cover the Shaman as she closes on the pass')
   p.kind(FIREWARRIOR)
   patrol([14, 106], [13, 105])
   p.wait(4)
-  if (!reach(10230)) return
+  if (!reach(10050)) return
   march([15, 105])
   // Look for a cluster within range, especially one with Firewarriors.
   const hypnotise = () => {
@@ -371,19 +370,19 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 8)
     p.drop()
   }
-  if (!reach(10310)) return
+  if (!reach(10110)) return
   look(20, 104)
   cast(SWAMP, 18, 104)
   // Leave the second approach open until all three groups have joined Blue.
   say('Take the reinforcements before closing the pass')
-  for (const turn of [10370, 10423, 10480]) {
+  for (const turn of [10170, 10223, 10280]) {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(10518)) return
+  if (!reach(10318)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(10538)) return
+  if (!reach(10338)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
