@@ -10,12 +10,14 @@ const [SWIMS, DYING, HOUSED, BLOCKED, STRUCK] = [2, 3, 21, 33, 44]
 const HIDDEN = 0x1000
 const FINISHED = 2
 const SWAMP_LIES = 18
-/** Turns: train more from here, save up Lightning, leave for the village. */
-const [TRAIN, SAVE, LEAVE] = [4400, 5000, 5700]
+/** Turns: train more, save up Lightning, stop training, leave for the village. */
+const [TRAIN, SAVE, STOP, LEAVE] = [4400, 5000, 5400, 5700]
+/** With so few Dakini left the army splits up. */
+const FEW = 20
 /** Scan code. */
 const CTRL = 0x1d
 type Point = [number, number]
-type Phase = 'grow' | 'hold' | 'march' | 'storm'
+type Phase = 'grow' | 'hold' | 'march' | 'siege' | 'storm' | 'clean'
 
 const close = (a: Thing, b: Thing) =>
   Math.abs((a.x >> 9) - (b.x >> 9)) <= 2 && Math.abs((a.y >> 9) - (b.y >> 9)) <= 2
@@ -23,7 +25,7 @@ const area = (t: Thing) => `${t.x >> 12},${t.y >> 12}`
 
 /**
  * Fractured Earth. Close the road with a Swamp, wear the Dakini down behind it, then kill their
- * Shaman with Lightning before the army goes into the village.
+ * Shaman with Lightning before the army goes into the village. At the end split up.
  */
 export function winTwentyOne(p: Quick, show = false): void {
   const say = (what: string) => {
@@ -124,11 +126,6 @@ export function winTwentyOne(p: Quick, show = false): void {
     [2600, 58, 78],
     [2750, 63, 67],
     [2950, 66, 50],
-    [3200, 66, 38],
-    [3450, 60, 31],
-    [3700, 66, 44],
-    [3950, 60, 64],
-    [4100, 57, 74],
   ]
   const sites: { model: number; turn: number; at: Point; crew: number; wood: Point }[] = [
     { model: SCHOOL, turn: 30, at: [21, 76], crew: 2, wood: [18, 76] },
@@ -176,6 +173,43 @@ export function winTwentyOne(p: Quick, show = false): void {
     const size = (t: Thing) => all.filter(u => apart(t, u) < 6 * 512).length
     return all.toSorted((a, b) => size(b) - size(a))[0]
   }
+  const sent = new Map<number, number>()
+  /** The last few hide in huts far apart. Groups of five each take another place. */
+  const clean = () => {
+    const she = p.shaman()
+    const people = p.people(1)
+    const homes = p.things(BUILDING, undefined, 1).filter(t => t.model < TOWER)
+    if (she && p.shots(LIGHTNING) && people[0] && p.turn > spelled + 20) {
+      const aim = near(people, she)[0]!
+      const house = p.things(BUILDING, undefined, 1).find(t => apart(t, aim) < 700)
+      if (strike(aim.state === HOUSED ? (house ?? aim) : aim)) say('Lightning at the last')
+    }
+    if (she && people[0] && p.turn > marched + 90) {
+      const to = near(people, she)[0]!
+      if (she.state === BLOCKED) march(100, 65)
+      else march(to.x / 512, to.y / 512)
+      marched = p.turn
+    }
+    const lead = middle() ?? she
+    if (!lead) return
+    // Whoever sits in a hut or a school comes out when it is hit. Empty huts still breed.
+    const all = p.things(BUILDING, undefined, 1)
+    const goals: Thing[] = near(people, lead).map(
+      t => near(all, t).find(u => apart(t, u) < 700) ?? t
+    )
+    const seen = new Set<number>()
+    for (const next of [...goals, ...near(homes, lead).slice(0, 3)]) {
+      if (seen.has(next.id) || p.turn < (sent.get(next.id) ?? 0)) continue
+      seen.add(next.id)
+      if (seen.size > 3) break
+      sent.set(next.id, p.turn + 200)
+      // The strip takes those next to where the camera looks
+      for (const kind of [WARRIOR, FIREWARRIOR, PREACHER]) {
+        p.go(next, 1300)
+        attack(kind, next, 'five')
+      }
+    }
+  }
   const all = (x: number, y: number) => {
     for (const kind of [WARRIOR, PREACHER, FIREWARRIOR]) {
       if (!p.people(0, kind).length) continue
@@ -191,7 +225,9 @@ export function winTwentyOne(p: Quick, show = false): void {
       p.braves().filter(u => u.order_state === 8 && apart(u, t) < 5 * 512).length
     // Count those on the way too. Whoever is not needed keeps earning mana on patrol.
     const queue = p.braves().filter(t => t.order_state === 8).length
-    const full = army().length + queue >= wanted[0] + wanted[1]
+    const full =
+      (p.turn > STOP && phase !== 'storm' && phase !== 'clean') ||
+      army().length + queue >= wanted[0] + wanted[1]
     const missing = (t: Thing & { model: number }) =>
       t.model === TEMPLE
         ? p.people(0, PREACHER).length / wanted[1]
@@ -230,9 +266,9 @@ export function winTwentyOne(p: Quick, show = false): void {
       ordered = p.turn
     }
   }
-  const attack = (kind: number, to: Thing) => {
+  const attack = (kind: number, to: Thing, many: 'all' | 'five' = 'all') => {
     if (!p.people(0, kind).length) return
-    p.kind(kind)
+    p.kind(kind, many)
     p.go(to, 1300)
     p.wait(2)
     p.visible(to)
@@ -294,11 +330,10 @@ export function winTwentyOne(p: Quick, show = false): void {
     if (phase === 'storm' && p.shots(LIGHTNING)) {
       const towers = p.things(BUILDING, TOWER, 1)
       const above = (t: Thing) => towers.find(u => apart(t, u) < 400)
-      const aims = near(
-        p.people(1).filter(t => t.model === SHAMAN || (t.model === FIREWARRIOR && above(t))),
-        she
-      ).toSorted((a, b) => Number(b.model === SHAMAN) - Number(a.model === SHAMAN))
-      for (const aim of aims.slice(0, 3))
+      // Their Shaman comes back after a while
+      const queen = p.people(1, SHAMAN)[0]
+      const aims = near(p.people(1, FIREWARRIOR).filter(above), she)
+      for (const aim of queen ? [queen, ...aims.slice(0, 2)] : aims.slice(0, 3))
         if (strike(above(aim) ?? aim)) {
           say(`Lightning at ${aim.model}`)
           break
@@ -314,7 +349,7 @@ export function winTwentyOne(p: Quick, show = false): void {
       p.drop()
       spelled = p.turn
     }
-    if (!dash && p.turn > marched + 60 && apart(she, lead) > 5 * 512) {
+    if (!dash && p.turn > marched + 60 && apart(she, lead) > 3 * 512) {
       march(lead.x / 512, lead.y / 512)
       marched = p.turn
     }
@@ -335,6 +370,17 @@ export function winTwentyOne(p: Quick, show = false): void {
     [73, 66],
     [78, 67],
   ]
+  /** The whole way in one queue of orders. */
+  const stream = () => {
+    const lead = middle()
+    if (!lead) return
+    const rest = road.filter(([x]) => x > lead.x / 512 + 1)
+    for (const kind of [WARRIOR, PREACHER, FIREWARRIOR]) {
+      if (!p.people(0, kind).length) continue
+      p.kind(kind)
+      for (const [i, [x, y]] of rest.entries()) walk(x, y, i < rest.length - 1)
+    }
+  }
   const lay = () => {
     const she = p.shaman()
     if (!she || lies() || !p.shots(SWAMP)) return false
@@ -350,8 +396,8 @@ export function winTwentyOne(p: Quick, show = false): void {
     p.drop()
     return true
   }
-  /** She walks from group to group in the west and leaves the pass to the army. */
   const avoid = new Map<string, number>()
+  /** She walks from group to group in the west and leaves the pass to the army. */
   const roam = () => {
     const she = p.shaman()
     if (!she) return
@@ -374,7 +420,7 @@ export function winTwentyOne(p: Quick, show = false): void {
   const strong = () => foes().filter(t => [WARRIOR, PREACHER, FIREWARRIOR].includes(t.model))
   for (let turn = p.turn; turn < 20000 && playing(); turn += 25) {
     if (!reach(turn)) return
-    // No way was found. Go round by the south road first.
+    // No way was found. Go round by a place that everybody reaches.
     const lost = p.shaman()
     if (lost?.state === BLOCKED && goal && phase !== 'hold') {
       const [x, y] = goal
@@ -454,54 +500,51 @@ export function winTwentyOne(p: Quick, show = false): void {
     }
     if (phase === 'march') {
       const she = p.shaman()
-      const next = road[0]
       const lead = middle()
-      if (next && lead) {
-        if (!defend(8) && p.turn > ordered + 100) {
-          all(...next)
-          ordered = p.turn
-        }
-        if (she && p.turn > marched + 60) {
-          march(lead.x / 512, lead.y / 512)
+      if (!lead) return
+      if (!defend(6) && p.turn > ordered + 200) {
+        stream()
+        ordered = p.turn
+      }
+      if (she && p.turn > marched + 60) {
+        march(lead.x / 512, lead.y / 512)
+        marched = p.turn
+      }
+      const there = army().filter(t => apart(t, cell(78, 67)) < 7 * 512).length
+      if (there > army().length * 0.5) phase = 'siege'
+    } else if (phase === 'siege') {
+      const she = p.shaman()
+      // Their Shaman sits in a tower and throws Swarms, but not this far. Lightning reaches her.
+      const queen = p.people(1, SHAMAN)[0]
+      if (!defend(6) && p.turn > ordered + 200) {
+        all(78, 67)
+        ordered = p.turn
+      }
+      const gate = p.things(BUILDING, TOWER, 1).find(t => apart(t, cell(87.5, 62.6)) < 1024)
+      if (p.shots(LIGHTNING) >= (gate && !dash ? 2 : 1)) dash = true
+      if (dash && she && queen) {
+        // The tower is easier to hit than the one on top
+        const post = p.things(BUILDING, TOWER, 1).find(t => apart(t, queen) < 400)
+        const first = gate && !struck ? gate : (post ?? queen)
+        if (strike(first)) {
+          say(`Lightning at ${first.x >> 9},${first.y >> 9}`)
+          struck = true
+        } else if (p.turn > marched + 50) {
+          if (p.shots(LIGHTNING))
+            march(...(first === gate ? ([79, 65] as Point) : ([94, 67] as Point)))
+          else march(80, 67)
           marched = p.turn
         }
-        const at = cell(...next)
-        const here = army().filter(t => apart(t, at) < 5 * 512).length
-        if (here > army().length * 0.6 && she && apart(she, at) < 6 * 512) {
-          road.shift()
-          say(`Passed ${next}`)
-          ordered = 0
-        }
-      } else {
-        // Their Shaman sits in a tower and throws Swarms, but not this far. Lightning reaches her.
-        const queen = p.people(1, SHAMAN)[0]
-        if (!defend(6) && p.turn > ordered + 200) {
-          all(78, 67)
-          ordered = p.turn
-        }
-        const gate = p.things(BUILDING, TOWER, 1).find(t => apart(t, cell(87.5, 62.6)) < 1024)
-        if (p.shots(LIGHTNING) >= (gate && !dash ? 2 : 1)) dash = true
-        if (dash && she && queen) {
-          // The tower is easier to hit than the one on top
-          const post = p.things(BUILDING, TOWER, 1).find(t => apart(t, queen) < 400)
-          const first = gate && !struck ? gate : (post ?? queen)
-          if (strike(first)) {
-            say(`Lightning at ${first.x >> 9},${first.y >> 9}`)
-            struck = true
-          } else if (p.turn > marched + 50) {
-            if (p.shots(LIGHTNING))
-              march(...(first === gate ? ([79, 65] as Point) : ([94, 67] as Point)))
-            else march(80, 67)
-            marched = p.turn
-          }
-        }
-        if (!queen || p.turn > since + 2500) {
-          say('Storm the village')
-          phase = 'storm'
-          dash = false
-          ordered = 0
-        }
       }
-    } else if (phase === 'storm') fight()
+      if (!queen || p.turn > since + 2500) {
+        say('Storm the village')
+        phase = 'storm'
+        dash = false
+        ordered = 0
+      }
+    } else if (phase === 'storm') {
+      fight()
+      if (p.people(1).length < FEW) phase = 'clean'
+    } else if (phase === 'clean') clean()
   }
 }
