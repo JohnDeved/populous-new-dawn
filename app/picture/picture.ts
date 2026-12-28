@@ -544,6 +544,9 @@ export async function createPicture(
     get works() {
       return Boolean(stage) && !stale && failures < MANY_FAILURES
     },
+    get dresses() {
+      return halfDressed
+    },
     renew: () => void (stale && renew()),
     draw(moment) {
       if (!stage || !final || stale || (halfDressed && !moment.loads)) return
