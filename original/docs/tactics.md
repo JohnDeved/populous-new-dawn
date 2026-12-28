@@ -8,6 +8,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 - **Check every follower.** After a fight, a conversion or a finished building, look for people with no next order. Give them useful work while the Shaman moves. At each payout ten idle Braves earn 40 base mana. Ten busy Braves earn 150. A Warrior, Preacher, Spy or Firewarrior earns 5 when busy and 4 when idle. The Shaman always earns 30. Leaving her idle costs time to move and cast.
 - **Measure idle time.** Run `node judge/replay.ts --wins --activity judge/recordings/speedrun-17.gz`. It counts each follower once per mana payout and shows the highest idle count in 500-turn blocks. A Preacher with no listeners can count as idle. The shortfall is base mana before distribution. Some of it is unavoidable. The report separates locks, messages and Armageddon, and stops at victory.
+- **Select only the idle group.** Clear the selection and press Page Up to open Followers. Shift-click the Braves in the idle row. In a Mission 18 trial this selected six free Braves, leaving six at home and one already working. Ctrl-click for up to five. [R, M]
 - **Grow early.** Convert groups of wild people and build homes before the tribe fills them. Split the new Braves into pairs. Put several hut plans near wood and give each pair a different plan. With six available builders, start three homes at once.
 - **Send exactly two Braves per home.** Select one and Ctrl-click the second. With the pair selected, Ctrl-click a nearby tree, then click their hut plan. They gather wood on the way. Repeat with the next pair and another tree. Check for extra builders joining on their own. Avoid selecting everyone again while they carry logs.
 - **Attack while the huts go up.** Use groups and queued orders to send the first fighters ahead before the enemy can train defenders. Give the next recruits a rally point on that route. Keep the Shaman in range for the next target.
@@ -33,12 +34,12 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 19312 | 1602.896 | — |
-| 17 | `?watch=speedrun-17` | 56157643 | 7456 | 618.848 | — |
+| 17 | `?watch=speedrun-17` | 56157643 | 7104 | 589.632 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 17904 | 1486.032 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
-For 16–18 we also tried the first seed of each set. Both attempts at Mission 17 stopped without a win on turn 7874. Both starts lost in Missions 16 and 18.
+For 16–18 we also tried the first seed of each set. The Mission 17 attempts stopped without a win on turns 6017 and 6406 respectively. Both starts lost in Missions 16 and 18.
 
 ## Time
 
@@ -70,7 +71,7 @@ For 16–18 we also tried the first seed of each set. Both attempts at Mission 1
 ## Praying
 
 - **Send invisible Preachers in two waves.** In Mission 18 invisible Braves still stopped to listen to a sermon. One wave of Preachers managed 10964 of the 12600 prayer needed. Gather them at (8,114) and hide eight with two casts by turn 7693. Shift-click the head at (32,91). Cast again on 8773 and box the next five at home so the first group keeps praying. The head gave Armageddon on 10062. [R, M]
-- **Protect the prayer with Swarm.** In Mission 17 give seven different pairs a tree and a hut each. All seven homes finished by turn 1917, down from 2691. Charge Swarm before Lightning. March on 2450 with two Swarms ready. Check the hill every 36 turns and cast within nine cells of the head. Armageddon was ready on 6283 and went off on 6321. The earlier march and spell changes saved 896 turns. [R, M]
+- **Protect the prayer with Swarm.** In Mission 17 give seven different pairs a tree and a hut each. All seven homes finished by turn 1917, down from 2691. Charge Swarm before Lightning. March on 2450 with two Swarms ready. Check the hill every 36 turns and cast within nine cells of the head. Pull the Shaman back to (1,71) on turn 4806 and bring Firewarriors through (3,69) and (7,68) to (5,67). Armageddon was ready on 5903. Waiting one more check before casting won on 7104. Casting immediately or waiting 18 turns lost. [R, M]
 - **Send only as many as the head wants.** The panel of the head shows the number. In Mission 1 it is one: six more who pray gain nothing. One Brave prays, all others walk to where they are needed next. [O]
 - **Leave him there if the head can be used again.** The next Land Bridge is ready while the first one is crossed. [O]
 - **Order a crossing before there is a bridge.** In Mission 6 pick the front Brave at (61.5,66.34). Ctrl-click (61,84) and (85,92), then click the Firestorm head at (112.5,74.5). The other Brave will pray for the bridge while the first walks. Keep the runner out of group orders until the gift arrives. Firestorm was ready on turn 2127. Sending him after the bridge was up delayed it to 2843. [R, M]

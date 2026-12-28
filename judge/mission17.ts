@@ -171,16 +171,23 @@ export function winSeventeen(p: Quick, show = false): void {
   // Check every three seconds. Call in the new Braves and regroup the guards
   // after Swarm and Tornado break up the ranks.
   let count = 0
-  for (let turn = p.turn; turn <= 7900; turn += 36) {
-    if (!reach(turn) || p.shots(ARMAGEDDON)) break
+  for (let turn = p.turn; turn <= 6410; turn += 36) {
+    p.until(() => p.turn >= turn || !playing() || p.shots(ARMAGEDDON))
+    if (!playing() || p.shots(ARMAGEDDON)) break
+    // Pull her back from the next wave. From here she can still cast on the hill.
+    if (count === 60) march(1, 71)
     if (++count % 24 === 1 && turn < 6400) {
       pray(BRAVE)
       pray(WARRIOR)
     }
-    if (count % 29 === 1) {
+    if (count % 29 === 1 || (turn >= 4800 && count % 15 === 0)) {
       p.kind(PREACHER)
       walk(5, 66)
       p.kind(FIREWARRIOR)
+      if (turn >= 4800) {
+        walk(3, 69, true)
+        walk(7, 68, true)
+      }
       walk(5, 67)
     }
     const she = p.shaman()
@@ -217,6 +224,7 @@ export function winSeventeen(p: Quick, show = false): void {
         }
       }
     }
+    if (p.shots(ARMAGEDDON)) break
     if (p.shots(LIGHTNING) && target) {
       p.cast(LIGHTNING, p.on(target), 1)
       p.drop()
@@ -229,6 +237,7 @@ export function winSeventeen(p: Quick, show = false): void {
     }
   }
   if (!p.shots(ARMAGEDDON)) return
+  if (!reach(p.turn + 36)) return
   say('Armageddon from the hill')
   const arena = cell(4, 65)
   p.go(arena, 1300)
