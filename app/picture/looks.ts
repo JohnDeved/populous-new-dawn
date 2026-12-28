@@ -12,7 +12,7 @@ export const STANDARD: Looks = {
   skyPixels: false,
   byDistance: false,
   smooth: 'automatic',
-  sharpness: 1,
+  sharpness: 'auto',
   seen: 1,
   tube: { kind: 'off', lines: 0.7, mask: 0.5, glow: 0.5, curve: 0 },
   hd: 'off',
@@ -22,6 +22,18 @@ export const STANDARD: Looks = {
 }
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
+
+/**
+ * As many pixels as the world of 2D-HD gets by itself: nobody sees more on a screen that has them so close, and an
+ * M1 Pro keeps its 120 pictures a second. A window of 2560 x 1440 has all of its own.
+ */
+const ENOUGH = 4.6e6
+/** What 'auto' comes to in a window of so many pixels: whole steps of the setting. The other looks are cheap. */
+export function sharpnessFor({ hd }: Pick<Looks, 'hd'>, width: number, height: number): number {
+  if (hd === 'off') return 1
+  const share = Math.sqrt(ENOUGH / (width * height))
+  return Math.min(Math.max(Math.floor(10 * share) / 10, 0.5), 1)
+}
 
 export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
   off: 'Off',
@@ -35,10 +47,14 @@ export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
 
 /**
  * What is chosen now, in few words: for the performance display. The resolution is the choice, a card
- * may allow less.
+ * may allow less. `sharpness`: what 'auto' comes to.
  */
-export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): string {
-  const { land, models, sharpness, seen, tube } = looks
+export function describe(
+  looks: Looks,
+  smooth: Exclude<Smooth, 'automatic'>,
+  sharpness: number
+): string {
+  const { land, models, seen, tube } = looks
   const pixels = [
     ['land', looks.landPixels],
     ['water', looks.waterPixels],
@@ -52,7 +68,7 @@ export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): st
     `land ${land}`,
     `models ${models}`,
     `edges ${EDGE_NAMES[smooth]}`,
-    `resolution ${percent(sharpness)}`,
+    `resolution ${looks.sharpness === 'auto' ? 'auto, ' : ''}${percent(sharpness)}`,
     `view ${percent(seen)}`,
     `people ${looks.byDistance ? 'by distance' : 'of one size'}`,
     `pixels: ${pixels.join(' ') || 'none'}`,

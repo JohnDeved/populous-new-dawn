@@ -30,6 +30,7 @@ import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Controls, Moment, Part } from './parts.ts'
+import { Pace } from './picture/pace.ts'
 import { createPicture } from './picture/picture.ts'
 import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
@@ -129,7 +130,12 @@ async function start() {
       play: mission => flow.play(mission),
       // Not by way of the settings, which the browser keeps for the player
       dress(preset, own) {
-        const values: Record<string, unknown> = { ...PRESETS[preset], ...own }
+        // On all machines with all pixels, so that two reports can be compared
+        const values: Record<string, unknown> = {
+          'world resolution': 1,
+          ...PRESETS[preset],
+          ...own,
+        }
         for (const { name, standard, set } of graphicsSettings(picture))
           set(name in values ? values[name] : standard)
       },
@@ -164,10 +170,14 @@ async function start() {
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
-  for (const setting of graphicsSettings(picture)) settings.add(setting)
-  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art
+  const pace = test ? undefined : new Pace()
+  for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
+  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art,world resolution:1
   const wishes = address.get('set') ?? ''
-  const wanted = PRESETS[wishes] ?? Object.fromEntries(wishes.split(',').map(one => one.split(':')))
+  const wanted: Record<string, unknown> = Object.assign(
+    {},
+    ...wishes.split(',').map(one => PRESETS[one] ?? Object.fromEntries([one.split(':')]))
+  )
   for (const { name, choices, range, set } of settings.all) {
     if (!(name in wanted)) continue
     const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
@@ -396,6 +406,7 @@ async function start() {
   }
   function loop(now: number) {
     requestAnimationFrame(loop)
+    if (pace?.rests(now)) return
     try {
       draw(now)
     } catch (error) {

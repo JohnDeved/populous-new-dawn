@@ -20,7 +20,7 @@ import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { Look } from './heard.ts'
 import { land } from './land.ts'
-import { describe, STANDARD, styleOf } from './looks.ts'
+import { describe, sharpnessFor, STANDARD, styleOf } from './looks.ts'
 import { map } from './map.ts'
 import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
@@ -130,8 +130,10 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
+  const autoSharpness = () => sharpnessFor(looks, canvas.width, canvas.height)
+  const sharpnessNow = () => (looks.sharpness === 'auto' ? autoSharpness() : looks.sharpness)
   const automatic = () =>
-    devicePixelRatio < FINE && looks.sharpness < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
+    devicePixelRatio < FINE && sharpnessNow() < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
   function smoothNow(): Exclude<Smooth, 'automatic'> {
     if (exact) return 'off'
     const { smooth } = looks
@@ -492,6 +494,9 @@ export async function createPicture(
     get automatic() {
       return automatic()
     },
+    get autoSharpness() {
+      return autoSharpness()
+    },
     offers,
     // What is there, even if something could not be loaded
     about: () =>
@@ -501,7 +506,8 @@ export async function createPicture(
           land: looks.land === 'ultra' && !stage?.relief.ready ? 'high' : looks.land,
           models: stage && stage.banks.tiles.scale > 1 ? 'ultra' : 'high',
         },
-        final?.smooth ?? smooth
+        final?.smooth ?? smooth,
+        sharpnessNow()
       ),
     change(given) {
       if (exact) return
