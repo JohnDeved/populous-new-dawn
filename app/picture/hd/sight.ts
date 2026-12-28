@@ -29,9 +29,9 @@ import type { Region } from './region.ts'
 
 /** How exactly to look. */
 export interface Care {
-  /** The most steps, and the smallest as a part of the distance: in the normal view, and for the whole world. */
+  /** The most steps, and the smallest as a part of the distance. */
   steps: number
-  finest: readonly [near: number, out: number]
+  finest: number
   /** Places toward the sun in a cloud, in units from a step. */
   toSun: number[]
 }
@@ -120,12 +120,11 @@ export class Sight {
   private readonly top = uniform(BOUNDS[3])
   /** On the way out to the whole world, 0 to 1. */
   out = 0
-  private readonly whole = uniform(0)
 
   /** A new picture. */
   look(): void {
     const eye = (this.eye.value = this.region.above)
-    const out = (this.out = this.whole.value = ramp(OUT, this.view.out))
+    const out = (this.out = ramp(OUT, this.view.out))
     this.clouds.size.value = 1 + (SMALL - 1) * out
     this.clouds.fine.value = ROUGH[1] + (SMOOTH - ROUGH[1]) * out
     this.dense.value = 1 - SHEER * out
@@ -214,8 +213,8 @@ export class Sight {
   }
 
   /** A step in a cloud. */
-  private step(near: Node<'float'>, { thick }: Level, finest: Care['finest']): Node<'float'> {
-    return near.min(thick.mul(this.clouds.size).mul(THIN)).mul(mix(...finest, this.whole))
+  private step(near: Node<'float'>, { thick }: Level, finest: number): Node<'float'> {
+    return near.min(thick.mul(this.clouds.size).mul(THIN)).mul(finest)
   }
 
   /** So far it is at least to the next cloud, by `Clouds.hull`. */
