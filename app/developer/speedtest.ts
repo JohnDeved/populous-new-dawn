@@ -1,4 +1,3 @@
-import type { Object3D, Scene as World, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import { BOX_OPEN } from '../../game/situation.ts'
 import type { Controls, Moment, Picture } from '../parts.ts'
@@ -54,6 +53,15 @@ const [QUIET, TOO_LONG] = [240, 4000]
 const TURN = 83
 /** Seconds to 1/e of the way: how softly the free zoom follows. */
 const SOFT = 0.09
+
+/** Something in the world of Three.js. */
+interface Thing {
+  readonly name: string
+  readonly visible: boolean
+  readonly layers: { mask: number }
+  readonly children: readonly Thing[]
+}
+type Renderer = NonNullable<ReturnType<Picture['inside']>>['renderer']
 
 /** The camera, as far as the hands tell it something. */
 interface Moves {
@@ -318,14 +326,14 @@ export class SpeedTest implements Controls, Hand {
     const isQuick = machine.software
     /** Pictures in a group. */
     let many = 2
-    const things = answered ? thingsIn(stage as { scene: World }) : new Map<string, Object3D[]>()
+    const things = answered ? thingsIn(stage as { scene: Thing }) : new Map<string, Thing[]>()
     /** Numbers of the pictures of each group, by what was missing. The first has all. */
     const groups = new Map<string, number[][]>([
       ['', []],
       ...[...things.keys()].map(name => [name, []] as [string, number[][]]),
     ])
 
-    const group = async (hidden: readonly Object3D[]): Promise<number[]> => {
+    const group = async (hidden: readonly Thing[]): Promise<number[]> => {
       await frame()
       const masks = hidden.map(({ layers }) => layers.mask)
       for (const { layers } of hidden) layers.mask = 0
@@ -481,7 +489,7 @@ function leave(): void {
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
 
 /** Until the card has told how long this picture took, or does not. */
-async function answers(renderer: WebGPURenderer, meter: Meter, number: number, isMute: boolean) {
+async function answers(renderer: Renderer, meter: Meter, number: number, isMute: boolean) {
   if (isMute) return
   // Three.js would only ask with the next picture of the browser
   ;(renderer.backend as unknown as { resolveTimestamps(): void }).resolveTimestamps()
@@ -489,8 +497,8 @@ async function answers(renderer: WebGPURenderer, meter: Meter, number: number, i
 }
 
 /** What stands in the world and has a name, and now shows. */
-function thingsIn({ scene }: { scene: World }): Map<string, Object3D[]> {
-  const found = new Map<string, Object3D[]>()
+function thingsIn({ scene }: { scene: Thing }): Map<string, Thing[]> {
+  const found = new Map<string, Thing[]>()
   for (const thing of scene.children) {
     if (!thing.visible || !thing.name) continue
     const meshes = 'isGroup' in thing ? thing.children : [thing]
@@ -523,8 +531,11 @@ function slowestOf(meter: Meter, numbers: readonly number[]): Slow[] {
 
 /** Objects that the rules have room for. */
 const OBJECTS = 2000
-/** What tells nothing about the game: a stamp that counts on from mission to mission, and notes about drawing. */
-const UNTOLD = new Set(['visit_stamp', 'render_flags'])
+/**
+ * What tells nothing about the game: a stamp that counts on from mission to mission, notes about drawing, and
+ * the picture, which some effects take over from what was in their record before.
+ */
+const UNTOLD = new Set(['visit_stamp', 'render_flags', 'sprite'])
 
 /**
  * One number for the game that was played: its random number, and all objects that live. Not all of the memory

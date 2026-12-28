@@ -1,4 +1,3 @@
-import type { RenderTarget } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Part, Picture } from '../parts.ts'
 import { type Meter, PICTURES } from './meter.ts'
@@ -8,6 +7,13 @@ const ASKED = 60
 
 /** The parts whose work is measured, by the names that the display gives them. */
 export type Watched = Record<string, Part> & { picture: Picture }
+
+/** What it draws into, if that is not the window. */
+interface Target {
+  readonly texture: { readonly name: string }
+  readonly width: number
+  readonly height: number
+}
 
 /** What of `Hd` is looked at, see app/picture/hd/hd.ts. */
 interface Lit {
@@ -144,7 +150,7 @@ export class Clocks {
     const { meter, seen } = this
     if (this.seenIn !== meter.count) seen.length = 0
     this.seenIn = meter.count
-    const target = renderer.getRenderTarget?.() as RenderTarget | null | undefined
+    const target = renderer.getRenderTarget?.() as Target | null | undefined
     const what = target?.texture.name
     const who =
       this.drawer || (!target ? 'window' : scene && 'isScene' in scene ? 'world' : 'smoothing')
