@@ -29,7 +29,7 @@ import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Lamps } from './hd/lamps.ts'
 import { HANGING, isLeaf, PALM, type Wind } from './hd/wind.ts'
-import { faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
+import { FACE, faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { bucketOf, meanOf, STEP, type View } from './view.ts'
@@ -93,7 +93,7 @@ export const PUSH = { most: 20, height: 256, reach: 1024 }
 /** Bits of a cell: cut the other way, and models follow the ground here. */
 const [CROSSED, FOLLOWED] = [1, 0x20000]
 
-/** Light of a model under the pointer: white, or grey 0xc8. */
+/** Light of a model under the pointer: white, or grey 0xc8. In 2D-HD this part of `FACE` is added. */
 const [WHITE, GREY] = [32, 25]
 
 /**
@@ -696,7 +696,7 @@ export class Triangles {
       let opacity = 1
       if (!this.cut) opacity = bits & GLASS ? PANE : bits & SOFT ? 1 : 0
       // 2D-HD has light and haze of its own, and only adds some under the pointer
-      const light = list.lit ? 32 + (Math.max(data[at + 19]!, 0) >> 1) : this.light
+      const light = list.lit ? FACE + Math.max(data[at + 19]!, 0) : this.light
       const entry = list.triangle(this.tile, light, opacity)
       // A cut surface shows its whole tile: 0 0, 1 0, 1 1 and in the second half 0 0, 1 1, 0 1
       const second = bits & SECOND ? 1 : 0

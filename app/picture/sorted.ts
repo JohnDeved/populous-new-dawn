@@ -83,6 +83,10 @@ const SPOTS = 4
 /** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
 const STRIP_SIDE = 0.2
 const WHITE = -1
+/** For 2D-HD: the light of a face of a model. Under the pointer it has more, up to twice as much. */
+export const FACE = 32
+/** There so much of its own colour is added to it at the most, over all light. */
+export const GLOWS = 1.6
 /** Lights of a tile. From here on it is a colour of the palette, and `RED` is for marks. */
 export const COLOUR = 64
 export const RED = COLOUR + 256
@@ -752,6 +756,8 @@ function createMaterial(
   })
   /** For 2D-HD: the square of a tile that is seen, where joints lie deeper. */
   let square: Node<'vec2'> | undefined
+  /** And if this is a face of a model. What the pointer adds comes after its light. */
+  let isFace: Node<'bool'> | undefined
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
     const lit = litTile(banks, number, uv, light.min(32), square).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
@@ -761,8 +767,9 @@ function createMaterial(
       lit.rgb.mul(vec3(1, 32 / 255, 32 / 255))
     )
     const colour = select(
-      light.lessThan(COLOUR - 0.5),
-      litTile(banks, number, uv, light, square).rgb,
+      isFace ? isFace.or(light.lessThan(COLOUR - 0.5)) : light.lessThan(COLOUR - 0.5),
+      litTile(banks, number, uv, isFace ? select(isFace, light.min(FACE), light) : light, square)
+        .rgb,
       marked
     )
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
@@ -812,6 +819,7 @@ function createMaterial(
     const shown = (skin: Skin) =>
       Fn(() => {
         square = skin.square
+        isFace = kind.equal(SIDE)
         const plain = seen().toVar()
         const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
         const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
@@ -832,6 +840,10 @@ function createMaterial(
       skin: () =>
         world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND), select(kind.equal(SIDE), 1, 0)),
       // Pictures with opacity that do not shine are smoke
+      pointed: look.z
+        .sub(FACE)
+        .clamp(0, FACE)
+        .mul(GLOWS / FACE),
       isSmoke: kind.equal(LIES).and(look.w.lessThan(TILE_KIND)).and(look.w.mod(2).greaterThan(0.5)),
     })
   } else material.fragmentNode = seen()

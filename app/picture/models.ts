@@ -65,7 +65,7 @@ import {
   STRIDE,
   Triangles,
 } from './records.ts'
-import { litTile } from './sorted.ts'
+import { FACE, GLOWS, litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
 
@@ -138,7 +138,10 @@ function createMaterial(
   const uv = varying(vec3(0))
   /** Tile and light. */
   const paint = varying(vec2(0))
-  /** For 2D-HD: the flat place and how open it lies, with the weight. Its normal and how much it shines. */
+  /**
+   * For 2D-HD: the flat place and how open it lies, with the weight. Its normal, and so much of its colour is
+   * added: below 0 because it burns, above 0 under the pointer.
+   */
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
@@ -315,10 +318,10 @@ function createMaterial(
             const normal = select(known, standing(round.xyz, now.w), flat.normalize())
             // Toward the eye, also for the backs of unfinished buildings
             const away = dot(flat, view.toward(corners[0]))
-            const lit = select(look.w.lessThan(0), 0, look.w.div(80))
+            const lit = look.w.max(0).mul(GLOWS / FACE)
             const usual = mod(bits, 256)
             const burns = usual.equal(BURNING[0]).or(usual.equal(BURNING[1]))
-            const own = select(isSet(bits, BRIGHT).and(burns), 1.5, lit)
+            const own = select(isSet(bits, BRIGHT).and(burns), -1.5, lit)
             side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
           }
           const depths = vec3(seen[0].z, seen[1].z, seen[2].z)
@@ -349,9 +352,9 @@ function createMaterial(
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
-      return lit.add(colour.mul(side.w))
+      return lit.add(colour.mul(side.w.abs()))
     })()
-    material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0), true)
+    material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.negate().sub(1).max(0), true)
   } else {
     material.fragmentNode = Fn(() => {
       const { rgb } = litTile(banks, paint.x, uv.xy.div(uv.z), paint.y)
