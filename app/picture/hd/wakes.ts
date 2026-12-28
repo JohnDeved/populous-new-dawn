@@ -42,8 +42,6 @@ const [VEHICLE, FLIES, FAST] = [4, 1, 100]
 const [PERSON, DROWNS, RING] = [1, 2, 22]
 /** Class of effects, the splash, and how many turns it lasts. */
 const [EFFECT, SPLASH, LASTS] = [7, 65, 16]
-/** After more turns without it a splash with the same number is another one. Slow pictures leave out some. */
-const GAP = 8
 /** Most of them at once, and numbers of each. */
 const [MOST, STRIDE] = [48, 8]
 /** Half the sides of the square of a wake and of a ring, in camera units. The boat is at the front of its own. */
@@ -58,8 +56,8 @@ export class Wakes {
   private readonly stage: Stage
   private readonly swims: boolean[]
   private count = 0
-  /** For each splash by its number: the turn when it was seen first, and last. Its own counter begins anywhere. */
-  private readonly splashes = new Map<number, { first: number; last: number }>()
+  /** For each splash by its number: the turn when it was seen first. Its own counter begins anywhere. */
+  private readonly splashes = new Map<number, number>()
   /** Middle from the camera and half its way; half its width, age of a ring or -1, strength. */
   private readonly data = new Float32Array(MOST * STRIDE)
   private readonly buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
@@ -192,11 +190,11 @@ export class Wakes {
 
   /** So many turns a splash has been there. */
   private agesOf(id: number, turn: number): number {
-    const known = this.splashes.get(id)
-    const isKnown = known && known.last <= turn && turn - known.last <= GAP
-    const first = isKnown ? known.first : turn
-    this.splashes.set(id, { first, last: turn })
-    return turn - first
+    const first = this.splashes.get(id)
+    // Later another one has its number
+    if (first !== undefined && first <= turn && turn - first < LASTS) return turn - first
+    this.splashes.set(id, turn)
+    return 0
   }
 
   /** `x` and `y`: half its way. A wake lies behind its boat. */
