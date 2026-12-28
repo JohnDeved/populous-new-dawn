@@ -34,7 +34,6 @@ import {
 import type { HdLevel, Looks, Moment } from '../../parts.ts'
 import { AS_IT_IS, DARK, SHINES, SIDE, SOUL, STANDS } from '../sorted.ts'
 import { PASS, type Stage } from '../stage.ts'
-import type { Tiles } from '../tiles.ts'
 import { upAt } from '../ball.ts'
 import { EYE, ramp } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
@@ -70,7 +69,7 @@ import { Wind } from './wind.ts'
 const LEVELS = {
   /**
    * The shadows, see `Shadows`, relief on the tiles of models, lamps, how many sizes the glow has, if there
-   * is soft distance, groups of tufts in a cell full of grass, cracks with depth, and steps of the rays.
+   * is soft distance, groups of tufts in a cell full of grass, and steps of the rays.
    */
   high: {
     shadow: 1536,
@@ -82,7 +81,6 @@ const LEVELS = {
     glow: 4,
     blur: 2,
     grass: 9,
-    deep: true,
     rays: 12,
   },
   medium: {
@@ -95,7 +93,6 @@ const LEVELS = {
     glow: 3,
     blur: 4,
     grass: 4,
-    deep: false,
     rays: 8,
   },
   low: {
@@ -108,7 +105,6 @@ const LEVELS = {
     glow: 2,
     blur: 0,
     grass: 0,
-    deep: false,
     rays: 0,
   },
 } satisfies Record<HdLevel, object>
@@ -148,7 +144,7 @@ const [TURNED, STRAIGHT, OWN, OTHER] = [0.12, 0.5, 60, 160]
 const RELIEF = [6, 4] as const
 /** The sky is so much darker where parts of a model meet, and in the cracks of its relief. */
 const [HIDDEN, CRACKS] = [0.65, 0.6]
-/** Lamps weaker than this make no shade in the joints of a relief. */
+/** Weaker light of lamps does not run over a relief. */
 const LAMP = 0.05
 /** Leaves: so much of the light on them does not ask for their side, and so bright this is. */
 const [THIN, THROUGH] = [0.5, 0.7]
@@ -220,17 +216,13 @@ export class Hd {
   /** The normal view is so large. */
   private readonly normal: { scale: number }
 
-  /** What the player has chosen, see `Looks.hdDepth`. */
-  readonly isDeep: boolean
-
-  constructor(stage: Stage, level: HdLevel, isDeep: boolean) {
-    this.isDeep = isDeep
+  constructor(stage: Stage, level: HdLevel) {
     const { renderer, view, game } = stage
     const own = LEVELS[level]
     this.stage = stage
     this.level = level
     this.camera.matrixWorldAutoUpdate = false
-    this.depth = new Depth(own.relief, isDeep, point => view.toward(point), this.air.toSun)
+    this.depth = new Depth(own.relief)
     this.smoke = new Smoke(this.wind, this.side)
     this.shadow = new SunShadow(renderer, this.air, own)
     this.water = new Water(
@@ -248,7 +240,7 @@ export class Hd {
     this.heaven.mesh.renderOrder = PASS.behind
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
-    this.materials = new Materials(stage, this.air, own.deep && isDeep)
+    this.materials = new Materials(stage, this.air)
     this.water.materials = this.materials
     this.water.light = this.light
     this.materials.weather = this.weather
@@ -523,17 +515,6 @@ export class Hd {
     return air.light.mul(sun).add(open).mul(this.sided(point)).add(this.tamed(near.rgb))
   })
 
-  /** Where the eye meets the texels of the land, that lie at different heights: see `Materials.meets`. */
-  meets(
-    tiles: Tiles,
-    cells: Node<'vec2'>,
-    point: Node<'vec3'>,
-    up: Node<'vec3'>,
-    squares: number
-  ): Node<'vec4'> | undefined {
-    return this.materials.meets(tiles, cells, point.y, up, this.stage.view.toward(point), squares)
-  }
-
   /** The light that comes back from the ground, and how much of it shines. */
   fromLand(
     own: Node<'vec3'>,
@@ -563,18 +544,18 @@ export class Hd {
     const near = lamps.light(point, bent).toVar()
     /** How the relief leans out of its form. */
     const tilt = bent.sub(normal.mul(dot(bent, normal))).toVar()
-    // A fire runs over the relief like the sun: joints are in the shade of the squares beside them
+    // A fire runs over the relief like the sun
     If(near.r.max(near.b).greaterThan(LAMP), () => {
       const to = lamps.way(point).toVar()
       const lit = dot(tilt, to.normalize()).mul(ROUGH).add(1).clamp(0.3, 1.7)
-      near.rgb.mulAssign(skin.passes(to).mul(lit))
+      near.rgb.mulAssign(lit)
     })
     const toSun = dot(normal, air.toSun).toVar()
     const cast = shadow.softLight(point, normal).toVar()
     const counts = max(toSun.smoothstep(TURNED, STRAIGHT), cast.y.smoothstep(OWN, OTHER))
     // Leaves are thin: light from behind comes through
     const thin = relief.w.mul(THIN).toVar()
-    const reached = mix(1, cast.x, counts).max(thin).mul(near.a).mul(skin.sun)
+    const reached = mix(1, cast.x, counts).max(thin).mul(near.a)
     // It fades without a step where the shade begins
     const facing = toSun
       .add(AROUND)
@@ -589,7 +570,7 @@ export class Hd {
       .mul(ALL)
     const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
     const all = air.light.mul(sun).add(this.open(normal).mul(open)).mul(this.sided(point))
-    const light = all.add(this.tamed(near.rgb)).mul(skin.shade).toVar()
+    const light = all.add(this.tamed(near.rgb)).toVar()
     const seen = own.mul(light).toVar()
     weatheredRoof(this.weather, air, seen, light, bent.y, relief.z, free, near.rgb)
     return this.comes(seen, point)
@@ -631,11 +612,7 @@ export class Hd {
   }
 
   /** People, effects and all else in the sorted list. `seen` is its colour multiplied by its opacity. */
-  readonly sorted = (
-    seen: (skin: Skin) => Node<'vec4'>,
-    kind: Node<'float'>,
-    entry: Entry
-  ): Node<'vec4'> => {
+  readonly sorted = (seen: Node<'vec4'>, kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
     const { air, front } = this
     const { point, stood, high, distance, rim, isSmoke, skin, pointed } = entry
     const strength = kind.sub(SHINES)
@@ -646,7 +623,7 @@ export class Hd {
       const down = vec3(dFdy(point)).toVar()
       const face = skin()
       const turned = face.once(entry.turned).toVar()
-      const plain = seen(face).toVar()
+      const plain = seen.toVar()
       const shown = vec3(0).toVar()
       // The rest of its picture is empty
       If(plain.a.greaterThan(0), () => {

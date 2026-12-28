@@ -41,7 +41,6 @@ import {
 } from 'three/webgpu'
 import { type Banks, EFFECTS, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
-import type { Skin } from './hd/depth.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -769,14 +768,12 @@ function createMaterial(
     )
     return tinted(mix(sum, round, large), tint)
   })
-  /** For 2D-HD: the square of a tile that is seen, where joints lie deeper. */
-  let square: Node<'vec2'> | undefined
-  /** And if this is a face of a model. What the pointer adds comes after its light. */
+  /** For 2D-HD: if this is a face of a model. What the pointer adds comes after its light. */
   let isFace: Node<'bool'> | undefined
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
     const isLit = light.lessThan(COLOUR - 0.5)
     const most = select(isFace ? isFace.or(isLit.not()) : isLit.not(), light.min(FACE), light)
-    const lit = litTile(banks, number, uv, most, square).toVar()
+    const lit = litTile(banks, number, uv, most).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
@@ -829,21 +826,19 @@ function createMaterial(
   }
   if (world && point && falls && stood && above && face) {
     const kind = floor(falls.y.mul(100).add(0.5)).div(100)
-    const shown = (skin: Skin) =>
-      Fn(() => {
-        square = skin.square
-        isFace = kind.equal(SIDE)
-        const plain = seen().toVar()
-        const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
-        const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
-        const all = select(kind.equal(DARK), dark, plain).toVar()
-        If(floor(look.w.add(0.5)).equal(PLUME), () => {
-          all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
-        })
-        // Half of what is painted are empty texels. They need no light
-        all.a.equal(0).discard()
-        return all
-      })()
+    const shown = Fn(() => {
+      isFace = kind.equal(SIDE)
+      const plain = seen().toVar()
+      const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
+      const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
+      const all = select(kind.equal(DARK), dark, plain).toVar()
+      If(floor(look.w.add(0.5)).equal(PLUME), () => {
+        all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
+      })
+      // Half of what is painted are empty texels. They need no light
+      all.a.equal(0).discard()
+      return all
+    })()
     const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
     material.fragmentNode = world.hd.sorted(shown, kind, {
       point,
@@ -852,8 +847,7 @@ function createMaterial(
       distance: falls.x,
       rim,
       turned: face,
-      skin: () =>
-        world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND), select(kind.equal(SIDE), 1, 0)),
+      skin: () => world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND)),
       // Pictures with opacity that do not shine are smoke
       pointed: look.z
         .sub(FACE)
@@ -882,11 +876,10 @@ export function litTile(
   banks: Banks,
   number: Node<'float'>,
   place: Node<'vec2'>,
-  light: Node<'float'>,
-  seen?: Node<'vec2'>
+  light: Node<'float'>
 ): Node<'vec4'> {
   const layer = int(floor(number.add(0.5)))
-  const texel = banks.tile(place, layer, seen).toVar()
+  const texel = banks.tile(place, layer).toVar()
   const colour = select(layer.equal(TILES), vec3(1), texel.rgb)
   return vec4(
     colour.mul(shade(light)).add(glow(light)).min(1),
