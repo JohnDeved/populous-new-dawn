@@ -312,6 +312,6 @@ export function winEighteen(p: Quick, show = false): void {
   if (!she) return
   say('Cast Armageddon while the recruits still count toward Blue’s army')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, she.x / 512, (she.y / 512 + 2) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 1) % 128, (she.y / 512 + 3) % 128)
   reach(p.turn + 1800)
 }
