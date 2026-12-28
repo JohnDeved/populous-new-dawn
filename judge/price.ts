@@ -10,7 +10,9 @@
  * else run. The scenes are made by judge/picture.py: `--all .tools/reference --only m1 m2 m5 m10 m18 globe-half`.
  *
  * Gives a table for each scene, the pictures in work/price, and how far they are from those of the first page.
- * A card with tiles, as Apple's, works on two passes at once. So the sum of the passes can be more than the whole.
+ * A card with tiles, as Apple's, begins a pass before the last one has ended. So a pass costs the time from the end of
+ * all before it to its own end, and the sum of them is the whole picture. Other programs only
+ * add time, so a tenth of the pictures is quicker than what is shown. Trust the difference of two pages, not one number alone.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -39,10 +41,14 @@ const SCENES: Record<string, readonly [address: string, script: string]> = {
   normal: ['?scene=m10', ''],
   'normal-globe': ['?scene=globe-half', ''],
 }
-/** Pictures: until the card runs at full speed, and those that are measured, for each round and page. */
-const [WARM, COUNTED] = [90, 60]
+/**
+ * Groups of pictures: until the card runs at full speed, and those that are measured, for each round and page.
+ * The first of each group only wakes the card up: it counts for nothing.
+ */
+const GROUP = 3
+const [WARM, COUNTED] = [15, 25]
 /** Each page has its turn so often, because a warm computer gets slower. */
-const ROUNDS = 3
+const ROUNDS = 6
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -54,7 +60,9 @@ const { positionals, values } = parseArgs({
   },
 })
 const [width, height] = values.size.split('x').map(Number) as [number, number]
-const [warm, counted, rounds] = values.software ? [1, 1, 1] : [WARM, COUNTED, ROUNDS]
+const [warm, counted, rounds, group] = values.software
+  ? [0, 1, 1, 1]
+  : [WARM, COUNTED, ROUNDS, GROUP]
 
 /** Runs before the page: each pass writes when it begins and ends. */
 const WATCH = `(() => {
@@ -73,7 +81,7 @@ const WATCH = `(() => {
       (this.sampleCount > 1 ? ' x' + this.sampleCount : '')
     return made
   }
-  const MOST = 128
+  const MOST = 512
   const begin = GPUCommandEncoder.prototype.beginRenderPass
   GPUCommandEncoder.prototype.beginRenderPass = function (wish) {
     const at = own.passes.length
@@ -127,49 +135,64 @@ const freeze = (script: string) => `(async () => {
 })()`
 
 /** Draws the same picture again and again, without a break, or the card would slow down. */
-const MEASURE = `(async ([warm, counted]) => {
+const MEASURE = `(async ([warm, counted, group]) => {
   const { price } = globalThis, { draw } = picture, { moment } = globalThis
   picture.draw = () => {}
-  const all = [], whole = [], processor = []
+  const all = [], processor = []
   for (let i = 0; i < warm + counted; i++) {
     price.passes = []
     price.on = true
-    const from = performance.now()
-    draw.call(picture, moment)
-    const took = performance.now() - from
+    const [from, starts] = [performance.now(), []]
+    for (let k = 0; k < group; k++) {
+      starts.push(price.passes.length)
+      draw.call(picture, moment)
+    }
+    const took = (performance.now() - from) / group
     price.on = false
     const times = await price.read()
     if (i < warm) continue
     processor.push(took)
-    all.push(price.passes.map((_, pass) => times[2 * pass + 1] - times[2 * pass]))
-    whole.push(times.length ? Math.max(...times) - Math.min(...times.filter(one => one > 0)) : 0)
+    let last = 0
+    starts.forEach((start, k) => {
+      const found = {}, seen = {}
+      for (let pass = start; pass < (starts[k + 1] ?? price.passes.length); pass++) {
+        const name = price.passes[pass], same = seen[name] = (seen[name] ?? 0) + 1
+        const [begins, ends] = [times[2 * pass], times[2 * pass + 1]]
+        found[same > 1 ? name + ', ' + same : name] = Math.max(ends - Math.max(begins, last), 0)
+        last = Math.max(last, ends)
+      }
+      if (k || group === 1) all.push(found)
+    })
   }
   picture.draw = draw
-  return { names: price.passes, all, whole, processor }
+  return { all, processor }
 })`
 
 interface Times {
-  names: string[]
-  all: number[][]
-  whole: number[]
+  /** Of each picture: its passes by name, without those that it has left out. */
+  all: Record<string, number>[]
   processor: number[]
 }
 
-const middle = (numbers: number[]) =>
-  numbers.toSorted((a, b) => a - b)[numbers.length >> 1] ?? Number.NaN
-const inMs = (time: number) => time.toFixed(2).padStart(8)
+/** A tenth of the numbers is smaller. */
+const tenth = (numbers: number[]) =>
+  numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 10)] ?? Number.NaN
+const inMs = (time: number) => time.toFixed(3).padStart(8)
+const WHOLE = 'WHOLE PICTURE'
 
-/** The middle of all rounds, for each pass and in whole. */
+/** All rounds together, for each pass and in whole. A pass of every second picture counts half. */
 function rowsOf(rows: Times[]): Map<string, number> {
   const found = new Map<string, number>()
-  const { names } = rows[0]!
-  names.forEach((name, pass) => {
-    const same = names.slice(0, pass).filter(one => one === name).length
-    const times = rows.flatMap(({ all }) => all.map(one => one[pass]!))
-    found.set(same ? `${name}, ${same + 1}` : name, middle(times))
-  })
-  found.set('WHOLE PICTURE', middle(rows.flatMap(one => one.whole)))
-  found.set('processor', middle(rows.flatMap(one => one.processor)))
+  const all = rows.flatMap(one => one.all)
+  for (const name of new Set(all.flatMap(one => Object.keys(one)))) {
+    const times = all.flatMap(one => one[name] ?? [])
+    found.set(name, (tenth(times) * times.length) / all.length)
+  }
+  found.set(
+    WHOLE,
+    [...found.values()].reduce((sum, one) => sum + one, 0)
+  )
+  found.set('processor', tenth(rows.flatMap(one => one.processor)))
   return found
 }
 
@@ -228,13 +251,18 @@ for (const name of values.only?.split(',') ?? Object.keys(SCENES)) {
   for (let round = 0; round < rounds; round++)
     for (const [i, page] of open.entries()) {
       await page.bringToFront()
-      times[i]!.push(await page.evaluate<Times>(`${MEASURE}([${warm}, ${counted}])`))
+      times[i]!.push(await page.evaluate<Times>(`${MEASURE}([${warm}, ${counted}, ${group}])`))
     }
   const tables = times.map(rowsOf)
   console.log(`\n${name}, milliseconds${pages.length > 1 ? ' of each page' : ''}`)
-  for (const row of new Set(tables.flatMap(table => [...table.keys()]))) {
+  const most = (row: string) => Math.max(...tables.map(table => table.get(row) ?? 0))
+  const names = new Set(tables.flatMap(table => [...table.keys()]))
+  for (const row of [...names].toSorted((a, b) => most(b) - most(a))) {
     const numbers = tables.map(table => (table.has(row) ? inMs(table.get(row)!) : '       -'))
-    console.log(numbers.join(''), '', row)
+    const [first, last] = [tables[0]!.get(row), tables.at(-1)!.get(row)]
+    const less =
+      first && last && open.length > 1 ? `${((last / first - 1) * 100).toFixed(0)} %` : ''
+    console.log(numbers.join(''), less.padStart(7), '', row)
   }
   for (let i = 1; i < shots.length; i++)
     console.log(apart(shots[0]!, shots[i]!, `${name}-${i + 1}`))
