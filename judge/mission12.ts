@@ -20,12 +20,16 @@ const [SPACE, CTRL, BUILDINGS, TURN_KEY] = [0x39, 0x1d, 0xd2, 0xcd]
 const TEACHES = 0x40
 /** The Shaman crosses with this many Firewarriors and shots of Swarm, or at this turn. */
 const [SHOOTERS, SWARMS, LAST] = [5, 2, 7200]
+/** So many turns she waits for one who is missing. */
+const STRAGGLER = 130
 /** The ambush in row -12: columns of the bait, the Firewarriors and the Shaman. */
 const [LURE, LINE, LADY] = [2, 7.5, 9.3]
 /** The attack starts when fewer Dakini than this can fight. */
 const STORM = 15
 /** So many turns later the Braves sail south, and then everyone attacks. */
 const [RETURN, ATTACK] = [800, 900]
+/** If it has not started so many turns after the bridge, the others come over too. */
+const PATIENCE = 700
 /** The way through the land of the Dakini, out of range of their towers at first. */
 const POSTS: Point[] = [
   [-2, -13.5],
@@ -815,6 +819,8 @@ export function winTwelve(p: Quick, show = false): void {
   let besieging = false
   /** Everyone attacks. With full spells the Shaman need not wait for a crowd any more. */
   let attacking = false
+  /** The siege takes long, so nobody waits for a full boat. */
+  let reinforcing = false
   let mopping = false
   interface Voyage {
     boat: ReturnType<typeof boats>[number]
@@ -1067,6 +1073,16 @@ export function winTwelve(p: Quick, show = false): void {
     const bridge = p.turn
     besieging = true
     let storm = 0
+    // The Preachers who stayed behind go to the boats.
+    const muster = () => {
+      const rest = ours(CHUMARA, PREACHER)
+      for (const o of rest) booked.add(o.id)
+      if (each(rest.slice(0, 5))) {
+        p.go(beach, 1300)
+        p.order(p.at(beach, 1200), 6)
+      }
+      p.drop()
+    }
     p.charge(LAND_BRIDGE, false)
     while (playing() && p.turn < END) {
       const now = p.turn
@@ -1094,13 +1110,7 @@ export function winTwelve(p: Quick, show = false): void {
       if (!storm && p.turn > bridge + 250 && tough < STORM) {
         storm = p.turn
         booked.clear()
-        const rest = ours(CHUMARA, PREACHER)
-        for (const o of rest) booked.add(o.id)
-        if (each(rest.slice(0, 5))) {
-          p.go(beach, 1300)
-          p.order(p.at(beach, 1200), 6)
-        }
-        p.drop()
+        muster()
         say(`Storm, ${foes(DAKINI).length} left and ${tough} of them tough`)
       }
       if (storm) {
@@ -1175,6 +1185,12 @@ export function winTwelve(p: Quick, show = false): void {
         press(DAKINI)
         if (p.turn < now + 5) p.wait(6)
         continue
+      }
+      // It drags on. Those in the south come over too.
+      if (!reinforcing && p.turn > bridge + PATIENCE) {
+        reinforcing = true
+        muster()
+        say('Reinforce the siege')
       }
       const safe = !close.some(o => apart(o, line) < 6 * 512)
       if (p.turn > bridge + 66 && p.turn > asked + 60) {
@@ -1276,27 +1292,24 @@ export function winTwelve(p: Quick, show = false): void {
     waiting = undefined
   }
   const ship = () => {
-    const men = [
-      ...ours(CHUMARA, FIREWARRIOR),
-      ...(attacking ? ours(CHUMARA, PREACHER) : []),
-    ].filter(o => apart(o, beach) < 3.5 * 512 && ![25, 29, BLOCKED].includes(o.state))
+    const hurry = attacking || reinforcing
+    const men = [...ours(CHUMARA, FIREWARRIOR), ...(hurry ? ours(CHUMARA, PREACHER) : [])].filter(
+      o => apart(o, beach) < 3.5 * 512 && ![25, 29, BLOCKED].includes(o.state)
+    )
     const load = (o: Thing) => aboard(o).length
     const boat = boats().find(
       o =>
-        island(o) === CHUMARA &&
-        o.state === RESTS &&
-        load(o) <= (attacking ? 1 : 0) &&
-        wrap(o.y) > 22
+        island(o) === CHUMARA && o.state === RESTS && load(o) <= (hurry ? 1 : 0) && wrap(o.y) > 22
     )
     // No boat is left on this side: call one over from home.
     const spare = boats().find(o => atBank(o) && o.state === RESTS && load(o) === 1)
-    if (attacking && !boat && spare && men.length > 2 && p.turn > last.call + 150) {
+    if (hurry && !boat && spare && men.length > 2 && p.turn > last.call + 150) {
       last.call = p.turn
       loading.add(spare.id)
       sail(spare, [5.5, 28.5], [4.7, 24.8])
       say('A boat for the last ones')
     }
-    if (!boat || men.length < (attacking ? 3 : 5)) return
+    if (!boat || men.length < (hurry ? 3 : 5)) return
     loading.add(boat.id)
     if (take(men.slice(0, 5))) board(boat)
     run(() => men.slice(0, 5).every(o => o.vehicle || o.life < 1), p.turn + 90, CHUMARA)
@@ -1306,6 +1319,7 @@ export function winTwelve(p: Quick, show = false): void {
   const shooters = () => ours(MATAK, FIREWARRIOR)
   if (she()) booked.add(she()!.id)
   let asked = 0
+  let gathered = 0
   run(
     () => {
       ship()
@@ -1319,8 +1333,11 @@ export function winTwelve(p: Quick, show = false): void {
         for (const o of late) booked.add(o.id)
         if (late.length) move(late, [10.3, -10.5])
       }
+      // The Dakini grow with every turn. Do not wait long for the last one.
+      const here = shooters().filter(o => apart(o, shore) < 5 * 512).length
+      if (here < SHOOTERS - 1) gathered = p.turn
       return (
-        shooters().filter(o => apart(o, shore) < 5 * 512).length >= SHOOTERS &&
+        (here >= SHOOTERS || (here === SHOOTERS - 1 && p.turn > gathered + STRAGGLER)) &&
         p.shots(LAND_BRIDGE) &&
         p.shots(SWARM) >= SWARMS &&
         there(shore)
