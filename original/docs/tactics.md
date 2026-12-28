@@ -38,6 +38,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 16 | `?watch=speedrun-16` | 956869899 | 12800 | 1062.400 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
+| 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -70,6 +71,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Who sits in a hut can work and fight too.** Most Braves are in their huts and look as if there were none left. [O]
 - **Building goes on without orders.** Idle Braves near a plan start by themselves. [O] To finish several homes together, assign a separate pair to each.
 - **Do not wait for a larger army when the enemy is full.** The Matak of Mission 2 reach 27 people after 80 seconds and stay there. Eight Warriors who left after 3.6 minutes won at 6.2, fourteen who left after 8.2 won at 10.2. [R, M]
+
+## Fighting from a hill
+
+- **Let the guards come up to you.** In Mission 19 build a Temple and a Firewarrior Hut on the home plateau. Bridge to the hill west of the Dakini on about turn 1630. Put the Preachers at the top of the ramp at (51,100) and the Firewarriors behind them. From turn 3000 the guards climb into the sermons a few at a time. [O, M]
+- **Go down while their Shaman is poor.** In Mission 19 the Dakini pay for their attack on the Chumara around turn 3400. Their mana falls from about 475000 to 300000. Attacks a few hundred turns later lost. [R, M]
+- **Let the last listeners go.** Nobody can shoot a listener. In Mission 19 move the Preachers away to (57,100) when only seven others are left. [O, M]
+- **Leave the Volcano head alone.** In Mission 19 the gift also erupts at (50,96), on the hill where the army stands. [R, M]
 
 ## Praying
 
