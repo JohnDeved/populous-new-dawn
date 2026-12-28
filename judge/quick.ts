@@ -174,11 +174,13 @@ export class Quick {
     const { globals } = this.game
     this.busy = true
     if (globals.message_box_state === BOX_OPEN) this.press(KEY.enter)
-    if (globals.level_flags_1 & LOCKED && globals.message_box_state === 0 && this.turn > 1) {
+    // Shift+Escape would end Armageddon before the armies fight (locked_action).
+    const tour = () => globals.level_flags_1 & LOCKED && !this.game.state.armageddon
+    if (tour() && globals.message_box_state === 0 && this.turn > 1) {
       this.key(KEY.shift, true)
       this.wait()
       // Else Escape would open the menu
-      if (globals.level_flags_1 & LOCKED) {
+      if (tour()) {
         this.key(KEY.escape, true)
         this.wait()
         this.key(KEY.escape, false)
