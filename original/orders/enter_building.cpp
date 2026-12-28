@@ -20,7 +20,7 @@ constexpr i32 most_in_door = 120;
 static EntryStep step_of(const Object &person) { return EntryStep(person.substate); }
 static void go_on_with(Object &person, EntryStep step) { person.substate = u8(step); }
 
-/** Across the edge of the map, where the numbers change their sign, nothing is near. */
+/** Across 0x8000, where the numbers change their sign, nothing is near. */
 static bool is_near_goal(const Object &person, i32 reach) {
   return distance(i16(person.goal.x), i16(person.position.x)) < reach &&
          distance(i16(person.goal.y), i16(person.position.y)) < reach;
@@ -170,7 +170,7 @@ static void let_next_pass(Object &person, Object &building) {
   Object *const next = behind(person);
   if (!next || next->model == product) return;
   Object *const before = building_queue_predecessor(&person, &building);
-  if (before) before->as_person.reservation_next = person.as_person.reservation_next;
+  if (before) before->as_person.reservation_next = u16(next_in_queue(person));
   else building.as_building.queue_head = next_in_queue(person);
   person.as_person.reservation_next = u16(next_in_queue(*next));
   next->as_person.reservation_next = u16(person.id);
@@ -223,6 +223,7 @@ static bool step_into_door(Object &person, Object &building) {
   if (part.entering >= slots) return false;
   if (building.has(Flag3::closed)) return true;
   part.entry_timer = door_time;
+  // Neither limit is ever reached: there were less than `slots`, and no building has 120
   if (part.entering < most_in_door) part.entering++;
   if (part.entering > slots) building.set(Flag3::closed);
   return true;

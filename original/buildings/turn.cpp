@@ -7,7 +7,7 @@
 
 /** The first step of a building that was not made from a plan. */
 static void put_on_ground(Object &building) {
-  building.clear(Flag2::is_not_on_ground);
+  building.clear(Flag2::waits_for_ground_plan);
   building_model_position(&building);
   register_building_footprint(&building, 1);
   if (building.building_model != BuildingModel::wall) level_building_ground(&building);
@@ -71,7 +71,7 @@ HOOKABLE void step_building(Object *building) {
   // A Vault has its step after all other objects
   if (building->building_model == BuildingModel::vault && has(LevelFlag1::early_visit)) return;
   BuildingPart &part = building->as_building;
-  if (building->has(Flag2::is_not_on_ground)) put_on_ground(*building);
+  if (building->has(Flag2::waits_for_ground_plan)) put_on_ground(*building);
   if (building->counter % 32 == 0) part.set(BuildingFlag::unknown_4);
   if (part.entry_delay != 0) part.entry_delay--;
   if (!building->has(Flag2::ignores_its_ground)) {

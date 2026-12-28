@@ -3,24 +3,6 @@
 #include "records/objects.h"
 #include "records/state.h"
 
-/** How far a person is with the order to enter a building. His `substate`. */
-enum class EntryStep : u8 {
-  begins,
-  walks_to_door,
-  joins_queue,
-  waits,
-  goes_in,
-  is_in_door,
-  is_called,  // out of the queue
-  walks_from_queue,
-  is_turned_away,
-  walks_back,
-  begins_work,
-  works,
-  begins_training,
-  is_in_training,
-};
-
 extern "C" {
   /** An order nobody uses, 0 if there is none. */
   i16 allocate_person_order();
@@ -29,7 +11,7 @@ extern "C" {
   /** Put it into a place of his queue. -1 makes it the immediate order. */
   void attach_person_order(Object *person, u16 order, i8 place);
   void remove_current_order(Object *person);
-  /** Whether a valid order waits behind the current one. */
+  /** Whether a valid order waits behind the current one. It looks up to the last place and does not go on at the first. */
   u32 has_following_person_order(const Object *person);
   void cancel_invalid_orders();
   void move_point_out_of_building(const Object *person, MapPoint *point);

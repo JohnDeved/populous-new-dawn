@@ -72,9 +72,12 @@ extern "C" {
 
   // Who is inside
 
-  /** Give a person the first free place. */
+  /**
+   * Give a person the first free place. Nothing happens in an unfinished building, in most of another tribe, and in a
+   * full one. But for a Shaman the first one inside has to leave a full one.
+   */
   void enter_building(Object *person, Object *building);
-  /** Put a person who is inside on the ground again. */
+  /** Let a person out, or the first one inside if none is given. He stays where he is and turns to the door. */
   Object *leave_building_slot(Object *building, Object *person);
 
   // The queue before a school or workshop, queue.cpp

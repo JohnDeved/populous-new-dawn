@@ -8,7 +8,7 @@
 #include "records/state.h"
 #include "tribes/tribes.h"
 
-/** As many as the original has room for. */
+/** As many as the original has room for. Nobody checks it: more would write past the end, there too. */
 constexpr int most_new_people = 16;
 
 /** The Shaman can go in too, but nothing comes of it. */
@@ -125,13 +125,14 @@ static void copy_waiting_orders(Object &to, const Object &from) {
 
 static void give_orders(const Graduates &graduates, const Object &school, u16 leave_order) {
   const BuildingPart &part = school.as_building;
-  const i32 slots = type_of_building(school).slots;
+  const BuildingType &type = type_of_building(school);
   i32 slot = 0;
   for (i32 i = 0; i < graduates.made; i++) {
     Object &person = *graduates.people[i];
-    // This stays at the first trainee, so all get his orders
-    while (slot < slots && part.occupants[slot] == ObjectId::none) slot++;
-    const Object *const trainee = slot < slots ? find_living(part.occupants[slot]) : nullptr;
+    // This stays at the first trainee, so all get his orders. If they go on at the first place of the ring, they are
+    // lost: has_following_person_order does not see them
+    while (slot < type.slots && part.occupants[slot] == ObjectId::none) slot++;
+    const Object *const trainee = slot < type.slots ? find_living(part.occupants[slot]) : nullptr;
     if (trainee && has_following_person_order(trainee)) copy_waiting_orders(person, *trainee);
     else if (leave_order != 0) attach_person_order(&person, leave_order, 0);
     person.set(Flag2::restarts_state);
@@ -148,7 +149,7 @@ static void remove_trainees(Object &school, PersonModel product) {
   }
 }
 
-// 00405b80
+// 00405b80. The original also asks whether this is a plan, but only finished buildings come here
 HOOKABLE void step_training_conversion(Object *school) {
   BuildingPart &part = school->as_building;
   const auto product = PersonModel(type_of_building(*school).product);
