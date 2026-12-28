@@ -233,7 +233,7 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
 | Clouds | 2 | a third each way, far out up to 1.8 million pixels, and a 24th to know where they are | 22, far out 17 | 7.7 MB |
-| Rays of the sun | 4 | a quarter each way, and 512 x 320 as the disc sees the clouds | 12, only where the air is seen | 10 MB |
+| Rays of the sun | 4 | a quarter each way, and 512 x 320 as the disc sees the clouds | 12, only where far air is seen | 5.6 MB |
 | Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 43, and 9 | 54 MB |
 | Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for each pixel of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
 | Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
