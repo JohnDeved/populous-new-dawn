@@ -695,8 +695,10 @@ export class Triangles {
       if (shines && lamps) this.shineOn()
       let opacity = 1
       if (!this.cut) opacity = bits & GLASS ? PANE : bits & SOFT ? 1 : 0
-      // 2D-HD has light and haze of its own, and only adds some under the pointer
-      const light = list.lit ? FACE + Math.max(data[at + 19]!, 0) : this.light
+      // 2D-HD has light and haze of its own, and only adds some under the pointer. Flames are as bright as
+      // they can be, and a higher number would stand for a colour
+      const more = shines ? 0 : Math.max(data[at + 19]!, 0)
+      const light = list.lit ? FACE + more : this.light
       const entry = list.triangle(this.tile, light, opacity)
       // A cut surface shows its whole tile: 0 0, 1 0, 1 1 and in the second half 0 0, 1 1, 0 1
       const second = bits & SECOND ? 1 : 0
