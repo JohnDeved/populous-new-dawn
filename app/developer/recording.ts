@@ -168,6 +168,7 @@ export function drawsLand({ rules }: Game): boolean {
 }
 /** Leave it out. Then a game only follows from the rules and the player. */
 export function leaveLandOut(game: Game): void {
+  game.landLeftOut = true
   if (drawsLand(game)) game.mod().hook('draw_land' as FunctionName, { replace: () => 0 })
 }
 

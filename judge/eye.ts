@@ -8,7 +8,7 @@
 import { Banks } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Disc } from '../app/picture/disc.ts'
-import { originalPart } from '../app/picture/exact.ts'
+import { originalPart } from '../game/drawn-land.ts'
 import { STANDARD } from '../app/picture/looks.ts'
 import { Ground } from '../app/picture/ground.ts'
 import { FRAME, Things } from '../app/picture/objects.ts'
@@ -151,7 +151,9 @@ export class Eye {
     ground.turn()
     ground.turn()
     if (!onGlobe) {
+      // What it finds must not depend on when it looked before
       things.mission()
+      this.records.mission()
       things.gather(view.cell.value.x, view.cell.value.y)
       things.clear()
       this.sorted.clear()

@@ -13,7 +13,7 @@ import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from 
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
-import { originalPart } from './exact.ts'
+import { originalPart } from '../../game/drawn-land.ts'
 import { Final } from './final.ts'
 import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'

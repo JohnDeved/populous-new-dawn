@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { CameraMan } from '../app/controls/camera.ts'
-import { BACK, type Drag, FORWARD, LEFT, RIGHT } from '../app/controls/hands.ts'
+import { BACK, type Drag, FORWARD, LEFT, RIGHT, TURN_RIGHT } from '../app/controls/hands.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { pack } from '../app/developer/recording.ts'
 import { TURN } from '../game/clock.ts'
@@ -52,6 +52,7 @@ const STEERING = [
   [BACK, 0xd0],
   [RIGHT, 0xd1],
   [LEFT, 0xd3],
+  [TURN_RIGHT, 0xcd],
 ] as const
 /** Bit of `level_flags_1`: the view opens or a tour of the script runs. */
 const OPENS = 0x100
@@ -117,15 +118,18 @@ export class Quick {
   }
   /**
    * Trials can skip writing down the input. They still play every tick.
-   * With land, splashes and dust take object numbers as they do on the page.
+   * With land, splashes and dust take object numbers as they do on the page. `campaign` is the
+   * record, in hex, of a campaign that goes on with this mission.
    */
   static async start(
     mission: number,
     random?: number,
     record = true,
-    land = false
+    land = false,
+    campaign?: string
   ): Promise<Quick> {
-    const game = await begin({ mission, start: 'single', land, random })
+    const start = campaign === undefined ? 'single' : 'campaign'
+    const game = await begin({ mission, start, land, random, campaign })
     return new Quick(game, new Eye(game, await openFiles(mission)), record, land)
   }
 
@@ -192,6 +196,11 @@ export class Quick {
     }
     this.busy = false
   }
+  /** Rest for some ticks before the first look around after this turn. */
+  restAt(turn: number, ticks: number): void {
+    this.rests.push([turn, ticks])
+  }
+  private readonly rests: [turn: number, ticks: number][] = []
   until(right: () => unknown, ticks = 3000): boolean {
     while (!right() && ticks-- > 0) this.wait()
     return Boolean(right())
@@ -202,10 +211,10 @@ export class Quick {
     this.until(() => this.turn > now, 6)
   }
 
-  private key(code: number, down: boolean): void {
+  key(code: number, down: boolean): void {
     this.events.push(() => this.game.key(code, down))
   }
-  private press(code: number, held?: number): void {
+  press(code: number, held?: number): void {
     if (held) this.key(held, true)
     this.key(code, true)
     this.wait()
@@ -213,12 +222,16 @@ export class Quick {
     if (held) this.key(held, false)
     this.wait()
   }
-  private mouse(down: boolean, button = MOUSE.left): void {
+  mouse(down: boolean, button = MOUSE.left): void {
     this.events.push(() => this.game.mouse(button, down))
     this.wait()
   }
+  /** Put the pointer on a pixel of the panel. */
+  pointAt(screen: Place): void {
+    this.pointed = { screen }
+  }
   /** If the target moved out of sight, the pointer stays at the same pixel. */
-  private aim(find?: () => Pointed | undefined): void {
+  aim(find?: () => Pointed | undefined): void {
     this.eye.look()
     const { x, y } = this.pointed.screen
     this.pointed = find?.() ?? this.eye.under(x, y)
@@ -295,6 +308,7 @@ export class Quick {
 
   /** Pan with the arrow keys. Stop when close enough or when a moving target leaves the picture. */
   go(to: Place, close: number, visible?: () => boolean): void {
+    while (this.rests[0] && this.turn >= this.rests[0][0]) this.wait(this.rests.shift()![1])
     const { player } = this.game
     for (let i = 0; i < 400; i++) {
       if (visible && !visible()) break
@@ -314,7 +328,7 @@ export class Quick {
     }
     this.steer(0)
   }
-  private steer(moves: number): void {
+  steer(moves: number): void {
     for (const [bit, code] of STEERING)
       if ((moves ^ this.moves) & bit) this.key(code, (moves & bit) !== 0)
     this.moves = moves
@@ -429,7 +443,7 @@ export class Quick {
     this.wait(2)
   }
   /** Click on a place of the control panel. */
-  private panel(screen: Place, held?: number): void {
+  panel(screen: Place, held?: number): void {
     this.pointed = { screen }
     this.wait()
     if (held) this.key(held, true)
@@ -491,7 +505,7 @@ export class Quick {
   }
 
   /** Press the button of a spell or a building on the open tab. */
-  private button(
+  button(
     calls: 'click_spell_button' | 'click_building_button',
     wanted: number,
     button = MOUSE.left

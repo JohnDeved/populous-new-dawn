@@ -458,7 +458,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Nothing missing when very much is on screen | the original stops drawing |
 | Star map: the glass behind a list lies over everything | in the original near orbits stick out of it, because it lies at a fixed depth |
 
-**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing, and the original's holes at the feet of models. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
+**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing, and the original's holes at the feet of models. It also leaves out all cells, with what stands on them, that the original does not draw (`game/drawn-land.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 
 ## 12. The player's choices
 

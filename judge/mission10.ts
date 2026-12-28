@@ -9,8 +9,7 @@ const [BRAVE, PREACHER, FIREWARRIOR, SHAMAN] = [2, 4, 6, 7]
 const TOWER = 4
 const [DROWNING, DYING, HOUSED, LISTENING] = [2, 3, 21, 23]
 const SINKING = 12
-// The portraits on the panel put Firewarriors before Preachers.
-const [WARRIORS, FIREWARRIORS, PREACHERS] = [3, 4, 5]
+const [WARRIORS, FIREWARRIORS, PREACHERS] = [3, 6, 4]
 const MATAK = 3
 const SHIFT = 0x2a
 
