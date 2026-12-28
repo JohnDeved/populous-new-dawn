@@ -54,8 +54,24 @@ const CLOSE = 1500
 /** Light falls to half in this height above or below its lamp, in camera units. */
 const HEIGHT = 420
 
+/** A swarm never has more light than so many of it, and reaches farther by this part of its reach. */
+const [FULL, WIDER] = [2.5, 0.5]
+
+/** Lights of one kind that lie close to each other: the sums of their places from the camera. */
+interface Swarm {
+  lamp: Lamp
+  across: number
+  down: number
+  height: number
+  strength: number
+  count: number
+  id: number
+}
+
 export class Lamps {
   count = 0
+  /** By square of the map and kind. */
+  private readonly swarms = new Map<string, Swarm>()
   readonly data: Float32Array
   /** How much each light matters: its strength over its distance. */
   private readonly worth: Float64Array
@@ -153,6 +169,7 @@ export class Lamps {
   /** A new picture. `x` and `y`: the camera, in units of the map. */
   begin(x: number, y: number, tick: number): void {
     this.count = 0
+    this.swarms.clear()
     this.lost[0] = 0
     this.camera[0] = x
     this.camera[1] = y
@@ -161,13 +178,52 @@ export class Lamps {
 
   /** Something shines here, in units of the map. `strength` 1 is its usual light. */
   add(x: number, y: number, height: number, lamp: Lamp, strength = 1, id = 0): void {
-    const { data, camera, region } = this
+    const { camera, swarms } = this
     const across = way(x - camera[0]!) / 2
     const down = way(y - camera[1]!) / 2
+    if (!lamp.swarms) {
+      this.put(across, down, height, lamp, strength, lamp.reach, id)
+      return
+    }
+    const [column, row] = [Math.floor(x / lamp.swarms), Math.floor(y / lamp.swarms)]
+    const key = `${column} ${row} ${lamp.swarms}`
+    const swarm = swarms.get(key)
+    if (swarm) {
+      swarm.across += across
+      swarm.down += down
+      swarm.height += height
+      swarm.strength += strength
+      swarm.count++
+    } else {
+      const own = row * 64 + column
+      swarms.set(key, { lamp, across, down, height, strength, count: 1, id: own })
+    }
+  }
+
+  /** All swarms, each as one light. More of them are brighter only up to a point, so nothing pulses. */
+  gather(): void {
+    for (const { lamp, across, down, height, strength, count, id } of this.swarms.values()) {
+      const all = FULL * (1 - Math.exp(-strength / FULL))
+      const reach = lamp.reach * (1 + WIDER * (1 - 1 / count))
+      this.put(across / count, down / count, height / count, lamp, all, reach, id)
+    }
+    this.swarms.clear()
+  }
+
+  private put(
+    across: number,
+    down: number,
+    height: number,
+    lamp: Lamp,
+    strength: number,
+    reach: number,
+    id: number
+  ): void {
+    const { data, region } = this
     const { x: middleX, y: middleZ, z: size } = region.value
-    if (Math.abs(across - middleX) > size + lamp.reach) return
-    if (Math.abs(down - middleZ) > size + lamp.reach) return
-    const { reach, colour } = lamp
+    if (Math.abs(across - middleX) > size + reach) return
+    if (Math.abs(down - middleZ) > size + reach) return
+    const { colour } = lamp
     const away = (across * across + down * down) / (CLOSE * CLOSE) + 1
     const place = this.place((Math.max(colour[0], colour[2]) * strength * reach * reach) / away)
     if (place < 0) return
@@ -256,8 +312,10 @@ export class Lamps {
   }
 
   draw(camera: OrthographicCamera): void {
-    const { renderer, instances, count, lights, target, geometry, scene } = this
+    const { renderer, instances, lights, target, geometry, scene } = this
+    this.gather()
     this.fade()
+    const { count } = this
     lights.visible = count > 0
     geometry.instanceCount = count
     instances.clearUpdateRanges()

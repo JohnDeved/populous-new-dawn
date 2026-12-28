@@ -127,7 +127,7 @@ test('with too many lights the farthest ones go, and those that nearly go are we
   const lamps = new Lamps({} as WebGPURenderer, 3, () => ({}) as never)
   lamps.look(lookFrom(VIEWS[0]!, 640).region, 4500, 30000)
   lamps.begin(9000, 60000, 0)
-  const steady = { ...LAMP.magic, flicker: 0 }
+  const steady = { ...LAMP.flame, flicker: 0 }
   // The third one is across the edge of the map
   for (const away of [900, 200, 6000, 400]) lamps.add(9000, 60000 + away, 0, steady)
   assert.equal(lamps.count, 3)
@@ -445,6 +445,41 @@ test('clouds are the same each time, and much of the sky is free', () => {
     const covered =
       heaps.filter((high, i) => i % 4 === level && high > 0).length / (heaps.length / 4)
     assert.ok(covered > least! && covered < most!, `${level}: ${covered}`)
+  }
+})
+
+test('a swarm of sparkles is a few steady lights, however many there are', () => {
+  const lamps = new Lamps({} as WebGPURenderer, 48, () => ({}) as never)
+  lamps.look(lookFrom(VIEWS[0]!, 640).region, 4500, 30000)
+  const light: number[] = []
+  // Rings of 32 around the Shaman, of which one comes or goes in each turn
+  for (const rings of [3, 7, 6, 7, 5, 7, 4]) {
+    lamps.begin(9000, 60000, light.length)
+    for (let i = 0; i < rings * 32; i++) {
+      const [far, around] = [1900 + 40 * (i >> 5), (i * Math.PI) / 16]
+      lamps.add(9000 + far * Math.cos(around), 60000 + far * Math.sin(around), 0, LAMP.magic, 1, i)
+    }
+    lamps.gather()
+    assert.ok(lamps.count > 8 && lamps.count < 40, `${lamps.count}`)
+    lamps['fade']()
+    let sum = 0
+    for (let i = 0; i < lamps.count; i++) sum += lamps.data[8 * i + 4]!
+    light.push(sum)
+  }
+  // The sparkles themselves are more than twice as many
+  assert.ok(Math.max(...light) < 1.4 * Math.min(...light), light.join(' '))
+})
+
+test('all pictures of an animation shine, or it would blink', () => {
+  // The star of a Shaman who comes back, the one behind it, white and golden sparks, the ring of a person
+  for (const [first, count] of [
+    [1288, 16],
+    [1294, 6],
+    [314, 8],
+    [322, 8],
+    [1553, 11],
+  ] as const) {
+    for (let i = 0; i < count; i++) assert.ok(shineOf(first + i), `${first + i}`)
   }
 })
 
