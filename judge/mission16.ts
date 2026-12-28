@@ -602,44 +602,72 @@ export function winSixteen(p: Quick, show = false): void {
   raze(BRAVE, ...west, [85, 112], [90, 113], [96, 97])
   if (!reach(10900)) return
   raze(WARRIOR, ...east)
-  if (!reach(11000)) return
+  // Three Warriors can reach the head from the ruins. Keep the others in the east.
+  if (!reach(10975)) return
+  say('Send three Warriors after the worshippers')
+  const ruins = look(96, 44, 1380)
+  p.wait(4)
+  const wing = near(
+    warriors().filter(t => p.visible(t) && p.on(t)()),
+    ruins
+  )
+  if (wing[0] && p.pick(wing[0])) {
+    for (const one of wing.slice(1, 3)) p.add(one)
+    walk([84, 40], [61, 34], [46, 33])
+  }
+  if (!reach(11075)) return
   lightning(87, 92)
   if (!reach(11100)) return
   preach([78, 103], [85, 106])
-  if (!reach(11330)) return
-  say('Return to the head before the Chumara finish praying')
-  march([86, 76], [84, 54], [83, 40], [57, 30])
+  if (!reach(11310)) return
+  cast(LIGHTNING, 90.5, 120.5)
   if (!reach(11430)) return
   raze(BRAVE, [81, 104], [81, 95], [77, 104], ...south)
   if (!reach(11570)) return
   preach([82, 90], [77, 106])
-  if (!reach(11750)) return
-  raze(WARRIOR, ...east, [104, 115], [101, 119], [90, 120])
   if (!reach(11890)) return
   raze(BRAVE, [73, 100], [73, 108], ...south)
-  if (!reach(12050)) return
-  lightning(46, 33)
-  if (!reach(12190)) return
-  march([68, 41], [83, 41], [86, 69])
-  if (!reach(12270)) return
-  press(105, 92, CHUMARA)
-  if (!reach(12360)) return
-  raze(BRAVE, [90, 113], [79, 109], [90, 120], [101, 119], [104, 115])
-  if (!reach(12480)) return
-  preach([82, 95], [90, 92])
-  if (!reach(12570)) return
-  raze(WARRIOR, [105, 93], [104, 90], [104, 115], [101, 119], [90, 120])
-  // Two groups rush the pass. Lightning spares the caster when they surround her.
-  const defend = () => {
-    const her = p.shaman()
-    if (her) lightning(her.x / 512, her.y / 512)
+  if (!reach(11985)) return
+  raze(WARRIOR, [104, 90], [96, 97], [104, 115], [101, 119], [90, 120])
+
+  if (!reach(12080)) return
+  cast(LIGHTNING, 101.5, 119.5)
+  if (!reach(12180)) return
+  preach([83, 106], [81, 101])
+  if (!reach(12265)) return
+  raze(BRAVE, [79, 109], [90, 113], [101, 119], [104, 115], [90, 120])
+  if (!reach(12355)) return
+  lightning(88, 93)
+
+  // With the huts gone, catch both groups as they turn to attack the Shaman.
+  const intercept = (model: number, x: number, y: number, kind?: number) => {
+    p.kind(model)
+    const at = look(x, y)
+    const foes = near(
+      enemies(CHUMARA).filter(t => p.on(t)()),
+      at
+    )
+    const target = foes.find(t => t.model === kind) ?? foes[0]
+    if (!target) {
+      walk([x, y])
+      return
+    }
+    p.order(p.on(target), 3)
+    release()
   }
-  if (!reach(12870)) return
-  defend()
-  raze(BRAVE, [79, 109], [90, 120], [101, 119], [104, 115])
-  if (!reach(13020)) return
-  defend()
-  if (!reach(13040)) return
-  attack(CHUMARA, 86, 94)
-  reach(13105)
+  if (!reach(12465)) return
+  intercept(BRAVE, 82, 98, BRAVE)
+  if (!reach(12510)) return
+  march([91, 104], [91, 99])
+  if (!reach(12560)) return
+  intercept(WARRIOR, 89, 92, SHAMAN)
+  if (!reach(12620)) return
+  lightning(88, 93)
+  if (!reach(12680)) return
+  intercept(BRAVE, 89, 93, SHAMAN)
+  if (!reach(12745)) return
+  intercept(WARRIOR, 98, 100)
+  if (!reach(12800)) return
+  intercept(BRAVE, 86, 101)
+  reach(p.turn + 1400)
 }
