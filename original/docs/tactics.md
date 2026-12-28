@@ -39,6 +39,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
+| 21 | `?watch=speedrun-21` | 1295672535 | 10400 | 863.200 | — |
 | 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
 | 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
 
@@ -87,6 +88,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Pause every spell while a camp trains.** In Mission 23 it then sends out a Warrior every 100 turns instead of about 130. [R, M]
 - **Bring a new boat to the shore.** In Mission 23 the boat house leaves it at about (36,47), where nobody can board. Order the driver to walk to (33,44). [O, M]
 - **Give a crew a point at sea.** In Mission 23 a crew for the Dakini got off at home without the point (43,20). Click there first and Shift-click the landing. [R, M]
+
+## Bait and siege
+
+- **Wait behind a Swamp.** In Mission 21 the Dakini march out along one narrow line from (87,67) to (60,60). Cast Swamp on (70,62) on turn 3055 and keep the army at (56,59) as bait. The Dakini fall from 66 people to 39 by turn 5600. [O, M]
+- **Kill their Shaman first.** In Mission 21 she sits in the tower at (105,66) and stays there until she is hit. Her Swarms broke an army of 39 near (86,67). Aim Lightning at the tower: a click on her landed three cells short. She falls on turn 7531. [O for the route, R for the lost army, M]
+- **Mix in Preachers.** In Mission 21 an army of 37 Firewarriors alone lost, because the Preachers of the Dakini converted them. [R, M]
+- **Stop training before a siege.** In Mission 21 ending it on turn 5400 leaves the mana for the second Lightning. [O, M]
 
 ## Alone
 
