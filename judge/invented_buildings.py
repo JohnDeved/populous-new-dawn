@@ -174,8 +174,8 @@ def schools(s):
         put_fields(s, 'person', person, tribe=tribe, model=s.one((2, 2, 2, 3, 4, 5, 6, 7, product(s, model) or 2)), fight=0)
     fill_house(s, house, slots, people)
     waiting = [people.pop() for _ in range(s.one((0, 1, 1, 2, 3, 5, 8))) if people]
-    if s.chance(3):  # nobody who waits has anything to learn
-        for person in waiting:
+    if s.chance(2):  # nobody who waits has anything to learn, or only the last one
+        for person in waiting[:len(waiting) - s.below(2)]:
             s.set('person', 'model', person, product(s, model) or 2)
     for i, person in enumerate(waiting):
         make_wait(s, house, person, ORDERS[i % 4], i)
@@ -207,6 +207,9 @@ def schools(s):
         s.memory.become(before)
         # Somebody who has nothing to learn, and others behind him
         put_fields(s, 'building', house, building_flags=FINISHED, counter=16)
+        first = s.get('building', 'occupants', house)
+        if first:
+            s.set('person', 'model', s.o.u32(address('object_by_id') + 4 * first), product(s, model))
         s.call('step_training_conversion', house)
     s.call('step_building', house)
     step_in_each_state(s, house)
