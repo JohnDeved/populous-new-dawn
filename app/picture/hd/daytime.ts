@@ -7,7 +7,7 @@ import { Color } from 'three/webgpu'
 import { TURN } from '../../../game/clock.ts'
 import type { Sky } from '../../parts.ts'
 import type { Heaven } from './heaven.ts'
-import { brightness, type Hues, isNight, ROWS } from './hues.ts'
+import { brightness, type Hues, isDark, isNight, ROWS } from './hues.ts'
 import { type Air, PLAIN } from './moods.ts'
 
 /** What an hour looks like. */
@@ -233,6 +233,7 @@ export class Daytime {
     this.hues = hues
     this.shown = undefined
     this.time = NaN
+    sky.first = this.first
     if (!sky.runs) return
     const seconds = (turn * TURN) / 1000
     this.ran = sky.hour = later(this.first, seconds, sky.minutes)
@@ -241,7 +242,7 @@ export class Daytime {
 
   /** The hour with which the light of the mission goes on. */
   private get first(): number {
-    return this.hues && isNight(this.hues) ? MOONLIT : USUAL
+    return this.hues && isDark(this.hues) ? MOONLIT : USUAL
   }
 
   /**

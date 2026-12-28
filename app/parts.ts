@@ -266,6 +266,8 @@ export type Weathers = 'changing' | 'clear' | 'sun' | 'rain' | 'storm' | 'snow' 
 export interface Sky {
   /** 0 to 24, or nothing: as the mission has it. */
   hour: number | undefined
+  /** The hour that the light of the mission stands for. From there its time goes on. */
+  first: number
   /** The time goes on, and a day takes so many minutes of the game. */
   runs: boolean
   minutes: number
