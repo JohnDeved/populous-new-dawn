@@ -158,6 +158,20 @@ test('the time stands still with the game, and a saved game has its hour again',
   assert.equal(begin(running(), own, 3000).sky.hour, later(USUAL, 249, 10))
 })
 
+test('an hour that the player picks is there at once, also while a mission still turns into the running day', () => {
+  const { air, sky, look } = begin(running())
+  const flat = () => bright(air.light.value) * air.toSun.value.y + bright(air.above.value)
+  look(10, 7)
+  look(10.2, 7)
+  assert.ok(flat() > 0.8)
+  sky.hour = 23
+  look(10.4, 8)
+  assert.ok(flat() < 0.3, `${flat()}`)
+  // The time goes on from there
+  look(10.6, 9)
+  assert.ok(sky.hour > 23 && flat() < 0.3)
+})
+
 test('a mission in the evening has a sky of the day at noon', () => {
   assert.equal(huesAt(lightAt(12), own).rows[1], own.rows[1])
   const { got, look } = begin(day(12), night)
