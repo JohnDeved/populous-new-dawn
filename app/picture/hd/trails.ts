@@ -1,8 +1,7 @@
 /**
  * Where people have just been: a picture of the whole map from above that fades with the turns of the game,
  * and into which each of them draws his way since the last picture. Only for the eye, the rules know nothing
- * of it. In a pause it stands still. Red is how fresh a step is, green how near it was, for grass. The opacity
- * is how deep the snow is trodden, and lasts longer.
+ * of it. In a pause it stands still. Red is how fresh a step is, green how near it was.
  */
 import {
   attribute,
@@ -17,7 +16,6 @@ import {
   vec4,
 } from 'three/tsl'
 import {
-  AddEquation,
   type BlendingEquation,
   BufferAttribute,
   CustomBlending,
@@ -37,7 +35,7 @@ import {
   RepeatWrapping,
   ReverseSubtractEquation,
   StreamDrawUsage,
-  Vector3,
+  Vector2,
 } from 'three/webgpu'
 import { MAP } from '../ground.ts'
 import { PERSON } from '../objects.ts'
@@ -47,15 +45,12 @@ import { compile, covering } from './light.ts'
 
 /** Texels along each side of a cell. */
 const TEXELS = 8
-/**
- * Grass stands again after so many turns, has forgotten who was near after so many, and snow lies again after
- * so many. A second has twelve.
- */
-const [RISES, FORGETS, FILLS] = [20, 60, 1200]
-/** People in a picture, and numbers of each: where he comes from, where he is, how wide, and how deep in snow. */
-const [ROOM, STRIDE] = [2048, 6]
-/** Half the way that a person clears, in cells, and how deep one treads into the snow. */
-const [WIDE, DEEP] = [0.3, 0.5]
+/** Grass stands again after so many turns, and has forgotten who was near after so many. A second has twelve. */
+const [RISES, FORGETS] = [20, 60]
+/** People in a picture, and numbers of each: where he comes from, where he is, and how wide. */
+const [ROOM, STRIDE] = [2048, 5]
+/** Half the way that a person clears, in cells. */
+const WIDE = 0.3
 /** The same for boulders and vehicles. */
 const LARGE = 0.55
 /** Who is so much above the ground does not touch it. */
@@ -76,7 +71,7 @@ export class Trails {
   private readonly ways: Mesh
   private readonly fade: QuadMesh
   /** What this picture takes away of each. */
-  private readonly faded = uniform(new Vector3())
+  private readonly faded = uniform(new Vector2())
   /** The time that was drawn last, in turns, or none. */
   private time = -1
   private count = 0
@@ -88,29 +83,29 @@ export class Trails {
     const corners = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(corners), 3))
     geometry.setAttribute('way', new InterleavedBufferAttribute(buffer, 4, 0))
-    geometry.setAttribute('foot', new InterleavedBufferAttribute(buffer, 2, 4))
+    geometry.setAttribute('wide', new InterleavedBufferAttribute(buffer, 1, 4))
 
-    this.fade = covering(vec4(faded.x, faded.y, 0, faded.z))
+    this.fade = covering(vec4(faded.x, faded.y, 0, 0))
     mixes(this.fade.material as NodeMaterial, ReverseSubtractEquation, ReverseSubtractEquation)
 
     const way = attribute<'vec4'>('way', 'vec4')
-    const foot = attribute<'vec2'>('foot', 'vec2')
+    const wide = attribute<'float'>('wide', 'float')
     const corner = attribute<'vec3'>('position', 'vec3')
     const middle = way.xy.add(way.zw).div(2)
-    const half = way.zw.sub(way.xy).abs().div(2).add(foot.x)
+    const half = way.zw.sub(way.xy).abs().div(2).add(wide)
     const place = middle.add(corner.xy.mul(half))
     const material = new NodeMaterial()
     material.vertexNode = vec4(place.div(MAP).mul(2).sub(1).mul(vec2(1, -1)), 0, 1)
-    const [at, from, to, own] = [varying(place), varying(way.xy), varying(way.zw), varying(foot)]
+    const [at, from, to, own] = [varying(place), varying(way.xy), varying(way.zw), varying(wide)]
     material.fragmentNode = Fn(() => {
       const along = to.sub(from).toVar()
       const part = dot(at.sub(from), along).div(dot(along, along).max(0.0001)).clamp(0, 1)
-      const near = smoothstep(0.1, 1, at.sub(from).sub(along.mul(part)).length().div(own.x))
+      const near = smoothstep(0.1, 1, at.sub(from).sub(along.mul(part)).length().div(own))
         .oneMinus()
         .toVar()
-      return vec4(near.mul(12).min(1), near, 0, smoothstep(0.45, 0.9, near).mul(own.y))
+      return vec4(near.mul(12).min(1), near, 0, 0)
     })()
-    mixes(material, MaxEquation, AddEquation)
+    mixes(material, MaxEquation, MaxEquation)
     this.ways = new Mesh(geometry, material)
     this.ways.frustumCulled = false
   }
@@ -144,7 +139,7 @@ export class Trails {
     // In whole steps of a byte, however many pictures a turn has
     const less = (turns: number) =>
       isFirst ? 1 : (Math.floor((now * 255) / turns) - Math.floor((time * 255) / turns)) / 255
-    faded.value.set(less(RISES), less(FORGETS), less(FILLS))
+    faded.value.set(less(RISES), less(FORGETS))
     this.time = now
     this.list(part, Math.min(isFirst ? 0 : now - time, part))
     renderer.setRenderTarget(target)
@@ -193,21 +188,10 @@ export class Trails {
         data[to + 2] = column + across
         data[to + 3] = row + down
         data[to + 4] = wide
-        data[to + 5] = DEEP * Math.min(Math.hypot(dx, dy) / cell / WIDE, 1)
         if (!down && row >= 1 && row <= MAP - 1) break
       }
       if (!across && column >= 1 && column <= MAP - 1) break
     }
-  }
-
-  /** So far snow is trodden down at a place, in cells: 0 to 1. */
-  trodden(place: Node<'vec2'>): Node<'float'> {
-    return texture(this.target.texture, place.div(MAP)).level(float(0)).a
-  }
-
-  /** Steps of just now, for the ground: less than an old path. `place` in cells. */
-  stamped(place: Node<'vec2'>): Node<'float'> {
-    return texture(this.target.texture, place.div(MAP)).level(float(0)).a.mul(0.6)
   }
 
   /** What the grass feels at a place, in cells: x how fresh the last step is, y how near it was, 0 to 1. */
