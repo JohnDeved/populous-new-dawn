@@ -116,6 +116,10 @@ export function winEighteen(p: Quick, show = false): void {
     else walk(to)
     p.wait(4)
   }
+  const visit = () => {
+    const trainer = finished(SCHOOL)
+    if (trainer) p.go(trainer, 1300)
+  }
   // The Tower can go up beyond the village. It makes room for four hut plans across the neck.
   if (!p.until(() => p.turn >= 17 && p.free)) return
   p.charge(BLAST, false)
@@ -192,7 +196,7 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(5120)) return
   train(SCHOOL, [120, 2])
   if (!reach(5530)) return
-  hire(SCHOOL, [120, 2])
+  visit()
   // Invisible Braves can still stop to listen to a sermon. Preachers walk right past.
   const hidden = 0x1000
   const cloak = () => {
@@ -247,11 +251,11 @@ export function winEighteen(p: Quick, show = false): void {
   march([9, 113])
   if (!reach(7430)) return
   p.charge(SWAMP, false)
-  hire(SCHOOL, [120, 2])
+  visit()
   if (!reach(7510)) return
   hire(SCHOOL, [120, 2], 'housed')
   if (!reach(7760)) return
-  hire(SCHOOL, [120, 2])
+  visit()
   if (!reach(7900)) return
   hire(SCHOOL, [120, 2], 'housed')
   if (!reach(8100)) return
@@ -272,17 +276,17 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(9020)) return
   hire(SCHOOL, [120, 2], 'housed')
   if (!reach(9280)) return
-  hire(SCHOOL, [120, 2])
+  visit()
   if (!reach(9560)) return
   hire(SCHOOL, [120, 2], 'housed')
   if (!reach(9710)) return
   hire(SCHOOL, [120, 2])
-  if (!reach(10300)) return
+  if (!reach(10150)) return
   say('Cover the Shaman as she closes on the pass')
   p.kind(FIREWARRIOR)
   patrol([13, 106], [12, 105])
   p.wait(4)
-  if (!reach(10570)) return
+  if (!reach(10440)) return
   march([16, 104])
   // Look for a cluster within range, especially one with Firewarriors.
   const hypnotise = () => {
@@ -322,23 +326,23 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 8)
     p.drop()
   }
-  if (!reach(10660)) return
+  if (!reach(10510)) return
   look(20, 104)
   cast(SWAMP, 19, 104)
   // Leave the second approach open until all three groups have joined Blue.
   say('Take the reinforcements before closing the pass')
-  for (const turn of [10720, 10770, 10835]) {
+  for (const turn of [10570, 10620, 10685]) {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(10870)) return
+  if (!reach(10720)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(10900)) return
+  if (!reach(10740)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, she.y / 512)
+  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
