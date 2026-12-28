@@ -459,7 +459,7 @@ export function winSixteen(p: Quick, show = false): void {
   preach([80, 105])
   fire(80, 105)
   press(79, 109, CHUMARA)
-  // Keep the part-charge of Firestorm for the last row of huts.
+  // Save the partial Firestorm charge for the fight at the reincarnation site.
   if (!reach(13550)) return
   focus(FIRESTORM, LIGHTNING)
   if (!reach(13750)) return
@@ -485,12 +485,6 @@ export function winSixteen(p: Quick, show = false): void {
       p.drop()
     }
   }
-  const hunt = (...targets: [number, number, number][]) => {
-    for (const [turn, x, y] of targets) {
-      if (!reach(turn)) return
-      press(x, y, CHUMARA)
-    }
-  }
   const raze = (model: number, ...sites: Point[]) => {
     p.kind(model)
     for (const [x, y] of sites) {
@@ -504,93 +498,71 @@ export function winSixteen(p: Quick, show = false): void {
     }
     release()
   }
+  // Take the western route through Dakini land to reach the Bloodlust worshippers first.
   if (!reach(14100)) return
   press(100, 109, CHUMARA)
+  march([1, 13], [115, 15], [100, 22], [72, 21], [54, 30])
+  // Bring down both towers before the reinforcements arrive from home.
   if (!reach(14300)) return
-  march([22, 126], [33, 126], [37, 16], [42, 26])
-  hunt([14450, 92, 100], [14600, 87, 92])
-  if (!reach(14760)) return
-  preach([76, 104])
-  press(87, 92, CHUMARA)
-  if (!reach(14980)) return
-  lightning(46, 33)
+  raze(WARRIOR, [101, 119], [90, 120], [100, 107], [85, 112], [90, 113], [95, 111], [100, 100])
+  preach([90, 113], [96, 108])
+  if (!reach(14700)) return
+  p.kind(BRAVE)
+  train([90, 113])
   if (!reach(15100)) return
-  press(81, 95, CHUMARA)
-  march([68, 23], [80, 50], [81, 75], [80, 85])
-  hunt([15250, 76, 99], [15400, 74, 102], [15580, 74, 106], [15720, 76, 102])
-  if (!reach(15900)) return
-  lightning(87, 92)
-  press(81, 98, CHUMARA)
-  if (!reach(16110)) return
-  lightning(87, 92)
-  press(83, 95, CHUMARA)
-  hunt([16290, 77, 87], [16450, 76, 82], [16600, 82, 78])
-  // Call up the villagers in one wave, with a second order to join the attack.
-  if (!reach(16650)) return
-  p.kind(BRAVE)
-  train([88, 93])
-  if (!reach(16800)) return
-  press(94, 78, CHUMARA)
-  lightning(102, 81)
-  if (!reach(17000)) return
-  press(101, 83, CHUMARA)
-  if (!reach(17200)) return
-  lightning(87, 92)
-  press(96, 95, CHUMARA)
-  preach([91, 106])
-  hunt([17400, 102, 95], [17580, 102, 81])
-  if (!reach(17720)) return
-  lightning(89, 93)
-  press(90, 95, CHUMARA)
-  if (!reach(17850)) return
-  press(87, 106, CHUMARA)
-  // Approach the Bloodlust head from the north so the river cannot trap the Shaman.
-  if (!reach(18020)) return
-  march([81, 75], [81, 49], [81, 38], [81, 27], [64, 27], [55, 31])
-  preach([90, 111])
-  // While she walks, let the Warriors work across the northern huts from east to west.
-  if (!reach(18200)) return
-  raze(WARRIOR, [102, 81], [101, 85], [99, 89], [93, 90], [93, 78], [82, 78], [75, 78], [76, 82])
-  if (!reach(18800)) return
   lightning(46, 33)
-  if (!reach(19050)) return
+  if (!reach(15200)) return
+  // Shift-click the Temple so that nearby skirmishes do not interrupt the demolition.
+  const gate = look(100, 107)
+  const target = near(
+    p.things(BUILDING, TEMPLE, CHUMARA).filter(o => p.visible(o) && o.state === FINISHED),
+    gate
+  )[0]
+  if (target) {
+    p.kind(WARRIOR)
+    p.insist(p.on(target), 8)
+    release()
+  }
+  if (!reach(15260)) return
   march([68, 24], [83, 27], [84, 44], [83, 73], [80, 82])
-  raze(WARRIOR, [77, 87], [81, 95], [82, 108], [90, 113], [95, 111], [101, 119])
-  if (!reach(19300)) return
-  focus(LIGHTNING, FIRESTORM)
-  // The new Braves can finish the two southern towers while the Warriors move north.
-  if (!reach(19400)) return
-  raze(BRAVE, [101, 119], [90, 120], [90, 113], [95, 111], [79, 109], [82, 108])
-  if (!reach(19800)) return
+  if (!reach(15500)) return
+  raze(WARRIOR, [90, 113], [95, 111], [100, 100], [99, 89], [101, 85], [102, 81], [93, 78])
+  if (!reach(15700)) return
+  raze(BRAVE, [85, 102], [73, 100], [81, 95], [77, 87])
+  if (!reach(16400)) return
+  raze(WARRIOR, [93, 78], [82, 78], [75, 78], [76, 82], [77, 87], [81, 95], [73, 100], [85, 102])
+  if (!reach(16890)) return
   lightning(87, 92)
-  hunt([20100, 89, 92], [20350, 92, 104], [20500, 87, 104])
-  if (!reach(20700)) return
-  raze(WARRIOR, [93, 78], [82, 78], [75, 78], [76, 82], [81, 87], [103, 77])
-  raze(BRAVE, [82, 108], [74, 104], [81, 87])
-  // Aim at the ground as soon as Firestorm is ready. Swarm interrupts a later order.
-  if (!reach(20785)) return
-  cast(FIRESTORM, 76, 82)
+  // Finish the saved charge with the mana from killing the Chumara Shaman.
+  if (!reach(16940)) return
+  focus(LIGHTNING, FIRESTORM)
+  if (!reach(16980)) return
+  raze(BRAVE, [82, 108], [77, 108], [73, 100])
+  if (!reach(17100)) return
+  raze(WARRIOR, [93, 90], [104, 90], [104, 76], [100, 77], [105, 93])
+  if (!reach(17300)) return
+  march([73, 74], [90, 77])
+  if (!reach(17550)) return
+  p.until(() => p.shots(FIRESTORM), 1600)
+  cast(FIRESTORM, 88, 96)
   focus(FIRESTORM, LIGHTNING)
-  if (!reach(20950)) return
-  march([78, 85])
-  if (!reach(21300)) return
-  raze(BRAVE, [74, 104], [84, 103], [85, 99], [78, 104], [99, 111])
-  // Pull the Warriors north for the last hut, then intercept the last stand at our Shaman.
-  if (!reach(21450)) return
-  p.kind(WARRIOR)
-  const top = look(92, 76, 600)
-  const hut = near(standing(CHUMARA), top)[0]
-  if (hut) send(hut)
-  if (!reach(21590)) return
-  p.kind(BRAVE)
-  walk([73, 81])
-  if (!reach(21724)) return
-  p.kind(WARRIOR)
-  walk([73, 81])
-  if (!reach(21850)) return
-  press(75, 81, CHUMARA)
-  // Save Lightning until the last Firewarrior and three Braves bunch up in the melee.
-  if (!reach(22000)) return
-  lightning(78, 78)
-  reach(22092)
+  raze(WARRIOR, [104, 76], [100, 77], [105, 93], [93, 90], [77, 87], [76, 82], [82, 108], [77, 108])
+  if (!reach(18050)) return
+  raze(BRAVE, [82, 108], [77, 108], [73, 100])
+  if (!reach(18500)) return
+  press(79, 98, CHUMARA)
+  if (!reach(18700)) return
+  raze(BRAVE, [73, 104], [68, 104])
+  if (!reach(18800)) return
+  press(97, 91, CHUMARA)
+  if (!reach(18950)) return
+  lightning(88, 93)
+  if (!reach(19050)) return
+  raze(BRAVE, [73, 104], [68, 104])
+  press(97, 91, CHUMARA)
+  // Use Lightning to reach the last Brave on the broken ground east of the village.
+  if (!reach(19150)) return
+  press(105, 101, CHUMARA)
+  lightning(105, 101)
+  reach(19372)
 }
