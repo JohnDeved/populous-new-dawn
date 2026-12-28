@@ -2,14 +2,14 @@ import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, type Quick } from './quick.ts'
 
-const [BLAST, SWARM, INVISIBILITY, CONVERT, ARMAGEDDON, SHIELD] = [2, 5, 6, 17, 18, 19]
-const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [1, 2, 3, 4, 6]
+const [BLAST, LIGHTNING, SWARM, INVISIBILITY, CONVERT, ARMAGEDDON] = [2, 3, 5, 6, 17, 18]
+const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [HUT, TEMPLE, FIRE_HUT, HEAD] = [1, 5, 8, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
 const INVISIBLE = 0x1000
 
-/** Middle Ground. Draw the three armies to the head, then take it back with Preachers and Shield. */
+/** Middle Ground. Draw the three armies to the head, then take it back with Preachers and Lightning. */
 export function winSeventeen(p: Quick, show = false): void {
   const say = (what: string) => {
     if (show) console.log(String(p.turn).padStart(5), what)
@@ -118,9 +118,10 @@ export function winSeventeen(p: Quick, show = false): void {
   for (let turn = p.turn; turn <= 6200; turn += 25) {
     p.until(() => p.turn >= turn || !playing() || p.shots(ARMAGEDDON))
     if (!playing() || p.shots(ARMAGEDDON)) break
-    // Charge Shield before the next assault. Cast it on the worshippers from the slope.
-    if (count === 92) p.charge(SHIELD, true)
-    if (count === 132) march(5, 71)
+    // Get the Braves back onto the hill ahead of the Warriors.
+    if (count === 59) pray(BRAVE)
+    if (count === 74) p.charge(LIGHTNING, true)
+    if (count === 126) march(5, 71)
     if (++count % 18 === 1 && turn >= 2100) {
       pray(BRAVE)
       pray(WARRIOR)
@@ -160,12 +161,25 @@ export function winSeventeen(p: Quick, show = false): void {
           apart(t, center) < 13 * 512 &&
           p.visible(t)
       )
+    let target = foes.find(t => t.model === SHAMAN && apart(t, she) < 14 * 512)
+    // Save Lightning for the Shamans at first. Then hit groups on the
+    // approach. A close shot would kill our worshippers too.
+    if (!target && turn >= 3400 && p.shots(LIGHTNING)) {
+      let score = 0
+      for (const foe of foes) {
+        if (apart(foe, she) > 12 * 512 || p.people(0).some(t => apart(t, foe) < 820)) continue
+        const value =
+          foes.filter(t => apart(t, foe) < 620).length +
+          (foe.model === PREACHER || foe.model === FIREWARRIOR ? 1 : 0)
+        if (value >= 3 && value > score) {
+          target = foe
+          score = value
+        }
+      }
+    }
     if (p.shots(ARMAGEDDON)) break
-    if (
-      (p.shots(INVISIBILITY) || p.shots(SHIELD)) &&
-      p.people(0, BRAVE).filter(t => apart(t, center) < 4 * 512).length >= 4
-    ) {
-      p.cast(p.shots(INVISIBILITY) ? INVISIBILITY : SHIELD, p.at(center, 800), 3)
+    if (p.shots(LIGHTNING) && target) {
+      p.cast(LIGHTNING, p.on(target), 1)
       p.drop()
     } else if (p.shots(SWARM) && turn - lastSwarm >= 100) {
       const first = near(foes, center)[0]
@@ -176,8 +190,9 @@ export function winSeventeen(p: Quick, show = false): void {
     }
   }
   if (!p.shots(ARMAGEDDON)) return
-  say('Armageddon from the hill')
-  const arena = cell(5, 65)
+  if (!reach(p.turn + 12)) return
+  say('Armageddon from the pass')
+  const arena = cell(0, 71)
   p.go(arena, 1300)
   p.cast(ARMAGEDDON, p.at(arena, 360), 6)
   p.drop()
