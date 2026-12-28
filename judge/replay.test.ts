@@ -39,6 +39,8 @@ const WITH_LAND = new Map([
   [16, 12800],
   [17, 4480],
   [18, 9616],
+  [19, 5184],
+  [23, 3360],
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
@@ -117,8 +119,9 @@ test(
       const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
         Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
       // Queue patrol points with Alt + Ctrl and open the Followers panel with Page Up.
-      if (mission === 18) places.push('AltLeft')
-      if (mission === 16 || mission === 17 || mission === 18) places.push('PageUp')
+      if (mission >= 16) places.push('AltLeft', 'PageUp')
+      // Shift with one of these keeps a place of the camera, the key alone goes back there.
+      if (mission === 23) places.push('KeyZ', 'KeyX', 'KeyC', 'KeyV')
       const allowed = new Set(places.map(place => keys.press(place, '')))
       const held = new Set<number>()
       let point: Pointed | undefined
