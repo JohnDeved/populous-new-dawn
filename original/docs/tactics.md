@@ -34,7 +34,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 18064 | 1499.312 | — |
-| 17 | `?watch=speedrun-17` | 56157643 | 7072 | 586.976 | — |
+| 17 | `?watch=speedrun-17` | 56157643 | 6992 | 580.336 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 14592 | 1211.136 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -71,7 +71,7 @@ For 16–18 we also tried the first seed of each set. The Mission 17 attempts st
 ## Praying
 
 - **Send invisible Preachers in two waves.** In Mission 18 invisible Braves still stopped to listen to a sermon. One wave of Preachers managed 10964 of the 12600 prayer needed. Gather them at (8,114) and hide nine with two casts by turn 6603. Shift-click the head at (32,91). Hide five more by 7612 and box just those at home so the first group keeps praying. The head gave Armageddon on 8766. [R, M]
-- **Protect the prayer with Swarm.** In Mission 17 give seven different pairs a tree and a hut each. All seven homes finished by turn 1917, down from 2691. Charge Swarm before Lightning. March on 2450 with two Swarms ready. Check the hill every 36 turns and cast within nine cells of the head. Pull the Shaman back to (1,71) on turn 4806 and bring Firewarriors through (3,69) and (7,68) to (5,67). Armageddon was ready on 5903. Waiting 27 turns before casting at (4,65) won on 7072. Casting there immediately or waiting 18 turns lost. [R, M]
+- **Protect the prayer with Swarm.** In Mission 17 give seven different pairs a tree and a hut each. All seven homes finished by turn 1917, down from 2691. Charge Swarm before Lightning. March on 2450 with two Swarms ready. Check the hill every 36 turns and cast within nine cells of the head. Pull the Shaman back to (1,71) on turn 4806 and bring Firewarriors through (3,69) and (7,68) to (5,67). Armageddon was ready on 5903. Waiting 27 turns before casting at (4,65) won on 7072. Casting there immediately or waiting 18 turns lost. Move the arena to (0,71) and wait 18 turns. Eighteen Blue people survived and the win came on 6992. [R, M]
 - **Check the cost of a patrol.** In a Mission 17 trial, select idle followers on the Followers panel and patrol (112,85) and (118,81) from turn 1000. Through turn 3199 the tribe missed 19275 base mana instead of 49164. Only six houses finished by 2265. After a march on 2370, seven Blue people remained on 3600. The winning run keeps the seventh house and takes the hill later. [R, M]
 - **Send only as many as the head wants.** The panel of the head shows the number. In Mission 1 it is one: six more who pray gain nothing. One Brave prays, all others walk to where they are needed next. [O]
 - **Leave him there if the head can be used again.** The next Land Bridge is ready while the first one is crossed. [O]
