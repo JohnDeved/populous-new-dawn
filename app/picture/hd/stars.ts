@@ -126,11 +126,13 @@ export class Stars {
             .mul(2 / cells)
             .sub(1)
           const star = normalize(vec3(spot, 1)).toVar()
-          // Some regions have many and others nearly none, so that groups come by chance
-          const crowd = mx_noise_float(star.mul(4.5).add(side.mul(17)))
-          const isThere = chance(3).lessThan(smoothstep(-0.3, 0.45, crowd))
           const near = ahead.sub(star).length().div(pixel.mul(0.8).max(FINEST).mul(wide)).toVar()
-          If(isThere.and(near.lessThan(3)), () => {
+          If(near.lessThan(3), () => {
+            // Some regions have many and others nearly none, so that groups come by chance
+            const crowd = mx_noise_float(star.mul(4.5).add(side.mul(17)))
+            const isThere = chance(3)
+              .lessThan(smoothstep(-0.3, 0.45, crowd))
+              .select(1, 0)
             const light = mix(faint, bright, chance(4).pow(3))
             const warm = smoothstep(0.86, 0.97, chance(5))
             const colour = mix(vec3(0.68, 0.8, 1), vec3(1, 0.7, 0.42), warm)
@@ -140,7 +142,7 @@ export class Stars {
               .mul(cos(beat.mul(0.37)))
               .mul(low.mul(0.4).add(0.2))
             const point = exp(near.mul(near).negate())
-            sum.addAssign(colour.mul(light).mul(twinkle.add(1)).mul(point))
+            sum.addAssign(colour.mul(light).mul(twinkle.add(1)).mul(point).mul(isThere))
           })
         })
       })

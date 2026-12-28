@@ -9,11 +9,11 @@ import {
   If,
   property,
   select,
-  sin,
   smoothstep,
   texture,
   texture3D,
   uniform,
+  vec2,
   vec3,
 } from 'three/tsl'
 import {
@@ -35,12 +35,13 @@ import type { Air } from './moods.ts'
  * The levels, from low to high. `foot`: how high the undersides are over the flat map, give or take `VARIES`.
  * `thick`: how high the largest clouds are. It is the same always: a cloud is a body in the world, which only
  * drifts. `count`: clouds around the map, `wide`: their smallest and largest radius; a cell of the map is 256
- * wide. `wind`: units that they drift in a second, east and south on the map.
+ * wide. `wind`: units that they drift in a second, east and south on the map. `room`: the next cloud is at least
+ * so far away, in units, where `Clouds.inside` is about -2: small heaps end sooner than large ones.
  */
 export const LEVELS = [
-  { foot: 1700, thick: 600, count: 210, wide: [420, 1600], wind: [88, 22] },
-  { foot: 2750, thick: 1150, count: 55, wide: [650, 1700], wind: [62, 50] },
-  { foot: 4400, thick: 2700, count: 78, wide: [750, 2900], wind: [40, 34] },
+  { foot: 1700, thick: 600, count: 210, wide: [420, 1600], wind: [88, 22], room: 480 },
+  { foot: 2750, thick: 1150, count: 55, wide: [650, 1700], wind: [62, 50], room: 740 },
+  { foot: 4400, thick: 2700, count: 78, wide: [750, 2900], wind: [40, 34], room: 860 },
 ] as const
 export const VARIES = 200
 /** Heights that no cloud reaches over or under: the lowest, between the levels, and the highest. */
@@ -85,12 +86,16 @@ const short = (way: number) => way - SPAN * Math.round(way / SPAN)
 
 /**
  * How high the clouds rise over their foot at each place, 1 for the whole thickness: a number for each level,
- * and a last one that is not used. Each cloud is some domes that stand in each other, the highest in the
- * middle. Beside them the numbers go on below 0. All repeats.
+ * and how much higher all of them stand there. Each cloud is some domes that stand in each other, the highest in
+ * the middle. Beside them the numbers go on below 0. All repeats.
  */
 export function paintHeaps(): Float32Array {
   const heaps = new Float32Array(4 * HEAPS * HEAPS).fill(DEEPEST)
   LEVELS.forEach((level, i) => paintLevel(heaps, i, level))
+  for (let i = 0; i < HEAPS * HEAPS; i++) {
+    const [x, y] = [i % HEAPS, Math.floor(i / HEAPS)].map(at => ((at + 0.5) / HEAPS) * 2 * Math.PI)
+    heaps[4 * i + 3] = VARIES * Math.sin(5 * x!) * Math.sin(4 * y! + 1)
+  }
   return heaps
 }
 
@@ -200,6 +205,8 @@ let painted: { heaps: Uint16Array<ArrayBuffer>; billows: Uint8Array<ArrayBuffer>
 export interface Level {
   foot: Node<'float'>
   thick: Node<'float'>
+  /** See `LEVELS`. */
+  room: Node<'float'>
   /** `Clouds.at`. */
   at: Node<'vec3'>
   /** Its number in the picture of the heaps. */
@@ -266,8 +273,9 @@ export class Clouds {
     })
   }
 
-  /** After `inside`, in the same shader: the same without its billows. */
+  /** After `inside`, in the same shader: the same without its billows, and how high it is: 0 at the feet, 1 at the highest top. */
   readonly hull = property('float')
+  readonly up = property('float')
 
   /** The level at a height. */
   levelAt(height: Node<'float'>): Level {
@@ -284,14 +292,15 @@ export class Clouds {
     return {
       foot: number(({ foot }) => foot),
       thick: number(({ thick }) => thick),
+      room: number(({ room }) => room),
       at: select(isLow, low, select(isMiddle, middle, high)).toVar(),
       mask: select(isLow, MASKS[0]!, select(isMiddle, MASKS[1]!, MASKS[2]!)).toVar(),
     }
   }
 
-  /** How high the clouds of a level rise at a place on the map, given from the camera. */
-  private heap(place: Node<'vec2'>, { at, mask }: Pick<Level, 'at' | 'mask'>): Node<'float'> {
-    const seen = texture(this.heaps, place.add(at.xz).div(SPAN)).level(float(0))
+  /** How high the clouds of a level rise at a place on the map, given from the camera, and how much higher they stand. */
+  private heap(place: Node<'vec2'>, { at, mask }: Pick<Level, 'at' | 'mask'>): Node<'vec2'> {
+    const seen = texture(this.heaps, place.add(at.xz).div(SPAN)).level(float(0)).toVar()
     // Where the sky is closed they are all larger
     const high = seen.rgb
       .dot(mask)
@@ -301,17 +310,7 @@ export class Clouds {
       .toVar()
     // The highest tops get rounder in place of reaching out of their level: that would saw them off
     const top = high.sub(ROUNDER).max(0).toVar()
-    return high.sub(top).add(top.div(top.div(1 - ROUNDER).add(1)))
-  }
-
-  /** A height in the clouds of a level: 0 at their feet, 1 at the highest top. */
-  high(place: Node<'vec3'>, { foot, thick, at }: Level): Node<'float'> {
-    // Not all of a level are at one height. This goes with them, so each keeps its own
-    const turn = place.xz.add(at.xz).mul((2 * Math.PI) / SPAN)
-    const varies = sin(turn.x.mul(5))
-      .mul(sin(turn.y.mul(4).add(1)))
-      .mul(VARIES)
-    return place.y.sub(foot).sub(varies).div(thick)
+    return vec2(high.sub(top).add(top.div(top.div(1 - ROUNDER).add(1))), seen.a)
   }
 
   /** What the billows take away at a place in their picture, 0 to 1. */
@@ -324,14 +323,16 @@ export class Clouds {
    * the thickness. `isFine`: with the small billows of the edge.
    */
   inside(place: Node<'vec3'>, level: Level, isFine: boolean): Node<'float'> {
-    const { at } = level
-    const up = this.high(place, level).toVar()
-    const all = this.heap(place.xz, level)
+    const { at, foot, thick } = level
+    const heap = this.heap(place.xz, level).toVar()
+    const { hull, up } = this
+    up.assign(place.y.sub(foot).sub(heap.y).div(thick))
+    const all = heap.x
       .sub(up)
       // The foot is flat, with a round edge
       .sub(up.mul(-9).add(1).max(0).mul(0.3))
       .toVar()
-    this.hull.assign(all)
+    hull.assign(all)
     // Billows only take away. So outside they are not looked up
     If(all.greaterThan(0), () => {
       const billow = place.add(vec3(at.x, at.y.negate(), at.z)).toVar()
@@ -360,7 +361,7 @@ export class Clouds {
   open(place: Node<'vec2'>, level: number): Node<'float'> {
     const at = vec3(this.at[level]!).toVar()
     const { foot, thick } = LEVELS[level]!
-    const heap = this.heap(place, { at, mask: MASKS[level]! }).toVar()
+    const heap = this.heap(place, { at, mask: MASKS[level]! }).x.toVar()
     // Its billows part the light
     If(heap.greaterThan(0), () => {
       const inside = vec3(place.x, foot + thick * 0.15, place.y)
@@ -385,7 +386,7 @@ export class Clouds {
         .toVar()
       const billow = this.billow(over.add(vec3(at.x, at.y.negate(), at.z)).div(BILLOW))
       // A little smaller than the cloud, so that much of the land stays in the sun
-      const heap = this.heap(over.xz, { at: vec3(at), mask: MASKS[i]! }).sub(billow.mul(0.2))
+      const heap = this.heap(over.xz, { at: vec3(at), mask: MASKS[i]! }).x.sub(billow.mul(0.2))
       shade.assign(shade.max(smoothstep(0.08, 0.2, heap)))
     })
     return shade.mul(cover.y).oneMinus()
