@@ -32,7 +32,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
-| 16 | `?watch=speedrun-16` | 956869899 | 22032 | 1828.656 | — |
+| 16 | `?watch=speedrun-16` | 956869899 | 19312 | 1602.896 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 7456 | 618.848 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 17904 | 1486.032 | — |
 
@@ -78,7 +78,7 @@ For 16–18 we also tried the first seed of each set. Both attempts at Mission 1
 ## Land Bridge
 
 - **Cast back across a ridge.** In Mission 16 pan past the crest to (33,125). Aim Land Bridge back at (29.5,126.5). A click from the near side missed the far slope and sent the Warriors the long way through the Chumara. Five reached the Matak by turn 2100 with the crossing. [R, M]
-- **Save Lightning for the last group.** In Mission 16 send the Warriors against the last northern hut on turn 21450. Send the Braves to (73,81) on 21590 and the Warriors there on 21724. Let them fight the Chumara Shaman. On 22000 three Braves and a Firewarrior were together near (78,78). Lightning on 22004 finished the fight 336 turns sooner than casting on 21903. The Shaman survived with 24 followers. [R, M]
+- **Split the return trip.** In Mission 16 send the Shaman west from home on turn 14100. She clears the stone head on 15154 instead of 18846. Meanwhile, send Warriors against the two southern towers. Shift-click the Temple to keep them on the building. Cast Firestorm at (88,96) and switch back to Lightning for the lone Brave at (105,101). The win came 2720 turns earlier. Idle Brave payouts fell from 7275 of 72732 to 4681 of 54830 while under player control. [R, M]
 - **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
