@@ -23,6 +23,9 @@ let jittered = false
 const SWARMS = Number(process.env.SWARMS ?? 2)
 const LAST = Number(process.env.LAST ?? 7200)
 const JOLT = Number(process.env.JOLT ?? 8)
+const CROWD = process.env.CROWD === '1'
+const RETURN = process.env.RETURN === '1'
+const HUNT = process.env.HUNT !== '0'
 const HELP = Number(process.env.HELP ?? 1350)
 const PUSH = Number(process.env.PUSH ?? 2200)
 const POSTS = (process.env.POSTS ?? '-2,-13.5/-5.5,-16.5').split('/').map(o => o.split(',').map(Number))
@@ -346,7 +349,7 @@ export function winTwelve(p: Quick, show = false): void {
     p.drop()
     return done
   }
-  const last = { blast: 0, she: 0, convert: 0, school: 0, clear: 0, rescue: 0, unload: 0, settle: 0, beat: 0, back: 0, swarm: 0, call: 0,  attack: [0, 0, 0, 0], shoot: [0, 0, 0, 0] }
+  const last = { blast: 0, she: 0, convert: 0, school: 0, clear: 0, rescue: 0, unload: 0, settle: 0, beat: 0, back: 0, bring: 0, hunt: 0, swarm: 0, call: 0,  attack: [0, 0, 0, 0], shoot: [0, 0, 0, 0] }
   /** Where the boats land. The Shaman steps back this way. */
   const SHORE = [cell(5.5, 32.5), cell(1, -12), cell(4, 24), cell(20, 105.5)]
   const short = (v: number) => (v << 16) >> 16
@@ -385,6 +388,8 @@ export function winTwelve(p: Quick, show = false): void {
     [DAKINI]: POSTS.map(([x, y]) => cell(x!, y!)),
   }
   const step = [0, 0, 0, 0]
+  /** Who goes for a Shaman, and until when. */
+  const hunters = new Map<number, number>()
   /** Those who wait for a boat. */
   const booked = new Set<number>()
   const since = [0, 0, 0, 0]
@@ -396,7 +401,9 @@ export function winTwelve(p: Quick, show = false): void {
     const free1 = (o: Someone) => !booked.has(o.id) && !workers.has(o.id)
     const preachers = ours(tribe, PREACHER).filter(free1)
     const men = [BRAVE, WARRIOR].flatMap(model => ours(tribe, model)).filter(free1)
-    const shooters = ours(tribe, FIREWARRIOR).filter(free1)
+    const shooters = ours(tribe, FIREWARRIOR).filter(
+      o => free1(o) && p.turn > (hunters.get(o.id) ?? 0)
+    )
     const she = p.shaman()
     const here = she && !she.vehicle && !booked.has(she.id) && island(she) === tribe ? she : undefined
     if (!all.length || !(preachers.length + men.length + shooters.length)) return
@@ -850,12 +857,35 @@ export function winTwelve(p: Quick, show = false): void {
         say(`Storm, ${foes(DAKINI).length} left and ${tough} of them tough`)
       }
       if (storm) {
+        // Their Shaman stands alone on the rock south of the tip. Her death pays a quarter of their mana.
+        const prey = foes(DAKINI).find(
+          o => o.model === SHAMAN && wrap(o.y) > -5.5 && wrap(o.x) > -7 && open(o)
+        )
+        if (prey && HUNT && p.turn > last.hunt + 55) {
+          last.hunt = p.turn
+          const guns = [...ours(DAKINI, FIREWARRIOR), ...ours(MATAK, FIREWARRIOR)].filter(
+            o => able(o) && o.state !== 36 && wrap(o.x) < 9
+          )
+          const group = near(guns, prey).slice(0, 5)
+          if (each(group, true)) {
+            p.go(prey, 1300)
+            if (p.visible(prey)) p.order(p.on(prey), 6)
+            p.drop()
+            for (const o of group) hunters.set(o.id, p.turn + 90)
+            say(`${group.length} hunt the Shaman at ${spot(prey)}, life ${prey.life}`)
+          }
+        }
+        if (RETURN) {
+          bring()
+          send2()
+          if (ours(CHUMARA, BRAVE).length > 1) p.charge(SWARM, false)
+        }
         if (p.turn > storm + HELP) storming = true
         if (p.turn > storm + PUSH) pushing = true
         if (p.turn > asked + 60) {
           asked = p.turn
-          const all = [...ours(MATAK, PREACHER), ...ours(MATAK, FIREWARRIOR), ...ours(MATAK, WARRIOR), ...ours(MATAK, BRAVE)]
-          const late = all.filter(able)
+          const all = [...ours(MATAK, PREACHER), ...ours(MATAK, FIREWARRIOR), ...ours(MATAK, WARRIOR), ...(CROWD ? ours(MATAK, BRAVE) : [])]
+          const late = all.filter(o => able(o) && p.turn > (hunters.get(o.id) ?? 0))
           const [lead] = late
           if (lead)
             send(
@@ -936,6 +966,41 @@ export function winTwelve(p: Quick, show = false): void {
   // The Firewarriors sail to the Shaman, five to a boat.
   const beach = cell(4.7, 24.8)
   const shore = cell(8.6, -12)
+  // The Braves on patrol have earned enough. They sail back to the schools in the south.
+  const quay = cell(20, 106)
+  const bring = () => {
+    if (p.turn < last.bring + 60) return
+    const men = ours(MATAK, BRAVE).filter(o => ![25, 29, BLOCKED].includes(o.state))
+    const boat = boats().find(
+      o => island(o) === MATAK && o.state === RESTS && !aboard(o).length && !loading.has(o.id)
+    )
+    if (!boat || men.length < 3) return
+    last.bring = p.turn
+    const here = near(
+      men.filter(o => apart(o, quay) < 4.5 * 512),
+      quay
+    ).slice(0, 5)
+    if (here.length < Math.min(4, men.length)) {
+      const [lead] = men.filter(o => apart(o, quay) > 4 * 512)
+      if (lead && take(near(men, lead).slice(0, 10))) walk([20, 106])
+      return
+    }
+    // The hill hides the shore. Look at it from the other side.
+    face(1024)
+    if (take(here)) board(boat)
+    face(0)
+    loading.add(boat.id)
+    waiting = { boat, men: here, asked: p.turn }
+  }
+  let waiting: { boat: ReturnType<typeof boats>[number]; men: Someone[]; asked: number } | undefined
+  const send2 = () => {
+    if (!waiting) return
+    const { boat, men, asked } = waiting
+    if (!men.every(o => o.vehicle === boat.id || o.life < 1) && p.turn < asked + 130) return
+    say('South go ' + aboard(boat).length)
+    if (aboard(boat).length) depart(boat, CHUMARA)
+    waiting = undefined
+  }
   const ship = () => {
     const men = [
       ...ours(CHUMARA, FIREWARRIOR),
