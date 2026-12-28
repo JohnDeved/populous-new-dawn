@@ -158,8 +158,8 @@ export class Film {
   private readonly pixels = uniform(0)
   /** The same as `soft` for the discs of light. */
   private readonly lens = uniform(0)
-  /** 1 while light may be soft enough for a disc. */
-  private readonly shines = uniform(0)
+  /** Below this part of the picture no disc of light is seen. 0 while no light is soft enough for one. */
+  private readonly lowest = uniform(0)
   readonly glow = uniform(1)
   /** Hot air over the ground, 0 to 1, and a time in seconds that makes it rise. */
   readonly heat = uniform(0)
@@ -329,7 +329,7 @@ export class Film {
     const isSoft = blurred && soft.value > 0
     // What is as soft as the horizon has the largest disc of all
     const shines = isSoft && this.lens.value > DISC[0] * y
-    this.shines.value = shines ? 1 : 0
+    this.lowest.value = shines ? used.value.y * y + this.lens.value + (2 * smaller) / high : 0
     this.hidden.value = left - BESIDE / wide
     // Else the places of a disc are so close that nothing lies between them
     const isWide = this.pixels.value / smaller > RINGS[smaller]! + 0.5
@@ -639,12 +639,15 @@ export class Film {
 
   /** The light of all discs at a place. */
   private lit = Fn(([place]: [Node<'vec2'>]) => {
-    const light = texture(this.lights!.texture, place).level(float(0)).rgb.toVar()
-    const peak = peakOf(light).toVar()
-    If(peak.greaterThan(0), () => {
-      // Its colour gets deeper, because the last step makes all that is bright paler
-      const hue = light.div(peak.max(0.0001))
-      light.assign(hue.pow(1.25).mul(peak).div(peak.div(MOST_LIGHT).add(1)))
+    const light = vec3(0).toVar()
+    If(place.y.lessThan(this.lowest), () => {
+      light.assign(texture(this.lights!.texture, place).level(float(0)).rgb)
+      const peak = peakOf(light).toVar()
+      If(peak.greaterThan(0), () => {
+        // Its colour gets deeper, because the last step makes all that is bright paler
+        const hue = light.div(peak.max(0.0001))
+        light.assign(hue.pow(1.25).mul(peak).div(peak.div(MOST_LIGHT).add(1)))
+      })
     })
     return light
   })
@@ -669,9 +672,7 @@ export class Film {
           sum.addAssign(colour.div(peakOf(colour).mul(0.12).add(1)))
         })
       }
-      if (this.lights) {
-        If(this.shines.greaterThan(0), () => void sum.addAssign(this.lit(here()).mul(GLOWS)))
-      }
+      if (this.lights) sum.addAssign(this.lit(here()).mul(GLOWS))
       return vec4(sum.div(4), 1)
     })()
   }
@@ -789,7 +790,7 @@ export class Film {
       If(isSoft.greaterThan(0), () => {
         const seen = texture(blurred.texture, place).level(float(0)).toVar()
         const wide = seen.rgb.div(seen.a.max(0.0005)).toVar()
-        If(this.shines.greaterThan(0), () => void wide.addAssign(this.lit(place)))
+        wide.addAssign(this.lit(place))
         image.assign(mix(image, wide, isSoft))
       })
       return image
@@ -801,7 +802,7 @@ export class Film {
     })
     if (blurred) {
       colour.assign(mix(colour, soft, part))
-      If(this.shines.greaterThan(0), () => void colour.addAssign(this.lit(here())))
+      colour.addAssign(this.lit(here()))
     }
     if (rays) colour.assign(rays.over(colour, at, second.xy, this.flock.through(at)))
     // What shines keeps its own colours where it is sharp: the glow lies around it
