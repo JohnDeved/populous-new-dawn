@@ -63,6 +63,11 @@ const FOOTPRINT = 0x100
  * original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
+/**
+ * But never so many in one picture, unless it lasts very long: a slow picture would have more to paint in the next one,
+ * and that would be slower still.
+ */
+const MOST_PAINTED = 64
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
 const [POOL, FULL] = [4, 5]
 /** For 2D-HD: the shade of the original that is all of it, and how much light this takes at the most. */
@@ -436,7 +441,8 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
-      const most = Math.ceil(dt * Math.max(PAINTED, FASTER * painter.count)) || 1
+      const faster = Math.min(dt * FASTER * painter.count, MOST_PAINTED)
+      const most = Math.ceil(Math.max(dt * PAINTED, faster)) || 1
       if (finest) relief.update(painter, most, tiles?.paint)
       else tiles!.update(most)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
