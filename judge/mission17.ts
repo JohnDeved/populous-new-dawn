@@ -2,14 +2,14 @@ import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, type Quick } from './quick.ts'
 
-const [BLAST, SWARM, INVISIBILITY, CONVERT, ARMAGEDDON, SHIELD] = [2, 5, 6, 17, 18, 19]
-const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [1, 2, 3, 4, 6]
+const [BLAST, SWARM, INVISIBILITY, CONVERT, ARMAGEDDON] = [2, 5, 6, 17, 18]
+const [WILD, BRAVE, PREACHER, FIREWARRIOR] = [1, 2, 4, 6]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [HUT, TEMPLE, FIRE_HUT, HEAD] = [1, 5, 8, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
 const INVISIBLE = 0x1000
 
-/** Middle Ground. Hold the head with six while the schools train an army for Armageddon. */
+/** Middle Ground. Pair up the builders and keep the first wave praying through three attacks. */
 export function winSeventeen(p: Quick, show = false): void {
   const say = (what: string) => {
     if (show) console.log(String(p.turn).padStart(5), what)
@@ -28,6 +28,7 @@ export function winSeventeen(p: Quick, show = false): void {
   }
   const train = (kind: number, task: 'idle' | 'housed' = 'idle', x = 112, y = 85) => {
     p.bravesByTask(task)
+    if (!p.selected().length) return
     const school = p.things(BUILDING, kind, 0)[0]
     if (!school) return
     p.go(school, 1300)
@@ -53,7 +54,7 @@ export function winSeventeen(p: Quick, show = false): void {
   }
   // Follow the largest visible group under Convert's five-by-five search square.
   const recruit = () => {
-    const bank = cell(118, 78)
+    const bank = cell(112, 74)
     p.go(bank, 1300)
     const wild = near(
       p.people(-1, WILD).filter(t => p.visible(t) && apart(t, bank) < 10 * 512),
@@ -90,105 +91,108 @@ export function winSeventeen(p: Quick, show = false): void {
   if (!reach(155)) return
   p.charge(CONVERT, false)
   p.charge(INVISIBILITY, true)
-  const plans = () => p.things(PLAN, undefined, 0)
-  for (const y of [93, 97]) {
-    p.build(HUT, cell(114, y))
-    p.until(() => plans().length, 15)
-  }
-  // Put a different pair on each hut. Ctrl-click a nearby tree before
-  // the plan so they arrive carrying wood.
-  const trees = new Set<number>(),
-    sent = new Set<number>()
-  const jobs = plans().toReversed()
-  for (const site of jobs) {
-    p.go(site, 1400)
-    const tree = near(
-      p.things(SCENERY).filter(t => t.model <= 6 && !trees.has(t.id) && p.visible(t)),
-      site
+  const plans = () => p.things(PLAN, HUT, 0)
+  p.build(HUT, cell(114, 93))
+  p.until(() => plans().length, 15)
+  p.build(HUT, cell(114, 97))
+  const treeNear = (by: { x: number; y: number }) =>
+    near(
+      p.things(SCENERY).filter(t => t.model <= 6 && p.visible(t)),
+      by
     ).find(t => p.on(t)())
-    p.drop()
-    const nearby = near(
-      p.people(0, BRAVE).filter(t => t.state !== HOUSED && !sent.has(t.id) && !t.order_state),
-      tree ?? site
-    )
-    for (const one of nearby) {
-      p.go(one, 1300)
-      if (!p.visible(one) || !p.on(one)()) continue
-      if (p.selected().length) p.add(one)
-      else p.pick(one)
-      if (p.selected().length >= 2) break
-    }
-    for (const one of p.selected()) sent.add(one.id)
-    p.go(tree ?? site, 1300)
-    if (tree && p.visible(tree)) {
-      p.order(p.on(tree), 8, true)
-      trees.add(tree.id)
-    }
-    p.go(site, 1400)
-    p.order(p.at(site, 500), 8)
+  // The first pair can carry wood to the near hut while the third goes to the Temple.
+  const nearHut = plans().find(t => t.y >> 9 < 96)
+  if (!nearHut) return
+  p.go(nearHut, 1400)
+  const tree = treeNear(nearHut)
+  p.drop()
+  const nearby = near(
+    p.braves().filter(t => t.state !== HOUSED && !t.order_state),
+    tree ?? nearHut
+  )
+  for (const one of nearby) {
+    p.go(one, 1300)
+    if (!p.visible(one) || !p.on(one)()) continue
+    if (p.selected().length) p.add(one)
+    else p.pick(one)
+    if (p.selected().length >= 2) break
   }
+  if (p.selected().length !== 2) return
+  p.go(tree ?? nearHut, 1300)
+  if (tree && p.visible(tree)) p.order(p.on(tree), 8, true)
+  p.go(nearHut, 1400)
+  p.order(p.at(nearHut, 500), 8)
+  train(TEMPLE)
   if (!reach(285)) return
   convert(110, 71)
   march(116, 79)
+  // Page Up, Ctrl-click the idle row as the first two join. Take a tree
+  // near them before the long walk back to the second plan.
+  const second = plans().find(t => t.y >> 9 >= 96)
+  if (!second) return
+  p.bravesByTask('idle')
+  const pair = p.selected()
+  if (pair.length !== 2) return
+  const leader = pair[0]!
+  p.go(leader, 1300)
+  const grove = treeNear(leader)
+  if (grove) p.order(p.on(grove), 8, true)
+  p.go(second, 1400)
+  p.order(p.at(second, 500), 8)
   if (!reach(350)) return
-  say('Send the new Braves through the Temple')
+  say('Send the remaining converts through the Temple')
   march(1, 69)
-  train(TEMPLE)
+  train(TEMPLE, 'idle', 8, 66)
   if (!reach(625)) return
+  p.go(center, 1200)
+  if (!reach(657)) return
   const reinforce = () => {
-    p.kind(PREACHER)
-    walk(5, 66)
-    p.kind(FIREWARRIOR)
-    walk(5, 67)
+    if (p.people(0, PREACHER).length) {
+      p.kind(PREACHER)
+      walk(5, 66)
+    }
+    if (p.people(0, FIREWARRIOR).length) {
+      p.kind(FIREWARRIOR)
+      walk(5, 67)
+    }
   }
-  reinforce()
   let count = 0,
     lastSwarm = -500,
     cloaked = false,
-    convertingUntil = 0
+    convertingUntil = 0,
+    nextMarch = 0
   for (let turn = p.turn; turn <= 6200; turn += 25) {
     p.until(() => p.turn >= turn || !playing() || p.shots(ARMAGEDDON))
     if (!playing() || p.shots(ARMAGEDDON)) break
-    // Leave the worshippers on the hill. Take the next two school intakes
-    // from home, then rally the last two residents to relieve the prayer.
-    if (count === 34) {
-      p.charge(SHIELD, true)
+    if (count === 15) reinforce()
+    // Send five through the Temple, five to relieve the prayer and five
+    // through the Firewarrior Hut. Leave the first wave at the head.
+    if (count === 44) train(TEMPLE, 'housed', 1, 72)
+    if (count === 48) pray()
+    if (count === 54) train(FIRE_HUT, 'housed', 1, 72)
+    if (count === 64) {
+      const slope = cell(9, 69)
+      p.go(slope, 1200)
+      p.cast(SWARM, p.at(slope, 360), 6)
+      p.drop()
+    }
+    if (count === 77) pray(BRAVE)
+    if (count === 84) {
+      p.charge(CONVERT, true)
       p.charge(SWARM, false)
     }
-    if (count === 46) train(TEMPLE, 'housed', 1, 72)
-    if (count === 48) p.charge(CONVERT, true)
-    if (count === 54) train(FIRE_HUT, 'housed', 1, 72)
-    if (count === 59) pray()
-    if (count === 64) {
+    if (count === 89) {
+      p.charge(SWARM, true)
       p.charge(CONVERT, false)
       if (p.shaman() && p.shots(CONVERT)) {
-        say('Convert on the way back to the hill')
+        say('Convert on the return trip')
         recruit()
         convertingUntil = p.turn + 280
       }
     }
-    if (count === 75) train(FIRE_HUT, 'idle', 3, 67)
-    if (count === 80) {
-      p.charge(SWARM, true)
-      p.charge(SHIELD, false)
-    }
-    // Catch the new Brave at home before he stands through the rest of the prayer.
-    if (count === 95) train(TEMPLE, 'idle', 1, 72)
-    const shaman = p.shaman()
-    if (p.shots(SHIELD) && shaman && apart(shaman, center) < 8 * 512) {
-      p.go(center, 1200)
-      const brave = near(p.braves(), cell(5, 66)).find(o => p.visible(o) && p.on(o)())
-      if (brave && p.cast(SHIELD, p.on(brave), 3)) {
-        p.drop()
-        p.charge(SHIELD, false)
-        p.charge(SWARM, true)
-      }
-    }
-    if (++count % 18 === 1 && turn >= 3700) {
-      pray(BRAVE)
-      pray(WARRIOR)
-    }
-    if (count % 17 === 2) reinforce()
+    if (count === 100) train(FIRE_HUT, 'idle', 3, 67)
+    if (count === 109) train(TEMPLE, 'idle', 1, 72)
+    if (++count % 17 === 2 && turn >= 1000) reinforce()
     if (p.shots(INVISIBILITY) && !cloaked) {
       p.go(center, 1200)
       const brave = near(p.people(0, BRAVE), center).find(t => p.visible(t) && p.on(t)())
@@ -201,14 +205,18 @@ export function winSeventeen(p: Quick, show = false): void {
         p.charge(SWARM, true)
       }
     }
-    if (count === 16) {
-      train(FIRE_HUT)
-      train(TEMPLE)
-    }
     const she = p.shaman()
     if (!she || (p.turn < convertingUntil && p.shots(CONVERT))) continue
+    if (she.state === SWIMS || she.state === DYING) {
+      // Watch the west approach while the Shaman is out of the fight.
+      p.go(cell(3, 68), 1300)
+      continue
+    }
     if (apart(center, she) > 9 * 512) {
-      march(3, 68)
+      if (p.turn >= nextMarch) {
+        march(3, 68)
+        nextMarch = p.turn + 125
+      }
       continue
     }
     p.go(center, 1100)
@@ -224,7 +232,7 @@ export function winSeventeen(p: Quick, show = false): void {
           p.visible(t)
       )
     if (p.shots(ARMAGEDDON)) break
-    if (p.shots(SWARM) && turn - lastSwarm >= 100) {
+    if (p.shots(SWARM) && (turn < 1500 || turn >= 2380) && turn - lastSwarm >= 100) {
       const approaching = near(foes, center)
       const first =
         approaching.find(t => t.model === PREACHER && apart(t, she) < 8 * 512) ?? approaching[0]
@@ -235,7 +243,6 @@ export function winSeventeen(p: Quick, show = false): void {
     }
   }
   if (!p.shots(ARMAGEDDON)) return
-  if (!reach(p.turn + 5)) return
   say('Armageddon from the pass')
   const arena = cell(1, 70)
   p.go(arena, 1300)

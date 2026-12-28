@@ -34,7 +34,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 13728 | 1139.424 | — |
-| 17 | `?watch=speedrun-17` | 56157643 | 4736 | 393.088 | — |
+| 17 | `?watch=speedrun-17` | 56157643 | 4608 | 382.464 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 12208 | 1013.264 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -82,6 +82,7 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Step up to protect the last prayer.** In Mission 17 move the Shaman to (5,69) on 4280. Save the opening Blast for the last attack. Armageddon arrived on 4539, down from 5107. Wait 24 turns and cast at (1,70). Six Blue survived to win on 5600. [R, M]
 - **Take the next trainees from home.** In Mission 17 put two of the first converts on wood and the hut at (114,93). On 376 take the idle Braves to the Temple. Use the housed row to send five more to the Temple on 1815 and five to the Firewarrior Hut on 2015. The next two go to the head. This leaves the worshippers in place. Calling everyone back got Armageddon on 3667 but left one Firewarrior and one Preacher in the arena. All 105 finishes with that army lost. [R, M]
 - **Convert on the return trip.** In Mission 17 choose the wild person with the largest group near (118,78). The shot on 2458 brought in six. Take five idle Braves to the Firewarrior Hut on 2542. Shield the worshippers. On 3042 send the idle Brave at (106,105) to the Temple. The longest wait fell from 219 payouts to 69. Cast Armageddon at (1,70) on 3680. Blue brought nine Firewarriors and seven Preachers into the battle. Nineteen survived to win on 4736. Waiting six more turns and aiming at (3,70) won on 4752 with fourteen left. [R, M]
+- **Build with the first two converts from each bank.** In Mission 17 give each pair a tree before sending them to the plans at (114,93) and (114,97). The huts finished on 695 and 1329. Use the housed row to train five Preachers and five Firewarriors while the first eight keep praying. Call Armageddon at (1,70) on 3571. Blue won on 4608 with nine left. The longest Brave wait fell to 65 payouts, but the new converts near (110,69) waited together. Total idle Brave payouts rose from 722 to 874. [R, M]
 - **Send only as many as the head wants.** The panel of the head shows the number. In Mission 1 it is one: six more who pray gain nothing. One Brave prays, all others walk to where they are needed next. [O]
 - **Leave him there if the head can be used again.** The next Land Bridge is ready while the first one is crossed. [O]
 - **Order a crossing before there is a bridge.** In Mission 6 pick the front Brave at (61.5,66.34). Ctrl-click (61,84) and (85,92), then click the Firestorm head at (112.5,74.5). The other Brave will pray for the bridge while the first walks. Keep the runner out of group orders until the gift arrives. Firestorm was ready on turn 2127. Sending him after the bridge was up delayed it to 2843. [R, M]
