@@ -449,6 +449,7 @@ export function land(stage: Stage): Layer {
       dimming.value.set(start, strength / 256)
       const { hd } = stage
       hd?.materials.update(painter)
+      if (hd) painter.prepare()
       if (!hd || !mesh.visible) return
       pools.shine(hd.lamps)
       hd.wakes?.look(turnPart)
