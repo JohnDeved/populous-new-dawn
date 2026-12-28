@@ -217,7 +217,9 @@ export class Sight {
             tone.x.mul(2).sub(1).max(0)
           ).add(light.mul(tone.y).mul(air.dull.x.oneMinus()))
           const hazy = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
-          const own = mix(light, painted, clear)
+          // Before a closed layer they are soft shapes in it
+          const soft = mix(painted, mix(air.dark, air.bright, 0.45), air.overcast.mul(0.65))
+          const own = mix(light, soft, clear)
           sum.addAssign(mix(air.low, own, exp(hazy.mul(hazy).negate())).mul(share))
           this.far.addAssign(far.mul(share))
           through.mulAssign(seen)
