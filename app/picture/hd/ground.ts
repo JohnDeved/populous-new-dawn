@@ -438,10 +438,11 @@ export class Materials {
     return ramp(0.2, 0.8, sum)
   }
 
-  /** How far a border between two kinds of ground moves at a place, in cells, -0.5 to 0.5: see patches.ts. */
-  readonly wander = (place: Node<'vec2'>): Node<'float'> => {
-    const read = texture(this.details, place.div(TILE)).depth(int(PICTURES)).level(float(0))
-    return signed(read).a.div(2)
+  /** The bays and the flecks of a border between two kinds of ground at a place, -0.5 to 0.5: see patches.ts. */
+  readonly wander = (place: Node<'vec2'>): Node<'vec2'> => {
+    const read = (picture: number) =>
+      signed(texture(this.details, place.div(TILE)).depth(int(picture)).level(float(0))).a
+    return vec2(read(PICTURES), read(CHANCE)).div(2)
   }
 
   /** One of the pictures of details. */
