@@ -54,7 +54,7 @@ After each step: pictures, the price, and the owner looks.
 | `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
 | `depth.ts` | both on the card, and how a shader asks for them |
 | `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
-| `lamps.ts` | the map of lights |
+| `lamps.ts` | the map of lights; sparkles close to each other are one steady light |
 | `hues.ts` | the colours of the original's sky of each landscape |
 | `clouds.ts` | the clouds as a field in space, and their shadows |
 | `sight.ts` | the way of a look through that field |
