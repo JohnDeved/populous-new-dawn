@@ -107,14 +107,13 @@ export function winEighteen(p: Quick, show = false): void {
     else walk(to)
     p.wait(4)
   }
-  const schoolBatch = (front: boolean, task?: 'idle' | 'housed') => {
+  const schoolBatch = (front: boolean, task: 'idle' | 'housed') => {
     const at = front ? cell(5, 116) : cell(123, 2)
     const trainer = p
       .things(BUILDING, SCHOOL, 0)
       .find(t => t.state === FINISHED && apart(t, at) < 2800)
     if (!trainer) return
     p.go(trainer, 1300)
-    if (!task) return
     p.bravesByTask(task)
     if (!p.selected().length) return
     send(trainer)
@@ -357,25 +356,22 @@ export function winEighteen(p: Quick, show = false): void {
   p.kind(PREACHER)
   send(retrain)
   patrol([120, 2], [118, 3])
-  if (!reach(7510)) return
+  if (!reach(7450)) return
   schoolBatch(true, 'idle')
-  if (!reach(7580)) return
+  if (!reach(7520)) return
   schoolBatch(false, 'housed')
   if (!reach(7640)) return
   p.kind(FIREWARRIOR)
   patrol([7, 114], [9, 112])
   if (!reach(7800)) return
-  schoolBatch(true, 'housed')
-  if (!reach(7870)) return
   say('Cover the Shaman as she closes on the pass')
   p.kind(FIREWARRIOR)
   patrol([15, 106], [14, 105])
   p.wait(4)
-  if (!reach(7935)) return
+  if (!reach(7860)) return
   schoolBatch(true, 'housed')
-  if (!reach(7987)) return
   p.charge(SWAMP, true)
-  if (!reach(8046)) return
+  if (!reach(7890)) return
   march([15, 104])
   // Look for a cluster within range, especially one with Firewarriors.
   const hypnotise = () => {
@@ -415,19 +411,19 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 8)
     p.drop()
   }
-  if (!reach(8154)) return
+  if (!reach(7988)) return
   look(21, 104)
   cast(SWAMP, 18, 104)
   say('Take the reinforcements as they approach the pass')
-  for (const turn of [8200, 8250, 8303]) {
+  for (const turn of [8033, 8080, 8123]) {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(8321)) return
+  if (!reach(8198)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 125) % 128, (she.y / 512 + 2) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 3) % 128, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
