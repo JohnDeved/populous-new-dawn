@@ -10,7 +10,6 @@ const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [TOWER, TEMPLE] = [4, 5]
 const [SWIMS, DYING, HOUSED, CASTS, LISTENS, FIGHTS, STRUCK] = [2, 3, 21, 22, 23, 25, 44]
 const FINISHED = 2
-const PREACHER_BUTTON = 5
 
 type Target = Records['object'] | Records['person']
 
@@ -31,7 +30,7 @@ export function winEight(p: Quick, show = false): void {
     walk(to)
   }
   const send = (kind: number, to: Place) => {
-    p.kind(kind === PREACHER ? PREACHER_BUTTON : kind)
+    p.kind(kind)
     walk(to, 500)
   }
   const builders = () => {
