@@ -35,11 +35,11 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 18752 | 1556.416 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 7104 | 589.632 | — |
-| 18 | `?watch=speedrun-18` | 2368830124 | 17904 | 1486.032 | — |
+| 18 | `?watch=speedrun-18` | 2368830124 | 17360 | 1440.880 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
-For 16–18 we also tried the first seed of each set. The Mission 17 attempts stopped without a win on turns 6017 and 6406 respectively. Both starts lost in Missions 16 and 18.
+For 16–18 we also tried the first seed of each set. The Mission 17 attempts stopped without a win on turns 6017 and 6406 respectively. Both starts lost in Mission 16. In Mission 18 the Temple plan failed on turns 2015 and 2016.
 
 ## Time
 
@@ -58,7 +58,7 @@ For 16–18 we also tried the first seed of each set. The Mission 17 attempts st
 ## Growing
 
 - **Split up the worshippers as they come home.** In a Mission 16 trial two pairs started homes by the Warrior Hut. The six returning from the Bloodlust head split into three more pairs. Each pair went to a different tree first. Five homes stood on turn 2286, down from 3092. The Matak were still fighting on 4800, so the recorded run keeps the earlier attack. [R, M]
-- **Queue a patrol after training.** In Mission 18 Ctrl-click the school. Hold Ctrl and Alt together before clicking each of two patrol points. Five recruits got training followed by both patrol orders. In one trial with paired builders and patrols, Armageddon arrived 1424 turns earlier but seven Dakini survived the battle. [R, M]
+- **Queue a patrol after training.** In Mission 18 Ctrl-click the school. Hold Ctrl and Alt together before clicking each of two patrol points. Five recruits got training followed by both patrol orders. The 17360-turn run sent trainees to (120,2) and (118,3) to guard the school. Before the forced battle, Firewarriors missed 223 of 59322 payouts, down from 48959 of 52698. Idle Braves missed 6480 payouts, up from 2240. [R, M]
 - **Send new recruits for the second tree.** In Mission 14 Ctrl-click the tree at (44.5,10.5) before the Warrior Hut near (47,18). Cast Convert at (48.5,17.5) and (46.5,31.5). Box the new Braves by the second site and queue the tree at (44.5,28.5) before the same plan. Calling everyone back for that tree interrupted the first wood run. With four Converts there were eighteen Braves and the training orders were in by turn 582. [R, M]
 - **Take wood on the way.** In Mission 2 select all Braves, Ctrl-click the tree near (89,48), then click the plan at (87,51). When the last logs are on the way, send two empty-handed builders to the Tornado head. The camp finished on turn 592. Drag a box round the remaining builders, Ctrl-click the camp and click the inlet. Five Braves got both orders without interrupting the prayer. [R, M]
 - **Send the Warriors straight from training.** In Mission 6 queue the tree at (35.5,22.5) before the Warrior Hut plan. While the Shaman prays for Convert, select all ten builders again as soon as the hut opens. Ctrl-click the hut, (30,48), (38,70) and (60,85), then click (69,107). The first two Warriors were out on turns 645 and 809. Sending the ten untrained Braves ahead cost all ten by turn 1400. [R, M]
@@ -100,7 +100,7 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 ## Charging
 
-- **Thin the guard before Armageddon.** In Mission 18 casting on turn 14514 lost on 15760. Lay Swamps at (18,104) and (20,105) and train two more groups of Firewarriors. Cast near home on 16513. The Shaman and fourteen Firewarriors survived. That saved 9904 turns over waiting for the Dakini to pray. Three charges of Hypnotise went unused. [R, M]
+- **Turn the raiders against the next group.** In Mission 18 cast Swamp at (16,105), (22,105) and (21,102). Head home on 12500. Aim Hypnotise directly at Firewarriors near (127,4) and Warriors near (125,4). The same spell on the ground missed both moving groups. Cast Armageddon near home on 15886. The Shaman and twenty Firewarriors survived. Unused mana dropped from 638845 to 23446. [R, M]
 - **Check where the mana went.** `node judge/replay.ts --wins` reports both the turns with Blast full and the mana left over when the game divides it among training and spells. This includes rounding. During the first 100 turns of Mission 5, Blast stayed full. With Lightning and Swarm charging, 26 mana went unused. Pausing both at the first opportunity raised that to 1,145. [R, M]
 - **Keep the next shot ready.** In Mission 3 right-click Swarm to pause it on turn 19 and resume on 382. Blast the tower on 424, two builders up the hill on 438 and 451, then the ground just south of the last one on 465. The same march won on 624 without spells, 512 with three shots at the tower, 496 by following the builders and 480 with the fourth shot. [R, M]
 - **Watch the cap.** `--wins` counts turns with Blast full. Training and other spells can still take mana. In Mission 2 Blast was full for 414 turns. Spending a shot on a Brave on turn 741 cut that to 302 turns. It also delayed the second Warrior from 833 to 905 and the first Tornado from 966 to 1028. That run took 2256 turns. Waiting until the second Warrior was ready cut the time to 1712. Changing the approach to the pass saved another 16 turns. [R, M]
