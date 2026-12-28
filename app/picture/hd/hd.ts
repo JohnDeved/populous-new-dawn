@@ -54,7 +54,7 @@ import { huesOf } from './hues.ts'
 import { Mirror } from './mirror.ts'
 import { Mist } from './mist.ts'
 import { Air, PLAIN } from './moods.ts'
-import { Rays, RAYS } from './rays.ts'
+import { Rays } from './rays.ts'
 import { Region } from './region.ts'
 import { Sight } from './sight.ts'
 import { Smoke } from './smoke.ts'
@@ -332,10 +332,9 @@ export class Hd {
     const flock = new Flock(renderer, view, sight, heaven, distances, this.level)
     this.flock = flock
     const own = LEVELS[this.level]
-    this.rays =
-      own.rays && RAYS
-        ? new Rays(renderer, air, view, this.clouds, heaven, distances, own.rays)
-        : undefined
+    this.rays = own.rays
+      ? new Rays(renderer, air, view, this.clouds, heaven, distances, own.rays)
+      : undefined
     this.mirror = new Mirror(view, world, this.level, this.water.waves, slope => {
       const up = region.mirrored(slope).toVar()
       return flock.before(heaven.colour(up), up)

@@ -1,7 +1,7 @@
 /**
  * Light in the air under a low sun: shafts where it comes through gaps of the clouds, and shade between them.
- * From some places on the way behind each pixel one looks toward the disc, through the three levels of the
- * clouds. All of it is parallel, so it fans out from the sun as in the open air. On a small picture.
+ * From some places on the way behind each pixel one looks up through the three levels of the clouds, the way
+ * their shadows lie. So a shaft stands on its bright patch of the land from wherever one looks. On a small picture.
  */
 import {
   dot,
@@ -41,15 +41,8 @@ import { compile, covering, isSky } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 
-/**
- * How strong it is: 1 is as meant. With 0 nothing of it is built or drawn. To try it, the address of the page has
- * `rays=1`.
- */
-export const RAYS: number = Number(
-  new URLSearchParams(globalThis.location?.search).get('rays') ?? 0
-)
 /** So much brighter is the air in a shaft than the air around it, and so much darker in the shade of a cloud. */
-const [LIGHT, SHADE] = [0.65, 0.6]
+const [LIGHT, SHADE] = [1.3, 1.2]
 /** What is around a place is the mean of this part of the width of the picture. */
 const AROUND = 1 / 11
 /** So much smaller than the world is the picture, each way. */
@@ -95,23 +88,16 @@ export class Rays {
     this.air = air
     const { horizon } = this
     const { back, radius } = view
-    /** So much of the sun reaches a place, given from the camera: past the land, and through the clouds. */
+    /**
+     * So much of the sun reaches a place in the air, given flat from the camera, through the clouds over it. The
+     * light falls the way the shadows of the clouds lie, so each shaft ends where the land is bright.
+     */
     const reaching = (at: Node<'vec3'>): Node<'float'> => {
-      const { disc } = heaven
-      const from = at.add(vec3(0, view.raise.add(radius), 0)).toVar()
-      const [along, square] = [dot(from, disc).toVar(), dot(from, from).toVar()]
-      const passes = square.sub(along.mul(along)).max(0).sqrt().sub(radius)
-      const light = along
-        .lessThan(0)
-        .select(smoothstep(-150, 500, passes), 1)
-        .toVar()
-      LEVELS.forEach(({ foot, thick }, i) => {
-        const level = clouds.size.mul(foot + thick * 0.15).add(radius)
-        const ahead = square.sub(level.mul(level)).toVar()
-        If(ahead.lessThan(0).and(light.greaterThan(0.01)), () => {
-          const far = along.mul(along).sub(ahead).sqrt().sub(along)
-          const place = view.flatten(this.seen(view, at.add(disc.mul(far))))
-          light.mulAssign(clouds.open(place.xz, i))
+      const light = float(1).toVar()
+      LEVELS.forEach((_, i) => {
+        const over = clouds.over(at, i).toVar()
+        If(over.y.greaterThan(at.y).and(light.greaterThan(0.01)), () => {
+          light.mulAssign(clouds.open(over.xz, i))
         })
       })
       return light
@@ -130,9 +116,8 @@ export class Rays {
       const light = float(0).toVar()
       const all = float(0.001).toVar()
       const away = heaven.toSun(slope).toVar()
-      // Most toward the sun. Right around it is only its calm glow, or a star would stand there
-      const counts = exp(away.mul(-1.5))
-        .mul(smoothstep(0.015, 0.12, away))
+      // Most toward the sun, as haze is the brightest there
+      const counts = exp(away.mul(-0.7))
         .mul(smoothstep(CLEAR, CLEAR + 0.6, end))
         .toVar()
       If(counts.greaterThan(0.01), () => {
@@ -153,7 +138,7 @@ export class Rays {
             .length()
             .sub(radius)
           const thick = exp(high.max(0).div(-HIGH)).toVar()
-          light.addAssign(reaching(at).mul(thick))
+          light.addAssign(reaching(view.flatten(this.seen(view, at))).mul(thick))
           all.addAssign(thick)
         }
       })
@@ -215,7 +200,6 @@ export class Rays {
     const cover = Math.max(closed.value, overcast.value)
     const low = 1 - Math.min(Math.max((rise - LOW) / (OVER - LOW), 0), 1)
     this.strength.value =
-      RAYS *
       low *
       // It goes with the light of the sun, which has its own when it sets
       Math.min(Math.max(r, g, b) * 2, 1) *
@@ -263,7 +247,7 @@ export class Rays {
       const { r, g, b } = air.light
       const own = air.light.div(max(r, g, b, 0.001))
       // Shade keeps more of the red, or it would look like smoke
-      all.mulAssign(vec3(0.7, 1, 0.95).mul(share.negate().max(0).mul(SHADE)).oneMinus())
+      all.mulAssign(vec3(0.7, 1, 0.95).mul(share.negate().mul(SHADE).clamp(0, 0.7)).oneMinus())
       // Shafts are seen as far as there is no cloud before them
       all.addAssign(
         own.mul(
