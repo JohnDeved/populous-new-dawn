@@ -279,9 +279,7 @@ export class Final {
     const { renderer, scene, camera } = this
     camera.layers.disableAll()
     for (const one of layers) camera.layers.enable(one)
-    const hidden = scene.children.filter(
-      ({ visible, layers: on }) => !visible && on.test(camera.layers)
-    )
+    const hidden = scene.children.filter(mesh => !mesh.visible && mesh.layers.test(camera.layers))
     for (const mesh of hidden) mesh.visible = true
     renderer.setRenderTarget(on ?? null)
     const done = renderer.compileAsync(scene, camera)
