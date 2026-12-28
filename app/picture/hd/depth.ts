@@ -77,7 +77,11 @@ export class Depth {
     this.tiles = { scale, pixels }
     const side = SIDE * (pixels ? scale : 1)
     const texels = pixels ? (tiles.texture.image.data as Uint8Array) : plain
-    const { corners, reliefs } = await finer({ models, texels, side })
+    const { corners, reliefs } = await finer({ models, texels, side }).catch((error: unknown) => {
+      // The next time it tries again
+      this.models = undefined
+      throw error
+    })
     const height = corners!.length / 4 / ROW
     if (this.corners.image.height !== height) this.corners.dispose()
     this.corners.image = { data: corners!, width: ROW, height }

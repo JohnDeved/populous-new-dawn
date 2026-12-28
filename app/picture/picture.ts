@@ -304,6 +304,8 @@ export async function createPicture(
       await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
     } finally {
       halfDressed = false
+      // Also after an error, or no other look could be chosen
+      if (stage?.hd) prepared.add(ON_GROUND)
     }
   }
 

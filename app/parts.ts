@@ -15,6 +15,9 @@ import type { Box, Item } from './interface/items.ts'
 import type * as Kit from './picture/kit.ts'
 import type * as Parts from './windows/parts/parts.tsx'
 
+/** What the window of `?cheats` presses in place of the key for cheats, so it works with any keys of the player's own. */
+export type CheatWindow = 'Cheats'
+
 /** What the main loop calls. */
 export interface Part {
   /** A new mission or a loaded save stands in memory. Forget everything from before. */

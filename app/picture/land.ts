@@ -64,8 +64,8 @@ const FOOTPRINT = 0x100
  */
 const [PAINTED, FASTER] = [2400, 8]
 /**
- * But never so many in one picture, unless it lasts very long: a slow picture would have more to paint in the next one,
- * and that would be slower still.
+ * But in 2D-HD never so many in one picture, unless it lasts very long: a slow picture would have more to paint in the
+ * next one, and that would be slower still.
  */
 const MOST_PAINTED = 64
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
@@ -249,7 +249,19 @@ export function land(stage: Stage): Layer {
       caster.fragmentNode = cast
       hd.cast(mesh, caster)
     }
-    mist.visible = Boolean(hd?.mist)
+    // Without 2D-HD they are not there: no shader is built for them, and what theirs held can go
+    for (const [one, isThere] of [
+      [inland, hd],
+      [mist, hd?.mist],
+    ] as const) {
+      one.visible = Boolean(isThere)
+      if (isThere) stage.scene.add(one)
+      else {
+        one.removeFromParent()
+        one.material.dispose()
+        one.material = new NodeMaterial()
+      }
+    }
     if (hd?.mist) {
       const cells = cell.round().add(place.div(weight))
       mist.material.dispose()
@@ -290,7 +302,8 @@ export function land(stage: Stage): Layer {
         // It is only asked for where a texel is larger than a pixel, so this is the same as another read
         finest ? undefined : lightOf(colour, kind),
         texel => tiles!.light(texel),
-        printed(kind)
+        // The finest land says no more than land or water
+        finest ? float(1) : printed(kind)
       )
       light.assign(falls(made.normal))
       all.assign(hd.fromLand(own, light, made, at, float(1).div(weight)))
@@ -377,14 +390,12 @@ export function land(stage: Stage): Layer {
   inland.frustumCulled = false
   inland.visible = false
   inland.renderOrder = PASS.land
-  stage.scene.add(inland)
   /** The mist of 2D-HD over it, before models. */
   const mist = new Mesh(geometry, new NodeMaterial())
   mist.frustumCulled = false
   mist.visible = false
   mist.renderOrder = PASS.land + 0.6
   mist.name = 'mist'
-  stage.scene.add(mist)
   const wakes = new Group()
   wakes.name = 'wakes'
   stage.scene.add(wakes)
@@ -440,7 +451,7 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
-      const faster = Math.min(dt * FASTER * painter.count, MOST_PAINTED)
+      const faster = Math.min(dt * FASTER * painter.count, stage.hd ? MOST_PAINTED : Infinity)
       const most = Math.ceil(Math.max(dt * PAINTED, faster)) || 1
       if (finest) relief.update(painter, most, tiles?.paint)
       else tiles!.update(most)

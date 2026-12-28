@@ -62,6 +62,8 @@ export const RIM = { wide: 0.045, dark: 0.88 }
 const COOLED = 32
 /** So near to the sea, in cells, ground never has the colour of water. That ends over one cell, and strays by so much. */
 export const [BY_SEA, STRAYS] = [4, 0.5]
+/** Farther from the shore, in cells, there is no water and land is drawn without it. */
+export const INLAND = 1.2
 /** Rows above the first land that ground there has at the least: the lowest are dark and flecked. */
 export const DRY = 26
 /**
@@ -312,7 +314,7 @@ export class Painter {
       isCoast ? this.sandAt(corner) : 0
     )
     const wanders = isCoast ? patches() : undefined
-    const loose = frays()
+    const loose = isCoast ? frays() : undefined
     const [steepA, steepB, steepC, steepD] = [a, b, c, d].map(corner =>
       isCoast ? this.steepAt(corner) : 0
     )
@@ -408,8 +410,9 @@ export class Painter {
                 brighter,
                 one,
                 left,
-                looseAt(loose[here + detailX + x * grain]!, steepHere, left),
-                byLeft + byStep * x + wander * STRAYS + BY_SEA + 1
+                looseAt(loose![here + detailX + x * grain]!, steepHere, left),
+                byLeft + byStep * x,
+                wander
               )
             : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
         } else {
@@ -465,8 +468,10 @@ export class Painter {
     one: number,
     sandy: number,
     loose: number,
-    dry: number
+    inSea: number,
+    wander: number
   ): number {
+    const dry = inSea + wander * STRAYS + BY_SEA + 1
     if (cliff >= LAVA) {
       const lava = this.calmed(Math.max(flat + rise, 0), cliff, shade, sloped, fade, trodden, one)
       const cool = 1 - (cliff - LAVA) / COOLED
@@ -481,7 +486,8 @@ export class Painter {
     const calm = this.calmOf(0, EVEN)
     const { row: shore, sand } = this.shore
     const line = Math.floor(flat + rise * CALMER)
-    if (line < shore) {
+    // Dark flecks of low plains are no ponds
+    if (line < shore && (inSea > -INLAND || flat < shore)) {
       // No islands of land in the water
       const at = 4 * Math.min(line, this.shore.land - 1)
       const light = this.gains[fade]!

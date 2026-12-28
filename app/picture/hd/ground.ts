@@ -963,7 +963,11 @@ function pictures(): Promise<Uint8Array<ArrayBuffer>> {
       resolve(data)
       worker.terminate()
     })
-    worker.addEventListener('error', ({ message }) => reject(new Error(message)))
+    worker.addEventListener('error', ({ message }) => {
+      // The next time it tries again
+      details = undefined
+      reject(new Error(message))
+    })
   })
   return details
 }

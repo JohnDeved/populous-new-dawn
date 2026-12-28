@@ -43,3 +43,47 @@ test('a Shaman who comes down pushes the grass away from her, once, and it swing
   assert.ok(Math.min(...leans) < -0.03)
   assert.ok(leans.slice(-5).every(one => one === 0))
 })
+
+test('a balloon has one force, however long it stands there', () => {
+  const memory = new DataView(new ArrayBuffer(16384))
+  memory.setUint32(4 * ID, AT + 8192, true)
+  const bytes = new Uint8Array(memory.buffer)
+  const [VEHICLE, FLIES] = [4, 1]
+  bytes.set([VEHICLE, 0], AT + 8192)
+  const still = { [ID]: 0 }
+  const things = {
+    at: { class: 0, model: 1, counter: 2 },
+    shownTurn: 10,
+    x: { [ID]: 512 * 50 },
+    y: { [ID]: 512 * 40 },
+    dx: still,
+    dy: still,
+    height: still,
+  }
+  const stage = {
+    things,
+    renderer: { setRenderTarget() {}, render() {} },
+    ground: { part: { value: 0 }, heightAt: () => 0 },
+    game: {
+      list: () => [{ flags: FLIES }],
+      rules: { bytes, data: memory },
+      globals: { object_by_id: 0 },
+    },
+    view: { cell: { value: { x: 48, y: 40 } } },
+  }
+  const forces = new Forces(stage as unknown as Stage)
+  const lean = new Float64Array(2)
+  const after = (turns: number) => {
+    for (let i = 0; i < turns; i++) {
+      things.shownTurn++
+      // The counter is a byte. Beside it stands the tribe
+      bytes.set([things.shownTurn & 255, 1], AT + 8192 + 2)
+      forces.draw(new OrthographicCamera())
+    }
+    return (forces as unknown as { used: number }).used
+  }
+  assert.equal(after(3), 1)
+  assert.equal(after(1200), 1)
+  forces.leanAt(51, 40, lean)
+  assert.ok(Math.abs(lean[0]!) < 1)
+})

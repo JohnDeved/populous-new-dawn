@@ -55,4 +55,11 @@ test('the key below Escape and digits are the cheats of the original', async t =
   row.events &= ~0x10
   keys.learn()
   assert.equal(keys.press('Backquote', '`'), 0x29)
+  assert.ok(!keys.cheats)
+  keys.release('Backquote')
+  // The window of ?cheats needs no key of theirs
+  press('Cheats', true)
+  assert.ok(keys.cheats)
+  tap('Digit0')
+  assert.ok(globals.session_flags & CHEATS_ON)
 })

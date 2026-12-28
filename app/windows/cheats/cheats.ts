@@ -6,14 +6,15 @@
 import { showsDemo } from '../../../game/demo.ts'
 import type { Game } from '../../../game/game.ts'
 import { inMission, isMenuOpen } from '../../../game/situation.ts'
-import type { Part, Picture, Settings, Windows } from '../../parts.ts'
+import type { CheatWindow, Part, Picture, Settings, Windows } from '../../parts.ts'
 
 /** Bit of `session_flags`: a game with others. */
 const NETWORK = 8
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
-/** The key below Escape, by both of its names. Held, it is the one for the cheats of the original. */
+/** The key below Escape, by both of its names. */
 const [KEY, OTHER] = ['Backquote', 'IntlBackslash']
+const CHEAT_WINDOW: CheatWindow = 'Cheats'
 
 export interface Needs {
   game: Game
@@ -24,12 +25,12 @@ export interface Needs {
 
 const send = (type: 'keydown' | 'keyup', code: string) =>
   dispatchEvent(new KeyboardEvent(type, { code }))
-/** Presses what the player would press: the key for cheats, held, and a digit. */
+/** Presses what the player would press: a key for cheats, held, and a digit. */
 export function pressCheat(digit: number): void {
-  send('keydown', KEY)
+  send('keydown', CHEAT_WINDOW)
   send('keydown', `Digit${digit}`)
   send('keyup', `Digit${digit}`)
-  send('keyup', KEY)
+  send('keyup', CHEAT_WINDOW)
 }
 
 export function createCheats(needs: Needs): Part {

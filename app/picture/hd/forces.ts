@@ -357,13 +357,24 @@ export class Forces {
       const force = forceOf(group, model, flies)
       if (!force) continue
       const one = (group << 8) | model
-      const age = data.getUint16(address + at.counter, true)
-      const isNew = before !== one || age < this.age[id]!
+      const age = bytes[address + at.counter]!
+      // It is a byte that begins anywhere, and after 255 comes 0
+      const back = this.age[id]! - age
+      const isNew = before !== one || (back > 0 && back < 128)
       this.model[id] = one
       this.age[id] = age
       if (!isNew || (isFirst && force[0] === RING)) continue
+      if (force[0] !== RING && this.has(id, force[0])) continue
       this.add(force, things.x[id]!, things.y[id]!, force[0] === RING ? 0 : id)
     }
+  }
+
+  /** It has such a force, and keeps it as long as it is there. */
+  private has(own: number, kind: number): boolean {
+    for (let at = 0; at < this.used * FIELDS; at += FIELDS) {
+      if (this.all[at + OWN] === own && this.all[at + KIND] === kind) return true
+    }
+    return false
   }
 
   /** She comes down, thrown or out of a balloon. */
