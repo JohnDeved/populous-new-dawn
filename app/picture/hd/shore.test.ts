@@ -157,3 +157,29 @@ test('the glitter on the water stays as the owner likes it', () => {
     [5, 5, 0.42, 30, 5, 0.6, 7, 0.6]
   )
 })
+
+test('land that sinks is sea in the picture at once, though its shore comes slowly', () => {
+  const shore = new Shore()
+  const rows = mapOf((x, y) => x > 20 && x < 80 && y > 20 && y < 80)
+  shore.look(rows, LAND)
+  const at = 50 * MAP + 50
+  rows[at] = SEA
+  shore.look(rows, LAND)
+  assert.ok(shore.shown[4 * at + DISTANCE]! < -1.2)
+  assert.ok(shore.shown[4 * at]! < LAND)
+})
+
+test('another mission with the same row of the shore has its own shore at once', () => {
+  const shore = new Shore()
+  shore.look(
+    mapOf(x => x < 60),
+    LAND
+  )
+  shore.forget()
+  shore.look(
+    mapOf(x => x >= 60),
+    LAND
+  )
+  assert.deepEqual(shore.shown, shore.numbers)
+  assert.ok(shore.floods.numbers.every(one => one === 0))
+})

@@ -72,9 +72,14 @@ export class Shore {
     this.map.wrapS = this.map.wrapT = RepeatWrapping
   }
 
+  /** Another mission: the next land is no change of this one. */
+  forget(): void {
+    this.rows.fill(-1)
+  }
+
   /** Compares the rows of all corners with those of before. `land`: the first row that is land. */
   look(rows: Int32Array, land: number): void {
-    if (land !== this.land) this.rows.fill(-1)
+    if (land !== this.land) this.forget()
     const isNew = this.rows[0]! < 0
     if (isNew) this.floods.clear()
     this.land = land

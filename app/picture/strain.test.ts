@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Pace } from './pace.ts'
 import { Strain } from './strain.ts'
 
 const USUAL = 1000 / 120
@@ -67,4 +68,40 @@ test('the page in the background is no strain', () => {
   strain.rest(0)
   for (let i = 1; i < 60; i++) strain.look(3000 + 1000 * i, USUAL, 3)
   assert.equal(strain.isHigh, false)
+})
+
+/** The menu, which any card can draw, and then a mission. `cost`: refreshes for a picture with all pixels, and with fewer. */
+function mission(rate: number, cost: readonly [number, number], seconds: number, later = rate) {
+  const [pace, strain] = [new Pace(), new Strain()]
+  let [now, eased, all] = [0, 0, 0]
+  for (; now < 5000; now += 1000 / rate) {
+    pace.rests(now)
+    strain.rest(now)
+  }
+  for (const end = now + 1000 * seconds; now < end;) {
+    pace.rests(now)
+    strain.look(now, pace.usual, 3)
+    all++
+    if (strain.isHigh) eased++
+    now += (1000 / later) * cost[strain.isHigh ? 1 : 0]
+  }
+  return { part: eased / all, isHigh: strain.isHigh, usual: pace.usual }
+}
+
+test('a card that is slow all the time is not taken for a slow screen', () => {
+  for (const rate of [60, 120, 144]) assert.ok(mission(rate, [2, 1], 120).part > 0.8, `${rate}`)
+})
+
+test('a card that is slow with fewer pixels too keeps them if they help', () => {
+  for (const cost of [
+    [3, 2],
+    [4, 3],
+  ] as const)
+    assert.ok(mission(120, cost, 300).part > 0.8, `${cost}`)
+})
+
+test('a slower screen is not taken for a slow card for long', () => {
+  const { isHigh, usual } = mission(120, [1, 1], 30, 60)
+  assert.equal(isHigh, false)
+  assert.ok(Math.abs(usual - 1000 / 60) < 0.1)
 })

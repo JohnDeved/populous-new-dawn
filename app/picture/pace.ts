@@ -5,6 +5,8 @@
 
 /** Gaps between refreshes that are looked at together. */
 const GAPS = 64
+/** A slower rhythm has to last for so many times `GAPS`: perhaps only the card is slow, and gets less to do meanwhile. */
+const [SLOWER, SURE] = [1.2, 8]
 /** Milliseconds. Shorter gaps are not those of a screen, and after longer ones the page was not seen. */
 const [LEAST, MOST] = [2, 60]
 
@@ -25,6 +27,7 @@ export class Pace {
   private drawn = 0
   /** Milliseconds between two refreshes, 0 until it is known. */
   private refresh = 0
+  private slower = 0
 
   /** At each refresh: true if this one gets no picture. */
   rests(now: number): boolean {
@@ -62,6 +65,11 @@ export class Pace {
       time += one
       refreshes += Math.max(Math.round(one / usual), 1)
     }
-    this.refresh = time / refreshes
+    const found = time / refreshes
+    const isSlower = this.refresh > 0 && found > SLOWER * this.refresh
+    this.slower = isSlower ? this.slower + 1 : 0
+    if (isSlower && this.slower < SURE) return
+    this.refresh = found
+    this.slower = 0
   }
 }

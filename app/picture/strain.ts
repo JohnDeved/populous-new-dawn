@@ -3,6 +3,8 @@
  * long the card takes, so only pictures that come late are left to go by.
  */
 
+/** So many times as long as usual is late. A slow card needs 4 refreshes for a picture in place of 3, or 3 in place of 2. */
+const LATE = 1.25
 /** Late pictures in one `SECOND` that are too many, and so many that the card is not at rest either. */
 const [MANY, SOME] = [4, 2]
 const SECOND = 1000
@@ -48,7 +50,7 @@ export class Strain {
     }
     while (late.length && late[0]! < now - SECOND) late.shift()
     // Fewer pixels do not help the processor
-    if (gap > 1.5 * usual && work < 0.8 * usual && now - this.begun > BEGINS) late.push(now)
+    if (gap > LATE * usual && work < 0.8 * usual && now - this.begun > BEGINS) late.push(now)
     if (late.length >= SOME) this.busy = now
     if (this.isHigh) {
       if (now - this.busy < this.calm) return

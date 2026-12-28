@@ -134,7 +134,8 @@ export async function createPicture(
   const autoSharpness = (eased = false) => sharpnessFor(looks, canvas.width, canvas.height, eased)
   const sharpnessNow = () => {
     if (looks.sharpness !== 'auto') return looks.sharpness
-    return autoSharpness(isEased)
+    // Who chooses the dearest edges has a card for them, and a world larger than the window has other shaders
+    return autoSharpness(isEased && looks.smooth !== 'ssaa')
   }
   const automatic = () =>
     devicePixelRatio < FINE && sharpnessNow() < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
