@@ -198,6 +198,10 @@ test('the speedrun report counts the cost of leaving Braves idle', { skip }, asy
   assert.ok(braves.idle > 0 && braves.idle <= braves.payouts)
   assert.equal(braves.missed, 11 * braves.idle)
   assert.equal(braves.byWindow.get(0), braves.idle)
+  const wait = activity.longest
+  assert.ok(wait && wait.payouts > 1 && wait.payouts <= braves.idle)
+  assert.equal(wait.to - wait.from, 4 * (wait.payouts - 1))
+  assert.ok(wait.to <= 200)
 })
 
 test('a speedrun can use mana while Blast is full', { skip }, async () => {
