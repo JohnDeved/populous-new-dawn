@@ -157,10 +157,13 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(2500)) return
   pair(beach, [13, 1])
   if (!reach(2580)) return
-  const west = huts([112, 2], [112, 126], [109, 2], [114, 5])
+  const west = huts([112, 2], [112, 126])
+  // Check the coastline before using the panel to pick nearby builders.
+  p.go(cell(109, 2), 1200)
+  if (!reach(2664)) return
+  p.go(cell(114, 5), 1200)
+  if (!reach(2721)) return
   pairs(west, [
-    [110, 2],
-    [112, 125],
     [110, 2],
     [112, 125],
   ])
@@ -173,12 +176,12 @@ export function winEighteen(p: Quick, show = false): void {
   train(TEMPLE, [10, 110])
   p.charge(SWAMP, true)
   if (!reach(4080)) return
-  const ridge = huts([6, 111], [12, 109], [16, 124])
-  pairs(ridge, [
-    [6, 115],
-    [14, 111],
-    [113, 2],
-  ])
+  const ridge = place(HUT, 6, 111)
+  p.go(cell(12, 109), 1200)
+  if (!reach(4161)) return
+  p.go(cell(16, 124), 1200)
+  if (!reach(4210)) return
+  pair(ridge, [6, 115])
   train(SCHOOL, [10, 109])
   if (!reach(4700)) return
   p.charge(HYPNOTISE, true)
@@ -277,8 +280,6 @@ export function winEighteen(p: Quick, show = false): void {
     [10130, 'housed', true],
     [10320, 'idle', false],
     [10450, 'housed', true],
-    [10700, 'housed', false],
-    [10950, 'idle', false],
   ] as const) {
     if (!reach(turn)) return
     const at = front ? cell(13, 110) : cell(123, 2)
@@ -295,6 +296,12 @@ export function winEighteen(p: Quick, show = false): void {
     }
   }
 
+  // Check on the trainees at the western School before taking the whole group to the pass.
+  if (!reach(10700)) return
+  const westSchool = p
+    .things(BUILDING, SCHOOL, 0)
+    .find(t => t.state === FINISHED && apart(t, cell(123, 2)) < 3000)
+  if (westSchool) p.go(westSchool, 1300)
   if (!reach(11540)) return
   say('Cover the Shaman as she closes on the Dakini patrol')
   march([14, 106])
@@ -342,11 +349,11 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(12125)) return
   look(20, 104)
   hypnotise(103)
-  if (!reach(12240)) return
+  if (!reach(12238)) return
   const she = p.shaman()
   if (!she) return
   say('Cast Armageddon while the recruits still count toward Blue’s army')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, (she.y / 512 + 2) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 3) % 128, (she.y / 512 + 127) % 128)
   reach(p.turn + 1800)
 }
