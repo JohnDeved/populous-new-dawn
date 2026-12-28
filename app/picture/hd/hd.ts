@@ -159,6 +159,8 @@ interface Entry {
   /** A face of a model: its normal, rounded, and how open it lies there. All 0 if it has none. */
   turned: Node<'vec4'>
   skin: () => Skin
+  /** A face of a model under the pointer gets so much of its own colour as light, see `GLOWS`. */
+  pointed: Node<'float'>
   /** Its flat place. */
   point: Node<'vec3'>
   /** `Hd.standing` for people and effects. */
@@ -614,7 +616,7 @@ export class Hd {
     entry: Entry
   ): Node<'vec4'> => {
     const { air, front } = this
-    const { point, stood, high, distance, rim, isSmoke, skin } = entry
+    const { point, stood, high, distance, rim, isSmoke, skin, pointed } = entry
     const strength = kind.sub(SHINES)
     const blinds = strength.smoothstep(2.4, 4)
     const all = Fn(() => {
@@ -648,7 +650,7 @@ export class Hd {
             side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
             free.assign(turned.w)
           })
-          shown.assign(this.onModel(colour, point, side, free, face))
+          shown.assign(this.onModel(colour, point, side, free, face).add(colour.mul(pointed)))
         })
         .ElseIf(kind.greaterThan(AS_IT_IS), () => {
           const sun = air.light.mul(stood.a).toVar()
