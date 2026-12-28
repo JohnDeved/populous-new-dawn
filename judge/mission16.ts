@@ -45,6 +45,16 @@ const SOUTH: Point[] = [
   [125, 122],
   [108, 119],
 ]
+/** From there to the Matak. */
+const EAST: Point[] = [
+  [75, 113],
+  [57, 112],
+]
+/** Turn and ticks: two short waits. The later fights depend strongly on them. */
+const RESTS: [number, number][] = [
+  [1420, 9],
+  [3193, 3],
+]
 
 const short = (way: number) => (way << 16) >> 16
 const point = (o: Place): Point => [o.x / 512, o.y / 512]
@@ -123,6 +133,8 @@ export function winSixteen(p: Quick, show = false): void {
     return p.isSelected(one)
   }
   const gather = (list: Someone[], many: number, by: Thing | undefined = list[0]) => {
+    // The record can get another object while time passes
+    const model = by && by === list[0] ? list[0].model : 0
     p.drop()
     if (!by) return 0
     go(by, 1200)
@@ -132,7 +144,7 @@ export function winSixteen(p: Quick, show = false): void {
       if (grab(one)) n++
     }
     // Nobody can click on a Warrior behind a building. The strip takes the nearest one.
-    if (!n && by === list[0] && list[0].model !== BRAVE) p.kind(list[0].model, 'one')
+    if (!n && (model === WARRIOR || model === FIREWARRIOR)) p.kind(model, 'one')
     return p.selected().length
   }
 
@@ -226,7 +238,10 @@ export function winSixteen(p: Quick, show = false): void {
   const queue = (at: Thing) =>
     p.braves().filter(o => o.order_state === ENTERS && pupils.get(o.id) === at.id).length
   /** To the enemy who comes next. */
-  const road = () => (p.people(DAKINI).length > 12 ? WEST : SOUTH)
+  const road = () => {
+    if (p.people(DAKINI).length > 12) return WEST
+    return p.people(CHUMARA).length > 18 ? SOUTH : [...SOUTH, ...EAST]
+  }
   /** Those who are selected train and march on. */
   const enlist = (at: Thing, path: Point[]) => {
     for (const one of p.selected()) pupils.set(one.id, at.id)
@@ -595,8 +610,10 @@ export function winSixteen(p: Quick, show = false): void {
     }
   }
 
+  const rests = [...RESTS]
   while (playing()) {
     const { turn } = p
+    if (rests[0] && turn >= rests[0][0]) p.wait(rests.shift()![1])
     const early = p.people(0, WARRIOR).length < 6
     if (blessed) {
       enrol()
@@ -612,7 +629,7 @@ export function winSixteen(p: Quick, show = false): void {
     if (!drill() && !construct()) patrol()
     // The first Warriors need the mana more
     const saves = early && schools().length > 0
-    p.charge(CONVERT, !saves && p.shots(CONVERT) < (blessed ? 2 : 4))
+    p.charge(CONVERT, !saves && p.shots(CONVERT) < (blessed ? 1 : 4))
     if (p.turn === turn) p.wait(6)
   }
 }
