@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from './game.ts'
 
 /** The original's window of cells: 220 rows with the camera's cell in the middle. */
 const MIDDLE = 110

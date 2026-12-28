@@ -39,6 +39,10 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
+| 21 | `?watch=speedrun-21` | 1295672535 | 10400 | 863.200 | — |
+| 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
+| 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
+| 25 | `?watch=speedrun-25` | 1261350971 | 6496 | 539.168 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -78,6 +82,34 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Go down while their Shaman is poor.** In Mission 19 the Dakini pay for their attack on the Chumara around turn 3400. Their mana falls from about 475000 to 300000. Attacks a few hundred turns later lost. [R, M]
 - **Let the last listeners go.** Nobody can shoot a listener. In Mission 19 move the Preachers away to (57,100) when only seven others are left. [O, M]
 - **Leave the Volcano head alone.** In Mission 19 the gift also erupts at (50,96), on the hill where the army stands. [R, M]
+
+## Three enemies at once
+
+- **Attack while they only have Braves.** In Mission 23 every tribe starts with a Shaman, six Braves and no building. The enemies have 24 to 29 Braves by turn 2700 and train almost nobody before about 3300. Three to five Warriors clear such a village in 500 to 1000 turns. Send four by boat to each of the Chumara and the Matak by 1531, and six on foot to the Dakini. [O, M]
+- **Pause every spell while a camp trains.** In Mission 23 it then sends out a Warrior every 100 turns instead of about 130. [R, M]
+- **Bring a new boat to the shore.** In Mission 23 the boat house leaves it at about (36,47), where nobody can board. Order the driver to walk to (33,44). [O, M]
+- **Give a crew a point at sea.** In Mission 23 a crew for the Dakini got off at home without the point (43,20). Click there first and Shift-click the landing. [R, M]
+
+## Bait and siege
+
+- **Wait behind a Swamp.** In Mission 21 the Dakini march out along one narrow line from (87,67) to (60,60). Cast Swamp on (70,62) on turn 3055 and keep the army at (56,59) as bait. The Dakini fall from 66 people to 39 by turn 5600. [O, M]
+- **Kill their Shaman first.** In Mission 21 she sits in the tower at (105,66) and stays there until she is hit. Her Swarms broke an army of 39 near (86,67). Aim Lightning at the tower: a click on her landed three cells short. She falls on turn 7531. [O for the route, R for the lost army, M]
+- **Mix in Preachers.** In Mission 21 an army of 37 Firewarriors alone lost, because the Preachers of the Dakini converted them. [R, M]
+- **Stop training before a siege.** In Mission 21 ending it on turn 5400 leaves the mana for the second Lightning. [O, M]
+
+## Without a Shaman
+
+- **Strike their Shamans before they move.** In Mission 25 all three stand still until about turn 58. Lightning on turns 17 to 51 kills them on their start cells. Later shots miss because they walk. [O for the route, R for later shots, M]
+- **Wait for the crowd.** In Mission 25 the 55 to 63 Dakini gather at (122,20) to (124,22) on turns 860 to 1000. Two Firestorms hit them there around 930. Smaller shots before that scatter them. The Chumara gather at the pass (50,80) from about 1160. [O for the route, R, M]
+- **One army against many, fives against few.** In Mission 25 it takes the Dakini by turn 3248, the Matak by 5168 and then the Chumara. [O, M]
+- **Keep the Temple.** Without Preachers 443 enemies were left on turn 4800 of Mission 25 instead of 277. [R, M]
+
+## Alone
+
+- **Fill every spell first.** In Mission 22 the head at (124.5,15.5) gives a full stock of each spell on turn 157. The Shaman can walk away on turn 100. Leaving on 94 was too early. The 1,000,000 mana and the balloon are not needed. [O for the route, R for turn 94, M]
+- **Leave a beaten village to an Angel.** In Mission 22 the Shaman leaves the Chumara on turn 1098. The Angel has found them all by about 1370. Move the camera after calling one, or she can hover in front of it for up to 120 turns. [O for the route, R for the camera, M]
+- **Bridge over a steep beach.** In Mission 22 she hardly moves up the slope where she lands at the Matak. A Land Bridge from the beach to (8,58) brings her inland about 200 turns earlier. [O for the bridge, R for the turns, M]
+- **Earthquake drowns people on low land.** Two near (89,48) cut the Chumara of Mission 22 from 22 to 14 people and from six huts to two. [R, M]
 
 ## Praying
 
