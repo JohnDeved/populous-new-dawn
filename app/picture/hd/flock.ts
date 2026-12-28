@@ -157,6 +157,11 @@ export class Flock {
     return place.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
   }
 
+  /** How much of the sky is seen through the clouds at a place. */
+  through(place: Node<'vec2'>): Node<'float'> {
+    return texture(this.target.texture, place).level(float(0)).a
+  }
+
   /** The world with its clouds. `second`: as `distances`. */
   over(colour: Node<'vec3'>, place: Node<'vec2'>, second: Node<'vec2'>): Node<'vec3'> {
     const [light, reach] = this.target.textures as [Texture, Texture]

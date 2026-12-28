@@ -16,7 +16,6 @@ import {
   log2,
   Loop,
   max,
-  min,
   mix,
   property,
   screenCoordinate,
@@ -86,8 +85,8 @@ const BRIGHT = 2.2
 const [MOST_LIGHT, LEAST_LIGHT] = [0.95, 0.01]
 /** Discs of light are larger than those of all else by this part of the height, or they were lost in the normal view. */
 const LARGER = 0.005
-/** Stars: so much brighter than the sky beside them, how much light they throw, and how large their discs are. */
-const STARS = { above: 0.03, light: 9, size: 0.3 }
+/** Stars are points, never wider than this: in pixels, and as a part of the height. */
+const [STAR, WIDE] = [4, 0.004]
 /** The middle of a disc, and how much brighter its rim is. */
 const [MIDDLE, RIM] = [0.8, 0.55]
 /** So much of the light of the discs is in the glow. */
@@ -186,6 +185,8 @@ export class Film {
   top = 1
   /** Height of the picture for one of its width. */
   private readonly aspect = uniform(1)
+  /** One row of the picture, as a part of it. */
+  private readonly pixel = uniform(1)
   private readonly fitted = new Vector2()
 
   /** `glow`: in so many sizes. `blur`: soft distance on a picture so much smaller, or 0. */
@@ -290,6 +291,7 @@ export class Film {
     }
     if (this.tiles) this.grid.value.set(this.tiles.width, this.tiles.height)
     this.aspect.value = height / width
+    this.pixel.value = 1 / height
   }
 
   /** Pixels of the small picture along the side of a tile. */
@@ -358,8 +360,6 @@ export class Film {
     const seen = Fn(() => {
       const sum = vec4(0).toVar()
       const [shine, some] = [vec3(0).toVar(), vec4(0).toVar()]
-      // The darkest and the brightest of the four, and how much of them is sky
-      const [low, high, sky] = [vec3(100).toVar(), vec3(0).toVar(), float(1).toVar()]
       lamps.assign(vec4(0))
       const beside = (smaller - 1) / 2
       for (const [x, y] of [
@@ -371,9 +371,6 @@ export class Film {
         const at = here().add(vec2(x, y).mul(pixel).mul(beside)).toVar()
         some.assign(this.second(at))
         const colour = vec4(this.colour(at).rgb.min(12), 1).toVar()
-        low.assign(min(low, colour.rgb))
-        high.assign(max(high, colour.rgb))
-        sky.assign(min(sky, skyOf(some)))
         colour.mulAssign(this.softness(some).max(0.0005))
         const lamp = some.y.clamp(0, 1).toVar()
         // Its colour is a little stronger than in the picture, which is too bright for it
@@ -392,20 +389,11 @@ export class Film {
         colour.assign(this.flock.over(colour, here(), some.xy))
         const peak = peakOf(colour).toVar()
         const over = colour.mul(peak.sub(BRIGHT).max(0).div(peak.max(0.001))).toVar()
+        // Not the sky and its sun
+        over.mulAssign(skyOf(some).oneMinus())
         const light = shine.div(sum.a).mul(LAMPS).add(over).toVar()
-        // The sky and its sun throw nothing. But stars are lights: points that are brighter than what is beside them
-        const isSky = smoothstep(0.98, 1, sky).toVar()
-        const star = high.sub(low).sub(STARS.above).max(0).mul(STARS.light)
-        light.assign(mix(light, star, isSky))
-        lamps.assign(
-          vec4(
-            light,
-            peakOf(light)
-              .mul(soft)
-              .mul(mix(1, STARS.size, isSky))
-          )
-        )
-        colour.subAssign(over.mul(isSky.oneMinus()))
+        lamps.assign(vec4(light, peakOf(light).mul(soft)))
+        colour.subAssign(over)
       })
       // Three.js would leave out what only the second picture needs
       return vec4(colour, 1).mul(soft).add(lamps.mul(0))
@@ -683,6 +671,20 @@ export class Film {
           )
         )
         part.assign(own)
+        // A star is too small for a disc: it would be lost. So it stays a point, as on photos, behind the clouds
+        If(skyOf(second).greaterThan(0.98), () => {
+          const beside = vec2(this.aspect, 1)
+            .mul(max(WIDE, this.pixel.mul(STAR)))
+            .toVar()
+          const around = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].map(([x, y]) => this.colour(at.add(beside.mul(vec2(x!, y!)))).rgb)
+          const sky = max(max(around[0]!, around[1]!), max(around[2]!, around[3]!))
+          soft.addAssign(colour.sub(sky).max(0).mul(this.flock.through(at)))
+        })
       })
     }
     // The image of a soft tower in the water is as soft as the tower
