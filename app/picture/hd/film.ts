@@ -26,7 +26,7 @@ import {
   smoothstep,
   texture,
   uniform,
-  varying,
+  varyingProperty,
   vec2,
   vec3,
   vec4,
@@ -34,7 +34,6 @@ import {
 } from 'three/tsl'
 import {
   AddEquation,
-  BufferAttribute,
   Color,
   CustomBlending,
   DoubleSide,
@@ -64,15 +63,11 @@ import type { Rays } from './rays.ts'
 
 /** The largest glow is worked out on a quarter of the size each way. */
 const SMALLER = 4
-/** Places around a pixel for the soft distance: so many rings, each with 7 places more. All count the same. */
+/** Places around a pixel for the soft distance: at most so many rings, each with 7 places more. All count the same. */
 const RINGS: Record<number, number> = { 2: 3, 4: 2 }
-const placesOf = (rings: number) =>
-  Array.from({ length: rings }, (_ring, ring) =>
-    Array.from({ length: 7 * (ring + 1) }, (_, i) => {
-      const angle = ((i + ring / 2) / (7 * (ring + 1))) * 2 * Math.PI
-      return [Math.cos(angle), Math.sin(angle), (ring + 1) / (rings + 0.5)] as const
-    })
-  ).flat()
+const PLACES = 7
+/** The rings of a disc with 1, 2 and 3 of them are so far apart, as parts of its radius. So all three are equally soft. */
+const APART = [0.74, 0.415, 1 / 3.5] as const
 /** Places evenly in the gap between the places, to fill it. */
 const GAP = Array.from({ length: 7 }, (_, i) => {
   const angle = (i / 7) * 2 * Math.PI
@@ -88,6 +83,8 @@ const [MOST_LIGHT, LEAST_LIGHT] = [0.95, 0.01]
 const LARGER = 0.005
 /** Stars are points, never wider than this: in pixels, and as a part of the height. */
 const [STAR, WIDE] = [4, 0.004]
+/** What shines has no disc until its radius is so many tiles, and all of it from the second number on. */
+const DISC = [0.6, 1.3] as const
 /** The middle of a disc, and how much brighter its rim is. */
 const [MIDDLE, RIM] = [0.8, 0.55]
 /** So much of the light of the discs is in the glow. */
@@ -117,9 +114,13 @@ const TAKEN = 0.75
 const SPREAD = 0.6
 /** Hot air moves the picture so far, as a part of the height: over far ground, and over fire, which is so far below. */
 const [OVER_GROUND, OVER_FIRE, RISES] = [0.0015, 0.0018, 0.02]
-/** Passes of the soft distance. */
-const TILED = 3
+/** Discs in one instance. Cards are slow with many instances of only four corners. */
+const EACH = 1024
+/** The first passes: the small picture, its discs, their gaps filled, the tiles and their discs of light. */
+const [GATHERS, FILLS, TILED] = [1, 2, 3]
 const SOFT = TILED + 2 + DRAWN
+/** Nothing of the world is seen under the control panel. So many pixels before its edge are drawn, for what reads beside its place. */
+const BESIDE = 4
 
 /** 0 to 1, left above first. */
 const here = () => screenUV
@@ -137,8 +138,6 @@ interface Pass {
   by: number
   from: number
   quad: Mesh
-  /** The quad, or a scene of its own with it. */
-  what: Object3D
   /** Size of a pixel of what it reads. */
   pixel: { value: Vector2 }
   /** Adds to what is there. */
@@ -159,6 +158,8 @@ export class Film {
   private readonly pixels = uniform(0)
   /** The same as `soft` for the discs of light. */
   private readonly lens = uniform(0)
+  /** 1 while light may be soft enough for a disc. */
+  private readonly shines = uniform(0)
   readonly glow = uniform(1)
   /** Hot air over the ground, 0 to 1, and a time in seconds that makes it rise. */
   readonly heat = uniform(0)
@@ -176,19 +177,24 @@ export class Film {
   private readonly tiles: RenderTarget | undefined
   private readonly lights: RenderTarget | undefined
   private readonly discs = new InstancedBufferGeometry()
-  /** Tiles that there is room for, how large one is as a part of the picture, and reads along its side. */
+  /** Tiles that there is room for, those in use, how large one is as a part of the picture, and reads along its side. */
   private readonly grid = uniform(new Vector2(1, 1))
+  private readonly used = uniform(new Vector2(1, 1))
   private readonly cell = uniform(new Vector2(1, 1))
   private readonly reads = uniform(1, 'int')
   /** So much smaller is the picture of the soft distance. */
   private readonly smaller: number
   /** Below this part of the picture, 0 to 1 from above, nothing is soft. */
   top = 1
+  /** The control panel hides this part of it. Up to `hidden` nothing has to be drawn. */
+  left = 0
+  private readonly hidden = uniform(0)
   /** Height of the picture for one of its width. */
   private readonly aspect = uniform(1)
   /** One row of the picture, as a part of it. */
   private readonly pixel = uniform(1)
   private readonly fitted = new Vector2()
+  private readonly behind = new Color()
 
   /** `glow`: in so many sizes. `blur`: soft distance on a picture so much smaller, or 0. */
   constructor(
@@ -245,11 +251,14 @@ export class Film {
       middles = moved.texture
     }
     const pixel = uniform(new Vector2())
-    const quad = this.thrown(small, middles)
-    // Else the target begins with the colour of the sky
-    const what = new Scene().add(quad)
-    what.background = new Color(0)
-    this.passes.push({ to, by: blur, from: blur, quad, what, pixel, adds: false })
+    this.passes.push({
+      to,
+      by: blur,
+      from: blur,
+      quad: this.thrown(small, middles),
+      pixel,
+      adds: false,
+    })
   }
 
   private add(
@@ -270,7 +279,7 @@ export class Film {
         blendDst: OneFactor,
       })
     }
-    this.passes.push({ to, by, from, quad, what: quad, pixel, adds })
+    this.passes.push({ to, by, from, quad, pixel, adds })
   }
 
   dispose(): void {
@@ -302,11 +311,11 @@ export class Film {
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
-    for (const { to, what } of this.passes) await compile(this.renderer, what, camera, to)
+    for (const { to, quad } of this.passes) await compile(this.renderer, quad, camera, to)
   }
 
   draw(camera: OrthographicCamera): void {
-    const { renderer, passes, blurred, soft, top } = this
+    const { renderer, passes, blurred, soft, top, left, smaller, used } = this
     this.pixels.value = soft.value * this.fitted.y
     this.lens.value = soft.value + LARGER * Math.min(soft.value / LARGER, 1)
     const reads = this.readsOf(this.lens.value)
@@ -314,21 +323,38 @@ export class Film {
     const { x: wide, y: high } = this.fitted
     const { x, y } = this.cell.value
       .set(1 / wide, 1 / high)
-      .multiplyScalar(reads * Math.max(this.smaller, 1))
-    if (x) this.discs.instanceCount = this.grid.value.x * Math.ceil(top / y)
-    // Without soft distance its passes would be for nothing
-    for (let i = blurred && !soft.value ? SOFT : 0; i < passes.length; i++) {
-      const { to, what, adds } = passes[i]!
+      .multiplyScalar(reads * Math.max(smaller, 1))
+    if (x) used.value.set(Math.ceil(1 / x), Math.ceil(top / y))
+    this.discs.instanceCount = Math.ceil((used.value.x * used.value.y) / EACH)
+    const isSoft = blurred && soft.value > 0
+    // What is as soft as the horizon has the largest disc of all
+    const shines = isSoft && this.lens.value > DISC[0] * y
+    this.shines.value = shines ? 1 : 0
+    this.hidden.value = left - BESIDE / wide
+    // Else the places of a disc are so close that nothing lies between them
+    const isWide = this.pixels.value / smaller > RINGS[smaller]! + 0.5
+    if (blurred) passes[0]!.to.texture.mipmapsAutoUpdate = isWide
+    // What is not drawn is black, and not soft
+    const alpha = renderer.getClearAlpha()
+    renderer.getClearColor(this.behind)
+    renderer.setClearColor(0, 0)
+    for (let i = isSoft ? 0 : blurred ? SOFT : 0; i < passes.length; i++) {
+      const { quad, adds } = passes[i]!
+      let { to } = passes[i]!
       if (blurred && i < SOFT) {
-        // All tiles look around themselves, and all pixels read the discs
-        to.scissorTest = top < 1 && i < TILED
-        to.scissor.set(0, 0, to.width, Math.ceil(to.height * top))
+        if (i === FILLS ? !isWide : i >= TILED && !shines) continue
+        if (i === GATHERS && !isWide) to = blurred
+        const from = Math.max(Math.floor(to.width * left) - BESIDE, 0)
+        to.scissorTest = i < SOFT - 1
+        if (i < TILED) to.scissor.set(from, 0, to.width - from, Math.ceil(to.height * top))
+        else to.scissor.set(0, 0, used.value.x, used.value.y)
       }
       renderer.setRenderTarget(to)
       renderer.autoClear = !adds
-      renderer.render(what as Scene, camera)
+      renderer.render(quad as Object3D as Scene, camera)
     }
     renderer.autoClear = true
+    renderer.setClearColor(this.behind, alpha)
   }
 
   private colour = (place: Node<'vec2'>) => texture(this.world.textures[0]!, place).level(float(0))
@@ -403,26 +429,48 @@ export class Film {
   }
 
   /**
-   * Each place takes the colours of all whose disc reaches it. The larger the disc, the smaller is the
-   * picture that it reads, so nothing between two places is left out, and nothing flickers.
+   * Each place takes the colours of all whose disc reaches it. A small disc has fewer rings, about a pixel
+   * apart. The largest reads a smaller picture. So nothing between two places is left out, and
+   * nothing flickers.
    */
-  private gathered(small: RenderTarget, rings: number): Node<'vec4'> {
-    const places = placesOf(rings)
+  private gathered(small: RenderTarget, most: number): Node<'vec4'> {
     return Fn(() => {
       const at = here()
       const sum = texture(small.texture, at).level(float(0)).toVar()
       const size = sum.a.toVar()
       const pixels = size.mul(this.pixels).div(this.smaller).toVar()
       If(pixels.greaterThan(0.2), () => {
-        const radius = vec2(this.aspect, 1).mul(this.soft).mul(size).toVar()
-        const level = log2(pixels.div(rings + 0.5).max(1)).toVar()
-        for (const [x, y, far] of places) {
-          const place = at.add(vec2(x, y).mul(far).mul(radius))
-          const other = texture(small.texture, place).level(level).toVar()
-          // What is less soft has a smaller disc
-          sum.addAssign(other.mul(smoothstep(0.7, 1, other.a.div(size.mul(far).max(0.001)))))
+        // One up to a radius of 1.2 pixels, two up to 3
+        const rings = pixels.mul(0.55).add(0.35).ceil().clamp(1, most).toVar()
+        const apart = select(
+          rings.lessThan(2),
+          APART[0],
+          select(rings.lessThan(3), APART[1], APART[2])
+        ).toVar()
+        const level = log2(pixels.mul(apart).max(1)).toVar()
+        apart.mulAssign(size)
+        const radius = vec2(this.aspect, 1).mul(this.soft)
+        for (let ring = 1; ring <= most; ring++) {
+          const around = () => {
+            const far = apart.mul(ring).toVar()
+            const way = radius.mul(far).toVar()
+            for (let i = 0; i < PLACES * ring; i++) {
+              const angle = ((i + (ring - 1) / 2) / (PLACES * ring)) * 2 * Math.PI
+              const place = at.add(way.mul(vec2(Math.cos(angle), Math.sin(angle))))
+              const other = texture(small.texture, place).level(level).toVar()
+              // What is less soft has a smaller disc
+              sum.addAssign(other.mul(smoothstep(0.7, 1, other.a.div(far.max(0.001)))))
+            }
+          }
+          if (ring === 1) around()
+          else If(rings.greaterThanEqual(ring), around)
         }
-        sum.divAssign(places.length + 1)
+        sum.divAssign(
+          rings
+            .mul(rings.add(1))
+            .mul(PLACES / 2)
+            .add(1)
+        )
       })
       return sum
     })()
@@ -506,41 +554,55 @@ export class Film {
 
   /** A disc for each tile with light. */
   private thrown(small: RenderTarget, middles: Texture): Mesh {
-    const { discs, tiles, grid, cell, aspect, soft, lens, pixels } = this
-    discs.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
-    const corner = vec2(
-      vertexIndex.mod(2).toFloat().mul(2).sub(1),
-      vertexIndex.add(1).mod(6).greaterThan(2).select(1, -1)
+    const { discs, tiles, grid, used, cell, aspect, soft, lens, pixels } = this
+    const corners = [0, 1, 2, 2, 1, 3]
+    discs.setIndex(
+      Array.from({ length: 6 * EACH }, (_, i) => 4 * Math.floor(i / 6) + corners[i % 6]!)
     )
-    const wide = int(grid.x)
-    const tile = vec2(
-      float(instanceIndex.toInt().mod(wide)),
-      float(instanceIndex.toInt().div(wide))
-    )
-    const middle = tile.add(0.5).div(grid)
-    const light = texture(tiles!.texture, middle).level(float(0))
-    const aside = texture(middles, middle).level(float(0)).xy
-    const at = tile.add(0.5).add(aside).mul(cell)
-    // Radius as a part of the height
-    const radius = max(light.a.mul(lens), cell.y.mul(0.3))
-    const part = cell.x.mul(cell.y).div(aspect).div(radius.mul(radius).mul(Math.PI))
-    // Where the picture becomes sharp the light is where it was
-    const thrown = light.rgb.mul(part).mul(this.isDisc(light.a))
-    const peak = peakOf(thrown)
-    const held = peak.sub(LEAST_LIGHT).max(0).div(peak.max(0.0001))
-    const colour = varying(thrown.mul(held))
-    const own = varying(light.a)
-    // One pixel wider for its edge
-    const edge = varying(float(this.smaller).div(pixels.div(soft)).div(radius))
-    const from = varying(corner.mul(edge.add(1)))
-    const place = at.add(corner.mul(edge.add(1)).mul(radius).mul(vec2(aspect, 1)))
-    const toSide = varying(at.sub(0.5).mul(2 * CUT))
+    const colour = varyingProperty('vec3', 'discColour')
+    const own = varyingProperty('float', 'discSize')
+    const edge = varyingProperty('float', 'discEdge')
+    const from = varyingProperty('vec2', 'discFrom')
+    const toSide = varyingProperty('vec2', 'discSide')
     const material = new NodeMaterial()
-    material.vertexNode = select(
-      held.greaterThan(0),
-      vec4(place.mul(vec2(2, -2)).add(vec2(-1, 1)), 0, 1),
-      vec4(2, 2, 0, 1)
-    )
+    material.vertexNode = Fn(() => {
+      const number = int(instanceIndex.mul(EACH).add(vertexIndex.div(4))).toVar()
+      const wide = int(used.x)
+      const tile = vec2(float(number.mod(wide)), float(number.div(wide))).toVar()
+      const middle = tile.add(0.5).div(grid).toVar()
+      const light = texture(tiles!.texture, middle).level(float(0)).toVar()
+      // Radius as a part of the height
+      const radius = max(light.a.mul(lens), cell.y.mul(0.3)).toVar()
+      const part = cell.x.mul(cell.y).div(aspect).div(radius.mul(radius).mul(Math.PI))
+      // Where the picture becomes sharp the light is where it was
+      const thrown = light.rgb.mul(part).mul(this.isDisc(light.a)).toVar()
+      const peak = peakOf(thrown).toVar()
+      // Most tiles have none. Their discs lie outside of the picture
+      const place = vec2(2).toVar()
+      If(peak.greaterThan(LEAST_LIGHT).and(tile.y.lessThan(used.y)), () => {
+        colour.assign(thrown.mul(peak.sub(LEAST_LIGHT).div(peak)))
+        own.assign(light.a)
+        // One pixel wider for its edge
+        edge.assign(float(this.smaller).div(pixels.div(soft)).div(radius))
+        const corner = vec2(float(vertexIndex.mod(2)), float(vertexIndex.div(2).mod(2)))
+          .mul(2)
+          .sub(1)
+        from.assign(corner.mul(edge.add(1)))
+        const at = tile
+          .add(0.5)
+          .add(texture(middles, middle).level(float(0)).xy)
+          .mul(cell)
+          .toVar()
+        toSide.assign(at.sub(0.5).mul(2 * CUT))
+        place.assign(
+          at
+            .add(from.mul(radius).mul(vec2(aspect, 1)))
+            .mul(vec2(2, -2))
+            .add(vec2(-1, 1))
+        )
+      })
+      return vec4(place, 0, 1)
+    })()
     material.fragmentNode = Fn(() => {
       const far = from.length().toVar()
       const disc = smoothstep(edge.add(1), float(1).sub(edge), far)
@@ -573,16 +635,19 @@ export class Film {
 
   /** Whether what shines is so soft that it shows as a disc: 0 to 1. */
   private isDisc = (size: Node<'float'>) =>
-    smoothstep(0.6, 1.3, size.mul(this.lens).div(this.cell.y))
+    smoothstep(...DISC, size.mul(this.lens).div(this.cell.y))
 
   /** The light of all discs at a place. */
-  private lit(place: Node<'vec2'>): Node<'vec3'> {
+  private lit = Fn(([place]: [Node<'vec2'>]) => {
     const light = texture(this.lights!.texture, place).level(float(0)).rgb.toVar()
     const peak = peakOf(light).toVar()
-    // Its colour gets deeper, because the last step makes all that is bright paler
-    const hue = light.div(peak.max(0.0001)).toVar()
-    return hue.pow(1.25).mul(peak).div(peak.div(MOST_LIGHT).add(1))
-  }
+    If(peak.greaterThan(0), () => {
+      // Its colour gets deeper, because the last step makes all that is bright paler
+      const hue = light.div(peak.max(0.0001))
+      light.assign(hue.pow(1.25).mul(peak).div(peak.div(MOST_LIGHT).add(1)))
+    })
+    return light
+  })
 
   /** Only what shines by itself. */
   private bright(pixel: Node<'vec2'>): Node<'vec4'> {
@@ -596,14 +661,16 @@ export class Film {
       ] as const) {
         const at = here().add(vec2(x, y).mul(pixel)).toVar()
         const second = this.second(at).toVar()
-        const colour = this.colour(at).rgb.mul(second.y.max(0)).toVar()
-        // Where a light is soft its disc glows
-        if (this.lights) colour.mulAssign(this.isDisc(this.softness(second)).oneMinus())
-        // One bright pixel must not flash when it comes and goes
-        sum.addAssign(colour.div(max(colour.r, colour.g, colour.b).mul(0.12).add(1)))
+        If(second.y.greaterThan(0), () => {
+          const colour = this.colour(at).rgb.mul(second.y).toVar()
+          // Where a light is soft its disc glows
+          if (this.lights) colour.mulAssign(this.isDisc(this.softness(second)).oneMinus())
+          // One bright pixel must not flash when it comes and goes
+          sum.addAssign(colour.div(peakOf(colour).mul(0.12).add(1)))
+        })
       }
       if (this.lights) {
-        sum.addAssign(this.lit(here()).mul(this.soft.greaterThan(0).select(GLOWS, 0)))
+        If(this.shines.greaterThan(0), () => void sum.addAssign(this.lit(here()).mul(GLOWS)))
       }
       return vec4(sum.div(4), 1)
     })()
@@ -631,27 +698,31 @@ export class Film {
       })
       strength.addAssign(far.mul(heat).mul(soft.mul(0.1).add(OVER_GROUND)))
     })
-    const x = place.x.div(aspect)
-    const waves = vec2(
-      sin(
-        place.y
-          .mul(190)
-          .add(time.mul(5))
-          .add(sin(x.mul(43).add(time)).mul(3))
+    const shown = place.toVar()
+    If(strength.greaterThan(0), () => {
+      const x = place.x.div(aspect).toVar()
+      const waves = vec2(
+        sin(
+          place.y
+            .mul(190)
+            .add(time.mul(5))
+            .add(sin(x.mul(43).add(time)).mul(3))
+        )
+          .mul(0.6)
+          .add(sin(place.y.mul(410).add(time.mul(9)).add(x.mul(70))).mul(0.4)),
+        sin(place.y.mul(150).add(time.mul(4)).sub(x.mul(90))).mul(0.5)
       )
-        .mul(0.6)
-        .add(sin(place.y.mul(410).add(time.mul(9)).add(x.mul(70))).mul(0.4)),
-      sin(place.y.mul(150).add(time.mul(4)).sub(x.mul(90))).mul(0.5)
-    )
-    return place.add(waves.mul(strength).mul(vec2(aspect, 1)))
+      shown.addAssign(waves.mul(strength).mul(vec2(aspect, 1)))
+    })
+    return shown
   })
 
-  /** The colour of a pixel of the screen. */
-  readonly shown: Node<'vec4'> = Fn(() => {
+  /** The colour of a pixel of the screen, beside the control panel. */
+  private readonly beside = Fn(() => {
     const { air, blurred, shining, glow, rays } = this
     const at = this.shimmering(here()).toVar()
     const second = this.second(at).toVar()
-    const colour = this.colour(at).rgb.toVar()
+    const colour = vec3(0).toVar()
     /** So much of the colour is from the soft picture. */
     const part = float(0).toVar()
     const soft = vec3(0).toVar()
@@ -677,44 +748,60 @@ export class Film {
           const beside = vec2(this.aspect, 1)
             .mul(max(WIDE, this.pixel.mul(STAR)))
             .toVar()
-          const around = [
+          colour.assign(this.colour(at).rgb)
+          const star = colour.toVar()
+          const sides = [
             [1, 0],
-            [-1, 0],
             [0, 1],
-            [0, -1],
-          ].map(([x, y]) => at.add(beside.mul(vec2(x!, y!))).toVar())
-          const sky = around.map(one => this.colour(one).rgb).reduce((one, two) => max(one, two))
-          // The sky between two leaves is brighter than these, but no star
-          const isOpen = around
-            .map(one => skyOf(this.second(one)))
-            .reduce((one, two) => min(one, two))
-          soft.addAssign(
-            colour
-              .sub(sky)
-              .max(0)
-              .mul(this.flock.through(at))
-              .mul(isOpen.greaterThan(0.98).select(1, 0))
-          )
+          ].map(([x, y]) => {
+            const way = beside.mul(vec2(x!, y!))
+            return [at.add(way).toVar(), at.sub(way).toVar()] as const
+          })
+          const brighter = ([one, two]: readonly [Node<'vec2'>, Node<'vec2'>]) =>
+            void star.assign(star.min(colour.sub(max(this.colour(one).rgb, this.colour(two).rgb))))
+          // Mostly the sky at two of its sides already says that there is none
+          brighter(sides[0]!)
+          If(peakOf(star).greaterThan(0), () => {
+            brighter(sides[1]!)
+            If(peakOf(star).greaterThan(0), () => {
+              // The sky between two leaves is brighter than these, but no star
+              const isOpen = sides
+                .flat()
+                .map(one => skyOf(this.second(one)))
+                .reduce((one, two) => min(one, two))
+              star.mulAssign(this.flock.through(at).mul(isOpen.greaterThan(0.98).select(1, 0)))
+              soft.addAssign(star.max(0))
+            })
+          })
         })
       })
     }
     // The image of a soft tower in the water is as soft as the tower
     const found: Found = place => {
-      const sharp = this.colour(place).rgb
-      if (!blurred) return sharp
-      const seen = texture(blurred.texture, place).level(float(0)).toVar()
-      const image = seen.rgb.div(seen.a.max(0.0005)).toVar()
-      image.addAssign(this.lit(place))
-      const isSoft = smoothstep(0.5, 1.8, this.softness(this.second(place)).mul(this.pixels))
-      return mix(sharp, image, isSoft)
+      if (!blurred) return this.colour(place).rgb
+      const isSoft = smoothstep(
+        0.5,
+        1.8,
+        this.softness(this.second(place)).mul(this.pixels)
+      ).toVar()
+      const image = vec3(0).toVar()
+      If(isSoft.lessThan(1), () => void image.assign(this.colour(place).rgb))
+      If(isSoft.greaterThan(0), () => {
+        const seen = texture(blurred.texture, place).level(float(0)).toVar()
+        const wide = seen.rgb.div(seen.a.max(0.0005)).toVar()
+        If(this.shines.greaterThan(0), () => void wide.addAssign(this.lit(place)))
+        image.assign(mix(image, wide, isSoft))
+      })
+      return image
     }
     If(part.lessThan(1), () => {
+      colour.assign(this.colour(at).rgb)
       colour.assign(this.mirror.over(colour, second.xy, at, found))
       colour.assign(this.flock.over(colour, at, second.xy))
     })
     if (blurred) {
       colour.assign(mix(colour, soft, part))
-      colour.addAssign(this.lit(here()).mul(this.soft.greaterThan(0).select(1, 0)))
+      If(this.shines.greaterThan(0), () => void colour.addAssign(this.lit(here())))
     }
     if (rays) colour.assign(rays.over(colour, at, second.xy, this.flock.through(at)))
     // What shines keeps its own colours where it is sharp: the glow lies around it
@@ -723,7 +810,14 @@ export class Film {
     // Darker toward the corners, a little
     const aside = at.sub(0.5)
     colour.mulAssign(float(1).sub(dot(aside, aside).mul(0.55)))
-    return vec4(developed(colour, air), 1)
+    return developed(colour, air)
+  })
+
+  /** The colour of a pixel of the screen. */
+  readonly shown: Node<'vec4'> = Fn(() => {
+    const all = vec3(0).toVar()
+    If(here().x.greaterThan(this.hidden), () => void all.assign(this.beside()))
+    return vec4(all, 1)
   })()
 }
 

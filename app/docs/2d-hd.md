@@ -77,7 +77,7 @@ After each step: pictures, the price, and the owner looks.
 | `film.ts` | soft distance, discs of light, hot air, glow, and from light to the colours of the screen |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
-**One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (3 passes) and its discs of light (5), glow (7), window.
+**One picture:** shadows of the sun and their blur (2), lights, sky, world, soft distance (2 passes, close up 3) and its discs of light (5), glow (7), window.
 
 - **The world** is drawn in linear light into two pictures at once: colour, and beside it the distance from the eye and how much a pixel shines. No effect needs the normal yet, so it is not kept. The depth buffer still holds the paint order. The light takes 4 bytes a pixel (`rg11b10ufloat`), or 8 on a card that cannot draw into that.
 - **An hour of the day** (`daytime.ts`, `Picture.sky`): each hour has a row of numbers for light, sky and clouds, and between them all runs smoothly. At 9 the sun, and at 22:33 the moon, stands where the light of a mission comes from. Sun and moon change places at 5:36 and 20:00, while neither gives light and no cloud casts a shadow. The light on the land is never flatter than 16 degrees, only the disc sinks to the horizon.
@@ -129,7 +129,7 @@ After each step: pictures, the price, and the owner looks.
 - **Rays of the sun** (`rays.ts`): with a low sun shafts of light come through gaps of the clouds, and soft shade lies between them. From twelve places in the air behind each pixel one looks toward the disc, through all three levels of the clouds, on a quarter of the size each way. So they fan out from the sun that one sees, and point the same way as all shadows. Only what is brighter or darker than the air around it is drawn, or the whole sky would get paler. They are only in the sky and over far land and sea, never before what one plays on. They are strongest from 7 to 17 degrees of sun and while a storm opens. Below that they fade, until about 6:30 and from 18:50 on, because they would point up from the edge of the land. There are none from 49 degrees on, under a closed cover, far out, and on Low.
 - **Water:** see its own chapter below.
 - **Haze** counts cells of land from the point that the camera looks at, the same in all views. No building loses more than 60 % of its colour.
-- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. Each place gathers 42 others on its disc, and the larger the disc, the smaller is the copy of the picture that it reads. So there are no rings, and nothing flickers. Water with its mirror and the clouds are drawn into the small picture first, and are soft with all else. The passes only draw the rows down to where something is soft.
+- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. Each place gathers others on its disc: 7, 21 or 42, so that they lie about a pixel apart. The largest discs read a smaller copy of the picture, and a third pass fills what is between their places. So there are no rings, and nothing flickers. Water with its mirror and the clouds are drawn into the small picture first, and are soft with all else. The passes only draw the rows down to where something is soft, and nothing under the control panel.
 - **Discs of light:** what shines is far too bright and small for that. The picture is cut into small tiles. Each adds up its light, moves toward the light of the tiles beside it, so that one flame becomes one disc, and draws one disc there with the size of its softness and its light divided by its area. The middle is the mean of the light, so a disc moves as its flame does. The glow then comes from the discs. Stars are too small for a disc and stay points, as on photos.
 - **Hot air** moves the place that the last step reads by one or two pixels: far away in blazing sun, and over fire and lava, which the glow below a pixel tells.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
@@ -233,12 +233,12 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
 | Clouds | 1 | a third each way, far out up to 1.8 million pixels | 30, high up 52, far out 23 | 7.7 MB |
-| Soft distance | 3 | half each way | 10, 43 and 9, so about 16 for each soft pixel of the screen, and less than half of it in the normal view | 54 MB |
-| Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for each pixel of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc | 11 MB |
+| Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 43, and 9 | 54 MB |
+| Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for each pixel of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
 | Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
 | Grass | 0 more | full | held near 150,000 triangles in a meadow without end. 1 read for a corner of a blade that has no plants below it, 8 where none stands, else 12 to 20. None for a pixel. The map of trails fades each picture: 1 million texels | 4.5 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
-| Last step | 0 more, it is drawn with the interface | full | 4 | |
+| Last step | 0 more, it is drawn with the interface | full | 6 where it is sharp, 7 where it is soft, 3 to 10 more in the sky, and 2 more while there are rays. None under the control panel | |
 
 The reads of the clouds are the mean of all pixels, counted by the same march in numbers. Up to 250 are needed at the edge of a cloud.
 
