@@ -33,13 +33,13 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
-| 16 | `?watch=speedrun-16` | 956869899 | 14320 | 1188.560 | — |
+| 16 | `?watch=speedrun-16` | 956869899 | 13872 | 1151.376 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 4736 | 393.088 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 12832 | 1065.056 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
-For 16–18 we also tried the first seed of each set. Neither start won Mission 17. Both starts lost in Mission 16. In Mission 18 the Temple plan failed on turns 2015 and 2016.
+For 16–18 we also tried the first seed of each set. Neither start won Mission 16 or 17. In Mission 18 the Temple plan failed on turns 2015 and 2016.
 
 ## Time
 
@@ -97,6 +97,7 @@ For 16–18 we also tried the first seed of each set. Neither start won Mission 
 - **Attack while the Shaman returns.** In Mission 16 the Shaman fell before her second Earthquake. On 13050 Blast the invaders by (19,126). Head west to strike the worshippers at (46,33). Send the Warriors to the southern huts on 13350 and the Firewarriors to (73,100) on 13500. The saved Earthquake landed on 15061. Catch the Firewarrior and two Braves together at (77,78) with Lightning. This saved 1392 turns over the attack that waited for Firestorm. [R, M]
 - **Catch builders before the huts fall.** In Mission 16 turn the Warriors east on 15220. Queue the hut at (99,89) and the tower at (104,90). On 15600 pull five Warriors off the tower to chase the builder near (100,77). They caught him by 15700. Send Firewarriors to (87,104) on 15630 and north to (87,92) on 15830. The Warriors can go straight to the hut at (104,77). Ordering them there on 15740 won on 15920. Waiting until 15750 cost 16 turns. The old queue with orders on 15750 and 15850 took 32 turns longer. [R, M]
 - **Draw the survivors back to the Preachers.** In Mission 16 approach from the north and aim Earthquake at (89,94). Send the Preachers to (83,88) and pull the Warriors back to them. On 11430 use Page Up to send idle converts after the western huts. The Chumara fell on 14320, down from 15920. [R, M]
+- **Meet the last charge in the pass.** In Mission 16 turn the Shaman back on 13235. Send the Braves to the southern towers on 13560. Aim Lightning at the groups near (92,44) and (89,56). The shots on 13689 and 13831 finished the fight 448 turns earlier. Only one Brave payout was idle from 13500 to the win on 13872. [R, M]
 - **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
