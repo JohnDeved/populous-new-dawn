@@ -307,11 +307,11 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(12690)) return
   look(20, 104)
   cast(SWAMP, 21, 102)
-  if (!reach(12840)) return
+  if (!reach(12790)) return
   const she = p.shaman()
   if (!she) return
   say('Cast Armageddon while the recruits still count toward Blue’s army')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 1) % 128, (she.y / 512 + 3) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, she.y / 512)
   reach(p.turn + 1800)
 }
