@@ -509,32 +509,7 @@ export class Hd {
     return this.materials.meets(tiles, cells, point.y, up, this.stage.view.toward(point), squares)
   }
 
-  /** What the ground is at a flat place. `land` is 0 on water, `met` is what the eye sees there,
-   * `height` how high a texel is painted, and `prints` how much brighter footprints make it. */
-  onLand(
-    own: Node<'vec3'>,
-    cells: Node<'vec2'>,
-    met: Node<'vec2'> | undefined,
-    point: Node<'vec3'>,
-    up: Node<'vec3'>,
-    land: Node<'float'>,
-    height: (place: Node<'vec2'>) => Node<'float'>,
-    prints: Node<'float'>
-  ): Ground {
-    return this.materials.read(
-      cells,
-      met,
-      own,
-      point,
-      up,
-      land,
-      (place, _height, uneven) => this.water.wetness(place, uneven),
-      height,
-      prints
-    )
-  }
-
-  /** The light that comes back from it, and how much of it shines. */
+  /** The light that comes back from the ground, and how much of it shines. */
   fromLand(
     own: Node<'vec3'>,
     light: Node<'vec3'>,
@@ -647,50 +622,54 @@ export class Hd {
       const face = skin()
       const turned = face.once(entry.turned).toVar()
       const plain = seen(face).toVar()
-      const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
-      const shown = colour.toVar()
-      If(kind.greaterThanEqual(SHINES), () => {
-        // Fire keeps its own colours, only the glow around it is strong. A bolt is brighter than all else
-        const strong = colour.mul(mix(colour, vec3(1), 0.3)).mul(strength)
-        shown.assign(mix(colour, strong, blinds))
-      })
-        .ElseIf(kind.equal(DARK), () => void shown.assign(vec3(0)))
-        // A soul glows a little by itself, in a paler and cooler light than the person had
-        .ElseIf(kind.equal(SOUL), () => {
-          const light = dot(colour, vec3(0.3, 0.6, 0.1))
-          shown.assign(mix(colour, SPIRIT.mul(light), 0.45).mul(1.5).add(SPIRIT.mul(0.12)))
+      const shown = vec3(0).toVar()
+      // The rest of its picture is empty
+      If(plain.a.greaterThan(0), () => {
+        const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
+        shown.assign(colour)
+        If(kind.greaterThanEqual(SHINES), () => {
+          // Fire keeps its own colours, only the glow around it is strong. A bolt is brighter than all else
+          const strong = colour.mul(mix(colour, vec3(1), 0.3)).mul(strength)
+          shown.assign(mix(colour, strong, blinds))
         })
-        .ElseIf(kind.equal(SIDE), () => {
-          const flat = cross(across, down).toVar()
-          const side = flat.div(flat.length().max(0.000001)).toVar()
-          side.mulAssign(select(dot(side, this.stage.view.toward(point)).greaterThan(0), -1, 1))
-          const free = float(1).toVar()
-          If(dot(turned.xyz, turned.xyz).greaterThan(0.2), () => {
-            // The back of a leaf or a fence is seen as well
-            const own = turned.xyz.normalize().toVar()
-            side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
-            free.assign(turned.w)
+          .ElseIf(kind.equal(DARK), () => void shown.assign(vec3(0)))
+          // A soul glows a little by itself, in a paler and cooler light than the person had
+          .ElseIf(kind.equal(SOUL), () => {
+            const light = dot(colour, vec3(0.3, 0.6, 0.1))
+            shown.assign(mix(colour, SPIRIT.mul(light), 0.45).mul(1.5).add(SPIRIT.mul(0.12)))
           })
-          shown.assign(this.onModel(colour, point, side, free, face).add(colour.mul(pointed)))
-        })
-        .ElseIf(kind.greaterThan(AS_IT_IS), () => {
-          const sun = air.light.mul(stood.a).toVar()
-          // Smoke is darker below. The feet of people are in the shadow of the ground
-          const smoke = high.div(40).clamp(0, 1).mul(0.6).add(0.55)
-          const feet = select(kind.equal(STANDS), high.div(4).clamp(0, 1).mul(0.35).add(0.65), 1)
-          const light = sun
-            .mul(front.mul(0.4).add(0.52))
-            .add(mix(air.below, air.above, 0.6).mul(1.7))
-            .add(stood.rgb)
-            .mul(select(isSmoke, smoke, feet))
-          // The edge toward the sun has light of its own, so that dark hair and cloth have it too
-          const edge = sun.mul(rim).mul(colour.mul(0.6).add(0.08))
-          shown.assign(colour.mul(light).add(edge))
-        })
-      const isHazed = kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not())
-      If(isHazed, () => void shown.assign(this.hazed(shown, distance, SOLID)))
-      if (this.mist)
-        If(isHazed.and(kind.equal(SIDE).not()), () => void shown.assign(this.comes(shown, point)))
+          .ElseIf(kind.equal(SIDE), () => {
+            const flat = cross(across, down).toVar()
+            const side = flat.div(flat.length().max(0.000001)).toVar()
+            side.mulAssign(select(dot(side, this.stage.view.toward(point)).greaterThan(0), -1, 1))
+            const free = float(1).toVar()
+            If(dot(turned.xyz, turned.xyz).greaterThan(0.2), () => {
+              // The back of a leaf or a fence is seen as well
+              const own = turned.xyz.normalize().toVar()
+              side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
+              free.assign(turned.w)
+            })
+            shown.assign(this.onModel(colour, point, side, free, face).add(colour.mul(pointed)))
+          })
+          .ElseIf(kind.greaterThan(AS_IT_IS), () => {
+            const sun = air.light.mul(stood.a).toVar()
+            // Smoke is darker below. The feet of people are in the shadow of the ground
+            const smoke = high.div(40).clamp(0, 1).mul(0.6).add(0.55)
+            const feet = select(kind.equal(STANDS), high.div(4).clamp(0, 1).mul(0.35).add(0.65), 1)
+            const light = sun
+              .mul(front.mul(0.4).add(0.52))
+              .add(mix(air.below, air.above, 0.6).mul(1.7))
+              .add(stood.rgb)
+              .mul(select(isSmoke, smoke, feet))
+            // The edge toward the sun has light of its own, so that dark hair and cloth have it too
+            const edge = sun.mul(rim).mul(colour.mul(0.6).add(0.08))
+            shown.assign(colour.mul(light).add(edge))
+          })
+        const isHazed = kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not())
+        If(isHazed, () => void shown.assign(this.hazed(shown, distance, SOLID)))
+        if (this.mist)
+          If(isHazed.and(kind.equal(SIDE).not()), () => void shown.assign(this.comes(shown, point)))
+      })
       return vec4(shown, 1)
         .mul(plain.a)
         .mul(select(isSmoke, 0.72, 1))
