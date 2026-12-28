@@ -13,7 +13,7 @@ const HUT = 1
 const [TEMPLE, WARRIOR_HUT, FIRE_HUT] = [5, 7, 8]
 const RESTS = 19
 const [DYING, HOUSED, FIGHTS, MEETS] = [3, 21, 25, 29]
-const [WAITS, LISTENS, STRANDED] = [17, 23, 33]
+const [COMMANDED, WAITS, LISTENS, STRANDED] = [14, 17, 23, 33]
 /** In the order of the panel. */
 const FOLLOWERS = [BRAVE, WARRIOR, FIREWARRIOR, PREACHER]
 const ARMY = [WARRIOR, FIREWARRIOR, PREACHER]
@@ -33,51 +33,56 @@ const far = (a: Place, b: Place) =>
 /** Plain points are much faster to compare than views of the memory. */
 const spots = (people: Someone[]) => people.map(one => ({ one, x: one.x, y: one.y }))
 
-export const PLAN = {
-  calm: 1300,
-  train: 500,
-  workers: 25,
-  queue: 999,
-  pupils: 1,
+const PLAN = {
+  /** Kind and place of the new schools. */
   build: [
-    [16, WARRIOR_HUT, 121, 7, 2],
-    [16, WARRIOR_HUT, 115, 108, 2],
-    [16, FIRE_HUT, 125, 7, 2],
-    [16, WARRIOR_HUT, 121, 108, 2],
-  ] as [number, number, number, number, number][],
-  rally: [121, 3] as [number, number],
+    [WARRIOR_HUT, 121, 7],
+    [WARRIOR_HUT, 115, 108],
+    [FIRE_HUT, 125, 7],
+    [WARRIOR_HUT, 121, 108],
+  ] as [number, number, number][],
   schools: [WARRIOR_HUT, FIRE_HUT, TEMPLE],
+  rally: [121, 3] as [number, number],
+  /** Turns: training starts, Convert becomes rarer, the army marches, Lightning charges again. */
+  train: 500,
   recruit: 800,
   march: 1000,
+  arms: 1700,
+  /** Until then small shots wait, so that they do not scatter the crowd for the Firestorms. */
+  calm: 1300,
+  /** Stop training with so few Braves or so many soldiers. */
+  workers: 25,
+  army: 90,
+  /** So many are enough against the last tribe. */
+  enough: 60,
+  /** The Dakini first, then the Matak and the Chumara. */
+  order: [1, 3, 2],
+  /** The army stays together against more than this share of its own number. */
+  odds: 0.8,
   few: 10,
-  near: 12,
-  reach: 60,
+  /** Beaten with so few people, and back in the war with more than the second number. */
   stragglers: 4,
   risen: 12,
-  army: 90,
-  levy: 105,
-  fives: 5,
+  /** Lightning hunts single people of a tribe with so few, and of the last tribe earlier. */
   last: 12,
-  weak: 14,
-  end_game: 30,
-  enough: 70,
-  crowded: 8,
-  order: [1, 3, 2],
-  crowd: 18,
-  charge: [LIGHTNING],
+  finish: 20,
+  /** A spell, the reach that counts in cells, and the least number of enemies. */
   shots: [
-    [SWAMP, 1, 25],
-    [FIRESTORM, 3, 45],
+    [FIRESTORM, 3, 55],
     [LIGHTNING, 0.5, 9],
+    [SWAMP, 1, 14],
     [HYPNOTISE, 1.5, 10],
     [TORNADO, 1, 7],
     [SWARM, 1.5, 7],
     [BLAST, 1, 6],
   ] as [number, number, number][],
+  /** The least number for a Firestorm after the calm, and for the last of a tribe. */
+  crowd: 18,
+  weak: 14,
   end: 13000,
 }
 
-/** The Beginning. */
+/** The Beginning. Break the crowd of the Dakini with Firestorm, then clear one tribe after the other. */
 export function winTwentyFive(p: Quick, show = false): void {
   const { game } = p
   const say = (what: string) => {
@@ -171,9 +176,9 @@ export function winTwentyFive(p: Quick, show = false): void {
   /** Shift-click or Ctrl-click the idle Braves on the Followers panel. */
   const idle = (many: 'all' | 'five') => {
     p.drop()
-    p['press'](0xc9)
+    p['press'](KEY.followers)
     p.wait(8)
-    p['panel']({ x: 22, y: 265 }, many === 'all' ? 0x2a : 0x1d)
+    p['panel']({ x: 22, y: 265 }, many === 'all' ? KEY.shift : KEY.ctrl)
   }
   /** Those who are on the way to this school or wait there. */
   const pupils = (at: Place) =>
@@ -185,11 +190,11 @@ export function winTwentyFive(p: Quick, show = false): void {
       p.things(BUILDING, kind, 0).filter(t => t.state === FINISHED)
     )
     for (const to of schools) {
-      if (pupils(to) > PLAN.pupils) continue
+      if (pupils(to) > 2) continue
       p.drop()
       look(to)
       p.kind(BRAVE, 'five')
-      if (p.braves().length > PLAN.queue) p['panel'](button(BRAVE), KEY.ctrl)
+      if (p.braves().length > 50) p['panel'](button(BRAVE), KEY.ctrl)
       p.until(() => p.selected().length, 12)
       const chosen = p.selected()
       if (!chosen.length || chosen.some(t => t.order_state === ENTERS)) continue
@@ -201,7 +206,7 @@ export function winTwentyFive(p: Quick, show = false): void {
     }
   }
   /** Put up another school and give it two groups of builders. */
-  const found = (kind: number, x: number, y: number, groups: number) => {
+  const found = (kind: number, x: number, y: number) => {
     const before = p.things(PLANS, undefined, 0).map(t => t.id)
     look(cell(x, y))
     const ok = p.build(kind, cell(x, y))
@@ -209,7 +214,7 @@ export function winTwentyFive(p: Quick, show = false): void {
     const plan = p.things(PLANS, undefined, 0).find(t => !before.includes(t.id))
     say(`plan ${kind} ${ok} ${plan && plan.x >> 9},${plan && plan.y >> 9}`)
     if (!plan) return
-    for (let i = 0; i < groups; i++) {
+    for (let i = 0; i < 2; i++) {
       look(plan)
       idle('five')
       if (!p.selected().length) return
@@ -240,7 +245,7 @@ export function winTwentyFive(p: Quick, show = false): void {
   const soldiers = () => p.people(0).filter(t => t.model > BRAVE && t.model < SHAMAN)
   const outside = (t: Someone) => t.state !== HOUSED
   const enemies = () => ENEMIES.flatMap(t => p.people(t))
-  const middle = (group: Someone[]): Someone | undefined => {
+  const middle = (group: Someone[]): Place | undefined => {
     // The one with most friends around
     let best: Someone | undefined
     let most = 0
@@ -268,17 +273,6 @@ export function winTwentyFive(p: Quick, show = false): void {
     look(goal)
     p.order(onOrBy(goal, 900), 5)
     p.drop()
-  }
-  /** Where each of the last enemies was first seen, and when. */
-  const seen = new Map<number, Place & { turn: number }>()
-  /** He has not moved for a while, whatever he is doing. */
-  const still = (one: Someone) => {
-    const last = seen.get(one.id)
-    if (!last || far(last, one) > 0.3) {
-      seen.set(one.id, { x: one.x, y: one.y, turn: p.turn })
-      return false
-    }
-    return p.turn - last.turn > 30
   }
   /** Turn of the last group sent there, and how many went. */
   const sent = new Map<number, { turn: number; groups: number }>()
@@ -315,16 +309,16 @@ export function winTwentyFive(p: Quick, show = false): void {
         if (cost < least) [least, best] = [cost, { at, by: one, way }]
       }
     }
-    if (!best || best.way > PLAN.reach) return false
+    if (!best) return false
     const { at, by, way } = best
+    // He can fall before the click
     const { model } = by
     const last = sent.get(at.id)
     const fresh = last && p.turn - last.turn < 150
     sent.set(at.id, { turn: p.turn, groups: fresh ? last.groups + 1 : 1 })
     p.drop()
     look(by)
-    const alike = free.filter(t => t.model === model && far(t, by) < 7).length
-    p.kind(model, alike > 2 ? 'five' : 'one')
+    p.kind(model, 'five')
     if (!p.until(() => p.selected().length, 8)) return false
     look(at)
     p.order(onOrBy(at, 900), 3)
@@ -352,9 +346,12 @@ export function winTwentyFive(p: Quick, show = false): void {
       )
       // Nobody can walk to those without a route. The last of a tribe hide in their huts
       const few = ENEMIES.map(t => p.people(t))
-        .filter(t => t.length <= PLAN.last)
+        .filter(
+          (t, _, all) =>
+            t.length <= (all.filter(o => o.length).length > 1 ? PLAN.last : PLAN.finish)
+        )
         .flat()
-        .filter(t => (still(t) || [RESTS, HOUSED, WAITS].includes(t.state)) && inSight(t))
+        .filter(t => [RESTS, HOUSED, WAITS, COMMANDED].includes(t.state) && inSight(t))
       const crowd = (at: Place) => few.filter(t => far(t, at) < 0.5).length
       const last = few.toSorted((x, y) => crowd(y) - crowd(x))[0]
       const stranded = enemies().find(t => t.state === STRANDED)
@@ -390,7 +387,7 @@ export function winTwentyFive(p: Quick, show = false): void {
     }
     for (const [spell, reach, least] of spells) {
       // Smaller shots would scatter the crowd that the two Firestorms wait for
-      if (spell !== FIRESTORM && spell !== SWAMP && calm) continue
+      if (spell !== FIRESTORM && calm) continue
       if (!p.shots(spell)) continue
       let best: (typeof foes)[number] | undefined
       let most = (spell === FIRESTORM && !calm ? PLAN.crowd : least) - 0.1
@@ -411,16 +408,12 @@ export function winTwentyFive(p: Quick, show = false): void {
 
   if (!p.until(() => p.turn >= 16 && p.free)) return
   for (let spell = 2; spell < 20; spell++) if (spell !== CONVERT) p.charge(spell, false)
-  const plans = [...PLAN.build]
   for (const t of ENEMIES) {
     const her = p.people(t, SHAMAN)[0]
     if (her) strike(LIGHTNING, her)
   }
   say('Lightning on the three Shamans')
-  while (plans.length && p.turn >= plans[0]![0]) {
-    const [, kind, x, y, groups] = plans.shift()!
-    found(kind, x, y, groups)
-  }
+  for (const school of PLAN.build) found(...school)
   const { recruit, march } = PLAN
   let nextOrders = 0
   let nextShot = 0
@@ -428,7 +421,6 @@ export function winTwentyFive(p: Quick, show = false): void {
   let charging = false
   let nextAttack = march
   let nextMarch = 0
-  let nextLevy = 0
   const beaten = new Set<number>()
   while (playing() && p.turn < PLAN.end) {
     if (
@@ -440,45 +432,24 @@ export function winTwentyFive(p: Quick, show = false): void {
       nextRecruit = p.turn + 20
       if (convert()) continue
     }
-    if (plans.length && p.turn >= plans[0]![0]) {
-      const [, kind, x, y, groups] = plans.shift()!
-      found(kind, x, y, groups)
-      continue
-    }
-    if (!charging && (enemies().length <= PLAN.end_game || soldiers().length >= PLAN.enough)) {
+    if (p.turn >= PLAN.arms && !charging) {
       charging = true
-      for (const spell of PLAN.charge) p.charge(spell, true)
+      p.charge(LIGHTNING, true)
     }
     if (p.turn >= nextOrders) {
       nextOrders = p.turn + 60
-      if (p.turn >= nextLevy - 700 && p.turn < nextLevy && nextLevy) {
-        // The Braves at the front must not walk home
-      } else if (p.braves().some(t => !t.order_state && t.state !== HOUSED)) {
+      if (p.braves().some(t => !t.order_state && t.state !== HOUSED)) {
         idle('all')
         if (p.selected().length && !p.selected().some(t => t.order_state)) goHome()
       }
-      if (p.turn >= PLAN.train && p.braves().length > PLAN.workers && soldiers().length < PLAN.army)
+      if (
+        p.turn >= PLAN.train &&
+        p.braves().length > PLAN.workers &&
+        soldiers().length <
+          (ENEMIES.filter(t => p.people(t).length).length > 1 ? PLAN.army : PLAN.enough)
+      )
         train()
       continue
-    }
-    if (p.turn >= nextLevy && p.people(0).length >= PLAN.levy && p.braves().length > 45) {
-      const foe = PLAN.order.find(t => p.people(t).length > PLAN.few)
-      const goal = foe && middle(p.people(foe).filter(outside))
-      const body = middle(soldiers())
-      if (goal && body) {
-        nextLevy = p.turn + 800
-        // Births stop at the housing limit, so the people of five huts are free to fight
-        p.drop()
-        look(cell(119, 121))
-        for (let i = 0; i < PLAN.fives; i++) p['panel'](button(BRAVE), KEY.ctrl)
-        say(`${p.selected().length} Braves follow to ${goal.x >> 9},${goal.y >> 9}`)
-        look(body)
-        p.order(p.at(body, 900), 6, true)
-        look(goal)
-        p.order(onOrBy(goal, 900), 6)
-        p.drop()
-        continue
-      }
     }
     if (p.turn >= march) {
       if (p.turn >= nextAttack) {
@@ -493,13 +464,8 @@ export function winTwentyFive(p: Quick, show = false): void {
         const rest = left.filter(t => beaten.has(t))
         const main = rest.length && foe ? [WARRIOR, PREACHER] : ARMY
         nextAttack = p.turn + 5
-        // Together on the march and against a crowd, in fives against a few
-        const body = middle(soldiers())
-        const people = foe ? p.people(foe).filter(outside) : []
-        const front = body && near(people, body)[0]
-        const crowd = front ? people.filter(t => far(t, front) < 8).length : 0
-        const mass = front && (far(front, body) > PLAN.near || crowd > PLAN.crowded)
-        if (foe && mass && p.people(foe).length > PLAN.few) {
+        const count = foe ? p.people(foe).length : 0
+        if (foe && count > PLAN.few && count > PLAN.odds * soldiers().length) {
           if (p.turn >= nextMarch) {
             nextMarch = p.turn + 60
             attack(foe, main)
