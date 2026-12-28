@@ -34,7 +34,7 @@ import {
   type Node,
   NodeMaterial,
   StreamDrawUsage,
-  Vector3,
+  Vector2,
 } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import { BIT, has, MAP } from '../ground.ts'
@@ -46,11 +46,11 @@ import type { Hd } from './hd.ts'
 import { toLight } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Trails } from './trails.ts'
-import { WHITE } from './wet.ts'
+import { weatheredMean, WHITE } from './wet.ts'
 import { WAY } from './wind.ts'
 
 /** Cells from the camera's to the farthest with grass. */
-const REACH = 20
+const REACH = 23
 /** Tufts of one instance, and blades of a tuft. */
 const [TUFTS, BLADES] = [4, 7]
 /**
@@ -65,14 +65,19 @@ const WIDE = 17
  * grass never hides one of them that it does not stand clearly in front of.
  */
 const BEFORE = -40
-/** Grass begins and is full at such a size, compared with the point that the camera looks at. */
-const NEAR = [0.66, 1.02] as const
-/** The same in pixels of the screen for a texel. */
+/**
+ * Grass is full and ends so many cells behind the point that the camera looks at, as `HAZE` counts them. In the
+ * normal view all between lies in the haze, so nobody sees it come. Farther out the haze begins later.
+ */
+const FAR = [7, 18] as const
+/** A tuft takes this part of the way between both to grow, the first ones begin first. */
+const SLOW = 0.7
+/** It begins and is full where a texel has so many pixels of the screen. */
 const PIXELS = [0.7, 1.4] as const
 /** On the way out all of it stays until things are so large, beside the normal view, and it is gone at the first. */
 const LEAVES = [0.42, 0.72] as const
 /** Room for groups of tufts. With more of them than MANY full cells have, all grass gets thinner. */
-const [ROOM, MANY] = [3072, 150]
+const [ROOM, MANY] = [4096, 270]
 /** Bits of a cell with a building, a plan, or the place of the building in hand. */
 const BARE = 0x200 | 0x400 | 0x80 | 0x100 | 0x800
 /** Bytes of a cell. */
@@ -102,8 +107,8 @@ export class Grass {
   /** Cells around the camera, the nearest first. */
   private readonly around: Int8Array
   private readonly grown = new Float32Array(MAP * MAP).fill(1)
-  /** At the point that the camera looks at: how large all is, and pixels of a texel. How dense all grass is. */
-  private readonly size = uniform(new Vector3(0, 0, 1))
+  /** Pixels of a texel where the camera looks, and how dense all grass is. */
+  private readonly size = uniform(new Vector2(0, 1))
   /** This part of all grass is drawn, less where a picture has too much of it. */
   private spare = 1
 
@@ -159,16 +164,15 @@ export class Grass {
 
   /** So dense grass is at this distance from the eye, 1 where the camera looks: 0 to 1. */
   density(distance: Node<'float'>): Node<'float'> {
-    const { x, y, z } = this.size
-    return x
-      .div(distance)
-      .smoothstep(...NEAR)
-      .mul(y.div(distance).smoothstep(...PIXELS))
-      .mul(z)
+    return this.nearness(distance).mul(this.size.y)
   }
-  private densityAt(distance: number): number {
-    const { x, y, z } = this.size.value
-    return densityOf(x, y, distance) * z
+  /** The same without what the whole picture has less. */
+  private nearness(distance: Node<'float'>): Node<'float'> {
+    const behind = distance.sub(1).mul(this.stage.view.back).div(256)
+    return behind
+      .smoothstep(...FAR)
+      .oneMinus()
+      .mul(this.size.x.div(distance).smoothstep(...PIXELS))
   }
 
   /** A new picture. `size`: how large all is compared with the normal view. */
@@ -176,11 +180,11 @@ export class Grass {
     const { mesh } = this
     const { value } = this.size
     value.set(
-      Math.max(size, 1),
       ((TEXEL * camera.scale * ZOOM) / this.stage.view.back.value) * screen.scale,
       this.spare * leavesAt(size)
     )
-    mesh.visible = camera.globe === 0 && this.densityAt(0.75) > 0
+    mesh.visible =
+      camera.globe === 0 && densityOf(value.x, 0.75, this.stage.view.back.value) * value.y > 0
     if (!mesh.visible) return
     this.list(screen, dt)
   }
@@ -194,6 +198,8 @@ export class Grass {
     const { x: cameraX, y: cameraY } = view.cell.value
     const patches = this.patches.array as Float32Array
     const room = patches.length / 4
+    const { value: size } = this.size
+    const { value: back } = view.back
     const change = dt / GROWS
     let count = 0
     for (let i = 0; i < around.length; i += 2) {
@@ -214,8 +220,8 @@ export class Grass {
       const edge = 300 * found.size
       if (found.x < screen.panel - edge || found.x > screen.width + edge) continue
       if (found.y < -edge || found.y > screen.height + edge) continue
-      const share =
-        plants * this.densityAt(Math.max((found.depth - 180) / view.back.value + 1, 0.1))
+      const distance = Math.max((found.depth - 180) / back + 1, 0.1)
+      const share = Math.min(plants * size.y, densityOf(size.x, distance, back) / (1 - SLOW))
       for (let k = 0; k < Math.ceil(share * most) && count < room; k++) {
         const at = 4 * count++
         patches[at] = column
@@ -289,8 +295,14 @@ export class Grass {
         const distance = bent.z.div(view.back).add(1).toVar()
 
         // Nothing grows on new land while it is still wet
-        const dense = made.y.mul(this.density(distance)).mul(hd.water.drained(place)).toVar()
-        const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(patch.w).toVar()
+        const dense = made.y.mul(this.size.y).mul(hd.water.drained(place))
+        // Far away it comes slowly out of the ground
+        const near = this.nearness(distance)
+          .sub(rank.mul(1 - SLOW))
+          .div(SLOW)
+          .clamp(0, 1)
+          .toVar()
+        const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(near).mul(patch.w).toVar()
         const felt = trails.felt(place).toVar()
         const pressed = felt.y.smoothstep(0.5, 0.95).mul(felt.x).toVar()
 
@@ -365,11 +377,24 @@ export class Grass {
           // Rain makes it darker, and fresh snow lies on it
           const { wet, fresh } = hd.weather
           own.mulAssign(wet.mul(-0.2).add(1))
-          root.assign(mix(own, WHITE, fresh.mul(0.35)).mul(light).mul(0.5))
+          // It begins in the colour of the ground, so nobody sees where
+          const bare = weatheredMean(
+            hd.weather,
+            air,
+            toLight(ground8).mul(light),
+            light,
+            normal.y
+          ).toVar()
+          const shown = near.smoothstep(0, 1).toVar()
+          root.assign(mix(bare, mix(own, WHITE, fresh.mul(0.35)).mul(light).mul(0.5), shown))
           tip.assign(
-            mix(own, WHITE, fresh.mul(0.75))
-              .mul(light.mul(1.12).add(through))
-              .mul(gust.min(1).mul(0.35).add(0.95))
+            mix(
+              bare,
+              mix(own, WHITE, fresh.mul(0.75))
+                .mul(light.mul(1.12).add(through))
+                .mul(gust.min(1).mul(0.35).add(0.95)),
+              shown
+            )
           )
           up.assign(vec3(rows, texels, distance))
           // Before its own triangle of the land, which has the depth of its middle
@@ -415,11 +440,11 @@ export class Grass {
 }
 
 /**
- * `Grass.density` in numbers. `size`: how large all is beside the normal view, `texel` in pixels of the screen, both
- * where the camera looks, and there the distance is 1.
+ * `Grass.nearness` in numbers. `texel`: in pixels of the screen, where the camera looks. There the distance is 1,
+ * and `back` from the eye.
  */
-export const densityOf = (size: number, texel: number, distance: number): number =>
-  ramp(NEAR, size / distance) * ramp(PIXELS, texel / distance)
+export const densityOf = (texel: number, distance: number, back: number): number =>
+  (1 - ramp(FAR, ((distance - 1) * back) / 256)) * ramp(PIXELS, texel / distance)
 /** What is left of it on the way out. */
 export const leavesAt = (size: number): number => ramp(LEAVES, size)
 
