@@ -549,11 +549,11 @@ export function winSixteen(p: Quick, show = false): void {
   raze(FIREWARRIOR, [88, 106], [91, 97], [96, 97], [104, 90])
   // Cover the southern approaches with Firewarriors while the Warriors intercept the north.
   if (!reach(15630)) return
-  fire(85, 102)
+  fire(87, 104)
   if (!reach(15750)) return
   raze(WARRIOR, [99, 89], [104, 90], [100, 77], [104, 77])
   if (!reach(15850)) return
   focus(EARTHQUAKE, LIGHTNING)
   preach([95, 96], [84, 101])
-  reach(16156)
+  reach(16076)
 }
