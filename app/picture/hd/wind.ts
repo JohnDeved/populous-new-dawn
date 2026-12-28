@@ -60,9 +60,10 @@ const PUSHED = 0.05
 export class Wind {
   /** What pushes besides the wind. */
   forces: Forces | undefined
-  /** How it pushes the tree that was asked for last, and which one that is. */
+  /** Which tree was asked for last, how that pushes it, where its three waves are, and its gust. */
+  private readonly asked = new Float64Array(3).fill(NaN)
   private readonly pushed = new Float64Array(2)
-  private readonly asked = new Float64Array(3)
+  private readonly waves = new Float64Array(4)
   /** Where both waves are, in radians. */
   private readonly now = uniform(new Vector2())
 
@@ -174,60 +175,62 @@ export class Wind {
     return select(isPalm, palm, crown)
   }
 
-  /** Works out `pushed`, once for each tree. */
-  private push(x: number, y: number, seconds: number): void {
-    const { asked, pushed } = this
-    if (!this.forces || (asked[0] === x && asked[1] === y && asked[2] === seconds)) return
+  /** Works out what is the same for a whole tree: `pushed`, its gust and where its waves are. */
+  private ask(x: number, y: number, seconds: number): void {
+    const { asked, pushed, waves } = this
+    if (asked[0] === x && asked[1] === y && asked[2] === seconds) return
     asked[0] = x
     asked[1] = y
     asked[2] = seconds
+    waves[3] = this.swellAt(x, y)
+    for (let i = 0; i < 3; i++) {
+      const [speed, right, down, first] = SWAYS[i]!
+      waves[i] = seconds * speed + x * right + y * down + first
+    }
+    if (!this.forces) return
     this.forces.leanAt(x, y, pushed)
     const less = 1 / Math.max(Math.hypot(pushed[0]!, pushed[1]!), 1)
     pushed[0]! *= less
     pushed[1]! *= less
   }
 
-  /** The same in numbers: moves a place of the map and its height. `trunk`: x, y and height of the foot. */
-  swayAt(
-    at: Float64Array,
-    trunkX: number,
-    trunkY: number,
-    foot: number,
-    size: number,
-    low: number,
-    isPalm: boolean
-  ): void {
-    const { value: seconds } = this.seconds
-    const [x, y, high] = [trunkX / 512, trunkY / 512, at[2]! - foot]
-    const [wayX, wayY] = [(at[0]! - trunkX) / 2, (at[1]! - trunkY) / 2]
+  /**
+   * The same in numbers, for a point of `Points`: it moves its place on the map and its height. This runs for each
+   * leaf in each picture, so no fraction is handed over in a way that makes garbage.
+   */
+  swayAt(now: Float64Array, isPalm: boolean): void {
+    const { waves, pushed } = this
+    const size = now[12]!
+    const low = now[13]!
+    this.ask(now[3]! / 512, now[4]! / 512, this.seconds.value)
+    const high = now[2]! - now[5]!
+    const wayX = (now[0]! - now[3]!) / 2
+    const wayY = (now[1]! - now[4]!) / 2
     const own = ((wayX + wayY) / 256) * AHEAD - low * LATE
-    const wave = (i: 0 | 1 | 2) => {
-      const [speed, right, down, first] = SWAYS[i]
-      return Math.sin(seconds * speed + x * right + y * down + first + own)
-    }
-    const [one, two, three] = [wave(0), wave(1), wave(2)]
-    const gust = this.swellAt(x, y)
+    const one = Math.sin(waves[0]! + own)
+    const two = Math.sin(waves[1]! + own)
+    const three = Math.sin(waves[2]! + own)
+    const gust = waves[3]!
     const most = size * TALL * (STILL + BLOWN * gust) * Math.min(this.strength.value, MOST)
-    const { pushed } = this
-    this.push(x, y, seconds)
     const bends = size * TALL * PUSHED
     const flatX = (one * 0.65 + two * 0.35 + WAY[0] * gust * PUSH) * most + pushed[0]! * bends
     const flatY = (two * 0.65 + three * 0.35 + WAY[1] * gust * PUSH) * most + pushed[1]! * bends
-    const rim = Math.min(Math.hypot(wayX, wayY) / (size * RIM), 1)
+    const wide = Math.sqrt(wayX * wayX + wayY * wayY) / (size * RIM)
     if (isPalm) {
-      const [nodX, nodY] = [(flatX * 2) / (size * RIM), (flatY * 2) / (size * RIM)]
+      const nodX = (flatX * 2) / (size * RIM)
+      const nodY = (flatY * 2) / (size * RIM)
       const over = high - size * HEART
-      at[0]! += 2 * nodX * over
-      at[1]! += 2 * nodY * over
-      at[2]! += three * most * rim - wayX * nodX - wayY * nodY
+      now[0]! += 2 * nodX * over
+      now[1]! += 2 * nodY * over
+      now[2]! += three * most * Math.min(wide, 1) - wayX * nodX - wayY * nodY
       return
     }
     const top = Math.max(high / size - BRANCHES, 0) * (TOP / RIM)
-    const far = Math.min(Math.hypot(Math.hypot(wayX, wayY) / (size * RIM), top), 1)
+    const far = Math.min(Math.sqrt(wide * wide + top * top), 1)
     const share = far * far * (3 - 2 * far) * (1 + low)
-    at[0]! += 2 * flatX * share
-    at[1]! += 2 * flatY * share
-    at[2]! += three * 0.5 * most * share
+    now[0]! += 2 * flatX * share
+    now[1]! += 2 * flatY * share
+    now[2]! += three * 0.5 * most * share
   }
 }
 

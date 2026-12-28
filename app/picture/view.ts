@@ -386,10 +386,13 @@ export class View {
   private projectRound(): boolean {
     const { found, map, laid, camera, right, up, ahead } = this
     const back = this.back.value
-    const [wayX, wayY] = [way(map[0]! - camera.value.x) / 2, way(map[1]! - camera.value.y) / 2]
-    wrapped(wayX, map[2]!, wayY, this.radius.value, laid)
-    const { 0: x, 1: high, 2: z } = laid as unknown as [number, number, number]
-    const y = high - this.raise.value
+    laid[0] = way(map[0]! - camera.value.x) / 2
+    laid[1] = map[2]!
+    laid[2] = way(map[1]! - camera.value.y) / 2
+    wrapped(laid, this.radius.value)
+    const x = laid[0]!
+    const y = laid[1]! - this.raise.value
+    const z = laid[2]!
     const across = x * right.value.x + z * right.value.z
     const above = x * up.value.x + y * up.value.y + z * up.value.z
     const depth = x * ahead.value.x + y * ahead.value.y + z * ahead.value.z
