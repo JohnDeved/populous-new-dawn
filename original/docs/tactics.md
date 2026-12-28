@@ -4,6 +4,16 @@ What a good player does with the rules. Found with scripts that play the convert
 
 **How sure:** [O] a recorded game with it played the same in the original program. [R] seen in our copy of the rules only. [M] seen in one mission only, so numbers can differ elsewhere.
 
+## Keep the whole tribe working
+
+- **Check every follower.** After a fight, a conversion or a finished building, look for people with no next order. Give them useful work while the Shaman moves. At each payout ten idle Braves earn 40 base mana. Ten busy Braves earn 150. A Warrior, Preacher, Spy or Firewarrior earns 5 when busy and 4 when idle. The Shaman always earns 30. Leaving her idle costs time to move and cast.
+- **Grow early.** Convert groups of wild people and build homes before the tribe fills them. Split the new Braves into pairs. Put several hut plans near wood and give each pair a different plan. With six available builders, start three homes at once.
+- **Send exactly two Braves per home.** Select one and Ctrl-click the second. With the pair selected, Ctrl-click a nearby tree, then click their hut plan. They gather wood on the way. Repeat with the next pair and another tree. Check for extra builders joining on their own. Avoid selecting everyone again while they carry logs.
+- **Attack while the huts go up.** Use groups and queued orders to send the first fighters ahead before the enemy can train defenders. Give the next recruits a rally point on that route. Keep the Shaman in range for the next target.
+- **Plan the next spell.** Check its cost and travel time, start charging early and switch away from full stocks. Keep enough for the planned cast. Compare the first win turn after changing the timing.
+
+Check both parts of the mana cost. [Idle followers](state.md#mana) earn less before the tribe collects anything. The unused mana in `node judge/replay.ts --wins` measures what is left over **after** collection, including rounding. A low number there can hide a whole group standing still.
+
 ## Recorded wins
 
 Run `node judge/wins.ts --show` to play and save all the routes, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
@@ -52,7 +62,7 @@ For 16–18 we also tried the first seed of each set. Mission 17 was undecided o
 - **Count what a camp can send in time.** In Mission 3 even with all twelve Braves on the plan the first Warrior came on turn 929. The same twelve could reach the pass and stop Convert. With three on the Shaman and nine on the builders, all thirteen Blue people survived. [R, M]
 - **Huts before soldiers.** Everybody counts for the housing limit, also Warriors. In Mission 2 a tribe that first built four huts had 29 people after eight minutes. One that trained from the first camp on had 19. [R, M]
 - **Who sits in a hut can work and fight too.** Most Braves are in their huts and look as if there were none left. [O]
-- **Building goes on without orders.** Idle Braves near a plan start by themselves. One plan at a time is finished sooner than two. [O, the last sentence only R]
+- **Building goes on without orders.** Idle Braves near a plan start by themselves. [O] To finish several homes together, assign a separate pair to each.
 - **Do not wait for a larger army when the enemy is full.** The Matak of Mission 2 reach 27 people after 80 seconds and stay there. Eight Warriors who left after 3.6 minutes won at 6.2, fourteen who left after 8.2 won at 10.2. [R, M]
 
 ## Praying
