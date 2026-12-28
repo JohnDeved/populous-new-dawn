@@ -2,9 +2,7 @@ import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, type Quick, type Thing } from './quick.ts'
 
-const [BLAST, INVISIBILITY, HYPNOTISE, FIRESTORM, SWAMP, CONVERT, ARMAGEDDON] = [
-  2, 6, 7, 8, 11, 17, 18,
-]
+const [BLAST, INVISIBILITY, HYPNOTISE, SWAMP, CONVERT, ARMAGEDDON] = [2, 6, 7, 11, 17, 18]
 const [BRAVE, PREACHER, FIREWARRIOR] = [2, 4, 6]
 const [BUILDING, SCENERY, PLAN] = [2, 5, 9]
 const [HUT, TOWER, TEMPLE, SCHOOL, HEAD] = [1, 4, 5, 8, 9]
@@ -230,7 +228,7 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(7550)) return
   say('Relieve the first group before the spell runs out')
   pray(true)
-  focus(SWAMP, INVISIBILITY)
+  p.charge(INVISIBILITY, false)
   // Queue a patrol behind each trip to the school. Keep both approaches covered.
   const reinforce = (...turns: number[]) => {
     for (const turn of turns) {
@@ -239,7 +237,11 @@ export function winEighteen(p: Quick, show = false): void {
     }
     return true
   }
-  if (!reinforce(7810, 8460, 9110) || !reach(9230) || !p.shots(ARMAGEDDON)) return
+  if (!reinforce(7810, 8460) || !reach(8690)) return
+  // Save two Swamps and finish charging Hypnotise. At full stock, more mana
+  // goes to training on each payment (pay_rest_to_schools).
+  p.charge(SWAMP, false)
+  if (!reinforce(9110) || !reach(9230) || !p.shots(ARMAGEDDON)) return
   p.kind(PREACHER)
   patrol([16, 126], [17, 125])
   p.kind(FIREWARRIOR)
@@ -258,37 +260,42 @@ export function winEighteen(p: Quick, show = false): void {
     }
     return true
   }
-  if (!batch(9450, 'idle') || !batch(9980, 'idle') || !batch(10200, 'housed')) return
-  if (!reach(10340)) return
-  p.charge(FIRESTORM, true)
-  march([12, 1])
-  if (!reach(10775)) return
-  // This attempt at the eastern landing spends no shot. Both Swamps remain ready for the pass.
-  cast(SWAMP, 18, 1)
-  for (const [idle, housed] of [
-    [10950, 11100],
-    [11720, 11880],
-    [12220, 12420],
+  for (const [turn, task] of [
+    [9450, 'idle'],
+    [9630, 'housed'],
+    [9830, 'idle'],
+    [9980, 'housed'],
+    [10200, 'housed'],
+    [10700, 'housed'],
+    [11000, 'idle'],
+    [11175, 'housed'],
+    [11430, 'housed'],
+    [11600, 'idle'],
+    [11900, 'housed'],
   ] as const) {
-    if (!batch(idle, 'idle') || !batch(housed, 'housed')) return
+    if (!batch(turn, task)) return
   }
 
-  if (!reach(12520)) return
+  if (!reach(12100)) return
   say('Cover the Shaman as she closes on the Dakini patrol')
   march([14, 106])
   p.kind(FIREWARRIOR)
   patrol([13, 106], [12, 105])
   p.wait(4)
-  if (!reach(12930)) return
+  if (!reach(12510)) return
+  p.charge(SWAMP, true)
   look(20, 104)
   cast(SWAMP, 19, 104)
-  if (!reach(12974)) return
-  cast(SWAMP, 21, 106)
-  // Target visible followers as they move around the swamps. Cast Armageddon
-  // while the recruits still count toward Blue's army.
-  for (const turn of [13000, 13040, 13080]) {
+  // Target visible followers as they move around the first Swamp. Catch
+  // the Firewarriors on the near side first, then the group behind them.
+  for (const [turn, y] of [
+    [12548, 106],
+    [12595, 103],
+    [12640, 104],
+  ] as const) {
     if (!reach(turn)) return
-    const at = look(20, 104)
+    look(20, 104)
+    const at = look(20, y)
     const target = near(
       p.people(1).filter(t => t.model !== 7 && p.visible(t) && p.on(t)()),
       at
@@ -297,11 +304,14 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 12)
     p.drop()
   }
-  if (!reach(13220)) return
+  if (!reach(12690)) return
+  look(20, 104)
+  cast(SWAMP, 21, 102)
+  if (!reach(12840)) return
   const she = p.shaman()
   if (!she) return
-  say('Cast Armageddon in the pass')
+  say('Cast Armageddon while the recruits still count toward Blue’s army')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 1) % 128, (she.y / 512 + 3) % 128)
+  cast(ARMAGEDDON, she.x / 512, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
