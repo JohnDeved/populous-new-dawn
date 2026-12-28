@@ -4,7 +4,7 @@ import { apart, type Place } from './eye.ts'
 import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
 const [BLAST, CONVERT] = [2, 17]
-const [WILD, BRAVE, WARRIOR, PREACHER, SHAMAN] = [1, 2, 3, 4, 7]
+const [WILD, BRAVE, WARRIOR, SHAMAN] = [1, 2, 3, 7]
 const [BUILDING, VEHICLE, SCENERY, PLAN] = [2, 4, 5, 9]
 const [CAMP, BOAT_HOUSE] = [7, 13]
 const [SWIMS, DYING, HOUSED, LISTENS, FIGHTS, MEETS, STRUCK] = [2, 3, 21, 23, 25, 29, 44]
@@ -19,51 +19,24 @@ const CORNER = { screen: { x: 60, y: 470 } }
 
 type Target = Records['object'] | Someone
 
-/** How many people for each job, when, and where. */
-const T = {
-  camp: 5,
-  dock: 6,
-  first: 3,
-  second: 4,
-  third: 4,
-  more: 3,
-  herd: 2,
-  late: 12,
-  empty: 8,
-  few: 4,
-  shots: 1,
-  pause: 0,
-  campX: 38,
-  campY: 31,
-  camp2: 5,
-  queue: 2,
-  shift: 5,
-  crew: 4,
-  boats: 2,
-  tilt: 12,
-  pals: 3,
-  until: 1500,
-  foot: 1700,
-  walk: 3,
-  her: 0,
-  roam: 250,
-  range: 45,
-  price: 12,
-  south: 76,
-  march: 850,
-  leash: 0,
-  orders: 4,
-  secondX: 28,
-  secondY: 36,
-  dockX: 36,
-  dockY: 39,
-}
+/** The Shaman stops recruiting and the Boat House gets no new crew. */
+const RECRUITED = 1600
+/** From here on Warriors without a boat walk. */
+const ON_FOOT = 1700
+/** From here on nobody waits for company. */
+const LAST = 2500
 
+/** The Firestorm head. */
 const HEAD = cell(30, 84)
 const short = (way: number) => (way << 16) >> 16
 const c = (o: Place) => (o.x / 512).toFixed(0) + ',' + (o.y / 512).toFixed(0)
 /** The Chumara have an island of their own. Everybody else can walk to each other. */
 const isle = (o: Place) => o.x > 60 * 512 && o.x < 117 * 512 && o.y > 6 * 512 && o.y < 61 * 512
+/** From the north coast of Blue's land to the hills in the south. */
+const atHome = (o: Place) => o.x > 12 * 512 && o.x < 44 * 512 && o.y > 22 * 512 && o.y < 76 * 512
+/** The tribe whose village is there: 1 the Dakini, 2 the Chumara, 3 the Matak. */
+const front = (o: Place) =>
+  isle(o) ? 2 : o.x > 46 * 512 && o.x < 90 * 512 && o.y > 60 * 512 && o.y < 108 * 512 ? 3 : 1
 
 /** Inferno. Warriors sail to each village before the enemies have anybody but Braves. */
 export function winTwentyThree(p: Quick, show = false): void {
@@ -72,6 +45,7 @@ export function winTwentyThree(p: Quick, show = false): void {
   }
   const playing = () => !p.won && !(p.game.globals.session_flags & LOST)
   let casting = 0
+  /** Water has no slope. */
   const dry = (at: Place) => {
     const { rules, state } = p.game
     return rules.bytes[state.cells + 16 * ((at.y >> 9) * 128 + (at.x >> 9)) + 0xa]! > 0
@@ -97,15 +71,14 @@ export function winTwentyThree(p: Quick, show = false): void {
     )
     if (tree) p.order(p.on(tree), 8, true)
   }
-  const supply = (site: Thing | undefined, grove: Place) => {
-    if (!site || !p.selected().length) return
+  /** Take wood along to the site. */
+  const supply = (site: Thing, grove: Place) => {
+    if (!p.selected().length) return
     wood(grove)
     p.go(site, 1300)
     p.order(p.at(site, 480), 8)
     p.drop()
   }
-  const front = (o: Place) =>
-    isle(o) ? 2 : o.x > 46 * 512 && o.x < 90 * 512 && o.y > 60 * 512 && o.y < 108 * 512 ? 3 : 1
   /** Z, X, C and V bring the camera back to a place. With Shift they keep it. */
   const views = new Map<number, Place>()
   const jump = (n: number, to: Place) => {
@@ -123,7 +96,7 @@ export function winTwentyThree(p: Quick, show = false): void {
     p.until(() => apart(here(), kept) < 600, 40)
   }
   /** The five by five cells with the most wild people. A long walk counts against them. */
-  const cluster = (reach: number, price: number) => {
+  const cluster = (reach: number, price: number, least = 1) => {
     const she = p.shaman()
     if (!she) return
     // Everybody counts for each of the 25 cells from which the spell would find him.
@@ -140,20 +113,20 @@ export function winTwentyThree(p: Quick, show = false): void {
     for (const [at, many] of found) {
       const to = cell((at & 127) + 0.5, (at >> 7) + 0.5)
       const far = apart(to, she) / 512
-      if (far > reach || !dry(to)) continue
+      if (many < least || far > reach || !dry(to)) continue
       const worth = many - far * price
       if (!best || worth > best.worth) best = { to, many, far, worth }
     }
     return best
   }
+  /** Convert where at least two wild people are together. */
   const recruit = () => {
     const she = p.shaman()
-    if (!she || she.vehicle || !p.shots(CONVERT) || p.turn < casting || p.turn > T.until)
+    if (!she || she.vehicle || !p.shots(CONVERT) || p.turn < casting || p.turn > RECRUITED)
       return false
     const home = atHome(she)
-    const least = p.turn < 400 || p.shots(CONVERT) > 2 ? 2 : T.herd
     const best = cluster(13, 1 / 40)
-    if (!best || best.many < least) return false
+    if (!best || best.many < 2) return false
     const { to } = best
     jump(home ? 0 : front(she), to)
     p.go(to, 1300)
@@ -175,15 +148,13 @@ export function winTwentyThree(p: Quick, show = false): void {
       }
     return p.isSelected(one)
   }
-  /** From the north coast to the hills in the south. */
-  const atHome = (o: Place) =>
-    o.x > 12 * 512 && o.x < 44 * 512 && o.y > 22 * 512 && o.y < T.south * 512
   const idle = () =>
     p.braves().filter(o => !o.order_state && o.state !== HOUSED && !o.vehicle && atHome(o))
   const boats = () => p.things(VEHICLE, undefined, 0)
   const aboard = (boat: Thing) => p.people(0).filter(o => o.vehicle === boat.id)
-  const fighters = () => [WARRIOR, PREACHER].flatMap(kind => p.people(0, kind))
+  const fighters = () => p.people(0, WARRIOR)
   let told = 0
+  /** For --show. */
   const status = () => {
     if (!show || p.turn < told + 150) return
     told = p.turn
@@ -192,7 +163,7 @@ export function winTwentyThree(p: Quick, show = false): void {
       `idle ${idle().length} she ${she && c(she)} plans ${plans().map(o => o.model + '/' + o.state)} boats ${boats().map(o => c(o) + ':' + aboard(o).length)} w ${p
         .people(0, WARRIOR)
         .map(o => c(o) + (o.order_state ? 'o' + o.order_state : ''))
-        .join(' ')} p ${p.people(0, PREACHER).map(o => c(o) + 's' + o.state)}`
+        .join(' ')}`
     )
   }
 
@@ -201,9 +172,10 @@ export function winTwentyThree(p: Quick, show = false): void {
     o.tribe > 0 &&
     ![SWIMS, DYING, HOUSED, LISTENS, STRUCK].includes(o.state) &&
     !(o.flags4 & INVISIBLE)
+  /** Whom each fighter is after, when he may be asked again, and when we last saw each front. */
   const goals = new Map<number, Target>()
-  const seen = new Map<number, number>()
   const asked = new Map<number, number>()
+  const seen = new Map<number, number>()
   const alive = (o: Target, tribe: number) =>
     o.tribe === tribe &&
     (o.class === BUILDING ? o.state > 0 : o.class === 1 && exposed(o as Someone))
@@ -227,7 +199,7 @@ export function winTwentyThree(p: Quick, show = false): void {
       if ([FIGHTS, MEETS, SWIMS, DYING, HOUSED].includes(man.state)) return
       if (p.turn < (asked.get(man.id) ?? 0)) return
       const here = foes.filter(o => isle(o) === isle(man))
-      const few = here.filter(o => front(o) === front(man)).length < T.few
+      const few = here.filter(o => front(o) === front(man)).length < 4
       const [foe] = near(
         here.filter(
           o =>
@@ -237,12 +209,11 @@ export function winTwentyThree(p: Quick, show = false): void {
       )
       // A man at a building leaves it for a person nearby.
       const razes = man.order_state === AREA || man.order_state === DEFENDS
-      if (man.order_state && !(razes && foe && apart(foe, man) < T.leash * 512)) return
+      if (man.order_state && !(razes && few && foe && apart(foe, man) < 14 * 512)) return
       // Somebody sits in it, so it comes first.
-      const way = (h: (typeof homes)[number]) => apart(h.o, man) + (h.full ? 0 : T.empty * 512)
+      const way = (h: (typeof homes)[number]) => apart(h.o, man) + (h.full ? 0 : 4 * 512)
       const [home] = homes.filter(h => isle(h.o) === isle(man)).toSorted((a, b) => way(a) - way(b))
-      const goal =
-        foe && (few || !home || apart(foe, man) < way(home) + T.late * 512) ? foe : home?.o
+      const goal = foe && (few || !home || apart(foe, man) < way(home) + 12 * 512) ? foe : home?.o
       return goal?.class === BUILDING && apart(goal, man) > 20 * 512 ? undefined : goal
     }
     /** Too far for the camera to go back and forth. Send everybody from here together. */
@@ -284,7 +255,7 @@ export function winTwentyThree(p: Quick, show = false): void {
     let last: Place = group[0]
     let given = 0
     const left = new Set(group)
-    while (left.size && given < T.orders) {
+    while (left.size && given < 3) {
       const [man] = near([...left], last)
       if (!man) break
       left.delete(man)
@@ -302,7 +273,20 @@ export function winTwentyThree(p: Quick, show = false): void {
         continue
       }
       p.go(goal, 1700)
-      p.order(() => (alive(goal, tribe) && p.visible(goal) ? p.on(goal)() : undefined), 6)
+      // One more target nearby saves a visit.
+      const next =
+        goal.class !== BUILDING &&
+        near(
+          foes.filter(o => o !== goal && !taken.has(o.id) && apart(o, goal) < 8 * 512),
+          goal
+        )[0]
+      const aim = (to: Target) => () => (alive(to, tribe) && p.visible(to) ? p.on(to)() : undefined)
+      p.order(aim(goal), 6, !!next)
+      if (next) {
+        p.go(next, 1700)
+        p.order(aim(next), 6)
+        taken.set(next.id, 1)
+      }
       taken.set(goal.id, (taken.get(goal.id) ?? 0) + 1)
       goals.set(man.id, goal)
       asked.set(man.id, p.turn + 45)
@@ -315,24 +299,23 @@ export function winTwentyThree(p: Quick, show = false): void {
   if (!p.until(() => p.turn >= 17 && p.free)) return
   p.charge(BLAST, false)
   recruit()
-  const camp = place(CAMP, cell(T.campX, T.campY))
+  const camp = place(CAMP, cell(38, 32))
   if (!camp) return
   p.kind(BRAVE)
   const team = new Map(p.selected().map(o => [o.id, camp.id]))
   supply(camp, cell(38.5, 31.5))
-  const dock = place(BOAT_HOUSE, cell(T.dockX, T.dockY))
+  const dock = place(BOAT_HOUSE, cell(36, 39))
   if (!dock) return
   say(`Camp ${c(camp)} dock ${c(dock)}`)
   const timber = [cell(37.5, 36.5), cell(29.5, 36.5), cell(36.5, 28.5), cell(38.5, 27.5)]
+  /** Each site with its nearest trees and the builders it should have. */
   const sites: [Thing, Place, number][] = [
-    [camp, cell(36.5, 28.5), T.camp],
-    [dock, cell(29.5, 36.5), T.dock],
+    [camp, cell(36.5, 28.5), 7],
+    [dock, cell(29.5, 36.5), 2],
   ]
-  if (T.camp2) {
-    const second = place(CAMP, cell(T.secondX, T.secondY))
-    if (second) sites.push([second, second, T.camp2])
-    if (second) say(`Second camp ${c(second)}`)
-  }
+  const second = place(CAMP, cell(25, 34))
+  if (second) sites.push([second, second, 6])
+  if (second) say(`Second camp ${c(second)}`)
   const used = new Set<number>()
   let load = 0
   let hired = 0
@@ -396,6 +379,7 @@ export function winTwentyThree(p: Quick, show = false): void {
     p.drop()
     return true
   }
+  /** Give the Braves at home the next job: the Boat House, a site or training. */
   const work = () => {
     // The builders would tidy up for a hundred turns. Call them as soon as a building opens.
     const fresh = [...ready(CAMP), ...ready(BOAT_HOUSE)].find(o => !opened.has(o.id))
@@ -403,27 +387,33 @@ export function winTwentyThree(p: Quick, show = false): void {
       opened.add(fresh.id)
       const isDock = fresh.model === BOAT_HOUSE
       if (isDock) {
-        take(T.crew, fresh)
+        take(3, fresh)
         staff(fresh)
         return true
       }
       const next = sites.find(([site]) => unfinished(site))
       if (next) {
         const [site, grove] = next
-        const many = take(T.shift, fresh, 1800)
+        const many = take(5, fresh, 1800)
         for (const one of p.selected()) team.set(one.id, site.id)
         say(`${many} move on to ${c(site)}`)
         supply(site, grove)
       }
-      take(T.queue, fresh)
+      take(3, fresh)
       return enlist(fresh)
     }
     const [yard] = ready(BOAT_HOUSE)
-    if (yard && boats().filter(o => !used.has(o.id)).length < T.boats && p.turn > hired + 60) {
+    if (
+      yard &&
+      p.turn < RECRUITED &&
+      boats().filter(o => !used.has(o.id)).length < 2 &&
+      p.turn > hired + 60
+    ) {
       const busy = p.braves().filter(o => o.order_state && team.get(o.id) === yard.id).length
-      if (busy < 2) {
+      const spare = p.braves().filter(o => atHome(o) && !o.vehicle).length
+      if (busy < 3 && spare > 1) {
         hired = p.turn
-        take(T.crew - busy, yard, 600, true)
+        take(3 - busy, yard, 600, true)
         staff(yard)
         return true
       }
@@ -484,6 +474,7 @@ export function winTwentyThree(p: Quick, show = false): void {
     to: Place[]
     by: number
   }[] = []
+  /** Those who are selected board and get a number. */
   const embark = (boat: Thing, party: Thing[], goal: (typeof fronts)[number], wait: number) => {
     p.go(boat, 1000)
     p.order(p.on(boat), 20)
@@ -534,19 +525,20 @@ export function winTwentyThree(p: Quick, show = false): void {
     }
     return false
   }
+  /** Each Warrior there or on his way makes up for five enemies. */
   const need = (tribe: number) =>
     p.people(tribe).length +
-    (tribe === 2 ? T.tilt : 0) -
+    (tribe === 2 ? 3 : 0) -
     5 *
       (fighters().filter(o => landed(o) && front(o) === tribe).length +
         voyages.filter(o => o.tribe === tribe).reduce((n, o) => n + o.party.length, 0))
   /** Without a boat they walk to the Matak or the Dakini. */
   const onFoot = () => {
     const troop = near(
-      fighters().filter(o => !o.vehicle && !o.order_state && apart(o, beach) < 8 * 512),
+      fighters().filter(o => !o.vehicle && !o.order_state && apart(o, beach) < 10 * 512),
       beach
     )
-    if (p.turn < T.foot || troop.length < T.walk) return false
+    if (p.turn < ON_FOOT || troop.length < (p.turn > LAST ? 1 : 3)) return false
     // Some Dakini pray for Firestorm at the head on the way south.
     const praying = [1, 2, 3].flatMap(n => p.people(n)).filter(o => apart(o, HEAD) < 6 * 512)
     const tribe = praying.length ? 0 : need(3) >= need(1) ? 3 : 1
@@ -570,16 +562,15 @@ export function winTwentyThree(p: Quick, show = false): void {
     if (!boat) return onFoot()
     const troop = near(
       fighters().filter(
-        o => !o.vehicle && !o.order_state && o.state !== HOUSED && apart(o, beach) < 8 * 512
+        o => !o.vehicle && !o.order_state && o.state !== HOUSED && apart(o, beach) < 10 * 512
       ),
       boat
     )
-    const least = [T.first, T.second, T.third][trip] ?? T.more
+    // Two are enough to catch the first builders. Send whoever is left at the end.
+    const least = [2, 4][trip] ?? (p.turn > LAST ? 1 : 3)
     const seats = 5 - aboard(boat).length
-    const she = p.shaman()
-    const leads = !trip && T.her && she && apart(she, beach) < 9 * 512
-    if (leads ? p.shots(CONVERT) < T.shots : troop.length < least) return false
-    const party = leads ? [...troop.slice(0, seats - 1), she] : troop.slice(0, seats)
+    if (troop.length < least) return false
+    const party = troop.slice(0, seats)
     const [goal] = trip ? fronts.toSorted((a, b) => need(b.tribe) - need(a.tribe)) : fronts
     if (!goal) return false
     trip++
@@ -603,7 +594,7 @@ export function winTwentyThree(p: Quick, show = false): void {
         !foes.some(foe => isle(foe) === isle(o))
     )
     if (!spare.length || !foes.length || p.turn < called) return false
-    called = p.turn + 60
+    called = p.turn + 150
     const craft = boats().filter(
       o => o.state === MOORED && !atHome(o) && !voyages.some(v => v.boat.id === o.id)
     )
@@ -612,7 +603,7 @@ export function winTwentyThree(p: Quick, show = false): void {
       .filter(
         o =>
           isle(o.boat) === isle(o.man) &&
-          spare.filter(m => apart(m, o.man) < 12 * 512).length >= Math.min(T.pals, spare.length)
+          spare.filter(m => apart(m, o.man) < 12 * 512).length >= Math.min(3, spare.length)
       )
       .toSorted((a, b) => a.far - b.far)
     if (!pair) return false
@@ -632,42 +623,36 @@ export function winTwentyThree(p: Quick, show = false): void {
   }
   let called = 0
   let marched = 0
+  /** Lead the Shaman to more wild people while the huts go up. */
   const lead = () => {
     const she = p.shaman()
     if (!she || she.vehicle || she.order_state || p.turn < marched) return false
-    if (T.her && atHome(she)) {
-      if (trip || p.turn < T.march || apart(she, beach) < 6 * 512) return false
-      p.drop()
-      p.her()
-      walk(beach)
-    } else {
-      // Go where the most wild people are. Convert reaches twelve cells ahead of her.
-      if (p.turn < T.roam || p.turn > T.until) return false
-      const best = cluster(T.range, 1 / T.price)
-      if (!best || best.far < 11) return false
-      const part = Math.max(0.3, 1 - 9 / best.far)
-      const to = {
-        x: (she.x + short(best.to.x - she.x) * part) & 0xffff,
-        y: (she.y + short(best.to.y - she.y) * part) & 0xffff,
-      }
-      if (!dry(to)) return false
-      p.drop()
-      p.her()
-      jump(atHome(she) ? 0 : front(she), she)
-      walk(to)
-      say(`She walks to ${c(to)} for ${best.many}`)
+    // Go where the most wild people are. Convert reaches twelve cells ahead of her.
+    if (p.turn < 250 || p.turn > RECRUITED) return false
+    const best = cluster(30, 1 / 12, 3)
+    if (!best || best.far < 11) return false
+    const part = Math.max(0.3, 1 - 9 / best.far)
+    const to = {
+      x: (she.x + short(best.to.x - she.x) * part) & 0xffff,
+      y: (she.y + short(best.to.y - she.y) * part) & 0xffff,
     }
+    if (!dry(to)) return false
+    p.drop()
+    p.her()
+    jump(atHome(she) ? 0 : front(she), she)
+    walk(to)
+    say(`She walks to ${c(to)} for ${best.many}`)
     p.drop()
     marched = p.turn + 60
     return true
   }
   while (playing() && p.turn < 9000) {
     status()
-    const ashore = p.shaman() && !atHome(p.shaman()!) && p.shots(CONVERT) < 2
-    if (ready(CAMP).length && p.turn >= T.pause)
-      p.charge(CONVERT, p.turn < T.until && (!!ashore || p.shots(CONVERT) < T.shots))
+    // Once a hut is open, training needs the mana more.
+    if (ready(CAMP).length) p.charge(CONVERT, p.turn < RECRUITED && p.shots(CONVERT) < 2)
+    const before = p.turn
     // Every second turn of the hands goes to the fighters.
     const busy = recruit() || moor() || leave() || sail() || work() || lead() || cross()
-    if (!hunt() && !busy) p.wait(12)
+    if ((!hunt() && !busy) || p.turn === before) p.wait(12)
   }
 }
