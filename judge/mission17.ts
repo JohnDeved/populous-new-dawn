@@ -109,23 +109,18 @@ export function winSeventeen(p: Quick, show = false): void {
   gather()
   p.charge(CONVERT, false)
   p.charge(LIGHTNING, true)
-  if (!reach(1820)) return
+  if (!reach(1500)) return
   gather()
   train(FIRE_HUT)
   train(TEMPLE)
-  if (!reach(2630)) return
-  gather()
-  for (const turn of [3260, 4250]) {
-    if (!reach(turn)) return
-    train(FIRE_HUT)
-    train(TEMPLE)
-    train(CAMP)
-  }
-  if (!reach(5230)) return
+  if (!reach(2250)) return
   p.charge(SWARM, true)
+  gather()
+  if (!reach(2380)) return
   train(FIRE_HUT)
+  train(TEMPLE)
   train(CAMP)
-  if (!reach(6460)) return
+  if (!reach(3200)) return
 
   // Meet on the pass. Put the Firewarriors behind the worshippers.
   say('Take the head')
@@ -147,9 +142,9 @@ export function winSeventeen(p: Quick, show = false): void {
   // Check every four seconds. Call in the new Braves and regroup the guards
   // after Swarm and Tornado break up the ranks.
   let count = 0
-  for (let turn = p.turn; turn <= 11700; turn += 48) {
+  for (let turn = p.turn; turn <= 8700; turn += 48) {
     if (!reach(turn) || p.shots(ARMAGEDDON)) break
-    if (++count % 18 === 1 && turn < 9150) {
+    if (++count % 18 === 1 && turn < 6400) {
       pray(BRAVE)
       pray(WARRIOR)
     }
@@ -180,7 +175,7 @@ export function winSeventeen(p: Quick, show = false): void {
     let target = foes.find(t => t.model === SHAMAN)
     // Save Lightning for the Shamans at first. Then hit groups on the
     // approach. A close shot would kill our worshippers too.
-    if (!target && turn >= 7700 && p.shots(LIGHTNING)) {
+    if (!target && turn >= 3890 && p.shots(LIGHTNING)) {
       let score = 0
       for (const foe of foes) {
         if (apart(foe, she) > 12 * 512 || p.people(0).some(t => apart(t, foe) < 820)) continue
