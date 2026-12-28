@@ -1,6 +1,7 @@
 import type { Game } from '../../game/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
+import { LAYER } from './finished.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
 import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
@@ -320,7 +321,15 @@ export class Sprites {
     }
   }
 
-  /** The pictures of a person: body, clothes, tribe's colours. The first is painted first. */
+  /** What the person who is being drawn wears, see `LAYER`. The array only grows, or it would be garbage. */
+  private readonly worn: number[] = []
+  /** So many of its numbers count. */
+  private wears = 0
+
+  /**
+   * The pictures of a person: body, clothes, tribe's colours. The first is painted first. In 2D-HD they
+   * are one picture, but not if one sees through him.
+   */
   private layers(
     frame: number,
     mirrored: boolean,
@@ -328,48 +337,97 @@ export class Sprites {
     tribe: number,
     type: number
   ): void {
-    const { place, size } = this
-    const { animations, pictures } = this.banks
+    const { place, size, sorted, worn } = this
+    const { finished } = sorted
     const { bytes } = this.game.rules
     const clothes = bytes[type + this.type.person_type_1]!
     const variant = bytes[type + this.type.person_type_2]!
-    const people = pictures[PEOPLE]!
+    const flies = flags & IN_FLIGHT ? 1 : 0
+    const seeThrough = flags & SEE_THROUGH
+    // A number for all that decides which layers he has
+    const outfit = (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
+    const known = seeThrough ? undefined : finished?.whole(outfit)
+    if (known?.[frame]) return this.whole(known[frame] - 1, mirrored)
+    this.dress(frame, flies, tribe, clothes, variant)
+    if (known) {
+      const number = finished!.person(known, frame, worn, this.wears)
+      if (number >= 0) return this.whole(number, mirrored)
+    }
+    const people = this.banks.pictures[PEOPLE]!
+    for (let i = 0; i < this.wears; i += LAYER) {
+      const picture = worn[i]!
+      const width = people.width[picture]!
+      sorted.picture(
+        PEOPLE,
+        picture,
+        place[0]! + size.of(mirrored ? -(worn[i + 1]! + width) : worn[i + 1]!),
+        place[1]! + size.of(worn[i + 2]!),
+        size.of(width),
+        size.of(people.height[picture]!),
+        (worn[i + 3] === 1) !== mirrored,
+        worn[i + 4] || seeThrough ? (this.isSoul ? CLEARER : GHOST) : 1
+      )
+    }
+  }
+
+  /** Finds the layers of a frame. */
+  private dress(
+    frame: number,
+    flies: number,
+    tribe: number,
+    clothes: number,
+    variant: number
+  ): void {
+    const { worn, sorted } = this
+    const { animations } = this.banks
+    let count = 0
     let element = animations.element[frame]!
     for (; element; element = animations.following[element]!) {
       const bits = animations.bits[element]!
       // He casts a real one
-      if (bits & SHADOW && this.sorted.lit) continue
+      if (bits & SHADOW && sorted.lit) continue
       const kind = (bits >> 4) & 31
       const which = bits >> 9
       if (kind === 0) {
-        if (which === 1 && flags & IN_FLIGHT) continue
+        if (which === 1 && flies) continue
       } else if (tribe >= 0) {
         if (kind === 1 ? which !== tribe : kind !== clothes || which !== variant) continue
       }
       const picture = animations.picture[element]!
       if (picture < 0) continue
-      const width = people.width[picture]!
-      const left = mirrored ? -(animations.x[element]! + width) : animations.x[element]!
-      this.sorted.picture(
-        PEOPLE,
-        picture,
-        place[0]! + size.of(left),
-        place[1]! + size.of(animations.y[element]!),
-        size.of(width),
-        size.of(people.height[picture]!),
-        Boolean(bits & MIRRORED) !== mirrored,
-        bits & SHADOW || flags & SEE_THROUGH ? (this.isSoul ? CLEARER : GHOST) : 1
-      )
+      worn[count++] = picture
+      worn[count++] = animations.x[element]!
+      worn[count++] = animations.y[element]!
+      worn[count++] = bits & MIRRORED
+      worn[count++] = bits & SHADOW
     }
+    this.wears = count
+  }
+
+  /** A person as one picture. */
+  private whole(number: number, mirrored: boolean): void {
+    const { place, size, sorted } = this
+    const { x, y, width, height } = sorted.finished!
+    const wide = width[number]!
+    sorted.whole(
+      number,
+      place[0]! + size.of(mirrored ? -(x[number]! + wide) : x[number]!),
+      place[1]! + size.of(y[number]!),
+      size.of(wide),
+      size.of(height[number]!),
+      mirrored
+    )
   }
 
   /** Hurt people have a bar while its key is held (00525450). */
   private life(address: number, height: number): void {
-    const { at, size } = this
+    const { at, size, sorted } = this
     const { data } = this.game.rules
     const life = data.getInt16(address + at.life, true)
     const most = data.getInt16(address + at.max_life, true)
     if (life >= most) return
+    // It is a mark, and has no light
+    sorted.kind = AS_IT_IS
     const foot = size.cut((height * 24) / 32)
     this.bar(foot, -2, -25, 4, 24, 0x9a, 171 / 255)
     this.bar(foot, -3, -26, 1, 26, 0x9d)
@@ -378,6 +436,7 @@ export class Sprites {
     this.bar(foot, -3, -1, 6, 1, 0x96)
     const full = Math.trunc((life * 24) / (most || 1))
     this.bar(foot, -2, -1 - full, 4, full, this.game.globals.global_palette_indexes)
+    sorted.kind = STANDS
   }
 
   /** A part of it, in texels from its foot, which stands so many units above that of the person. */

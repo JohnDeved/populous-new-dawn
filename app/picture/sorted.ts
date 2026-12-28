@@ -16,6 +16,7 @@ import {
   mod,
   select,
   smoothstep,
+  texture,
   textureLoad,
   uniform,
   varying,
@@ -39,8 +40,9 @@ import {
   Vector2,
   type Node,
 } from 'three/webgpu'
-import { type Banks, EFFECTS, TILES } from './banks.ts'
+import { type Banks, EFFECTS, STORE, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
+import { Finished } from './finished.ts'
 import type { Skin } from './hd/depth.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
@@ -56,6 +58,8 @@ const STRIDE = 16
 const TURNED = 4
 /** Added to the kind of a picture that is not in its own size, in exact pictures. */
 const BLENDED = 8
+/** The kind of a finished picture, see `Finished`. With opacity it is one more. */
+const FINISHED = -2
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
 export const TILE_KIND = 16
 /** Kinds behind the tiles and white: a strip of lightning, and an insect in the colour of its tint. */
@@ -120,6 +124,8 @@ export class Sorted {
   private spots = new Float32Array()
   private readonly spot = new Float64Array(SPOTS)
   private isLit = false
+  /** Only for 2D-HD: what is found there is one picture in its own colours. */
+  finished: Finished | undefined
 
   /** `room`: for so many entries at first. */
   constructor(banks: Banks, room = 256) {
@@ -162,6 +168,7 @@ export class Sorted {
   clear(): void {
     this.used = this.things = 0
     this.head.fill(-1)
+    this.finished?.begin()
   }
 
   /**
@@ -217,6 +224,36 @@ export class Sorted {
     this.fill(this.entry(opacity, tint, 2 * file + Number(alpha)), file, number, mirrored)
   }
 
+  /** A whole person of `Finished`, where all of its texels are. */
+  whole(
+    place: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    mirrored: boolean
+  ): void {
+    const { box } = this
+    box[0] = x
+    box[1] = y
+    box[2] = width
+    box[3] = height
+    this.fillWhole(this.entry(1, WHITE, FINISHED), place, mirrored)
+  }
+  private fillWhole(at: number, place: number, mirrored: boolean): void {
+    const { box } = this
+    const finished = this.finished!
+    const left = finished.left[place]!
+    const right = left + finished.width[place]!
+    const top = finished.top[place]!
+    const x = box[0]!
+    const y = box[1]!
+    this.corner(at, 0, x, y, mirrored ? right : left, top)
+    this.corner(at, 1, x + box[2]!, y, mirrored ? left : right, top)
+    const bottom = top + finished.height[place]!
+    this.corner(at, 2, x, y + box[3]!, mirrored ? right : left, bottom)
+  }
+
   /** Left, top, width and height of what is added. */
   private readonly box = new Float64Array(4)
 
@@ -235,9 +272,16 @@ export class Sorted {
     const blended = this.banks.exact && (across !== 1 || down !== 1)
     if (blended) entries[at + 15]! += BLENDED
     const edge = blended ? 0.5 : 0
-    const left = pictures.left[number]! + edge
+    // The kind of the entry says so far where the picture is, and if it has opacity
+    const isAlpha = entries[at + 15]! % 2 === 1
+    const { finished } = this
+    const place = finished ? finished.single(file, number, isAlpha) : -1
+    if (place >= 0) entries[at + 15] = FINISHED + Number(isAlpha)
+    const store = place < 0 ? pictures : finished!
+    const which = place < 0 ? number : place
+    const left = store.left[which]! + edge
     const right = left + pictures.storeWidth[number]! - 2 * edge
-    const top = pictures.top[number]! + edge
+    const top = store.top[which]! + edge
     const bottom = top + pictures.storeHeight[number]! - 2 * edge
     this.corner(at, 0, x, y, mirrored ? right : left, top)
     this.corner(at, 1, x + wide * across, y, mirrored ? left : right, top)
@@ -438,12 +482,20 @@ export function sorted(stage: Stage): Layer {
   const { looks } = stage
   const restyle = () => {
     const { hd } = stage
-    if (stage.sorted.lit !== Boolean(hd)) stage.sorted.lit = Boolean(hd)
+    const { sorted: list } = stage
+    if (list.lit !== Boolean(hd)) list.lit = Boolean(hd)
+    // Round outlines and people of one size are drawn from the bytes of the original
+    const isFinished = hd && looks.spritePixels && looks.byDistance
+    if (!isFinished) {
+      list.finished?.dispose()
+      list.finished = undefined
+    } else list.finished ??= new Finished(stage.renderer, stage.banks)
     drawing.restyle(!looks.spritePixels, looks.byDistance, hd && { hd, view: stage.view })
   }
   restyle()
   return {
     restyle,
+    mission: () => stage.sorted.finished?.forget(),
     draw: ({ screen }) => drawing.show(screen.width, screen.height, screen.scale),
   }
 }
@@ -491,11 +543,12 @@ export class SortedDrawing {
       smooth && !exact,
       anySize && !exact ? this.margin : undefined,
       this.shade,
-      lit
+      lit,
+      this.list.finished
     )
     const { data, spots } = this.list.buffer
     if (this.spots?.array !== spots) this.allocate(data, spots)
-    if (lit) lit.hd.cast(this.mesh, createCaster(banks, this.half, lit))
+    if (lit) lit.hd.cast(this.mesh, createCaster(banks, this.half, lit, this.list.finished))
   }
 
   /** Bring all into order for a picture of this size, in units with so many pixels. */
@@ -551,11 +604,35 @@ const cornerNode = () => {
   return select(i.lessThan(3), i, select(i.equal(4), int(1), select(i.equal(3), int(2), int(3))))
 }
 
+/** How much of a texel of a picture is seen, `kind` as in its entry. */
+function coverOf(
+  banks: Banks,
+  finished: Finished | undefined,
+  kind: Node<'float'>,
+  place: Node<'vec2'>
+): Node<'float'> {
+  const at = ivec2(floor(place))
+  const stored = () => textureLoad(banks.store, at, int(0)).depth(int(kind.div(2))).y
+  if (!finished) return stored()
+  return Fn(() => {
+    const cover = float(0).toVar()
+    If(kind.lessThan(0), () => {
+      cover.assign(textureLoad(finished.texture, at, int(0)).a)
+    }).Else(() => void cover.assign(stored()))
+    return cover
+  })()
+}
+
 /** The shadows of people: their pictures as upright cards that face the sun. */
-function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): NodeMaterial {
+function createCaster(
+  banks: Banks,
+  half: Node<'vec2'>,
+  { hd, view }: Lit,
+  finished?: Finished
+): NodeMaterial {
   const material = new NodeMaterial()
   const uv = varying(vec2(0))
-  const file = varying(float(0))
+  const kind = varying(float(0))
   const high = varying(vec4(0))
   material.vertexNode = Fn(() => {
     const places = attribute<'vec4'>('places', 'vec4')
@@ -567,7 +644,7 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
     const low = corner.greaterThan(1)
     const place = vec2(select(right, places.z, places.x), select(low, middle.y, places.y))
     uv.assign(vec2(select(right, source.x, middle.z), select(low, source.w, middle.w)))
-    file.assign(floor(attribute<'vec4'>('look', 'vec4').w.div(2)))
+    kind.assign(attribute<'vec4'>('look', 'vec4').w)
     const foot = view.worldPoint(spot.xy, spot.z).toVar()
     const bent = view.bend(foot).toVar()
     const size = view.zoom.x.mul(half.x).div(max(bent.z.add(view.back), 1))
@@ -580,9 +657,8 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
     return select(spot.w.equal(STANDS), hd.shadow.clip(point), vec4(0, 0, 2, 1))
   })()
   material.fragmentNode = Fn(() => {
-    textureLoad(banks.store, ivec2(floor(uv)), int(0))
-      .depth(int(file))
-      .y.lessThan(0.5)
+    coverOf(banks, finished, floor(kind.add(0.5)), uv)
+      .lessThan(0.5)
       .discard()
     return high
   })()
@@ -597,13 +673,16 @@ function createMaterial(
   smooth: boolean,
   margin: Node<'float'> | undefined,
   shaded: SortedDrawing['shade'],
-  world?: Lit
+  world?: Lit,
+  finished?: Finished
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
   const [point, falls] = world ? [varying(vec3(0)), varying(vec3(0))] : []
-  /** Light at the foot of what is no face of a model, and how many texels this is above the foot. */
-  const [stood, above] = world ? [varying(vec4(0)), varying(float(0))] : []
+  /** The light on what is no face of a model and its haze, see `Hd.onCard`. */
+  const card = world && varying(vec4(0))
+  /** How much sun it has, and how many texels this is above its foot. */
+  const upright = world && varying(vec2(0))
   /** The normal of a face of a model, and how open it lies there. */
   const face = world && varying(vec4(0))
   /** The texels of the picture, from the left top to the right bottom. */
@@ -650,11 +729,11 @@ function createMaterial(
     }
     uv.assign(read)
     const [x, y] = [place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y))]
-    if (world && point && falls && stood && above && face) {
+    if (world && point && falls && card && upright && face) {
       const spot = attribute<'vec4'>('spot', 'vec4')
-      const own = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
+      const deep = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
       const foot = world.view.worldPoint(spot.xy, spot.z).toVar()
-      const depth = select(isTile, own, world.view.bend(foot).z).toVar()
+      const depth = select(isTile, deep, world.view.bend(foot).z).toVar()
       point.assign(select(isTile, world.view.unbend(vec2(x, y), depth), foot))
       // What is no part of the world stays sharp, as if it were in the middle
       const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(world.view.back).add(1))
@@ -667,12 +746,13 @@ function createMaterial(
       face.assign(vec4(0))
       If(isFace, () => void face.assign(hd.depth.face(spot.w, corner)))
       const needs = spot.w.equal(STANDS).or(spot.w.equal(LIES))
-      stood.assign(vec4(0))
+      const stood = vec4(0).toVar()
       If(needs, () => void stood.assign(hd.standing(foot)))
+      card.assign(hd.onCard(stood, far))
       const bent = view.bend(foot)
       const row = view.middle.y.add(bent.y.mul(view.zoom.y).div(max(depth.add(view.back), 1)))
       const texels = source.w.sub(middle.w).div(max(middle.y.sub(places.y), 0.0001))
-      above.assign(y.sub(row).mul(half.y).mul(texels.abs()))
+      upright.assign(vec2(stood.a, y.sub(row).mul(half.y).mul(texels.abs())))
     }
     return vec4(x, y, attribute<'vec4'>('look', 'vec4').x, 1)
   })()
@@ -769,23 +849,50 @@ function createMaterial(
     )
     return tinted(mix(sum, round, large), tint)
   })
-  /** For 2D-HD: the square of a tile that is seen, where joints lie deeper. */
-  let square: Node<'vec2'> | undefined
-  /** And if this is a face of a model. What the pointer adds comes after its light. */
-  let isFace: Node<'bool'> | undefined
-  const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
+  /**
+   * `resized` of a finished picture. Where a pixel covers two texels one read is between them, so that the
+   * card blends as much of each as the pixel covers.
+   */
+  const ready = (from: Finished) =>
+    Fn(() => {
+      const size = fwidth(uv).max(0.0001).toVar()
+      const low = max(uv.sub(size.div(2)), bounds!.xy).toVar()
+      const high = min(uv.add(size.div(2)), bounds!.zw).toVar()
+      const wide = high.sub(low).max(0).toVar()
+      const sum = vec4(0).toVar()
+      If(max(size.x, size.y).lessThanEqual(1), () => {
+        const seam = floor(high).toVar()
+        const second = high.sub(seam).div(wide.max(1e-6)).clamp(0, 1)
+        const place = seam.sub(0.5).add(second).div(STORE)
+        sum.assign(texture(from.texture, place).level(float(0)).mul(wide.x.mul(wide.y)))
+      }).Else(() => {
+        const [first, last] = [ivec2(floor(low)).toVar(), ivec2(ceil(high)).toVar()]
+        Loop({ start: first.y, end: last.y }, { start: first.x, end: last.x }, ({ i, j }) => {
+          const at = vec2(float(j), float(i))
+          const part = min(high, at.add(1)).sub(max(low, at)).max(0)
+          sum.addAssign(textureLoad(from.texture, ivec2(at), int(0)).mul(part.x).mul(part.y))
+        })
+      })
+      return tinted(sum.div(size.x.mul(size.y)), look.z).mul(look.y)
+    })()
+  /**
+   * The model tile of this entry. `skin` is for a face of a model in 2D-HD: the square that is seen, where
+   * joints lie deeper. What the pointer adds to it comes after its light.
+   */
+  const tile = (skin?: Skin) => {
+    const [number, light] = [floor(look.w.add(0.5)).sub(TILE_KIND), look.z]
     const isLit = light.lessThan(COLOUR - 0.5)
-    const most = select(isFace ? isFace.or(isLit.not()) : isLit.not(), light.min(FACE), light)
-    const lit = litTile(banks, number, uv, most, square).toVar()
+    const most = skin ? light.min(FACE) : select(isLit.not(), light.min(FACE), light)
+    const lit = litTile(banks, number, uv, most, skin?.square).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
       own.rgb,
       lit.rgb.mul(vec3(1, 32 / 255, 32 / 255))
     )
-    const colour = select(isFace ? isFace.or(isLit) : isLit, lit.rgb, marked)
+    const colour = skin ? lit.rgb : select(isLit, lit.rgb, marked)
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
-  })
+  }
   const strip = Fn(() => {
     const across = uv.x.mul(32).sub(0.5)
     const light = min(across, float(31).sub(across), 15)
@@ -809,7 +916,7 @@ function createMaterial(
     If(kind.lessThan(TILE_KIND), () => {
       all.assign((margin ? resized : picture)(kind, look.z).mul(look.y))
     })
-      .ElseIf(kind.lessThan(STRIP), () => void all.assign(tile(kind.sub(TILE_KIND), look.z)))
+      .ElseIf(kind.lessThan(STRIP), () => void all.assign(tile()))
       .ElseIf(kind.equal(STRIP), () => void all.assign(strip()))
       .Else(() => void all.assign(insect()))
     return shaded(all)
@@ -818,42 +925,40 @@ function createMaterial(
   const atEdge = (hd: Hd) => {
     const mirrored = dFdx(uv.x).sign()
     const { x, y } = hd.toSide
+    const kind = floor(look.w.add(0.5))
     const empty = (right: Node<'float'>, up: Node<'float'>) =>
-      textureLoad(store, ivec2(floor(uv).add(vec2(right.mul(mirrored), up.negate()))), int(0))
-        .depth(int(look.w.div(2)))
-        .y.oneMinus()
+      coverOf(banks, finished, kind, uv.add(vec2(right.mul(mirrored), up.negate()))).oneMinus()
     return max(
       empty(x.mul(1.3).round(), y.mul(1.3).round()),
       empty(select(x.lessThan(0), -1, 1), float(0)).mul(0.6)
     )
   }
-  if (world && point && falls && stood && above && face) {
+  if (world && point && falls && card && upright && face) {
     const kind = floor(falls.y.mul(100).add(0.5)).div(100)
-    const shown = (skin: Skin) =>
-      Fn(() => {
-        square = skin.square
-        isFace = kind.equal(SIDE)
-        const plain = seen().toVar()
-        const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
-        const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
-        const all = select(kind.equal(DARK), dark, plain).toVar()
-        If(floor(look.w.add(0.5)).equal(PLUME), () => {
+    const which = floor(look.w.add(0.5))
+    material.fragmentNode = world.hd.sorted(kind, {
+      side: skin => Fn(() => shaded(tile(skin)))(),
+      seen: Fn(() => {
+        const all = vec4(0).toVar()
+        const others = If(kind.equal(DARK), () => {
+          const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
+          all.assign(vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y)))
+        }).ElseIf(which.equal(PLUME), () => {
           all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
         })
-        // Half of what is painted are empty texels. They need no light
-        all.a.equal(0).discard()
+        if (finished)
+          others.ElseIf(which.lessThan(0), () => void all.assign(shaded(ready(finished))))
+        others.Else(() => void all.assign(seen()))
         return all
-      })()
-    const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
-    material.fragmentNode = world.hd.sorted(shown, kind, {
+      })(),
       point,
-      stood,
-      high: above,
+      light: card,
+      sun: upright.x,
+      high: upright.y,
       distance: falls.x,
-      rim,
+      rim: () => atEdge(world.hd),
       turned: face,
-      skin: () =>
-        world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND), select(kind.equal(SIDE), 1, 0)),
+      skin: () => world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND)),
       // Pictures with opacity that do not shine are smoke
       pointed: look.z
         .sub(FACE)

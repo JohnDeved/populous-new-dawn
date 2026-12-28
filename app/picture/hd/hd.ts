@@ -150,11 +150,16 @@ const RELIEF = [6, 4] as const
 const [HIDDEN, CRACKS] = [0.65, 0.6]
 /** Lamps weaker than this make no shade in the joints of a relief. */
 const LAMP = 0.05
+/** With less sun than this people have no edge of light. */
+const SHADE = 0.004
 /** Leaves: so much of the light on them does not ask for their side, and so bright this is. */
 const [THIN, THROUGH] = [0.5, 0.7]
 
 /** What the light has to know of an entry of the sorted list. */
 interface Entry {
+  /** The colour of a face of a model multiplied by its opacity, and that of all else. */
+  side: (skin: Skin) => Node<'vec4'>
+  seen: Node<'vec4'>
   /** A face of a model: its normal, rounded, and how open it lies there. All 0 if it has none. */
   turned: Node<'vec4'>
   skin: () => Skin
@@ -162,14 +167,15 @@ interface Entry {
   pointed: Node<'float'>
   /** Its flat place. */
   point: Node<'vec3'>
-  /** `Hd.standing` for people and effects. */
-  stood: Node<'vec4'>
+  /** For people and effects: `Hd.onCard`, and how much sun there is, 0 to 1. */
+  light: Node<'vec4'>
+  sun: Node<'float'>
   /** Texels of its picture above the foot. */
   high: Node<'float'>
   /** From the eye, 1 where the camera looks. */
   distance: Node<'float'>
   /** 1 at an edge on the side of the sun. */
-  rim: Node<'float'>
+  rim: () => Node<'float'>
   isSmoke: Node<'bool'>
 }
 
@@ -612,10 +618,15 @@ export class Hd {
 
   /** Far things take the colour of the air, up to `most`. `distance`: see `Entry`. */
   hazed(colour: Node<'vec3'>, distance: Node<'float'>, most = 1): Node<'vec3'> {
+    return mix(colour, this.air.haze, this.hazeAt(distance, most))
+  }
+
+  /** How much of it that is. */
+  private hazeAt(distance: Node<'float'>, most: number): Node<'float'> {
     const { air, haze } = this
     const cells = distance.sub(1).mul(this.stage.view.back.div(256))
     const far = cells.sub(haze.x).div(haze.y.sub(haze.x)).clamp(0, 1).toVar()
-    return mix(colour, air.haze, far.mul(far).mul(air.hazy).min(most))
+    return far.mul(far).mul(air.hazy).min(most)
   }
 
   /** Ends a shader of something closed. `shine`: so much of its light it gives itself. */
@@ -630,84 +641,114 @@ export class Hd {
     return both(hazed, vec4(distance, shine, 0, 1))
   }
 
-  /** People, effects and all else in the sorted list. `seen` is its colour multiplied by its opacity. */
-  readonly sorted = (
-    seen: (skin: Skin) => Node<'vec4'>,
-    kind: Node<'float'>,
-    entry: Entry
-  ): Node<'vec4'> => {
+  /**
+   * For the vertices: all light on a person or an effect but that of its edge, and how much of the haze is
+   * before it. `stood` is what `standing` says, `distance`: see `Entry`.
+   */
+  onCard(stood: Node<'vec4'>, distance: Node<'float'>): Node<'vec4'> {
     const { air, front } = this
-    const { point, stood, high, distance, rim, isSmoke, skin, pointed } = entry
-    const strength = kind.sub(SHINES)
-    const blinds = strength.smoothstep(2.4, 4)
-    const all = Fn(() => {
+    const light = air.light
+      .mul(stood.a)
+      .mul(front.mul(0.4).add(0.52))
+      .add(mix(air.below, air.above, 0.6).mul(1.7))
+      .add(stood.rgb)
+    return vec4(light, this.hazeAt(distance, SOLID))
+  }
+
+  /** A face of a model in the sorted list. */
+  private readonly onFace = (entry: Entry): Node<'vec4'> => {
+    const { point, distance, pointed } = entry
+    return Fn(() => {
       // Faces of models are flat, so their places say which way they look
       const across = vec3(dFdx(point)).toVar()
       const down = vec3(dFdy(point)).toVar()
-      const face = skin()
-      const turned = face.once(entry.turned).toVar()
-      const plain = seen(face).toVar()
+      const skin = entry.skin()
+      const turned = skin.once(entry.turned).toVar()
+      const plain = entry.side(skin).toVar()
       const shown = vec3(0).toVar()
       // The rest of its picture is empty
+      If(plain.a.greaterThan(0), () => {
+        const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
+        const flat = cross(across, down).toVar()
+        const side = flat.div(flat.length().max(0.000001)).toVar()
+        side.mulAssign(select(dot(side, this.stage.view.toward(point)).greaterThan(0), -1, 1))
+        const free = float(1).toVar()
+        If(dot(turned.xyz, turned.xyz).greaterThan(0.2), () => {
+          // The back of a leaf or a fence is seen as well
+          const own = turned.xyz.normalize().toVar()
+          side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
+          free.assign(turned.w)
+        })
+        const lit = this.onModel(colour, point, side, free, skin).add(colour.mul(pointed))
+        shown.assign(this.hazed(lit, distance, SOLID))
+      })
+      return vec4(shown, 1).mul(plain.a)
+    })()
+  }
+
+  /** All else there: people, effects, marks. */
+  private readonly card = (kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
+    const { air } = this
+    const { point, light, sun, high, isSmoke } = entry
+    const strength = kind.sub(SHINES)
+    return Fn(() => {
+      const plain = entry.seen.toVar()
+      const shown = vec3(0).toVar()
+      // Half of what is painted are empty texels. They need no light
       If(plain.a.greaterThan(0), () => {
         const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
         shown.assign(colour)
         If(kind.greaterThanEqual(SHINES), () => {
           // Fire keeps its own colours, only the glow around it is strong. A bolt is brighter than all else
           const strong = colour.mul(mix(colour, vec3(1), 0.3)).mul(strength)
-          shown.assign(mix(colour, strong, blinds))
+          shown.assign(mix(colour, strong, strength.smoothstep(2.4, 4)))
         })
-          .ElseIf(kind.equal(DARK), () => void shown.assign(vec3(0)))
           // A soul glows a little by itself, in a paler and cooler light than the person had
           .ElseIf(kind.equal(SOUL), () => {
-            const light = dot(colour, vec3(0.3, 0.6, 0.1))
-            shown.assign(mix(colour, SPIRIT.mul(light), 0.45).mul(1.5).add(SPIRIT.mul(0.12)))
+            const bright = dot(colour, vec3(0.3, 0.6, 0.1))
+            shown.assign(mix(colour, SPIRIT.mul(bright), 0.45).mul(1.5).add(SPIRIT.mul(0.12)))
           })
-          .ElseIf(kind.equal(SIDE), () => {
-            const flat = cross(across, down).toVar()
-            const side = flat.div(flat.length().max(0.000001)).toVar()
-            side.mulAssign(select(dot(side, this.stage.view.toward(point)).greaterThan(0), -1, 1))
-            const free = float(1).toVar()
-            If(dot(turned.xyz, turned.xyz).greaterThan(0.2), () => {
-              // The back of a leaf or a fence is seen as well
-              const own = turned.xyz.normalize().toVar()
-              side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
-              free.assign(turned.w)
-            })
-            shown.assign(this.onModel(colour, point, side, free, face).add(colour.mul(pointed)))
-          })
-          .ElseIf(kind.greaterThan(AS_IT_IS), () => {
-            const sun = air.light.mul(stood.a).toVar()
+          .ElseIf(kind.greaterThan(AS_IT_IS).and(kind.lessThan(DARK)), () => {
             // Smoke is darker below. The feet of people are in the shadow of the ground
             const smoke = high.div(40).clamp(0, 1).mul(0.6).add(0.55)
             const feet = select(kind.equal(STANDS), high.div(4).clamp(0, 1).mul(0.35).add(0.65), 1)
-            const light = sun
-              .mul(front.mul(0.4).add(0.52))
-              .add(mix(air.below, air.above, 0.6).mul(1.7))
-              .add(stood.rgb)
-              .mul(select(isSmoke, smoke, feet))
+            shown.assign(colour.mul(light.rgb).mul(select(isSmoke, smoke, feet)))
             // The edge toward the sun has light of its own, so that dark hair and cloth have it too
-            const edge = sun.mul(rim).mul(colour.mul(0.6).add(0.08))
-            shown.assign(colour.mul(light).add(edge))
+            If(kind.equal(STANDS).and(sun.greaterThan(SHADE)), () => {
+              const edge = air.light.mul(sun).mul(entry.rim())
+              shown.addAssign(edge.mul(colour.mul(0.6).add(0.08)))
+            })
           })
-        const isHazed = kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not())
-        If(isHazed, () => void shown.assign(this.hazed(shown, distance, SOLID)))
-        if (this.mist)
-          If(isHazed.and(kind.equal(SIDE).not()), () => void shown.assign(this.comes(shown, point)))
+        If(kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not()), () => {
+          shown.assign(mix(shown, air.haze, light.a))
+          if (this.mist) shown.assign(this.comes(shown, point))
+        })
       })
       return vec4(shown, 1)
         .mul(plain.a)
         .mul(select(isSmoke, 0.72, 1))
+    })()
+  }
+
+  /** People, effects and all else in the sorted list. */
+  readonly sorted = (kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
+    const all = Fn(() => {
+      const shown = vec4(0).toVar()
+      // A branch, because `select` would work out both. The whole entry is of one kind
+      If(kind.equal(SIDE), () => void shown.assign(this.onFace(entry))).Else(() => {
+        shown.assign(this.card(kind, entry))
+      })
+      return shown
     })().toVar()
     const isSoul = kind.equal(SOUL)
     const shine = select(
       kind.greaterThanEqual(SHINES),
-      strength.mul(0.35).min(1),
+      kind.sub(SHINES).mul(0.35).min(1),
       select(isSoul, 0.2, 0)
     )
     // A soul is as sharp as its own place, not as the sky that one sees through it
     const cover = select(isSoul, all.a.mul(4).min(1), all.a)
-    return both(all, vec4(distance, shine, 0, 1).mul(cover))
+    return both(all, vec4(entry.distance, shine, 0, 1).mul(cover))
   }
 
   /** On the screen: where the sun is, for the edges of people. */
