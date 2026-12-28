@@ -39,6 +39,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
+| 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -78,6 +79,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Go down while their Shaman is poor.** In Mission 19 the Dakini pay for their attack on the Chumara around turn 3400. Their mana falls from about 475000 to 300000. Attacks a few hundred turns later lost. [R, M]
 - **Let the last listeners go.** Nobody can shoot a listener. In Mission 19 move the Preachers away to (57,100) when only seven others are left. [O, M]
 - **Leave the Volcano head alone.** In Mission 19 the gift also erupts at (50,96), on the hill where the army stands. [R, M]
+
+## Three enemies at once
+
+- **Attack while they only have Braves.** In Mission 23 every tribe starts with a Shaman, six Braves and no building. The enemies have 24 to 29 Braves by turn 2700 and train almost nobody before about 3300. Three to five Warriors clear such a village in 500 to 1000 turns. Send four by boat to each of the Chumara and the Matak by 1531, and six on foot to the Dakini. [O, M]
+- **Pause every spell while a camp trains.** In Mission 23 it then sends out a Warrior every 100 turns instead of about 130. [R, M]
+- **Bring a new boat to the shore.** In Mission 23 the boat house leaves it at about (36,47), where nobody can board. Order the driver to walk to (33,44). [O, M]
+- **Give a crew a point at sea.** In Mission 23 a crew for the Dakini got off at home without the point (43,20). Click there first and Shift-click the landing. [R, M]
 
 ## Praying
 
