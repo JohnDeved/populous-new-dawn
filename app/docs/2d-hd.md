@@ -242,7 +242,7 @@ The exact look costs 0.35 there, and 0.5 with the globe. While the camera moves 
 
 **Long shaders** are slow on such cards for every pixel, also for those that skip most of it. So land where no water can come to has a shader without water (`land.ts`), and the last step has three (`film.ts`): for the rows with far things, for those below, and over both for the pixels that mirror. Together that saves 0.5 ms of 8 on the M1 Pro. Each of the three comes in three lengths: without stars, hot air over the ground and rays, with rays, and with all. The processor knows what a picture can have, and takes the shortest that fits. With another world resolution than 100 % they paint a picture of their own, which is enlarged or shrunk after that.
 
-**No picture much slower than the one before:** one that takes longer than 8.3 ms comes late, also if the next one is quick. So while the camera stands the clouds are not drawn whole in every second picture, but the upper half in one and the lower half in the next. While lightning flashes all of them are drawn.
+**No picture much slower than the one before:** one that takes longer than 8.3 ms comes late, also if the next one is quick. So while the camera stands the clouds are not drawn whole in every second picture, but a quarter of them in each, from above to below, and the map of shadows and the rays of the sun take turns. While lightning flashes all of them are drawn.
 
 The speed test has 17 scenes of 2D-HD, also those where the camera moves, people fight and spells burn: `?speedtest=2D-HD`. Its report names the same passes by the files that draw them, see "The speed test" in [picture.md](picture.md).
 
@@ -257,7 +257,7 @@ What each effect does for that, counted in the source:
 | Relief and corners of the models | 0 | 256 tiles of 64 x 64 | | 5.8 MB |
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
-| Clouds | 2, each picture half of them while the camera stands | a third each way, in small windows finer far out, up to 800,000 pixels, and a 24th to know where they are | 22, far out 17 | 7.7 MB |
+| Clouds | 2, each picture a quarter of them while the camera stands | a third each way, in small windows finer far out, up to 800,000 pixels, and a 24th to know where they are | 22, far out 17 | 7.7 MB |
 | Rays of the sun | 4, in the pictures between those of the clouds while the camera stands | a quarter each way, and 512 x 320 as the disc sees the clouds | 12, only where far air is seen | 5.6 MB |
 | Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 22, and 9 | 54 MB |
 | Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for four pixels of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
@@ -270,6 +270,6 @@ The reads of the clouds are the mean of all pixels, counted on the card in a sma
 
 **The processor** has more to do: 16 calls of `render` in place of 2, each with some work and garbage of Three.js, 16 bytes more for each entry of the sorted list, and up to 48 lights. The list of cells with grass takes about 0.05 ms, and a changed cell about twice as long to paint as in the other looks. The cells are searched for lava once per turn of the game. Our own code makes nearly no garbage. Buffers go to the card once per picture.
 
-**Medium:** half the grass, maps of shadows with 1024 and 512 texels a side, only every second picture while the camera stands still, one read of the sharp one in place of three, no relief on models, because its read would cost more than all that Medium saves here, 32 lights, glow in three sizes. The sky has 768 x 216 texels. The clouds have a quarter of the size each way. **Low:** no grass, maps of 512 and 256 texels, only the soft one is read, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, a sky of 512 x 144 texels and clouds on a sixth of the size each way, every second picture, and a world of at most 2.4 million pixels.
+**Medium:** half the grass, maps of shadows with 1024 and 512 texels a side, one read of the sharp one in place of three, no relief on models, because its read would cost more than all that Medium saves here, 32 lights, glow in three sizes. The sky has 768 x 216 texels. The clouds have a quarter of the size each way. **Low:** no grass, maps of 512 and 256 texels, only the soft one is read, 16 lights, no soft distance, glow in two sizes (3 passes), no samples, a sky of 512 x 144 texels and clouds on a sixth of the size each way, every second picture, and a world of at most 2.4 million pixels.
 
-**Not yet:** the level does not choose itself; it is High until the player changes it. The time does not move.
+**Not yet:** the level does not choose itself; it is High until the player changes it.

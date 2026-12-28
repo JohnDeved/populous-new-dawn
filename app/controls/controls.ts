@@ -2,6 +2,7 @@ import type { Game, Pointed } from '../../game/game.ts'
 import { showsDemo } from '../../game/demo.ts'
 import { MOUSE } from '../../game/input.ts'
 import {
+  CHEATS_ON,
   GLOBE,
   inMission,
   isBookOpen,
@@ -11,6 +12,7 @@ import {
   MENUS,
   MOUSE_MODE,
   showsOptions,
+  STATISTICS_OPEN,
   TITLE_PAGE,
 } from '../../game/situation.ts'
 import { isInFront, onFront } from '../front.ts'
@@ -130,6 +132,8 @@ export function createControls(
   const hold = new Hold(game, picture, camera)
   /** The place of the key that zooms now. */
   let zooming: string | undefined
+  /** Held keys that the rules do not hear. */
+  const unheard = new Set<string>()
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
@@ -331,6 +335,7 @@ export function createControls(
   function forget() {
     keys.forget()
     zooming = undefined
+    unheard.clear()
     camera.zoom?.hold(0)
     const stopped = [...acting.values()]
     acting.clear()
@@ -429,18 +434,21 @@ export function createControls(
     }
     if (!repeat) {
       const code = keys.press(place, typed)
-      const zooms = code !== undefined && camera.isFree && !keys.types && !locked()
-      const zoom = zooms ? keys.zoomOf(code, heldWith(event)) : undefined
+      const zooms = camera.isFree && !keys.types && !locked()
+      // The statistics close with Enter
+      const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
+      const zoom =
+        code !== undefined && zooms && isCalm ? keys.zoomOf(code, heldWith(event)) : undefined
+      const spell = SPELL_KEYS[place]
+      const isOwn = !ctrlKey && !altKey && !keys.types && !keys.cheats && (spell || code === FIND)
       if (zoom) {
         zooming = place
         if (zoom === 'leap') camera.leap()
         else camera.holdKey(zoom === 'higher' ? 1 : -1)
-      } else if (code !== undefined) pushKey(code, true, typed)
-      if (!ctrlKey && !altKey && !keys.types && !keys.cheats) {
-        const spell = SPELL_KEYS[place]
-        if (spell) pushAction(`spell ${spell}`)
-        else if (code === FIND) pushAction('find')
-      }
+        // The original has cheats on some of our own keys. They need the key for cheats
+      } else if (isOwn && globals.session_flags & CHEATS_ON) unheard.add(place)
+      else if (code !== undefined) pushKey(code, true, typed)
+      if (isOwn) pushAction(spell ? `spell ${spell}` : 'find')
     }
     if (keys.takes(event)) event.preventDefault()
   })
@@ -452,7 +460,7 @@ export function createControls(
       zooming = undefined
       return camera.holdKey(0)
     }
-    if (code === undefined) return
+    if (unheard.delete(event.code) || code === undefined) return
     pushKey(code, false)
     // Alt alone opens the browser's menu
     event.preventDefault()
@@ -523,7 +531,8 @@ export function createControls(
     }
   })
   addEventListener('mouseup', ({ button }) => {
-    if (globe && button !== MIDDLE) {
+    // One that went down near the land comes up for the rules
+    if (globe && button !== MIDDLE && !buttons.has(button)) {
       const { ground } = globe.moved ? {} : picture.pick(globe.x, globe.y)
       globe = undefined
       if (ground) camera.visit(ground)

@@ -264,9 +264,13 @@ export class Hd {
     this.air.show(PLAIN)
   }
 
-  /** Another mission begins, or this look is new in one. The landscape is known. */
-  async mission(): Promise<void> {
+  /**
+   * Another mission begins, or this look is new in one. The landscape is known. `goesOn`: only the level is another,
+   * so the hour stays.
+   */
+  async mission(goesOn = false): Promise<void> {
     this.still = 0
+    this.heaven.mission()
     this.trails?.mission()
     this.forces?.mission()
     this.hides(this.stage.ground.fog)
@@ -276,7 +280,7 @@ export class Hd {
     const hues = await huesOf(files, colours)
     this.air.show(PLAIN)
     this.heaven.dye(hues)
-    this.day.mission(hues, game.state.turn, this.stage.sky)
+    this.day.mission(hues, game.state.turn, this.stage.sky, goesOn)
     const { level_number } = game.globals
     this.weather.mission(level_number, colours.bank, this.stage.looks.hdWeather, this.air)
   }

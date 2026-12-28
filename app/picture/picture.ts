@@ -347,7 +347,7 @@ export async function createPicture(
         hdFile ??= await import('./hd/hd.ts')
         on.view.isRound = true
         on.hd = new hdFile.Hd(on, level)
-        if (on.colours.bank) await on.hd.mission()
+        if (on.colours.bank) await on.hd.mission(Boolean(before))
         on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)
       } catch (error) {

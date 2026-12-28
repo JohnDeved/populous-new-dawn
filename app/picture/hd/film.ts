@@ -882,8 +882,8 @@ export class Film {
   }))
   /** The first of `sets` that has all of this picture. */
   get fits(): number {
-    const { stars, heat, soft, rays } = this
-    const isWild = (stars && soft.value > 0) || heat.value > 0
+    const { blurred, stars, heat, soft, rays } = this
+    const isWild = (blurred && stars && soft.value > 0) || heat.value > 0
     return SETS.findIndex(one => one.wild >= isWild && one.rays >= Boolean(rays?.areSeen))
   }
   /** Below this part of the picture nothing is far enough to be soft or to waver. */

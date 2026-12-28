@@ -1,7 +1,7 @@
 /**
  * A window for trying things: `?cheats` in the address. Time and weather of 2D-HD, which are only for the
  * eye, and the cheats of the original. It stands beside the game, which goes on. Without the address
- * nobody finds it: there is no key and no setting.
+ * nobody finds the window: there is no key and no setting for it.
  */
 import { showsDemo } from '../../../game/demo.ts'
 import type { Game } from '../../../game/game.ts'

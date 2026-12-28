@@ -278,7 +278,10 @@ export class Flock {
 
 /** Cuts all but these rows. */
 function slice(target: RenderTarget, first: number, last: number): void {
-  const [from, to] = [Math.max(first, 0), Math.min(last, target.height)]
+  const [from, to] = [first, last].map(row => Math.min(Math.max(row, 0), target.height)) as [
+    number,
+    number,
+  ]
   if (!target.scissorTest) target.scissor.set(0, 0, target.width, target.height)
   target.scissorTest = true
   target.scissor.y = from

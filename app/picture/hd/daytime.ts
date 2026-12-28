@@ -219,11 +219,12 @@ export class Daytime {
   private turn = NaN
   private played = NaN
 
-  /** Another mission begins, after so many turns if it was saved. */
-  mission(hues: Hues, turn: number, sky: Sky): void {
+  /** Another mission begins, after so many turns if it was saved. If it goes on the hour stays. */
+  mission(hues: Hues, turn: number, sky: Sky, goesOn = false): void {
     this.isClosed = hues.isClosed
     this.shown = NaN
     this.time = NaN
+    if (goesOn) return
     const first = BEGINS[paintedFor(hues)]
     sky.hour = sky.runs ? later(first, (turn * TURN) / 1000, sky.minutes) : first
   }

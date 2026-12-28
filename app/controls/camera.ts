@@ -319,6 +319,8 @@ export class CameraMan {
     if (!this.ticked) this.read(now, this.view.curvature)
     const back = this.ticked ? tickPart - 1 : 0
     for (const field of FIELDS) shown[field] = now[field] + step[field] * back
+    // Only the free zoom has these, and it may have been switched off
+    shown.back = shown.far = shown.radius = shown.raise = undefined
     // The original counts pictures since the last turn, 3 or 4 of them, so its way behind a
     // person is uneven. On the person himself the camera is as smooth as he is.
     const x = follows ? near(person.x + person.wayX * (turnPart - 1) - shown.x, WORLD) : 0

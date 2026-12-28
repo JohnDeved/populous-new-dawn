@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { isBuilt, isPacked } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import type { Game } from '../game/game.ts'
-import { GLOBE, TUTORIAL } from '../game/situation.ts'
+import { CHEATS_ON, GLOBE, STATISTICS_OPEN, TUTORIAL } from '../game/situation.ts'
 import type { Camera, Interface, Moment, Picture, Screen } from '../app/parts.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
@@ -55,6 +55,7 @@ function play(game: Game) {
   }
   const interfaces = {
     ownRow: { takesKey: () => false },
+    pressOwnRow: () => false,
     at: (x: number) => (x < 100 ? 'panel.map' : undefined),
     inPanel: () => undefined,
     under: () => ({}),
@@ -91,7 +92,8 @@ function play(game: Game) {
         camera.after()
       }
       const shown = camera.at(clock.tickPart, clock.turnPart)
-      camera.free(0.02, SCREEN)
+      view.isRound = camera.isFree
+      if (camera.isFree) camera.free(0.02, SCREEN)
       view.look({ camera: shown, screen: SCREEN } as Moment)
       seen.push({ angle: shown.angle, back: shown.back! })
     }
@@ -99,6 +101,7 @@ function play(game: Game) {
   run(0.2)
   return {
     camera,
+    view,
     seen,
     run,
     picture,
@@ -116,7 +119,8 @@ function play(game: Game) {
         clientY: y,
         timeStamp: time,
       }),
-    down: (code: string) => page.fire('keydown', { code, key: code }),
+    down: (code: string, key = code) => page.fire('keydown', { code, key }),
+    up: (code: string) => page.fire('keyup', { code, key: code }),
     key(code: string, key = code) {
       page.fire('keydown', { code, key })
       page.fire('keyup', { code, key })
@@ -394,3 +398,77 @@ test(
     }
   }
 )
+
+test('the normal look has its own size again once 2D-HD is switched off', { skip }, async () => {
+  const { camera, view, run, wheel, at } = play(await begin())
+  const switchTo = (isFree: boolean) => {
+    camera.isFree = isFree
+    run(1)
+  }
+  switchTo(false)
+  /** The rules may have another of their own views by now. */
+  const size = () => view.zoom.value.x / camera.seen.scale
+  const usual = size()
+  for (const [way, notches] of [
+    [-100, 6],
+    [100, 26],
+  ] as const) {
+    switchTo(true)
+    at(400, 260)
+    wheel(way, notches)
+    run(3)
+    assert.ok(Math.abs(camera.zoom.z) > 0.9)
+    switchTo(false)
+    assert.ok(Math.abs(size() / usual - 1) < 1e-9)
+    assert.equal(camera.seen.back, undefined)
+  }
+})
+
+test('Enter closes the statistics, and the view stays', { skip }, async () => {
+  const game = await begin()
+  const { camera, run, down, key, up } = play(game)
+  const isOpen = () => (game.globals.level_flags_1 & STATISTICS_OPEN) !== 0
+  const tap = (code: string, typed: string) => {
+    down(code, typed)
+    run(0.2)
+    up(code)
+    run(0.2)
+  }
+  tap('KeyI', 'i')
+  assert.ok(isOpen())
+  tap('Enter', 'Enter')
+  assert.ok(!isOpen())
+  assert.equal(camera.zoom.z, 0)
+  key('Enter')
+  run(2)
+  assert.ok(camera.isFar)
+})
+
+test('a button that went down near the land comes up again from far out', { skip }, async () => {
+  const game = await begin()
+  const { camera, run, wheel, at, button } = play(game)
+  const isHeld = () => game.rules.data.getUint8(game.rules.address('keys_held') + 0xf0) !== 0
+  at(400, 260)
+  button('down')
+  run(0.2)
+  assert.ok(isHeld())
+  wheel(100, 26)
+  run(3)
+  assert.ok(camera.isFar)
+  button('down', 2)
+  button('up')
+  button('up', 2)
+  run(0.2)
+  assert.ok(!isHeld())
+})
+
+test('T finds people also while the cheats of the original are on', { skip }, async () => {
+  const game = await begin()
+  const { run, key } = play(game)
+  game.globals.session_flags |= CHEATS_ON
+  key('KeyT', 't')
+  run(0.5)
+  const { turn } = game.state
+  run(1)
+  assert.ok(game.state.turn > turn, 'the original would pause')
+})
