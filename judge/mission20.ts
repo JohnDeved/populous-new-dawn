@@ -3,7 +3,7 @@ import type { Records } from '../game/names.ts'
 import { apart, type Place } from './eye.ts'
 import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
-const [BLAST, LIGHTNING, SWARM, LAND_BRIDGE, CONVERT] = [2, 3, 5, 12, 17]
+const [BLAST, LIGHTNING, SWARM, LAND_BRIDGE, EARTHQUAKE, CONVERT] = [2, 3, 5, 12, 14, 17]
 const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [PERSON, BUILDING, VEHICLE, SCENERY, PLAN] = [1, 2, 4, 5, 9]
 const [TOWER, TEMPLE, FIRE_HUT, BOAT_HOUSE] = [4, 5, 8, 13]
@@ -16,27 +16,48 @@ const BUTTONS: Record<number, Place> = {
   [FIRE_HUT]: { x: 71, y: 340 },
   [BOAT_HOUSE]: { x: 25, y: 394 },
 }
-/** Convert reaches so far from sea level. */
-const REACH = 12.3 * 512
+/** How far spells reach, in units on ground of height 256, and how that grows with the height. */
+const RANGE: Record<number, number> = { 2: 3072, 3: 6144, 5: 6144, 17: 8192 }
+const REACHES = [204, 230, 256, 281, 307, 332, 358, 384]
 /** The Shaman comes back from her tour at the latest. */
-const RETURN = 2600
+const RETURN = 3200
 const INVISIBLE = 0x1000
-/** Where she sees the whole island, and how far she reaches from there. */
-const LOOKOUT: Point = [-3.5, 4.5]
-const FAR = 15 * 512
 /** Somebody who finds no way. After a while it kills him. */
 const BLOCKED = 33
+/** Somebody who hears a sermon. */
+const LISTENS = 23
 const LATEST = Number(process.env.UNTIL ?? 3000)
 type Point = [number, number]
 /** So many boats are enough. */
-const FLEET = 3
+const FLEET = 5
 /** First the people, then the soldiers: a busy Brave earns three times as much. */
 const DRAFT = 2000
 /** Bit of the flags of a tribe, and the key L for it. */
 const ONLY_NEARBY = 0x80
 const L = 0x26
-/** So many stay at home, so many cross over. The first leave on this turn. */
-const [GUARD, ARMY, MARCH] = [8, 32, 7000]
+/**
+ * The raids land on the northern shore. Firewarriors hit their Shaman first, and in a boat two shots
+ * are enough. The Preachers stand beside them and stop the Warriors.
+ */
+const BATTERY: Point = [123.5, 127.5]
+const ALTAR: Point = [125.5, 127.5]
+/** So many begin the war. They leave from this turn on. */
+const [ARMY, EMBARK] = [42, 3800]
+/** How far the war goes around the western shore. */
+const FRONT = 45 * 512
+/** The soldiers gather here, land there and wait for each other. */
+const MUSTER: Point = [124.5, 13.5]
+const PIER: Point = [121.5, 14.5]
+/** Where the decoys are strangers in the land of the Dakini. */
+const BAIT: Point = [97.4, 7.4]
+/** At sea, on their way there. */
+const OFFSHORE: Point = [108.5, 11.5]
+const WATCH = 3700
+const COAST: Point = [94.5, 10.5]
+const STAGE: Point = [92.5, 11.5]
+const INDOORS = 0x800000
+/** Bit of `assignment`: he sits in a school. */
+const IN_SCHOOL = 4
 /** Orders to stand on guard and to patrol. */
 const GUARDS = [11, 25]
 /** Something that goes on beside the others. It hands back what it waits for. */
@@ -155,18 +176,21 @@ export function winTwenty(p: Quick, show = false): void {
     go(at, 1300)
     return at
   }
+  /** The nearest place in the picture that a click can reach. Hills and people may be in the way. */
+  const clickable = (x: number, y: number): Place => {
+    const spots = [0, 0.4, 0.9, 1.5].flatMap(far =>
+      Array.from({ length: far ? 6 : 1 }, (_, i) =>
+        cell(x + far * Math.cos(i + far), y + far * Math.sin(i + far))
+      )
+    )
+    const kind = (o: Place) => kindOf(place(o.x >> 9, o.y >> 9))
+    const open = spots.filter(o => isFree(o) && kind(o) === kind(spots[0]!))
+    return open.find(to => p.at(to, 470)()) ?? open[0] ?? spots[0]!
+  }
   const walk = (...path: Point[]) => {
     for (const [i, [x, y]] of path.entries()) {
-      const near = [
-        [0, 0],
-        [0.4, 0.4],
-        [-0.4, 0.4],
-        [0.4, -0.4],
-        [-0.4, -0.4],
-      ].map(([a, b]) => cell(x + a!, y + b!))
-      const to = near.find(isFree) ?? near[0]!
-      go(to, 1300)
-      p.order(p.at(to, 470), 7, i < path.length - 1)
+      go(cell(x, y), 1300)
+      p.order(p.at(clickable(x, y), 470), 7, i < path.length - 1)
     }
   }
   const her = () => {
@@ -189,14 +213,7 @@ export function winTwenty(p: Quick, show = false): void {
       at
     )
   }
-  const press = (code: number, held?: number) => {
-    if (held) game.key(held, true)
-    game.key(code, true)
-    p.wait()
-    game.key(code, false)
-    if (held) game.key(held, false)
-    p.wait()
-  }
+  const press = (code: number, held?: number) => p['press'](code, held)
 
   // People
   /** Whom to leave alone: crews and those on the way to a boat. */
@@ -231,6 +248,15 @@ export function winTwenty(p: Quick, show = false): void {
       by
     )
 
+  // Spells
+  /** So far she can cast from where she is, a little less to be safe. */
+  const reach = (spell: number) => {
+    const height = Math.max(0, p.shaman()?.height ?? 0) / 128
+    const row = Math.min(6, Math.floor(height))
+    const part = Math.min(1, height - row)
+    const factor = REACHES[row]! * (1 - part) + REACHES[row + 1]! * part
+    return (RANGE[spell]! * factor) / 256 - 250
+  }
   // Convert
   /** Where Convert is at work: it takes one after the other. */
   const calls: (Place & { turn: number })[] = []
@@ -248,7 +274,7 @@ export function winTwenty(p: Quick, show = false): void {
     for (let y = -range; y <= range; y++)
       for (let x = -range; x <= range; x++) {
         const to = cell((by.x >> 9) + x + 0.5, (by.y >> 9) + y + 0.5)
-        if (apart(to, she) > REACH) continue
+        if (apart(to, she) > reach(CONVERT)) continue
         const close = wild.filter(o => spread(o.x, to.x) < 1280 && spread(o.y, to.y) < 1280)
         const value = close.length - close.reduce((sum, o) => sum + apart(o, to), 0) / 512 / 100
         if (value > score) {
@@ -291,7 +317,11 @@ export function winTwenty(p: Quick, show = false): void {
       return plans().find(o => !before.has(o.id))
     }
     say(`No place for ${model}`)
-    press(ESCAPE, SHIFT)
+    // With the plan still in hand no other click would count
+    for (let i = 0; i < 5 && game.globals.pointer_tool === BUILDING_IN_HAND; i++) {
+      press(ESCAPE, SHIFT)
+      p.wait(4)
+    }
     return
   }
   const work = new Map<number, number>()
@@ -468,7 +498,7 @@ export function winTwenty(p: Quick, show = false): void {
         boats().filter(o => !busy.has(o.id) && aboard(o).length),
         QUAY
       )
-      if (!boat) continue
+      if (!boat || (p.turn > WATCH && !ambush && boats().length < 6)) continue
       const lost = p
         .braves()
         .filter(o => !o.vehicle && !atHome(o) && !taken.has(o.id) && island(o) > 0)
@@ -535,11 +565,11 @@ export function winTwenty(p: Quick, show = false): void {
       const [one] = wild.toSorted(
         (a, b) => apart(a, she) - 1500 * size(a) - (apart(b, she) - 1500 * size(b))
       )
-      if (apart(one!, she) > REACH) {
+      if (apart(one!, she) > reach(CONVERT)) {
         march([one!.x / 512, one!.y / 512])
         yield within(200, () => {
           const o = p.shaman()
-          return stop() || !o || apart(o, one!) < REACH - 512
+          return stop() || !o || apart(o, one!) < reach(CONVERT) - 512
         })
         continue
       }
@@ -547,8 +577,8 @@ export function winTwenty(p: Quick, show = false): void {
       yield pause(10)
     }
   }
-  /** The islands of the south and east. The others are too far for the ferries. */
-  const isClose = ({ x }: Place) => (x & 0xffff) < 44 * 512 || (x & 0xffff) > 112 * 512
+  /** The islands in the far west are too much for the ferries. */
+  const isClose = ({ x }: Place) => (x & 0xffff) < 38 * 512 || (x & 0xffff) > 76 * 512
   /** She comes home and stays with the soldiers. */
   function* home(boat: Thing): Job {
     yield* moor(boat, cell(5.5, 15.5))
@@ -559,8 +589,12 @@ export function winTwenty(p: Quick, show = false): void {
     busy.delete(boat.id)
   }
   /** From the boat she converts whoever lives near the water. */
-  function* tour(): Job {
-    const boat = boats().find(o => aboard(o).length && !busy.has(o.id))!
+  function* tour(isWanted: (o: Place) => boolean, until: number): Job {
+    const [boat] = near(
+      boats().filter(o => aboard(o).length && !busy.has(o.id)),
+      cell(7.5, 15.5)
+    )
+    if (!boat) return
     busy.add(boat.id)
     for (const one of aboard(boat)) taken.add(one.id)
     yield pause(20)
@@ -575,7 +609,7 @@ export function winTwenty(p: Quick, show = false): void {
       yield within(120, () => p.shaman()?.vehicle)
     }
     say(`tour ${p.shaman()?.vehicle} ${boat.id}`)
-    while (p.shaman()?.vehicle === boat.id && p.turn < RETURN) {
+    while (p.shaman()?.vehicle === boat.id && p.turn < until) {
       const she = p.shaman()!
       const best = p.shots(CONVERT) ? crowd(she, 12) : undefined
       if (best && best.count >= 2) {
@@ -585,16 +619,17 @@ export function winTwenty(p: Quick, show = false): void {
       }
       if (!p.shots(CONVERT)) yield within(200, () => p.shots(CONVERT))
       // The nearest place on the water with four of them in reach
-      const wild = p.people(-1, WILD).filter(o => !atHome(o) && isClose(o) && !called(o))
+      const wild = p.people(-1, WILD).filter(o => !atHome(o) && !theirs(o) && isWanted(o) && !called(o))
       const crowds = wild
         .map(o => ({
           o,
           count: wild.filter(t => spread(t.x, o.x) < 1280 && spread(t.y, o.y) < 1280).length,
         }))
         .filter(({ count }) => count >= 2)
-      const [next] = crowds.toSorted(
-        (a, b) => apart(a.o, she) - 1500 * a.count - (apart(b.o, she) - 1500 * b.count)
-      )
+      // Most people for the time it takes to sail there
+      const worth = (one: { o: Place; count: number }) =>
+        one.count / (apart(one.o, she) / 512 + 10)
+      const [next] = crowds.toSorted((a, b) => worth(b) - worth(a))
       const to = next && shoreBy(next.o)
       yield pause(2)
       if (!to) break
@@ -647,24 +682,19 @@ export function winTwenty(p: Quick, show = false): void {
       [31.5, 101.5],
     ],
   ]
-  /** To the shore of the Dakini. */
-  const LAST: [Point, Point] = [
-    [41.5, 90.5],
-    [44.5, 96.5],
-  ]
   function* explore(): Job {
     yield* gather(() => boats().some(o => aboard(o).length))
     p.charge(LAND_BRIDGE, true)
+    saves = true
     yield () => boats().some(o => aboard(o).length)
-    yield* tour()
+    yield* tour(isClose, RETURN)
     for (const one of BRIDGES) {
       yield* gather(() => p.shots(LAND_BRIDGE))
       yield* bridge(one)
     }
     yield* gather(() => marches < Infinity)
-    p.charge(SWARM, true)
-    p.charge(LIGHTNING, true)
-    march(...ROUTE.slice(3))
+    yield () => marches < Infinity
+    march(...ROUTE.slice(4))
   }
   /** People without work walk to and fro. It earns nearly four times the mana, and nobody sets out for home. */
   function* stroll(): Job {
@@ -715,7 +745,7 @@ export function winTwenty(p: Quick, show = false): void {
     p.people(1).filter(o => {
       if (o.state === DYING || o.flags4 & INVISIBLE) return false
       if (atHome(o) && apart(o, HOME) < 20 * 512) return true
-      return o.vehicle && p.people(0).some(t => t.model !== SHAMAN && atHome(t) && apart(t, o) < 7 * 512)
+      return o.vehicle && p.people(0).some(t => apart(t, o) < 7 * 512)
     })
   /** Dry ground at home, the nearest to a place. */
   const groundBy = (to: Place) => {
@@ -734,9 +764,9 @@ export function winTwenty(p: Quick, show = false): void {
     while (true) {
       yield () => (p.shots(SWARM) || p.shots(LIGHTNING) || p.shots(BLAST)) && raiders().length
       const she = p.shaman()
-      const rows = she && !she.vehicle && she.state !== CASTS && atHome(she) ? raiders() : []
+      const rows = she && she.state !== CASTS ? raiders() : []
       const fresh = rows.filter(
-        o => !hit.some(h => p.turn < h.turn + 140 && apart(h, o) < 4 * 512) && apart(o, she!) < FAR
+        o => !hit.some(h => p.turn < h.turn + 140 && apart(h, o) < 4 * 512) && apart(o, she!) < reach(SWARM)
       )
       const crowdOf = (o: Place) => fresh.filter(t => apart(t, o) < 800).length
       const [best] = fresh.toSorted((a, b) => crowdOf(b) - crowdOf(a))
@@ -751,7 +781,7 @@ export function winTwenty(p: Quick, show = false): void {
           ? LIGHTNING
           : p.shots(SWARM) && (count > 1 || p.shots(SWARM) > 2)
             ? SWARM
-            : p.shots(BLAST) && apart(best, she!) < 5 * 512
+            : p.shots(BLAST) && apart(best, she!) < reach(BLAST)
               ? BLAST
               : 0
       if (!kind) {
@@ -770,50 +800,82 @@ export function winTwenty(p: Quick, show = false): void {
       yield pause(kind === BLAST ? 8 : 14)
     }
   }
-  /** What to save up at home. */
+  /** What to save up once the bridges stand: the last one, then what kills. */
+  let saves = false
   function* save(): Job {
+    yield () => saves
     while (true) {
-      yield pause(40)
-      if (!p.shaman() || p.turn < RETURN) continue
-      p.charge(CONVERT, false)
-      p.charge(LIGHTNING, p.shots(SWARM) > 2)
+      const wanted = (spell: number, many: number) => p.shots(spell) < many
+      const left = [...BRIDGES, LAST].filter(([, to]) => !atHome(cell(...to))).length
+      p.charge(LAND_BRIDGE, wanted(LAND_BRIDGE, left))
+      const late = !wanted(LAND_BRIDGE, Math.min(left, 2))
+      p.charge(SWARM, late && wanted(SWARM, 3))
+      p.charge(LIGHTNING, late && !wanted(SWARM, 2))
+      p.charge(CONVERT, wanted(CONVERT, 3))
+      
+      yield pause(60)
     }
   }
-  /** All soldiers go for whoever lands. */
+  /**
+   * Firewarriors on the shore sink the boats that lie off it. Whoever lands comes to the Preachers
+   * by himself, and is shot on the way.
+   */
   function* defend(): Job {
-    while (true) {
-      yield () => raiders().length
-      const foes = raiders()
-      // Preachers catch whoever comes to them. A new order would end the sermon.
-      const army = p
+    const guns = () =>
+      p
         .people(0)
-        .filter(
-          o =>
-            apart(o, HOME) < 20 * 512 && !o.vehicle && [WARRIOR, FIREWARRIOR].includes(o.model)
-        )
-      const [first] = army.length ? near(foes, near(army, foes[0]!)[0]!) : []
-      const quiet = army.filter(o => ![10, 25, 29].includes(o.state) || GUARDS.includes(o.order_state))
-      if (!first || quiet.length < army.length / 2) {
-        yield pause(20)
-        continue
+        .filter(o => o.model === FIREWARRIOR && !o.vehicle && apart(o, HOME) < 14 * 512)
+    const send = (to: Point) => {
+      if (pickNear(FIREWARRIOR, HOME)) walk(to)
+      p.drop()
+    }
+    let away = false
+    while (true) {
+      yield pause(20)
+      const army = guns()
+      if (!army.length) continue
+      const foes = raiders()
+      const landed = foes.filter(o => !o.vehicle && o.state !== LISTENS)
+      const afloat = foes.filter(o => o.vehicle && o.model === FIREWARRIOR)
+      const isBusy = (one: Place) =>
+        army.filter(o => apart(o, one) < 5 * 512).length > army.length / 2
+      const [first] = near(landed.length ? landed : atSea() > 3 ? [] : afloat, army[0]!)
+      if (!first) {
+        const lost = army.filter(o => !o.order_state && apart(o, cell(...BATTERY)) > 5 * 512)
+        if (!away && lost.length < 4) continue
+        away = false
+        send(BATTERY)
+        yield pause(60)
+      } else if (!isBusy(first) && army.length > (landed.length ? 0 : 5)) {
+        const post = groundBy(first)
+        if (!post) continue
+        say(`${foes.length} Dakini by ${show2(first)} against ${army.length}`)
+        away = true
+        send([post.x / 512, post.y / 512])
+        yield pause(60)
       }
-      say(`Raid of ${foes.length} by ${show2(first)} against ${army.length}`)
-      // Nobody can follow a boat: wait for it on the nearest ground
-      const post = groundBy(first)
-      if (!post) return
-      go(post, 1100)
-      for (const kind of [WARRIOR, FIREWARRIOR]) {
-        if (!army.some(o => o.model === kind)) continue
-        if (!pickNear(kind, HOME)) continue
-        go(post, 1100)
-        const seen = foes.find(
-          o => o.class === 1 && atHome(o) && !o.vehicle && p.visible(o) && p.on(o)()
-        )
-        if (seen) p.order(p.on(seen), 6)
-        else p.order(p.at(post, 900), 6)
-        p.drop()
-      }
-      yield pause(40)
+    }
+  }
+  /** A boat without a crew is lost for us. Send somebody. */
+  function* man(): Job {
+    while (true) {
+      yield pause(20)
+      const [boat] = near(
+        boats().filter(o => !busy.has(o.id) && !aboard(o).length && apart(o, HOME) < 24 * 512),
+        QUAY
+      )
+      if (!boat || raiders().length) continue
+      const free = p
+        .braves()
+        .filter(o => atHome(o) && !o.vehicle && !taken.has(o.id) && o.state !== HOUSED)
+        .filter(o => (!o.order_state || GUARDS.includes(o.order_state)) && apart(o, HOME) < 20 * 512)
+      const [one] = near(free, boat)
+      if (!one) continue
+      go(one, 1300)
+      if (!select([one])) continue
+      say(`A new crew for ${show2(boat)}`)
+      board(boat)
+      yield within(200, () => aboard(boat).length || one.class !== PERSON || !one.order_state)
     }
   }
   const crewOf = (one: Thing) =>
@@ -876,17 +938,14 @@ export function winTwenty(p: Quick, show = false): void {
   }
   /** Whoever is not needed to guard our huts goes to the front in fives. */
   function* convoy(): Job {
-    // Their first raid comes with their Shaman. Meet it at home with everybody, then set out.
-    yield () => raiders().length > 5 || p.turn > MARCH
-    yield within(600, () => !raiders().length)
     yield () => atHome(RALLY) && p.people(0).filter(isSoldier).length >= ARMY
-    say(`The raid is over, ${p.people(0).filter(isSoldier).length} soldiers`)
+    say(`${p.people(0).filter(isSoldier).length} soldiers set out`)
     marches = p.turn
     while (true) {
       yield pause(30)
       const guards = p.people(0).filter(o => isSoldier(o) && apart(o, HOME) < 12 * 512)
       const quiet = guards.filter(o => !o.order_state || o.model === PREACHER)
-      if (guards.length < GUARD + 5 || raiders().length) continue
+      if (quiet.length < 3) continue
       const kind = [FIREWARRIOR, PREACHER, WARRIOR].toSorted(
         (a, b) =>
           quiet.filter(o => o.model === b).length - quiet.filter(o => o.model === a).length
@@ -898,9 +957,72 @@ export function winTwenty(p: Quick, show = false): void {
       say(`${count} of kind ${kind} leave for the front`)
     }
   }
+  const waiting = () =>
+    p
+      .people(0)
+      .filter(
+        o => isSoldier(o) && !o.vehicle && !taken.has(o.id) && apart(o, cell(...MUSTER)) < 7 * 512
+      )
+  /** Four soldiers at a time, with a Brave who stays in the boat. */
+  function* shuttle(): Job {
+    yield () => p.turn > EMBARK
+    while (true) {
+      yield pause(15)
+      const [boat] = near(
+        boats().filter(o => !busy.has(o.id) && aboard(o).length),
+        cell(...MUSTER)
+      )
+      if (!boat || waiting().length < 3) continue
+      busy.add(boat.id)
+      yield* moor(boat, cell(...PIER))
+      for (let i = 0; i < 5 && seats(boat) > 0 && isMoored(boat); i++) {
+        go(boat, 1300)
+        const group = seen(waiting(), boat).slice(0, seats(boat))
+        if (!group.length || !select(group)) {
+          yield pause(8)
+          continue
+        }
+        for (const one of group) taken.add(one.id)
+        board(boat)
+        yield within(200, () => group.every(o => o.vehicle || !o.order_state))
+        for (const one of group) taken.delete(one.id)
+      }
+      if (aboard(boat).some(isSoldier)) {
+        yield* moor(boat, cell(...COAST))
+        yield* unload(boat)
+      }
+      busy.delete(boat.id)
+    }
+  }
+  function* unload(boat: Thing): Job {
+    for (let i = 0; i < 4; i++) {
+      const kinds = new Set(aboard(boat).map(o => o.model))
+      kinds.delete(BRAVE)
+      if (!kinds.size) break
+      for (const kind of kinds) {
+        if (kind === SHAMAN) her()
+        else if (!pickNear(kind, boat)) continue
+        walk(STAGE)
+        p.drop()
+      }
+      yield pause(25)
+    }
+    // Somebody has to bring the boat back, a Brave if there is one
+    for (let i = 0; i < 3 && !aboard(boat).length; i++) {
+      const close = p.people(0).filter(o => !o.vehicle && theirs(o) && apart(o, boat) < 6 * 512)
+      const [man] = near(close, boat).toSorted(
+        (a, b) => Number(a.model !== BRAVE) - Number(b.model !== BRAVE)
+      )
+      if (!man) break
+      go(boat, 1300)
+      if (select([man])) board(boat)
+      yield within(100, () => aboard(boat).length)
+    }
+    say(`Landed, ${troops().length} there, ${aboard(boat).length} stay in the boat`)
+  }
   /** Soldiers on the other side, or on the last island. */
   const troops = () =>
-    p.people(0).filter(o => isSoldier(o) && !o.vehicle && (theirs(o) || apart(o, RALLY) < 9 * 512))
+    p.people(0).filter(o => isSoldier(o) && !o.vehicle && apart(o, cell(48, 96)) < FRONT)
   const centre = (group: Place[]): Place => {
     const [first] = group
     const mean = (get: (o: Place) => number) =>
@@ -909,12 +1031,19 @@ export function winTwenty(p: Quick, show = false): void {
     // The one in the middle stands on dry land
     return near(group, { x: mean(o => o.x), y: mean(o => o.y) })[0]!
   }
+  /** Dakini other than Firewarriors in boats: a raid is on its way. */
+  const atSea = () => p.people(1).filter(o => o.vehicle && o.model !== FIREWARRIOR).length
   const targets = () => [
     ...p.people(1).filter(o => o.state !== DYING && !o.vehicle && !(o.flags4 & INVISIBLE)),
     ...p.things(BUILDING, undefined, 1),
   ]
+  /** To the shore of the Dakini. */
+  const LAST: [Point, Point] = [
+    [41.5, 90.5],
+    [44.5, 96.5],
+  ]
   function* front(): Job {
-    yield () => atHome(RALLY) && (troops().length >= ARMY - 6 || (p.turn > 9000 && troops().length > 25))
+    yield () => troops().length >= ARMY - 6 && p.shaman() && apart(p.shaman()!, RALLY) < 6 * 512
     say(`${troops().length} soldiers at the front`)
     yield* bridge(LAST)
     say('Over')
@@ -930,7 +1059,11 @@ export function winTwenty(p: Quick, show = false): void {
       const [foe] = near(targets(), middle)
       if (!foe) return
       const far = apart(foe, middle) / 512
-      if (far < 4.2 && p.turn < asked + 150) continue
+      // They come one after the other. Wait for them as long as they do.
+      const comes = p
+        .people(1)
+        .some(o => o.state !== DYING && !(o.flags2 & INDOORS) && apart(o, middle) < 10 * 512)
+      if (p.turn < asked + (comes ? 300 : far < 4.2 ? 150 : 0)) continue
       const step = Math.min(1, 3.5 / Math.max(far, 0.1))
       const to = cell(
         middle.x / 512 + (way(foe.x, middle.x) / 512) * step,
@@ -948,6 +1081,88 @@ export function winTwenty(p: Quick, show = false): void {
         `Army of ${army.length} at ${show2(middle)} to ${show2(to)}, next ${foe.class}/${foe.model} at ${show2(foe)}`
       )
       yield pause(25)
+    }
+  }
+  /**
+   * As long as a stranger stands in their land, every raid of the Dakini turns back when it has
+   * landed. A few Braves wait in a boat off their coast and go ashore when a raid is at sea.
+   */
+  let ambush = false
+  /** Dakini other than Firewarriors who come over the sea or have landed at home. */
+  const raid = (range: number) =>
+    p
+      .people(1)
+      .filter(
+        o =>
+          o.model !== FIREWARRIOR &&
+          o.state !== DYING &&
+          (o.vehicle ? apart(o, HOME) < range * 512 : atHome(o))
+      )
+  function* decoy(): Job {
+    yield () => p.turn > WATCH
+    let boat: Records['object'] | undefined
+    while (true) {
+      yield pause(10)
+      if (!boat || boat.class !== VEHICLE || (!aboard(boat).length && !isMoored(boat))) {
+        if (boat) busy.delete(boat.id)
+        ambush = false
+        boat = near(
+          boats().filter(
+            o =>
+              !busy.has(o.id) &&
+              apart(o, HOME) < 25 * 512 &&
+              (aboard(o).length > 0 || (isMoored(o) && atHome(o)))
+          ),
+          cell(...PIER)
+        )[0]
+        if (!boat) continue
+        busy.add(boat.id)
+      }
+      const here = boat
+      if (aboard(here).length && (!isMoored(here) || apart(here, cell(...PIER)) > 3 * 512))
+        yield* moor(here, cell(...PIER))
+      for (let i = 0; i < 4 && aboard(here).length < 4; i++) {
+        const right = (o: Someone) =>
+          o.model === BRAVE &&
+          atHome(o) &&
+          !o.vehicle &&
+          !taken.has(o.id) &&
+          o.state !== HOUSED &&
+          !(o.assignment & IN_SCHOOL) &&
+          apart(o, HOME) < 16 * 512
+        const [first] = near(p.braves().filter(right), here)
+        if (!first) break
+        go(first, 1300)
+        const group = near(p.braves().filter(right), first).filter(o => apart(o, first) < 5 * 512)
+        if (!select(group.slice(0, 4 - aboard(here).length))) continue
+        const who = p.selected()
+        board(here)
+        yield within(300, () => who.every(o => o.vehicle || !o.order_state))
+      }
+      if (aboard(here).length < 2) continue
+      if (!ambush) say(`Decoy of ${aboard(boat).length} at ${show2(boat)}`)
+      ambush = true
+      const party = new Set(aboard(boat).map(o => o.id))
+      for (const id of party) taken.add(id)
+      yield within(400, () => raid(30).length > 3)
+      if (raid(32).length < 4) continue
+      say(`A raid of ${raid(40).length}: go ashore`)
+      yield* voyage(boat, OFFSHORE, 4)
+      // The first order brings the boat to the beach. The next one lets them out.
+      for (let i = 0; i < 6 && aboard(here).length; i++) {
+        sail(here, BAIT)
+        yield within(isMoored(here) ? 25 : 70, () => !aboard(here).length || isMoored(here))
+        yield pause(6)
+      }
+      const ashore = () => p.braves().filter(o => party.has(o.id) && !o.vehicle)
+      say(`Ashore: ${ashore().map(show2)}`)
+      yield within(400, () => !raid(12).length || !ashore().length)
+      say(`${raid(12).length} raiders are left, ${ashore().length} decoys`)
+      for (let i = 0; i < 4 && ashore().length; i++) {
+        go(boat, 1300)
+        if (select(near(ashore(), boat))) board(boat)
+        yield within(60, () => !ashore().length)
+      }
     }
   }
   /** So many of a kind for each of the others. */
@@ -992,9 +1207,10 @@ export function winTwenty(p: Quick, show = false): void {
       const who = p.selected()
       go(next.hut, 1000)
       p.order(p.on(next.hut), 8, true)
-      if (apart(next.hut, HOME) > 14 * 512 && marches < Infinity) walk(...ROUTE.slice(3))
-      else if (apart(next.hut, HOME) > 14 * 512) walk([20.5, 109.5])
-      else walk([1, 9])
+      const post = next.kind === PREACHER ? ALTAR : BATTERY
+      const isFar = apart(next.hut, HOME) > 14 * 512
+      if (marches < Infinity) walk(...ROUTE.slice(isFar ? 1 : 0))
+      else walk(...(isFar ? [[13, 127.5] as Point] : []), post)
       p.drop()
       for (const one of who) work.set(one.id, next.hut.id)
       say(`${who.length} go to school ${next.school}`)
@@ -1015,40 +1231,32 @@ export function winTwenty(p: Quick, show = false): void {
       ],
     ],
   ]
-  /** With a Tower there, schools can follow on the wooded island. */
+  /** With a Tower there, schools can follow on the next island. It has trees. */
   const COLONY: [number, Point[]][] = [
     [
       TOWER,
       [
-        [18.5, 107.5],
-        [19.5, 108.5],
-        [17.5, 106.5],
+        [19.5, 126.5],
+        [20.5, 1.5],
+        [18.5, 0.5],
       ],
     ],
     [
       FIRE_HUT,
       [
-        [15.5, 105.5],
-        [22.5, 108.5],
-        [21.5, 106.5],
+        [18.5, 1.5],
+        [21.5, 2.5],
+        [22.5, 124.5],
+        [21.5, 125.5],
       ],
     ],
     [
       TEMPLE,
       [
-        [23.5, 107.5],
-        [22.5, 111.5],
-        [17.5, 111.5],
-        [15.5, 105.5],
-      ],
-    ],
-    [
-      FIRE_HUT,
-      [
-        [19.5, 113.5],
-        [17.5, 111.5],
-        [22.5, 111.5],
-        [23.5, 107.5],
+        [22.5, 2.5],
+        [22.5, 125.5],
+        [18.5, 1.5],
+        [23.5, 126.5],
       ],
     ],
   ]
@@ -1058,7 +1266,7 @@ export function winTwenty(p: Quick, show = false): void {
       plan(model, spots)
       yield pause(20)
     }
-    yield () => atHome(cell(18.5, 107.5))
+    yield () => atHome(cell(19.5, 126.5))
     yield pause(60)
     for (const [i, [model, spots]] of COLONY.entries()) {
       yield () => plans().length < (i > 1 ? 2 : 1) && (!i || ready(TOWER))
@@ -1080,7 +1288,7 @@ export function winTwenty(p: Quick, show = false): void {
   go(dock, 1300)
   p.order(p.at(dock, 480), 8)
   p.drop()
-  const jobs = [storm(), defend(), explore(), architect(), staff(), trainer(), convoy(), front(), stroll(), ferry(), ferry()].map(job => ({
+  const jobs = [storm(), decoy(), defend(), explore(), architect(), staff(), trainer(), save(), man(), convoy(), front(), stroll(), ferry(), ferry()].map(job => ({
     job,
     ready: (): unknown => true,
   }))
