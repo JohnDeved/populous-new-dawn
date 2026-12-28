@@ -34,6 +34,7 @@ import {
 import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
 import type { Hd } from './hd/hd.ts'
+import { sharpnessFor } from './looks.ts'
 import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
 import { TubePicture } from './tube.ts'
@@ -145,7 +146,9 @@ export class Final {
     const factor = plain ? 1 : Math.min(wanted, few, this.largest / Math.max(width, height))
     const isOther = factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || isShaded || !isTube
     const own = Boolean(hd) || (!plain && isOther)
-    const way = own ? Math.sign(factor - 1) : undefined
+    // While the card has too much to do 'auto' can become less. Other shaders then would only add to it
+    const canShrink = looks.sharpness === 'auto' && sharpnessFor(looks, width, height, true) < 1
+    const way = own ? Math.sign(factor - 1) || (canShrink ? -1 : 0) : undefined
     const isSame =
       smooth === this.made && way === this.way && hd === this.madeFor && hd?.shores === this.shores
     if (!isSame || edition !== this.edition || isTube !== Boolean(this.tube)) {
