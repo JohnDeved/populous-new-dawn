@@ -547,7 +547,13 @@ export function winSixteen(p: Quick, show = false): void {
   preach([95, 107], [98, 90], [101, 78])
   if (!reach(15450)) return
   raze(FIREWARRIOR, [88, 106], [91, 97], [96, 97], [104, 90])
-  // Cover the southern approaches with Firewarriors while the Warriors intercept the north.
+  // Pull five Warriors off the tower to catch a builder on the north side.
+  if (!reach(15600)) return
+  p.kind(WARRIOR, 'five')
+  const by = look(100, 77)
+  const builder = near(enemies(CHUMARA), by)[0]
+  if (builder) p.order(p.on(builder), 2)
+  release()
   if (!reach(15630)) return
   fire(87, 104)
   if (!reach(15750)) return
@@ -557,5 +563,5 @@ export function winSixteen(p: Quick, show = false): void {
   fire(87, 92)
   focus(EARTHQUAKE, LIGHTNING)
   preach([95, 96], [84, 101])
-  reach(16028)
+  reach(16012)
 }
