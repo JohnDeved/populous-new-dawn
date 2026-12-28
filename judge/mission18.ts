@@ -1,14 +1,15 @@
 import { LOST } from '../game/situation.ts'
+import { apart } from './eye.ts'
 import { cell, near, type Quick, type Thing } from './quick.ts'
 
-const [BLAST, LIGHTNING, FIRESTORM, SWAMP, CONVERT] = [2, 3, 8, 11, 17]
-const [BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [2, 3, 4, 6]
+const [BLAST, INVISIBILITY, HYPNOTISE, SWAMP, CONVERT, ARMAGEDDON] = [2, 6, 7, 11, 17, 18]
+const [BRAVE, PREACHER, FIREWARRIOR] = [2, 4, 6]
 const [BUILDING, SCENERY, PLAN] = [2, 5, 9]
-const [HUT, TOWER, TEMPLE, SCHOOL] = [1, 4, 5, 8]
+const [HUT, TOWER, TEMPLE, SCHOOL, HEAD] = [1, 4, 5, 8, 9]
 const FINISHED = 2
 type Point = [number, number]
 
-/** Head Hunter. Hold both approaches and let the Dakini call the final battle. */
+/** Head Hunter. Hold both approaches and send two groups through the pass under Invisibility. */
 export function winEighteen(p: Quick, show = false): void {
   const say = (what: string) => {
     if (show) console.log(String(p.turn).padStart(5), what)
@@ -80,13 +81,11 @@ export function winEighteen(p: Quick, show = false): void {
     walk(to)
     p.wait(4)
   }
-  const gather = () => {
-    for (const kind of [PREACHER, FIREWARRIOR, WARRIOR]) {
-      if (!p.people(0, kind).length) continue
-      p.kind(kind)
-      walk([8, 1])
-      p.wait(4)
-    }
+  const muster = (kind: number, to: Point) => {
+    if (!p.people(0, kind).length) return
+    p.kind(kind)
+    walk(to)
+    p.wait(4)
   }
 
   // The Tower can go up beyond the village. It makes room for four hut plans across the neck.
@@ -116,7 +115,7 @@ export function winEighteen(p: Quick, show = false): void {
   cast(CONVERT, 9, 115)
   if (!reach(920)) return
   cast(CONVERT, 15, 107)
-  focus(FIRESTORM, CONVERT)
+  focus(INVISIBILITY, CONVERT)
   if (!reach(1100)) return
   const second = huts([9, 121], [5, 121], [1, 1], [13, 125])
   if (!reach(1450)) return
@@ -127,7 +126,7 @@ export function winEighteen(p: Quick, show = false): void {
   const beach = huts([5, 117])
   build([temple, ...second, ...beach, guard])
 
-  // Leave Preachers on the pass to turn the first attackers. Check the head in the hills.
+  // Gather Preachers near the pass and check the head in the hills.
   if (!reach(3500)) return
   const hill = huts([9, 116])
   const school = place(SCHOOL, 123, 2)
@@ -140,45 +139,89 @@ export function winEighteen(p: Quick, show = false): void {
   train(SCHOOL, [10, 109])
   if (!reach(6200)) return
   train(SCHOOL, [10, 109])
-  if (!reach(7200)) return
-  focus(LIGHTNING, FIRESTORM)
-  train(SCHOOL, [10, 108])
-
-  // The next wave must cover the other approach, where boats land behind us.
-  if (!reach(8300)) return
+  // Invisible Braves can still stop to listen to a sermon. Preachers walk right past.
+  const hidden = 0x1000
+  const cloak = () => {
+    const nearTower = look(8, 114)
+    const target = near(
+      p
+        .people(0, PREACHER)
+        .filter(
+          t => p.visible(t) && !(t.flags4 & hidden) && apart(t, nearTower) < 2300 && p.on(t)()
+        ),
+      nearTower
+    )[0]
+    if (!target) return
+    p.cast(INVISIBILITY, p.on(target), 6)
+    p.drop()
+    reach(p.turn + 28)
+  }
+  const pray = (relief = false) => {
+    cloak()
+    cloak()
+    look(10, 109)
+    p.drop()
+    if (relief) {
+      if (!p.box(() => p.people(0, PREACHER).filter(t => t.flags4 & hidden && p.visible(t)))) return
+    } else p.kind(PREACHER)
+    look(32, 91)
+    const head = p.things(SCENERY, HEAD).find(t => p.visible(t))
+    if (head) p.insist(p.on(head), 10)
+    p.drop()
+  }
+  if (!reach(6600)) return
+  train(TEMPLE, [8, 114])
+  if (!reach(7300)) return
+  muster(PREACHER, [8, 114])
+  if (!reach(7630)) return
+  pray()
+  say('Send the first group through the pass')
+  // Only 40 turns of Invisibility to spare before the walk. Keep the first group
+  // praying and send another box of Preachers as soon as five are ready.
+  for (const turn of [7760, 8320]) {
+    if (!reach(turn)) return
+    train(TEMPLE, [8, 114])
+  }
+  if (!reach(8770)) return
+  pray(true)
+  say('Relieve the first group before the spell runs out')
+  if (!reach(9180)) return
   train(SCHOOL, [9, 1])
-  train(TEMPLE, [9, 1])
-  if (!reach(9600)) return
+  look(32, 91)
+  if (!reach(10000)) return
   train(SCHOOL, [9, 1])
-  focus(FIRESTORM, LIGHTNING)
-  for (const turn of [11100, 12700, 14000]) {
+  if (!reach(10500)) return
+  focus(SWAMP, INVISIBILITY)
+  if (!p.shots(ARMAGEDDON)) return
+  muster(FIREWARRIOR, [9, 1])
+  muster(PREACHER, [8, 1])
+  for (const turn of [11200, 12300, 13300]) {
     if (!reach(turn)) return
     train(SCHOOL, [9, 1])
   }
-  if (!reach(15000)) return
-  focus(SWAMP, FIRESTORM)
-  if (!reach(17500)) return
-  gather()
-  train(SCHOOL, [8, 1])
-  say('Cover the withdrawal with two Swamps')
-  march([12, 106])
-  if (!reach(18300)) return
-  cast(SWAMP, 18, 104)
-  if (!reach(18400)) return
-  cast(SWAMP, 20, 104)
-  if (!reach(18600)) return
-  cast(FIRESTORM, 24, 103)
-  if (!reach(18900)) return
-  march([7, 3])
-  for (let turn = 19000; turn < 28000; turn += 500) {
+  // Thin the Dakini ranks before the arena. Firewarriors cover the pass.
+  if (!reach(13600)) return
+  march([13, 106])
+  for (const [turn, x, y] of [
+    [14000, 18, 104],
+    [14100, 20, 105],
+    [14200, 22, 105],
+  ]) {
     if (!reach(turn)) return
-    if (p.game.state.armageddon) {
-      say('The Dakini cast Armageddon')
-      reach(p.turn + 2000)
-      return
-    }
-    look(9, 1)
-    if (turn % 1500 === 0 && p.braves().length > 4) train(SCHOOL, [8, 1])
-    if (turn === 21500) gather()
+    cast(SWAMP, x, y)
   }
+  if (!reach(14400)) return
+  train(SCHOOL, [9, 1])
+  muster(PREACHER, [12, 106])
+  muster(FIREWARRIOR, [11, 107])
+  focus(HYPNOTISE, SWAMP)
+  for (const turn of [15300, 16100]) {
+    if (!reach(turn)) return
+    train(SCHOOL, [9, 1])
+  }
+  if (!reach(16500)) return
+  say('Cast Armageddon at home')
+  look(117.5, 126.5)
+  cast(ARMAGEDDON, 118.5, 1.5)
+  reach(p.turn + 2000)
 }
