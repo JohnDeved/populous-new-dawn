@@ -688,12 +688,12 @@ export class Film {
       })
     }
     // The image of a soft tower in the water is as soft as the tower
-    const found: Found = (place, smooth) => {
+    const found: Found = place => {
       const sharp = this.colour(place).rgb
       if (!blurred) return sharp
-      const seen = texture(blurred.texture, smooth).level(float(0)).toVar()
+      const seen = texture(blurred.texture, place).level(float(0)).toVar()
       const image = seen.rgb.div(seen.a.max(0.0005)).toVar()
-      image.addAssign(this.lit(smooth))
+      image.addAssign(this.lit(place))
       const isSoft = smoothstep(0.5, 1.8, this.softness(this.second(place)).mul(this.pixels))
       return mix(sharp, image, isSoft)
     }
