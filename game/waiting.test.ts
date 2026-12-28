@@ -5,12 +5,12 @@ import { isBuilt, readProgram } from './built.ts'
 import { Game } from './game.ts'
 
 /** `object.class` */
-const [PERSON, BUILDING, SHOT] = [1, 2, 10]
-/** Bit of `flags3`: waits in the row before a building. */
-const WAITS = 0x20
+const [PERSON, BUILDING, HELPER] = [1, 2, 10]
+/** No object has such a number. A marching formation had it where people keep the next one. */
+const NO_NUMBER = 2574
 
-// The original leaves its memory here (raw/buildings/waiting.h), so no judge can compare it
-test('nobody waits behind what has taken the record of a dead person', { skip: !isBuilt() }, () => {
+/** A person waits before a school, and behind him something that has the record of a dead person. */
+function row(link: number) {
   const game = new Game(readProgram())
   const { globals, rules } = game
   const make = (id: number, kind: number) => {
@@ -21,27 +21,45 @@ test('nobody waits behind what has taken the record of a dead person', { skip: !
     one.class = kind
     return one
   }
-  const [school, person, shot, stranger] = [
-    make(1, BUILDING),
+  const school = game.view('building', make(1, BUILDING).address)
+  const [person, formation, stranger, late] = [
     make(2, PERSON),
-    make(3, SHOT),
-    make(4, SHOT),
+    make(3, HELPER),
+    make(4, HELPER),
+    make(5, PERSON),
   ]
-  const building = game.view('building', school.address)
-  building.queue_head = person.id
-  person.reservation_next = shot.id
-  // Something of its own that lies where people have the number of the next one
-  shot.reservation_next = stranger.id
-  stranger.flags3 = WAITS
-
+  school.queue_head = person.id
+  person.reservation_next = formation.id
+  formation.reservation_next = link
   const at = (place: number) => rules.call('building_queue_person', school.address, place)
-  assert.equal(at(0), person.address)
-  assert.equal(at(1), shot.address)
-  assert.equal(at(2), 0)
-  assert.equal(at(-1), shot.address)
+  const append = () => rules.call('append_building_queue', late.address, school.address)
+  return { rules, school, person, formation, stranger, late, at, append }
+}
 
+// The original leaves its memory here (raw/buildings/waiting.h), so no judge can compare it
+test('a row ends where a number belongs to no object', { skip: !isBuilt() }, () => {
+  const { rules, school, person, formation, at } = row(NO_NUMBER)
+  assert.deepEqual([at(0), at(1), at(2)], [person.address, formation.address, 0])
+  assert.equal(at(-1), formation.address)
+  assert.equal(
+    rules.call('building_queue_predecessor', formation.address, school.address),
+    person.address
+  )
   rules.call('prune_building_queue', school.address)
-  assert.equal(building.queue_head, 0)
-  assert.equal(shot.reservation_next, stranger.id, 'the shot keeps what is its own')
-  assert.equal(stranger.flags3, WAITS)
+  assert.equal(school.queue_head, 0)
+})
+
+test('who comes behind such a number still gets a place in the row', { skip: !isBuilt() }, () => {
+  const { late, at, append } = row(NO_NUMBER)
+  append()
+  assert.equal(at(-1), late.address)
+})
+
+test('all other numbers are followed as in the original', { skip: !isBuilt() }, () => {
+  const other = row(4)
+  assert.equal(other.at(2), other.stranger.address)
+  const none = row(0)
+  none.append()
+  assert.equal(none.formation.reservation_next, none.late.id)
+  assert.equal(none.at(2), none.late.address)
 })

@@ -26,7 +26,12 @@ void append_building_queue(T_person *person,T_building *building)
         *(ushort *)&poVar3->field_0x85 = person->id;
         break;
       }
-      if (next_waiting(poVar3) == 0) break;
+      if (next_waiting(poVar3) == 0) {
+        /* He does not belong here, see waiting.h. Behind the last one who does is the place */
+        prune_building_queue(building);
+        append_building_queue(person,building);
+        return;
+      }
       poVar1 = object_by_id[next_waiting(poVar3)];
       poVar3 = (T_object *)0x0;
       if (((poVar1->flags2 & 1) == 0) && (poVar1->class != 0)) {

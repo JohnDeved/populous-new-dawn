@@ -56,6 +56,9 @@ void prune_building_queue(T_building *building)
     }
     if (bVar4) {
       iVar5 = iVar5 + 1;
+      if (uVar2 == 0) {
+        *(undefined2 *)&local_c->field_0x85 = 0;  /* also instead of a number that is none, see waiting.h */
+      }
     }
     else {
       if (poVar3 == (T_object *)0x0) {
@@ -67,9 +70,7 @@ void prune_building_queue(T_building *building)
       if (local_10 < 0) {
         local_10 = local_4;
       }
-      if (local_c->class == A_PERSON) {
-        *(undefined2 *)&local_c->field_0x85 = 0;
-      }
+      *(undefined2 *)&local_c->field_0x85 = 0;
       local_c->flags3 = local_c->flags3 & 0xffffffdf;
       local_c = poVar3;
     }

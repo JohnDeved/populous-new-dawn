@@ -301,7 +301,7 @@ LAB_0043511f:
             if (((ppVar14->flags2 & 1) == 0) && (ppVar14->class != 0)) {
               ppVar17 = ppVar14;
             }
-            if ((ppVar17 != (T_person *)0x0) && (ppVar17->class == A_PERSON) &&
+            if ((ppVar17 != (T_person *)0x0) &&
                (ppVar17->model != building_types[building->model].product)) {
               queued = building_queue_predecessor(person,building);
               if (queued == 0) {
