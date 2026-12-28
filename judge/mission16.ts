@@ -448,6 +448,10 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(11800)) return
   press(81, 80, CHUMARA)
   say('Let the Preachers hold the crossroads')
+  // Pan south to the Temple before aiming back at the large hut. From here the
+  // Shaman releases the second Earthquake sixteen turns sooner.
+  if (!reach(12800)) return
+  look(100, 107)
   if (!reach(12850)) return
   strike(91, 97, EARTHQUAKE, CHUMARA)
   preach([79, 98])
@@ -459,7 +463,7 @@ export function winSixteen(p: Quick, show = false): void {
   preach([80, 105])
   fire(80, 105)
   press(79, 109, CHUMARA)
-  // Save the partial Firestorm charge for the fight at the reincarnation site.
+  // Save the partial Firestorm charge for the northern huts.
   if (!reach(13550)) return
   focus(FIRESTORM, LIGHTNING)
   if (!reach(13750)) return
@@ -502,7 +506,7 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(14100)) return
   press(100, 109, CHUMARA)
   march([1, 13], [115, 15], [100, 22], [72, 21], [54, 30])
-  // Bring down both towers before the reinforcements arrive from home.
+  // Send the Warriors towards the southern towers while the reinforcements train.
   if (!reach(14300)) return
   raze(WARRIOR, [101, 119], [90, 120], [100, 107], [85, 112], [90, 113], [95, 111], [100, 100])
   preach([90, 113], [96, 108])
@@ -512,7 +516,7 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(15100)) return
   lightning(46, 33)
   if (!reach(15200)) return
-  // Shift-click the Temple so that nearby skirmishes do not interrupt the demolition.
+  // If the Temple survived, Shift-click it to keep attacking through skirmishes.
   const gate = look(100, 107)
   const target = near(
     p.things(BUILDING, TEMPLE, CHUMARA).filter(o => p.visible(o) && o.state === FINISHED),
@@ -531,38 +535,35 @@ export function winSixteen(p: Quick, show = false): void {
   raze(BRAVE, [85, 102], [73, 100], [81, 95], [77, 87])
   if (!reach(16400)) return
   raze(WARRIOR, [93, 78], [82, 78], [75, 78], [76, 82], [77, 87], [81, 95], [73, 100], [85, 102])
-  if (!reach(16890)) return
-  lightning(87, 92)
-  // Finish the saved charge with the mana from killing the Chumara Shaman.
-  if (!reach(16940)) return
-  focus(LIGHTNING, FIRESTORM)
-  if (!reach(16980)) return
-  raze(BRAVE, [82, 108], [77, 108], [73, 100])
-  if (!reach(17100)) return
-  raze(WARRIOR, [93, 90], [104, 90], [104, 76], [100, 77], [105, 93])
-  if (!reach(17300)) return
-  march([73, 74], [90, 77])
-  if (!reach(17550)) return
-  p.until(() => p.shots(FIRESTORM), 1600)
-  cast(FIRESTORM, 88, 96)
-  focus(FIRESTORM, LIGHTNING)
-  raze(WARRIOR, [104, 76], [100, 77], [105, 93], [93, 90], [77, 87], [76, 82], [82, 108], [77, 108])
-  if (!reach(18050)) return
-  raze(BRAVE, [82, 108], [77, 108], [73, 100])
-  if (!reach(18500)) return
-  press(79, 98, CHUMARA)
-  if (!reach(18700)) return
-  raze(BRAVE, [73, 104], [68, 104])
-  if (!reach(18800)) return
-  press(97, 91, CHUMARA)
-  if (!reach(18950)) return
+  if (!reach(16500)) return
   lightning(88, 93)
-  if (!reach(19050)) return
-  raze(BRAVE, [73, 104], [68, 104])
-  press(97, 91, CHUMARA)
-  // Use Lightning to reach the last Brave on the broken ground east of the village.
-  if (!reach(19150)) return
-  press(105, 101, CHUMARA)
-  lightning(105, 101)
-  reach(19372)
+  // Split the attack. Keep the Firewarriors on the southern ridge and send the Warriors north.
+  if (!reach(16650)) return
+  raze(FIREWARRIOR, [85, 112], [79, 109], [90, 120], [101, 119])
+  if (!reach(16750)) return
+  lightning(88, 93)
+  focus(LIGHTNING, FIRESTORM)
+  if (!reach(16850)) return
+  raze(BRAVE, [79, 109], [73, 108], [85, 112], [90, 120])
+  if (!reach(16980)) return
+  raze(WARRIOR, [104, 90], [102, 81], [104, 77], [100, 77], [75, 78], [77, 87])
+  if (!reach(17100)) return
+  preach([73, 107])
+  march([91, 78], [97, 78])
+  if (!reach(17250)) return
+  raze(BRAVE, [85, 112], [79, 109], [73, 108], [82, 108])
+  if (!reach(17350)) return
+  raze(FIREWARRIOR, [73, 108], [82, 108], [76, 82], [77, 87])
+  // Order Firestorm on the ground by the last northern builders as soon as the charge completes.
+  if (!reach(17650)) return
+  p.until(() => p.shots(FIRESTORM), 2600)
+  cast(FIRESTORM, 79, 84)
+  focus(FIRESTORM, LIGHTNING)
+  raze(WARRIOR, [77, 87], [75, 78], [76, 82], [73, 108], [82, 108])
+  raze(BRAVE, [85, 102], [73, 108], [82, 108])
+  if (!reach(18200)) return
+  press(76, 80, CHUMARA)
+  if (!reach(18600)) return
+  press(76, 80, CHUMARA)
+  reach(18812)
 }
