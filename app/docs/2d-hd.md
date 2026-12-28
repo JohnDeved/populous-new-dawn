@@ -129,7 +129,7 @@ After each step: pictures, the price, and the owner looks.
 - **Rays of the sun** (`rays.ts`): with a low sun shafts of light come through gaps of the clouds, and soft shade lies between them. From twelve places in the air behind each pixel one looks toward the disc, through all three levels of the clouds, on a quarter of the size each way. The light runs in parallel lines, so one picture of at most 512 x 320 texels, taken from the disc, says for all these places how much comes through each level. So they fan out from the sun that one sees, and point the same way as all shadows. Only what is brighter or darker than the air around it is drawn, or the whole sky would get paler. They are only in the sky and over far land and sea, never before what one plays on. They are strongest from 7 to 17 degrees of sun and while a storm opens. Below that they fade, until about 6:30 and from 18:50 on, because they would point up from the edge of the land. There are none from 49 degrees on, under a closed cover, far out, and on Low.
 - **Water:** see its own chapter below.
 - **Haze** counts cells of land from the point that the camera looks at, the same in all views. No building loses more than 60 % of its colour.
-- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. Each place gathers others on its disc: 7, 21 or 42, so that they lie about a pixel apart. The largest discs read a smaller copy of the picture, and a third pass fills what is between their places. So there are no rings, and nothing flickers. Water with its mirror and the clouds are drawn into the small picture first, and are soft with all else. The passes only draw the rows down to where something is soft, and nothing under the control panel.
+- **Soft distance:** each colour counts as much as it is soft, so nothing of a sharp person runs into the background behind him. Each place gathers others on its disc: 7 or 21, so that they lie one or two pixels apart. Larger discs read smaller copies of the picture, and a third pass fills what is between their places. So there are no rings, and nothing flickers. Water with its mirror and the clouds are drawn into the small picture first, and are soft with all else. The passes only draw the rows down to where something is soft, and nothing under the control panel.
 - **Discs of light:** what shines is far too bright and small for that. The picture is cut into small tiles. Each adds up its light, moves toward the light of the tiles beside it, so that one flame becomes one disc, and draws one disc there with the size of its softness and its light divided by its area. The middle is the mean of the light, so a disc moves as its flame does. The glow then comes from the discs. Stars are too small for a disc and stay points, as on photos.
 - **Hot air** moves the place that the last step reads by one or two pixels: far away in blazing sun, and over fire and lava, which the glow below a pixel tells.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
@@ -222,7 +222,23 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 
 **Price** of High, counted in the source and not measured. A pixel of land asks one number and is done, and beside the shore it is done after 2 reads (sea, shore) if no wave, foam or flood reaches it. A pixel of water has 4 reads (sea, two layers of small waves, shore), and one more toward the sun for the grains. Over the floor, up to about 6 cells out, 4 more: none where the water leaves no light of it, and one less where the net of light is not seen. Foam has 4 more and its own light. New land has 17 more, 16 of them only while it is wet. The mirror has 16 in the last step for a pixel that shows only the sky (small waves, 12 steps, the sky with its clouds). Where it meets a thing the steps end early, 5 finer ones and those that draw it out follow, and the sky is only read where it shows beside the thing. With half of 3600 x 1956 as water that is about 20 million reads for the water and 60 million for the mirror. This is more than the 0.4 ms that were planned for the water alone: with the mirror it may be near 1 ms on an Apple M1 Pro. The time has to be taken on a real one. There is no pass of its own. Memory: 270 KB for the shore and 87 KB for the small waves. The processor compares the corners once per turn, and goes through all of them once more while land changes.
 
-**Price of High at 3600 x 1956** (7 million pixels). Counted and calculated, not measured. The time still has to be taken on real cards.
+**Price of High at 3600 x 1956** (7 million pixels), measured with `judge/price.ts` on an Apple M5 with 10 cores in milliseconds per picture, while the camera stands:
+
+| Pass | Day | Storm | Water | Close up | World view | Snow | Desert | Night |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| World | 2.12 | 1.90 | 2.42 | 2.32 | 2.02 | 2.20 | 1.54 | 2.00 |
+| Last step | 1.05 | 1.03 | 0.95 | 1.01 | 0.83 | 0.87 | 0.96 | 1.00 |
+| Soft distance | 0.34 | 0.38 | 0.26 | 0.59 | | 0.33 | 0.33 | 0.29 |
+| Clouds and their blocks | 0.33 | 0.38 | 0.18 | 0.26 | 0.72 | 0.05 | 0.46 | 0.40 |
+| Glow | 0.21 | 0.22 | 0.21 | 0.23 | 0.19 | 0.24 | 0.22 | 0.21 |
+| Discs of light | 0.15 | 0.16 | 0.15 | 0.16 | | 0.18 | 0.17 | 0.15 |
+| Shadows of the sun | 0.14 | 0.09 | 0.16 | 0.14 | 0.21 | 0.09 | 0.09 | 0.09 |
+| Rays of the sun | 0.08 | | 0.07 | 0.15 | | | | |
+| **All** | **4.4** | **4.2** | **4.4** | **4.9** | **4.0** | **4.0** | **3.8** | **4.2** |
+
+The exact look costs 0.35 there, and 0.5 with the globe. While the camera moves the clouds and the rays are drawn in each picture and cost twice as much. Two runs differ by about 2 %. In the world pass no part stands out: all of the ground is a third of it, and the four samples only 0.1 to 0.2. Reads at a flat angle (anisotropy) cost nothing that can be measured. Smoothing the edges in a pass of its own would be dearer than the samples. An M1 Pro and cards of PCs are not measured yet.
+
+What each effect does for that, counted in the source:
 
 | Effect | Passes | Size | Reads | Memory |
 | --- | ---: | --- | --- | ---: |
@@ -232,14 +248,14 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 | Relief and corners of the models | 0 | 256 tiles of 64 x 64 | | 5.8 MB |
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
-| Clouds | 2 | a third each way, far out up to 1.8 million pixels, and a 24th to know where they are | 22, far out 17 | 7.7 MB |
-| Rays of the sun | 4 | a quarter each way, and 512 x 320 as the disc sees the clouds | 12, only where far air is seen | 5.6 MB |
-| Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 43, and 9 | 54 MB |
-| Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for each pixel of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
+| Clouds | 2, every second picture while the camera stands | a third each way, in small windows finer far out, up to 800,000 pixels, and a 24th to know where they are | 22, far out 17 | 7.7 MB |
+| Rays of the sun | 4, in the pictures between those of the clouds while the camera stands | a quarter each way, and 512 x 320 as the disc sees the clouds | 12, only where far air is seen | 5.6 MB |
+| Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 22, and 9 | 54 MB |
+| Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for four pixels of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
 | Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4, steep rock 4 or 5, and close up on High 3 more for each picture of rock. 200 to 300 steps of arithmetic | 18 MB |
 | Grass | 0 more | full | held near 150,000 triangles in a meadow without end. 1 read for a corner of a blade that has no plants below it, 8 where none stands, else 12 to 20. None for a pixel. The map of trails fades each picture: 1 million texels | 4.5 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
-| Last step | 0 more, it is drawn with the interface | full | 6 where it is sharp, 7 where it is soft, 3 to 10 more in the sky, and 2 more while there are rays. None under the control panel | |
+| Last step | 0 more, it is drawn with the interface | full | 6 where it is sharp, 7 where it is soft, 3 to 9 more in the sky, and 1 more while there are rays. None under the control panel | |
 
 The reads of the clouds are the mean of all pixels, counted on the card in a small window at midday. Up to 260 are needed at the edge of a cloud. A large window needs a third less, because its blocks are narrower.
 

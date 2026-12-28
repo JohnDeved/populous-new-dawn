@@ -49,7 +49,7 @@ const LEVELS = {
  * Seen from far out each cloud is only a few pixels wide and needs few steps. There the picture is finer: as fine
  * as the window if it has no more pixels than this.
  */
-const PIXELS = { high: 800_000, medium: 900_000, low: 450_000 } satisfies Record<HdLevel, number>
+const PIXELS = { high: 800_000, medium: 800_000, low: 450_000 } satisfies Record<HdLevel, number>
 /** It changes at these parts of the way out, coming in and going out. */
 const FINER = [0.3, 0.4] as const
 /**
