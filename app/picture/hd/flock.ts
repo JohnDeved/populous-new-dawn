@@ -4,6 +4,7 @@
  * sharp edge, and a cloud hides what is behind it.
  */
 import {
+  bool,
   float,
   Fn,
   If,
@@ -37,6 +38,7 @@ import type { HdLevel } from '../../parts.ts'
 import type { View } from '../view.ts'
 import type { Heaven } from './heaven.ts'
 import { both, compile, covering, cut } from './light.ts'
+import type { Region } from './region.ts'
 import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
@@ -62,6 +64,8 @@ const BLOCK = 8
 const PARTS = 4
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120
+/** The sky begins so far below the edge of the land, in radians: pixels there have some of it. */
+const EDGE = 0.003
 /** Places in a small pixel where the world is looked up. */
 const CORNERS = [
   [-0.35, -0.35],
@@ -74,6 +78,8 @@ export class Flock {
   private readonly renderer: WebGPURenderer
   private readonly view: View
   private readonly sight: Sight
+  private readonly heaven: Heaven
+  private readonly region: Region
   private readonly own: Care & { by: number }
   private readonly most: number
   /** The window, and whether the picture is the finer one. */
@@ -100,12 +106,15 @@ export class Flock {
     view: View,
     sight: Sight,
     heaven: Heaven,
+    region: Region,
     distances: RenderTarget['texture'],
     level: HdLevel
   ) {
     this.renderer = renderer
     this.view = view
     this.sight = sight
+    this.heaven = heaven
+    this.region = region
     const own = (this.own = LEVELS[level])
     this.most = PIXELS[level]
     this.target = new RenderTarget(1, 1, {
@@ -125,10 +134,10 @@ export class Flock {
     })
     const { part, spread } = this
     this.scout = covering(
-      Fn(() => vec4(sight.reach(this.slopeAt(screenUV.div(part)).toVar(), spread, own), 0, 1))()
+      Fn(() => vec4(sight.reach(view.slopeAt(screenUV.div(part)).toVar(), spread, own), 0, 1))()
     )
     const seen = Fn(() => {
-      const slope = this.slopeAt(screenUV).toVar()
+      const slope = view.slopeAt(screenUV).toVar()
       const land = float(0).toVar()
       for (const [x, y] of CORNERS) {
         const at = screenUV.add(vec2(x, y).mul(this.pixel))
@@ -220,12 +229,6 @@ export class Flock {
     this.isWhole = true
   }
 
-  /** The direction of a place of the picture, right and up from ahead. */
-  private slopeAt(place: Node<'vec2'>): Node<'vec2'> {
-    const { middle, zoom } = this.view
-    return place.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
-  }
-
   /** The light of the clouds at a place, and how much is seen through them. */
   at(place: Node<'vec2'>): Node<'vec4'> {
     return texture(this.target.texture, place).level(float(0)).toVar()
@@ -238,14 +241,23 @@ export class Flock {
     second: Node<'vec2'>,
     seen = this.at(place)
   ): Node<'vec3'> {
+    const { view } = this
     const reach = this.target.textures[1]!
     const all = colour.toVar()
     const there = seen.a.oneMinus().toVar()
     If(there.greaterThan(0.004), () => {
-      const far = texture(reach, place).level(float(0)).r.div(there).mul(this.view.back)
-      const { distance, sky } = this.parts(second)
-      const share = mix(smoothstep(-DEPTH, DEPTH, distance.sub(far)), 1, sky).toVar()
-      all.assign(colour.mul(there.mul(share).oneMinus()).add(seen.rgb.mul(share)))
+      const far = texture(reach, place).level(float(0)).r.div(there).mul(view.back)
+      const slope = view.slopeAt(place).toVar()
+      // Below the land there is no sky. But the number of water with much smoke before it can look like that of the sky
+      const { distance, sky } = this.parts(second, this.region.isOver(slope, -EDGE))
+      const share = smoothstep(-DEPTH, DEPTH, distance.sub(far)).toVar()
+      /** What they hide: of a pixel with a sail before the sky only the sky, and the sail stays as strong as it is. */
+      const hidden = colour.mul(mix(share, 1, sky)).toVar()
+      If(sky.greaterThan(0.02).and(sky.lessThan(0.98)), () => {
+        const free = this.heaven.colour(slope).mul(sky).min(colour).toVar()
+        hidden.assign(colour.sub(free).mul(share).add(free))
+      })
+      all.assign(colour.sub(hidden.mul(there)).add(seen.rgb.mul(mix(share, 1, sky))))
     })
     return all
   }
@@ -254,8 +266,12 @@ export class Flock {
    * How far the land of a pixel is, in camera units, and how much of it is sky, 0 to 1. At an edge before the
    * sky it is a mixture of both, and the sky counts there as 1 far and -1 bright. See `isSky`.
    */
-  private parts(second: Node<'vec2'>): { distance: Node<'float'>; sky: Node<'float'> } {
-    const part = select(second.y.greaterThan(-1.5), second.y.negate().clamp(0, 1), 0)
+  private parts(
+    second: Node<'vec2'>,
+    canBeSky: Node<'bool'> = bool(true)
+  ): { distance: Node<'float'>; sky: Node<'float'> } {
+    const isSky = second.y.greaterThan(-1.5).and(canBeSky)
+    const part = select(isSky, second.y.negate().clamp(0, 1), 0)
     // Nothing is drawn under the control panel. Clouds go on there, or they would end before its edge
     const sky = select(second.x.lessThan(0.001), 1, part).toVar()
     return {

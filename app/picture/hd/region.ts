@@ -22,6 +22,11 @@ const STEP = 1.19
 const MORE = 1.16
 /** Never more than what is drawn, in camera units. */
 const FARTHEST = 64 * 256
+/**
+ * Water at the horizon is taken to end so high, in camera units. Its waves differ in each direction, and the highest
+ * reach about 60. With less, sails are soft and mirror in more rows there. With more, a pale band shows in them.
+ */
+export const WAVES = 34
 /** Places of the picture that are asked for their land, from its lower edge to the upper one. */
 const ROWS = 9
 
@@ -41,6 +46,8 @@ export class Region {
   private radius = 1
   /** Half of how wide the ball is as seen from the eye, in radians. */
   half = 1
+  /** So far above the edge of the flat land the water is taken to end, in radians. See `WAVES`. */
+  readonly waves = uniform(0)
   /** The same for shaders, as parts of the way: down, ahead. Then sine and cosine of the angle of the ball. */
   private readonly ball = uniform(new Vector4(0, 1, 0, 1))
 
@@ -57,6 +64,7 @@ export class Region {
     const sine = r / this.away
     const free = Math.sqrt(Math.max(1 - sine * sine, 0))
     this.half = Math.atan2(sine, free)
+    this.waves.value = Math.asin(Math.min((r + WAVES) / this.away, 1)) - this.half
     this.ball.value.set(this.under / this.away, this.before / this.away, sine, free)
     this.horizon = this.away * free * ((this.before * free + this.under * sine) / this.away)
 
@@ -162,6 +170,12 @@ export class Region {
     // Arcsine
     const square = over.mul(over)
     return over.mul(square.mul(square.mul(0.075).add(1 / 6)).add(1))
+  }
+
+  /** Is a direction of the view, right and up from ahead, more than so many radians above the edge of the land? */
+  isOver(slope: Node<'vec2'>, more: Node<'float'> | number): Node<'bool'> {
+    const { cosine, sine } = this.from(slope)
+    return sine.mul(this.ball.w).sub(cosine.mul(this.ball.z)).greaterThan(more)
   }
 
   /** The direction as far above the edge of the land as this one is below it. */

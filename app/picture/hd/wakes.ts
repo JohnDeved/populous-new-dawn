@@ -1,24 +1,11 @@
 /**
- * Foam behind boats, and rings around people who go under and around splashes. Each is a square that lies
- * flat on the water, so it costs only the pixels that it covers.
+ * Foam behind boats, and rings around people who go under and around splashes. Each is painted on the
+ * triangles of the water that it touches, with their own depths. So it lies on the water, and boats,
+ * balloons and all else that hides the water hide it too.
  */
-import {
-  attribute,
-  dot,
-  float,
-  floor,
-  Fn,
-  max,
-  mix,
-  varying,
-  varyingProperty,
-  vec2,
-  vec3,
-  vec4,
-} from 'three/tsl'
+import { attribute, Discard, dot, floor, Fn, mix, mod, varying, vec2, vec3, vec4 } from 'three/tsl'
 import {
   AddEquation,
-  BufferAttribute,
   CustomBlending,
   DoubleSide,
   InstancedBufferGeometry,
@@ -29,9 +16,11 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   StreamDrawUsage,
+  type Node,
 } from 'three/webgpu'
+import { MAP } from '../ground.ts'
 import { PASS, type Stage } from '../stage.ts'
-import { cellNode, STEP, way } from '../view.ts'
+import { way } from '../view.ts'
 import { both } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Water } from './water.ts'
@@ -42,96 +31,96 @@ const [VEHICLE, FLIES, FAST] = [4, 1, 100]
 const [PERSON, DROWNS, RING] = [1, 2, 22]
 /** Class of effects, the splash, and how many turns it lasts. */
 const [EFFECT, SPLASH, LASTS] = [7, 65, 16]
-/** Most of them at once, and numbers of each. */
-const [MOST, STRIDE] = [48, 8]
+/** Most cells with one of them at once, and numbers of each. */
+const [MOST, STRIDE] = [768, 10]
 /** Half the sides of the square of a wake and of a ring, in camera units. The boat is at the front of its own. */
 const [LONG, WIDE, ROUND] = [400, 208, 130]
 /** Camera units of a cell and of a texel of the land. */
 const [CELL, TEXEL] = [256, 8]
-/** The water stands so high in the mean, and the squares are painted so much earlier than the land there. */
-const [LEVEL, NEARER] = [32, -620]
+
+/** Attributes of a cell. The last one is that of the land. */
+const NAMES = ['wake', 'kind', 'cell']
 
 export class Wakes {
-  readonly mesh: Mesh
+  readonly mesh: Mesh<InstancedBufferGeometry, NodeMaterial>
   private readonly stage: Stage
   private readonly swims: boolean[]
   private count = 0
   /** For each splash by its number: the turn when it was seen first. Its own counter begins anywhere. */
   private readonly splashes = new Map<number, number>()
-  /** Middle from the camera and half its way; half its width, age of a ring or -1, strength. */
+  /** For each cell of one: its middle from the camera, half its way, half its width, age of a ring or -1, strength, and the cell. */
   private readonly data = new Float32Array(MOST * STRIDE)
   private readonly buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
   private readonly geometry = new InstancedBufferGeometry()
-  private readonly material = new NodeMaterial()
+  private readonly water: Water
+  private readonly air: Air
 
   constructor(stage: Stage, water: Water, air: Air) {
     this.stage = stage
     const types = stage.game.list('vehicle_types', 'vehicle_type')
     this.swims = types.map(type => !(type.flags & FLIES))
-    const { geometry, material, buffer } = this
+    this.water = water
+    this.air = air
+    const { geometry, buffer } = this
     buffer.setUsage(StreamDrawUsage)
-    const corners = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(corners), 3))
-    ;['wake', 'kind'].forEach((name, i) =>
-      geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, 4 * i))
+    ;[4, 4, 2].forEach((size, i) =>
+      geometry.setAttribute(NAMES[i]!, new InterleavedBufferAttribute(buffer, size, 4 * i))
     )
     geometry.instanceCount = 0
-    this.paint(water, air)
-    Object.assign(material, {
-      side: DoubleSide,
-      depthWrite: false,
-      // Not `transparent`, or it would come after the models
-      blending: CustomBlending,
-      blendEquation: AddEquation,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-    })
-    this.mesh = new Mesh(geometry, material)
+    this.mesh = new Mesh(geometry, new NodeMaterial())
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = PASS.land + 0.5
   }
 
   dispose(): void {
     this.geometry.dispose()
-    this.material.dispose()
+    this.mesh.material.dispose()
   }
 
-  private paint(water: Water, air: Air): void {
-    const { view } = this.stage
-    const place = varyingProperty('vec3', 'wakePlace')
-    const wake = attribute<'vec4'>('wake', 'vec4')
-    const kind = attribute<'vec4'>('kind', 'vec4')
-    this.material.vertexNode = Fn(() => {
-      const corner = attribute<'vec3'>('position', 'vec3')
-      const ahead = wake.zw
-      const right = ahead.yx.mul(vec2(1, -1)).normalize().mul(kind.x)
-      const flat = wake.xy.add(ahead.mul(corner.y)).add(right.mul(corner.x)).toVar()
-      const bent = view.bend(vec3(flat.x, LEVEL, flat.y)).toVar()
-      const deep = view.bend(vec3(wake.x, LEVEL, wake.y)).z
-      const weight = view.weight(bent).toVar()
-      place.assign(vec3(flat, 1).mul(weight))
-      const paint = view.paint(vec3(deep), float(NEARER), cellNode(vec2(0)), STEP.land)
-      return view.clip(bent, paint)
-    })()
-
-    const middle = varying(wake.xy)
-    const ahead = varying(wake.zw)
-    const own = varying(kind)
-    const camera = view.camera.div(2 * CELL)
-    /** How much foam is there, and how it leans to the right and down. */
+  /**
+   * `land` has the two triangles of a cell, and `vertexNode` puts them where the land is. For a pixel:
+   * its place on the map in `cells`, and its `distance`.
+   */
+  paint(
+    land: InstancedBufferGeometry,
+    vertexNode: Node<'vec4'>,
+    cells: Node<'vec2'>,
+    distance: Node<'float'>
+  ): void {
+    const { geometry, water, air } = this
+    for (const [name, one] of Object.entries(land.attributes)) {
+      if (!geometry.hasAttribute(name)) geometry.setAttribute(name, one.clone())
+    }
+    const wake = varying(attribute<'vec4'>('wake', 'vec4'))
+    const own = varying(attribute<'vec4'>('kind', 'vec4'))
+    const [middle, ahead] = [wake.xy, wake.zw]
+    const camera = this.stage.view.camera.div(2 * CELL)
     const seen = Fn(() => {
-      const cells = place.xy.div(place.z).div(CELL).add(camera)
       const at = floor(cells.mul(CELL / TEXEL))
         .add(0.5)
         .mul(TEXEL / CELL)
         .toVar()
-      const { shore, net } = water.at(at)
-      const from = at.sub(camera).mul(CELL).sub(middle).div(TEXEL).toVar()
+      // The short way around the world
+      const off = mod(
+        at
+          .sub(camera)
+          .sub(middle.div(CELL))
+          .add(MAP / 2),
+        MAP
+      ).sub(MAP / 2)
+      const from = off.mul(CELL / TEXEL).toVar()
       const long = ahead.length().toVar()
       const forward = ahead.div(long).toVar()
       // Two arms that go apart, and what the boat has stirred up between them
       const behind = long.div(TEXEL).sub(dot(from, forward)).toVar()
       const aside = from.x.mul(forward.y).sub(from.y.mul(forward.x)).abs().toVar()
+      // The rest of its cells
+      const isInside = dot(from, forward)
+        .abs()
+        .lessThan(long.div(TEXEL))
+        .and(aside.lessThan(own.x.div(TEXEL)))
+      Discard(isInside.not())
+      const { shore, net } = water.at(at)
       const arms = aside.sub(behind.mul(0.2)).sub(4).abs().mul(0.24).add(behind.div(130)).sub(0.1)
       const stirred = aside.div(9).add(behind.div(60)).sub(0.05)
       const wakes = net.sub(arms.min(stirred)).sub(own.z.oneMinus().mul(0.5))
@@ -153,8 +142,20 @@ export class Wakes {
       .mul(dot(up, air.toSun).max(0))
       .add(mix(air.below, air.above, 1))
       .mul(0.86)
-    const distance = max(place.z, 0.0001).reciprocal()
-    this.material.fragmentNode = both(vec4(light, 1).mul(alpha), vec4(distance, 0, 0, 1).mul(alpha))
+    const material = new NodeMaterial()
+    material.vertexNode = vertexNode
+    material.fragmentNode = both(vec4(light, 1).mul(alpha), vec4(distance, 0, 0, 1).mul(alpha))
+    Object.assign(material, {
+      side: DoubleSide,
+      depthWrite: false,
+      // Not `transparent`, or it would come after the models
+      blending: CustomBlending,
+      blendEquation: AddEquation,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+    })
+    this.mesh.material.dispose()
+    this.mesh.material = material
   }
 
   /** `turnPart`: way from the turn before the shown one to that. */
@@ -202,14 +203,38 @@ export class Wakes {
     const { data, stage } = this
     const { things, view } = stage
     things.locate(id, part, false)
-    const to = STRIDE * this.count++
     const back = age < 0 ? 1 : 0
-    data[to] = way(things.shownX - view.camera.value.x) / 2 - x * back
-    data[to + 1] = way(things.shownY - view.camera.value.y) / 2 - y * back
-    data[to + 2] = x
-    data[to + 3] = y
-    data[to + 4] = back ? WIDE : ROUND
-    data[to + 5] = age
-    data[to + 6] = Math.min(strength, 1)
+    const camera = view.camera.value
+    const middleX = way(things.shownX - camera.x) / 2 - x * back
+    const middleY = way(things.shownY - camera.y) / 2 - y * back
+    const wide = back ? WIDE : ROUND
+    const long = Math.hypot(x, y)
+    const [alongX, alongY] = [Math.abs(x) / long, Math.abs(y) / long]
+    // From the camera's cell, as the land has them
+    const cell = view.cell.value
+    const left = middleX / CELL + camera.x / (2 * CELL) - cell.x
+    const top = middleY / CELL + camera.y / (2 * CELL) - cell.y
+    const farX = (alongX * long + alongY * wide) / CELL
+    const farY = (alongY * long + alongX * wide) / CELL
+    const half = (alongX + alongY) / 2
+    for (let row = Math.floor(top - farY); row <= top + farY; row++) {
+      for (let column = Math.floor(left - farX); column <= left + farX; column++) {
+        const [offX, offY] = [column + 0.5 - left, row + 0.5 - top]
+        // Only its corners touch that square
+        if (Math.abs(offX * x + offY * y) / long > long / CELL + half) continue
+        if (Math.abs(offX * y - offY * x) / long > wide / CELL + half) continue
+        if (this.count === MOST) return
+        const to = STRIDE * this.count++
+        data[to] = middleX
+        data[to + 1] = middleY
+        data[to + 2] = x
+        data[to + 3] = y
+        data[to + 4] = wide
+        data[to + 5] = age
+        data[to + 6] = Math.min(strength, 1)
+        data[to + 8] = column
+        data[to + 9] = row
+      }
+    }
   }
 }
