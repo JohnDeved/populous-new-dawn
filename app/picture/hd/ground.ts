@@ -58,7 +58,6 @@ import { toLight } from './light.ts'
 import { patches } from './patches.ts'
 import { closeUp, sunk } from './sunk.ts'
 import type { Air } from './moods.ts'
-import type { Trails } from './trails.ts'
 import type { Weather } from './weather.ts'
 import { weathered } from './wet.ts'
 
@@ -111,20 +110,12 @@ const SHEEN = 0
 const GOLDEN = vec3(1, 0.85, 0.6)
 /** Light of lava, so that its red just stays red, and how much of it glows. */
 const [LAVA_LIGHT, LAVA_GLOW] = [0.9, 0.03]
-/** A path is half as deep as it gets after so many steps on each pixel, and its sides are so steep. */
-const [WORN, DEEP] = [0.3, 1.3]
+/** A path is worn halfway after so many steps on each pixel. */
+const WORN = 0.3
 /** Land is a wall where its normal looks up less than this, and units of height along each side of a cell. */
 const [WALL, WIDE] = [0.78, 256]
 /** How far painted light and dark stand out: on earth and grass, on rock, and on sand. */
 const PAINTED = [0.7, 1.3, 0.5] as const
-/** Half a part of a cell. */
-const HALF = 0.5 / PARTS
-/** How steep the banks are in which snow ends. */
-const BANK = 1.1
-/** Rows of a landscape that are pale and cold, from which on it has snow. */
-const COLD_ROWS = Infinity
-/** The hue of bare earth, as bright as the grass that grew there. */
-const EARTH = vec3(1.3, 0.92, 0.6)
 /** Each square of so many texels of a swamp can have a bubble, that lives so many turns. Few have one. */
 const BUBBLES = { room: 6, slow: 60, few: -0.1, wide: 2.8 }
 /** The class of effects, and which of them is a swamp. It lies on 3 x 3 cells. */
@@ -142,10 +133,6 @@ export interface Ground {
   tone: Node<'float'>
   /** 1 for snow: grains without a warm colour. */
   cold: Node<'float'>
-  /** So thick snow lies here, 0 to 1. */
-  snow: Node<'float'>
-  /** So far a path is worn into it, 0 to 1. */
-  worn: Node<'float'>
   /** 1 where waves have made the sand wet, and 1 where a film of water still lies on it. */
   strand: Node<'float'>
   film: Node<'float'>
@@ -182,8 +169,6 @@ export class Materials {
   )
   /** The details are painted. */
   readonly ready: Promise<void>
-  /** 1 in a landscape with snow. */
-  readonly snowy = uniform(0)
   /** 0 in a desert, whose pale ground is never snow. */
   private readonly frosty = uniform(1)
   get isDesert(): boolean {
@@ -205,8 +190,6 @@ export class Materials {
   /** The swamp cells of the last turn, and of this one. */
   private swamps = new Uint8Array(CELLS)
   private marked = new Uint8Array(CELLS)
-  /** Where people walk just now. */
-  trails: Trails | undefined
   /** What it leaves on the ground. */
   weather: Weather | undefined
   private readonly bytes = [
@@ -282,19 +265,16 @@ export class Materials {
   private load(painter: Painter, colours: Colours): void {
     this.bank = colours.bank
     this.table.fill(0)
-    let cold = 0
     for (let step = 0; step < STEPS; step++) {
       const calm = painter.calmOf(step, EVEN)
       for (let row = 0; row < ROWS; row++) {
         const at = 4 * row
         if (calm[at + 3] === WATERY) continue
         const [grains, plants] = madeOf(calm[at]!, calm[at + 1]!, calm[at + 2]!, painter.isDesert)
-        if (!step && grains > 0.5 && calm[at + 2]! >= calm[at]!) cold++
         this.table[2 * (step * ROWS + row)] = 255 * grains
         this.table[2 * (step * ROWS + row) + 1] = 255 * plants
       }
     }
-    this.snowy.value = Number(cold > COLD_ROWS)
     this.detail = colours.file('disp0')
     paintRelief(
       this.detail,
@@ -406,7 +386,7 @@ export class Materials {
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
       colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach
       colour[to + 2] = (blue / 4) * (1 - beach) + shore.sand[2]! * beach
-      colour[to + 3] = 255 * worn
+      colour[to + 3] = 255
       made[to] = Math.max(grains / 4, 255 * beach) * bare * (1 - wet)
       made[to + 1] = grown
       made[to + 2] = 255 * rock
@@ -456,19 +436,6 @@ export class Materials {
       (has(0, 0) * (1 - right) + has(1, 0) * right) * (1 - low) +
       (has(0, 1) * (1 - right) + has(1, 1) * right) * low
     return ramp(0.2, 0.8, sum)
-  }
-
-  /** So deep somebody stands in the snow at a place, in cells: 0 to 1, less where others have walked. */
-  sinks(place: Node<'vec2'>): Node<'float'> {
-    const read = (from: CellTexture) => texture(from.texture, place.div(MAP)).level(float(0))
-    const lies = read(this.made).x.mul(whiteOf(toLight(read(this.colour).rgb)))
-    return lies.mul(this.worn(place).mul(0.6).oneMinus()).mul(this.snowy)
-  }
-
-  /** How far a path is worn at a place, in cells, with the steps of just now. */
-  private worn(place: Node<'vec2'>): Node<'float'> {
-    const old = texture(this.colour.texture, place.div(MAP)).level(float(0)).a
-    return this.trails ? old.add(this.trails.stamped(place)).min(1) : old
   }
 
   /** How far a border between two kinds of ground moves at a place, in cells, -0.5 to 0.5: see patches.ts. */
@@ -631,32 +598,6 @@ export class Materials {
       const all = rises.mul(coarse).toVar()
       bump.addAssign(vec3(all.x, 0, all.y))
     })
-    const snow = grains.mul(cold).mul(up.y.smoothstep(0.75, 0.93)).mul(this.snowy).toVar()
-    If(snow.greaterThan(0.02), () => {
-      // Snow is a thick layer: it ends in a soft bank that has its own light and shade
-      const thick = (x: number, y: number) =>
-        texture(this.made.texture, place.add(vec2(x, y)).div(MAP)).level(float(0)).x
-      const [right, below] = [
-        thick(1 / PARTS, 0).sub(thick(-1 / PARTS, 0)),
-        thick(0, 1 / PARTS).sub(thick(0, -1 / PARTS)),
-      ]
-      bump.mulAssign(snow.mul(0.45).oneMinus())
-      bump.addAssign(vec3(right, 0, below).mul(cold).mul(BANK))
-    })
-
-    // Feet sink into snow: a flat floor, a border that rises a little and crumbles. Elsewhere paths are painted
-    const worn = float(0).toVar()
-    If(snow.greaterThan(0.02), () => {
-      worn.assign(this.worn(place))
-      const at = (x: number, y: number) => floorOf(this.worn(place.add(vec2(x, y))))
-      const right = at(HALF, 0).sub(at(-HALF, 0))
-      const below = at(0, HALF).sub(at(0, -HALF))
-      // Its own bumps are trodden flat
-      bump.mulAssign(worn.mul(snow).mul(0.6).oneMinus())
-      bump.addAssign(vec3(right, 0, below).mul(DEEP).mul(snow))
-      worn.mulAssign(snow)
-    })
-
     // A slope has some of its light painted on it, so there the sun changes less
     const has = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
     const side = up.mul(vec3(has.oneMinus(), 1, has.oneMinus()))
@@ -677,8 +618,6 @@ export class Materials {
       made,
       tone,
       cold,
-      snow,
-      worn,
       strand,
       film,
       pool,
@@ -801,13 +740,9 @@ export class Materials {
     dense: Node<'float'>
   ): Node<'vec4'> {
     const { air } = this
-    const { normal, made, tone, cold, snow, worn, strand, film, pool, plate, place, large } = ground
+    const { normal, made, tone, cold, strand, film, pool, plate, place, large } = ground
     const { x: grains, y: plants, z: rock, w: wet } = made
-    const earth = EARTH.mul(dot(painted, vec3(0.3, 0.6, 0.1)))
-    const own = painted.toVar()
-    // The deeper a furrow in the snow the bluer, and where many have walked the ground shows
-    own.mulAssign(mix(vec3(1), vec3(0.66, 0.82, 1.06), worn.mul(snow).smoothstep(0.05, 0.6)))
-    own.assign(mix(own, earth.mul(0.5), worn.smoothstep(0.8, 0.95).mul(snow).mul(0.6)))
+    const own = painted
     // What of the light is the sun: nothing glitters in the shadow
     const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
     const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1).toVar()
@@ -905,7 +840,7 @@ export class Materials {
         normal,
         tone,
         bare,
-        white: snow,
+        white,
         toEye,
         half,
         sunny,
@@ -955,9 +890,6 @@ export const seenAlone = (slope: Slope): Node<'float'> =>
 /** Texels of the land that a pixel covers. */
 const texelsOf = ({ across, down }: Slope): Node<'float'> =>
   across.length().max(down.length()).mul(FINE)
-
-/** The height of a path that is worn so deep: a rim at first, then a floor. */
-const floorOf = (worn: Node<'float'>) => worn.mul(worn.oneMinus().pow(2).mul(2.5).sub(1))
 
 /** 1 for bright ground with hardly any colour, as light: that is snow, but not in a desert. */
 const whiteOf = (colour: Node<'vec3'>) => {

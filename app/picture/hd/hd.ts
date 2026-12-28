@@ -151,9 +151,6 @@ const LAMP = 0.05
 /** Leaves: so much of the light on them does not ask for their side, and so bright this is. */
 const [THIN, THROUGH] = [0.5, 0.7]
 
-/** People stand so many pixels of their pictures deep in snow that nobody has trodden. */
-const SINKS = 3.4
-
 /** What the light has to know of an entry of the sorted list. */
 interface Entry {
   /** A face of a model: its normal, rounded, and how open it lies there. All 0 if it has none. */
@@ -249,7 +246,6 @@ export class Hd {
     this.materials.weather = this.weather
     if (own.grass) {
       this.trails = new Trails(stage)
-      this.materials.trails = this.trails
       this.forces = new Forces(stage)
       this.wind.forces = this.forces
       const { air, materials, trails, forces } = this
@@ -668,14 +664,8 @@ export class Hd {
         })
       const isHazed = kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not())
       If(isHazed, () => void shown.assign(this.hazed(shown, distance, SOLID)))
-      // Feet are hidden by the snow in which they stand
-      const covered = float(1).toVar()
-      If(kind.equal(STANDS).and(this.materials.snowy.greaterThan(0)), () => {
-        const cells = point.xz.div(256).add(this.stage.view.camera.div(512))
-        covered.assign(select(high.lessThan(this.materials.sinks(cells).mul(SINKS)), 0, 1))
-      })
       return vec4(shown, 1)
-        .mul(plain.a.mul(covered))
+        .mul(plain.a)
         .mul(select(isSmoke, 0.72, 1))
     })().toVar()
     const isSoul = kind.equal(SOUL)

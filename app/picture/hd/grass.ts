@@ -274,7 +274,8 @@ export class Grass {
       const distance = bent.z.div(view.back).add(1).toVar()
 
       const rank = number.add(0.5).div(most * TUFTS)
-      const dense = made.y.mul(this.density(distance)).toVar()
+      // Nothing grows on new land while it is still wet
+      const dense = made.y.mul(this.density(distance)).mul(hd.water.drained(place)).toVar()
       const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(patch.w).toVar()
       const felt = trails.felt(place).toVar()
       const beside = (x: number, y: number) => trails.felt(place.add(vec2(x, y))).y

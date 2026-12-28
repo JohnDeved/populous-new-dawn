@@ -43,13 +43,13 @@ import { way } from '../view.ts'
 import { compile, covering } from './light.ts'
 
 /** `object.class` */
-const [PERSON, BUILDING, VEHICLE, SCENERY, EFFECT, SHOT] = [1, 2, 4, 5, 7, 8]
+const [PERSON, VEHICLE, SCENERY, EFFECT, SHOT] = [1, 4, 5, 7, 8]
 /** Kinds of forces: a ring that runs outward, the wake of a shot, a whirl, trembling, and wind from above. */
 const [RING, WAKE, WHIRL, SHAKES, WASH] = [0, 1, 2, 3, 4]
 
 /** One kind, how strong it is, 1 bends grass far, and how far it reaches in cells. */
 export type Force = readonly [kind: number, power: number, reach: number]
-const ANGEL = 8
+const [SHAMAN, ANGEL] = [7, 8]
 /** By the model of an effect. */
 const EFFECTS = new Map<number, Force>([
   // The blast itself, of the spell, of rocks and of buildings that fall, and how a Shaman comes back
@@ -72,6 +72,9 @@ const SHOTS = new Map<number, Force>([
 ])
 /** Where a shot hits. */
 const HIT: Force = [RING, 0.8, 1.6]
+/** Where a Shaman comes down who was so high above the ground. */
+const LANDS: Force = [RING, 0.7, 2.2]
+const FLEW = 100
 const STEPS: Force = [SHAKES, 0.4, 2.5]
 const AIR: Force = [WASH, 0.35, 1.8]
 
@@ -85,10 +88,6 @@ export const forceOf = (group: number, model: number, flies = false): Force | un
 /** Does an object on the ground tread down what grows? Boulders and vehicles only while they move. */
 export const treads = (group: number, moves: boolean): boolean =>
   group === PERSON || (moves && (group === VEHICLE || group === SCENERY))
-
-/** Snow lies up against buildings and what grows or stands, so many cells around their middle, or not at all. */
-export const stands = (group: number): number =>
-  group === BUILDING ? 1.3 : group === SCENERY ? 0.45 : 0
 
 /** Most at once, and numbers of each for the shader. */
 const [MOST, STRIDE] = [32, 8]
@@ -123,6 +122,8 @@ export class Forces {
   /** By id: the model that was there in the last turn, and how old it was. */
   private readonly model = new Int16Array(IDS)
   private readonly age = new Uint16Array(IDS)
+  /** By id: 1 for a Shaman in the air. */
+  private readonly flies = new Uint8Array(IDS)
   private readonly data = new Float32Array(MOST * STRIDE)
   private readonly buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
   private readonly geometry = new InstancedBufferGeometry()
@@ -352,6 +353,7 @@ export class Forces {
       if (!address) continue
       const [group, model] = [bytes[address + at.class]!, bytes[address + at.model]!]
       const flies = group === VEHICLE && this.flying[model]
+      if (group === PERSON && model === SHAMAN) this.lands(id, isFirst)
       const force = forceOf(group, model, flies)
       if (!force) continue
       const one = (group << 8) | model
@@ -362,6 +364,15 @@ export class Forces {
       if (!isNew || (isFirst && force[0] === RING)) continue
       this.add(force, things.x[id]!, things.y[id]!, force[0] === RING ? 0 : id)
     }
+  }
+
+  /** She comes down, thrown or out of a balloon. */
+  private lands(id: number, isFirst: boolean): void {
+    const { things, ground } = this.stage
+    const [x, y] = [things.x[id]!, things.y[id]!]
+    const isHigh = things.height[id]! - ground.heightAt(x, y) > FLEW
+    if (this.flies[id] && !isHigh && !isFirst) this.add(LANDS, x, y, 0)
+    this.flies[id] = Number(isHigh)
   }
 
   private add([kind, power, reach]: Force, x: number, y: number, own: number): void {
