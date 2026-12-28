@@ -257,8 +257,6 @@ export interface Looks {
   /** How soft the distance is, and how much bright things glow, from 0 to 2. 1 is usual. */
   hdBlur: number
   hdGlow: number
-  /** Straws, stones and cracks really stand at different heights (parallax occlusion mapping). Only on High. */
-  hdDepth: boolean
   hdWeather: Weathers
 }
 /** The weather of 2D-HD: one that comes and goes, always the same one, or none. */

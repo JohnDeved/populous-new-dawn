@@ -8,13 +8,17 @@ export const FLAT_READS = 8
 
 /**
  * The place to read, in texels, so that each texel is a clean square: colours only mix within a pixel
- * of the screen at its edges. That is the smooth edge that makes it calm while the camera moves. `width`:
- * of a pixel, in texels.
+ * of the screen at its edges. That is the smooth edge that makes it calm while the camera moves.
  */
-export function crisp(texel: Node<'vec2'>, width: Node<'vec2'> = fwidth(texel)): Node<'vec2'> {
+export function crisp(texel: Node<'vec2'>): Node<'vec2'> {
   const seam = floor(texel.add(0.5)).toVar()
   // Far away a pixel holds several texels. Then the smaller copies do the work
-  return seam.add(texel.sub(seam).div(max(width, 0.0001)).clamp(-0.5, 0.5))
+  return seam.add(
+    texel
+      .sub(seam)
+      .div(max(fwidth(texel), 0.0001))
+      .clamp(-0.5, 0.5)
+  )
 }
 
 /** How far a place moves from one pixel to the next. Shaders have to ask before anything branches. */

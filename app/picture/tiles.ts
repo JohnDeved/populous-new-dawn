@@ -68,9 +68,9 @@ export class Tiles {
     map.write((cell % MAP) * side, Math.floor(cell / MAP) * side, width, side, bytes)
   }
 
-  /** The light and dark at a place of the map, in cells, see `lightOf`. `level`: of the smaller copies, for pixels. */
-  light(place: Node<'vec2'>, level: Node<'float'>): Node<'float'> {
-    const { rgb, a } = texture(this.map.texture, place.div(MAP)).level(level).toVar()
+  /** The light and dark at a place of the map, in cells, see `lightOf`. */
+  light(place: Node<'vec2'>): Node<'float'> {
+    const { rgb, a } = texture(this.map.texture, place.div(MAP)).level(float(0)).toVar()
     return lightOf(rgb, a)
   }
 
