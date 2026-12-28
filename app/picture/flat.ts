@@ -21,7 +21,6 @@ import {
   BufferAttribute,
   CustomBlending,
   DoubleSide,
-  DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
@@ -30,6 +29,7 @@ import {
   NodeMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  StreamDrawUsage,
   Vector2,
   Vector4,
 } from 'three/webgpu'
@@ -232,7 +232,8 @@ export class Flat {
     const geometry = new InstancedBufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
     this.instances = new InstancedInterleavedBuffer(this.data, STRIDE)
-    this.instances.setUsage(DynamicDrawUsage)
+    // A new version goes to the card once. As a dynamic one it would go again for each pass
+    this.instances.setUsage(StreamDrawUsage)
     ;['upper', 'lower', 'source', 'look'].forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(this.instances!, 4, 4 * i))
     )
