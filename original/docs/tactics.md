@@ -41,7 +41,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
 | 20 | `?watch=speedrun-20` | 1577676920 | 24080 | 1998.640 | — |
-| 21 | `?watch=speedrun-21` | 1295672535 | 10400 | 863.200 | — |
+| 21 | `?watch=speedrun-21` | 1295672535 | 6640 | 551.120 | — |
 | 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
 | 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
 | 25 | `?watch=speedrun-25` | 1261350971 | 6496 | 539.168 | — |
@@ -108,13 +108,14 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 
 ## Bait and siege
 
+- **Strike their Shaman while the army is out.** In Mission 21 the Shaman walks to the village alone and Lightning kills theirs on turn 4356. The attack starts on 4497, without a siege at the gate. [O, M]
+- **Warriors empty the towers.** Shots from a tower hardly hurt them. In Mission 21 keep them 4.5 cells away from any Preacher, or he converts them all. [O for the route, R, M]
+- **Knock one stage off each hut.** That drives everybody out and stops the births. In Mission 21 the Dakini gained about 25 people in 1600 turns, most of them in their 12 huts. [O for the route, R, M]
+- **Build on level ground.** In Mission 21 the school at (27,89) stands by turn 576. On the slope at (20,74) it took until about 800. [O for the route, R, M]
 - **Draw them out onto a bridge.** In Mission 12 bridge the channel on turn 6208. Put one Preacher at (2,116) and the Firewarriors at (7.5,116). The Dakini fall from 52 to 33 people between turns 6500 and 7000, and Blue loses almost nobody. [O, M]
 - **Wait where their Shaman comes back.** In Mission 12 post three or more Firewarriors at (113.7,107.3). She dies again soon after each return. [O, M]
 - **Click on the man in a boat.** Firewarriors do not shoot at a boat by themselves. Stop when he is dead, or they climb into the empty boat. [O, M]
-- **Wait behind a Swamp.** In Mission 21 the Dakini march out along one narrow line from (87,67) to (60,60). Cast Swamp on (70,62) on turn 3055 and keep the army at (56,59) as bait. The Dakini fall from 66 people to 39 by turn 5600. [O, M]
-- **Kill their Shaman first.** In Mission 21 she sits in the tower at (105,66) and stays there until she is hit. Her Swarms broke an army of 39 near (86,67). Aim Lightning at the tower: a click on her landed three cells short. She falls on turn 7531. [O for the route, R for the lost army, M]
 - **Mix in Preachers.** In Mission 21 an army of 37 Firewarriors alone lost, because the Preachers of the Dakini converted them. [R, M]
-- **Stop training before a siege.** In Mission 21 ending it on turn 5400 leaves the mana for the second Lightning. [O, M]
 
 ## Without a Shaman
 
