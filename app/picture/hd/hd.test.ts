@@ -231,14 +231,13 @@ test('beaches of 2D-HD keep their width, and no ground beside the sea has the co
   assert.ok(at(-1.8).sand > 0.45, `${at(-1.8).sand}`)
   assert.ok(at(-0.8).sand > 0.95)
   assert.equal(at(-3).blue, 0)
-  // Rock goes straight into the sea, with no strip of sand on it
+  // On steep land sand lies only at the foot, and a flat strip below a cliff is all sand
   const flat = painter.rows.slice()
-  painter.rows.forEach((_, i) => (painter.rows[i] = 140 + 280 * (i % 8)))
-  assert.equal(at(-0.8).sand, 0)
-  // A flat strip at the foot of a cliff is all sand, and only a little of it laps onto the rock
-  painter.rows.forEach((_, i) => (painter.rows[i] = i % 8 < 4 ? 140 : 740))
+  painter.rows.forEach((_, i) => (painter.rows[i] = 140 + 200 * (i % 8)))
+  assert.ok(at(-0.8).sand < 0.05, `${at(-0.8).sand}`)
+  painter.rows.forEach((_, i) => (painter.rows[i] = i % 8 < 4 ? 125 : 740))
   const strip = at(-0.8).sand
-  assert.ok(strip > 3 / 8 && strip < 3.3 / 8, `${strip}`)
+  assert.ok(strip > 0.98 * (3 / 8) && strip < 3.4 / 8, `${strip}`)
   painter.rows.set(flat)
   assert.ok(at(-6).blue > 0, 'far from the sea low ground is as in the original')
 })

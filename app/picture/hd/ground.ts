@@ -43,9 +43,8 @@ import {
   type Painter,
   ramp,
   ROWS,
-  STEEP as SHEER,
+  sandLeft,
   STEPS,
-  WANDER,
   WATERY,
 } from '../bake.ts'
 import { CellTexture } from '../cells.ts'
@@ -340,7 +339,9 @@ export class Materials {
     const slope = ramp(STEEP[0], STEEP[1], steep)
     const steepest = Math.max(cliffs[cell]!, cliffs[b]!, cliffs[c]!, cliffs[d]!)
     const isCoast = steepest < LAVA
-    const [sandA, sandB, sandC, sandD] = [cell, b, c, d].map(corner => painter.sandAt(corner))
+    const four = [cell, b, c, d]
+    const [sands, highs] = [four.map(one => painter.sandAt(one)), four.map(high)]
+    const steeps = four.map(one => painter.steepAt(one))
     // The shore is known once there are colours
     painter.calmOf(0, EVEN)
     const wanders = patches()
@@ -393,10 +394,8 @@ export class Materials {
           (((cell >> 7) * FINE + y * step + 2) & 255) * 256 +
             (((cell & 7) * FINE + x * step + 2) & 255)
         ]!
-      const sand =
-        isCoast && painter.slopeAt(cell, u, v) < SHEER
-          ? sandA! * ka + sandB! * kb + sandC! * kc + sandD! * kd + wander * WANDER
-          : -1
+      const between = (of: number[]) => of[0]! * ka + of[1]! * kb + of[2]! * kc + of[3]! * kd
+      const sand = isCoast ? sandLeft(between(sands), between(highs), between(steeps), wander) : -1
       const beach = ramp(-0.12, 0.12, sand)
       const grown =
         Math.max(plants / 4, 160 * wet) *
