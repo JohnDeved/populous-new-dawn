@@ -75,7 +75,7 @@ export class Smoke {
     Loop(PUFFS, ({ i }: { i: Node<'int'> }) => {
       const step = float(i).div(PUFFS).toVar()
       const all = time.add(step).toVar()
-      const together = age.mul(0.85).add(step.sub(0.5).mul(0.22)).clamp(0.01, 1)
+      const together = age.mul(0.85).add(step.sub(0.5).mul(0.34)).clamp(0.01, 1)
       const part = select(isPuff, together, all.fract()).toVar()
       const turn = select(isPuff, 0, floor(all).mod(64))
       const name = float(i).mul(7).add(turn.mul(13)).add(luck)
@@ -83,7 +83,6 @@ export class Smoke {
       const grown = part.pow(0.6)
       const wide = select(isHeavy, mix(6, 15, grown), mix(3.2, 9, grown))
         .mul(own.mul(0.4).add(0.8))
-        .mul(select(isPuff, 0.8, 1))
         .toVar()
       const aside = own.sub(0.5).mul(wide).mul(0.9).add(part.pow(1.4).mul(lean))
       const above = part.mul(size.y.sub(wide.mul(1.2)).sub(4)).add(select(isHeavy, 5, 3))
@@ -93,7 +92,12 @@ export class Smoke {
         .add(vec2(own.mul(64), own.mul(31).sub(part.mul(20))))
       const chance = texture(this.chance, place.div(SIDE)).level(float(0)).x.toVar()
       const edge = dot(from, from)
-        .add(chance.sub(0.5).mul(part.add(1).mul(0.9)))
+        .add(
+          chance
+            .sub(0.5)
+            .mul(part.add(1))
+            .mul(select(isPuff, 1.7, 0.9))
+        )
         .add(part.smoothstep(0.55, 1).mul(0.9))
         .toVar()
       const front = edge.oneMinus().max(0).sqrt().mul(wide).add(own.mul(3)).toVar()
@@ -114,11 +118,11 @@ export class Smoke {
     const shade = floor(lit.clamp(0, 0.99).mul(SHADES)).div(SHADES - 1)
     const colour = mix(
       select(isHeavy, vec3(0.12, 0.11, 0.11), vec3(0.46, 0.45, 0.46)),
-      select(isHeavy, vec3(0.52, 0.48, 0.44), vec3(0.97, 0.95, 0.91)),
+      select(isHeavy, vec3(0.52, 0.48, 0.44), vec3(0.82, 0.8, 0.78)),
       shade
     )
     const dense = select(thick.lessThan(0.14), 0.45, select(thick.lessThan(0.3), 0.8, 1))
-      .mul(select(isHeavy, 0.95, 0.72))
+      .mul(select(isHeavy, 0.95, select(isPuff, 0.5, 0.6)))
       .mul(high.smoothstep(0.45, 1).mul(0.6).oneMinus())
     const opacity = dense.mul(STEPS).ceil().div(STEPS).mul(y.add(2).div(6).min(1))
     return vec4(colour, 1).mul(select(near.lessThan(0), 0, opacity))
