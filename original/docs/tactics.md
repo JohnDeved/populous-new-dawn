@@ -39,6 +39,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
+| 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
 | 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -86,6 +87,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Pause every spell while a camp trains.** In Mission 23 it then sends out a Warrior every 100 turns instead of about 130. [R, M]
 - **Bring a new boat to the shore.** In Mission 23 the boat house leaves it at about (36,47), where nobody can board. Order the driver to walk to (33,44). [O, M]
 - **Give a crew a point at sea.** In Mission 23 a crew for the Dakini got off at home without the point (43,20). Click there first and Shift-click the landing. [R, M]
+
+## Alone
+
+- **Fill every spell first.** In Mission 22 the head at (124.5,15.5) gives a full stock of each spell on turn 157. The Shaman can walk away on turn 100. Leaving on 94 was too early. The 1,000,000 mana and the balloon are not needed. [O for the route, R for turn 94, M]
+- **Leave a beaten village to an Angel.** In Mission 22 the Shaman leaves the Chumara on turn 1098. The Angel has found them all by about 1370. Move the camera after calling one, or she can hover in front of it for up to 120 turns. [O for the route, R for the camera, M]
+- **Bridge over a steep beach.** In Mission 22 she hardly moves up the slope where she lands at the Matak. A Land Bridge from the beach to (8,58) brings her inland about 200 turns earlier. [O for the bridge, R for the turns, M]
+- **Earthquake drowns people on low land.** Two near (89,48) cut the Chumara of Mission 22 from 22 to 14 people and from six huts to two. [R, M]
 
 ## Praying
 
