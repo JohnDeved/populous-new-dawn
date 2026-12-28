@@ -55,7 +55,8 @@ const PIXELS = { high: 1_800_000, medium: 900_000, low: 450_000 } satisfies Reco
 const FINER = [0.3, 0.4] as const
 /**
  * Each block of so many pixels first asks one look, a cone as wide as the block, from where to where there are clouds at
- * all. So most looks through the free sky are done once for all of them.
+ * all. So most looks through the free sky are done once for all of them. Not in the finer picture: there a way through
+ * the levels is short, and the smallest clouds would lose corners.
  */
 const BLOCK = 8
 /** Something so much nearer than a cloud hides it. */
@@ -85,7 +86,7 @@ export class Flock {
   private readonly blocks: RenderTarget
   private readonly scout: QuadMesh
   private readonly part = uniform(new Vector2(1, 1))
-  /** From the middle of a block to its corner, as a slope, and half of it more: `Sight.free` is not exact. */
+  /** From the middle of a block to its corner, as a slope, and half of it more: `Sight.free` is not exact. Or 0. */
   private readonly spread = uniform(0)
 
   /** `distances`: from the eye, 1 where the camera looks, and beside it the number for `isSky`. */
@@ -129,7 +130,8 @@ export class Flock {
         const { distance, sky } = this.parts(texture(distances, at).level(float(0)).xy.toVar())
         land.assign(max(land, select(sky.greaterThan(0), 1e5, distance)))
       }
-      const reach = texture(this.blocks.texture, screenUV.mul(part)).level(float(0)).xy.toVar()
+      const asked = texture(this.blocks.texture, screenUV.mul(part)).level(float(0)).xy
+      const reach = select(spread.greaterThan(0), asked, vec2(0, 1e5)).toVar()
       const all = sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), reach, own).toVar()
       // Lightning behind them shines most where they are bright
       const flash = heaven.flash(slope).mul(all.rgb.mul(4).add(all.a.oneMinus().mul(0.2)))
@@ -178,9 +180,13 @@ export class Flock {
     }
     const { renderer, target, blocks, view } = this
     const { x, y } = view.zoom.value
-    this.spread.value = 1.5 * Math.hypot(BLOCK / target.width / x, BLOCK / target.height / y)
-    renderer.setRenderTarget(blocks)
-    renderer.render(this.scout, camera)
+    this.spread.value = isFine
+      ? 0
+      : 1.5 * Math.hypot(BLOCK / target.width / x, BLOCK / target.height / y)
+    if (!isFine) {
+      renderer.setRenderTarget(blocks)
+      renderer.render(this.scout, camera)
+    }
     renderer.setRenderTarget(target)
     renderer.render(this.quad, camera)
   }

@@ -1,7 +1,8 @@
 /**
  * Light in the air under a low sun: shafts where it comes through gaps of the clouds, and shade between them.
  * From some places on the way behind each pixel one looks toward the disc, through the three levels of the
- * clouds. All of it is parallel, so it fans out from the sun as in the open air. On a small picture.
+ * clouds. All of it is parallel, so it fans out from the sun as in the open air, and one picture of the clouds as
+ * the disc sees them serves for all places. On a small picture.
  */
 import {
   dot,
@@ -33,6 +34,8 @@ import {
   RenderTarget,
   RGFormat,
   Vector2,
+  Vector3,
+  Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
 import { unwrap } from '../ball.ts'
@@ -50,6 +53,8 @@ const [LIGHT, SHADE] = [1.7, 1.4]
 const AROUND = 1 / 11
 /** So much smaller than the world is the picture, each way. */
 const SMALLER = 4
+/** Texels of what the disc sees: at the most so many, and at the most so many for each pixel of the small picture. */
+const [TEXELS, FOR_EACH] = [[512, 320], 2] as const
 /** The air is a third as thick so many units higher. */
 const HIGH = 2600
 /** Up to the first distance, as parts of `View.back`, there is nothing before the land and who lives there. */
@@ -63,6 +68,9 @@ const MOON = 0.1
 /** From the high view on there is less of it, and none far out. */
 const OUT = [0.8, 1.6] as const
 
+/** Weaker than this nobody sees them, and they are not drawn. */
+const LEAST = 0.01
+
 export class Rays {
   private readonly renderer: WebGPURenderer
   private readonly air: Air
@@ -71,7 +79,20 @@ export class Rays {
   private readonly smooth = target()
   /** How much more light is at a place than around it, below 0 if it is less. */
   private readonly shafts = target(RedFormat)
-  private readonly quads: [QuadMesh, QuadMesh, QuadMesh]
+  /** So much light comes through each level of the clouds, for each line toward the disc. */
+  private readonly open = new RenderTarget(1, 1, {
+    depthBuffer: false,
+    magFilter: LinearFilter,
+    minFilter: LinearFilter,
+  })
+  /** To the side and up as the disc sees it, and the part of it that is needed: its first corner and its size. */
+  private readonly across = uniform(new Vector3())
+  private readonly above = uniform(new Vector3())
+  private readonly part = uniform(new Vector4())
+  /** What is drawn in turn, and into what. */
+  private readonly quads: QuadMesh[]
+  private readonly targets = [this.open, this.grainy, this.smooth, this.shafts]
+  private readonly disc: Heaven['disc']
   /** The mip level of `smooth` with the mean around a place. */
   private readonly wide = uniform(0)
   /** From the eye to the horizon, as parts of `View.back`. */
@@ -91,30 +112,38 @@ export class Rays {
   ) {
     this.renderer = renderer
     this.air = air
+    this.disc = heaven.disc
     const { horizon } = this
     const { back, radius } = view
-    /**
-     * So much of the sun reaches a place on the ball, given from the camera and from the middle: past the land, and
-     * through the clouds.
-     */
-    const reaching = (at: Node<'vec3'>, from: Node<'vec3'>): Node<'float'> => {
-      const { disc } = heaven
+    const { disc } = heaven
+    const { across, above, part } = this
+    const levels = LEVELS.map(({ foot, thick }) => clouds.size.mul(foot + thick * 0.15).add(radius))
+    const open = Fn(() => {
+      const { x, y } = part.xy.add(part.zw.mul(screenUV)).toVar()
+      const line = across.mul(x).add(above.mul(y)).toVar()
+      const seen = levels.map((level, i) => {
+        const light = float(1).toVar()
+        const ahead = level.mul(level).sub(dot(line, line)).toVar()
+        If(ahead.greaterThan(0), () => {
+          const place = line.add(disc.mul(ahead.sqrt())).sub(vec3(0, radius, 0))
+          light.assign(clouds.open(unwrap(place.toVar(), radius).xz, i))
+        })
+        return light
+      })
+      return vec4(seen[0]!, seen[1]!, seen[2]!, 1)
+    })()
+    /** So much of the sun reaches a place, given from the middle of the ball: past the land, and through the clouds. */
+    const reaching = (from: Node<'vec3'>): Node<'float'> => {
       const [along, square] = [dot(from, disc).toVar(), dot(from, from).toVar()]
       const passes = square.sub(along.mul(along)).max(0).sqrt().sub(radius)
-      const light = along
-        .lessThan(0)
-        .select(smoothstep(-150, 500, passes), 1)
-        .toVar()
-      LEVELS.forEach(({ foot, thick }, i) => {
-        const level = clouds.size.mul(foot + thick * 0.15).add(radius)
-        const ahead = square.sub(level.mul(level)).toVar()
-        If(ahead.lessThan(0).and(light.greaterThan(0.01)), () => {
-          const far = along.mul(along).sub(ahead).sqrt().sub(along)
-          const place = unwrap(at.add(disc.mul(far)).toVar(), radius)
-          light.mulAssign(clouds.open(place.xz, i))
-        })
-      })
-      return light
+      const light = along.lessThan(0).select(smoothstep(-150, 500, passes), 1)
+      const place = vec2(dot(from, across), dot(from, above)).sub(part.xy).div(part.zw)
+      const { r, g, b } = texture(this.open.texture, place).level(float(0)).toVar()
+      // Only the levels over it
+      return [r, g, b].reduce<Node<'float'>>(
+        (all, one, i) => all.mul(square.lessThan(levels[i]!.mul(levels[i]!)).select(one, 1)),
+        light
+      )
     }
     const lit = Fn(() => {
       const slope = screenUV
@@ -143,10 +172,13 @@ export class Rays {
         const step = end.sub(CLEAR).div(steps)
         for (let i = 0; i < steps; i++) {
           const far = step.mul(shift.add(i)).add(CLEAR).mul(back).toVar()
-          const at = way.mul(far).add(eye).toVar()
-          const from = at.add(vec3(0, radius, 0)).toVar()
+          const from = way
+            .mul(far)
+            .add(eye)
+            .add(vec3(0, radius, 0))
+            .toVar()
           const thick = exp(from.length().sub(radius).max(0).div(-HIGH)).toVar()
-          light.addAssign(reaching(at, from).mul(thick))
+          light.addAssign(reaching(from).mul(thick))
           all.addAssign(thick)
         }
       })
@@ -175,15 +207,13 @@ export class Rays {
       const own = texture(this.smooth.texture, screenUV).level(float(0)).toVar()
       return vec4(own.x.sub(own.y.mul(around.x.div(around.y.max(0.001)))), 0, 0, 1)
     })()
-    this.quads = [covering(lit), covering(mean), covering(apart)]
+    this.quads = [covering(open), covering(lit), covering(mean), covering(apart)]
     this.smooth.texture.generateMipmaps = true
     this.smooth.texture.minFilter = LinearMipmapLinearFilter
   }
 
   dispose(): void {
-    this.grainy.dispose()
-    this.smooth.dispose()
-    this.shafts.dispose()
+    for (const one of this.targets) one.dispose()
     for (const { material } of this.quads) (material as NodeMaterial).dispose()
   }
 
@@ -191,6 +221,8 @@ export class Rays {
     const [wide, high] = [Math.ceil(width / SMALLER), Math.ceil(height / SMALLER)]
     if (wide === this.smooth.width && high === this.smooth.height) return
     for (const one of [this.grainy, this.smooth, this.shafts]) one.setSize(wide, high)
+    const [most, tallest] = TEXELS
+    this.open.setSize(Math.min(FOR_EACH * wide, most), Math.min(FOR_EACH * high, tallest))
     this.pixel.value.set(1 / wide, 1 / high)
     this.wide.value = Math.max(Math.log2(wide * AROUND), 0)
   }
@@ -214,23 +246,49 @@ export class Rays {
       (1 + 1.5 * cover) *
       (1 - ramp(OUT, back))
     this.horizon.value = Math.max(horizon / back, CLEAR + 0.01)
+    if (this.strength.value >= LEAST) this.frame(view)
   }
 
+  /** Looks from the disc at all places that are asked for: they lie between eight corners. */
+  private frame({ right, up, ahead, zoom, middle, back, raise, radius }: View): void {
+    const { across, above, part, place, disc } = this
+    across.value.set(-disc.value.z, 0, disc.value.x).normalize()
+    above.value.crossVectors(across.value, disc.value)
+    let [left, low, last, high] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const far of [CLEAR, this.horizon.value * BEHIND]) {
+      for (const x of [-1, 1]) {
+        for (const y of [-1, 1]) {
+          place
+            .copy(ahead.value)
+            .multiplyScalar(far - 1)
+            .addScaledVector(right.value, (far * (x - middle.value.x)) / zoom.value.x)
+            .addScaledVector(up.value, (far * (y - middle.value.y)) / zoom.value.y)
+            .multiplyScalar(back.value)
+          place.y += raise.value + radius.value
+          const [side, over] = [place.dot(across.value), place.dot(above.value)]
+          left = Math.min(left, side)
+          last = Math.max(last, side)
+          low = Math.min(low, over)
+          high = Math.max(high, over)
+        }
+      }
+    }
+    part.value.set(left, low, last - left, high - low)
+  }
+  private readonly place = new Vector3()
+
   async prepare(camera: OrthographicCamera): Promise<void> {
-    await compile(this.renderer, this.quads[0], camera, this.grainy)
-    await compile(this.renderer, this.quads[1], camera, this.smooth)
-    await compile(this.renderer, this.quads[2], camera, this.shafts)
+    const { quads, targets } = this
+    for (const [i, quad] of quads.entries()) await compile(this.renderer, quad, camera, targets[i]!)
   }
 
   draw(camera: OrthographicCamera): void {
-    const { renderer, quads } = this
-    if (this.strength.value < 0.01) return
-    renderer.setRenderTarget(this.grainy)
-    renderer.render(quads[0], camera)
-    renderer.setRenderTarget(this.smooth)
-    renderer.render(quads[1], camera)
-    renderer.setRenderTarget(this.shafts)
-    renderer.render(quads[2], camera)
+    const { renderer, quads, targets } = this
+    if (this.strength.value < LEAST) return
+    for (const [i, quad] of quads.entries()) {
+      renderer.setRenderTarget(targets[i]!)
+      renderer.render(quad, camera)
+    }
   }
 
   /**
@@ -245,7 +303,7 @@ export class Rays {
   ): Node<'vec3'> {
     const { air, strength } = this
     const all = colour.toVar()
-    If(strength.greaterThan(0.01), () => {
+    If(strength.greaterThan(LEAST), () => {
       const apart = texture(this.shafts.texture, place).level(float(0)).r
       const far = isSky(second.y).select(1, smoothstep(CLEAR, this.horizon, second.x))
       const share = apart.mul(far).mul(strength).toVar()
