@@ -279,11 +279,16 @@ export class Final {
     const { renderer, scene, camera } = this
     camera.layers.disableAll()
     for (const one of layers) camera.layers.enable(one)
-    for (const mesh of scene.children) mesh.visible ||= mesh.layers.test(camera.layers)
+    const hidden = scene.children.filter(
+      ({ visible, layers: on }) => !visible && on.test(camera.layers)
+    )
+    for (const mesh of hidden) mesh.visible = true
     renderer.setRenderTarget(on ?? null)
     const done = renderer.compileAsync(scene, camera)
     renderer.setRenderTarget(null)
     await done
+    // Who has nothing to show yet has no number of instances, and one such mesh stops a whole picture
+    for (const mesh of hidden) mesh.visible = false
   }
 
   /** Nothing is drawn left of this pixel. */
