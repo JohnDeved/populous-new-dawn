@@ -33,6 +33,7 @@ const WITH_LAND = new Map([
   [10, 1776],
   [14, 9264],
   [15, 2896],
+  [16, 24880],
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
