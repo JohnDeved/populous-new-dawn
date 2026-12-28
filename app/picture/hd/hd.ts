@@ -415,6 +415,7 @@ export class Hd {
     film.sharp.value.set(0.3 * close, 0.8 * close, from, Math.max(horizon, from + 0.1))
     // Nothing above this row of the picture is so far away
     film.top = close ? 1 : region.rowOf(view, from * back)
+    film.left = screen.panel / screen.width
     const high = Math.max(-Math.log2(size) / GONE, 0)
     const less = Math.max(1 - high, 0) ** 2
     film.soft.value = (FAR + (CLOSE - FAR) * close) * less * hdBlur
