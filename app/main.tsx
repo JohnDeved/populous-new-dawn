@@ -371,7 +371,7 @@ async function start() {
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000
-    if (flow.ready && !picture.dresses && isSeen(now) && !standing) {
+    if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
       flow.run(time)
     }
