@@ -9,7 +9,6 @@ import { MOUSE } from '../game/input.ts'
 import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Keys } from '../app/controls/keys.ts'
-import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { Recorder } from '../app/developer/record.ts'
 import {
   checksum,
@@ -18,6 +17,7 @@ import {
   type Recording,
   TOLD,
   TOLD_BITS,
+  unpack,
   unpackMemory,
 } from '../app/developer/recording.ts'
 import { loadRecording } from '../app/developer/watch.ts'
@@ -32,13 +32,48 @@ const WITH_LAND = new Map([
   [8, 1968],
   [9, 2304],
   [10, 1776],
+  [11, 3600],
+  [12, 9648],
+  [13, 3312],
   [14, 9264],
   [15, 2896],
-  [16, 12800],
+  [16, 4480],
   [17, 4480],
   [18, 9616],
+  [19, 5184],
+  [20, 24080],
+  [21, 6640],
+  [22, 1984],
+  [23, 3360],
+  [24, 39840],
+  [25, 6496],
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
+
+/** Only steps that a player can make: the pointer, keys, buttons of the mouse, and settings. */
+function isPlayed({ moments }: Recording, name: string) {
+  for (const { before = [], during = [] } of moments) {
+    for (const step of [...before, ...during]) {
+      if (step[0] === 'set')
+        assert.ok(TOLD.some(([key, count]) => key === step[1] && count === step.length - 2))
+      else if (step[0] === 'bits') {
+        assert.ok(TOLD_BITS.some(([key, mask]) => key === step[1] && mask === step[2]))
+        assert.equal(step[3] & ~step[2], 0)
+      } else assert.ok(['point', 'key', 'mouse'].includes(step[0]), `${name} uses ${step[0]}`)
+    }
+  }
+}
+
+test('the campaign in one go has only keys, clicks and recorded settings', async () => {
+  for (const mission of SPEEDRUNS) {
+    const name = `campaign-${mission}`
+    const file = readFileSync(new URL(`recordings/${name}.gz`, import.meta.url))
+    const recording = await unpack(new Uint8Array(file))
+    assert.equal(recording.mission, mission)
+    assert.equal(recording.start, 'campaign')
+    isPlayed(recording, name)
+  }
+})
 
 test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {
   const local = t.mock.method(globalThis, 'fetch', async (file: URL) => {
@@ -53,16 +88,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
     assert.equal(recording.land, WITH_LAND.has(mission))
     assert.equal(recording.campaign, undefined)
     assert.equal(recording.land, WITH_LAND.has(mission))
-    for (const { before = [], during = [] } of recording.moments) {
-      for (const step of [...before, ...during]) {
-        if (step[0] === 'set')
-          assert.ok(TOLD.some(([key, count]) => key === step[1] && count === step.length - 2))
-        else if (step[0] === 'bits') {
-          assert.ok(TOLD_BITS.some(([key, mask]) => key === step[1] && mask === step[2]))
-          assert.equal(step[3] & ~step[2], 0)
-        } else assert.ok(['point', 'key', 'mouse'].includes(step[0]), `${name} uses ${step[0]}`)
-      }
-    }
+    isPlayed(recording, name)
   }
   for (const name of ['constructor', ...SPEEDRUNS.map(mission => `win-${mission}`)])
     await assert.rejects(loadRecording(name), /No recorded game/)
@@ -104,8 +130,6 @@ test(
         while (playback.ticks < tick) {
           assert.ok(playback.step())
           if (!file.land) continue
-          // The page checks if a boat can unload while its panel is open. This can change its flags.
-          stepPanels(game)
           const sum = sums.get(playback.ticks)
           if (sum !== undefined)
             assert.equal(checksum(game), sum, `mission ${mission} at tick ${playback.ticks}`)
@@ -115,8 +139,13 @@ test(
       const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
         Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
       // Queue patrol points with Alt + Ctrl and open the Followers panel with Page Up.
-      if (mission === 18) places.push('AltLeft')
-      if (mission === 16 || mission === 17 || mission === 18) places.push('PageUp')
+      if (mission === 12 || mission >= 16) places.push('AltLeft', 'PageUp')
+      // Shift with one of these keeps a place of the camera, the key alone goes back there.
+      if (mission === 23) places.push('KeyZ', 'KeyX', 'KeyC', 'KeyV')
+      // Turn the camera to see behind a hill.
+      if (mission === 12 || mission === 20 || mission === 25) places.push('ArrowRight')
+      // Take the people nearby.
+      if (mission === 20) places.push('KeyL')
       const allowed = new Set(places.map(place => keys.press(place, '')))
       const held = new Set<number>()
       let point: Pointed | undefined

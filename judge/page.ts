@@ -25,7 +25,6 @@ import { stepFade } from '../app/interface/game-menu/game-menu.ts'
 import { runTooltip } from '../app/interface/messages/tooltip.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { stepCursor } from '../app/interface/world/cursor.ts'
-import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { addSettings } from '../app/own-settings.ts'
 import type { Controls, Sound } from '../app/parts.ts'
 import { createSettings } from '../app/settings.ts'
@@ -250,7 +249,6 @@ async function replay(
     // The interface steps these after each tick
     runTooltip(game)
     stepCursor(game)
-    stepPanels(game)
     stepFade(game)
   }
   const theirs = Buffer.from(memory, 'base64')

@@ -76,6 +76,7 @@ A game that was played with mods goes another way without them; `node judge/repl
 | File | Does |
 | --- | --- |
 | `games.ts`, `wins.ts`, `speedrun.ts` | play games with hands and eyes, and write them to `recordings/` |
+| `playthrough.ts` | plays all missions as one campaign, and writes them to `recordings/` |
 | `turns.ts` | how long turns take, and which functions take the time |
 | `../tools/speed.ts`, `../tools/speed-compare.ts` | the speed test of the page without a window, and two of its reports side by side. See "The speed test" in `app/docs/picture.md` |
 

@@ -3,6 +3,7 @@
  * open and close them and keep who has one. Everything here counts from the point that a panel
  * hangs on: the middle of its lower end, smoke included.
  */
+import { cellOf, isOnGlobe, panelsOf } from '../../../game/drawn-land.ts'
 import type { Game, Pointed } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import { GLOBE } from '../../../game/situation.ts'
@@ -49,8 +50,6 @@ const TWO_ROWS = 8
 const CELL = 512
 /** `level_flags`, and the flag of cells that are to be seen. */
 const [FOG, SEEN] = [4, 8]
-/** `render_flags` and `flags4` of what the world view leaves out. */
-const [HIDDEN, UNSEEN] = [0x10, 0x20000]
 
 const PEOPLE_TEXT: Record<number, number> = {
   [BUILDING]: TEXT.inside,
@@ -352,12 +351,6 @@ const wider = ({ x, y, width, height }: Box): Box => ({
 
 const way = (from: number, to: number) => ((to - from) << 16) >> 16
 
-const cellOf = (game: Game, { x, y }: Thing) =>
-  game.view(
-    'cell',
-    game.state.cells + (((y >> 9) & 127) * 128 + ((x >> 9) & 127)) * game.sizeOf('cell')
-  )
-
 /**
  * Has what a panel hangs on a cell that is drawn? A panel is drawn with the cell below it, and a disc
  * of land has one row less. To the sides our picture can be wider than the original's land.
@@ -365,21 +358,10 @@ const cellOf = (game: Game, { x, y }: Thing) =>
 function isDrawn(game: Game, helper: Thing, depth: number): boolean {
   const { globals, rules, view } = game
   const cell = cellOf(game, helper)
-  if (globals.draw_mode === GLOBE) {
-    if (helper.render_flags & HIDDEN || helper.flags4 & UNSEEN) return false
-    return rules.call('can_show_unit_icon', helper.address, cell.address) !== 0
-  }
+  if (globals.draw_mode === GLOBE) return isOnGlobe(game, helper)
   const { bounds_kind } = view('view_settings', rules.address('current_view'))
   if (depth > (landEnd(game) - (bounds_kind ? 1 : 1.5)) * CELL) return false
   return !(globals.level_flags & FOG) || (cell.flags & SEEN) !== 0
-}
-
-/** All places for panels in the memory of a game. Whoever reads one gets what is there now. */
-const tables = new WeakMap<Game, Records['info_panel'][]>()
-function panelsOf(game: Game) {
-  let panels = tables.get(game)
-  if (!panels) tables.set(game, (panels = game.list('info_panels', 'info_panel')))
-  return panels
 }
 
 /** The shown panels, the farthest first, with what they are about and where they hang. */
@@ -462,11 +444,4 @@ export function measurePanel(game: Game, address: number, about: number): void {
   const { width, height } = measure(contentOf(game, game.view('object', about), helper))
   panel.width = width
   panel.height = height + size(SMOKE).height
-}
-
-/** Once per tick: can people leave the vehicles that have a panel? The original asks as it draws. */
-export function stepPanels(game: Game): void {
-  for (const { object } of shown(game))
-    if (object.class === VEHICLE && game.view('vehicle', object.address).passenger_count)
-      game.rules.call('vehicle_unload_ready', object.address, 0, 1)
 }
