@@ -44,6 +44,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 21 | `?watch=speedrun-21` | 1295672535 | 6640 | 551.120 | — |
 | 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
 | 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
+| 24 | `?watch=speedrun-24` | 1671831391 | 39840 | 3306.720 | — |
 | 25 | `?watch=speedrun-25` | 1261350971 | 6496 | 539.168 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -105,6 +106,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Stay out of the circles that the script watches.** In Mission 20 more than six Blue people near (90,40), (20,108), (99,63) or (27,85) draw a raid. [R, M]
 - **Bridge the whole way.** In Mission 20 Land Bridges at (9.5,127.5), (21.5,123.5), (25.5,105.5) and (41.5,90.5) let 46 soldiers walk to the western shore. No boat carries so many. [O, M]
 - **Burn the huts first.** With no hut and fewer than eight people left, the script of the Dakini calls them out of their Towers and boats. Hunt them from a boat with Swarm and Lightning. [O for the route, R for the script, M]
+
+## Against two full tribes
+
+- **Renew the orders of who stands guard.** After 255 idle turns people walk back to the nearest tower of ours. In Mission 24 this broke up every siege line. Give a new order after 170. [R, M]
+- **Grow before the last wars.** In Mission 24 the Dakini and the Chumara reach 130 to 150 people each. Take the Matak first, by turn 8567. A second village on their land, round (33,90), lifts Blue from 66 people to over 125. At the gate (22.6,40.6) most raids cost little. [R, M]
+- **Call the Angel at home.** She finds the nearest enemy herself, so the Shaman can stay at the gate. [R, M]
+- **Stand outside of the village.** In Mission 24 64 Firewarriors at (117,13) held for over 4000 turns without a loss. At (114.5,8) they got among the towers and 48 died. [R, M]
 
 ## Bait and siege
 
