@@ -83,7 +83,7 @@ test('flat ground is never near black, and brightest by day', () => {
     return bright(air.light.value) * air.toSun.value.y + bright(air.above.value)
   }
   const all = minutes.map(flat)
-  assert.ok(Math.min(...all) > 0.2)
+  assert.ok(Math.min(...all) > 0.29)
   assert.ok(Math.max(...all) < 1.3)
   assert.ok(flat(22) < 0.4 * flat(12))
 })

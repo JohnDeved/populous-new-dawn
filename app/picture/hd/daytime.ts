@@ -75,7 +75,7 @@ const NIGHT: Light = {
 /** Between night and day: neither sun nor moon has light. */
 const EARLY: Light = {
   light: ['#ffc4b0', 0],
-  sky: ['#b4bcff', '#9088b0', 0.5],
+  sky: ['#b4bcff', '#9088b0', 0.66],
   hues: ['#a88fae', '#5f6699', '#2c3c72'],
   glow: ['#ffb090', 0],
   clouds: ['#c9b0cc', '#8d86ac', '#4c5078'],
@@ -86,7 +86,7 @@ const EARLY: Light = {
 }
 const LATE: Light = {
   light: ['#ff9a5c', 0],
-  sky: ['#b0a8f4', '#94809c', 0.5],
+  sky: ['#b0a8f4', '#94809c', 0.7],
   hues: ['#a8697c', '#5c4c84', '#28305f'],
   glow: ['#ff8a50', 0],
   clouds: ['#c08898', '#7f6890', '#3e3d66'],
