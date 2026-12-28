@@ -35,7 +35,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 13 | `?watch=speedrun-13` | 1996194725 | 3312 | 274.896 | — |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
-| 16 | `?watch=speedrun-16` | 956869899 | 12800 | 1062.400 | — |
+| 16 | `?watch=speedrun-16` | 956869899 | 4480 | 371.840 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
@@ -90,6 +90,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Bring a new boat to the shore.** In Mission 23 the boat house leaves it at about (36,47), where nobody can board. Order the driver to walk to (33,44). [O, M]
 - **Give a crew a point at sea.** In Mission 23 a crew for the Dakini got off at home without the point (43,20). Click there first and Shift-click the landing. [R, M]
 
+## Bloodlust
+
+- **Fetch the gift before the first fight.** In Mission 16 the first six converts pray for it. Cast it on turn 1336 beside the Warrior Hut. The Dakini are out by 3100, the Chumara by 4100 and the Matak by 4480. No Land Bridge and no attack spell is needed: all mana goes to Convert, Warriors and up to four Firewarriors. [O, M]
+- **Lead them one by one, Preachers first.** Nobody can convert a Warrior under Bloodlust. In Mission 16 five of them on number keys cut the Dakini from 44 people on turn 1600 to 10 on turn 2000. From 14 on, three go ahead to the Chumara. [O, M]
+- **Finish a nearly beaten tribe at once.** Its empty huts go on breeding. In Mission 16 a tribe below 14 people becomes the first target, with up to three fighters for each enemy. [O, M]
+- **Keep Firewarriors for balloons and late Preachers.** Nobody else reaches the crew of a balloon, and a sermon stops ordinary Warriors. [O, M]
+
 ## Bait and siege
 
 - **Wait behind a Swamp.** In Mission 21 the Dakini march out along one narrow line from (87,67) to (60,60). Cast Swamp on (70,62) on turn 3055 and keep the army at (56,59) as bait. The Dakini fall from 66 people to 39 by turn 5600. [O, M]
@@ -136,18 +143,6 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 ## Land Bridge
 
 - **Cast back across a ridge.** In Mission 16 pan past the crest to (33,125). Aim Land Bridge back at (29.5,126.5). A click from the near side missed the far slope and sent the Warriors the long way through the Chumara. Five reached the Matak by turn 2100 with the crossing. [R, M]
-- **Split the return trip.** In Mission 16 send the Shaman west from home on turn 14100 while the Warriors attack the southern towers. Shift-click the Temple to keep them on the building. This route won on 19312, down from 22032. [R, M]
-- **Give the Firewarriors their own attack queue.** In Mission 16 look at (100,107) before aiming Earthquake at (91,97). Send five Firewarriors down the southern ridge from (85,112) on turn 16650 and Warriors north to (104,90) on 16980. Cast Firestorm near the builders at (79,84). Firewarriors earned the busy rate on 4504 of 8933 payouts, up from 894 of 2999. The win came 560 turns sooner. [R, M]
-- **Resume Firestorm early.** In Mission 16 switch back to Firestorm as soon as there is one Lightning ready for the worshippers. Charging from turn 14850 brought the cast forward from 18211 to 16645. This finished the battle 608 turns earlier. [R, M]
-- **Bring the rear guard back together.** In Mission 16 send the Firewarriors through (78,105) to (86,86) after the last hut orders on 17650. Lightning struck on 17899. By 18000 all five were together near (85,85). They survived the finish on 18064, 64 turns earlier than the approach through (86,103). [R, M]
-- **Work back from the eastern huts.** In Mission 16 the Warriors are already near (102,81) on 16400. Queue that hut, then (104,77), (100,77), (93,78) and (75,78). Send the Braves to the last hut from the west. Intercept the last charge on 17650. Lightning struck the Chumara Shaman and four Braves together on 17754. All enemies fell 272 turns earlier. [R, M]
-- **Attack while the Shaman returns.** In Mission 16 the Shaman fell before her second Earthquake. On 13050 Blast the invaders by (19,126). Head west to strike the worshippers at (46,33). Send the Warriors to the southern huts on 13350 and the Firewarriors to (73,100) on 13500. The saved Earthquake landed on 15061. Catch the Firewarrior and two Braves together at (77,78) with Lightning. This saved 1392 turns over the attack that waited for Firestorm. [R, M]
-- **Catch builders before the huts fall.** In Mission 16 turn the Warriors east on 15220. Queue the hut at (99,89) and the tower at (104,90). On 15600 pull five Warriors off the tower to chase the builder near (100,77). They caught him by 15700. Send Firewarriors to (87,104) on 15630 and north to (87,92) on 15830. The Warriors can go straight to the hut at (104,77). Ordering them there on 15740 won on 15920. Waiting until 15750 cost 16 turns. The old queue with orders on 15750 and 15850 took 32 turns longer. [R, M]
-- **Draw the survivors back to the Preachers.** In Mission 16 approach from the north and aim Earthquake at (89,94). Send the Preachers to (83,88) and pull the Warriors back to them. On 11430 use Page Up to send idle converts after the western huts. The Chumara fell on 14320, down from 15920. [R, M]
-- **Meet the last charge in the pass.** In Mission 16 turn the Shaman back on 13235. Send the Braves to the southern towers on 13560. Aim Lightning at the groups near (92,44) and (89,56). The shots on 13689 and 13831 finished the fight 448 turns earlier. Only one Brave payout was idle from 13500 to the win on 13872. [R, M]
-- **Leave the converts in charge.** In Mission 16 send the Shaman back to the head on 11640. Aim Lightning at the worshippers near (46,33). Let the Firewarriors attack the large huts in the south while the Warriors go north. Send the Braves west to (81,95) on 12560. Bring them together on 13212 to save the Brave by the school. Wait until 13424 for the last four to group up at (95,50) before aiming Lightning. This won on 13488, down from 13728 with the Shaman at (95,48). [R, M]
-- **Cross the channel while the Warriors are fighting.** In Mission 16 hit the Dakini worshippers with Lightning on 7171. Charge one Land Bridge, then switch to Earthquake. Bridge towards (57.5,41.5). Send the Preachers by (55,52) and (54,71) to (73,84). The Chumara ran back to the middle of the village. Earthquake landed on 8719 and their population fell from 72 to 36 by 9000. The Warriors finished the Dakini in parallel. This won on 13088, 400 turns earlier. [R, M]
-- **Send three Warriors back to the head.** In Mission 16 select three near (96,44) on 10975. Queue (84,40), (61,34) and the head at (46,33). They cleared the five worshippers while the Shaman struck the southern towers. When the Chumara rushed her, send the Braves and Warriors after their Shaman. Blue lost its Shaman but won with 28 followers on 12800, saving 288 turns. The Braves could use another order sooner. They missed 561 payouts in the last 300 turns. [R, M]
 - **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
