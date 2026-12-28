@@ -8,7 +8,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 Run `node judge/wins.ts --show` to play and save all the routes, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
-Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. Missions 14 and 15 record them as Watch does. Campaign unlocks are untested. [R]
+Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. The later missions record them as Watch does. Campaign unlocks are untested. [R]
 
 | Mission | Watch | Starting seed | Win turn | Game seconds | Wins on two sets of six starts |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -21,6 +21,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
+| 16 | `?watch=speedrun-16` | 956869899 | 24880 | 2065.040 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -57,6 +58,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 ## Land Bridge
 
+- **Cast back across a ridge.** In Mission 16 pan past the crest to (33,125). Aim Land Bridge back at (29.5,126.5). A click from the near side missed the far slope and sent the Warriors the long way through the Chumara. Five reached the Matak by turn 2100 with the crossing. [R, M]
 - **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
