@@ -3,7 +3,9 @@ import type { Records } from '../game/names.ts'
 import { apart, type Place } from './eye.ts'
 import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
-const [BLAST, LIGHTNING, SWARM, LAND_BRIDGE, EARTHQUAKE, CONVERT] = [2, 3, 5, 12, 14, 17]
+const [BLAST, LIGHTNING, SWARM, FIRESTORM, LAND_BRIDGE, EARTHQUAKE, CONVERT] = [
+  2, 3, 5, 8, 12, 14, 17,
+]
 const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [PERSON, BUILDING, VEHICLE, SCENERY, PLAN] = [1, 2, 4, 5, 9]
 const [TOWER, TEMPLE, FIRE_HUT, BOAT_HOUSE] = [4, 5, 8, 13]
@@ -17,7 +19,14 @@ const BUTTONS: Record<number, Place> = {
   [BOAT_HOUSE]: { x: 25, y: 394 },
 }
 /** How far spells reach, in units on ground of height 256, and how that grows with the height. */
-const RANGE: Record<number, number> = { 2: 3072, 3: 6144, 5: 6144, 17: 8192 }
+const RANGE: Record<number, number> = {
+  2: 3072,
+  3: 6144,
+  5: 6144,
+  8: 4096,
+  14: 4096,
+  17: 8192,
+}
 const REACHES = [204, 230, 256, 281, 307, 332, 358, 384]
 /** The Shaman comes back from her tour at the latest. */
 const RETURN = 3200
@@ -45,8 +54,6 @@ const BATTERY: Point = [123.5, 127.5]
 const ALTAR: Point = [125.5, 127.5]
 /** So many begin the war. They leave from this turn on. */
 const [ARMY, EMBARK] = [46, 3800]
-/** How far the war goes around the western shore. */
-const FRONT = 45 * 512
 /** The soldiers gather here, land there and wait for each other. */
 const MUSTER: Point = [124.5, 13.5]
 const PIER: Point = [121.5, 14.5]
@@ -68,7 +75,9 @@ const show2 = (o: Place) => `${(o.x / 512).toFixed(1)},${(o.y / 512).toFixed(1)}
 /** The middle of the round map on the panel, how far to click from it, and units per pixel. */
 const MAP = { x: 48.7, y: 48.6, reach: 42, scale: 1.06 * 512 }
 /** Where a cell says what it is, the table with what that means, and its answers. */
-const [CATEGORY, TERRITORY, KIND_SIZE] = [12, 15, 14]
+const [HEIGHT, CATEGORY, TERRITORY, KIND_SIZE] = [4, 12, 15, 14]
+/** Bits of the flags of a cell. */
+const [IS_BUILT, IS_PLANNED] = [0x200, 0x400]
 const [LAND, WATER] = [1, 2]
 /** Steps to the four cells beside one. */
 const AROUND: Point[] = [
@@ -142,9 +151,12 @@ export function winTwenty(p: Quick, show = false): void {
     return lands[((at.y & 0xffff) >> 9) * SIDE + ((at.x & 0xffff) >> 9)]!
   }
   const HOME = cell(0.5, 5.5)
-  const DAKINI = cell(80, 106)
-  const theirs = (o: Place) => island(o) === island(DAKINI)
-  const atHome = (o: Place) => island(o) === island(HOME)
+  const numberOf = ({ x, y }: Place) => ((y & 0xffff) >> 9) * SIDE + ((x & 0xffff) >> 9)
+  /** The island of the Dakini as it was before any bridge led there. */
+  const dakini = new Set<number>()
+  const theirs = (o: Place) => dakini.has(numberOf(o))
+  const isLinked = (o: Place) => island(o) === island(HOME)
+  const atHome = (o: Place) => isLinked(o) && !theirs(o)
 
   /** Nobody and nothing stands around there to take the click. */
   const isFree = (at: Place) =>
@@ -205,6 +217,7 @@ export function winTwenty(p: Quick, show = false): void {
     p.drop()
   }
   const plans = () => p.things(PLAN, undefined, 0)
+  const homePlans = () => plans().filter(atHome)
   const ready = (model: number) => p.things(BUILDING, model, 0).find(t => t.state === FINISHED)
   const treesBy = (at: Place) => {
     go(at, 1300)
@@ -219,10 +232,17 @@ export function winTwenty(p: Quick, show = false): void {
   /** Whom to leave alone: crews and those on the way to a boat. */
   const taken = new Set<number>()
   const idle = (o: Someone) => !o.order_state && o.state !== HOUSED && !o.vehicle
+  /** Who cannot be clicked now, and when to look again. */
+  const hidden = new Map<number, number>()
+  const isHidden = (o: Thing) => (hidden.get(o.id) ?? 0) > p.turn
   const select = (group: Thing[], right = (o: Someone) => group.some(one => one.id === o.id)) => {
     p.drop()
     for (const one of group) {
       if (!p.visible(one)) continue
+      if (!p.on(one)()) {
+        hidden.set(one.id, p.turn + 150)
+        continue
+      }
       // Do not wait long for somebody who walked behind a hill
       if (p.click(p.on(one), 6, p.selected().length ? CTRL : undefined))
         p.until(() => p.isSelected(one), 8)
@@ -244,7 +264,7 @@ export function winTwenty(p: Quick, show = false): void {
   /** Those of them who can be clicked, the nearest first. */
   const seen = <T extends Thing>(group: T[], by: Place) =>
     near(
-      group.filter(o => p.visible(o) && p.on(o)()),
+      group.filter(o => p.visible(o) && !isHidden(o) && p.on(o)()),
       by
     )
 
@@ -299,29 +319,59 @@ export function winTwenty(p: Quick, show = false): void {
   }
 
   // Building
+  /** Level ground for a building of three by three cells with a free rim, near a place. */
+  const sites = (model: number, by: Point, range: number): Point[] => {
+    const { data } = game.rules
+    const { cells } = game.state
+    const height = (x: number, y: number) => data.getInt16(cells + 16 * place(x, y) + HEIGHT, true)
+    const around = [-2, -1, 0, 1, 2]
+    const found: Point[] = []
+    for (let y = Math.floor(by[1]) - range; y <= by[1] + range; y++)
+      for (let x = Math.floor(by[0]) - range; x <= by[0] + range; x++) {
+        const right = around.every(b =>
+          around.every(a => {
+            const i = place(x + a, y + b)
+            const flags = data.getUint32(cells + 16 * i, true)
+            if (kindOf(i) !== LAND || flags & (IS_BUILT | IS_PLANNED)) return false
+            if (Math.max(Math.abs(a), Math.abs(b)) > 1) return true
+            const corners = [0, 1].flatMap(d => [0, 1].map(c => height(x + a + c, y + b + d)))
+            return Math.max(...corners) - Math.min(...corners) <= 150
+          })
+        )
+        if (!right) continue
+        const at = cell(x + 0.5, y + 0.5)
+        const own = p.things(BUILDING, undefined, 0).some(o => {
+          const far = Math.max(spread(o.x, at.x), spread(o.y, at.y)) / 512
+          return o.state === FINISHED && far > 3 && far < 6
+        })
+        if (own || model === TOWER) found.push([x + 0.5, y + 0.5])
+      }
+    const far = ([x, y]: Point) => Math.hypot(x - by[0], y - by[1])
+    return found.toSorted((a, b) => far(a) - far(b))
+  }
   /** Put a plan on the first of these places where it fits. Space turns it first if asked. */
   const plan = (model: number, spots: Point[], turned = false) => {
+    if (!spots.length) return
     p.drop()
     press(BUILDINGS)
     p.wait(6)
     p.click(() => ({ screen: BUTTONS[model]! }), 4)
-    if (!p.until(() => game.globals.pointer_tool === BUILDING_IN_HAND, 8)) return
+    const isHeld = () => game.globals.pointer_tool === BUILDING_IN_HAND
+    if (!p.until(isHeld, 20)) return
     const before = new Set(plans().map(o => o.id))
     if (turned) press(SPACE)
-    for (const spot of spots) {
+    const tries = spots.slice(0, 7)
+    for (const [i, spot] of [...tries, ...tries].entries()) {
+      // The door may look at a slope or at the water
+      if (i === tries.length) press(SPACE)
       const at = look(...spot)
       p.wait(4)
       p.click(p.at(at, 400), 8)
-      if (!p.until(() => plans().some(o => !before.has(o.id)), 12)) continue
+      if (!p.until(() => plans().some(o => !before.has(o.id)), 16)) continue
       say(`Plan ${model} at ${spot}`)
       return plans().find(o => !before.has(o.id))
     }
     say(`No place for ${model}`)
-    // With the plan still in hand no other click would count
-    for (let i = 0; i < 5 && game.globals.pointer_tool === BUILDING_IN_HAND; i++) {
-      press(ESCAPE, SHIFT)
-      p.wait(4)
-    }
     return
   }
   const work = new Map<number, number>()
@@ -596,7 +646,9 @@ export function winTwenty(p: Quick, show = false): void {
   /** From the boat she converts whoever lives near the water. */
   function* tour(isWanted: (o: Place) => boolean, until: number): Job {
     const [boat] = near(
-      boats().filter(o => aboard(o).length && !busy.has(o.id)),
+      boats().filter(
+        o => aboard(o).length && seats(o) > 1 && !busy.has(o.id) && apart(o, HOME) < 25 * 512
+      ),
       cell(7.5, 15.5)
     )
     if (!boat) return
@@ -648,7 +700,7 @@ export function winTwenty(p: Quick, show = false): void {
   /** From here to there, and the land that comes with it. */
   function* bridge([from, to]: [Point, Point]): Job {
     const target = cell(...to)
-    while (!atHome(target)) {
+    while (!isLinked(target)) {
       yield pause(3)
       const she = p.shaman()
       if (!she || [SWIMS, DYING, CASTS].includes(she.state)) continue
@@ -670,7 +722,7 @@ export function winTwenty(p: Quick, show = false): void {
       if (!p.cast(LAND_BRIDGE, p.at(target, 300), 10)) say(`No bridge to ${to}`)
       p.drop()
       say(`Bridge to ${to}`)
-      yield within(110, () => atHome(target))
+      yield within(110, () => isLinked(target))
       // It has to grow a little longer
       yield pause(50)
     }
@@ -722,6 +774,7 @@ export function winTwenty(p: Quick, show = false): void {
           o =>
             o.model !== SHAMAN &&
             o.model !== PREACHER &&
+            !(isSoldier(o) && (marches < Infinity || atHome(o))) &&
             !taken.has(o.id) &&
             (o.state === BLOCKED || (idle(o) && o.idle_turns > (atHome(o) ? 100 : 160)))
         )
@@ -822,13 +875,23 @@ export function winTwenty(p: Quick, show = false): void {
     yield () => saves
     while (true) {
       const wanted = (spell: number, many: number) => p.shots(spell) < many
-      const left = [...BRIDGES, LAST].filter(([, to]) => !atHome(cell(...to))).length
-      p.charge(LAND_BRIDGE, wanted(LAND_BRIDGE, left))
-      const late = !wanted(LAND_BRIDGE, Math.min(left, 2))
-      p.charge(SWARM, late && wanted(SWARM, 3))
-      p.charge(LIGHTNING, late && !wanted(SWARM, 2))
-      p.charge(CONVERT, wanted(CONVERT, 3))
-      
+      const left = [...BRIDGES, LAST].filter(([, to]) => !isLinked(cell(...to))).length
+      p.charge(CONVERT, marches === Infinity && wanted(CONVERT, 3))
+      // One after the other: the first that is not full
+      const list: [number, number][] = [
+        [LAND_BRIDGE, Math.min(left, 2)],
+        [SWARM, 2],
+        [LAND_BRIDGE, left],
+        [LIGHTNING, 2],
+        [SWARM, 4],
+        [LIGHTNING, 4],
+        [FIRESTORM, 1],
+        [EARTHQUAKE, 2],
+        [FIRESTORM, 2],
+      ]
+      const next = list.find(([spell, many]) => wanted(spell, many))?.[0]
+      for (const spell of [LAND_BRIDGE, SWARM, LIGHTNING, FIRESTORM, EARTHQUAKE])
+        p.charge(spell, spell === next)
       yield pause(60)
     }
   }
@@ -910,7 +973,7 @@ export function winTwenty(p: Quick, show = false): void {
       }
       const free = p.braves().filter(o => atHome(o) && idle(o) && !taken.has(o.id))
       if (!free.length) continue
-      const site = plans().find(one => crewOf(one) < 6)
+      const site = homePlans().find(one => crewOf(one) < 6)
       const [first] = near(free, site ?? HOME)
       go(first!, 1300)
       const group = seen(
@@ -943,6 +1006,7 @@ export function winTwenty(p: Quick, show = false): void {
   ]
   const RALLY = cell(39.5, 88)
   let marches = Infinity
+  let crossed = false
   const isSoldier = (o: Someone) => [WARRIOR, PREACHER, FIREWARRIOR].includes(o.model)
   /** The buttons of the panel only pick those within twelve cells of the camera. */
   const pickNear = (kind: number, at: Place, many: 'all' | 'five' = 'all') => {
@@ -954,19 +1018,28 @@ export function winTwenty(p: Quick, show = false): void {
   }
   /** Whoever is not needed to guard our huts goes to the front in fives. */
   function* convoy(): Job {
-    yield () => atHome(RALLY) && p.people(0).filter(isSoldier).length >= ARMY
+    yield () =>
+      atHome(RALLY) &&
+      p.people(0).filter(isSoldier).length >= ARMY &&
+      p.shots(LIGHTNING) > 2
     say(`${p.people(0).filter(isSoldier).length} soldiers set out`)
     marches = p.turn
     while (true) {
       yield pause(30)
       const guards = p.people(0).filter(o => isSoldier(o) && apart(o, HOME) < 12 * 512)
-      const quiet = guards.filter(o => !o.order_state || o.model === PREACHER)
+      const quiet = guards.filter(
+        o => !o.order_state || GUARDS.includes(o.order_state) || o.model === PREACHER
+      )
       if (quiet.length < 3) continue
       const kind = [FIREWARRIOR, PREACHER, WARRIOR].toSorted(
         (a, b) =>
           quiet.filter(o => o.model === b).length - quiet.filter(o => o.model === a).length
       )[0]!
-      if (!pickNear(kind, HOME, 'five')) continue
+      const [first] = near(
+        quiet.filter(o => o.model === kind),
+        HOME
+      )
+      if (!first || !pickNear(kind, first, 'five')) continue
       const count = p.selected().length
       walk(...ROUTE)
       p.drop()
@@ -1038,7 +1111,9 @@ export function winTwenty(p: Quick, show = false): void {
   }
   /** Soldiers on the other side, or on the last island. */
   const troops = () =>
-    p.people(0).filter(o => isSoldier(o) && !o.vehicle && apart(o, cell(48, 96)) < FRONT)
+    p
+      .people(0)
+      .filter(o => isSoldier(o) && !o.vehicle && (theirs(o) || apart(o, RALLY) < 9 * 512))
   const centre = (group: Place[]): Place => {
     const [first] = group
     const mean = (get: (o: Place) => number) =>
@@ -1058,11 +1133,87 @@ export function winTwenty(p: Quick, show = false): void {
     [41.5, 90.5],
     [44.5, 96.5],
   ]
+  /** The Shaman behind the army: big spells for their village, the others for whoever stands together. */
+  function* support(): Job {
+    const hit: (Place & { turn: number })[] = []
+    yield () => crossed
+    while (true) {
+      yield pause(8)
+      const she = p.shaman()
+      const army = troops()
+      if (!she || [SWIMS, DYING, CASTS].includes(she.state) || she.vehicle) continue
+      if (apart(she, RALLY) > 9 * 512 && !theirs(she)) continue
+      const foes = p
+        .people(1)
+        .filter(
+          o =>
+            ![SWIMS, DYING, STRUCK].includes(o.state) &&
+            !(o.flags2 & INDOORS) &&
+            !(o.flags4 & INVISIBLE) &&
+            !o.vehicle
+        )
+      const round = (o: Place, far: number, group: Place[]) =>
+        group.filter(t => apart(t, o) < far).length
+      const aim = (spell: number, worth: (o: Place) => number, least: number, list: Thing[]) => {
+        if (!p.shots(spell)) return
+        const [best] = list
+          .filter(o => apart(o, she) < reach(spell))
+          .map(o => ({ o, value: worth(o) }))
+          .filter(({ value }) => value >= least)
+          .toSorted((a, b) => b.value - a.value)
+        return best && { spell, at: best.o, value: best.value }
+      }
+      const houses = p.things(BUILDING, undefined, 1)
+      const calm = (o: Place) => round(o, 5 * 512, army) === 0
+      const shot =
+        aim(
+          FIRESTORM,
+          o => (calm(o) ? round(o, 1800, foes) + 2 * round(o, 1800, houses) : 0),
+          8,
+          [...foes, ...houses]
+        ) ??
+        aim(EARTHQUAKE, o => (calm(o) ? round(o, 3000, houses) : 0), 3, houses) ??
+        // It strikes one cell, and friends as well
+        aim(LIGHTNING, o => (round(o, 500, army) ? 0 : round(o, 300, foes)), 3, foes) ??
+        aim(
+          SWARM,
+          o =>
+            hit.some(h => p.turn < h.turn + 150 && apart(h, o) < 3 * 512) ? 0 : round(o, 700, foes),
+          3,
+          foes.filter(o => o.state !== LISTENS)
+        ) ??
+        aim(BLAST, o => (round(o, 1000, army) ? 0 : round(o, 600, foes)), 1, foes)
+      if (shot) {
+        go(shot.at, 1000)
+        const before = p.shots(shot.spell)
+        const ground = shot.spell === FIRESTORM || shot.spell === EARTHQUAKE
+        p.cast(
+          shot.spell,
+          () => (ground ? p.at(shot.at, 900)() : undefined) ?? p.on(shot.at)() ?? p.at(shot.at, 500)(),
+          6
+        )
+        p.drop()
+        if (p.shots(shot.spell) < before) {
+          say(`Spell ${shot.spell} at ${shot.value} by ${show2(shot.at)}`)
+          if (shot.spell === SWARM) hit.push({ x: shot.at.x, y: shot.at.y, turn: p.turn })
+        }
+        continue
+      }
+      // She keeps a few steps behind them
+      if (army.length < 5 || she.order_state) continue
+      const middle = centre(army)
+      if (apart(she, middle) > 6 * 512 || round(she, 4 * 512, foes) > 1) {
+        const [back] = near(army, RALLY)
+        if (back && apart(she, back) > 2 * 512) march([back.x / 512, back.y / 512])
+      }
+    }
+  }
   function* front(): Job {
-    yield () => troops().length >= ARMY - 6 && p.shaman() && apart(p.shaman()!, RALLY) < 6 * 512
+    yield () => troops().length >= ARMY - 8 && p.shaman() && apart(p.shaman()!, RALLY) < 6 * 512
     say(`${troops().length} soldiers at the front`)
     yield* bridge(LAST)
     say('Over')
+    crossed = true
     let asked = -999
     while (true) {
       yield pause(12)
@@ -1162,6 +1313,7 @@ export function winTwenty(p: Quick, show = false): void {
           !taken.has(o.id) &&
           o.state !== HOUSED &&
           !(o.assignment & IN_SCHOOL) &&
+          !isHidden(o) &&
           apart(o, HOME) < 16 * 512
         const [first] = near(p.braves().filter(right), here)
         if (!first) break
@@ -1259,64 +1411,31 @@ export function winTwenty(p: Quick, show = false): void {
       say(`${who.length} go to school ${next.school}`)
     }
   }
-  const SITES: [number, Point[]][] = [
-    [TEMPLE, [[4.5, 127.5]]],
-    [FIRE_HUT, [[0.5, 13.5]]],
-    [
-      FIRE_HUT,
-      [
-        [-0.5, 0.5],
-        [0.5, 1.5],
-        [-2.5, 11.5],
-        [-2.5, 8.5],
-        [1.5, 0.5],
-        [-2.5, 12.5],
-      ],
-    ],
-  ]
-  /** With a Tower there, schools can follow on the next island. It has trees. */
-  const COLONY: [number, Point[]][] = [
-    [
-      TOWER,
-      [
-        [17.5, 0.5],
-        [18.5, 1.5],
-        [17.5, 126.5],
-      ],
-    ],
-    [
-      FIRE_HUT,
-      [
-        [21.5, 126.5],
-        [21.5, 125.5],
-        [22.5, 126.5],
-      ],
-    ],
-    [
-      TEMPLE,
-      [
-        [22.5, 2.5],
-        [23.5, 1.5],
-        [21.5, 1.5],
-      ],
-    ],
+  /** At home first, then on the next island, which has trees and where nobody raids. */
+  const SITES: [number, Point][] = [
+    [TEMPLE, [4.5, 127.5]],
+    [FIRE_HUT, [-2.5, 11.5]],
+    [FIRE_HUT, [1.5, 13.5]],
+    [TEMPLE, [-2.5, 7.5]],
+    [TOWER, [19.5, 0.5]],
+    [FIRE_HUT, [21.5, 1.5]],
   ]
   function* architect(): Job {
-    for (const [model, spots] of SITES) {
-      yield () => !plans().length && ready(BOAT_HOUSE)
-      plan(model, spots)
-      yield pause(20)
-    }
-    yield () => atHome(cell(18.5, 127.5))
-    yield pause(60)
-    for (const [i, [model, spots]] of COLONY.entries()) {
-      yield () => plans().length < (i > 1 ? 2 : 1) && (!i || ready(TOWER))
-      plan(model, spots)
-      yield pause(20)
+    for (const [model, by] of SITES) {
+      const count = p.things(BUILDING, model, 0).length
+      while (p.things(BUILDING, model, 0).length <= count) {
+        yield () => ready(BOAT_HOUSE) && homePlans().length < 1 && atHome(cell(...by))
+        yield pause(20)
+        if (!plan(model, [by, ...sites(model, by, 6)])) yield pause(300)
+        yield pause(200)
+        yield within(1500, () => p.things(BUILDING, model, 0).length > count)
+      }
     }
   }
 
   if (!p.until(() => p.turn >= 17 && p.free)) return
+  const their = island(cell(80, 106))
+  for (let i = 0; i < SIDE * SIDE; i++) if (lands[i] === their) dakini.add(i)
   p.charge(BLAST, false)
   convert(cell(3, 14), 6)
   const dock = plan(BOAT_HOUSE, [[3.5, 10.5]], true)
@@ -1329,11 +1448,16 @@ export function winTwenty(p: Quick, show = false): void {
   go(dock, 1300)
   p.order(p.at(dock, 480), 8)
   p.drop()
-  const jobs = [storm(), decoy(), defend(), explore(), architect(), staff(), trainer(), save(), man(), convoy(), front(), stroll(), ferry(), ferry()].map(job => ({
+  const jobs = [storm(), support(), decoy(), defend(), explore(), architect(), staff(), trainer(), save(), man(), convoy(), front(), stroll(), ferry(), ferry()].map(job => ({
     job,
     ready: (): unknown => true,
   }))
   while (playing() && p.turn < LATEST) {
+    if (game.globals.pointer_tool === BUILDING_IN_HAND) {
+      // With a plan left in hand no other click would count
+      press(ESCAPE, SHIFT)
+      p.wait(3)
+    }
     const next = jobs.find(one => one.ready())
     if (!next) {
       p.wait(2)
