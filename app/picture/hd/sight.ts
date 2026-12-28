@@ -49,8 +49,12 @@ const LARGER = 200
 const THIN = 12
 /** Clouds are veils up to so much farther away when the eye goes up between these heights. */
 const FARTHER = [4000, 4200, 5300] as const
-/** On this way of the eye, in octaves, all clouds get so much lower and thinner, see `Clouds.size`. */
-const [OUT, SMALL] = [[1.2, 2.2], 0.17] as const
+/**
+ * On this way of the eye, in octaves, all clouds get so much lower and thinner, see `Clouds.size`. From above one
+ * does not see that: each keeps its outline and its billows, so it stays the same cloud. In place of getting
+ * smaller they let this part of the land shine through.
+ */
+const [OUT, SMALL, SHEER] = [[1, 2.5], 0.17, 0.3] as const
 /**
  * Nothing of the clouds is before the land in the middle of the picture, where one plays: up to the first of these
  * parts of half the picture, and all of it from the second on. That ends between these places of the zoom.
@@ -83,6 +87,8 @@ export class Sight {
   private readonly eye = uniform(0)
   /** See `FARTHER`. */
   private readonly farther = uniform(0)
+  /** See `SHEER`. */
+  private readonly dense = uniform(1)
   /** See `MIDDLE`, 0 to 1. */
   private readonly over = uniform(0)
   /** On the way out to the whole world, 0 to 1. */
@@ -93,12 +99,8 @@ export class Sight {
     const eye = (this.eye.value = this.region.above)
     const out = (this.out = ramp(OUT, this.view.out))
     this.clouds.size.value = 1 + (SMALL - 1) * out
-    this.clouds.less.value = 0.28 * out
-    const [large, fine] = ROUGH.map((near, i) => near + (SMOOTH[i]! - near) * out) as [
-      number,
-      number,
-    ]
-    this.clouds.rough.value.set(large, fine)
+    this.clouds.fine.value = ROUGH[1] + (SMOOTH - ROUGH[1]) * out
+    this.dense.value = 1 - SHEER * out
     const { value: back } = this.view.back
     this.over.value = 1 - ramp(ENDS, back)
     const [by, from, to] = FARTHER
@@ -188,6 +190,7 @@ export class Sight {
         const clear = smoothstep(NEAR[2], NEAR[3], real.sub(this.farther)).toVar()
         const full = mix(smoothstep(NEAR[0], NEAR[1], real).mul(VEIL), 1, clear)
           .mul(select(far.lessThan(up[0]!), thin, 1))
+          .mul(this.dense)
           .toVar()
         const level = clouds.levelAt(place.y)
         const inside = clouds.inside(place, level, true).toVar()

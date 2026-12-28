@@ -42,7 +42,7 @@ import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 
 /** So much brighter is the air in a shaft than the air around it, and so much darker in the shade of a cloud. */
-const [LIGHT, SHADE] = [1.3, 1.2]
+const [LIGHT, SHADE] = [2.6, 1.9]
 /** What is around a place is the mean of this part of the width of the picture. */
 const AROUND = 1 / 11
 /** So much smaller than the world is the picture, each way. */
@@ -52,7 +52,7 @@ const HIGH = 2600
 /** Up to the first distance, as parts of `View.back`, there is nothing before the land and who lives there. */
 const [CLEAR, BEHIND] = [1.25, 1.9]
 /** Radians of the sun over the horizon from which on it gets less, and none is left. */
-const [LOW, OVER] = [0.24, 0.6]
+const [LOW, OVER] = [0.3, 0.85]
 /** What the moon does of it. */
 const MOON = 0.1
 /** From the high view on there is less of it, and none far out. */
