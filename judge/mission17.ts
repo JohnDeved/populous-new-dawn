@@ -3,7 +3,7 @@ import { apart } from './eye.ts'
 import { cell, near, type Quick } from './quick.ts'
 
 const [BLAST, SWARM, INVISIBILITY, CONVERT, ARMAGEDDON] = [2, 5, 6, 17, 18]
-const [WILD, BRAVE, PREACHER, FIREWARRIOR] = [1, 2, 4, 6]
+const [WILD, BRAVE, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 4, 6, 7]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
 const [HUT, TEMPLE, FIRE_HUT, HEAD] = [1, 5, 8, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
@@ -78,6 +78,36 @@ export function winSeventeen(p: Quick, show = false): void {
       CONVERT,
       () => (p.visible(chosen) && chosen.model === WILD ? p.on(chosen)() : undefined),
       5
+    )
+    p.drop()
+  }
+  // Watch each approach until the enemy Shaman is visible.
+  const repel = (x: number, y: number, limit: number, tribe: number) => {
+    if (!p.shots(BLAST) || !p.shaman()) return
+    const to = cell(x, y)
+    p.go(to, 1200)
+    const find = () => {
+      p.go(to, 1300)
+      return near(
+        p
+          .people(tribe, SHAMAN)
+          .filter(
+            t =>
+              ![SWIMS, DYING, HOUSED, STRUCK].includes(t.state) &&
+              !(t.flags4 & INVISIBLE) &&
+              p.visible(t) &&
+              apart(t, to) < 14 * 512
+          ),
+        to
+      ).find(t => p.on(t)())
+    }
+    let victim: ReturnType<typeof find>
+    if (!p.until(() => !!(victim = find()), limit) || !victim) return
+    const target = victim
+    p.cast(
+      BLAST,
+      () => (p.visible(target) && target.tribe === tribe ? p.on(target)() : undefined),
+      3
     )
     p.drop()
   }
@@ -165,24 +195,35 @@ export function winSeventeen(p: Quick, show = false): void {
   for (let turn = p.turn; turn <= 6200; turn += 25) {
     p.until(() => p.turn >= turn || !playing() || p.shots(ARMAGEDDON))
     if (!playing() || p.shots(ARMAGEDDON)) break
-    if (count === 15) reinforce()
+    // Put the first Preacher in the west pass. Green's first Swarm misses the head.
+    if (count === 2) {
+      p.kind(PREACHER)
+      walk(121, 56)
+    }
+    if (count === 20) reinforce()
+    if (count === 26 && p.people(0, PREACHER).length) pray(PREACHER)
     // Send five through the Temple, five to relieve the prayer and five
     // through the Firewarrior Hut. Leave the first wave at the head.
     if (count === 44) train(TEMPLE, 'housed', 1, 72)
     if (count === 48) pray()
+    if (count === 51) march(125, 65)
     if (count === 54) train(FIRE_HUT, 'housed', 1, 72)
-    if (count === 64) {
-      const slope = cell(9, 69)
-      p.go(slope, 1200)
-      p.cast(SWARM, p.at(slope, 360), 6)
-      p.drop()
+    if (count === 55) repel(126, 61, 75, 3)
+    if (count === 61) {
+      p.charge(BLAST, true)
+      p.charge(SWARM, false)
     }
-    if (count === 77) pray(BRAVE)
-    if (count === 84) {
+    if (count === 66) repel(8, 69, 55, 1)
+    if (count === 70) {
+      p.charge(SWARM, true)
+      p.charge(BLAST, false)
+    }
+    if (count === 75) pray(BRAVE)
+    if (count === 76) {
       p.charge(CONVERT, true)
       p.charge(SWARM, false)
     }
-    if (count === 89) {
+    if (count === 82) {
       p.charge(SWARM, true)
       p.charge(CONVERT, false)
       if (p.shaman() && p.shots(CONVERT)) {
@@ -191,11 +232,11 @@ export function winSeventeen(p: Quick, show = false): void {
         convertingUntil = p.turn + 280
       }
     }
-    if (count === 94) {
-      // Drag a box around all six new Braves. The idle row takes only five at once.
-      if (!reach(turn + 12)) return
+    if (count === 85) {
+      // Drag a box around all seven new Braves. The idle row takes only five at once.
+      if (!reach(turn + 24)) return
       p.drop()
-      const bank = cell(111, 70)
+      const bank = cell(119, 74)
       p.go(bank, 1100)
       p.wait(4)
       if (
@@ -212,6 +253,14 @@ export function winSeventeen(p: Quick, show = false): void {
       p.go(school, 1300)
       p.order(p.on(school), 8, true)
       walk(5, 66)
+    }
+    if (count === 98 || count === 104) {
+      p.bravesByTask('idle')
+      if (p.selected().length) {
+        p.go(center, 1200)
+        const head = p.things(SCENERY, HEAD).find(t => p.visible(t))
+        if (head) p.insist(p.on(head), 4)
+      }
     }
     if (++count % 17 === 2 && turn >= 1000) reinforce()
     if (p.shots(INVISIBILITY) && !cloaked) {
@@ -235,9 +284,8 @@ export function winSeventeen(p: Quick, show = false): void {
     }
     if (apart(center, she) > 9 * 512) {
       if (p.turn >= nextMarch) {
-        if (count > 91) march(2, 69)
-        else march(3, 68)
-        nextMarch = p.turn + 150
+        march(3, 68)
+        nextMarch = p.turn + 125
       }
       continue
     }
@@ -254,7 +302,7 @@ export function winSeventeen(p: Quick, show = false): void {
           p.visible(t)
       )
     if (p.shots(ARMAGEDDON)) break
-    if (p.shots(SWARM) && (turn < 1500 || turn >= 2380) && turn - lastSwarm >= 100) {
+    if (p.shots(SWARM) && (turn < 1500 || turn >= 2080) && turn - lastSwarm >= 100) {
       const approaching = near(foes, center)
       const first =
         approaching.find(t => t.model === PREACHER && apart(t, she) < 8 * 512) ?? approaching[0]
@@ -266,7 +314,7 @@ export function winSeventeen(p: Quick, show = false): void {
   }
   if (!p.shots(ARMAGEDDON)) return
   say('Armageddon from the pass')
-  const arena = cell(1, 70)
+  const arena = cell(5, 73)
   p.go(arena, 1300)
   p.cast(ARMAGEDDON, p.at(arena, 360), 6)
   p.drop()
