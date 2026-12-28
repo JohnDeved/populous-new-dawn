@@ -90,7 +90,7 @@ export function sky(stage: Stage): Layer {
   const at = attribute<'vec3'>('position', 'vec3')
   const material = new NodeMaterial()
   material.side = DoubleSide
-  material.depthTest = false
+  // Behind all, and only where nothing else is
   material.depthWrite = false
   material.vertexNode = vec4(at.xy.mul(size).add(origin), 1, 1)
 
@@ -136,7 +136,7 @@ export function sky(stage: Stage): Layer {
   paint()
   const mesh = new Mesh(new BufferGeometry(), material)
   mesh.frustumCulled = false
-  mesh.renderOrder = PASS.sky
+  mesh.renderOrder = PASS.behind
   mesh.visible = false
   stage.scene.add(mesh)
 
