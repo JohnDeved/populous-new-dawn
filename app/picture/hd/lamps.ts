@@ -1,13 +1,14 @@
 /**
  * What shines: shots, bolts, fires, lava. The lights around the camera are drawn into a small map of the
- * land seen from above. So a pixel of the world reads two texels, however many lights there are, and a
- * light only costs the few texels that it reaches. The shadows of the clouds are in the same map.
+ * land seen from above. So a pixel of the world reads two texels at most, however many lights there are,
+ * and a light only costs the few texels that it reaches. The shadows of the clouds are in the same map.
  */
 import {
   attribute,
   dot,
   float,
   Fn,
+  If,
   max,
   normalize,
   texture,
@@ -283,13 +284,17 @@ export class Lamps {
   /** Light of all lamps on a side with this normal, and how much sun comes through the clouds. */
   readonly light = Fn(([point, normal]: [Node<'vec3'>, Node<'vec3'>]) => {
     const all = this.read(point, 0).toVar()
-    const to = this.way(point).toVar()
-    const facing = dot(normal, normalize(to.add(vec3(0, 0.01, 0))))
-      .mul(0.7)
-      .add(0.3)
-      .max(0)
-    const high = to.y.div(HEIGHT)
-    return vec4(all.rgb.mul(facing).div(high.mul(high).add(1)), all.a)
+    // Most places have no lamp
+    If(all.r.max(all.g).max(all.b).greaterThan(0), () => {
+      const to = this.way(point).toVar()
+      const facing = dot(normal, normalize(to.add(vec3(0, 0.01, 0))))
+        .mul(0.7)
+        .add(0.3)
+        .max(0)
+      const high = to.y.div(HEIGHT)
+      all.rgb.mulAssign(facing.div(high.mul(high).add(1)))
+    })
+    return all
   })
 
   /** The way from a place to the lamps around it. */
@@ -301,9 +306,11 @@ export class Lamps {
   /** The same for what always faces the camera. */
   readonly around = Fn(([point]: [Node<'vec3'>]) => {
     const all = this.read(point, 0).toVar()
-    const ways = this.read(point, 1).toVar()
-    const high = ways.y.div(max(ways.w, 0.0001)).sub(point.y).div(HEIGHT)
-    return vec4(all.rgb.mul(0.55).div(high.mul(high).add(1)), all.a)
+    If(all.r.max(all.g).max(all.b).greaterThan(0), () => {
+      const high = this.way(point).y.div(HEIGHT).toVar()
+      all.rgb.mulAssign(float(0.55).div(high.mul(high).add(1)))
+    })
+    return all
   })
 
   prepare(camera: OrthographicCamera): Promise<void> {

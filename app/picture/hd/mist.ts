@@ -233,6 +233,8 @@ export class Mist {
         const share = thick.mul(most).toVar()
         out.assign(vec4(hd.hazed(colour, distance).mul(share), share))
       })
+      // Over open land there is nothing to blend
+      out.a.lessThanEqual(0).discard()
       return out
     })().toVar()
     const material = new NodeMaterial()

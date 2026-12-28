@@ -151,8 +151,6 @@ export function land(stage: Stage): Layer {
       const flat = view.weight(bent).toVar()
       weight.assign(flat)
       place.assign(corner.mul(flat))
-      lit.assign(shade(light).mul(flat))
-      warm.assign(glow(light).mul(flat))
       cell.assign(mod(here, MAP))
       sea.assign(has(bits, BIT.sea))
       if (hd) {
@@ -164,6 +162,9 @@ export function land(stage: Stage): Layer {
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
         near.assign(hd.water.near(here.add(corner)).mul(flat))
         if (hd.mist) open.assign(hd.mist.open(here.add(corner)).mul(flat))
+      } else {
+        lit.assign(shade(light).mul(flat))
+        warm.assign(glow(light).mul(flat))
       }
       const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
       const bias = isUnder.mul(FOOTPRINT)
@@ -183,21 +184,24 @@ export function land(stage: Stage): Layer {
       const whole = cell.round().toVar()
       const wet = sea.greaterThan(0.5).toVar()
       const { landPixels, waterPixels } = looks
-      const painted = tiles?.colour(whole, landPixels ? flat : inside)
-      if (hd && painted) {
+      if (hd && tiles) {
         const own = vec4(0).toVar()
         const cells = whole.add(flat).toVar()
         const at = point.div(weight).toVar()
         const up = normal.div(weight).normalize().toVar()
         const squares = finest ? SQUARES : FINE
-        const met = landPixels ? hd.meets(tiles!, cells, at, up, squares) : undefined
+        const met = landPixels ? hd.meets(tiles, cells, at, up, squares) : undefined
         const slope = new Slope(cells)
-        const there = finest
-          ? relief.coast(cells, wet, landPixels, hd.materials.wander, met?.xy).toVar()
-          : (met ? tiles!.at(met.xy, slope) : painted).toVar()
-        If(wet.not(), () => void own.assign(there))
-        return inLight(hd, own.rgb, own.a, cells, at, up, met)
+        if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met.xy, slope)))
+        else {
+          const there = finest
+            ? relief.coast(cells, wet, landPixels, hd.materials.wander, met?.xy).toVar()
+            : tiles.colour(whole, landPixels ? flat : inside).toVar()
+          If(wet.not(), () => void own.assign(there))
+        }
+        return inLight(hd, own.rgb, own.a, cells, slope, at, up, met)
       }
+      const painted = tiles?.colour(whole, landPixels ? flat : inside)
       const colour = painted
         ? select(wet, waterAt(whole, flat, inside), painted.rgb)
         : relief.colour(
@@ -233,25 +237,37 @@ export function land(stage: Stage): Layer {
     colour: Node<'vec3'>,
     kind: Node<'float'>,
     cells: Node<'vec2'>,
+    slope: Slope,
     at: Node<'vec3'>,
     up: Node<'vec3'>,
     met?: Node<'vec4'>
   ) => {
     const own = toLight(mods.colour('land', colour)).toVar()
-    const made = hd.onLand(
-      own,
-      cells,
-      met?.xy,
-      at,
-      up,
-      kind.mul(2).min(1).mul(hd.water.dry(cells)),
-      texel => tiles!.light(texel, float(0)),
-      printed(kind)
-    )
-    const light = hd.light(at, made.normal).mul(dark.div(weight).mul(CONTACT).oneMinus()).toVar()
-    // Texels shade each other. Some light always comes from the sky
-    if (met) light.mulAssign(met.w.mul(0.6).add(0.4).mul(met.z.mul(0.75).add(0.25)))
-    const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
+    const spot = (met ? met.xy : crisp(cells.mul(FINE)).div(FINE)).toVar()
+    const falls = (side: Node<'vec3'>) => {
+      const all = hd.light(at, side).mul(dark.div(weight).mul(CONTACT).oneMinus())
+      // Texels shade each other. Some light always comes from the sky
+      if (!met || !hd.isDeep) return all
+      return all.mul(met.w.mul(0.6).add(0.4).mul(met.z.mul(0.75).add(0.25)))
+    }
+    const light = vec3(0).toVar()
+    const all = vec4(0).toVar()
+    If(kind.greaterThan(0), () => {
+      const made = hd.materials.read(
+        slope,
+        spot,
+        own,
+        up,
+        kind.mul(2).min(1).mul(hd.water.dry(cells)),
+        near.greaterThan(0),
+        hd.water.wetness,
+        texel => tiles!.light(texel, float(0)),
+        printed(kind)
+      )
+      light.assign(falls(made.normal))
+      all.assign(hd.fromLand(own, light, made, at, float(1).div(weight)))
+      // Where all is water nothing of the ground is seen
+    }).Else(() => void light.assign(falls(hd.materials.plain(up))))
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
     const there = { land: all.rgb, shine: all.a, light, point: at, cells }
     const pixel = { ...there, wet, open: hd.mist && open.div(weight) }

@@ -1,5 +1,5 @@
 /** What the weather leaves on the ground: rain makes it dark, with small puddles, and fresh snow lies on it. */
-import { dot, If, mix, sin, smoothstep, vec2, vec3 } from 'three/tsl'
+import { dot, float, If, mix, sin, smoothstep, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { MAP } from '../ground.ts'
 import type { Air } from './moods.ts'
@@ -55,15 +55,18 @@ export function weathered({ wet, fresh }: Weather, air: Air, at: Place): void {
   const { seen, light, normal, tone, bare, plants, white, toEye, half, sunny } = at
   If(wet.greaterThan(0.005), () => {
     const soaked = wet.mul(bare).mul(white.oneMinus()).toVar()
-    const turn = at.place.mul((2 * Math.PI) / MAP).toVar()
-    const low = HOLLOWS.map(([x, y], i) => sin(dot(turn, vec2(x, y)).add(i)))
-      .reduce((one, two) => one.add(two))
-      .div(HOLLOWS.length)
-      .sub(wet.oneMinus().mul(0.5))
-      .toVar()
-    const holds = smoothstep(LEVEL[0], LEVEL[1], at.up).mul(plants.mul(2).oneMinus().max(0))
-    const rim = smoothstep(SELDOM - RIM, SELDOM, low).mul(holds)
-    const pool = smoothstep(SELDOM, SELDOM + 0.02, low).mul(holds)
+    const [rim, pool] = [float(0).toVar(), float(0).toVar()]
+    const holds = smoothstep(LEVEL[0], LEVEL[1], at.up).mul(plants.mul(2).oneMinus().max(0)).toVar()
+    If(holds.greaterThan(0), () => {
+      const turn = at.place.mul((2 * Math.PI) / MAP).toVar()
+      const low = HOLLOWS.map(([x, y], i) => sin(dot(turn, vec2(x, y)).add(i)))
+        .reduce((one, two) => one.add(two))
+        .div(HOLLOWS.length)
+        .sub(wet.oneMinus().mul(0.5))
+        .toVar()
+      rim.assign(smoothstep(SELDOM - RIM, SELDOM, low).mul(holds))
+      pool.assign(smoothstep(SELDOM, SELDOM + 0.02, low).mul(holds))
+    })
     // Darker and richer. No picture of the sky lies in it, only its mean light
     const grey = dot(seen, vec3(0.3, 0.6, 0.1))
     const deep = mix(vec3(grey), seen, 1 + STRONG)

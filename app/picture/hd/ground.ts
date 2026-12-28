@@ -50,7 +50,7 @@ import {
 } from '../bake.ts'
 import { CellTexture } from '../cells.ts'
 import type { Colours } from '../colours.ts'
-import { crisp, Slope } from '../crisp.ts'
+import { crisp, type Slope } from '../crisp.ts'
 import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
 import type { Tiles } from '../tiles.ts'
@@ -521,35 +521,37 @@ export class Materials {
     return vec4(placeOf(found.xy), found.zw).toVar()
   }
 
+  /** The normal of the land without its relief. A slope has some of its light painted on it, so there the sun changes less. */
+  plain(up: Node<'vec3'>): Node<'vec3'> {
+    return normalize(calmed(up))
+  }
+
   /**
-   * What the ground is at a place of the map, in cells. `own` is its colour, `point` its place from the
-   * camera, `up` its normal, `land` 0 on water, and `strand` says how wet a texel at some height is.
+   * What the ground is at a place of the map, in cells. `slope` is how it moves from pixel to pixel, because all of
+   * this can stand behind a branch. `own` is its colour, `up` its normal, `land` 0 on water, `wetAt` how wet a
+   * texel is where it `isShore`, `painted` how bright a texel is, and `prints` how much brighter footprints make it.
+   * All is read in the middle of a texel. Only at its border two of them mix, within a pixel.
    */
   read(
-    cells: Node<'vec2'>,
-    met: Node<'vec2'> | undefined,
+    slope: Slope,
+    place: Node<'vec2'>,
     own: Node<'vec3'>,
-    point: Node<'vec3'>,
     up: Node<'vec3'>,
     land: Node<'float'>,
-    wetAt: (place: Node<'vec2'>, height: Node<'float'>, uneven: Node<'float'>) => Node<'vec2'>,
+    isShore: Node<'bool'>,
+    wetAt: (place: Node<'vec2'>, uneven: Node<'float'>) => Node<'vec2'>,
     painted: (place: Node<'vec2'>) => Node<'float'>,
     prints: Node<'float'>
   ): Ground {
-    const slope = new Slope(cells)
-    // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
-    const texels = cells.mul(FINE)
-    const place = (met ?? crisp(texels).div(FINE)).toVar()
     const relief = this.look(PICTURES, place, slope)
     const made = texture(this.made.texture, place.div(MAP))
       .grad(slope.across.div(MAP), slope.down.div(MAP))
       .toVar()
     const { x: grains, z: rock, w: wet } = made
-    // The height there, along the slope of the land
-    const height = point.y.sub(dot(up.xz.div(up.y), place.sub(cells)).mul(256)).toVar()
-    const shore = wetAt(place, height, relief.z)
-      .mul(grains.max(rock.mul(wet.oneMinus())))
-      .toVar()
+    const shore = vec2(0).toVar()
+    If(isShore, () => {
+      shore.assign(wetAt(place, relief.z).mul(grains.max(rock.mul(wet.oneMinus()))))
+    })
     const strand = shore.x
     // Water stays longest in the hollows
     const film = shore.y.mul(relief.z.mul(-0.9).add(0.55).clamp(0.1, 1)).toVar()
@@ -593,14 +595,17 @@ export class Materials {
     })
     const stone = rock.sub(lava).toVar()
     // Dark joints are a little darker still
-    const usual = toLight(texture(this.colour.texture, place.div(MAP)).level(float(0)).rgb)
-    const sum = vec3(0.3, 0.6, 0.1)
-    const beside = dot(own, sum)
-      .div(prints.pow(2.2))
-      .div(dot(usual, sum).max(0.004))
-      .sub(1)
-      .clamp(-0.5, 0.5)
-    tone.addAssign(beside.mul(stone.mul(JOINTS[0]).add(soil.mul(JOINTS[1]))))
+    const joints = stone.mul(JOINTS[0]).add(soil.mul(JOINTS[1])).toVar()
+    If(joints.greaterThan(0), () => {
+      const usual = toLight(texture(this.colour.texture, place.div(MAP)).level(float(0)).rgb)
+      const sum = vec3(0.3, 0.6, 0.1)
+      const beside = dot(own, sum)
+        .div(prints.pow(2.2))
+        .div(dot(usual, sum).max(0.004))
+        .sub(1)
+        .clamp(-0.5, 0.5)
+      tone.addAssign(beside.mul(joints))
+    })
     // What is painted light stands out, one step for each painted texel
     const large = seenAlone(slope).toVar()
     const coarse = soil
@@ -616,19 +621,10 @@ export class Materials {
       const all = rises.mul(coarse).toVar()
       bump.addAssign(vec3(all.x, 0, all.y))
     })
-    // A slope has some of its light painted on it, so there the sun changes less
-    const has = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
-    const side = up.mul(vec3(has.oneMinus(), 1, has.oneMinus()))
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
-    const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
+    const normal = normalize(calmed(up).sub(bump.mul(land).mul(soft))).toVar()
     const small = texelsOf(slope).mul(1.4).log2().floor().clamp(0, 3).exp2().toVar()
-    const grain = (met?.mul(FINE) ?? texels)
-      .div(small)
-      .floor()
-      .mul(small)
-      .add(0.5)
-      .div(FINE)
-      .toVar()
+    const grain = place.mul(FINE).div(small).floor().mul(small).add(0.5).div(FINE).toVar()
     const fine = texelsOf(slope).smoothstep(1.5, 4).oneMinus().toVar()
     /** The slopes of the bumps alone, without that of the land. */
     const ripples = bump.xz.mul(soft).negate().toVar()
@@ -712,43 +708,42 @@ export class Materials {
   ): Node<'vec2'> {
     const { thin, lean, from, shore, faint } = GLINTS
     const found = vec2(0).toVar()
-    If(share.greaterThan(0.02).and(dot(side, side).lessThan(0.2)), () => {
+    If(share.greaterThan(0.02), () => {
       const luck = this.luckAt(grain).toVar()
-      const off = side.sub(luck.xy.mul(lean)).toVar()
-      const band = dot(off, off)
-        .add(1)
-        .pow(-thin / 2)
-      const least = mix(from, 1, this.frosty.mul(1 - shore))
-      const own = luck.z.mul(0.5).add(0.5).sub(least).max(0).div(least.oneMinus().max(0.01)).toVar()
-      const strong = select(
-        own.greaterThan(0),
-        own
-          .pow(14)
-          .mul(1 - faint)
-          .add(faint),
-        0
-      )
-      found.assign(vec2(band.mul(strong).mul(share), own))
-    })
-    // The sides of ripples that lie toward the sun catch some of it in every view, most of all against the light
-    const { tilts, less, desert, strength } = RIPPLES
-    const rippled = share.mul(mix(desert, 1, this.frosty)).toVar()
-    If(rippled.greaterThan(0.02), () => {
-      const luck = this.luckAt(grain).toVar()
-      const to = side.add(slope).toVar()
-      const far = to.length().max(0.001).toVar()
-      const tilt = dot(slope.add(luck.xy.mul(0.04)), to.div(far))
-      const band = tilt.smoothstep(tilts[0], tilts[1]).mul(exp(far.mul(-0.9)))
-      const own = luck.z
-        .mul(0.5)
-        .add(0.5)
-        .sub(less)
-        .max(0)
-        .div(1 - less)
-        .toVar()
-      const strong = select(own.greaterThan(0), own.pow(5).mul(0.75).add(0.25), 0)
-      const more = band.mul(strong).mul(rippled).mul(strength).min(1).toVar()
-      If(more.greaterThan(found.x), () => void found.assign(vec2(more, own)))
+      const chance = luck.z.mul(0.5).add(0.5).toVar()
+      If(dot(side, side).lessThan(0.2), () => {
+        const off = side.sub(luck.xy.mul(lean)).toVar()
+        const band = dot(off, off)
+          .add(1)
+          .pow(-thin / 2)
+        const least = mix(from, 1, this.frosty.mul(1 - shore))
+        const own = chance.sub(least).max(0).div(least.oneMinus().max(0.01)).toVar()
+        const strong = select(
+          own.greaterThan(0),
+          own
+            .pow(14)
+            .mul(1 - faint)
+            .add(faint),
+          0
+        )
+        found.assign(vec2(band.mul(strong).mul(share), own))
+      })
+      // The sides of ripples that lie toward the sun catch some of it in every view, most of all against the light
+      const { tilts, less, desert, strength } = RIPPLES
+      const rippled = share.mul(mix(desert, 1, this.frosty)).toVar()
+      If(rippled.greaterThan(0.02).and(chance.greaterThan(less)), () => {
+        const to = side.add(slope).toVar()
+        const far = to.length().max(0.001).toVar()
+        const tilt = dot(slope.add(luck.xy.mul(0.04)), to.div(far))
+        const band = tilt.smoothstep(tilts[0], tilts[1]).mul(exp(far.mul(-0.9)))
+        const own = chance
+          .sub(less)
+          .div(1 - less)
+          .toVar()
+        const strong = own.pow(5).mul(0.75).add(0.25)
+        const more = band.mul(strong).mul(rippled).mul(strength).min(1).toVar()
+        If(more.greaterThan(found.x), () => void found.assign(vec2(more, own)))
+      })
     })
     return found
   }
@@ -883,19 +878,15 @@ export class Materials {
       // The film shows the sky at the horizon, hardly from above and more at a flat angle, and is never
       // brighter than dry sand. Some of its texels send the sun into the eye
       const share = toEye.y.oneMinus().pow(3).mul(0.6).add(0.03).mul(film).mul(SHEEN)
-      const shown = mix(seen, mix(air.low, air.haze, 0.5), share).toVar()
+      const shown = (SHEEN ? mix(seen, mix(air.low, air.haze, 0.5), share) : seen).toVar()
       const sum = vec3(0.3, 0.6, 0.1)
       seen.assign(shown.mul(dot(before, sum).div(dot(shown, sum).max(0.001)).min(1)))
-      const glints = this.glitter(
-        place,
-        normal,
-        half,
-        film
-          .mul(sunny)
-          .mul(large)
-          .mul(0.8 * SHEEN)
-      )
-      seen.addAssign(GOLDEN.mul(air.light).mul(glints))
+      if (!SHEEN) return
+      const many = film
+        .mul(sunny)
+        .mul(large)
+        .mul(0.8 * SHEEN)
+      seen.addAssign(GOLDEN.mul(air.light).mul(this.glitter(place, normal, half, many)))
     })
     If(rock.greaterThan(0.02), () => {
       const dull = own.mul(facing.pow(18)).mul(rock.mul(wet.oneMinus())).mul(0.45)
@@ -969,6 +960,12 @@ function faceOf(cells: Node<'vec2'>, height: Node<'float'>, up: Node<'vec3'>) {
   const right = on(select(isSteep.and(isAcross), z, x))
   const down = on(select(isSteep, y, z))
   return { face, onMap, isSteep, surface: { right, down, out: up } }
+}
+
+/** `Materials.plain`, before it is of length 1. */
+const calmed = (up: Node<'vec3'>) => {
+  const has = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
+  return up.mul(vec3(has.oneMinus(), 1, has.oneMinus()))
 }
 
 /** For a division: never 0, with the sign that it has. */
