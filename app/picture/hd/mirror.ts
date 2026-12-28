@@ -51,12 +51,13 @@ const [DRAWN, READS] = [0.1, [-1, -0.6, -0.25, 0.1, 0.5, 1]] as const
 /** So much more of a thing is mirrored than of the sky. */
 const CLEARER = 1.45
 /**
- * What the water writes in place of its shine is this and how much it mirrors, 0 to 1, below nothing. It is far
- * from the number of the sky, see `isSky`: at the edge of a house in the water a pixel is a mixture.
+ * What the water writes in place of its shine is the first and how much it mirrors, 0 to 1, times the second,
+ * below nothing. It is far from the number of the sky, see `isSky`: at the edge of a house in the water a pixel is
+ * a mixture. Without the second, half floats would have so few steps there that a dark sea shows them as shapes.
  */
-const MIRRORS = 8
+export const [MIRRORS, FINER] = [8, 56]
 export const mirrors = (share: Node<'float'>): Node<'float'> =>
-  select(share.greaterThan(0.01), share.add(MIRRORS).negate(), 0)
+  select(share.greaterThan(0.01), share.mul(FINER).add(MIRRORS).negate(), 0)
 
 /** Gives the colour of what is mirrored, from a place in the picture. */
 export type Found = (place: Node<'vec2'>) => Node<'vec3'>
@@ -119,7 +120,7 @@ export class Mirror {
       const { back, radius, core, middle, zoom } = view
       const all = colour.toVar()
       If(second.y.lessThan(-MIRRORS), () => {
-        const share = second.y.negate().sub(MIRRORS).clamp(0, 1).toVar()
+        const share = second.y.negate().sub(MIRRORS).div(FINER).clamp(0, 1).toVar()
         const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
         const far = second.x.mul(back).toVar()
         const pixel = vec3(slopeOf.mul(far), far.sub(back)).toVar()
