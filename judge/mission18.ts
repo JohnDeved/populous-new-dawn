@@ -323,14 +323,14 @@ export function winEighteen(p: Quick, show = false): void {
   schoolBatch(false, 'idle')
   if (!reach(9530)) return
   schoolBatch(true, 'housed')
-  if (!reach(9700)) return
-  schoolBatch(false, 'idle')
-  if (!reach(9750)) return
+  if (!reach(9580)) return
   say('Cover the Shaman as she closes on the pass')
   p.kind(FIREWARRIOR)
   patrol([14, 106], [13, 105])
   p.wait(4)
-  if (!reach(10050)) return
+  if (!reach(9700)) return
+  schoolBatch(false, 'idle')
+  if (!reach(9840)) return
   march([15, 105])
   // Look for a cluster within range, especially one with Firewarriors.
   const hypnotise = () => {
@@ -357,7 +357,7 @@ export function winEighteen(p: Quick, show = false): void {
       )
       const shooters = group.filter(u => u.model === FIREWARRIOR)
       return (
-        Math.min(6, shooters.length) * 4 +
+        Math.min(6, shooters.length) * 6 +
         Math.min(6, group.length) +
         (t.model === FIREWARRIOR ? 1 : 0) -
         Math.max(0, apart(t, she) / 512 - 7) * 0.55
@@ -370,23 +370,23 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 8)
     p.drop()
   }
-  if (!reach(10110)) return
+  if (!reach(9940)) return
   look(20, 104)
   cast(SWAMP, 18, 104)
   // Leave the second approach open until all three groups have joined Blue.
   say('Take the reinforcements before closing the pass')
-  for (const turn of [10170, 10223, 10280]) {
+  for (const turn of [9994, 10045, 10095]) {
     if (!reach(turn)) return
     hypnotise()
   }
-  if (!reach(10318)) return
+  if (!reach(10125)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(10338)) return
+  if (!reach(10144)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, (she.y / 512 + 2) % 128)
+  cast(ARMAGEDDON, she.x / 512, (she.y / 512 + 1) % 128)
   reach(p.turn + 1800)
 }
