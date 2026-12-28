@@ -52,6 +52,7 @@ import { Lamps } from './lamps.ts'
 import { both, lightFormat, toLight } from './light.ts'
 import { huesOf } from './hues.ts'
 import { Mirror } from './mirror.ts'
+import { Mist } from './mist.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Rays, RAYS } from './rays.ts'
 import { Region } from './region.ts'
@@ -202,6 +203,8 @@ export class Hd {
   private flock: Flock | undefined
   private rays: Rays | undefined
   private mirror: Mirror | undefined
+  /** Only in a mission that hides what nobody has seen. */
+  mist: Mist | undefined
   /** No shader uses it. */
   private readonly camera = new OrthographicCamera()
   private readonly horizon = uniform(1)
@@ -259,6 +262,8 @@ export class Hd {
   async mission(): Promise<void> {
     this.trails?.mission()
     this.forces?.mission()
+    this.hides(this.stage.ground.fog)
+    this.mist?.mission()
     const { game, files, colours } = this.stage
     this.clouds.mission(game.globals.level_number + 1)
     const hues = await huesOf(files, colours)
@@ -267,6 +272,15 @@ export class Hd {
     this.day.mission(hues, game.state.turn, this.stage.sky)
     const { level_number } = game.globals
     this.weather.mission(level_number, colours.bank, this.stage.looks.hdWeather, this.air)
+  }
+
+  /** This mission hides what nobody has seen, or not. Shaders with mist are built after that. */
+  hides(what: boolean): void {
+    if (what === Boolean(this.mist)) return
+    this.mist?.dispose()
+    this.mist = what
+      ? new Mist(this, this.air, this.level, place => this.clouds.billow(place))
+      : undefined
   }
 
   /** The mesh of the sky, for the scene of the world. */
@@ -291,6 +305,7 @@ export class Hd {
     this.film?.dispose()
     this.rays?.dispose()
     this.falls?.dispose()
+    this.mist?.dispose()
   }
 
   /** The light of the world, and beside it the distance and what shines. */
@@ -388,6 +403,7 @@ export class Hd {
     this.front.value = sun.x * right.z - sun.z * right.x
     this.side.value.set(sun.dot(right), Math.max(sun.dot(up), 0.3)).normalize()
 
+    this.mist?.look(game, seconds, dt, ramp(MIRRORS, view.out))
     this.grass?.look(moment, size)
 
     const back = view.back.value
@@ -439,6 +455,15 @@ export class Hd {
     this.flock?.draw(this.camera)
     this.rays?.draw(this.camera)
     this.film!.draw(this.camera)
+  }
+
+  /** From the eye to a flat place, see `View.toward`. */
+  readonly toward = (point: Node<'vec3'>): Node<'vec3'> => this.stage.view.toward(point)
+
+  /** What the rules have just shown comes softly, in place of all at once. */
+  private comes(shown: Node<'vec3'>, point: Node<'vec3'>): Node<'vec3'> {
+    if (!this.mist) return shown
+    return this.mist.out(shown, point.xz.div(256).add(this.stage.view.camera.div(512)))
   }
 
   /** How light it is there: far out the world has a side toward the sun and one in the shade. */
@@ -567,7 +592,7 @@ export class Hd {
     const light = all.add(this.tamed(near.rgb)).mul(skin.shade).toVar()
     const seen = own.mul(light).toVar()
     weatheredRoof(this.weather, air, seen, light, bent.y, relief.z, free, near.rgb)
-    return seen
+    return this.comes(seen, point)
   }
 
   /**
@@ -586,7 +611,7 @@ export class Hd {
   private readonly haze = uniform(new Vector2(...HAZE))
 
   /** Far things take the colour of the air, up to `most`. `distance`: see `Entry`. */
-  private hazed(colour: Node<'vec3'>, distance: Node<'float'>, most = 1): Node<'vec3'> {
+  hazed(colour: Node<'vec3'>, distance: Node<'float'>, most = 1): Node<'vec3'> {
     const { air, haze } = this
     const cells = distance.sub(1).mul(this.stage.view.back.div(256))
     const far = cells.sub(haze.x).div(haze.y.sub(haze.x)).clamp(0, 1).toVar()
@@ -664,6 +689,8 @@ export class Hd {
         })
       const isHazed = kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not())
       If(isHazed, () => void shown.assign(this.hazed(shown, distance, SOLID)))
+      if (this.mist)
+        If(isHazed.and(kind.equal(SIDE).not()), () => void shown.assign(this.comes(shown, point)))
       return vec4(shown, 1)
         .mul(plain.a)
         .mul(select(isSmoke, 0.72, 1))

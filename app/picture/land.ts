@@ -10,6 +10,7 @@ import {
   If,
   max,
   min,
+  mix,
   select,
   mod,
   texture,
@@ -97,6 +98,9 @@ export function land(stage: Stage): Layer {
   /** For 2D-HD: how dark it is beside what stands there, 0 to 1. */
   const dark = varyingProperty('float', 'landDark')
 
+  /** For 2D-HD, in a mission that hides something: 1 where that is seen, 0 in the mist. */
+  const open = varyingProperty('float', 'landOpen')
+
   /** What it writes there. */
   const cast = varyingProperty('vec4', 'landCast')
   /** `casts`: into the map of the sun. */
@@ -159,6 +163,7 @@ export function land(stage: Stage): Layer {
         const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
         near.assign(hd.water.near(here.add(corner)).mul(flat))
+        if (hd.mist) open.assign(hd.mist.open(here.add(corner)).mul(flat))
       }
       const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
       const bias = isUnder.mul(FOOTPRINT)
@@ -211,6 +216,13 @@ export function land(stage: Stage): Layer {
       caster.fragmentNode = cast
       hd.cast(mesh, caster)
     }
+    mist.visible = Boolean(hd?.mist)
+    if (hd?.mist) {
+      const cells = cell.round().add(place.div(weight))
+      mist.material.dispose()
+      mist.material = hd.mist.material(point.div(weight), cells, float(1).div(weight))
+      mist.material.vertexNode = placed(false)()
+    }
     material.needsUpdate = true
   }
   /**
@@ -241,10 +253,15 @@ export function land(stage: Stage): Layer {
     if (met) light.mulAssign(met.w.mul(0.6).add(0.4).mul(met.z.mul(0.75).add(0.25)))
     const all = hd.fromLand(own, light, made, at, float(1).div(weight)).toVar()
     const wet = kind.div(0.3).oneMinus().clamp(0, 1).toVar()
-    const there = { land: all.rgb, shine: all.a, painted: own, light, point: at, cells }
-    const pixel = { ...there, wet }
+    const there = { land: all.rgb, shine: all.a, light, point: at, cells }
+    const pixel = { ...there, wet, open: hd.mist && open.div(weight) }
     const shown = hd.water.over(pixel, water, looks.waterPixels)
     If(near.greaterThan(0).or(wet.greaterThan(0)), () => void all.assign(shown))
+    // Nothing glitters through the mist
+    if (hd.mist) {
+      const most = mix(light.mul(0.45), vec3(1000), open.div(weight).clamp(0, 1))
+      all.assign(vec4(min(all.rgb, most), all.a))
+    }
     return all
   }
   const waterAt = (whole: Node<'vec2'>, flat: Node<'vec2'>, inside: Node<'vec2'>) => {
@@ -267,14 +284,14 @@ export function land(stage: Stage): Layer {
     wakes.clear()
     if (stage.hd?.wakes) wakes.add(stage.hd.wakes.mesh)
     if (stage.hd) {
-      stage.hd.water.load(colours, painter.landRow, ground.fog, painter.shore.sand)
+      stage.hd.water.load(colours, painter.landRow, painter.shore.sand)
       const { shore } = stage.hd.water
       painter.away = shore.numbers
       shore.moved = painter.refresh
       shore.look(painter.rows, painter.landRow)
     }
     finest = relief.ready && looks.land === 'ultra'
-    const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition}`
+    const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition} ${Boolean(stage.hd?.mist)}`
     const other = style !== shown || shownFor !== stage.hd
     shownFor = stage.hd
     shown = style
@@ -305,6 +322,12 @@ export function land(stage: Stage): Layer {
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.land
   stage.scene.add(mesh)
+  /** The mist of 2D-HD over it, before models. */
+  const mist = new Mesh(geometry, new NodeMaterial())
+  mist.frustumCulled = false
+  mist.visible = false
+  mist.renderOrder = PASS.land + 0.6
+  stage.scene.add(mist)
   const wakes = new Group()
   stage.scene.add(wakes)
 
@@ -350,6 +373,7 @@ export function land(stage: Stage): Layer {
     },
     draw({ camera, dt, turnPart }) {
       mesh.visible = camera.globe === 0
+      mist.visible = mesh.visible && Boolean(stage.hd?.mist)
       if (exact) leaveOut()
       else {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0

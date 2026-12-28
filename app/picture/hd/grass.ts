@@ -91,6 +91,7 @@ export class Grass {
   private readonly air: Air
   private readonly trails: Trails
   private readonly forces: Forces
+  private readonly hd: Hd
   private readonly mesh: Mesh
   private readonly geometry = new InstancedBufferGeometry()
   /** Cell from the camera's, number of the four tufts among those of the cell, and how grown they are. */
@@ -115,6 +116,7 @@ export class Grass {
     most: number
   ) {
     this.stage = stage
+    this.hd = hd
     this.trails = trails
     this.forces = forces
     this.air = air
@@ -199,7 +201,9 @@ export class Grass {
       const now = grown[cell]! + (isBare ? -2 : 1) * change
       grown[cell] = Math.min(Math.max(now, 0), 1)
       const plants = materials.plants[cell]! / 255
-      if (!plants || !grown[cell]) continue
+      // None stands in the mist
+      const open = this.hd.mist?.openAt(cell) ?? 1
+      if (!plants || !grown[cell] || !open) continue
       const x = (cameraX + column) * 512 + 256
       const y = (cameraY + row) * 512 + 256
       if (!view.locate(x, y, ground.level(cameraX + column, cameraY + row))) continue
@@ -214,7 +218,7 @@ export class Grass {
         patches[at] = column
         patches[at + 1] = row
         patches[at + 2] = k
-        patches[at + 3] = grown[cell]!
+        patches[at + 3] = grown[cell]! * open
       }
     }
     geometry.instanceCount = count

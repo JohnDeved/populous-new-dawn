@@ -103,8 +103,6 @@ const HUE = 0.2
 export interface Pixel {
   /** The land there, already in its light. */
   land: Node<'vec3'>
-  /** The ground as it is painted, with its fog. */
-  painted: Node<'vec3'>
   /** How much of the pixel is water, 0 to 1. Without it the height of the ground decides. */
   wet?: Node<'float'>
   /** All light on it, and its flat place. */
@@ -114,6 +112,8 @@ export interface Pixel {
   cells: Node<'vec2'>
   /** What the land there says in its shine: it stays where no water is. */
   shine: Node<'float'>
+  /** 0 where nobody has been and mist lies on it, up to 1. */
+  open: Node<'float'> | undefined
 }
 
 /** What is known of a pixel once the pictures are read. */
@@ -178,8 +178,6 @@ export class Water {
   private readonly murky = uniform(8)
   /** 1 while land has just come out of the sea or gone under. */
   private readonly floods = uniform(0)
-  /** 1 in a mission that hides what nobody has seen. */
-  private readonly foggy = uniform(0)
 
   /** `toward`: from the eye to a place, as `View.toward`. `horizon`: how far it is, in the same units. */
   constructor(air: Air, level: HdLevel, toward: Water['toward'], horizon: Node<'float'>) {
@@ -198,10 +196,9 @@ export class Water {
   }
 
   /** Another landscape. `land`: the first row of the ground that is land. `sandy`: the sand of its beaches. */
-  load(colours: Colours, land: number, fog: boolean, sandy: readonly number[]): void {
+  load(colours: Colours, land: number, sandy: readonly number[]): void {
     this.floorSand.value.set(sandy[0]! / 255, sandy[1]! / 255, sandy[2]! / 255)
     this.land.value = land
-    this.foggy.value = Number(fog)
     meanOf(colours, SEA, this.sea.value)
     const { r, g, b } = this.sea.value
     // The darker the sea of a landscape, the less one sees in it
@@ -272,7 +269,7 @@ export class Water {
 
   /** The finished light of a pixel at the shore or in the water, and how much it shines by itself. `picture`: of the sea. */
   over(pixel: Pixel, picture: Texture, pixels: boolean): Node<'vec4'> {
-    const { cells, land, light, painted, point } = pixel
+    const { cells, land, light, point } = pixel
     const { level, waves, drift } = this
     const slope = new Slope(cells)
     const at = (pixels ? crisp(cells.mul(TEXELS)).div(TEXELS) : cells).toVar()
@@ -345,6 +342,7 @@ export class Water {
       if (level.rolls)
         If(beach.greaterThan(0.02), () => this.roll(place, seen, all, foam, fold, front))
       const { molten } = this
+      if (pixel.open) foam.mulAssign(pixel.open)
       const lit = light.toVar()
       if (level.floor > 1 && RELIEF)
         If(foam.greaterThan(0.05), () => {
@@ -360,6 +358,7 @@ export class Water {
       const share = mix(0.28, 0.58, flat.pow(4))
         .mul(wet)
         .mul(this.mirrors)
+        .mul(pixel.open ?? 1)
         .mul(foam.oneMinus())
         .mul(fold.mul(0.55).add(1))
         .mul(
@@ -368,13 +367,9 @@ export class Water {
             .add(0.5)
             .mul(smoothstep(-1, 12, away))
         )
-      const said = select(molten.add(this.foggy).greaterThan(0), glows, mirrors(share))
+      const said = select(molten.greaterThan(0), glows, mirrors(share))
       const shine = select(wet.max(foam).greaterThan(0.5), said, pixel.shine)
-      // In the fog the painted ground knows how dark it is
-      const dim = dot(painted, vec3(1))
-        .div(dot(this.sea, vec3(1)).max(0.001))
-        .clamp(0, 1)
-      return vec4(shown.mul(mix(1, dim, this.foggy)), shine)
+      return vec4(shown, shine)
     })()
   }
 

@@ -218,7 +218,8 @@ export class Painter {
         const rise = right + below - 2 * height
         dark = Math.min(Math.max(Math.trunc(EVEN + SLOPED * (1 + rise)), 0), 255)
       }
-      const fade = fog && !(bytes[cell]! & SEEN) ? 0 : SEEN_ROW
+      // In 2D-HD mist lies over it
+      const fade = fog && !this.isFlat && !(bytes[cell]! & SEEN) ? 0 : SEEN_ROW
       if (row === rows[i] && dark === darkness[i] && cliff === cliffs[i] && fade === seen[i]) {
         continue
       }
