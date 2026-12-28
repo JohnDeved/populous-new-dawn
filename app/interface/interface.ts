@@ -40,7 +40,7 @@ import { repeatCredits } from './result/credits.ts'
 import { isOnStarMapButton, underStarMap } from './star-map/star-map.ts'
 import { touchButtonAt } from './touch/touch.ts'
 import { stepCursor } from './world/cursor.ts'
-import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
+import { measurePanel, pointedEntry } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
 import {
   keepSame,
@@ -366,7 +366,6 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       runTooltip(game)
       stepCursor(game)
       if (screen) stepBook(game, screens.page.panel)
-      stepPanels(game)
       stepFade(game)
       if (!game.globals.middle_drag) drag = pointer
     },
