@@ -11,6 +11,7 @@ import {
   floor,
   Fn,
   fract,
+  If,
   min,
   mix,
   normalize,
@@ -242,6 +243,8 @@ export class Grass {
 
     const material = new NodeMaterial()
     material.vertexNode = Fn(() => {
+      // Outside of the picture. Most of the work below is only done for blades that stand
+      const out = vec4(0, 0, 2, 1).toVar()
       const corner = attribute<'vec4'>('position', 'vec4')
       const patch = attribute<'vec4'>('group', 'vec4')
       const cell = patch.xy.add(view.cell).toVar()
@@ -258,131 +261,139 @@ export class Grass {
         .toVar()
 
       const made = texture(materials.made.texture, place.div(MAP)).level(float(0)).toVar()
-      const here = floor(place).toVar()
-      const part = place.sub(here).toVar()
-      const at = (x: number, y: number) => ground.corner(here.add(vec2(x, y))).x.toVar()
-      const [a, b, c, d] = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)]
-      const crossed = has(ground.cell(here).x, BIT.crossed).greaterThan(0.5)
-      const { x: u, y: v } = part
-      const plain = select(
-        v.greaterThan(u),
-        a.add(c.sub(a).mul(v)).add(d.sub(c).mul(u)),
-        a.add(b.sub(a).mul(u)).add(d.sub(b).mul(v))
-      )
-      const other = select(
-        u.add(v).lessThan(1),
-        a.add(b.sub(a).mul(u)).add(c.sub(a).mul(v)),
-        d.add(c.sub(d).mul(u.oneMinus())).add(b.sub(d).mul(v.oneMinus()))
-      )
-      const height = select(crossed, other, plain)
-      const foot = view.worldPoint(place.mul(512), height).toVar()
-      const bent = view.bend(foot).toVar()
-      const distance = bent.z.div(view.back).add(1).toVar()
-
-      const rank = number.add(0.5).div(most * TUFTS)
-      // Nothing grows on new land while it is still wet
-      const dense = made.y.mul(this.density(distance)).mul(hd.water.drained(place)).toVar()
-      const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(patch.w).toVar()
-      const felt = trails.felt(place).toVar()
-      const beside = (x: number, y: number) => trails.felt(place.add(vec2(x, y))).y
-      // Away from who comes, and when he is gone back again, once past where it stood
-      const swing = cos(felt.x.oneMinus().mul(SWINGS)).mul(felt.x.pow(1.5))
-      const pressed = felt.y.smoothstep(0.5, 0.95).mul(felt.x).toVar()
-      const from = vec2(
-        beside(-FEELS, 0).sub(beside(FEELS, 0)),
-        beside(0, -FEELS).sub(beside(0, FEELS))
-      )
-        .mul(swing)
-        .mul(ASIDE)
-        .add(forces.at(place).mul(BLOWN))
+      const rank = number
+        .add(0.5)
+        .div(most * TUFTS)
         .toVar()
-      from.mulAssign(float(FARTHEST).div(from.length().max(0.01)).min(1))
-
-      // Reeds of a swamp are higher
-      const inside = corner.z.div(BLADES)
-      const tall = mix(HIGH, LOW, inside.add(seed.x.sub(0.5).mul(0.9)).clamp(0, 1))
-      // Each tuft has a size and a shade of its own
-      const kind = chance(vec2(number, luck.x.mul(97))).toVar()
-      const texels = floor(
-        tall.mul(kind.x.mul(0.6).add(0.7)).mul(made.w.mul(0.8).add(1)).add(0.5)
-      ).toVar()
-      const high = texels.mul(TEXEL).mul(grows).mul(pressed.mul(LOWER).oneMinus()).toVar()
-
-      // Gusts run over the land. A blade also leans and trembles a little by itself
-      const gust = hd.wind.gust(place).toVar()
-      const tremble = hd.wind.tremble(seed.y).mul(gust.mul(0.12).add(0.03))
-      const lean = aside.mul(0.35).add(vec2(...WAY).mul(gust.mul(0.7).min(1.2).add(tremble)))
-      const isUpper = corner.y.greaterThan(1.5)
-      const off = lean
-        .mul(high)
-        .mul(select(isUpper, 0.6, 0.1))
-        .add(
-          floor(
-            from
-              .mul(select(isUpper, 1, 0.35))
-              .mul(grows)
-              .add(0.5)
-          ).mul(TEXEL)
+      If(made.y.greaterThan(rank), () => {
+        const here = floor(place).toVar()
+        const part = place.sub(here).toVar()
+        const at = (x: number, y: number) => ground.corner(here.add(vec2(x, y))).x.toVar()
+        const [a, b, c, d] = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)]
+        const crossed = has(ground.cell(here).x, BIT.crossed).greaterThan(0.5)
+        const { x: u, y: v } = part
+        const plain = select(
+          v.greaterThan(u),
+          a.add(c.sub(a).mul(v)).add(d.sub(c).mul(u)),
+          a.add(b.sub(a).mul(u)).add(d.sub(b).mul(v))
         )
-      const rows = select(
-        corner.y.equal(0),
-        0,
-        select(corner.y.equal(3), texels, texels.div(2).ceil())
-      ).toVar()
-      // The farther aside, the lower
-      const raised = high
-        .mul(rows)
-        .div(texels)
-        .mul(from.length().div(FARTHEST).pow(2).mul(0.5).oneMinus())
-      const point = foot
-        .add(normalize(vec3(view.right.x, 0, view.right.z)).mul(corner.x.sub(0.5).mul(TEXEL)))
-        .add(vec3(off.x, raised, off.y))
+        const other = select(
+          u.add(v).lessThan(1),
+          a.add(b.sub(a).mul(u)).add(c.sub(a).mul(v)),
+          d.add(c.sub(d).mul(u.oneMinus())).add(b.sub(d).mul(v.oneMinus()))
+        )
+        const height = select(crossed, other, plain)
+        const foot = view.worldPoint(place.mul(512), height).toVar()
+        const bent = view.bend(foot).toVar()
+        const distance = bent.z.div(view.back).add(1).toVar()
 
-      const ground8 = texture(materials.colour.texture, place.div(MAP)).level(float(0)).rgb
-      const slope = vec2(b.sub(a), c.sub(a)).div(-256)
-      const normal = normalize(vec3(slope.x, 1, slope.y))
-      const light = hd.light(foot.add(vec3(0, 14, 0)), normal).toVar()
-      const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
-      const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1)
-      // Against the sun its light comes through the tips
-      const eye = view.toward(foot)
-      const toward = dot(normalize(eye.xz), normalize(air.toSun.xz)).max(0).pow(3)
-      const through = vec3(0.5, 0.55, 0.2).mul(air.light).mul(sunny.mul(toward))
-      const own = toLight(ground8)
-        .mul(mix(vec3(0.85, 0.95, 0.8), vec3(1.15, 1.1, 1), kind.y))
-        .toVar()
-      // Every blade has a shade of its own, one of three
-      own.mulAssign(floor(seed.z.mul(3)).mul(0.13).add(0.87))
-      // Rain makes it darker, and fresh snow lies on it
-      const { wet, fresh } = hd.weather
-      own.mulAssign(wet.mul(-0.2).add(1))
-      root.assign(mix(own, WHITE, fresh.mul(0.35)).mul(light).mul(0.5))
-      tip.assign(
-        mix(own, WHITE, fresh.mul(0.75))
-          .mul(light.mul(1.12).add(through))
-          .mul(gust.min(1).mul(0.35).add(0.95))
-      )
-      up.assign(vec3(rows, texels, distance))
-      // Before its own triangle of the land, which has the depth of its middle
-      const depthOf = (x: number, y: number, above: Node<'float'>) =>
-        view.bend(view.worldPoint(here.add(vec2(x, y)).mul(512), above)).z.toVar()
-      const [az, bz, cz, dz] = [
-        depthOf(0, 0, a),
-        depthOf(1, 0, b),
-        depthOf(0, 1, c),
-        depthOf(1, 1, d),
-      ]
-      const land = select(
-        crossed,
-        select(u.add(v).lessThan(1), vec3(az, bz, cz), vec3(dz, cz, bz)),
-        select(v.greaterThan(u), vec3(az, cz, dz), vec3(az, bz, dz))
-      )
-      const order = cellNode(here.sub(view.cell)).toVar()
-      const paint = min(
-        view.paint(land, float(0), order, STEP.mark),
-        view.paint(vec3(bent.z), float(BEFORE), order, STEP.mark)
-      )
-      return select(high.greaterThan(1), view.clip(view.bend(point), paint), vec4(0, 0, 2, 1))
+        // Nothing grows on new land while it is still wet
+        const dense = made.y.mul(this.density(distance)).mul(hd.water.drained(place)).toVar()
+        const grows = dense.sub(rank).mul(5).clamp(0, 1).mul(patch.w).toVar()
+        const felt = trails.felt(place).toVar()
+        const pressed = felt.y.smoothstep(0.5, 0.95).mul(felt.x).toVar()
+
+        // Reeds of a swamp are higher
+        const inside = corner.z.div(BLADES)
+        const tall = mix(HIGH, LOW, inside.add(seed.x.sub(0.5).mul(0.9)).clamp(0, 1))
+        // Each tuft has a size and a shade of its own
+        const kind = chance(vec2(number, luck.x.mul(97))).toVar()
+        const texels = floor(
+          tall.mul(kind.x.mul(0.6).add(0.7)).mul(made.w.mul(0.8).add(1)).add(0.5)
+        ).toVar()
+        const high = texels.mul(TEXEL).mul(grows).mul(pressed.mul(LOWER).oneMinus()).toVar()
+        If(high.greaterThan(1), () => {
+          const from = forces.at(place).mul(BLOWN).toVar()
+          If(felt.x.greaterThan(0), () => {
+            const beside = (x: number, y: number) => trails.felt(place.add(vec2(x, y))).y
+            // Away from who comes, and when he is gone back again, once past where it stood
+            const swing = cos(felt.x.oneMinus().mul(SWINGS)).mul(felt.x.pow(1.5))
+            const way = vec2(
+              beside(-FEELS, 0).sub(beside(FEELS, 0)),
+              beside(0, -FEELS).sub(beside(0, FEELS))
+            )
+            from.addAssign(way.mul(swing).mul(ASIDE))
+          })
+          from.mulAssign(float(FARTHEST).div(from.length().max(0.01)).min(1))
+
+          // Gusts run over the land. A blade also leans and trembles a little by itself
+          const gust = hd.wind.gust(place).toVar()
+          const tremble = hd.wind.tremble(seed.y).mul(gust.mul(0.12).add(0.03))
+          const lean = aside.mul(0.35).add(vec2(...WAY).mul(gust.mul(0.7).min(1.2).add(tremble)))
+          const isUpper = corner.y.greaterThan(1.5)
+          const off = lean
+            .mul(high)
+            .mul(select(isUpper, 0.6, 0.1))
+            .add(
+              floor(
+                from
+                  .mul(select(isUpper, 1, 0.35))
+                  .mul(grows)
+                  .add(0.5)
+              ).mul(TEXEL)
+            )
+          const rows = select(
+            corner.y.equal(0),
+            0,
+            select(corner.y.equal(3), texels, texels.div(2).ceil())
+          ).toVar()
+          // The farther aside, the lower
+          const raised = high
+            .mul(rows)
+            .div(texels)
+            .mul(from.length().div(FARTHEST).pow(2).mul(0.5).oneMinus())
+          const point = foot
+            .add(normalize(vec3(view.right.x, 0, view.right.z)).mul(corner.x.sub(0.5).mul(TEXEL)))
+            .add(vec3(off.x, raised, off.y))
+
+          const ground8 = texture(materials.colour.texture, place.div(MAP)).level(float(0)).rgb
+          const slope = vec2(b.sub(a), c.sub(a)).div(-256)
+          const normal = normalize(vec3(slope.x, 1, slope.y))
+          const light = hd.light(foot.add(vec3(0, 14, 0)), normal).toVar()
+          const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
+          const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1)
+          // Against the sun its light comes through the tips
+          const eye = view.toward(foot)
+          const toward = dot(normalize(eye.xz), normalize(air.toSun.xz)).max(0).pow(3)
+          const through = vec3(0.5, 0.55, 0.2).mul(air.light).mul(sunny.mul(toward))
+          const own = toLight(ground8)
+            .mul(mix(vec3(0.85, 0.95, 0.8), vec3(1.15, 1.1, 1), kind.y))
+            .toVar()
+          // Every blade has a shade of its own, one of three
+          own.mulAssign(floor(seed.z.mul(3)).mul(0.13).add(0.87))
+          // Rain makes it darker, and fresh snow lies on it
+          const { wet, fresh } = hd.weather
+          own.mulAssign(wet.mul(-0.2).add(1))
+          root.assign(mix(own, WHITE, fresh.mul(0.35)).mul(light).mul(0.5))
+          tip.assign(
+            mix(own, WHITE, fresh.mul(0.75))
+              .mul(light.mul(1.12).add(through))
+              .mul(gust.min(1).mul(0.35).add(0.95))
+          )
+          up.assign(vec3(rows, texels, distance))
+          // Before its own triangle of the land, which has the depth of its middle
+          const depthOf = (x: number, y: number, above: Node<'float'>) =>
+            view.bend(view.worldPoint(here.add(vec2(x, y)).mul(512), above)).z.toVar()
+          const [az, bz, cz, dz] = [
+            depthOf(0, 0, a),
+            depthOf(1, 0, b),
+            depthOf(0, 1, c),
+            depthOf(1, 1, d),
+          ]
+          const land = select(
+            crossed,
+            select(u.add(v).lessThan(1), vec3(az, bz, cz), vec3(dz, cz, bz)),
+            select(v.greaterThan(u), vec3(az, cz, dz), vec3(az, bz, dz))
+          )
+          const order = cellNode(here.sub(view.cell)).toVar()
+          const paint = min(
+            view.paint(land, float(0), order, STEP.mark),
+            view.paint(vec3(bent.z), float(BEFORE), order, STEP.mark)
+          )
+          out.assign(view.clip(view.bend(point), paint))
+        })
+      })
+      return out
     })()
     const colour = Fn(() => {
       // One of few shades for each texel
