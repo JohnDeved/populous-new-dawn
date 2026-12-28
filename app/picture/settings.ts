@@ -234,16 +234,6 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       shown: value => value('2d-hd') !== 'off',
     },
     {
-      name: '2d-hd depth',
-      page: PAGE,
-      group: HD,
-      label: 'Stones and straw with depth',
-      hint: 'Close up they stand over each other and hide what is behind them (parallax occlusion mapping).',
-      standard: STANDARD.hdDepth,
-      set: hdDepth => picture.change({ hdDepth }),
-      shown: value => value('2d-hd') === 'high',
-    },
-    {
       name: '2d-hd weather',
       page: PAGE,
       group: HD,
