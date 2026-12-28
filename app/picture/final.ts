@@ -33,6 +33,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
+import { sharpnessFor } from './looks.ts'
 import type { Hd } from './hd/hd.ts'
 import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
@@ -115,7 +116,11 @@ export class Final {
   /** The world goes to the window as it is, and only the card's own four samples smooth it. */
   static isPlain({ sharpness, tube, hd }: Looks, smooth: Smooth, mods: Own): boolean {
     if (hd !== 'off' || mods.shaded('world')) return false
-    return sharpness === 1 && tube.kind === 'off' && (smooth === 'off' || smooth === 'msaa4')
+    return (
+      (sharpness === 'auto' || sharpness === 1) &&
+      tube.kind === 'off' &&
+      (smooth === 'off' || smooth === 'msaa4')
+    )
   }
 
   /** Another way to smooth edges. Without its file the card does it. */
@@ -136,7 +141,9 @@ export class Final {
     const { edition } = this.mods
     const isShaded = this.mods.shaded('world')
     const isTube = !plain && looks.tube.kind !== 'off'
-    const wanted = looks.sharpness * (smooth === 'ssaa' ? 2 : 1)
+    const sharpness =
+      looks.sharpness === 'auto' ? sharpnessFor(looks, width, height) : looks.sharpness
+    const wanted = sharpness * (smooth === 'ssaa' ? 2 : 1)
     const few = hd?.level === 'low' ? Math.sqrt(FEW / (width * height)) : Infinity
     const factor = plain ? 1 : Math.min(wanted, few, this.largest / Math.max(width, height))
     const isOther = factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || isShaded || !isTube

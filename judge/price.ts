@@ -22,7 +22,7 @@ import { openBrowser } from '../tools/browser.ts'
 import { readPng, writePng } from './png.ts'
 
 const OUT = 'work/price'
-const HD = '&set=2D-HD'
+const HD = '&set=2D-HD,world resolution:1'
 const BEHIND = 'turn(c => ({ angle: c.angle + 1024 }));'
 /** Address, and what is done before the picture stands still. */
 const SCENES: Record<string, readonly [address: string, script: string]> = {
