@@ -21,6 +21,7 @@ import {
   unpackMemory,
 } from '../app/developer/recording.ts'
 import { loadRecording } from '../app/developer/watch.ts'
+import { Activity } from './activity.ts'
 
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
@@ -166,6 +167,21 @@ test('the speedrun helper clicks the follower button for each model', { skip }, 
     assert.equal(button?.on_left, p.game.rules.address('click_follower_button'))
     assert.equal(button?.key, model)
   }
+})
+
+test('the speedrun report counts the cost of leaving Braves idle', { skip }, async () => {
+  const { Quick } = await import('./quick.ts')
+  const { replay } = await import('./replay.ts')
+  const p = await Quick.start(17)
+  assert.ok(p.until(() => p.free))
+  assert.ok(p.until(() => p.turn === 200))
+  const activity = new Activity()
+  const { difference } = await replay(p.recorder!.result!, true, activity)
+  assert.equal(difference, 'no victory')
+  const braves = activity.rows[0]
+  assert.ok(braves.idle > 0 && braves.idle <= braves.payouts)
+  assert.equal(braves.missed, 11 * braves.idle)
+  assert.equal(braves.byWindow.get(0), braves.idle)
 })
 
 test('a speedrun can use mana while Blast is full', { skip }, async () => {
