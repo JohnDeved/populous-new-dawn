@@ -60,6 +60,8 @@ const RISE = 10
 export const SPAN = 32768
 /** Texels along each side of both pictures. */
 const [HEAPS, SIDE] = [512, 64]
+/** From this part of the thickness on tops get rounder. None is higher than 1. */
+const ROUNDER = 0.7
 /** A heap is known until so far below its foot, in parts of the thickness. */
 const DEEPEST = -4
 
@@ -288,13 +290,15 @@ export class Clouds {
   private heap(place: Node<'vec2'>, { at, mask }: Pick<Level, 'at' | 'mask'>): Node<'float'> {
     const seen = texture(this.heaps, place.add(at.xz).div(SPAN)).level(float(0))
     // Where the sky is closed they are all larger
-    return (
-      seen.rgb
-        .dot(mask)
-        .add(this.air.cover.x)
-        // The highest go where one layer comes in their place
-        .sub(this.air.overcast.mul(mask.z).mul(2))
-    )
+    const high = seen.rgb
+      .dot(mask)
+      .add(this.air.cover.x)
+      // The highest go where one layer comes in their place
+      .sub(this.air.overcast.mul(mask.z).mul(2))
+      .toVar()
+    // The highest tops get rounder in place of reaching out of their level: that would saw them off
+    const top = high.sub(ROUNDER).max(0).toVar()
+    return high.sub(top).add(top.div(top.div(1 - ROUNDER).add(1)))
   }
 
   /** A height in the clouds of a level: 0 at their feet, 1 at the highest top. */
