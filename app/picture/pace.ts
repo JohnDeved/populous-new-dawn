@@ -39,6 +39,12 @@ export class Pace {
     return false
   }
 
+  /** Milliseconds from one picture to the next if none is late, 0 until it is known. */
+  get usual(): number {
+    const { limit, refresh } = this
+    return limit && refresh ? refresh * refreshesFor(1000 / refresh, limit) : refresh
+  }
+
   /** What a limit comes to on this screen, in pictures a second. */
   rateFor(limit: number): number {
     if (!this.refresh) return limit

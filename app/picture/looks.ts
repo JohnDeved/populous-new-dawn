@@ -36,6 +36,13 @@ export function sharpnessFor({ hd }: Pick<Looks, 'hd'>, width: number, height: n
   return Math.min(Math.max(Math.floor(10 * share) / 10, 0.5), 1)
 }
 
+/**
+ * What is left of it while the card has too much to do. A world with all pixels keeps them: it goes to the window
+ * by a shorter way, and to change that takes new shaders, in the very moment that is hard already.
+ */
+export const easedFrom = (sharpness: number): number =>
+  sharpness < 1 ? Math.max(Math.round(10 * sharpness - 1) / 10, 0.5) : 1
+
 export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
   off: 'Off',
   msaa2: 'MSAA 2x',

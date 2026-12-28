@@ -33,7 +33,6 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
-import { sharpnessFor } from './looks.ts'
 import type { Hd } from './hd/hd.ts'
 import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
@@ -134,15 +133,13 @@ export class Final {
     }
   }
 
-  /** Pixels of the world for one of the window. `plain`: see `isPlain`. */
-  fit(width: number, height: number, plain: boolean): number {
+  /** Pixels of the world for one of the window: `sharpness`, or what the card allows. `plain`: see `isPlain`. */
+  fit(width: number, height: number, plain: boolean, sharpness: number): number {
     const { looks, smooth, hd } = this
-    this.fitted = [width, height, plain]
+    this.fitted = [width, height, plain, sharpness]
     const { edition } = this.mods
     const isShaded = this.mods.shaded('world')
     const isTube = !plain && looks.tube.kind !== 'off'
-    const sharpness =
-      looks.sharpness === 'auto' ? sharpnessFor(looks, width, height) : looks.sharpness
     const wanted = sharpness * (smooth === 'ssaa' ? 2 : 1)
     const few = hd?.level === 'low' ? Math.sqrt(FEW / (width * height)) : Infinity
     const factor = plain ? 1 : Math.min(wanted, few, this.largest / Math.max(width, height))
@@ -180,7 +177,7 @@ export class Final {
     return factor
   }
 
-  private fitted: Parameters<Final['fit']> = [1, 1, true]
+  private fitted: Parameters<Final['fit']> = [1, 1, true, 1]
 
   private drop(): void {
     this.world?.dispose()
