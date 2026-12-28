@@ -69,6 +69,10 @@ const [MIDDLE, ENDS] = [
   [0.6, 1.25],
   [1.4, 1.9],
 ] as const
+/** The highest level is empty from here on, see `Air.overcast`. */
+const EMPTY = 0.8
+/** A step that is less than this part of a pixel is not worth the look toward the sun. */
+const LEAST = 0.01
 /** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
 const [THICK, SHADE] = [110, 420]
 
@@ -112,6 +116,8 @@ export class Sight {
   private readonly edge = uniform(1)
   /** See `MIDDLE`, 0 to 1. */
   private readonly over = uniform(0)
+  /** No cloud is higher now. A little below the bound, so that no look falls into the level over it. */
+  private readonly top = uniform(BOUNDS[3])
   /** On the way out to the whole world, 0 to 1. */
   out = 0
 
@@ -127,6 +133,7 @@ export class Sight {
     this.edge.value = Math.tan(Math.asin(radius / (radius + this.view.back.value)))
     const { value: back } = this.view.back
     this.over.value = 1 - ramp(ENDS, back)
+    this.top.value = this.air.overcast.value > EMPTY ? BOUNDS[2] - 1 : BOUNDS[3]
     const [by, from, to] = FARTHER
     this.farther.value = by * Math.min(Math.max((eye - from) / (to - from), 0), 1)
   }
@@ -144,13 +151,13 @@ export class Sight {
   /** Where the line comes down to a height, and where it comes up to it again. Both are 0 if it never does. */
   private meets(
     slope: Node<'vec2'>
-  ): (level: number) => { down: Node<'float'>; up: Node<'float'> } {
+  ): (height: Node<'float'> | number) => { down: Node<'float'>; up: Node<'float'> } {
     const { core, radius } = this.view
     // A line and a ball around the middle of the world: a * far * far - 2 * b * far + c = 0
     const a = dot(slope, slope).add(1).toVar()
     const b = core.y.sub(slope.y.mul(core.x)).toVar()
     return height => {
-      const level = this.clouds.size.mul(height)
+      const level = this.clouds.size.mul(height).toVar()
       const c = this.eye
         .sub(level)
         .mul(this.eye.add(radius.mul(2)).add(level))
@@ -166,31 +173,104 @@ export class Sight {
   }
 
   /**
+   * A way through the levels. `around` and `more`: a cone around the line may be so much wider, as a part of half the
+   * picture, and so many units lower and higher.
+   */
+  private passage(
+    slope: Node<'vec2'>,
+    around: Node<'float'> | number,
+    more: Node<'float'> | number
+  ) {
+    const at = this.meets(slope)
+    const bounds = [float(BOUNDS[0]).sub(more), BOUNDS[1], BOUNDS[2], this.top.add(more)].map(at)
+    const [down, up] = [bounds.map(one => one.down), bounds.map(one => one.up)]
+    // The distance counts straight ahead. The way to the side is so much longer
+    const wide = dot(slope, slope).add(1).sqrt().toVar()
+    // Of the clouds before the land
+    const aside = slope.mul(this.view.zoom).length().add(around)
+    const thin = mix(1, smoothstep(MIDDLE[0], MIDDLE[1], aside), this.over).toVar()
+    const from = down[3]!
+      .max(wide.reciprocal().mul(NEAR[0]))
+      // Where nothing of them is shown they are not looked for
+      .max(select(thin.greaterThan(0), 0, up[0]!))
+    /** The end of a step: not past the next level without a look, down from the highest, and up again. */
+    const next = (far: Node<'float'>, last: Node<'float'>) =>
+      [down[2]!, down[1]!, up[1]!, up[2]!]
+        .reduceRight<Node<'float'>>((then, one) => select(far.lessThan(one), one, then), last)
+        .max(far)
+        .add(1)
+    return { at, placeAt: this.along(slope), wide, down, up, next, thin, from }
+  }
+
+  /** How far it would be from an eye as near as in the normal view. */
+  private near(real: Node<'float'>): Node<'float'> {
+    return real.sub(this.view.back).add(EYE).max(2000)
+  }
+
+  /** A step in a cloud. */
+  private step(near: Node<'float'>, { thick }: Level, finest: number): Node<'float'> {
+    return near.min(thick.mul(this.clouds.size).mul(THIN)).mul(finest)
+  }
+
+  /** So far it is at least to the next cloud, by `Clouds.hull`. */
+  private free(hull: Node<'float'>, { room, thick }: Level): Node<'float'> {
+    const less = hull.negate().max(0).toVar()
+    // Outside the heaps go on as curves, so a root says how far it is to the next one
+    const aside = less.mul(1.5).add(1).sqrt().sub(1).mul(room).toVar()
+    const above = less.mul(thick).mul(this.clouds.size).toVar()
+    // A line can come nearer in both ways at once
+    return aside.mul(above).div(vec2(aside, above).length().max(0.001))
+  }
+
+  /**
+   * Between these distances there can be clouds in a direction and around it, 0 and 0 if there are none. `spread`:
+   * how wide around, for each unit of the way.
+   */
+  reach(slope: Node<'vec2'>, spread: Node<'float'>, { steps, finest }: Care): Node<'vec2'> {
+    const { clouds, view } = this
+    const around = spread.mul(max(view.zoom.x, view.zoom.y))
+    // At the edge of the land, which is never twice as far away as what the camera looks at
+    const more = spread.mul(view.back).mul(2).div(clouds.size).toVar()
+    const { at, placeAt, wide, down, up, next, from } = this.passage(slope, around, more)
+    // What comes down to the land does not come up again
+    const last = select(at(more.negate()).up.greaterThan(0), down[0]!, up[3]!).toVar()
+    const far = from.toVar()
+    const [first, end] = [float(0).toVar(), float(0).toVar()]
+    If(this.air.closed.lessThan(0.5), () => {
+      Loop(steps, () => {
+        If(far.greaterThanEqual(down[0]!).and(far.lessThan(up[0]!)), () => void far.assign(up[0]!))
+        If(far.greaterThanEqual(last), () => void Break())
+        const place = placeAt(far).toVar()
+        const level = clouds.levelAt(place.y)
+        const step = this.step(this.near(far.mul(wide)), level, finest).toVar()
+        const free = this.free(clouds.smooth(place, level), level).sub(far.mul(spread)).toVar()
+        If(free.lessThan(step), () => {
+          first.assign(select(end.equal(0), far, first))
+          end.assign(far.add(step.mul(2)))
+        })
+        far.assign(far.add(max(free, step)).min(next(far, last)))
+      })
+      // Nobody has looked at the rest
+      If(far.lessThan(last), () => void end.assign(last))
+    })
+    return vec2(first, end)
+  }
+
+  /**
    * The clouds in a direction, right and up from ahead: their light, and how much is seen of what is behind.
-   * `land`: nothing is seen farther away. `away`: how far around from the sun, in radians.
+   * `land`: nothing is seen farther away. `away`: how far around from the sun, in radians. `reach`: see there.
    */
   clouded(
     slope: Node<'vec2'>,
     land: Node<'float'>,
     away: Node<'float'>,
+    reach: Node<'vec2'>,
     { steps, finest, toSun }: Care
   ): Node<'vec4'> {
     const { air, clouds } = this
-    const at = this.meets(slope)
-    const placeAt = this.along(slope)
-    const bounds = BOUNDS.map(at)
-    const [down, up] = [bounds.map(one => one.down), bounds.map(one => one.up)]
-    const last = up[3]!.min(land).toVar()
-    // The distance counts straight ahead. The way to the side is so much longer
-    const wide = dot(slope, slope).add(1).sqrt().toVar()
-    // Of the clouds before the land
-    const beside = smoothstep(MIDDLE[0], MIDDLE[1], slope.mul(this.view.zoom).length())
-    const thin = mix(1, beside, this.over).toVar()
-    const far = down[3]!
-      .max(wide.reciprocal().mul(NEAR[0]))
-      // Where nothing of them is shown they are not looked for
-      .max(select(thin.greaterThan(0), 0, up[0]!))
-      .toVar()
+    const { at, placeAt, wide, down, up, next, thin, from } = this.passage(slope, 0, 0)
+    const last = up[3]!.min(land).min(reach.y).toVar()
+    const far = from.max(reach.x).toVar()
     // What is seen through all clouds so far, and through the one that the line is in
     const [left, through] = [float(1).toVar(), float(1).toVar()]
     /** 1 in a cloud that is not a veil. */
@@ -199,6 +279,7 @@ export class Sight {
     // How far inside the last place was, and the way since then
     const [before, moved] = [float(-1).toVar(), float(0).toVar()]
     const sum = vec3(0).toVar()
+    const tone = vec2(0.5, 0).toVar()
     this.far.assign(0)
     const { closed } = air
     If(closed.lessThan(0.5).and(far.lessThan(last)), () => {
@@ -227,14 +308,8 @@ export class Sight {
         const inside = clouds.inside(place, level, true).toVar()
         // So does the look toward the sun
         const hull = clouds.hull.toVar()
-        // How far it would be from an eye as near as in the normal view
-        const near = real.sub(this.view.back).add(EYE).max(2000).toVar()
-        const thick = level.thick.mul(clouds.size).toVar()
-        const step = near
-          .mul(finest)
-          .min(thick.mul(finest * THIN))
-          .add(clear.oneMinus().mul(LARGER))
-          .toVar()
+        const near = this.near(real).toVar()
+        const step = this.step(near, level, finest).add(clear.oneMinus().mul(LARGER)).toVar()
         // The mean on the way since the last place, or each step would show as a line in the cloud
         const mean = thickAt(before)
           .add(thickAt(before.add(inside).mul(0.5)).mul(4))
@@ -244,18 +319,19 @@ export class Sight {
         If(mean.greaterThan(0), () => {
           const seen = exp(mean.mul(moved).div(clouds.size.mul(0.97).add(0.03).mul(-THICK))).toVar()
           const share = left.mul(through).mul(seen.oneMinus()).mul(full).toVar()
-          const own = light.toVar()
-          If(clear.greaterThan(0), () => {
-            const tone = this.lit(place, inside, level, away, toSun).toVar()
-            const painted = mix(
-              mix(air.dark, air.body, tone.x.mul(2).min(1)),
-              bright,
-              tone.x.mul(2).sub(1).max(0)
-            ).add(light.mul(tone.y).mul(air.dull.x.oneMinus()))
-            // Before a closed layer they are soft shapes in it
-            const soft = mix(painted, mix(air.dark, air.bright, 0.45), air.overcast.mul(0.65))
-            own.assign(mix(light, soft, clear))
-          })
+          // What hardly shows takes the light of the step before
+          If(
+            share.mul(clear).greaterThan(LEAST),
+            () => void tone.assign(this.lit(place, inside, level, away, toSun))
+          )
+          const painted = mix(
+            mix(air.dark, air.body, tone.x.mul(2).min(1)),
+            bright,
+            tone.x.mul(2).sub(1).max(0)
+          ).add(light.mul(tone.y).mul(air.dull.x.oneMinus()))
+          // Before a closed layer they are soft shapes in it
+          const soft = mix(painted, mix(air.dark, air.bright, 0.45), air.overcast.mul(0.65))
+          const own = mix(light, soft, clear)
           const hazy = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
           sum.addAssign(mix(air.low, own, exp(hazy.mul(hazy).negate())).mul(share))
           this.far.addAssign(far.mul(share))
@@ -268,23 +344,11 @@ export class Sight {
           left.mulAssign(through.oneMinus().mul(solid).oneMinus())
           through.assign(1)
         })
-        // Outside the heaps go on as curves, so a root says how far it is to the next one
-        const aside = inside.mul(-1.5).max(0).add(1).sqrt().sub(1).mul(level.room).toVar()
-        const above = inside.negate().max(0).mul(thick).toVar()
-        // A line can come nearer in both ways at once. In a hole of the billows nobody knows
-        const free = select(
-          hull.greaterThan(0),
-          0,
-          aside.mul(above).div(vec2(aside, above).length().max(0.001))
-        )
-        // Not past the next level without a look: down from the highest, and up again
-        const next = [down[2]!, down[1]!, up[1]!, up[2]!].reduceRight<Node<'float'>>(
-          (then, one) => select(far.lessThan(one), one, then),
-          last
-        )
+        // In a hole of the billows nobody knows how far it goes
+        const free = this.free(hull, level).toVar()
         before.assign(inside)
         moved.assign(far)
-        far.assign(far.add(max(free, step)).min(next.max(far).add(1)))
+        far.assign(far.add(max(free, step)).min(next(far, last)))
         moved.assign(far.min(last).sub(moved))
       })
     })
