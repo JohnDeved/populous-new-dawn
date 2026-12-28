@@ -43,7 +43,6 @@ import {
 import { type Banks, EFFECTS, STORE, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
 import { Finished } from './finished.ts'
-import type { Skin } from './hd/depth.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -876,21 +875,21 @@ function createMaterial(
       return tinted(sum.div(size.x.mul(size.y)), look.z).mul(look.y)
     })()
   /**
-   * The model tile of this entry. `skin` is for a face of a model in 2D-HD: the square that is seen, where
-   * joints lie deeper. What the pointer adds to it comes after its light.
+   * The model tile of this entry. `isFace`: a face of a model in 2D-HD. What the pointer adds to it comes
+   * after its light.
    */
-  const tile = (skin?: Skin) => {
+  const tile = (isFace = false) => {
     const [number, light] = [floor(look.w.add(0.5)).sub(TILE_KIND), look.z]
     const isLit = light.lessThan(COLOUR - 0.5)
-    const most = skin ? light.min(FACE) : select(isLit.not(), light.min(FACE), light)
-    const lit = litTile(banks, number, uv, most, skin?.square).toVar()
+    const most = isFace ? light.min(FACE) : select(isLit.not(), light.min(FACE), light)
+    const lit = litTile(banks, number, uv, most).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
       own.rgb,
       lit.rgb.mul(vec3(1, 32 / 255, 32 / 255))
     )
-    const colour = skin ? lit.rgb : select(isLit, lit.rgb, marked)
+    const colour = isFace ? lit.rgb : select(isLit, lit.rgb, marked)
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
   }
   const strip = Fn(() => {
@@ -937,7 +936,7 @@ function createMaterial(
     const kind = floor(falls.y.mul(100).add(0.5)).div(100)
     const which = floor(look.w.add(0.5))
     material.fragmentNode = world.hd.sorted(kind, {
-      side: skin => Fn(() => shaded(tile(skin)))(),
+      side: Fn(() => shaded(tile(true)))(),
       seen: Fn(() => {
         const all = vec4(0).toVar()
         const others = If(kind.equal(DARK), () => {
@@ -987,11 +986,10 @@ export function litTile(
   banks: Banks,
   number: Node<'float'>,
   place: Node<'vec2'>,
-  light: Node<'float'>,
-  seen?: Node<'vec2'>
+  light: Node<'float'>
 ): Node<'vec4'> {
   const layer = int(floor(number.add(0.5)))
-  const texel = banks.tile(place, layer, seen).toVar()
+  const texel = banks.tile(place, layer).toVar()
   const colour = select(layer.equal(TILES), vec3(1), texel.rgb)
   return vec4(
     colour.mul(shade(light)).add(glow(light)).min(1),

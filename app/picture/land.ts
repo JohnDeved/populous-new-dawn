@@ -208,12 +208,13 @@ export function land(stage: Stage): Layer {
           const at = point.div(weight).toVar()
           const up = normal.div(weight).normalize().toVar()
           const squares = finest ? SQUARES : FINE
-          const met = landPixels ? hd.meets(tiles, cells, at, up, squares) : undefined
+          const isFine = landPixels && tiles.side === FINE
+          const met = isFine ? hd.materials.squareAt(cells, at.y, up, squares) : undefined
           const slope = new Slope(cells)
-          if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met.xy, slope)))
+          if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met, slope)))
           else {
             const there = finest
-              ? relief.coast(cells, wet, landPixels, hd.materials.wander, met?.xy).toVar()
+              ? relief.coast(cells, wet, landPixels, hd.materials.wander, met).toVar()
               : tiles.colour(whole, landPixels ? flat : inside).toVar()
             If(wet.not(), () => void own.assign(there))
           }
@@ -269,16 +270,12 @@ export function land(stage: Stage): Layer {
     slope: Slope,
     at: Node<'vec3'>,
     up: Node<'vec3'>,
-    met?: Node<'vec4'>
+    met?: Node<'vec2'>
   ) => {
     const own = toLight(mods.colour('land', colour)).toVar()
-    const spot = (met ? met.xy : crisp(cells.mul(FINE)).div(FINE)).toVar()
-    const falls = (side: Node<'vec3'>) => {
-      const all = hd.light(at, side).mul(dark.div(weight).mul(CONTACT).oneMinus())
-      // Texels shade each other. Some light always comes from the sky
-      if (!met || !hd.isDeep) return all
-      return all.mul(met.w.mul(0.6).add(0.4).mul(met.z.mul(0.75).add(0.25)))
-    }
+    const spot = (met ?? crisp(cells.mul(FINE)).div(FINE)).toVar()
+    const falls = (side: Node<'vec3'>) =>
+      hd.light(at, side).mul(dark.div(weight).mul(CONTACT).oneMinus())
     const light = vec3(0).toVar()
     const all = vec4(0).toVar()
     If(kind.greaterThan(0), () => {
@@ -292,7 +289,7 @@ export function land(stage: Stage): Layer {
         hd.water.wetness,
         // It is only asked for where a texel is larger than a pixel, so this is the same as another read
         finest ? undefined : lightOf(colour, kind),
-        texel => tiles!.light(texel, float(0)),
+        texel => tiles!.light(texel),
         printed(kind)
       )
       light.assign(falls(made.normal))
