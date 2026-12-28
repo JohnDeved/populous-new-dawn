@@ -536,8 +536,9 @@ export function winSixteen(p: Quick, show = false): void {
   raze(WARRIOR, [90, 113], [95, 111], [100, 100], [99, 89], [101, 85], [102, 81], [93, 78])
   if (!reach(15700)) return
   raze(BRAVE, [85, 102], [73, 100], [81, 95], [77, 87])
+  // The Warriors are already in the east. Take that end first.
   if (!reach(16400)) return
-  raze(WARRIOR, [93, 78], [82, 78], [75, 78], [76, 82], [77, 87], [81, 95], [73, 100], [85, 102])
+  raze(WARRIOR, [102, 81], [104, 77], [100, 77], [93, 78], [75, 78])
   // Catch the northern builders before they can finish the next row.
   if (!reach(16480)) return
   p.until(() => p.shots(FIRESTORM), 1600)
@@ -546,31 +547,25 @@ export function winSixteen(p: Quick, show = false): void {
   // Split the attack. Keep the Firewarriors on the southern ridge and send the Warriors north.
   if (!reach(16650)) return
   raze(FIREWARRIOR, [85, 112], [79, 109], [90, 120], [101, 119])
+  // Let the Braves take the western huts while the Preacher works the south.
   if (!reach(16850)) return
-  raze(BRAVE, [79, 109], [73, 108], [85, 112], [90, 120])
+  raze(BRAVE, [75, 78], [77, 87], [73, 108], [79, 109])
   if (!reach(16980)) return
-  raze(WARRIOR, [104, 90], [102, 81], [104, 77], [100, 77], [75, 78], [77, 87])
+  raze(WARRIOR, [104, 77], [100, 77], [93, 78], [75, 78], [77, 87])
   if (!reach(17100)) return
   preach([73, 107])
   march([91, 78], [97, 78])
   if (!reach(17250)) return
-  raze(BRAVE, [85, 112], [79, 109], [73, 108], [82, 108])
+  raze(BRAVE, [75, 78], [77, 87], [73, 108], [79, 109])
   if (!reach(17350)) return
   raze(FIREWARRIOR, [73, 108], [82, 108], [76, 82], [77, 87])
   if (!reach(17650)) return
+  press(94, 90, CHUMARA)
   raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
   raze(BRAVE, [75, 78], [77, 87])
   p.kind(FIREWARRIOR)
   walk([78, 105], [86, 86])
-  if (!reach(17800)) return
-  lightning(88, 93)
-  if (!reach(17900)) return
-  raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
-  // Intercept the last charge before the two Shamans get stuck in a duel.
-  if (!reach(17950)) return
-  press(88, 86, CHUMARA)
-  if (!reach(18000)) return
-  p.kind(BRAVE)
-  walk([87, 85])
-  reach(18124)
+  if (!reach(17730)) return
+  lightning(96, 80)
+  reach(17852)
 }

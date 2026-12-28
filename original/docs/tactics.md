@@ -33,7 +33,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
-| 16 | `?watch=speedrun-16` | 956869899 | 18064 | 1499.312 | — |
+| 16 | `?watch=speedrun-16` | 956869899 | 17792 | 1476.736 | — |
 | 17 | `?watch=speedrun-17` | 56157643 | 6992 | 580.336 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 14592 | 1211.136 | — |
 
@@ -84,6 +84,7 @@ For 16–18 we also tried the first seed of each set. The Mission 17 attempts st
 - **Give the Firewarriors their own attack queue.** In Mission 16 look at (100,107) before aiming Earthquake at (91,97). Send five Firewarriors down the southern ridge from (85,112) on turn 16650 and Warriors north to (104,90) on 16980. Cast Firestorm near the builders at (79,84). Firewarriors earned the busy rate on 4504 of 8933 payouts, up from 894 of 2999. The win came 560 turns sooner. [R, M]
 - **Resume Firestorm early.** In Mission 16 switch back to Firestorm as soon as there is one Lightning ready for the worshippers. Charging from turn 14850 brought the cast forward from 18211 to 16645. This finished the battle 608 turns earlier. [R, M]
 - **Bring the rear guard back together.** In Mission 16 send the Firewarriors through (78,105) to (86,86) after the last hut orders on 17650. Lightning struck on 17899. By 18000 all five were together near (85,85). They survived the finish on 18064, 64 turns earlier than the approach through (86,103). [R, M]
+- **Work back from the eastern huts.** In Mission 16 the Warriors are already near (102,81) on 16400. Queue that hut, then (104,77), (100,77), (93,78) and (75,78). Send the Braves to the last hut from the west. Intercept the last charge on 17650. Lightning struck the Chumara Shaman and four Braves together on 17754. All enemies fell 272 turns earlier. [R, M]
 - **Approach the Angel head from above.** In Mission 14 the cliff blocks a direct order. Cast Land Bridge from (51,12) towards (60.5,12.5). Queue (61,13) and (71,7) for the Warriors. Cast again from the high ground near (67,6) to (78.5,126.5), across the map edge. Send them to the head at (76.5,0.5). Nine reached it and the Angel was ready on turn 7080. [R, M]
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
