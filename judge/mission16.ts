@@ -540,23 +540,20 @@ export function winSixteen(p: Quick, show = false): void {
   raze(WARRIOR, [75, 78], [82, 78], [100, 77], [104, 77], [99, 89], [104, 90])
   if (!reach(15150)) return
   raze(FIREWARRIOR, [101, 119], [88, 106], [96, 97], [91, 97])
-  if (!reach(15250)) return
-  preach([95, 107], [98, 90], [101, 78])
-  if (!reach(15350)) return
-  strike(96, 97, EARTHQUAKE, CHUMARA)
-  if (!reach(15450)) return
+  // Turn back east before finishing the western row to meet the builders.
+  if (!reach(15220)) return
   raze(WARRIOR, [100, 77], [104, 77], [99, 89], [104, 90], [75, 78], [91, 97])
-  if (!reach(15600)) return
+  if (!reach(15330)) return
+  preach([95, 107], [98, 90], [101, 78])
+  if (!reach(15450)) return
   raze(FIREWARRIOR, [88, 106], [91, 97], [96, 97], [104, 90])
-  if (!reach(15780)) return
+  // Cover the southern approaches with Firewarriors while the Warriors intercept the north.
+  if (!reach(15630)) return
   fire(85, 102)
-  if (!reach(15900)) return
+  if (!reach(15750)) return
   raze(WARRIOR, [99, 89], [104, 90], [100, 77], [104, 77])
-  if (!reach(16000)) return
+  if (!reach(15850)) return
   focus(EARTHQUAKE, LIGHTNING)
   preach([95, 96], [84, 101])
-  // Let the last group close on the Shaman. One Lightning can catch all three.
-  if (!reach(16200)) return
-  lightning(77, 78)
-  reach(16316)
+  reach(16156)
 }
