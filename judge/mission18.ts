@@ -130,6 +130,27 @@ export function winEighteen(p: Quick, show = false): void {
     patrol([120, 2], [118, 3])
   }
   const hidden = 0x1000
+  const stock = (hut: Point, from: Point, wood: Point) => {
+    const by = look(...hut)
+    const home = near(
+      p.things(BUILDING, HUT, 0).filter(t => t.state === FINISHED && p.visible(t)),
+      by
+    )[0]
+    if (!home || apart(home, by) > 1600) return
+    look(...from)
+    p.kind(BRAVE, 'one')
+    p.click(() => ({ screen: { x: 24, y: 165 } }), 4)
+    p.wait(4)
+    const grove = look(...wood)
+    const trunk = near(
+      p.things(SCENERY).filter(t => t.model < 7 && p.visible(t)),
+      grove
+    )[0]
+    if (trunk) send(trunk)
+    p.go(home, 1300)
+    if (p.visible(home)) p.order(p.on(home), 8)
+    p.drop()
+  }
   // The Tower can go up beyond the village. It makes room for four hut plans across the neck.
   if (!p.until(() => p.turn >= 17 && p.free)) return
   p.charge(BLAST, false)
@@ -219,10 +240,17 @@ export function winEighteen(p: Quick, show = false): void {
   pair(step, [8, 115])
   if (!p.until(() => !!finished(SCHOOL) || p.turn >= 3650, 12000)) return
   hire(SCHOOL, [120, 2])
+  if (!reach(3410)) return
+  stock([0, 1], [124, 1], [122, 2])
   if (!p.until(() => !!finished(TEMPLE) || p.turn >= 4000, 12000)) return
   hire(TEMPLE, [10, 110])
+  if (!reach(3820)) return
+  stock([18, 15], [19, 12], [19, 12])
   if (!reach(4050)) return
-  hire(TEMPLE, [10, 110])
+  hire(TEMPLE, [10, 110], 'idle')
+  if (!reach(4180)) return
+  const eastHome = place(HUT, 23, 13)
+  if (eastHome) pair(eastHome, [22, 11])
   if (!reach(4360)) return
   const forward = place(SCHOOL, 5, 116)
   if (!forward) return
@@ -232,6 +260,9 @@ export function winEighteen(p: Quick, show = false): void {
   schoolBatch(false, 'idle')
   if (!reach(5100)) return
   schoolBatch(false, 'idle')
+  if (!reach(5250)) return
+  const extraHome = place(HUT, 23, 18)
+  if (extraHome) pair(extraHome, [24, 17])
   if (!reach(5570)) return
   schoolBatch(false, 'housed')
   // Invisible Braves can still stop to listen to a sermon. Preachers walk right past.
@@ -269,6 +300,8 @@ export function winEighteen(p: Quick, show = false): void {
   p.kind(PREACHER)
   walk([8, 114])
   p.wait(4)
+  if (!reach(6050)) return
+  schoolBatch(false, 'idle')
   if (!reach(6130)) return
   train(TEMPLE, [9, 113], false)
   if (!reach(6240)) return
@@ -280,7 +313,7 @@ export function winEighteen(p: Quick, show = false): void {
     else hire(TEMPLE, [9, 113], 'idle', false)
   }
   if (!reach(6770)) return
-  schoolBatch(false)
+  schoolBatch(false, 'idle')
   if (!reach(7250)) return
   say('Relieve the first group before the spell runs out')
   pray(true)
@@ -295,7 +328,7 @@ export function winEighteen(p: Quick, show = false): void {
   schoolBatch(false, 'idle')
   if (!reach(8120)) return
   schoolBatch(true, 'idle')
-  if (!reach(8350)) return
+  if (!reach(8250)) return
   if (!p.until(() => p.shots(ARMAGEDDON) > 0 || p.turn >= 8620, 1400)) return
   if (!p.shots(ARMAGEDDON)) return
   const frontGate = cell(5, 116)
@@ -314,13 +347,13 @@ export function winEighteen(p: Quick, show = false): void {
   schoolBatch(false, 'housed')
   schoolBatch(false, 'housed')
   if (!reach(8750)) return
-  schoolBatch(true, 'idle')
+  schoolBatch(true)
   if (!reach(8900)) return
   schoolBatch(false, 'housed')
   if (!reach(9120)) return
   schoolBatch(true, 'housed')
   if (!reach(9350)) return
-  schoolBatch(false, 'idle')
+  schoolBatch(false)
   if (!reach(9530)) return
   schoolBatch(true, 'housed')
   if (!reach(9580)) return
@@ -329,7 +362,7 @@ export function winEighteen(p: Quick, show = false): void {
   patrol([14, 106], [13, 105])
   p.wait(4)
   if (!reach(9700)) return
-  schoolBatch(false, 'idle')
+  schoolBatch(false)
   if (!reach(9840)) return
   march([15, 105])
   // Look for a cluster within range, especially one with Firewarriors.
@@ -382,11 +415,11 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(10125)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(10162)) return
+  if (!reach(10144)) return
   const she = p.shaman()
   if (!she) return
   say('Call Armageddon while the recruits are still with Blue')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, she.x / 512, (she.y / 512 + 124) % 128)
+  cast(ARMAGEDDON, (she.x / 512 + 1) % 128, (she.y / 512 + 3) % 128)
   reach(p.turn + 1800)
 }
