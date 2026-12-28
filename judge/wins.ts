@@ -17,6 +17,9 @@ import { winNine } from './mission9.ts'
 import { winTen } from './mission10.ts'
 import { winFourteen } from './mission14.ts'
 import { winFifteen } from './mission15.ts'
+import { winSixteen } from './mission16.ts'
+import { winSeventeen } from './mission17.ts'
+import { winEighteen } from './mission18.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
 
@@ -380,6 +383,9 @@ if (import.meta.main) {
     10: winTen,
     14: winFourteen,
     15: winFifteen,
+    16: winSixteen,
+    17: winSeventeen,
+    18: winEighteen,
   }
   const wins: Record<string, (p: Quick, show: boolean) => void> = {
     1: winOne,

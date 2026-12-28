@@ -162,7 +162,7 @@ The campaign rules are in [missions](missions.md). What the state keeps:
 
 ### Mana
 
-- Every 4th turn (`turn & 3 == 0`, mask at 005aa44c) `recount_tribes` adds up its people: Shaman 30, Brave 15 when busy or indoors and 4 when idle, Warrior, Spy, Firewarrior and Preacher 5 and 4. A preaching Preacher counts as idle. The sum times 320/256 (human) or 128/256 (computer) goes to `mana_available`.
+- Every 4th turn outside land shaping (`turn & 3 == 0`, mask at 005aa44c) `recount_tribes` adds up the tribe's income. [`person_mana`](../tribes/mana.cpp) (0041af80) counts a follower as busy when indoors or when `order_state` is nonzero. A Brave earns 15 when busy and 4 when idle. A Warrior, Spy, Firewarrior or Preacher earns 5 when busy and 4 when idle. A Preacher giving a sermon outdoors counts as idle until someone listens. The Shaman earns 30 either way. The sum times 320/256 (human) or 128/256 (computer) goes to `mana_available`.
 - `distribute_mana` (0041a590) spends it in the same turn, in this order:
   1. Mana from the slow store (`mana_pending`). It pays out over 24 to 240 turns, normally 1500 per turn. The killer's share of a dead Shaman's mana goes in here and makes the whole store wait 1000 turns (50 in network games). A mana reward goes in here too, but clears the wait, so the whole store starts paying at once. Checked.
   2. Training buildings that are not training give back up to 100 per turn, but only on a turn with new mana.

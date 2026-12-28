@@ -3,7 +3,7 @@
  *
  *     node judge/replay.ts [FILE ...]      without files: all of judge/recordings/
  *     node judge/replay.ts stonehead-report-...zip   the report of a player, as it is
- *     node judge/replay.ts --wins [FILE ...]   check the clock and time the first victory
+ *     node judge/replay.ts --wins [--activity] [FILE ...]   check the clock and time the first victory
  *
  * The page puts one into each report, see judge/README.md. judge/games.ts makes some without a page.
  * The sums in a file say between which turns the state goes another way. judge/replay.py says what
@@ -31,6 +31,7 @@ import { readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { LOST, WON } from '../game/situation.ts'
+import { Activity } from './activity.ts'
 import { packedFiles } from './packs.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
@@ -110,9 +111,10 @@ function step(playback: Playback, game: Game, { land }: Recording): void {
 }
 
 /** Count the first tick with the flag. The recording runs on to show the celebration. */
-export async function replay(recording: Recording, requireWin = false) {
+export async function replay(recording: Recording, requireWin = false, activity?: Activity) {
   const game = await begin(recording)
   const playback = new Playback(game, recording)
+  let stopCounting = activity?.watch(game)
   let won: number | undefined
   let blastFull = 0
   let unusedMana = 0
@@ -122,6 +124,7 @@ export async function replay(recording: Recording, requireWin = false) {
       if (won === undefined) unusedMana += amount
     })
   const result = (difference?: string) => {
+    stopCounting?.()
     if (stop) stop()
     return { game, won, blastFull, unusedMana, difference }
   }
@@ -172,7 +175,11 @@ export async function replay(recording: Recording, requireWin = false) {
         measured = game.state.turn
         if (game.rules.call('get_spell_stock', 0, BLAST) >= cap) blastFull++
       }
-      if (game.globals.session_flags & WON) won ??= game.state.turn
+      if (won === undefined && game.globals.session_flags & WON) {
+        won = game.state.turn
+        stopCounting?.()
+        stopCounting = undefined
+      }
       if (requireWin && game.globals.session_flags & LOST) return result('lost the mission')
     }
     const { turn } = game.state
@@ -233,6 +240,8 @@ async function besideTheOriginal(file: string) {
 }
 
 async function main(names: string[], wins = false) {
+  const count = wins && names[0] === '--activity'
+  if (count) names = names.slice(1)
   const wanted = names.length
     ? names
     : readdirSync(FOLDER)
@@ -253,7 +262,8 @@ async function main(names: string[], wins = false) {
     }
     const before = performance.now()
     const recording = await readRecording(name)
-    const { game, difference, won, blastFull, unusedMana } = await replay(recording, wins)
+    const activity = count ? new Activity() : undefined
+    const { game, difference, won, blastFull, unusedMana } = await replay(recording, wins, activity)
     if (difference) process.exitCode = 1
     const people = Array.from({ length: game.state.tribe_count }, (_, i) => game.tribe(i))
     console.log(
@@ -268,6 +278,7 @@ async function main(names: string[], wins = false) {
             `won on turn ${won} (${((won * TURN) / 1000).toFixed(3)} s)`
           : '')
     )
+    if (!difference && won !== undefined) activity?.show(won)
     if (difference)
       console.log(
         '     What differs: python judge/' +
