@@ -26,7 +26,7 @@ import {
   PlaneGeometry,
   QuadMesh,
   RenderTarget,
-  type Scene,
+  Scene,
   Vector2,
   type Vector4,
   type WebGPURenderer,
@@ -79,7 +79,7 @@ export class Final {
   /** The world of 2D-HD has light, which this turns into colours. */
   hd: Hd | undefined
   private developed: RenderTarget | undefined
-  private developing: QuadMesh | undefined
+  private developing: Scene | undefined
   /** The method that is there: another than the chosen one if that could not be loaded. */
   smooth: Exclude<Smooth, 'automatic'> = 'off'
   /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
@@ -185,7 +185,6 @@ export class Final {
   private drop(): void {
     this.world?.dispose()
     this.developed?.dispose()
-    ;(this.developing?.material as Material)?.dispose()
     this.developed = this.developing = undefined
     this.smoothed?.dispose()
     this.whole?.dispose()
@@ -195,7 +194,7 @@ export class Final {
     ;(this.smoothing?.material as Material)?.dispose()
     this.smoothing = this.method = undefined
     for (const mesh of this.shown.splice(0)) {
-      this.scene.remove(mesh)
+      mesh.removeFromParent()
       // The other geometry belongs to the land
       if (mesh.geometry instanceof PlaneGeometry) mesh.geometry.dispose()
       ;(mesh.material as Material).dispose()
@@ -210,7 +209,10 @@ export class Final {
     if (hd && (way || filters)) {
       // What follows works with colours of the screen
       this.developed = target(0, false)
-      this.developing = new QuadMesh(covering(hd.finished.shown))
+      // For who measures the passes
+      this.developed.texture.name = 'last step'
+      this.developing = new Scene()
+      this.finish(hd, this.developing)
       source = texture(this.developed.texture)
     }
     if (filters) {
@@ -226,39 +228,47 @@ export class Final {
       source = texture(this.smoothed.texture)
     }
     const read = (place: Node<'vec2'>) => source.sample(place).rgb
-    const { x, y } = positionGeometry
-    const { shores } = this
-    if (hd && shores && !this.developed) {
-      const { upper, lower, watery, split } = hd.finished
-      /** From -1 to 1 in the rows between two parts of the picture, 0 above and 1 below. */
-      const rows = (from: Node<'float'>, to: Node<'float'>) =>
-        vec4(x, mix(to, from, y.mul(0.5).add(0.5)).mul(-2).add(1), 1, 1)
-      this.show(() => upper.rgb, rows(float(0), split))
-      this.show(() => lower.rgb, rows(split, float(1)))
-      this.show(() => watery.rgb, shores.vertexNode, shores.geometry, -0.9)
+    if (hd && !this.developed) {
+      this.finish(hd, this.scene, colour => this.mods.colour('world', colour))
       return
     }
-    const seen = () => {
-      if (hd && !this.developed) return hd.finished.shown.rgb
-      return !way ? read(here()) : way < 0 ? enlarged(read, this.from) : shrunk(read, this.to)
+    const seen = () =>
+      !way ? read(here()) : way < 0 ? enlarged(read, this.from) : shrunk(read, this.to)
+    this.show(this.scene, () => this.mods.colour('world', seen()), WHOLE)
+  }
+
+  /** The world of 2D-HD in colours of the screen. Where there is no water a shorter shader is enough. */
+  private finish(hd: Hd, scene: Scene, last = (colour: Node<'vec3'>) => colour): void {
+    const { shores } = this
+    const { shown, upper, lower, watery, split } = hd.finished
+    if (!shores) {
+      this.show(scene, () => last(shown.rgb), WHOLE)
+      return
     }
-    this.show(seen, vec4(x, y, 1, 1))
+    const { x, y } = positionGeometry
+    /** From -1 to 1 in the rows between two parts of the picture, 0 above and 1 below. */
+    const rows = (from: Node<'float'>, to: Node<'float'>) =>
+      vec4(x, mix(to, from, y.mul(0.5).add(0.5)).mul(-2).add(1), 1, 1)
+    this.show(scene, () => last(upper.rgb), rows(float(0), split))
+    this.show(scene, () => last(lower.rgb), rows(split, float(1)))
+    this.show(scene, () => last(watery.rgb), shores.vertexNode, shores.geometry, -0.9)
   }
 
   /** Drawn together with what lies over the world: a pass of its own would miss the samples of the window. */
   private show(
+    scene: Scene,
     seen: () => Node<'vec3'>,
     place: Node<'vec4'>,
     geometry: BufferGeometry = new PlaneGeometry(2, 2),
     order = -1
   ): void {
-    const material = covering(Fn(() => vec4(this.mods.colour('world', seen()), 1))())
+    const material = covering(Fn(() => vec4(seen(), 1))())
     material.vertexNode = place
     const mesh = new Mesh(geometry, material)
     mesh.frustumCulled = false
     mesh.layers.set(SHOWN)
     mesh.renderOrder = order
-    this.scene.add(mesh)
+    scene.add(mesh)
     this.shown.push(mesh)
   }
 
@@ -281,8 +291,10 @@ export class Final {
       this.cut(world, 0)
       hd?.after()
       if (this.developed) {
+        camera.layers.set(SHOWN)
+        this.cut(this.developed, Math.max(from, 0))
         renderer.setRenderTarget(this.developed)
-        this.developing!.render(renderer)
+        renderer.render(this.developing!, camera)
       }
       if (smoothed) {
         renderer.setRenderTarget(smoothed)
@@ -330,6 +342,7 @@ export class Final {
       if (ground.length) {
         await this.compile(ground, world)
         await hd.prepare()
+        if (this.developing) await this.compile([SHOWN], this.developed, this.developing)
       }
       await this.compile([...layers.filter(layer => layer !== ON_GROUND), ...over], whole)
       await this.compile([SHOWN, ...over], whole)
@@ -338,8 +351,12 @@ export class Final {
     await this.compile([...layers, ...(world ? [] : over)], world ?? whole)
     if (world) await this.compile([SHOWN, ...over], whole)
   }
-  private async compile(layers: readonly number[], on: RenderTarget | undefined): Promise<void> {
-    const { renderer, scene, camera } = this
+  private async compile(
+    layers: readonly number[],
+    on: RenderTarget | undefined,
+    scene = this.scene
+  ): Promise<void> {
+    const { renderer, camera } = this
     camera.layers.disableAll()
     for (const one of layers) camera.layers.enable(one)
     const hidden = scene.children.filter(mesh => !mesh.visible && mesh.layers.test(camera.layers))
@@ -420,6 +437,9 @@ const target = (samples: number, depthBuffer = true) =>
     minFilter: LinearFilter,
     magFilter: LinearFilter,
   })
+
+/** Lies over the whole picture. */
+const WHOLE = vec4(positionGeometry.xy, 1, 1)
 
 /** Place on the picture, 0, 0 at the left top. */
 const here = () => vec2(uv().x, uv().y.oneMinus())
