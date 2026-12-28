@@ -1,4 +1,4 @@
-#include "../original.h"
+#include "waiting.h"
 
 // 00405b80
 /* Replace the person in a school by a new one of the right kind once the mana is there */
@@ -57,14 +57,14 @@ void step_training_conversion(T_building *building)
     waiting = live_object(building->queue_head);
     while ((waiting != (T_object *)0x0) && (!other_kind)) {
       other_kind = waiting->model != product;
-      waiting = live_object(*(ushort *)&waiting->field_0x85);
+      waiting = live_object(next_waiting(waiting));
     }
     if (other_kind) {
       waiting = live_object(building->queue_head);
       while ((waiting != (T_object *)0x0) && (waiting->model == product)) {
         waiting->substate = 0;
         waiting->flags2 |= 0x40000000;
-        waiting = live_object(*(ushort *)&waiting->field_0x85);
+        waiting = live_object(next_waiting(waiting));
       }
       building->building_flags |= 0x2000;
       leave_building_slot((T_object *)building,(int)first);

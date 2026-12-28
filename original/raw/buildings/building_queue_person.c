@@ -1,4 +1,4 @@
-#include "../original.h"
+#include "waiting.h"
 
 // 00409c50
 /* Person at a given place in a building's queue, or the last one for negative places. */
@@ -6,7 +6,7 @@
 T_object * building_queue_person(T_building *building,int place)
 
 {
-  undefined1 *puVar1;
+  ushort next;
   T_object *poVar2;
   T_object *poVar3;
   T_object *poVar4;
@@ -23,8 +23,8 @@ T_object * building_queue_person(T_building *building,int place)
       poVar5 = poVar2;
     }
     if (poVar5 != (T_object *)0x0) {
-      while (poVar4 = poVar5, *(ushort *)&poVar4->field_0x85 != 0) {
-        poVar4 = object_by_id[*(ushort *)&poVar4->field_0x85];
+      while (poVar4 = poVar5, next = next_waiting(poVar4), next != 0) {
+        poVar4 = object_by_id[next];
         poVar5 = (T_object *)0x0;
         if (((poVar4->flags2 & 1) == 0) && (poVar4->class != 0)) {
           poVar5 = poVar4;
@@ -48,10 +48,10 @@ T_object * building_queue_person(T_building *building,int place)
         if (iVar6 == place) {
           return poVar5;
         }
-        puVar1 = &poVar5->field_0x85;
+        next = next_waiting(poVar5);
         poVar5 = (T_object *)0x0;
-        if (((*(ushort *)puVar1 != 0) &&
-            (poVar4 = object_by_id[*(ushort *)puVar1], (poVar4->flags2 & 1) == 0)) &&
+        if (((next != 0) &&
+            (poVar4 = object_by_id[next], (poVar4->flags2 & 1) == 0)) &&
            (poVar4->class != 0)) {
           poVar5 = poVar4;
         }

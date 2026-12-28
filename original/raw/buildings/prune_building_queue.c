@@ -1,4 +1,4 @@
-#include "../original.h"
+#include "waiting.h"
 
 // 00409580
 /* Remove everyone from a building's queue who no longer waits there; returns how many stay. */
@@ -35,7 +35,7 @@ void prune_building_queue(T_building *building)
   poVar3 = local_c;
   while (local_c = poVar8, local_c != (T_object *)0x0) {
     local_8 = (T_object *)0x0;
-    uVar2 = *(ushort *)&local_c->field_0x85;
+    uVar2 = next_waiting(local_c);
     if (((uVar2 != 0) && (poVar8 = object_by_id[uVar2], (poVar8->flags2 & 1) == 0)) &&
        (poVar8->class != 0)) {
       local_8 = poVar8;
@@ -67,7 +67,9 @@ void prune_building_queue(T_building *building)
       if (local_10 < 0) {
         local_10 = local_4;
       }
-      *(undefined2 *)&local_c->field_0x85 = 0;
+      if (local_c->class == A_PERSON) {
+        *(undefined2 *)&local_c->field_0x85 = 0;
+      }
       local_c->flags3 = local_c->flags3 & 0xffffffdf;
       local_c = poVar3;
     }
