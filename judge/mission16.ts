@@ -561,7 +561,7 @@ export function winSixteen(p: Quick, show = false): void {
   raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
   raze(BRAVE, [75, 78], [77, 87])
   p.kind(FIREWARRIOR)
-  walk([86, 103], [87, 92])
+  walk([78, 105], [86, 86])
   if (!reach(17800)) return
   lightning(88, 93)
   if (!reach(17900)) return
@@ -572,7 +572,5 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(18000)) return
   p.kind(BRAVE)
   walk([87, 85])
-  if (!reach(18075)) return
-  press(91, 75, CHUMARA)
-  reach(18188)
+  reach(18124)
 }
