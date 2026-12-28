@@ -22,8 +22,11 @@ const STEP = 1.19
 const MORE = 1.16
 /** Never more than what is drawn, in camera units. */
 const FARTHEST = 64 * 256
-/** The water at the horizon stands so high, in camera units. */
-const WAVES = 34
+/**
+ * Water at the horizon is taken to end so high, in camera units. Its waves differ in each direction, and the highest
+ * reach about 60. With less, sails are soft and mirror in more rows there. With more, a pale band shows in them.
+ */
+export const WAVES = 34
 /** Places of the picture that are asked for their land, from its lower edge to the upper one. */
 const ROWS = 9
 
@@ -43,7 +46,7 @@ export class Region {
   private radius = 1
   /** Half of how wide the ball is as seen from the eye, in radians. */
   half = 1
-  /** So far above the edge of the flat land the water ends, in radians. */
+  /** So far above the edge of the flat land the water is taken to end, in radians. See `WAVES`. */
   readonly waves = uniform(0)
   /** The same for shaders, as parts of the way: down, ahead. Then sine and cosine of the angle of the ball. */
   private readonly ball = uniform(new Vector4(0, 1, 0, 1))

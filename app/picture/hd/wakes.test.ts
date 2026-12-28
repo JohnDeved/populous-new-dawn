@@ -90,7 +90,7 @@ test('foam lies on the triangles of the land, with their depths', () => {
   const own = geometry.getAttribute('first')
   assert.equal((wakes.mesh.material as NodeMaterial).vertexNode, place)
   for (const name of Object.keys(land.attributes)) assert.ok(geometry.hasAttribute(name), name)
-  // For another land only the shader is new
+  // The second time only the shader is new
   wakes.paint(land, place, vec2(0, 0), float(1))
   assert.equal(geometry.getAttribute('first'), own)
 })
