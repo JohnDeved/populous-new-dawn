@@ -16,6 +16,7 @@ import {
   log2,
   Loop,
   max,
+  min,
   mix,
   property,
   screenCoordinate,
@@ -681,9 +682,19 @@ export class Film {
             [-1, 0],
             [0, 1],
             [0, -1],
-          ].map(([x, y]) => this.colour(at.add(beside.mul(vec2(x!, y!)))).rgb)
-          const sky = max(max(around[0]!, around[1]!), max(around[2]!, around[3]!))
-          soft.addAssign(colour.sub(sky).max(0).mul(this.flock.through(at)))
+          ].map(([x, y]) => at.add(beside.mul(vec2(x!, y!))).toVar())
+          const sky = around.map(one => this.colour(one).rgb).reduce((one, two) => max(one, two))
+          // The sky between two leaves is brighter than these, but no star
+          const isOpen = around
+            .map(one => skyOf(this.second(one)))
+            .reduce((one, two) => min(one, two))
+          soft.addAssign(
+            colour
+              .sub(sky)
+              .max(0)
+              .mul(this.flock.through(at))
+              .mul(isOpen.greaterThan(0.98).select(1, 0))
+          )
         })
       })
     }

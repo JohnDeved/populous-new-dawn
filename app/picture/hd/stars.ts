@@ -1,6 +1,6 @@
 /**
- * Stars as a camera sees them. They stand still in a sky of their own, which turns: slowly with
- * the time, and a little as the camera goes over the land.
+ * Stars as a camera sees them. They stand still around the small round world: whoever goes over the land sees
+ * them come up before him and go down behind him, just as the land does. And they turn slowly with the time.
  */
 import {
   cos,
@@ -19,7 +19,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { Matrix3, Matrix4, type Node, Quaternion, Vector3 } from 'three/webgpu'
+import { Matrix3, Matrix4, type Node, Quaternion, Vector2, Vector3 } from 'three/webgpu'
 
 /** Seconds of one turn of the sky, and the pole that it turns around. */
 const TURN = 1200
@@ -41,14 +41,19 @@ const SIZES = [
 /** No star is finer, in radians, in the largest windows. */
 const FINEST = 0.0005
 
+/** Units once around the map. */
+const MAP = 65536
+
 export class Stars {
   /** From the directions of the world to those of the stars. */
-  private readonly turn = uniform(new Matrix3())
+  readonly turn = uniform(new Matrix3())
   private readonly time = uniform(0)
-  /** How far they have turned, in radians, and how much in a second. */
-  private turned = 0
+  /** How far they turn in a second, in radians. */
   private pace = 0
   private last = 0
+  /** Where the camera was, in units of the map. */
+  private readonly here = new Vector2(NaN, NaN)
+  /** From the directions of the stars to those of the world. */
   private readonly all = new Quaternion()
   private readonly step = new Quaternion()
   private readonly matrix = new Matrix4()
@@ -56,10 +61,10 @@ export class Stars {
 
   /**
    * A new picture, `dt` seconds after the last. `around`: where sun or moon stand. The stars go with them when the
-   * day runs. `side`, `rise`: what `swayed` says, so that all of the sky moves as one.
+   * day runs. `camera`: its place on the map, on a world with this `radius`.
    */
-  look(around: number, side: number, rise: number, dt: number): void {
-    const { all, step, axis } = this
+  look(around: number, camera: Vector2, radius: number, dt: number): void {
+    const { all, step, axis, here } = this
     this.time.value += dt
     const moved = around - this.last
     this.last = around
@@ -67,11 +72,21 @@ export class Stars {
     if (dt > 0 && Math.abs(moved) < 0.1) {
       this.pace += (moved / dt - this.pace) * Math.min(dt / EASY, 1)
     }
-    this.turned += Math.min(this.pace, (-2 * Math.PI) / TURN) * dt
-    all.setFromAxisAngle(POLE, this.turned)
-    all.premultiply(step.setFromAxisAngle(axis.set(-Math.cos(around), 0, Math.sin(around)), rise))
-    all.premultiply(step.setFromAxisAngle(axis.set(0, 1, 0), side))
-    this.turn.value.setFromMatrix4(this.matrix.makeRotationFromQuaternion(all.conjugate()))
+    all.premultiply(step.setFromAxisAngle(POLE, Math.min(this.pace, (-2 * Math.PI) / TURN) * dt))
+    // The world rolls under the camera, and the stars with it. The short way, where the map comes around
+    const [east, south] = [camera.x - here.x, camera.y - here.y].map(
+      one => one - MAP * Math.round(one / MAP)
+    ) as [number, number]
+    here.copy(camera)
+    const way = Math.hypot(east, south)
+    if (way > 0) {
+      axis.set(-south / way, 0, east / way)
+      all.premultiply(step.setFromAxisAngle(axis, way / 2 / radius))
+    }
+    all.normalize()
+    this.turn.value.setFromMatrix4(
+      this.matrix.makeRotationFromQuaternion(step.copy(all).conjugate())
+    )
   }
 
   /**

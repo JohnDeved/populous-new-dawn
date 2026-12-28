@@ -19,6 +19,7 @@ import { Region } from './region.ts'
 import { NEAR, VEIL } from './sight.ts'
 import { placeAt, USUAL } from './daytime.ts'
 import { standing, swayed } from './disc.ts'
+import { Stars } from './stars.ts'
 import { snapped } from './sun.ts'
 
 /** The normal view, from high above, close up, on the way out, and the whole world. */
@@ -397,6 +398,40 @@ test('the disc of the sun stands where light and shadows say, and nothing jumps 
   }
   const [one, other] = [swayed(65535, 30000, 1), swayed(1, 30000, 1)]
   one.forEach((way, i) => assert.ok(Math.abs(way - other[i]!) < 0.001))
+})
+
+test('a star stays over its place of the land while the camera moves, also where the map comes around', () => {
+  const radius = 11_392
+  const place = [900, 65000] as const
+  // The way up at this place of the ball, as each camera sees it, from the middle of the world
+  const over = (camera: Vector2) => {
+    const [x, z] = [place[0] - camera.x, place[1] - camera.y].map(
+      way => (way - 65536 * Math.round(way / 65536)) / 2
+    ) as [number, number]
+    const way = Math.hypot(x, z)
+    const [side, up] = [Math.sin(way / radius), Math.cos(way / radius)]
+    return new Vector3((x / way) * side, up, (z / way) * side)
+  }
+  for (const [x, y] of [
+    [1, 0],
+    [0, 1],
+    [-0.6, 0.8],
+  ] as const) {
+    // Straight over the place, in steps of less than a unit, with no time that turns them
+    const stars = new Stars()
+    const at = (step: number) => {
+      const far = 0.7 * (step - 5000)
+      return new Vector2((place[0] + x * far + 65536) % 65536, (place[1] + y * far + 65536) % 65536)
+    }
+    stars.look(0, at(0), radius, 0)
+    const first = over(at(0)).applyMatrix3(stars.turn.value)
+    for (let step = 1; step <= 9000; step++) {
+      stars.look(0, at(step), radius, 0)
+      if (step % 1000 || step === 5000) continue
+      const now = over(at(step)).applyMatrix3(stars.turn.value)
+      assert.ok(now.distanceTo(first) < 0.001, `${x}, ${y}, ${step}: ${now.distanceTo(first)}`)
+    }
+  }
 })
 
 test('clouds are the same each time, and much of the sky is free', () => {

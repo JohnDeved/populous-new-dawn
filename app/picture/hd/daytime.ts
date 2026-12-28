@@ -62,11 +62,11 @@ const DAYLIGHT: Light = {
   night: 0,
 }
 const NIGHT: Light = {
-  light: ['#9db8ff', 0.3],
-  sky: ['#93adff', '#7484b8', 0.42],
-  hues: ['#1c2f5c', '#101f48', '#081230'],
+  light: ['#9db8ff', 0.21],
+  sky: ['#93adff', '#7484b8', 0.27],
+  hues: ['#111d3c', '#08112b', '#03081a'],
   glow: ['#9db8ff', 0.02],
-  clouds: ['#7389c0', '#465884', '#222d4e'],
+  clouds: ['#54669a', '#303e64', '#151d36'],
   share: 0.97,
   haze: 0.4,
   lamps: 1.7,
@@ -75,7 +75,7 @@ const NIGHT: Light = {
 /** Between night and day: neither sun nor moon has light. */
 const EARLY: Light = {
   light: ['#ffc4b0', 0],
-  sky: ['#b4bcff', '#9088b0', 0.66],
+  sky: ['#b4bcff', '#9088b0', 0.5],
   hues: ['#a88fae', '#5f6699', '#2c3c72'],
   glow: ['#ffb090', 0],
   clouds: ['#c9b0cc', '#8d86ac', '#4c5078'],
@@ -86,7 +86,7 @@ const EARLY: Light = {
 }
 const LATE: Light = {
   light: ['#ff9a5c', 0],
-  sky: ['#b0a8f4', '#94809c', 0.7],
+  sky: ['#b0a8f4', '#94809c', 0.54],
   hues: ['#a8697c', '#5c4c84', '#28305f'],
   glow: ['#ff8a50', 0],
   clouds: ['#c08898', '#7f6890', '#3e3d66'],

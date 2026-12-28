@@ -304,7 +304,7 @@ export class Heaven {
     const { around, rise: high } = this.air
     const { x: east, y: south } = view.camera.value
     const [aside, rise] = swayed(east, south, around)
-    this.stars.look(around, aside, rise, dt)
+    this.stars.look(around, view.camera.value, view.radius.value, dt)
     // At the edge of the land it stays where the hour has it
     const raised = high + rise * Math.min(Math.max(high / 0.2, 0), 1)
     standing(this.disc.value, around + aside, raised, this.out.value, view, region)
