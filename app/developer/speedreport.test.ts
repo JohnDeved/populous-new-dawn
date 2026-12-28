@@ -5,6 +5,7 @@ import type { Pass, Summary } from './meter.ts'
 import { compare } from './speedcompare.ts'
 import {
   byDrawer,
+  clockIsWrong,
   describe,
   fileOf,
   FORMAT,
@@ -13,6 +14,7 @@ import {
   pack,
   type Scene,
   type SpeedResult,
+  untimed,
 } from './speedreport.ts'
 import { chosen, STATIONS } from './stations.ts'
 
@@ -49,7 +51,6 @@ function scene({ card = 4, work = 1, middle = 8.3, glow = 0.5, noise = 0.02 } = 
     passes,
     slowest: [{ at: 1, gap: 12, due: 'turn', work: 3, sections: [{ name: '- sorted', time: 1 }] }],
     still: { pictures: 40, work, card, noise, passes, without: [{ name: 'grass', saves: 1 }] },
-    possible: 250,
     calls: 60,
     triangles: 90_000,
     sent: 40_960,
@@ -81,28 +82,38 @@ test('the zip holds the page, the numbers, the pictures of the time and those of
   const photo = new Uint8Array([1, 2, 3])
   const file = pack(given, ['scene,at', 'HD day,0'], new Map([[fileOf(given.scenes[0]!), photo]]))
   const files = await unzip(new Uint8Array(await file.arrayBuffer()))
-  assert.deepEqual([...files.keys()], ['report.md', 'report.json', 'pictures.csv', 'scenes/hd-day.jpg'])
+  assert.deepEqual(
+    [...files.keys()],
+    ['report.md', 'report.json', 'pictures.csv', 'scenes/hd-day.jpg']
+  )
   assert.deepEqual(files.get('scenes/hd-day.jpg'), photo)
   assert.deepEqual(JSON.parse(new TextDecoder().decode(files.get('report.json'))), given)
 })
 
 test('the page has a line for each scene, the passes together by who draws them, and no holes', () => {
   const page = markdown(result([scene()]))
-  assert.match(page, /\| HD day \| 120\.5 \| 8\.3 \| 9\.0 \| 12\.0 \| 1 \| 1\.00 \| 4\.00 \| 8\.00 \|/)
+  assert.match(
+    page,
+    /\| HD day \| 120\.5 \| 8\.3 \| 9\.0 \| 12\.0 \| 1 \| 1\.00 \| 4\.00 \| 8\.00 \|/
+  )
   assert.match(page, /\| film: glow \| 0\.50 \| 0\.50 \|/)
   assert.match(page, /\| grass \| 1\.00 \| 25 % \|/)
   assert.doesNotMatch(page + describe(result([scene()])), /NaN|undefined|Infinity/)
 })
 
 test('a browser without a clock of the card leaves no holes either', () => {
-  const plain = scene()
-  delete plain.live.card
-  delete plain.still.card
-  delete plain.still.noise
-  plain.still.without = []
-  for (const one of plain.still.passes) delete one.card
+  const plain = untimed(scene())
+  const { live, passes, slowest, still } = plain
+  assert.doesNotMatch(JSON.stringify([live, passes, slowest, still]), /"card":|noise|saves/)
   const given = { ...result([plain]), timed: false }
   assert.doesNotMatch(markdown(given) + describe(given), /NaN|undefined|Infinity/)
+})
+
+test('a card that says it worked for longer than there was time has a wrong clock', () => {
+  assert.equal(clockIsWrong(scene()), false)
+  // Twice as long in the live pictures as in the still one
+  assert.equal(clockIsWrong(scene({ card: 4.5 })), false)
+  assert.equal(clockIsWrong(scene({ card: 80 })), true)
 })
 
 test('what keeps a scene from more pictures', () => {
@@ -113,7 +124,13 @@ test('what keeps a scene from more pictures', () => {
 })
 
 test('passes of one drawer count together', () => {
-  assert.deepEqual([...byDrawer(scene().still.passes)], [['world', 3.5], ['film: glow', 0.5]])
+  assert.deepEqual(
+    [...byDrawer(scene().still.passes)],
+    [
+      ['world', 3.5],
+      ['film: glow', 0.5],
+    ]
+  )
 })
 
 test('two reports: only what has changed by more than the noise shows', () => {

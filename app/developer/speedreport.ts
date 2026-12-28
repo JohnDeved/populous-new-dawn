@@ -44,8 +44,6 @@ export interface Scene extends Pick<Station, 'name' | 'about' | 'mission' | 'loo
   passes: Pass[]
   slowest: Slow[]
   still: Still
-  /** Pictures per second that processor and card could make: an estimate. */
-  possible: number
   /** Of one picture. `sent`: bytes to the card per picture, on average. */
   calls: number
   triangles: number
@@ -90,6 +88,35 @@ const percent = (part: number) => `${Math.round(100 * part)} %`
 export const cardOf = ({ still, live }: Scene): number | undefined =>
   still.card ?? live.card?.average
 
+/** Pictures per second that processor and card could make: an estimate. */
+const possible = (scene: Scene): number =>
+  1000 / Math.max(scene.live.work.average, cardOf(scene) ?? 0)
+
+/** The card can be at work no longer than from one picture to the next. A little more is allowed. */
+const MOST_BUSY = 1.3
+
+/** Chrome with WebGL on Apple's cards counts the whole picture anew for each pass. */
+export const clockIsWrong = ({ live }: Scene): boolean =>
+  (live.card?.average ?? 0) > MOST_BUSY * (1000 / live.perSecond)
+
+const plain = ({ name, share, processor }: Pass) => ({ name, share, processor })
+/** The scene without all that the card has told. */
+export function untimed({ live, passes, slowest, still, ...scene }: Scene): Scene {
+  const { card: _, ...rest } = live
+  return {
+    ...scene,
+    live: rest,
+    passes: passes.map(plain),
+    slowest: slowest.map(({ card: _card, ...one }) => one),
+    still: {
+      pictures: still.pictures,
+      work: still.work,
+      passes: still.passes.map(plain),
+      without: [],
+    },
+  }
+}
+
 /** What keeps this scene from more pictures per second. */
 export function limitOf(scene: Scene, screen: number): string {
   const { live } = scene
@@ -118,12 +145,12 @@ export function describe(result: SpeedResult): string {
     `${width} x ${height} pixels${rhythm}\n`,
     row('', 'per s', 'middle', '1 %', 'cpu', 'card', 'could'),
     ...scenes.map(scene => {
-      const { name, live, possible } = scene
+      const { name, live } = scene
       const { perSecond, middle, hundredth, work } = live
       return row(
         name,
         ...[perSecond, middle, hundredth, work.average, cardOf(scene)].map(value => digits(value)),
-        digits(possible, 0)
+        digits(possible(scene), 0)
       )
     }),
     `
@@ -157,7 +184,7 @@ export function byDrawer(passes: readonly Pass[]): Map<string, number> {
 const HOW = `## How to read this
 
 - **Two measurements for each scene.** *Live*: the game runs for 4 seconds, and pictures come as the screen wants them. It shows stutter and the work of the processor. *Still*: the last picture is drawn again and again without a pause. It shows what the card has to do, at its full speed. A card with little to do slows down, so its live times are often longer. **Compare the still times of two versions, not the live ones.**
-- **cpu** is the work of our own code, all of it on one thread. What the browser does afterwards does not show, only as missed pictures.
+- **cpu** is the work of our own code while the game runs, all of it on one thread. A processor with little to do slows down too, so the still pictures, which leave out the rules, can take half of it. What the browser does afterwards does not show, only as missed pictures.
 - **A pass** is one call of \`render\`. Its name says who draws it (a file in \`app/picture/hd/\`, or \`world\`, or \`window\` for the last step with the interface), what, and how many pixels that has. Its time is its own, without waiting for the one before. The browser may cut each time to 0.1 ms: a mean over many pictures is right, a single one is not.
 - **"Without"** hides one thing in the world and measures again. That is the price of what is on the screen of it: what it hides has to be drawn then. The parts do not add up to the whole. Less than twice the noise says nothing.
 - **A section** of the processor does not count what is listed on its own inside it. \`- name\` is a layer in \`app/picture/\`, \`- hd/name\` a file in \`app/picture/hd/\`, \`to the card\` all of Three.js.
@@ -204,7 +231,7 @@ export function markdown(result: SpeedResult): string {
         'loading, s',
       ],
       scenes.map(scene => {
-        const { name, live, possible, calls, triangles, sent, dressing, loading, still } = scene
+        const { name, live, calls, triangles, sent, dressing, loading, still } = scene
         return [
           name,
           digits(live.perSecond),
@@ -215,11 +242,12 @@ export function markdown(result: SpeedResult): string {
           digits(live.work.average, 2),
           digits(still.card, 2),
           digits(live.card?.average, 2),
-          digits(possible, 0),
+          digits(timed ? possible(scene) : undefined, 0),
           limitOf(scene, screen),
           String(calls),
           String(Math.round(triangles)),
-          digits(sent / 1024, 0),
+          // Only WebGPU has one place where it can be counted
+          digits(webgpu ? sent / 1024 : undefined, 0),
           digits(dressing / 1000),
           digits(loading / 1000),
         ]

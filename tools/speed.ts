@@ -38,9 +38,21 @@ const [address = 'http://localhost:5173/', out = 'work/speed.json'] = positional
 const [width, height] = wants.size.split('x').map(Number) as [number, number]
 /** Milliseconds. The test takes three to four minutes on a fast machine. */
 const LONGEST = wants.software ? 180 * 60_000 : 20 * 60_000
+/** Milliseconds until the browser has closed. */
+const CLOSES = 5000
 
-const CARD = ['--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist']
+/** Apple's cards have a way of their own. */
+const CARD =
+  process.platform === 'darwin'
+    ? ['--use-angle=metal', '--ignore-gpu-blocklist']
+    : [
+        '--use-angle=vulkan',
+        '--disable-vulkan-surface',
+        '--ignore-gpu-blocklist',
+        '--enable-features=Vulkan',
+      ]
 const SOFTWARE = [
+  '--enable-features=Vulkan',
   '--use-angle=swiftshader',
   '--use-vulkan=swiftshader',
   '--use-webgpu-adapter=swiftshader',
@@ -51,7 +63,6 @@ const browser = await chromium.launch({
   args: [
     '--no-sandbox',
     '--enable-unsafe-webgpu',
-    '--enable-features=Vulkan',
     ...(wants.software ? SOFTWARE : CARD),
     ...(wants.free ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
   ],
@@ -125,12 +136,12 @@ await page.screenshot({ path: out.replace(/(\.json)?$/, '.png'), timeout: LONGES
 const report = await page.evaluate<string>(`speedtestFile.bytes().then(bytes => bytes.toBase64())`)
 const zip = out.replace(/(\.json)?$/, '.zip')
 writeFileSync(zip, Buffer.from(report, 'base64'))
-await browser.close()
 console.log(`\nSaved: ${out} and ${zip}`)
-if (numbers.software && !wants.software) {
-  console.error('STOPPED: the game was drawn without the graphics card')
-  process.exit(1)
-}
+const isWrong = numbers.software && !wants.software
+if (isWrong) console.error('STOPPED: the game was drawn without the graphics card')
+// With WebGL Chrome sometimes never closes. At the end of this process Playwright stops it anyway
+await Promise.race([browser.close(), new Promise(done => setTimeout(done, CLOSES))])
+process.exit(isWrong ? 1 : 0)
 
 /** How many colours the right half of the next picture has. The control panel has nothing behind it. */
 async function readWorld(): Promise<{ card: number; page: number; screen: number }> {

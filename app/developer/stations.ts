@@ -42,6 +42,12 @@ const LARGEST = 25
 const HOME = [0, 118, 0] as const
 const COAST = [14, 118, 256] as const
 const FIELD = [6, 122, 0] as const
+/** In the lands of 2D-HD. The sun sets where the camera looks at `SUNSET`. */
+const MEADOW = [12, 122, 512] as const
+const SUNSET = [10, 8, 1620] as const
+const DUNES = [84, 64, 1536] as const
+const MIST = [124, 8, 512] as const
+const LAVA = [28, 8, 512] as const
 
 /** The camera turns and flies all the time. */
 function flight({ player }: Game): void {
@@ -140,12 +146,20 @@ export const STATIONS: Station[] = [
     about: 'from close up to the whole world and back',
     zoom: tick => 1 - 1.8 * Math.cos((tick * Math.PI) / 80),
   },
-  { ...DAY, name: 'HD evening', about: 'low sun over water: mirror, glitter and rays', hour: 17.9 },
+  { ...DAY, name: 'HD meadow', about: 'grass all over the picture', at: MEADOW },
+  {
+    ...DAY,
+    name: 'HD evening',
+    about: 'low sun over water: mirror, glitter and rays',
+    at: SUNSET,
+    hour: 17.9,
+  },
   {
     ...HD,
     name: 'HD desert',
     about: 'noon in a blazing sun: sand and hot air',
     mission: 5,
+    at: DUNES,
     hour: 12,
     set: { '2d-hd weather': 'sun' },
   },
@@ -162,13 +176,15 @@ export const STATIONS: Station[] = [
     name: 'HD snow',
     about: 'snow, and mist over unseen land',
     mission: 18,
+    at: MIST,
     set: { '2d-hd weather': 'snow' },
   },
   {
     ...HD,
     name: 'HD lava',
-    about: 'a land of lava with ash in the air',
+    about: 'a sea of lava with ash in the air',
     mission: 23,
+    at: LAVA,
     hour: 16,
     set: { '2d-hd weather': 'changing' },
   },

@@ -7,7 +7,7 @@ import { type Meter, PICTURES } from './meter.ts'
 import type { Watch } from './performance.ts'
 import { give } from './report.ts'
 import {
-  cardOf,
+  clockIsWrong,
   describe,
   fileOf,
   FORMAT,
@@ -17,6 +17,7 @@ import {
   type Slow,
   type SpeedResult,
   type Still,
+  untimed,
 } from './speedreport.ts'
 import type { Hand, Station } from './stations.ts'
 
@@ -32,7 +33,7 @@ const [SLOWEST, SECTIONS] = [6, 3]
  * milliseconds that a group keeps the card busy with at most so many pairs of pictures. A pair, because parts
  * of 2D-HD take turns.
  */
-const [LASTS, ROUNDS, WAKES, FILLS, PAIRS] = [2000, 12, 3, 16, 8]
+const [LASTS, ROUNDS, WAKES, FILLS, PAIRS] = [2000, 12, 6, 16, 16]
 /** Pictures without an answer of the card until a group counts as lost. */
 const PATIENCE = 90
 /** Pixels along the longer side, and quality, of the pictures in the report. */
@@ -44,8 +45,11 @@ const CELL = 512
 const PERSON = 1
 /** Bits of `input_lock_owners`: a flight of the camera. */
 const FLIES = 0xc0
-/** The opening of the mission is over after so many ticks without a box or a flight. */
-const [QUIET, TOO_LONG] = [30, 4000]
+/**
+ * The opening of the mission is over after so many ticks without a box or a flight. Mission 25 fills the
+ * world with 600 effects at first, and until they are gone there is no room for more people.
+ */
+const [QUIET, TOO_LONG] = [240, 4000]
 /** Milliseconds from turn to turn. */
 const TURN = 83
 /** Seconds to 1/e of the way: how softly the free zoom follows. */
@@ -182,15 +186,14 @@ export class SpeedTest implements Controls, Hand {
     this.station = station
     this.ticks = 0
     this.last = Promise.withResolvers()
-    let start = performance.now()
-    const since = () => -start + (start = performance.now())
+    const start = performance.now()
     // On the last mission, because its files go with it
     needs.dress(station.look, station.set ?? {})
     await needs.picture.settled
-    const dressing = since()
+    const dressed = performance.now()
     this.stands = false
     await needs.play(station.mission)
-    const loading = since()
+    const loaded = performance.now()
     // `deliver` counts its ticks
     await this.last.promise
     for (let i = 0; i < LATE; i++) await frame()
@@ -204,23 +207,22 @@ export class SpeedTest implements Controls, Hand {
     const passes = meter.passes(numbers)
     const sent = numbers.reduce((sum, number) => sum + meter.sent[number % PICTURES]!, 0)
     this.note(station.name, meter, numbers)
-    const still = await this.still(live.card?.average)
+    const still = await this.still(Boolean(live.card))
     await this.photograph(station)
     const { memory } = performance as { memory?: { usedJSHeapSize: number } }
-    const scene: Scene = {
+    this.scenes.push({
       name: station.name,
       about: station.about,
       mission: station.mission,
       look: station.look,
       ...(station.hour !== undefined && { hour: station.hour }),
       settings: needs.picture.about(),
-      dressing,
-      loading,
+      dressing: dressed - start,
+      loading: loaded - dressed,
       live,
       passes,
       slowest,
       still,
-      possible: 0,
       calls,
       triangles,
       sent: sent / numbers.length,
@@ -231,9 +233,7 @@ export class SpeedTest implements Controls, Hand {
         ...(memory && { page: memory.usedJSHeapSize }),
       },
       checksum,
-    }
-    scene.possible = 1000 / Math.max(live.work.average, cardOf(scene) ?? 0)
-    this.scenes.push(scene)
+    })
   }
 
   /** Once in every tick, where the rules read their input. */
@@ -307,18 +307,18 @@ export class SpeedTest implements Controls, Hand {
   /**
    * Draws the last picture again and again, in groups that keep the card busy. In turns all of it, and without
    * one of the things in the world. The first picture of a group only wakes the card up and counts for nothing.
+   * `answered`: the card tells its time.
    */
-  private async still(live: number | undefined): Promise<Still> {
+  private async still(answered: boolean): Promise<Still> {
     const { watch, moment, needs } = this
     const { meter, machine } = watch!
     const { renderer, stage } = needs.picture.inside()!
     // The camera of the last picture is written over by the next one
     this.moment = { ...moment!, camera: { ...moment!.camera }, screen: { ...moment!.screen } }
     const isQuick = machine.software
-    const pairs = Math.round(FILLS / 2 / (live || FILLS / 2))
-    const many = 2 * Math.min(Math.max(pairs, 1), isQuick ? 1 : PAIRS)
-    const things =
-      live === undefined ? new Map<string, Object3D[]>() : thingsIn(stage as { scene: World })
+    /** Pictures in a group. */
+    let many = 2
+    const things = answered ? thingsIn(stage as { scene: World }) : new Map<string, Object3D[]>()
     /** Numbers of the pictures of each group, by what was missing. The first has all. */
     const groups = new Map<string, number[][]>([
       ['', []],
@@ -340,16 +340,20 @@ export class SpeedTest implements Controls, Hand {
       return range(from, to)
     }
 
-    for (let i = 0; i < (isQuick ? 0 : WAKES); i++) await group([])
+    const costOf = (numbers: readonly number[]) =>
+      numbers.reduce((sum, number) => sum + Math.max(meter.card[number % PICTURES]!, 0), 0)
+    // The live time says too much where the card has little to do, so each group sets the size of the next
+    for (let i = 0; i < (isQuick ? 0 : WAKES); i++) {
+      const numbers = await group([])
+      const one = costOf(numbers) / numbers.length || FILLS / 2
+      many = 2 * Math.min(Math.max(Math.round(FILLS / 2 / one), 1), PAIRS)
+    }
     const end = performance.now() + LASTS
     for (let round = 0; round < ROUNDS; round++) {
       for (const [name, found] of groups) found.push(await group(things.get(name) ?? []))
       if (isQuick || performance.now() > end) break
     }
 
-    const costOf = (numbers: readonly number[]) =>
-      numbers.reduce((sum, number) => sum + Math.max(meter.card[number % PICTURES]!, 0), 0)
-    const answered = live !== undefined
     /** Other programs only add time, so the quicker half of the groups counts. */
     const quiet = (all: readonly number[][]) =>
       all
@@ -418,8 +422,14 @@ export class SpeedTest implements Controls, Hand {
     const { box, says, watch, rows, seen } = this
     const { machine, meter } = watch!
     this.done = true
+    // The game goes on behind the table, also for tools/speed.ts, which reads back a picture
+    this.stands = false
     watch!.measure(false)
     if (machine.software) this.warnings.add('No graphics card: the processor drew all of this')
+    const isWrong = this.scenes.some(clockIsWrong)
+    if (isWrong)
+      this.warnings.add('The clock of the card is wrong in this browser, so its times are left out')
+    const scenes = isWrong ? this.scenes.map(untimed) : this.scenes
     const result: SpeedResult = {
       format: FORMAT,
       version: String(import.meta.env.VITE_VERSION),
@@ -430,9 +440,9 @@ export class SpeedTest implements Controls, Hand {
       webgpu: machine.webgpu,
       ...machine.size,
       screen: meter.screen && 1000 / meter.screen,
-      timed: this.scenes.some(({ live }) => live.card),
+      timed: scenes.some(({ live }) => live.card),
       warnings: [...this.warnings],
-      scenes: this.scenes,
+      scenes,
       console: this.needs.lines,
     }
     const head = [
@@ -441,7 +451,7 @@ export class SpeedTest implements Controls, Hand {
       'gap ms',
       'due',
       'cpu ms',
-      'card ms',
+      isWrong ? 'card ms (wrong)' : 'card ms',
       'bytes sent',
       ...meter.names,
     ]
@@ -511,13 +521,29 @@ function slowestOf(meter: Meter, numbers: readonly number[]): Slow[] {
     })
 }
 
-/** Of everything that a saved game holds. */
+/** Objects that the rules have room for. */
+const OBJECTS = 2000
+/** What tells nothing about the game: a stamp that counts on from mission to mission, and notes about drawing. */
+const UNTOLD = new Set(['visit_stamp', 'render_flags'])
+
+/**
+ * One number for the game that was played: its random number, and all objects that live. Not all of the memory
+ * as in recording.ts, because what a scene leaves behind in unused records is still there in the next one.
+ */
 function sumOf(game: Game): string {
-  const { address } = game.state
-  const { bytes } = game.rules
-  let sum = 0x811c9dc5
-  for (let at = address, end = address + game.sizeOf('game_state'); at < end; at++) {
-    sum = Math.imul(sum ^ bytes[at]!, 0x01000193)
+  const { rules, state } = game
+  const { bytes } = rules
+  const { fields, size } = rules.description.records.object!
+  const starts = fields.map(([at]) => at)
+  const kind = fields.find(([, , name]) => name === 'class')![0]
+  const told = Array.from({ length: size }, (_, at) => {
+    const field = fields[starts.findLastIndex(start => start <= at)]
+    return !field || !UNTOLD.has(field[2])
+  })
+  let sum = state.random
+  for (let at = state.objects, i = 0; i < OBJECTS; i++, at += size) {
+    if (!bytes[at + kind]) continue
+    for (let k = 0; k < size; k++) if (told[k]) sum = Math.imul(sum ^ bytes[at + k]!, 0x01000193)
   }
   return (sum >>> 0).toString(16).padStart(8, '0')
 }
