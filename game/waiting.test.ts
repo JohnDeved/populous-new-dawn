@@ -36,7 +36,7 @@ function row(link: number) {
   return { rules, school, person, formation, stranger, late, at, append }
 }
 
-// The original leaves its memory here (raw/buildings/waiting.h), so no judge can compare it
+// The original leaves its memory here (next_in_queue in original/buildings/queue.h), so no judge can compare it
 test('a row ends where a number belongs to no object', { skip: !isBuilt() }, () => {
   const { rules, school, person, formation, at } = row(NO_NUMBER)
   assert.deepEqual([at(0), at(1), at(2)], [person.address, formation.address, 0])

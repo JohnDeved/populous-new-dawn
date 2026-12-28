@@ -30,9 +30,7 @@ HOOKABLE void face_player_camera(Object *person) {
     person->angle = heading;
     return;
   }
-  if (person->has(Flag2::turns_to_angle)) person->turn_to.x = heading;
-  person->heading = heading;
-  person->angle = angle_when_moving(*person, heading);
+  face(*person, heading);
 }
 
 static void forget_alarm() {

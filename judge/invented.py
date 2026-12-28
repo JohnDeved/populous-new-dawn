@@ -25,6 +25,7 @@ from unicorn.x86_const import UC_X86_REG_ESP
 
 import calls
 import host
+import invented_buildings
 import invented_objects
 from host import STOP
 from names import FORMATS, FUNCTION, RECORDS, address, offset, size
@@ -1344,7 +1345,8 @@ def scenery(s):
 
 TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None), ground=(ground, begin_ground),
               moving=(moving, None), vehicles=(vehicles, None), tribes=(tribes, begin_tribes), scenery=(scenery, None),
-              **{name: (play, invented_objects.calm) for name, play in invented_objects.TOPICS.items()})
+              **{name: (play, invented_objects.calm) for more in (invented_objects, invented_buildings)
+                 for name, play in more.TOPICS.items()})
 
 
 class Order:
@@ -1357,8 +1359,8 @@ class Order:
                 continue
             kinds = calls.signature(name, header)[1] or []
             masks = [(1 << 8 * calls.RETURNS.get(k, 4)) - 1 for k in kinds]
-            if name == 'refresh_scenery_flags':  # the original leaves chance in the upper half
-                masks = [0xFFFF]
+            if name in ('refresh_scenery_flags', 'wrapped_coordinate_difference'):  # chance in the upper halves
+                masks = [0xFFFF] * len(masks)
             self.watch(name, masks)
         self.mission.o.cpu.ctl_flush_tb()
 
