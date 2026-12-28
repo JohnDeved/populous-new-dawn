@@ -102,12 +102,10 @@ export function winTwentyFive(p: Quick, show = false): void {
       const right = (x * Math.cos(angle) - y * Math.sin(angle)) / MAP.across
       const ahead = (x * Math.sin(angle) + y * Math.cos(angle)) / MAP.ahead
       const part = Math.min(1, MAP.reach / Math.hypot(right, ahead))
-      p['pointed'] = {
-        screen: { x: Math.round(MAP.x + right * part), y: Math.round(MAP.y - ahead * part) },
-      }
+      p.pointAt({ x: Math.round(MAP.x + right * part), y: Math.round(MAP.y - ahead * part) })
       p.wait()
-      p['mouse'](true)
-      p['mouse'](false)
+      p.mouse(true)
+      p.mouse(false)
       p.wait()
     }
     p.go(to, 2100)
@@ -126,11 +124,9 @@ export function winTwentyFive(p: Quick, show = false): void {
   /** Turn the camera by a quarter. */
   const quarter = () => {
     const from = game.player.camera_angle
-    p['key'](KEY.right, true)
-    p['moves'] = TURN_RIGHT
+    p.steer(TURN_RIGHT)
     p.until(() => ((game.player.camera_angle - from) & 2047) > 440, 60)
-    p['key'](KEY.right, false)
-    p['moves'] = 0
+    p.steer(0)
     p.wait(2)
   }
   /** Places hidden behind a hill, and until when nobody looks there again. */
@@ -176,9 +172,9 @@ export function winTwentyFive(p: Quick, show = false): void {
   /** Shift-click or Ctrl-click the idle Braves on the Followers panel. */
   const idle = (many: 'all' | 'five') => {
     p.drop()
-    p['press'](KEY.followers)
+    p.press(KEY.followers)
     p.wait(8)
-    p['panel']({ x: 22, y: 265 }, many === 'all' ? KEY.shift : KEY.ctrl)
+    p.panel({ x: 22, y: 265 }, many === 'all' ? KEY.shift : KEY.ctrl)
   }
   /** Those who are on the way to this school or wait there. */
   const pupils = (at: Place) =>
@@ -194,7 +190,7 @@ export function winTwentyFive(p: Quick, show = false): void {
       p.drop()
       look(to)
       p.kind(BRAVE, 'five')
-      if (p.braves().length > 50) p['panel'](button(BRAVE), KEY.ctrl)
+      if (p.braves().length > 50) p.panel(button(BRAVE), KEY.ctrl)
       p.until(() => p.selected().length, 12)
       const chosen = p.selected()
       if (!chosen.length || chosen.some(t => t.order_state === ENTERS)) continue
@@ -233,12 +229,12 @@ export function winTwentyFive(p: Quick, show = false): void {
   }
   /** Shift-click the hut on the Buildings panel. Those who are selected spread over all the huts. */
   const goHome = () => {
-    p['press'](KEY.buildings)
+    p.press(KEY.buildings)
     p.wait(6)
-    p['key'](KEY.shift, true)
+    p.key(KEY.shift, true)
     p.wait()
-    p['button']('click_building_button', HUT)
-    p['key'](KEY.shift, false)
+    p.button('click_building_button', HUT)
+    p.key(KEY.shift, false)
     p.wait(6)
     p.drop()
   }
@@ -269,7 +265,7 @@ export function winTwentyFive(p: Quick, show = false): void {
     if (!goal) return
     say(`attack ${goal.x >> 9},${goal.y >> 9} from ${army.x >> 9},${army.y >> 9}`)
     p.drop()
-    for (const kind of kinds) p['panel'](button(kind), KEY.shift)
+    for (const kind of kinds) p.panel(button(kind), KEY.shift)
     look(goal)
     p.order(onOrBy(goal, 900), 5)
     p.drop()

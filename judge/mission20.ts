@@ -11,7 +11,7 @@ const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [PERSON, BUILDING, VEHICLE, SCENERY, PLAN] = [1, 2, 4, 5, 9]
 const [TOWER, TEMPLE, FIRE_HUT, BOAT_HOUSE] = [4, 5, 8, 13]
 const [FINISHED, SWIMS, DYING, HOUSED, CASTS, STRUCK] = [2, 2, 3, 21, 22, 44]
-const [ESCAPE, CTRL, SHIFT, SPACE, ARROW_RIGHT, BUILDINGS] = [0x01, 0x1d, 0x2a, 0x39, 0xcd, 0xd2]
+const [ESCAPE, CTRL, SHIFT, SPACE, BUILDINGS] = [0x01, 0x1d, 0x2a, 0x39, 0xd2]
 /** Where the buildings stand on their panel. */
 const BUTTONS: Record<number, Place> = {
   [TOWER]: { x: 71, y: 232 },
@@ -209,11 +209,9 @@ export function winTwenty(p: Quick, show = false): void {
   const turnView = (angle: number) => {
     const off = () => ((game.player.camera_angle - angle + 3072) & 2047) - 1024
     if (Math.abs(off()) < 60) return
-    p['key'](ARROW_RIGHT, true)
-    p['moves'] = TURN_RIGHT
+    p.steer(TURN_RIGHT)
     for (let i = 0; i < 200 && Math.abs(off()) >= 40; i++) p.wait()
-    p['key'](ARROW_RIGHT, false)
-    p['moves'] = 0
+    p.steer(0)
     p.wait(3)
   }
   const look = (x: number, y: number) => {
@@ -259,7 +257,7 @@ export function winTwenty(p: Quick, show = false): void {
       at
     )
   }
-  const press = (code: number, held?: number) => p['press'](code, held)
+  const press = (code: number, held?: number) => p.press(code, held)
 
   // People
   /** Whom to leave alone: crews and those on the way to a boat. */

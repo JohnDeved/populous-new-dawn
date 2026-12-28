@@ -91,7 +91,7 @@ Which target field counts is decided in this order: 4, 0x800, object flags, raw 
 | 5, 14, 20, 24, 26 | end at once | |
 | 12 | no body, never ends | |
 
-- **Original bug:** a Shaman who casts during her opening walk (order 18) can walk on the spot from then on. In Mission 19 with the usual seed she casts Convert on turn 40. She takes the next walking orders (state 10, order 3) but was still at (22.5,101.5) on turn 420. Waiting until `order_state` is 0 avoids it. Seen in the running original.
+- **Original bug:** a Shaman who casts during her opening walk (order 18) can walk on the spot and ignore walking orders for a while. In Mission 19 with the usual seed she casts Convert on turn 40. She takes the next walking orders (state 10, order 3) but was still at (22.5,101.5) on turn 420. Waiting until `order_state` is 0 avoids it. Seen in the running original.
 
 ## Queue rules
 - Player orders go to the first empty slot from the cursor on. **If all 8 slots are full, slot -1 is used, which is the immediate order**: a ninth order interrupts everything (emulated).

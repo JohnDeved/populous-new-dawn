@@ -94,6 +94,8 @@ const { values } = parseArgs({
   },
 })
 const [from, to] = [Number(values.from), Number(values.to)]
+if (!ORDER.includes(from) || !ORDER.includes(to) || from > to)
+  throw new Error('Missions go from 1 to 25')
 const missions = ORDER.slice(ORDER.indexOf(from), ORDER.indexOf(to) + 1)
 const hex = (record: Uint8Array) => Buffer.from(record).toString('hex')
 let record =

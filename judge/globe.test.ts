@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
+import { panelsOf, stepVehiclePanels } from '../game/drawn-land.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import { GLOBE } from '../game/situation.ts'
@@ -45,6 +46,42 @@ test('land that lies flat fills wide windows', () => {
     const corner = Math.hypot(screen.width - screen.panel, screen.height) / 2
     assert.ok(disc.edge * 18 >= corner, `${width} x ${height}`)
   }
+})
+
+test('the world view asks who can leave a boat up to 40 cells away', { skip }, async () => {
+  const files = packedFiles()
+  const game = new Game(readProgram(), { readFile: files.read })
+  await files.load('core', 'mission 1')
+  game.boot()
+  game.start(1, 'single')
+  const { globals, rules } = game
+  let asked = 0
+  game.mod().hook('vehicle_unload_ready', { replace: () => ++asked })
+  // The Shaman stands for the boat and for the panel on it
+  const boat = game.view('object', game.player.shaman)
+  boat.class = 4
+  game.view('vehicle', boat.address).passenger_count = 1
+  const [panel] = panelsOf(game)
+  Object.assign(panel!, { used: 1, phase: 1, object: boat.id, panel_object: boat.id })
+  Object.assign(globals, { info_panel_count: 1, draw_mode: GLOBE, level_flags: 0 })
+  const globe = game.view('tex_struct_1', rules.address('globe_tex_struct'))
+  globe.sqrt_rel = 20480
+  const cell = boat.x & ~511
+  /** Of these cells to the east of the camera, which are asked? */
+  const seen = (within: number, ...cells: number[]) =>
+    cells.filter(east => {
+      asked = 0
+      Object.assign(globe, {
+        x: (cell + within - east * 512) & 0xffff,
+        y: (boat.y & ~511) + within,
+      })
+      stepVehiclePanels(game)
+      return asked
+    })
+  assert.deepEqual(seen(0, -41, -40, -39, 0, 39, 40, 41), [-39, 0, 39])
+  // Asked from the camera's half of the cell: a little farther ahead, a little less far behind
+  assert.deepEqual(seen(255, -41, -40, -39, 0, 39, 40, 41), [-39, 0, 39, 40])
+  assert.deepEqual(seen(256, -41, -40, -39, 0, 39, 40, 41), [-39, 0, 39])
 })
 
 /** The world view of mission 1 at so many pictures per second: a place of the map by time. */

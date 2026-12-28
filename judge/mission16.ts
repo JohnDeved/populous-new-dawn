@@ -93,7 +93,7 @@ export function winSixteen(p: Quick, show = false): void {
       const right = x * Math.cos(angle) - y * Math.sin(angle)
       const ahead = x * Math.sin(angle) + y * Math.cos(angle)
       const part = Math.min(1, most / Math.hypot(right, ahead)) / 1.067
-      p['panel']({ x: Math.round(51 + right * part), y: Math.round(48 - ahead * part) })
+      p.panel({ x: Math.round(51 + right * part), y: Math.round(48 - ahead * part) })
       // Outside of the round map
       if (player.camera_x === camera_x && player.camera_y === camera_y) most -= 8
     }
@@ -373,7 +373,7 @@ export function winSixteen(p: Quick, show = false): void {
   const number = (key: number, one: Someone) => {
     if (!gather([one], 1)) return
     const [man] = p.selected()
-    p['press'](ONE + key - 1, SHIFT)
+    p.press(ONE + key - 1, SHIFT)
     p.wait(3)
     teams.set(key, man!.id)
     p.drop()
