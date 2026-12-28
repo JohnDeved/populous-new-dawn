@@ -234,26 +234,19 @@ export function winEighteen(p: Quick, show = false): void {
   say('Relieve the first group before the spell runs out')
   pray(true)
   p.charge(INVISIBILITY, false)
-  // Queue a patrol behind each trip to the school. Keep both approaches covered.
-  const reinforce = (...turns: number[]) => {
-    for (const turn of turns) {
-      if (!reach(turn)) return false
-      train(SCHOOL, [120, 2])
-    }
-    return true
-  }
-  if (!reinforce(7810, 8460) || !reach(8690)) return
-  // Save two Swamps and finish charging Hypnotise. At full stock, more mana
-  // goes to training on each payment (pay_rest_to_schools).
+  if (!reach(7750)) return
+  // Two Swamps are ready. Finish Hypnotise before the next trainees arrive.
   p.charge(SWAMP, false)
+  if (!reach(7810)) return
+  train(SCHOOL, [120, 2])
   // Split new trainees between a second school by the pass and the one in the west.
-  if (!reach(8700)) return
+  if (!reach(7970)) return
   const extra = place(SCHOOL, 13, 110)
   if (!extra) return
   for (const [turn, task, wood] of [
-    [8740, 'idle', [7, 104]],
-    [8850, 'housed', [4, 110]],
-    [8960, 'idle', [6, 115]],
+    [8010, 'idle', [7, 104]],
+    [8100, 'housed', [4, 110]],
+    [8190, 'idle', [6, 115]],
   ] as const) {
     if (!reach(turn)) return
     p.go(extra, 1300)
@@ -267,7 +260,22 @@ export function winEighteen(p: Quick, show = false): void {
     if (tree) send(tree)
     walk([extra.x / 512, extra.y / 512])
   }
-  if (!reinforce(9110) || !reach(9230) || !p.shots(ARMAGEDDON)) return
+  // Keep the first school supplied while the second is going up.
+  for (const [turn, task] of [
+    [8410, 'idle'],
+    [8520, 'housed'],
+    [8790, 'idle'],
+  ] as const) {
+    if (!reach(turn)) return
+    const trainer = finished(SCHOOL)
+    if (!trainer) return
+    p.go(trainer, 1300)
+    p.bravesByTask(task)
+    if (!p.selected().length) continue
+    send(trainer)
+    patrol([120, 2], [118, 3])
+  }
+  if (!reach(8990) || !p.shots(ARMAGEDDON)) return
   p.kind(PREACHER)
   patrol([16, 126], [17, 125])
   p.kind(FIREWARRIOR)
@@ -275,11 +283,14 @@ export function winEighteen(p: Quick, show = false): void {
 
   // Use the Followers panel to send up to five at a time without pulling builders off their work.
   for (const [turn, task, front] of [
-    [9630, 'housed', false],
-    [9960, 'housed', false],
-    [10130, 'housed', true],
-    [10320, 'idle', false],
-    [10450, 'housed', true],
+    [9120, 'idle', false],
+    [9350, 'housed', false],
+    [9520, 'idle', true],
+    [9670, 'housed', true],
+    [9800, 'idle', false],
+    [9920, 'housed', false],
+    [10030, 'housed', true],
+    [10250, 'idle', true],
   ] as const) {
     if (!reach(turn)) return
     const at = front ? cell(13, 110) : cell(123, 2)
@@ -296,13 +307,7 @@ export function winEighteen(p: Quick, show = false): void {
     }
   }
 
-  // Check on the trainees at the western School before taking the whole group to the pass.
-  if (!reach(10700)) return
-  const westSchool = p
-    .things(BUILDING, SCHOOL, 0)
-    .find(t => t.state === FINISHED && apart(t, cell(123, 2)) < 3000)
-  if (westSchool) p.go(westSchool, 1300)
-  if (!reach(11360)) return
+  if (!reach(10850)) return
   say('Cover the Shaman as she closes on the Dakini patrol')
   march([14, 106])
   p.kind(FIREWARRIOR)
@@ -334,22 +339,22 @@ export function winEighteen(p: Quick, show = false): void {
     p.cast(HYPNOTISE, p.on(target), 12)
     p.drop()
   }
-  if (!reach(11770)) return
+  if (!reach(11260)) return
   p.charge(SWAMP, true)
   look(20, 104)
   cast(SWAMP, 19, 104)
-  if (!reach(11812)) return
+  if (!reach(11302)) return
   look(20, 104)
   cast(SWAMP, 17, 103)
-  if (!reach(11855)) return
+  if (!reach(11345)) return
   look(20, 104)
   hypnotise(103)
-  if (!reach(11900)) return
+  if (!reach(11390)) return
   hypnotise(104)
-  if (!reach(11945)) return
+  if (!reach(11435)) return
   look(20, 104)
   hypnotise(103)
-  if (!reach(12030)) return
+  if (!reach(11475)) return
   const she = p.shaman()
   if (!she) return
   say('Cast Armageddon while the recruits still count toward Blue’s army')
