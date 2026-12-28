@@ -566,12 +566,13 @@ export function winSixteen(p: Quick, show = false): void {
   lightning(88, 93)
   if (!reach(17900)) return
   raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
-  if (!reach(17975)) return
+  // Intercept the last charge before the two Shamans get stuck in a duel.
+  if (!reach(17950)) return
   press(88, 86, CHUMARA)
   if (!reach(18000)) return
   p.kind(BRAVE)
-  walk([91, 75])
+  walk([87, 85])
   if (!reach(18075)) return
   press(91, 75, CHUMARA)
-  reach(18204)
+  reach(18188)
 }
