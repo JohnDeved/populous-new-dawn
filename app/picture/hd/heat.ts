@@ -1,7 +1,7 @@
 /** Hours of the day at which the ground of a desert gets hot and cools down. */
 const [WARMS, COOLS] = [
   [7, 10.5],
-  [16, 19],
+  [17.5, 20],
 ] as const
 
 const step = ([from, to]: readonly [number, number], value: number) => {

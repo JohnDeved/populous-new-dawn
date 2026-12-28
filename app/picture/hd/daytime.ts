@@ -28,11 +28,11 @@ interface Light {
 }
 
 /** Hours at which the sun, and the moon, stand where the light of a mission comes from. */
-export const [USUAL, MOONLIT] = [9, 21.375]
+export const [USUAL, MOONLIT] = [9, 22.55]
 /** The hours at which missions begin, by the time that their sky is painted for. */
-export const BEGINS = { day: USUAL, evening: 16.6, night: MOONLIT }
+export const BEGINS = { day: USUAL, evening: 17.8, night: MOONLIT }
 /** The sun gives light from the first to the second, and the moon from there to the first. */
-const [MORNING, EVENING] = [5.6, 18.4]
+const [MORNING, EVENING] = [5.6, 20]
 /** Hours of a day, and so much of its time belongs to the sun. */
 const DAY = 24
 const SUNNY = 0.65
@@ -116,10 +116,10 @@ const HOURS: [hour: number, light: Light][] = [
   [6.5, DAWN],
   [USUAL, DAYLIGHT],
   [12, { ...DAYLIGHT, light: ['#fffcf6', 0.8], haze: 0.32, lamps: 0.3 }],
-  [15, { ...DAYLIGHT, light: ['#fff2dc', 0.72] }],
-  [17.5, DUSK],
+  [16.2, { ...DAYLIGHT, light: ['#fff2dc', 0.72] }],
+  [18.9, DUSK],
   [EVENING, LATE],
-  [19.8, NIGHT],
+  [21.5, NIGHT],
 ]
 
 const COLOURS = [
@@ -182,9 +182,14 @@ export function lightAt(hour: number): Shown {
 export function placeAt(hour: number): [around: number, high: number] {
   const noon = DAY / 2
   const isDay = hour >= MORNING && hour < EVENING
-  const since = isDay
-    ? hour - noon
-    : ((hour > noon ? hour - DAY : hour) * (EVENING - noon)) / MORNING
+  /** Hours from noon to where both rise, and where they set. The afternoon is longer than the morning. */
+  const half = noon - MORNING
+  const night = (hour - EVENING + DAY) % DAY
+  const since = !isDay
+    ? half * ((2 * night) / (MORNING - EVENING + DAY) - 1)
+    : hour < noon
+      ? hour - noon
+      : ((hour - noon) * half) / (EVENING - noon)
   const way = Math.cos((since * Math.PI) / noon)
   return [-15 * since, HIGHEST * (way > 0 ? way ** LONG : way)]
 }

@@ -56,7 +56,7 @@ const hour = () => page.evaluate(() => picture.sky.hour)
 const runs = () => page.evaluate(() => picture.sky.runs)
 
 await button('Dusk').click()
-report((await hour()) === 17.5, 'the hour after Dusk:', await hour())
+report((await hour()) === 19, 'the hour after Dusk:', await hour())
 await page.locator(`${WINDOW} input`).first().fill('3')
 report((await hour()) === 3, 'the hour after the slider:', await hour())
 report(await runs(), 'the time runs at first')

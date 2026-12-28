@@ -13,7 +13,7 @@ const DRAGS = 4
 const MARKS = [
   ['Dawn', 6.5],
   ['Noon', 12],
-  ['Dusk', 17.5],
+  ['Dusk', 19],
   ['Night', 22],
 ] as const
 /** How long a day can be, in minutes. */

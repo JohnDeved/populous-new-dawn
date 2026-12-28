@@ -82,7 +82,7 @@ const LEVELS = {
     blur: 2,
     grass: 9,
     deep: true,
-    rays: 7,
+    rays: 12,
   },
   medium: {
     shadow: 1024,
@@ -95,7 +95,7 @@ const LEVELS = {
     blur: 4,
     grass: 4,
     deep: false,
-    rays: 5,
+    rays: 8,
   },
   low: {
     shadow: 512,
