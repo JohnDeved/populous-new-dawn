@@ -321,8 +321,6 @@ export class Materials {
     const [across, down] = [high(b) + high(d), high(cell) + high(c)]
     const steep = Math.hypot(across - down, high(c) + high(d) - high(cell) - high(b)) / 512
     const slope = ramp(STEEP[0], STEEP[1], steep)
-    const steepest = Math.max(cliffs[cell]!, cliffs[b]!, cliffs[c]!, cliffs[d]!)
-    const isCoast = steepest < LAVA
     const four = [cell, b, c, d]
     const [sands, highs] = [four.map(one => painter.sandAt(one)), four.map(high)]
     const steeps = four.map(one => painter.steepAt(one))
@@ -380,7 +378,7 @@ export class Materials {
             (((cell & 7) * FINE + x * step + 2) & 255)
         ]!
       const between = (of: number[]) => of[0]! * ka + of[1]! * kb + of[2]! * kc + of[3]! * kd
-      const sand = isCoast ? sandLeft(between(sands), between(highs), between(steeps), wander) : -1
+      const sand = isLava ? -1 : sandLeft(between(sands), between(highs), between(steeps), wander)
       const beach = ramp(-0.12, 0.12, sand)
       const grown =
         Math.max(plants / 4, 160 * wet) *

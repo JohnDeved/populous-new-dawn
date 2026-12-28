@@ -243,6 +243,16 @@ test('beaches of 2D-HD keep their width, and no ground beside the sea has the co
   assert.ok(strip > 0.98 * (3 / 8) && strip < 3.4 / 8, `${strip}`)
   painter.rows.set(flat)
   assert.ok(at(-6).blue > 0, 'far from the sea low ground is as in the original')
+  // Water reaches into a cell with lava at one corner, and no sand lies on the lava
+  painter.rows.fill(140)
+  painter.away = new Float32Array(4 * 128 * 128)
+  painter.rows[0] = painter.rows[128] = 0
+  painter.cliffs[1] = 255
+  const out = new Uint32Array(1024)
+  painter.paint(0, out, 0, 32)
+  const [corner, sea] = [out[31]!, out[31 * 32]!]
+  assert.equal(sea >>> 24, 0)
+  assert.ok(corner >>> 24 > 0)
 })
 
 test('paths change the colour of the ground, and its relief can do without them', () => {

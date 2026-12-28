@@ -183,3 +183,13 @@ test('another mission with the same row of the shore has its own shore at once',
   assert.deepEqual(shore.shown, shore.numbers)
   assert.ok(shore.floods.numbers.every(one => one === 0))
 })
+
+test('land that rises has water on it at once', () => {
+  const shore = new Shore()
+  const rows = mapOf(x => x > 60)
+  shore.look(rows, LAND)
+  const at = 50 * MAP + 40
+  rows[at] = LAND
+  shore.look(rows, LAND)
+  assert.deepEqual([...shore.floods.numbers.subarray(4 * at, 4 * at + 2)], [1, 0])
+})

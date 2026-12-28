@@ -299,8 +299,7 @@ export class Painter {
     const d = beside(c, 1)
     const [highA, highB, highC, highD] = [a, b, c, d].map(corner => this.above(corner))
     const lowest = Math.min(highA!, highB!, highC!, highD!)
-    const steepest = Math.max(cliffs[a]!, cliffs[b]!, cliffs[c]!, cliffs[d]!)
-    const isCoast = isFlat && lowest < COASTAL && steepest < LAVA
+    const isCoast = isFlat && lowest < COASTAL
     const [sandA, sandB, sandC, sandD] = [a, b, c, d].map(corner =>
       isCoast ? this.sandAt(corner) : 0
     )
@@ -459,6 +458,9 @@ export class Painter {
     loose: number,
     isBySea: boolean
   ): number {
+    if (cliff >= LAVA) {
+      return this.calmed(Math.max(flat + rise, 0), cliff, shade, sloped, fade, trodden, one)
+    }
     // First, because it also finds the shore of a new landscape
     const calm = this.calmOf(0, EVEN)
     const { row: shore, sand } = this.shore
@@ -719,12 +721,12 @@ export class Painter {
 
   /**
    * For 2D-HD: how much sand of the shore a corner has, in cells to the end of it, by its way to the sea alone. More
-   * than 0 is sand. There is none beside a sea of lava, nor behind steep ground on the way up from the shore.
+   * than 0 is sand. There is none beside a sea of lava, on lava, nor behind steep ground on the way up from the shore.
    */
   sandAt(corner: number): number {
     const away = (one: number) => this.away[4 * one + 1] ?? -2 * SANDY
     const wide = SANDY + away(corner)
-    if (this.shore.isLava) return -2 * SANDY
+    if (this.shore.isLava || this.cliffs[corner]! >= LAVA) return -2 * SANDY
     if (wide < -1 || away(corner) > 0) return wide
     // Down to the sea, from corner to corner
     let at = corner
