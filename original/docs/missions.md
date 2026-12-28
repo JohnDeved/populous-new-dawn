@@ -278,6 +278,7 @@ The missions with [recorded times](tactics.md#recorded-wins) start as single lev
 | 18 | Convert along the western bank and send a different pair for each hut. Take seven Preachers as group 1 and send them to pray at (32,91) under Invisibility. Send a second group to relieve them. Retrain the Preachers at the forward Firewarrior School after the prayer. Move the Firewarriors before the last five residents start training. Swamp the pass once, use Hypnotise on three groups and cast Armageddon before the recruits change sides. |
 | 21 | Pause all spells but Convert, convert the wild people nearby and send three followers to the Flatten head before turn 1951. That seals the first fault. No full win known. |
 | 22 | The Shaman takes the empty Red boat to the 600,000 mana gift, builds her way to the empty Yellow balloon, flies to the 1,000,000 mana head and back. No full win known. |
+| 23 | Start two Warrior Huts and a Boat House at once while the Shaman converts the wild people nearby. Send four Warriors by boat to the Chumara near (97,37) and four to the Matak near (75,87). Walk six to the Dakini near (34,126) and sail three more there. Give each free Warrior the nearest enemy and a second one close by. |
 
 ## Tutorial (level 79, script 57)
 

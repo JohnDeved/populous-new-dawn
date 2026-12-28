@@ -151,7 +151,9 @@ export class Eye {
     ground.turn()
     ground.turn()
     if (!onGlobe) {
+      // What it finds must not depend on when it looked before
       things.mission()
+      this.records.mission()
       things.gather(view.cell.value.x, view.cell.value.y)
       things.clear()
       this.sorted.clear()
