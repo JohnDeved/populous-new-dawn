@@ -119,7 +119,7 @@ export async function createPicture(
   let over: Over | undefined
   let final: Final | undefined
   const looks: Looks = { ...STANDARD }
-  const wishes: Sky = { hour: undefined, runs: false, minutes: 10, wind: 1 }
+  const wishes: Sky = { hour: undefined, first: 9, runs: false, minutes: 10, wind: 1 }
   const mods = new Own()
   /** The moment for what has another number of pixels than the window. */
   const resized = { screen: {} } as Moment

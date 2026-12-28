@@ -28,6 +28,21 @@ const NIGHT = 0.15
 export const isNight = ({ rows }: Pick<Hues, 'rows'>) =>
   Math.max(rows[0]!, rows[1]!, rows[2]!) < NIGHT
 
+/**
+ * The time of a landscape is night if all of its sky together is darker than this for the eye. The violet sky of
+ * mission 5 is one, with much blue at the horizon but little light. Those of missions 5, 7, 11 and 25 have 0.04 to
+ * 0.06, all others 0.1 and more.
+ */
+const DARK = 0.08
+export function isDark({ rows }: Pick<Hues, 'rows'>): boolean {
+  let sum = 0
+  for (let row = 0; row < ROWS; row++) {
+    const [r, g, b] = rows.subarray(6 * row, 6 * row + 3) as unknown as [number, number, number]
+    sum += brightness({ r, g, b })
+  }
+  return sum / ROWS < DARK
+}
+
 export async function huesOf(files: Files, colours: Colours): Promise<Hues> {
   const picture = async (name: string) => {
     const file = files.read(`data/d3d/dsky0-${colours.bank}${name}.png`)

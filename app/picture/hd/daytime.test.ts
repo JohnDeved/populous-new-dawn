@@ -17,7 +17,7 @@ const own: Hues = {
   isClosed: false,
 }
 const night = { ...own, rows: own.rows.map(one => one * 0.1) }
-const day = (hour?: number): Sky => ({ hour, runs: false, minutes: 10, wind: 1 })
+const day = (hour?: number): Sky => ({ hour, first: USUAL, runs: false, minutes: 10, wind: 1 })
 const running = (): Sky => ({ ...day(), runs: true })
 /** Shows a sky, and what the heaven has got. */
 function begin(sky = day(), hues = own, turn = 0) {
@@ -137,6 +137,38 @@ test('a mission begins in its own light, and goes on from there without a jump',
       assert.ok(most(next, last) < 0.003, `${most(next, last)} after ${picture / 30}`)
       last = next
     }
+  }
+})
+
+test('the violet sky of mission 5 is a night, and the bright ones are not', () => {
+  const sky = (low: string, middle: string, high: string) => {
+    const [one, two, three] = [low, middle, high].map(colour => new Color(colour)) as [
+      Color,
+      Color,
+      Color,
+    ]
+    const rows = Array.from({ length: ROWS * 2 }, (_, i) => {
+      const up = Math.floor(i / 2) / (ROWS - 1)
+      const now = new Color()
+      return up < 0.5 ? now.lerpColors(one, two, 2 * up) : now.lerpColors(two, three, 2 * up - 1)
+    })
+    return { ...own, rows: Float32Array.from(rows.flatMap(colour => colour.toArray())) }
+  }
+  // As the original paints them: missions 5, 7 and 25, then 1, 2, 4, 14 and 23
+  for (const [hues, hour] of [
+    [sky('#7a14b4', '#4c1a86', '#3c2860'), MOONLIT],
+    [sky('#404c64', '#22364c', '#1a3040'), MOONLIT],
+    [sky('#6a1c54', '#501a50', '#401c48'), MOONLIT],
+    [sky('#b0c090', '#92a0ac', '#a09ca0'), USUAL],
+    [sky('#cc3c74', '#8c3470', '#703c68'), USUAL],
+    [sky('#44686a', '#406474', '#446070'), USUAL],
+    [sky('#3484c0', '#346ca4', '#40608c'), USUAL],
+    [sky('#c43000', '#a81800', '#8c0c00'), USUAL],
+  ] as const) {
+    const { sky: still, look } = begin(day(), hues)
+    look(0)
+    assert.deepEqual([still.first, still.hour], [hour, undefined])
+    assert.equal(begin(running(), hues).sky.hour, hour)
   }
 })
 

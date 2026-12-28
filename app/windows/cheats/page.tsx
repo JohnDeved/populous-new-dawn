@@ -10,8 +10,6 @@ import './cheats.css'
 const STORE = 'cheats window'
 /** CSS pixels that the pointer goes before a press on the title is a drag. */
 const DRAGS = 4
-/** Where the slider stands while the mission has its own light. */
-const USUAL = 9
 const MARKS = [
   ['Dawn', 6.5],
   ['Noon', 12],
@@ -141,7 +139,7 @@ function Look({ picture, settings }: Needs) {
       )}
       <Heading>Time of day</Heading>
       <Slider
-        value={sky.hour ?? USUAL}
+        value={sky.hour ?? sky.first}
         from={0}
         to={24}
         step={1 / 12}
@@ -160,7 +158,7 @@ function Look({ picture, settings }: Needs) {
           value={isOwn}
           onChange={own => {
             settings.set(RUNS, false)
-            change({ hour: own ? undefined : USUAL })
+            change({ hour: own ? undefined : sky.first })
           }}
         />
       </Row>
