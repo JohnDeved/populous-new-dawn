@@ -5,7 +5,7 @@ import { cell, near, type Quick } from './quick.ts'
 const [BLAST, LIGHTNING, SWARM, CONVERT, ARMAGEDDON] = [2, 3, 5, 17, 18]
 const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
-const [HUT, TEMPLE, CAMP, FIRE_HUT, HEAD] = [1, 5, 7, 8, 9]
+const [HUT, TEMPLE, FIRE_HUT, HEAD] = [1, 5, 8, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
 const INVISIBLE = 0x1000
 
@@ -106,21 +106,50 @@ export function winSeventeen(p: Quick, show = false): void {
     p.build(HUT, cell(x, y))
     p.until(() => plans().length, 15)
   }
-  gather()
+  // Put a different pair on each hut. Ctrl-click a nearby tree before
+  // the plan so they arrive carrying wood.
+  const trees = new Set<number>(),
+    sent = new Set<number>()
+  const jobs = plans().toReversed()
+  for (const site of jobs) {
+    p.go(site, 1400)
+    const tree = near(
+      p.things(SCENERY).filter(t => t.model <= 6 && !trees.has(t.id) && p.visible(t)),
+      site
+    ).find(t => p.on(t)())
+    p.drop()
+    const nearby = near(
+      p.people(0, BRAVE).filter(t => t.state !== HOUSED && !sent.has(t.id)),
+      tree ?? site
+    )
+    for (const one of nearby) {
+      p.go(one, 1300)
+      if (!p.visible(one) || !p.on(one)()) continue
+      if (p.selected().length) p.add(one)
+      else p.pick(one)
+      if (p.selected().length >= 2) break
+    }
+    for (const one of p.selected()) sent.add(one.id)
+    p.go(tree ?? site, 1300)
+    if (tree && p.visible(tree)) {
+      p.order(p.on(tree), 8, true)
+      trees.add(tree.id)
+    }
+    p.go(site, 1400)
+    p.order(p.at(site, 500), 8)
+  }
   p.charge(CONVERT, false)
-  p.charge(LIGHTNING, true)
-  if (!reach(1500)) return
-  gather()
-  train(FIRE_HUT)
-  train(TEMPLE)
-  if (!reach(2250)) return
   p.charge(SWARM, true)
-  gather()
-  if (!reach(2380)) return
+  if (!reach(1600)) return
   train(FIRE_HUT)
   train(TEMPLE)
-  train(CAMP)
-  if (!reach(3200)) return
+  if (!reach(1920)) return
+  p.charge(LIGHTNING, true)
+  gather()
+  if (!reach(2060)) return
+  train(FIRE_HUT)
+  train(TEMPLE)
+  if (!reach(2450)) return
 
   // Meet on the pass. Put the Firewarriors behind the worshippers.
   say('Take the head')
@@ -142,7 +171,7 @@ export function winSeventeen(p: Quick, show = false): void {
   // Check every three seconds. Call in the new Braves and regroup the guards
   // after Swarm and Tornado break up the ranks.
   let count = 0
-  for (let turn = p.turn; turn <= 8700; turn += 36) {
+  for (let turn = p.turn; turn <= 7900; turn += 36) {
     if (!reach(turn) || p.shots(ARMAGEDDON)) break
     if (++count % 24 === 1 && turn < 6400) {
       pray(BRAVE)
@@ -172,10 +201,10 @@ export function winSeventeen(p: Quick, show = false): void {
           apart(t, center) < 13 * 512 &&
           p.visible(t)
       )
-    let target = foes.find(t => t.model === SHAMAN)
+    let target = foes.find(t => t.model === SHAMAN && apart(t, she) < 14 * 512)
     // Save Lightning for the Shamans at first. Then hit groups on the
     // approach. A close shot would kill our worshippers too.
-    if (!target && turn >= 3890 && p.shots(LIGHTNING)) {
+    if (!target && turn >= 3400 && p.shots(LIGHTNING)) {
       let score = 0
       for (const foe of foes) {
         if (apart(foe, she) > 12 * 512 || p.people(0).some(t => apart(t, foe) < 820)) continue
@@ -193,7 +222,7 @@ export function winSeventeen(p: Quick, show = false): void {
       p.drop()
     } else if (p.shots(SWARM)) {
       const first = near(foes, center)[0]
-      if (first && apart(first, center) < 7 * 512) {
+      if (first && apart(first, center) < 9 * 512) {
         p.cast(SWARM, p.on(first), 1)
         p.drop()
       }
