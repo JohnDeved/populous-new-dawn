@@ -57,6 +57,7 @@ import { toLight } from './light.ts'
 import { patches } from './patches.ts'
 import type { Air } from './moods.ts'
 import type { Weather } from './weather.ts'
+import { LAYERS, steepest, type Wall, Walls } from './walls.ts'
 import { weathered } from './wet.ts'
 
 const CELLS = MAP * MAP
@@ -66,6 +67,8 @@ export const PARTS = 8
 const RELIEF = 256
 /** So uneven the relief is on average, as a slope, and how the slopes are kept in a byte. */
 const [UNEVEN, SLOPES] = [0.24, 0.8]
+/** The bumps on a wall are as strong as on flat land where it looks up less than the first, and weaker up to the second. */
+const FULL = [0.5, 0.75] as const
 /** Steps of cliffs from which ground turns to rock, and at which it is nothing else. */
 const CLIFFS = [20, 64] as const
 /** The same for the slope of the land. */
@@ -166,11 +169,13 @@ export class Materials {
    * needs all of them.
    */
   private readonly details = new DataArrayTexture(
-    new Uint8Array(4 * SIDE * SIDE * (PICTURES + 1)).fill(128),
+    new Uint8Array(4 * SIDE * SIDE * (PICTURES + 1 + LAYERS)).fill(128),
     SIDE,
     SIDE,
-    PICTURES + 1
+    PICTURES + 1 + LAYERS
   )
+  /** The painted land where it is steep. Its pictures are behind the others. */
+  readonly walls = new Walls(this.details, PICTURES + 1)
   /** The details are painted. */
   readonly ready: Promise<void>
   /** 0 in a desert, whose pale ground is never snow. */
@@ -227,6 +232,7 @@ export class Materials {
     this.colour.dispose()
     this.made.dispose()
     this.details.dispose()
+    this.walls.dispose()
   }
 
   /** The land has changed here. */
@@ -237,9 +243,11 @@ export class Materials {
   }
 
   /** Paints what has changed. After the painter of the land. */
-  update(painter: Painter): void {
+  update(painter: Painter, isFinest: boolean): void {
     const { colours } = this.stage
     if (colours.bank !== this.bank) this.load(painter, colours)
+    if (!isFinest) this.walls.update(painter)
+
     this.findSwamps()
     const [colour, made] = this.bytes
     while (this.count) {
@@ -282,8 +290,12 @@ export class Materials {
     this.detail = colours.file('disp0')
     paintRelief(
       this.detail,
-      (this.details.image.data as Uint8Array).subarray(4 * SIDE * SIDE * PICTURES)
+      (this.details.image.data as Uint8Array).subarray(
+        4 * SIDE * SIDE * PICTURES,
+        4 * SIDE * SIDE * (PICTURES + 1)
+      )
     )
+    this.walls.load(painter, this.detail)
     this.frosty.value = Number(!painter.isDesert)
     this.dunes.value.set(...(DUNES[colours.bank] ?? DUNE))
     this.details.needsUpdate = true
@@ -493,7 +505,7 @@ export class Materials {
    * What the ground is at a place of the map, in cells. `slope` is how it moves from pixel to pixel, because all of
    * this can stand behind a branch. `own` is its colour, `up` its normal, `land` 0 on water, `wetAt` how wet a
    * texel is where it `isShore`, if any can be, `painted` how bright a texel is, `bright` the same for this one
-   * if it is known, and `prints` how much brighter footprints make it.
+   * if it is known, `prints` how much brighter footprints make it, and `wall` how it is seen from its side.
    * All is read in the middle of a texel. Only at its border two of them mix, within a pixel.
    */
   read(
@@ -506,7 +518,8 @@ export class Materials {
     wetAt: (place: Node<'vec2'>, uneven: Node<'float'>) => Node<'vec2'>,
     bright: Node<'float'> | undefined,
     painted: (place: Node<'vec2'>) => Node<'float'>,
-    prints: Node<'float'>
+    prints: Node<'float'>,
+    wall: Wall
   ): Ground {
     const relief = this.look(PICTURES, place, slope)
     const made = texture(this.made.texture, place.div(MAP))
@@ -533,6 +546,19 @@ export class Materials {
     const strong = mix(0.8, this.dunes.x, grains).sub(wet.mul(0.5)).mul(up.y.mul(up.y))
     const wide = relief.xy.mul(SLOPES).mul(strong)
     bump.assign(vec3(wide.x, 0, wide.y))
+    // On a wall they lie on its side, and there they are as strong as on flat land
+    If(wall.much.greaterThan(0.5), () => {
+      const { from, right, below, across, down } = wall
+      const seen = signed(
+        texture(this.details, from.div(TILE))
+          .depth(int(PICTURES))
+          .grad(vec2(across.length().div(TILE), 0), vec2(0, down.length().div(TILE)))
+      ).toVar()
+      const whole = up.y.smoothstep(...FULL).oneMinus()
+      const much = mix(0.8, this.dunes.x, grains).mul(mix(up.y.mul(up.y), 1, whole))
+      bump.assign(right.mul(seen.x).add(below.mul(seen.y)).mul(SLOPES).mul(much))
+      tone.assign(seen.z.mul(0.08))
+    })
 
     If(grains.greaterThan(0.02), () => {
       // Ripples only lie on flat dry sand. Snow has hardly any
@@ -581,6 +607,8 @@ export class Materials {
       .add(grains.mul(cold.oneMinus()).mul(PAINTED[2]))
       .mul(large)
       .toVar()
+    bump.addAssign(wall.rises.mul(coarse).mul(wall.much))
+    coarse.mulAssign(wall.much.oneMinus())
     If(coarse.greaterThan(0.02), () => {
       const high = (x: number, y: number) => painted(place.add(vec2(x, y).div(FINE)))
       const here = (bright ?? high(0, 0)).toVar()
@@ -929,9 +957,6 @@ const calmed = (up: Node<'vec3'>) => {
   const has = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
   return up.mul(vec3(has.oneMinus(), 1, has.oneMinus()))
 }
-
-/** For a division: never 0, with the sign that it has. */
-const steepest = (fall: Node<'float'>) => select(fall.lessThan(0), fall.min(-0.05), fall.max(0.05))
 
 /** 1 where texels are large enough on the screen to flash one by one, 0 where they are not. `slope`: of cells. */
 export const seenAlone = (slope: Slope): Node<'float'> =>
