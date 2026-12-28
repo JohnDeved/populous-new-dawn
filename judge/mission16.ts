@@ -4,7 +4,7 @@ import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
 const [BLAST, LIGHTNING, LAND_BRIDGE, EARTHQUAKE, CONVERT, BLOODLUST] = [2, 3, 12, 14, 17, 20]
 const [BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [2, 3, 4, 6, 7]
-const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
+const [PERSON, BUILDING, VEHICLE, SCENERY, PLAN] = [1, 2, 4, 5, 9]
 const [HUT, TOWER, TEMPLE, CAMP, HEAD] = [1, 4, 5, 7, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
 const [DAKINI, CHUMARA, MATAK] = [1, 2, 3]
@@ -523,12 +523,12 @@ export function winSixteen(p: Quick, show = false): void {
   preach([81, 105], [95, 107], [104, 103])
   if (!reach(12160)) return
   march([83, 72], [82, 41], [70, 23], [54, 29])
-  // A balloon over the water can keep the Chumara alive. Send Firewarriors while the Shaman walks.
+  // Check the balloon by the eastern shore before the final march. Its passenger joins the last charge.
   if (!reach(12300)) return
   const by = look(108, 54)
   const balloon = near(
     p
-      .things(4, undefined, CHUMARA)
+      .things(VEHICLE, undefined, CHUMARA)
       .filter(o => o.model >= 3 && p.visible(o) && apart(o, by) < 4 * 512),
     by
   )[0]
@@ -551,9 +551,19 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(13150)) return
   fire(88, 93)
   preach([90, 102], [88, 93])
+
+  // Once the last hut falls the survivors rush the Shaman. Meet them in the pass.
+  if (!reach(13235)) return
+  march([67, 23], [83, 41], [95, 48])
   if (!reach(13310)) return
   attack(CHUMARA, 89, 93)
   if (!reach(13470)) return
   attack(CHUMARA, 89, 93)
-  reach(14600)
+  if (!reach(13560)) return
+  raze(BRAVE, [95, 111], [101, 119], [104, 115])
+  if (!reach(13650)) return
+  lightning(92, 44)
+  if (!reach(13820)) return
+  lightning(89, 56)
+  reach(13900)
 }
