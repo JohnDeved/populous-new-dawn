@@ -268,7 +268,10 @@ export class Painter {
     return this.count ? this.changed[this.oldest]! : -1
   }
 
-  /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
+  /**
+   * Paint a cell into a picture that is `width` wide, from the pixel `at` on. What it calls runs a thousand times
+   * for each cell, so nothing there makes an array or spreads one into a call: that takes most of the time.
+   */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
     const { side: texels, isFlat } = this
@@ -413,35 +416,45 @@ export class Painter {
       // Sandy earth: on a path its sand gets darker as the beach does
       const damp = 1 - (DAMPED[1] * trodden) / MOST_MARKS
       const share = much * this.gains[fade]! * 0.85
-      const parts = [0, 1, 2].map(part => ((ground >>> (8 * part)) & 255) * (1 - much))
-      const both = parts.map((part, i) => part + sand[i]! * share * damp)
+      const red = (ground & 255) * (1 - much)
+      const green = ((ground >>> 8) & 255) * (1 - much)
+      const blue = ((ground >>> 16) & 255) * (1 - much)
+      const bothRed = red + sand[0]! * share * damp
+      const bothGreen = green + sand[1]! * share * damp
+      const bothBlue = blue + sand[2]! * share * damp
       let kind = ground >>> 24
       if (trodden) {
-        const clean = lightOf(parts[0]!, parts[1]!, parts[2]!) / printsOf(kind)
+        const clean = lightOf(red, green, blue) / printsOf(kind)
         const beach = lightOf(sand[0]!, sand[1]!, sand[2]!) * share
-        kind = kindOf(lightOf(both[0]!, both[1]!, both[2]!) / (clean + beach))
+        kind = kindOf(lightOf(bothRed, bothGreen, bothBlue) / (clean + beach))
       }
       const rim = isEdge && left > -RIM.wide ? RIM.dark : 1
-      return pixelOf(both[0]! * rim, both[1]! * rim, both[2]! * rim, kind)
+      return pixelOf(bothRed * rim, bothGreen * rim, bothBlue * rim, kind)
     }
     const light =
       this.grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * this.gains[fade]!
     const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]!
-    const [red, green, blue] = DAMPED.map(part => tone * (1 - (part * trodden) / MOST_MARKS))
+    const damp = (part: 0 | 1 | 2) => tone * (1 - (DAMPED[part] * trodden) / MOST_MARKS)
     const kind = kindOf(1 - (DAMPED[1] * trodden) / MOST_MARKS, true)
-    return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, kind)
+    return pixelOf(sand[0]! * damp(0), sand[1]! * damp(1), sand[2]! * damp(2), kind)
   }
 
   /** The foot of a cliff in the sea is dark, but it has no black holes: there it takes the colour of wet sand. */
   private wetRock(ground: number, row: number): number {
     const { sand, land } = this.shore
-    const parts = [0, 8, 16].map(shift => (ground >>> shift) & 255) as [number, number, number]
+    const red = ground & 255
+    const green = (ground >>> 8) & 255
+    const blue = (ground >>> 16) & 255
     const least = FOOT * lightOf(sand[0]!, sand[1]!, sand[2]!)
     const lacks =
-      Math.max(1 - lightOf(...parts) / least, 0) * (1 - ramp(land, land + FOOT_ROWS, row))
+      Math.max(1 - lightOf(red, green, blue) / least, 0) * (1 - ramp(land, land + FOOT_ROWS, row))
     if (!lacks) return ground
-    const mixed = parts.map((part, i) => part + (sand[i]! * FOOT - part) * lacks)
-    return pixelOf(mixed[0]!, mixed[1]!, mixed[2]!, ground >>> 24)
+    return pixelOf(
+      red + (sand[0]! * FOOT - red) * lacks,
+      green + (sand[1]! * FOOT - green) * lacks,
+      blue + (sand[2]! * FOOT - blue) * lacks,
+      ground >>> 24
+    )
   }
 
   /**
@@ -480,7 +493,7 @@ export class Painter {
     const kind = calm[at + 3]!
     const sand = kind === WATERY ? 0 : kind / (WATERY - 1)
     // A path would be white on pale sand. There it is damp
-    const pale = trodden && sand * ramp(...DAZZLING, calm[at]!)
+    const pale = trodden && sand * ramp(DAZZLING[0], DAZZLING[1], calm[at]!)
     if (pale) gain += (gains[fade]! * (1 - (DAMPED[1] * trodden) / MOST_MARKS) - gain) * pale
     const light = grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * gain
     const prints = kindOf(gain / (gains[fade]! || 1))
@@ -729,7 +742,7 @@ const pixelOf = (red: number, green: number, blue: number, kind: number) =>
  */
 export function sandLeft(sand: number, high: number, steep: number, wander: number): number {
   const { gentle, steep: low, slopes, wander: part } = CLIMBS
-  const most = gentle + (low - gentle) * ramp(...slopes, steep)
+  const most = gentle + (low - gentle) * ramp(slopes[0], slopes[1], steep)
   const climbs = (most * (1 + part * wander) - high) / (WIDE * Math.max(steep, slopes[0]))
   return Math.min(sand + wander * WANDER, climbs)
 }
@@ -739,8 +752,8 @@ export function sandLeft(sand: number, high: number, steep: number, wander: numb
  * shows within the sand.
  */
 export function looseAt(fray: number, steep: number, sandy: number): number {
-  const within = sandy > 0 ? WITHIN * (1 - ramp(...CLIMBS.slopes, steep)) : 1
-  return 2 * FRAYED * fray * within * (1 - ramp(...WALL, steep))
+  const within = sandy > 0 ? WITHIN * (1 - ramp(CLIMBS.slopes[0], CLIMBS.slopes[1], steep)) : 1
+  return 2 * FRAYED * fray * within * (1 - ramp(WALL[0], WALL[1], steep))
 }
 
 /**
