@@ -34,7 +34,7 @@ const WITH_LAND = new Map([
   [10, 1776],
   [14, 9264],
   [15, 2896],
-  [16, 15920],
+  [16, 14320],
   [17, 5600],
   [18, 12832],
 ])
@@ -115,7 +115,8 @@ test(
       const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
         Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
       // Queue patrol points with Alt + Ctrl and open the Followers panel with Page Up.
-      if (mission === 17 || mission === 18) places.push('AltLeft', 'PageUp')
+      if (mission === 17 || mission === 18) places.push('AltLeft')
+      if (mission === 16 || mission === 17 || mission === 18) places.push('PageUp')
       const allowed = new Set(places.map(place => keys.press(place, '')))
       const held = new Set<number>()
       let point: Pointed | undefined
