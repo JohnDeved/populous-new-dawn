@@ -31,7 +31,8 @@ test('a place on the ball leads back to its place on the map', () => {
     for (let x = -12000; x <= 12000; x += 1500) {
       for (let z = -12000; z <= 12000; z += 1500) {
         for (const height of [-300, 0, 900]) {
-          wrapped(x, height, z, radius, on)
+          on.set([x, height, z])
+          wrapped(on, radius)
           unwrapped(on[0]!, on[1]!, on[2]!, radius, back)
           near(back[0]!, x, 1e-5)
           near(back[1]!, height, 1e-5)

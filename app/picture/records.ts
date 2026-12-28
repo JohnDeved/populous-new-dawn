@@ -407,10 +407,10 @@ export function isPointing(game: Game): boolean {
 export class Points {
   /**
    * The point, and of the model its middle, height and angle between the two turns, with sine and
-   * cosine, the way between its two shapes, tilt, roll and scale. An array, because fractions in
-   * fields are garbage.
+   * cosine, the way between its two shapes, tilt, roll and scale. Last, for the wind: 1 at the lower end of
+   * what hangs. An array, because fractions in fields are garbage.
    */
-  readonly now = new Float64Array(13)
+  readonly now = new Float64Array(14)
   /** Units of the map. */
   get x(): number {
     return this.now[0]!
@@ -632,9 +632,8 @@ export class Triangles {
     for (let i = 0; i < 3; i++) {
       points.take(triangles[t + i]! | 0)
       if (this.leaf) {
-        const { now } = points
-        const low = kind === HANGING ? triangles[t + 5 + 2 * i]! : 0
-        this.wind!.swayAt(now, now[3]!, now[4]!, now[5]!, now[12]!, low, kind === PALM)
+        points.now[13] = kind === HANGING ? triangles[t + 5 + 2 * i]! : 0
+        this.wind!.swayAt(points.now, kind === PALM)
       }
       if (!view.locateAt(points.now)) return false
       corners[3 * i] = points.x / 2

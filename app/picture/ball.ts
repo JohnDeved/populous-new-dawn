@@ -74,17 +74,21 @@ export function upAt(point: Node<'vec3'>, radius: Node<'float'>): Node<'vec3'> {
   return vec3(ground.x, square.mul(less).oneMinus(), ground.y)
 }
 
-/** The same in numbers. `out` gets three. */
-export function wrapped(x: number, y: number, z: number, radius: number, out: Float64Array): void {
+/** The same in numbers, in place: fractions handed over one by one would be garbage. */
+export function wrapped(point: Float64Array, radius: number): void {
+  const x = point[0]!
+  const y = point[1]!
+  const z = point[2]!
   const far = Math.sqrt(x * x + z * z)
   const angle = far / radius
   const half = Math.sin(angle / 2)
   const sine = far > 1e-6 ? Math.sin(angle) / far : 1 / radius
   const over = y + radius
-  out[0] = over * sine * x
-  out[1] = y - over * 2 * half * half
-  out[2] = over * sine * z
+  point[0] = over * sine * x
+  point[1] = y - over * 2 * half * half
+  point[2] = over * sine * z
 }
+/** `out` gets three. */
 export function unwrapped(
   x: number,
   y: number,
