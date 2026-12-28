@@ -15,7 +15,6 @@ import {
   BufferAttribute,
   CustomBlending,
   DataTexture,
-  DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
@@ -24,6 +23,7 @@ import {
   NodeMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  StreamDrawUsage,
   Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
@@ -256,7 +256,8 @@ export class Pile {
     const corners = new Float32Array([0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0])
     geometry.setAttribute('position', new BufferAttribute(corners, 3))
     this.instances = new InstancedInterleavedBuffer(this.data, STRIDE)
-    this.instances.setUsage(DynamicDrawUsage)
+    // A new version goes to the card once. As a dynamic one it would go again for each pass
+    this.instances.setUsage(StreamDrawUsage)
     ;['shown', 'stored', 'seen'].forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(this.instances, 4, 4 * i))
     )

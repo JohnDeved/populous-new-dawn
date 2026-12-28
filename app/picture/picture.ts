@@ -9,7 +9,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import { PLAYING, STAR_MAP } from '../../game/situation.ts'
-import type { Files, Inside, Looks, Moment, Picture, Screen, Smooth } from '../parts.ts'
+import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
@@ -20,13 +20,14 @@ import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { Look } from './heard.ts'
 import { land } from './land.ts'
-import { describe, STANDARD, styleOf } from './looks.ts'
+import { describe, sharpnessFor, STANDARD, styleOf } from './looks.ts'
 import { map } from './map.ts'
 import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
 import { Over } from './over.ts'
 import { Own } from './own.ts'
 import { overlays } from './overlays.ts'
+import { planet } from './planet.ts'
 import { Pointer } from './pick.ts'
 import { Records } from './records.ts'
 import { Relief } from './relief.ts'
@@ -36,9 +37,9 @@ import { sorted, Sorted } from './sorted.ts'
 import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { type Layer, ON_GLOBE, ON_GROUND, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { type Layer, ON_GLOBE, ON_GROUND, ON_PANEL, ON_WORLD, OVER, type Stage } from './stage.ts'
 import { throughGlass } from './tube.ts'
-import { View } from './view.ts'
+import { landAt, ramp, View } from './view.ts'
 
 /**
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
@@ -54,6 +55,7 @@ const NAMED = {
   spells,
   overlays,
   sorted,
+  planet,
   globe,
   map,
   space,
@@ -86,11 +88,14 @@ const MANY_FAILURES = 60
 /** Room for the pictures of a large battle, because the card's buffer grows anew. */
 const BATTLE = 8192
 
+/** So many octaves farther than in the normal view the eye leaves the sounds of the land. */
+const LEAVES = [1, 1.7] as const
+
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 
-/** The layers over the world, without and with the control panel. */
-const [ALONE, WITH_PANEL] = [[OVER], [ON_PANEL, OVER]]
+/** The layers over another screen, and over the world without and with the control panel. */
+const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON_PANEL, OVER]]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -113,7 +118,9 @@ export async function createPicture(
   let pointer: Pointer | undefined
   let over: Over | undefined
   let final: Final | undefined
+  let isEased = false
   const looks: Looks = { ...STANDARD }
+  const wishes: Sky = { hour: 9, runs: true, minutes: 10, wind: 1 }
   const mods = new Own()
   /** The moment for what has another number of pixels than the window. */
   const resized = { screen: {} } as Moment
@@ -124,7 +131,14 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
-  const automatic = () => (devicePixelRatio < FINE && looks.sharpness < MANY ? 'msaa4' : 'off')
+  const autoSharpness = (eased = false) => sharpnessFor(looks, canvas.width, canvas.height, eased)
+  const sharpnessNow = () => {
+    if (looks.sharpness !== 'auto') return looks.sharpness
+    // Who chooses the dearest edges has a card for them, and a world larger than the window has other shaders
+    return autoSharpness(isEased && looks.smooth !== 'ssaa')
+  }
+  const automatic = () =>
+    devicePixelRatio < FINE && sharpnessNow() < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
   function smoothNow(): Exclude<Smooth, 'automatic'> {
     if (exact) return 'off'
     const { smooth } = looks
@@ -133,6 +147,9 @@ export async function createPicture(
   }
   let smooth = smoothNow()
   /** The card draws into the window and smooths it by itself. That cannot change later. */
+  const styleNow = () => `${styleOf(looks)} ${mods.edition} ${hidesNow()}`
+  /** 2D-HD has other shaders in a mission that hides what nobody has seen. */
+  const hidesNow = () => Boolean(stage?.hd && stage.ground.fog)
   const isPlain = () => Final.isPlain(looks, smooth, mods)
   const wanted = () => isPlain() && smooth === 'msaa4'
   let built = false
@@ -145,14 +162,19 @@ export async function createPicture(
   /** The next try to get the card back, and how long the one after it waits. */
   let again: ReturnType<typeof setTimeout> | undefined
   let wait = AGAIN
+  /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
+  let halfDressed = false
 
   async function build() {
     built = wanted()
+    halfDressed = false
     prepared.clear()
-    style = `${styleOf(STANDARD)} ${mods.edition}`
+    style = `${styleOf(STANDARD)} ${mods.edition} false`
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
+      // Nothing of the page shows through, so the browser need not blend it
+      alpha: false,
       forceWebGL: webgl,
       // Or a laptop with two cards takes the slow one
       powerPreference: 'high-performance',
@@ -168,6 +190,8 @@ export async function createPicture(
     scene.matrixWorldAutoUpdate = false
     final = new Final(game, renderer, scene, camera, looks, mods)
     await final.restyle(smooth)
+    // If it does not come, `dressHd` says so
+    if (looks.hd !== 'off') hdFile ??= await import('./hd/hd.ts').catch(() => undefined)
     // From here on without a pause, or a picture is drawn before anything is loaded
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact, mods.tiles)
@@ -179,6 +203,7 @@ export async function createPicture(
       scene,
       exact,
       looks,
+      sky: wishes,
       view: new View(exact),
       disc: new Disc(exact),
       mapAt: MAP_AT,
@@ -196,7 +221,7 @@ export async function createPicture(
     layers = [...LAYERS.map(layer => layer(made)), mods]
     mods.open(made)
     const named = Object.fromEntries(Object.keys(NAMED).map((name, i) => [name, layers[i]!]))
-    inside = { renderer, timer: new GPUTimer(renderer), layers: named }
+    inside = { renderer, timer: new GPUTimer(renderer), layers: named, stage: made }
     pointer = new Pointer(made)
     over = new Over(made)
   }
@@ -249,12 +274,39 @@ export async function createPicture(
   async function mission() {
     if (!stage) return
     const { colours, ground } = stage
-    colours.mission()
-    ground.mission(picture.wholeFeet && !exact)
-    await Promise.all(layers.map(layer => layer.mission?.()))
-    await final!.restyle(smooth)
-    await dress(stage)
-    await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
+    halfDressed = !exact && looks.hd !== 'off'
+    try {
+      // First, so that the land is painted once
+      await dressHd(stage)
+      colours.mission()
+      if (stage.hd) await stage.hd.mission()
+      ground.mission(picture.wholeFeet && !exact)
+      await Promise.all(layers.map(layer => layer.mission?.()))
+      await final!.restyle(smooth)
+      await dress(stage)
+      await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
+    } finally {
+      halfDressed = false
+    }
+  }
+
+  /** The player has changed the picture. `edges`: also how they are smoothed. */
+  async function redress(edges: boolean) {
+    const isOther = stage && prepared.has(ON_GROUND) && styleNow() !== style
+    if (!isOther && !edges) return
+    // 2D-HD has many shaders. The last picture stays until they are there
+    halfDressed = looks.hd !== 'off' || Boolean(stage?.hd)
+    try {
+      if (edges) await final?.restyle(smooth)
+      if (stage && isOther) await dress(stage)
+      if (!stage?.hd || !prepared.has(ON_GROUND)) return
+      prepared.clear()
+      await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
+    } finally {
+      halfDressed = false
+      // Also after an error, or no other look could be chosen
+      if (stage?.hd) prepared.add(ON_GROUND)
+    }
   }
 
   /** An error in one layer costs only what that one shows. */
@@ -268,14 +320,45 @@ export async function createPicture(
   }
 
   /** Every layer draws as the player wants it now. */
-  async function dress({ banks }: Stage) {
-    const newTiles = await banks.restyle(looks)
-    const now = `${styleOf(looks)} ${mods.edition}`
+  async function dress(on: Stage) {
+    await dressHd(on)
+    on.hd?.hides(on.ground.fog)
+    const newTiles = await on.banks.restyle(looks)
+    await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
+    const now = styleNow()
     if (!newTiles && now === style) return
     style = now
     // One after the other: the globe takes what the land has made
     for (const layer of layers) await layer.restyle?.()
     if (newTiles) over?.restyle()
+  }
+
+  /** The file of 2D-HD, once it was needed. */
+  let hdFile: typeof import('./hd/hd.ts') | undefined
+
+  /** The look 2D-HD comes with a file of its own, and goes without a trace. */
+  async function dressHd(on: Stage) {
+    const level = exact ? 'off' : looks.hd
+    if (level === (on.hd?.level ?? 'off')) return
+    const before = on.hd
+    if (before) on.scene.remove(before.sky)
+    on.hd = undefined
+    on.view.isRound = false
+    if (level !== 'off') {
+      try {
+        hdFile ??= await import('./hd/hd.ts')
+        on.view.isRound = true
+        on.hd = new hdFile.Hd(on, level)
+        if (on.colours.bank) await on.hd.mission(Boolean(before))
+        on.hd.sky.name = 'sky'
+        on.scene.add(on.hd.sky)
+      } catch (error) {
+        on.view.isRound = false
+        game.complain(error, '2D-HD')
+      }
+    }
+    final!.hd = on.hd
+    before?.dispose()
   }
 
   const onScreen = () => {
@@ -351,7 +434,7 @@ export async function createPicture(
   function show(moment: Moment, on: Stage, last: Final) {
     const { renderer, view, ground } = on
     fit(renderer, moment.screen)
-    const factor = last.fit(canvas.width, canvas.height, isPlain())
+    const factor = last.fit(canvas.width, canvas.height, isPlain(), sharpnessNow())
     const world = scaled(moment, factor)
     const line = moment.screen.scale * moment.screen.seen
     if (moment.loads || game.globals.interface_state !== PLAYING) {
@@ -366,6 +449,7 @@ export async function createPicture(
     clear(on)
     on.mapAt = picture.mapAt ?? MAP_AT
     view.look(moment, exact ? matrixOf(game) : undefined)
+    on.hd?.look(moment, looks)
     ground.part.value = moment.turnPart
     const onGlobe = moment.camera.globe > 0
     each(layers, layer => {
@@ -379,7 +463,7 @@ export async function createPicture(
     // The control panel hides the world behind it. Only its round map is drawn there,
     // together with the interface
     const left = Math.floor(moment.screen.panel * moment.screen.scale)
-    last.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : ALONE, left, line)
+    last.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : IN_MISSION, left, line)
   }
 
   mods.changed = tiles =>
@@ -403,13 +487,28 @@ export async function createPicture(
     turn() {
       stage?.ground.turn(picture.wholeFeet && !exact)
       each(layers, layer => layer.turn?.())
+      // The rules can begin to hide things in the middle of a mission
+      if (stage?.hd && hidesNow() !== Boolean(stage.hd.mist)) mods.changed?.(false)
     },
     looks,
+    sky: wishes,
+    get settled() {
+      return work
+    },
     get smooth() {
       return smooth
     },
     get automatic() {
       return automatic()
+    },
+    get autoSharpness() {
+      return autoSharpness()
+    },
+    get isEased() {
+      return isEased
+    },
+    set isEased(value) {
+      isEased = value
     },
     offers,
     // What is there, even if something could not be loaded
@@ -420,19 +519,20 @@ export async function createPicture(
           land: looks.land === 'ultra' && !stage?.relief.ready ? 'high' : looks.land,
           models: stage && stage.banks.tiles.scale > 1 ? 'ultra' : 'high',
         },
-        final?.smooth ?? smooth
+        final?.smooth ?? smooth,
+        sharpnessNow()
       ),
     change(given) {
       if (exact) return
       Object.assign(looks, given)
       const before = smooth
       smooth = smoothNow()
-      // What the window itself does can only be chosen when it is made
-      if (isPlain() && built !== wanted()) return renew()
-      next(async () => {
-        if (smooth !== before) await final?.restyle(smooth)
-        if (stage && prepared.has(ON_GROUND)) await dress(stage)
-      }).catch((error: unknown) => game.complain(error, 'picture'))
+      // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
+      // that it does not need
+      if ((isPlain() || looks.hd !== 'off') && built !== wanted()) return renew()
+      next(() => redress(smooth !== before)).catch((error: unknown) =>
+        game.complain(error, 'picture')
+      )
     },
     own: mods,
     through(x, y, width, height) {
@@ -444,9 +544,12 @@ export async function createPicture(
     get works() {
       return Boolean(stage) && !stale && failures < MANY_FAILURES
     },
+    get dresses() {
+      return halfDressed
+    },
     renew: () => void (stale && renew()),
     draw(moment) {
-      if (!stage || !final || stale) return
+      if (!stage || !final || stale || (halfDressed && !moment.loads)) return
       try {
         show(moment, stage, final)
         failures = 0
@@ -458,8 +561,12 @@ export async function createPicture(
       }
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
+    landAt,
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: new Look(game, files),
+    get far() {
+      return stage?.hd ? ramp(LEAVES, stage.view.out) : 0
+    },
     inside: () => inside,
   }
   return picture

@@ -50,6 +50,8 @@ export const TUTORIAL = 0x4000000
 export const NO_HINTS = 8
 /** Bits of `demo_flags`: the line of the Rolling Demo shows and a key ends it, a recorded game plays. */
 export const [DEMO_SHOWS, DEMO_PLAYS] = [4, 0x10]
+/** Bit of `session_flags`: the original hears the keys of its cheats. */
+export const CHEATS_ON = 0x8000
 /** Bits of `game_flags`: single missions, and the player shapes land and has a panel for that. */
 export const [NO_CAMPAIGN, LAND_SHAPING] = [1, 0x20]
 /**

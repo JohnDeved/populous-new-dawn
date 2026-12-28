@@ -27,7 +27,10 @@ export interface Changing extends Camera {
   nextScale: number
   nextPitch: number
 }
-interface View extends Pick<Camera, 'curvature' | 'scale' | 'pitch' | 'centreY' | 'horizon'> {
+export interface View extends Pick<
+  Camera,
+  'curvature' | 'scale' | 'pitch' | 'centreY' | 'horizon'
+> {
   seen: number
 }
 
@@ -43,6 +46,7 @@ export class Views {
   /** Where the four views are, and what is added to each of them. */
   private places: Place[] = []
   private ways: View[] = []
+  private first: View | undefined
 
   constructor(game: Game) {
     this.game = game
@@ -51,6 +55,13 @@ export class Views {
   /** Other records may stand in memory. */
   forget(): void {
     this.wanted = 1
+    this.first = undefined
+  }
+
+  /** The normal view, from which the free zoom begins. */
+  normal(seen: number): View {
+    if (!this.first || seen !== this.first.seen) this.first = this.between(VIEWS[0]!, seen)
+    return this.first
   }
 
   /**

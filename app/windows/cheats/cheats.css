@@ -1,0 +1,67 @@
+/* The window of ?cheats: small, at the side, in the glass of the others */
+.pop-cheats {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 100%;
+  border: calc(8 * var(--u)) solid transparent;
+  border-image: var(--glass) 18.75% fill / calc(8 * var(--u)) / 0 round;
+  background: rgb(32 16 4 / 0.55) border-box;
+  --row: calc(20 * var(--u));
+  font-size: calc(13 * var(--u));
+
+  > header {
+    display: flex;
+    justify-content: space-between;
+    gap: calc(12 * var(--u));
+    font-palette: --gold;
+    touch-action: none;
+    cursor: move;
+  }
+  > div {
+    width: calc(214 * var(--u));
+    overflow: hidden auto;
+    scrollbar-width: none;
+    touch-action: pan-y;
+  }
+  .pop-slider {
+    width: 100%;
+    height: var(--row);
+    grid-template-columns: 1fr calc(40 * var(--u));
+  }
+  .pop-row .pop-slider {
+    width: calc(120 * var(--u));
+  }
+  .pop-choice {
+    width: calc(90 * var(--u));
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(2 * var(--u));
+    margin: calc(2 * var(--u)) 0;
+    > * {
+      flex: 1 1 auto;
+      display: flex;
+    }
+    .pop-button {
+      flex: 1 1 auto;
+      white-space: nowrap;
+      border-width: calc(3 * var(--u)) calc(4 * var(--u));
+    }
+    :disabled {
+      opacity: 0.5;
+    }
+  }
+  .pop-chosen .pop-button {
+    border-image-source: var(--button-held);
+    font-palette: --gold;
+  }
+}
+@media (pointer: coarse) {
+  .pop-cheats {
+    --row: max(20 * var(--u), 36px);
+  }
+}

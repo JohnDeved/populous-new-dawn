@@ -36,7 +36,7 @@ import type { Camera } from '../parts.ts'
 import { needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
 import { type Pixels, readPng } from './png.ts'
-import { type Layer, PASS, type Stage } from './stage.ts'
+import { type Layer, ON_GROUND, PASS, type Stage } from './stage.ts'
 
 /** The original lays the sky out 640 wide with the horizon at 180. Its clouds end a bit lower. */
 const [WIDTH, HORIZON, END] = [640, 180, 192]
@@ -90,7 +90,7 @@ export function sky(stage: Stage): Layer {
   const at = attribute<'vec3'>('position', 'vec3')
   const material = new NodeMaterial()
   material.side = DoubleSide
-  material.depthTest = false
+  // Behind all, and only where nothing else is
   material.depthWrite = false
   material.vertexNode = vec4(at.xy.mul(size).add(origin), 1, 1)
 
@@ -136,8 +136,9 @@ export function sky(stage: Stage): Layer {
   paint()
   const mesh = new Mesh(new BufferGeometry(), material)
   mesh.frustumCulled = false
-  mesh.renderOrder = PASS.sky
+  mesh.renderOrder = PASS.behind
   mesh.visible = false
+  mesh.name = 'sky'
   stage.scene.add(mesh)
 
   const drift = new Drift(game)
@@ -177,6 +178,9 @@ export function sky(stage: Stage): Layer {
     },
 
     async restyle() {
+      // 2D-HD has a sky of its own
+      if (stage.hd) mesh.layers.disableAll()
+      else mesh.layers.set(ON_GROUND)
       if (looks.skyPixels === shown && edition === mods.edition) return
       shown = looks.skyPixels
       ;({ edition } = mods)

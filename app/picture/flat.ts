@@ -21,7 +21,6 @@ import {
   BufferAttribute,
   CustomBlending,
   DoubleSide,
-  DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
@@ -30,6 +29,7 @@ import {
   NodeMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  StreamDrawUsage,
   Vector2,
   Vector4,
 } from 'three/webgpu'
@@ -59,6 +59,8 @@ export function rgb({ pixels }: Colours, number: number): number {
  */
 export class Flat {
   count = 0
+  /** What is added from now on shows only so much. */
+  fade = 1
   data = new Float32Array(256 * STRIDE)
   readonly mesh = new Mesh(new InstancedBufferGeometry())
   private readonly banks: Banks
@@ -77,6 +79,8 @@ export class Flat {
     this.banks = banks
     this.exact = exact
     this.mesh.frustumCulled = false
+    // Until `show`
+    this.mesh.visible = false
     this.mesh.material = this.createMaterial()
     this.allocate()
   }
@@ -119,7 +123,7 @@ export class Flat {
   ): void {
     const at = this.entry(ax, ay, bx, by, cx, cy, dx, dy)
     this.data[at + 12] = colour
-    this.data[at + 13] = opacity
+    this.data[at + 13] = opacity * this.fade
     this.data[at + 14] = PLAIN
   }
 
@@ -180,7 +184,7 @@ export class Flat {
     data[at + 10] = pictures.left[number]! + pictures.storeWidth[number]! - edge
     data[at + 11] = pictures.top[number]! + pictures.storeHeight[number]! - edge
     data[at + 12] = colour
-    data[at + 13] = opacity
+    data[at + 13] = opacity * this.fade
     data[at + 14] = kind
     data[at + 15] = blended ? 1 : 0
   }
@@ -228,7 +232,8 @@ export class Flat {
     const geometry = new InstancedBufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
     this.instances = new InstancedInterleavedBuffer(this.data, STRIDE)
-    this.instances.setUsage(DynamicDrawUsage)
+    // A new version goes to the card once. As a dynamic one it would go again for each pass
+    this.instances.setUsage(StreamDrawUsage)
     ;['upper', 'lower', 'source', 'look'].forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(this.instances!, 4, 4 * i))
     )

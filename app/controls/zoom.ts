@@ -1,0 +1,213 @@
+/**
+ * The free zoom of 2D-HD as one number: how many octaves farther away the eye is than in the normal view. So -1
+ * is twice as near, and all is twice as large. The lens stays the same. No browser and no game in here.
+ */
+import type { Camera } from '../parts.ts'
+import type { View } from './views.ts'
+
+/** The places at which the rules have their three views. The whole world is at about 2.9, see `Zoom.most`. */
+export const [CLOSE, NORMAL, HIGH] = [-1, 0, 1]
+/** Their numbers in the rules, and how these look down: see `Camera.pitch`. */
+export const PRESETS = [3, 0, 2]
+const PITCHES = [1988, 1932, 1732, 1536]
+/** Pixels of the wheel for a whole step, and the most that one event counts: a part of a step. */
+const [WHEEL, MOST] = [360, 0.6]
+/** A pinch on a trackpad comes in much smaller numbers. */
+const PINCH = 70
+/** Steps in a second while the key is held, and what a short press does at least. */
+const [HELD, PRESSED] = [1.6, 0.25]
+/** Seconds to 1/e of the way: for the wheel and keys, for fingers, and where the rules lead. */
+export const [SOFT, FINGERS, LED] = [0.09, 0.03, 0.25]
+/** Steps in a second, at the most, where the rules lead. */
+const FASTEST = 3.6
+/** The rules get the next view after this many seconds of rest, and so far beyond the middle between two. */
+const [RESTS, PLAY] = [0.3, 0.1]
+/** As `EYE` in view.ts. */
+export const EYE = 6500
+/**
+ * At these places the camera looks down by so many degrees: little and evenly, as most of the way is distance.
+ * The second is steeper all the way.
+ */
+const PLACES = [-1, 0, 1, 2, 2.65]
+export const TILTS = { calm: [17, 23, 40, 66, 90], steep: [28, 38, 48, 68, 90] }
+/** So far the player can tilt the view himself, in degrees. Farther out than this place he cannot. */
+const [LEAST, LARGEST, UPRIGHT] = [12, 65, 1.5]
+/** The size of the world, in cells: as the original bends its land, and smaller far out. */
+const CELL = 256
+const SIZES = [44.5, 44.5, 44.5, 39, 34]
+/** Units of the screen from its middle down to the point that the camera looks at. Then more of the sky is seen. */
+const LOWER = [44, 44, 30, 0, 0]
+/** The world takes this part of the smaller side of the picture, from its middle to its edge. */
+const FILLS = 0.45
+
+/** A smooth curve through points that never turns back between them. */
+export class Curve {
+  private readonly at: readonly number[]
+  private readonly values: readonly number[]
+  private readonly slopes: number[]
+
+  /** `last`: the slope at the end. Without it the curve ends as it comes. */
+  constructor(at: readonly number[], values: readonly number[], last?: number) {
+    this.at = at
+    this.values = values
+    const ways = at.slice(1).map((x, i) => (values[i + 1]! - values[i]!) / (x - at[i]!))
+    this.slopes = at.map((_, i) => {
+      const [before, after] = [ways[i - 1] ?? ways[i]!, ways[i] ?? ways[i - 1]!]
+      return before * after > 0 ? (2 * before * after) / (before + after) : 0
+    })
+    if (last !== undefined) this.slopes[at.length - 1] = last
+  }
+
+  of(x: number): number {
+    const { at, values, slopes } = this
+    const end = at.length - 1
+    if (x <= at[0]!) return values[0]! + slopes[0]! * (x - at[0]!)
+    if (x >= at[end]!) return values[end]! + slopes[end]! * (x - at[end]!)
+    let i = 0
+    while (x > at[i + 1]!) i++
+    const wide = at[i + 1]! - at[i]!
+    const t = (x - at[i]!) / wide
+    const [from, to] = [values[i]!, values[i + 1]!]
+    const [a, b] = [slopes[i]! * wide, slopes[i + 1]! * wide]
+    return from + t * (a + t * (3 * (to - from) - 2 * a - b + t * (2 * (from - to) + a + b)))
+  }
+}
+
+export class Zoom {
+  /** What is shown, and what the player wants. */
+  z = NORMAL
+  target = NORMAL
+  /** The whole world is in the picture. */
+  most = 3
+  /** There the eye is so many octaves farther away than in the normal view. A view that shows more needs less. */
+  private end = 3
+  /** The last place among the views of the rules that the player has wanted. */
+  ground = NORMAL
+  /** How far the player has tilted the view, in degrees. */
+  tilted = 0
+  /** It goes back to the usual tilt. */
+  levels = false
+  /** Seconds to 1/e of the way there. */
+  private pace = SOFT
+  /** Held keys: 1 out, -1 in. */
+  private held = 0
+  /** Seconds since the target has moved. */
+  private rested = 0
+  private lines = 0
+  private pitches = new Curve(PLACES, TILTS.calm, 0)
+  private readonly radius = new Curve(PLACES, SIZES, 0)
+  private readonly lower = new Curve(PLACES, LOWER, 0)
+
+  set tilts(wanted: keyof typeof TILTS) {
+    this.pitches = new Curve(PLACES, TILTS[wanted], 0)
+  }
+
+  /** The size of the picture in units of the screen, without the control panel, and `Camera.scale`. */
+  fit(width: number, height: number, scale: number): void {
+    const lines = Math.min(width, height)
+    if (lines === this.lines) return
+    const wasOut = this.lines > 0 && this.target === this.most
+    this.lines = lines
+    const slope = (FILLS * lines * 32) / scale
+    const radius = SIZES.at(-1)! * CELL
+    const back = radius * (Math.sqrt(1 + 1 / slope ** 2) - 1)
+    this.end = Math.max(Math.log2(back / EYE), HIGH)
+    this.most = Math.max(this.end, PLACES.at(-1)!)
+    if (wasOut || this.target > this.most) this.target = this.most
+  }
+
+  /** The wheel turns by so many pixels. `pinch`: two fingers on a trackpad. */
+  wheel(way: number, pinch = false): void {
+    const by = way / (pinch ? PINCH : WHEEL)
+    this.by(Math.max(-MOST, Math.min(MOST, by)))
+  }
+
+  /** A key goes down, 1 to go out and -1 to go in, or comes up again. */
+  hold(way: number): void {
+    if (way && way !== this.held) this.by(way * PRESSED)
+    this.held = way
+  }
+
+  private by(way: number): void {
+    this.go(this.target + way, SOFT)
+  }
+
+  /** To this place, at once with a pace of 0. */
+  go(target: number, pace: number): void {
+    this.target = Math.min(Math.max(target, CLOSE), this.most)
+    if (this.target <= HIGH) this.ground = this.target
+    this.pace = pace
+    this.rested = 0
+    if (!pace) this.z = this.target
+  }
+
+  /** One picture. */
+  step(dt: number): void {
+    if (this.held) this.by(this.held * HELD * dt)
+    this.rested += dt
+    const left = this.target - this.z
+    if (Math.abs(left) < 1e-4) this.z = this.target
+    else {
+      const way = left * (1 - Math.exp(-dt / this.pace))
+      const most = this.pace === LED ? FASTEST * dt : Infinity
+      this.z += Math.min(Math.max(way, -most), most)
+    }
+    if (this.z > UPRIGHT) this.levels = true
+    if (!this.levels) return
+    this.tilted *= Math.exp(-dt / LED)
+    this.levels = Math.abs(this.tilted) > 0.01
+  }
+
+  /** Whether the player's hands move it now. */
+  get moves(): boolean {
+    return this.z !== this.target
+  }
+
+  /** The view that the rules should have, if it is not this one. */
+  due(preset: number): number | undefined {
+    if (this.rested < RESTS || this.held) return undefined
+    const now = PRESETS.indexOf(preset) - 1
+    const wanted = Math.min(this.target, HIGH)
+    if (now < CLOSE || Math.abs(wanted - now) < 0.5 + PLAY) return undefined
+    return PRESETS[Math.round(wanted) + 1]!
+  }
+
+  /** The player tilts the view by so many degrees, down if above 0. */
+  tilt(by: number): void {
+    if (this.z > UPRIGHT) return
+    this.levels = false
+    const own = this.pitches.of(this.z)
+    this.tilted = Math.min(Math.max(own + this.tilted + by, LEAST), LARGEST) - own
+  }
+
+  /** The place at which the rules look down like this. */
+  placeOf(pitch: number): number {
+    const next = PITCHES.findIndex(one => pitch >= one)
+    if (next <= 0) return next ? this.most : CLOSE
+    const [from, to] = [PITCHES[next - 1]!, PITCHES[next]!]
+    const end = next === PITCHES.length - 1 ? this.most : next - 1
+    return next - 2 + ((from - pitch) / (from - to)) * (end - next + 2)
+  }
+
+  /** How the camera looks down now, in degrees. */
+  get pitch(): number {
+    const own = this.pitches.of(this.z)
+    const most = Math.max(own, LARGEST)
+    return Math.min(Math.max(own + this.tilted, LEAST), most)
+  }
+
+  /** Puts its view into a camera. `normal`: the one of the rules. `steeper`: it looks down at least so much. */
+  show(camera: Camera, normal: View, steeper = 0): void {
+    const { z } = this
+    const pitch = Math.max(this.pitch, steeper)
+    camera.scale = normal.scale
+    camera.pitch = 2048 - (pitch * 1024) / 180
+    camera.curvature = normal.curvature
+    camera.centreX = 0
+    camera.centreY = this.lower.of(z) * normal.seen
+    const beyond = Math.max(z - HIGH, 0) / (this.most - HIGH)
+    camera.back = EYE * 2 ** (Math.min(z, HIGH) + beyond * (this.end - HIGH))
+    camera.far = EYE * 2 ** z
+    camera.radius = this.radius.of(z) * CELL
+  }
+}
