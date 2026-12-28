@@ -19,27 +19,39 @@ const SWAMP_LIES = 18
 const [DRAFT, SINGLE, SAVE] = [900, 1200, 1900]
 /** From this turn on more people train. */
 const MORE = 4400
+/** Warriors, Firewarriors and Preachers then. */
+const MEN = [10, 40, 20] as const
 /** The Shaman goes for the other one with Lightning. After the last turn the army goes anyway. */
 const [STRIKE, LATEST] = [3700, 5000]
 /** With so few Dakini left everybody hunts. */
 const FEW = 7
 /**
- * Turn and ticks. Short waits that a search has found: the same plan goes better or worse with
- * every small change of timing.
+ * Firewarriors and Preachers: count targets in so many cells, what one is worth in cells of way, and
+ * how many turns they stay.
+ */
+const [REACH, WORTH, STAY] = [8, 2, 200]
+/**
+ * Warriors: turns until a squad gives up. A tower may be so many cells further than a hut, and a
+ * building than somebody outside.
+ */
+const [PATIENCE, HUT, PREY] = [120, 4, 20]
+/** Look at the outpost in the west when so few targets are left in the village. */
+const REST = 4
+/**
+ * Turn and ticks. Short waits, found by a search. Every small change of timing changes the fights.
  */
 const WAITS: [number, number][] = [
   [457, 17],
   [716, 15],
   [1402, 23],
   [1562, 5],
-  [3969, 3],
-  [4539, 15],
-  [4869, 7],
-  [5556, 20],
-  [5669, 8],
-  [6126, 23],
-  [6569, 7],
-  [6757, 23],
+  [3969, 12],
+  [4172, 22],
+  [5000, 9],
+  [5044, 5],
+  [5369, 22],
+  [5906, 22],
+  [6162, 6],
 ]
 type Point = [number, number]
 type Phase = 'grow' | 'hold' | 'strike' | 'storm' | 'hunt'
@@ -59,8 +71,8 @@ const spot = (t: { x: number; y: number }) => `${(t.x & 0xffff) >> 9},${(t.y & 0
 /**
  * Fractured Earth. Train Warriors, Firewarriors and Preachers early. Close the road with a Swamp and
  * beat the Dakini behind it. Their army is gone then: the Shaman walks to the village alone and
- * strikes the other one with Lightning. Squads of Warriors empty towers and huts, all others stay
- * together out of reach of the towers.
+ * strikes the other one with Lightning. Squads of Warriors empty towers and huts. Firewarriors and
+ * Preachers stay together and go where most of the Dakini are.
  */
 export function winTwentyOne(p: Quick, show = false): void {
   const say = (what: string) => {
@@ -162,7 +174,7 @@ export function winTwentyOne(p: Quick, show = false): void {
     [2750, 63, 67],
     [2950, 66, 50],
   ]
-  /** Level ground. The first school stands on turn 580 here, on a slope it takes until 800. */
+  /** Level ground. The builders lose no time on a slope. */
   const sites: { model: number; turn: number; at: Point; crew: number; wood: Point }[] = [
     { model: FIRE_HUT, turn: 30, at: [26.5, 89.5], crew: 5, wood: [29, 91] },
     { model: WARRIOR_HUT, turn: 640, at: [32, 91.5], crew: 10, wood: [35, 97] },
@@ -177,6 +189,7 @@ export function winTwentyOne(p: Quick, show = false): void {
   let ordered = 0
   let marched = 0
   let gathered = 0
+  let arrived = 0
   let phase = 'grow' as Phase
   /** The Swamp lies on the road and the army stands behind it. */
   let closed = false
@@ -213,6 +226,8 @@ export function winTwentyOne(p: Quick, show = false): void {
     const she = p.shaman()
     if (!she || !p.shots(LIGHTNING) || p.turn < spelled + 20) return false
     if (apart(she, at) > range() * 0.75 * 512) return false
+    // It does not spare friends
+    if (p.people(0).some(t => t.model !== SHAMAN && apart(t, at) < 2 * 512)) return false
     p.go(at, 1300)
     p.wait(2)
     p.visible(at)
@@ -255,10 +270,11 @@ export function winTwentyOne(p: Quick, show = false): void {
   const work = () => {
     // The next site needs its crew
     if (sites[0] && p.turn > sites[0].turn - 60) return
+    const storms = p.turn > MORE
     const wanted = new Map([
-      [WARRIOR_HUT, { kind: WARRIOR, so: 10 }],
-      [FIRE_HUT, { kind: FIREWARRIOR, so: p.turn > MORE ? 40 : 14 }],
-      [TEMPLE, { kind: PREACHER, so: p.turn > MORE ? 20 : 8 }],
+      [WARRIOR_HUT, { kind: WARRIOR, so: storms ? MEN[0] : 10 }],
+      [FIRE_HUT, { kind: FIREWARRIOR, so: storms ? MEN[1] : 14 }],
+      [TEMPLE, { kind: PREACHER, so: storms ? MEN[2] : 8 }],
     ])
     const pupils = p.braves().filter(t => t.order_state === TRAINS)
     const most = [...wanted.values()].reduce((sum, { so }) => sum + so, 0)
@@ -423,7 +439,7 @@ export function winTwentyOne(p: Quick, show = false): void {
    * Shots from a tower hardly hurt a Warrior. Five of them pull the guard out and kill him in 30
    * turns, or knock a stage off a hut. Then everybody runs out of it and nobody is born there.
    */
-  const raid = (inside: Map<number, number>, open: Someone[], priests: Someone[]) => {
+  const raid = (inside: Set<number>, open: Someone[], priests: Someone[]) => {
     const houses = p.things(BUILDING, undefined, 1)
     const worth = (b: House) => (b.model < TOWER ? b.state === FINISHED : inside.has(b.id))
     // A Preacher would turn the whole squad
@@ -439,7 +455,7 @@ export function winTwentyOne(p: Quick, show = false): void {
       .find(t => t.state !== LISTENS && !squads.some(s => s.ids.includes(t.id)))
     if (!first || p.turn <= ordered + 8) return
     ordered = p.turn
-    const cost = (b: House) => apart(b, first) + (b.model === TOWER ? 0 : 4 * 512)
+    const cost = (b: House) => apart(b, first) + (b.model === TOWER ? 0 : HUT * 512)
     const house = houses
       .filter(b => worth(b) && safe(b) && !squads.some(s => s.on === b.id))
       .toSorted((a, b) => cost(a) - cost(b))[0]
@@ -447,23 +463,23 @@ export function winTwentyOne(p: Quick, show = false): void {
       open.filter(t => t.model !== PREACHER && safe(t)),
       first
     )[0]
-    const hunts = prey && (!house || apart(prey, first) + 20 * 512 < cost(house))
+    const hunts = prey && (!house || apart(prey, first) + PREY * 512 < cost(house))
     const to = hunts ? prey : house
     if (!to) return
     p.go(first, 1300)
     p.kind(WARRIOR, 'five')
+    p.until(() => p.selected().length, 8)
     const ids = p.selected().map(t => t.id)
-    const until = p.turn + (hunts ? 50 : 120 + (apart(to, first) / 512) * 10)
+    const until = p.turn + (hunts ? 50 : PATIENCE + (apart(to, first) / 512) * 10)
     charge(to, [400, 900])
     for (const s of squads) s.ids = s.ids.filter(id => !ids.includes(id))
     squads.push({ ids, on: to.id, until })
     say(`${ids.length} Warriors to ${spot(to)}`)
   }
-  /** Firewarriors and Preachers stay together, out of reach of the guards on towers. */
-  const follow = (lead: Someone, open: Someone[], priests: Someone[], guards: Thing[]) => {
+  /** Firewarriors and Preachers stay together. */
+  const follow = (lead: Someone, open: Someone[], priests: Someone[], houses: Thing[]) => {
     if (p.turn <= gathered + 30) return
     const both = [FIREWARRIOR, PREACHER]
-    const near1 = (t: Thing, cells: number) => guards.some(g => apart(g, t) < cells * 512)
     const holy = near(priests, lead)[0]
     if (holy && apart(holy, lead) < 20 * 512 && p.people(0, FIREWARRIOR).length) {
       const at = post(holy)
@@ -471,33 +487,33 @@ export function winTwentyOne(p: Quick, show = false): void {
       gathered = p.turn + (at === holy ? 20 : 60)
       return
     }
-    const free = open.filter(t => !near1(t, 5) && (t.x & 0xffff) > 40 * 512)
-    const crowd = (t: Thing) => free.filter(u => apart(t, u) < 4 * 512).length
-    const score = (t: Thing) => apart(t, lead) / 512 - 3 * Math.min(crowd(t), 6)
-    const to = free.toSorted((a, b) => score(a) - score(b))[0]
-    if (near1(lead, 6.5)) {
-      send(both, 80, 66)
-      gathered = p.turn + 60
-    } else if (to && apart(to, lead) < 30 * 512) {
-      const way = apart(to, lead) / 512
-      for (const kind of both) attack(kind, to)
-      gathered = p.turn + 50 + way * 5
-    } else if (apart(lead, cell(80, 66)) > 5 * 512) {
-      send(both, 80, 66)
-      gathered = p.turn + 100
-    }
+    // Whoever is idle shoots at all that is near, at buildings too. So stand where most of it is.
+    // Nobody can shoot a listener. The outpost in the west comes last.
+    const targets = [...open.filter(t => t.state !== LISTENS), ...houses]
+    const east = targets.filter(t => (t.x & 0xffff) > 70 * 512)
+    const all = east.length > REST ? east : targets
+    const around = (t: Thing) => all.filter(u => apart(t, u) < REACH * 512).length
+    const score = (t: Thing) => apart(t, lead) / 512 - WORTH * Math.min(around(t), 8)
+    const to = all.toSorted((a, b) => score(a) - score(b))[0]
+    if (!to) return
+    if (around(lead) && p.turn < arrived + STAY) return
+    say(`All to ${spot(to)}, ${around(to)} there`)
+    const way = apart(to, lead) / 512
+    send(both, to.x / 512, to.y / 512)
+    gathered = p.turn
+    arrived = p.turn + way * 9
   }
   const storm = () => {
     const all = enemies()
     const houses = p.things(BUILDING, undefined, 1)
-    /** How many are in a tower or a hut. */
-    const inside = new Map<number, number>()
+    /** Towers and huts with people. */
+    const inside = new Set<number>()
     const open: Someone[] = []
     for (const one of all) {
       const house = near(houses, one).find(b =>
         b.model === TOWER ? apart(b, one) < 300 : one.state === HOUSED && apart(b, one) < 900
       )
-      if (house) inside.set(house.id, (inside.get(house.id) ?? 0) + 1)
+      if (house) inside.add(house.id)
       else open.push(one)
     }
     const priests = all.filter(t => t.model === PREACHER)
@@ -506,10 +522,13 @@ export function winTwentyOne(p: Quick, show = false): void {
     )
     raid(inside, open, priests)
     const lead = middle([...p.people(0, FIREWARRIOR), ...p.people(0, PREACHER)])
-    if (lead) follow(lead, open, priests, guards)
+    if (lead) {
+      const left = houses.filter(b => (b.model < TOWER ? b.state === FINISHED : guards.includes(b)))
+      follow(lead, open, priests, left)
+    }
     const she = p.shaman()
     if (!she) return
-    const crowd = (t: Thing) => all.filter(u => apart(t, u) < 500).length
+    const crowd = (t: Thing) => all.filter(u => apart(t, u) < 500 && u.state !== LISTENS).length
     const crowds = all.filter(t => crowd(t) > 2).toSorted((a, b) => crowd(b) - crowd(a))
     // Their Shaman comes back after a while
     if (p.shots(LIGHTNING))
@@ -567,6 +586,7 @@ export function winTwentyOne(p: Quick, show = false): void {
       if (!to) continue
       p.go(from, 1300)
       p.kind(kind, 'five')
+      p.until(() => p.selected().length, 8)
       const way = (apart(to.on, from) / 512) * 9
       for (const one of p.selected())
         walks.set(one.id, p.turn + (kind === PREACHER ? 30 + way : 12))
