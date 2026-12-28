@@ -46,6 +46,7 @@ import { LAMP } from './hd/effects.ts'
 import type { Hd } from './hd/hd.ts'
 import type { Lamps } from './hd/lamps.ts'
 import { toLight } from './hd/light.ts'
+import type { Wall } from './hd/walls.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { SQUARES } from './relief.ts'
 import { lightOf, printed, Tiles } from './tiles.ts'
@@ -212,14 +213,20 @@ export function land(stage: Stage): Layer {
           const isFine = landPixels && tiles.side === FINE
           const met = isFine ? hd.materials.squareAt(cells, at.y, up, squares) : undefined
           const slope = new Slope(cells)
+          const spot = (met ?? crisp(cells.mul(FINE)).div(FINE)).toVar()
+          const { walls, wander } = hd.materials
+          const style = { side: finest ? SQUARES : tiles.side, pixels: landPixels }
+          const wall = walls.at(cells, at.y, up, wet.not(), wander, style)
           if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met, slope)))
           else {
             const there = finest
-              ? relief.coast(cells, wet, landPixels, hd.materials.wander, met).toVar()
+              ? relief.coast(cells, wet, landPixels, wander, met, wall).toVar()
               : tiles.colour(whole, landPixels ? flat : inside).toVar()
             If(wet.not(), () => void own.assign(there))
           }
-          return inLight(hd, isDry, own.rgb, own.a, cells, slope, at, up, met)
+          if (finest) walls.relief(wall)
+          else own.assign(walls.colour(own, wall, printed(own.a), wander, style))
+          return inLight(hd, isDry, own.rgb, own.a, cells, slope, at, up, spot, wall)
         }
         const painted = tiles?.colour(whole, landPixels ? flat : inside)
         const colour = painted
@@ -284,10 +291,10 @@ export function land(stage: Stage): Layer {
     slope: Slope,
     at: Node<'vec3'>,
     up: Node<'vec3'>,
-    met?: Node<'vec2'>
+    spot: Node<'vec2'>,
+    wall: Wall
   ) => {
     const own = toLight(mods.colour('land', colour)).toVar()
-    const spot = (met ?? crisp(cells.mul(FINE)).div(FINE)).toVar()
     const falls = (side: Node<'vec3'>) =>
       hd.light(at, side).mul(dark.div(weight).mul(CONTACT).oneMinus())
     const light = vec3(0).toVar()
@@ -305,7 +312,8 @@ export function land(stage: Stage): Layer {
         finest ? undefined : lightOf(colour, kind),
         texel => tiles!.light(texel),
         // The finest land says no more than land or water
-        finest ? float(1) : printed(kind)
+        finest ? float(1) : printed(kind),
+        wall
       )
       light.assign(falls(made.normal))
       all.assign(hd.fromLand(own, light, made, at, float(1).div(weight)))
@@ -368,7 +376,7 @@ export function land(stage: Stage): Layer {
     if (other && (!finest || stage.hd)) tiles = new Tiles(renderer, painter, landPixels)
     if (finest) relief.update(painter, Infinity, tiles?.paint)
     else tiles!.update(Infinity)
-    stage.hd?.materials.update(painter)
+    stage.hd?.materials.update(painter, finest)
     if (!finest || stage.hd) paintWater(water, colours, painter.isFlat)
     if (other) paint()
   }
@@ -460,7 +468,7 @@ export function land(stage: Stage): Layer {
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
       const { hd } = stage
-      hd?.materials.update(painter)
+      hd?.materials.update(painter, finest)
       if (hd) painter.prepare()
       if (!hd || !mesh.visible) return
       pools.shine(hd.lamps)
