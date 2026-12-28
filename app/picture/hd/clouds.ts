@@ -318,21 +318,23 @@ export class Clouds {
     return texture3D(this.billows, place).level(float(0)).r.oneMinus()
   }
 
+  /** `inside` as if there were no billows. One read. */
+  smooth(place: Node<'vec3'>, level: Level): Node<'float'> {
+    const heap = this.heap(place.xz, level).toVar()
+    const { up } = this
+    up.assign(place.y.sub(level.foot).sub(heap.y).div(level.thick))
+    // The foot is flat, with a round edge
+    return heap.x.sub(up).sub(up.mul(-9).add(1).max(0).mul(0.3))
+  }
+
   /**
    * How far inside of a cloud a place is, given from the camera: above 0 inside, below outside, in parts of
    * the thickness. `isFine`: with the small billows of the edge.
    */
   inside(place: Node<'vec3'>, level: Level, isFine: boolean): Node<'float'> {
-    const { at, foot, thick } = level
-    const heap = this.heap(place.xz, level).toVar()
-    const { hull, up } = this
-    up.assign(place.y.sub(foot).sub(heap.y).div(thick))
-    const all = heap.x
-      .sub(up)
-      // The foot is flat, with a round edge
-      .sub(up.mul(-9).add(1).max(0).mul(0.3))
-      .toVar()
-    hull.assign(all)
+    const { at } = level
+    const all = this.smooth(place, level).toVar()
+    this.hull.assign(all)
     // Billows only take away. So outside they are not looked up
     If(all.greaterThan(0), () => {
       const billow = place.add(vec3(at.x, at.y.negate(), at.z)).toVar()

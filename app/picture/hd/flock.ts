@@ -26,8 +26,10 @@ import {
   type NodeMaterial,
   type OrthographicCamera,
   type QuadMesh,
+  NearestFilter,
   RedFormat,
   RenderTarget,
+  RGFormat,
   type Texture,
   Vector2,
   type WebGPURenderer,
@@ -51,6 +53,11 @@ const LEVELS = {
 const PIXELS = { high: 1_800_000, medium: 900_000, low: 450_000 } satisfies Record<HdLevel, number>
 /** It changes at these parts of the way out, coming in and going out. */
 const FINER = [0.3, 0.4] as const
+/**
+ * Each block of so many pixels first asks one look, a cone as wide as the block, from where to where there are clouds at
+ * all. So most looks through the free sky are done once for all of them.
+ */
+const BLOCK = 8
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120
 /** Places in a small pixel where the world is looked up. */
@@ -74,6 +81,12 @@ export class Flock {
   private readonly quad: QuadMesh
   /** One pixel of the small picture, as a part of it. */
   private readonly pixel = uniform(new Vector2())
+  /** A number for each block, `Sight.reach`, and so large is this picture in blocks. */
+  private readonly blocks: RenderTarget
+  private readonly scout: QuadMesh
+  private readonly part = uniform(new Vector2(1, 1))
+  /** From the middle of a block to its corner, as a slope, and half of it more: `Sight.free` is not exact. */
+  private readonly spread = uniform(0)
 
   /** `distances`: from the eye, 1 where the camera looks, and beside it the number for `isSky`. */
   constructor(
@@ -97,6 +110,17 @@ export class Flock {
       minFilter: LinearFilter,
     })
     this.target.textures[1]!.format = RedFormat
+    this.blocks = new RenderTarget(1, 1, {
+      type: HalfFloatType,
+      format: RGFormat,
+      depthBuffer: false,
+      magFilter: NearestFilter,
+      minFilter: NearestFilter,
+    })
+    const { part, spread } = this
+    this.scout = covering(
+      Fn(() => vec4(sight.reach(this.slopeAt(screenUV.div(part)).toVar(), spread, own), 0, 1))()
+    )
     const seen = Fn(() => {
       const slope = this.slopeAt(screenUV).toVar()
       const land = float(0).toVar()
@@ -105,7 +129,8 @@ export class Flock {
         const { distance, sky } = this.parts(texture(distances, at).level(float(0)).xy.toVar())
         land.assign(max(land, select(sky.greaterThan(0), 1e5, distance)))
       }
-      const all = sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), own).toVar()
+      const reach = texture(this.blocks.texture, screenUV.mul(part)).level(float(0)).xy.toVar()
+      const all = sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), reach, own).toVar()
       // Lightning behind them shines most where they are bright
       const flash = heaven.flash(slope).mul(all.rgb.mul(4).add(all.a.oneMinus().mul(0.2)))
       return vec4(all.rgb.add(flash), all.a)
@@ -116,7 +141,8 @@ export class Flock {
 
   dispose(): void {
     this.target.dispose()
-    ;(this.quad.material as NodeMaterial).dispose()
+    this.blocks.dispose()
+    for (const { material } of [this.quad, this.scout]) (material as NodeMaterial).dispose()
   }
 
   setSize(width: number, height: number): void {
@@ -126,7 +152,7 @@ export class Flock {
   }
 
   private fit(): void {
-    const { target, own, pixel, window } = this
+    const { target, blocks, part, own, pixel, window } = this
     const { width, height } = window
     const fine = Math.max(Math.ceil(Math.sqrt((width * height) / this.most)), 1)
     const by = this.isFine ? Math.min(fine, own.by) : own.by
@@ -134,10 +160,13 @@ export class Flock {
     if (wide === target.width && high === target.height) return
     target.setSize(wide, high)
     pixel.value.set(1 / wide, 1 / high)
+    blocks.setSize(Math.ceil(wide / BLOCK), Math.ceil(high / BLOCK))
+    part.value.set(wide / BLOCK / blocks.width, high / BLOCK / blocks.height)
   }
 
-  prepare(camera: OrthographicCamera): Promise<void> {
-    return compile(this.renderer, this.quad, camera, this.target)
+  async prepare(camera: OrthographicCamera): Promise<void> {
+    await compile(this.renderer, this.scout, camera, this.blocks)
+    await compile(this.renderer, this.quad, camera, this.target)
   }
 
   draw(camera: OrthographicCamera): void {
@@ -147,8 +176,13 @@ export class Flock {
       this.isFine = isFine
       this.fit()
     }
-    this.renderer.setRenderTarget(this.target)
-    this.renderer.render(this.quad, camera)
+    const { renderer, target, blocks, view } = this
+    const { x, y } = view.zoom.value
+    this.spread.value = 1.5 * Math.hypot(BLOCK / target.width / x, BLOCK / target.height / y)
+    renderer.setRenderTarget(blocks)
+    renderer.render(this.scout, camera)
+    renderer.setRenderTarget(target)
+    renderer.render(this.quad, camera)
   }
 
   /** The direction of a place of the picture, right and up from ahead. */
