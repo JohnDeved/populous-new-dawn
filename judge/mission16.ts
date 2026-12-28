@@ -551,9 +551,9 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(12450)) return
   raze(FIREWARRIOR, ...south)
   if (!reach(12560)) return
-  raze(BRAVE, ...west, ...south)
+  raze(BRAVE, [81, 95], [81, 104], [77, 104], [73, 100], ...south)
   if (!reach(12670)) return
-  march([67, 23], [83, 41], [95, 48])
+  march([67, 23], [83, 41], [95, 50])
   if (!reach(12770)) return
   raze(WARRIOR, ...north, ...south)
   if (!reach(12880)) return
@@ -563,16 +563,15 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(13150)) return
   fire(88, 93)
   preach([90, 102], [88, 93])
-  // Meet the survivors as they cross the pass.
-  if (!reach(13235)) return
-  lightning(90, 46)
+
+  // Help the Brave fighting a Firewarrior by the school, then take the next tower.
+  if (!reach(13212)) return
+  p.kind(BRAVE)
+  walk([86, 101])
   if (!reach(13310)) return
-  attack(CHUMARA, 89, 93)
-  if (!reach(13470)) return
-  attack(CHUMARA, 89, 93)
-  if (!reach(13560)) return
-  raze(BRAVE, [95, 111], [101, 119], [104, 115])
-  if (!reach(13650)) return
-  lightning(92, 44)
-  reach(13780)
+  raze(BRAVE, [88, 106], [79, 109], [90, 120])
+  // Let the last Brave catch up with the Shaman before striking the group.
+  if (!reach(13424)) return
+  lightning(95, 50)
+  reach(13520)
 }
