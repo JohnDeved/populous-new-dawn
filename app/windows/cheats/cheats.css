@@ -29,7 +29,7 @@
   .pop-slider {
     width: 100%;
     height: var(--row);
-    grid-template-columns: 1fr calc(34 * var(--u));
+    grid-template-columns: 1fr calc(40 * var(--u));
   }
   .pop-row .pop-slider {
     width: calc(120 * var(--u));
