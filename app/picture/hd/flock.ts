@@ -41,9 +41,9 @@ import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
 const LEVELS = {
-  high: { by: 3, steps: 180, finest: 0.0042, toSun: [130, 400, 950] },
-  medium: { by: 4, steps: 144, finest: 0.0065, toSun: [180, 700] },
-  low: { by: 6, steps: 108, finest: 0.011, toSun: [380] },
+  high: { by: 3, steps: 180, finest: [0.0061, 0.0042], toSun: [130, 400, 950] },
+  medium: { by: 4, steps: 144, finest: [0.0065, 0.0065], toSun: [180, 700] },
+  low: { by: 6, steps: 108, finest: [0.011, 0.011], toSun: [380] },
 } satisfies Record<HdLevel, Care & { by: number }>
 /**
  * Seen from far out each cloud is only a few pixels wide and needs few steps. There the picture is finer: as fine
