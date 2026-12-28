@@ -52,6 +52,8 @@ const L = 0x26
  */
 const BATTERY: Point = [123.5, 127.5]
 const ALTAR: Point = [125.5, 127.5]
+/** With so few left the Dakini cannot hold their town any more. */
+const FEW = 45
 /** So many begin the war. They leave from this turn on. */
 const [ARMY, EMBARK] = [46, 3800]
 /** The soldiers gather here, land there and wait for each other. */
@@ -1142,7 +1144,14 @@ export function winTwenty(p: Quick, show = false): void {
       const she = p.shaman()
       const army = troops()
       if (!she || [SWIMS, DYING, CASTS].includes(she.state) || she.vehicle) continue
-      if (apart(she, RALLY) > 9 * 512 && !theirs(she)) continue
+      if (apart(she, RALLY) > 9 * 512 && !theirs(she)) {
+        // She has come back to life at home
+        if (!she.order_state || she.state === BLOCKED) {
+          march(...(apart(she, HOME) < 14 * 512 ? ROUTE : ROUTE.slice(5)))
+          yield pause(100)
+        }
+        continue
+      }
       const foes = p
         .people(1)
         .filter(
@@ -1208,6 +1217,9 @@ export function winTwenty(p: Quick, show = false): void {
       }
     }
   }
+  const inTower = (o: Place & { class: number }) =>
+    o.class === PERSON &&
+    p.things(BUILDING, TOWER, 1).some(t => apart(t, o) < 400)
   function* front(): Job {
     yield () => troops().length >= ARMY - 8 && p.shaman() && apart(p.shaman()!, RALLY) < 6 * 512
     say(`${troops().length} soldiers at the front`)
@@ -1215,6 +1227,13 @@ export function winTwenty(p: Quick, show = false): void {
     say('Over')
     crossed = true
     let asked = -999
+    let goal: ReturnType<typeof targets>[number] | undefined
+    /** Targets that could not be reached, and when to try again. */
+    const shunned = new Map<number, number>()
+    let tries = 0
+    let stood = centre([RALLY])
+    const isGone = (o: { class: number; tribe: number; state: number }) =>
+      ![PERSON, BUILDING].includes(o.class) || o.tribe !== 1 || o.state === DYING
     while (true) {
       yield pause(12)
       const army = troops()
@@ -1223,31 +1242,61 @@ export function winTwenty(p: Quick, show = false): void {
         continue
       }
       const middle = centre(army)
-      const [foe] = near(targets(), middle)
-      if (!foe) return
-      const far = apart(foe, middle) / 512
+      const isWeak = p.people(1).length < FEW
+      if (goal && isGone(goal)) {
+        goal = undefined
+        asked = -999
+      }
+      if (!goal || !isWeak || goal.class === PERSON) {
+        const list = targets()
+        const open = list.filter(o => (shunned.get(o.id) ?? 0) < p.turn)
+        const soft = open.filter(o => !(o.class === BUILDING && o.model === TOWER) && !inTower(o))
+        const [next] = near(isWeak && soft.length ? soft : open.length ? open : list, middle)
+        if (!next) return
+        if (next.id !== goal?.id) tries = 0
+        goal = next
+      }
+      const far = apart(goal, middle) / 512
       // They come one after the other. Wait for them as long as they do.
       const comes = p
         .people(1)
         .some(o => o.state !== DYING && !(o.flags2 & INDOORS) && apart(o, middle) < 10 * 512)
-      if (p.turn < asked + (comes ? 300 : far < 4.2 ? 150 : 0)) continue
-      const step = Math.min(1, 3.5 / Math.max(far, 0.1))
+      const patience = isWeak ? (far < 5 ? 110 : 160) : comes ? 300 : far < 4.2 ? 150 : 0
+      if (p.turn < asked + patience) continue
+      if (isWeak) {
+        // Do not run against a wall for ever
+        tries = apart(stood, middle) < 512 ? tries + 1 : 0
+        stood = { x: middle.x, y: middle.y }
+        if (tries > (far < 6 ? 9 : 3)) {
+          shunned.set(goal.id, p.turn + 900)
+          goal = undefined
+          tries = 0
+          continue
+        }
+      }
+      const kinds = [FIREWARRIOR, WARRIOR, PREACHER]
+      const storms = isWeak
+      const step = Math.min(1, (storms ? Math.max(far - 2, 0) : 3.5) / Math.max(far, 0.1))
       const to = cell(
-        middle.x / 512 + (way(foe.x, middle.x) / 512) * step,
-        middle.y / 512 + (way(foe.y, middle.y) / 512) * step
+        middle.x / 512 + (way(goal.x, middle.x) / 512) * step,
+        middle.y / 512 + (way(goal.y, middle.y) / 512) * step
       )
-      const kinds = [FIREWARRIOR, PREACHER, WARRIOR]
       for (const kind of kinds) {
         if (!army.some(o => o.model === kind)) continue
         if (!pickNear(kind, middle)) continue
-        walk([to.x / 512, to.y / 512])
+        if (storms && kind !== PREACHER) {
+          go(goal, 1200)
+          const it = goal
+          if (p.on(it)()) p.order(p.on(it), 6)
+          else walk([to.x / 512, to.y / 512])
+        } else walk([to.x / 512, to.y / 512])
         p.drop()
       }
       asked = p.turn
       say(
-        `Army of ${army.length} at ${show2(middle)} to ${show2(to)}, next ${foe.class}/${foe.model} at ${show2(foe)}`
+        `Army of ${army.length} at ${show2(middle)} ${storms ? 'attacks' : 'goes for'} ${goal.class}/${goal.model} at ${show2(goal)}`
       )
-      yield pause(25)
+      yield pause(isWeak ? 10 : 25)
     }
   }
   /**
