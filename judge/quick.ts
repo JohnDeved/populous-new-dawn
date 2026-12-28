@@ -37,9 +37,11 @@ const KEY = {
   ctrl: 0x1d,
   shift: 0x2a,
   shaman: 0x34,
+  alt: 0x38,
   space: 0x39,
   north: 0x52,
   spells: 0xc7,
+  followers: 0xc9,
   buildings: 0xd2,
 }
 const PORTRAIT = { x: 47, y: 131 }
@@ -174,11 +176,13 @@ export class Quick {
     const { globals } = this.game
     this.busy = true
     if (globals.message_box_state === BOX_OPEN) this.press(KEY.enter)
-    if (globals.level_flags_1 & LOCKED && globals.message_box_state === 0 && this.turn > 1) {
+    // Shift+Escape would end Armageddon before the armies fight (locked_action).
+    const tour = () => globals.level_flags_1 & LOCKED && !this.game.state.armageddon
+    if (tour() && globals.message_box_state === 0 && this.turn > 1) {
       this.key(KEY.shift, true)
       this.wait()
       // Else Escape would open the menu
-      if (globals.level_flags_1 & LOCKED) {
+      if (tour()) {
         this.key(KEY.escape, true)
         this.wait()
         this.key(KEY.escape, false)
@@ -414,6 +418,16 @@ export class Quick {
     this.click(find, ticks, KEY.shift)
     this.nextTurn()
   }
+  /** Keep Alt and Ctrl down before pressing the mouse to queue a patrol point. */
+  guard(find: () => Pointed | undefined): void {
+    this.key(KEY.alt, true)
+    this.key(KEY.ctrl, true)
+    this.wait(3)
+    this.order(find, 7)
+    this.key(KEY.alt, false)
+    this.key(KEY.ctrl, false)
+    this.wait(2)
+  }
   /** Click on a place of the control panel. */
   private panel(screen: Place, held?: number): void {
     this.pointed = { screen }
@@ -435,6 +449,14 @@ export class Quick {
     this.drop()
     const held = { all: KEY.shift, five: KEY.ctrl, one: undefined }[many]
     this.panel({ x: 24 + column * 16, y: 165 }, held)
+  }
+  /** Page Up, then Ctrl-click the Brave column to take up to five with the same job. */
+  bravesByTask(task: 'idle' | 'housed'): void {
+    this.drop()
+    this.press(KEY.followers)
+    this.wait(16)
+    this.click(() => ({ screen: { x: 22, y: task === 'idle' ? 265 : 305 } }), 4, KEY.ctrl)
+    this.wait(6)
   }
   selected(): Someone[] {
     return this.people(0).filter(one => this.isSelected(one))

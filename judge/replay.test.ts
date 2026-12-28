@@ -21,6 +21,7 @@ import {
   unpackMemory,
 } from '../app/developer/recording.ts'
 import { loadRecording } from '../app/developer/watch.ts'
+import { Activity } from './activity.ts'
 
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
@@ -33,6 +34,9 @@ const WITH_LAND = new Map([
   [10, 1776],
   [14, 9264],
   [15, 2896],
+  [16, 12800],
+  [17, 4480],
+  [18, 9616],
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
@@ -110,6 +114,9 @@ test(
       const keys = new Keys(game)
       const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
         Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
+      // Queue patrol points with Alt + Ctrl and open the Followers panel with Page Up.
+      if (mission === 18) places.push('AltLeft')
+      if (mission === 16 || mission === 17 || mission === 18) places.push('PageUp')
       const allowed = new Set(places.map(place => keys.press(place, '')))
       const held = new Set<number>()
       let point: Pointed | undefined
@@ -163,6 +170,39 @@ test('the speedrun helper clicks the follower button for each model', { skip }, 
     assert.equal(button?.on_left, p.game.rules.address('click_follower_button'))
     assert.equal(button?.key, model)
   }
+})
+
+test('the speedrun helper can take idle Braves without emptying a hut', { skip }, async () => {
+  const { Quick } = await import('./quick.ts')
+  const p = await Quick.start(17)
+  assert.ok(p.until(() => p.free && p.turn >= 200))
+  p.bravesByTask('idle')
+  const idle = p.selected()
+  assert.equal(idle.length, 5)
+  assert.ok(idle.every(t => t.model === 2 && t.state === 19))
+  p.bravesByTask('housed')
+  const housed = p.selected()
+  assert.ok(housed.length > 0)
+  assert.ok(housed.every(t => t.model === 2 && t.state === 21))
+})
+
+test('the speedrun report counts the cost of leaving Braves idle', { skip }, async () => {
+  const { Quick } = await import('./quick.ts')
+  const { replay } = await import('./replay.ts')
+  const p = await Quick.start(17)
+  assert.ok(p.until(() => p.free))
+  assert.ok(p.until(() => p.turn === 200))
+  const activity = new Activity()
+  const { difference } = await replay(p.recorder!.result!, true, activity)
+  assert.equal(difference, 'no victory')
+  const braves = activity.rows[0]
+  assert.ok(braves.idle > 0 && braves.idle <= braves.payouts)
+  assert.equal(braves.missed, 11 * braves.idle)
+  assert.equal(braves.byWindow.get(0), braves.idle)
+  const wait = activity.longest
+  assert.ok(wait && wait.payouts > 1 && wait.payouts <= braves.idle)
+  assert.equal(wait.to - wait.from, 4 * (wait.payouts - 1))
+  assert.ok(wait.to <= 200)
 })
 
 test('a speedrun can use mana while Blast is full', { skip }, async () => {
