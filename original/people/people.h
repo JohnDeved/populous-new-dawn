@@ -41,6 +41,11 @@ extern "C" {
   u32 copied_tribe(const Object *spy);
   void drop_spy_disguise(Object *spy);
   void draw_walk_speed(Object *person);
+  /** Draw a speed and show the animation of walking. */
+  void start_walking(Object *person);
+  void stop_person_movement(Object *person);
+  /** Put down the wood that he carries, a log for each 100. `at_person` moves each to exactly where he stands. */
+  void drop_carried_wood(Object *person, i8 at_person);
 
   /** What stops a vehicle on the way to a place, or none. */
   u8 balloon_step_blocked(const Object *balloon, const Position *place);

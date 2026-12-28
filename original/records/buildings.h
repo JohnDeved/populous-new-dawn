@@ -29,7 +29,9 @@ constexpr int building_models = 20;
 enum class BuildingState : u8 { damaged = 1, finished, collapses, burns, vault_sinks, follows_link };
 
 enum class BuildingFlag : u16 {
+  unknown_1 = 0x1,  // cleared in each step, but nothing sets it
   shakes = 0x2,
+  unknown_4 = 0x4,  // set every 32 turns, but nothing reads it
   finished = 0x8,
   under_assault = 0x10,
   staffed = 0x20,

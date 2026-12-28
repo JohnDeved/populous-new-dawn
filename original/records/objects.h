@@ -56,8 +56,10 @@ enum class Flag2 : u32 {
   turns_at_once = 0x200000,
   indoors = 0x800000,
   plans_routes = 0x2000000,  // else he walks straight
+  ignores_its_ground = 0x2000000,  // the same bit on a building: a Vault that sinks
   has_light = 0x4000000,
   forgets_orders_on_landing = 0x8000000,
+  is_not_on_ground = 0x8000000,  // the same bit on a building: its first step puts it on the ground cells
   unknown_10000000 = 0x10000000,  // set for lights, triggers and most effects, but no rule reads it
   leaves_building = 0x20000000,
   step_begins = 0x40000000,  // first turn of this substate
@@ -69,6 +71,7 @@ enum class Flag3 : u32 {
   set_up = 0x4,
   hit_by_push = 0x8,
   visited = 0x10,  // mark for the walk of one function over a list
+  in_queue = 0x20,  // people: before a school or workshop
   // A building that lets nobody else in: too many are on their way, or it goes now because it was a template.
   // However it ends, release_building is then left out.
   // On a person: hypnosis has put a copy in his place, and affect_nearest_targets deletes him
@@ -132,6 +135,7 @@ enum class RenderFlag : u16 {
   morph_runs_on = 0x800,  // to the held frame
   one_off_morph = 0x1000,
   jumps = 0x2000,
+  see_through = 0x4000,  // ghosts, for the player who has made them
   casts_shadow = 0x8000,
 };
 

@@ -44,7 +44,7 @@ enum class PersonState : u8 {
 };
 constexpr int person_states = 46;
 
-enum class SelectionFlag : u8 { selected = 0x80 };
+enum class SelectionFlag : u8 { selected_at_last_order = 0x1, selected = 0x80 };
 
 enum class Assignment : u16 {
   in_training = 0x4,
@@ -112,6 +112,7 @@ struct PersonPart {
   u8 disguise;
 
   bool has(SelectionFlag flag) const { return selection_flags & u8(flag); }
+  void clear(SelectionFlag flag) { selection_flags &= ~u8(flag); }
   bool has(Assignment flag) const { return assignment & u16(flag); }
   void set(Assignment flag) { assignment |= u16(flag); }
   void clear(Assignment flag) { assignment &= ~u16(flag); }
