@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Vector2, Vector3, type WebGPURenderer } from 'three/webgpu'
+import { DataUtils, Vector2, Vector3, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import type { Game } from '../../../game/game.ts'
 import { kindOf, madeOf, Painter, PRINTS, sandOf } from '../bake.ts'
@@ -14,6 +14,7 @@ import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { forceOf, treads } from './forces.ts'
 import { paintRelief } from './ground.ts'
 import { Lamps } from './lamps.ts'
+import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
 import { NEAR, VEIL } from './sight.ts'
@@ -480,6 +481,18 @@ test('all pictures of an animation shine, or it would blink', () => {
     [1553, 11],
   ] as const) {
     for (let i = 0; i < count; i++) assert.ok(shineOf(first + i), `${first + i}`)
+  }
+})
+
+/** How much water mirrors, as it comes back from the picture. */
+const kept = (share: number) => {
+  const written = DataUtils.fromHalfFloat(DataUtils.toHalfFloat(-(share * FINER + MIRRORS)))
+  return (-written - MIRRORS) / FINER
+}
+
+test('how much water mirrors has no steps that one could see in a dark sea', () => {
+  for (let share = 0.01; share < 1; share += 0.0007) {
+    assert.ok(Math.abs(kept(share) - share) < 0.01 * share, `${kept(share)} for ${share}`)
   }
 })
 
