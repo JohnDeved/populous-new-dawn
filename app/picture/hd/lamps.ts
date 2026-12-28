@@ -224,11 +224,6 @@ export class Lamps {
     return texture(target.textures[which]!, at).level(float(0))
   }
 
-  /** How much sun comes through the clouds to a place on flat land. */
-  sunny(point: Node<'vec3'>): Node<'float'> {
-    return this.read(point, 0).a
-  }
-
   /** Light of all lamps on a side with this normal, and how much sun comes through the clouds. */
   readonly light = Fn(([point, normal]: [Node<'vec3'>, Node<'vec3'>]) => {
     const all = this.read(point, 0).toVar()

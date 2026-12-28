@@ -212,6 +212,7 @@ export class Rays {
     const { rise, night, light, closed, overcast } = this.air
     const { value: back } = view.back
     const { r, g, b } = light.value
+    const cover = Math.max(closed.value, overcast.value)
     const low = 1 - Math.min(Math.max((rise - LOW) / (OVER - LOW), 0), 1)
     this.strength.value =
       RAYS *
@@ -219,7 +220,9 @@ export class Rays {
       // It goes with the light of the sun, which has its own when it sets
       Math.min(Math.max(r, g, b) * 2, 1) *
       (1 + (MOON - 1) * night.value) *
-      (1 - Math.max(closed.value, overcast.value)) *
+      // None under a closed cover. While it opens they are the strongest
+      (1 - cover) *
+      (1 + 1.5 * cover) *
       (1 - ramp(OUT, back))
     this.horizon.value = Math.max(horizon / back, CLEAR + 0.01)
   }
