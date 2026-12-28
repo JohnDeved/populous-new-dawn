@@ -513,6 +513,9 @@ export function winSixteen(p: Quick, show = false): void {
   if (!reach(14700)) return
   p.kind(BRAVE)
   train([90, 113])
+  // Resume Firestorm as soon as one Lightning is ready for the worshippers.
+  if (!reach(14850)) return
+  focus(LIGHTNING, FIRESTORM)
   if (!reach(15100)) return
   lightning(46, 33)
   if (!reach(15200)) return
@@ -535,14 +538,14 @@ export function winSixteen(p: Quick, show = false): void {
   raze(BRAVE, [85, 102], [73, 100], [81, 95], [77, 87])
   if (!reach(16400)) return
   raze(WARRIOR, [93, 78], [82, 78], [75, 78], [76, 82], [77, 87], [81, 95], [73, 100], [85, 102])
-  if (!reach(16500)) return
-  lightning(88, 93)
+  // Catch the northern builders before they can finish the next row.
+  if (!reach(16480)) return
+  p.until(() => p.shots(FIRESTORM), 1600)
+  cast(FIRESTORM, 79, 84)
+  focus(FIRESTORM, LIGHTNING)
   // Split the attack. Keep the Firewarriors on the southern ridge and send the Warriors north.
   if (!reach(16650)) return
   raze(FIREWARRIOR, [85, 112], [79, 109], [90, 120], [101, 119])
-  if (!reach(16750)) return
-  lightning(88, 93)
-  focus(LIGHTNING, FIRESTORM)
   if (!reach(16850)) return
   raze(BRAVE, [79, 109], [73, 108], [85, 112], [90, 120])
   if (!reach(16980)) return
@@ -554,16 +557,21 @@ export function winSixteen(p: Quick, show = false): void {
   raze(BRAVE, [85, 112], [79, 109], [73, 108], [82, 108])
   if (!reach(17350)) return
   raze(FIREWARRIOR, [73, 108], [82, 108], [76, 82], [77, 87])
-  // Order Firestorm on the ground by the last northern builders as soon as the charge completes.
   if (!reach(17650)) return
-  p.until(() => p.shots(FIRESTORM), 2600)
-  cast(FIRESTORM, 79, 84)
-  focus(FIRESTORM, LIGHTNING)
-  raze(WARRIOR, [77, 87], [75, 78], [76, 82], [73, 108], [82, 108])
-  raze(BRAVE, [85, 102], [73, 108], [82, 108])
-  if (!reach(18200)) return
-  press(76, 80, CHUMARA)
-  if (!reach(18600)) return
-  press(76, 80, CHUMARA)
-  reach(18812)
+  raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
+  raze(BRAVE, [75, 78], [77, 87])
+  p.kind(FIREWARRIOR)
+  walk([86, 103], [87, 92])
+  if (!reach(17800)) return
+  lightning(88, 93)
+  if (!reach(17900)) return
+  raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
+  if (!reach(17975)) return
+  press(88, 86, CHUMARA)
+  if (!reach(18000)) return
+  p.kind(BRAVE)
+  walk([91, 75])
+  if (!reach(18075)) return
+  press(91, 75, CHUMARA)
+  reach(18204)
 }
