@@ -63,17 +63,18 @@ import type { Rays } from './rays.ts'
 
 /** The largest glow is worked out on a quarter of the size each way. */
 const SMALLER = 4
-/** Places around a pixel for the soft distance: at most so many rings, each with 7 places more. All count the same. */
-const RINGS: Record<number, number> = { 2: 3, 4: 2 }
-const PLACES = 7
-/** The rings of a disc with 1, 2 and 3 of them are so far apart, as parts of its radius. So all three are equally soft. */
-const APART = [0.74, 0.415, 1 / 3.5] as const
+/** Places around a pixel for the soft distance: at most two rings, each with 7 places more. All count the same. */
+const [RINGS, PLACES] = [2, 7]
+/** The rings of a disc with one and with two of them are so far apart, as parts of its radius. So both are equally soft. */
+const APART = [0.74, 0.415] as const
+/** Discs up to so many pixels have no gaps between their places. */
+const CLOSED = 3.5
 /**
- * How small the copy is that a disc reads: of so many pixels, and with so many rings at most. Copies are only
- * made when this is above 0 for the largest disc. Whoever reads one at another time sees an old picture.
+ * How small the copy is that a disc of so many pixels reads. Copies are only made when this is above 0 for the
+ * largest disc. Whoever reads one at another time sees an old picture.
  */
-export const levelOf = (pixels: number, most: number): number =>
-  Math.log2(Math.max(pixels * APART[most - 1]!, 1))
+export const levelOf = (pixels: number): number =>
+  Math.log2(1 + Math.max(pixels - CLOSED, 0) * APART[1])
 /** Places evenly in the gap between the places, to fill it. */
 const GAP = Array.from({ length: 7 }, (_, i) => {
   const angle = (i / 7) * 2 * Math.PI
@@ -231,8 +232,8 @@ export class Film {
       this.lights = target(lightFormat(renderer))
       const { blurred, tiles, lights } = this
       this.add(small, blur, 1, pixel => this.shrunk(pixel, blur))
-      this.add(gathered, blur, blur, () => this.gathered(small, RINGS[blur]!))
-      this.add(blurred, blur, blur, () => this.filled(gathered, small, RINGS[blur]!))
+      this.add(gathered, blur, blur, () => this.gathered(small))
+      this.add(blurred, blur, blur, () => this.filled(gathered, small))
       this.addDiscs(small, lights, tiles, blur)
     }
     const levels = Array.from({ length: glow }, () => target(lightFormat(renderer)))
@@ -341,7 +342,7 @@ export class Film {
     this.hidden.value = left - BESIDE / wide
     this.softer.value = top + MOVES
     // Else the places of a disc are so close that nothing lies between them, and nobody reads the smaller copies
-    const isWide = Boolean(blurred) && levelOf(this.pixels.value / smaller, RINGS[smaller]!) > 0
+    const isWide = Boolean(blurred) && levelOf(this.pixels.value / smaller) > 0
     if (blurred) passes[0]!.to.texture.mipmapsAutoUpdate = isWide
     // What is not drawn is black, and not soft
     const alpha = renderer.getClearAlpha()
@@ -442,25 +443,21 @@ export class Film {
    * apart. The largest reads a smaller picture. So nothing between two places is left out, and
    * nothing flickers.
    */
-  private gathered(small: RenderTarget, most: number): Node<'vec4'> {
+  private gathered(small: RenderTarget): Node<'vec4'> {
     return Fn(() => {
       const at = here()
       const sum = texture(small.texture, at).level(float(0)).toVar()
       const size = sum.a.toVar()
       const pixels = size.mul(this.pixels).div(this.smaller).toVar()
       If(pixels.greaterThan(0.2), () => {
-        // One up to a radius of 1.2 pixels, two up to 3
-        const rings = pixels.mul(0.55).add(0.35).ceil().clamp(1, most).toVar()
-        const apart = select(
-          rings.lessThan(2),
-          APART[0],
-          select(rings.lessThan(3), APART[1], APART[2])
-        ).toVar()
-        // Only the most rings read smaller copies, see `levelOf`: else these are not even made
-        const level = select(rings.lessThan(most), 0, log2(pixels.mul(apart).max(1))).toVar()
+        // One up to a radius of 1.2 pixels
+        const rings = select(pixels.lessThan(1.2), 1, RINGS).toVar()
+        const apart = select(rings.lessThan(2), ...APART).toVar()
+        // As `levelOf`
+        const level = log2(pixels.sub(CLOSED).max(0).mul(APART[1]).add(1)).toVar()
         apart.mulAssign(size)
         const radius = vec2(this.aspect, 1).mul(this.soft)
-        for (let ring = 1; ring <= most; ring++) {
+        for (let ring = 1; ring <= RINGS; ring++) {
           const around = () => {
             const far = apart.mul(ring).toVar()
             const way = radius.mul(far).toVar()
@@ -487,7 +484,7 @@ export class Film {
   }
 
   /** Fills the gaps between the places of the discs. */
-  private filled(gathered: RenderTarget, small: RenderTarget, rings: number): Node<'vec4'> {
+  private filled(gathered: RenderTarget, small: RenderTarget): Node<'vec4'> {
     return Fn(() => {
       const at = here()
       const sum = texture(gathered.texture, at).level(float(0)).toVar()
@@ -495,7 +492,7 @@ export class Film {
       If(size.mul(this.pixels).greaterThan(2), () => {
         const step = vec2(this.aspect, 1)
           .mul(this.soft)
-          .mul(size.mul(0.45 / (rings + 0.5)))
+          .mul(size.mul(0.45 / (RINGS + 0.5)))
           .toVar()
         for (const [x, y] of GAP) {
           sum.addAssign(texture(gathered.texture, at.add(vec2(x, y).mul(step))).level(float(0)))

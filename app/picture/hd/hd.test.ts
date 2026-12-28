@@ -526,11 +526,6 @@ test('only people, what rolls or drives, and what really strikes moves the grass
 
 test('the blur reads smaller copies of the picture only when they are made', () => {
   // The last row of the discs with few places must stay on the sharpest copy, or old clouds shine through
-  for (const [most, until] of [
-    [3, 3.5],
-    [2, 2.4],
-  ] as const) {
-    for (let pixels = 0; pixels <= until; pixels += 0.1) assert.equal(levelOf(pixels, most), 0)
-    assert.ok(levelOf(until + 0.2, most) > 0)
-  }
+  for (let pixels = 0; pixels <= 3.5; pixels += 0.1) assert.equal(levelOf(pixels), 0)
+  assert.ok(levelOf(3.7) > 0)
 })
