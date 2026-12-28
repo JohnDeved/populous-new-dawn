@@ -163,6 +163,8 @@ export interface Picture extends Part {
   readonly smooth: Exclude<Smooth, 'automatic'>
   /** What it would come to, whatever is chosen. */
   readonly automatic: Exclude<Smooth, 'automatic'>
+  /** What `sharpness` would come to in this window, if it is left to us. */
+  readonly autoSharpness: number
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */
@@ -247,8 +249,8 @@ export interface Looks {
   /** People and effects get smaller with the distance, as all else does. */
   byDistance: boolean
   smooth: Smooth
-  /** The world has so many pixels for one of the window, along each side. */
-  sharpness: number
+  /** The world has so many pixels for one of the window, along each side. 'auto': see `sharpnessFor`. */
+  sharpness: 'auto' | number
   /** So much smaller the world is than the interface: 1 shows as much as 640 x 480, 2 as 1280 x 960. */
   seen: number
   tube: Tube

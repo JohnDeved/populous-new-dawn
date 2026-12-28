@@ -1,8 +1,19 @@
 /** The player's choices for the picture. The settings page shows them, the browser keeps them. */
 import type { Looks, Picture, Setting, Smooth } from '../parts.ts'
 import { EDGE_NAMES, percent, STANDARD } from './looks.ts'
+import type { Pace } from './pace.ts'
 
-const [PAGE, WORLD, HD, EDGES, TUBE] = ['Graphics', 'World', '2D-HD', 'Sharpness', 'Screen of 1998']
+const [PAGE, SPEED, WORLD, HD, EDGES, TUBE] = [
+  'Graphics',
+  'Speed and sharpness',
+  'World',
+  '2D-HD',
+  'Edges',
+  'Screen of 1998',
+]
+/** Pixels of the world for one of the window that one can choose: 50 % to 200 %. */
+const SHARPNESS = Array.from({ length: 16 }, (_, i) => (5 + i) / 10)
+const LIMIT = 60
 
 /** Clean squares or not, in words. */
 const STYLES = [
@@ -48,7 +59,8 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
   },
 }
 
-export function graphicsSettings(picture: Picture): Setting[] {
+/** `pace`: not in the speed test, which draws as fast as it can. */
+export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
   const style = (
     name: string,
     look: 'landPixels' | 'waterPixels' | 'modelPixels' | 'spritePixels' | 'skyPixels',
@@ -87,7 +99,40 @@ export function graphicsSettings(picture: Picture): Setting[] {
     'automatic'
   >[]
 
+  const limit: Setting<number> = {
+    name: 'frame limit',
+    page: PAGE,
+    group: SPEED,
+    label: 'Frame limit',
+    hint: 'Fewer pictures, always the same time apart: a steady picture for less power and heat.',
+    get choices() {
+      return [
+        [0, 'Off'],
+        [LIMIT, `${pace!.rateFor(LIMIT)} per second`],
+      ] as const
+    },
+    standard: 0,
+    set: value => void (pace!.limit = value),
+  }
+
   return [
+    {
+      name: 'world resolution',
+      page: PAGE,
+      group: SPEED,
+      label: 'World resolution',
+      hint: 'Less is faster. Auto has fewer pixels in 2D-HD on screens with very many. The interface always has all.',
+      get choices() {
+        return [
+          // Not broken before its sign, there is little room
+          ['auto', `Auto (${percent(picture.autoSharpness).replace(' ', '\u00a0')})`],
+          ...SHARPNESS.map(share => [share, percent(share)] as const),
+        ] as const
+      },
+      standard: STANDARD.sharpness,
+      set: sharpness => picture.change({ sharpness }),
+    },
+    ...(pace ? [limit] : []),
     {
       name: 'world seen',
       page: PAGE,
@@ -215,22 +260,12 @@ export function graphicsSettings(picture: Picture): Setting[] {
       hint: 'For the world only. The interface is always sharp.',
       get choices() {
         return [
-          ['automatic', `Automatic (${EDGE_NAMES[picture.automatic]})`],
+          ['automatic', `Auto (${EDGE_NAMES[picture.automatic]})`],
           ...smooth.map(name => [name, EDGE_NAMES[name]] as const),
         ] as const
       },
       standard: STANDARD.smooth,
       set: value => picture.change({ smooth: value }),
-    },
-    {
-      name: 'world resolution',
-      page: PAGE,
-      group: EDGES,
-      label: 'World resolution',
-      hint: 'Less than 100 % is faster. More is finer, for strong graphics cards. The interface always has all pixels.',
-      range: { from: 0.5, to: 2, step: 0.1, show: percent },
-      standard: STANDARD.sharpness,
-      set: sharpness => picture.change({ sharpness }),
     },
     {
       name: 'tube',

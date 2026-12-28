@@ -9,7 +9,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/parts.ts` | the types `Setting`, `Settings`, `OwnKeys`, `Art` |
 | `app/settings.ts` | the store: adds, keeps and carries out |
 | `app/own-settings.ts` | the settings of the game, the controls and the sound, and what players had before |
-| `app/picture/settings.ts` | those of the picture, and the looks (`PRESETS`) |
+| `app/picture/settings.ts` | those of the picture, the frame limit, and the looks (`PRESETS`) |
 | `app/windows/settings/` | the page: it shows whatever the store has |
 | `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
 | `app/windows/parts/` | the parts that windows are made of |
