@@ -1,163 +1,164 @@
 import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
-import { cell, near, type Quick } from './quick.ts'
+import { cell, near, type Quick, type Thing } from './quick.ts'
 
 const [BLAST, LIGHTNING, SWARM, INVISIBILITY, HYPNOTISE, CONVERT, ARMAGEDDON] = [
   2, 3, 5, 6, 7, 17, 18,
 ]
 const [WILD, BRAVE, WARRIOR, PREACHER, FIREWARRIOR, SHAMAN] = [1, 2, 3, 4, 6, 7]
-const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
-const [HUT, TEMPLE, FIRE_HUT, HEAD] = [1, 5, 8, 9]
+const [PERSON, BUILDING, SCENERY] = [1, 2, 5]
+const [MEDIUM_HUT, TEMPLE, FIRE_HUT, HEAD] = [2, 5, 8, 9]
 const [SWIMS, DYING, HOUSED, STRUCK] = [2, 3, 21, 44]
 const INVISIBLE = 0x1000
 
-/** Middle Ground. Draw the three armies to the head, then take it back with Preachers and Lightning. */
+/** Middle Ground. Train on the way back and hold the head through the second attack. */
 export function winSeventeen(p: Quick, show = false): void {
   const say = (what: string) => {
     if (show) console.log(String(p.turn).padStart(5), what)
   }
   const playing = () => !p.won && !(p.game.globals.session_flags & LOST)
-  const reach = (turn: number) => p.until(() => p.turn >= turn || !playing(), 7000) && playing()
-  const walk = (x: number, y: number, more = false) => {
-    const to = cell(x, y)
-    p.go(to, 1300)
-    p.order(p.at(to, 400), 10, more)
+  const reach = (turn: number) => p.until(() => p.turn >= turn || !playing(), 8000) && playing()
+  const center = cell(5, 65)
+  const look = (x: number, y: number) => {
+    const at = cell(x, y)
+    p.go(at, 1300)
+    return at
   }
+  const walk = (x: number, y: number) => p.order(p.at(look(x, y), 400), 10)
   const march = (x: number, y: number) => {
     p.drop()
     p.her()
     walk(x, y)
-  }
-  const train = (kind: number) => {
-    p.kind(BRAVE, 'five')
-    const school = p.things(BUILDING, kind, 0)[0]
-    if (!school) return
-    p.go(school, 1300)
-    p.order(p.on(school), 8, true)
-    walk(112, 85)
-  }
-  const convert = (x: number, y: number) => {
-    const to = cell(x, y)
-    p.go(to, 1400)
-    p.until(() => p.shots(CONVERT), 1250)
-    p.go(to, 1300)
-    p.cast(CONVERT, p.at(to, 360), 6)
     p.drop()
-    reach(p.turn + 12)
   }
-  const center = cell(5, 65)
-  const pray = (kind: number) => {
+  const reinforce = () => {
+    for (const kind of [PREACHER, FIREWARRIOR]) {
+      if (!p.people(0, kind).length) continue
+      p.kind(kind)
+      walk(5, kind === PREACHER ? 66 : 67)
+      p.drop()
+    }
+  }
+  const pray = (kind = BRAVE) => {
     p.kind(kind)
     p.go(center, 1200)
     const head = p.things(SCENERY, HEAD).find(t => p.visible(t))
     if (head) p.insist(p.on(head), 4)
+    p.drop()
   }
-  // The first eight draw everyone to the hill while two Converts build at home.
+  const convert = (x: number, y: number) => {
+    const at = look(x, y)
+    p.until(() => p.shots(CONVERT), 600)
+    p.go(at, 1300)
+    p.cast(CONVERT, p.at(at, 360), 6)
+    p.drop()
+    reach(p.turn + 12)
+  }
+  const focus = (id: number, ...stop: number[]) => {
+    p.charge(id, true)
+    for (const off of stop) p.charge(off, false)
+  }
+  const assign = (model: number, x = 111, y = 97) => {
+    p.bravesByTask('idle')
+    if (!p.selected().length) return
+    if (model === MEDIUM_HUT) {
+      const hut = near(p.things(BUILDING, model, 0), cell(x, y))[0]
+      if (!hut) return
+      p.go(hut, 1300)
+      p.order(p.on(hut), 6)
+    } else {
+      const school = p.things(BUILDING, model, 0)[0]
+      if (!school) return
+      p.go(school, 1300)
+      p.order(p.on(school), 8, true)
+      p.guard(p.at(look(116, 81), 400))
+      p.guard(p.at(look(117, 82), 400))
+      p.drop()
+    }
+    p.drop()
+  }
   if (!p.until(() => p.turn >= 17 && p.free)) return
   p.charge(BLAST, false)
   if (!reach(25)) return
-  pray(BRAVE)
+  pray()
   if (!reach(88)) return
   convert(113.5, 92.5)
   march(115, 79)
   if (!reach(155)) return
-  p.charge(CONVERT, false)
-  p.charge(INVISIBILITY, true)
+  focus(INVISIBILITY, CONVERT)
+  if (!reach(188)) return
+  assign(TEMPLE)
   if (!reach(285)) return
   convert(110, 71)
   march(116, 79)
-  if (!reach(350)) return
-  say('Build behind the first wave')
+  if (!reach(348)) return
+  assign(MEDIUM_HUT, 97, 104)
   march(1, 69)
-  const plans = () => p.things(PLAN, undefined, 0)
-  for (const y of [93, 97]) {
-    p.build(HUT, cell(114, y))
-    p.until(() => plans().length, 15)
-  }
-  // Put a different pair on each hut. Ctrl-click a nearby tree before
-  // the plan so they arrive carrying wood.
-  const trees = new Set<number>(),
-    sent = new Set<number>()
-  const jobs = plans().toReversed()
-  for (const site of jobs) {
-    p.go(site, 1400)
-    const tree = near(
-      p.things(SCENERY).filter(t => t.model <= 6 && !trees.has(t.id) && p.visible(t)),
-      site
-    ).find(t => p.on(t)())
-    p.drop()
-    const nearby = near(
-      p.people(0, BRAVE).filter(t => t.state !== HOUSED && !sent.has(t.id)),
-      tree ?? site
-    )
-    for (const one of nearby) {
-      p.go(one, 1300)
-      if (!p.visible(one) || !p.on(one)()) continue
-      if (p.selected().length) p.add(one)
-      else p.pick(one)
-      if (p.selected().length >= 2) break
-    }
-    for (const one of p.selected()) sent.add(one.id)
-    p.go(tree ?? site, 1300)
-    if (tree && p.visible(tree)) {
-      p.order(p.on(tree), 8, true)
-      trees.add(tree.id)
-    }
-    p.go(site, 1400)
-    p.order(p.at(site, 500), 8)
-  }
-  if (!reach(625)) return
-  const reinforce = () => {
-    p.kind(PREACHER)
-    walk(5, 66)
-    p.kind(FIREWARRIOR)
-    walk(5, 67)
-  }
+  if (!reach(565)) return
+  assign(MEDIUM_HUT)
+  say('Cover the first prayer and bring the Shaman back to the Preachers')
+  if (!reach(804)) return
+  p.go(center, 1200)
+  p.until(() => p.shots(INVISIBILITY), 420)
+  const brave = near(
+    p.braves().filter(o => p.visible(o) && p.on(o)()),
+    center
+  )[0]
+  if (brave) p.cast(INVISIBILITY, p.on(brave), 4)
+  p.drop()
+  focus(SWARM, INVISIBILITY)
+  if (!reach(920)) return
+  march(119, 80)
+  if (!reach(1120)) return
+  assign(TEMPLE)
+  if (!reach(1250)) return
+  assign(FIRE_HUT)
+  if (!reach(1450)) return
+  assign(MEDIUM_HUT)
+  if (!reach(1690)) return
+  say('Bring the Preachers first, then rally the Braves and Warriors')
   reinforce()
-  let count = 0,
-    lastSwarm = -500,
-    cloaked = false
-  for (let turn = p.turn; turn <= 6200; turn += 25) {
-    p.until(() => p.turn >= turn || !playing() || p.shots(ARMAGEDDON))
+  march(2, 70)
+
+  let prayer = 1690,
+    support = 2060,
+    lastSwarm = -300
+  let lightning = false,
+    close = false,
+    hypnotise = false
+  for (let turn = 1690; turn < 4850 && playing();) {
+    p.until(() => p.turn >= turn || !playing() || p.shots(ARMAGEDDON), 5000)
     if (!playing() || p.shots(ARMAGEDDON)) break
-    // Get the Braves back onto the hill ahead of the Warriors.
-    if (count === 59) pray(BRAVE)
-    if (count === 74) p.charge(LIGHTNING, true)
-    if (count === 126) march(5, 71)
-    // After Lightning, save a shot of Hypnotise for the last group around the head.
-    if (count === 142) {
-      p.charge(HYPNOTISE, true)
-      p.charge(LIGHTNING, false)
-      p.charge(SWARM, false)
+    if (!close && turn >= 4250) {
+      say('Step up to Blast the approaching Preacher')
+      march(5, 69)
+      close = true
     }
-    if (++count % 18 === 1 && turn >= 2100) {
-      pray(BRAVE)
-      pray(WARRIOR)
+    if (turn >= prayer) {
+      pray()
+      if (p.people(0, WARRIOR).length) pray(WARRIOR)
+      prayer += 450
     }
-    if (count % 17 === 2) reinforce()
-    if (p.shots(INVISIBILITY) && !cloaked) {
-      p.go(center, 1200)
-      const brave = near(p.people(0, BRAVE), center).find(t => p.visible(t) && p.on(t)())
-      if (brave) {
-        cloaked = p.cast(INVISIBILITY, p.on(brave), 4)
-        p.drop()
-      }
-      if (cloaked) {
-        p.charge(INVISIBILITY, false)
-        p.charge(SWARM, true)
-      }
+    if (turn >= support) {
+      reinforce()
+      support += 370
     }
-    if (count === 16) {
-      train(FIRE_HUT)
-      train(TEMPLE)
+    if (!lightning && turn >= 2550) {
+      p.charge(LIGHTNING, true)
+      lightning = true
     }
+    if (!hypnotise && turn >= 4450) {
+      focus(HYPNOTISE, SWARM, LIGHTNING)
+      hypnotise = true
+    }
+    turn += 35
     const she = p.shaman()
     if (!she) continue
     if (apart(center, she) > 9 * 512) {
-      march(3, 68)
+      march(2, 70)
       continue
     }
-    p.go(center, 1100)
+    look(5, 65)
     const foes = p
       .things(PERSON)
       .filter(
@@ -169,52 +170,30 @@ export function winSeventeen(p: Quick, show = false): void {
           apart(t, center) < 13 * 512 &&
           p.visible(t)
       )
-    let target = foes.find(t => t.model === SHAMAN && apart(t, she) < 14 * 512)
-    // Save Lightning for the Shamans at first. Then hit groups on the
-    // approach. A close shot would kill our worshippers too.
-    if (!target && turn >= 3400 && p.shots(LIGHTNING)) {
-      let score = 0
-      for (const foe of foes) {
-        if (apart(foe, she) > 12 * 512 || p.people(0).some(t => apart(t, foe) < 820)) continue
-        const value =
-          foes.filter(t => apart(t, foe) < 620).length +
-          (foe.model === PREACHER || foe.model === FIREWARRIOR ? 1 : 0)
-        if (value >= 3 && value > score) {
-          target = foe
-          score = value
-        }
-      }
-    }
-    if (p.shots(ARMAGEDDON)) break
-    if (p.shots(HYPNOTISE) && turn >= 5050) {
-      const targets = foes.filter(t => t.model !== SHAMAN && apart(t, she) < 8 * 512 && p.on(t)())
-      // Prefer a tight group with Firewarriors and Preachers for the arena.
-      const rank = (t: (typeof targets)[number]) =>
-        targets
-          .filter(o => apart(t, o) < 700)
-          .reduce((n, o) => n + (o.model === FIREWARRIOR ? 3 : o.model === PREACHER ? 2 : 1), 0)
-      const recruit = targets.toSorted((a, b) => rank(b) - rank(a))[0]
-      if (recruit) {
-        p.cast(HYPNOTISE, p.on(recruit), 3)
-        p.drop()
-      }
-    } else if (p.shots(LIGHTNING) && target) {
-      p.cast(LIGHTNING, p.on(target), 1)
+    const shaman = foes.find(t => t.model === SHAMAN && apart(t, she) < 13 * 512 && p.on(t)())
+    const direct = (spell: number, target: Thing) => {
+      const ok = p.cast(spell, p.on(target), 4)
       p.drop()
-    } else if (p.shots(SWARM) && turn - lastSwarm >= 100) {
-      const first = near(foes, center)[0]
-      if (first && apart(first, center) < 9 * 512) {
-        if (p.cast(SWARM, p.on(first), 1)) lastSwarm = turn
-        p.drop()
-      }
+      return ok
+    }
+    if (p.shots(LIGHTNING) && shaman) {
+      direct(LIGHTNING, shaman)
+      continue
+    }
+    if (p.shots(SWARM) && turn - lastSwarm >= 100) {
+      const first = near(foes, center).find(t => apart(t, center) < 9 * 512 && p.on(t)())
+      if (first && direct(SWARM, first)) lastSwarm = p.turn
+    }
+    if (turn >= 4300 && p.shots(BLAST)) {
+      const enemy = shaman ?? foes.find(t => t.model === PREACHER && p.on(t)())
+      if (enemy && apart(enemy, she) < 8 * 512 && !p.people(0).some(t => apart(t, enemy) < 700))
+        direct(BLAST, enemy)
     }
   }
   if (!p.shots(ARMAGEDDON)) return
-  if (!reach(p.turn + 12)) return
-  say('Armageddon from the pass')
-  const arena = cell(3, 70)
-  p.go(arena, 1300)
-  p.cast(ARMAGEDDON, p.at(arena, 360), 6)
+  say('Call Armageddon while the specialist group is still together')
+  if (!reach(p.turn + 24)) return
+  p.cast(ARMAGEDDON, p.at(look(1, 70), 360), 6)
   p.drop()
-  reach(p.turn + 2600)
+  reach(p.turn + 2500)
 }
