@@ -47,6 +47,7 @@ import {
   FINE,
   FOOT,
   FOOT_ROWS,
+  FRAYED,
   GROUND_ROW,
   MARKED,
   MOST_MARKS,
@@ -56,8 +57,10 @@ import {
   SANDY,
   SEA,
   SEEN_ROW,
+  WALL,
   WANDER,
   WIDE,
+  WITHIN,
 } from './bake.ts'
 import { CellTexture } from './cells.ts'
 import type { Colours } from './colours.ts'
@@ -81,7 +84,7 @@ const CLEARER = 1.25
  * Each corner has its fog, its sand and how steep the land is there in one number: fog up to this, then so many
  * steps of steepness up to the most, and sand in such steps from the least on.
  */
-const PACK = { fog: 64, steeps: 16, most: 0.75, step: 500, least: -10 }
+const PACK = { fog: 64, steeps: 16, most: 1.2, step: 500, least: -10 }
 /** For 2D-HD: how much brighter sand gets for each step of darkness, and that much its grains differ. */
 const [LIT, UNLIKE] = [-0.0036, 0.05]
 /** The grain's own steps in its texture, see GRAIN in finer.ts. */
@@ -207,7 +210,7 @@ export class Relief {
     given: Node<'vec2'>,
     sea: Node<'bool'>,
     pixels: boolean,
-    wander: (place: Node<'vec2'>) => Node<'float'>,
+    wander: (place: Node<'vec2'>) => Node<'vec2'>,
     met?: Node<'vec2'>
   ): Node<'vec4'> {
     return this.look(given, sea, pixels, wander, met)
@@ -217,7 +220,7 @@ export class Relief {
     given: Node<'vec2'>,
     sea: Node<'bool'>,
     pixels: Node<'bool'> | boolean,
-    wander?: (place: Node<'vec2'>) => Node<'float'>,
+    wander?: (place: Node<'vec2'>) => Node<'vec2'>,
     met?: Node<'vec2'>
   ): Node<'vec4'> {
     const { corners, colours, fog, trodden, shore } = this
@@ -303,7 +306,7 @@ export class Relief {
     if (!wander) return vec4(colour.mul(clear).mul(path).min(1), 1)
 
     // As `sandLeft`: bays, tongues and islands of sand, that lies low where the land is steep
-    const moved = wander(at).toVar()
+    const { x: moved, y: fray } = wander(at).toVar()
     const high = mix(mix(a.above, b.above, part.x), mix(c.above, d.above, part.x), part.y)
     const steep = mix(mix(a.steep, b.steep, part.x), mix(c.steep, d.steep, part.x), part.y).toVar()
     const most = mix(CLIMBS.gentle, CLIMBS.steep, steep.smoothstep(...CLIMBS.slopes))
@@ -311,7 +314,17 @@ export class Relief {
       .mul(moved.mul(CLIMBS.wander).add(1))
       .sub(high)
       .div(steep.max(CLIMBS.slopes[0]).mul(WIDE))
-    const left = sandy.add(moved.mul(WANDER)).min(climbs).sub(rise.mul(RAGGED)).toVar()
+    const whole = sandy.add(moved.mul(WANDER)).min(climbs).toVar()
+    // As `looseAt`: it frays into small flecks
+    const within = steep
+      .smoothstep(...CLIMBS.slopes)
+      .oneMinus()
+      .mul(WITHIN)
+    const loose = fray
+      .mul(2 * FRAYED)
+      .mul(select(whole.greaterThan(0), within, 1))
+      .mul(steep.smoothstep(...WALL).oneMinus())
+    const left = whole.add(loose).sub(rise.mul(RAGGED)).toVar()
     // Ground beside the sea has no colour of water: dark slopes have that high up
     const isBlue = colour.b
       .greaterThan(max(colour.r, colour.g).mul(1.12))
@@ -332,11 +345,9 @@ export class Relief {
     // On pale sand of a desert a path is damp as well
     const pale = colour.r.smoothstep(DAZZLING[0] / 255, DAZZLING[1] / 255).mul(this.desert)
     colour.mulAssign(mix(path, damp, pale))
-    const sandier = BESIDE.reduceRight<Node<'float'>>(
-      (all, [far, much]) => select(left.greaterThan(-far), much, all),
-      float(0)
-    )
-    const rim = select(left.greaterThan(-RIM.wide), RIM.dark, 1)
+    const sandier = left.div(BESIDE.wide).add(1).max(0).pow(1.5).mul(BESIDE.much)
+    const isRim = left.greaterThan(-RIM.wide).and(whole.abs().lessThan(0.15))
+    const rim = select(isRim, RIM.dark, 1)
     const beside = mix(colour, this.sand.mul(damp).mul(0.85), sandier).mul(rim)
     const tone = found.y
       .mul(255 * LIT)

@@ -3,7 +3,7 @@ import { FINE_LAND, NO_FOOTSTEPS } from '../../game/situation.ts'
 import type { Colours } from './colours.ts'
 import type { Footprints } from './footprints.ts'
 import { type Ground, MAP } from './ground.ts'
-import { patches } from './hd/patches.ts'
+import { frays, patches } from './hd/patches.ts'
 
 /** Pixels along each side of a cell: fine and coarse. The option "Landscape Detail" chooses. */
 export const [FINE, COARSE] = [32, 16]
@@ -50,13 +50,14 @@ export const DAZZLING = [150, 185] as const
 export const [SANDY, RAGGED] = [1.85, 0.003]
 /** So far, in cells, the border wanders in bays, tongues and islands. */
 export const WANDER = 1.8
-/** Ground beside sand has some of it, in steps: so near to it, in cells, and how much. Then a rim, that is so dark. */
-export const BESIDE = [
-  [0.22, 0.6],
-  [0.5, 0.36],
-  [0.9, 0.18],
-] as const
-export const RIM = { wide: 0.045, dark: 0.84, bright: 1.05 }
+/** Around its border sand frays into flecks, up to so far, in cells, and this much of that within the sand. */
+export const [FRAYED, WITHIN] = [1.15, 0.6]
+/** From the first to the second slope a wall begins, and a border at its foot does not fray. */
+export const WALL = [0.75, 1.15] as const
+/** Ground beside sand has some of it: so much at the border, and less and less over so many cells. */
+export const BESIDE = { much: 0.55, wide: 1 }
+/** Large pieces have a rim: so wide, and this dark outside of it. */
+export const RIM = { wide: 0.045, dark: 0.88 }
 /** So near to the sea, in cells, ground never has the colour of water. */
 export const BY_SEA = 4
 /** Rows above the first land that ground there has at the least: the lowest are dark and flecked. */
@@ -284,6 +285,7 @@ export class Painter {
       isCoast ? this.sandAt(corner) : 0
     )
     const wanders = isCoast ? patches() : undefined
+    const loose = frays()
     const [steepA, steepB, steepC, steepD] = [a, b, c, d].map(corner =>
       isCoast ? this.steepAt(corner) : 0
     )
@@ -334,6 +336,8 @@ export class Painter {
           const steep = cliff >> FRACTION
           const one = 2 * (grains + ((cell * texels + x) & (GRAINS - 1)))
           const wander = wanders ? wanders[here + detailX + x * grain]! : 0
+          const steepHere = steepLeft + steepStep * x
+          const left = isCoast ? sandLeft(sand, high + highStep * x, steepHere, wander) : 0
           out[at + x] = isCoast
             ? this.shored(
                 flat,
@@ -344,7 +348,8 @@ export class Painter {
                 bright,
                 brighter,
                 one,
-                sandLeft(sand, high + highStep * x, steepLeft + steepStep * x, wander),
+                left,
+                looseAt(loose[here + detailX + x * grain]!, steepHere, left),
                 isBySea
               )
             : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
@@ -369,7 +374,7 @@ export class Painter {
   /**
    * A pixel at the coast for 2D-HD: water, sand or ground. The shore is a calm line, and beside it lies sand.
    * `flat` is its row without the detail, `rise` what that adds, `one` its place in `sands`, and `sandy` how far
-   * it is from the end of the sand, in cells, and less than 0 beyond it. Sand fills the low places first.
+   * it is from the end of the sand, in cells, and less than 0 beyond it. `loose` moves this end in small flecks.
    * `isBySea`: no ground here has the colour of water.
    */
   private shored(
@@ -382,6 +387,7 @@ export class Painter {
     trodden: number,
     one: number,
     sandy: number,
+    loose: number,
     isBySea: boolean
   ): number {
     // First, because it also finds the shore of a new landscape
@@ -396,16 +402,17 @@ export class Painter {
     }
     // No holes with water in the land
     const row = Math.max(flat + rise, this.shore.land + (isBySea ? DRY : 0))
-    const left = sandy - rise * RAGGED
+    const left = sandy + loose - rise * RAGGED
+    const isEdge = Math.abs(sandy) < 0.15
     if (left < 0) {
       const own = this.calmed(row, cliff, shade, sloped, fade, trodden, one, isBySea)
       const ground = isBySea && cliff < LAVA ? this.wetRock(own, flat) : own
-      const step = BESIDE.find(([far]) => left > -far)
-      if (!step || cliff >= LAVA) return ground
+      const much = BESIDE.much * Math.max(1 + left / BESIDE.wide, 0) ** 1.5
+      if (!much || cliff >= LAVA) return ground
       // Sandy earth: on a path its sand gets darker as the beach does
       const damp = 1 - (DAMPED[1] * trodden) / MOST_MARKS
-      const share = step[1] * this.gains[fade]! * 0.85
-      const parts = [0, 1, 2].map(part => ((ground >>> (8 * part)) & 255) * (1 - step[1]))
+      const share = much * this.gains[fade]! * 0.85
+      const parts = [0, 1, 2].map(part => ((ground >>> (8 * part)) & 255) * (1 - much))
       const both = parts.map((part, i) => part + sand[i]! * share * damp)
       let kind = ground >>> 24
       if (trodden) {
@@ -413,13 +420,12 @@ export class Painter {
         const beach = lightOf(sand[0]!, sand[1]!, sand[2]!) * share
         kind = kindOf(lightOf(both[0]!, both[1]!, both[2]!) / (clean + beach))
       }
-      const rim = left > -RIM.wide ? RIM.dark : 1
+      const rim = isEdge && left > -RIM.wide ? RIM.dark : 1
       return pixelOf(both[0]! * rim, both[1]! * rim, both[2]! * rim, kind)
     }
     const light =
       this.grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * this.gains[fade]!
-    const rim = left < RIM.wide ? RIM.bright : 1
-    const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]! * rim
+    const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]!
     const [red, green, blue] = DAMPED.map(part => tone * (1 - (part * trodden) / MOST_MARKS))
     const kind = kindOf(1 - (DAMPED[1] * trodden) / MOST_MARKS, true)
     return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, kind)
@@ -725,6 +731,15 @@ export function sandLeft(sand: number, high: number, steep: number, wander: numb
   const most = gentle + (low - gentle) * ramp(...slopes, steep)
   const climbs = (most * (1 + part * wander) - high) / (WIDE * Math.max(steep, slopes[0]))
   return Math.min(sand + wander * WANDER, climbs)
+}
+
+/**
+ * How far `frays` moves the end of the sand, in cells. At the foot of a rock it does not, and on a slope no earth
+ * shows within the sand.
+ */
+export function looseAt(fray: number, steep: number, sandy: number): number {
+  const within = sandy > 0 ? WITHIN * (1 - ramp(...CLIMBS.slopes, steep)) : 1
+  return 2 * FRAYED * fray * within * (1 - ramp(...WALL, steep))
 }
 
 /**

@@ -1,7 +1,10 @@
 /**
  * Small repeating pictures of the ground, made by code once: ripples of sand, soil, and the crust of lava. A texel is one of the painted land. It holds the slope to the right and down, the height,
- * and one more number. The last picture is chance: how a texel of sand lies that glitters.
+ * and one more number. The last picture is chance: how a texel of sand lies that glitters, and the flecks of
+ * patches.ts.
  */
+
+import { frays } from './patches.ts'
 
 /** Texels along each side, and the pictures in their order. */
 export const SIDE = 256
@@ -149,14 +152,16 @@ function crust(): Relief {
   return { height, more }
 }
 
-/** Most grains lie flat, some stand on edge. Two numbers for the side, and one for how bright it is. */
+/** Most grains lie flat, some stand on edge. Two numbers for the side, one for how bright it is, and one of `frays`. */
 function chance(out: Uint8Array): void {
   const throwDice = dice(91)
+  const loose = frays()
   const bell = () => Math.sqrt(-2 * Math.log(1 - throwDice())) * Math.cos(ROUND * throwDice())
   for (let i = 0; i < TEXELS; i++) {
     out[4 * i] = byteOf(bell() * 0.2)
     out[4 * i + 1] = byteOf(bell() * 0.2)
     out[4 * i + 2] = 255 * (0.2 + 0.8 * throwDice() ** 2)
+    out[4 * i + 3] = byteOf(2 * loose[i]!)
   }
 }
 
