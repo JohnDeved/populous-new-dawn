@@ -122,7 +122,7 @@ const SHADY = 0.72
 /** On this way a closed layer of clouds opens. */
 const OPENS = [0.4, 1.3] as const
 /** On this way the water stops to mirror. */
-const MIRRORS = [0.5, 1.4] as const
+const MIRRORS = [0.1, 0.7] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
 const HAZE = [6, 13.5] as const
 /** The light of a soul that rises. */

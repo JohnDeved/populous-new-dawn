@@ -76,14 +76,22 @@ const DRIFT = [
   [0.018, 0.006],
   [-0.011, 0.014],
 ] as const
-/** Grids of places for dashes over each other, places along a cell in each, and how many of them shine. */
-const [LAYERS, PLACES, MANY] = [5, 5, 0.42]
-/** Dashes that the sun makes: so many would lie over each other in a cell, and how much longer than high each is. */
-const [ROWS, LONGER] = [30, 5]
-/** Between them single grains sparkle as on sand: so many, 0 for none. */
-const GRAINS = 0.6
-/** In the normal view, which is flatter, only this much of their length is seen, or they look stretched. */
-const SHORT = 0.6
+/**
+ * The glitter of the sun. The owner likes it as it is, so a test holds these numbers. Dashes: grids of places
+ * over each other, places along a cell in each, how many of them shine, their width and length as parts of a
+ * cell, how much shorter they are in the normal view, and turns between two flashes of a place. Between them so
+ * many of the grains of sand.
+ */
+export const GLITTER = {
+  layers: 5,
+  places: 5,
+  many: 0.42,
+  rows: 30,
+  longer: 5,
+  short: 0.6,
+  beat: 7,
+  grains: 0.6,
+} as const
 /** Rows of the ground that are sea and sand, and the darkness of flat ground. */
 const [SEA, SAND, EVEN] = [[68, 82], [150, 170], 128] as const
 /** A sea with so much more red than green is lava. The colour of its hottest part, and how it shines. */
@@ -220,9 +228,9 @@ export class Water {
     const now = turns % PERIOD
     this.tide.value = now / EVERY
     this.floods.value = Number(this.shore.active)
-    this.beat.value = now / 7
+    this.beat.value = now / GLITTER.beat
     this.turn.value = now / 14
-    this.long.value = SHORT + (1 - SHORT) * close
+    this.long.value = GLITTER.short + (1 - GLITTER.short) * close
     this.across.value.set(right.x, right.z)
     this.sunward.value.set(Math.sin(this.air.around), Math.cos(this.air.around))
     for (let i = 0; i < DRIFT.length; i++) {
@@ -497,11 +505,11 @@ export class Water {
         .mul(away.sub(10).div(50).clamp(0, 1))
         .mul(smoothstep(0.45, 0.95, flat).oneMinus())
         .toVar()
-      if (this.materials && GRAINS) {
+      if (this.materials) {
         // Loose groups, where the small waves look toward the sun
         const tilt = vec3(first.y.add(second.x).sub(1), 0, first.x.add(second.y).sub(1))
         const half = air.toSun.sub(seen.normalize()).normalize()
-        const many = seenAlone(place.slope).mul(away.sub(4).div(30).clamp(0, 1)).mul(GRAINS)
+        const many = seenAlone(place.slope).mul(away.sub(4).div(30).clamp(0, 1)).mul(GLITTER.grains)
         const up = vec3(0, 1, 0).sub(tilt.mul(0.5))
         const grain = this.materials.glitter(at, up, half, many.mul(molten.oneMinus()), this.turn)
         shown.addAssign(air.light.mul(vec3(1, 0.85, 0.6)).mul(grain))
@@ -600,11 +608,11 @@ export class Water {
    */
   private dashes(cells: Node<'vec2'>, path: Node<'float'>): Node<'float'> {
     const { across, beat, long } = this
-    const share = path.mul(MANY).max(0.0001).toVar()
+    const share = path.mul(GLITTER.many).max(0.0001).toVar()
     const all = float(0).toVar()
-    for (let layer = 0; layer < LAYERS; layer++) {
+    for (let layer = 0; layer < GLITTER.layers; layer++) {
       const grid = cells
-        .mul(PLACES)
+        .mul(GLITTER.places)
         .add(vec2(layer * 0.37, layer * 0.71))
         .toVar()
       const at = grid.floor().toVar()
@@ -617,11 +625,11 @@ export class Water {
       const seed = sin(number.add(time.floor().mul(3.7)))
         .mul(43758.5453)
         .fract()
-      const off = grid.sub(at).sub(0.5).div(PLACES).toVar()
+      const off = grid.sub(at).sub(0.5).div(GLITTER.places).toVar()
       const aside = dot(off, across)
         .abs()
-        .mul(ROWS / LONGER)
-      const above = off.x.mul(across.y).sub(off.y.mul(across.x)).abs().mul(ROWS)
+        .mul(GLITTER.rows / GLITTER.longer)
+      const above = off.x.mul(across.y).sub(off.y.mul(across.x)).abs().mul(GLITTER.rows)
       const isIn = aside.lessThan(long.mul(0.5)).and(above.lessThan(0.5))
       // They come and go softly. The more there are, the more of them are weak
       const part = time.fract().toVar()
