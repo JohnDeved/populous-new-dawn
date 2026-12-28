@@ -60,7 +60,7 @@ static void link_to_last(Object &building, Object &person) {
   }
 }
 
-/** Whether the last one still has a number, but of no living object. See next_in_queue. */
+/** Whether the last one has a number that no object can have, see next_in_queue. A dead one behind him does not count. */
 static bool leads_nowhere(const Object &building) {
   const Object *last = first_in_queue(building);
   while (last && next_in_queue(*last) != ObjectId::none) last = behind(*last);
