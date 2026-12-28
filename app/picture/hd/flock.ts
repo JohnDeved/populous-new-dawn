@@ -58,6 +58,8 @@ const FINER = [0.3, 0.4] as const
  * the levels is short, and the smallest clouds would lose corners.
  */
 const BLOCK = 8
+/** While the camera stands each picture draws one of so many parts, from above to below. */
+const PARTS = 4
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120
 /** Places in a small pixel where the world is looked up. */
@@ -83,7 +85,7 @@ export class Flock {
   private readonly pixel = uniform(new Vector2())
   /** A number for each block, `Sight.reach`, and so large is this picture in blocks. */
   private readonly blocks: RenderTarget
-  /** Both halves have been drawn at this size. */
+  /** All parts have been drawn at this size. */
   private isWhole = false
   private readonly scout: QuadMesh
   private readonly part = uniform(new Vector2(1, 1))
@@ -176,10 +178,10 @@ export class Flock {
   }
 
   /**
-   * Nothing is seen up to `left`, a part of the picture. `half`: only the upper (0) or the lower one (1), and the
-   * other stays as it is. So no picture takes much longer than the one before.
+   * Nothing is seen up to `left`, a part of the picture. `turn`: only one of `PARTS` is drawn, each in its turn, and
+   * the others stay as they are.
    */
-  draw(camera: OrthographicCamera, left: number, half?: 0 | 1): void {
+  draw(camera: OrthographicCamera, left: number, turn?: number): void {
     this.sight.look()
     this.left.value = left
     const isFine = this.sight.out > FINER[this.isFine ? 0 : 1]
@@ -194,15 +196,17 @@ export class Flock {
       : 1.5 * Math.hypot(BLOCK / target.width / x, BLOCK / target.height / y)
     cut(target, left)
     blocks.scissorTest = false
-    const isHalf = half !== undefined && this.isWhole
-    if (isHalf) {
-      const middle = Math.floor(blocks.height / 2)
-      halve(target, half, middle * BLOCK, 0)
+    const isPart = turn !== undefined && this.isWhole
+    if (isPart) {
+      const [from, to] = [0, 1].map(end =>
+        Math.round((((turn % PARTS) + end) / PARTS) * blocks.height)
+      )
+      slice(target, from! * BLOCK, to! * BLOCK)
       // A bit more: the rows of both begin at the other end in WebGL 2
-      halve(blocks, half, middle, 1)
+      slice(blocks, from! - 1, to! + 1)
     }
-    // Or the other half would be empty
-    renderer.autoClear = !isHalf
+    // Or the other parts would be empty
+    renderer.autoClear = !isPart
     try {
       if (!isFine) {
         renderer.setRenderTarget(blocks)
@@ -272,10 +276,9 @@ export class Flock {
   }
 }
 
-/** Cuts all but the rows before or after `middle`, and `more` beyond it. */
-function halve(target: RenderTarget, half: 0 | 1, middle: number, more: number): void {
-  const from = half ? Math.max(middle - more, 0) : 0
-  const to = half ? target.height : Math.min(middle + more, target.height)
+/** Cuts all but these rows. */
+function slice(target: RenderTarget, first: number, last: number): void {
+  const [from, to] = [Math.max(first, 0), Math.min(last, target.height)]
   if (!target.scissorTest) target.scissor.set(0, 0, target.width, target.height)
   target.scissorTest = true
   target.scissor.y = from

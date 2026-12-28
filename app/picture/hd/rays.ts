@@ -282,10 +282,14 @@ export class Rays {
     for (const [i, quad] of quads.entries()) await compile(this.renderer, quad, camera, targets[i]!)
   }
 
+  get areSeen(): boolean {
+    return this.strength.value > LEAST
+  }
+
   /** Nothing is seen up to `left`, a part of the picture. */
   draw(camera: OrthographicCamera, left: number): void {
     const { renderer, quads, targets } = this
-    if (this.strength.value < LEAST) return
+    if (!this.areSeen) return
     for (const [i, quad] of quads.entries()) {
       // The first is what the sun sees
       if (i) cut(targets[i]!, left)

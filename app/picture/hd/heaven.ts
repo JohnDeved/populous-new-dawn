@@ -85,6 +85,8 @@ const OUT = [1, 2.3] as const
 const GLOW = [0.0055, 0.03] as const
 /** `Mood.cover` where the original has one closed layer. Its land is as bright as any other. */
 const CLOSED = [0, 0.15]
+/** Stars are where the sky is darker: none of them from the second number on. */
+const DARK = [0.06, 0.15] as const
 /** At this height, in radians, the disc is all there. */
 const RISES = 0.05
 /** Radius of the sun and of the moon, in radians. */
@@ -167,7 +169,7 @@ export class Heaven {
       If(out.lessThan(1), () => void colour.assign(this.colour(slope)))
       If(out.greaterThan(0), () => void colour.assign(mix(colour, this.space(slope, above), out)))
       // Stars are where it is dark, and fade in the bright air low down
-      const dark = smoothstep(0.06, 0.15, colour.dot(vec3(0.3, 0.6, 0.1)))
+      const dark = smoothstep(...DARK, colour.dot(vec3(0.3, 0.6, 0.1)))
         .oneMinus()
         .mul(smoothstep(0, mix(0.09, 0.03, out), above))
         .mul(this.air.dull.x.oneMinus())
@@ -280,6 +282,10 @@ export class Heaven {
       texels[i] = DataUtils.toHalfFloat(i % 4 === 3 ? 1 : rows[(i >> 2) * 3 + (i % 4)]!)
     }
     this.rows.needsUpdate = true
+    this.darkest = Infinity
+    for (let i = 0; i < 6 * ROWS; i += 3) {
+      this.darkest = Math.min(this.darkest, brightness(this.row.fromArray(rows, i)))
+    }
     const beside = (row: number, colour: Color) => colour.fromArray(rows, 6 * row)
     beside(0, air.low.value)
     beside(ROWS >> 1, air.middle.value)
@@ -293,6 +299,15 @@ export class Heaven {
     const shade = air.dark.value.copy(dark).lerp(air.middle.value, 0.4)
     shade.multiplyScalar(Math.min((0.36 * brightness(bright)) / brightness(shade), 1))
     air.body.value.copy(body).lerp(shade, 0.25)
+  }
+
+  /** How bright the darkest row of the sky is. */
+  private darkest = 0
+  private readonly row = new Color()
+  /** Some of the sky can be dark enough for stars. A bit more, because weather changes its colours. */
+  get isStarry(): boolean {
+    const { x: dull, y: bright } = this.air.dull.value
+    return dull < 1 && this.darkest * bright < 1.1 * DARK[1]
   }
 
   dispose(): void {

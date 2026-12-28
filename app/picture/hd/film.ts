@@ -49,7 +49,6 @@ import {
   OneFactor,
   type OrthographicCamera,
   RenderTarget,
-  RGFormat,
   Scene,
   type Texture,
   Vector2,
@@ -142,12 +141,25 @@ const SMOOTH = {
 } as const
 const target = (format?: object) => new RenderTarget(1, 1, { ...SMOOTH, ...format })
 
+/** What most pictures do not have. */
+interface Rare {
+  /** Stars, and hot air over the ground. */
+  wild: boolean
+  rays: boolean
+}
+/** From the shortest shader to the one that has all. */
+const SETS: readonly Rare[] = [
+  { wild: false, rays: false },
+  { wild: false, rays: true },
+  { wild: true, rays: true },
+]
+
 /**
  * What a shader of the last step can show. A card is slower with a long shader for every pixel, also for those that
  * skip most of it. So each part of the picture has one with only what can be there.
  */
-interface Shows {
-  /** Soft distance, stars and hot air over the ground. Only the rows down to `split` have them. */
+interface Shows extends Rare {
+  /** Soft distance, and with it stars and hot air over the ground. Only the rows down to `split` have them. */
   far: boolean
   /** What lies in the water: always, never, or nothing but pixels that have it. */
   water: boolean | 'only'
@@ -184,6 +196,8 @@ export class Film {
   readonly glow = uniform(1)
   /** Hot air over the ground, 0 to 1, and a time in seconds that makes it rise. */
   readonly heat = uniform(0)
+  /** The sky can have stars. */
+  stars = true
   readonly time = uniform(0)
   private readonly renderer: WebGPURenderer
   private readonly air: Air
@@ -274,7 +288,7 @@ export class Film {
     this.add(tiles, 0, blur, () => this.collected(small))
     let middles = tiles.textures[1]!
     for (let i = 0; i < DRAWN; i++) {
-      const [from, moved] = [middles, target({ format: RGFormat })]
+      const [from, moved] = [middles, target()]
       this.add(moved, 0, blur, () => this.together(from))
       middles = moved.texture
     }
@@ -359,7 +373,7 @@ export class Film {
     const shines = isSoft && this.lens.value > DISC[0] * tile
     this.lowest.value = shines ? used.value.y * y + this.lens.value + (2 * smaller) / high : 0
     this.hidden.value = left - BESIDE / wide
-    this.softer.value = top + MOVES
+    this.softer.value = isSoft || this.heat.value > 0 ? top + MOVES : 0
     // Else the places of a disc are so close that nothing lies between them, and nobody reads the smaller copies
     const isWide = Boolean(blurred) && levelOf(this.pixels.value / smaller) > 0
     if (blurred) passes[0]!.to.texture.mipmapsAutoUpdate = isWide
@@ -524,13 +538,14 @@ export class Film {
 
   /** The light of each tile, how soft it is, and where its middle is. So a disc moves as its light does. */
   private collected(small: RenderTarget): Node<'vec4'> {
-    const middle = property('vec2')
+    /** Where its middle is, and how bright the tile is. */
+    const middle = property('vec3')
     const { reads, cell } = this
     const light = Fn(() => {
       const sum = vec4(0).toVar()
       const each = float(1).div(float(reads)).toVar()
       const own = floor(screenCoordinate.xy).toVar()
-      middle.assign(vec2(0))
+      middle.assign(vec3(0))
       // There is room for more tiles than there are when they are large
       If(own.x.mul(cell.x).lessThan(1).and(own.y.mul(cell.y).lessThan(1)), () => {
         Loop({ start: int(0), end: reads.mul(reads), type: 'int' }, ({ i }) => {
@@ -541,40 +556,40 @@ export class Film {
           const at = own.add(place).mul(cell)
           const one = texture(small.textures[1]!, at).level(float(0)).toVar()
           sum.addAssign(one)
-          middle.addAssign(place.sub(0.5).mul(peakOf(one.rgb)))
+          middle.addAssign(vec3(place.sub(0.5).mul(peakOf(one.rgb)), 0))
         })
       })
       const all = peakOf(sum.rgb).max(0.0001).toVar()
-      middle.divAssign(all)
-      return vec4(sum.rgb.mul(each).mul(each), sum.a.div(all)).add(middle.x.mul(0))
+      const mean = sum.rgb.mul(each).mul(each).toVar()
+      middle.assign(vec3(middle.xy.div(all), peakOf(mean)))
+      return vec4(mean, sum.a.div(all)).add(middle.x.mul(0))
     })()
-    return both(light, vec4(middle, 0, 1))
+    return both(light, vec4(middle, 1))
   }
 
-  /** Moves the middle of each tile toward the light around it. */
+  /** Moves the middle of each tile toward the light around it. Its brightness goes with it: so a tile is one read. */
   private together(middles: Texture): Node<'vec4'> {
     const { tiles, grid, cell, lens } = this
     return Fn(() => {
-      const own = texture(middles, here()).level(float(0)).xy.toVar()
+      const own = texture(middles, here()).level(float(0)).xyz.toVar()
       const sum = vec3(0).toVar()
-      const light = texture(tiles!.texture, here()).level(float(0)).toVar()
-      If(peakOf(light.rgb).greaterThan(0.001), () => {
-        const reach = light.a.mul(lens).div(cell.y).mul(TOGETHER).max(0.5)
+      If(own.z.greaterThan(0.001), () => {
+        const { a: size } = texture(tiles!.texture, here()).level(float(0))
+        const reach = size.mul(lens).div(cell.y).mul(TOGETHER).max(0.5)
         for (let y = -NEIGHBOURS; y <= NEIGHBOURS; y++) {
           for (let x = -NEIGHBOURS; x <= NEIGHBOURS; x++) {
             const at = here().add(vec2(x, y).div(grid)).toVar()
-            const place = texture(middles, at).level(float(0)).xy.add(vec2(x, y)).toVar()
-            const way = place.sub(own).div(reach).toVar()
+            const other = texture(middles, at).level(float(0)).xyz.toVar()
+            const place = other.xy.add(vec2(x, y)).toVar()
+            const way = place.sub(own.xy).div(reach).toVar()
             const near = dot(way, way).oneMinus().max(0)
-            const strength = peakOf(texture(tiles!.texture, at).level(float(0)).rgb)
-              .mul(near)
-              .mul(near)
+            const strength = other.z.mul(near).mul(near)
             sum.addAssign(vec3(place, 1).mul(strength))
           }
         }
-        own.assign(sum.xy.div(sum.z.max(0.00001)))
+        own.xy.assign(sum.xy.div(sum.z.max(0.00001)))
       })
-      return vec4(own, 0, 1)
+      return vec4(own, 1)
     })()
   }
 
@@ -706,7 +721,7 @@ export class Film {
    * The place that hot air shows at a place: it wavers and rises over far hot ground, up to a little above the
    * horizon, and over fire and lava. Nothing of it at what the camera looks at.
    */
-  private shimmering(place: Node<'vec2'>, far: boolean): Node<'vec2'> {
+  private shimmering(place: Node<'vec2'>, overGround: boolean): Node<'vec2'> {
     const { heat, time, soft, aspect } = this
     const below = texture(this.shining.texture, place.add(vec2(0, RISES))).level(float(0)).rgb
     // Fire is red, spells are not
@@ -724,7 +739,7 @@ export class Film {
       })
       strength.addAssign(over.mul(heat).mul(soft.mul(0.1).add(OVER_GROUND)))
     }
-    if (far) If(heat.greaterThan(0).and(place.y.lessThan(this.softer)), ground)
+    if (overGround) If(heat.greaterThan(0).and(place.y.lessThan(this.softer)), ground)
     const shown = place.toVar()
     If(strength.greaterThan(STILL), () => {
       const x = place.x.div(aspect).toVar()
@@ -745,10 +760,11 @@ export class Film {
   }
 
   /** The colour of a pixel of the screen, beside the control panel. */
-  private beside({ far, water }: Shows): Node<'vec3'> {
-    const { air, shining, glow, rays } = this
+  private beside({ far, water, wild, rays: hasRays }: Shows): Node<'vec3'> {
+    const { air, shining, glow } = this
+    const rays = hasRays ? this.rays : undefined
     const blurred = far ? this.blurred : undefined
-    const at = this.shimmering(here(), far).toVar()
+    const at = this.shimmering(here(), far && wild).toVar()
     const second = this.second(at).toVar()
     if (water === 'only') Discard(second.y.greaterThanEqual(-MIRRORS))
     const colour = vec3(0).toVar()
@@ -775,36 +791,40 @@ export class Film {
         )
         part.assign(own)
         // A star is too small for a disc: it would be lost. So it stays a point, as on photos, behind the clouds
-        If(skyOf(second).greaterThan(0.98), () => {
-          const beside = vec2(this.aspect, 1)
-            .mul(max(WIDE, this.pixel.mul(STAR)))
-            .toVar()
-          colour.assign(this.colour(at).rgb)
-          const star = colour.toVar()
-          const sides = [
-            [1, 0],
-            [0, 1],
-          ].map(([x, y]) => {
-            const way = beside.mul(vec2(x!, y!))
-            return [at.add(way).toVar(), at.sub(way).toVar()] as const
-          })
-          const brighter = ([one, two]: readonly [Node<'vec2'>, Node<'vec2'>]) =>
-            void star.assign(star.min(colour.sub(max(this.colour(one).rgb, this.colour(two).rgb))))
-          // Mostly the sky at two of its sides already says that there is none
-          brighter(sides[0]!)
-          If(peakOf(star).greaterThan(0), () => {
-            brighter(sides[1]!)
+        const stars = () =>
+          If(skyOf(second).greaterThan(0.98), () => {
+            const beside = vec2(this.aspect, 1)
+              .mul(max(WIDE, this.pixel.mul(STAR)))
+              .toVar()
+            colour.assign(this.colour(at).rgb)
+            const star = colour.toVar()
+            const sides = [
+              [1, 0],
+              [0, 1],
+            ].map(([x, y]) => {
+              const way = beside.mul(vec2(x!, y!))
+              return [at.add(way).toVar(), at.sub(way).toVar()] as const
+            })
+            const brighter = ([one, two]: readonly [Node<'vec2'>, Node<'vec2'>]) =>
+              void star.assign(
+                star.min(colour.sub(max(this.colour(one).rgb, this.colour(two).rgb)))
+              )
+            // Mostly the sky at two of its sides already says that there is none
+            brighter(sides[0]!)
             If(peakOf(star).greaterThan(0), () => {
-              // The sky between two leaves is brighter than these, but no star
-              const isOpen = sides
-                .flat()
-                .map(one => skyOf(this.second(one)))
-                .reduce((one, two) => min(one, two))
-              star.mulAssign(clouds.a.mul(isOpen.greaterThan(0.98).select(1, 0)))
-              soft.addAssign(star.max(0))
+              brighter(sides[1]!)
+              If(peakOf(star).greaterThan(0), () => {
+                // The sky between two leaves is brighter than these, but no star
+                const isOpen = sides
+                  .flat()
+                  .map(one => skyOf(this.second(one)))
+                  .reduce((one, two) => min(one, two))
+                star.mulAssign(clouds.a.mul(isOpen.greaterThan(0.98).select(1, 0)))
+                soft.addAssign(star.max(0))
+              })
             })
           })
-        })
+        if (wild) stars()
       })
     }
     // The image of a soft tower in the water is as soft as the tower
@@ -853,11 +873,19 @@ export class Film {
     })()
 
   /** All that can be there, for the whole picture. */
-  readonly shown = this.shownWith({ far: true, water: true })
-  /** The same in three parts: the rows down to `split`, those below, and over both the pixels of water. */
-  readonly upper = this.shownWith({ far: true, water: false })
-  readonly lower = this.shownWith({ far: false, water: false })
-  readonly watery = this.shownWith({ far: true, water: 'only' })
+  readonly shown = this.shownWith({ far: true, water: true, ...SETS.at(-1)! })
+  /** The same in three parts: the rows down to `split`, those below, and over both the pixels of water. One of `sets` fits. */
+  readonly sets = SETS.map(rare => ({
+    upper: this.shownWith({ far: true, water: false, ...rare }),
+    lower: this.shownWith({ far: false, water: false, ...rare }),
+    watery: this.shownWith({ far: true, water: 'only', ...rare }),
+  }))
+  /** The first of `sets` that has all of this picture. */
+  get fits(): number {
+    const { stars, heat, soft, rays } = this
+    const isWild = (stars && soft.value > 0) || heat.value > 0
+    return SETS.findIndex(one => one.wild >= isWild && one.rays >= Boolean(rays?.areSeen))
+  }
   /** Below this part of the picture nothing is far enough to be soft or to waver. */
   readonly split = this.softer.clamp(0, 1)
 }
