@@ -546,7 +546,9 @@ export function winSixteen(p: Quick, show = false): void {
   focus(FIRESTORM, LIGHTNING)
   // Split the attack. Keep the Firewarriors on the southern ridge and send the Warriors north.
   if (!reach(16650)) return
-  raze(FIREWARRIOR, [85, 112], [79, 109], [90, 120], [101, 119])
+  raze(FIREWARRIOR, [85, 112], [73, 108], [79, 109])
+  if (!reach(16750)) return
+  preach([82, 108])
   // Let the Braves take the western huts while the Preacher works the south.
   if (!reach(16850)) return
   raze(BRAVE, [75, 78], [77, 87], [73, 108], [79, 109])
@@ -559,13 +561,13 @@ export function winSixteen(p: Quick, show = false): void {
   raze(BRAVE, [75, 78], [77, 87], [73, 108], [79, 109])
   if (!reach(17350)) return
   raze(FIREWARRIOR, [73, 108], [82, 108], [76, 82], [77, 87])
-  if (!reach(17650)) return
-  press(94, 90, CHUMARA)
-  raze(WARRIOR, [104, 77], [100, 77], [75, 78], [77, 87])
-  raze(BRAVE, [75, 78], [77, 87])
-  p.kind(FIREWARRIOR)
-  walk([78, 105], [86, 86])
-  if (!reach(17730)) return
-  lightning(96, 80)
-  reach(17852)
+  if (!reach(17460)) return
+  press(78, 83, CHUMARA)
+  march([87, 81])
+  if (!reach(17520)) return
+  p.kind(BRAVE)
+  walk([86, 83])
+  if (!reach(17590)) return
+  lightning(92, 83)
+  reach(17708)
 }
