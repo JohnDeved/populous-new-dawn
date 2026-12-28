@@ -19,7 +19,7 @@ export const STANDARD: Looks = {
   hdBlur: 1,
   hdGlow: 1,
   hdDepth: false,
-  hdWeather: 'clear',
+  hdWeather: 'changing',
 }
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`

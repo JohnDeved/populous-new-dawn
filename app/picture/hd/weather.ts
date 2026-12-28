@@ -196,6 +196,30 @@ const FAIR: Record<Climate, Kind[]> = {
   desert: ['sun', 'clear'],
   lava: ['clear', 'ash'],
 }
+/**
+ * With what the missions of the campaign begin, by their sky in the original, their land and their name: grey
+ * skies bring clouds and rain, snow falls in cold lands and ash over lava, and the last mission begins in a storm. All
+ * others begin on a clear day.
+ */
+const OPENS: Partial<Record<number, Kind>> = {
+  4: 'rain',
+  6: 'overcast',
+  7: 'mist',
+  8: 'mist',
+  11: 'storm',
+  12: 'snow',
+  13: 'sun',
+  15: 'snow',
+  16: 'sun',
+  17: 'rain',
+  18: 'snow',
+  19: 'overcast',
+  20: 'overcast',
+  21: 'ash',
+  22: 'dust',
+  23: 'ash',
+  25: 'storm',
+}
 /** What the player has chosen, if that depends on the landscape. */
 const wished = (wish: Weathers, climate: Climate): Kind => {
   if (wish === 'changing' || wish === 'off') return 'clear'
@@ -203,6 +227,8 @@ const wished = (wish: Weathers, climate: Climate): Kind => {
   if (wish === 'rain' && climate === 'lava') return 'ash'
   return wish
 }
+
+const isFairOne = (kind: Kind) => kind === 'clear' || kind === 'sun'
 
 /** Seconds of the game: a fair time, a bad one, and from one to the other. */
 const [GOOD, BAD, CHANGES] = [
@@ -263,6 +289,7 @@ export class Weather {
 
   private wish: Weathers = 'clear'
   private climate: Climate = 'mild'
+  private opens: Kind = 'clear'
   /** The kind that it is or becomes. */
   kind: Kind = 'clear'
   private random = dice(1)
@@ -287,14 +314,15 @@ export class Weather {
   private hazy = 0
 
   /** Another mission begins. `bank`: of its landscape. The colours of `air` are those of its clear day. */
-  mission(seed: number, bank: string, wish: Weathers, air: Air): void {
-    this.random = dice(977 * seed)
+  mission(number: number, bank: string, wish: Weathers, air: Air): void {
+    this.random = dice(977 * number)
+    this.opens = OPENS[number] ?? 'clear'
     this.climate = CLIMATES.find(([banks]) => banks.includes(bank))?.[1] ?? 'mild'
     this.takes(air)
     this.wish = wish
     Object.assign(this.row, { ends: 0, isFair: false })
     this.time = NaN
-    this.luck = dice(seed)
+    this.luck = dice(number)
     this.struck = Infinity
     this.next = between(EVERY, this.luck())
     this.advance(0)
@@ -350,14 +378,16 @@ export class Weather {
     let isNext = false
     while (time >= row.ends) {
       isNext = true
-      row.isFair = !row.isFair
+      const isFirst = !row.ends
+      // After an opening that is not fair comes a fair time, as always
+      row.isFair = isFirst ? isFairOne(this.opens) : !row.isFair
       const kinds = (row.isFair ? FAIR : COMES)[climate]
       row.begins = row.ends
       row.lasts = row.begins ? between(CHANGES, random()) : 0
       row.ends = row.begins + row.lasts + between(row.isFair ? GOOD : BAD, random())
       // The last ones of the bad are rare
       const at = row.isFair ? random() : random() * (0.6 + 0.4 * random())
-      row.kind = kinds[Math.floor(at * kinds.length)]!
+      row.kind = isFirst ? this.opens : kinds[Math.floor(at * kinds.length)]!
     }
     return isNext
   }

@@ -37,6 +37,28 @@ test('changing weather is the same each time, has no jumps and is mostly fair', 
   }
 })
 
+test('missions begin with the weather that fits them, and a fair time follows a bad one', () => {
+  for (const [mission, bank, kind] of [
+    [1, 'c', 'clear'],
+    [11, '6', 'storm'],
+    [18, 'g', 'snow'],
+    [23, 'u', 'ash'],
+    [40, 'c', 'clear'],
+  ] as const) {
+    const { weather, air } = begin('changing', mission, bank)
+    assert.equal(weather.kind, kind)
+    const { rain, snow, ash } = weather.now
+    // It is there from the first picture on, with wet ground or snow on it
+    assert.equal(rain > 0.4, kind === 'storm')
+    assert.equal(snow > 0.4, kind === 'snow')
+    assert.equal(ash > 0.4, kind === 'ash')
+    if (kind === 'clear') continue
+    for (let time = 0; time < 300; time += 0.5) weather.look(time, 'changing', air)
+    // Over lava ash also falls in a fair time
+    assert.ok(weather.kind !== kind || kind === 'ash', weather.kind)
+  }
+})
+
 test('people stay easy to see in every weather', () => {
   const usual = lightOf(begin('clear').air)
   for (const wish of ['sun', 'rain', 'storm', 'snow'] as const) {
