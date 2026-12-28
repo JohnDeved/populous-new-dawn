@@ -15,7 +15,7 @@ const [ONE, SHIFT, Z] = [0x02, 0x2a, 0x2c]
 const [MOORED, FINISHED] = [1, 2]
 
 /** A corner of the control panel. A pointer on a boat opens its panel, which touches the rules. */
-const CORNER = { screen: { x: 60, y: 470 } }
+const CORNER = { x: 60, y: 470 }
 
 type Target = Records['object'] | Someone
 
@@ -88,11 +88,11 @@ export function winTwentyThree(p: Quick, show = false): void {
     const kept = views.get(n)
     if (!kept || apart(kept, to) > 14 * 512) {
       p.go(to, 1300)
-      p['press'](Z + n, SHIFT)
+      p.press(Z + n, SHIFT)
       views.set(n, here())
       return
     }
-    p['press'](Z + n)
+    p.press(Z + n)
     p.until(() => apart(here(), kept) < 600, 40)
   }
   /** The five by five cells with the most wild people. A long walk counts against them. */
@@ -479,9 +479,9 @@ export function winTwentyThree(p: Quick, show = false): void {
     p.go(boat, 1000)
     p.order(p.on(boat), 20)
     // Keep the crew as a group, so that nobody has to click on the boat again.
-    p['pointed'] = CORNER
+    p.pointAt(CORNER)
     const group = 1 + (voyage++ % 6)
-    p['press'](ONE + group - 1, SHIFT)
+    p.press(ONE + group - 1, SHIFT)
     p.wait(4)
     voyages.push({
       group,

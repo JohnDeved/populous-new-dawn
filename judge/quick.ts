@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { CameraMan } from '../app/controls/camera.ts'
-import { BACK, type Drag, FORWARD, LEFT, RIGHT } from '../app/controls/hands.ts'
+import { BACK, type Drag, FORWARD, LEFT, RIGHT, TURN_RIGHT } from '../app/controls/hands.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { pack } from '../app/developer/recording.ts'
 import { TURN } from '../game/clock.ts'
@@ -52,6 +52,7 @@ const STEERING = [
   [BACK, 0xd0],
   [RIGHT, 0xd1],
   [LEFT, 0xd3],
+  [TURN_RIGHT, 0xcd],
 ] as const
 /** Bit of `level_flags_1`: the view opens or a tour of the script runs. */
 const OPENS = 0x100
@@ -210,10 +211,10 @@ export class Quick {
     this.until(() => this.turn > now, 6)
   }
 
-  private key(code: number, down: boolean): void {
+  key(code: number, down: boolean): void {
     this.events.push(() => this.game.key(code, down))
   }
-  private press(code: number, held?: number): void {
+  press(code: number, held?: number): void {
     if (held) this.key(held, true)
     this.key(code, true)
     this.wait()
@@ -221,12 +222,16 @@ export class Quick {
     if (held) this.key(held, false)
     this.wait()
   }
-  private mouse(down: boolean, button = MOUSE.left): void {
+  mouse(down: boolean, button = MOUSE.left): void {
     this.events.push(() => this.game.mouse(button, down))
     this.wait()
   }
+  /** Put the pointer on a pixel of the panel. */
+  pointAt(screen: Place): void {
+    this.pointed = { screen }
+  }
   /** If the target moved out of sight, the pointer stays at the same pixel. */
-  private aim(find?: () => Pointed | undefined): void {
+  aim(find?: () => Pointed | undefined): void {
     this.eye.look()
     const { x, y } = this.pointed.screen
     this.pointed = find?.() ?? this.eye.under(x, y)
@@ -323,7 +328,7 @@ export class Quick {
     }
     this.steer(0)
   }
-  private steer(moves: number): void {
+  steer(moves: number): void {
     for (const [bit, code] of STEERING)
       if ((moves ^ this.moves) & bit) this.key(code, (moves & bit) !== 0)
     this.moves = moves
@@ -438,7 +443,7 @@ export class Quick {
     this.wait(2)
   }
   /** Click on a place of the control panel. */
-  private panel(screen: Place, held?: number): void {
+  panel(screen: Place, held?: number): void {
     this.pointed = { screen }
     this.wait()
     if (held) this.key(held, true)
@@ -500,7 +505,7 @@ export class Quick {
   }
 
   /** Press the button of a spell or a building on the open tab. */
-  private button(
+  button(
     calls: 'click_spell_button' | 'click_building_button',
     wanted: number,
     button = MOUSE.left

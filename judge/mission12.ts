@@ -15,7 +15,7 @@ const FINISHED = 2
 type Point = [x: number, y: number]
 const [SWIMS, DYING, HOUSED, LISTENS, PANICS, ABOARD, BLOCKED] = [2, 3, 21, 23, 26, 30, 33]
 /** Scan codes. */
-const [SPACE, CTRL, BUILDINGS, TURN_KEY] = [0x39, 0x1d, 0xd2, 0xcd]
+const [SPACE, CTRL, BUILDINGS] = [0x39, 0x1d, 0xd2]
 /** Bit of `assignment`: this Preacher has listeners. */
 const TEACHES = 0x40
 /** The Shaman crosses with this many Firewarriors and shots of Swarm, or at this turn. */
@@ -73,14 +73,12 @@ export function winTwelve(p: Quick, show = false): void {
   /** Turn the camera with the arrow key. 0 looks towards rising rows, 1024 back. */
   const face = (heading: number) => {
     const { player } = p.game
-    p['key'](TURN_KEY, true)
-    p['moves'] = TURN_RIGHT
+    p.steer(TURN_RIGHT)
     p.until(() => {
       const left = (player.camera_angle - heading) & 2047
       return left < 60 || left > 1988
     }, 300)
-    p['key'](TURN_KEY, false)
-    p['moves'] = 0
+    p.steer(0)
     p.wait(20)
     say(`Facing ${player.camera_angle}`)
   }
@@ -145,12 +143,12 @@ export function winTwelve(p: Quick, show = false): void {
           spots.push({ at: [Math.floor(x + i) + 0.5, Math.floor(y + j) + 0.5], work: moved })
         }
       p.drop()
-      p['press'](BUILDINGS)
+      p.press(BUILDINGS)
       p.wait(6)
-      p['button']('click_building_button', model)
+      p.button('click_building_button', model)
       for (const { at } of spots.toSorted((a, b) => a.work - b.work).slice(0, 70)) {
         const to = look(...at, 1500)
-        p['aim'](p.at(to, 200))
+        p.aim(p.at(to, 200))
         p.wait(2)
         if (p.game.globals.session_flags & NO_PLACE || !p.at(to, 200)()) continue
         p.click(p.at(to, 200), 5)
@@ -162,12 +160,12 @@ export function winTwelve(p: Quick, show = false): void {
   const dock = (x: number, y: number, quarters: number) =>
     newest(() => {
       p.drop()
-      p['press'](BUILDINGS)
+      p.press(BUILDINGS)
       p.wait(6)
-      p['button']('click_building_button', BOAT_HOUSE)
+      p.button('click_building_button', BOAT_HOUSE)
       const at = look(x, y, 900)
-      for (let i = 0; i < quarters; i++) p['press'](SPACE)
-      p['aim'](p.at(at, 300))
+      for (let i = 0; i < quarters; i++) p.press(SPACE)
+      p.aim(p.at(at, 300))
       p.wait(3)
       if (p.game.globals.session_flags & NO_PLACE) say('No place for the dock')
       p.click(p.at(at, 300), 5)

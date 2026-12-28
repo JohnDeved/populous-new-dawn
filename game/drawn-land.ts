@@ -41,16 +41,30 @@ export const cellOf = (game: Game, { x, y }: Pick<Thing, 'x' | 'y'>) =>
 /** From the cell of one coordinate to that of the other, the short way around the world. */
 const cellsTo = (from: number, to: number) => (((to >> 9) - (from >> 9)) << 25) >> 25
 
-/** Is the panel on this helper to be seen in the world view? */
+/** Is the panel on this helper to be seen in the world view, if it is near enough? */
 export function isOnGlobe(game: Game, helper: Thing): boolean {
   if (helper.render_flags & HIDDEN || helper.flags4 & UNSEEN) return false
   return game.rules.call('can_show_unit_icon', helper.address, cellOf(game, helper).address) !== 0
 }
 
-/** Does the original draw the panel on this helper? Only with a cell that `draw_land` visits. */
+/** Low bits of a place within its cell, and the half of it. */
+const [WITHIN, HALF] = [511, 256]
+
+/**
+ * Does the original come to the cell of this helper as it draws the world view? It goes in steps of a
+ * cell, but from the camera's half of one, and asks there how far that is (0041d730, 0042daa0).
+ */
+function isNearOnGlobe(game: Game, { x, y }: Thing): boolean {
+  const globe = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
+  const away = (to: number, from: number) => (((to & ~WITHIN) + (from & HALF) - from) << 16) >> 20
+  const reach = globe.sqrt_rel >> 4
+  return away(x, globe.x) ** 2 + away(y, globe.y) ** 2 < reach ** 2
+}
+
+/** Does the original draw the panel on this helper? Only with a cell that it visits. */
 function isDrawn(game: Game, helper: Thing): boolean {
   const { globals, player } = game
-  if (globals.draw_mode === GLOBE) return isOnGlobe(game, helper)
+  if (globals.draw_mode === GLOBE) return isNearOnGlobe(game, helper) && isOnGlobe(game, helper)
   if (globals.level_flags_2 & NO_LAND) return false
   const column = cellsTo(player.camera_x, helper.x)
   const row = cellsTo(player.camera_y, helper.y)

@@ -448,7 +448,7 @@ export class Game {
     return !this.withoutPanel && !(this.globals.session_flags & NO_PANEL)
   }
 
-  /** Without what the drawing of the land changes, see `Recording.land`. */
+  /** Without what the drawing of the land changes, see `Recording.land`. The world view is drawn all the same. */
   landLeftOut = false
 
   /** Steps that the original takes while it draws. */
@@ -459,7 +459,7 @@ export class Game {
       // Splashes around boats, dust around what sinks, and the wobble after a blast
       this.run('draw_land')
     }
-    if (!this.landLeftOut) stepVehiclePanels(this)
+    if (!this.landLeftOut || this.globals.draw_mode === GLOBE) stepVehiclePanels(this)
     // Flights that lie behind the panel, and those in front of it
     this.rules.call('step_reward_flights', 1)
     this.withoutPanel = (this.globals.session_flags & NO_PANEL) !== 0

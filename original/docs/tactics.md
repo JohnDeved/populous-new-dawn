@@ -20,7 +20,7 @@ Check both parts of the mana cost. [Idle followers](state.md#mana) earn less bef
 
 Run `node judge/wins.ts --show` to play and save all the routes, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
-Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. The later missions record them as Watch does. Campaign unlocks are untested. [R]
+Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. The later missions record them as Watch does. `node judge/playthrough.ts` plays all 25 as one campaign, where each win opens the next missions. [R]
 
 | Mission | Watch | Starting seed | Win turn | Game seconds | Wins on two sets of six starts |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -31,6 +31,9 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 | 6 | `?watch=speedrun-6` | 2489962030 | 2736 | 227.088 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
+| 8 | `?watch=speedrun-8` | 660087295 | 1968 | 163.344 | — |
+| 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | — |
+| 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | — |
 | 11 | `?watch=speedrun-11` | 1054728914 | 3600 | 298.800 | — |
 | 12 | `?watch=speedrun-12` | 357570061 | 9648 | 800.784 | — |
 | 13 | `?watch=speedrun-13` | 1996194725 | 3312 | 274.896 | — |
@@ -49,7 +52,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
-For 16–18 we also tried the first seed of each set. Neither start won any of the three missions.
+For 17 and 18 we also tried the first seed of each set. Neither start won.
 
 ## Time
 
@@ -68,7 +71,7 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 ## Growing
 
 - **Split up the worshippers as they come home.** In a Mission 16 trial two pairs started homes by the Warrior Hut. The six returning from the Bloodlust head split into three more pairs. Each pair went to a different tree first. Five homes stood on turn 2286, down from 3092. The Matak were still fighting on 4800, so the recorded run keeps the earlier attack. [R, M]
-- **Check that the builders entered the Temple.** In Mission 16 move the camera close to (3,122) before selecting the Braves. Click the Temple as soon as it opens. The order on 6995 cut idle Brave payouts from 1517 to 11 over turns 7000–7499. [R, M]
+- **Check that the builders entered the Temple.** In Mission 16 move the camera close to (3,122) before selecting the Braves. Click the Temple as soon as it opens. In a slower route than the recorded one this cut idle Brave payouts from 1517 to 11 over 500 turns. [R, M]
 - **Queue a patrol after training.** In Mission 18 Ctrl-click the school. Hold Ctrl and Alt down before clicking each of two patrol points. On turn 5389 all five recruits had orders to train and then patrol both points. On 9450 press Page Up and Ctrl-click idle Braves to train four more. Check again on 9980 for one more and take five from the huts on 10200. Firewarriors missed 172 of 33946 payouts during player control, down from 48959 of 52698. Idle Braves missed 3442, up from 2240. [R, M]
 - **Send new recruits for the second tree.** In Mission 14 Ctrl-click the tree at (44.5,10.5) before the Warrior Hut near (47,18). Cast Convert at (48.5,17.5) and (46.5,31.5). Box the new Braves by the second site and queue the tree at (44.5,28.5) before the same plan. Calling everyone back for that tree interrupted the first wood run. With four Converts there were eighteen Braves and the training orders were in by turn 582. [R, M]
 - **Take wood on the way.** In Mission 2 select all Braves, Ctrl-click the tree near (89,48), then click the plan at (87,51). When the last logs are on the way, send two empty-handed builders to the Tornado head. The camp finished on turn 592. Drag a box round the remaining builders, Ctrl-click the camp and click the inlet. Five Braves got both orders without interrupting the prayer. [R, M]

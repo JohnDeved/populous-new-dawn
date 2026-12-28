@@ -17,6 +17,7 @@ import {
   type Recording,
   TOLD,
   TOLD_BITS,
+  unpack,
   unpackMemory,
 } from '../app/developer/recording.ts'
 import { loadRecording } from '../app/developer/watch.ts'
@@ -49,6 +50,31 @@ const WITH_LAND = new Map([
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
+/** Only what a player can do: the pointer, keys, buttons, and settings. */
+function isPlayed({ moments }: Recording, name: string) {
+  for (const { before = [], during = [] } of moments) {
+    for (const step of [...before, ...during]) {
+      if (step[0] === 'set')
+        assert.ok(TOLD.some(([key, count]) => key === step[1] && count === step.length - 2))
+      else if (step[0] === 'bits') {
+        assert.ok(TOLD_BITS.some(([key, mask]) => key === step[1] && mask === step[2]))
+        assert.equal(step[3] & ~step[2], 0)
+      } else assert.ok(['point', 'key', 'mouse'].includes(step[0]), `${name} uses ${step[0]}`)
+    }
+  }
+}
+
+test('the campaign in one go has only keys, clicks and recorded settings', async () => {
+  for (const mission of SPEEDRUNS) {
+    const name = `campaign-${mission}`
+    const file = readFileSync(new URL(`recordings/${name}.gz`, import.meta.url))
+    const recording = await unpack(new Uint8Array(file))
+    assert.equal(recording.mission, mission)
+    assert.equal(recording.start, 'campaign')
+    isPlayed(recording, name)
+  }
+})
+
 test('Watch opens the speedruns with only keys, clicks and recorded settings', async t => {
   const local = t.mock.method(globalThis, 'fetch', async (file: URL) => {
     assert.equal(file.protocol, 'file:')
@@ -62,16 +88,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
     assert.equal(recording.land, WITH_LAND.has(mission))
     assert.equal(recording.campaign, undefined)
     assert.equal(recording.land, WITH_LAND.has(mission))
-    for (const { before = [], during = [] } of recording.moments) {
-      for (const step of [...before, ...during]) {
-        if (step[0] === 'set')
-          assert.ok(TOLD.some(([key, count]) => key === step[1] && count === step.length - 2))
-        else if (step[0] === 'bits') {
-          assert.ok(TOLD_BITS.some(([key, mask]) => key === step[1] && mask === step[2]))
-          assert.equal(step[3] & ~step[2], 0)
-        } else assert.ok(['point', 'key', 'mouse'].includes(step[0]), `${name} uses ${step[0]}`)
-      }
-    }
+    isPlayed(recording, name)
   }
   for (const name of ['constructor', ...SPEEDRUNS.map(mission => `win-${mission}`)])
     await assert.rejects(loadRecording(name), /No recorded game/)
