@@ -1,4 +1,4 @@
-/** The colours of the original's sky of a landscape: its backdrop row by row, and those of its clouds. */
+/** The colours of a sky: row by row, and those of its clouds. Also how those of the original are read. */
 import { Color } from 'three/webgpu'
 import type { Colours } from '../colours.ts'
 import { type Pixels, readPng } from '../png.ts'
@@ -23,24 +23,27 @@ export interface Hues {
 }
 
 export const brightness = ({ r, g, b }: Pick<Color, 'r' | 'g' | 'b'>) => 0.3 * r + 0.6 * g + 0.1 * b
-/** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
-const NIGHT = 0.15
-export const isNight = ({ rows }: Pick<Hues, 'rows'>) =>
-  Math.max(rows[0]!, rows[1]!, rows[2]!) < NIGHT
 
 /**
- * The time of a landscape is night if all of its sky together is darker than this for the eye. The violet sky of
- * mission 5 is one, with much blue at the horizon but little light. Those of missions 5, 7, 11 and 25 have 0.04 to
- * 0.06, all others 0.1 and more.
+ * The time that the sky of a landscape is painted for. A night is dark for the eye, all of it together: 0.04 to
+ * 0.06 in missions 5, 7, 11 and 25, where the violet one of mission 5 has much blue but little light, and 0.1 and
+ * more in all others. An evening is far more red than green and blue over the horizon: missions 2, 3, 10 and 21 to
+ * 24.
  */
-const DARK = 0.08
-export function isDark({ rows }: Pick<Hues, 'rows'>): boolean {
-  let sum = 0
-  for (let row = 0; row < ROWS; row++) {
-    const [r, g, b] = rows.subarray(6 * row, 6 * row + 3) as unknown as [number, number, number]
-    sum += brightness({ r, g, b })
+const [DARK, RED] = [0.08, 2]
+export function paintedFor({ rows }: Pick<Hues, 'rows'>): 'day' | 'evening' | 'night' {
+  const mean = (count: number) => {
+    const sum = { r: 0, g: 0, b: 0 }
+    for (let at = 0; at < 6 * count; at += 6) {
+      sum.r += rows[at]! / count
+      sum.g += rows[at + 1]! / count
+      sum.b += rows[at + 2]! / count
+    }
+    return sum
   }
-  return sum / ROWS < DARK
+  if (brightness(mean(ROWS)) < DARK) return 'night'
+  const { r, g, b } = mean(ROWS / 4)
+  return r > RED * g && r > RED * b ? 'evening' : 'day'
 }
 
 export async function huesOf(files: Files, colours: Colours): Promise<Hues> {

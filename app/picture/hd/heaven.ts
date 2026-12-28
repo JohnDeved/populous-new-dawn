@@ -1,7 +1,7 @@
 /**
  * The sky: a small picture of the directions around the camera, shown large and soft behind the world. A
  * texel keeps its direction while the camera turns, and the lowest row lies on the horizon of the round
- * land. From back to front: the colours of the original's sky, stars, sun or moon, clouds.
+ * land. From back to front: the colours of the hour, stars, sun or moon, clouds.
  */
 import {
   atan,
@@ -47,7 +47,7 @@ import {
 import type { Camera, HdLevel } from '../../parts.ts'
 import { ramp, type View } from '../view.ts'
 import { standing, swayed } from './disc.ts'
-import { brightness, type Hues, isNight, ROWS } from './hues.ts'
+import { brightness, type Hues, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import type { Region } from './region.ts'
@@ -98,7 +98,7 @@ export class Heaven {
   private readonly own: Level
   private readonly target: RenderTarget
   private readonly painting: QuadMesh
-  /** Rows of the original's sky, `Hues.rows`. */
+  /** `Hues.rows`. */
   private readonly rows: DataTexture
   /** The direction of the first texel, and texels in a radian. */
   private readonly from = uniform(new Vector2())
@@ -265,7 +265,7 @@ export class Heaven {
     return vec2(column, row.clamp(lowest, own.tall - 0.5)).div(vec2(own.wide, own.tall))
   }
 
-  /** Takes the colours of the landscape's sky in the original. All that has light of the sky reads them. */
+  /** Takes the colours of the sky. All that has light of the sky reads them. */
   dye({ rows, clouds, isClosed }: Hues): void {
     const { air } = this
     const texels = this.rows.image.data as unknown as Uint16Array
@@ -278,7 +278,6 @@ export class Heaven {
     beside(ROWS >> 1, air.middle.value)
     beside(ROWS - 1, air.high.value)
     air.haze.value.copy(air.low.value)
-    air.night.value = Number(isNight({ rows }))
     air.closed.value = Number(isClosed)
     air.cover.value.fromArray(isClosed ? CLOSED : PLAIN.cover)
     const [bright, body, dark] = clouds
@@ -375,7 +374,7 @@ export class Heaven {
       const height = pixel.y.sub(BELOW).div(from.y).toVar()
       const beside = aside(around, this.around)
 
-      // The glow at the foot of the original's sky stands under the sun, so wide that nobody sees it turn
+      // The glow at the foot of the sky stands under the sun, so wide that nobody sees it turn
       const under = smoothstep(0, 1.6, beside.abs()).oneMinus().toVar()
       const row = height
         .div(HIGH)

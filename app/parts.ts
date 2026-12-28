@@ -264,10 +264,8 @@ export type Weathers = 'changing' | 'clear' | 'sun' | 'rain' | 'storm' | 'snow' 
 
 /** The time of the day and the wind in 2D-HD. Anybody may write it, at any time. */
 export interface Sky {
-  /** 0 to 24, or nothing: as the mission has it. */
-  hour: number | undefined
-  /** The hour that the light of the mission stands for. From there its time goes on. */
-  first: number
+  /** 0 to 24. Each mission begins at an hour of its own. */
+  hour: number
   /** The time goes on, and a day takes so many minutes of the game. */
   runs: boolean
   minutes: number

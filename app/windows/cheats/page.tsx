@@ -125,12 +125,11 @@ function Look({ picture, settings }: Needs) {
   const [, drawn] = useReducer((count: number) => count + 1, 0)
   useEffect(() => settings.on(drawn), [settings])
   // It moves by itself while the time runs, and others may write it
-  useGame(() => Math.round((sky.hour ?? -1) * 60))
+  useGame(() => Math.round(sky.hour * 60))
   const change = (to: Partial<typeof sky>) => {
     Object.assign(sky, to)
     drawn()
   }
-  const isOwn = sky.hour === undefined
   const weather = settings.all.find(({ name }) => name === WEATHER)
   return (
     <section>
@@ -139,11 +138,11 @@ function Look({ picture, settings }: Needs) {
       )}
       <Heading>Time of day</Heading>
       <Slider
-        value={sky.hour ?? sky.first}
+        value={sky.hour}
         from={0}
         to={24}
         step={1 / 12}
-        show={hour => (isOwn ? '' : clock(hour))}
+        show={clock}
         onChange={hour => change({ hour })}
       />
       <nav>
@@ -153,25 +152,8 @@ function Look({ picture, settings }: Needs) {
           </Button>
         ))}
       </nav>
-      <Row label="As in the mission">
-        <Switch
-          value={isOwn}
-          onChange={own => {
-            settings.set(RUNS, false)
-            change({ hour: own ? undefined : sky.first })
-          }}
-        />
-      </Row>
       <Row label="Time runs">
-        <Switch
-          value={sky.runs}
-          onChange={runs => {
-            // It goes on from the hour that is there, and stops at it
-            const { hour } = sky
-            settings.set(RUNS, runs)
-            change({ hour })
-          }}
-        />
+        <Switch value={sky.runs} onChange={runs => settings.set(RUNS, runs)} />
       </Row>
       {sky.runs && (
         <Row label="A day takes">
