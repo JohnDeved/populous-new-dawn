@@ -741,10 +741,24 @@ function createMaterial(
     const high = min(uv.add(size.div(2)), bounds!.zw).toVar()
     const [first, last] = [ivec2(floor(low)).toVar(), ivec2(ceil(high)).toVar()]
     const sum = vec4(0).toVar()
-    Loop({ start: first.y, end: last.y }, { start: first.x, end: last.x }, ({ i, j }) => {
-      const place = vec2(float(j), float(i))
+    const add = (place: Node<'vec2'>) => {
       const part = min(high, place.add(1)).sub(max(low, place)).max(0)
       sum.addAssign(texel(place, kind).mul(part.x).mul(part.y))
+    }
+    // Large texels: a pixel covers two at most each way, and a loop is slow. What it does not cover counts nothing
+    If(max(size.x, size.y).lessThanEqual(1), () => {
+      const corner = floor(low).toVar()
+      for (const [x, y] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ] as const)
+        add(corner.add(vec2(x, y)))
+    }).Else(() => {
+      Loop({ start: first.y, end: last.y }, { start: first.x, end: last.x }, ({ i, j }) => {
+        add(vec2(float(j), float(i)))
+      })
     })
     sum.divAssign(size.x.mul(size.y))
     if (!smooth) return tinted(sum, tint)
@@ -790,14 +804,15 @@ function createMaterial(
   })
   const seen = Fn(() => {
     const kind = floor(look.w.add(0.5)).toVar()
-    const own = select(kind.equal(STRIP), strip(), insect())
-    return shaded(
-      select(
-        kind.lessThan(TILE_KIND),
-        (margin ? resized : picture)(kind, look.z).mul(look.y),
-        select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
-      )
-    )
+    // Branches, because `select` would work out all of them. The whole entry is of one kind
+    const all = vec4(0).toVar()
+    If(kind.lessThan(TILE_KIND), () => {
+      all.assign((margin ? resized : picture)(kind, look.z).mul(look.y))
+    })
+      .ElseIf(kind.lessThan(STRIP), () => void all.assign(tile(kind.sub(TILE_KIND), look.z)))
+      .ElseIf(kind.equal(STRIP), () => void all.assign(strip()))
+      .Else(() => void all.assign(insect()))
+    return shaded(all)
   })
   /** The texel beside this one is empty: toward the sun, or above and a bit less. So one side always shines. */
   const atEdge = (hd: Hd) => {
@@ -818,13 +833,15 @@ function createMaterial(
       Fn(() => {
         square = skin.square
         isFace = kind.equal(SIDE)
-        const plain = seen().toVar()
-        const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
-        const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
-        const all = select(kind.equal(DARK), dark, plain).toVar()
+        const all = vec4(0).toVar()
         If(floor(look.w.add(0.5)).equal(PLUME), () => {
           all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
         })
+          .ElseIf(kind.equal(DARK), () => {
+            const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
+            all.assign(vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y)))
+          })
+          .Else(() => void all.assign(seen()))
         // Half of what is painted are empty texels. They need no light
         all.a.equal(0).discard()
         return all
