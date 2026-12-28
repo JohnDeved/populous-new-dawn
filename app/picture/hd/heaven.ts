@@ -342,7 +342,8 @@ export class Heaven {
     seen[3] = size
     seen[4] = top
   }
-  private stands = false
+  /** The camera is where it was in the picture before. */
+  stands = false
   private turned = 0
 
   prepare(camera: OrthographicCamera): Promise<void> {
