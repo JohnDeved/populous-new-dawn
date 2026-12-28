@@ -15,6 +15,9 @@ import type { Box, Item } from './interface/items.ts'
 import type * as Kit from './picture/kit.ts'
 import type * as Parts from './windows/parts/parts.tsx'
 
+/** What the window of `?cheats` presses in place of the key for cheats, so it works with any keys of the player's own. */
+export type CheatWindow = 'Cheats'
+
 /** What the main loop calls. */
 export interface Part {
   /** A new mission or a loaded save stands in memory. Forget everything from before. */
@@ -63,6 +66,13 @@ export interface Camera {
   /** 0 on the ground, 1 at the world view. */
   globe: number
   shake?: { x: number; y: number; angle: number }
+  /** With the free zoom of 2D-HD: how far away the eye is, and the size of the world. In camera units. */
+  back?: number
+  /** How far out the free zoom is: as `back`, but the same at the whole world however much a view shows. */
+  far?: number
+  radius?: number
+  /** It looks at a point so high over the map. */
+  raise?: number
 }
 
 /**
@@ -122,22 +132,44 @@ export interface Picture extends Part {
     height: number,
     found?: { x: number; y: number }
   ): { x: number; y: number } | undefined
+  /**
+   * For the free zoom: the place of the map at this height that another camera has at a place of the screen. It
+   * comes in `found`. False: only sky is there.
+   */
+  landAt(
+    camera: Camera,
+    screen: Screen,
+    x: number,
+    y: number,
+    height: number,
+    found: { x: number; y: number }
+  ): boolean
   /** What is at this place of the screen, in units. */
   pick(x: number, y: number): Pointed
   /** What of the world is in view, for the sound. */
   readonly heard: Heard
+  /** How far the free zoom has left the land behind, 0 to 1: nothing is heard from there. */
+  readonly far: number
   /** Where the round map belongs, in units. The control panel sets it. */
   mapAt?: { x: number; y: number; width: number; height: number }
   /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */
   over?: (card: Card, moment: Moment) => void
   /** How it looks now. */
   readonly looks: Readonly<Looks>
+  /** The time of the day, only for the eye. */
+  readonly sky: Sky
   /** Some of it is to look different, now or a moment later. */
   change(looks: Partial<Looks>): void
+  /** Over when all that was asked for so far is seen, or has failed. */
+  readonly settled: Promise<void>
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
   /** What it would come to, whatever is chosen. */
   readonly automatic: Exclude<Smooth, 'automatic'>
+  /** What `sharpness` would come to in this window, if it is left to us. */
+  readonly autoSharpness: number
+  /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
+  isEased: boolean
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */
@@ -154,6 +186,8 @@ export interface Picture extends Part {
    * tries it now. Nothing should happen meanwhile, because nobody sees it.
    */
   readonly works: boolean
+  /** Shaders of 2D-HD are being built, and nothing new is drawn. The game waits for it too. */
+  readonly dresses: boolean
   renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
@@ -222,13 +256,34 @@ export interface Looks {
   /** People and effects get smaller with the distance, as all else does. */
   byDistance: boolean
   smooth: Smooth
-  /** The world has so many pixels for one of the window, along each side. */
-  sharpness: number
+  /** The world has so many pixels for one of the window, along each side. 'auto': see `sharpnessFor`. */
+  sharpness: 'auto' | number
   /** So much smaller the world is than the interface: 1 shows as much as 640 x 480, 2 as 1280 x 960. */
   seen: number
   tube: Tube
+  /** Modern light on hard pixels, see app/docs/2d-hd.md. */
+  hd: 'off' | HdLevel
+  /** How soft the distance is, and how much bright things glow, from 0 to 2. 1 is usual. */
+  hdBlur: number
+  hdGlow: number
+  hdWeather: Weathers
+}
+/** The weather of 2D-HD: one that comes and goes, always the same one, or none. */
+export type Weathers = 'changing' | 'clear' | 'sun' | 'rain' | 'storm' | 'snow' | 'off'
+
+/** The time of the day and the wind in 2D-HD. Anybody may write it, at any time. */
+export interface Sky {
+  /** 0 to 24. Each mission begins at an hour of its own. */
+  hour: number
+  /** The time goes on, and a day takes so many minutes of the game. */
+  runs: boolean
+  minutes: number
+  /** So many times stronger than its own the wind of any weather is. */
+  wind: number
 }
 
+/** How much the look 2D-HD asks of the card. */
+export type HdLevel = 'low' | 'medium' | 'high'
 /** The picture of a tube, as the screens of 1998 made it. All but `kind` from 0 to 1. */
 export interface Tube {
   /** A television has a coarser mask, a softer picture and rounder glass. */
@@ -343,6 +398,8 @@ export interface Inside {
   /** The clock of the card. */
   timer: THREE.GPUTimer
   layers: Record<string, Part>
+  /** What all layers share. With `hd` while the picture is in 2D-HD. */
+  stage: object
 }
 
 /** The part of the world that the original would show now at 640 x 480. */

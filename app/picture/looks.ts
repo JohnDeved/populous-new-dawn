@@ -12,12 +12,29 @@ export const STANDARD: Looks = {
   skyPixels: false,
   byDistance: false,
   smooth: 'automatic',
-  sharpness: 1,
+  sharpness: 'auto',
   seen: 1,
   tube: { kind: 'off', lines: 0.7, mask: 0.5, glow: 0.5, curve: 0 },
+  hd: 'off',
+  hdBlur: 1,
+  hdGlow: 1,
+  hdWeather: 'changing',
 }
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
+
+/** The world of 2D-HD gets as many pixels by itself, and so many while the card has too much to do. */
+const [USUAL, FEWER] = [2560 * 1440, 1920 * 1080]
+/** What 'auto' comes to in a window of so many pixels. The other looks are cheap and keep all. */
+export function sharpnessFor(
+  { hd }: Pick<Looks, 'hd'>,
+  width: number,
+  height: number,
+  isEased = false
+): number {
+  if (hd === 'off') return 1
+  return Math.min(Math.sqrt((isEased ? FEWER : USUAL) / (width * height)), 1)
+}
 
 export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
   off: 'Off',
@@ -31,10 +48,14 @@ export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {
 
 /**
  * What is chosen now, in few words: for the performance display. The resolution is the choice, a card
- * may allow less.
+ * may allow less. `sharpness`: what 'auto' comes to.
  */
-export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): string {
-  const { land, models, sharpness, seen, tube } = looks
+export function describe(
+  looks: Looks,
+  smooth: Exclude<Smooth, 'automatic'>,
+  sharpness: number
+): string {
+  const { land, models, seen, tube } = looks
   const pixels = [
     ['land', looks.landPixels],
     ['water', looks.waterPixels],
@@ -48,10 +69,17 @@ export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): st
     `land ${land}`,
     `models ${models}`,
     `edges ${EDGE_NAMES[smooth]}`,
-    `resolution ${percent(sharpness)}`,
+    `resolution ${looks.sharpness === 'auto' ? 'auto, ' : ''}${percent(sharpness)}`,
     `view ${percent(seen)}`,
     `people ${looks.byDistance ? 'by distance' : 'of one size'}`,
     `pixels: ${pixels.join(' ') || 'none'}`,
+    ...(looks.hd === 'off'
+      ? []
+      : [
+          `2D-HD ${looks.hd}`,
+          `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`,
+          `weather ${looks.hdWeather}`,
+        ]),
     kind === 'off' ? 'no CRT' : `CRT ${kind}, ${screen.join(', ')}`,
   ].join(', ')
 }
@@ -67,4 +95,5 @@ export const styleOf = (looks: Looks): string =>
     looks.spritePixels,
     looks.skyPixels,
     looks.byDistance,
+    looks.hd,
   ])

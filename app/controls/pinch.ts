@@ -1,5 +1,7 @@
 import type { Game } from '../../game/game.ts'
 import { GLOBE } from '../../game/situation.ts'
+import type { CameraMan } from './camera.ts'
+import { HIGHER, NEARER } from './keys.ts'
 
 /**
  * Numbers of the views: near, normal, high. For flights of scripts the original also shows what lies
@@ -11,8 +13,6 @@ const WHOLE = 0x4000
 const VIEW = 12
 /** What of `change_display_setting` leads to another view: one by its number, or the next one. */
 const SETS_VIEW = [VIEW, 15]
-/** Actions of the original: a step nearer or higher. */
-export const [NEARER, HIGHER] = [0x2a, 0x2b]
 /** Part by which the way between two fingers changes before it counts. */
 const STARTS = 0.08
 /** So far beyond the highest view the world view opens, and with so much of a pinch it closes. */
@@ -23,6 +23,7 @@ const SETTLES = 8
 /** Two fingers, nearer to each other or farther apart, change the view without steps. */
 export class Pinch {
   private readonly game: Game
+  private readonly camera: CameraMan
   /** Carries something out in the next tick, `always` even while the input is locked. */
   private readonly later: (act: () => void, always?: boolean) => void
   /** The way between the fingers when it began, 0 without a pinch, and the place of the view then. */
@@ -36,8 +37,9 @@ export class Pinch {
   private left = 0
   private after = 0
 
-  constructor(game: Game, later: Pinch['later']) {
+  constructor(game: Game, camera: CameraMan, later: Pinch['later']) {
     this.game = game
+    this.camera = camera
     this.later = later
     // The rules have a view of their own now, for example for the Armageddon
     game.mod().hook('change_display_setting', {
@@ -50,6 +52,7 @@ export class Pinch {
   begin(way: number): void {
     this.from = way
     this.counts = false
+    if (this.camera.isFree) this.start = this.camera.zoom.z
   }
 
   /** The fingers are so far apart now. */
@@ -62,6 +65,7 @@ export class Pinch {
       this.from = 0
       return this.later(() => this.game.action(NEARER))
     }
+    if (this.camera.isFree) return this.camera.pinch(this.start - Math.log2(share))
     if (!this.counts) {
       const now = this.shown ?? VIEWS.indexOf(globals.vconfig_index_start) - 1
       if (Math.abs(share - 1) < STARTS || globals.view_change_left || now < -1) return
