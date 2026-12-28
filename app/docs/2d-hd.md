@@ -215,7 +215,7 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 - **Glitter:** short level dashes on the way to the sun, in fixed places of the map, and between them a few grains like those of the sand. **Foam and glitter are in the pixel style on purpose**, the owner chose it.
 - **Land that comes out of the sea** (`floods.ts`): the rules make many corners land in one turn. The picture keeps water on them for 46 turns, which goes down into the cracks, with foam that begins at nothing. Then the ground is dark and wet and dries from the top down in 120 turns, and water runs down it in threads: low places of the painting, joined along the slope. Land that sinks foams for 40 turns. All of it is in a second part of the shore's picture, and is only read while something happens.
 - **Seas of lava** (landscapes t and u, known by their colour) shine by themselves. They mirror nothing, and their foam is the hottest lava.
-- **Boats** leave two arms of foam. People who go under and splashes make rings. Each is a flat square on the water, up to 48 of them, with a light and a dark side.
+- **Boats** leave two arms of foam. People who go under and splashes make rings. Each has a light and a dark side. It is painted on the triangles of the water that it touches, on up to 768 cells for all of them, so whatever hides the water hides it too.
 - All movement counts turns of the game, so it stands still in a pause.
 
 **Medium** has one layer of small waves, the colours of depth without what lies on the floor, foam without relief, and only the sky in the mirror. **Low** has no waves that roll in, only the thin line of foam, no floor, no mirror, no glitter and no wakes.
