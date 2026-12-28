@@ -381,47 +381,51 @@ export function winTwo(p: Quick, show = false): void {
   }
 }
 
+// These routes rely on the same terrain effects and object numbers as Watch.
+const withLand = {
+  8: winEight,
+  9: winNine,
+  10: winTen,
+  11: winEleven,
+  12: winTwelve,
+  13: winThirteen,
+  14: winFourteen,
+  15: winFifteen,
+  16: winSixteen,
+  17: winSeventeen,
+  18: winEighteen,
+  19: winNineteen,
+  20: winTwenty,
+  21: winTwentyOne,
+  22: winTwentyTwo,
+  23: winTwentyThree,
+  24: winTwentyFour,
+  25: winTwentyFive,
+}
+/** Plays a mission until it is won, or gives up. */
+export const ROUTES: Record<string, (p: Quick, show: boolean) => void> = {
+  1: winOne,
+  2: winTwo,
+  3: winThree,
+  4: winFour,
+  5: winFive,
+  6: winSix,
+  7: winSeven,
+  ...withLand,
+}
+/** Missions whose recording has what the drawing of the land changes. */
+export const WITH_LAND = new Set(Object.keys(withLand).map(Number))
+
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { show: { type: 'boolean' }, starts: { type: 'boolean' } },
   })
-  // These routes rely on the same terrain effects and object numbers as Watch.
-  const withLand = {
-    8: winEight,
-    9: winNine,
-    10: winTen,
-    11: winEleven,
-    12: winTwelve,
-    13: winThirteen,
-    14: winFourteen,
-    15: winFifteen,
-    16: winSixteen,
-    17: winSeventeen,
-    18: winEighteen,
-    19: winNineteen,
-    20: winTwenty,
-    21: winTwentyOne,
-    22: winTwentyTwo,
-    23: winTwentyThree,
-    24: winTwentyFour,
-    25: winTwentyFive,
-  }
-  const wins: Record<string, (p: Quick, show: boolean) => void> = {
-    1: winOne,
-    2: winTwo,
-    3: winThree,
-    4: winFour,
-    5: winFive,
-    6: winSix,
-    7: winSeven,
-    ...withLand,
-  }
   for (const mission of positionals)
-    if (!Object.hasOwn(wins, mission)) throw new Error(`No route for mission ${mission}`)
-  for (const mission of positionals.length ? positionals : Object.keys(wins))
-    await runRoute(Number(mission), wins[mission]!, {
+    if (!Object.hasOwn(ROUTES, mission)) throw new Error(`No route for mission ${mission}`)
+  for (const mission of positionals.length ? positionals : Object.keys(ROUTES))
+    await runRoute(Number(mission), ROUTES[mission]!, {
       ...values,
-      land: Object.hasOwn(withLand, mission),
+      land: WITH_LAND.has(Number(mission)),
     })
 }

@@ -117,15 +117,18 @@ export class Quick {
   }
   /**
    * Trials can skip writing down the input. They still play every tick.
-   * With land, splashes and dust take object numbers as they do on the page.
+   * With land, splashes and dust take object numbers as they do on the page. `campaign` is the
+   * record, in hex, of a campaign that goes on with this mission.
    */
   static async start(
     mission: number,
     random?: number,
     record = true,
-    land = false
+    land = false,
+    campaign?: string
   ): Promise<Quick> {
-    const game = await begin({ mission, start: 'single', land, random })
+    const start = campaign === undefined ? 'single' : 'campaign'
+    const game = await begin({ mission, start, land, random, campaign })
     return new Quick(game, new Eye(game, await openFiles(mission)), record, land)
   }
 
@@ -192,6 +195,11 @@ export class Quick {
     }
     this.busy = false
   }
+  /** Rest for some ticks before the first look around after this turn. */
+  restAt(turn: number, ticks: number): void {
+    this.rests.push([turn, ticks])
+  }
+  private readonly rests: [turn: number, ticks: number][] = []
   until(right: () => unknown, ticks = 3000): boolean {
     while (!right() && ticks-- > 0) this.wait()
     return Boolean(right())
@@ -295,6 +303,7 @@ export class Quick {
 
   /** Pan with the arrow keys. Stop when close enough or when a moving target leaves the picture. */
   go(to: Place, close: number, visible?: () => boolean): void {
+    while (this.rests[0] && this.turn >= this.rests[0][0]) this.wait(this.rests.shift()![1])
     const { player } = this.game
     for (let i = 0; i < 400; i++) {
       if (visible && !visible()) break
