@@ -214,7 +214,7 @@ export async function createPicture(
     layers = [...LAYERS.map(layer => layer(made)), mods]
     mods.open(made)
     const named = Object.fromEntries(Object.keys(NAMED).map((name, i) => [name, layers[i]!]))
-    inside = { renderer, timer: new GPUTimer(renderer), layers: named }
+    inside = { renderer, timer: new GPUTimer(renderer), layers: named, stage: made }
     pointer = new Pointer(made)
     over = new Over(made)
   }

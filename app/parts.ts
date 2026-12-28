@@ -389,6 +389,8 @@ export interface Inside {
   /** The clock of the card. */
   timer: THREE.GPUTimer
   layers: Record<string, Part>
+  /** What all layers share. With `hd` while the picture is in 2D-HD. */
+  stage: object
 }
 
 /** The part of the world that the original would show now at 640 x 480. */
