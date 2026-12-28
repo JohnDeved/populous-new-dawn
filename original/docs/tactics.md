@@ -34,7 +34,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 16256 | 1349.248 | — |
-| 17 | `?watch=speedrun-17` | 56157643 | 6272 | 520.576 | — |
+| 17 | `?watch=speedrun-17` | 56157643 | 6240 | 517.920 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 14224 | 1180.592 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
@@ -75,7 +75,7 @@ For 16–18 we also tried the first seed of each set. Neither start won Mission 
 - **Check the cost of a patrol.** In a Mission 17 trial, select idle followers on the Followers panel and patrol (112,85) and (118,81) from turn 1000. Through turn 3199 the tribe missed 19275 base mana instead of 49164. Only six houses finished by 2265. After a march on 2370, seven Blue people remained on 3600. Sending the first eight to pray instead drew the other armies away from home. [R, M]
 - **Draw the other armies to the head.** In Mission 17 send the first eight Braves to pray on 25. Convert at (113.5,92.5) and (110,71) and give two pairs a tree and a home each. The huts finished on 895 and 1613. Invisibility on 839 did not hold the hill. Prayer fell from 3490 on 900 to 80 on 2400, but the Dakini were down to five people. [R, M]
 - **Cover the second prayer.** Bring Preachers and send the Braves back on 2460. Cast Swarm on the approaches. Charge Shield from 2960 and move the Shaman to (5,71) on 3960. Shield landed on 4099 and 5174. Armageddon arrived on 5575. Casting at (4,65) on 5590 won on 6784. Casting immediately at the head itself on (5,65) won on 6576 with sixteen Blue left. Idle Brave payouts fell from 5058 of 33527 to 2490 of 25054 under player control. [R, M]
-- **Stagger the return.** In Mission 17 send the Braves ahead on 2135, then rally them with the Warriors on 2460. Charge Lightning alongside Swarm from 2510. Swarm on 4163 followed by Lightning on 4188 helped hold the hill. Armageddon arrived 468 turns earlier on 5107. Wait 12 turns and aim at (0,71) to finish on 6272. [R, M]
+- **Stagger the return.** In Mission 17 send the Braves ahead on 2135, then rally them with the Warriors on 2460. Charge Lightning alongside Swarm from 2510. Swarm on 4163 followed by Lightning on 4188 helped hold the hill. Armageddon arrived 468 turns earlier on 5107. Waiting 12 turns and aiming at (0,71) won on 6272. Waiting six and aiming at (6,69) won on 6240 with six survivors. [R, M]
 - **Send only as many as the head wants.** The panel of the head shows the number. In Mission 1 it is one: six more who pray gain nothing. One Brave prays, all others walk to where they are needed next. [O]
 - **Leave him there if the head can be used again.** The next Land Bridge is ready while the first one is crossed. [O]
 - **Order a crossing before there is a bridge.** In Mission 6 pick the front Brave at (61.5,66.34). Ctrl-click (61,84) and (85,92), then click the Firestorm head at (112.5,74.5). The other Brave will pray for the bridge while the first walks. Keep the runner out of group orders until the gift arrives. Firestorm was ready on turn 2127. Sending him after the bridge was up delayed it to 2843. [R, M]
