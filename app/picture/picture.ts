@@ -166,6 +166,8 @@ export async function createPicture(
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
+      // Nothing of the page shows through, so the browser need not blend it
+      alpha: false,
       forceWebGL: webgl,
       // Or a laptop with two cards takes the slow one
       powerPreference: 'high-performance',

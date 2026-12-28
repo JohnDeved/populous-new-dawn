@@ -16,6 +16,7 @@ import {
   RenderTarget,
   type Scene,
   Vector2,
+  type Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
@@ -33,6 +34,18 @@ const BESIDE = 3
 const LARGEST = 8192
 /** On the level Low of 2D-HD the world has no more pixels than this. */
 const FEW = 2.4e6
+
+type RenderMesh = NonNullable<Parameters<WebGPURenderer['setRenderObjectFunction']>[0]>
+/** What we need of the inside of Three.js. */
+interface Inner {
+  _currentRenderContext: Pass
+  backend: { updateScissor(pass: Pass): void }
+}
+interface Pass {
+  scissorValue: Vector4
+  width: number
+  height: number
+}
 
 export class Final {
   private readonly game: Game
@@ -82,6 +95,7 @@ export class Final {
     this.camera = camera
     this.looks = looks
     this.largest = Math.min(LARGEST, largestOf(renderer))
+    forget(renderer)
   }
 
   /** The world goes to the window as it is, and only the card's own four samples smooth it. */
@@ -217,43 +231,53 @@ export class Final {
     const { renderer, scene, camera, whole, smoothed, looks, hd } = this
     // Only the ground has light. The world view and other screens are drawn as ever
     const world = hd && layer !== ON_GROUND ? undefined : this.world
-    const out = world ?? whole
-    if (layer === undefined || (!world && !left)) {
-      // All of it at once
-      camera.layers.disableAll()
-      if (layer !== undefined) camera.layers.enable(layer)
-      for (const one of over) camera.layers.enable(one)
-      renderer.setRenderTarget(whole ?? null)
-      renderer.render(scene, camera)
-    } else {
+    if (layer !== undefined && world) {
       // The first pixels of the world are also mixed with those beside them
-      const from = world ? Math.floor((left * world.width) / this.to.value.x) - BESIDE : left
-      if (world) hd?.before()
-      this.cut(out, Math.max(from, 0))
+      const from = Math.floor((left * world.width) / this.to.value.x) - BESIDE
+      hd?.before()
+      this.cut(world, Math.max(from, 0))
       camera.layers.set(layer)
-      renderer.setRenderTarget(out ?? null)
+      renderer.setRenderTarget(world)
       renderer.render(scene, camera)
-      this.cut(out, 0)
-      if (world) hd?.after()
-      if (world && this.developed) {
+      this.cut(world, 0)
+      hd?.after()
+      if (this.developed) {
         renderer.setRenderTarget(this.developed)
         this.developing!.render(renderer)
       }
-      if (world && smoothed) {
+      if (smoothed) {
         renderer.setRenderTarget(smoothed)
         this.smoothing!.render(renderer)
       }
-      // Without a picture of its own the world is there already
-      renderer.autoClear = Boolean(world)
-      camera.layers.set(SHOWN)
-      if (!world) camera.layers.disable(SHOWN)
-      for (const one of over) camera.layers.enable(one)
-      renderer.setRenderTarget(whole ?? null)
-      renderer.render(scene, camera)
-      renderer.autoClear = true
     }
+    // All in one pass. For a second one the card would write all samples into its memory, and read them again
+    camera.layers.disableAll()
+    const behind = world ? SHOWN : layer
+    if (behind !== undefined) camera.layers.enable(behind)
+    for (const one of over) camera.layers.enable(one)
+    this.cut(whole, behind === undefined ? 0 : left)
+    this.behind = behind
+    if (left) renderer.setRenderObjectFunction(this.uncut)
+    renderer.setRenderTarget(whole ?? null)
+    renderer.render(scene, camera)
+    renderer.setRenderObjectFunction(null)
+    this.cut(whole, 0)
     if (whole) this.tube!.show(whole.texture, looks.tube, scale)
     renderer.setRenderTarget(null)
+  }
+
+  /** The layer that `cut` holds for. */
+  private behind: number | undefined
+  /** Draws a mesh. The first one that lies over the world has all of the window again. */
+  private readonly uncut: RenderMesh = (mesh, ...rest) => {
+    const { renderer, behind } = this
+    if (behind !== undefined && !mesh.layers.isEnabled(behind)) {
+      this.behind = undefined
+      const { backend, _currentRenderContext: pass } = renderer as unknown as Inner
+      pass.scissorValue.set(0, 0, pass.width, pass.height)
+      backend.updateScissor(pass)
+    }
+    renderer.renderObject(mesh, ...rest)
   }
 
   /** Builds the shaders of these layers. Else the first picture that needs one would wait for it. */
@@ -321,11 +345,39 @@ function largestOf({ backend }: WebGPURenderer): number {
   )
 }
 
+/**
+ * The samples and the depth of the window never go into the card's memory: each picture is one pass, and what is
+ * seen is resolved in it. Three.js has this choice only for its own targets.
+ */
+function forget({ backend }: WebGPURenderer): void {
+  const inner = backend as unknown as { [DESCRIBE]?: () => WindowPass }
+  const describe = inner[DESCRIBE]
+  if (!describe) return
+  const discard = { get: () => 'discard', set: () => {}, configurable: true }
+  inner[DESCRIBE] = () => {
+    const pass = describe.call(inner)
+    const { colorAttachments, depthStencilAttachment: depth } = pass
+    if (colorAttachments[0].resolveTarget)
+      Object.defineProperty(colorAttachments[0], 'storeOp', discard)
+    if (depth) Object.defineProperty(depth, 'depthStoreOp', discard)
+    return pass
+  }
+}
+/** Only WebGPU has it. */
+const DESCRIBE = '_getDefaultRenderPassDescriptor'
+interface WindowPass {
+  colorAttachments: [GPURenderPassColorAttachment]
+  depthStencilAttachment?: GPURenderPassDepthStencilAttachment
+}
+
 /** `fit` gives it its size. */
 const target = (samples: number, depthBuffer = true) =>
   new RenderTarget(1, 1, {
     samples,
     depthBuffer,
+    // Nobody reads them. A card that draws in tiles then never writes them into its memory
+    storeMultisampledColorBuffer: false,
+    storeMultisampledDepthBuffer: false,
     minFilter: LinearFilter,
     magFilter: LinearFilter,
   })
