@@ -170,8 +170,9 @@ export function land(stage: Stage): Layer {
         normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
         near.assign(hd.water.near(here.add(corner)).mul(flat))
         if (wanted) {
-          const [one, two, three] = [a, b, c].map(({ corner: at }) => hd.water.wets(here.add(at)))
-          const isWet = max(one!, two!, three!)
+          // The painter goes by all corners of the cell, so both of its triangles are drawn by the same mesh
+          const wets = (x: number, y: number) => hd.water.wets(here.add(vec2(x, y)))
+          const isWet = max(max(wets(0, 0), wets(1, 0)), max(wets(0, 1), wets(1, 1)))
             .greaterThan(0)
             .or(has(bits, BIT.sea).greaterThan(0.5))
           other.assign(select(isWet, 1, 0).notEqual(wanted))

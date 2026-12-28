@@ -42,6 +42,8 @@ const [VEHICLE, FLIES, FAST] = [4, 1, 100]
 const [PERSON, DROWNS, RING] = [1, 2, 22]
 /** Class of effects, the splash, and how many turns it lasts. */
 const [EFFECT, SPLASH, LASTS] = [7, 65, 16]
+/** After more turns without it a splash with the same number is another one. Slow pictures leave out some. */
+const GAP = 8
 /** Most of them at once, and numbers of each. */
 const [MOST, STRIDE] = [48, 8]
 /** Half the sides of the square of a wake and of a ring, in camera units. The boat is at the front of its own. */
@@ -191,7 +193,7 @@ export class Wakes {
   /** So many turns a splash has been there. */
   private agesOf(id: number, turn: number): number {
     const known = this.splashes.get(id)
-    const isKnown = known && known.last <= turn && turn - known.last < 2
+    const isKnown = known && known.last <= turn && turn - known.last <= GAP
     const first = isKnown ? known.first : turn
     this.splashes.set(id, { first, last: turn })
     return turn - first
