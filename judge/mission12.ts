@@ -25,13 +25,15 @@ const LAST = Number(process.env.LAST ?? 7200)
 const JOLT = Number(process.env.JOLT ?? 8)
 const CROWD = process.env.CROWD === '1'
 const RETURN = Number(process.env.RETURN ?? 800)
+const GENEROUS = Number(process.env.GENEROUS ?? 2250)
+const ADVANCE = Number(process.env.ADVANCE ?? 2650)
 const MEND = Number(process.env.MEND ?? 1500)
 const HUNT = process.env.HUNT !== '0'
 const HELP = Number(process.env.HELP ?? 1350)
 const PUSH = Number(process.env.PUSH ?? 1500)
-const POSTS = (process.env.POSTS ?? '-2,-13.5/-5.5,-16.5').split('/').map(o => o.split(',').map(Number))
+const POSTS = (process.env.POSTS ?? '-2,-13.5/-5.5,-16.5/-8,-13.5/-12.5,-12.5/-17,-12.5/-21,-11/-25.5,-13/-29,-9/-28,-17/-17,-22/-14,-30').split('/').map(o => o.split(',').map(Number))
 const STORM = Number(process.env.STORM ?? 15)
-const END = Number(process.env.END ?? 12000)
+const END = Number(process.env.END ?? 20000)
 const LADY = Number(process.env.LADY ?? 9.3)
 const LINE = Number(process.env.LINE ?? 7.5)
 const LURE = Number(process.env.LURE ?? 2)
@@ -419,6 +421,40 @@ export function winTwelve(p: Quick, show = false): void {
     p.drop()
     say(`${men.length} Warriors on ${target.class}/${target.model} at ${spot(target)}`)
   }
+  let gunned = 0
+  const START = cell(-3, -13)
+  /** The Firewarrior with most of his friends around him. The army follows him. */
+  const point = () => {
+    const guns = ours(DAKINI, FIREWARRIOR)
+    const friends = (o: Someone) => guns.filter(q => apart(q, o) < 4 * 512).length
+    return guns.toSorted((q, r) => friends(r) - friends(q))[0]
+  }
+  /** All guns on the nearest enemy, then on the nearest house with people in it. */
+  const guns = () => {
+    const lead = point()
+    if (!lead || p.turn < gunned + 55) return
+    gunned = p.turn
+    const all = foes(DAKINI)
+    const outside = all.filter(o => open(o) && wrap(o.y) < 0)
+    const inside = all.filter(o => o.state === HOUSED)
+    const houses = p
+      .things(BUILDING, undefined, DAKINI)
+      .filter(o => inside.some(q => apart(q, o) < 900))
+    const target = near(outside, lead)[0]
+    const goal =
+      target && apart(target, lead) < 12 * 512 ? target : (near(houses, lead)[0] ?? target)
+    const group = ours(DAKINI, FIREWARRIOR)
+      .filter(o => ![25, 29, BLOCKED].includes(o.state) && apart(o, lead) < 7 * 512)
+      .slice(0, 14)
+    if (!goal || !group.length) return
+    // A Preacher among them would spoil a box. The row on the panel takes them all.
+    p.kind(FIREWARRIOR)
+    p.wait(3)
+    p.go(goal, 1400)
+    if (p.visible(goal)) p.order(p.on(goal), 5)
+    p.drop()
+    say(`${group.length} guns on ${goal.class}/${goal.model} at ${spot(goal)}`)
+  }
   /** One look at an island: give orders to those who have nothing to do. */
   const press = (tribe: number) => {
     const all = foes(tribe).filter(o => island(o) === tribe)
@@ -435,15 +471,22 @@ export function winTwelve(p: Quick, show = false): void {
     const here = she && !she.vehicle && !booked.has(she.id) && island(she) === tribe ? she : undefined
     if (!all.length || !(preachers.length + men.length + shooters.length)) return
     const few = all.length < 5
-    const post = few ? undefined : LINES[tribe]![tribe === DAKINI ? Math.min(step[tribe]!, POSTS.length - 1) : step[tribe]!]
-    if (post) {
+    const ahead = tribe === DAKINI && advancing ? point() : undefined
+    const post = ahead
+      ? towards(ahead, START, 1.5)
+      : few
+        ? undefined
+        : LINES[tribe]![step[tribe]!]
+    if (post && !ahead) {
       // Go on when nobody comes any more.
       const calm = !outside.some(o => apart(o, post) < 8 * 512)
       const there = preachers.filter(o => apart(o, post) < 3 * 512)
       if (!calm || there.length < Math.min(3, preachers.length)) since[tribe] = p.turn
       if (p.turn > since[tribe]! + 60) {
-        step[tribe]!++
         since[tribe] = p.turn
+        // Their inland waits until the towers by the shore are empty.
+        const end = tribe !== DAKINI ? 99 : advancing ? POSTS.length - 1 : 1
+        step[tribe] = Math.min(step[tribe]! + 1, end)
         say(`On to post ${step[tribe]} of ${tribe}, ${all.length} left`)
       }
     }
@@ -483,13 +526,19 @@ export function winTwelve(p: Quick, show = false): void {
       )[0]
       const target = near(
         outside.filter(
-          o => immune(o) || o.model === FIREWARRIOR || [25, 29].includes(o.state) || crowd(o) > 2
+          o =>
+            immune(o) ||
+            o.model === FIREWARRIOR ||
+            [25, 29].includes(o.state) ||
+            crowd(o) > 2 ||
+            (generous && p.shots(BLAST) > 1)
         ),
         here
       )[0]
       const group = wildNear(here)
       const calm = outside.filter(o => o.state !== PANICS && apart(o, here) < 9 * 512)
-      const swarm = calm.find(o => calm.filter(q => apart(q, o) < 1200).length > 2)
+      const least = generous ? (p.shots(SWARM) > 2 ? 0 : 1) : 2
+      const swarm = calm.find(o => calm.filter(q => apart(q, o) < 1200).length > least)
       if (tribe === DAKINI && swarm && p.shots(SWARM) && p.turn > last.swarm + 45) {
         if (strike(SWARM, swarm)) say(`Swarm at ${spot(swarm)}, ${calm.length} close`)
         last.swarm = p.turn
@@ -510,7 +559,8 @@ export function winTwelve(p: Quick, show = false): void {
       }
     }
     // Firewarriors outrange everybody. They shoot by themselves from just behind the Preachers.
-    if (shooters.length && p.turn > last.shoot[tribe]! + 60) {
+    if (ahead) guns()
+    else if (shooters.length && p.turn > last.shoot[tribe]! + 60) {
       last.shoot[tribe] = p.turn
       const idle = shooters.filter(o => o.state !== 36 && ![25, 29].includes(o.state))
       const from = idle[0]
@@ -618,6 +668,9 @@ export function winTwelve(p: Quick, show = false): void {
   let besieging = false
   let storming = false
   let pushing = false
+  let advancing = false
+  /** With full spells the Shaman need not wait for a crowd. */
+  let generous = false
   interface Voyage {
     boat: ReturnType<typeof boats>[number]
     legs: Point[]
@@ -927,6 +980,8 @@ export function winTwelve(p: Quick, show = false): void {
         }
         if (p.turn > storm + HELP) storming = true
         if (p.turn > storm + PUSH) pushing = true
+        if (p.turn > storm + ADVANCE) advancing = true
+        if (p.turn > storm + GENEROUS) generous = true
         if (p.turn > asked + 60) {
           asked = p.turn
           const all = [...ours(MATAK, PREACHER), ...ours(MATAK, FIREWARRIOR), ...(pushing ? [] : ours(MATAK, WARRIOR)), ...(CROWD ? ours(MATAK, BRAVE) : [])]
