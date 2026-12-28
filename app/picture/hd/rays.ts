@@ -24,6 +24,7 @@ import {
 import {
   HalfFloatType,
   LinearFilter,
+  LinearMipmapLinearFilter,
   type Node,
   type NodeMaterial,
   type OrthographicCamera,
@@ -40,10 +41,17 @@ import { compile, covering, isSky } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 
-/** How strong it is, from 0 to 1. With 0 nothing of it is built or drawn. */
-export const RAYS: number = 0
-/** So much brighter is the air in a shaft, and so much darker in the shade of a cloud, at the most. */
-const [LIGHT, SHADE] = [0.15, 0.32]
+/**
+ * How strong it is: 1 is as meant. With 0 nothing of it is built or drawn. To try it, the address of the page has
+ * `rays=1`.
+ */
+export const RAYS: number = Number(
+  new URLSearchParams(globalThis.location?.search).get('rays') ?? 0
+)
+/** So much brighter is the air in a shaft than the air around it, and so much darker in the shade of a cloud. */
+const [LIGHT, SHADE] = [0.65, 0.6]
+/** What is around a place is the mean of this part of the width of the picture. */
+const AROUND = 1 / 11
 /** So much smaller than the world is the picture, each way. */
 const SMALLER = 5
 /** The air is a third as thick so many units higher. */
@@ -63,7 +71,11 @@ export class Rays {
   /** With the grain of its steps, and without: light that gets through, and how much it counts there. */
   private readonly grainy = target()
   private readonly smooth = target()
-  private readonly quads: [QuadMesh, QuadMesh]
+  /** How much more light is at a place than around it, below 0 if it is less. */
+  private readonly shafts = target()
+  private readonly quads: [QuadMesh, QuadMesh, QuadMesh]
+  /** The mip level of `smooth` with the mean around a place. */
+  private readonly wide = uniform(0)
   /** From the eye to the horizon, as parts of `View.back`. */
   private readonly horizon = uniform(1)
   private readonly pixel = uniform(new Vector2())
@@ -153,9 +165,26 @@ export class Rays {
         texture(this.grainy.texture, screenUV.add(vec2(right, down).mul(this.pixel))).level(
           float(0)
         )
-      return read(-1.5, -1.5).add(read(0.5, -1.5)).add(read(-1.5, 0.5)).add(read(0.5, 0.5)).div(4)
+      const all = read(-1.5, -1.5)
+        .add(read(0.5, -1.5))
+        .add(read(-1.5, 0.5))
+        .add(read(0.5, 0.5))
+        .div(4)
+        .toVar()
+      return vec4(all.x.mul(all.y), all.y, 0, 1)
     })()
-    this.quads = [covering(lit), covering(mean)]
+    const apart = Fn(() => {
+      const { wide, pixel } = this
+      const half = pixel.mul(wide.exp2()).mul(0.5).toVar()
+      const read = (right: number, down: number) =>
+        texture(this.smooth.texture, screenUV.add(half.mul(vec2(right, down)))).level(wide)
+      const around = read(-1, -1).add(read(1, -1)).add(read(-1, 1)).add(read(1, 1)).toVar()
+      const own = texture(this.smooth.texture, screenUV).level(float(0)).toVar()
+      return vec4(own.x.sub(own.y.mul(around.x.div(around.y.max(0.001)))), 0, 0, 1)
+    })()
+    this.quads = [covering(lit), covering(mean), covering(apart)]
+    this.smooth.texture.generateMipmaps = true
+    this.smooth.texture.minFilter = LinearMipmapLinearFilter
   }
 
   /** A place from the camera as the camera sees it. */
@@ -167,14 +196,16 @@ export class Rays {
   dispose(): void {
     this.grainy.dispose()
     this.smooth.dispose()
+    this.shafts.dispose()
     for (const { material } of this.quads) (material as NodeMaterial).dispose()
   }
 
   setSize(width: number, height: number): void {
     const [wide, high] = [Math.ceil(width / SMALLER), Math.ceil(height / SMALLER)]
     if (wide === this.smooth.width && high === this.smooth.height) return
-    for (const one of [this.grainy, this.smooth]) one.setSize(wide, high)
+    for (const one of [this.grainy, this.smooth, this.shafts]) one.setSize(wide, high)
     this.pixel.value.set(1 / wide, 1 / high)
+    this.wide.value = Math.max(Math.log2(wide * AROUND), 0)
   }
 
   look({ horizon }: Region, view: View): void {
@@ -196,6 +227,7 @@ export class Rays {
   async prepare(camera: OrthographicCamera): Promise<void> {
     await compile(this.renderer, this.quads[0], camera, this.grainy)
     await compile(this.renderer, this.quads[1], camera, this.smooth)
+    await compile(this.renderer, this.quads[2], camera, this.shafts)
   }
 
   draw(camera: OrthographicCamera): void {
@@ -205,6 +237,8 @@ export class Rays {
     renderer.render(quads[0], camera)
     renderer.setRenderTarget(this.smooth)
     renderer.render(quads[1], camera)
+    renderer.setRenderTarget(this.shafts)
+    renderer.render(quads[2], camera)
   }
 
   /**
@@ -220,17 +254,22 @@ export class Rays {
     const { air, strength } = this
     const all = colour.toVar()
     If(strength.greaterThan(0.01), () => {
-      const { x: lit, y: counts } = texture(this.smooth.texture, place).level(float(0)).toVar()
+      const apart = texture(this.shafts.texture, place).level(float(0)).r
       const far = isSky(second.y).select(1, smoothstep(CLEAR, this.horizon, second.x))
-      const share = counts
-        .mul(far)
-        .mul(strength)
-        .mul(mix(0.4, 1, free))
-        .toVar()
+      const share = apart.mul(far).mul(strength).toVar()
       const { r, g, b } = air.light
       const own = air.light.div(max(r, g, b, 0.001))
-      all.mulAssign(lit.oneMinus().mul(share).mul(SHADE).oneMinus())
-      all.addAssign(own.mul(lit.mul(share).mul(LIGHT)))
+      // Shade keeps more of the red, or it would look like smoke
+      all.mulAssign(vec3(0.7, 1, 0.95).mul(share.negate().max(0).mul(SHADE)).oneMinus())
+      // Shafts are seen as far as there is no cloud before them
+      all.addAssign(
+        own.mul(
+          share
+            .max(0)
+            .mul(mix(0.45, 1, free))
+            .mul(LIGHT)
+        )
+      )
     })
     return all
   }
