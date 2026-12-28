@@ -1,6 +1,6 @@
 import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
-import { cell, near, type Quick, type Thing } from './quick.ts'
+import { cell, near, type Quick, type Someone, type Thing } from './quick.ts'
 
 const [BLAST, INVISIBILITY, HYPNOTISE, SWAMP, CONVERT, ARMAGEDDON] = [2, 6, 7, 11, 17, 18]
 const [BRAVE, PREACHER, FIREWARRIOR] = [2, 4, 6]
@@ -149,15 +149,23 @@ export function winEighteen(p: Quick, show = false): void {
   if (!reach(1960)) return
   const temple = place(TEMPLE, 5, 117)
   if (!temple) return
-  const guard = place(TOWER, 8, 109)
+  const school = place(SCHOOL, 123, 2)
   const beach = place(HUT, 16, 1)
-  build([temple, guard], [6, 115], 'five')
-  if (!reach(2560)) return
+  build([temple], [6, 115], 'five')
+  if (!reach(2200)) return
+  build([school], [122, 2], 'five')
+  if (!reach(2500)) return
   pair(beach, [13, 1])
+  if (!reach(2580)) return
+  const west = huts([112, 2], [112, 126], [109, 2], [114, 5])
+  pairs(west, [
+    [110, 2],
+    [112, 125],
+    [110, 2],
+    [112, 125],
+  ])
   if (!reach(3050)) return
   const step = place(HUT, 9, 116)
-  const school = place(SCHOOL, 123, 2)
-  build([school], [122, 2], 'five')
   pair(step, [8, 115])
   train(TEMPLE, [10, 110])
   look(32, 91)
@@ -165,7 +173,7 @@ export function winEighteen(p: Quick, show = false): void {
   train(TEMPLE, [10, 110])
   p.charge(SWAMP, true)
   if (!reach(4080)) return
-  const ridge = huts([6, 111], [12, 109], [112, 2])
+  const ridge = huts([6, 111], [12, 109], [16, 124])
   pairs(ridge, [
     [6, 115],
     [14, 111],
@@ -174,12 +182,6 @@ export function winEighteen(p: Quick, show = false): void {
   train(SCHOOL, [10, 109])
   if (!reach(4700)) return
   p.charge(HYPNOTISE, true)
-  const west = huts([118, 2], [114, 2], [109, 2])
-  pairs(west, [
-    [117, 2],
-    [114, 1],
-    [110, 2],
-  ])
   if (!reach(5350)) return
   train(SCHOOL, [10, 109])
   // Invisible Braves can still stop to listen to a sermon. Preachers walk right past.
@@ -241,77 +243,110 @@ export function winEighteen(p: Quick, show = false): void {
   // Save two Swamps and finish charging Hypnotise. At full stock, more mana
   // goes to training on each payment (pay_rest_to_schools).
   p.charge(SWAMP, false)
+  // Split new trainees between a second school by the pass and the one in the west.
+  if (!reach(8700)) return
+  const extra = place(SCHOOL, 13, 110)
+  if (!extra) return
+  for (const [turn, task, wood] of [
+    [8740, 'idle', [7, 104]],
+    [8850, 'housed', [4, 110]],
+    [8960, 'idle', [6, 115]],
+  ] as const) {
+    if (!reach(turn)) return
+    p.go(extra, 1300)
+    p.bravesByTask(task)
+    if (!p.selected().length) continue
+    const at = look(wood[0], wood[1])
+    const tree = near(
+      p.things(SCENERY).filter(t => t.model < 7 && p.visible(t)),
+      at
+    )[0]
+    if (tree) send(tree)
+    walk([extra.x / 512, extra.y / 512])
+  }
   if (!reinforce(9110) || !reach(9230) || !p.shots(ARMAGEDDON)) return
   p.kind(PREACHER)
   patrol([16, 126], [17, 125])
   p.kind(FIREWARRIOR)
   patrol([120, 3], [119, 2])
 
-  // Leave the builders alone and take idle Braves first. Top up the school from the huts.
-  const batch = (turn: number, task: 'idle' | 'housed') => {
-    if (!reach(turn)) return false
-    const trainer = finished(SCHOOL)
-    if (!trainer) return false
+  // Use the Followers panel to send up to five at a time without pulling builders off their work.
+  for (const [turn, task, front] of [
+    [9630, 'housed', false],
+    [9960, 'housed', false],
+    [10130, 'housed', true],
+    [10320, 'idle', false],
+    [10450, 'housed', true],
+    [10700, 'housed', false],
+    [10950, 'idle', false],
+  ] as const) {
+    if (!reach(turn)) return
+    const at = front ? cell(13, 110) : cell(123, 2)
+    const trainer = p
+      .things(BUILDING, SCHOOL, 0)
+      .find(t => t.state === FINISHED && apart(t, at) < 3000)
+    if (!trainer) continue
     p.go(trainer, 1300)
     p.bravesByTask(task)
     if (p.selected().length) {
       send(trainer)
-      patrol([120, 2], [118, 3])
+      if (front) patrol([10, 109], [9, 108])
+      else patrol([120, 2], [118, 3])
     }
-    return true
-  }
-  for (const [turn, task] of [
-    [9450, 'idle'],
-    [9630, 'housed'],
-    [9830, 'idle'],
-    [9980, 'housed'],
-    [10200, 'housed'],
-    [10700, 'housed'],
-    [11000, 'idle'],
-    [11175, 'housed'],
-    [11430, 'housed'],
-    [11600, 'idle'],
-    [11900, 'housed'],
-  ] as const) {
-    if (!batch(turn, task)) return
   }
 
-  if (!reach(12100)) return
+  if (!reach(11540)) return
   say('Cover the Shaman as she closes on the Dakini patrol')
   march([14, 106])
   p.kind(FIREWARRIOR)
   patrol([13, 106], [12, 105])
   p.wait(4)
-  if (!reach(12510)) return
-  p.charge(SWAMP, true)
-  look(20, 104)
-  cast(SWAMP, 19, 104)
-  // Target visible followers as they move around the first Swamp. Catch
-  // the Firewarriors on the near side first, then the group behind them.
-  for (const [turn, y] of [
-    [12548, 106],
-    [12595, 103],
-    [12640, 104],
-  ] as const) {
-    if (!reach(turn)) return
-    look(20, 104)
+  const hypnotise = (y: number) => {
     const at = look(20, y)
-    const target = near(
+    const she = p.shaman()
+    if (!she) return
+    const foes = near(
       p.people(1).filter(t => t.model !== 7 && p.visible(t) && p.on(t)()),
       at
-    )[0]
-    if (!target) continue
+    )
+    // Prefer a tight group of Firewarriors within immediate casting range.
+    const weight = (t: Someone) => {
+      const group = foes.filter(
+        u => Math.abs((u.x >> 9) - (t.x >> 9)) <= 1 && Math.abs((u.y >> 9) - (t.y >> 9)) <= 1
+      )
+      const shooters = group.filter(u => u.model === FIREWARRIOR)
+      return (
+        Math.min(6, group.length) +
+        Math.min(6, shooters.length) * 1.5 +
+        (t.model === FIREWARRIOR ? 1 : 0) -
+        Math.max(0, apart(t, she) / 512 - 7) * 3
+      )
+    }
+    const target = foes.toSorted((a, b) => weight(b) - weight(a))[0]
+    if (!target) return
     p.cast(HYPNOTISE, p.on(target), 12)
     p.drop()
   }
-  if (!reach(12690)) return
+  if (!reach(11950)) return
+  p.charge(SWAMP, true)
   look(20, 104)
-  cast(SWAMP, 21, 102)
-  if (!reach(12790)) return
+  cast(SWAMP, 19, 104)
+  if (!reach(11992)) return
+  look(20, 104)
+  cast(SWAMP, 17, 103)
+  if (!reach(12035)) return
+  look(20, 104)
+  hypnotise(103)
+  if (!reach(12080)) return
+  hypnotise(104)
+  if (!reach(12125)) return
+  look(20, 104)
+  hypnotise(103)
+  if (!reach(12240)) return
   const she = p.shaman()
   if (!she) return
   say('Cast Armageddon while the recruits still count toward Blue’s army')
   look(she.x / 512, she.y / 512)
-  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, she.y / 512)
+  cast(ARMAGEDDON, (she.x / 512 + 2) % 128, (she.y / 512 + 2) % 128)
   reach(p.turn + 1800)
 }
