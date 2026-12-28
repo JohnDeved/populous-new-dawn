@@ -249,18 +249,18 @@ export class Water {
 
   /** More than 0 where waves can reach this corner. For the vertices. */
   near(corner: Node<'vec2'>): Node<'float'> {
-    const damp = texture(this.shore.map, this.shore.placeOf(corner, 1)).level(float(0)).y
-    return texture(this.shore.map, this.shore.placeOf(corner)).level(float(0)).y.add(1.2).max(damp)
+    // Water comes on new land at once, and makes it wet from the next turn on
+    const { x: flood, y: damp } = texture(this.shore.map, this.shore.placeOf(corner, 1)).level(
+      float(0)
+    )
+    const away = texture(this.shore.map, this.shore.placeOf(corner)).level(float(0)).y
+    return max(away.add(1.2), damp, flood)
   }
 
-  /**
-   * More than 0 where this corner is sea or waves can reach it. The shore comes after a change slowly, its row does
-   * not. Water runs off from new land, which is painted a little later.
-   */
+  /** The same, also where land has just sunk: the shore comes after a change slowly, the row of a corner at once. */
   wets(corner: Node<'vec2'>): Node<'float'> {
     const row = texture(this.shore.map, this.shore.placeOf(corner)).level(float(0)).x
-    const flood = texture(this.shore.map, this.shore.placeOf(corner, 1)).level(float(0)).x
-    return max(this.near(corner), flood, select(row.lessThan(this.land), 1, 0))
+    return max(this.near(corner), select(row.lessThan(this.land), 1, 0))
   }
 
   /** For foam on the open water: 0 on land, and the net of foam. `at`: the middle of a texel, in cells. */
