@@ -423,7 +423,7 @@ export class Quick {
     this.key(KEY.alt, true)
     this.key(KEY.ctrl, true)
     this.wait(3)
-    this.order(find, 7, true)
+    this.order(find, 7)
     this.key(KEY.alt, false)
     this.key(KEY.ctrl, false)
     this.wait(2)
