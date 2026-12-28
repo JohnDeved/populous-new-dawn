@@ -1,4 +1,5 @@
 // The other half of input.py: does what the player does, tick by tick, and writes the memory after each
+import { leaveLandOut } from '../app/developer/recording.ts'
 import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { readProgram } from '../game/built.ts'
@@ -62,7 +63,7 @@ function play(turn: boolean, point: Tick['point'], keys: Tick['keys']) {
   })
 }
 // The original of this judge does not draw its land, so it makes no splashes
-game.mod().hook('draw_land', { replace: () => 0 })
+leaveLandOut(game)
 
 let start: Start | undefined
 let hands: ReturnType<typeof createHands> | undefined

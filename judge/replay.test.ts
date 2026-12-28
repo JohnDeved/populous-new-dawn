@@ -9,7 +9,6 @@ import { MOUSE } from '../game/input.ts'
 import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Keys } from '../app/controls/keys.ts'
-import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { Recorder } from '../app/developer/record.ts'
 import {
   checksum,
@@ -111,8 +110,6 @@ test(
         while (playback.ticks < tick) {
           assert.ok(playback.step())
           if (!file.land) continue
-          // The page checks if a boat can unload while its panel is open. This can change its flags.
-          stepPanels(game)
           const sum = sums.get(playback.ticks)
           if (sum !== undefined)
             assert.equal(checksum(game), sum, `mission ${mission} at tick ${playback.ticks}`)
