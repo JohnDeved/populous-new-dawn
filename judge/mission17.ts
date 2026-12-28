@@ -139,16 +139,16 @@ export function winSeventeen(p: Quick, show = false): void {
     if (head) p.insist(p.on(head), 4)
   }
   pray(BRAVE)
-  // Check every four seconds. Call in the new Braves and regroup the guards
+  // Check every three seconds. Call in the new Braves and regroup the guards
   // after Swarm and Tornado break up the ranks.
   let count = 0
-  for (let turn = p.turn; turn <= 8700; turn += 48) {
+  for (let turn = p.turn; turn <= 8700; turn += 36) {
     if (!reach(turn) || p.shots(ARMAGEDDON)) break
-    if (++count % 18 === 1 && turn < 6400) {
+    if (++count % 24 === 1 && turn < 6400) {
       pray(BRAVE)
       pray(WARRIOR)
     }
-    if (count % 22 === 1) {
+    if (count % 29 === 1) {
       p.kind(PREACHER)
       walk(5, 66)
       p.kind(FIREWARRIOR)
@@ -193,7 +193,7 @@ export function winSeventeen(p: Quick, show = false): void {
       p.drop()
     } else if (p.shots(SWARM)) {
       const first = near(foes, center)[0]
-      if (first && apart(first, center) < 6 * 512) {
+      if (first && apart(first, center) < 7 * 512) {
         p.cast(SWARM, p.on(first), 1)
         p.drop()
       }
