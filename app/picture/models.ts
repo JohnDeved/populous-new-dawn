@@ -381,6 +381,7 @@ export function models(stage: Stage): Layer {
   const mesh = new Mesh(new InstancedBufferGeometry(), createMaterial(stage))
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.models
+  mesh.name = 'models'
   scene.add(mesh)
   let version = -1
 

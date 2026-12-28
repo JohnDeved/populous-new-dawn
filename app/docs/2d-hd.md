@@ -238,6 +238,8 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 
 The exact look costs 0.35 there, and 0.5 with the globe. While the camera moves the clouds and the rays are drawn in each picture and cost twice as much. Two runs differ by about 2 %. In the world pass no part stands out: all of the ground is a third of it, and the four samples only 0.1 to 0.2. Reads at a flat angle (anisotropy) cost nothing that can be measured. Smoothing the edges in a pass of its own would be dearer than the samples. An M1 Pro and cards of PCs are not measured yet.
 
+The speed test has 17 scenes of 2D-HD, also those where the camera moves, people fight and spells burn: `?speedtest=2D-HD`. Its report names the same passes by the files that draw them, see "The speed test" in [picture.md](picture.md).
+
 What each effect does for that, counted in the source:
 
 | Effect | Passes | Size | Reads | Memory |

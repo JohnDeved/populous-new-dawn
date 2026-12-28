@@ -157,6 +157,8 @@ export interface Picture extends Part {
   readonly sky: Sky
   /** Some of it is to look different, now or a moment later. */
   change(looks: Partial<Looks>): void
+  /** Over when all that was asked for so far is seen, or has failed. */
+  readonly settled: Promise<void>
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
   /** What it would come to, whatever is chosen. */

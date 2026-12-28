@@ -406,7 +406,7 @@ async function picture(bitmap: ImageBitmap, most: number): Promise<Content | und
 }
 
 /** The browser saves it. */
-function give(name: string, content: Blob): void {
+export function give(name: string, content: Blob): void {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(content)
   link.download = name

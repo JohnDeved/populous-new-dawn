@@ -15,7 +15,7 @@ test('the clocks measure every part, and leave nothing behind', async () => {
   }
   const layer = { draw: () => (time += 3) }
   const renderer = { render: () => void (time += 4) }
-  const timer = { begin() {}, end: async () => ({ start: 0, end: 0, delta: 9 }) }
+  const timer = { begin() {}, end: async () => ({ start: 0, end: 9, delta: 9 }) }
   const inside = { renderer, timer, layers: { land: layer } }
   const draw = () => {
     time += 1
@@ -80,4 +80,47 @@ test('a picture that draws another one on its way is measured once', () => {
   assert.throws(() => renderer.render(), /broken/)
   assert.throws(() => renderer.render(), /broken/)
   assert.equal(begun.length, 5)
+})
+
+test('a pass has a name, and does not pay for the one before it', async () => {
+  // The second begins while the first still runs, as on cards with tiles
+  const times = [
+    { start: 10, end: 14, delta: 4 },
+    { start: 11, end: 17, delta: 6 },
+    { start: 20, end: 21, delta: 1 },
+  ]
+  let next = 0
+  const timer = { begin() {}, end: async () => times[next++]! }
+  let target: object | null = null
+  const renderer = { render() {}, getRenderTarget: () => target }
+  const glow = { width: 40, height: 30, texture: { name: 'glow' } }
+  const film = {
+    draw() {
+      target = glow
+      renderer.render()
+      renderer.render()
+      target = null
+    },
+  }
+  const hd = { look() {}, drawers: { film, rays: undefined } }
+  const picture = { inside: () => inside }
+  const inside = { renderer, timer, layers: {}, stage: { hd } }
+  const meter = new Meter(() => 0)
+  const game = { tick() {} } as unknown as Game
+  const clocks = new Clocks(game, { picture } as unknown as Watched, meter)
+  clocks.put()
+  meter.begin(0)
+  film.draw()
+  renderer.render()
+  meter.end()
+  await Promise.resolve()
+  assert.deepEqual(
+    meter.passes([0]).map(({ name, card, share }) => [name, card, share]),
+    [
+      ['film: glow 40x30', 4, 1],
+      ['film: glow 40x30, 2', 3, 1],
+      ['window', 1, 1],
+    ]
+  )
+  assert.equal(meter.card[0], 8)
 })

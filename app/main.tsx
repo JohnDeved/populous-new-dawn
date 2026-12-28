@@ -15,7 +15,8 @@ import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { startOf, unpackMemory } from './developer/recording.ts'
 import { createReports, reportStart } from './developer/report.ts'
-import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
+import { SpeedTest } from './developer/speedtest.ts'
+import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
 import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
@@ -47,7 +48,10 @@ import { createWindows } from './windows/windows.ts'
 const CLICK = 0x6a
 
 const address = new URLSearchParams(location.search)
-if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
+/** The scenes of the speed test. */
+const wished = address.get('speedtest')
+const stations = wished === null ? undefined : chosen(wished)
+if (stations) address.set('mission', String(stations[0]!.mission))
 
 /**
  * So long the player looks at a picture that stands before he hears why, and before he can report it, in
@@ -114,7 +118,23 @@ async function start() {
   const camera = new CameraMan(game)
   camera.landAt = picture.landAt
   if (address.has('steep')) camera.zoom.tilts = 'steep'
-  const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
+  const test =
+    stations &&
+    new SpeedTest({
+      game,
+      camera,
+      picture,
+      stations,
+      boot: () => flow.boot(),
+      play: mission => flow.play(mission),
+      // Not by way of the settings, which the browser keeps for the player
+      dress(preset, own) {
+        const values: Record<string, unknown> = { ...PRESETS[preset], ...own }
+        for (const { name, standard, set } of graphicsSettings(picture))
+          set(name in values ? values[name] : standard)
+      },
+      lines,
+    })
   const memory = recording?.memory && (await unpackMemory(recording.memory))
   const player = recording && new Watch(game, camera, recording, memory || undefined)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
@@ -332,7 +352,7 @@ async function start() {
     return false
   }
   function draw(now: number) {
-    if (watch.begin(now)) return
+    if (test?.stands || watch.begin(now)) return
     // The original stands still while it shows one
     if (show.playing) return show.waits ? undefined : notes.begun()
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
@@ -408,6 +428,7 @@ async function start() {
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await showScene(scene)
+  else if (test) await test.run()
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()

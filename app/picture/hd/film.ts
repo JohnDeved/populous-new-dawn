@@ -252,6 +252,9 @@ export class Film {
       const wide = (pixel: Node<'vec2'>) => spreadOut(levels[i]!, pixel, 0.9)
       this.add(levels[i - 1]!, sizeOf(i - 1), sizeOf(i), wide, true)
     }
+    // For who measures the passes
+    for (const [i, { to }] of this.passes.entries())
+      to.texture.name = !blur || i >= SOFT ? 'glow' : i < TILED ? 'soft distance' : 'discs of light'
   }
 
   /** The passes that throw a disc for each small tile that shines. */

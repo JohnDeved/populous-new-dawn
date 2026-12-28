@@ -30,6 +30,7 @@ export function planet(stage: Stage): Layer {
   const marks = new Marks({ ...stage, disc: place }, flat)
   flat.mesh.layers.set(ON_WORLD)
   flat.mesh.renderOrder = PASS.over
+  flat.mesh.name = 'marks'
   scene.add(flat.mesh)
   const own = {} as Moment
   return {

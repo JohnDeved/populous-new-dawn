@@ -3,7 +3,9 @@ import { alike } from './rhythm.ts'
 /** Pictures that are remembered. At 240 per second these are 17 seconds. */
 export const PICTURES = 4096
 /** Sections of the work, and how deep they can lie in each other. */
-const [SECTIONS, DEPTH] = [32, 16]
+const [SECTIONS, DEPTH] = [48, 16]
+/** Passes of the card with a name of their own. More of them count as the last one. */
+const PASSES = 64
 /** Seconds after which an even rhythm counts as steady. */
 const STEADY = 5
 
@@ -15,6 +17,16 @@ export interface Share {
   name: string
   average: number
   worst: number
+}
+
+/** Something that the card draws at once. All per picture, also over those that do without it. */
+export interface Pass {
+  name: string
+  /** In this part of the pictures it is drawn. */
+  share: number
+  /** Milliseconds of the card, if they are known, and of the processor to hand it over. */
+  card?: number
+  processor: number
 }
 
 export interface Summary {
@@ -52,16 +64,22 @@ export class Meter {
   readonly card = new Float32Array(PICTURES)
   /** Milliseconds between two changes of the screen, 0 as long as it is unknown. See `Rhythm`. */
   screen = 0
-  private readonly names: string[] = []
-  private readonly work = new Float32Array(PICTURES)
+  readonly names: string[] = []
+  /** Bytes that went to the card, as far as the browser lets us count. */
+  readonly sent = new Float64Array(PICTURES)
+  readonly passNames: string[] = []
+  readonly work = new Float32Array(PICTURES)
   private readonly parts = new Float32Array(PICTURES * SECTIONS)
+  /** Of each pass. The second is below 0 where it was not drawn. */
+  private readonly drawn = new Float32Array(PICTURES * PASSES)
+  private readonly handed = new Float32Array(PICTURES * PASSES)
   private readonly open = new Uint8Array(DEPTH)
   private depth = 0
   private begun = 0
   private since = 0
   private broken = true
   private readonly sorted = new Float32Array(PICTURES)
-  private readonly clock: () => number
+  readonly clock: () => number
 
   constructor(clock = () => performance.now()) {
     this.clock = clock
@@ -73,6 +91,14 @@ export class Meter {
     return known < 0 ? this.names.push(name) - 1 : known
   }
 
+  /** The number of a pass by its name. */
+  pass(name: string): number {
+    const known = this.passNames.indexOf(name)
+    if (known >= 0) return known
+    if (this.passNames.length === PASSES) return PASSES - 1
+    return this.passNames.push(this.passNames.length === PASSES - 1 ? 'all others' : name) - 1
+  }
+
   /** A picture begins. `now` is the time that the browser gives for it. */
   begin(now: number): void {
     if (this.count) {
@@ -82,10 +108,12 @@ export class Meter {
     this.broken = false
     const at = this.count++ % PICTURES
     this.time[at] = now
-    this.gap[at] = this.work[at] = 0
+    this.gap[at] = this.work[at] = this.sent[at] = 0
     this.due[at] = NOTHING
     this.card[at] = -1
     this.parts.fill(0, at * SECTIONS, (at + 1) * SECTIONS)
+    this.drawn.fill(0, at * PASSES, (at + 1) * PASSES)
+    this.handed.fill(-1, at * PASSES, (at + 1) * PASSES)
     this.depth = 0
     this.begun = this.clock()
   }
@@ -126,11 +154,45 @@ export class Meter {
     this.work[(this.count - 1) % PICTURES] = this.clock() - this.begun
   }
 
-  /** The card says how long a part of picture `number` took, some pictures later. */
-  addCard(number: number, milliseconds: number): void {
+  /** The processor has handed a pass of this picture to the card. */
+  hand(pass: number, milliseconds: number): void {
+    const at = ((this.count - 1) % PICTURES) * PASSES + pass
+    this.handed[at] = Math.max(this.handed[at]!, 0) + milliseconds
+  }
+
+  /** The card says how long a pass of picture `number` took, some pictures later. */
+  addCard(number: number, pass: number, milliseconds: number): void {
     const at = number % PICTURES
     if (this.count - number > PICTURES) return
     this.card[at] = Math.max(this.card[at]!, 0) + milliseconds
+    this.drawn[at * PASSES + pass]! += milliseconds
+  }
+
+  /** Milliseconds of a section in one picture. */
+  part(number: number, section: number): number {
+    return this.parts[(number % PICTURES) * SECTIONS + section]!
+  }
+
+  /** What was drawn in these pictures, the dearest first. */
+  passes(numbers: readonly number[]): Pass[] {
+    const answered = numbers.filter(number => this.card[number % PICTURES]! >= 0)
+    const found = this.passNames.map((name, pass): Pass => {
+      let [times, card, processor] = [0, 0, 0]
+      for (const number of numbers) {
+        const handed = this.handed[(number % PICTURES) * PASSES + pass]!
+        if (handed < 0) continue
+        times++
+        processor += handed
+      }
+      for (const number of answered) card += this.drawn[(number % PICTURES) * PASSES + pass]!
+      return {
+        name,
+        share: times / numbers.length,
+        processor: processor / numbers.length,
+        ...(answered.length && { card: card / answered.length }),
+      }
+    })
+    return found.filter(({ share }) => share).toSorted((a, b) => cost(b) - cost(a))
   }
 
   /** Number of the first picture of the last seconds. */
@@ -210,6 +272,8 @@ export class Meter {
     }
   }
 }
+
+const cost = ({ card, processor }: Pass) => card ?? processor
 
 /** The smallest step of the browser's clock in milliseconds. */
 export function clockStep(): number {

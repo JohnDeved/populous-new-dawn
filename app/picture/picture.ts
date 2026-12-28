@@ -342,6 +342,7 @@ export async function createPicture(
         on.view.isRound = true
         on.hd = new hdFile.Hd(on, level, looks.hdDepth)
         if (on.colours.bank) await on.hd.mission()
+        on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)
       } catch (error) {
         on.view.isRound = false
@@ -483,6 +484,9 @@ export async function createPicture(
     },
     looks,
     sky: wishes,
+    get settled() {
+      return work
+    },
     get smooth() {
       return smooth
     },
