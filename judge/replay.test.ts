@@ -36,7 +36,7 @@ const WITH_LAND = new Map([
   [15, 2896],
   [16, 18144],
   [17, 7104],
-  [18, 17360],
+  [18, 14592],
 ])
 const SPEEDRUNS = [1, 2, 3, 4, 5, 6, 7, ...WITH_LAND.keys()]
 
@@ -114,6 +114,8 @@ test(
       const keys = new Keys(game)
       const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
         Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
+      // Queue patrol points with Alt + Ctrl and open the Followers panel with Page Up.
+      if (mission === 18) places.push('AltLeft', 'PageUp')
       const allowed = new Set(places.map(place => keys.press(place, '')))
       const held = new Set<number>()
       let point: Pointed | undefined
@@ -167,6 +169,20 @@ test('the speedrun helper clicks the follower button for each model', { skip }, 
     assert.equal(button?.on_left, p.game.rules.address('click_follower_button'))
     assert.equal(button?.key, model)
   }
+})
+
+test('the speedrun helper can take idle Braves without emptying a hut', { skip }, async () => {
+  const { Quick } = await import('./quick.ts')
+  const p = await Quick.start(17)
+  assert.ok(p.until(() => p.free && p.turn >= 200))
+  p.bravesByTask('idle')
+  const idle = p.selected()
+  assert.equal(idle.length, 5)
+  assert.ok(idle.every(t => t.model === 2 && t.state === 19))
+  p.bravesByTask('housed')
+  const housed = p.selected()
+  assert.ok(housed.length > 0)
+  assert.ok(housed.every(t => t.model === 2 && t.state === 21))
 })
 
 test('the speedrun report counts the cost of leaving Braves idle', { skip }, async () => {

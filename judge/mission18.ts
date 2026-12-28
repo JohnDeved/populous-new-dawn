@@ -2,7 +2,9 @@ import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, type Quick, type Thing } from './quick.ts'
 
-const [BLAST, INVISIBILITY, HYPNOTISE, SWAMP, CONVERT, ARMAGEDDON] = [2, 6, 7, 11, 17, 18]
+const [BLAST, INVISIBILITY, HYPNOTISE, FIRESTORM, SWAMP, CONVERT, ARMAGEDDON] = [
+  2, 6, 7, 8, 11, 17, 18,
+]
 const [BRAVE, PREACHER, FIREWARRIOR] = [2, 4, 6]
 const [BUILDING, SCENERY, PLAN] = [2, 5, 9]
 const [HUT, TOWER, TEMPLE, SCHOOL, HEAD] = [1, 4, 5, 8, 9]
@@ -237,52 +239,68 @@ export function winEighteen(p: Quick, show = false): void {
     }
     return true
   }
-  if (!reinforce(7810, 8460, 9110) || !reach(9400) || !p.shots(ARMAGEDDON)) return
+  if (!reinforce(7810, 8460, 9110) || !reach(9230) || !p.shots(ARMAGEDDON)) return
   p.kind(PREACHER)
-  patrol([12, 106], [11, 107])
+  patrol([16, 126], [17, 125])
   p.kind(FIREWARRIOR)
   patrol([120, 3], [119, 2])
-  if (!reinforce(9760, 10410, 11060, 11710)) return
-  say('Thin the Dakini patrol at the pass')
-  march([13, 106])
-  if (!reach(12040)) return
-  cast(SWAMP, 16, 105)
-  if (!reach(12100)) return
-  march([16, 103])
-  if (!reach(12200)) return
-  cast(SWAMP, 22, 105)
-  if (!reinforce(12360) || !reach(12450)) return
-  cast(SWAMP, 21, 102)
-  if (!reach(12500)) return
-  march([117, 1])
-  if (!reinforce(13010, 13660, 14400, 15000) || !reach(15250)) return
-  march([121, 3])
-  // A ground click missed the moving group. Target a follower in each wave.
-  const turnPatrol = (x: number, y: number) => {
-    const at = look(x, y)
+
+  // Leave the builders alone and take idle Braves first. Top up the school from the huts.
+  const batch = (turn: number, task: 'idle' | 'housed') => {
+    if (!reach(turn)) return false
+    const trainer = finished(SCHOOL)
+    if (!trainer) return false
+    p.go(trainer, 1300)
+    p.bravesByTask(task)
+    if (p.selected().length) {
+      send(trainer)
+      patrol([120, 2], [118, 3])
+    }
+    return true
+  }
+  if (!batch(9450, 'idle') || !batch(9980, 'idle') || !batch(10200, 'housed')) return
+  if (!reach(10340)) return
+  p.charge(FIRESTORM, true)
+  march([12, 1])
+  if (!reach(10775)) return
+  // This attempt at the eastern landing spends no shot. Both Swamps remain ready for the pass.
+  cast(SWAMP, 18, 1)
+  for (const [idle, housed] of [
+    [10950, 11100],
+    [11720, 11880],
+    [12220, 12420],
+  ] as const) {
+    if (!batch(idle, 'idle') || !batch(housed, 'housed')) return
+  }
+
+  if (!reach(12520)) return
+  say('Cover the Shaman as she closes on the Dakini patrol')
+  march([14, 106])
+  p.kind(FIREWARRIOR)
+  patrol([13, 106], [12, 105])
+  p.wait(4)
+  if (!reach(12930)) return
+  look(20, 104)
+  cast(SWAMP, 19, 104)
+  if (!reach(12974)) return
+  cast(SWAMP, 21, 106)
+  // Target visible followers as they move around the swamps. Cast Armageddon
+  // while the recruits still count toward Blue's army.
+  for (const turn of [13000, 13040, 13080]) {
+    if (!reach(turn)) return
+    const at = look(20, 104)
     const target = near(
-      p.people(1).filter(t => t.model !== 7 && p.visible(t) && apart(t, at) < 2300 && p.on(t)()),
+      p.people(1).filter(t => t.model !== 7 && p.visible(t) && p.on(t)()),
       at
     )[0]
-    if (!target) return
-    p.cast(HYPNOTISE, p.on(target), 6)
+    if (!target) continue
+    p.cast(HYPNOTISE, p.on(target), 12)
     p.drop()
   }
-  if (!reach(15400)) return
-  say('Turn the attackers against the next group')
-  look(0, 7)
-  if (!reach(15415)) return
-  turnPatrol(127, 4)
-  if (!reach(15495)) return
-  look(126, 5)
-  turnPatrol(125, 4)
-  if (!reach(15565)) return
-  look(126, 5)
-  turnPatrol(127, 4)
-  if (!reach(15880)) return
+  if (!reach(13220)) return
   const she = p.shaman()
   if (!she) return
-  say('Cast Armageddon at home')
+  say('Cast Armageddon in the pass')
   look(she.x / 512, she.y / 512)
   cast(ARMAGEDDON, (she.x / 512 + 1) % 128, (she.y / 512 + 3) % 128)
   reach(p.turn + 1800)
