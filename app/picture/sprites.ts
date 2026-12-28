@@ -1,10 +1,14 @@
 import type { Game } from '../../game/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
+import { LAYER } from './finished.ts'
+import { LAMP, shineOf } from './hd/effects.ts'
+import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
-import type { Sorted } from './sorted.ts'
+import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
+import { areMarks } from './planet.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
@@ -13,6 +17,8 @@ const BIAS = -300
 const TORNADO_BIAS = -128
 /** Opacity of shadows and ghosts. */
 export const GHOST = 85 / 255
+/** In 2D-HD a soul that rises is seen better: its picture has more light and air around it. */
+const CLEARER = 0.62
 /** `sprite` that means: nothing. */
 const NOTHING = 0x650
 /** This one stands lower. */
@@ -21,6 +27,8 @@ const SUNK = 0x518
 const [NORMAL, NEVER] = [-16, 16]
 /** Fields without a name in the record `object`: a part of a column has its own width and height. */
 const [OWN_WIDTH, OWN_HEIGHT] = [0x68, 0x6a]
+/** Turns that smoke has left. A puff has so many. */
+const [LEFT, PUFF_TURNS] = [0x6c, 16]
 const [SHAMAN, ANGLE_OF_VIEW] = [7, 0x380]
 
 /** `object.render_flags` */
@@ -36,17 +44,25 @@ const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
 const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
+/** `object.class` of what flies toward an enemy: a shot, a ball of fire. */
+const SHOT = 8
+/** The dark spot under the feet: its size and height compared with the person's width. */
+const SPOT = { width: 0.95, height: 0.42, opacity: 0.9 }
+
 /** Group numbers: their middle, their height, and how far apart they stand. */
 const DIGIT = { middle: 4, height: 15, next: 11 }
 
 /** What is needed to list the sprites, without a graphics card. */
 export type Painted = Pick<
   Stage,
-  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted'
+  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'hd'
 >
 
 /** People and effects, as entries of the sorted list. */
 export class Sprites {
+  private readonly stage: Painted
+  /** The person that is being listed is a soul in 2D-HD, which has light of its own. */
+  private isSoul = false
   private readonly game: Game
   private readonly banks: Banks
   private readonly view: View
@@ -68,6 +84,7 @@ export class Sprites {
 
   constructor(stage: Painted) {
     const { game, banks, view, exact, things, sorted } = stage
+    this.stage = stage
     this.game = game
     this.banks = banks
     this.view = view
@@ -86,6 +103,7 @@ export class Sprites {
     this.camera = camera
     this.written = screen.seen
     size.look(moment)
+    if (areMarks(this.stage)) return
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
@@ -108,6 +126,7 @@ export class Sprites {
       this.place[0] = size.place(found.x, screen.panel)
       this.place[1] = size.place(found.y, 0)
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
+      this.sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
       this.number = i
       if (kind === PERSON) this.person(address, things.type[i]!)
       else this.effect(address, things.type[i]!, kind === TORNADO)
@@ -136,10 +155,45 @@ export class Sprites {
     const top = place[1]! - (sprite === SUNK ? size.cut((height * 20) / 32) : height)
     this.painted(left, top, width, height)
     if (palette >= NEVER) return
+    if (sorted.lit && this.plume(address, sprite, column)) return
     const alpha = palette > NORMAL
     const opacity = !alpha && flags & SEE_THROUGH ? GHOST : 1
     const tint = alpha ? this.banks.tint(palette) : undefined
+    if (sorted.lit) this.shine(address, number)
     sorted.picture(EFFECTS, number, left, top, width, height, false, opacity, alpha, tint)
+  }
+
+  /** In 2D-HD the smoke of buildings is a plume. False: this is none. */
+  private plume(address: number, sprite: number, column: boolean): boolean {
+    const kind = plumeOf(sprite)
+    if (kind < 0) return false
+    const { sorted, place, size } = this
+    const { data } = this.game.rules
+    // Its last turns, and how large it is
+    const left = data.getInt16(address + LEFT, true)
+    const full = column ? data.getInt16(address + OWN_HEIGHT, true) / 256 : 1
+    const [wide, high] = kind === HEAVY ? HEAVY_CARD : LIGHT_CARD
+    const width = size.of(wide) * full
+    const height = size.of(high) * full
+    const code = plumeCode(
+      kind,
+      kind === PUFF ? 1 - left / PUFF_TURNS : 0,
+      this.things.id[this.number]!
+    )
+    sorted.plume(place[0]! - width / 2, place[1]! - height, width, height, wide, high, code)
+    return true
+  }
+
+  /** An effect that shines by itself also throws light. */
+  private shine(address: number, number: number): void {
+    const { sorted, stage, things, at } = this
+    const shine = shineOf(number)
+    if (!shine) return
+    sorted.kind = SHINES + shine.strength
+    const isShot = this.game.rules.bytes[address + at.class] === SHOT
+    const lamp = isShot ? LAMP.shot : shine.lamp
+    const id = things.id[this.number]!
+    if (lamp) stage.hd!.lamps.add(things.shownX, things.shownY, things.shownHeight, lamp, 1, id)
   }
 
   private person(address: number, type: number): void {
@@ -184,6 +238,8 @@ export class Sprites {
     if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
       if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
     }
+    this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
+    if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
     this.layers(frame, animations.mirrored[animation] !== 0, flags, coloured ? tribe : -1, type)
 
     // Lights around him, in the original's order
@@ -192,6 +248,8 @@ export class Sprites {
     const y = this.place[1]!
     this.painted(x - size.cut(width / 2), y - height, width, height)
     const clock = game.globals.frame_counter
+    // From here on lights and marks
+    this.sorted.kind = SHINES + 1.6
     if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {
       this.shield(data.getUint16(address + at.id, true) + clock, height, tribe)
@@ -202,6 +260,7 @@ export class Sprites {
     if (flags4 & HYPNOTISED) {
       this.light(HYPNOTISE_LIGHT + (clock % 11), (height * 40) / 32, 0)
     }
+    this.sorted.kind = AS_IT_IS
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
       this.light(ARROW, this.overArrow(height), undefined, true)
@@ -209,6 +268,18 @@ export class Sprites {
     if (tribe === me && group === 1) {
       this.groups(bytes[address + at.selection_flags]!, x, y, height, tribe)
     }
+  }
+
+  /** In 2D-HD a soft dark spot under the feet, so that he stands on the ground. */
+  private spot(wide: number, flags: number): void {
+    const { place, sorted } = this
+    // A soul that rises casts nothing, and who flies has no ground under him
+    if (flags & SEE_THROUGH) sorted.kind = this.isSoul ? SOUL : LIES
+    if (flags & (SEE_THROUGH | IN_FLIGHT)) return
+    const [width, height] = [wide * SPOT.width, wide * SPOT.height]
+    sorted.kind = DARK
+    sorted.dark(place[0]! - width / 2, place[1]! - height * 0.62, width, height, SPOT.opacity)
+    sorted.kind = STANDS
   }
 
   /** The pointer finds it by this. */
@@ -250,7 +321,15 @@ export class Sprites {
     }
   }
 
-  /** The pictures of a person: body, clothes, tribe's colours. The first is painted first. */
+  /** What the person who is being drawn wears, see `LAYER`. The array only grows, or it would be garbage. */
+  private readonly worn: number[] = []
+  /** So many of its numbers count. */
+  private wears = 0
+
+  /**
+   * The pictures of a person: body, clothes, tribe's colours. The first is painted first. In 2D-HD they
+   * are one picture, but not if one sees through him.
+   */
   private layers(
     frame: number,
     mirrored: boolean,
@@ -258,46 +337,97 @@ export class Sprites {
     tribe: number,
     type: number
   ): void {
-    const { place, size } = this
-    const { animations, pictures } = this.banks
+    const { place, size, sorted, worn } = this
+    const { finished } = sorted
     const { bytes } = this.game.rules
     const clothes = bytes[type + this.type.person_type_1]!
     const variant = bytes[type + this.type.person_type_2]!
-    const people = pictures[PEOPLE]!
+    const flies = flags & IN_FLIGHT ? 1 : 0
+    const seeThrough = flags & SEE_THROUGH
+    // A number for all that decides which layers he has
+    const outfit = (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
+    const known = seeThrough ? undefined : finished?.whole(outfit)
+    if (known?.[frame]) return this.whole(known[frame] - 1, mirrored)
+    this.dress(frame, flies, tribe, clothes, variant)
+    if (known) {
+      const number = finished!.person(known, frame, worn, this.wears)
+      if (number >= 0) return this.whole(number, mirrored)
+    }
+    const people = this.banks.pictures[PEOPLE]!
+    for (let i = 0; i < this.wears; i += LAYER) {
+      const picture = worn[i]!
+      const width = people.width[picture]!
+      sorted.picture(
+        PEOPLE,
+        picture,
+        place[0]! + size.of(mirrored ? -(worn[i + 1]! + width) : worn[i + 1]!),
+        place[1]! + size.of(worn[i + 2]!),
+        size.of(width),
+        size.of(people.height[picture]!),
+        (worn[i + 3] === 1) !== mirrored,
+        worn[i + 4] || seeThrough ? (this.isSoul ? CLEARER : GHOST) : 1
+      )
+    }
+  }
+
+  /** Finds the layers of a frame. */
+  private dress(
+    frame: number,
+    flies: number,
+    tribe: number,
+    clothes: number,
+    variant: number
+  ): void {
+    const { worn, sorted } = this
+    const { animations } = this.banks
+    let count = 0
     let element = animations.element[frame]!
     for (; element; element = animations.following[element]!) {
       const bits = animations.bits[element]!
+      // He casts a real one
+      if (bits & SHADOW && sorted.lit) continue
       const kind = (bits >> 4) & 31
       const which = bits >> 9
       if (kind === 0) {
-        if (which === 1 && flags & IN_FLIGHT) continue
+        if (which === 1 && flies) continue
       } else if (tribe >= 0) {
         if (kind === 1 ? which !== tribe : kind !== clothes || which !== variant) continue
       }
       const picture = animations.picture[element]!
       if (picture < 0) continue
-      const width = people.width[picture]!
-      const left = mirrored ? -(animations.x[element]! + width) : animations.x[element]!
-      this.sorted.picture(
-        PEOPLE,
-        picture,
-        place[0]! + size.of(left),
-        place[1]! + size.of(animations.y[element]!),
-        size.of(width),
-        size.of(people.height[picture]!),
-        Boolean(bits & MIRRORED) !== mirrored,
-        bits & SHADOW || flags & SEE_THROUGH ? GHOST : 1
-      )
+      worn[count++] = picture
+      worn[count++] = animations.x[element]!
+      worn[count++] = animations.y[element]!
+      worn[count++] = bits & MIRRORED
+      worn[count++] = bits & SHADOW
     }
+    this.wears = count
+  }
+
+  /** A person as one picture. */
+  private whole(number: number, mirrored: boolean): void {
+    const { place, size, sorted } = this
+    const { x, y, width, height } = sorted.finished!
+    const wide = width[number]!
+    sorted.whole(
+      number,
+      place[0]! + size.of(mirrored ? -(x[number]! + wide) : x[number]!),
+      place[1]! + size.of(y[number]!),
+      size.of(wide),
+      size.of(height[number]!),
+      mirrored
+    )
   }
 
   /** Hurt people have a bar while its key is held (00525450). */
   private life(address: number, height: number): void {
-    const { at, size } = this
+    const { at, size, sorted } = this
     const { data } = this.game.rules
     const life = data.getInt16(address + at.life, true)
     const most = data.getInt16(address + at.max_life, true)
     if (life >= most) return
+    // It is a mark, and has no light
+    sorted.kind = AS_IT_IS
     const foot = size.cut((height * 24) / 32)
     this.bar(foot, -2, -25, 4, 24, 0x9a, 171 / 255)
     this.bar(foot, -3, -26, 1, 26, 0x9d)
@@ -306,6 +436,7 @@ export class Sprites {
     this.bar(foot, -3, -1, 6, 1, 0x96)
     const full = Math.trunc((life * 24) / (most || 1))
     this.bar(foot, -2, -1 - full, 4, full, this.game.globals.global_palette_indexes)
+    sorted.kind = STANDS
   }
 
   /** A part of it, in texels from its foot, which stands so many units above that of the person. */

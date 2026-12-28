@@ -115,6 +115,8 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
+**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The rules get the nearest preset once it rests.
+
 **More of the world** (`Screen.seen`). The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
 
 | Size, `seen` | Normal: curvature, scale, centre, horizon | High: scale, centre, horizon | Near: scale, centre, horizon |
@@ -370,7 +372,7 @@ Events come as press and release, in order, with time. "Letter" keys follow the 
 | Shift + - and + | game speed 0 to 4 | 0x15 | yes |
 | M | chat line, network games only | | |
 
-Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`, `]`, apostrophe, comma, F2 to F7, F10, F12, Print Screen, Alt+V.
+**Cheats:** Tab, F5 and F11 are the browser's, so the key below Escape is the Tab of the original while it is held, and digits are F keys: with 0 the cheats go on and off (Tab+F11, without the word `swirl`), then 1 gives 10,000 mana, 2 makes spells free until the level ends, 3 gives all spells, 4 all buildings, 5 charges all spells. On a Mac the key left of 1 and the one with < and > both do it. While they are on the other keys of the original's cheats work too, with O and the arrows for the hidden list, but those on our own keys, T, 7 and 0, only with that key held. Who chooses it for something else has no cheats. A recorded game plays them again.
 
 While input is **locked** (flights of scripts, result) only Esc, Shift+Esc and Space work. While a message box opens or is open, only Enter does something: it closes the box. Esc then opens no menu. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
@@ -501,8 +503,8 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 - **All people of a kind:** rest on their button. That is Shift with a click. After Add a tap takes five.
 - **Finger sized.** A button is hit from 14 pixels around, without changing its look; the nearest one counts, and land beside the panel stays land. A person is hit from 22 pixels around if the finger is on nothing but land: one's own while nobody is selected, enemies once somebody is. Otherwise an order beside one's own people would select one of them.
 - **The land sticks** to the finger as a point of the map with its height: `hold.ts` asks where that height is under the finger and moves the camera by the difference, whatever the slope. A finger in the sky holds the first land below it. Two fingers turn the view after 8 degrees, so that a pinch does not turn it by accident, and the land turns around the point between them.
-- **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it.
-- **World view:** one finger is the left mouse button.
+- **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it. In 2D-HD the same fingers go on to the whole world without a step.
+- **World view:** one finger is the left mouse button. In 2D-HD it holds the ball, and a tap flies there.
 - **Without a finger there is no pointer:** nothing blinks, no edge scrolls, no arrow shows. In menus the last row stays lit.
 - **When a script, a message box or the menu takes the camera,** the fingers let the land go, as with a held mouse button. Until they are up they do nothing more. A pinch still ends in one of the views, but gives way at once if the rules set one, as the Armageddon does.
 - **Three fingers tap:** only the performance display.

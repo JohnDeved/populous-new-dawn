@@ -1,11 +1,12 @@
 import type { Scene, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files, Looks, Part, Picture } from '../parts.ts'
+import type { Files, Looks, Part, Picture, Sky } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
 import type { Footprints } from './footprints.ts'
 import type { Ground } from './ground.ts'
+import type { Hd } from './hd/hd.ts'
 import type { Own } from './own.ts'
 import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
@@ -27,6 +28,8 @@ export interface Stage {
   exact: boolean
   /** What the player has chosen. The same object for good. */
   looks: Looks
+  /** The time of the day that he wants, see `Picture`. */
+  sky: Sky
   view: View
   /** The same for the world view. */
   disc: Disc
@@ -45,6 +48,8 @@ export interface Stage {
   records: Records
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
+  /** The light of the look 2D-HD. Only there while it is chosen. */
+  hd?: Hd | undefined
   /** What mods add. */
   mods: Own
 }
@@ -62,17 +67,21 @@ export interface Layer extends Part {
 export const [ON_GROUND, ON_GLOBE] = [0, 1]
 /** The round map, the only thing behind the control panel. */
 export const ON_PANEL = 2
+/** Marks over the world, below the interface. */
+export const ON_WORLD = 5
+/** The finished world and what falls before it. */
+export const SHOWN = 11
 /** The interface and what flies over it, in all views. */
 export const OVER = 4
 
 /** Order of the meshes. All share one depth buffer, see `paint` in view.ts. */
 export const PASS = {
-  /** Behind everything. No depth. */
-  sky: 1,
-  /** Tests and writes depth. */
-  land: 2,
   /** Closed faces of models. Tests and writes depth. */
-  models: 3,
+  models: 2,
+  /** Tests and writes depth. After the models, so that no pixel is painted that they hide. */
+  land: 3,
+  /** The sky: only where nothing else is. Tests depth. */
+  behind: 3.5,
   /** Marks on the land. From here on depth is only tested. */
   marks: 4,
   /** Everything half transparent, sorted by the processor. */

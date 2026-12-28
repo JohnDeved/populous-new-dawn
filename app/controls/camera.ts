@@ -1,9 +1,10 @@
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
-import { GLOBE } from '../../game/situation.ts'
-import type { Camera } from '../parts.ts'
-import { type Drag, Hands, NO_DRAG } from './hands.ts'
+import { GLOBE, TUTORIAL } from '../../game/situation.ts'
+import type { Camera, Picture, Screen } from '../parts.ts'
+import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
 import { type Changing, Views } from './views.ts'
+import { EYE, FINGERS, LED, Zoom } from './zoom.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -24,8 +25,42 @@ const FLAT = 0x100
 const GLIDES = 0x400
 /** Bit of `flags2` of a person who rides or is inside something. */
 const INSIDE = 0x800
+/** `change_display_setting`: one of the views, with 1 as the last argument at once. */
+const VIEW_BY_NUMBER = 12
+/** The free zoom moves the camera no faster than this in a picture, in the normal view. */
+const LONGEST = 1500
+/** Going out the camera follows the pointer only up to here, or it would run around the world. */
+const FOLLOWS = 1.9
+/** From here on the player sees the world, and not a piece of land that he can give orders on. */
+const WORLD_VIEW = 1.7
+/** Action of the original: into the world view and out of it, at once. */
+const SWITCH = 0xc5
+/** Degrees that the view tilts for a unit of the mouse. */
+const TILTS = 0.16
+/** `world_view_step` on the way out. */
+const GOES_OUT = [0xb, 0xc]
+/** Units from a place that is reached. */
+const NEAR = 16
+/** Units of the map ahead and aside in which the land counts for how high the camera stands. */
+const AROUND = [-1200, 0, 1200]
+/** Parts of the way to the eye at which no hill may come so near below it, and never looks it down more steeply. */
+const BEFORE = [0.3, 0.5, 0.7, 0.85, 1]
+const [CLEAR, STEEPEST] = [260, 50]
+/** The size of the ball near the ground, as in zoom.ts. */
+const ROUND = 11_392
+/** Seconds to 1/e in which it stands up and tilts. */
+const STANDS = 0.4
 
-type Field = Exclude<keyof Changing, 'preset' | 'shake'>
+/** A place of the map and where it is on the screen, in units. */
+export interface Held {
+  x: number
+  y: number
+  mapX: number
+  mapY: number
+  height: number
+}
+
+type Field = Exclude<keyof Changing, 'preset' | 'shake' | 'back' | 'far' | 'radius' | 'raise'>
 const VIEW = [
   'curvature',
   'scale',
@@ -91,6 +126,25 @@ export class CameraMan {
   private readonly apart = { x: 0, y: 0 }
   private readonly fades = { x: 0, y: 0 }
   private readonly shown: Changing = { ...nowhere(), preset: 0 }
+  /** The player zooms without steps, as in 2D-HD, and not from view to view. */
+  isFree = false
+  readonly zoom = new Zoom()
+  /** The land that stays at its place of the screen while the zoom changes. */
+  private held: Held | undefined
+  /** The player has moved the camera since the last picture, by keys or by a drag. */
+  private strays = false
+  /** Finds what is under the pointer. The picture gives it. */
+  landAt: Picture['landAt'] | undefined
+  private readonly found = { x: 0, y: 0 }
+  /** How high the point is that the camera looks at, and how steeply it has to look down there, in degrees. */
+  private readonly eased = new Float64Array([NaN, 0])
+  /** How the view of the rules looks down, as the zoom knows it. It leads the zoom when that changes. */
+  private led = NaN
+  private wasOut = false
+  /** How far the player still looks away from north, while the rules do that in their world view. */
+  private turned = 0
+  /** Where he flies to. */
+  private goal: { x: number; y: number } | undefined
 
   constructor(game: Game) {
     this.game = game
@@ -110,6 +164,8 @@ export class CameraMan {
         globals.camera_drag_y = rules.data.getInt32(pointer + 4, true)
       },
     })
+    // The key that looks north, also from above as usual
+    mod.hook('start_camera_turn', { before: () => void (this.zoom.levels = true) })
     mod.hook('step_camera_input', {
       before: () => {
         const { player } = game
@@ -143,6 +199,11 @@ export class CameraMan {
   mission(): void {
     this.hands.stop()
     this.views.forget()
+    this.zoom.hold(0)
+    this.led = this.eased[0] = NaN
+    this.zoom.tilted = 0
+    this.zoom.ground = this.turned = 0
+    this.held = this.goal = undefined
     this.ticked = this.follows = this.onPerson = this.person.known = false
     this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
@@ -153,13 +214,21 @@ export class CameraMan {
    */
   move(dt: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
     const onGlobe = this.onGlobe()
+    const { hands, isFree, shown } = this
+    hands.far = isFree ? (shown.back ?? EYE) / EYE : 1
+    hands.isSoft = this.isFar
+    const { x, y, angle } = hands
+    if (bits || drag) this.goal = undefined
+    if (isFree && drag === TURNS_VIEW) this.zoom.tilt(dy * TILTS)
     if (onGlobe) this.hands.move(dt, 0, bits)
     else this.hands.move(dt, this.shown.angle, bits, drag, dx, dy)
+    this.strays ||= hands.x !== x || hands.y !== y || hands.angle !== angle || drag !== NO_DRAG
     this.fade(dt)
   }
 
   /** The same for fingers that hold the land: it moves by this, in units of the map. */
   pull(dt: number, x: number, y: number, turn: number): void {
+    this.goal = undefined
     if (!this.onGlobe()) this.hands.pull(dt, this.shown.angle, x, y, turn)
     this.fade(dt)
   }
@@ -169,10 +238,10 @@ export class CameraMan {
     return this.shown
   }
 
-  /** Finds out how far the hands glide on. True in the world view, where they do not. */
+  /** Finds out how far the hands glide on. True in the world view of the original, where they do not. */
   private onGlobe(): boolean {
     const { draw_mode, level_flags_2, scroll_speed } = this.game.globals
-    const onGlobe = draw_mode === GLOBE
+    const onGlobe = draw_mode === GLOBE && !this.isFree
     const glides = level_flags_2 & GLIDES && !onGlobe
     this.hands.keep = glides ? Math.min(255, Math.max(0, scroll_speed * 8 + 120)) / 256 : 0
     return onGlobe
@@ -250,6 +319,8 @@ export class CameraMan {
     if (!this.ticked) this.read(now, this.view.curvature)
     const back = this.ticked ? tickPart - 1 : 0
     for (const field of FIELDS) shown[field] = now[field] + step[field] * back
+    // Only the free zoom has these, and it may have been switched off
+    shown.back = shown.far = shown.radius = shown.raise = undefined
     // The original counts pictures since the last turn, 3 or 4 of them, so its way behind a
     // person is uneven. On the person himself the camera is as smooth as he is.
     const x = follows ? near(person.x + person.wayX * (turnPart - 1) - shown.x, WORLD) : 0
@@ -275,6 +346,201 @@ export class CameraMan {
    */
   widen(wanted: number, tall: number): number {
     return this.views.widen(this.shown, wanted, tall)
+  }
+
+  /** The wheel turns, over this land if there is some. `pinch`: two fingers on a trackpad. */
+  turnWheel(way: number, pinch: boolean, over?: Held): void {
+    this.held = over
+    this.zoom.wheel(way, pinch)
+  }
+  /** Fingers want this place of the zoom. The land sticks to them already. */
+  pinch(place: number): void {
+    this.held = undefined
+    this.zoom.go(place, FINGERS)
+  }
+  /** A key for the zoom goes down, 1 to go out and -1 to go in, or comes up. */
+  holdKey(way: number): void {
+    this.held = undefined
+    this.zoom.hold(way)
+  }
+
+  /** The player sees the whole world. The land is too small for orders there. */
+  get isFar(): boolean {
+    return this.isFree && this.zoom.z > WORLD_VIEW
+  }
+  /** Out to the whole world, or back to the ground, as the key for the world view does. */
+  leap(): void {
+    const { zoom } = this
+    this.held = undefined
+    zoom.go(zoom.target > WORLD_VIEW ? zoom.ground : zoom.most, LED)
+  }
+  /** Down to this place of the map. */
+  visit(place: { x: number; y: number }): void {
+    const { zoom } = this
+    this.held = undefined
+    this.goal = { x: place.x, y: place.y }
+    zoom.go(zoom.ground, LED)
+  }
+
+  /**
+   * What the rules have to do in this tick, so that they have the view that is nearest to what the player sees.
+   * Nobody sees it happen. By itself the zoom takes them into their own world view only in the tutorial, which
+   * waits for that. But they always have to come back from it.
+   */
+  get due(): (() => void) | undefined {
+    const { zoom, game } = this
+    if (!this.isFree || this.changes) return undefined
+    const onGlobe = game.globals.draw_mode === GLOBE
+    const isTold = onGlobe || (game.globals.load_level_flags & TUTORIAL) !== 0
+    const wantsGlobe = isTold && zoom.target > WORLD_VIEW
+    if (onGlobe !== wantsGlobe) return () => this.switchTo(wantsGlobe)
+    const preset = onGlobe ? undefined : zoom.due(game.globals.vconfig_index_start)
+    if (preset === undefined) return undefined
+    return () => {
+      game.rules.call('change_display_setting', VIEW_BY_NUMBER, preset, 1)
+      this.led = this.view.pitch
+    }
+  }
+  /** Into the world view of the rules or out of it, at once. They look north there, and nobody sees that. */
+  private switchTo(wantsGlobe: boolean): void {
+    const { game, old } = this
+    const isThere = () => game.globals.draw_mode === GLOBE
+    // The one before it may only have come now
+    if (this.changes || isThere() === wantsGlobe) return
+    const before = game.player.camera_angle
+    game.action(SWITCH)
+    if (isThere() !== wantsGlobe) return
+    const turn = near(game.player.camera_angle - before, CIRCLE)
+    old.angle += turn
+    this.turned -= turn
+    this.wasOut = wantsGlobe
+    this.led = this.view.pitch
+  }
+  /** The rules are on their way from one view to another. */
+  private get changes(): boolean {
+    const { globals } = this.game
+    const { view_change_left, world_view_step, globe_rolls, globe_recentre_left } = globals
+    return Boolean(view_change_left || world_view_step || globe_rolls || globe_recentre_left)
+  }
+  /** They are in their world view, or on the way there and not back. */
+  private get isOut(): boolean {
+    const { draw_mode, world_view_step, globe_flat_goal } = this.game.globals
+    return draw_mode === GLOBE ? globe_flat_goal !== FLAT : GOES_OUT.includes(world_view_step)
+  }
+
+  /** The rules have another view: a script, the opening of a mission, or a button that we leave to them. */
+  private lead(dt: number): void {
+    const { zoom, view, isOut, led } = this
+    const isNew = Number.isNaN(led)
+    const { pitch } = view
+    this.led = pitch
+    if (isOut !== this.wasOut || (isNew && isOut)) {
+      this.wasOut = isOut
+      if (isNew) zoom.go(isOut ? zoom.most : zoom.placeOf(pitch), 0)
+      // If he is out there without them, he means the way back
+      else zoom.go(isOut && zoom.target <= WORLD_VIEW ? zoom.most : zoom.ground, LED)
+    } else if (pitch !== led && !isOut && !this.game.globals.world_view_step) {
+      const place = zoom.placeOf(pitch)
+      // Back to where he was, if that is nearly the same
+      zoom.go(Math.round(zoom.ground) === place ? zoom.ground : place, isNew ? 0 : LED)
+    } else {
+      // The way back of the rules also turns the view
+      if (!isOut && this.turned) this.turned *= Math.exp(-dt / LED)
+      return
+    }
+    this.held = this.goal = undefined
+  }
+
+  /** After `at`: the free zoom in place of the views of the rules. */
+  free(dt: number, screen: Screen): void {
+    const { zoom, shown, state, game, views, goal } = this
+    const normal = views.normal(screen.seen)
+    zoom.fit(screen.width - screen.panel, screen.height, normal.scale)
+    this.lead(dt)
+    // The world is always there. The rules would show another picture of it
+    shown.globe = 0
+    shown.angle = wrap(shown.angle + this.turned, CIRCLE)
+    if (goal && this.approach(goal, 1 - Math.exp(-dt / LED)) < NEAR) this.goal = undefined
+    this.stand(dt)
+    const { z } = zoom
+    const { held, found } = this
+    // Keys move the camera on, also while the wheel turns. So from here on another place is under the pointer
+    if (held && this.strays) {
+      zoom.show(shown, normal, this.steeper)
+      if (this.landAt?.(shown, screen, held.x, held.y, held.height, found)) {
+        this.held = { ...held, mapX: found.x, mapY: found.y }
+      } else this.held = undefined
+    }
+    this.strays = false
+    zoom.step(dt)
+    zoom.show(shown, normal, this.steeper)
+    const isBusy = state.camera_follows || game.globals.camera_glides
+    if (zoom.z !== z && !isBusy && (zoom.z < z || z < FOLLOWS)) this.hold(screen)
+  }
+
+  /**
+   * The camera looks at a point over the land and not at the sea below it, so that a hill in the middle stays there
+   * while the view tilts. And it looks down more steeply where a hill would come before the eye.
+   */
+  private stand(dt: number): void {
+    const { shown, zoom, eased } = this
+    const { rules } = this.game
+    const angle = (shown.angle * Math.PI) / 1024
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    /** `ahead` and `aside` in units of the map. */
+    const heightAt = (ahead: number, aside: number) => {
+      const x = shown.x + ahead * sin + aside * cos
+      const y = shown.y + ahead * cos - aside * sin
+      return Math.max(rules.call('calc_point_height', x & 0xffff, y & 0xffff), 0)
+    }
+    let all = 0
+    for (const ahead of AROUND) for (const aside of AROUND) all += heightAt(ahead, aside)
+    const raise = all / AROUND.length ** 2
+    const way = 2 * EYE * 2 ** zoom.z
+    let steeper = 0
+    if (zoom.z < 1)
+      for (const part of BEFORE) {
+        const far = (way * part) / 2
+        const over = heightAt(-way * part, 0) + CLEAR - raise - far ** 2 / (2 * ROUND)
+        steeper = Math.max(steeper, (Math.atan2(over, far) * 180) / Math.PI)
+      }
+    const share = Number.isNaN(eased[0]!) ? 1 : 1 - Math.exp(-dt / STANDS)
+    if (share === 1) eased.fill(0)
+    eased[0]! += (raise - eased[0]!) * share
+    eased[1]! += (Math.min(steeper, STEEPEST) - eased[1]!) * share
+    shown.raise = eased[0]!
+  }
+  private get steeper(): number {
+    return this.eased[1]!
+  }
+
+  /** Moves the camera so that the held land is at its place of the screen again. */
+  private hold(screen: Screen): void {
+    const { held, shown, hands, found } = this
+    if (!held) return
+    let left = LONGEST * Math.max(shown.back! / EYE, 1)
+    for (let i = 0; i < 3; i++) {
+      if (!this.landAt?.(shown, screen, held.x, held.y, held.height, found)) return
+      const wayX = near(held.mapX - found.x, WORLD)
+      const wayY = near(held.mapY - found.y, WORLD)
+      const part = Math.min(left / Math.hypot(wayX, wayY), 1)
+      left -= Math.hypot(wayX, wayY) * part
+      hands.x += wayX * part
+      hands.y += wayY * part
+      shown.x = wrap(shown.x + wayX * part, WORLD)
+      shown.y = wrap(shown.y + wayY * part, WORLD)
+    }
+  }
+
+  /** Moves the camera by this part of the way to a place. Gives the way that was left. */
+  private approach({ x: toX, y: toY }: { x: number; y: number }, share: number): number {
+    const { hands, shown } = this
+    const [wayX, wayY] = [near(toX - shown.x, WORLD), near(toY - shown.y, WORLD)]
+    hands.x += wayX * share
+    hands.y += wayY * share
+    shown.x = wrap(shown.x + wayX * share, WORLD)
+    shown.y = wrap(shown.y + wayY * share, WORLD)
+    return Math.hypot(wayX, wayY)
   }
 
   /** `late`: the curvature one step before, which counts while a view changes. */

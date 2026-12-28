@@ -15,7 +15,8 @@ import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { startOf, unpackMemory } from './developer/recording.ts'
 import { createReports, reportStart } from './developer/report.ts'
-import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
+import { SpeedTest } from './developer/speedtest.ts'
+import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
 import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
@@ -29,6 +30,8 @@ import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Controls, Moment, Part } from './parts.ts'
+import { Pace } from './picture/pace.ts'
+import { Strain } from './picture/strain.ts'
 import { createPicture } from './picture/picture.ts'
 import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
@@ -40,13 +43,17 @@ import { createSound } from './sound/first.ts'
 import { askForMod } from './windows/mods/ask.ts'
 import { showReport } from './windows/report/report.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
+import { createCheats } from './windows/cheats/cheats.ts'
 import { createWindows } from './windows/windows.ts'
 
 /** Cue of a button. */
 const CLICK = 0x6a
 
 const address = new URLSearchParams(location.search)
-if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
+/** The scenes of the speed test. */
+const wished = address.get('speedtest')
+const stations = wished === null ? undefined : chosen(wished)
+if (stations) address.set('mission', String(stations[0]!.mission))
 
 /**
  * So long the player looks at a picture that stands before he hears why, and before he can report it, in
@@ -111,7 +118,30 @@ async function start() {
   const interfaces = createInterface(game, files, picture)
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
-  const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
+  camera.landAt = picture.landAt
+  if (address.has('steep')) camera.zoom.tilts = 'steep'
+  const test =
+    stations &&
+    new SpeedTest({
+      game,
+      camera,
+      picture,
+      stations,
+      boot: () => flow.boot(),
+      play: mission => flow.play(mission),
+      // Not by way of the settings, which the browser keeps for the player
+      dress(preset, own) {
+        // On all machines with all pixels, so that two reports can be compared
+        const values: Record<string, unknown> = {
+          'world resolution': 1,
+          ...PRESETS[preset],
+          ...own,
+        }
+        for (const { name, standard, set } of graphicsSettings(picture))
+          set(name in values ? values[name] : standard)
+      },
+      lines,
+    })
   const memory = recording?.memory && (await unpackMemory(recording.memory))
   const player = recording && new Watch(game, camera, recording, memory || undefined)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
@@ -141,13 +171,19 @@ async function start() {
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
-  for (const setting of graphicsSettings(picture)) settings.add(setting)
-  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art
+  const pace = test ? undefined : new Pace()
+  const strain = new Strain()
+  for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
+  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art,world resolution:1
   const wishes = address.get('set') ?? ''
-  const wanted = PRESETS[wishes] ?? Object.fromEntries(wishes.split(',').map(one => one.split(':')))
+  const wanted: Record<string, unknown> = Object.assign(
+    {},
+    ...wishes.split(',').map(one => PRESETS[one] ?? Object.fromEntries([one.split(':')]))
+  )
   for (const { name, choices, range, set } of settings.all) {
     if (!(name in wanted)) continue
     const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
+    if (choices && !known && !range) continue
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
   const forMods = address.get('mods')
@@ -218,6 +254,9 @@ async function start() {
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
+  // For trying the sky of 2D-HD and the cheats of the original
+  if (address.has('cheats') && !test && !player && !look.exact)
+    add('cheats', createCheats({ game, windows, settings, picture }))
 
   function prepare() {
     if (address.get('tile') === '16') game.globals.level_flags_2 &= ~FINE_LAND
@@ -326,13 +365,13 @@ async function start() {
     return false
   }
   function draw(now: number) {
-    if (watch.begin(now)) return
+    if (test?.stands || watch.begin(now)) return
     // The original stands still while it shows one
     if (show.playing) return show.waits ? undefined : notes.begun()
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000
-    if (flow.ready && isSeen(now) && !standing) {
+    if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
       flow.run(time)
     }
@@ -348,14 +387,19 @@ async function start() {
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock
-    const seen = camera.at(tickPart, turnPart)
+    const view = camera.at(tickPart, turnPart)
+    const { seen, hd } = picture.looks
+    camera.isFree = hd !== 'off' && !look.exact
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
-      ...(playing && { seen: camera.widen(picture.looks.seen, innerHeight / innerWidth) }),
+      ...(playing && {
+        seen: camera.isFree ? seen : camera.widen(seen, innerHeight / innerWidth),
+      }),
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
+    if (playing && camera.isFree) camera.free(dt, screen)
     const { loads } = flow
-    const moment: Moment = { dt, tickPart, turnPart, camera: seen, screen, loads }
+    const moment: Moment = { dt, tickPart, turnPart, camera: view, screen, loads }
     if (loads) return painter!.draw!(moment)
     shown = moment
     player?.show(picture, interfaces, moment)
@@ -363,13 +407,21 @@ async function start() {
     notes.begun()
     Reflect.set(globalThis, 'drawn', true)
   }
+  /** Milliseconds of the processor for the last picture. */
+  let work = 0
   function loop(now: number) {
     requestAnimationFrame(loop)
+    if (pace?.rests(now)) return
+    if (flow.loads || !inMission(game)) strain.rest(now)
+    else if (pace) strain.look(now, pace.usual, work)
+    picture.isEased = strain.isHigh
+    const begun = performance.now()
     try {
       draw(now)
     } catch (error) {
       complain(error, 'page')
     }
+    work = performance.now() - begun
   }
   notes.waits = () => (show.playing ? show.waits : flow.loads)
 
@@ -397,6 +449,7 @@ async function start() {
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await showScene(scene)
+  else if (test) await test.run()
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()

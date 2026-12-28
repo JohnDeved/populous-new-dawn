@@ -12,7 +12,7 @@ import { needed } from './colours.ts'
 export const MAP = 128
 const CELLS = MAP * MAP
 /** Bytes of a cell, and where its parts are. */
-const [CELL, HEIGHT, BUILDING, CATEGORY] = [16, 4, 8, 12]
+const [CELL, HEIGHT, BUILDING, CATEGORY, SHADE] = [16, 4, 8, 12, 14]
 /** Bits of a cell's flags. */
 const [CROSSED, FOOTPRINT, FOLLOWED, BLOCKED, MARKED] = [1, 0x200, 0x20000, 0x80000, 0x100000]
 /** Bytes of a terrain category; bits of its first, and of its last byte. */
@@ -40,7 +40,7 @@ export class Ground {
   readonly part = uniform(1)
   /** Height and light of each corner now, then the same one turn ago. Waves included. */
   private readonly corners = table()
-  /** Bits, and height of the map without waves, now and one turn ago. */
+  /** Bits, height of the map without waves, now and one turn ago, and the shade of what stands there. */
   private readonly cells = table()
   /** Two samples of it make a wave. */
   private waves: Uint8Array = new Uint8Array()
@@ -89,8 +89,11 @@ export class Ground {
         (wholeFeet && (flags & BLOCKED || hasFootprint(flags)) ? BIT.under : 0) |
         (flags & FOLLOWED ? BIT.followed : 0) |
         (kind & ALL_SEA && !fog ? BIT.sea : 0)
-      if (cells[at] !== bits || cells[at + 1] !== height || cells[at + 2] !== height) {
+      const shade = bytes[cell + SHADE]! & 15
+      const isOther = cells[at] !== bits || cells[at + 3] !== shade
+      if (isOther || cells[at + 1] !== height || cells[at + 2] !== height) {
         cells[at] = bits
+        cells[at + 3] = shade
         cells[at + 2] = cells[at + 1]!
         cells[at + 1] = height
         this.cells.needsUpdate = true
@@ -167,6 +170,11 @@ export class Ground {
   cell(place: Node<'vec2'>): Node<'vec2'> {
     const cell = this.read(this.cells, place).toVar()
     return vec2(cell.x, mix(cell.z, cell.y, this.part))
+  }
+
+  /** How dark buildings and trees make a corner, 0 to 15. 6 is under a building (00450d50). */
+  shade(place: Node<'vec2'>): Node<'float'> {
+    return this.read(this.cells, place).w
   }
 
   private read(from: DataTexture, place: Node<'vec2'>): Node<'vec4'> {

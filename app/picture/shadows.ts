@@ -8,6 +8,7 @@ import { DEBRIS, EFFECT, MODEL, PERSON, SWAMP, type Things, TORNADO } from './ob
 import type { Ground } from './ground.ts'
 import { Size } from './size.ts'
 import { GHOST } from './sprites.ts'
+import { LIES, SHINES, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, REACH, STEP, type View } from './view.ts'
 import { SPELL_IN_HAND } from '../../game/situation.ts'
@@ -106,6 +107,8 @@ export class Shadows {
   /** The shadow of a thing on the ground below it (0046f850). */
   private shadow(i: number, picture: number, step: number): void {
     const { things } = this
+    // The sun of 2D-HD makes them
+    if (this.stage.sorted.lit) return
     things.locate(things.id[i]!, this.moment.turnPart, this.stage.exact)
     const { shownX: x, shownY: y } = things
     if (this.stand(x, y, 0, SHADOW_BIAS, things.cell[i]!, step, i)) this.dark(picture)
@@ -123,6 +126,7 @@ export class Shadows {
       const row = (y >> 9) + BUBBLES[2 * i + 1]!
       if (!this.grows(column, row)) continue
       if (!this.stand(column * 512 + 256, row * 512 + 256, -SUNK, BIAS, cell, STEP.sprite)) continue
+      this.stage.sorted.kind = LIES
       this.picture(BUBBLE + ((globals.frame_counter + i) % BUBBLE_PICTURES), true)
     }
     const variant = data.getInt8(address + VARIANT)
@@ -133,6 +137,7 @@ export class Shadows {
       const plantY = y + data.getInt16(offset + 4 * i + 2, true)
       if (!this.grows(plantX >> 9, plantY >> 9)) continue
       if (!this.stand(plantX, plantY, 0, BIAS, cell, STEP.sprite)) continue
+      this.stage.sorted.kind = STANDS
       this.picture(PLANT + ((id + i * variant) % PLANT_PICTURES), false)
     }
   }
@@ -148,8 +153,8 @@ export class Shadows {
 
   /** Lights around the Shaman where the reach of a spell ends (00475a70). */
   private drawRing(): void {
-    const { things, at } = this
-    const { game, exact } = this.stage
+    const { things, at, stage } = this
+    const { game, exact } = stage
     const { rules, globals } = game
     const tool = globals.pointer_tool
     const spell = tool === SPELL_IN_HAND ? globals.selected_spell : globals.pointed_spell
@@ -171,7 +176,8 @@ export class Shadows {
       const { found } = this.view
       const { panel, width, height } = this.moment.screen
       if (found.x < panel || found.x > width || found.y > height) continue
-      this.dark(SMALL_SHADOW)
+      if (stage.sorted.lit) stage.sorted.kind = SHINES + 2
+      else this.dark(SMALL_SHADOW)
       this.picture(LIGHT + ((globals.frame_counter + i) % LIGHT_PICTURES), true, false)
     }
   }
@@ -198,6 +204,7 @@ export class Shadows {
     place[0] = size.place(found.x, screen.panel)
     place[1] = size.place(found.y, 0)
     stage.sorted.begin(bucket, cell, step, order)
+    stage.sorted.light(LIES, x, y, this.ground.heightAt(x, y) + above)
     return true
   }
 

@@ -236,6 +236,7 @@ const SHOWS: Record<string, string> = {
   'sky style': 'picture.looks.skyPixels',
   'smooth edges': 'picture.looks.smooth',
   'world resolution': 'picture.looks.sharpness',
+  'frame limit': 'settings.get("frame limit")',
   tube: 'picture.looks.tube.kind',
   'tube lines': 'picture.looks.tube.lines',
   'tube mask': 'picture.looks.tube.mask',

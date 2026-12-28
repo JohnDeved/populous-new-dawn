@@ -14,6 +14,7 @@ const CELL = 512
  * camera, north is up. While it opens or closes, it is blended with the map as it lies flat.
  */
 export class Disc {
+  readonly radius = RADIUS
   /** Point of the map in the middle. */
   x = 0
   y = 0

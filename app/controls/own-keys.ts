@@ -6,7 +6,7 @@ import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
 import type { OwnKeys } from '../parts.ts'
 import type { OwnActions } from './actions.ts'
-import type { Keys } from './keys.ts'
+import { hears, type Keys } from './keys.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'own keys'
@@ -16,8 +16,8 @@ const FIXED = 0x4c
 const CHEAT = 2
 /** `key_binding.events`: the key is a scan code, or a letter. */
 const [BY_CODE, BY_LETTER] = [8, 0x10]
-/** `key_binding.modifiers`: the three that it needs, those that it does not look at, and none at all. */
-const [NEEDED, IGNORED, ANY] = [7, 0x78, 0x40]
+/** `key_binding.modifiers`: those that it does not look at. */
+const IGNORED = 0x78
 /** All ways to hold them. */
 const HELD = [0, 1, 2, 3, 4, 5, 6, 7]
 const MODIFIERS = ['Shift', 'Ctrl', 'Alt']
@@ -26,10 +26,6 @@ type Row = Records['key_binding']
 type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
 
 const settingOf = ({ key, events, modifiers }: Setting): Setting => ({ key, events, modifiers })
-
-/** Whether an action hears its key while these are held (00489470). */
-const hears = ({ modifiers }: Setting, held: number) =>
-  (modifiers & ANY) !== 0 || ((modifiers ^ held) & NEEDED & ~(modifiers >> 3)) === 0
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
