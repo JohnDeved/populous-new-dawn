@@ -19,6 +19,7 @@ import {
   select,
   sin,
   smoothstep,
+  exp,
   texture,
   uniform,
   vec2,
@@ -87,9 +88,15 @@ const RARE = [0.52, 0.2] as const
  * it, and `lean` how much single grains lie another way. Of those only the brightest do, from the chance `from` on.
  * Shores have fewer than deserts. Most are as `faint` as this, and one in twenty is bright.
  */
-const GLINTS = { thin: 140, lean: 0.25, from: 0.48, shore: 0.6, faint: 0.13 }
-/** Two colours of them: amber and gold. */
+const GLINTS = { thin: 140, lean: 0.25, from: 0.62, shore: 0.6, faint: 0.13 }
+/**
+ * And ripples do it in every view, on the side that lies toward the sun: from and to these slopes, but only the
+ * brightest grains, from the chance `less` on. Deserts have less of that than pale beaches.
+ */
+const RIPPLES = { tilts: [0.05, 0.12], less: 0.72, desert: 0.3, strength: 1.4 } as const
+/** Two colours of them, amber and gold. On a pale beach they are brighter, or nobody would see them. */
 const [AMBER, GOLD] = [vec3(1, 0.52, 0.16), vec3(1, 0.76, 0.36)]
+const [GLOWS, SHORE_GLOWS] = [1.15, 2]
 /**
  * How strong the wide bumps are on the sand of a landscape, and ripples on what is painted there. The detail of
  * the first two is ripples of the wind. That of `p` has folds like cloth.
@@ -132,6 +139,7 @@ const [EFFECTS, SWAMP] = [7, 18]
 export interface Ground {
   /** What it shows to the light. */
   normal: Node<'vec3'>
+  ripples: Node<'vec2'>
   /** How much the land itself looks up, without its relief. */
   level: Node<'float'>
   /** Grains, plants, rock and water in it. Lava is all rock and all water. */
@@ -622,7 +630,9 @@ export class Materials {
       .div(FINE)
       .toVar()
     const fine = texelsOf(slope).smoothstep(1.5, 4).oneMinus().toVar()
-    const spots = { place, large, fine, grain }
+    /** The slopes of the bumps alone, without that of the land. */
+    const ripples = bump.xz.mul(soft).negate().toVar()
+    const spots = { place, large, fine, grain, ripples }
     return {
       normal,
       level: up.y,
@@ -694,7 +704,12 @@ export class Materials {
    * they lie in thin bands along ripples and dunes. `side`: how far the ground looks away from that, as a slope.
    * `share`: how much sun comes there.
    */
-  private glint(grain: Node<'vec2'>, side: Node<'vec2'>, share: Node<'float'>): Node<'vec2'> {
+  private glint(
+    grain: Node<'vec2'>,
+    side: Node<'vec2'>,
+    share: Node<'float'>,
+    slope: Node<'vec2'>
+  ): Node<'vec2'> {
     const { thin, lean, from, shore, faint } = GLINTS
     const found = vec2(0).toVar()
     If(share.greaterThan(0.02).and(dot(side, side).lessThan(0.2)), () => {
@@ -714,6 +729,26 @@ export class Materials {
         0
       )
       found.assign(vec2(band.mul(strong).mul(share), own))
+    })
+    // The sides of ripples that lie toward the sun catch some of it in every view, most of all against the light
+    const { tilts, less, desert, strength } = RIPPLES
+    const rippled = share.mul(mix(desert, 1, this.frosty)).toVar()
+    If(rippled.greaterThan(0.02), () => {
+      const luck = this.luckAt(grain).toVar()
+      const to = side.add(slope).toVar()
+      const far = to.length().max(0.001).toVar()
+      const tilt = dot(slope.add(luck.xy.mul(0.04)), to.div(far))
+      const band = tilt.smoothstep(tilts[0], tilts[1]).mul(exp(far.mul(-0.9)))
+      const own = luck.z
+        .mul(0.5)
+        .add(0.5)
+        .sub(less)
+        .max(0)
+        .div(1 - less)
+        .toVar()
+      const strong = select(own.greaterThan(0), own.pow(5).mul(0.75).add(0.25), 0)
+      const more = band.mul(strong).mul(rippled).mul(strength).min(1).toVar()
+      If(more.greaterThan(found.x), () => void found.assign(vec2(more, own)))
     })
     return found
   }
@@ -810,16 +845,29 @@ export class Materials {
     // Sand does it neither in the shade nor at night or in rain
     const sun = sunny.div(air.toSun.y.max(0.1)).smoothstep(0.35, 0.8)
     const comes = sun
-      .mul(grains.mul(strand.oneMinus()).mul(cold.oneMinus()))
+      .mul(
+        mix(grains, grains.mul(dot(own, vec3(0.3, 0.6, 0.1)).smoothstep(0.14, 0.3)), this.frosty)
+          .mul(strand.oneMinus())
+          .mul(cold.oneMinus())
+      )
       .mul(air.night.mul(0.9).oneMinus())
       .mul((this.weather?.wet ?? float(0)).oneMinus())
       .mul(ground.fine)
     const glint = this.glint(
       select(large.greaterThan(0.5), place, ground.grain),
       side,
-      comes
+      comes,
+      mix(normal.xz.div(normal.y), ground.ripples, this.frosty)
     ).toVar()
-    seen.assign(mix(seen, mix(AMBER, GOLD, glint.y).mul(air.light).mul(1.15), glint.x))
+    seen.assign(
+      mix(
+        seen,
+        mix(AMBER, GOLD, glint.y)
+          .mul(mix(GLOWS, SHORE_GLOWS, this.frosty))
+          .mul(air.light),
+        glint.x
+      )
+    )
     If(strand.greaterThan(0.02), () => {
       // Wet sand is dark and smooth, and its colour is stronger. The sun is a wide soft sheen on it
       const strong = own
