@@ -48,9 +48,7 @@ const FRONT = 45 * 512
 /** The soldiers gather here, land there and wait for each other. */
 const MUSTER: Point = [124.5, 13.5]
 const PIER: Point = [121.5, 14.5]
-/** Where the decoys are strangers in the land of the Dakini. */
-const BAIT: Point = [97.4, 7.4]
-/** At sea, on their way there. */
+/** Where the decoys look for a landing place. */
 const OFFSHORE: Point = [108.5, 11.5]
 const WATCH = 3700
 const COAST: Point = [94.5, 10.5]
@@ -68,7 +66,7 @@ const show2 = (o: Place) => `${(o.x / 512).toFixed(1)},${(o.y / 512).toFixed(1)}
 /** The middle of the round map on the panel, how far to click from it, and units per pixel. */
 const MAP = { x: 48.7, y: 48.6, reach: 42, scale: 1.06 * 512 }
 /** Where a cell says what it is, the table with what that means, and its answers. */
-const [CATEGORY, KIND_SIZE] = [12, 14]
+const [CATEGORY, TERRITORY, KIND_SIZE] = [12, 15, 14]
 const [LAND, WATER] = [1, 2]
 /** Steps to the four cells beside one. */
 const AROUND: Point[] = [
@@ -1088,6 +1086,23 @@ export function winTwenty(p: Quick, show = false): void {
    * landed. A few Braves wait in a boat off their coast and go ashore when a raid is at sea.
    */
   let ambush = false
+  /** Land of the Dakini on their eastern shore, near a beach and away from their Towers. */
+  const baits = () => {
+    const towers = p.things(BUILDING, TOWER, 1)
+    const spots: { at: Point; cost: number }[] = []
+    for (let y = -9; y < 10; y++)
+      for (let x = 92; x < 109; x++) {
+        const i = place(x, y)
+        const at = cell(x + 0.5, y + 0.5)
+        const owners = game.rules.bytes[game.state.cells + 16 * i + TERRITORY]! >> 4
+        if (kindOf(i) !== LAND || !(owners & 2) || !isFree(at)) continue
+        const beach = shoreBy(at)
+        if (!beach) continue
+        const danger = towers.filter(o => apart(o, at) < 8 * 512).length
+        spots.push({ at: [x + 0.5, y + 0.5], cost: apart(at, cell(...beach)) / 512 + 3 * danger })
+      }
+    return spots.toSorted((a, b) => a.cost - b.cost).map(o => o.at).slice(0, 25)
+  }
   /** Dakini other than Firewarriors who come over the sea or have landed at home. */
   const raid = (range: number) =>
     p
@@ -1144,18 +1159,28 @@ export function winTwenty(p: Quick, show = false): void {
       ambush = true
       const party = new Set(aboard(boat).map(o => o.id))
       for (const id of party) taken.add(id)
-      yield within(400, () => raid(30).length > 3)
-      if (raid(32).length < 4) continue
-      say(`A raid of ${raid(40).length}: go ashore`)
+      yield within(400, () => raid(45).length > 3)
+      if (raid(47).length < 4) continue
+      say(`A raid of ${raid(47).length}: go ashore`)
       yield* voyage(boat, OFFSHORE, 4)
+      const bait = baits().find(([x, y]) => {
+        go(cell(x, y), 1300)
+        return p.at(cell(x, y), 470)()
+      })
+      if (!bait) {
+        say('No place for the decoys')
+        continue
+      }
+      say(`Go ashore at ${bait}`)
       // The first order brings the boat to the beach. The next one lets them out.
       for (let i = 0; i < 6 && aboard(here).length; i++) {
-        sail(here, BAIT)
+        sail(here, bait)
         yield within(isMoored(here) ? 25 : 70, () => !aboard(here).length || isMoored(here))
         yield pause(6)
       }
       const ashore = () => p.braves().filter(o => party.has(o.id) && !o.vehicle)
       say(`Ashore: ${ashore().map(show2)}`)
+      yield within(250, () => raid(0).length || !ashore().length)
       yield within(400, () => !raid(12).length || !ashore().length)
       say(`${raid(12).length} raiders are left, ${ashore().length} decoys`)
       for (let i = 0; i < 4 && ashore().length; i++) {
@@ -1236,27 +1261,25 @@ export function winTwenty(p: Quick, show = false): void {
     [
       TOWER,
       [
-        [19.5, 126.5],
-        [20.5, 1.5],
-        [18.5, 0.5],
+        [17.5, 0.5],
+        [18.5, 1.5],
+        [17.5, 126.5],
       ],
     ],
     [
       FIRE_HUT,
       [
-        [18.5, 1.5],
-        [21.5, 2.5],
-        [22.5, 124.5],
+        [21.5, 126.5],
         [21.5, 125.5],
+        [22.5, 126.5],
       ],
     ],
     [
       TEMPLE,
       [
         [22.5, 2.5],
-        [22.5, 125.5],
-        [18.5, 1.5],
-        [23.5, 126.5],
+        [23.5, 1.5],
+        [21.5, 1.5],
       ],
     ],
   ]
@@ -1266,7 +1289,7 @@ export function winTwenty(p: Quick, show = false): void {
       plan(model, spots)
       yield pause(20)
     }
-    yield () => atHome(cell(19.5, 126.5))
+    yield () => atHome(cell(18.5, 127.5))
     yield pause(60)
     for (const [i, [model, spots]] of COLONY.entries()) {
       yield () => plans().length < (i > 1 ? 2 : 1) && (!i || ready(TOWER))
