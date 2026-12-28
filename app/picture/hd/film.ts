@@ -312,10 +312,10 @@ export class Film {
     this.pixel.value = 1 / height
   }
 
-  /** Pixels of the small picture along the side of a tile. */
+  /** Pixels of the small picture along the side of a tile. Even, so that one read between four of them is their mean. */
   private readsOf(soft: number): number {
     const high = Math.max(TILE[0] * soft, TILE[1]) * this.fitted.y
-    return Math.max(Math.round(high / this.smaller), 1)
+    return 2 * Math.max(Math.round(high / this.smaller / 2), 1)
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -327,7 +327,7 @@ export class Film {
     this.pixels.value = soft.value * this.fitted.y
     this.lens.value = soft.value + LARGER * Math.min(soft.value / LARGER, 1)
     const reads = this.readsOf(this.lens.value)
-    this.reads.value = reads
+    this.reads.value = reads / 2
     const { x: wide, y: high } = this.fitted
     const { x, y } = this.cell.value
       .set(1 / wide, 1 / high)
