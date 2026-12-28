@@ -53,6 +53,8 @@ const HIGH = 2600
 const [CLEAR, BEHIND] = [1.25, 1.9]
 /** Radians of the sun over the horizon from which on it gets less, and none is left. */
 const [LOW, OVER] = [0.3, 0.85]
+/** And lower than the first there are none, all of them from the second on: they would point up from the edge of the land. */
+const RISES = [0.05, 0.13] as const
 /** What the moon does of it. */
 const MOON = 0.1
 /** From the high view on there is less of it, and none far out. */
@@ -206,9 +208,12 @@ export class Rays {
     const { value: back } = view.back
     const { r, g, b } = light.value
     const cover = Math.max(closed.value, overcast.value)
+    const part = Math.min(Math.max((rise - RISES[0]) / (RISES[1] - RISES[0]), 0), 1)
+    const risen = part * part * (3 - 2 * part)
     const low = 1 - Math.min(Math.max((rise - LOW) / (OVER - LOW), 0), 1)
     this.strength.value =
       low *
+      risen *
       // It goes with the light of the sun, which has its own when it sets
       Math.min(Math.max(r, g, b) * 2, 1) *
       (1 + (MOON - 1) * night.value) *

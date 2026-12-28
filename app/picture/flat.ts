@@ -79,6 +79,8 @@ export class Flat {
     this.banks = banks
     this.exact = exact
     this.mesh.frustumCulled = false
+    // Until `show`
+    this.mesh.visible = false
     this.mesh.material = this.createMaterial()
     this.allocate()
   }
