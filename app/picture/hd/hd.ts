@@ -75,7 +75,6 @@ const LEVELS = {
     shadow: 1536,
     soft: 768,
     sharp: 3,
-    rests: false,
     relief: true,
     lamps: 48,
     glow: 4,
@@ -87,7 +86,6 @@ const LEVELS = {
     shadow: 1024,
     soft: 512,
     sharp: 1,
-    rests: true,
     relief: false,
     lamps: 32,
     glow: 3,
@@ -99,7 +97,6 @@ const LEVELS = {
     shadow: 512,
     soft: 256,
     sharp: 0,
-    rests: true,
     relief: false,
     lamps: 16,
     glow: 2,
@@ -189,9 +186,15 @@ export class Hd {
   private readonly stage: Stage
   private readonly air = new Air()
   private readonly day = new Daytime()
-  private rested = false
   /** Pictures since the camera or the size has changed. */
   private still = 0
+  /**
+   * While the camera stands every second picture has the shadows, and the others the rays, so that no picture takes much
+   * longer than the one before. All of these are slow, and nobody sees it.
+   */
+  private get hasShadows(): boolean {
+    return this.still < 3 || this.still % 2 === 1
+  }
   private pixels = 0
   private readonly region = new Region()
   private readonly clouds: Clouds
@@ -364,7 +367,7 @@ export class Hd {
   }
 
   /** The finished colours, for the last step: in one shader, or in three that are quicker together. After `target`. */
-  get finished(): Pick<Film, 'shown' | 'upper' | 'lower' | 'watery' | 'split'> {
+  get finished(): Pick<Film, 'shown' | 'sets' | 'fits' | 'split'> {
     return this.film!
   }
 
@@ -387,9 +390,9 @@ export class Hd {
     const { frame_counter: tick } = game.globals
     const seconds = (tick + moment.tickPart) / 40
     const { weather } = this
-    // A map of shadows that rests every second picture must meet the same sun in both
-    this.rested = LEVELS[this.level].rests && !this.rested
-    const isNew = !this.rested && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
+    // A map of shadows that rests must meet the same sun as before
+    const rests = this.still > 2 && this.hasShadows
+    const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
     if (isNew) weather.takes(air)
     weather.strength = stage.sky.wind
     region.look(view)
@@ -412,6 +415,7 @@ export class Hd {
     this.water.mirrors.value = 1 - ramp(MIRRORS, view.out)
     this.clouds.look(view.camera.value, dt)
     heaven.look(camera, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
+    this.still = heaven.stands ? this.still + 1 : 0
     this.rays?.look(region, view)
     const { value: sun } = air.toSun
     const [right, up] = [view.right.value, view.up.value]
@@ -435,6 +439,7 @@ export class Hd {
     const less = Math.max(1 - high, 0) ** 2
     film.soft.value = (FAR + (CLOSE - FAR) * close) * less * hdBlur
     film.glow.value = 0.75 * hdGlow
+    film.stars = heaven.isStarry
     const { overcast, heat } = weather.now
     film.heat.value = warmth(this.materials.isDesert, stage.sky.hour, overcast, heat)
     // All its waves fit into this time, so nothing jumps when it begins anew
@@ -461,7 +466,7 @@ export class Hd {
   before(): void {
     this.trails?.draw(this.camera)
     this.forces?.draw(this.camera)
-    this.shadow.draw(this.camera)
+    if (this.hasShadows) this.shadow.draw(this.camera)
     this.lamps.draw(this.camera)
     this.heaven.draw(this.camera)
   }
@@ -470,13 +475,11 @@ export class Hd {
   after(): void {
     const { camera } = this
     const { left } = this.film!
-    // While the camera stands each picture has half of the clouds, and every second one the rays. Both are slow, so
-    // nobody sees it. But a flash is not
-    this.still = this.heaven.stands ? this.still + 1 : 0
+    // While the camera stands each picture has a part of the clouds. But a flash is not slow
     const isFirst = this.still < 2
     const isStruck = this.air.strike.value.y > 0
-    this.flock?.draw(camera, left, isFirst || isStruck ? undefined : this.still % 2 ? 0 : 1)
-    if (isFirst || this.still % 2 === 0) this.rays?.draw(camera, left)
+    this.flock?.draw(camera, left, isFirst || isStruck ? undefined : this.still)
+    if (isFirst || !this.hasShadows) this.rays?.draw(camera, left)
     this.film!.draw(camera)
   }
 

@@ -80,6 +80,8 @@ export class Final {
   hd: Hd | undefined
   private developed: RenderTarget | undefined
   private developing: Scene | undefined
+  /** The meshes of the last step, for each of `Hd.finished.sets`. */
+  private readonly sets: Mesh[][] = []
   /** The method that is there: another than the chosen one if that could not be loaded. */
   smooth: Exclude<Smooth, 'automatic'> = 'off'
   /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
@@ -193,6 +195,7 @@ export class Final {
     this.method?.dispose()
     ;(this.smoothing?.material as Material)?.dispose()
     this.smoothing = this.method = undefined
+    this.sets.length = 0
     for (const mesh of this.shown.splice(0)) {
       mesh.removeFromParent()
       // The other geometry belongs to the land
@@ -240,7 +243,7 @@ export class Final {
   /** The world of 2D-HD in colours of the screen. Where there is no water a shorter shader is enough. */
   private finish(hd: Hd, scene: Scene, last = (colour: Node<'vec3'>) => colour): void {
     const { shores } = this
-    const { shown, upper, lower, watery, split } = hd.finished
+    const { shown, sets, split } = hd.finished
     if (!shores) {
       this.show(scene, () => last(shown.rgb), WHOLE)
       return
@@ -249,9 +252,13 @@ export class Final {
     /** From -1 to 1 in the rows between two parts of the picture, 0 above and 1 below. */
     const rows = (from: Node<'float'>, to: Node<'float'>) =>
       vec4(x, mix(to, from, y.mul(0.5).add(0.5)).mul(-2).add(1), 1, 1)
-    this.show(scene, () => last(upper.rgb), rows(float(0), split))
-    this.show(scene, () => last(lower.rgb), rows(split, float(1)))
-    this.show(scene, () => last(watery.rgb), shores.vertexNode, shores.geometry, -0.9)
+    for (const { upper, lower, watery } of sets) {
+      this.sets.push([
+        this.show(scene, () => last(upper.rgb), rows(float(0), split)),
+        this.show(scene, () => last(lower.rgb), rows(split, float(1))),
+        this.show(scene, () => last(watery.rgb), shores.vertexNode, shores.geometry, -0.9),
+      ])
+    }
   }
 
   /** Drawn together with what lies over the world: a pass of its own would miss the samples of the window. */
@@ -261,7 +268,7 @@ export class Final {
     place: Node<'vec4'>,
     geometry: BufferGeometry = new PlaneGeometry(2, 2),
     order = -1
-  ): void {
+  ): Mesh {
     const material = covering(Fn(() => vec4(seen(), 1))())
     material.vertexNode = place
     const mesh = new Mesh(geometry, material)
@@ -270,6 +277,7 @@ export class Final {
     mesh.renderOrder = order
     scene.add(mesh)
     this.shown.push(mesh)
+    return mesh
   }
 
   /**
@@ -290,6 +298,11 @@ export class Final {
       renderer.render(scene, camera)
       this.cut(world, 0)
       hd?.after()
+      if (hd) {
+        const { fits } = hd.finished
+        for (const [i, set] of this.sets.entries())
+          for (const mesh of set) mesh.visible = i === fits
+      }
       if (this.developed) {
         camera.layers.set(SHOWN)
         this.cut(this.developed, Math.max(from, 0))

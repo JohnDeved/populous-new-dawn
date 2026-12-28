@@ -125,14 +125,8 @@ export class SunShadow {
   /** Units of a texel across. */
   private readonly texel = uniform(1)
   private readonly webgl: boolean
-  /** Draws only every second picture while the camera stands still. */
-  private readonly rests: boolean
-  private rested = false
-  /** The camera and all sizes when it was drawn last. */
-  private readonly drawn = new Float64Array(6)
 
-  constructor(renderer: WebGPURenderer, air: Air, { shadow: side, soft, sharp, rests }: Shadows) {
-    this.rests = rests
+  constructor(renderer: WebGPURenderer, air: Air, { shadow: side, soft, sharp }: Shadows) {
     this.renderer = renderer
     this.air = air
     this.reads = sharp === 1 ? [[0, 0]] : SHARP.slice(0, sharp)
@@ -338,22 +332,8 @@ export class SunShadow {
     for (const { target, quad } of this.blurred) await compile(this.renderer, quad, camera, target)
   }
 
-  private hasMoved(): boolean {
-    const { drawn, middle, size, card } = this
-    let moved = false
-    for (let i = 0; i < 6; i++) {
-      const now =
-        i < 3 ? middle.value.getComponent(i) : i < 5 ? size.value.getComponent(i - 3) : card.value.x
-      moved ||= drawn[i] !== now
-      drawn[i] = now
-    }
-    return moved
-  }
-
   draw(camera: OrthographicCamera): void {
     const { renderer, casters, target, scene } = this
-    const moved = this.hasMoved()
-    if (this.rests && (this.rested = !this.rested) && !moved) return
     for (const { from, mesh } of casters) {
       mesh.geometry = from.geometry
       mesh.visible = from.visible
@@ -374,12 +354,11 @@ export function lie(sun: Vector3, across: Vector3, up: Vector3): void {
   up.set(-sine, (sine * sun.x + cosine * sun.z) / sun.y, -cosine)
 }
 
-/** What a level has: sides of both maps, reads of the sharp one, whether they rest every second picture. */
+/** What a level has: sides of both maps, and reads of the sharp one. */
 export interface Shadows {
   shadow: number
   soft: number
   sharp: number
-  rests: boolean
 }
 
 /** A step of the blur in a map of this size that shows so much to each side of its middle. */
