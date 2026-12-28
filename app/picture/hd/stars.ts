@@ -34,9 +34,9 @@ const CELLS = 48
  * there are many. Then the light of the faintest and the brightest, and how wide they are.
  */
 const SIZES = [
-  { cells: CELLS, part: 0.36, faint: 0.03, bright: 0.12, wide: 1 },
-  { cells: 26, part: 0.22, faint: 0.16, bright: 0.5, wide: 1.1 },
-  { cells: 14, part: 0.4, faint: 0.6, bright: 2, wide: 1.45 },
+  { cells: CELLS, part: 0.36, faint: 0.08, bright: 0.3, wide: 1 },
+  { cells: 26, part: 0.22, faint: 0.4, bright: 1.1, wide: 1.1 },
+  { cells: 14, part: 0.4, faint: 1.4, bright: 4, wide: 1.45 },
 ] as const
 /** No star is finer, in radians, in the largest windows. */
 const FINEST = 0.0005
