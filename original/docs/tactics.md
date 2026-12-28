@@ -40,6 +40,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 17 | `?watch=speedrun-17` | 56157643 | 4480 | 371.840 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 9616 | 798.128 | — |
 | 19 | `?watch=speedrun-19` | 2567765091 | 5184 | 430.272 | — |
+| 20 | `?watch=speedrun-20` | 1577676920 | 24080 | 1998.640 | — |
 | 21 | `?watch=speedrun-21` | 1295672535 | 10400 | 863.200 | — |
 | 22 | `?watch=speedrun-22` | 247588907 | 1984 | 164.672 | — |
 | 23 | `?watch=speedrun-23` | 3866740068 | 3360 | 278.880 | — |
@@ -97,6 +98,13 @@ For 16–18 we also tried the first seed of each set. Neither start won any of t
 - **Lead them one by one, Preachers first.** Nobody can convert a Warrior under Bloodlust. In Mission 16 five of them on number keys cut the Dakini from 44 people on turn 1600 to 10 on turn 2000. From 14 on, three go ahead to the Chumara. [O, M]
 - **Finish a nearly beaten tribe at once.** Its empty huts go on breeding. In Mission 16 a tribe below 14 people becomes the first target, with up to three fighters for each enemy. [O, M]
 - **Keep Firewarriors for balloons and late Preachers.** Nobody else reaches the crew of a balloon, and a sermon stops ordinary Warriors. [O, M]
+
+## Islands
+
+- **A decoy sends a raid home.** In Mission 20 a landed raid turns back as soon as any Blue person or building is in the land of the Dakini. Four Braves near (101.5,2.5) are enough. The main chain of raids in the script ends after four. [O, M]
+- **Stay out of the circles that the script watches.** In Mission 20 more than six Blue people near (90,40), (20,108), (99,63) or (27,85) draw a raid. [R, M]
+- **Bridge the whole way.** In Mission 20 Land Bridges at (9.5,127.5), (21.5,123.5), (25.5,105.5) and (41.5,90.5) let 46 soldiers walk to the western shore. No boat carries so many. [O, M]
+- **Burn the huts first.** With no hut and fewer than eight people left, the script of the Dakini calls them out of their Towers and boats. Hunt them from a boat with Swarm and Lightning. [O for the route, R for the script, M]
 
 ## Bait and siege
 
