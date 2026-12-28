@@ -93,7 +93,7 @@ test('while the time runs the sun moves in every picture, always as far', () => 
     steps.push(air.around - last)
     last = air.around
   }
-  const usual = (((-12.8 * 15) / 390 / 60) * Math.PI) / 180
+  const usual = (((-14.4 * 15) / 390 / 60) * Math.PI) / 180
   for (const step of steps) assert.ok(Math.abs(step - usual) < 1e-9, `${step}`)
   assert.ok(sky.hour > USUAL)
 })
@@ -140,8 +140,8 @@ test('a mission begins at the hour that its sky is painted for, in our own light
 
 test('a day has its minutes, and more of them for the sun', () => {
   assert.ok(Math.abs(later(9, 600, 10) - 9) < 1e-9)
-  assert.ok(Math.abs(later(5.6, 390, 10) - 18.4) < 1e-9)
-  assert.ok(Math.abs(later(18.4, 209.999, 10) - 5.6) < 1e-3)
+  assert.ok(Math.abs(later(5.6, 390, 10) - 20) < 1e-9)
+  assert.ok(Math.abs(later(20, 209.999, 10) - 5.6) < 1e-3)
 })
 
 test('the time stands still with the game, and a saved game has its hour again', () => {

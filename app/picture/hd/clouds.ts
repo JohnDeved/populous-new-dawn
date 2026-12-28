@@ -47,8 +47,11 @@ export const VARIES = 200
 export const BOUNDS = [1500, 2520, 4100, 7300] as const
 /** The thickness that the numbers for light count from. */
 export const LARGE = 2700
-/** A shadow lies so far beside its cloud, for each unit of height: much steeper than the sun, to be near it. */
-const ASIDE = 0.21
+/**
+ * A shadow lies so far beside its cloud, for each unit of height: this part of what the light would do, from and up
+ * to. So it is near enough to be known as that of its cloud, and still gets longer in the evening as all others do.
+ */
+const ASIDE = { part: 0.35, from: 0.21, to: 0.7 }
 /** The billows repeat after so many units, which fit into the map: large ones, and those of the edges. */
 const [BILLOW, FINE] = [2048, 512]
 /** So much both take away from the thickness, and the fine ones from far out, where they are only crumbs. */
@@ -367,22 +370,19 @@ export class Clouds {
     return smoothstep(-0.05, 0.12, heap).oneMinus()
   }
 
-  /** Where the light that comes to a place, flat from the camera, meets a level. Its shadow lies the same way. */
-  over(place: Node<'vec3'>, level: number): Node<'vec3'> {
-    const { toSun } = this.air
-    const { foot, thick } = LEVELS[level]!
-    const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(this.size.mul(ASIDE))
-    const up = float(foot + thick * 0.1).sub(place.y)
-    return place.add(vec3(way.x, 1, way.y).mul(up))
-  }
-
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
   readonly sunlit = Fn(([place]: [Node<'vec2'>]) => {
-    const { cover } = this.air
+    const { toSun, cover } = this.air
+    const flat = toSun.xz.length().max(0.001).toVar()
+    const slant = flat.div(toSun.y).mul(ASIDE.part).clamp(ASIDE.from, ASIDE.to)
+    const way = toSun.xz.div(flat).mul(this.size.mul(slant)).toVar()
     const shade = float(0).toVar()
-    LEVELS.forEach((_, i) => {
+    LEVELS.forEach(({ foot, thick }, i) => {
       const at = this.at[i]!
-      const over = this.over(vec3(place.x, 0, place.y), i).toVar()
+      const over = vec3(way.x, 1, way.y)
+        .mul(foot + thick * 0.1)
+        .add(vec3(place.x, 0, place.y))
+        .toVar()
       const billow = this.billow(over.add(vec3(at.x, at.y.negate(), at.z)).div(BILLOW))
       // A little smaller than the cloud, so that much of the land stays in the sun
       const heap = this.heap(over.xz, { at: vec3(at), mask: MASKS[i]! }).sub(billow.mul(0.2))

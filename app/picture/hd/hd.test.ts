@@ -19,7 +19,7 @@ import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
 import { NEAR, VEIL } from './sight.ts'
 import { placeAt, USUAL } from './daytime.ts'
-import { standing, swayed } from './disc.ts'
+import { standing } from './disc.ts'
 import { Stars } from './stars.ts'
 import { snapped } from './sun.ts'
 
@@ -374,31 +374,35 @@ test('the levels of the clouds do not touch, and what one plays on is behind vei
   assert.ok(VEIL < 0.1 && EYE < NEAR[2])
 })
 
-test('the disc of the sun stands where light and shadows say, and nothing jumps around the map', () => {
+test('the disc of the sun stands where light and shadows say, however the camera turns', () => {
   const [air, disc] = [new Air(), new Vector3()]
-  for (const hour of [6.3, 7.5, USUAL, 14, 17.5]) {
+  for (const hour of [6.3, 7.5, USUAL, 14, 19.4]) {
     air.show({ ...PLAIN, sun: placeAt(hour) })
     const { value: toSun } = air.toSun
-    for (const angle of [0, 512, 1024, 1536]) {
+    const stood = new Vector3()
+    // Last toward the disc
+    for (const angle of [0, 512, 1024, 1536, (air.around * 1024) / Math.PI]) {
       const { view, region } = lookFrom(VIEWS[0]!, 853, angle)
       standing(disc, air.around, air.rise, 0, view, region)
-      // The same way around, so each shadow points away from it, and the glitter lies under it
+      // It is far away, so it does not move
+      if (angle) assert.ok(disc.distanceTo(stood) < 1e-6, `${hour}, ${angle}`)
+      stood.copy(disc)
+      // The same way around as the light, so each shadow points away from it, and the glitter lies under it
       const apart = Math.atan2(disc.x, disc.z) - Math.atan2(toSun.x, toSun.z)
       assert.ok(Math.abs(Math.sin(apart)) < 1e-6 && Math.cos(apart) > 0, `${hour}, ${angle}`)
-      // High up it is exactly there. Low down it is as high over the edge of the land
+      // High up it is exactly there
       if (air.rise > 0.65) assert.ok(disc.distanceTo(toSun) < 1e-6, `${hour}, ${angle}`)
       const [x, y, z] = [view.right, view.up, view.ahead].map(({ value }) => disc.dot(value)) as [
         number,
         number,
         number,
       ]
-      if (air.rise > 0.1 || z < 0.1) continue
+      // Low down it is as high over the edge of the land, for who looks at it
+      if (air.rise > 0.1 || Math.abs(x) > 0.01 || z < 0) continue
       const high = region.height(x / z, y / z)
-      assert.ok(Math.abs(high - air.rise) < 0.01, `${hour}, ${angle}: ${high} for ${air.rise}`)
+      assert.ok(Math.abs(high - air.rise) < 0.01, `${hour}: ${high} for ${air.rise}`)
     }
   }
-  const [one, other] = [swayed(65535, 30000, 1), swayed(1, 30000, 1)]
-  one.forEach((way, i) => assert.ok(Math.abs(way - other[i]!) < 0.001))
 })
 
 test('a star stays over its place of the land while the camera moves, also where the map comes around', () => {

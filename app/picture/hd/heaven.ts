@@ -46,7 +46,7 @@ import {
 } from 'three/webgpu'
 import type { Camera, HdLevel } from '../../parts.ts'
 import { ramp, type View } from '../view.ts'
-import { standing, swayed } from './disc.ts'
+import { standing } from './disc.ts'
 import { brightness, type Hues, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
@@ -85,6 +85,8 @@ const OUT = [1, 2.3] as const
 const GLOW = [0.0055, 0.03] as const
 /** `Mood.cover` where the original has one closed layer. Its land is as bright as any other. */
 const CLOSED = [0, 0.15]
+/** At this height, in radians, the disc is all there. */
+const RISES = 0.05
 /** Radius of the sun and of the moon, in radians. */
 const [SUN, MOON] = [0.009, 0.008]
 
@@ -112,6 +114,8 @@ export class Heaven {
   readonly disc = uniform(new Vector3(0, 1, 0))
   private readonly around = uniform(0)
   private readonly low = uniform(0)
+  /** 0 while neither sun nor moon has light, or the one would jump into the place of the other. */
+  private readonly risen = uniform(0)
   /** On the way out to the whole world, 0 to 1. There is no sky then, but space. */
   private readonly out = uniform(0)
   /** The part of the picture that is seen, in texels. */
@@ -206,7 +210,7 @@ export class Heaven {
     const { night } = air
     const away = this.toSun(slope).toVar()
     If(away.lessThan(0.7), () => {
-      const free = air.dull.x.oneMinus().toVar()
+      const free = air.dull.x.oneMinus().mul(this.risen).toVar()
       const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
       const glow = exp(away.mul(-9))
         .mul(0.07)
@@ -301,13 +305,10 @@ export class Heaven {
     const { own, used, from, view, region } = this
     this.out.value = ramp(OUT, view.out)
     const { around, rise: high } = this.air
-    const { x: east, y: south } = view.camera.value
-    const [aside, rise] = swayed(east, south, around)
     this.stars.look(around, view.camera.value, view.radius.value, dt)
-    // At the edge of the land it stays where the hour has it
-    const raised = high + rise * Math.min(Math.max(high / 0.2, 0), 1)
-    standing(this.disc.value, around + aside, raised, this.out.value, view, region)
-    this.around.value = around + aside
+    standing(this.disc.value, around, high, this.out.value, view, region)
+    this.around.value = around
+    this.risen.value = Math.min(Math.max(high / RISES, 0), 1)
     this.low.value = 1 - Math.min(Math.max((high - 0.05) / 0.3, 0), 1)
     const { middle, zoom } = view
     const left = Math.atan((-1 - middle.value.x) / zoom.value.x)
