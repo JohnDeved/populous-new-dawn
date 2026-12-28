@@ -225,11 +225,11 @@ export class Mirror {
         const start = from.add(vec3(0, 0, back)).toVar()
         const look = normalize(start).toVar()
         if (!this.isBlocky) {
-          const cells2 = flat.xz.add(this.here).div(256)
+          const over4 = flat.xz.add(this.here).div(256)
           const [small, large] = WIDE_WAVES.map((wide, i) =>
             texture(
               this.waves,
-              cells2.div(wide).add(vec2(this.time.mul(0.02 - 0.034 * i), this.time.mul(0.031)))
+              over4.div(wide).add(vec2(this.time.mul(0.02 - 0.034 * i), this.time.mul(0.031)))
             )
               .level(
                 size
@@ -297,12 +297,12 @@ export class Mirror {
                 .div(start.z)
                 .mul(zoom.y)
                 .mul(DRAWN / 2)
-              mirrored = READS.map(share => {
-                const one = place.add(vec2(0, long.mul(share)))
-                return found(one, one).mul(1 - 0.5 * Math.abs(share))
+              mirrored = READS.map(up => {
+                const one = place.add(vec2(0, long.mul(up)))
+                return found(one, one).mul(1 - 0.5 * Math.abs(up))
               })
                 .reduce((sum, one) => sum.add(one))
-                .div(READS.reduce<number>((sum, share) => sum + 1 - 0.5 * Math.abs(share), 0))
+                .div(READS.reduce<number>((sum, up) => sum + 1 - 0.5 * Math.abs(up), 0))
             }
             // Softly to the sky where the picture ends
             const side = smoothstep(0, 0.02, place.x.sub(this.left)).mul(
