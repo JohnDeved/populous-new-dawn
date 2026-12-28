@@ -92,6 +92,19 @@ export function weathered({ wet, fresh }: Weather, air: Air, at: Place): void {
   })
 }
 
+/** The mean of it, without puddles and sheen, for what has to look like ground far away. `up`: how level it is. */
+export function weatheredMean(
+  { wet, fresh }: Weather,
+  air: Air,
+  seen: Node<'vec3'>,
+  light: Node<'vec3'>,
+  up: Node<'float'>
+): Node<'vec3'> {
+  const soaked = seen.mul(mix(1, mix(DARK, 0.9, air.night), wet))
+  const rests = fresh.mul(1.6).sub(up.oneMinus().mul(STEEP)).smoothstep(0.2, 0.9)
+  return mix(soaked, light.mul(WHITE), rests.mul(0.92))
+}
+
 /**
  * The same on models. `up`: how much a square of them looks up, `high`: 1, or less in its joints.
  * `fire`: light of lamps, where no snow stays.
