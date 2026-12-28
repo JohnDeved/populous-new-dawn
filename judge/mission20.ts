@@ -32,6 +32,8 @@ type Point = [number, number]
 const FLEET = 5
 /** First the people, then the soldiers: a busy Brave earns three times as much. */
 const DRAFT = 2000
+/** So many Braves stay workers. */
+const RESERVE = 14
 /** Bit of the flags of a tribe, and the key L for it. */
 const ONLY_NEARBY = 0x80
 const L = 0x26
@@ -42,7 +44,7 @@ const L = 0x26
 const BATTERY: Point = [123.5, 127.5]
 const ALTAR: Point = [125.5, 127.5]
 /** So many begin the war. They leave from this turn on. */
-const [ARMY, EMBARK] = [42, 3800]
+const [ARMY, EMBARK] = [46, 3800]
 /** How far the war goes around the western shore. */
 const FRONT = 45 * 512
 /** The soldiers gather here, land there and wait for each other. */
@@ -565,13 +567,20 @@ export function winTwenty(p: Quick, show = false): void {
       )
       if (apart(one!, she) > reach(CONVERT)) {
         march([one!.x / 512, one!.y / 512])
+        yield pause(12)
         yield within(200, () => {
           const o = p.shaman()
-          return stop() || !o || apart(o, one!) < reach(CONVERT) - 512
+          return (
+            stop() || !o || o.state === BLOCKED || apart(o, one!) < reach(CONVERT) - 512
+          )
         })
+        const still = p.shaman()
+        // No way leads there
+        if (still && (still.state === BLOCKED || apart(still, she) < 512))
+          calls.push({ x: one!.x, y: one!.y, turn: p.turn + 600 })
         continue
       }
-      convert(one!, 3)
+      if (!convert(one!, 3)) calls.push({ x: one!.x, y: one!.y, turn: p.turn })
       yield pause(10)
     }
   }
@@ -583,8 +592,6 @@ export function winTwenty(p: Quick, show = false): void {
     sail(boat, [4.5, 14.5])
     yield within(100, () => !p.shaman()?.vehicle)
     say('The Shaman is home')
-    for (const one of p.people(0)) taken.delete(one.id)
-    busy.delete(boat.id)
   }
   /** From the boat she converts whoever lives near the water. */
   function* tour(isWanted: (o: Place) => boolean, until: number): Job {
@@ -594,10 +601,10 @@ export function winTwenty(p: Quick, show = false): void {
     )
     if (!boat) return
     busy.add(boat.id)
-    for (const one of aboard(boat)) taken.add(one.id)
-    yield pause(20)
-    sail(boat, [5.5, 17.6])
-    march([5.5, 16])
+    const sailors = aboard(boat).map(o => o.id)
+    for (const id of sailors) taken.add(id)
+    yield* moor(boat, cell(5.5, 15.5))
+    march([5.5, 15])
     yield pause(45)
     for (let i = 0; i < 6 && !p.shaman()?.vehicle; i++) {
       her()
@@ -607,7 +614,7 @@ export function winTwenty(p: Quick, show = false): void {
       yield within(120, () => p.shaman()?.vehicle)
     }
     say(`tour ${p.shaman()?.vehicle} ${boat.id}`)
-    while (p.shaman()?.vehicle === boat.id && p.turn < until) {
+    while (p.shaman()?.vehicle === boat.id && p.turn < until && marches === Infinity) {
       const she = p.shaman()!
       const best = p.shots(CONVERT) ? crowd(she, 12) : undefined
       if (best && best.count >= 2) {
@@ -635,6 +642,8 @@ export function winTwenty(p: Quick, show = false): void {
       yield* voyage(boat, to, 1.6, () => apart(boat, next.o) < 9 * 512)
     }
     if (p.shaman()?.vehicle) yield* home(boat)
+    for (const id of sailors) taken.delete(id)
+    busy.delete(boat.id)
   }
   /** From here to there, and the land that comes with it. */
   function* bridge([from, to]: [Point, Point]): Job {
@@ -690,9 +699,18 @@ export function winTwenty(p: Quick, show = false): void {
       yield* gather(() => p.shots(LAND_BRIDGE))
       yield* bridge(one)
     }
-    yield* gather(() => marches < Infinity)
-    yield () => marches < Infinity
-    march(...ROUTE.slice(4))
+    // The dead of all tribes come back as wild people somewhere
+    while (marches === Infinity) {
+      yield* gather(() => marches < Infinity)
+      yield () => marches < Infinity || (p.shaman() && !raid(47).length)
+      yield* tour(isClose, p.turn + 1500)
+      yield pause(100)
+    }
+    while (!p.shaman() || apart(p.shaman()!, RALLY) > 5 * 512) {
+      march(...ROUTE.slice(4))
+      yield within(500, () => !p.shaman() || p.shaman()!.state === BLOCKED)
+      yield pause(20)
+    }
   }
   /** People without work walk to and fro. It earns nearly four times the mana, and nobody sets out for home. */
   function* stroll(): Job {
@@ -1221,7 +1239,7 @@ export function winTwenty(p: Quick, show = false): void {
             !o.vehicle &&
             (!o.order_state || GUARDS.includes(o.order_state))
         )
-      if (free.length < 3) continue
+      if (free.length < 3 || p.braves().filter(atHome).length < RESERVE) continue
       const [first] = near(free, next.hut)
       go(first!, 1300)
       const group = seen(
