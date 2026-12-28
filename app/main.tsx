@@ -31,6 +31,7 @@ import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
+import { Strain } from './picture/strain.ts'
 import { createPicture } from './picture/picture.ts'
 import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
@@ -171,6 +172,7 @@ async function start() {
   const settings = createSettings()
   takeOver(settings)
   const pace = test ? undefined : new Pace()
+  const strain = new Strain()
   for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
   // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art,world resolution:1
   const wishes = address.get('set') ?? ''
@@ -404,14 +406,21 @@ async function start() {
     notes.begun()
     Reflect.set(globalThis, 'drawn', true)
   }
+  /** Milliseconds of the processor for the last picture. */
+  let work = 0
   function loop(now: number) {
     requestAnimationFrame(loop)
     if (pace?.rests(now)) return
+    if (flow.loads || !inMission(game)) strain.rest(now)
+    else if (pace) strain.look(now, pace.usual, work)
+    picture.isEased = strain.isHigh
+    const begun = performance.now()
     try {
       draw(now)
     } catch (error) {
       complain(error, 'page')
     }
+    work = performance.now() - begun
   }
   notes.waits = () => (show.playing ? show.waits : flow.loads)
 

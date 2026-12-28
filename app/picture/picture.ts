@@ -118,6 +118,7 @@ export async function createPicture(
   let pointer: Pointer | undefined
   let over: Over | undefined
   let final: Final | undefined
+  let isEased = false
   const looks: Looks = { ...STANDARD }
   const wishes: Sky = { hour: 9, runs: true, minutes: 10, wind: 1 }
   const mods = new Own()
@@ -130,8 +131,11 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
-  const autoSharpness = () => sharpnessFor(looks, canvas.width, canvas.height)
-  const sharpnessNow = () => (looks.sharpness === 'auto' ? autoSharpness() : looks.sharpness)
+  const autoSharpness = (eased = false) => sharpnessFor(looks, canvas.width, canvas.height, eased)
+  const sharpnessNow = () => {
+    if (looks.sharpness !== 'auto') return looks.sharpness
+    return autoSharpness(isEased)
+  }
   const automatic = () =>
     devicePixelRatio < FINE && sharpnessNow() < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
   function smoothNow(): Exclude<Smooth, 'automatic'> {
@@ -427,7 +431,7 @@ export async function createPicture(
   function show(moment: Moment, on: Stage, last: Final) {
     const { renderer, view, ground } = on
     fit(renderer, moment.screen)
-    const factor = last.fit(canvas.width, canvas.height, isPlain())
+    const factor = last.fit(canvas.width, canvas.height, isPlain(), sharpnessNow())
     const world = scaled(moment, factor)
     const line = moment.screen.scale * moment.screen.seen
     if (moment.loads || game.globals.interface_state !== PLAYING) {
@@ -496,6 +500,12 @@ export async function createPicture(
     },
     get autoSharpness() {
       return autoSharpness()
+    },
+    get isEased() {
+      return isEased
+    },
+    set isEased(value) {
+      isEased = value
     },
     offers,
     // What is there, even if something could not be loaded

@@ -194,6 +194,8 @@ export class Materials {
   /** The swamp cells of the last turn, and of this one. */
   private swamps = new Uint8Array(CELLS)
   private marked = new Uint8Array(CELLS)
+  /** Footprints on each part of the cell that is painted now, with a border of one part. */
+  private readonly trodden = new Uint32Array((PARTS + 2) ** 2)
   /** What it leaves on the ground. */
   weather: Weather | undefined
   private readonly bytes = [
@@ -332,6 +334,7 @@ export class Materials {
     let isTrodden = false
     for (let i = 0; i < 9; i++)
       isTrodden ||= Boolean(onPixels[beside(cell, (i % 3) - 1, Math.floor(i / 3) - 1)])
+    if (isTrodden) this.addMarks(cell)
     const isWet = this.swampsNear(cell)
     const step = FINE / PARTS
     let most = 0
@@ -369,7 +372,7 @@ export class Materials {
       const rock = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope, grey) * (1 - white)
       const bare = isLava ? 0 : 1 - rock
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
-      const worn = isTrodden ? this.wornAt(cell, x, y) : 0
+      const worn = isTrodden ? this.wornAt(x, y) : 0
       // As the painter does it, see `Painter.shored`
       const wander =
         wanders[
@@ -403,23 +406,34 @@ export class Materials {
    * more than the ground gives way. The parts around count too, also those of the cells beside it, so it is
    * one path and no row of squares.
    */
-  private wornAt(cell: number, x: number, y: number): number {
+  private wornAt(x: number, y: number): number {
+    const { trodden } = this
+    const at = (y + 1) * (PARTS + 2) + x + 1
+    const line = (from: number) => trodden[from - 1]! + 2 * trodden[from]! + trodden[from + 1]!
+    const sum = line(at - PARTS - 2) + 2 * line(at) + line(at + PARTS + 2)
+    const mean = sum / (16 * (FINE / PARTS) ** 2)
+    return mean / (mean + WORN)
+  }
+
+  /** Counts the footprints on each part of a cell, and on the parts around it. */
+  private addMarks(cell: number): void {
     const { onPixels } = this.stage.footprints
     const step = FINE / PARTS
-    let sum = 0
-    for (let i = 0; i < 9; i++) {
-      const [right, below] = [x + (i % 3) - 1, y + Math.floor(i / 3) - 1]
-      const [column, row] = [Math.floor(right / PARTS), Math.floor(below / PARTS)]
-      const pixels = onPixels[beside(cell, column, row)]
-      if (!pixels) continue
-      const from = (below - row * PARTS) * step * FINE + (right - column * PARTS) * step
-      const share = (i % 3 === 1 ? 2 : 1) * (i > 2 && i < 6 ? 2 : 1)
-      for (let k = 0; k < step * step; k++) {
-        sum += share * pixels[from + (k % step) + Math.floor(k / step) * FINE]!
+    for (let y = -1, to = 0; y <= PARTS; y++) {
+      const row = Math.floor(y / PARTS)
+      for (let x = -1; x <= PARTS; x++, to++) {
+        const column = Math.floor(x / PARTS)
+        const pixels = onPixels[beside(cell, column, row)]
+        let sum = 0
+        if (pixels) {
+          const from = ((y - row * PARTS) * FINE + x - column * PARTS) * step
+          for (let i = 0; i < step; i++) {
+            for (let k = 0; k < step; k++) sum += pixels[from + i * FINE + k]!
+          }
+        }
+        this.trodden[to] = sum
       }
     }
-    const mean = sum / (16 * step * step)
-    return mean / (mean + WORN)
   }
 
   private swampsNear(cell: number): boolean {

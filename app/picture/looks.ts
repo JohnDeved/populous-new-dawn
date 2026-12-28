@@ -23,16 +23,17 @@ export const STANDARD: Looks = {
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
 
-/**
- * As many pixels as the world of 2D-HD gets by itself: nobody sees more on a screen that has them so close, and an
- * M1 Pro keeps its 120 pictures a second. A window of 2560 x 1440 has all of its own.
- */
-const ENOUGH = 4.6e6
-/** What 'auto' comes to in a window of so many pixels: whole steps of the setting. The other looks are cheap. */
-export function sharpnessFor({ hd }: Pick<Looks, 'hd'>, width: number, height: number): number {
+/** The world of 2D-HD gets as many pixels by itself, and so many while the card has too much to do. */
+const [USUAL, FEWER] = [2560 * 1440, 1920 * 1080]
+/** What 'auto' comes to in a window of so many pixels. The other looks are cheap and keep all. */
+export function sharpnessFor(
+  { hd }: Pick<Looks, 'hd'>,
+  width: number,
+  height: number,
+  isEased = false
+): number {
   if (hd === 'off') return 1
-  const share = Math.sqrt(ENOUGH / (width * height))
-  return Math.min(Math.max(Math.floor(10 * share) / 10, 0.5), 1)
+  return Math.min(Math.sqrt((isEased ? FEWER : USUAL) / (width * height)), 1)
 }
 
 export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {

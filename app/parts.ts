@@ -165,6 +165,8 @@ export interface Picture extends Part {
   readonly automatic: Exclude<Smooth, 'automatic'>
   /** What `sharpness` would come to in this window, if it is left to us. */
   readonly autoSharpness: number
+  /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
+  isEased: boolean
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */
