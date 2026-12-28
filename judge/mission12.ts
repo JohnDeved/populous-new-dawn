@@ -51,6 +51,9 @@ const wrap = (v: number) => ((((v / 512 + 64) % 128) + 128) % 128) - 64
 /** A new plan can get the number of one that has just gone, so compare the places too. */
 const mark = (o: Thing) => `${o.id} ${o.x} ${o.y}`
 
+/** How many of them stand around this one. */
+const close = (o: Place, all: Place[]) => all.filter(q => apart(q, o) < 4 * 512).length
+
 /** An Easy Target. */
 export function winTwelve(p: Quick, show = false): void {
   const say = (what: string) => {
@@ -328,7 +331,7 @@ export function winTwelve(p: Quick, show = false): void {
   const island = (o: Place) => {
     const [x, y] = [wrap(o.x), wrap(o.y)]
     if (y > 29.5) return BLUE
-    if (y > -4) return CHUMARA
+    if (y > -4 && (x > -20 || y > 8)) return CHUMARA
     return x > 5 ? MATAK : DAKINI
   }
   const ours = (where: number, model: number) =>
@@ -372,11 +375,11 @@ export function winTwelve(p: Quick, show = false): void {
   }
   /** Where the boats land. The Shaman steps back this way. */
   const SHORE = [cell(5.5, 32.5), cell(1, -12), cell(4, 24), cell(20, 105.5)]
-  const call = (to: Place) => {
+  const call = (to: Place, off = 900) => {
     p.drop()
     p.her()
     p.go(to, 1300)
-    p.order(p.at(to, 900), 6)
+    p.order(p.at(to, off), 6)
     p.drop()
   }
   /** A place some cells from here on the way to there. */
@@ -436,71 +439,121 @@ export function winTwelve(p: Quick, show = false): void {
     p.drop()
     say(`${men.length} Warriors on ${target.class}/${target.model} at ${spot(target)}`)
   }
-  const mopped = { [FIREWARRIOR]: 0, [WARRIOR]: 0, [PREACHER]: 0, [SHAMAN]: 0, blast: 0 }
+  const mopped = { [SHAMAN]: 0, blast: 0, guard: 0 }
   /** The land a boat lies next to. */
   const ashoreOf = (boat: Place): Place => {
     const [x, y] = [Math.floor(wrap(boat.x)), Math.floor(wrap(boat.y))]
     const land: Place[] = []
     for (let j = -5; j <= 5; j++)
       for (let i = -5; i <= 5; i++)
-        if (heightAt(x + i, y + j) > 20 && heightAt(x + i + 1, y + j + 1) > 20)
+        if ([0, 1].every(u => [0, 1].every(v => heightAt(x + i + u, y + j + v) > 20)))
           land.push(cell(x + i + 0.5, y + j + 0.5))
     return near(land, boat)[0] ?? boat
   }
+  /** Here the Shaman of the Dakini comes back. */
+  const CIRCLE = cell(113.7, 107.3)
+  /** Who is after whom, and until when. */
+  const chase = new Map<number, { target: Someone; until: number }>()
   /** Few are left. Every squad takes another one, on foot, at home or in a boat. */
   const mop = () => {
     const able = (o: Someone) => ![25, 29, 22, BLOCKED].includes(o.state) && !o.vehicle
+    // Those on the rock in the south count too.
+    const west = (model: number) =>
+      p.people(BLUE, model).filter(o => able(o) && wrap(o.y) < 6 && wrap(o.x) < 9)
     const left = foes(DAKINI)
-    const taken = new Set<number>()
-    const pick = (from: Place) => {
-      const ways = left.filter(o => o.state !== LISTENS)
-      const far = (o: Someone) =>
-        apart(o, from) + (taken.has(o.id) ? 40000 : 0) + (o.state === ABOARD ? 6000 : 0)
-      const best = ways.toSorted((q, r) => far(q) - far(r))[0]
-      if (best) taken.add(best.id)
-      return best
+    const chief = left.find(o => o.model === SHAMAN)
+    // A lone listener would sit in his sermon for ever.
+    const few = left.length < 6
+    const fair = (o: Someone) => few || o.state !== LISTENS
+    const she = p.shaman()
+    if (she && able(she) && wrap(she.y) < 6) {
+      // She goes to those in the boats first, for few others reach them.
+      const seen = near(
+        left.filter(o => o.state !== HOUSED && fair(o)),
+        she
+      )
+      const [first] = seen
+      const reach = !!first && apart(first, she) < 5.5 * 512
+      if (reach && p.shots(BLAST) && p.turn > mopped.blast + 13) {
+        const hit = strike(BLAST, first)
+        // He may stand behind a hut. Then she walks on.
+        mopped.blast = p.turn + (hit ? 0 : 50)
+        say(`Blast ${first.model}/${first.state} at ${spot(first)}: ${hit}`)
+        if (hit) return
+      }
+      const prey = seen.find(o => o.state === ABOARD) ?? first
+      if (prey && (!reach || p.turn < mopped.blast) && p.turn > mopped[SHAMAN] + 60) {
+        mopped[SHAMAN] = p.turn
+        const to = prey.state === ABOARD ? ashoreOf(prey) : towards(prey, she, 3)
+        // The straight way west ends at the wall of a hut. Go round it.
+        call(wrap(to.x) < -26 && wrap(she.x) > -20 ? cell(107, 118.7) : to, 400)
+        return
+      }
     }
+    // One order at a time: nobody waits for his turn while the others get theirs.
+    const busy = (o: Someone) => {
+      const now = chase.get(o.id)
+      return !!now && now.target.life > 0 && fair(now.target) && p.turn < now.until
+    }
+    const taken = new Set([...chase.values()].filter(o => p.turn < o.until).map(o => o.target.id))
+    const far = (o: Someone, from: Place) =>
+      apart(o, from) +
+      (taken.has(o.id) ? 40000 : 0) +
+      (o.state === ABOARD ? 6000 : 0) -
+      (o.model === SHAMAN ? 5000 : 0)
     for (const kind of [FIREWARRIOR, WARRIOR, PREACHER] as const) {
-      const men = ours(DAKINI, kind).filter(o => able(o) && !teaches(o))
-      const lead = men[0]
+      const rest = west(kind).filter(o => !teaches(o) && !busy(o))
+      const lead = rest.toSorted((q, r) => close(r, rest) - close(q, rest))[0]
       if (!lead) continue
-      const target = pick(lead)
-      if (!target || p.turn < mopped[kind] + 50) continue
-      mopped[kind] = p.turn
-      if (kind === FIREWARRIOR) {
-        p.kind(kind)
-        p.wait(3)
-      } else if (!each(near(men, lead).slice(0, 5), true)) continue
-      const house =
-        target.state === HOUSED ? near(p.things(BUILDING, undefined, DAKINI), target)[0] : undefined
-      if (target.state === ABOARD) {
+      const men = near(rest, lead)
+        .filter(o => apart(o, lead) < 5 * 512)
+        .slice(0, kind === FIREWARRIOR ? 6 : 12)
+      const remember = (target: Someone, turns: number) => {
+        for (const o of men) chase.set(o.id, { target, until: p.turn + turns })
+      }
+      // Some wait where their Shaman comes back.
+      if (
+        kind === FIREWARRIOR &&
+        !chief &&
+        close(CIRCLE, west(FIREWARRIOR)) < 3 &&
+        p.turn > mopped.guard + 200
+      ) {
+        mopped.guard = p.turn
+        send(men, CIRCLE, 1200)
+        for (const o of men) chase.set(o.id, { target: men[0]!, until: p.turn + 200 })
+        return
+      }
+      const target =
+        kind === FIREWARRIOR && chief && !taken.has(chief.id)
+          ? chief
+          : left.filter(fair).toSorted((q, r) => far(q, lead) - far(r, lead))[0]
+      if (!target) continue
+      remember(target, 40)
+      if (!take(men)) {
+        say(`Nobody taken at ${spot(lead)}`)
+        continue
+      }
+      // They do not shoot at a boat by themselves. Next to it, click on the man.
+      if (target.state === ABOARD && apart(target, lead) > 4.5 * 512) {
         const to = ashoreOf(target)
         p.go(to, 1300)
-        p.order(p.at(to, 900), 6)
+        p.order(p.at(to, 400), 6)
       } else {
+        const house =
+          target.state === HOUSED
+            ? near(p.things(BUILDING, undefined, DAKINI), target)[0]
+            : undefined
         const goal = house ?? target
         p.go(goal, 1400)
         if (kind === FIREWARRIOR) p.order(p.on(goal), 5)
         else p.insist(p.on(goal), 5)
       }
       p.drop()
+      remember(target, 60 + apart(target, lead) / 100)
       say(
         `${men.length} of ${kind} after ${target.model}/${target.state} at ${spot(target)}, ${left.length} left`
       )
-    }
-    const she = p.shaman()
-    if (!she || !able(she) || island(she) !== DAKINI) return
-    const close = near(
-      left.filter(o => ![HOUSED, LISTENS].includes(o.state)),
-      she
-    )[0]
-    if (!close) return
-    if (apart(close, she) < 5.5 * 512 && p.shots(BLAST) && p.turn > mopped.blast + 13) {
-      strike(BLAST, close)
-      mopped.blast = p.turn
-    } else if (p.turn > mopped[SHAMAN] + 60) {
-      mopped[SHAMAN] = p.turn
-      call(close.state === ABOARD ? ashoreOf(close) : close)
+      return
     }
   }
   let gunned = 0
@@ -1006,6 +1059,15 @@ export function winTwelve(p: Quick, show = false): void {
     p.charge(LAND_BRIDGE, false)
     while (playing() && p.turn < END) {
       const now = p.turn
+      const rest = foes(DAKINI)
+      if (advancing && rest.length < 14 && rest.filter(o => o.model !== BRAVE).length < 5)
+        mopping = true
+      if (mopping) {
+        rescue()
+        mop()
+        if (p.turn < now + 5) p.wait(6)
+        continue
+      }
       home()
       settle()
       ship()
@@ -1101,16 +1163,8 @@ export function winTwelve(p: Quick, show = false): void {
             )
           if (she && island(she) === MATAK) call(cell(1.5, -12))
         }
-        const rest = foes(DAKINI)
-        if (advancing && rest.length < 14 && rest.filter(o => o.model !== BRAVE).length < 5)
-          mopping = true
-        if (mopping) {
-          booked.clear()
-          mop()
-        } else {
-          if (pushing) raze()
-          press(DAKINI)
-        }
+        if (pushing) raze()
+        press(DAKINI)
         if (p.turn < now + 5) p.wait(6)
         continue
       }
