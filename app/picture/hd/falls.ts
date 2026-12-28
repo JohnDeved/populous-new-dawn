@@ -74,6 +74,8 @@ const MIDDLE = 0.55
 const [LONG, WIDE, THINNEST] = [150, 3.4, 1.15]
 /** The same for a line of dust. */
 const DUST = [60, 7] as const
+/** And for snow in a storm. */
+const DRIVEN = [110, 6] as const
 /** Flakes have sides of so many camera units, from and to, and swing so far. */
 const [SMALL, LARGE, SWINGS] = [9, 30, 90]
 /** Splashes: the side of their box, how many in a second at one place, and how large. */
@@ -198,19 +200,22 @@ export class Falls {
     this.drift.value = (weather.blown * DRIFTS) % SPAN
     this.swings.value = 1 / (0.6 + weather.wind)
     const isDust = dust > rain
+    // Snow that a storm drives also flies as lines
+    const drives = Math.max(snow - 0.55, 0) * 2
     if (isDust) this.size.value.set(...DUST)
+    else if (drives > rain) this.size.value.set(...DRIVEN)
     else this.size.value.set(LONG * (0.7 + 0.6 * rain), WIDE * (0.8 + 0.4 * rain))
     // Few shapes for a little rain, all of them for a storm
     // Mist, sand and snow that the wind drives, and sheets of heavy rain
-    const veils = Math.max(mist * 1.5, dust * 0.5, (snow - 0.55) * 1.8, (rain - 0.5) * 0.9, 0)
+    const veils = Math.max(mist * 1.5, dust * 0.5, (snow - 0.55) * 2.6, (rain - 0.5) * 0.9, 0)
     const share = {
-      lines: Math.max(rain, dust),
+      lines: Math.max(rain, dust, drives),
       flakes: Math.max(snow, ash),
       splashes: rain,
       veils: veils && 1,
     }
     const most = {
-      lines: isDust ? 0.75 : 0.4 + 0.35 * rain,
+      lines: isDust ? 0.75 : drives > rain ? 0.9 : 0.4 + 0.35 * rain,
       flakes: 0.9,
       splashes: 0.7,
       veils: 0.5 * veils,
@@ -222,6 +227,7 @@ export class Falls {
       ;(meshes[shape].geometry as InstancedBufferGeometry).instanceCount = count
     }
     this.dye(isDust, ash > snow, Math.max(snow, mist))
+    if (drives > rain) this.line.value.copy(this.flake.value)
   }
 
   /** Drops show the sky behind them, a little brighter. Flakes and dust have the light of the day. */

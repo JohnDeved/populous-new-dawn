@@ -167,15 +167,15 @@ After each step: pictures, the price, and the owner looks.
 
 ## Weather
 
-The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. In the address it is for example `?set=2d-hd:high,2d-hd weather:storm`. It is only for the eye: the rules and the recordings know nothing of it. It counts with the clock of the game, so it stands still in a pause.
+The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. In the address it is for example `?set=2d-hd:high,2d-hd weather:storm`. It is only for the eye: the rules and the recordings know nothing of it. It counts with the turns of the mission, so it stands still in a pause and a saved game goes on in the same weather.
 
 - **One state** (`weather.ts`): a row of numbers for each kind, such as the light of the sun and of the sky, width of the clouds, haze, rain, snow, wind and flashes. Between two kinds all of them glide, 25 to 55 seconds long, or 5 if the player chooses. The ground gets wet in 35 seconds and dries in 110.
 - **Changing:** 6 to 9 minutes are fair, then 2 to 4 are not. Each mission has its own row, always the same. The landscape decides what comes: `CLIMATES` and `COMES`. A desert has dust, a cold land snow, and lava ash with embers in place of rain.
-- **Light:** in rain the sun is a quarter as strong and the sky half brighter, so shadows are weak and flat ground keeps more than half its light. A test holds that limit, so nobody gets lost.
+- **Light:** in rain the sun is a quarter as strong and the sky half brighter, so shadows are weak and flat ground keeps more than half its light. A test holds that limit, so nobody gets lost. At night bad weather is no darker than the darker of the two (`FLOOR`).
 - **What falls** (`falls.ts`) is placed by the card alone, from the number of each shape, in three boxes that repeat over the world. So it keeps its place while the camera moves. It is drawn over the finished picture, and each pixel of it reads the distance of the world once. Over the middle of the picture and near the eye there is less of it. Gusts of the wind in the grass drive it in sheets.
 - **Rain** is thin lines along its way, with splashes on the ground and rings on the water. **Flakes** and ash are single squares, near ones are larger and soft.
 - **Wet ground** (`wet.ts`) is darker and richer in colour, with a wide weak sheen toward the sun. It mirrors nothing, no sky and no clouds: that was too strong for the owner. Few small puddles stand on level ground. They are only darker, with a dark rim. Fresh snow lies first where the ground is high and level, never near a fire. It is thin after 90 seconds and white after 5 minutes.
-- **The cover of clouds** in rain, snow and storm is one layer of soft streaks behind the lower heaps. Larger heaps side by side drew a net of bright edges over the sky. From far above it opens again.
+- **The cover of clouds** in rain, snow and storm is one layer of soft streaks behind the lower heaps. Larger heaps side by side drew a net of bright edges over the sky. On the way out to the planet it opens, and rain and flakes fade.
 - **Veils** (mist, dust, driven snow, sheets of a storm) are a few large soft cards near the ground that drift with the wind. They end softly before what stands in them and are thin over the middle of the picture.
 - **Lightning** is only far away: twice a soft light in a part of the sky, in the clouds and on the land. There is no bolt, so nobody takes it for the spell.
 

@@ -369,9 +369,9 @@ export class Hd {
     shadow.look(region, x / 2, y / 2, view.right.value)
     lamps.look(region, x / 2, y / 2)
     lamps.begin(x, y, tick)
-    weather.look(seconds, hdWeather, air)
     // Seen from far above a closed layer would hide the land
-    air.overcast.value *= 1 - ramp(OPENS, view.out)
+    const open = ramp(OPENS, view.out)
+    weather.look(turns / 12, hdWeather, air, open)
     this.falls?.look(screen, seconds)
     this.wind.look(weather.blown, view.right.value, weather.wind)
     /** How large all is, beside the normal view. */
@@ -409,7 +409,7 @@ export class Hd {
     film.time.value = seconds % (200 * Math.PI)
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
     const last = Math.max(HAZE[1], ((horizon - 1) * back) / 256)
-    this.haze.value.set((HAZE[0] * last * (1 - weather.now.near)) / HAZE[1], last)
+    this.haze.value.set((HAZE[0] * last * (1 - weather.now.near * (1 - open))) / HAZE[1], last)
   }
 
   /** Builds the shaders of all but the world, which the scene of the world does. */

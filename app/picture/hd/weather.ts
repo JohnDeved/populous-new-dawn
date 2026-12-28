@@ -140,7 +140,7 @@ const KINDS = {
     sky: 1.75,
     grey: 0.8,
     bright: 0.85,
-    haze: 0.6,
+    haze: 0.9,
     near: 0.85,
     snow: 1,
     wind: 2.4,
@@ -241,6 +241,8 @@ const TONES = [
 
 export class Weather {
   readonly now: Sky = { ...CLEAR }
+  /** The same as the eye sees it on its way out. */
+  private readonly seen: Sky = { ...CLEAR }
   /** Water on the ground, and fresh snow on ground and roofs. */
   readonly wet = uniform(0)
   readonly fresh = uniform(0)
@@ -266,14 +268,15 @@ export class Weather {
   private random = dice(1)
   private from: Sky = { ...CLEAR }
   private to: Sky = { ...CLEAR }
-  /** Seconds since the change began and how long it takes, and until the next one. */
+  /** Seconds since the change began and how long it takes. */
   private since = 0
   private lasts = 0
-  private left = 0
-  private isFair = true
+  /** The row of the mission: its kind now, when that began, how long the change to it is, and when it ends. */
+  private readonly row = { kind: 'clear' as Kind, begins: 0, lasts: 0, ends: 0, isFair: false }
   /** The time of the last picture, or none. */
   private time = NaN
-  /** Seconds since the last flash and until the next one. */
+  /** Chance for the flashes, seconds since the last one and until the next. */
+  private luck = dice(2)
   private struck = Infinity
   private next = 0
   private readonly usual = Object.fromEntries(TONES.map(name => [name, new Color()])) as Record<
@@ -289,12 +292,13 @@ export class Weather {
     this.climate = CLIMATES.find(([banks]) => banks.includes(bank))?.[1] ?? 'mild'
     this.takes(air)
     this.wish = wish
-    this.isFair = true
+    Object.assign(this.row, { ends: 0, isFair: false })
     this.time = NaN
+    this.luck = dice(seed)
     this.struck = Infinity
-    this.next = between(EVERY, this.random())
-    this.left = between(GOOD, this.random())
-    this.turnTo(wished(wish, this.climate), 0)
+    this.next = between(EVERY, this.luck())
+    this.advance(0)
+    this.turnTo(wish === 'changing' ? this.row.kind : wished(wish, this.climate), 0)
     this.move(0)
     this.wet.value = Math.min(this.now.rain * 2, 1)
     this.fresh.value = Math.min(this.now.snow * 2, 1)
@@ -317,33 +321,45 @@ export class Weather {
     this.lasts = lasts
   }
 
-  /** A new picture at this time of the game, in seconds. */
-  look(time: number, wish: Weathers, air: Air): void {
+  /**
+   * A new picture. `time`: of the mission, in seconds, as saved games have it too. `open`: 0 to 1, how far the
+   * eye is on its way out to the planet, from where there is hardly any weather.
+   */
+  look(time: number, wish: Weathers, air: Air, open = 0): void {
     // After loading a game the time may be another one
     const step = time - this.time
     const seconds = step > 0 && step < 1 ? step : 0
     this.time = time
-    if (wish !== this.wish) {
-      this.wish = wish
-      this.turnTo(wished(wish, this.climate), FAST)
-    }
-    if (wish === 'changing') this.change(seconds)
+    const isOther = wish !== this.wish
+    this.wish = wish
+    const isNext = this.advance(time)
+    const { row } = this
+    if (wish === 'changing' && (isOther || isNext)) {
+      this.turnTo(row.kind, isOther ? FAST : row.lasts)
+      // In a loaded game it began long ago
+      if (!isOther && time - row.begins > 1) this.move(time - row.begins)
+    } else if (isOther) this.turnTo(wished(wish, this.climate), FAST)
     this.move(seconds)
     this.strike(seconds)
-    this.shine(air)
+    this.shine(air, open)
   }
 
-  private change(seconds: number): void {
-    this.left -= seconds
-    if (this.left > 0) return
-    const { random, climate } = this
-    this.isFair = !this.isFair
-    const kinds = (this.isFair ? FAIR : COMES)[climate]
-    const takes = between(CHANGES, random())
-    this.left = takes + between(this.isFair ? GOOD : BAD, random())
-    // The last ones of the bad are rare
-    const at = this.isFair ? random() : random() * (0.6 + 0.4 * random())
-    this.turnTo(kinds[Math.floor(at * kinds.length)]!, takes)
+  /** Goes on in the row of the mission to this time. Whether another kind has begun. */
+  private advance(time: number): boolean {
+    const { row, random, climate } = this
+    let isNext = false
+    while (time >= row.ends) {
+      isNext = true
+      row.isFair = !row.isFair
+      const kinds = (row.isFair ? FAIR : COMES)[climate]
+      row.begins = row.ends
+      row.lasts = row.begins ? between(CHANGES, random()) : 0
+      row.ends = row.begins + row.lasts + between(row.isFair ? GOOD : BAD, random())
+      // The last ones of the bad are rare
+      const at = row.isFair ? random() : random() * (0.6 + 0.4 * random())
+      row.kind = kinds[Math.floor(at * kinds.length)]!
+    }
+    return isNext
   }
 
   private move(seconds: number): void {
@@ -354,7 +370,11 @@ export class Weather {
     for (const name of PARTS) now[name] = from[name] + (to[name] - from[name]) * soft
     this.blown += seconds * (0.7 + 0.3 * this.wind)
     this.lines =
-      (this.lines + seconds * (now.dust > now.rain ? DUST : RAIN * (0.85 + 0.35 * now.rain))) %
+      (this.lines +
+        seconds *
+          (now.dust > now.rain
+            ? DUST
+            : RAIN * (now.snow > now.rain ? 0.35 : 0.85 + 0.35 * now.rain))) %
       ROUND
     const calm = Math.sin(this.blown * 0.7) + Math.sin(this.blown * 1.13 + 2)
     this.gust = 1 + 0.09 * Math.min(this.wind, 2.5) * calm
@@ -370,9 +390,9 @@ export class Weather {
     this.struck += seconds
     this.next -= seconds * this.now.flashes
     if (this.next < 0) {
-      this.next = between(EVERY, this.random())
+      this.next = between(EVERY, this.luck())
       this.struck = 0
-      this.where = this.random()
+      this.where = this.luck()
     }
     const at = this.struck
     const pulse = (begins: number, strong: number) =>
@@ -383,13 +403,28 @@ export class Weather {
   private where = 0
 
   /** The light of this weather. */
-  private shine(air: Air): void {
-    const { now, usual, flash } = this
+  private shine(air: Air, open: number): void {
+    const { seen: now, usual, flash } = this
+    // From the planet the sky is as ever, and the land has half of the weather's light
+    for (const name of PARTS) {
+      const part = name === 'sun' || name === 'sky' ? open / 2 : open
+      now[name] = this.now[name] + (CLEAR[name] - this.now[name]) * part
+    }
     const { r, g, b } = usual.light
     hot.copy(BLEACHED).multiplyScalar(Math.max(r, g, b))
     air.light.value.copy(usual.light).lerp(hot, now.warm).multiplyScalar(now.sun)
     for (const name of ['above', 'below'] as const) {
       air[name].value.copy(usual[name]).multiplyScalar(now.sky + FLASHES * flash)
+    }
+    // Night and bad weather together are no darker than the darker of the two
+    const { light, above, below } = air
+    const flat = (sun: Color, sky: Color) => lightOf(sun) * air.toSun.value.y + lightOf(sky)
+    const [clear, dark] = [flat(usual.light, usual.above), flat(light.value, above.value)]
+    const wanted = Math.min(clear, (USUAL * dark) / clear) * FLOOR
+    if (dark < wanted) {
+      const more = 1 + (wanted - dark) / lightOf(above.value)
+      above.value.multiplyScalar(more)
+      below.value.multiplyScalar(more)
     }
     const dim = now.bright
     for (const name of ['low', 'middle', 'high', 'haze'] as const) {
@@ -399,6 +434,9 @@ export class Weather {
     const { haze } = air
     const pale = Math.max(haze.value.r, haze.value.g, haze.value.b)
     haze.value.lerp(hot.copy(BLEACHED).multiplyScalar(pale), 0.55 * now.warm)
+    // And driven snow is a white wall
+    hot.copy(WHITE).multiplyScalar(1.5 * lightOf(above.value))
+    haze.value.lerp(hot, Math.max(now.snow - 0.55, 0) * 1.4)
     // The sun does not reach clouds that lie close to each other
     const closed = now.overcast
     const heavy = 1 - 0.75 * (1 - Math.min(dim, 1))
@@ -427,14 +465,19 @@ export class Weather {
 
 /** The hue of a blazing sun, and how much of the sky's light a flash adds. */
 const BLEACHED = new Color('#fff3dc')
+const WHITE = new Color('#e6eaf2')
 const hot = new Color()
 const FLASHES = 0.6
 /** All clouds take so much of a flash. Those where it is get more, see `Heaven.lit`. */
 const CLOUDS = 0.3
 
+/** Light on flat ground on a usual day, and so much of the darker one is left at night in bad weather. */
+const [USUAL, FLOOR] = [1.05, 1.05]
+const lightOf = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
+
 /** Less hue, and so bright. The grey of rain is a little blue. */
 function veiled(colour: Color, grey: number, bright: number): Color {
-  const all = 0.3 * colour.r + 0.6 * colour.g + 0.1 * colour.b
+  const all = lightOf(colour)
   colour.r += (0.92 * all - colour.r) * grey
   colour.g += (all - colour.g) * grey
   colour.b += (1.12 * all - colour.b) * grey

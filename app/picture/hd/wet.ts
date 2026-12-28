@@ -24,8 +24,8 @@ const HOLLOWS = [
   [83, 97],
 ] as const
 /** Fresh snow, and how steep a place may be that it stays on. */
-const WHITE = vec3(0.82, 0.87, 0.95)
-const [STEEP, UNEVEN] = [2.4, 7]
+export const WHITE = vec3(0.82, 0.87, 0.95)
+const [STEEP, UNEVEN] = [2.6, 5]
 
 /** A place of the ground in its light. `seen` is what changes. */
 export interface Place {
@@ -68,7 +68,8 @@ export function weathered({ wet, fresh }: Weather, air: Air, at: Place): void {
     const grey = dot(seen, vec3(0.3, 0.6, 0.1))
     const deep = mix(vec3(grey), seen, 1 + STRONG)
       .max(0)
-      .mul(DARK)
+      // Nights are dark enough
+      .mul(mix(DARK, 0.9, air.night))
       .mul(mix(1, 0.86, rim))
       .mul(mix(1, DEEP, pool))
     const flat = toEye.y.oneMinus().pow(2)
@@ -79,9 +80,9 @@ export function weathered({ wet, fresh }: Weather, air: Air, at: Place): void {
   If(fresh.greaterThan(0.005), () => {
     const rests = fresh
       .mul(1.6)
-      .sub(normal.y.oneMinus().mul(STEEP))
+      .sub(mix(at.up, normal.y, 0.25).oneMinus().mul(STEEP))
       .add(tone.mul(UNEVEN))
-      .smoothstep(0.35, 0.75)
+      .smoothstep(0.2, 0.9)
       .mul(bare)
       .mul(white.oneMinus())
     seen.assign(mix(seen, light.mul(WHITE), rests.mul(0.92)))

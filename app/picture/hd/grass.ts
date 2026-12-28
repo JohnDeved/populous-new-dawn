@@ -45,6 +45,7 @@ import type { Hd } from './hd.ts'
 import { toLight } from './light.ts'
 import type { Air } from './moods.ts'
 import type { Trails } from './trails.ts'
+import { WHITE } from './wet.ts'
 import { WAY } from './wind.ts'
 
 /** Cells from the camera's to the farthest with grass. */
@@ -347,8 +348,15 @@ export class Grass {
         .toVar()
       // Every blade has a shade of its own, one of three
       own.mulAssign(floor(seed.z.mul(3)).mul(0.13).add(0.87))
-      root.assign(own.mul(light).mul(0.5))
-      tip.assign(own.mul(light.mul(1.12).add(through)).mul(gust.min(1).mul(0.35).add(0.95)))
+      // Rain makes it darker, and fresh snow lies on it
+      const { wet, fresh } = hd.weather
+      own.mulAssign(wet.mul(-0.2).add(1))
+      root.assign(mix(own, WHITE, fresh.mul(0.35)).mul(light).mul(0.5))
+      tip.assign(
+        mix(own, WHITE, fresh.mul(0.75))
+          .mul(light.mul(1.12).add(through))
+          .mul(gust.min(1).mul(0.35).add(0.95))
+      )
       up.assign(vec3(rows, texels, distance))
       // Before its own triangle of the land, which has the depth of its middle
       const depthOf = (x: number, y: number, above: Node<'float'>) =>
