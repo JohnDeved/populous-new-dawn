@@ -833,15 +833,13 @@ function createMaterial(
       Fn(() => {
         square = skin.square
         isFace = kind.equal(SIDE)
-        const all = vec4(0).toVar()
+        const plain = seen().toVar()
+        const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
+        const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
+        const all = select(kind.equal(DARK), dark, plain).toVar()
         If(floor(look.w.add(0.5)).equal(PLUME), () => {
           all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
         })
-          .ElseIf(kind.equal(DARK), () => {
-            const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
-            all.assign(vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y)))
-          })
-          .Else(() => void all.assign(seen()))
         // Half of what is painted are empty texels. They need no light
         all.a.equal(0).discard()
         return all
