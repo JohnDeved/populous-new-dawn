@@ -180,11 +180,13 @@ export function winSeventeen(p: Quick, show = false): void {
   const reinforce = () => {
     if (p.people(0, PREACHER).length) {
       p.kind(PREACHER)
-      walk(5, 66)
+      if (p.turn >= 3200) walk(6, 68)
+      else walk(5, 66)
     }
     if (p.people(0, FIREWARRIOR).length) {
       p.kind(FIREWARRIOR)
-      walk(5, 67)
+      if (p.turn >= 3200) walk(5, 68)
+      else walk(5, 67)
     }
   }
   let count = 0,
@@ -254,7 +256,10 @@ export function winSeventeen(p: Quick, show = false): void {
       p.order(p.on(school), 8, true)
       walk(5, 66)
     }
-    if (count === 98 || count === 104) {
+    // With Swarm ready, let the two schools use the rest of the mana.
+    if (count === 97) p.charge(SWARM, false)
+    if (count === 107) p.charge(SWARM, true)
+    if (count === 91 || count === 98 || count === 108) {
       p.bravesByTask('idle')
       if (p.selected().length) {
         p.go(center, 1200)
@@ -314,8 +319,8 @@ export function winSeventeen(p: Quick, show = false): void {
   }
   if (!p.shots(ARMAGEDDON)) return
   say('Armageddon from the pass')
-  if (!reach(p.turn + 2)) return
-  const arena = cell(1, 74)
+  if (!reach(p.turn + 1)) return
+  const arena = cell(126, 72)
   p.go(arena, 1300)
   p.cast(ARMAGEDDON, p.at(arena, 360), 6)
   p.drop()
