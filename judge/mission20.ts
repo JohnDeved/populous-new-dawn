@@ -36,7 +36,7 @@ const INVISIBLE = 0x1000
 const BLOCKED = 33
 /** Somebody who hears a sermon. */
 const LISTENS = 23
-const LATEST = Number(process.env.UNTIL ?? 3000)
+const LATEST = 38000
 type Point = [number, number]
 /** So many boats are enough. */
 const FLEET = 5
@@ -789,7 +789,7 @@ export function winTwenty(p: Quick, show = false): void {
       const isNear = (at: Place) => towers.some(t => apart(t, at) < 7.6 * 512)
       const next = [14, 9, 5]
         .map(cells => trail(she, to, cells, isNear) ?? trail(she, to, cells))
-        .find(o => o && (go(o, 1300), clickable(o.x / 512, o.y / 512)))
+        .find(o => o && (go(o, 1300), p.visible({ id: 0, ...o }), clickable(o.x / 512, o.y / 512)))
       if (!next) return
       march([next.x / 512, next.y / 512])
       const from = { x: she.x, y: she.y }
@@ -818,6 +818,8 @@ export function winTwenty(p: Quick, show = false): void {
       )
   const crowdBy = (o: Place) => p.people(1).filter(t => apart(t, o) < 1100).length
   const spellFor = (o: Someone) => {
+    // Swarm does not hurt a Shaman
+    if (o.model === SHAMAN && !o.vehicle) return p.shots(LIGHTNING) ? LIGHTNING : undefined
     const swarm = p.shots(SWARM) > 0 && (o.vehicle || crowdBy(o) > 1 || !p.shots(LIGHTNING))
     if (swarm) return SWARM
     return !o.vehicle && p.shots(LIGHTNING) ? LIGHTNING : undefined
@@ -830,10 +832,13 @@ export function winTwenty(p: Quick, show = false): void {
     go(foe, 1000)
     const boat = p.things(VEHICLE).find(o => o.id === foe.vehicle)
     const find = () => p.on(foe)() ?? (boat && p.on(boat)()) ?? p.at(foe, 500)()
+    // The eye keeps its last picture until somebody asks for a new one
+    p.visible(foe)
     const isTurned = !find()
     if (isTurned) {
       turnView(1024)
       go(foe, 1000)
+      p.visible(foe)
     }
     const before = p.shots(spell)
     if (find()) p.cast(spell, find, 8)
@@ -946,6 +951,10 @@ export function winTwenty(p: Quick, show = false): void {
       yield within(500, () => !p.shaman() || p.shaman()!.state === BLOCKED)
       yield pause(20)
     }
+    yield* finish()
+  }
+  /** The army is over there: more people, and in the end the hunt. */
+  function* finish(): Job {
     // Their land is full of wild people by now
     yield () => crossed && isWeak()
     const isSafe = (o: Place) =>
@@ -1079,17 +1088,24 @@ export function winTwenty(p: Quick, show = false): void {
         (marches === Infinity || (crossed && isWeak() && !isBarren())) && wanted(CONVERT, 3)
       )
       // One after the other: the first that is not full
-      const list: [number, number][] = [
-        [LAND_BRIDGE, Math.min(left, 2)],
-        [SWARM, 2],
-        [LAND_BRIDGE, left],
-        [LIGHTNING, 2],
-        [SWARM, 4],
-        [LIGHTNING, 4],
-        [FIRESTORM, 1],
-        [EARTHQUAKE, 2],
-        [FIRESTORM, 2],
-      ]
+      const list: [number, number][] = isBarren()
+        ? [
+            [LIGHTNING, 2],
+            [SWARM, 2],
+            [LIGHTNING, 4],
+            [SWARM, 4],
+          ]
+        : [
+            [LAND_BRIDGE, Math.min(left, 2)],
+            [SWARM, 2],
+            [LAND_BRIDGE, left],
+            [LIGHTNING, 2],
+            [SWARM, 4],
+            [LIGHTNING, 4],
+            [FIRESTORM, 1],
+            [EARTHQUAKE, 2],
+            [FIRESTORM, 2],
+          ]
       const next = list.find(([spell, many]) => wanted(spell, many))?.[0]
       for (const spell of [LAND_BRIDGE, SWARM, LIGHTNING, FIRESTORM, EARTHQUAKE])
         p.charge(spell, spell === next)
