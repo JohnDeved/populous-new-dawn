@@ -1,4 +1,4 @@
-#include "../original.h"
+#include "waiting.h"
 
 // 00403280
 /* Per-turn building visit: entry clocks, defence, shaking, births, damage */
@@ -6,7 +6,7 @@
 void step_building(T_building *object)
 
 {
-  ushort *puVar1;
+  ushort next;
   uint uVar2;
   T_person *ppVar3;
   bool bVar4;
@@ -105,10 +105,10 @@ void step_building(T_building *object)
           if (cVar6 == '\0') {
             bVar4 = false;
           }
-          puVar1 = &person->reservation_next;
+          next = next_waiting(person);
           person = (T_person *)0x0;
-          if (((*puVar1 != 0) &&
-              (ppVar3 = (T_person *)object_by_id[*puVar1], (ppVar3->flags2 & 1) == 0)) &&
+          if (((next != 0) &&
+              (ppVar3 = (T_person *)object_by_id[next], (ppVar3->flags2 & 1) == 0)) &&
              (ppVar3->class != 0)) {
             person = ppVar3;
           }

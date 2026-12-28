@@ -1,4 +1,4 @@
-#include "../original.h"
+#include "waiting.h"
 
 // 00409b10
 /* Put a person at the end of a building's queue; returns his place. */
@@ -26,7 +26,8 @@ void append_building_queue(T_person *person,T_building *building)
         *(ushort *)&poVar3->field_0x85 = person->id;
         break;
       }
-      poVar1 = object_by_id[*(ushort *)&poVar3->field_0x85];
+      if (next_waiting(poVar3) == 0) break;
+      poVar1 = object_by_id[next_waiting(poVar3)];
       poVar3 = (T_object *)0x0;
       if (((poVar1->flags2 & 1) == 0) && (poVar1->class != 0)) {
         poVar3 = poVar1;

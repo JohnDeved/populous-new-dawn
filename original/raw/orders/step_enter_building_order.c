@@ -1,4 +1,4 @@
-#include "../original.h"
+#include "../buildings/waiting.h"
 
 // 00434610
 /* Order 8: go to a building and enter it */
@@ -7,7 +7,7 @@ undefined1 step_enter_building_order(T_person *person)
 
 {
   byte *pbVar1;
-  ushort *puVar2;
+  ushort next;
   T_object *poVar3;
   bool bVar4;
   bool bVar5;
@@ -136,11 +136,11 @@ LAB_0043511f:
             bVar5 = true;
             break;
           }
-          puVar2 = &ppVar14->reservation_next;
+          next = next_waiting(ppVar14);
           bVar7 = bVar7 + 1;
           ppVar14 = (T_person *)0x0;
-          if (((*puVar2 != 0) &&
-              (ppVar17 = (T_person *)object_by_id[*puVar2], (ppVar17->flags2 & 1) == 0)) &&
+          if (((next != 0) &&
+              (ppVar17 = (T_person *)object_by_id[next], (ppVar17->flags2 & 1) == 0)) &&
              (ppVar17->class != 0)) {
             ppVar14 = ppVar17;
           }
@@ -301,7 +301,7 @@ LAB_0043511f:
             if (((ppVar14->flags2 & 1) == 0) && (ppVar14->class != 0)) {
               ppVar17 = ppVar14;
             }
-            if ((ppVar17 != (T_person *)0x0) &&
+            if ((ppVar17 != (T_person *)0x0) && (ppVar17->class == A_PERSON) &&
                (ppVar17->model != building_types[building->model].product)) {
               queued = building_queue_predecessor(person,building);
               if (queued == 0) {
@@ -310,7 +310,7 @@ LAB_0043511f:
               else {
                 *(ushort *)(queued + 0x85) = person->reservation_next;
               }
-              person->reservation_next = ppVar17->reservation_next;
+              person->reservation_next = next_waiting(ppVar17);
               ppVar17->reservation_next = person->id;
               building_queue_point(building,(int)(char)ppVar17->order_phase,&point);
               set_planned_person_destination(person,&point);
