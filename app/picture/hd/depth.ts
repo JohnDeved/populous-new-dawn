@@ -46,7 +46,7 @@ const FAR = 64
 /** On a flat face nothing stands in the way of a light. */
 const free = (): Node<'float'> => float(1)
 
-/** A pixel of the surface of a model. Ask for it before anything branches. */
+/** A pixel of the surface of a model. Ask for it where all pixels of a face come along. */
 export interface Skin {
   /** The place on the tile that is seen, in squares: joints lie deeper. */
   square: Node<'vec2'> | undefined
@@ -55,7 +55,7 @@ export interface Skin {
   /** The same for a light in this direction. Reads up to 5 times. */
   passes(to: Node<'vec3'>): Node<'float'>
   shade: Node<'float'>
-  /** What a value is in the middle of the square that is drawn here. Also before anything branches. */
+  /** What a value is in the middle of the square that is drawn here. Ask for it there too. */
   once(value: Node<'vec4'>): Node<'vec4'>
   /** Bends a normal by the relief that is painted here. */
   bent(normal: Node<'vec3'>, relief: Node<'vec4'>): Node<'vec3'>
@@ -135,13 +135,8 @@ export class Depth {
     return vec4(x.mul(c).add(z.mul(s)), y, z.mul(c).sub(x.mul(s)), w)
   }
 
-  /** `point`: the flat place. `uv`: the place on the tile with this number. `isFace`: 0 if this is no model. */
-  skin(
-    point: Node<'vec3'>,
-    uv: Node<'vec2'>,
-    tile: Node<'float'>,
-    isFace: Node<'float'> = float(1)
-  ): Skin {
+  /** `point`: the flat place. `uv`: the place on the tile with this number. */
+  skin(point: Node<'vec3'>, uv: Node<'vec2'>, tile: Node<'float'>): Skin {
     const [across, down] = [vec3(dFdx(point)).toVar(), vec3(dFdy(point)).toVar()]
     // As `Banks.tile`
     const inside = uv
@@ -173,9 +168,7 @@ export class Depth {
       const unit = size.mul(dot(one, across).sign()).toVar()
       const surface = { right: right.mul(unit), down: under.mul(unit), out }
       const width = fwidth(place).toVar()
-      const much = closeUp(float(1).div(width.x.max(width.y).max(0.001)))
-        .mul(isFace)
-        .toVar()
+      const much = closeUp(float(1).div(width.x.max(width.y).max(0.001))).toVar()
       const layer = int(tile.add(0.5))
       // At its edges a tile meets others, and is flat
       const depthOf = (at: Node<'vec2'>) => {

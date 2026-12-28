@@ -72,6 +72,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sprites.ts` | people, effects, tornadoes and smoke |
 | `size.ts` | how large sprites are, and whether they stand on whole pixels |
 | `sorted.ts` | the sorted list and its shaders |
+| `finished.ts` | whole people and effects in their own colours, for 2D-HD |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach |
 | `spells.ts` | lightning, insects, debris |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
