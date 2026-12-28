@@ -78,10 +78,10 @@ export const OVER = 4
 export const PASS = {
   /** Behind everything. No depth. */
   sky: 1,
-  /** Tests and writes depth. */
-  land: 2,
   /** Closed faces of models. Tests and writes depth. */
-  models: 3,
+  models: 2,
+  /** Tests and writes depth. After the models, so that no pixel is painted that they hide. */
+  land: 3,
   /** The sky of 2D-HD: only where nothing else is. Tests depth. */
   behind: 3.5,
   /** Marks on the land. From here on depth is only tested. */
