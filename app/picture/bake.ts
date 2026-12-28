@@ -113,6 +113,16 @@ export const CELL_SIZE = 512
  * tables of the landscape (004bf860, 004c0380). The values of the corners run evenly through the
  * cell. Footprints come on top.
  */
+/** A cell where people have walked, as it was painted last. */
+interface Kept {
+  readonly texels: Uint32Array
+  readonly marks: Uint16Array
+  /** All it was painted from but the marks. */
+  readonly from: Float64Array
+}
+/** So many cells are kept, the oldest go first. Each takes 6 KB. */
+const KEPT = 2048
+
 export class Painter {
   /** Pixels along each side of a cell now. */
   side = FINE
@@ -142,6 +152,8 @@ export class Painter {
   private readonly marks = new Uint16Array(COARSE * COARSE)
   /** For `isFlat`: see `calmOf`. */
   private calm: (Uint8Array | undefined)[] = []
+  /** So many of them are ready, see `prepare`. */
+  private prepared = 0
   private readonly water = new Uint8Array(256)
   /** How bright each darkness is, and each row of `fades`. EVEN and SEEN_ROW are 1. */
   private readonly grains = new Float32Array(256)
@@ -164,6 +176,9 @@ export class Painter {
   /** The landscape is a desert. */
   isDesert = false
   private readonly footprints: Footprints | undefined
+  /** Where people walk a cell changes many times a second, but only in the few texels under their feet. */
+  private readonly kept = new Map<number, Kept>()
+  private readonly from = new Float64Array(26)
 
   constructor(footprints?: Footprints) {
     this.footprints = footprints
@@ -250,6 +265,7 @@ export class Painter {
   }
 
   addAll(): void {
+    this.kept.clear()
     for (let i = 0; i < CELLS; i++) this.add(i)
   }
 
@@ -294,6 +310,23 @@ export class Painter {
       isCoast ? this.steepAt(corner) : 0
     )
     const isBySea = [a, b, c, d].some(corner => this.away[4 * corner + 1]! > -BY_SEA)
+    const kept = marks && texels === FINE ? this.keptOf(cell) : undefined
+    const { from } = this
+    if (kept) {
+      const sands = [sandA!, sandB!, sandC!, sandD!, steepA!, steepB!, steepC!, steepD!]
+      sands.forEach((value, i) => (from[i] = value))
+      ;[a, b, c, d].forEach((corner, i) => {
+        from[8 + i] = rows[corner]!
+        from[12 + i] = darkness[corner]!
+        from[16 + i] = cliffs[corner]!
+        from[20 + i] = seen[corner]!
+      })
+      from[24] = Number(isBySea)
+      from[25] = Number(isFlat)
+    }
+    const isSame = kept?.from.every((value, i) => value === from[i])
+    kept?.from.set(from)
+    const to = kept ? kept.texels : out
     const grain = DETAIL / texels
     const part = ONE / texels
     // Value at the left edge, y pixels down
@@ -305,6 +338,14 @@ export class Painter {
       ((values[d]! - values[c]! - values[b]! + values[a]!) * part * y) / texels
     const [detailX, detailY] = [(cell & 7) * DETAIL, ((cell >> 7) & 7) * DETAIL]
     for (let y = 0; y < texels; y++) {
+      const line = kept ? y * texels : at + y * width
+      let [first, last] = [0, texels - 1]
+      if (isSame) {
+        const old = y * texels
+        while (first <= last && kept!.marks[old + first] === marks![old + first]) first++
+        while (last > first && kept!.marks[old + last] === marks![old + last]) last--
+        if (first > last) continue
+      }
       let row = start(rows, y)
       let dark = start(darkness, y)
       let cliff = start(cliffs, y)
@@ -325,7 +366,13 @@ export class Painter {
       const steepLeft = steepA! + ((steepC! - steepA!) * y) / texels
       const steepStep = (steepB! + ((steepD! - steepB!) * y) / texels - steepLeft) / texels
       const grains = (((cell >> 7) * texels + y) & (GRAINS - 1)) * GRAINS
-      for (let x = 0; x < texels; x++) {
+      row += rowStep * first
+      dark += darkStep * first
+      cliff += cliffStep * first
+      fade += fadeStep * first
+      // Step by step, so that it is rounded as in a whole cell
+      for (let x = 0; x < first; x++) sand += sandStep
+      for (let x = first; x <= last; x++) {
         const bump = detail[here + detailX + x * grain]!
         const slope = detail[next + ((detailX + (x + 1) * grain) & 255)]! - bump
         const sloped = dark >> FRACTION
@@ -342,7 +389,7 @@ export class Painter {
           const wander = wanders ? wanders[here + detailX + x * grain]! : 0
           const steepHere = steepLeft + steepStep * x
           const left = isCoast ? sandLeft(sand, high + highStep * x, steepHere, wander) : 0
-          out[at + x] = isCoast
+          to[line + x] = isCoast
             ? this.shored(
                 flat,
                 (strength[flat]! * bump) >> 10,
@@ -363,7 +410,7 @@ export class Painter {
           let colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
           colour = fades[((fade >> FRACTION) << 8) + colour]!
           if (marks) colour = fades[((SEEN_ROW + brighter) << 8) + colour]!
-          out[at + x] = pixels[colour]!
+          to[line + x] = pixels[colour]!
         }
         row += rowStep
         dark += darkStep
@@ -371,8 +418,26 @@ export class Painter {
         fade += fadeStep
         sand += sandStep
       }
-      at += width
     }
+    if (!kept) return
+    kept.marks.set(marks!)
+    for (let y = 0; y < texels; y++) {
+      const line = y * texels
+      out.set(kept.texels.subarray(line, line + texels), at + y * width)
+    }
+  }
+
+  private keptOf(cell: number): Kept {
+    let kept = this.kept.get(cell)
+    if (kept) return kept
+    if (this.kept.size >= KEPT) this.kept.delete(this.kept.keys().next().value!)
+    kept = {
+      texels: new Uint32Array(FINE * FINE),
+      marks: new Uint16Array(FINE * FINE),
+      from: new Float64Array(this.from.length).fill(NaN),
+    }
+    this.kept.set(cell, kept)
+    return kept
   }
 
   /**
@@ -531,31 +596,40 @@ export class Painter {
     this.calm[step * LEVELS + level] = calm
     const bright = level === EVEN >> LEVEL ? undefined : this.calmOf(step, EVEN)
     const first = (level << LEVEL) - ((SHADES - 1) / 2) * SHADE_STEP
+    const { water } = this
     for (let row = 0; row < ROWS; row++) {
       let wet = 0
-      const [sea, sand] = [
-        [0, 0, 0],
-        [0, 0, 0],
-      ]
+      let [red, green, blue] = [0, 0, 0]
+      let [seaRed, seaGreen, seaBlue] = [0, 0, 0]
       for (let k = 0; k < SHADES; k++) {
         const shade = Math.min(Math.max(first + k * SHADE_STEP, 0), 255)
         const colour = slopes[(step << 7) + heights[(row << 8) + shade]!]!
-        wet += this.water[colour]!
-        const sum = this.water[colour] ? sea! : sand!
-        for (let part = 0; part < 3; part++) sum[part]! += (pixels[colour]! >>> (8 * part)) & 255
+        const seen = pixels[colour]!
+        if (water[colour]) {
+          wet++
+          seaRed += seen & 255
+          seaGreen += (seen >>> 8) & 255
+          seaBlue += (seen >>> 16) & 255
+        } else {
+          red += seen & 255
+          green += (seen >>> 8) & 255
+          blue += (seen >>> 16) & 255
+        }
       }
-      const isWater = wet > SHADES / 2
       // Between water and sand is wet sand, and no grey of both
-      const [sum, count] = isWater ? [sea!, wet] : [sand!, SHADES - wet]
+      const isWater = wet > SHADES / 2
+      if (isWater) [red, green, blue] = [seaRed, seaGreen, seaBlue]
+      const count = isWater ? wet : SHADES - wet
       let light = !isWater && wet && row < GROUND_ROW + 2 * COAST ? DAMP : 1
       const at = 4 * row
       if (bright) {
         const before = lightOf(bright[at]!, bright[at + 1]!, bright[at + 2]!)
-        const now = (light * lightOf(sum[0]!, sum[1]!, sum[2]!)) / count
+        const now = (light * lightOf(red, green, blue)) / count
         light *= ((before + 1) / (now + 1)) ** (1 - PAINTED)
       }
-      for (let part = 0; part < 3; part++)
-        calm[at + part] = Math.min((sum[part]! / count) * light + 0.5, 255)
+      calm[at] = Math.min((red / count) * light + 0.5, 255)
+      calm[at + 1] = Math.min((green / count) * light + 0.5, 255)
+      calm[at + 2] = Math.min((blue / count) * light + 0.5, 255)
       if (this.isDesert && calm[at]! > PALEST) {
         calm[at + 1] = Math.min(calm[at + 1]!, GREENEST * calm[at]!)
         calm[at + 2] = Math.min(calm[at + 2]!, BLUEST * calm[at]!)
@@ -584,10 +658,27 @@ export class Painter {
     this.shore.sand = sandOf(sum, isLava)
   }
 
+  /**
+   * Makes one of the tables of `calmOf` that nobody has asked for yet. Once with each picture, so that a rising
+   * volcano finds them all: it asks for dozens at once.
+   */
+  prepare(): void {
+    const { calm } = this
+    if (!calm.length) return
+    for (; this.prepared < calm.length; this.prepared++) {
+      const step = Math.floor(this.prepared / LEVELS)
+      const level = this.prepared % LEVELS
+      // Lava has only one light
+      if (calm[this.prepared] || (step >= LAVA >> 2 && level !== EVEN >> LEVEL)) continue
+      return void this.calmOf(step, level << LEVEL)
+    }
+  }
+
   /** Which colours are water, and how bright each darkness and each row of `fades` is. */
   private measure(): void {
     const { heights, slopes, fades, pixels, grains, gains, water } = this
     this.calm = Array.from({ length: STEPS * LEVELS })
+    this.prepared = 0
     water.fill(0)
     for (let row = WET.from; row < WET.to; row++) {
       for (let dark = WET.bright; dark < WET.dark; dark++) {

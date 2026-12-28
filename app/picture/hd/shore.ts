@@ -80,26 +80,27 @@ export class Shore {
     this.land = land
     const goesOn = this.active
     if (goesOn) this.turn()
-    let [left, right, top, bottom] = [MAP, -1, MAP, -1]
-    for (let i = 0; i < CELLS; i++) {
+    const changed: number[] = []
+    for (let i = 0; i < CELLS; i++) if (this.rows[i] !== rows[i]) changed.push(i)
+    const areas: Area[] = isNew ? [{ left: 0, right: MASK, top: 0, bottom: MASK }] : []
+    // Before and after the change: a shore can also go
+    const near = isNew ? [] : changed.filter(i => hasShore(this.rows, i, land))
+    if (!isNew) near.push(...changed.filter(i => hasShore(rows, i, land)))
+    for (const i of changed) {
       const before = this.rows[i]!
-      if (before === rows[i]) continue
-      this.rows[i] = rows[i]!
+      this.rows[i] = this.numbers[4 * i] = rows[i]!
       if (!isNew && before < land !== rows[i]! < land) this.floods.change(i, rows[i]! >= land)
       // In the same turn, so that no picture has the new land without the water on it
       this.put(i)
-      const [x, y] = [i & MASK, i >> 7]
-      if (x < left) left = x
-      if (x > right) right = x
-      if (y < top) top = y
-      if (y > bottom) bottom = y
     }
-    if (right >= 0) this.measureAll(left, right, top, bottom)
+    for (const i of near) join(areas, i & MASK, i >> 7)
+    for (const { left, right, top, bottom } of areas) this.measureAll(left, right, top, bottom)
+    if (changed.length) this.active = true
     if (isNew) {
       this.shown.set(this.numbers)
       for (let i = 0; i < CELLS; i++) this.put(i)
     }
-    if (right < 0 && !goesOn) return
+    if (!changed.length && !goesOn) return
     this.wrap(0)
     this.wrap(1)
     this.map.needsUpdate = true
@@ -109,7 +110,6 @@ export class Shore {
     const wide = Math.min(right - left + 1 + 2 * SEEN, MAP)
     const high = Math.min(bottom - top + 1 + 2 * SEEN, MAP)
     this.work(left - SEEN, top - SEEN, wide, high)
-    this.active = true
   }
 
   /** These corners, around the world. */
@@ -230,29 +230,36 @@ export class Shore {
     const last = wide * high - 1
     for (let line = 0; line < high; line++) {
       const first = way > 0 ? line * wide : last - line * wide
+      const [left, y] = way > 0 ? [0, line] : [wide - 1, high - 1 - line]
       for (let k = 0; k < wide; k++) {
         const i = first + way * k
-        if (k > 0) this.ask(i, i - way, wide)
+        const x = left + way * k
+        if (k > 0) this.ask(i, i - way, x, y)
         if (line === 0) continue
-        this.ask(i, i - way * wide, wide)
-        if (k > 0) this.ask(i, i - way * (wide + 1), wide)
-        if (k < wide - 1) this.ask(i, i - way * (wide - 1), wide)
+        this.ask(i, i - way * wide, x, y)
+        if (k > 0) this.ask(i, i - way * (wide + 1), x, y)
+        if (k < wide - 1) this.ask(i, i - way * (wide - 1), x, y)
       }
-      for (let k = wide - 2; k >= 0; k--) this.ask(first + way * k, first + way * (k + 1), wide)
+      for (let k = wide - 2; k >= 0; k--) {
+        this.ask(first + way * k, first + way * (k + 1), left + way * k, y)
+      }
     }
   }
 
-  private ask(own: number, next: number, wide: number): void {
-    const { nearX, nearY, beach } = this
-    if (nearX[next] === NOWHERE) return
-    const x = own % wide
-    const y = (own - x) / wide
-    const [oldX, oldY] = [nearX[own]! - x, nearY[own]! - y]
-    const [newX, newY] = [nearX[next]! - x, nearY[next]! - y]
+  /** `x` and `y`: where the corner that asks is in the window. */
+  private ask(own: number, next: number, x: number, y: number): void {
+    const { nearX, nearY } = this
+    const nextX = nearX[next]!
+    if (nextX === NOWHERE) return
+    const nextY = nearY[next]!
+    const oldX = nearX[own]! - x
+    const oldY = nearY[own]! - y
+    const newX = nextX - x
+    const newY = nextY - y
     if (newX * newX + newY * newY >= oldX * oldX + oldY * oldY) return
-    nearX[own] = nearX[next]!
-    nearY[own] = nearY[next]!
-    beach[own] = beach[next]!
+    nearX[own] = nextX
+    nearY[own] = nextY
+    this.beach[own] = this.beach[next]!
   }
 
   private measure(left: number, top: number, wide: number, high: number): void {
@@ -305,6 +312,38 @@ export class Shore {
     const sea = sums[below + after]! - sums[below + before]! - sums[above + after]!
     return (sea + sums[above + before]!) / (2 * AROUND + 1) ** 2
   }
+}
+
+/** Corners of the map, from the first to the last. */
+interface Area {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Adds a corner to the area beside it, or begins a new one. Two changes far apart have much land between them. */
+function join(areas: Area[], x: number, y: number): void {
+  const isBeside = ({ left, right, top, bottom }: Area) =>
+    x >= left - SEEN && x <= right + SEEN && y >= top - SEEN && y <= bottom + SEEN
+  const area = areas.find(isBeside)
+  if (!area) return void areas.push({ left: x, right: x, top: y, bottom: y })
+  area.left = Math.min(area.left, x)
+  area.right = Math.max(area.right, x)
+  area.top = Math.min(area.top, y)
+  area.bottom = Math.max(area.bottom, y)
+}
+
+/** The height of a corner counts only here: where the shore cuts the way to the next corner, and for the cliff behind it. */
+function hasShore(rows: Int32Array, corner: number, land: number): boolean {
+  const isLand = rows[corner]! >= land
+  for (let down = -2; down <= 2; down++) {
+    for (let across = -2; across <= 2; across++) {
+      const row = rows[((corner + MAP * down) & (CELLS - 1 - MASK)) | ((corner + across) & MASK)]!
+      if (row >= land !== isLand) return true
+    }
+  }
+  return false
 }
 
 /** The mean of the neighbours. */

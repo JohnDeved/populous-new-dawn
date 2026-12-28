@@ -45,6 +45,7 @@ function scene({ card = 4, work = 1, middle = 8.3, glow = 0.5, noise = 0.02 } = 
     look: '2D-HD',
     hour: 9,
     settings: '2D-HD high',
+    resolution: '100 %',
     dressing: 900,
     loading: 400,
     live,
@@ -94,7 +95,7 @@ test('the page has a line for each scene, the passes together by who draws them,
   const page = markdown(result([scene()]))
   assert.match(
     page,
-    /\| HD day \| 120\.5 \| 8\.3 \| 9\.0 \| 12\.0 \| 1 \| 1\.00 \| 4\.00 \| 8\.00 \|/
+    /\| HD day \| 100 % \| 120\.5 \| 8\.3 \| 9\.0 \| 12\.0 \| 1 \| 1\.00 \| 4\.00 \| 8\.00 \|/
   )
   assert.match(page, /\| film: glow \| 0\.50 \| 0\.50 \|/)
   assert.match(page, /\| grass \| 1\.00 \| 25 % \|/)

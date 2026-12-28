@@ -80,7 +80,7 @@ const HD = { look: '2D-HD', hour: 9, zoom: 0 } as const
 const CLEAR = { '2d-hd weather': 'clear' }
 const DAY = { ...HD, mission: 10, set: CLEAR } as const
 
-export const STATIONS: Station[] = [
+const TESTED: Station[] = [
   {
     name: 'Town',
     about: 'the largest town, nothing happens',
@@ -217,6 +217,23 @@ export const STATIONS: Station[] = [
     set: CLEAR,
     begin: fire,
   },
+]
+
+/** With the resolution that a player gets who has not chosen one. */
+const asPlayed = (name: string): Station => {
+  const one = TESTED.find(station => station.name === name)!
+  return {
+    ...one,
+    name: name.replace('HD', 'HD auto'),
+    about: `${one.about}, with the resolution that players get`,
+    set: { ...one.set, 'world resolution': 'auto' },
+  }
+}
+
+/** The tested ones have all pixels, so that reports of any two versions can be compared. */
+export const STATIONS: Station[] = [
+  ...TESTED,
+  ...['HD day', 'HD flight', 'HD battle', 'HD fire'].map(asPlayed),
 ]
 
 /** Those that the address asks for: `?speedtest=HD night,HD day`, or a look: `?speedtest=2D-HD`. All without a wish. */

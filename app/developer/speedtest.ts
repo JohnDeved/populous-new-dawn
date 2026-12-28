@@ -8,6 +8,7 @@ import type { Watch } from './performance.ts'
 import { checksum, setUp } from './recording.ts'
 import { give } from './report.ts'
 import {
+  percent,
   clockIsWrong,
   describe,
   fileOf,
@@ -88,6 +89,9 @@ interface Needs {
 }
 
 const frame = () => new Promise(requestAnimationFrame)
+
+const resolutionOf = ({ looks, autoSharpness }: Picture) =>
+  looks.sharpness === 'auto' ? `auto, ${percent(autoSharpness)}` : percent(looks.sharpness)
 
 /**
  * The same short games on every machine, in place of the player's hands. It counts ticks and not
@@ -238,6 +242,7 @@ export class SpeedTest implements Controls, Hand {
       look: station.look,
       ...(station.hour !== undefined && { hour: station.hour }),
       settings: needs.picture.about(),
+      resolution: resolutionOf(needs.picture),
       dressing: dressed - start,
       loading: loaded - dressed,
       live,

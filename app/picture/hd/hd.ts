@@ -464,10 +464,12 @@ export class Hd {
   after(): void {
     const { camera } = this
     const { left } = this.film!
-    // While the camera stands clouds and rays take turns. Both are slow, so nobody sees it
+    // While the camera stands each picture has half of the clouds, and every second one the rays. Both are slow, so
+    // nobody sees it. But a flash is not
     this.still = this.heaven.stands ? this.still + 1 : 0
     const isFirst = this.still < 2
-    if (isFirst || this.still % 2) this.flock?.draw(camera, left)
+    const isStruck = this.air.strike.value.y > 0
+    this.flock?.draw(camera, left, isFirst || isStruck ? undefined : this.still % 2 ? 0 : 1)
     if (isFirst || this.still % 2 === 0) this.rays?.draw(camera, left)
     this.film!.draw(camera)
   }

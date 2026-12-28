@@ -121,7 +121,7 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       page: PAGE,
       group: SPEED,
       label: 'World resolution',
-      hint: 'Less is faster. Auto has fewer pixels in 2D-HD on screens with very many. The interface always has all.',
+      hint: 'Less is faster. Auto draws 2D-HD like 2560 x 1440 at most, and like 1920 x 1080 while the graphics card has too much to do. The interface always has all.',
       get choices() {
         return [
           // Not broken before its sign, there is little room

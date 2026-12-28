@@ -83,6 +83,8 @@ export class Flock {
   private readonly pixel = uniform(new Vector2())
   /** A number for each block, `Sight.reach`, and so large is this picture in blocks. */
   private readonly blocks: RenderTarget
+  /** Both halves have been drawn at this size. */
+  private isWhole = false
   private readonly scout: QuadMesh
   private readonly part = uniform(new Vector2(1, 1))
   /** From the middle of a block to its corner, as a slope, and half of it more: `Sight.free` is not exact. Or 0. */
@@ -161,6 +163,7 @@ export class Flock {
     const by = this.isFine ? Math.min(fine, own.by) : own.by
     const [wide, high] = [Math.ceil(width / by), Math.ceil(height / by)]
     if (wide === target.width && high === target.height) return
+    this.isWhole = false
     target.setSize(wide, high)
     pixel.value.set(1 / wide, 1 / high)
     blocks.setSize(Math.ceil(wide / BLOCK), Math.ceil(high / BLOCK))
@@ -172,8 +175,11 @@ export class Flock {
     await compile(this.renderer, this.quad, camera, this.target)
   }
 
-  /** Nothing is seen up to `left`, a part of the picture. */
-  draw(camera: OrthographicCamera, left: number): void {
+  /**
+   * Nothing is seen up to `left`, a part of the picture. `half`: only the upper (0) or the lower one (1), and the
+   * other stays as it is. So no picture takes much longer than the one before.
+   */
+  draw(camera: OrthographicCamera, left: number, half?: 0 | 1): void {
     this.sight.look()
     this.left.value = left
     const isFine = this.sight.out > FINER[this.isFine ? 0 : 1]
@@ -186,13 +192,25 @@ export class Flock {
     this.spread.value = isFine
       ? 0
       : 1.5 * Math.hypot(BLOCK / target.width / x, BLOCK / target.height / y)
+    cut(target, left)
+    blocks.scissorTest = false
+    const isHalf = half !== undefined && this.isWhole
+    if (isHalf) {
+      const middle = Math.floor(blocks.height / 2)
+      halve(target, half, middle * BLOCK, 0)
+      // A bit more: the rows of both begin at the other end in WebGL 2
+      halve(blocks, half, middle, 1)
+    }
+    // Or the other half would be empty
+    renderer.autoClear = !isHalf
     if (!isFine) {
       renderer.setRenderTarget(blocks)
       renderer.render(this.scout, camera)
     }
-    cut(target, left)
     renderer.setRenderTarget(target)
     renderer.render(this.quad, camera)
+    renderer.autoClear = true
+    this.isWhole = true
   }
 
   /** The direction of a place of the picture, right and up from ahead. */
@@ -249,4 +267,14 @@ export class Flock {
     const known = smoothstep(0, 0.06, min(inside.x, inside.y, inside.z)).toVar()
     return sky.mul(mix(1, seen.a, known)).add(seen.rgb.mul(known))
   }
+}
+
+/** Cuts all but the rows before or after `middle`, and `more` beyond it. */
+function halve(target: RenderTarget, half: 0 | 1, middle: number, more: number): void {
+  const from = half ? Math.max(middle - more, 0) : 0
+  const to = half ? target.height : Math.min(middle + more, target.height)
+  if (!target.scissorTest) target.scissor.set(0, 0, target.width, target.height)
+  target.scissorTest = true
+  target.scissor.y = from
+  target.scissor.w = to - from
 }
