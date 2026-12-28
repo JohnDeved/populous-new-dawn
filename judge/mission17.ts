@@ -176,9 +176,8 @@ export function winSeventeen(p: Quick, show = false): void {
     }
   }
   if (!p.shots(ARMAGEDDON)) return
-  if (!reach(p.turn + 12)) return
   say('Armageddon from the hill')
-  const arena = cell(4, 65)
+  const arena = cell(5, 65)
   p.go(arena, 1300)
   p.cast(ARMAGEDDON, p.at(arena, 360), 6)
   p.drop()
