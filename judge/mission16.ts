@@ -575,23 +575,22 @@ export function winSixteen(p: Quick, show = false): void {
   march([78, 85])
   if (!reach(21300)) return
   raze(BRAVE, [74, 104], [84, 103], [85, 99], [78, 104], [99, 111])
+  // Pull the Warriors north for the last hut, then intercept the last stand at our Shaman.
   if (!reach(21450)) return
-  raze(WARRIOR, [85, 99], [84, 103], [78, 104], [90, 110], [99, 111])
-  hunt([21800, 86, 98], [22000, 93, 91])
-  if (!reach(22120)) return
   p.kind(WARRIOR)
   const top = look(92, 76, 600)
   const hut = near(standing(CHUMARA), top)[0]
   if (hut) send(hut)
+  if (!reach(21590)) return
   p.kind(BRAVE)
-  walk([87, 92])
-  if (!reach(22350)) return
-  raze(WARRIOR, [93, 78])
-  p.kind(BRAVE)
-  walk([79, 86])
-  if (!reach(22440)) return
-  lightning(88, 93)
-  if (!reach(22550)) return
-  press(79, 86, CHUMARA)
-  reach(22700)
+  walk([73, 81])
+  if (!reach(21724)) return
+  p.kind(WARRIOR)
+  walk([73, 81])
+  if (!reach(21850)) return
+  press(75, 81, CHUMARA)
+  // Save Lightning until the last Firewarrior and three Braves bunch up in the melee.
+  if (!reach(22000)) return
+  lightning(78, 78)
+  reach(22092)
 }
