@@ -32,12 +32,12 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 14 | `?watch=speedrun-14` | 742174988 | 9264 | 768.912 | — |
 | 15 | `?watch=speedrun-15` | 1888156079 | 2896 | 240.368 | — |
 | 16 | `?watch=speedrun-16` | 956869899 | 22640 | 1879.120 | — |
-| 17 | `?watch=speedrun-17` | 56157643 | 8352 | 693.216 | — |
+| 17 | `?watch=speedrun-17` | 56157643 | 7456 | 618.848 | — |
 | 18 | `?watch=speedrun-18` | 2368830124 | 17904 | 1486.032 | — |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
-For 16–18 we also tried the first seed of each set. Mission 17 was undecided on turns 8689 and 8695 respectively. Both starts lost in Missions 16 and 18.
+For 16–18 we also tried the first seed of each set. Both attempts at Mission 17 stopped without a win on turn 7874. Both starts lost in Missions 16 and 18.
 
 ## Time
 
@@ -67,7 +67,7 @@ For 16–18 we also tried the first seed of each set. Mission 17 was undecided o
 
 ## Praying
 
-- **Protect the prayer with Swarm.** In Mission 17 start charging Swarm on turn 2250. Skip the last two training waves and march on 3200 with 34 people. Marching on 2940 left just six by turn 6162. Send Preachers to (5,66) and Firewarriors to (5,67). Use Lightning from turn 3890. Check the hill every 36 turns and cast Swarm within seven cells of the head. Armageddon was ready on 7207 and went off on 7216. Blue had 41 survivors. Checking every 48 turns within six cells took 512 turns longer. [R, M]
+- **Protect the prayer with Swarm.** In Mission 17 give seven different pairs a tree and a hut each. All seven homes finished by turn 1917, down from 2691. Charge Swarm before Lightning. March on 2450 with two Swarms ready. Check the hill every 36 turns and cast within nine cells of the head. Armageddon was ready on 6283 and went off on 6321. The earlier march and spell changes saved 896 turns. [R, M]
 - **Send only as many as the head wants.** The panel of the head shows the number. In Mission 1 it is one: six more who pray gain nothing. One Brave prays, all others walk to where they are needed next. [O]
 - **Leave him there if the head can be used again.** The next Land Bridge is ready while the first one is crossed. [O]
 - **Order a crossing before there is a bridge.** In Mission 6 pick the front Brave at (61.5,66.34). Ctrl-click (61,84) and (85,92), then click the Firestorm head at (112.5,74.5). The other Brave will pray for the bridge while the first walks. Keep the runner out of group orders until the gift arrives. Firestorm was ready on turn 2127. Sending him after the bridge was up delayed it to 2843. [R, M]
