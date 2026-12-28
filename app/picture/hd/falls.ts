@@ -184,6 +184,7 @@ export class Falls {
     mesh.frustumCulled = false
     mesh.layers.set(SHOWN)
     mesh.renderOrder = -0.5
+    mesh.name = 'falls'
     this.stage.scene.add(mesh)
     return mesh
   }

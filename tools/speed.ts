@@ -1,9 +1,12 @@
 /**
  * Plays the speed test of the game in Chromium without a window, prints the table, and saves the
- * numbers and a picture.
+ * numbers, a picture, and the report as a zip file.
  *
- *     node tools/speed.ts https://address/ work/speed.json [--webgl] [--free] [--software] [--size=1920x1080]
+ *     node tools/speed.ts https://address/ work/speed.json [--only="HD day,HD night"] [--webgl] [--free]
+ *         [--software] [--size=1920x1080] [--fine=2]
  *
+ * --only       these scenes, see app/developer/stations.ts, or a look such as 2D-HD
+ * --fine       pixels of the screen for one of the page
  * --free       draws as often as it can, without waiting for a screen. The pictures come in
  *              bursts then, so only "per s" counts
  * --software   the processor draws, if there is no graphics card. It proves that everything runs,
@@ -27,12 +30,14 @@ const { values: wants, positionals } = parseArgs({
     free: { type: 'boolean' },
     software: { type: 'boolean' },
     size: { type: 'string', default: '1920x1080' },
+    only: { type: 'string', default: '' },
+    fine: { type: 'string', default: '1' },
   },
 })
 const [address = 'http://localhost:5173/', out = 'work/speed.json'] = positionals
 const [width, height] = wants.size.split('x').map(Number) as [number, number]
-/** Milliseconds. The test takes 40 seconds on a fast machine. */
-const LONGEST = wants.software ? 90 * 60_000 : 10 * 60_000
+/** Milliseconds. The test takes three to four minutes on a fast machine. */
+const LONGEST = wants.software ? 180 * 60_000 : 20 * 60_000
 
 const CARD = ['--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist']
 const SOFTWARE = [
@@ -58,7 +63,10 @@ async function stop(problem: string): Promise<never> {
   process.exit(1)
 }
 
-const page = await browser.newPage({ viewport: { width, height } })
+const page = await browser.newPage({
+  viewport: { width, height },
+  deviceScaleFactor: Number(wants.fine),
+})
 page.on('pageerror', error => void stop(`the page has an error: ${error.message}`))
 page.on('console', message => {
   if (message.type() === 'error') console.log(message.text())
@@ -84,7 +92,7 @@ if (!wants.software && /swiftshader|llvmpipe/i.test(used)) {
 }
 
 const test = new URL(address)
-test.searchParams.set('speedtest', '')
+test.searchParams.set('speedtest', wants.only)
 if (wants.webgl) test.searchParams.set('webgl', '')
 if (wants.free) test.searchParams.set('free', '')
 await page.goto(test.href)
@@ -114,8 +122,11 @@ const { text, ...numbers } = result as { text: string; software: boolean }
 console.log(`\n${text}`)
 writeFileSync(out, JSON.stringify({ ...numbers, colours: world }, null, 2))
 await page.screenshot({ path: out.replace(/(\.json)?$/, '.png'), timeout: LONGEST })
+const report = await page.evaluate<string>(`speedtestFile.bytes().then(bytes => bytes.toBase64())`)
+const zip = out.replace(/(\.json)?$/, '.zip')
+writeFileSync(zip, Buffer.from(report, 'base64'))
 await browser.close()
-console.log(`\nSaved: ${out}`)
+console.log(`\nSaved: ${out} and ${zip}`)
 if (numbers.software && !wants.software) {
   console.error('STOPPED: the game was drawn without the graphics card')
   process.exit(1)

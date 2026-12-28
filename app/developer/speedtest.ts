@@ -1,123 +1,83 @@
+import type { Object3D, Scene as World, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import { BOX_OPEN } from '../../game/situation.ts'
-import type { Controls } from '../parts.ts'
+import type { Controls, Moment, Picture } from '../parts.ts'
 import { addButton, addCopy, addText, createBox } from './box.ts'
-import type { Summary } from './meter.ts'
+import { type Meter, PICTURES } from './meter.ts'
 import type { Watch } from './performance.ts'
+import { give } from './report.ts'
+import {
+  cardOf,
+  describe,
+  fileOf,
+  FORMAT,
+  nameOf,
+  pack,
+  type Scene,
+  type Slow,
+  type SpeedResult,
+  type Still,
+} from './speedreport.ts'
+import type { Hand, Station } from './stations.ts'
 
-/** The largest town and army of the game, by the sea. */
-export const SPEED_MISSION = 25
-/** Ticks: a station settles down, then it is measured. 40 are a second. */
-const [SETTLES, HOLDS] = [50, 200]
-const STATION = SETTLES + HOLDS
-/** The card answers some pictures late. */
-const LATE = 20
+/** Ticks: a scene settles down, then it is measured. 40 are a second. */
+const [SETTLES, HOLDS] = [60, 160]
+/** Pictures until the card has answered for all of them. */
+const LATE = 12
+/** The slowest pictures that the report shows, with so many sections of each. */
+const [SLOWEST, SECTIONS] = [6, 3]
 
-/** Cells, and steps of a circle. */
-const [CELL, CIRCLE] = [512, 2048]
-/** `object.class`, and models of people. */
+/**
+ * The still picture: milliseconds for one scene, the most rounds in it, groups before the first one, and
+ * milliseconds that a group keeps the card busy with at most so many pairs of pictures. A pair, because parts
+ * of 2D-HD take turns.
+ */
+const [LASTS, ROUNDS, WAKES, FILLS, PAIRS] = [2000, 12, 3, 16, 8]
+/** Pictures without an answer of the card until a group counts as lost. */
+const PATIENCE = 90
+/** Pixels along the longer side, and quality, of the pictures in the report. */
+const [WIDEST, QUALITY] = [1600, 0.85]
+
+/** Cells. */
+const CELL = 512
+/** `object.class` of people. */
 const PERSON = 1
-const [WARRIOR, FIREWARRIOR] = [3, 6]
-/** Spells by the numbers of the rules. */
-const [LIGHTNING, TORNADO, FIRESTORM, EARTHQUAKE, VOLCANO] = [3, 4, 8, 14, 16]
-/** Action of the original's key for a higher view, and command for its camera. */
-const HIGHER = 0x2b
 /** Bits of `input_lock_owners`: a flight of the camera. */
 const FLIES = 0xc0
 /** The opening of the mission is over after so many ticks without a box or a flight. */
 const [QUIET, TOO_LONG] = [30, 4000]
 /** Milliseconds from turn to turn. */
 const TURN = 83
-
-const HOME = [0, 118, 0] as const
-const COAST = [14, 118, 256] as const
-const FIELD = [6, 122, 0] as const
-
-interface Station {
-  name: string
-  /** Where the camera stands: cells of the map, and its angle. */
-  at: readonly [x: number, y: number, angle: number]
-  begin?(test: SpeedTest): void
-  /** With every tick. */
-  move?(game: Game): void
-}
-
-const STATIONS: Station[] = [
-  { name: 'Village', at: HOME },
-  { name: 'Coast', at: COAST },
-  {
-    name: 'Flight',
-    at: HOME,
-    move({ player }) {
-      player.camera_angle = (player.camera_angle + 10) % CIRCLE
-      player.camera_x += Math.round(120 * Math.sin((player.camera_angle * Math.PI) / 1024))
-      player.camera_y += Math.round(120 * Math.cos((player.camera_angle * Math.PI) / 1024))
-    },
-  },
-  {
-    name: 'Battle',
-    at: FIELD,
-    begin(test) {
-      for (let i = 0; i < 80; i++) {
-        const [x, y] = [FIELD[0] + (i % 16) * 0.5 - 4, FIELD[1] + (i >> 4) * 0.8 - 2]
-        test.create(WARRIOR, 0, x, y)
-        test.create(WARRIOR, 1, x, y + 0.4)
-        test.create(FIREWARRIOR, 0, x + 0.2, y + 4)
-        test.create(FIREWARRIOR, 1, x + 0.2, y - 4)
-      }
-    },
-  },
-  {
-    name: 'Fire',
-    at: HOME,
-    begin(test) {
-      const [x, y] = HOME
-      test.cast(FIRESTORM, x, y + 4)
-      test.cast(FIRESTORM, x - 4, y + 7)
-      test.cast(VOLCANO, x + 4, y + 9)
-      test.cast(EARTHQUAKE, x - 2, y + 5)
-      test.cast(TORNADO, x + 2, y + 3)
-      for (let i = 0; i < 5; i++) test.cast(LIGHTNING, x - 4 + 2 * i, y + 6)
-    },
-  },
-  { name: 'High view', at: HOME, begin: ({ game }) => game.action(HIGHER) },
-]
-
-/** What tools read. Times are milliseconds. */
-export interface SpeedResult {
-  version: string
-  about: string
-  card: string
-  software: boolean
-  webgpu: boolean
-  width: number
-  height: number
-  /** Pictures per second of the screen, 0 if unknown. */
-  screen: number
-  /** Of the rules at the end. The same on every machine with this version. */
-  checksum: string
-  warnings: string[]
-  stations: (Summary & {
-    name: string
-    /** Pictures per second that processor and card could make: an estimate. */
-    possible: number
-    calls: number
-    triangles: number
-    people: number
-  })[]
-}
+/** Seconds to 1/e of the way: how softly the free zoom follows. */
+const SOFT = 0.09
 
 /** The camera, as far as the hands tell it something. */
 interface Moves {
   mission(): void
   turn(): void
+  readonly zoom: { go(target: number, pace: number): void }
 }
 
+interface Needs {
+  game: Game
+  camera: Moves
+  picture: Picture
+  stations: readonly Station[]
+  /** Starts a mission. Over when it stands and all of it can be drawn. */
+  play(mission: number): Promise<void>
+  /** Takes one of the presets of the picture, with other values for some settings. All else is standard. */
+  dress(preset: string, own: Record<string, unknown>): void
+  /** The last lines of the console. */
+  lines: readonly string[]
+}
+
+const frame = () => new Promise(requestAnimationFrame)
+
 /**
- * The same short game on every machine, in place of the player's hands. It counts ticks and not
- * time, so a slow machine plays the same game, only longer.
+ * The same short games on every machine, in place of the player's hands. It counts ticks and not
+ * time, so a slow machine plays the same games, only longer.
  */
-export class SpeedTest implements Controls {
+export class SpeedTest implements Controls, Hand {
   /** It goes on without a player. */
   readonly away = false
   originalKeys = false
@@ -125,29 +85,39 @@ export class SpeedTest implements Controls {
   readonly ownKeys = { list: () => [], change: () => false, reset() {} }
   readonly fingers = false
   readonly game: Game
-  private readonly camera: Moves
+  /** The game stands still, and only the test draws. */
+  stands = false
+  private readonly needs: Needs
   private watch: Watch | undefined
   /** Memory of the rules for a place on the map. */
   private readonly place: number
   private readonly box = createBox()
   private readonly says = addText(this.box)
+  private station: Station
   private ticks = 0
-  /** First picture of the station that is measured, and the first one after it. */
+  /** First picture that is measured, and the first one after them. */
   private from = 0
   private to = 0
   private checksum = ''
-  private readonly stations: SpeedResult['stations'] = []
+  /** What the scene waits for: its last tick. */
+  private over = Promise.withResolvers<void>()
+  private moment: Moment | undefined
+  private done = false
+  private readonly scenes: Scene[] = []
+  private readonly rows: string[] = []
+  private readonly seen = new Map<string, Uint8Array<ArrayBuffer>>()
   private readonly warnings = new Set<string>()
 
-  constructor(game: Game, camera: Moves) {
-    this.game = game
-    this.camera = camera
-    this.place = game.rules.allocate(8)
+  constructor(needs: Needs) {
+    this.needs = needs
+    this.game = needs.game
+    this.station = needs.stations[0]!
+    this.place = needs.game.rules.allocate(8)
   }
 
   aim(): void {}
 
-  /** Once the mission stands: play its opening, unseen, and close its message boxes. */
+  /** Once a mission stands: play its opening, unseen, and close its message boxes. */
   open(): void {
     const { game } = this
     const { globals } = game
@@ -171,48 +141,132 @@ export class SpeedTest implements Controls {
   begin(watch: Watch): void {
     this.watch = watch
     document.body.append(this.box)
+    addButton(this.box, 'Stop', leave)
     watch.measure(true)
     const hidden = 'The page was hidden or another window was in front'
-    const warn = () => void (this.checksum || this.warnings.add(hidden))
+    const warn = () => void (this.done || this.warnings.add(hidden))
     addEventListener('blur', warn)
     document.addEventListener('visibilitychange', warn)
+    const { innerWidth: width, innerHeight: height } = window
+    addEventListener('resize', () => {
+      if (innerWidth !== width || innerHeight !== height)
+        this.warnings.add('The window has changed its size')
+    })
   }
 
   mission(): void {
-    this.camera.mission()
+    this.needs.camera.mission()
   }
   move(): void {}
   turn(): void {
-    this.camera.turn()
+    this.needs.camera.turn()
+  }
+  /** After the picture, in every picture. */
+  draw(moment: Moment): void {
+    this.moment = moment
+  }
+
+  /** All scenes, one after the other. */
+  async run(): Promise<void> {
+    const { stations } = this.needs
+    for (const [i, station] of stations.entries()) {
+      this.says.textContent = `Speed test ${i + 1} of ${stations.length}: ${station.name}`
+      await this.show(station)
+    }
+    this.finish()
+  }
+
+  private async show(station: Station): Promise<void> {
+    const { needs, watch } = this
+    const { meter, machine } = watch!
+    this.station = station
+    this.ticks = 0
+    this.over = Promise.withResolvers()
+    const start = performance.now()
+    needs.dress(station.look, station.set ?? {})
+    this.stands = false
+    await needs.play(station.mission)
+    const loading = performance.now() - start
+    // `deliver` counts its ticks
+    await this.over.promise
+    for (let i = 0; i < LATE; i++) await frame()
+    const { from, to, checksum } = this
+    const numbers = range(from, to)
+    const live = meter.summary(from, to)
+    const { calls, triangles } = machine
+    machine.count()
+    const { objects, people } = machine
+    const slowest = slowestOf(meter, numbers)
+    const passes = meter.passes(numbers)
+    const sent = numbers.reduce((sum, number) => sum + meter.sent[number % PICTURES]!, 0)
+    this.note(station.name, meter, numbers)
+    const still = await this.still(live.card?.average)
+    await this.photograph(station)
+    const { memory } = performance as { memory?: { usedJSHeapSize: number } }
+    const scene: Scene = {
+      name: station.name,
+      about: station.about,
+      mission: station.mission,
+      look: station.look,
+      ...(station.hour !== undefined && { hour: station.hour }),
+      settings: needs.picture.about(),
+      loading,
+      live,
+      passes,
+      slowest,
+      still,
+      possible: 0,
+      calls,
+      triangles,
+      sent: sent / numbers.length,
+      objects,
+      people,
+      memory: {
+        card: needs.picture.inside()!.renderer.info.memory.total,
+        ...(memory && { page: memory.usedJSHeapSize }),
+      },
+      checksum,
+    }
+    scene.possible = 1000 / Math.max(live.work.average, cardOf(scene) ?? 0)
+    this.scenes.push(scene)
   }
 
   /** Once in every tick, where the rules read their input. */
   deliver(): void {
-    const { game, watch } = this
-    if (!watch) return
+    const { game, watch, station } = this
+    if (!watch || this.stands) return
     if (game.globals.message_box_state === BOX_OPEN) game.pressBoxButton(0)
-    const number = Math.floor(this.ticks / STATION)
-    const tick = this.ticks++ % STATION
-    const station = STATIONS[number]
+    const tick = this.ticks++
+    if (tick === 0) {
+      const { player } = game
+      const { at } = station
+      if (at) {
+        this.point(at[0], at[1])
+        game.rules.call('request_camera_focus', this.place, at[2], 1)
+      }
+      const cell = (place: number) => (place & 0xffff) / CELL
+      const [x, y] = at ?? [cell(player.camera_x), cell(player.camera_y)]
+      station.begin?.(this, x, y)
+    }
+    if (station.look === '2D-HD') this.lead(tick)
+    station.move?.(game)
     // The pictures from the next one on
     if (tick === SETTLES) this.from = watch.meter.count
-    if (tick === 0) {
-      // Without this one, which prepares the next station
-      this.to = watch.meter.count - 1
-      if (number === STATIONS.length) this.checksum = checksum(game)
-      if (number) watch.machine.count()
-    }
-    if (tick === LATE && number) this.note(STATIONS[number - 1]!.name)
-    if (tick === LATE && number === STATIONS.length) this.finish()
-    if (!station) return
-    if (tick === 0) {
-      this.says.textContent = `Speed test ${number + 1} of ${STATIONS.length}: ${station.name}`
-      const [x, y, angle] = station.at
-      this.point(x, y)
-      game.rules.call('request_camera_focus', this.place, angle, 1)
-      station.begin?.(this)
-    }
-    station.move?.(game)
+    if (tick !== SETTLES + HOLDS) return
+    this.to = watch.meter.count - 1
+    this.checksum = sumOf(game)
+    this.stands = true
+    this.over.resolve()
+  }
+
+  /** The free zoom and the time of the day. Neither reaches the rules. */
+  private lead(tick: number): void {
+    const { needs, station } = this
+    const { zoom = 0, hour = 9 } = station
+    const target = typeof zoom === 'number' ? zoom : zoom(tick)
+    needs.camera.zoom.go(target, tick && typeof zoom !== 'number' ? SOFT : 0)
+    needs.picture.sky.runs = false
+    needs.picture.sky.hour = hour
   }
 
   create(model: number, tribe: number, x: number, y: number): void {
@@ -220,7 +274,6 @@ export class SpeedTest implements Controls {
     this.game.rules.call('create_object', PERSON, model, tribe, this.place)
   }
 
-  /** The effects of a spell, without a Shaman. */
   cast(spell: number, x: number, y: number): void {
     const { place } = this
     this.point(x, y)
@@ -237,81 +290,224 @@ export class SpeedTest implements Controls {
     rules.data.setUint16(place + 4, height, true)
   }
 
-  private note(name: string): void {
-    const { meter, machine } = this.watch!
-    const summary = meter.summary(this.from, this.to)
-    const slowest = Math.max(summary.work.average, summary.card?.average ?? 0)
-    const { calls, triangles, people } = machine
-    this.stations.push({ ...summary, name, possible: 1000 / slowest, calls, triangles, people })
+  /** The last picture once more, in a new moment without time. */
+  private again(): void {
+    const { meter } = this.watch!
+    meter.skip()
+    meter.begin(performance.now())
+    this.needs.picture.draw!({ ...this.moment!, dt: 0 })
+    meter.end()
+  }
+
+  /**
+   * Draws the last picture again and again, in groups that keep the card busy. In turns all of it, and without
+   * one of the things in the world. The first picture of a group only wakes the card up and counts for nothing.
+   */
+  private async still(live: number | undefined): Promise<Still> {
+    const { watch, moment, needs } = this
+    const { meter, machine } = watch!
+    const { renderer, stage } = needs.picture.inside()!
+    // The camera of the last picture is written over by the next one
+    this.moment = { ...moment!, camera: { ...moment!.camera }, screen: { ...moment!.screen } }
+    const isQuick = machine.software
+    const pairs = Math.round(FILLS / 2 / (live || FILLS / 2))
+    const many = 2 * Math.min(Math.max(pairs, 1), isQuick ? 1 : PAIRS)
+    const things =
+      live === undefined ? new Map<string, Object3D[]>() : thingsIn(stage as { scene: World })
+    /** Numbers of the pictures of each group, by what was missing. The first has all. */
+    const groups = new Map<string, number[][]>([
+      ['', []],
+      ...[...things.keys()].map(name => [name, []] as [string, number[][]]),
+    ])
+
+    const group = async (hidden: readonly Object3D[]): Promise<number[]> => {
+      await frame()
+      const masks = hidden.map(({ layers }) => layers.mask)
+      for (const { layers } of hidden) layers.mask = 0
+      const from = meter.count + (isQuick ? 0 : 1)
+      try {
+        for (let i = isQuick ? 1 : 0; i <= many; i++) this.again()
+      } finally {
+        hidden.forEach(({ layers }, i) => void (layers.mask = masks[i]!))
+      }
+      const { count: to } = meter
+      await answers(renderer, meter, to - 1, watch!.cardAnswers === false)
+      return range(from, to)
+    }
+
+    for (let i = 0; i < (isQuick ? 0 : WAKES); i++) await group([])
+    const end = performance.now() + LASTS
+    for (let round = 0; round < ROUNDS; round++) {
+      for (const [name, found] of groups) found.push(await group(things.get(name) ?? []))
+      if (isQuick || performance.now() > end) break
+    }
+
+    const costOf = (numbers: readonly number[]) =>
+      numbers.reduce((sum, number) => sum + Math.max(meter.card[number % PICTURES]!, 0), 0)
+    const answered = live !== undefined
+    /** Other programs only add time, so the quicker half of the groups counts. */
+    const quiet = (all: readonly number[][]) =>
+      all
+        .toSorted((a, b) => costOf(a) - costOf(b))
+        .slice(0, Math.ceil(all.length / 2))
+        .flat()
+    const priceOf = (all: readonly number[][]) => {
+      const numbers = quiet(all)
+      return costOf(numbers) / numbers.length
+    }
+    const whole = groups.get('')!
+    const numbers = quiet(whole)
+    const card = priceOf(whole)
+    const half = (odd: number) => whole.filter((_, i) => i % 2 === odd)
+    return {
+      pictures: numbers.length,
+      work:
+        numbers.reduce((sum, number) => sum + meter.work[number % PICTURES]!, 0) / numbers.length,
+      ...(answered && { card }),
+      ...(answered && whole.length > 1 && { noise: Math.abs(priceOf(half(0)) - priceOf(half(1))) }),
+      passes: meter.passes(numbers),
+      without: [...things.keys()]
+        .map(name => ({ name, saves: card - priceOf(groups.get(name)!) }))
+        .toSorted((a, b) => b.saves - a.saves),
+    }
+  }
+
+  /** What the scene looks like. */
+  private async photograph(station: Station): Promise<void> {
+    try {
+      this.again()
+      // At once: later the browser has another picture there, or none
+      const bitmap = await createImageBitmap(this.needs.picture.inside()!.renderer.domElement)
+      const part = Math.min(WIDEST / Math.max(bitmap.width, bitmap.height), 1)
+      const canvas = new OffscreenCanvas(bitmap.width * part, bitmap.height * part)
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      bitmap.close()
+      const file = await canvas.convertToBlob({ type: 'image/jpeg', quality: QUALITY })
+      this.seen.set(fileOf(station), new Uint8Array(await file.arrayBuffer()))
+    } catch (error) {
+      this.game.complain(error, 'speed test')
+    }
+  }
+
+  /** Rows for `pictures.csv`. Sections get their numbers one by one, so later rows can be longer. */
+  private note(name: string, meter: Meter, numbers: readonly number[]): void {
+    const start = meter.time[numbers[0]! % PICTURES]!
+    for (const number of numbers) {
+      const at = number % PICTURES
+      this.rows.push(
+        [
+          name,
+          (meter.time[at]! - start).toFixed(1),
+          meter.gap[at]!.toFixed(2),
+          DUE[meter.due[at]!],
+          meter.work[at]!.toFixed(2),
+          meter.card[at]! < 0 ? '' : meter.card[at]!.toFixed(3),
+          meter.sent[at],
+          ...meter.names.map((_, section) => Number(meter.part(number, section).toFixed(2))),
+        ].join(',')
+      )
+    }
   }
 
   private finish(): void {
-    const { box, says, watch } = this
+    const { box, says, watch, rows, seen } = this
     const { machine, meter } = watch!
+    this.done = true
     watch!.measure(false)
     if (machine.software) this.warnings.add('No graphics card: the processor drew all of this')
     const result: SpeedResult = {
+      format: FORMAT,
       version: String(import.meta.env.VITE_VERSION),
+      date: new Date().toISOString(),
       about: machine.about(),
       card: machine.card,
       software: machine.software,
       webgpu: machine.webgpu,
       ...machine.size,
       screen: meter.screen && 1000 / meter.screen,
-      checksum: this.checksum,
+      timed: this.scenes.some(({ live }) => live.card),
       warnings: [...this.warnings],
-      stations: this.stations,
+      scenes: this.scenes,
+      console: this.needs.lines,
     }
+    const head = [
+      'scene',
+      'at ms',
+      'gap ms',
+      'due',
+      'cpu ms',
+      'card ms',
+      'bytes sent',
+      ...meter.names,
+    ]
+    const file = pack(result, [head.map(name => name.replaceAll(',', '')).join(','), ...rows], seen)
     const text = describe(result)
-    says.textContent = text
+    says.textContent = `${text}\n\nThe report has all details, every picture's times and a picture of each scene.`
     box.classList.add('scrolls')
+    box.querySelector('nav')!.replaceChildren()
+    addButton(box, 'Save the report', () => give(nameOf(result), file))
     addCopy(box, () => text)
     addButton(box, 'Again', () => location.reload())
-    addButton(box, 'Close', () => {
-      const address = new URLSearchParams(location.search)
-      address.delete('speedtest')
-      location.search = String(address)
-    })
+    addButton(box, 'Close', leave)
     // For tools
-    Object.assign(globalThis, { speedtest: result, speedtestText: text })
+    Object.assign(globalThis, { speedtest: result, speedtestText: text, speedtestFile: file })
   }
 }
 
-/** A line of the table: its name, then numbers of so many letters. */
-const COLUMNS = [7, 7, 7, 6, 6, 6]
-const row = (name: string, ...cells: string[]) =>
-  name.padEnd(10) + cells.map((cell, i) => cell.padStart(COLUMNS[i]!)).join('')
-const digits = (number: number | undefined, places = 1) => number?.toFixed(places) ?? '-'
+/** In words what `Meter.due` says. */
+const DUE = ['', 'tick', 'turn'] as const
 
-function describe(result: SpeedResult): string {
-  const { stations, warnings, checksum: sum, screen, width, height, webgpu, card } = result
-  const rhythm = screen ? `, screen ${Math.round(screen)} per second` : ''
-  return [
-    ...warnings.map(warning => `WARNING: ${warning}\n`),
-    'Speed test',
-    `${webgpu ? 'WebGPU' : 'WebGL 2'}: ${card}`,
-    `${width} x ${height} pixels${rhythm}\n`,
-    row('', 'per s', 'middle', '1 %', 'cpu', 'card', 'could'),
-    ...stations.map(({ name, perSecond, middle, hundredth, work, card: drawn, possible }) =>
-      row(
-        name,
-        ...[perSecond, middle, hundredth, work.average, drawn?.average].map(value => digits(value)),
-        digits(possible, 0)
-      )
-    ),
-    `
-per s: pictures per second, never more than the screen has
-middle, 1 %: ms between pictures, in the middle and in the worst 1 %
-cpu, card: ms of processor and graphics card per picture
-could: pictures per second if the screen were faster. An ESTIMATE from cpu and card alone${stations.some(station => station.card) ? '' : '. This browser does not tell the time of the card, so it counts only the cpu'}
-`,
-    `Checksum ${sum}, the same on every machine with this version\n`,
-    result.about,
-  ].join('\n')
+function leave(): void {
+  const address = new URLSearchParams(location.search)
+  address.delete('speedtest')
+  location.search = String(address)
+}
+
+const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
+
+/** Until the card has told how long this picture took, or does not. */
+async function answers(renderer: WebGPURenderer, meter: Meter, number: number, isMute: boolean) {
+  if (isMute) return
+  // Three.js would only ask with the next picture of the browser
+  ;(renderer.backend as unknown as { resolveTimestamps(): void }).resolveTimestamps()
+  for (let i = 0; i < PATIENCE && meter.card[number % PICTURES]! < 0; i++) await frame()
+}
+
+/** What stands in the world and has a name, and now shows. */
+function thingsIn({ scene }: { scene: World }): Map<string, Object3D[]> {
+  const found = new Map<string, Object3D[]>()
+  for (const thing of scene.children) {
+    if (!thing.visible || !thing.name) continue
+    const meshes = 'isGroup' in thing ? thing.children : [thing]
+    if (meshes.length) found.set(thing.name, [...(found.get(thing.name) ?? []), ...meshes])
+  }
+  return found
+}
+
+function slowestOf(meter: Meter, numbers: readonly number[]): Slow[] {
+  const start = meter.time[numbers[0]! % PICTURES]!
+  return numbers
+    .toSorted((a, b) => meter.gap[b % PICTURES]! - meter.gap[a % PICTURES]!)
+    .slice(0, SLOWEST)
+    .map(number => {
+      const at = number % PICTURES
+      const card = meter.card[at]!
+      return {
+        at: meter.time[at]! - start,
+        gap: meter.gap[at]!,
+        due: DUE[meter.due[at]!] || '-',
+        work: meter.work[at]!,
+        ...(card >= 0 && { card }),
+        sections: meter.names
+          .map((name, section) => ({ name, time: meter.part(number, section) }))
+          .toSorted((a, b) => b.time - a.time)
+          .slice(0, SECTIONS),
+      }
+    })
 }
 
 /** Of everything that a saved game holds. */
-function checksum(game: Game): string {
+function sumOf(game: Game): string {
   const { address } = game.state
   const { bytes } = game.rules
   let sum = 0x811c9dc5
