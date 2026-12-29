@@ -416,10 +416,10 @@ So after the state and the record come about 100 KB of other places, listed in `
 | An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. The window for a report opens. From there the player goes on with what this page has saved or loaded last, or to the menu. If the error comes again from that save, or if there is none, only the menu is left |
 | The rules cannot start a mission, or the card stays away for 30 seconds | the same window, with a button that tries it again |
 | The start of the page | a button loads it again, and one saves a report with the error. Without a line a key does it. If the program itself does not come, or hangs for 17 seconds, `app/start/start.ts` fetches it another way and then begins again |
-| The browser is too old | `app/start/start.ts` says so before anything else, in a script that every browser can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
+| The browser is too old | `app/start/start.ts` says so before anything else, in a script that browsers since 2017 can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
 | The page of the settings does not come, for example in a tab from before a new version | the player hears that loading the page again may help, and is back in the menu |
 
-**Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, and one that breaks before the program is there. `node judge/lost.ts` takes the card away.
+**Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, one that breaks before the program is there, and a script of somebody else that fails or hangs. `node judge/lost.ts` takes the card away.
 
 ### Reports of players
 

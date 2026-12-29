@@ -1,7 +1,7 @@
 /**
  * Before the program has come: says so if the browser is too old, and loads the page again if the program does
- * not come, for nobody else can help then. The build puts it into index.html. In words that every browser
- * can read. All times are in milliseconds.
+ * not come, for nobody else can help then. The build puts it into index.html. For browsers since 2017,
+ * see vite.config.ts. All times are in milliseconds.
  */
 {
   const [HANGS, STALLS, AGAIN] = [17000, 12000, 3000]

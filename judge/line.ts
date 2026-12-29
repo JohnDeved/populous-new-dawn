@@ -161,7 +161,7 @@ for (const [name, events] of tests) {
 isForeign = true
 // On a slow line the page would not load again before the end
 share = shareOf(100)
-/** Longer than index.html waits for the program. */
+/** Longer than app/start/start.ts waits for the program. */
 const WAITS = 30_000
 await Promise.all(
   ['fails', 'hangs'].map(async how => {

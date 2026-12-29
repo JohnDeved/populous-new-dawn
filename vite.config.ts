@@ -8,10 +8,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { stripTypeScriptTypes } from 'node:module'
 import { extname, join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, transformWithOxc } from 'vite'
 import { isPacked } from './game/built.ts'
 import { loadingPicture } from './tools/loading-picture.ts'
 
@@ -95,12 +94,16 @@ function firstView(): Plugin {
       order: 'pre',
       async handler(page) {
         const picture = isPacked() && (await loadingPicture()).toString('base64')
+        // Browsers too old for the game have to read it
+        const { code } = await transformWithOxc(readStart('start.ts'), 'start.ts', {
+          target: 'es2017',
+        })
         const parts = {
           [style]: `<style>${readStart('start.css')}</style>`,
-          [script]: `<script>${stripTypeScriptTypes(readStart('start.ts'))}</script>`,
-          ...(picture && {
-            [loader]: `${loader}<img src="data:image/png;base64,${picture}" alt="" />`,
-          }),
+          [script]: `<script>${code}</script>`,
+          [loader]: picture
+            ? `${loader}<img src="data:image/png;base64,${picture}" alt="" />`
+            : loader,
         }
         for (const [place, content] of Object.entries(parts)) {
           if (!page.includes(place)) throw new Error(`index.html has no ${place}`)
