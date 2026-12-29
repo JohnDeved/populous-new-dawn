@@ -525,7 +525,19 @@ export class Materials {
     prints: Node<'float'>,
     wall: Wall
   ): Ground {
-    const relief = this.look(PICTURES, place, slope)
+    // On a wall it lies on its side
+    const isWall = wall.much.greaterThan(0.5).toVar()
+    const moves = (along: Node<'vec3'>, way: Node<'vec2'>, above: Node<'vec2'>) =>
+      select(isWall, way.mul(along.length()), above).div(TILE)
+    const relief = signed(
+      texture(this.details, select(isWall, wall.from, place).div(TILE))
+        .depth(int(PICTURES))
+        .grad(
+          moves(wall.across, vec2(1, 0), slope.across),
+          moves(wall.down, vec2(0, 1), slope.down)
+        )
+    ).toVar()
+
     const made = texture(this.made.texture, place.div(MAP))
       .grad(slope.across.div(MAP), slope.down.div(MAP))
       .toVar()
@@ -550,18 +562,12 @@ export class Materials {
     const strong = mix(0.8, this.dunes.x, grains).sub(wet.mul(0.5)).mul(up.y.mul(up.y))
     const wide = relief.xy.mul(SLOPES).mul(strong)
     bump.assign(vec3(wide.x, 0, wide.y))
-    // On a wall they lie on its side, and there they are as strong as on flat land
-    If(wall.much.greaterThan(0.5), () => {
-      const { from, right, below, across, down } = wall
-      const seen = signed(
-        texture(this.details, from.div(TILE))
-          .depth(int(PICTURES))
-          .grad(vec2(across.length().div(TILE), 0), vec2(0, down.length().div(TILE)))
-      ).toVar()
+    // On a wall they are as strong as on flat land
+    If(isWall, () => {
+      const { right, below } = wall
       const whole = up.y.smoothstep(...FULL).oneMinus()
       const much = mix(0.8, this.dunes.x, grains).mul(mix(up.y.mul(up.y), 1, whole))
-      bump.assign(right.mul(seen.x).add(below.mul(seen.y)).mul(SLOPES).mul(much))
-      tone.assign(seen.z.mul(0.08))
+      bump.assign(right.mul(relief.x).add(below.mul(relief.y)).mul(SLOPES).mul(much))
     })
 
     If(grains.greaterThan(0.02), () => {

@@ -370,7 +370,10 @@ export class Walls {
         const seen = seenAt(vec2(0))
         const luck = chance.toVar()
 
-        If(fine.greaterThan(0.02), () => {
+        // Farther away the relief is gone, and only pixels on an edge ask for another texel
+        const isEdge = max(off.x.abs(), off.y.abs()).greaterThan(0.001).toVar()
+        const isNear = texels.lessThan(TINY[1])
+        If(fine.greaterThan(0.02).and(isNear.or(isEdge)), () => {
           // The next texels, on the side where the pixel is if it lies on an edge
           const way = vec2(
             select(off.x.lessThan(-0.001), -1, 1),
@@ -385,7 +388,6 @@ export class Walls {
           if (pixels) {
             // One of them is enough: that beyond the edge, and else chance says if it is the right or the lower one
 
-            const isEdge = max(far.x, far.y).greaterThan(0.001)
             const isRight = select(
               isEdge,
               far.x.greaterThan(far.y),

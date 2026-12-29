@@ -104,6 +104,8 @@ const FEWER = 0.7
 const NIGHTLY = 0.86
 /** Its billows are so much lighter and darker than its colour. */
 const [LIT, SHADED] = [1.07, 0.84]
+/** They take their height from places so many cells apart, and glide from one to the next. */
+const APART = 4
 /** They end softly so far before what stands in them. */
 const SOFTLY = 900
 /** They are nothing where they are thinner than this. */
@@ -474,8 +476,20 @@ export class Falls {
       const way = vec2(1, 0.5).mul(drift).mul(own(0).mul(2).floor().add(1))
       const luck = vec2(own(1), own(2)).mul(LAND).add(way)
       const flat = mod(luck.sub(camera).sub(from), LAND).add(from).toVar()
-      const cell = flat.add(camera).div(256).floor()
-      const height = ground.cell(cell).y
+      // Softly over hills: with the height of the one cell below it, it would jump from cell to cell
+      const wide = flat
+        .add(camera)
+        .div(256 * APART)
+        .toVar()
+      const first = wide.floor().toVar()
+      const part = wide.sub(first).smoothstep(0, 1).toVar()
+      const land = (x: number, y: number) => ground.cell(first.add(vec2(x, y)).mul(APART)).y
+      const height = mix(
+        mix(land(0, 0), land(1, 0), part.x),
+        mix(land(0, 1), land(1, 1), part.x),
+        part.y
+      )
+
       const bent = view.bend(vec3(flat.x, height.add(rolls.y.mul(TALL * 0.55)), flat.y)).toVar()
       const size = own(3).mul(0.7).add(0.65)
       bent.addAssign(
