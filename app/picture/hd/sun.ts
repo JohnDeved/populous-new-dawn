@@ -13,17 +13,20 @@ import {
   float,
   Fn,
   If,
+  ivec2,
   mix,
   nodeObject,
   screenUV,
   smoothstep,
   texture,
+  textureLoad,
   uniform,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl'
 import {
+  Compatibility,
   DepthTexture,
   HalfFloatType,
   LessEqualCompare,
@@ -132,8 +135,11 @@ export class SunShadow {
     this.reads = sharp === 1 ? [[0, 0]] : SHARP.slice(0, sharp)
     this.webgl = 'gl' in renderer.backend
     this.depth = new DepthTexture(side, side, UnsignedShortType)
-    this.depth.compareFunction = LessEqualCompare
-    this.depth.magFilter = this.depth.minFilter = LinearFilter
+    // Not on Android, where many cards compare wrongly. There `read` does it
+    if (renderer.hasCompatibility(Compatibility.TEXTURE_COMPARE)) {
+      this.depth.compareFunction = LessEqualCompare
+      this.depth.magFilter = this.depth.minFilter = LinearFilter
+    }
     const smooth = {
       magFilter: LinearFilter,
       minFilter: LinearFilter,
@@ -319,8 +325,18 @@ export class SunShadow {
 
   /** 1 in the sun, 0 in the shadow. */
   private read(place: Node<'vec2'>, depth: Node<'float'>): Node<'float'> {
-    const read = new Compared(this.depth, place).compare(depth)
-    return nodeObject(read) as unknown as Node<'float'>
+    const map = this.depth
+    if (map.compareFunction) {
+      const read = new Compared(map, place).compare(depth)
+      return nodeObject(read) as unknown as Node<'float'>
+    }
+    // The same four texels, mixed as the card does it
+    const texel = place.mul(map.width).sub(0.5).toVar()
+    const first = ivec2(texel.floor()).toVar()
+    const { x, y } = texel.fract().toVar()
+    const lit = (right: number, down: number) =>
+      float(depth.lessThanEqual(textureLoad(map, first.add(ivec2(right, down))).x))
+    return mix(mix(lit(0, 0), lit(1, 0), x), mix(lit(0, 1), lit(1, 1), x), y)
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
