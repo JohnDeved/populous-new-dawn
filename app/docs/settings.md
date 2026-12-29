@@ -60,7 +60,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 - The film shows the same seconds of a recorded game of mission 1 in both looks, one above the other, so they cannot drift apart. `node tools/looks.ts` makes it anew. **Do that after the look of 2D-HD has clearly changed.** The rewards over the Stone Heads are left out.
 - There are two sizes. Windows with more than 1920 pixels in a row get 2560 x 1440 in AV1, if the device plays that smoothly. All others get 1920 x 1080 in H.264.
 - Until the film comes, or if the browser does not play it, its first picture stands there.
-- Letters, shadows and arrow are those of the menus before a game (`art.menu`, `light.ts`): a row is lit while the pointer is on its words, and the shadows lean away from the pointer. Only the glow at the pointer is left out. The letters are lighter than there, because they stand on dark ground. Behind the second question is the wall of the menus as dark stone.
+- Letters and shadows are those of the menus before a game (`art.menu`, `light.ts`): a row is lit while the pointer is on its words, and the shadows lean away from the pointer. Only the glow at the pointer is left out. The letters are lighter than there, because they stand on dark ground. The wall of the menus lies behind them as dark stone. For the second question it rises over the world in broken pieces (`wall.ts`).
 - The answers count only after the second question. Whoever closes the page before is asked again.
 
 ## 3. Parts for windows

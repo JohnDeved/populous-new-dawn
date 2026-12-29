@@ -99,7 +99,6 @@ export function artOf(game: Game): Art {
       return {
         letters: { plain: letters('plain'), lit: letters('lit') },
         shadows: alphabet(shadowOf(frontFont(LARGE, 'plain')), true),
-        arrow: front('fepointe', 0),
         wall: { width: box.width, height: box.height, pixels },
       }
     },
