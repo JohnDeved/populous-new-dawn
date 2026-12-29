@@ -27,7 +27,7 @@ const QUESTIONS = [
     ask: 'How should the game play?',
     answers: [
       ['Original', 'Plays exactly like the game of 1998, with all its bugs.'],
-      ['Improved', 'The same game, but bugs that can stop it are repaired.'],
+      ['Improved', 'Bug fixes and gameplay system improvements.'],
     ],
   },
 ] as const
