@@ -54,6 +54,12 @@ export function openFilm(): Film {
       film.src = file
       play()
     })
+  // The device has promised too much, or the file does not come
+  film.addEventListener('error', () => {
+    if (over || film.src !== LARGE) return
+    film.src = SMALL
+    play()
+  })
   addEventListener('pointerdown', play, true)
   document.addEventListener('visibilitychange', play)
 

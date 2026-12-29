@@ -180,6 +180,24 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   say(Boolean(await page.evaluate('films.playing')), 'and the logo plays')
   await page.context().close()
 }
+{
+  // Without the large film the small one plays
+  const page = await visitor({ viewport: { width: 2560, height: 1080 } })
+  await page.route(/looks-large/, route => route.abort())
+  const asks: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('.mp4')) asks.push(request.url())
+  })
+  await page.reload()
+  await asked(page, 'Graphics')
+  for (let i = 0; i < 40 && (!asks.length || asks.at(-1)!.includes('looks-large')); i++)
+    await page.waitForTimeout(250)
+  say(
+    asks.length > 0 && !asks.at(-1)!.includes('looks-large'),
+    'without the large film the small one comes'
+  )
+  await page.context().close()
+}
 await browser.close()
 console.log(bad ? `${bad} BAD` : 'all good')
 process.exitCode = bad ? 1 : 0
