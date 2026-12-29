@@ -11,7 +11,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 
 1. **The camera belongs to the game rules.** People turn toward the camera (`face_player_camera` 004eee50, `face_tribe_camera` 004eec80), level scripts read its place (script values 0x4d7 to 0x4d9), and "only nearby" counts from it. So TypeScript moves the camera with fractions, and **writes it as whole numbers into the player's tribe record before every turn**. Recordings for the judge must contain the camera of every turn, not only the orders.
 2. **Almost all camera motion of the original counts pictures, not time.** Keys are adjusted for the frame rate, but gliding, flights, following, turning, shake and morphs are not. At 60 pictures per second the original itself behaves differently. We take 40 as the truth and run everything from it by time.
-3. **One order per turn.** A click writes one packet. If a packet is already waiting for this turn, the click is lost without a sound (00479cf0).
+3. **One order per turn.** A click writes one packet. If a packet is already waiting for this turn, the click is lost without a sound (00479cf0). The turn takes the packet, and the next one carries it out, 83 to 175 ms after the click. **Improved gameplay carries it out at once,** so one order no longer pushes out the next (`app/controls/at-once.ts`, chapter 4.1).
 4. **There is no double click, no key repeat and no mouse wheel in the original.** Orders and spells happen on **release**, selecting and dragging start on **press**, buttons of the control panel act on **press**.
 5. **What a key or click means is decided by converted C.** Chapter 6 says what is left for TypeScript.
 6. Two statements in `original/docs/interface.md` need a correction: middle drag moves 19.1 units per pixel, not 12 (2.3), and Alt + group key glides to the group, it does not jump (4.6).
@@ -258,6 +258,8 @@ First match wins. "Ctrl+Alt" always counts like Shift for choosing orders.
 | Right release | people selected | deselect all | 0x1e |
 
 Seen in the emulator: selecting, Ctrl adding, order to ground, hut, tree, planned order, guard, deselecting, casting near and far, turning and placing a hut. The others are read. In the building phase of some network games Alt + click raises and lowers land (packets 0x84, 0x85); not needed now.
+
+**With improved gameplay** `deliver` calls `Game.hurryOrder` after each event of the mouse and the keys. It runs `process_tribe_cmd` and `clear_staged_packets`, and counts the selected people again: the rules count them once in a turn, and let go of all if there seem to be none. Commands that are not in the list `AT_ONCE` still wait for the turns. So do all orders in games with others and in the Rolling Demo. A recording holds each of these calls as `hurry`, and `judge/replay.py` does the same in the original.
 
 "Stay Selected" (option, on) adds bit 0x20000 to an order. Alt flips it for this click, also for "Autocast".
 

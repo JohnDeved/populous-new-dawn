@@ -6,7 +6,11 @@ import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE, type Pointed } from '../game/input.ts'
+import { DEMO_PLAYS, IMPROVED, MENU_OPEN } from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
+import { Recorder } from '../app/developer/record.ts'
+import { checksum, Playback, setUp } from '../app/developer/recording.ts'
+import { carryOut } from '../app/controls/at-once.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
 import { pretendPage } from '../app/controls/pretend.ts'
@@ -169,6 +173,165 @@ test('a click that the window loses is no order, and no key stays down', { skip 
   tick(false)
   assert.equal(rules.bytes[rules.address('keys_held') + 0xc8], 0)
   assert.deepEqual([order.command, player.selected_count], [0, 1])
+})
+
+/** A brave of the player, and clicks on him and on the ground beside him. */
+function clicks(game: Game, improved: boolean) {
+  const { globals, rules } = game
+  if (improved) globals.session_flags_2 |= IMPROVED
+  let brave = 0
+  game.each(({ address, model, tribe }) => {
+    if (model === BRAVE && tribe === globals.player_tribe) brave = address
+  }, PERSON)
+  const person = game.view('person', brave)
+  const { id, x, y } = person
+  let under: Omit<Pointed, 'screen'> = {}
+  const { page, controls } = connect(game, () => under)
+  page.fire('pointermove', { clientX: 300, clientY: 200 })
+  const tick = (turn = false) => {
+    controls.aim()
+    game.tick({ turn, controls: () => controls.deliver() })
+  }
+  const click = (button: number, on: Omit<Pointed, 'screen'>, more = {}) => {
+    under = on
+    page.fire('mousedown', { button, ...more })
+    tick()
+    page.fire('mouseup', { button, ...more })
+    tick()
+  }
+  return {
+    page,
+    person,
+    tick,
+    select: () => click(0, { person: id, ground: { x, y } }),
+    go: (far: number, more = {}) => click(0, { ground: { x: x + far, y } }, more),
+    dismiss: () => click(2, { ground: { x: x + 2000, y } }),
+    /** Command and place of all orders that he has. */
+    orders: () =>
+      Array.from({ length: 8 }, (_, i) => rules.data.getUint16(person.orders + 2 * i, true))
+        .filter(Boolean)
+        .map(number => {
+          const { command, a, b } = game.view(
+            'order',
+            game.state.orders + number * game.sizeOf('order')
+          )
+          return [command, a, b]
+        }),
+  }
+}
+
+test(
+  'with improved gameplay an order needs no turn, and leaves room for the next',
+  { skip },
+  async () => {
+    const game = await begin()
+    const { player } = game
+    const { person, tick, select, go, dismiss, orders } = clicks(game, true)
+    select()
+    assert.equal(player.selected_count, 1)
+    // The rules let go of nobody who is selected
+    tick()
+    tick(true)
+    assert.equal(player.selected_count, 1)
+    // An order and a right click, both between two turns
+    go(2000)
+    dismiss()
+    assert.equal(orders().length, 1)
+    assert.deepEqual([player.selected_count, person.selection_flags & 0x80], [0, 0])
+  }
+)
+
+test(
+  'with original gameplay an order waits for its turns, and the next is lost',
+  { skip },
+  async () => {
+    const game = await begin()
+    const { player } = game
+    const { tick, select, go, dismiss, orders } = clicks(game, false)
+    select()
+    tick(true)
+    assert.equal(player.selected_count, 0)
+    tick(true)
+    assert.equal(player.selected_count, 1)
+    go(2000)
+    dismiss()
+    assert.equal(orders().length, 0)
+    tick(true)
+    tick(true)
+    assert.deepEqual([orders().length, player.selected_count], [1, 1])
+  }
+)
+
+test(
+  'under a menu, in the demo, with others and on the way out an order waits',
+  { skip },
+  async () => {
+    const game = await begin()
+    const { globals } = game
+    const [NEARBY, LEAVE, NETWORK] = [0x5f, 0x1a, 8]
+    globals.session_flags_2 |= IMPROVED
+    game.order(NEARBY)
+    for (const [name, bit] of [
+      ['level_flags_1', MENU_OPEN],
+      ['demo_flags', DEMO_PLAYS],
+      ['session_flags', NETWORK],
+      ['session_flags_2', IMPROVED],
+    ] as const) {
+      globals[name] ^= bit
+      carryOut(game)
+      assert.equal(game.waitingOrder.command, NEARBY, name)
+      globals[name] ^= bit
+    }
+    carryOut(game)
+    assert.equal(game.waitingOrder.command, 0)
+    game.order(LEAVE)
+    carryOut(game)
+    assert.equal(game.waitingOrder.command, LEAVE)
+  }
+)
+
+test('orders are the same in both, also planned ones', { skip }, async () => {
+  const found = []
+  for (const improved of [false, true]) {
+    const { page, tick, select, go, orders } = clicks(await begin(), improved)
+    const rest = () => {
+      for (let i = 0; i < 3; i++) tick(true)
+    }
+    select()
+    rest()
+    page.fire('keydown', { code: 'ControlLeft', key: 'Control', ctrlKey: true })
+    go(3000, { ctrlKey: true })
+    rest()
+    go(2000, { ctrlKey: true })
+    rest()
+    page.fire('keyup', { code: 'ControlLeft', key: 'Control' })
+    go(1000)
+    rest()
+    found.push(orders())
+  }
+  assert.equal(found[0]!.length, 3)
+  assert.deepEqual(found[1], found[0])
+})
+
+test('a recording holds that an order was carried out at once', { skip }, async () => {
+  const game = await begin()
+  const start = game.rules.bytes.slice()
+  const { tick, select, go, dismiss } = clicks(game, true)
+  const recorder = new Recorder(game, false)
+  recorder.start()
+  select()
+  go(2000)
+  dismiss()
+  for (let i = 0; i < 12; i++) tick(i % 3 === 0)
+  const recording = recorder.result!
+  const kinds = recording.moments.flatMap(({ during = [] }) => during.map(([kind]) => kind))
+  assert.equal(kinds.filter(kind => kind === 'hurry').length, 3)
+  const again = new Game(readProgram())
+  again.restore([{ address: 0, content: start }])
+  setUp(again, recording)
+  const playback = new Playback(again, recording)
+  while (playback.step());
+  assert.equal(checksum(again), checksum(game))
 })
 
 test('Z, Y and the camera places go by the letter on a German keyboard', { skip }, async () => {

@@ -24,6 +24,7 @@ export type Step =
   | ['point', Pointed]
   | ['key' | 'mouse', code: number, down: number]
   | ['button', id: number]
+  | ['hurry']
   | ['call', name: string, ...given: number[]]
   | ['set', name: string, ...values: number[]]
   | ['bits', name: string, mask: number, value: number]
@@ -277,6 +278,7 @@ export class Playback {
     else if (step[0] === 'key') game.key(step[1], step[2] !== 0)
     else if (step[0] === 'mouse') game.mouse(step[1], step[2] !== 0)
     else if (step[0] === 'button') game.pressButton(step[1])
+    else if (step[0] === 'hurry') game.hurryOrder()
     else if (step[0] === 'call') game.rules.call(step[1], ...step.slice(2).map(Number))
     else if (step[0] === 'bits') {
       const [, name, mask, value] = step

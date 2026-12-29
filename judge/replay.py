@@ -252,6 +252,8 @@ class Replay(Pair):
             self.point_at(values[0])
         elif kind == 'button':
             self.button = values[0]
+        elif kind == 'hurry':
+            self.hurry_order()
         elif kind == 'call':
             o.call(FUNCTION[values[0]], *map(int, values[1:]))
         elif kind == 'bits':
@@ -266,6 +268,19 @@ class Replay(Pair):
                 o.call(FUNCTION['menu_mouse_button'], code, down, x, y, 0)
             else:
                 o.call(FUNCTION['handle_mouse_button'], code, down, x, y, 0)
+
+    def hurry_order(self):
+        """Improved gameplay, as hurryOrder in game/game.ts."""
+        o = self.o
+        number = o.u8(address('player_tribe'))
+        tribe = STATE + offset('game_state', 'tribes') + number * size('tribe')
+        order = address('temp_tribe_command_buffer') + number * size('order_packet')
+        if not o.u8(tribe + offset('tribe', 'active')) or not o.u8(order + offset('order_packet', 'command')):
+            return
+        o.call(FUNCTION['process_tribe_cmd'], tribe, order)
+        o.call(FUNCTION['clear_staged_packets'])
+        selected = o.call(FUNCTION['count_selected_people'], tribe)
+        o.set_u32(tribe + offset('tribe', 'selected_count'), selected)
 
     def point_at(self, point):
         super().point_at(point)
