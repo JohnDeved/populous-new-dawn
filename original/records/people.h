@@ -44,7 +44,7 @@ enum class PersonState : u8 {
 };
 constexpr int person_states = 46;
 
-enum class SelectionFlag : u8 { selected = 0x80 };
+enum class SelectionFlag : u8 { selected_at_last_order = 0x1, selected = 0x80 };
 
 enum class Assignment : u16 {
   in_training = 0x4,
@@ -112,6 +112,7 @@ struct PersonPart {
   u8 disguise;
 
   bool has(SelectionFlag flag) const { return selection_flags & u8(flag); }
+  void clear(SelectionFlag flag) { selection_flags &= ~u8(flag); }
   bool has(Assignment flag) const { return assignment & u16(flag); }
   void set(Assignment flag) { assignment |= u16(flag); }
   void clear(Assignment flag) { assignment &= ~u16(flag); }
@@ -121,6 +122,24 @@ struct PersonPart {
   bool is_in_training() const { return has(Assignment::in_training); }
 };
 static_assert(sizeof(PersonPart) == 0xb3 - 0x68);
+
+/** How far a person is with the order to enter a building. His `substate`. */
+enum class EntryStep : u8 {
+  begins,
+  walks_to_door,
+  joins_queue,
+  waits,
+  goes_in,
+  is_in_door,
+  is_called,  // out of the queue
+  walks_from_queue,
+  is_turned_away,
+  walks_back,
+  begins_work,
+  works,
+  begins_training,
+  is_in_training,
+};
 
 enum class AngelStep : u8 { appears = 1, strikes = 6, shrinks = 7, ends = 8 };
 

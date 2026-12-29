@@ -36,12 +36,6 @@ struct Circle {
   Object *last_guard;  // the others follow over PersonPart::link
 };
 
-static const Order *current_order(const Object &person) {
-  const PersonPart &part = person.as_person;
-  const u16 order = part.immediate_order ? part.immediate_order : part.orders[part.order_cursor];
-  return order ? &game_state.orders[order] : nullptr;
-}
-
 /** Whether a person belongs to this helper and has come to its area. */
 static bool is_guard_of(const Object &helper, const Object &person) {
   if (person.kind != Kind::person || person.tribe != helper.tribe) return false;

@@ -117,6 +117,13 @@ inline u16 angle_when_moving(const Object &object, u16 heading) {
   return object.has(Flag2::walks_backwards) ? opposite_angle(heading) : heading;
 }
 
+/** Turn somebody at once. */
+inline void face(Object &person, u16 angle) {
+  if (person.has(Flag2::turns_to_angle)) person.turn_to.x = angle;
+  person.heading = angle;
+  person.angle = angle_when_moving(person, angle);
+}
+
 /** A push after friction. */
 constexpr i16 slowed(i32 push, i32 friction) {
   if (absolute(push) < friction) return 0;
