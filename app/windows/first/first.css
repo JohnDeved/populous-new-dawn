@@ -1,17 +1,10 @@
-/* The questions before the first menu. Dark and simple, only the large words are letters of the game */
-@import '@fontsource/barlow/latin-400.css';
-
+/* The questions before the first menu, in the letters and the light of the menus. --u is a unit of them */
 .first {
-  /* Its own unit: a pixel of a window of 1280 x 720 */
-  --v: min(100vw / 1280, 100vh / 720);
   position: absolute;
   inset: 0;
   overflow: hidden;
   background: #000;
-  color: #e9e4d8;
-  font:
-    max(14px, 19 * var(--v)) / 1.45 Barlow,
-    sans-serif;
+  cursor: var(--arrow);
   text-align: center;
 
   > canvas {
@@ -19,72 +12,48 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    transition: filter 0.8s;
-  }
-  &.second > canvas {
-    filter: blur(calc(14 * var(--v))) brightness(0.3);
-    /* The blur has no dark rim then */
-    transform: scale(1.06);
   }
   section {
     position: absolute;
     inset: 0;
-    animation: first-in 0.7s;
-    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: first-in 0.5s;
   }
   h1 {
-    margin: calc(44 * var(--v)) 0 calc(14 * var(--v));
-    font:
-      max(26px, 46 * var(--v)) / 1 'Populous Large',
-      serif;
+    margin: calc(26 * var(--u)) 0 calc(6 * var(--u));
+    font: inherit;
   }
-  p {
-    margin: 0;
-  }
-  #windows & button {
-    border: 0;
-    background: none;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-  button:focus {
-    outline: none;
-  }
-  button:focus-visible {
-    outline: 2px solid #e0b23c;
-  }
-  b {
+  small {
     display: block;
-    margin-bottom: 0.2em;
     font:
-      max(22px, 34 * var(--v)) / 1.1 'Populous Large',
-      serif;
+      calc(16 * var(--u)) / 0.75 'Populous Small',
+      sans-serif;
+    opacity: 0.8;
   }
   footer {
-    position: absolute;
-    inset: auto 0 max(calc(26 * var(--v)), env(safe-area-inset-bottom));
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
-    gap: calc(36 * var(--v));
-    color: #a39d90;
-    font-size: max(13px, 16 * var(--v));
-
-    button {
-      min-height: max(36px, 40 * var(--v));
-    }
-    button:hover {
-      color: #fff;
-    }
+    gap: calc(10 * var(--u));
+    margin-bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
   }
-  kbd {
-    margin-right: 0.4em;
-    padding: 0 0.45em;
-    border: 1px solid;
-    border-radius: 3px;
-    font: inherit;
-    font-size: 0.85em;
-  }
+}
+#windows .first button {
+  border: 0;
+  background: none;
+}
+.first button:focus {
+  outline: none;
+}
+.first.first-goes {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s;
+}
+.first.first-keys {
+  cursor: none;
 }
 
 @keyframes first-in {
@@ -93,20 +62,54 @@
   }
 }
 
-.first-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#000c, transparent 26%, transparent 52%, #000d 78%, #000);
-  .second & {
-    background: #0004;
-  }
+.first-word {
+  display: inline-block;
+  font:
+    calc(16 * var(--u)) / 1.75 'Populous Menu',
+    serif;
+  /* The letters are dark, for a light wall. Here they are as light as worn stone */
+  filter: saturate(0.4) brightness(2.8);
+}
+.first-heading {
+  font-family: 'Populous Menu Heading', serif;
+  filter: none;
+}
+.first-lit .first-word {
+  font-family: 'Populous Menu Lit', serif;
+  filter: none;
+}
+
+/* How much of the wall lies over the world */
+@property --wall {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+/* The wall of the menus, of dark stone. The world fades into it, and behind the second question it is whole */
+.first > .first-wall {
+  --wall: 0;
+  filter: grayscale(0.8) contrast(1.7) brightness(0.27);
+  mask-image: linear-gradient(
+    rgb(0 0 0 / max(0.85, var(--wall))),
+    rgb(0 0 0 / var(--wall)) 26%,
+    rgb(0 0 0 / var(--wall)) 52%,
+    rgb(0 0 0 / max(0.92, var(--wall))) 78%,
+    #000
+  );
+  transition:
+    --wall 0.6s,
+    filter 0.6s;
+}
+.first-second > .first-wall {
+  --wall: 1;
+  filter: grayscale(0.8) contrast(1.7) brightness(0.15);
 }
 
 /* The border between both looks. It ends before the words */
 .first-cut {
   position: absolute;
-  top: calc(156 * var(--v));
-  bottom: calc(210 * var(--v));
+  top: calc(92 * var(--u));
+  bottom: calc(140 * var(--u));
   width: 1px;
   background: #fff9;
   pointer-events: none;
@@ -116,9 +119,9 @@
     top: 50%;
     left: 50%;
     box-sizing: border-box;
-    width: max(32px, 46 * var(--v));
+    width: max(32px, 30 * var(--u));
     aspect-ratio: 1;
-    padding: calc(max(32px, 46 * var(--v)) / 4);
+    padding: calc(max(32px, 30 * var(--u)) / 4);
     border: 1px solid #fffc;
     border-radius: 50%;
     background: #0008;
@@ -129,61 +132,29 @@
   }
 }
 
-.first-picks {
-  position: absolute;
-  inset: auto 0 calc(78 * var(--v));
+.first-rows {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
+  justify-items: center;
+  width: 100%;
+  margin: auto 0 calc(20 * var(--u));
 
-  /* The number: parts.css takes the distance from all buttons */
-  #windows & button {
-    padding: calc(16 * var(--v)) calc(70 * var(--v));
-    opacity: 0.8;
-    transition: opacity 0.3s;
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  small {
+    max-width: calc(250 * var(--u));
+    margin: calc(4 * var(--u)) calc(8 * var(--u)) calc(10 * var(--u));
     text-wrap: balance;
   }
-  button:is(:hover, :focus-visible) {
-    opacity: 1;
-    b {
-      font-palette: --gold;
-    }
-  }
-  .second & {
-    inset: 30% 0 24%;
-    align-items: center;
-    background: linear-gradient(#4a463e, #4a463e) center / 1px 100% no-repeat;
+  .first-second & {
+    margin-bottom: auto;
   }
 }
 
-@media (max-aspect-ratio: 1) {
-  .first h1 {
-    margin-top: max(7vh, env(safe-area-inset-top));
-  }
-  .first-cut {
-    top: calc(7vh + 84px);
-    bottom: 226px;
-  }
-  .first-picks,
-  .second .first-picks {
-    bottom: 76px;
-  }
-  #windows .first-picks button {
-    padding: 16px 12px;
-  }
-  .second .first-picks {
-    top: 34%;
-  }
-  .first footer {
-    bottom: max(16px, env(safe-area-inset-bottom));
-    gap: 22px;
-  }
-}
-@media (pointer: coarse) {
-  .first kbd {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .first,
   .first * {

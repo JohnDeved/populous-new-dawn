@@ -419,6 +419,7 @@ static void guard_shaman(TribeId tribe_id, Object &shaman) {
   plan.angle = tribe.shaman_guard_angle;
   // When call_guards_back took the order of the last one, the original divides by 0 here, and stops
   if (tribe.shaman_guard_count) plan.step = 2048 / i16(tribe.shaman_guard_count);
+  else if (!has(SessionFlag2::improved)) __builtin_trap();
   wait_for_guards(shaman, place_shaman_guards(plan, cell, shaman));
 }
 

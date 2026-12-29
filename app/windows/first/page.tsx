@@ -1,25 +1,17 @@
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { toggleFull } from '../../full-screen.ts'
+import { openFilm } from './film.ts'
 import type { Choice } from './first.ts'
+import { cursorOf, type Dress, type Light, paintLight } from './light.ts'
 // oxlint-disable-next-line import/no-unassigned-import -- Vite puts it into the page
 import './first.css'
 
-/**
- * The same seconds of mission 1 in both looks, from tools/looks.ts. They lie above each other in one film,
- * so they can never drift apart. The still picture is its beginning, until the film comes.
- */
-const FILM = new URL('./looks.mp4', import.meta.url).href
-const STILL = new URL('./looks.jpg', import.meta.url).href
-/** The part of the height that is cut off above, if the window is wider than the film. */
-const ABOVE = 0.35
 /** Where the border stands when one side is pointed at. */
 const [LEFT, RIGHT] = [0.1, 0.9]
 /** It moves by itself so far to both sides, and so fast, until somebody takes it. */
 const [SWAY, SWAYS] = [0.16, 1700]
 /** Seconds to 1/e: by itself, and behind the pointer. */
 const [CALM, QUICK] = [0.33, 0.05]
-/** More pixels than this for one of the page show nothing new: the film has no more. */
-const FINEST = 2
 
 const QUESTIONS = [
   {
@@ -39,70 +31,79 @@ const QUESTIONS = [
     ],
   },
 ] as const
+const BACK = 'Back'
+/** Milliseconds in which it goes dark behind the last answer, as in first.css. */
+const GOES = 500
 
-type Source = HTMLVideoElement | HTMLImageElement
-const sizeOf = (source: Source) =>
-  source instanceof HTMLVideoElement
-    ? [source.videoWidth, source.videoHeight]
-    : [source.naturalWidth, source.naturalHeight]
+const unitOf = (element: Element) =>
+  parseFloat(getComputedStyle(element).getPropertyValue('--u')) || 1
 
-/** Classic up to `split`, a part of the width, and modern behind it. */
-function paint(canvas: HTMLCanvasElement, source: Source, split: number): void {
-  const ratio = Math.min(devicePixelRatio, FINEST)
-  const [width, height] = [canvas.clientWidth, canvas.clientHeight].map(size =>
-    Math.round(size * ratio)
-  ) as [number, number]
-  const [wide, both] = sizeOf(source) as [number, number]
-  if (!width || !height || !wide) return
-  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
-  const high = both / 2
-  const scale = Math.max(width / wide, height / high)
-  const [seenWide, seenHigh] = [width / scale, height / scale]
-  const [left, top] = [(wide - seenWide) / 2, (high - seenHigh) * ABOVE]
+/** Shows the wall as large as the menus will show it, pixel by pixel. */
+function paintWall(canvas: HTMLCanvasElement, wall: HTMLCanvasElement): void {
+  canvas.width = Math.round(canvas.clientWidth * devicePixelRatio)
+  canvas.height = Math.round(canvas.clientHeight * devicePixelRatio)
   const paper = canvas.getContext('2d')!
-  for (const [look, from, to] of [
-    [0, 0, split],
-    [1, split, 1],
-  ] as const) {
-    if (to <= from) continue
-    // A pixel less, or the other look shines through where they meet
-    const y = top + high * look + 0.5
-    paper.drawImage(
-      source,
-      left + seenWide * from,
-      y,
-      seenWide * (to - from),
-      seenHigh - 1,
-      width * from,
-      0,
-      width * (to - from),
-      height
-    )
-  }
+  paper.imageSmoothingEnabled = false
+  const scale = Math.max(canvas.width / wall.width, canvas.height / wall.height)
+  paper.drawImage(wall, 0, 0, wall.width * scale, wall.height * scale)
 }
 
-export function First({ onDone }: { onDone(choice: Choice): void }) {
+interface RowGiven {
+  name: string
+  text?: string
+  isLit: boolean
+  onChoose(): void
+  /** The keys stand on it now. */
+  onKey(button: HTMLElement): void
+}
+function Row({ name, text, isLit, onChoose, onKey }: RowGiven) {
+  return (
+    <button
+      type="button"
+      data-row={name}
+      className={isLit ? 'first-lit' : undefined}
+      onClick={event => {
+        // The second press of a double click belongs to the question before
+        if (event.detail < 2) onChoose()
+      }}
+      onFocus={event => {
+        if (event.currentTarget.matches(':focus-visible')) onKey(event.currentTarget)
+      }}
+    >
+      <b className="first-word">{name}</b>
+      {text && <small>{text}</small>}
+    </button>
+  )
+}
+
+interface Given {
+  dress: Dress
+  /** The wall for the window as it is now. */
+  wallFor(): Promise<HTMLCanvasElement>
+  /** It is on the screen. */
+  onShown(): void
+  onDone(choice: Choice): void
+}
+
+export function First({ dress, wallFor, onShown, onDone }: Given) {
   const [modern, setModern] = useState<boolean>()
-  const canvas = useRef<HTMLCanvasElement>(null)
+  /** The row that is lit: under the pointer, or chosen by the keys. */
+  const [lit, setLit] = useState<string>()
+  const [goes, setGoes] = useState(false)
+  const page = useRef<HTMLElement>(null)
+  const world = useRef<HTMLCanvasElement>(null)
+  const wall = useRef<HTMLCanvasElement>(null)
+  const glow = useRef<HTMLCanvasElement>(null)
   const cut = useRef<HTMLDivElement>(null)
-  const picks = useRef<HTMLDivElement>(null)
+  const light = useRef<Light>({ x: innerWidth / 2, y: innerHeight / 2, glows: false })
   /** Where the player wants the border. Nothing: it sways. */
   const wanted = useRef<number>(undefined)
   const isSecond = modern !== undefined
   const { title, ask, answers } = QUESTIONS[Number(isSecond)]!
 
+  useEffect(onShown, [onShown])
   useEffect(() => {
-    const still = new Image()
-    still.src = STILL
-    const film = document.createElement('video')
-    Object.assign(film, { src: FILM, muted: true, loop: true, playsInline: true })
-    const play = () => {
-      // A browser may refuse, for example to save power. Then the picture stands
-      if (film.paused && !document.hidden) film.play().catch(() => {})
-    }
-    play()
-    addEventListener('pointerdown', play, true)
-    document.addEventListener('visibilitychange', play)
+    const film = openFilm()
     let [split, last] = [0.5, performance.now()]
     let next = requestAnimationFrame(function draw(now) {
       next = requestAnimationFrame(draw)
@@ -110,33 +111,63 @@ export function First({ onDone }: { onDone(choice: Choice): void }) {
       const part = 1 - Math.exp((last - now) / 1000 / (wanted.current === undefined ? CALM : QUICK))
       split += (goal - split) * Math.min(Math.max(part, 0), 1)
       last = now
-      const source = film.readyState >= film.HAVE_CURRENT_DATA ? film : still
-      if (canvas.current) paint(canvas.current, source, split)
+      if (world.current) film.paint(world.current, split)
       if (cut.current) cut.current.style.left = `${split * 100}%`
+      if (!page.current || !glow.current) return
+      const words = page.current.querySelectorAll<HTMLElement>('.first-word')
+      paintLight(glow.current, dress, words, light.current, unitOf(page.current), now)
     })
     return () => {
       cancelAnimationFrame(next)
-      removeEventListener('pointerdown', play, true)
-      document.removeEventListener('visibilitychange', play)
-      film.pause()
-      film.removeAttribute('src')
-      film.load()
+      film.stop()
     }
-  }, [])
+  }, [dress])
+
+  useEffect(() => {
+    let size = 0
+    const show = (content: HTMLCanvasElement) => {
+      if (!page.current || !wall.current) return
+      page.current.style.setProperty('--arrow', cursorOf(dress, unitOf(page.current)))
+      paintWall(wall.current, content)
+    }
+    const resize = () => {
+      const own = ++size
+      void wallFor().then(content => own === size && show(content))
+    }
+    show(dress.wall)
+    addEventListener('resize', resize)
+    return () => {
+      size = -1
+      removeEventListener('resize', resize)
+    }
+  }, [dress, wallFor])
 
   function choose(second: boolean) {
-    if (isSecond) onDone({ modern, improved: second })
-    else {
-      // The world is seen behind the next question as he wants it
-      wanted.current = second ? 0 : 1
-      setModern(second)
-      if (picks.current?.contains(document.activeElement))
-        (document.activeElement as HTMLElement).blur()
+    if (isSecond) {
+      // A second press would already end the film that comes now
+      setGoes(true)
+      setTimeout(() => onDone({ modern, improved: second }), GOES)
+      return
     }
+    setLit(undefined)
+    setModern(second)
   }
   const back = useCallback(() => {
     wanted.current = undefined
+    setLit(undefined)
     setModern(undefined)
+  }, [])
+
+  /** The keys have chosen a row: the light stands in its middle, and the arrow is gone. */
+  const choseByKey = useCallback((button: HTMLElement) => {
+    const { left, top, width, height } = button
+      .querySelector('.first-word')!
+      .getBoundingClientRect()
+    light.current = { x: left + width / 2, y: top + height / 2, glows: false }
+    page.current?.classList.add('first-keys')
+    setLit(button.dataset.row)
+    if (button.dataset.row !== BACK)
+      wanted.current = button.dataset.row === QUESTIONS[0].answers[1][0] ? LEFT : RIGHT
   }, [])
 
   useEffect(() => {
@@ -145,11 +176,13 @@ export function First({ onDone }: { onDone(choice: Choice): void }) {
       event.stopPropagation()
       const { key, repeat, ctrlKey, altKey, metaKey } = event
       if (ctrlKey || altKey || metaKey) return
-      if (key === 'ArrowLeft' || key === 'ArrowRight') {
-        const right = key === 'ArrowRight'
-        picks.current?.querySelectorAll('button')[Number(right)]?.focus()
+      const rows = [...page.current!.querySelectorAll('button')]
+      const go = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 0, ArrowDown: 2 }[key]
+      if (go !== undefined) {
+        rows[Math.min(go, rows.length - 1)]!.focus()
         event.preventDefault()
-      } else if (repeat) return
+      } else if (key === 'Enter' && repeat) event.preventDefault()
+      else if (repeat) return
       else if (key === 'Escape') back()
       else if (key.toLowerCase() === 'f') toggleFull()
     }
@@ -157,24 +190,38 @@ export function First({ onDone }: { onDone(choice: Choice): void }) {
     return () => removeEventListener('keydown', press, true)
   }, [back])
 
-  const move = ({ clientX, currentTarget }: PointerEvent<HTMLElement>) => {
-    if (!isSecond) wanted.current = clientX / currentTarget.clientWidth
+  function move(event: PointerEvent<HTMLElement>) {
+    const { clientX: x, clientY: y, pointerType, buttons, currentTarget, target } = event
+    light.current = { x, y, glows: pointerType === 'mouse' || buttons > 0 }
+    currentTarget.classList.remove('first-keys')
+    const row = (target as Element).closest('button')?.dataset.row
+    setLit(row)
+    if (isSecond) return
+    const side = answers.findIndex(([name]) => name === row)
+    wanted.current = side < 0 ? x / currentTarget.clientWidth : side ? LEFT : RIGHT
   }
-  /** A side that is pointed at takes most of the window. */
-  const show = (second: boolean) => {
-    if (!isSecond) wanted.current = second ? LEFT : RIGHT
+  function leave() {
+    light.current.glows = false
+    setLit(undefined)
+    if (!isSecond) wanted.current = undefined
   }
   return (
     <main
-      className={isSecond ? 'first second' : 'first'}
+      ref={page}
+      className={['first', isSecond && 'first-second', goes && 'first-goes']
+        .filter(Boolean)
+        .join(' ')}
       onPointerMove={move}
       onPointerDown={move}
-      onPointerLeave={() => {
-        if (!isSecond) wanted.current = undefined
+      onPointerUp={event => {
+        if (event.pointerType !== 'mouse') light.current.glows = false
       }}
+      onPointerLeave={leave}
+      onPointerCancel={leave}
     >
-      <canvas ref={canvas} />
-      <div className="first-shade" />
+      <canvas ref={world} />
+      <canvas ref={wall} className="first-wall" />
+      <canvas ref={glow} />
       {!isSecond && (
         <div className="first-cut" ref={cut}>
           <svg viewBox="0 0 24 12">
@@ -183,33 +230,24 @@ export function First({ onDone }: { onDone(choice: Choice): void }) {
         </div>
       )}
       <section key={title}>
-        <h1>{title}</h1>
-        <p>{ask}</p>
-        <div className="first-picks" ref={picks}>
+        <h1>
+          <b className="first-word first-heading">{title}</b>
+        </h1>
+        <small>{ask}</small>
+        <div className="first-rows">
           {answers.map(([name, text], i) => (
-            <button
+            <Row
               key={name}
-              type="button"
-              onClick={() => choose(Boolean(i))}
-              onFocus={() => show(Boolean(i))}
-              onPointerMove={event => {
-                event.stopPropagation()
-                show(Boolean(i))
-              }}
-              onPointerDown={event => event.stopPropagation()}
-            >
-              <b>{name}</b>
-              {text}
-            </button>
+              {...{ name, text }}
+              isLit={lit === name}
+              onChoose={() => choose(Boolean(i))}
+              onKey={choseByKey}
+            />
           ))}
         </div>
         <footer>
-          {isSecond && (
-            <button type="button" onClick={back}>
-              <kbd>Esc</kbd> Back
-            </button>
-          )}
-          You can change this later in the options.
+          <small>You can change this later in the options.</small>
+          {isSecond && <Row name={BACK} isLit={lit === BACK} onChoose={back} onKey={choseByKey} />}
         </footer>
       </section>
     </main>

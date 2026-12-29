@@ -18,6 +18,8 @@ declare const game: Game
 declare const settings: Settings
 
 const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
+/** The page of the questions: its name while we work on it, and in a build. */
+const FILES = /windows\/first\/page|assets\/page-/
 mkdirSync('work', { recursive: true })
 const browser = await openBrowser(process.argv.includes('--card'))
 let bad = 0
@@ -38,7 +40,7 @@ async function visitor(size: BrowserContextOptions = {}): Promise<Page> {
   return page
 }
 const asked = (page: Page, title: string) =>
-  page.waitForSelector(`.first h1:text("${title}")`, { timeout: 60_000 })
+  page.waitForSelector(`.first-heading:text("${title}")`, { timeout: 20_000 })
 async function reachesMenu(page: Page, text: string) {
   await shows(page, MENUS)
   say((await page.locator('.first').count()) === 0, `${text}: the menu comes`)
@@ -119,9 +121,63 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 }
 {
   const page = await visitor()
-  await page.route('**/windows/first/page*', route => route.abort())
+  await page.route(FILES, route => route.abort())
   await page.reload()
   await reachesMenu(page, 'without its file')
+  await page.context().close()
+}
+{
+  // Nothing is cut off, and the wall fills every window
+  const page = await visitor()
+  await asked(page, 'Graphics')
+  for (const question of ['Graphics', 'Gameplay']) {
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+      [844, 390],
+      [1280, 720],
+      [2560, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(400)
+      const cut = await page.$$eval('.first :is(b, small)', words =>
+        words.flatMap(word => {
+          const { left, top, right, bottom } = word.getBoundingClientRect()
+          const { left: from, right: to } = word.parentElement!.getBoundingClientRect()
+          const beside = word.closest('button') && (left < from - 1 || right > to + 1)
+          const out = left < 0 || top < 0 || right > innerWidth || bottom > innerHeight
+          return beside || out ? [word.textContent] : []
+        })
+      )
+      say(!cut.length, `${question} at ${width} x ${height}`, cut)
+    }
+    if (question === 'Graphics') await page.click('.first button:has-text("Modern")')
+  }
+  await page.context().close()
+}
+{
+  // On a slow line something moves until the questions stand there
+  const page = await visitor()
+  await page.route(FILES, async route => {
+    await new Promise(done => setTimeout(done, 3000))
+    await route.continue()
+  })
+  await page.reload()
+  await page.waitForFunction('globalThis.flow')
+  await page.waitForTimeout(1500)
+  say(await page.locator('#loader').isVisible(), 'the loader shows while they come')
+  await asked(page, 'Graphics')
+  await page.waitForTimeout(500)
+  say(!(await page.locator('#loader').isVisible()), 'and goes when they are there')
+  // A second press that comes too fast answers nothing, and does not end the film
+  await page.dblclick('.first button:has-text("Modern")')
+  await asked(page, 'Gameplay')
+  await page.waitForTimeout(300)
+  say((await page.locator('.first h1').innerText()) === 'Gameplay', 'a double click answers once')
+  await page.dblclick('.first button:has-text("Improved")')
+  await page.waitForFunction('globalThis.films?.playing', undefined, { timeout: 20_000 })
+  await page.waitForTimeout(400)
+  say(Boolean(await page.evaluate('films.playing')), 'and the logo plays')
   await page.context().close()
 }
 await browser.close()

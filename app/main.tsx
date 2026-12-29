@@ -432,11 +432,9 @@ async function start() {
   /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
   async function welcome() {
     try {
-      // The letters
-      await flow.boot()
-      const answer = askFirst(windows)
-      notes.begun()
-      const choice = await answer
+      // The letters, and the wall of the menus
+      await Promise.all([flow.boot(), files.load('menu')])
+      const choice = await askFirst(windows, interfaces.art, notes.begun)
       if (!choice) return
       setPreset(settings, PRESETS, choice.modern ? '2D-HD' : 'Original')
       settings.set('improved', choice.improved)
