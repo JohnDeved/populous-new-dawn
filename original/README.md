@@ -19,13 +19,15 @@ The first command compiles everything for the emulator, the second for the brows
 
 ## Where the two may differ
 
-In these places the original uses memory it never set, so its result is chance, or it stops with an error. Ours uses 0 or keeps the sensible value.
+In these places the original uses memory it never set, so its result is chance, or it stops with an error. Ours uses 0 or keeps the sensible value. Where it stops, ours does too, unless the player has chosen improved gameplay.
+
+**Improved gameplay** is a choice of the player (`SessionFlag2::improved`, a bit that the original never reads). What repairs a bug that a game can reach asks for it, so without it ours does the same as the original, also where that stops. The judge plays without it.
 
 | Function | The original |
 | --- | --- |
 | `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
-| `step_shaman_guards` | When the last guard loses his order in the same turn, it divides by 0 and stops. Ours goes on |
-| `step_building` and all that go along the queue of a school | What has taken the record of a deleted trainee can have a number of 2000 or more where people keep the next one. The original reads behind the end of `object_by_id` and stops. In ours the queue ends there, see `next_in_queue` |
+| `step_shaman_guards` | When the last guard loses his order in the same turn, it divides by 0 and stops. With improved gameplay ours goes on |
+| `step_building` and all that go along the queue of a school | What has taken the record of a deleted trainee can have a number of 2000 or more where people keep the next one. The original reads behind the end of `object_by_id` and stops. With improved gameplay the queue ends there, see `next_in_queue` |
 | `deliver_reward` | A lasting reward that is no building, mana or spell is counted under a number left by chance. Ours does not count it. No level has one |
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
 | `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |

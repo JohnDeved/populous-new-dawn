@@ -10,6 +10,15 @@ const PLACE = 'settings'
 type Value = number | string | boolean
 type Kept = Record<string, unknown>
 
+/** This browser has kept no setting yet. If it refuses to keep any we do not know, and nobody is asked each time. */
+export function isNewPlayer(): boolean {
+  try {
+    return localStorage.getItem(PLACE) === null
+  } catch {
+    return false
+  }
+}
+
 /** Whether a value from the store, or from somebody else, is one of this setting. */
 export function fits({ choices, range, standard }: Setting, value: unknown): value is Value {
   if (choices) return choices.some(([one]) => one === value)

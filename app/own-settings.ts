@@ -12,6 +12,7 @@ import {
   FINE_LAND,
   FLIPPED,
   GOOD_SOUND,
+  IMPROVED,
   inMission,
   LETS_GO,
   NO_FOOTSTEPS,
@@ -64,6 +65,7 @@ const LOUDNESS = {
 
 /** The original's, by the names of our settings. */
 const HELD = {
+  improved: bit('session_flags_2', IMPROVED),
   'stay selected': bit('level_flags', LETS_GO, true),
   autocast: bit('level_flags', AUTOCAST),
   'scrolling tooltips': bit('level_flags', SCROLLS),
@@ -86,6 +88,19 @@ const heldNames = Object.keys(HELD) as HeldName[]
 type Plain = Omit<Setting, 'set'> & { name: HeldName }
 const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]> = {
   game: [
+    {
+      name: 'improved',
+      page: 'Game',
+      group: 'Rules',
+      label: 'Gameplay',
+      hint: 'Original has all bugs of 1998. Improved has bug fixes and gameplay system improvements.',
+      choices: [
+        [false, 'Original'],
+        [true, 'Improved'],
+      ],
+      rules: true,
+      standard: true,
+    },
     {
       name: 'stay selected',
       page: 'Game',
