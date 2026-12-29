@@ -254,12 +254,6 @@ static i32 height_of_jump(i32 turns_left) {
   }
 }
 
-static void face(Object &person, u16 angle) {
-  if (person.has(Flag2::turns_to_angle)) person.turn_to.x = angle;
-  person.heading = angle;
-  person.angle = angle_when_moving(person, angle);
-}
-
 /** One turn of the jump toward a seat: a part of the way that is left, and of the turn to the front. */
 static void jump_to_seat(Object &vehicle, Object &person, Position &place) {
   const i32 turns_left = u8(person.as_person.animation_turns);

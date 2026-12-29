@@ -4,6 +4,8 @@
 extern "C" {
   /** The point before the door. */
   void building_outside_point(const Object *building, MapPoint *point);
+  /** The point just inside the door. */
+  void building_inside_point(const Object *building, MapPoint *point);
   void building_plan_outside_point(const Object *plan, MapPoint *point);
   /** The building at a person, of this BuildingModel or of any (0). */
   Object *building_at_person(const Object *person, i8 model);
@@ -16,6 +18,7 @@ extern "C" {
 
   void init_building(Object *building);
   void init_building_state(Object *building);
+  /** One turn: the door, damage, the queue, and then what it does in its state. */
   void step_building(Object *building);
   void destroy_building(Object *building);
   /** Take a building off the map with all that belongs to it. */
@@ -45,6 +48,60 @@ extern "C" {
   void allow_building(u8 model, i32 tribe);
   void allow_building_once(u8 model, i32 tribe, i8 allowed);
   void open_activity_panel(Object *object);
+
+  // Steps of step_building
+
+  /** Move a building to the middle of its model. It is in the list of that cell only. */
+  void building_model_position(Object *building);
+  /** Write a building into all cells that it covers, or take it out again with mode 0. */
+  void register_building_footprint(Object *building, i8 mode);
+  void level_building_ground(Object *building);
+  void step_building_terrain(Object *building);
+  /** Every fourth turn, see whether enemies are still on its cells. */
+  void clear_ended_assault(Object *building);
+  /** Take the damage of this turn. This can delete the building. */
+  void process_building_damage(Object *building);
+  void call_people_inside(Object *building);
+  void step_workshop(Object *building);
+  void step_hut_upgrade(Object *building);
+  void step_hut_birth(Object *building);
+  void update_occupancy_smoke(Object *building);
+  void step_building_collapse(Object *building);
+  void step_building_burn(Object *building);
+  void step_vault_sinking(Object *building);
+
+  // Who is inside
+
+  /**
+   * Give a person the first free place. Nothing happens in an unfinished building, in most of another tribe, and in a
+   * full one. But for a Shaman the first one inside has to leave a full one.
+   */
+  void enter_building(Object *person, Object *building);
+  /** Let a person out, or the first one inside if none is given. He stays and turns to the place beside the door. */
+  Object *leave_building_slot(Object *building, Object *person);
+
+  // The queue before a school or workshop, queue.cpp
+
+  /** Whether a person is at his place in the queue of this building, and still wants to go in. */
+  u8 is_queued_at_building(const Object *building, const Object *person);
+  /** Take everybody out of the queue who does not wait here any more. The others then close up. */
+  void prune_building_queue(Object *building);
+  void append_building_queue(Object *person, Object *building);
+  void leave_queue(Object *person, Object *building);
+  /** For somebody who begins a new state: he leaves the queue unless he still wants to go in. */
+  void leave_queue_if_reordered(Object *person);
+  /** Who stands before this person, or none. If he is not in the queue it is the last one. */
+  Object *building_queue_predecessor(const Object *person, const Object *building);
+  /** Who has this place in the queue, from 0 on. -1 is the last place. None if nobody living is there. */
+  Object *building_queue_person(const Object *building, i32 place);
+  /** Where this place of the queue is on the map. */
+  void building_queue_point(const Object *building, i32 place, MapPoint *point);
+
+  /**
+   * One turn of a school. At full cost the trainees go, and new people of its kind come out with their orders.
+   * Between two trainings somebody who has nothing to learn makes room for others.
+   */
+  void step_training_conversion(Object *school);
 
   void init_body(Object *body);
   void step_body(Object *body);
