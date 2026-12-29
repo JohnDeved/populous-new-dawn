@@ -585,12 +585,10 @@ export interface Letters {
   letters: Drawn[]
 }
 export interface MenuArt {
-  /** Rows, the one under the pointer, and headings. */
-  letters: Record<'plain' | 'lit' | 'heading', Letters>
+  /** Rows, and the one under the pointer. */
+  letters: Record<'plain' | 'lit', Letters>
   /** Of each letter, black. */
   shadows: Drawn[]
-  /** The light at the pointer, picture after picture. */
-  glow: Drawn[]
   arrow: Drawn
   /** It fills the window. */
   wall: Drawn

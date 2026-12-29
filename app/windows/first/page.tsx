@@ -2,13 +2,13 @@ import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'rea
 import { toggleFull } from '../../full-screen.ts'
 import { openFilm } from './film.ts'
 import type { Choice } from './first.ts'
-import { cursorOf, type Dress, type Light, paintLight } from './light.ts'
+import { cursorOf, type Dress, type Light, paintShadows } from './light.ts'
 // oxlint-disable-next-line import/no-unassigned-import -- Vite puts it into the page
 import './first.css'
 
 /** Where the border stands when one side is pointed at. */
 const [LEFT, RIGHT] = [0.1, 0.9]
-/** It moves by itself so far to both sides, and so fast, until somebody takes it. */
+/** It moves by itself so far to both sides, and so fast, until somebody takes it. More of the modern look comes first. */
 const [SWAY, SWAYS] = [0.16, 1700]
 /** Seconds to 1/e: by itself, and behind the pointer. */
 const [CALM, QUICK] = [0.33, 0.05]
@@ -95,9 +95,9 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
   const page = useRef<HTMLElement>(null)
   const world = useRef<HTMLCanvasElement>(null)
   const wall = useRef<HTMLCanvasElement>(null)
-  const glow = useRef<HTMLCanvasElement>(null)
+  const shadows = useRef<HTMLCanvasElement>(null)
   const cut = useRef<HTMLDivElement>(null)
-  const light = useRef<Light>({ x: innerWidth / 2, y: innerHeight / 2, glows: false })
+  const light = useRef<Light>({ x: innerWidth / 2, y: innerHeight / 2 })
   /** Where the player wants the border. Nothing: it sways. */
   const wanted = useRef<number>(undefined)
   const isSecond = modern !== undefined
@@ -106,18 +106,19 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
   useEffect(onShown, [onShown])
   useEffect(() => {
     const film = openFilm()
-    let [split, last] = [0.5, performance.now()]
+    const start = performance.now()
+    let [split, last] = [0.5, start]
     let next = requestAnimationFrame(function draw(now) {
       next = requestAnimationFrame(draw)
-      const goal = wanted.current ?? 0.5 + SWAY * Math.sin(now / SWAYS)
+      const goal = wanted.current ?? 0.5 - SWAY * Math.sin((now - start) / SWAYS)
       const part = 1 - Math.exp((last - now) / 1000 / (wanted.current === undefined ? CALM : QUICK))
       split += (goal - split) * Math.min(Math.max(part, 0), 1)
       last = now
       if (world.current) film.paint(world.current, split)
       if (cut.current) cut.current.style.left = `${split * 100}%`
-      if (!page.current || !glow.current) return
+      if (!page.current || !shadows.current) return
       const words = page.current.querySelectorAll<HTMLElement>('.first-word')
-      paintLight(glow.current, dress, words, light.current, unitOf(page.current), now)
+      paintShadows(shadows.current, dress, words, light.current, unitOf(page.current))
     })
     return () => {
       cancelAnimationFrame(next)
@@ -170,7 +171,7 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
     const { left, top, width, height } = button
       .querySelector('.first-word')!
       .getBoundingClientRect()
-    light.current = { x: left + width / 2, y: top + height / 2, glows: false }
+    light.current = { x: left + width / 2, y: top + height / 2 }
     page.current?.classList.add('first-keys')
     setLit(button.dataset.row)
     if (button.dataset.row !== BACK)
@@ -198,8 +199,8 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
   }, [back])
 
   function move(event: PointerEvent<HTMLElement>) {
-    const { clientX: x, clientY: y, pointerType, buttons, currentTarget, target } = event
-    light.current = { x, y, glows: pointerType === 'mouse' || buttons > 0 }
+    const { clientX: x, clientY: y, currentTarget, target } = event
+    light.current = { x, y }
     currentTarget.classList.remove('first-keys')
     const row = (target as Element).closest('button')?.dataset.row
     setLit(row)
@@ -208,7 +209,6 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
     wanted.current = side < 0 ? x / currentTarget.clientWidth : side ? LEFT : RIGHT
   }
   function leave() {
-    light.current.glows = false
     setLit(undefined)
     if (!isSecond) wanted.current = undefined
   }
@@ -220,15 +220,12 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
         .join(' ')}
       onPointerMove={move}
       onPointerDown={move}
-      onPointerUp={event => {
-        if (event.pointerType !== 'mouse') light.current.glows = false
-      }}
       onPointerLeave={leave}
       onPointerCancel={leave}
     >
       <canvas ref={world} />
       <canvas ref={wall} className="first-wall" />
-      <canvas ref={glow} />
+      <canvas key={`${title} shadows`} ref={shadows} className="first-words" />
       {!isSecond && (
         <div className="first-cut" ref={cut}>
           <svg viewBox="0 0 24 12">
@@ -236,9 +233,9 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
           </svg>
         </div>
       )}
-      <section key={title}>
+      <section key={title} className="first-words">
         <h1>
-          <b className="first-word first-heading">{title}</b>
+          <b className="first-word">{title}</b>
         </h1>
         <small>{ask}</small>
         <div className="first-rows">

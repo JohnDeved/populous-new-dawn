@@ -22,40 +22,26 @@ const FONTS = { small: 'f00t4-0', plain: 'f00t3-0', large: 'f00t9-0' }
 /** Bytes of a palette. */
 const PALETTE = 1024
 
-/** Size 2 of the letters of the menus, and the pictures of their light. */
-const [LARGE, GLOWS] = [2, 8]
-/**
- * The masks of the menus: bytes are rows of a table that makes a colour darker, up to 32, or lighter. The darkest
- * takes this part of the light away. The lightest is white, and what comes before it is as golden as the wall.
- */
-const [SAME, LIGHTEST, DARKEST] = [32, 63, 0.6]
-const GOLD = [255, 190, 60] as const
-
-type Dye = (value: number) => readonly [red: number, green: number, blue: number, opacity: number]
-const shade: Dye = row => [0, 0, 0, (DARKEST * Math.max(SAME - row, 0)) / SAME]
-const light: Dye = row => {
-  const part = Math.max(row - SAME, 0) / (LIGHTEST - SAME)
-  const [red, green, blue] = GOLD.map(colour => colour + (255 - colour) * part)
-  return [red!, green!, blue!, part]
-}
+/** Size 2 of the letters of the menus. */
+const LARGE = 2
+/** The masks of shadows: bytes are rows of a table that makes a colour darker, up to 32. The darkest takes this part. */
+const [SAME, DARKEST] = [32, 0.6]
+const shade = (row: number) => (DARKEST * Math.max(SAME - row, 0)) / SAME
 
 /** A picture of the menus. Their colours are in a file of their own. */
-const front = (file: string, picture: number, dye?: Dye): Drawn => {
+const front = (file: string, picture: number, isShadow = false): Drawn => {
   const palette = contentOf('fepal0')!
   const { width, height, pixels: values } = pictureOf(file, picture)
   const pixels = new Uint8ClampedArray(4 * width * height)
   values.forEach((value, i) => {
     if (value === HOLE) return
-    const [red, green, blue, opacity] = dye?.(value) ?? [
-      ...(palette.subarray(4 * value, 4 * value + 3) as unknown as [number, number, number]),
-      1,
-    ]
-    pixels.set([red, green, blue, 255 * opacity], 4 * i)
+    if (!isShadow) pixels.set(palette.subarray(4 * value, 4 * value + 3), 4 * i)
+    pixels[4 * i + 3] = isShadow ? 255 * shade(value) : 255
   })
   return { width, height, pixels }
 }
-const alphabet = (file: string, dye?: Dye) =>
-  Array.from({ length: LETTERS }, (_, i) => front(file, i, dye))
+const alphabet = (file: string, areShadows = false) =>
+  Array.from({ length: LETTERS }, (_, i) => front(file, i, areShadows))
 
 export function artOf(game: Game): Art {
   const draw = (width: number, height: number, items: Item[]): Drawn => {
@@ -103,7 +89,7 @@ export function artOf(game: Game): Art {
     },
     async menu(width, height) {
       await prepareWalls()
-      const letters = (state: 'plain' | 'lit' | 'heading'): Letters => {
+      const letters = (state: 'plain' | 'lit'): Letters => {
         const file = frontFont(LARGE, state)
         return { height: pictureOf(file, 'A'.charCodeAt(0) - 32).height, letters: alphabet(file) }
       }
@@ -111,9 +97,8 @@ export function artOf(game: Game): Art {
       const box = { x: 0, y: 0, width: Math.ceil(screen.width), height: Math.ceil(screen.height) }
       const { pixels } = paint(game, wallOf(screen), box)
       return {
-        letters: { plain: letters('plain'), lit: letters('lit'), heading: letters('heading') },
-        shadows: alphabet(shadowOf(frontFont(LARGE, 'plain')), shade),
-        glow: Array.from({ length: GLOWS }, (_, i) => front('fecursor', i, light)),
+        letters: { plain: letters('plain'), lit: letters('lit') },
+        shadows: alphabet(shadowOf(frontFont(LARGE, 'plain')), true),
         arrow: front('fepointe', 0),
         wall: { width: box.width, height: box.height, pixels },
       }
