@@ -32,10 +32,10 @@ import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 const [WIDTH, HEIGHT] = [640, 480]
 /** A place on the control panel without a button. A click there does nothing. */
 const NOWHERE = { x: 1, y: HEIGHT - 2 }
+/** Way in units before a press on the world from far away moves it. */
+const DRAG_STARTS = 6
 /** CSS pixels at the edge that scroll in a window, where the pointer does not stop at the last one. */
 const EDGE = 6
-/** Way in units before a press of the right button becomes a drag. */
-const DRAG_STARTS = 6
 /**
  * The wheel changes the view once it has turned this far, in CSS pixels: a third of a notch
  * of most mice. Events closer together than this, in milliseconds, are one turn of it or one
@@ -115,12 +115,10 @@ export function createControls(
   const size = { width: WIDTH, height: HEIGHT, panel: 0, seen: 1 }
   /** Mouse buttons that are down. */
   const buttons = new Set<number>()
-  /** The middle button is down, or the right one drags. */
+  /** The middle button is down. */
   let drags = false
-  /** Where the right button went down, until it drags or comes up. */
-  let pressed: { x: number; y: number } | undefined
-  /** The button that drags the view around: the right one, and with the free zoom the middle one. */
-  let turns: number | undefined
+  /** It drags the view around, wherever it went down: with the free zoom. */
+  let turns = false
   /**
    * The way of the wheel, the time of its last event, whether it has made its step, and its way since
    * a list has moved.
@@ -254,22 +252,11 @@ export function createControls(
     })
   }
 
-  /** The button turns the view, and tilts it with the free zoom. */
-  function startTurning(button = SECOND) {
-    pressed = undefined
-    drags = true
-    turns = button
+  /** With the free zoom the middle button turns the view, and tilts it. */
+  function startTurning() {
+    drags = turns = true
     pointer.wayX = pointer.wayY = 0
-    if (button === SECOND) pushExtra(() => game.action(INSPECT_END))
     pushExtra(() => game.action(DRAG_START, NOWHERE.x, NOWHERE.y))
-    if (button === SECOND) dropRight()
-  }
-  /** The release of the right button must not let the selected people go. */
-  function dropRight() {
-    waiting.push({
-      at: { x: -1, y: -1, pointed: { screen: NOWHERE } },
-      act: () => game.mouse(MOUSE.right, false),
-    })
   }
 
   // The full screen
@@ -319,7 +306,11 @@ export function createControls(
     drop() {
       buttons.delete(SECOND)
       pushExtra(() => game.action(INSPECT_END))
-      dropRight()
+      // The release of the right button must not let the selected people go
+      waiting.push({
+        at: { x: -1, y: -1, pointed: { screen: NOWHERE } },
+        act: () => game.mouse(MOUSE.right, false),
+      })
     },
     key: pushKey,
     get types() {
@@ -342,9 +333,8 @@ export function createControls(
     acting.clear()
     touch.forget()
     buttons.clear()
-    pressed = globe = undefined
-    drags = false
-    turns = undefined
+    globe = undefined
+    drags = turns = false
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
     waiting.push({
@@ -487,8 +477,6 @@ export function createControls(
     pointer.y = y
     pointer.inside = known = true
     if (globe && Math.hypot(x - globe.x, y - globe.y) > DRAG_STARTS * size.seen) globe.moved = true
-    if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS * size.seen) return
-    if (!locked()) startTurning()
   }
   addEventListener('pointermove', follow)
   // A pen can touch the glass without a movement before
@@ -509,7 +497,7 @@ export function createControls(
   })
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
-    const { button, shiftKey, ctrlKey, altKey } = event
+    const { button } = event
     // A pen like a finger makes clicks too
     if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton || touch.used) return
     // Else the middle button scrolls the page
@@ -521,16 +509,13 @@ export function createControls(
     }
     buttons.add(button)
     if (button === MIDDLE && camera.isFree && playing()) {
-      if (!locked() && !drags) startTurning(MIDDLE)
+      if (!locked()) startTurning()
       return
     }
     click(button, true)
     if (button === MIDDLE && playing()) {
       drags = true
       pointer.wayX = pointer.wayY = 0
-    } else if (button === SECOND && playing() && !drags && !shiftKey && !ctrlKey && !altKey) {
-      if (globals.draw_mode === GLOBE || interfaces.at(pointer.x, pointer.y)) return
-      pressed = { x: pointer.x, y: pointer.y }
     }
   })
   addEventListener('mouseup', ({ button }) => {
@@ -543,18 +528,15 @@ export function createControls(
     }
     // The window may have lost it since. Alone it would be an order
     if (!buttons.delete(button)) return
-    if (button === turns) {
-      drags = false
-      turns = undefined
+    if (button === MIDDLE && turns) {
+      drags = turns = false
       waiting.push({ act: () => game.action(DRAG_END) })
       return
     }
     click(button, false)
     if (button === MIDDLE) {
       drags = false
-    } else if (button === SECOND) {
-      pressed = undefined
-    } else {
+    } else if (button === FIRST) {
       shift.x = shift.y = 0
     }
   })
@@ -623,9 +605,8 @@ export function createControls(
     touch.mission()
     camera.mission()
     buttons.clear()
-    pressed = globe = undefined
-    drags = false
-    turns = undefined
+    globe = undefined
+    drags = turns = false
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
   }

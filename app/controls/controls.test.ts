@@ -15,7 +15,7 @@ import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
 import { Field, pretendFull, pretendPage } from './pretend.ts'
 
-const [START, END, INSPECTED, NEARER, HIGHER, HOME] = [0x99, 0x9a, 0x73, 0x2a, 0x2b, 0x96]
+const [END, NEARER, HIGHER, HOME] = [0x9a, 0x2a, 0x2b, 0x96]
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
 const [UP, FORWARD, HELD] = [0xc8, 1, 1000]
 const OFF_MAP = 300
@@ -472,24 +472,15 @@ test('the way of a drag waits until the rules know which one it is', () => {
   assert.deepEqual(moves().slice(1), [0, 0, 0])
 })
 
-test('the right button turns after a few pixels, and its release is no click', () => {
-  const { fire, at, tick } = pretend()
+test('the right button never turns the view, however far it moves', () => {
+  const { fire, at, tick, moves } = pretend()
   at(300, 200)
   fire('mousedown', { button: RIGHT })
-  at(304, 200)
+  at(400, 260)
   assert.deepEqual(tick(), [[300, 200], 'f1 down'])
-  at(310, 200)
+  assert.deepEqual(moves().slice(1), [0, 0, 0])
   fire('mouseup', { button: RIGHT })
-  // The rules hear of the release where it does nothing
-  const heard = tick()
-  assert.deepEqual(actions(heard), [INSPECTED, START, END])
-  assert.deepEqual([heard[0], heard.includes('f1 up')], [[1, 478], true])
-  // Not on the panel
-  at(50, 200)
-  fire('mousedown', { button: RIGHT })
-  at(80, 200)
-  fire('mouseup', { button: RIGHT })
-  assert.deepEqual([...tick(), ...tick()], [[50, 200], 'f1 down', [80, 200], 'f1 up'])
+  assert.deepEqual(tick(), [[400, 260], 'f1 up'])
 })
 
 test('one swipe or quick turn of the wheel is one step', () => {
