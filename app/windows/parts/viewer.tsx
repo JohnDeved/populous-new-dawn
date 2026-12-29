@@ -3,6 +3,7 @@ import type { Windows } from '../../parts.ts'
 import {
   Button,
   Choice,
+  Dropdown,
   Field,
   Heading,
   KeyField,
@@ -44,6 +45,9 @@ function Viewer({ onClose }: { onClose(): void }) {
             <Row label="Choice" hint="With a hint below its name.">
               <Choice value={size} choices={SIZES} onChange={setSize} />
             </Row>
+            <Row label="Dropdown">
+              <Dropdown value={size} choices={SIZES} onChange={setSize} />
+            </Row>
             <Row label="Slider">
               <Slider
                 value={part}
@@ -76,6 +80,9 @@ function Viewer({ onClose }: { onClose(): void }) {
             </Row>
             <Row label="Choice" missing={NOT_HERE}>
               <Choice value={size} choices={SIZES} onChange={setSize} disabled />
+            </Row>
+            <Row label="Dropdown" missing={NOT_HERE}>
+              <Dropdown value={size} choices={SIZES} onChange={setSize} disabled />
             </Row>
             <Row label="Slider" missing={NOT_HERE}>
               <Slider value={0.4} from={0} to={1} step={0.1} onChange={setPart} disabled />

@@ -4,7 +4,7 @@ import { ModList } from '../mods/page.tsx'
 import { presetOf, type Presets, setPreset } from './presets.ts'
 import {
   Button,
-  Choice,
+  Dropdown,
   Heading,
   KeyField,
   List,
@@ -145,7 +145,7 @@ function One({ settings, setting }: { settings: Settings; setting: Setting }) {
   return (
     <Row {...{ label, hint, missing }}>
       {choices ? (
-        <Choice choices={choices} {...given} />
+        <Dropdown choices={choices} {...given} />
       ) : range ? (
         <Slider {...range} {...given} />
       ) : (
@@ -163,7 +163,7 @@ function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
   const all = now ? names : [...names, OWN]
   return (
     <Row label="Look" hint="Several of the settings below at once.">
-      <Choice
+      <Dropdown
         value={now ?? OWN}
         choices={all.map(name => [name, name] as const)}
         onChange={name => name !== OWN && setPreset(settings, presets, name)}
