@@ -5,6 +5,8 @@
  *
  * People, buildings and tribes only change with the turns. So for the rules this is an order at the start of
  * the next turn. The way out of a mission still goes with the turns.
+ *
+ * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`.
  */
 import type { Game } from '../../game/game.ts'
 import {
@@ -20,15 +22,19 @@ import {
 /** Bits of `session_flags`: other people play too, and the order that waits is kept for another turn. */
 const NOT_ALONE = 8 | 0x100
 
-/** Carry out the order that waits, if there is one and the player wants improved gameplay. */
-export function carryOut(game: Game): void {
+/** The player wants improved gameplay, and nothing speaks against it now. */
+export function isAtOnce(game: Game): boolean {
   const { globals, state } = game
-  if (!(globals.session_flags_2 & IMPROVED) || !inMission(game)) return
-  if (globals.session_flags & NOT_ALONE || globals.demo_flags & DEMO_PLAYS) return
+  if (!(globals.session_flags_2 & IMPROVED) || !inMission(game)) return false
+  if (globals.session_flags & NOT_ALONE || globals.demo_flags & DEMO_PLAYS) return false
   // A held button shapes the land by one step in a turn
-  if (state.game_flags & LAND_SHAPING) return
+  if (state.game_flags & LAND_SHAPING) return false
   // Until the turns have left the mission, no menu may open
-  if (globals.load_level_flags & LEAVES_RESULT) return
-  if (isMenuOpen(game) || showsBox(game)) return
-  if (game.waitingOrder.command) game.hurryOrder()
+  if (globals.load_level_flags & LEAVES_RESULT) return false
+  return !isMenuOpen(game) && !showsBox(game)
+}
+
+/** Carry out the order that waits, if there is one. */
+export function carryOut(game: Game): void {
+  if (isAtOnce(game) && game.waitingOrder.command) game.hurryOrder()
 }

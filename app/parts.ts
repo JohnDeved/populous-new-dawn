@@ -29,6 +29,8 @@ export interface Part {
   screen?(): void | Promise<void>
   /** After each tick of the rules. */
   tick?(tick: Tick): void
+  /** The rules have read the input of the next tick before its time. */
+  input?(): void
   /** Take over the places of everything that moves with the turns, see game/clock.ts. */
   turn?(): void
   /** Once per picture. */
@@ -152,6 +154,8 @@ export interface Picture extends Part {
   readonly far: number
   /** Where the round map belongs, in units. The control panel sets it. */
   mapAt?: { x: number; y: number; width: number; height: number }
+  /** The place of the map to which the player drags a selection box now. The controls set it. */
+  boxEnd?: Pointed['ground'] | undefined
   /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */
   over?: (card: Card, moment: Moment) => void
   /** How it looks now. */
@@ -496,6 +500,8 @@ export interface Controls extends Part {
   aim(): boolean | void
   /** Waiting clicks and keys. The rules call it where the original reads its input. */
   deliver(): void
+  /** Something waits that the rules should hear now and not with the next tick. */
+  readonly hurries?: boolean
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }
