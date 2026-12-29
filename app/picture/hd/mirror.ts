@@ -1,7 +1,8 @@
 /**
  * What stands at the shore and on the water, seen in the water below it. It is looked up in the finished
- * picture of the world, so it needs no pass of its own: the last step follows the way of the light for the
+ * picture of the world, so nothing is drawn twice: the last step follows the way of the light for the
  * pixels of water, in the bent space of the vertex shader. Where that meets nothing the sky lies in the water.
+ * Before that a small picture says for each tile whether its water can meet a thing at all, see `Mirror.meets`.
  * Small waves that move over the water bend the look a little, so all of it sways and is drawn out.
  */
 import {
@@ -65,10 +66,12 @@ export const [MIRRORS, FINER] = [8, 56]
 export const mirrors = (share: Node<'float'>): Node<'float'> =>
   select(share.greaterThan(0.01), share.mul(FINER).add(MIRRORS).negate(), 0)
 
-/** Places beside the way of a look where its tile asks for things, in tiles: small waves bend it so far. */
-const ASIDE = [-2.25, -0.75, 0.75, 2.25] as const
-/** Tiles on that way: more than the picture is high. */
-const TILES = 64
+/** Places beside the way of a look where its tile asks for things, as parts of the width: small waves bend it so far. */
+const ASIDE = [-0.028, -0.017, -0.0056, 0.0056, 0.017, 0.028] as const
+/** They also bend it up by this part of the height. */
+const ABOVE = 0.03
+/** Places on that way of which one is the highest in the picture, and more tiles than the picture is high. */
+const [HEIGHTS, TILES] = [16, 160] as const
 
 /** Water and sky are no things, and neither are the pixels at their edges. `second`: from `Film`. */
 export const isThing = (second: Node<'vec2'>): Node<'bool'> =>
@@ -179,12 +182,18 @@ export class Mirror {
         If(found.equal(0), () => {
           const { look, up, seenAt } = this.leaves(at, near)
           const steep = dot(look, up).negate().sub(TURNS).max(0.05)
-          const way = seenAt(float(HIGHEST).div(steep).min(LONG)).place.sub(at).toVar()
+          const most = float(HIGHEST).div(steep).min(LONG).toVar()
+          // The world is a ball. So at a flat angle the way goes up in the picture and comes down again
+          const end = at.toVar()
+          Loop({ start: int(1), end: int(HEIGHTS), type: 'int', condition: '<=' }, ({ i }) => {
+            const { place } = seenAt(most.mul(float(i).div(HEIGHTS)))
+            end.assign(select(place.y.lessThan(end.y), place, end))
+          })
+          const way = end.sub(vec2(0, ABOVE)).sub(at).toVar()
           const long = way.div(tile).length().max(1).toVar()
           Loop({ start: int(1), end: int(TILES), type: 'int' }, ({ i }) => {
             const place = at.add(way.mul(float(i).div(long).min(1))).toVar()
-            for (const aside of ASIDE)
-              found.addAssign(kinds(place.add(vec2(tile.x.mul(aside), 0))).y)
+            for (const aside of ASIDE) found.addAssign(kinds(place.add(vec2(aside, 0))).y)
             If(
               found
                 .greaterThan(0)
