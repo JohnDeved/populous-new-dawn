@@ -214,9 +214,9 @@ export function land(stage: Stage): Layer {
           const met = isFine ? hd.materials.squareAt(cells, at.y, up, squares) : undefined
           const slope = new Slope(cells)
           const spot = (met ?? crisp(cells.mul(FINE)).div(FINE)).toVar()
-          const { walls, wander } = hd.materials
+          const { walls, wander, bays } = hd.materials
           const style = { side: finest ? SQUARES : tiles.side, pixels: landPixels }
-          const wall = walls.at(cells, at.y, up, wet.not(), wander, style)
+          const wall = walls.at(cells, at.y, up, wet.not(), bays, style)
           if (met && !finest) If(wet.not(), () => void own.assign(tiles!.at(met, slope)))
           else {
             const there = finest
@@ -225,7 +225,7 @@ export function land(stage: Stage): Layer {
             If(wet.not(), () => void own.assign(there))
           }
           if (finest) walls.relief(wall)
-          else own.assign(walls.colour(own, wall, printed(own.a), wander, style))
+          else own.assign(walls.colour(own, wall, printed(own.a), bays, style))
           return inLight(hd, isDry, own.rgb, own.a, cells, slope, at, up, spot, wall)
         }
         const painted = tiles?.colour(whole, landPixels ? flat : inside)

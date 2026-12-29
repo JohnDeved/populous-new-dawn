@@ -9,6 +9,7 @@ import {
   float,
   Fn,
   hash,
+  If,
   instanceIndex,
   max,
   min,
@@ -97,12 +98,16 @@ const [FORWARD, FORWARD_MOST] = [0.25, 4096]
 const [BROAD, TALL, LAND, DRIFTS, BILLOWS] = [1500, 260, 8192, 120, 1900]
 /** In a sandstorm they are clouds of dust that roll over the land: so much wider and higher, and never less in the middle than this. */
 const ROLLS = { broad: 1.35, tall: 2.6, middle: 0.3 } as const
+/** This share of them is enough. */
+const FEWER = 0.7
 /** At night they are so much darker, or they would shine. */
 const NIGHTLY = 0.86
 /** Its billows are so much lighter and darker than its colour. */
 const [LIT, SHADED] = [1.07, 0.84]
 /** They end softly so far before what stands in them. */
 const SOFTLY = 900
+/** They are nothing where they are thinner than this. */
+const EDGE = 0.05
 /** Something so much nearer hides them, in camera units. */
 const BEFORE = 50
 /** Each falls so many quarters faster than the slowest, so that all come back together, see `Weather`. */
@@ -233,7 +238,8 @@ export class Falls {
       lines: Math.max(rain, dust, drives),
       flakes: Math.max(snow, ash),
       splashes: rain,
-      veils: veils && 1,
+      // Clouds of dust are so large that fewer do. As many from the first to the last, or one would pop up
+      veils: veils && (dust > 0 ? FEWER : 1),
     }
     const most = {
       lines: isDust ? 0.5 : drives > rain ? 0.9 : 0.4 + 0.35 * rain,
@@ -489,22 +495,29 @@ export class Falls {
     })()
     material.fragmentNode = Fn(() => {
       const { x: across, y: up, z: away, w: all } = at
-      const round = vec2(across, up).length().oneMinus().max(0).toVar()
-      // The wind draws it out
-      const long = rolls.x.sub(1).mul(-1.9).add(1)
-      const inside = vec2(
-        across.mul(BROAD).mul(rolls.x).mul(long),
-        up.mul(TALL * 1.6).mul(rolls.y)
-      ).div(BILLOWS)
-      const hole = this.billow(vec3(inside.add(kind.z.mul(7)), this.seconds.mul(0.02).add(kind.z)))
-      const thick = smoothstep(0.05, 0.75, round.mul(1.6).sub(hole.mul(0.55)))
-      const soft = this.distance().sub(away).div(SOFTLY).clamp(0, 1)
-      // Dust has a lit side on each billow, and a shade between them
-      const lit = mix(1, mix(LIT, SHADED, hole.smoothstep(0.1, 0.9)), rolls.z.div(ROLLS.middle))
-      return vec4(
-        this.veil.mul(lit),
-        all.mul(thick).mul(soft).mul(this.thinned(kind.xy).pow(2).max(rolls.z))
-      )
+      const round = vec2(across, up).length().oneMinus().toVar()
+      const strong = float(0).toVar()
+      const lit = float(1).toVar()
+      // Beyond its edge and in its holes there is nothing to ask for: that is half of each
+      If(round.greaterThan(EDGE / 1.6), () => {
+        // The wind draws it out
+        const long = rolls.x.sub(1).mul(-1.9).add(1)
+        const inside = vec2(
+          across.mul(BROAD).mul(rolls.x).mul(long),
+          up.mul(TALL * 1.6).mul(rolls.y)
+        ).div(BILLOWS)
+        const place = vec3(inside.add(kind.z.mul(7)), this.seconds.mul(0.02).add(kind.z))
+        const hole = this.billow(place).toVar()
+        const thick = smoothstep(EDGE, 0.75, round.mul(1.6).sub(hole.mul(0.55))).toVar()
+        If(thick.greaterThan(0.004), () => {
+          const soft = this.distance().sub(away).div(SOFTLY).clamp(0, 1)
+          strong.assign(all.mul(thick).mul(soft).mul(this.thinned(kind.xy).pow(2).max(rolls.z)))
+          // Dust has a lit side on each billow, and a shade between them
+          const side = mix(LIT, SHADED, hole.smoothstep(0.1, 0.9))
+          lit.assign(mix(1, side, rolls.z.div(ROLLS.middle)))
+        })
+      })
+      return vec4(this.veil.mul(lit), strong)
     })()
     return material
   }

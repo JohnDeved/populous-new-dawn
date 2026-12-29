@@ -182,7 +182,7 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 - **Wet ground** (`wet.ts`) is darker and richer in colour, with a wide weak sheen toward the sun. It mirrors nothing, no sky and no clouds: that was too strong for the owner. Few small puddles stand on level ground. They are only darker, with a dark rim. Fresh snow lies first where the ground is high and level, never near a fire. It is thin after 90 seconds and white after 5 minutes.
 - **The cover of clouds** in rain, snow and storm is one layer of soft streaks behind the lower heaps. Larger heaps side by side drew a net of bright edges over the sky. On the way out to the planet it opens, and rain and flakes fade.
 - **Veils** (mist, dust, driven snow, sheets of a storm) are a few large soft cards near the ground that drift with the wind. They end softly before what stands in them and are thin over the middle of the picture.
-- **A sandstorm** (`dust`) takes the hue of sand into all air: sky, haze, clouds and light (`SANDED`). The far land is lost in it, and near things stay clear. Clouds of dust roll low over the land, drawn out by the wind and lighter on their billows (`ROLLS`). Over level ground sand streams in thin threads that wind, part and meet, in sheets that come with the wind (`streaming` in `wet.ts`). What flies near the eye is specks and no lines, or it looks like rain. If the player chooses Storm, it is this one in a desert, as it is a blizzard in a cold land.
+- **A sandstorm** (`dust`) takes the hue of sand into all air: sky, haze, clouds and light (`SANDED`). The far land is lost in it, and near things stay clear. Clouds of dust roll low over the land, drawn out by the wind and lighter on their billows (`ROLLS`). Over level ground sand moves in soft drifts, drawn out along the wind (`streaming` in `wet.ts`). They have no outline: where one passes, more and more single grains are sand. Thin threads of it looked like drawn waves. What flies near the eye is specks and no lines, or it looks like rain. If the player chooses Storm, it is this one in a desert, as it is a blizzard in a cold land.
 - **Lightning** is only far away: twice a soft light in a part of the sky, in the clouds and on the land. There is no bolt, so nobody takes it for the spell.
 
 **Price** on High at 3600 x 1956, counted and calculated: rain covers 4 million pixels with one read each, snow 1 million, veils up to 7 million with two reads. The wet ground has no read, about 60 steps of arithmetic for a pixel. All together about 0.45 ms on an Apple M1 Pro in a storm, 0.1 ms in snow, and nothing on a clear day but two comparisons for each pixel of the ground and the models. Medium has about half of the shapes, Low a quarter and no splashes and veils.
@@ -194,7 +194,7 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 | How many lines, flakes and splashes for each level | `LEVELS` in `falls.ts` |
 | Size and length of them, how much is left in the middle | `LONG`, `WIDE`, `SMALL`, `LARGE`, `MIDDLE` there |
 | Colour, height and light of the dust in a sandstorm | `SAND`, `SANDED` in `weather.ts`, `ROLLS`, `LIT` in `falls.ts` |
-| The threads of sand over the ground | `STREAM`, `COAT`, `WINDS`, `THIN` in `wet.ts` |
+| The sand that drifts over the ground | `STREAM`, `DRIFTS`, `GRAINY` in `wet.ts` |
 | How dark wet ground is, how it shines, how seldom puddles are | `DARK`, `SHEEN`, `SELDOM` in `wet.ts` |
 
 ## Fog of war
@@ -270,7 +270,7 @@ What each effect does for that, counted in the source:
 | Rays of the sun | 4, in the pictures between those of the map of shadows while the camera stands | a quarter each way, and 512 x 320 as the disc sees the clouds | 12, only where far air is seen | 5.6 MB |
 | Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 22, and 9 | 54 MB |
 | Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for four pixels of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
-| Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4. On a cliff about 20 more, most of them single texels of tables. 200 to 300 steps of arithmetic, on a cliff more | 22 MB |
+| Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4. On a cliff about 13 more, most of them single texels of tables. 200 to 300 steps of arithmetic, on a cliff more | 22 MB |
 | Grass | 0 more | full | held near 270,000 triangles in a meadow without end. 1 read for a corner of a blade that has no plants below it, 8 where none stands, else 12 to 20. None for a pixel. The map of trails fades each picture: 1 million texels | 4.5 MB |
 | Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB |
 | Last step | 0 more, it is drawn with the interface | full | 6 where it is sharp, 7 where it is soft, 3 to 9 more in the sky, and 1 more while there are rays. None under the control panel | |

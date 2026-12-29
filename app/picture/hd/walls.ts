@@ -23,7 +23,6 @@ import {
   uniform,
   vec2,
   vec3,
-  vec4,
 } from 'three/tsl'
 import {
   type DataArrayTexture,
@@ -73,12 +72,16 @@ export const LAYERS = 2 + CALM + RAW
  * them meet along the detail in bays, and in no line but a fold of the land.
  */
 const MEETS = { detail: 0.12, bays: 0.22 } as const
+/** That is never more than this. */
+const REACH = MEETS.detail + MEETS.bays / 2
 /** Land is only seen from a side to which its triangle falls so much for each step. */
 const LEAST = 0.6
 /** One of the sides has its detail so many cells farther, or a round hill would have the same picture left and right. */
 const APART = vec2(3, 5)
 /** How much the detail moves the end of the sand on a wall, in units of height for each step of it. */
 const FRAYS = 0.25
+/** The darkest and the brightest grain of sand, see `Painter.sands`. */
+const [DULL, BRIGHT] = [0.89, 1.19]
 /** Texels of a wall that a pixel covers from which single grains fade, and at which none is seen: they would flicker. */
 const FINEST = [0.6, 1.5] as const
 /** The same for their relief. */
@@ -115,8 +118,6 @@ export interface Wall {
   from: Node<'vec2'>
   right: Node<'vec3'>
   below: Node<'vec3'>
-  /** The detail there and its light, see `paintDetail`. */
-  detail: Node<'vec4'>
   /** Where the painted light rises there, as a slope. */
   rises: Node<'vec3'>
 }
@@ -127,7 +128,8 @@ interface Style {
   pixels: boolean
 }
 
-type Wander = (place: Node<'vec2'>) => Node<'vec2'>
+/** The soft noise of patches.ts at a place, -0.5 to 0.5. */
+type Bays = (place: Node<'vec2'>) => Node<'float'>
 
 export class Walls {
   /** Row, darkness and cliff of each corner, and its sand, see `Painter.sandAt`. */
@@ -195,13 +197,13 @@ export class Walls {
     this.corners.needsUpdate = true
   }
 
-  /** From which side a place is seen. `cells` and `height`: where it is, `up`: its normal, `wander`: see patches.ts. */
+  /** From which side a place is seen. `cells` and `height`: where it is, `up`: its normal, `bays`: see patches.ts. */
   at(
     cells: Node<'vec2'>,
     height: Node<'float'>,
     up: Node<'vec3'>,
     isLand: Node<'bool'>,
-    wander: Wander,
+    bays: Bays,
     { side, pixels }: Style
   ): Wall {
     const pixel = vec3(cells.x, height.div(-WIDE), cells.y).toVar()
@@ -219,40 +221,51 @@ export class Walls {
       from: vec2(0).toVar(),
       right: vec3(0).toVar(),
       below: vec3(0, -1, 0),
-      detail: vec4(0).toVar(),
       rises: vec3(0).toVar(),
     }
-    const { much, place, from, right, detail } = wall
+    const { much, place, from, right } = wall
     const looks = up.abs().toVar()
     If(looks.y.lessThan(0.85).and(isLand), () => {
-      const most = looks.y.toVar()
-      const reach = MEETS.detail + MEETS.bays
-      for (const [look, at, fall, toRight, shift] of [
-        [looks.x, 'zy', falls.x, vec3(0, 0, 1), APART],
-        [looks.z, 'xy', falls.y, vec3(1, 0, 0), vec2(0)],
-      ] as const) {
-        // Its normal is rounded, so it also leans on flat triangles beside a wall
-        const isSteep = fall.abs().greaterThan(LEAST)
-        If(isSteep.and(look.greaterThan(max(looks.x, looks.y, looks.z).sub(reach))), () => {
-          const there = pixel[at].add(shift).toVar()
-          const read = signed(
-            texture(this.details, there.div(TILE))
-              .depth(int(this.first))
-              .grad(across[at].div(TILE), down[at].div(TILE))
-          ).toVar()
-          const stands = look
-            .add(read.x.mul(MEETS.detail / 128))
-            .add(wander(there).x.mul(MEETS.bays))
-            .toVar()
-          If(stands.greaterThan(most), () => {
-            most.assign(stands)
-            detail.assign(read)
-            from.assign(there)
-            right.assign(toRight)
-            much.assign(1)
-          })
-        })
+      // Its normal is rounded, so it also leans on flat triangles beside a wall
+      const [isRight, isBelow] = [
+        falls.x.abs().greaterThan(LEAST).toVar(),
+        falls.y.abs().greaterThan(LEAST).toVar(),
+      ]
+      const sides = [
+        { look: looks.x, isSteep: isRight, at: 'zy', toRight: vec3(0, 0, 1), shift: APART },
+        { look: looks.z, isSteep: isBelow, at: 'xy', toRight: vec3(1, 0, 0), shift: vec2(0) },
+      ] as const
+      const take = ({ at, toRight, shift }: (typeof sides)[number]) => {
+        from.assign(pixel[at].add(shift))
+        right.assign(toRight)
+        much.assign(1)
       }
+      // Nearly everywhere one side is so clear that nothing has to be read for it
+      const [one, two] = sides
+      const other = (own: Node<'float'>, isOther: Node<'bool'>) =>
+        max(looks.y.add(REACH), select(isOther, own.add(2 * REACH), 0))
+      If(one.isSteep.and(one.look.greaterThan(other(two.look, two.isSteep))), () => take(one))
+        .ElseIf(two.isSteep.and(two.look.greaterThan(other(one.look, one.isSteep))), () =>
+          take(two)
+        )
+        .Else(() => {
+          const most = looks.y.toVar()
+          const best = max(looks.x, looks.y, looks.z).sub(REACH).toVar()
+          for (const seen of sides) {
+            If(seen.isSteep.and(seen.look.greaterThan(best)), () => {
+              const there = pixel[seen.at].add(seen.shift).toVar()
+              const high = this.detailAt(there, across[seen.at], down[seen.at]).x
+              const stands = seen.look
+                .add(high.mul(MEETS.detail / 128))
+                .add(bays(there).mul(MEETS.bays))
+                .toVar()
+              If(stands.greaterThan(most), () => {
+                most.assign(stands)
+                take(seen)
+              })
+            })
+          }
+        })
       if (pixels) {
         // Colours only mix within a pixel at the edges of texels, as `crisp` does it
         const moves = across.abs().add(down.abs())
@@ -283,17 +296,17 @@ export class Walls {
 
   /**
    * The colour of a wall, where `painted` is what is painted there from above, with the opacity that says what it is.
-   * `prints`: how much brighter footprints make it. `wander`: see patches.ts.
+   * `prints`: how much brighter footprints make it. `bays`: see patches.ts.
    */
   colour(
     painted: Node<'vec4'>,
     wall: Wall,
     prints: Node<'float'>,
-    wander: Wander,
+    bays: Bays,
     { side, pixels }: Style
   ): Node<'vec4'> {
     const out = painted.toVar()
-    const { much, place, across, down, from, right, below, detail, rises, steep } = wall
+    const { much, place, across, down, from, right, below, rises, steep } = wall
     If(much.greaterThan(0.5), () => {
       const cell = place.xz.floor().toVar()
       const read = (x: number, y: number) => {
@@ -318,9 +331,16 @@ export class Walls {
         const met = from.mul(side).toVar()
         const texel = met.floor().toVar()
         const off = met.sub(texel).sub(0.5).toVar()
-        const moved = vec2(0).toVar()
+        // Far away its smaller copies count
+        const detail = vec2(0).toVar()
+        If(fine.lessThan(0.999), () => {
+          const isAcross = right.z.greaterThan(0.5)
+          const on = (one: Node<'vec3'>) => select(isAcross, one.zy, one.xy)
+          detail.assign(this.detailAt(from, on(across), on(down)).xy)
+        })
+        const moved = float(0).toVar()
         const isShore = corners[0].w.greaterThan(-3 - WANDER).toVar()
-        If(isShore, () => void moved.assign(wander(from)))
+        If(isShore, () => void moved.assign(bays(from)))
         /** The number of the grain of a texel, see `paintDetail`. */
         const chance = float(0).toVar()
         // Each texel has the height, the light and the sand of its own middle
@@ -330,10 +350,13 @@ export class Walls {
           const first = at.mul(FINE / side).toVar()
           const own = this.texel(int(0), int(first.x), int(first.y)).mul(255).toVar()
 
-          chance.assign(own.w.div(255))
+          const grain = own.w.div(16).floor().toVar()
+          chance.assign(own.w.sub(grain.mul(16)).div(16))
+
           const lies = {
-            texel: first,
-            detail: vec4(mix(detail.xy, own.xy.sub(128), fine), own.zw.div(255)).toVar(),
+            detail: mix(detail, own.xy.sub(128), fine).toVar(),
+            slope: own.z.sub(128),
+            grain: vec2(grain.mul((BRIGHT - DULL) / 15).add(DULL), chance).toVar(),
             corner: blended(here.xz).toVar(),
           }
           const seen = this.seen(lies, fine).toVar()
@@ -363,7 +386,11 @@ export class Walls {
             // One of them is enough: that beyond the edge, and else chance says if it is the right or the lower one
 
             const isEdge = max(far.x, far.y).greaterThan(0.001)
-            const isRight = select(isEdge, far.x.greaterThan(far.y), luck.greaterThan(0.5)).toVar()
+            const isRight = select(
+              isEdge,
+              far.x.greaterThan(far.y),
+              luck.greaterThanEqual(0.5)
+            ).toVar()
             const axis = select(isRight, vec2(1, 0), vec2(0, 1)).toVar()
             const next = seenAt(axis.mul(way))
             slopes.assign(axis.mul(way).mul(rise(next)).mul(ALONE))
@@ -386,18 +413,18 @@ export class Walls {
 
   /**
    * Sand at the foot of a wall, and the ground beside it with some of its colour, as `Painter.shored` has them. But it
-   * ends in bays along the wall, and reaches a little higher than there. `high`: above the sea, `moved`: see `wander`.
+   * ends in bays along the wall, and reaches a little higher than there. `high`: above the sea, `moved`: see `Bays`.
    */
   private besideSand(
     ground: Node<'vec3'>,
-    { detail, corner }: Texel,
+    { detail, grain, corner }: Texel,
     high: Node<'float'>,
     steep: Node<'float'>,
-    moved: Node<'vec2'>,
+    bays: Node<'float'>,
     fine: Node<'float'>
   ): Node<'vec3'> {
     const { sand, land } = this
-    const bays = moved.x.toVar()
+
     const most = mix(CLIMBS.gentle, CLIMBS.steep, steep.smoothstep(...CLIMBS.slopes))
     const climbs = bays
       .mul(CLIMBS.wander)
@@ -418,14 +445,13 @@ export class Walls {
     const much = left.div(BESIDE.wide).add(1).max(0).pow(1.5).mul(BESIDE.much)
     const rim = select(left.greaterThan(-RIM.wide), RIM.dark, 1)
     const earth = mix(rock, sand.mul(0.85), much).mul(rim)
-    const grain = detail.z.mul(2)
 
     const light = detail.y.div(128).add(1).mul(detail.x.mul(LOWEST).clamp(-90, 90).div(900).add(1))
-    return select(left.greaterThan(0), sand.mul(light).mul(mix(1, grain, fine)), earth)
+    return select(left.greaterThan(0), sand.mul(light).mul(mix(1, grain.x, fine)), earth)
   }
 
   /** The colour of the ground at a texel, the same as in `Painter.calmed`. */
-  private seen({ texel, detail, corner }: Texel, fine: Node<'float'>): Node<'vec3'> {
+  private seen({ detail, slope, grain, corner }: Texel, fine: Node<'float'>): Node<'vec3'> {
     const { x: flat, y: dark, z: cliff } = corner
     const step = int(
       cliff
@@ -439,7 +465,7 @@ export class Walls {
     // Chance chooses between two levels of light, so none of them ends in a line
     const level = int(
       dark
-        .add(mix(0.5, detail.w, fine).mul(1 << LEVEL))
+        .add(mix(0.5, grain.y, fine).mul(1 << LEVEL))
         .min(255)
         .div(1 << LEVEL)
         .floor()
@@ -451,11 +477,10 @@ export class Walls {
     const seen = calm.rgb.mul(light).toVar()
     const sand = calm.a.mul(fine).toVar()
     If(sand.greaterThan(0.01), () => {
-      const slope = this.texel(int(1), int(texel.x), int(texel.y)).z.mul(255).sub(128)
       const shade = dark.floor().add(slope).clamp(0, 255)
       const speck = this.painted(row, shade, step).toVar()
       const speckles = sand.mul(SPECKLED).mul(speck.a.oneMinus()).toVar()
-      const tone = detail.z.mul(2).sub(1).mul(sand).add(1)
+      const tone = grain.x.sub(1).mul(sand).add(1)
       const share = dot(speck.rgb, LIGHT)
         .div(dot(calm.rgb, LIGHT).add(0.004))
         .mul(1 - COLOURED)
@@ -467,6 +492,15 @@ export class Walls {
       )
     })
     return seen
+  }
+
+  /** The detail at a place, and how much lighter it is there, as far as a pixel sees it. */
+  private detailAt(place: Node<'vec2'>, across: Node<'vec2'>, down: Node<'vec2'>): Node<'vec4'> {
+    return signed(
+      texture(this.details, place.div(TILE))
+        .depth(int(this.first))
+        .grad(across.div(TILE), down.div(TILE))
+    ).toVar()
   }
 
   /** A texel of one of its pictures. */
@@ -508,10 +542,11 @@ export class Walls {
 
 /** What a texel of a wall is painted by. */
 interface Texel {
-  /** Where it is in the detail. */
-  texel: Node<'vec2'>
-  /** See `paintDetail`. */
-  detail: Node<'vec4'>
+  /** The detail, how much lighter it is, a fourth of its slope, and its grain: see `paintDetail`. */
+  detail: Node<'vec2'>
+  slope: Node<'float'>
+  grain: Node<'vec2'>
+
   /** Row, darkness and cliff there, and its sand. */
   corner: Node<'vec4'>
 }
@@ -529,35 +564,32 @@ const detailAt = (detail: Uint8Array, x: number, y: number) =>
 const byte = (value: number) => Math.round(Math.min(Math.max(value, -128), 127)) + 128
 
 /**
- * The detail (`disp0`) and how much lighter its own slope makes it, as bytes around 128. Then how bright the grain is that
- * lies there, half of it, and a number from 0 to 1, see `Painter.sands`.
+ * The detail (`disp0`), how much lighter its own slope makes it, and a fourth of that slope, as bytes around 128. The
+ * fourth byte is the grain that lies there, see `Painter.sands`: how bright it is, and a number from 0 to 1, in 16 steps
+ * each.
  */
 function paintDetail(detail: Uint8Array, painter: Painter, out: Uint8Array): void {
   const { sands } = painter
   for (let i = 0; i < TEXELS; i++) {
     const [x, y] = [i & (SIDE - 1), i >> 8]
     const own = detailAt(detail, x, y)
-    const shade = Math.min(Math.max(EVEN + ((detailAt(detail, x + 1, y + 1) - own) >> 2), 0), 255)
+    const slope = (detailAt(detail, x + 1, y + 1) - own) >> 2
     const grain = 2 * ((y & (GRAINS - 1)) * GRAINS + (x & (GRAINS - 1)))
     out[4 * i] = own + 128
-    out[4 * i + 1] = byte(128 * (painter.grainOf(shade) - 1))
-    out[4 * i + 2] = Math.round(sands[grain]! * 127.5)
-    out[4 * i + 3] = Math.round(sands[grain + 1]! * 255)
+    out[4 * i + 1] = byte(128 * (painter.grainOf(Math.min(Math.max(EVEN + slope, 0), 255)) - 1))
+    out[4 * i + 2] = byte(slope)
+    const bright = Math.round((15 * (sands[grain]! - DULL)) / (BRIGHT - DULL))
+    out[4 * i + 3] = 16 * Math.min(Math.max(bright, 0), 15) + Math.floor(sands[grain + 1]! * 16)
   }
 }
 
-/**
- * How the detail goes on, as bytes around 128: half of how much more the next texels to the right and below have, and a
- * fourth of that of the one after both.
- */
+/** How the detail goes on, as bytes around 128: half of how much more the next texels to the right and below have. */
 function paintSlopes(detail: Uint8Array, out: Uint8Array): void {
   for (let i = 0; i < TEXELS; i++) {
     const [x, y] = [i & (SIDE - 1), i >> 8]
-    const more = (right: number, below: number) =>
-      detailAt(detail, x + right, y + below) - detailAt(detail, x, y)
-    out[4 * i] = byte(more(1, 0) / 2)
-    out[4 * i + 1] = byte(more(0, 1) / 2)
-    out[4 * i + 2] = byte(more(1, 1) >> 2)
+    const own = detailAt(detail, x, y)
+    out[4 * i] = byte((detailAt(detail, x + 1, y) - own) / 2)
+    out[4 * i + 1] = byte((detailAt(detail, x, y + 1) - own) / 2)
   }
 }
 

@@ -471,6 +471,10 @@ export class Materials {
     return vec2(read(PICTURES), read(CHANCE)).div(2)
   }
 
+  /** Only its bays: one read less. */
+  readonly bays = (place: Node<'vec2'>): Node<'float'> =>
+    signed(texture(this.details, place.div(TILE)).depth(int(PICTURES)).level(float(0))).a.div(2)
+
   /** One of the pictures of details. */
   private look(picture: number, at: Node<'vec2'>, slope: Slope): Node<'vec4'> {
     return signed(
@@ -924,7 +928,7 @@ export class Materials {
         half,
         sunny,
         fine: ground.fine,
-        noise: (cells: Node<'vec2'>) => this.wander(cells).x.toVar(),
+        noise: this.bays,
       }
       weathered(this.weather, air, there)
     }

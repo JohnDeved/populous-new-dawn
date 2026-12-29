@@ -2,8 +2,9 @@
  * What the weather leaves on the ground: rain makes it dark, with small puddles, fresh snow lies on it, and in a sandstorm
  * sand streams over it.
  */
-import { dot, float, If, mix, sin, smoothstep, vec2, vec3 } from 'three/tsl'
+import { dot, float, hash, If, mix, sin, smoothstep, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
+import { FINE } from '../bake.ts'
 import { MAP } from '../ground.ts'
 import type { Air } from './moods.ts'
 import type { Weather } from './weather.ts'
@@ -30,11 +31,12 @@ const HOLLOWS = [
 export const WHITE = vec3(0.82, 0.87, 0.95)
 const [STEEP, UNEVEN] = [2.6, 5]
 
-/** Sand as light, how much of it a stream has and how much lies everywhere, and how far streams wind, in cells. */
-const SAND = vec3(0.66, 0.4, 0.17)
-const [STREAM, COAT, WINDS] = [0.62, 0.26, 1.4]
-/** Threads of it are as wide as their noise is nearer to 0 than this. */
-const THIN = 0.13
+/** Sand as light, how much of it a drift has, and from which height of their noise on they lie, and are full. */
+const SAND = vec3(0.6, 0.36, 0.13)
+const STREAM = 0.5
+const DRIFTS = [-0.4, 0.85] as const
+/** How much of it is single grains, and how softly each of them comes and goes. */
+const [GRAINY, LOOSE] = [0.45, 0.45]
 /** It lies where the land looks up so much, and none runs down a wall. */
 const FLAT = [0.72, 0.93] as const
 
@@ -107,28 +109,22 @@ export function weathered(weather: Weather, air: Air, at: Place): void {
     seen.assign(mix(seen, light.mul(WHITE), rests.mul(0.92)))
   })
   If(streams.x.greaterThan(0.005), () => {
-    seen.assign(
-      mix(
-        seen,
-        light.mul(SAND),
-        streaming(at.place, streams, at.noise, at.fine)
-          .mul(bare)
-          .mul(
-            at.up
-              .smoothstep(...FLAT)
-              .mul(0.85)
-              .add(0.15)
-          )
-      )
-    )
+    const level = at.up
+      .smoothstep(...FLAT)
+      .mul(bare)
+      .toVar()
+    If(level.greaterThan(0.02), () => {
+      const share = streaming(at.place, streams, at.noise, at.fine).mul(level)
+      seen.assign(mix(seen, light.mul(SAND), share))
+    })
   })
 }
 
 /**
- * Sand that the wind drives low over the ground, in long thin threads, 0 to 1. `streams`: how strong, and how far it has
- * come in cells. The noise repeats
- * after 8 cells, and each number here makes it do that a whole number of times around the map. `fine`: 0 where a pixel covers
- * so many texels that single grains would flicker.
+ * Sand that the wind drives low over the ground, 0 to 1: soft drifts, drawn out along the wind, that catch up with each
+ * other. They have no outline. Where one passes, more and more grains of the ground are sand. `streams`: how strong, and
+ * how far it has come, in cells. The noise repeats after 8 cells, and each number here makes it do that a whole number of
+ * times around the map. `fine`: 0 where a pixel covers so many texels that single grains would flicker.
  */
 function streaming(
   place: Node<'vec2'>,
@@ -139,25 +135,16 @@ function streaming(
   const along = dot(place, vec2(3 / 16, 2 / 16)).toVar()
   const across = dot(place, vec2(-10 / 16, 18 / 16)).toVar()
   const { x: strong, y: far } = streams
-  // Sheets of it come with the gusts, and threads in them that wind, part and meet: where a soft noise is just 0
-  const sheet = noise(vec2(along.mul(2).sub(far.mul(2)), across.div(2))).toVar()
-  const winds = across.add(noise(vec2(along.sub(far), across.div(2))).mul(WINDS)).toVar()
-  const thread = (long: number, wide: number, fast: number) =>
-    noise(vec2(along.mul(long).sub(far.mul(fast)), winds.mul(wide)))
-      .abs()
-      .smoothstep(0, THIN)
-      .oneMinus()
-  const threads = thread(2, 2, 5)
-    .mul(0.6)
-    .add(thread(5, 5, 7).mul(0.5))
-  // Each texel has more or less of it: they are grains
-  const grain = mix(0.75, noise(place.mul(29)).add(0.75), fine)
-  return threads
-    .mul(sheet.smoothstep(-0.3, 0.35))
-    .mul(grain)
-    .mul(STREAM)
-    .add(sheet.add(0.5).mul(COAT))
-    .mul(strong)
+  const wide = noise(vec2(along.sub(far.mul(2)), across.div(2)))
+  const small = noise(vec2(along.mul(3).sub(far.mul(7)), across))
+  const drift = wide
+    .add(small.mul(0.8))
+    .smoothstep(...DRIFTS)
+    .toVar()
+  const texel = place.mul(FINE).floor().toVar()
+  const grain = hash(texel.x.add(texel.y.mul(4096)))
+  const grains = smoothstep(grain.sub(LOOSE), grain.add(LOOSE), drift.mul(1 + 2 * LOOSE).sub(LOOSE))
+  return mix(drift, grains, fine.mul(GRAINY)).mul(STREAM).mul(strong)
 }
 
 /** The mean of it, without puddles and sheen, for what has to look like ground far away. `up`: how level it is. */
