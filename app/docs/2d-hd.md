@@ -74,7 +74,7 @@ After each step: pictures, the price, and the owner looks.
 | `weather.ts` | the weather as a few numbers that change softly |
 | `mist.ts`, `unseen.ts` | the mist on land that nobody has seen, and how it opens. Only in missions 9 and 18 |
 | `falls.ts` | rain, snow, ash and dust |
-| `wet.ts` | wet ground, puddles and fresh snow |
+| `wet.ts` | wet ground, puddles, fresh snow and streaming sand |
 | `film.ts` | soft distance, discs of light, hot air, glow, and from light to the colours of the screen |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
@@ -182,6 +182,7 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 - **Wet ground** (`wet.ts`) is darker and richer in colour, with a wide weak sheen toward the sun. It mirrors nothing, no sky and no clouds: that was too strong for the owner. Few small puddles stand on level ground. They are only darker, with a dark rim. Fresh snow lies first where the ground is high and level, never near a fire. It is thin after 90 seconds and white after 5 minutes.
 - **The cover of clouds** in rain, snow and storm is one layer of soft streaks behind the lower heaps. Larger heaps side by side drew a net of bright edges over the sky. On the way out to the planet it opens, and rain and flakes fade.
 - **Veils** (mist, dust, driven snow, sheets of a storm) are a few large soft cards near the ground that drift with the wind. They end softly before what stands in them and are thin over the middle of the picture.
+- **A sandstorm** (`dust`) takes the hue of sand into all air: sky, haze, clouds and light (`SANDED`). The far land is lost in it, and near things stay clear. Clouds of dust roll low over the land, drawn out by the wind and lighter on their billows (`ROLLS`). Over level ground sand streams in thin threads that wind, part and meet, in sheets that come with the wind (`streaming` in `wet.ts`). What flies near the eye is specks and no lines, or it looks like rain. If the player chooses Storm, it is this one in a desert, as it is a blizzard in a cold land.
 - **Lightning** is only far away: twice a soft light in a part of the sky, in the clouds and on the land. There is no bolt, so nobody takes it for the spell.
 
 **Price** on High at 3600 x 1956, counted and calculated: rain covers 4 million pixels with one read each, snow 1 million, veils up to 7 million with two reads. The wet ground has no read, about 60 steps of arithmetic for a pixel. All together about 0.45 ms on an Apple M1 Pro in a storm, 0.1 ms in snow, and nothing on a clear day but two comparisons for each pixel of the ground and the models. Medium has about half of the shapes, Low a quarter and no splashes and veils.
@@ -192,6 +193,8 @@ The setting Weather has: Changing, Clear, Blazing sun, Rain, Storm, Snow, Off. I
 | How long it lasts, how fast it changes, time between two flashes | `GOOD`, `BAD`, `CHANGES`, `EVERY` there |
 | How many lines, flakes and splashes for each level | `LEVELS` in `falls.ts` |
 | Size and length of them, how much is left in the middle | `LONG`, `WIDE`, `SMALL`, `LARGE`, `MIDDLE` there |
+| Colour, height and light of the dust in a sandstorm | `SAND`, `SANDED` in `weather.ts`, `ROLLS`, `LIT` in `falls.ts` |
+| The threads of sand over the ground | `STREAM`, `COAT`, `WINDS`, `THIN` in `wet.ts` |
 | How dark wet ground is, how it shines, how seldom puddles are | `DARK`, `SHEEN`, `SELDOM` in `wet.ts` |
 
 ## Fog of war

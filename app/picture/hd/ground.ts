@@ -923,6 +923,8 @@ export class Materials {
         toEye,
         half,
         sunny,
+        fine: ground.fine,
+        noise: (cells: Node<'vec2'>) => this.wander(cells).x.toVar(),
       }
       weathered(this.weather, air, there)
     }

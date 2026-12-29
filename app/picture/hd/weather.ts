@@ -4,7 +4,7 @@
  * and the recordings know nothing of it.
  */
 import { uniform } from 'three/tsl'
-import { Color } from 'three/webgpu'
+import { Color, Vector2 } from 'three/webgpu'
 import type { Weathers } from '../../parts.ts'
 import { dice } from './clouds.ts'
 import type { Air } from './moods.ts'
@@ -158,7 +158,20 @@ const KINDS = {
     near: 0.7,
     wind: 0.4,
   },
-  dust: { sun: 0.75, sky: 1.25, warm: 0.6, haze: 0.4, near: 0.6, dust: 1, wind: 2.1, slant: 5 },
+  dust: {
+    overcast: 0.9,
+    cover: -0.45,
+    shadow: 0.2,
+    sun: 0.42,
+    sky: 1.5,
+    warm: 0.5,
+    bright: 0.92,
+    haze: 0.95,
+    near: 0.9,
+    dust: 1,
+    wind: 2.4,
+    slant: 7,
+  },
   ash: {
     overcast: 0.6,
     cover: 0.1,
@@ -224,6 +237,7 @@ const OPENS: Partial<Record<number, Kind>> = {
 const wished = (wish: Weathers, climate: Climate): Kind => {
   if (wish === 'changing' || wish === 'off') return 'clear'
   if (wish === 'storm' && climate === 'cold') return 'blizzard'
+  if (wish === 'storm' && climate === 'desert') return 'dust'
   if (wish === 'rain' && climate === 'lava') return 'ash'
   return wish
 }
@@ -243,7 +257,11 @@ const [WETS, DRIES, WHITENS, MELTS] = [35, 110, 280, 150]
 /** Seconds between two flashes in a storm, and how long one is. */
 const [EVERY, FLASH] = [[5, 16], 1.1] as const
 /** The usual speed of what falls, in camera units a second: rain, snow, and what the wind blows. */
-const [RAIN, SNOW, DUST] = [2900, 330, 260]
+const [RAIN, SNOW, DUST] = [2900, 330, 330]
+/** Clouds of dust go so many times faster than other veils. */
+const ROLLS = 4
+/** Streams of sand go so many cells of their noise in a second. It repeats after 8. */
+const STREAMS = 0.35
 /** All falling comes back after so many units: each falls a whole number of quarters as fast. */
 const ROUND = 32768
 
@@ -272,6 +290,9 @@ export class Weather {
   /** Water on the ground, and fresh snow on ground and roofs. */
   readonly wet = uniform(0)
   readonly fresh = uniform(0)
+  /** Sand that streams over the ground: how strong, and how far it has come, in cells. */
+  readonly streams = uniform(new Vector2())
+
   /** So many times stronger than its own the wind of any weather is. */
   strength = 1
   /** Beside the usual wind. */
@@ -280,6 +301,9 @@ export class Weather {
   }
   /** Seconds of the wind: it runs faster in a storm. */
   blown = 0
+  /** The same for veils, that a sandstorm drives faster. */
+  rolled = 0
+
   /** How far lines and flakes have fallen, and how strong the present flash is. */
   lines = 0
   /** So much more aside all falls in the present gust: about 1. */
@@ -398,7 +422,9 @@ export class Weather {
     const part = this.lasts ? Math.min(this.since / this.lasts, 1) : 1
     const soft = part * part * (3 - 2 * part)
     for (const name of PARTS) now[name] = from[name] + (to[name] - from[name]) * soft
-    this.blown += seconds * (0.7 + 0.3 * this.wind)
+    const blows = seconds * (0.7 + 0.3 * this.wind)
+    this.blown += blows
+    this.rolled += blows * (1 + (ROLLS - 1) * now.dust)
     this.lines =
       (this.lines +
         seconds *
@@ -408,6 +434,7 @@ export class Weather {
       ROUND
     const calm = Math.sin(this.blown * 0.7) + Math.sin(this.blown * 1.13 + 2)
     this.gust = 1 + 0.09 * Math.min(this.wind, 2.5) * calm
+    this.streams.value.y = (this.blown * STREAMS) % 8
     this.flakes = (this.flakes + seconds * SNOW * (0.8 + 0.5 * this.wind)) % ROUND
     const near = (has: number, wanted: number, up: number, down: number) =>
       wanted > has ? Math.min(has + seconds / up, wanted) : Math.max(has - seconds / down, wanted)
@@ -485,7 +512,12 @@ export class Weather {
       heavy * 0.95 + flash * 0.8 * CLOUDS
     )
     veiled(air.dark.value.copy(usual.dark), now.grey, Math.min(dim, 1) + flash * 0.4)
+    this.streams.value.x = now.dust
+    // Sand in the air has its hue, whatever is behind it
+    for (const [name, share] of SANDED) sanded(air[name].value, share * now.dust)
+    air.sandy.value.set(hued.r, hued.g, hued.b, SKY_SANDED * now.dust)
     air.overcast.value = now.overcast
+
     air.cover.value.set(this.cover.x + now.cover, this.cover.y * now.shadow)
     air.hazy.value = Math.min(this.hazy + now.haze, 0.95)
     air.dull.value.set(now.grey, dim)
@@ -504,6 +536,27 @@ const CLOUDS = 0.3
 /** Light on flat ground on a usual day, and so much of the darker one is left at night in bad weather. */
 const [USUAL, FLOOR] = [1.05, 1.05]
 const lightOf = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
+
+/** Sand in the air, and how much of its hue each colour takes in a sandstorm. The sky has as much as its horizon. */
+const SAND = new Color('#d09a58')
+const hued = SAND.clone().multiplyScalar(1 / lightOf(SAND))
+const SKY_SANDED = 0.92
+const SANDED = [
+  ['haze', 0.95],
+  ['low', 0.92],
+  ['middle', 0.92],
+  ['high', 0.92],
+  ['bright', 0.85],
+  ['body', 0.85],
+  ['dark', 0.8],
+  ['light', 0.3],
+  ['above', 0.42],
+  ['below', 0.5],
+] as const
+
+function sanded(colour: Color, share: number): void {
+  if (share) colour.lerp(hot.copy(hued).multiplyScalar(lightOf(colour)), share)
+}
 
 /** Less hue, and so bright. The grey of rain is a little blue. */
 function veiled(colour: Color, grey: number, bright: number): Color {
