@@ -3,7 +3,7 @@
  * is nearly white: the colours are those of the original.
  */
 import { dot, max, mix, uniform, vec3 } from 'three/tsl'
-import { Color, type Node, Vector2, Vector3 } from 'three/webgpu'
+import { Color, type Node, Vector2, Vector3, Vector4 } from 'three/webgpu'
 
 export interface Mood {
   /** Where the sun stands, in degrees: around from the map's upward way, and above the ground. */
@@ -57,6 +57,8 @@ export class Air {
   readonly hazy = uniform(0)
   /** Bad weather: so much of the hue of the sky goes, and so bright it is. */
   readonly dull = uniform(new Vector2(0, 1))
+  /** The hue of sand in the air, all of it as bright as 1, and how much of it, 0 to 1. */
+  readonly sandy = uniform(new Vector4(1, 1, 1, 0))
   /** How much one layer of clouds is before the sky, in place of the highest single ones, 0 to 1. */
   readonly overcast = uniform(0)
   /** Far lightning: where it is around, in radians, and how strong now. */
@@ -79,7 +81,8 @@ export class Air {
   /** The sky in this weather. */
   veiled(sky: Node<'vec3'>): Node<'vec3'> {
     const grey = vec3(0.92, 1, 1.12).mul(dot(sky, vec3(0.3, 0.6, 0.1)))
-    return mix(sky, grey, this.dull.x).mul(this.dull.y)
+    const dull = mix(sky, grey, this.dull.x).mul(this.dull.y).toVar()
+    return mix(dull, this.sandy.xyz.mul(dot(dull, vec3(0.3, 0.6, 0.1))), this.sandy.w)
   }
 
   show({ sun, light, sky, cover, haze, lamps, exposure }: Mood): void {

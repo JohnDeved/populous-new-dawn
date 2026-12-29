@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { Weathers } from '../../parts.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Weather } from './weather.ts'
+import { DRIVEN } from './wet.ts'
 
 const begin = (wish: Weathers, seed = 3, bank = 'c') => {
   const [weather, air] = [new Weather(), new Air()]
@@ -61,12 +62,100 @@ test('missions begin with the weather that fits them, and a fair time follows a 
 
 test('people stay easy to see in every weather', () => {
   const usual = lightOf(begin('clear').air)
-  for (const wish of ['sun', 'rain', 'storm', 'snow'] as const) {
-    const { weather, air } = begin(wish)
+  for (const [wish, bank] of [
+    ['sun', 'c'],
+    ['rain', 'c'],
+    ['storm', 'c'],
+    ['snow', 'c'],
+    // A sandstorm
+    ['storm', '4'],
+  ] as const) {
+    const { weather, air } = begin(wish, 3, bank)
     weather.look(1, wish, air)
     const part = lightOf(air) / usual
     assert.ok(part > 0.5 && part < 1.3, `${wish}: ${part}`)
   }
+})
+
+test('a sandstorm colours the air, and nothing of it is left after', () => {
+  const { weather, air } = begin('storm', 3, '4')
+  const clear = begin('clear', 3, '4').air
+  weather.look(1, 'storm', air)
+  assert.equal(weather.kind, 'dust')
+  for (const name of ['haze', 'low', 'high'] as const) {
+    const { r, g, b } = air[name].value
+    assert.ok(r > 1.2 * g && g > 1.2 * b, `${name}: ${r} ${g} ${b}`)
+  }
+  assert.ok(weather.streams.value.x > 0.9)
+  // From the planet the sky is as ever
+  weather.look(1, 'storm', air, 1)
+  assert.equal(weather.streams.value.x, 0)
+  assert.equal(air.sandy.value.w, 0)
+  for (let time = 1; time < 12; time += 0.5) weather.look(time, 'clear', air)
+  assert.deepEqual(air.haze.value, clear.haze.value)
+  assert.deepEqual(air.light.value, clear.light.value)
+  assert.equal(weather.streams.value.x, 0)
+})
+
+test('at night a sandstorm is no brighter than the night, so far things do not shine in it', () => {
+  const { weather, air } = begin('storm', 3, '4')
+  const part = (name: 'haze' | 'low' | 'light') => {
+    const { r, g, b } = air[name].value
+    return 0.3 * r + 0.6 * g + 0.1 * b
+  }
+  // A blue night
+  for (const name of ['haze', 'low', 'middle', 'high'] as const)
+    air[name].value.set(0.01, 0.02, 0.09)
+  air.light.value.set(0.1, 0.16, 0.4)
+  weather.takes(air)
+  const [haze, light] = [part('haze'), part('light')]
+  weather.look(1, 'storm', air)
+  assert.ok(part('haze') <= haze, `${part('haze')} ${haze}`)
+  assert.ok(Math.abs(part('haze') - part('low')) < 0.1 * haze, 'as bright as the sky behind it')
+  assert.ok(part('light') < light)
+})
+
+test('dust and sand move evenly while a sandstorm comes and goes, however long the game has run', () => {
+  const { weather, air } = begin('clear', 3, '4')
+  const all = { streams: 0, rolled: 0, churned: 0 }
+  const read = () => ({
+    streams: weather.streams.value.y,
+    rolled: weather.rolled,
+    churned: weather.churned,
+  })
+  const steps = { calm: { ...all }, storm: { ...all } }
+  // Half an hour is over
+  for (let time = 0; time <= 1800; time += 0.5) weather.look(time, 'clear', air)
+
+  let before = read()
+  for (let i = 1; i < 400; i++) {
+    weather.look(1800 + i / 20, i < 200 ? 'storm' : 'clear', air)
+    const now = read()
+    // The clock of the sand begins anew
+    if (now.streams < before.streams) now.streams += DRIVEN.loop
+    const moved = (name: keyof typeof all) => now[name] - before[name]
+    // Not faster than a full storm at any time
+    assert.ok(
+      moved('churned') > 0 && moved('churned') < 0.0046 + 0.0002,
+      `${i}: ${moved('churned')}`
+    )
+    assert.ok(moved('streams') > 0 && moved('rolled') > 0, `${i}`)
+    for (const name of ['streams', 'rolled', 'churned'] as const) {
+      if (i === 190) steps.storm[name] = moved(name)
+      if (i === 399) steps.calm[name] = moved(name)
+    }
+    before = read()
+  }
+  assert.ok(steps.storm.rolled > 4 * steps.calm.rolled, 'dust is faster than mist')
+  assert.ok(steps.storm.churned > 3 * steps.calm.churned)
+  const { value: at } = weather.streams
+  const still = { ...at }
+  for (let i = 0; i < 9; i++) weather.look(1820 - 1 / 20, 'clear', air)
+  assert.equal(weather.streams.value.y, still.y, 'in a pause')
+  // And nothing jumps when that clock begins anew: the noise repeats after 8
+  const { loop, large, small, changes } = DRIVEN
+  for (const whole of [(loop * large) / 8, (loop * small) / 8, changes])
+    assert.ok(Number.isInteger(whole))
 })
 
 test('the weather stands still while the game does, and clear changes nothing', () => {

@@ -1,5 +1,5 @@
 /** The land that is seen, and where the ball of the world ends in the picture. Worked out once per picture. */
-import { dot, length, max, uniform, vec2, vec3 } from 'three/tsl'
+import { dot, length, max, select, uniform, vec2, vec3 } from 'three/tsl'
 import { type Node, Vector2, type Vector3, Vector4 } from 'three/webgpu'
 import { entry, unwrapped } from '../ball.ts'
 
@@ -48,6 +48,8 @@ export class Region {
   half = 1
   /** So far above the edge of the flat land the water is taken to end, in radians. See `WAVES`. */
   readonly waves = uniform(0)
+  /** Sine and cosine of the angle of the ball with that water. */
+  private readonly sea = uniform(new Vector2(0, 1))
   /** The same for shaders, as parts of the way: down, ahead. Then sine and cosine of the angle of the ball. */
   private readonly ball = uniform(new Vector4(0, 1, 0, 1))
 
@@ -64,7 +66,9 @@ export class Region {
     const sine = r / this.away
     const free = Math.sqrt(Math.max(1 - sine * sine, 0))
     this.half = Math.atan2(sine, free)
-    this.waves.value = Math.asin(Math.min((r + WAVES) / this.away, 1)) - this.half
+    const angle = Math.asin(Math.min((r + WAVES) / this.away, 1))
+    this.waves.value = angle - this.half
+    this.sea.value.set(Math.sin(angle), Math.cos(angle))
     this.ball.value.set(this.under / this.away, this.before / this.away, sine, free)
     this.horizon = this.away * free * ((this.before * free + this.under * sine) / this.away)
 
@@ -178,10 +182,30 @@ export class Region {
     return sine.mul(this.ball.w).sub(cosine.mul(this.ball.z)).greaterThan(more)
   }
 
-  /** The direction as far above the edge of the land as this one is below it. */
+  /** `mirrored` in numbers. */
+  mirror(x: number, y: number): [x: number, y: number] {
+    const { x: down, y: ahead } = this.ball.value
+    const { x: sine, y: cosine } = this.sea.value
+    const long = Math.hypot(x, y, 1)
+    const way = [x / long, y / long, 1 / long] as const
+    const middle = [0, -down, ahead] as const
+    const near = way[1] * middle[1] + way[2] * middle[2]
+    const beside = way.map((one, i) => one - middle[i]! * near)
+    const far = Math.hypot(...beside)
+    if (far * cosine > near * sine) return [x, y]
+    const angle = 2 * Math.atan2(sine, cosine) - Math.atan2(far, near)
+    const out = middle.map((one, i) => one * Math.cos(angle) + (beside[i]! / far) * Math.sin(angle))
+    return [out[0]! / out[2]!, out[1]! / out[2]!]
+  }
+
+  /**
+   * The direction as far above the edge of the sea as this one is below it. With the edge of the flat land the rows of
+   * water that its waves lift over that would mirror water. A direction above it stays as it is.
+   */
   mirrored(slope: Node<'vec2'>): Node<'vec2'> {
     const { cosine, sine, way } = this.from(slope)
-    const { x, y, z, w } = this.ball
+    const { x, y } = this.ball
+    const { x: z, y: w } = this.sea
     const middle = vec3(0, x.negate(), y)
     // Twice around the angle of the ball, and back by its own
     const twice = vec2(w.mul(w).sub(z.mul(z)), w.mul(z).mul(2)).toVar()
@@ -189,7 +213,8 @@ export class Region {
     const back = twice.x.mul(cosine).add(twice.y.mul(sine))
     const aside = way.sub(middle.mul(cosine)).div(max(sine, 0.0001))
     const out = middle.mul(back).add(aside.mul(turned)).toVar()
-    return out.xy.div(max(out.z, 0.001))
+    const isOver = sine.mul(w).greaterThan(cosine.mul(z))
+    return select(isOver, slope, out.xy.div(max(out.z, 0.001)))
   }
 
   /** The angle between a direction and the middle of the ball. */

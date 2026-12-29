@@ -8,6 +8,7 @@ import {
   dot,
   float,
   floor,
+  If,
   int,
   max,
   ivec2,
@@ -69,6 +70,7 @@ import { crisp, Slope, withCopies } from './crisp.ts'
 import { CLIFFS, FINER, HEIGHTS, RELIEF, TABLE } from './finer.ts'
 import type { Answer, Order } from './finer-worker.ts'
 import { MAP } from './ground.ts'
+import type { Wall } from './hd/walls.ts'
 import { eachRun } from './tiles.ts'
 
 /** Clean squares are so many along each side of a cell. */
@@ -205,16 +207,18 @@ export class Relief {
 
   /**
    * For 2D-HD, with a calm line of water and a beach as `Painter.shored` has them. The opacity is 0 for water and
-   * 1 for land. `wander` moves the border of the sand, see patches.ts. `met`: the place that is seen there.
+   * 1 for land. `wander` moves the border of the sand, see patches.ts. `met`: the place that is seen there. The detail of a
+   * `wall` lies on its side, see walls.ts.
    */
   coast(
     given: Node<'vec2'>,
     sea: Node<'bool'>,
     pixels: boolean,
     wander: (place: Node<'vec2'>) => Node<'vec2'>,
-    met?: Node<'vec2'>
+    met: Node<'vec2'> | undefined,
+    wall: Wall
   ): Node<'vec4'> {
-    return this.look(given, sea, pixels, wander, met)
+    return this.look(given, sea, pixels, wander, met, wall)
   }
 
   private look(
@@ -222,7 +226,8 @@ export class Relief {
     sea: Node<'bool'>,
     pixels: Node<'bool'> | boolean,
     wander?: (place: Node<'vec2'>) => Node<'vec2'>,
-    met?: Node<'vec2'>
+    met?: Node<'vec2'>,
+    wall?: Wall
   ): Node<'vec4'> {
     const { corners, colours, fog, trodden, shore } = this
     const slope = new Slope(given)
@@ -254,10 +259,17 @@ export class Relief {
       z: cliff,
       w: seen,
     } = select(sea, vec4(SEA.row, SEA.dark, 0, SEEN_ROW), land).toVar()
-    const place = at.mul(TEXELS).sub(FIRST).div(RELIEF)
+    if (wall) If(cliff.greaterThanEqual(LAVA - 1), () => void wall.much.assign(0))
+    const side = (wall ? select(wall.much.greaterThan(0.5), wall.from, at) : at).toVar()
+    const place = side.mul(TEXELS).sub(FIRST).div(RELIEF)
     const share = TEXELS / RELIEF
+    const moves = (map: Node<'vec2'>, own: Node<'vec3'>, way: Node<'vec2'>) =>
+      select(wall!.much.greaterThan(0.5), way.mul(own.length()), map)
+    const [across, down] = wall
+      ? [moves(slope.across, wall.across, vec2(1, 0)), moves(slope.down, wall.down, vec2(0, 1))]
+      : [slope.across, slope.down]
     const found = texture(this.detail, place)
-      .grad(slope.across.mul(share), slope.down.mul(share))
+      .grad(across.mul(share), down.mul(share))
       .sub(128 / 255)
       .toVar()
     // As in `Painter`
@@ -308,7 +320,7 @@ export class Relief {
     if (!wander) return vec4(colour.mul(clear).mul(path).min(1), 1)
 
     // As `sandLeft`: bays, tongues and islands of sand, that lies low where the land is steep
-    const { x: moved, y: fray } = wander(at).toVar()
+    const { x: moved, y: fray } = wander(side).toVar()
     const high = mix(mix(a.above, b.above, part.x), mix(c.above, d.above, part.x), part.y)
     const steep = mix(mix(a.steep, b.steep, part.x), mix(c.steep, d.steep, part.x), part.y).toVar()
     const most = mix(CLIMBS.gentle, CLIMBS.steep, steep.smoothstep(...CLIMBS.slopes))

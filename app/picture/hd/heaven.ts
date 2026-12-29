@@ -77,6 +77,8 @@ interface Level {
 }
 /** Texels below the horizon and at each side of what is seen, which is room to turn. */
 const [BELOW, BESIDE] = [4, 16]
+/** So high the sand of a storm hides the sky, in radians over the edge of the land. */
+const WALL = 0.45
 /** Radians from the horizon to the top of the original's picture. */
 const HIGH = 0.13
 /** Octaves farther than in the normal view: between them the sky turns into space. */
@@ -413,9 +415,16 @@ export class Heaven {
       // Far lightning lights a part of the sky, most of all low down
       colour.addAssign(this.lit(around).mul(exp(height.max(0).mul(-4))))
 
-      // The air over the edge of the land
-      const low = height.div(0.03).oneMinus().clamp(0, 1)
-      colour.assign(mix(colour, mix(air.haze, behind, 0.5), low.mul(low).mul(air.hazy)))
+      // The air over the edge of the land. A sandstorm stands high over it, or far hills would be lighter than their sky
+      const { w: sandy } = air.sandy
+      const low = height
+        .div(mix(0.03, WALL, sandy))
+        .oneMinus()
+        .clamp(0, 1)
+      const thick = mix(low.mul(low), low.smoothstep(0, 0.6), sandy)
+      colour.assign(
+        mix(colour, mix(air.haze, behind, sandy.oneMinus().mul(0.5)), thick.mul(air.hazy))
+      )
       return vec4(colour, 1)
     })()
   }

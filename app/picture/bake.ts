@@ -36,7 +36,7 @@ const [SHADES, SHADE_STEP] = [9, 8]
 /** Ground between water and sand is wet: this much of the light of dry sand. */
 const DAMP = 0.72
 /** 2D-HD has colours for each so many darknesses of slopes, as a power of 2, and for how many. */
-const [LEVEL, LEVELS] = [4, 16]
+export const [LEVEL, LEVELS] = [4, 16]
 /**
  * The shore of 2D-HD lies so many rows below the first one with the colour of land. Its line follows this much
  * of the detail, or it would be a ragged border full of holes.
@@ -78,9 +78,9 @@ export const WIDE = 256
 /** The hue of sand at the shore, and how bright it is at the least. */
 const [WARM, PALE] = [[1, 0.9, 0.7], 200] as const
 /** So much of the original's own speckled colours sand has, beside their mean, 0 to 1. */
-const SPECKLED = 0.7
+export const SPECKLED = 0.7
 /** So much of their hue stays, beside the hue of the sand. */
-const COLOURED = 0.28
+export const COLOURED = 0.28
 /** Each texel of sand is a grain: all are so bright, each so much lighter or darker, and a few stand out this much. */
 const [CLEAN, UNLIKE, LONE] = [1.04, 0.07, 0.15] as const
 /** The landscapes that are deserts: all their dry ground is sand, however dark. */
@@ -88,7 +88,7 @@ const DESERTS = '245lmp'
 /** Bright ground there has no more green and blue than this beside its red, or sand looks grey. */
 const [PALEST, GREENEST, BLUEST] = [120, 0.945, 0.76] as const
 /** Texels along each side of the picture of those grains. */
-const GRAINS = 128
+export const GRAINS = 128
 /** In the colours of `calmOf`: this row is water. Less is how much of it is sand. */
 export const WATERY = 255
 /** What the colours lose in contrast the detail gets back, as a power of its light. */
@@ -163,7 +163,7 @@ export class Painter {
   private readonly grains = new Float32Array(256)
   private readonly gains = new Float32Array(64)
   /** For each texel: how bright its grain of sand is, and a number from 0 to 1. */
-  private readonly sands = new Float32Array(2 * GRAINS * GRAINS)
+  readonly sands = new Float32Array(2 * GRAINS * GRAINS)
   /** How far each corner is from the shore, in cells, less than 0 on land: the second of four numbers. */
   away: ArrayLike<number> = []
   /** The shore of the landscape: its row, the first one with the colour of land, and the colour of the sand there, 0 to 255. */
@@ -734,6 +734,23 @@ export class Painter {
     }
     even(gains, SEEN_ROW)
     this.findShore()
+  }
+
+  /** For 2D-HD: which of the 128 colours of the ground a row has with this darkness. */
+  groundOf(row: number, shade: number): number {
+    return this.heights[(row << 8) + shade]!
+  }
+
+  /** For 2D-HD: what a colour of the ground is on this step of cliffs. The fourth byte is 255 for water, else 0. */
+  colourOf(step: number, ground: number): number {
+    const colour = this.slopes[(step << 7) + ground]!
+    return ((this.pixels[colour]! & 0xffffff) | (this.water[colour] ? 0xff000000 : 0)) >>> 0
+  }
+
+  /** For 2D-HD: how much lighter this darkness makes the detail. EVEN is 1. */
+  grainOf(dark: number): number {
+    this.calmOf(0, EVEN)
+    return this.grains[dark]!
   }
 
   /** For 2D-HD: the row of the shore. */
