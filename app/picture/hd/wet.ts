@@ -36,9 +36,11 @@ const [STEEP, UNEVEN] = [2.6, 5]
 const SAND = vec3(0.6, 0.36, 0.13)
 const STREAM = 0.66
 const DRIFTS = [-0.55, 1.15] as const
-/** `Weather.streams` begins anew after this. In that time drifts have turned into others and back so often. */
-export const LOOP = 16
-const CHANGES = 8
+/**
+ * `Weather.streams` begins anew after `loop`. For each step of it large drifts go so far, and small ones, and in all of it
+ * they have turned into others and back so often. The noise repeats after 8.
+ */
+export const DRIVEN = { loop: 16, large: 4, small: 13, changes: 8 } as const
 /** How much each cell of height holds it up, and pushes it aside, and how much more of it lies behind a hill and in a gust. */
 const [CLIMB, AROUND, LEE, GUSTS] = [0.35, 0.9, 1.1, 0.5]
 /** How much of it is single grains, and how softly each of them comes and goes. */
@@ -152,15 +154,15 @@ function streaming({ place, height, normal, noise, gust, fine }: Drifting, strea
     .toVar()
   // Two pictures that turn into each other, not everywhere at the same time
   const turn = far
-    .div(LOOP)
-    .mul(CHANGES)
+    .div(DRIVEN.loop)
+    .mul(DRIVEN.changes)
     .add(place.x.add(place.y).div(32))
     .mul(2 * Math.PI)
-  const at = vec2(along.mul(2).sub(far.mul(4)), across).toVar()
+  const at = vec2(along.mul(2).sub(far.mul(DRIVEN.large)), across).toVar()
   const body = noise(at)
     .mul(cos(turn))
     .add(noise(at.add(vec2(3.7, 5.1))).mul(sin(turn)))
-  const small = noise(vec2(along.mul(5).sub(far.mul(13)), across.mul(3)))
+  const small = noise(vec2(along.mul(5).sub(far.mul(DRIVEN.small)), across.mul(3)))
   const lee = dot(normal.xz, vec2(...WAY)).toVar()
   const blows = gust(place).toVar()
   const drift = body

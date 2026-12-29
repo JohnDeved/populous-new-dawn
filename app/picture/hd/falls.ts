@@ -100,9 +100,9 @@ const [BROAD, TALL, LAND, DRIFTS, BILLOWS] = [1500, 260, 8192, 120, 1900]
 const ROLLS = { broad: 1.7, tall: 2, middle: 0.3 } as const
 /** From and up to which difference in height a veil falls apart, to a place so far beside it, in units. */
 const [DROPS, BESIDE] = [[70, 230], 400] as const
-/** So much shorter its billows are along the wind than the card is, and so fast they turn into others. */
+/** So much shorter its billows are along the wind than the card is. */
 const DRAWN = 0.3
-const CHURNS = 0.09
+
 /** This share of them is enough. */
 const FEWER = 0.7
 /** At night dust is so much darker, or it would shine. */
@@ -155,6 +155,8 @@ export class Falls {
   private readonly veil = tone()
   /** How far the wind has taken the veils. */
   private readonly drift = uniform(0)
+  /** How far their billows have turned into others. They repeat after 1. */
+  private readonly churns = uniform(0)
   /** Beside their usual size: how wide and how high they are, and how much of them stays in the middle of the picture. */
   private readonly rolls = uniform(new Vector3(1, 1, 0))
   /** Holes in the veils, 0 to 1, at a place where the pattern repeats after 1. */
@@ -232,6 +234,7 @@ export class Falls {
     this.slant.value = slant * weather.gust
     this.between.value = Math.max(0.6 - 0.22 * weather.wind, 0.1)
     this.drift.value = (weather.rolled * DRIFTS) % SPAN
+    this.churns.value = weather.churned % 1
     const more = (most: number) => 1 + (most - 1) * dust
     this.rolls.value.set(more(ROLLS.broad), more(ROLLS.tall), ROLLS.middle * dust)
     this.swings.value = 1 / (0.6 + weather.wind)
@@ -543,10 +546,7 @@ export class Falls {
           across.mul(BROAD).mul(rolls.x).mul(long),
           up.mul(TALL * 1.6).mul(rolls.y)
         ).div(BILLOWS)
-        const place = vec3(
-          inside.add(kind.z.mul(7)),
-          this.seconds.mul(mix(0.02, CHURNS, rolls.z.div(ROLLS.middle))).add(kind.z)
-        )
+        const place = vec3(inside.add(kind.z.mul(7)), this.churns.add(kind.z))
         const hole = this.billow(place).toVar()
         const thick = smoothstep(EDGE, 0.75, round.mul(1.6).sub(hole.mul(0.55))).toVar()
         If(thick.greaterThan(0.004), () => {

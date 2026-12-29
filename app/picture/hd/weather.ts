@@ -8,7 +8,7 @@ import { Color, Vector2 } from 'three/webgpu'
 import type { Weathers } from '../../parts.ts'
 import { dice } from './clouds.ts'
 import type { Air } from './moods.ts'
-import { LOOP } from './wet.ts'
+import { DRIVEN } from './wet.ts'
 
 /** All from 0 to 1 if nothing else is said. */
 interface Sky {
@@ -260,6 +260,8 @@ const [EVERY, FLASH] = [[5, 16], 1.1] as const
 const [RAIN, SNOW, DUST] = [2900, 330, 330]
 /** Clouds of dust go so many times faster than other veils. */
 const ROLLS = 4
+/** Billows of veils turn into others so often in a second, and those of dust. */
+const CHURNS = [0.02, 0.09] as const
 /** Streams of sand go so far in a second, see `streaming` in wet.ts. */
 const STREAMS = 0.25
 /** All falling comes back after so many units: each falls a whole number of quarters as fast. */
@@ -290,7 +292,7 @@ export class Weather {
   /** Water on the ground, and fresh snow on ground and roofs. */
   readonly wet = uniform(0)
   readonly fresh = uniform(0)
-  /** Sand that streams over the ground: how strong, and how far it has come, in cells. */
+  /** Sand that streams over the ground: how strong, and how far it has come, in steps of its own: see `streaming`. */
   readonly streams = uniform(new Vector2())
 
   /** So many times stronger than its own the wind of any weather is. */
@@ -303,6 +305,8 @@ export class Weather {
   blown = 0
   /** The same for veils, that a sandstorm drives faster. */
   rolled = 0
+  /** How far their billows have turned into others. Added up, or all of it would run again while the speed changes. */
+  churned = 0
 
   /** How far lines and flakes have fallen, and how strong the present flash is. */
   lines = 0
@@ -425,6 +429,7 @@ export class Weather {
     const blows = seconds * (0.7 + 0.3 * this.wind)
     this.blown += blows
     this.rolled += blows * (1 + (ROLLS - 1) * now.dust)
+    this.churned += seconds * (CHURNS[0] + (CHURNS[1] - CHURNS[0]) * now.dust)
     this.lines =
       (this.lines +
         seconds *
@@ -434,7 +439,7 @@ export class Weather {
       ROUND
     const calm = Math.sin(this.blown * 0.7) + Math.sin(this.blown * 1.13 + 2)
     this.gust = 1 + 0.09 * Math.min(this.wind, 2.5) * calm
-    this.streams.value.y = (this.blown * STREAMS) % LOOP
+    this.streams.value.y = (this.blown * STREAMS) % DRIVEN.loop
     this.flakes = (this.flakes + seconds * SNOW * (0.8 + 0.5 * this.wind)) % ROUND
     const near = (has: number, wanted: number, up: number, down: number) =>
       wanted > has ? Math.min(has + seconds / up, wanted) : Math.max(has - seconds / down, wanted)
