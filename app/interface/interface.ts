@@ -117,6 +117,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   const [view, card] = [new ScreenView(), new LargeCard()]
   /** The lists belong to an older tick or to another screen. */
   let old = true
+  /** The rules have read the input of the next tick already. */
+  let heard = false
   /** The rules have played a turn that is not shown yet. */
   let early = false
   let loads = false
@@ -222,6 +224,29 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     }
   }
 
+  function lay(element: Element) {
+    const { name } = element
+    const its = screenFor(name)
+    const same = its.scale === screens.plain.scale
+    const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
+    const list = layouts.get(name)!(game, its, at)
+    if (!Array.isArray(list)) throw new Error('A layout has to give a list of items')
+    element.show(list, early, its)
+    if (name === 'pointer') system.show(list)
+  }
+
+  /** What hangs at the pointer, between two ticks. All else is only whole once its tick is. */
+  function showInHand() {
+    const element = elements.get('cursor')
+    // With no tool in hand another one may still come with the rest of the tick
+    if (!element || !game.globals.pointer_tool) return
+    try {
+      lay(element)
+    } catch (error) {
+      fail(error, element)
+    }
+  }
+
   function show(on: Screen) {
     if (!loads) findPage(on)
     const now = screensOf(game, on, above, types)
@@ -250,13 +275,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
         continue
       }
       try {
-        const its = screenFor(name)
-        const same = its.scale === screens.plain.scale
-        const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
-        const list = layouts.get(name)!(game, its, at)
-        if (!Array.isArray(list)) throw new Error('A layout has to give a list of items')
-        element.show(list, early, its)
-        if (name === 'pointer') system.show(list)
+        lay(element)
       } catch (error) {
         fail(error, element)
       }
@@ -369,12 +388,15 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       stepFade(game)
       if (!game.globals.middle_drag) drag = pointer
     },
+    input: () => void (heard = true),
     over(given, moment) {
       const changed = loads !== Boolean(moment.loads) || !sameScreen(whole, moment.screen)
       ;({ loads = false } = moment)
       // The same one, as long as it is, or everything would be laid out anew
       if (changed) whole = moment.screen
       if (old || changed) show(whole)
+      else if (heard) showInHand()
+      heard = false
       screen = screens.plain
       const { own } = screens
       const at = pointer && placeOn(screens, own, pointer.x, pointer.y)

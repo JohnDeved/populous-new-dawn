@@ -95,7 +95,7 @@ Today every function is its own file, so every call goes through its slot. Clean
 - More than 0.25 s behind, or the page was hidden: the missing time is forgotten. The original loses turns then; ours never sees it.
 - Pause, message box and speed setting need nothing here. The C handles them.
 
-**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the rules what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick.
+**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the rules what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick, or with improved gameplay only for the next picture (`hurry` in `flow.ts`). Until the tick is whole only what hangs at the pointer is laid out anew: the control panel, for example, stands half open in memory.
 
 **Everything is shown as it was one tick ago.** So the end of every step is known, and nothing has to be guessed.
 
@@ -104,7 +104,7 @@ Today every function is its own file, so every call goes through its slot. Clean
 | People, buildings, shots, waves | from the turn before to the shown turn. Take places over in `turn()`, not in `tick()`: it comes when the shown time gets there |
 | Camera from C, globe, message tabs, a box that grows, rewards that fly, credits | between the last two ticks |
 | Pictures of an animation, blinking, steps of opacity | jump with the tick, as in the original |
-| The player's own hands | at once |
+| The player's own hands, also the corner of a selection box | at once |
 
 **The camera** (`app/controls/camera.ts`): flights, following, changes of the view, the globe and tours are C, 40 times per second, and blended. The player's hands are TypeScript for every picture. They go in through hooks, so the C still sees the keys and ends flights as it should.
 
