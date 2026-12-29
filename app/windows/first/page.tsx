@@ -2,7 +2,7 @@ import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'rea
 import { toggleFull } from '../../full-screen.ts'
 import { openFilm } from './film.ts'
 import type { Choice } from './first.ts'
-import { breakWall, type Stone } from './wall.ts'
+import { readWall, type Stone } from './wall.ts'
 import { type Dress, type Light, paintShadows } from './light.ts'
 // oxlint-disable-next-line import/no-unassigned-import -- Vite puts it into the page
 import './first.css'
@@ -35,8 +35,6 @@ const QUESTIONS = [
 const BACK = 'Back'
 /** Seconds in which the wall rises. At first only what it covers already would come. */
 const [RISES, BEGINS] = [1.1, 0.16]
-/** Milliseconds after which it is broken for that: the questions have come then. */
-const BREAKS = 600
 /** Milliseconds after which the window has its new size. Until then the wall is stretched. */
 const RESTS = 150
 /** Milliseconds in which it goes dark behind the last answer, as in first.css. */
@@ -147,16 +145,14 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
 
   useEffect(() => {
     let size = 0
-    let [rests, breaks]: ReturnType<typeof setTimeout>[] = []
+    let rests: ReturnType<typeof setTimeout> | undefined
     const show = (content: HTMLCanvasElement) => {
       if (!wall.current || !rising.current) return
-      const made = breakWall(content)
+      const made = readWall(content)
       stone.current = made
       made.paint(wall.current, 1)
       for (const canvas of [wall.current, rising.current]) fit(canvas, content)
       risen.current.painted = NaN
-      clearTimeout(breaks)
-      breaks = setTimeout(made.prepare, BREAKS)
     }
     const resize = () => {
       const own = ++size
@@ -170,7 +166,6 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
     return () => {
       size = -1
       clearTimeout(rests)
-      clearTimeout(breaks)
       removeEventListener('resize', resize)
     }
   }, [dress, wallFor])

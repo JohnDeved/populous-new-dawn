@@ -1,35 +1,73 @@
 /**
- * The wall of the menus as dark stone. For the second question it rises over the world in broken pieces, from the
- * bottom to the top, and the cracks between them close last.
+ * The wall of the menus as dark stone. For the second question it rises over the world from the bottom to the top,
+ * along its own relief: what stands out comes first, cracks and carvings close last.
  */
 
 /** What becomes of its colours: this part of them goes, then dark and light are further apart, then all is dark. */
 const [GREY, CONTRAST, DARK] = [0.8, 1.7, 0.15]
-/** Distance of the pieces, across and down, in pixels of the menus, and how far they leave an even grid. */
-const [WIDE, HIGH, UNEVEN] = [30, 21, 0.9]
-/** Parts of the way to the top: how much earlier a piece can come than another, how far a crack is behind, and the grain. */
-const [APART, CRACK, GRAIN] = [0.34, 0.07, 0.012]
-/** Pixels from the border of a piece to that of the next one. */
-const GAP = 1.6
-/** What has just come is lit. For so long, and in this colour, added to the stone. */
-const [LIT, LIGHT] = [0.08, [58, 50, 38]] as const
+/**
+ * What makes its relief: how much brighter a place is than what lies around it, each in pixels of the menus, and
+ * how much earlier it comes for that, as a part of the way to the top. From rocks to the grain.
+ */
+const RELIEF = [
+  { of: 9, around: 48, counts: 0.3 },
+  { of: 2, around: 11, counts: 0.2 },
+  { of: 0, around: 3, counts: 0.08 },
+] as const
+/** Twice the usual difference is the most. */
+const MOST = 2
+/** What has just come is lit: for so long, and so many times as bright. */
+const [LIT, LIGHT] = [0.16, 4]
 /** The last step of `when`. */
 const STEPS = 60_000
 
 export interface Stone {
   /** The whole wall. */
   readonly whole: HTMLCanvasElement
-  /** Breaks it, so that the first picture of the way up does not wait for that. */
-  prepare(): void
   /** Paints the part that has come, 0 to 1. */
   paint(canvas: HTMLCanvasElement, part: number): void
 }
 
-/** Always the same number between 0 and 1 for a place. */
-function chance(x: number, y: number, kind: number): number {
-  let value = Math.imul(x, 374_761_393) ^ Math.imul(y, 668_265_263) ^ Math.imul(kind, 974_634_541)
-  value = Math.imul(value ^ (value >>> 13), 1_274_126_177)
-  return ((value ^ (value >>> 16)) >>> 0) / 2 ** 32
+/** The mean around each place, `radius` to all sides. */
+function blur(values: Float32Array, width: number, height: number, radius: number): Float32Array {
+  if (!radius) return values
+  const across = width + 1
+  const sums = new Float64Array(across * (height + 1))
+  for (let y = 0; y < height; y++) {
+    let row = 0
+    for (let x = 0; x < width; x++) {
+      row += values[y * width + x]!
+      sums[(y + 1) * across + x + 1] = sums[y * across + x + 1]! + row
+    }
+  }
+  const means = new Float32Array(values.length)
+  for (let y = 0; y < height; y++) {
+    const [top, bottom] = [Math.max(y - radius, 0), Math.min(y + radius + 1, height)]
+    for (let x = 0; x < width; x++) {
+      const [left, right] = [Math.max(x - radius, 0), Math.min(x + radius + 1, width)]
+      const sum =
+        sums[bottom * across + right]! -
+        sums[top * across + right]! -
+        sums[bottom * across + left]! +
+        sums[top * across + left]!
+      means[y * width + x] = sum / ((bottom - top) * (right - left))
+    }
+  }
+  return means
+}
+
+/** How far each place stands out, -1 to 1. The same everywhere, whether the wall is light or dark there. */
+function reliefOf(light: Float32Array, width: number, height: number, of: number, around: number) {
+  const [near, far] = [of, around].map(radius => blur(light, width, height, radius)) as [
+    Float32Array,
+    Float32Array,
+  ]
+  const out = near.map((value, i) => value - far[i]!)
+  const usual = blur(out.map(Math.abs), width, height, 2 * around)
+  return out.map((value, i) => {
+    const times = value / (usual[i]! + 0.5) / MOST
+    return Math.min(Math.max(times, -1), 1)
+  })
 }
 
 function darken(pixels: Uint8ClampedArray): void {
@@ -44,68 +82,40 @@ function darken(pixels: Uint8ClampedArray): void {
   }
 }
 
-/** When each pixel comes, 0 to `STEPS`. */
-function plan(width: number, height: number): Uint16Array {
-  const when = new Uint16Array(width * height)
-  // The middle of each piece, one row and column more on all sides
-  const [columns, rows] = [Math.ceil(width / WIDE) + 2, Math.ceil(height / HIGH) + 2]
-  const middles = new Float32Array(3 * columns * rows)
-  for (let row = 0; row < rows; row++)
-    for (let column = 0; column < columns; column++) {
-      const at = 3 * (row * columns + column)
-      middles[at] = (column - 0.5 + (chance(column, row, 1) - 0.5) * UNEVEN) * WIDE
-      middles[at + 1] = (row - 0.5 + (chance(column, row, 2) - 0.5) * UNEVEN) * HIGH
-      middles[at + 2] = chance(column, row, 3)
-    }
-  const all = 1 + APART + CRACK + GRAIN
-  for (let y = 0; y < height; y++) {
-    const row = Math.floor(y / HIGH) + 1
-    for (let x = 0; x < width; x++) {
-      const column = Math.floor(x / WIDE) + 1
-      let [nearest, next, piece] = [Infinity, Infinity, 0]
-      for (let r = Math.max(row - 1, 0); r <= Math.min(row + 1, rows - 1); r++)
-        for (let c = Math.max(column - 1, 0); c <= Math.min(column + 1, columns - 1); c++) {
-          const at = 3 * (r * columns + c)
-          const [dx, dy] = [x - middles[at]!, y - middles[at + 1]!]
-          const distance = Math.sqrt(dx * dx + dy * dy)
-          if (distance < nearest) {
-            next = nearest
-            nearest = distance
-            piece = at
-          } else if (distance < next) next = distance
-        }
-      // Most of a piece comes at once
-      const down = (0.7 * middles[piece + 1]! + 0.3 * y) / height
-      const early = middles[piece + 2]! * APART
-      const crack = next - nearest < GAP ? CRACK : 0
-      const part = 1 - Math.min(Math.max(down, 0), 1) + early + crack + chance(x, y, 4) * GRAIN
-      when[y * width + x] = (part / all) * STEPS
-    }
-  }
-  return when
+/** When each pixel comes, 0 to `STEPS`. `light`: of the wall as the menus have it. */
+function plan(light: Float32Array, width: number, height: number): Uint16Array {
+  const all = RELIEF.reduce((sum, { counts }) => sum + counts, 1)
+  const parts = new Float32Array(width * height)
+  for (let i = 0; i < parts.length; i++) parts[i] = 1 - Math.floor(i / width) / height
+  for (const { of, around, counts } of RELIEF)
+    reliefOf(light, width, height, of, around).forEach(
+      (value, i) => (parts[i]! += ((1 - value) / 2) * counts)
+    )
+  return Uint16Array.from(parts, part => (part / all) * STEPS)
 }
 
-export function breakWall(wall: HTMLCanvasElement): Stone {
+export function readWall(wall: HTMLCanvasElement): Stone {
   const { width, height } = wall
   const whole = document.createElement('canvas')
   Object.assign(whole, { width, height })
   const paper = whole.getContext('2d')!
   const stone = wall.getContext('2d')!.getImageData(0, 0, width, height)
+  const light = Float32Array.from({ length: width * height }, (_, i) =>
+    stone.data.subarray(4 * i, 4 * i + 3).reduce((sum, colour) => sum + colour, 0)
+  )
   darken(stone.data)
   paper.putImageData(stone, 0, 0)
   const shown = new ImageData(stone.data.slice(), width, height)
-  let when: Uint16Array | undefined
+  const when = plan(light, width, height)
 
   return {
     whole,
-    prepare: () => void (when ??= plan(width, height)),
     paint(canvas, part) {
       if (canvas.width !== width || canvas.height !== height)
         Object.assign(canvas, { width, height })
       const to = canvas.getContext('2d')!
       if (part <= 0) return to.clearRect(0, 0, width, height)
       if (part >= 1) return to.drawImage(whole, 0, 0)
-      when ??= plan(width, height)
       const [now, lit] = [part * STEPS * (1 + LIT), LIT * STEPS]
       const { data } = shown
       const from = stone.data
@@ -115,10 +125,8 @@ export function breakWall(wall: HTMLCanvasElement): Stone {
           data[at + 3] = 0
           continue
         }
-        const light = since < lit ? 1 - since / lit : 0
-        data[at] = from[at]! + light * LIGHT[0]
-        data[at + 1] = from[at + 1]! + light * LIGHT[1]
-        data[at + 2] = from[at + 2]! + light * LIGHT[2]
+        const times = since < lit ? 1 + (LIGHT - 1) * (1 - since / lit) : 1
+        for (let j = at; j < at + 3; j++) data[j] = from[j]! * times
         data[at + 3] = 255
       }
       to.putImageData(shown, 0, 0)
