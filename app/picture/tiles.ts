@@ -15,7 +15,7 @@ export function eachRun(
   most: number,
   act: (cell: number, run: number) => void
 ): void {
-  for (let left = Math.min(painter.count, most); left > 0;) {
+  for (let left = painter.batch(most); left > 0;) {
     const cell = painter.take()
     let run = 1
     while (run < left && (cell % MAP) + run < MAP && painter.next === cell + run) {

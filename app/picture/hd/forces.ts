@@ -149,6 +149,8 @@ export class Forces {
     geometry.setAttribute('force', new InterleavedBufferAttribute(buffer, 4, 4))
     this.mesh = new Mesh(geometry, this.material())
     this.mesh.frustumCulled = false
+    // The clear and the forces that add to it fit in one pass.
+    this.back.add(this.mesh)
   }
 
   dispose(): void {
@@ -165,7 +167,6 @@ export class Forces {
 
   async prepare(camera: OrthographicCamera): Promise<void> {
     await compile(this.stage.renderer, this.back, camera, this.target)
-    await compile(this.stage.renderer, this.mesh, camera, this.target)
   }
 
   /** How things lean at a place of the map, in cells: right and down, 1 is far. */
@@ -327,16 +328,16 @@ export class Forces {
     this.write(now)
     if (!this.used && this.isEmpty) return
     this.isEmpty = !this.used
-    renderer.setRenderTarget(target)
-    renderer.autoClear = false
-    renderer.render(this.back, camera)
     geometry.instanceCount = this.used
+    this.mesh.visible = this.used > 0
     if (this.used) {
       buffer.clearUpdateRanges()
       buffer.addUpdateRange(0, this.used * STRIDE)
       buffer.needsUpdate = true
-      renderer.render(this.mesh, camera)
     }
+    renderer.setRenderTarget(target)
+    renderer.autoClear = false
+    renderer.render(this.back, camera)
     renderer.autoClear = true
   }
 

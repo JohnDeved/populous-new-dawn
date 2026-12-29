@@ -11,7 +11,7 @@ import {
   type Node,
   RepeatWrapping,
 } from 'three/webgpu'
-import { BY_SEA, CLIFF_ROW, STRAYS } from '../bake.ts'
+import { BY_SEA, CLIFF_ROW, INLAND, STRAYS } from '../bake.ts'
 import { MAP } from '../ground.ts'
 import { Floods } from './floods.ts'
 
@@ -42,7 +42,7 @@ export class Shore {
   /**
    * For each corner: its row (see `Painter`), the distance to the shore in cells, less than 0 on land,
    * 1 where that is a beach and 0 for a cliff, and how open the sea is, 0 to 1. In a second part the numbers
-   * of `floods`.
+   * of `floods`, with 1 for a dry corner in place of its timer.
    */
   readonly map: DataTexture
   readonly floods = new Floods()
@@ -183,10 +183,18 @@ export class Shore {
     const pixels = this.map.image.data as Uint16Array
     const [at, to] = [4 * corner, 4 * (corner + MAP)]
     shown[at] = this.rows[corner]!
-    for (let k = 0; k < 4; k++) {
-      pixels[to + k] = DataUtils.toHalfFloat(shown[at + k]!)
-      pixels[to + 4 * MAP * ROWS + k] = DataUtils.toHalfFloat(floods.numbers[at + k]!)
-    }
+    for (let k = 0; k < 4; k++) pixels[to + k] = DataUtils.toHalfFloat(shown[at + k]!)
+    const wet = to + 4 * MAP * ROWS
+    pixels[wet] = DataUtils.toHalfFloat(floods.numbers[at]!)
+    pixels[wet + 1] = DataUtils.toHalfFloat(floods.numbers[at + 1]!)
+    pixels[wet + 3] = DataUtils.toHalfFloat(floods.numbers[at + 3]!)
+    // As Water.near sees it, with the distance rounded to half precision. Sunken land is wet at once.
+    const dry =
+      shown[at]! >= this.land &&
+      DataUtils.fromHalfFloat(pixels[to + 1]!) <= -INLAND &&
+      !pixels[wet] &&
+      !pixels[wet + 1]
+    pixels[wet + 2] = DataUtils.toHalfFloat(Number(dry))
   }
 
   /** Where a place of the map, in cells, lies in the picture. `part`: 0, or 1 for the floods. */

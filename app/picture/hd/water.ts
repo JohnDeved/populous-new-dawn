@@ -258,10 +258,10 @@ export class Water {
     return max(away.add(INLAND), damp, flood)
   }
 
-  /** The same, also where land has just sunk: the shore comes after a change slowly, the row of a corner at once. */
-  wets(corner: Node<'vec2'>): Node<'float'> {
-    const row = texture(this.shore.map, this.shore.placeOf(corner)).level(float(0)).x
-    return max(this.near(corner), select(row.lessThan(this.land), 1, 0))
+  /** At the centre we read the mean of four dry flags. One wet corner brings it down to 0.75 or less. */
+  wets(cell: Node<'vec2'>): Node<'bool'> {
+    const middle = this.shore.placeOf(cell.add(0.5), 1)
+    return texture(this.shore.map, middle).level(float(0)).z.lessThan(0.875)
   }
 
   /** For foam on the open water: 0 on land, and the net of foam. `at`: the middle of a texel, in cells. */

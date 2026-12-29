@@ -20,6 +20,7 @@ import {
   BufferAttribute,
   CustomBlending,
   DoubleSide,
+  Group,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
@@ -34,6 +35,7 @@ import {
   RenderTarget,
   RepeatWrapping,
   ReverseSubtractEquation,
+  RGFormat,
   StreamDrawUsage,
   Vector2,
 } from 'three/webgpu'
@@ -59,6 +61,7 @@ const ABOVE = 40
 export class Trails {
   private readonly stage: Stage
   private readonly target = new RenderTarget(MAP * TEXELS, MAP * TEXELS, {
+    format: RGFormat,
     depthBuffer: false,
     magFilter: LinearFilter,
     minFilter: LinearFilter,
@@ -68,6 +71,7 @@ export class Trails {
   private readonly data = new Float32Array(ROOM * STRIDE)
   private readonly buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
   private readonly geometry = new InstancedBufferGeometry()
+  private readonly strokes = new Group()
   private readonly ways: Mesh
   private readonly fade: QuadMesh
   /** What this picture takes away of each. */
@@ -108,6 +112,9 @@ export class Trails {
     mixes(material, MaxEquation, MaxEquation)
     this.ways = new Mesh(geometry, material)
     this.ways.frustumCulled = false
+    // Fade the last steps and lay down the new ones in the same pass, in that order.
+    this.ways.renderOrder = 1
+    this.strokes.add(this.fade, this.ways)
   }
 
   dispose(): void {
@@ -123,8 +130,7 @@ export class Trails {
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
-    await compile(this.stage.renderer, this.fade, camera, this.target)
-    await compile(this.stage.renderer, this.ways, camera, this.target)
+    await compile(this.stage.renderer, this.strokes, camera, this.target)
   }
 
   /** Once for each picture, before the world is drawn. */
@@ -142,10 +148,12 @@ export class Trails {
     faded.value.set(less(RISES), less(FORGETS))
     this.time = now
     this.list(part, Math.min(isFirst ? 0 : now - time, part))
+    this.fade.visible = faded.value.x > 0 || faded.value.y > 0
+    this.ways.visible = this.count > 0
+    if (!this.fade.visible && !this.ways.visible) return
     renderer.setRenderTarget(target)
     renderer.autoClear = false
-    renderer.render(this.fade, camera)
-    if (this.count) renderer.render(this.ways, camera)
+    renderer.render(this.strokes, camera)
     renderer.autoClear = true
   }
 
