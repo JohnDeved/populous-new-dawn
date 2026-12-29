@@ -27,7 +27,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
 | Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
-| Prod | Prod keeps the old version until two open tabs and visitors of the old version cannot lose saves in the new one. Then the workflow "Prod" moves it to a merged commit, each time by the owner's word. |
+| Prod | Every commit on `main` goes to prod by itself once its build and tests pass. If a newer one comes first, only that one does. By hand, the workflow "Prod" goes back to an older version, by the owner's word. |
 | Git | History stays. Old branches are deleted. |
 | Speed | 144 fps at 1440p on a mid-range PC and 60 fps on an older laptop, in a full battle. One turn in under 2 ms. |
 | Team | One lead and as many agents as the work can use. Reading and checking fan out widely. Emulator, build and browser runs are limited by this machine's 4 cores. The owner decides at the end of each phase. |
@@ -85,7 +85,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
 - `original/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
 - The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
-- One GitHub workflow remains: check. Nothing publishes to prod by itself any more. Preview links return in phase 3, and prod with the workflow "Prod", both approved by the owner.
+- One GitHub workflow remains: check. Preview links return in phase 3, and prod with the workflow "Prod", both approved by the owner.
 
 ### 3. Playable in the browser
 
@@ -180,7 +180,7 @@ Next to it there are only a few tests: build and types, one browser run per main
 | Risk | Answer |
 | --- | --- |
 | The original cannot run whole turns in the emulator | Phase 1 finds out before anything is deleted |
-| Main is not playable for a long stretch | Prod keeps the old version; commit `77228bbf` restores it |
+| Main is not playable for a long stretch | The workflow "Prod" moves prod back to an older version |
 | Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
 | A rights holder objects to the public code | The owner chose to accept this. A private repo is the fallback |
 | The one server with the original game goes away | The owner keeps a private copy of the archive |
