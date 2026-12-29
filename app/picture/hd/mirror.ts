@@ -45,7 +45,7 @@ const SKY = 0.7
 /** Small waves bend the look so far to the side and up or down, in two sizes: so many cells is a picture of them. */
 const [BENDS, TALLER, WIDE_WAVES] = [0.034, 2.4, [8, 32]] as const
 /** The same for the clouds in it, as a part of the picture. */
-const SWAYS = vec2(0.03, 0.05)
+export const SWAYS = [0.03, 0.05] as const
 /** Seen so small, in camera units for a pixel, waves are gone. Then what is mirrored is only drawn out. */
 const TINY = [14, 70] as const
 /** What is mirrored is drawn out up and down by this part of the way to it, in so many reads. */
@@ -157,7 +157,10 @@ export class Mirror {
           .add(large)
         // The sky sways as well, and not at the horizon
         const steep = dot(look, up).negate().clamp(0, 1)
-        const sways = bent.mul(SWAYS).mul(steep).toVar()
+        const sways = bent
+          .mul(vec2(...SWAYS))
+          .mul(steep)
+          .toVar()
         look.assign(normalize(look.add(vec3(bent.y, bent.x.mul(TALLER), 0).mul(BENDS))))
         const shown = vec3(0).toVar()
         /** So much of `shown` is a thing. The rest is sky. */

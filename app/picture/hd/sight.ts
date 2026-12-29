@@ -72,7 +72,7 @@ const [MIDDLE, ENDS] = [
 /** The highest level is empty from here on, see `Air.overcast`. */
 const EMPTY = 0.8
 /** What the sea mirrors is seen from this part of the way to it, or from where one is no higher than this, in units. */
-const [NEARER, LOWER] = [0.5, 1300]
+export const [NEARER, LOWER] = [0.5, 1300]
 /** So softly clouds begin in it, in parts of their thickness: 20 is as in the sky. */
 const SOFT = 9
 /** A step that is less than this part of a pixel is not worth the look toward the sun. */
@@ -389,7 +389,8 @@ export class Sight {
   /**
    * The clouds that the sea mirrors at a pixel: from the water there on in the direction `up`, see `Region.mirrored`.
    * `slope`: right and up from ahead to that water. So it has all clouds, also those over the picture, and at the
-   * horizon it is the same line of sight. Else as `clouded`, but none is a veil: they are not before the land.
+   * horizon it is the same line of sight. Else as `clouded`, but none is a veil, because
+   * they are not before the land, their edges are softer, and the sun makes no rim.
    */
   mirrored(
     slope: Node<'vec2'>,

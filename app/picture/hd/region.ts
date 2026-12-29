@@ -182,6 +182,22 @@ export class Region {
     return sine.mul(this.ball.w).sub(cosine.mul(this.ball.z)).greaterThan(more)
   }
 
+  /** `mirrored` in numbers. */
+  mirror(x: number, y: number): [x: number, y: number] {
+    const { x: down, y: ahead } = this.ball.value
+    const { x: sine, y: cosine } = this.sea.value
+    const long = Math.hypot(x, y, 1)
+    const way = [x / long, y / long, 1 / long] as const
+    const middle = [0, -down, ahead] as const
+    const near = way[1] * middle[1] + way[2] * middle[2]
+    const beside = way.map((one, i) => one - middle[i]! * near)
+    const far = Math.hypot(...beside)
+    if (far * cosine > near * sine) return [x, y]
+    const angle = 2 * Math.atan2(sine, cosine) - Math.atan2(far, near)
+    const out = middle.map((one, i) => one * Math.cos(angle) + (beside[i]! / far) * Math.sin(angle))
+    return [out[0]! / out[2]!, out[1]! / out[2]!]
+  }
+
   /**
    * The direction as far above the edge of the sea as this one is below it. With the edge of the flat land the rows of
    * water that its waves lift over that would mirror water. A direction above it stays as it is.

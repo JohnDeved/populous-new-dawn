@@ -18,7 +18,7 @@ import { Lamps } from './lamps.ts'
 import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region, WAVES } from './region.ts'
-import { NEAR, VEIL } from './sight.ts'
+import { LOWER, NEAR, NEARER, VEIL } from './sight.ts'
 import { placeAt, USUAL } from './daytime.ts'
 import { standing } from './disc.ts'
 import { Stars } from './stars.ts'
@@ -72,6 +72,28 @@ test('the height over the edge of the land is 0 at that edge, all around the bal
       if (Number.isNaN(edge)) continue
       assert.ok(Math.abs(region.height(side, edge)) < 1e-6)
       assert.ok(region.height(side, edge + 0.01) > 0 && region.height(side, edge - 0.01) < 0)
+    }
+  }
+})
+
+test('the sea mirrors as far above its edge as a look goes below it, from a place under all clouds', () => {
+  for (const camera of VIEWS) {
+    for (const width of [640, 1800]) {
+      const { region } = lookFrom(camera, width)
+      const edge = region.waves.value
+      for (const x of [-0.6, 0, 0.35]) {
+        for (let y = -0.9; y < 0.6; y += 0.05) {
+          const high = region.height(x, y)
+          const [a, b] = region.mirror(x, y)
+          // What goes over the sea stays, all else is turned over at its edge
+          if (high > edge) assert.deepEqual([a, b], [x, y])
+          else if (high > -0.6)
+            assert.ok(Math.abs(region.height(a, b) - edge - (edge - high)) < 1e-6)
+        }
+      }
+      // See `Sight.mirrored`
+      const part = Math.max(NEARER, 1 - LOWER / region.above)
+      assert.ok(region.above * (1 - part) < BOUNDS[0], `${region.above}`)
     }
   }
 })
