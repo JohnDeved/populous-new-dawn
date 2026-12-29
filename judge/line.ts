@@ -26,7 +26,9 @@ const TYPES: Record<string, string> = {
   wasm: 'application/wasm',
 }
 /** Ten times in a second each open answer gets its share. */
-const [STEP, SHARE] = [100, (Number(speed) * 1e6) / 8 / 10]
+const STEP = 100
+const shareOf = (megabits: number) => (megabits * 1e6) / 8 / 10
+let share = shareOf(Number(speed))
 
 let works = true
 /** Requests stay open without an answer, as if the line had gone without a word. */
@@ -64,7 +66,7 @@ const server = createServer((request, response) => {
   response.on('close', () => answers.delete(response))
 })
 setInterval(() => {
-  let left = SHARE
+  let left = share
   // A browser that does not read any more gets nothing
   const open = [...answers].filter(([response]) => !response.writableNeedDrain)
   for (const [i, [response, rest]] of open.entries()) {
@@ -157,6 +159,8 @@ for (const [name, events] of tests) {
 }
 
 isForeign = true
+// On a slow line the page would not load again before the end
+share = shareOf(100)
 /** Longer than index.html waits for the program. */
 const WAITS = 30_000
 await Promise.all(
@@ -170,7 +174,11 @@ await Promise.all(
     )
     await page.goto(root, { waitUntil: 'commit' })
     await page.waitForTimeout(WAITS)
-    check(loads === 1, `a script of somebody else ${how}: the page loaded ${loads} times`)
+    const { ready, drawn } = await say(page)
+    check(
+      loads === 1 && ready && drawn,
+      `a script of somebody else ${how}: ${loads} loads, the game ${ready && drawn ? 'runs' : 'does not run'}`
+    )
     await page.close()
   })
 )
