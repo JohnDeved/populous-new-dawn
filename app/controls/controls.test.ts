@@ -86,12 +86,18 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     },
   }
   const moves: number[][] = []
+  const picture = {
+    pick: (x: number, y: number) => ({ person: x, ground: { x, y } }),
+    through: (x: number, y: number) => ({ x, y }),
+  } as unknown as Picture
+  const camera = {
+    isFar: false,
+    mission: () => {},
+    move: (...given: number[]) => void moves.push(given.slice(1)),
+  }
   const controls = createControls(
     game as unknown as Game,
-    {
-      pick: (x: number) => ({ person: x }),
-      through: (x: number, y: number) => ({ x, y }),
-    } as unknown as Picture,
+    picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : x > 610 && x < 640 ? 'touch.full' : undefined),
       near: () => undefined,
@@ -103,10 +109,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       wheel: (by: number, notches: number) =>
         book.open && heard.push(`scroll ${by} ${notches}`) > 0,
     } as unknown as Interface,
-    {
-      mission: () => {},
-      move: (...given: number[]) => void moves.push(given.slice(1)),
-    } as unknown as CameraMan
+    camera as unknown as CameraMan
   )
   controls.mission!()
   controls.draw!({ screen: { ratio: 1, scale: 1, seen: 1, ...size } } as Moment)
@@ -114,7 +117,9 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     ...browser,
     page,
     book,
+    camera,
     globals,
+    picture,
     controls,
     told: (name: string, ...given: number[]) => told[name]!(...given),
     at: (x: number, y: number) => browser.fire('pointermove', { clientX: x, clientY: y }),
@@ -178,6 +183,28 @@ test('a click in a menu stays down until it has ended the typing before it', () 
   click()
   assert.deepEqual(tick(), [[200, 100], 'f0 down'])
   assert.deepEqual(tick(), [[200, 100], 'f0 up'])
+})
+
+test('a selection box ends at the pointer, and after the release where that was', () => {
+  const { fire, at, tick, camera, controls, globals, picture } = pretend()
+  at(200, 100)
+  fire('mousedown', { button: LEFT })
+  tick()
+  controls.move(0.004)
+  assert.equal(picture.boxEnd, undefined)
+  globals.pointer_tool = 9
+  at(300, 200)
+  controls.move(0.004)
+  assert.deepEqual(picture.boxEnd, { x: 300, y: 200 })
+  // Nothing gets orders on the whole world, so there the rules do not hear of the ground
+  camera.isFar = true
+  controls.move(0.004)
+  assert.equal(picture.boxEnd, undefined)
+  camera.isFar = false
+  fire('mouseup', { button: LEFT })
+  at(400, 300)
+  controls.move(0.004)
+  assert.deepEqual(picture.boxEnd, { x: 300, y: 200 })
 })
 
 test('keys go by letter, those that move by place', () => {

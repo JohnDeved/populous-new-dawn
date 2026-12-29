@@ -107,7 +107,8 @@ export class Recorder {
     this.longest = longest
     const { rules } = game
     this.places = TOLD.map(([name]) => rules.address(name))
-    const { point, key, mouse, pressButton, hurryOrder, order, action, tick, restore } = game
+    const { point, key, mouse, pressButton, hurryOrder, order, action, readInput, tick, restore } =
+      game
     const { call } = rules
     game.point = pointed => {
       if (this.busy) return point.call(game, pointed)
@@ -146,13 +147,20 @@ export class Recorder {
 
     let controls: (() => void) | undefined
     const asked = () => void (controls && reading(controls))
-    game.tick = (given = {}) => {
+    const begin = (given?: () => void) => {
       // The menus and the star map are no part of a mission
       if (this.part && !inMission(game)) this.over = true
       this.readTold()
       this.inTick = true
+      controls = given
+    }
+    game.readInput = given => {
+      begin(given)
+      readInput.call(game, asked)
+    }
+    game.tick = (given = {}) => {
+      if (!game.hasRead) begin(given.controls)
       this.turn = Boolean(given.turn)
-      ;({ controls } = given)
       tick.call(game, { ...given, controls: asked })
       this.finish()
     }

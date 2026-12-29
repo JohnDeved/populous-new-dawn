@@ -9,7 +9,7 @@ import { MOUSE, type Pointed } from '../game/input.ts'
 import { DEMO_PLAYS, IMPROVED, LAND_SHAPING, LEAVES_RESULT, MENU_OPEN } from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
-import { checksum, Playback, setUp } from '../app/developer/recording.ts'
+import { checksum, Playback, type Recording, setUp } from '../app/developer/recording.ts'
 import { carryOut } from '../app/controls/at-once.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
@@ -175,8 +175,11 @@ test('a click that the window loses is no order, and no key stays down', { skip 
   assert.deepEqual([order.command, player.selected_count], [0, 1])
 })
 
-/** A brave of the player, and clicks on him and on the ground beside him. */
-function clicks(game: Game, improved: boolean) {
+/**
+ * A brave of the player, and clicks on him and on the ground beside him. `early`: the rules read them before the
+ * tick, and `seen` has how many are selected then.
+ */
+function clicks(game: Game, improved: boolean, early = false) {
   const { globals, rules } = game
   if (improved) globals.session_flags_2 |= IMPROVED
   let brave = 0
@@ -188,9 +191,14 @@ function clicks(game: Game, improved: boolean) {
   let under: Omit<Pointed, 'screen'> = {}
   const { page, controls } = connect(game, () => under)
   page.fire('pointermove', { clientX: 300, clientY: 200 })
+  const seen: number[] = []
   const tick = (turn = false) => {
     controls.move(0.025)
     controls.aim()
+    if (early && controls.hurries) {
+      game.readInput(() => controls.deliver())
+      seen.push(game.player.selected_count)
+    }
     game.tick({ turn, controls: () => controls.deliver() })
   }
   const click = (button: number, on: Omit<Pointed, 'screen'>, more = {}) => {
@@ -202,6 +210,8 @@ function clicks(game: Game, improved: boolean) {
   }
   return {
     page,
+    controls,
+    seen,
     person,
     tick,
     select: () => click(0, { person: id, ground: { x, y } }),
@@ -337,6 +347,61 @@ test('orders are the same in both, also planned ones', { skip }, async () => {
   assert.equal(found[0]!.length, 3)
   assert.deepEqual(found[1], found[0])
 })
+
+test('a click is heard before its tick, and the game stays the same', { skip }, async () => {
+  const games: { sums: number[]; recording: Recording }[] = []
+  for (const early of [false, true]) {
+    const game = await begin()
+    const start = game.rules.bytes.slice()
+    const { player } = game
+    const { controls, tick, select, go, dismiss, seen } = clicks(game, true, early)
+    const recorder = new Recorder(game, false)
+    recorder.start()
+    const sums: number[] = []
+    const rest = (turn: boolean) => {
+      tick(turn)
+      assert.equal(controls.hurries, false)
+      sums.push(checksum(game))
+    }
+    select()
+    assert.equal(player.selected_count, 1)
+    // Between two ticks somebody was selected already
+    assert.equal(seen.includes(1), early)
+    rest(true)
+    go(2000)
+    rest(false)
+    rest(true)
+    dismiss()
+    rest(true)
+    const recording = recorder.result!
+    games.push({ sums, recording })
+
+    const again = new Game(readProgram())
+    again.restore([{ address: 0, content: start }])
+    setUp(again, recording)
+    const playback = new Playback(again, recording)
+    while (playback.step());
+    assert.equal(checksum(again), checksum(game))
+  }
+  assert.deepEqual(games[1], games[0])
+})
+
+test(
+  'only with improved gameplay, and under no menu, a click does not wait',
+  { skip },
+  async () => {
+    const game = await begin()
+    const { globals } = game
+    const { page, controls } = clicks(game, true)
+    page.fire('mousedown', { button: 0 })
+    assert.equal(controls.hurries, true)
+    globals.level_flags_1 ^= MENU_OPEN
+    assert.equal(controls.hurries, false)
+    globals.level_flags_1 ^= MENU_OPEN
+    globals.session_flags_2 &= ~IMPROVED
+    assert.equal(controls.hurries, false)
+  }
+)
 
 test('a recording holds that an order was carried out at once', { skip }, async () => {
   const game = await begin()
