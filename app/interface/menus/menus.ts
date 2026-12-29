@@ -90,8 +90,11 @@ function* box(x: number, y: number, columns: number, rows: number): Generator<It
     }
 }
 
+/** The font with the shadows of another one. */
+export const shadowOf = (font: string): string => SHADOWS + font.slice(FONTS.plain.length)
+
 function* shadow(words: Part & { kind: 'text' }, light: Light): Generator<Item> {
-  const font = SHADOWS + words.font.slice(FONTS.plain.length)
+  const font = shadowOf(words.font)
   let { x } = words
   for (let i = 0; i < words.text.length; i++) {
     const { width, height } = letter(font, words.text, i)
@@ -119,6 +122,14 @@ function* wall(file: string, screen: Screen): Generator<Item> {
     yield sprite(i, 0, -(i + 1) * STRIP, { file: `${file} top` })
   for (let i = 0; i * STRIP < screen.height - HEIGHT - top - screen.above; i++)
     yield sprite(i, 0, HEIGHT + i * STRIP, { file: `${file} bottom` })
+}
+
+/** The wall alone, on the whole screen. */
+export function wallOf(screen: Screen): Item[] {
+  const { left, top } = cornerOf(screen)
+  return [...wall(WALLS[0], screen)].map(item =>
+    'x' in item ? { ...item, x: item.x + left, y: item.y + top } : item
+  )
 }
 
 /** Milliseconds after which the page gets its turn. */

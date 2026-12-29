@@ -2,16 +2,26 @@
  * What a new player is asked before the first menu: how the world looks, and whether bugs of the original
  * are repaired. Both stand in the settings too.
  */
-import type { Windows } from '../../parts.ts'
+import type { Art, Windows } from '../../parts.ts'
 
 export interface Choice {
   modern: boolean
   improved: boolean
 }
 
-/** Nothing if the window does not come or breaks: then the game begins as it is. */
-export async function askFirst(windows: Windows): Promise<Choice | undefined> {
-  const [{ createElement }, { First }] = await Promise.all([windows.react(), import('./page.tsx')])
+/** Nothing if the window does not come or breaks: then the game begins as it is. Needs the pack `menu`. */
+export async function askFirst(
+  windows: Windows,
+  art: Art,
+  onShown: () => void
+): Promise<Choice | undefined> {
+  const [{ createElement }, { First }, { dressMenu }, menu] = await Promise.all([
+    windows.react(),
+    import('./page.tsx'),
+    import('./light.ts'),
+    art.menu(innerWidth, innerHeight),
+  ])
+  const dress = dressMenu(menu)
   return new Promise(done => {
     const answer = (choice?: Choice) => {
       close()
@@ -19,11 +29,14 @@ export async function askFirst(windows: Windows): Promise<Choice | undefined> {
     }
     const close = windows.add(
       'first choice',
-      () => createElement(First, { onDone: answer }),
+      () => createElement(First, { dress, wallFor: resize, onShown, onDone: answer }),
       error => {
         console.error(error)
         answer()
       }
     )
   })
+  async function resize() {
+    return dressMenu(await art.menu(innerWidth, innerHeight)).wall
+  }
 }

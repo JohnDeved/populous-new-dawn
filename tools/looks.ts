@@ -3,12 +3,13 @@
  * of mission 1, seen by the same camera, once in each look. Both lie above each other in one film, which
  * has no seam. Again after the looks have changed.
  *
- *     node tools/looks.ts [work/looks]        the folder for the single pictures, about 1 GB
+ *     node tools/looks.ts [work/looks]        the folder for the single pictures, 2 GB
  *
  * Needs `pnpm run dev` (or PAGE=http://...), ffmpeg, a graphics card and Chromium (CHROMIUM=...).
  */
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
+import { promisify } from 'node:util'
 import type { Camera } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
 import { openBrowser } from './browser.ts'
@@ -20,19 +21,29 @@ declare const clock: { stop(): void; step(milliseconds: number): void }
 
 /** Classic comes first. */
 const LOOKS = ['Original', '2D-HD']
-const [WIDTH, HEIGHT, RATE] = [1280, 720, 30]
-/** The Shaman raises a bridge of land and her people walk over it. In turns, of which 12 are a second. */
-const BEGIN = 206
+const [WIDTH, HEIGHT, RATE] = [2560, 1440, 30]
+/**
+ * The Shaman blasts a Brave over the water (turn 146), raises a bridge of land, and her people walk over it.
+ * In turns, of which 12 are a second. What fades out at the end comes before the film's first picture.
+ */
+const BEGIN = 137
 /** Pictures of the film, and those behind them that fade into its beginning. */
-const [PICTURES, FADE] = [240, 18]
-/** So far the camera moves meanwhile, in units of the map and of its angle. */
-const [WAY, TURN] = [300, 60]
+const [PICTURES, FADE] = [418, 12]
+/** Where the camera stands with the last picture, and its way in each, in units of the map and of its angle. */
+const [PLACE, WAY] = [
+  { x: 2299, y: 59381, angle: 42 },
+  { x: 1.163, angle: 0.2326 },
+]
+/** `object.class` of rewards. They fly over the Stone Heads, and nobody new knows what they are. */
+const REWARD = 6
+/** Bit of `object.render_flags`: only the drawing looks at it. */
+const HIDDEN = 0x10
 const FOLDER = 'app/windows/first'
 
 const [folder = 'work/looks'] = process.argv.slice(2)
 const browser = await openBrowser(true)
 
-for (const [i, look] of LOOKS.entries()) {
+async function record(look: string, i: number) {
   mkdirSync(`${folder}/${i}`, { recursive: true })
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } })
   page.on('pageerror', error => console.log(look, error.message))
@@ -55,52 +66,94 @@ for (const [i, look] of LOOKS.entries()) {
     Object.assign(globalThis, { clock: own })
   })
   const address = process.env.PAGE ?? 'http://localhost:5173/'
-  await page.goto(`${address}?watch=speedrun-1&world&set=${look}`)
+  await page.goto(`${address}?watch=speedrun-1&world&set=${look},world resolution:1`)
   await page.waitForFunction('globalThis.drawn')
   await page.addStyleTag({ content: 'body > :not(canvas) { display: none !important }' })
   await page.evaluate(
-    async ([begin, pictures, way, turn]) => {
+    async ({ begin, pictures, place, way, reward, hidden }) => {
       Object.defineProperty(game, 'showsPanel', { get: () => false })
+      const tick = game.tick.bind(game)
+      game.tick = given => {
+        tick(given)
+        game.each(one => {
+          if (one.class === reward) one.render_flags |= hidden
+        })
+      }
       clock.stop()
-      while (game.state.turn < begin!) {
+      while (game.state.turn < begin) {
         // The page has to hand over what it draws next
         await new Promise(done => setTimeout(done))
-        for (let tick = 0; tick < 40 && game.state.turn < begin!; tick++) clock.step(40)
+        for (let times = 0; times < 40 && game.state.turn < begin; times++) clock.step(40)
       }
-      // What has been made for the picture meanwhile gets to the card
+      const at = camera.at.bind(camera)
+      let left = pictures
+      camera.at = (...given) => {
+        const { x, y, angle } = place
+        return { ...at(...given), x: x - way.x * left, y, angle: angle - way.angle * left }
+      }
+      // What is made for this place gets to the card
       for (let times = 0; times < 20; times++) {
         await new Promise(done => setTimeout(done, 20))
         clock.step(1)
       }
-      const at = camera.at.bind(camera)
-      const from = { ...at(1, 1) }
-      let shown = 0
-      camera.at = () => {
-        const part = shown++ / pictures! - 0.5
-        return { ...from, x: from.x + way! * part, angle: from.angle + turn! * part }
+      const { step } = clock
+      clock.step = milliseconds => {
+        left--
+        step(milliseconds)
       }
     },
-    [BEGIN, PICTURES + FADE, WAY, TURN]
+    {
+      begin: BEGIN,
+      pictures: PICTURES + FADE,
+      place: PLACE,
+      way: WAY,
+      reward: REWARD,
+      hidden: HIDDEN,
+    }
   )
   for (let picture = 0; picture < PICTURES + FADE; picture++) {
     await page.evaluate(milliseconds => clock.step(milliseconds), 1000 / RATE)
     const name = String(picture).padStart(4, '0')
-    await page.screenshot({ path: `${folder}/${i}/${name}.png` })
+    await page.screenshot({ path: `${folder}/${i}/${name}.jpg`, quality: 100 })
   }
   console.log(`${look}: ${PICTURES + FADE} pictures`)
   await page.close()
 }
+await Promise.all(LOOKS.map(record))
 await browser.close()
 
-// The film begins behind the first pictures, and ends by fading into them
-const parts = [
-  '[0][1]vstack,split[a][b]',
-  `[a]trim=start_frame=${FADE},setpts=PTS-STARTPTS[film]`,
-  `[b]trim=end_frame=${FADE},setpts=PTS-STARTPTS[first]`,
-  `[film][first]xfade=duration=${FADE / RATE}:offset=${(PICTURES - FADE) / RATE},format=yuv420p`,
-]
-const ffmpeg = (...given: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...given])
-const inputs = LOOKS.flatMap((_, i) => ['-framerate', `${RATE}`, '-i', `${folder}/${i}/%04d.png`])
-const quality = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-movflags', '+faststart']
-ffmpeg(...inputs, '-filter_complex', parts.join(';'), ...quality, `${FOLDER}/looks.mp4`)
-ffmpeg('-i', `${FOLDER}/looks.mp4`, '-frames:v', '1', '-q:v', '6', `${FOLDER}/looks.jpg`)
+/**
+ * The large one has every pixel of a wide screen. AV1 makes it small, but not every device plays it well. The
+ * other one plays everywhere.
+ */
+const FILMS = [
+  ['looks-large.mp4', '2560:1440', 'libsvtav1', '-preset', '4', '-crf', '55'],
+  ['looks.mp4', '1920:1080', 'libx264', '-preset', 'slow', '-crf', '31'],
+] as const
+const ffmpeg = promisify(execFile)
+const inputs = LOOKS.flatMap((_, i) => ['-framerate', `${RATE}`, '-i', `${folder}/${i}/%04d.jpg`])
+await Promise.all(
+  FILMS.map(([name, size, codec, ...quality]) => {
+    // It begins behind the first pictures, and ends by fading into them
+    const parts = [
+      `[0]scale=${size}:flags=lanczos[classic]`,
+      `[1]scale=${size}:flags=lanczos[modern]`,
+      '[classic][modern]vstack,split[a][b]',
+      `[a]trim=start_frame=${FADE},setpts=PTS-STARTPTS[film]`,
+      `[b]trim=end_frame=${FADE},setpts=PTS-STARTPTS[first]`,
+      `[film][first]xfade=duration=${FADE / RATE}:offset=${(PICTURES - FADE) / RATE},format=yuv420p`,
+    ]
+    const end = ['-c:v', codec, ...quality, '-movflags', '+faststart', `${FOLDER}/${name}`]
+    return ffmpeg('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      ...inputs,
+      '-filter_complex',
+      parts.join(';'),
+      ...end,
+    ])
+  })
+)
+const first = ['-frames:v', '1', '-vf', 'scale=1280:-1', '-q:v', '5', `${FOLDER}/looks.jpg`]
+await ffmpeg('ffmpeg', ['-v', 'error', '-y', '-i', `${FOLDER}/looks-large.mp4`, ...first])
