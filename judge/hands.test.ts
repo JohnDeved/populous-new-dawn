@@ -189,6 +189,7 @@ function clicks(game: Game, improved: boolean) {
   const { page, controls } = connect(game, () => under)
   page.fire('pointermove', { clientX: 300, clientY: 200 })
   const tick = (turn = false) => {
+    controls.move(0.025)
     controls.aim()
     game.tick({ turn, controls: () => controls.deliver() })
   }
@@ -206,6 +207,17 @@ function clicks(game: Game, improved: boolean) {
     select: () => click(0, { person: id, ground: { x, y } }),
     go: (far: number, more = {}) => click(0, { ground: { x: x + far, y } }, more),
     dismiss: () => click(2, { ground: { x: x + 2000, y } }),
+    /** The same while the mouse moves. */
+    dismissOnTheWay() {
+      under = { ground: { x: x + 2000, y } }
+      page.fire('mousedown', { button: 2 })
+      for (const clientX of [320, 360, 420]) {
+        page.fire('pointermove', { clientX, clientY: 240 })
+        tick()
+      }
+      page.fire('mouseup', { button: 2 })
+      tick()
+    },
     /** Command and place of all orders that he has. */
     orders: () =>
       Array.from({ length: 8 }, (_, i) => rules.data.getUint16(person.orders + 2 * i, true))
@@ -291,6 +303,17 @@ test(
     assert.equal(game.waitingOrder.command, 0)
   }
 )
+
+test('a right click that moves lets the people go, and the view stays', { skip }, async () => {
+  const game = await begin()
+  const { select, dismissOnTheWay } = clicks(game, true)
+  select()
+  assert.equal(game.player.selected_count, 1)
+  const before = where(game)
+  dismissOnTheWay()
+  assert.equal(game.player.selected_count, 0)
+  assert.deepEqual(where(game), before)
+})
 
 test('orders are the same in both, also planned ones', { skip }, async () => {
   const found = []
