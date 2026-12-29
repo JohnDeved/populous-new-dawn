@@ -55,12 +55,12 @@ const FARTHER = [4000, 4200, 5300] as const
  * does not see that: each keeps its outline and its billows, so it stays the same cloud. In place of getting
  * smaller they let this part of the land shine through.
  */
-const [OUT, SMALL, SHEER] = [[1, 2.5], 0.17, 0.3] as const
+const [OUT, SMALL, SHEER] = [[1, 2.5], 0.17, 0.4] as const
 /**
  * In the middle of the world, where one looks, only this part of them is left between these places of the zoom.
  * They get denser from the first to the second of these parts of the way to its edge.
  */
-const [CENTRE, OPENS, DENSER] = [0.32, [1, 1.6], [0.3, 0.95]] as const
+const [CENTRE, OPENS, DENSER] = [0.12, [1, 1.6], [0.6, 1]] as const
 /**
  * Nothing of the clouds is before the land in the middle of the picture, where one plays: up to the first of these
  * parts of half the picture, and all of it from the second on. That ends between these places of the zoom.
