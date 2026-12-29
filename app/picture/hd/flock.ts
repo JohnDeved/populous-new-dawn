@@ -37,7 +37,7 @@ import type { HdLevel } from '../../parts.ts'
 import type { View } from '../view.ts'
 import type { Heaven } from './heaven.ts'
 import { both, compile, covering, cut } from './light.ts'
-import { MIRRORS } from './mirror.ts'
+import { MIRRORS, SWAYS } from './mirror.ts'
 import type { Region } from './region.ts'
 import type { Care, Sight } from './sight.ts'
 
@@ -49,10 +49,10 @@ const LEVELS = {
 } satisfies Record<HdLevel, Size>
 type Size = Care & { by: number }
 /** The same for those that the sea mirrors: waves blur them, so few steps in a small picture are enough. */
-const MIRRORED: Record<HdLevel, Size | undefined> = {
+const MIRRORED: Record<HdLevel, Size> = {
   high: { by: 6, steps: 44, finest: 0.013, toSun: [500] },
   medium: { by: 9, steps: 32, finest: 0.018, toSun: [500] },
-  low: undefined,
+  low: { by: 12, steps: 24, finest: 0.026, toSun: [500] },
 }
 /**
  * Seen from far out each cloud is only a few pixels wide and needs few steps. There the picture is finer: as fine
@@ -94,7 +94,8 @@ export class Flock {
   private isFine = false
   private readonly target: RenderTarget
   /** The clouds that the sea mirrors, where a pixel of the picture shows it. */
-  private readonly sea: { target: RenderTarget; quad: QuadMesh; by: number } | undefined
+  private readonly sea: { target: RenderTarget; quad: QuadMesh; by: number }
+
   private readonly seaPixel = uniform(new Vector2())
 
   private readonly quad: QuadMesh
@@ -167,14 +168,24 @@ export class Flock {
     // In this order: the second is worked out in the first
     this.quad = covering(both(seen, vec4(sight.far.div(view.back), 0, 0, 1)))
     const care = MIRRORED[level]
-    if (!care) return
+
     const mirrored = Fn(() => {
       const all = vec4(0, 0, 0, 1).toVar()
       const lowest = float(0).toVar()
-      // Also the pixels beside water: those of the window mix them
+      // Also beside water: pixels of the window mix this one with the next, and waves move the place that they ask for
+      const ask = (way: Node<'vec2'>) =>
+        void lowest.assign(min(lowest, texture(distances, screenUV.add(way)).level(float(0)).y))
+      ask(vec2(0))
       for (const [x, y] of CORNERS) {
-        const at = screenUV.add(vec2(x, y).mul(3).mul(this.seaPixel))
-        lowest.assign(min(lowest, texture(distances, at).level(float(0)).y))
+        const way = vec2(Math.sign(x), Math.sign(y))
+        ask(way.mul(this.seaPixel))
+        ask(way.mul(vec2(...SWAYS)).mul(0.5))
+        // Between those
+        ask(
+          vec2(x > 0 === y > 0 ? way.x : 0, x > 0 === y > 0 ? 0 : way.y)
+            .mul(vec2(...SWAYS))
+            .mul(0.3)
+        )
       }
       If(lowest.lessThan(-MIRRORS / 2), () => {
         const slope = view.slopeAt(screenUV).toVar()
@@ -197,16 +208,15 @@ export class Flock {
   dispose(): void {
     this.target.dispose()
     this.blocks.dispose()
-    this.sea?.target.dispose()
-    const quads = [this.quad, this.scout, ...(this.sea ? [this.sea.quad] : [])]
-    for (const { material } of quads) (material as NodeMaterial).dispose()
+    this.sea.target.dispose()
+    for (const { material } of [this.quad, this.scout, this.sea.quad])
+      (material as NodeMaterial).dispose()
   }
 
   setSize(width: number, height: number): void {
     this.window.width = width
     this.window.height = height
     this.fit()
-    if (!this.sea) return
     const { target, by } = this.sea
     const [wide, high] = [Math.ceil(width / by), Math.ceil(height / by)]
     if (wide !== target.width || high !== target.height) this.isMirrored = false
@@ -231,7 +241,7 @@ export class Flock {
   async prepare(camera: OrthographicCamera): Promise<void> {
     await compile(this.renderer, this.scout, camera, this.blocks)
     await compile(this.renderer, this.quad, camera, this.target)
-    if (this.sea) await compile(this.renderer, this.sea.quad, camera, this.sea.target)
+    await compile(this.renderer, this.sea.quad, camera, this.sea.target)
   }
 
   /**
@@ -271,7 +281,7 @@ export class Flock {
       }
       renderer.setRenderTarget(target)
       renderer.render(this.quad, camera)
-      if (this.sea && mirrors) this.mirror(this.sea, camera, left, turn)
+      if (mirrors) this.mirror(camera, left, turn)
       else this.isMirrored = false
     } finally {
       renderer.autoClear = true
@@ -279,13 +289,10 @@ export class Flock {
     this.isWhole = true
   }
 
-  private mirror(
-    { target, quad }: NonNullable<Flock['sea']>,
-    camera: OrthographicCamera,
-    left: number,
-    turn?: number
-  ): void {
+  private mirror(camera: OrthographicCamera, left: number, turn?: number): void {
     const { renderer } = this
+    const { target, quad } = this.sea
+
     cut(target, left)
     const isPart = turn !== undefined && this.isMirrored
     if (isPart) {
@@ -351,8 +358,9 @@ export class Flock {
 
   /** The sky as the water at a place of the picture mirrors it, with its clouds. */
   before(sky: Node<'vec3'>, place: Node<'vec2'>): Node<'vec3'> {
-    if (!this.sea) return sky
-    const seen = texture(this.sea.target.texture, place).level(float(0)).toVar()
+    // Nothing is drawn under the control panel
+    const at = vec2(place.x.max(this.left), place.y)
+    const seen = texture(this.sea.target.texture, at).level(float(0)).toVar()
     return sky.mul(seen.a).add(seen.rgb)
   }
 }
