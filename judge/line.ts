@@ -6,7 +6,8 @@
  *     node judge/line.ts [Mbit/s] [address]     default: 1 and the title page
  *
  * Pictures go to work/line/. It breaks the line twice in the middle of a file. Then once before the
- * program itself is there, and once so that nobody hears of it.
+ * program itself is there, and once so that nobody hears of it. At last a script of somebody else fails or
+ * hangs, as with an ad blocker: the page must not load again for that.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
@@ -30,6 +31,9 @@ const [STEP, SHARE] = [100, (Number(speed) * 1e6) / 8 / 10]
 let works = true
 /** Requests stay open without an answer, as if the line had gone without a word. */
 let hangs = false
+/** The host puts a script of somebody else into the page. */
+let isForeign = false
+const FOREIGN = 'https://foreign.invalid/script.js'
 /** Answers under way: what is left of each. */
 const answers = new Map<ServerResponse, Buffer>()
 const begun: string[] = []
@@ -41,7 +45,12 @@ const server = createServer((request, response) => {
   if (!existsSync(file)) return response.writeHead(404).end()
   // As hosts do it
   const isPacked = /\.(js|css|json|wasm)$/.test(file)
-  const whole = isPacked ? gzipSync(readFileSync(file)) : readFileSync(file)
+  const read = readFileSync(file)
+  const content =
+    isForeign && file.endsWith('.html')
+      ? Buffer.concat([read, Buffer.from(`<script defer src="${FOREIGN}"></script>`)])
+      : read
+  const whole = isPacked ? gzipSync(content) : content
   const from = isPacked ? 0 : Number(request.headers.range?.match(/bytes=(\d+)-/)?.[1] ?? 0)
   begun.push(`${path}${from ? ` from ${from}` : ''}`)
   response.writeHead(from ? 206 : 200, {
@@ -146,6 +155,25 @@ for (const [name, events] of tests) {
   console.log(`    ${begun.join(' ')}`)
   await page.close()
 }
+
+isForeign = true
+/** Longer than index.html waits for the program. */
+const WAITS = 30_000
+await Promise.all(
+  ['fails', 'hangs'].map(async how => {
+    const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
+    let loads = 0
+    page.on('framenavigated', () => loads++)
+    // Without an answer it hangs
+    await page.route(FOREIGN, route =>
+      how === 'fails' ? route.abort('blockedbyclient') : undefined
+    )
+    await page.goto(root, { waitUntil: 'commit' })
+    await page.waitForTimeout(WAITS)
+    check(loads === 1, `a script of somebody else ${how}: the page loaded ${loads} times`)
+    await page.close()
+  })
+)
 await browser.close()
 server.close()
 console.log(bad ? `BAD ${bad} times` : 'It always goes on')

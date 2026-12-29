@@ -166,7 +166,7 @@
       }
       /** The page begins again once the whole program has come another way. */
       async function again() {
-        const { src } = document.querySelector('script[src]')
+        const { src } = document.querySelector('script[type=module][src]')
         await pause(3000)
         while (!begun && !(await get(src))) {
           if (!begun) say()
@@ -175,20 +175,25 @@
         if (!begun) location.reload()
       }
       const late = setTimeout(again, 17000)
+      // The program says so itself, in app/too-old.ts. The page can have scripts of others too, such as
+      // Cloudflare's, and an ad blocker stops them or lets them hang
+      addEventListener('program', () => {
+        clearTimeout(late)
+        begun = true
+      })
       addEventListener(
         'error',
         ({ target }) => {
-          if (begun || target.tagName !== 'SCRIPT') return
-          failed = true
-          say()
+          if (target.tagName === 'SCRIPT') failed = true
         },
         true
       )
       // The program runs before this
       addEventListener('DOMContentLoaded', () => {
         clearTimeout(late)
-        begun = !failed
-        if (failed) again()
+        if (begun || !failed) return
+        say()
+        again()
       })
     </script>
   </head>
