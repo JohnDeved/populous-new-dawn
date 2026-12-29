@@ -540,17 +540,17 @@ const lightOf = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
 /** Sand in the air, and how much of its hue each colour takes in a sandstorm. The sky has as much as its horizon. */
 const SAND = new Color('#d09a58')
 const hued = SAND.clone().multiplyScalar(1 / lightOf(SAND))
-const SKY_SANDED = 0.92
+const SKY_SANDED = 0.98
 const SANDED = [
   ['haze', 0.95],
-  ['low', 0.92],
-  ['middle', 0.92],
-  ['high', 0.92],
-  ['bright', 0.85],
-  ['body', 0.85],
-  ['dark', 0.8],
-  ['light', 0.3],
-  ['above', 0.42],
+  ['low', 0.98],
+  ['middle', 0.98],
+  ['high', 0.98],
+  ['bright', 0.97],
+  ['body', 0.97],
+  ['dark', 0.95],
+  ['light', 0.38],
+  ['above', 0.62],
   ['below', 0.5],
 ] as const
 
