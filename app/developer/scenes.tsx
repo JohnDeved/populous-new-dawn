@@ -227,5 +227,7 @@ function Scenes() {
 }
 
 export function showScenes(): void {
-  createRoot(document.body).render(<Scenes />)
+  const place = document.createElement('div')
+  document.body.replaceChildren(place)
+  createRoot(place).render(<Scenes />)
 }
