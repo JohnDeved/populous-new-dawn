@@ -371,7 +371,10 @@ export class Sight {
     const over = max(closed, air.overcast).toVar()
     If(over.greaterThan(0).and(layer.greaterThan(0)).and(layer.lessThan(land)), () => {
       const place = placeAt(layer)
-      const colour = mix(air.dark, air.bright, clouds.streaks(place.xz))
+      const own = mix(air.dark, air.bright, clouds.streaks(place.xz))
+      // Through the sand of a storm hardly anything of it is seen
+      const colour = mix(own, air.haze, air.sandy.w.mul(0.7))
+
       const hazy = layer
         .mul(wide)
         .sub(this.view.back)

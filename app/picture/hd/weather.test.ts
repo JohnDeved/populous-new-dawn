@@ -96,6 +96,24 @@ test('a sandstorm colours the air, and nothing of it is left after', () => {
   assert.equal(weather.streams.value.x, 0)
 })
 
+test('at night a sandstorm is no brighter than the night, so far things do not shine in it', () => {
+  const { weather, air } = begin('storm', 3, '4')
+  const part = (name: 'haze' | 'low' | 'light') => {
+    const { r, g, b } = air[name].value
+    return 0.3 * r + 0.6 * g + 0.1 * b
+  }
+  // A blue night
+  for (const name of ['haze', 'low', 'middle', 'high'] as const)
+    air[name].value.set(0.01, 0.02, 0.09)
+  air.light.value.set(0.1, 0.16, 0.4)
+  weather.takes(air)
+  const [haze, light] = [part('haze'), part('light')]
+  weather.look(1, 'storm', air)
+  assert.ok(part('haze') <= haze, `${part('haze')} ${haze}`)
+  assert.ok(Math.abs(part('haze') - part('low')) < 0.1 * haze, 'as bright as the sky behind it')
+  assert.ok(part('light') < light)
+})
+
 test('the weather stands still while the game does, and clear changes nothing', () => {
   const { weather, air } = begin('storm')
   for (let i = 0; i < 100; i++) weather.look(7, 'storm', air)

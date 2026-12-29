@@ -100,7 +100,7 @@ const [BROAD, TALL, LAND, DRIFTS, BILLOWS] = [1500, 260, 8192, 120, 1900]
 const ROLLS = { broad: 1.35, tall: 2.6, middle: 0.3 } as const
 /** This share of them is enough. */
 const FEWER = 0.7
-/** At night they are so much darker, or they would shine. */
+/** At night dust is so much darker, or it would shine. */
 const NIGHTLY = 0.86
 /** Its billows are so much lighter and darker than its colour. */
 const [LIT, SHADED] = [1.07, 0.84]
@@ -265,12 +265,12 @@ export class Falls {
     const { r, g, b } = this.air.low.value
     const sky = 0.3 * r + 0.6 * g + 0.1 * b
     const day = Math.min(0.5 + 0.8 * sky, 1)
-    if (isDust) line.value.set('#f2d3a0').multiplyScalar(day)
+    const dusty = day * (1 - NIGHTLY * this.air.night.value)
+    if (isDust) line.value.set('#f2d3a0').multiplyScalar(dusty)
     else line.value.setRGB(r + sky, g + sky, b + 1.2 * sky).multiplyScalar(0.9)
-    if (isDust)
-      onScreen(veil.value.set('#cf9a5c').multiplyScalar(day * (1 - NIGHTLY * this.air.night.value)))
+    if (isDust) onScreen(veil.value.set('#cf9a5c').multiplyScalar(dusty))
     else onScreen(veil.value.setRGB(r + sky, g + sky, b + sky).multiplyScalar(0.55 + 0.2 * white))
-    const more = 0.1 + 0.5 * weather.flash
+    const more = (isDust ? 0 : 0.1) + 0.5 * weather.flash
     onScreen(line.value.setRGB(line.value.r + more, line.value.g + more, line.value.b + more))
     onScreen(flake.value.set(isAsh ? '#77706c' : '#f4f8ff').multiplyScalar(day))
     ember.value.w = isAsh ? 0.22 : 0
