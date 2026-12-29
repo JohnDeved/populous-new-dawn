@@ -135,7 +135,7 @@ export class SunShadow {
     this.reads = sharp === 1 ? [[0, 0]] : SHARP.slice(0, sharp)
     this.webgl = 'gl' in renderer.backend
     this.depth = new DepthTexture(side, side, UnsignedShortType)
-    // Not on Android, where many cards compare wrongly. There `read` does it
+    // Not on Android with WebGPU, where many cards compare wrongly. There `read` does it
     if (renderer.hasCompatibility(Compatibility.TEXTURE_COMPARE)) {
       this.depth.compareFunction = LessEqualCompare
       this.depth.magFilter = this.depth.minFilter = LinearFilter
