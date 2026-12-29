@@ -11,6 +11,24 @@ const FONTS = { small: 'Populous Small', plain: 'Populous', large: 'Populous Lar
 /** CSS pixels. A unit that would be smaller than the first is this large, as on the pages of the menus. */
 const [LOW, READABLE] = [0.7, 1]
 
+/** How dark the glass is over the menus, over the world, in a small window and over other text. */
+const BACKING = { window: 0.5, left: 0.66, cheats: 0.55, options: 1 }
+const BROWN = [32, 16, 4]
+
+/** Put the brown behind the glass itself. Its corners and the gaps around it must stay clear. */
+function backed(glass: Drawn, strength: number): Drawn {
+  const pixels = glass.pixels.slice()
+  for (let i = 0; i < pixels.length; i += 4) {
+    const front = pixels[i + 3]! / 255
+    if (!front) continue
+    const back = strength * (1 - front)
+    for (let c = 0; c < 3; c++)
+      pixels[i + c] = (front * pixels[i + c]! + back * BROWN[c]!) / (front + back)
+    pixels[i + 3] = 255 * (front + back)
+  }
+  return { ...glass, pixels }
+}
+
 const unitNow = () => {
   const unit = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
   return unit < LOW ? READABLE : unit
@@ -54,8 +72,11 @@ export function dress(place: HTMLElement, art: Art): Dress {
     const wanted = Math.max(1, Math.ceil(unit * devicePixelRatio - 1e-6))
     if (wanted === times && !pictures) return
     times = wanted
-    for (const [name, drawn] of Object.entries(pictures ?? art.pictures()))
+    const all = pictures ?? art.pictures()
+    for (const [name, drawn] of Object.entries(all))
       place.style.setProperty(`--${name}`, enlarged(drawn, times))
+    for (const [name, strength] of Object.entries(BACKING))
+      place.style.setProperty(`--glass-${name}`, enlarged(backed(all.glass, strength), times))
   }
   addEventListener('resize', () => edition && fit())
 

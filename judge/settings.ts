@@ -153,8 +153,8 @@ const faults = (page: Page, finger: number) =>
   }, finger)
 
 /** To the end of the list in the way of the hands. */
-async function scrollDown(page: Page, fingers: boolean): Promise<boolean> {
-  const list = page.locator('.pop-list > div')
+async function scrollDown(page: Page, fingers: boolean, inside = '.pop-window'): Promise<boolean> {
+  const list = page.locator(`${inside} > .pop-list > div`)
   const { x, y, width, height } = (await list.boundingBox())!
   const left = () =>
     list.evaluate(at => Math.round(at.scrollHeight - at.clientHeight - at.scrollTop))
@@ -203,6 +203,40 @@ if (runs('sizes'))
         await page.screenshot({ path: file })
         const found = await faults(page, fingers ? FINGER : 0)
         say(!found.length, `${where}: ${tab}`, found.length ? found : '')
+        if (tab === 'Graphics') {
+          const menu = '.pop-options'
+          await press(
+            page,
+            '.pop-row:has-text("World resolution") .pop-dropdown > button',
+            '',
+            fingers
+          )
+          await page.locator(`${menu} .pop-current`).waitFor()
+          const { x, y, width, height } = (await page.locator(menu).boundingBox())!
+          say(
+            x >= 0 && y >= 0 && x + width <= size[0] + 1 && y + height <= size[1] + 1,
+            `${where}: the list of resolutions fits`
+          )
+          say(await scrollDown(page, fingers, menu), `${where}: all resolutions are in reach`)
+          if (!fingers) {
+            say(
+              (await page.locator(`${menu} button:focus:hover`).count()) === 1,
+              `${where}: the row under the mouse has the keys after scrolling`
+            )
+            await page.keyboard.press('Home')
+            await page.waitForTimeout(80)
+            say(
+              (await page.locator(`${menu} button:first-child:focus`).count()) === 1,
+              `${where}: Home keeps the first row focused while the mouse is still`
+            )
+          }
+          const percent = mission ? 80 : 90
+          await press(page, `${menu} button`, `${percent} %`, fingers)
+          say(
+            (await page.evaluate(() => settings.get('world resolution'))) === percent / 100,
+            `${where}: pick a resolution`
+          )
+        }
         say(await scrollDown(page, fingers), `${where}: ${tab} scrolls to its end`)
       }
       if (mission && size[0] > size[1]) {
@@ -284,14 +318,15 @@ const partOf = (page: Page, group: string | undefined, label: string) =>
     .locator('> :nth-child(2)')
     .first()
 
-/** Changes one with the mouse: the next choice, the other side of a switch, a fifth of a slider. */
+/** Changes one with the mouse: another choice, the other side of a switch, a fifth of a slider. */
 async function change(page: Page, group: string | undefined, label: string) {
   const part = partOf(page, group, label)
   await part.scrollIntoViewIfNeeded()
   const bar = part.locator('input')
   if (!(await bar.count())) {
-    const next = part.locator('.pop-button').last()
-    return (await next.count()) ? next.click() : part.click()
+    if (!(await part.locator('> button').count())) return part.click()
+    await part.locator('> button').click()
+    return part.locator('.pop-options button:not(.pop-current)').first().click()
   }
   const { x, y, width, height } = (await bar.boundingBox())!
   await page.mouse.move(x + width * 0.2, y + height / 2)
@@ -433,11 +468,43 @@ if (runs('keys')) {
   // The mouse and the keys together
   await press(page, '.pop-tabs button', 'Controls', false)
   const edge = page.locator('.pop-row', { hasText: 'Edge scrolling' })
+  const pick = edge.locator('.pop-dropdown > button')
   const scrolling = () => page.evaluate(() => settings.get('edge scrolling'))
-  await edge.locator('button').last().click()
-  await edge.locator('button').first().click()
+  await pick.click()
+  await page.mouse.click(1000, 400)
+  say(
+    !(await page.locator('.pop-options').count()) && (await scrolling()) === 'on',
+    'a click outside closes the list without choosing'
+  )
+  await pick.click()
+  await edge.getByText('Never', { exact: true }).click()
+  say((await scrolling()) === 'off', 'pick the last entry directly')
+  await page.keyboard.press('ArrowRight')
+  say((await scrolling()) === 'on', 'right still steps to the next value')
   await page.keyboard.press('Enter')
-  say((await scrolling()) === 'full', 'Enter goes forward after a click on an arrow')
+  const list = edge.locator('.pop-options')
+  const highlighted = () =>
+    list.locator('button').evaluateAll(all =>
+      all
+        .filter(one => getComputedStyle(one).borderImageSource !== 'none')
+        .map(one => one.textContent)
+        .join()
+    )
+  await list.getByText('Always').hover()
+  await page.keyboard.press('ArrowDown')
+  say((await lit()) === 'Full screen' && (await scrolling()) === 'on', 'move without choosing')
+  say((await highlighted()) === 'Full screen', 'the keys move the highlight past a still mouse')
+  await list.getByText('Never').hover()
+  say((await lit()) === 'Never' && (await highlighted()) === 'Never', 'the mouse takes over again')
+  await page.keyboard.press('Escape')
+  say(
+    (await pick.evaluate(one => one === document.activeElement)) && (await scrolling()) === 'on',
+    'Esc closes only the list'
+  )
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  say((await scrolling()) === 'full', 'Enter takes the chosen value')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowUp')
   say((await row()) === 'Flip rotation', 'and up to the row before', await row())
@@ -457,6 +524,10 @@ if (runs('keys')) {
   const tops = [await top()]
   await page.keyboard.press('PageDown')
   tops.push(await top())
+  // Let the handle move down, then click straight after Page Up, before the next frame.
+  await page.waitForFunction(
+    () => document.querySelector<HTMLElement>('.pop-list aside > div')!.offsetTop > 0
+  )
   await page.keyboard.press('PageUp')
   tops.push(await top())
   await page.mouse.click(middle, handle.y + handle.height + 20)
