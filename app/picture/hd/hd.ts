@@ -357,10 +357,9 @@ export class Hd {
     this.rays = own.rays
       ? new Rays(renderer, air, view, this.clouds, heaven, distances, own.rays)
       : undefined
-    this.mirror = new Mirror(view, world, this.level, this.water.waves, slope => {
-      const up = region.mirrored(slope).toVar()
-      return flock.before(heaven.colour(up), up)
-    })
+    this.mirror = new Mirror(view, world, this.level, this.water.waves, (slope, place) =>
+      flock.before(heaven.colour(region.mirrored(slope).toVar()), place)
+    )
     this.falls = new Falls(
       this.stage,
       this.weather,
@@ -487,7 +486,8 @@ export class Hd {
     // While the camera stands each picture has a part of the clouds. But a flash is not slow
     const isFirst = this.still < 2
     const isStruck = this.air.strike.value.y > 0
-    this.flock?.draw(camera, left, isFirst || isStruck ? undefined : this.still)
+    const mirrors = this.water.mirrors.value > 0
+    this.flock?.draw(camera, left, mirrors, isFirst || isStruck ? undefined : this.still)
     if (isFirst || !this.hasShadows) this.rays?.draw(camera, left)
     this.film!.draw(camera)
   }

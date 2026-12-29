@@ -18,7 +18,6 @@ import {
   vec2,
   vec4,
   min,
-  vec3,
 } from 'three/tsl'
 import {
   HalfFloatType,
@@ -38,6 +37,7 @@ import type { HdLevel } from '../../parts.ts'
 import type { View } from '../view.ts'
 import type { Heaven } from './heaven.ts'
 import { both, compile, covering, cut } from './light.ts'
+import { MIRRORS } from './mirror.ts'
 import type { Region } from './region.ts'
 import type { Care, Sight } from './sight.ts'
 
@@ -46,7 +46,14 @@ const LEVELS = {
   high: { by: 3, steps: 180, finest: 0.0042, toSun: [130, 400, 950] },
   medium: { by: 4, steps: 144, finest: 0.0065, toSun: [180, 700] },
   low: { by: 6, steps: 108, finest: 0.011, toSun: [380] },
-} satisfies Record<HdLevel, Care & { by: number }>
+} satisfies Record<HdLevel, Size>
+type Size = Care & { by: number }
+/** The same for those that the sea mirrors: waves blur them, so few steps in a small picture are enough. */
+const MIRRORED: Record<HdLevel, Size | undefined> = {
+  high: { by: 6, steps: 44, finest: 0.013, toSun: [500] },
+  medium: { by: 9, steps: 32, finest: 0.018, toSun: [500] },
+  low: undefined,
+}
 /**
  * Seen from far out each cloud is only a few pixels wide and needs few steps. There the picture is finer: as fine
  * as the window if it has no more pixels than this.
@@ -86,6 +93,10 @@ export class Flock {
   private readonly window = { width: 1, height: 1 }
   private isFine = false
   private readonly target: RenderTarget
+  /** The clouds that the sea mirrors, where a pixel of the picture shows it. */
+  private readonly sea: { target: RenderTarget; quad: QuadMesh; by: number } | undefined
+  private readonly seaPixel = uniform(new Vector2())
+
   private readonly quad: QuadMesh
   /** One pixel of the small picture, as a part of it. */
   private readonly pixel = uniform(new Vector2())
@@ -93,6 +104,8 @@ export class Flock {
   private readonly blocks: RenderTarget
   /** All parts have been drawn at this size. */
   private isWhole = false
+  private isMirrored = false
+
   private readonly scout: QuadMesh
   private readonly part = uniform(new Vector2(1, 1))
   /** From the middle of a block to its corner, as a slope, and half of it more: `Sight.free` is not exact. Or 0. */
@@ -153,18 +166,52 @@ export class Flock {
     })()
     // In this order: the second is worked out in the first
     this.quad = covering(both(seen, vec4(sight.far.div(view.back), 0, 0, 1)))
+    const care = MIRRORED[level]
+    if (!care) return
+    const mirrored = Fn(() => {
+      const all = vec4(0, 0, 0, 1).toVar()
+      const lowest = float(0).toVar()
+      // Also the pixels beside water: those of the window mix them
+      for (const [x, y] of CORNERS) {
+        const at = screenUV.add(vec2(x, y).mul(3).mul(this.seaPixel))
+        lowest.assign(min(lowest, texture(distances, at).level(float(0)).y))
+      }
+      If(lowest.lessThan(-MIRRORS / 2), () => {
+        const slope = view.slopeAt(screenUV).toVar()
+        const up = region.mirrored(slope).toVar()
+        const clouds = sight.mirrored(slope, up, heaven.toSun(up), care).toVar()
+        const flash = heaven.flash(up).mul(clouds.rgb.mul(4).add(clouds.a.oneMinus().mul(0.2)))
+        all.assign(vec4(clouds.rgb.add(flash), clouds.a))
+      })
+      return all
+    })()
+    const target = new RenderTarget(1, 1, {
+      type: HalfFloatType,
+      depthBuffer: false,
+      magFilter: LinearFilter,
+      minFilter: LinearFilter,
+    })
+    this.sea = { target, quad: covering(mirrored), by: care.by }
   }
 
   dispose(): void {
     this.target.dispose()
     this.blocks.dispose()
-    for (const { material } of [this.quad, this.scout]) (material as NodeMaterial).dispose()
+    this.sea?.target.dispose()
+    const quads = [this.quad, this.scout, ...(this.sea ? [this.sea.quad] : [])]
+    for (const { material } of quads) (material as NodeMaterial).dispose()
   }
 
   setSize(width: number, height: number): void {
     this.window.width = width
     this.window.height = height
     this.fit()
+    if (!this.sea) return
+    const { target, by } = this.sea
+    const [wide, high] = [Math.ceil(width / by), Math.ceil(height / by)]
+    if (wide !== target.width || high !== target.height) this.isMirrored = false
+    target.setSize(wide, high)
+    this.seaPixel.value.set(1 / wide, 1 / high)
   }
 
   private fit(): void {
@@ -184,13 +231,14 @@ export class Flock {
   async prepare(camera: OrthographicCamera): Promise<void> {
     await compile(this.renderer, this.scout, camera, this.blocks)
     await compile(this.renderer, this.quad, camera, this.target)
+    if (this.sea) await compile(this.renderer, this.sea.quad, camera, this.sea.target)
   }
 
   /**
    * Nothing is seen up to `left`, a part of the picture. `turn`: only one of `PARTS` is drawn, each in its turn, and
-   * the others stay as they are.
+   * the others stay as they are. `mirrors`: the sea does.
    */
-  draw(camera: OrthographicCamera, left: number, turn?: number): void {
+  draw(camera: OrthographicCamera, left: number, mirrors: boolean, turn?: number): void {
     this.sight.look()
     this.left.value = left
     const isFine = this.sight.out > FINER[this.isFine ? 0 : 1]
@@ -223,10 +271,31 @@ export class Flock {
       }
       renderer.setRenderTarget(target)
       renderer.render(this.quad, camera)
+      if (this.sea && mirrors) this.mirror(this.sea, camera, left, turn)
+      else this.isMirrored = false
     } finally {
       renderer.autoClear = true
     }
     this.isWhole = true
+  }
+
+  private mirror(
+    { target, quad }: NonNullable<Flock['sea']>,
+    camera: OrthographicCamera,
+    left: number,
+    turn?: number
+  ): void {
+    const { renderer } = this
+    cut(target, left)
+    const isPart = turn !== undefined && this.isMirrored
+    if (isPart) {
+      const rowOf = (end: number) => Math.round((((turn % PARTS) + end) / PARTS) * target.height)
+      slice(target, rowOf(0), rowOf(1))
+    }
+    renderer.autoClear = !isPart
+    renderer.setRenderTarget(target)
+    renderer.render(quad, camera)
+    this.isMirrored = true
   }
 
   /** The light of the clouds at a place, and how much is seen through them. */
@@ -280,15 +349,11 @@ export class Flock {
     }
   }
 
-  /** The sky as the water mirrors it, with the clouds that stand in the picture in this direction. */
-  before(sky: Node<'vec3'>, slope: Node<'vec2'>): Node<'vec3'> {
-    const { middle, zoom } = this.view
-    const place = slope.mul(zoom).add(middle).sub(vec2(-1, 1)).div(vec2(2, -2)).toVar()
-    const seen = texture(this.target.textures[0]!, place).level(float(0)).toVar()
-    // Above the picture, beside it and under the control panel nothing is known
-    const inside = vec3(place.y, place.x.sub(this.left), place.x.oneMinus())
-    const known = smoothstep(0, 0.06, min(inside.x, inside.y, inside.z)).toVar()
-    return sky.mul(mix(1, seen.a, known)).add(seen.rgb.mul(known))
+  /** The sky as the water at a place of the picture mirrors it, with its clouds. */
+  before(sky: Node<'vec3'>, place: Node<'vec2'>): Node<'vec3'> {
+    if (!this.sea) return sky
+    const seen = texture(this.sea.target.texture, place).level(float(0)).toVar()
+    return sky.mul(seen.a).add(seen.rgb)
   }
 }
 

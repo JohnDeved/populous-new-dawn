@@ -25,7 +25,7 @@ import { unwrap } from '../ball.ts'
 import { EYE, ramp, type View } from '../view.ts'
 import { BOUNDS, type Clouds, LARGE, type Level, LEVELS, ROUGH, SMOOTH } from './clouds.ts'
 import type { Air } from './moods.ts'
-import type { Region } from './region.ts'
+import { type Region, WAVES } from './region.ts'
 
 /** How exactly to look. */
 export interface Care {
@@ -71,6 +71,10 @@ const [MIDDLE, ENDS] = [
 ] as const
 /** The highest level is empty from here on, see `Air.overcast`. */
 const EMPTY = 0.8
+/** What the sea mirrors is seen from this part of the way to it, or from where one is no higher than this, in units. */
+const [NEARER, LOWER] = [0.5, 1300]
+/** So softly clouds begin in it, in parts of their thickness: 20 is as in the sky. */
+const SOFT = 9
 /** A step that is less than this part of a pixel is not worth the look toward the sun. */
 const LEAST = 0.01
 /** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
@@ -370,26 +374,122 @@ export class Sight {
     const layer = at(LEVELS[2].foot).up
     const over = max(closed, air.overcast).toVar()
     If(over.greaterThan(0).and(layer.greaterThan(0)).and(layer.lessThan(land)), () => {
-      const place = placeAt(layer)
-      const own = mix(air.dark, air.bright, clouds.streaks(place.xz))
-      // Through the sand of a storm hardly anything of it is seen
-      const colour = mix(own, air.haze, air.sandy.w.mul(0.7))
-
-      const hazy = layer
-        .mul(wide)
-        .sub(this.view.back)
-        .add(EYE)
-        .sub(AIR[0])
-        .max(0)
-        .div(AIR[1])
-        .toVar()
-      const clear = exp(hazy.mul(hazy).negate()).mul(0.9)
+      const { rgb: colour, a: clear } = this.layer(
+        placeAt(layer),
+        layer.mul(wide).sub(this.view.back).add(EYE)
+      )
       const share = clear.mul(over).mul(hidden.oneMinus()).toVar()
       sum.addAssign(colour.mul(share))
       hidden.addAssign(share)
       this.far.addAssign(layer.mul(share))
     })
     return vec4(sum, hidden.oneMinus())
+  }
+
+  /**
+   * The clouds that the sea mirrors at a pixel: from the water there on in the direction `up`, see `Region.mirrored`.
+   * `slope`: right and up from ahead to that water. So it has all clouds, also those over the picture, and at the
+   * horizon it is the same line of sight. Else as `clouded`, but none is a veil: they are not before the land.
+   */
+  mirrored(
+    slope: Node<'vec2'>,
+    up: Node<'vec2'>,
+    away: Node<'float'>,
+    { steps, finest, toSun }: Care
+  ): Node<'vec4'> {
+    const { air, clouds, view } = this
+    const { core, radius } = view
+    const { size } = clouds
+    // Where the look comes down to the sea, or is nearest to it
+    const a = dot(slope, slope).add(1).toVar()
+    const b = core.y.sub(slope.y.mul(core.x)).toVar()
+    const c = this.eye.sub(WAVES).mul(this.eye.add(radius.mul(2)).add(WAVES))
+    const root = b.mul(b).sub(a.mul(c)).toVar()
+    const far = select(root.greaterThan(0), c.div(b.add(root.max(0).sqrt())), b.div(a)).toVar()
+    // Not from the water itself, but from a place on the way there that is lower than all clouds. From the water they are
+    // drawn out to twice their height, as in a real sea, and nobody knows them again
+    const part = max(float(NEARER), float(LOWER).div(this.eye.max(1)).oneMinus())
+    const line = lineOf(view, slope)
+    const water = line.way.mul(far.mul(part)).add(line.eye).toVar()
+    const to = lineOf(view, up).way.normalize().toVar()
+    /** So far it is to a height. */
+    const high = water.y.add(radius).toVar()
+    const along = to.y.mul(high).add(dot(to.xz, water.xz)).toVar()
+    const square = high.mul(high).add(dot(water.xz, water.xz)).toVar()
+    const meets = (height: Node<'float'> | number) => {
+      const level = radius.add(size.mul(height)).toVar()
+      const inside = along.mul(along).add(level.mul(level)).sub(square)
+      return inside.max(0).sqrt().sub(along).max(0).toVar()
+    }
+    const placeAt = (way: Node<'float'>) => {
+      const place = unwrap(water.add(to.mul(way)).toVar(), radius).toVar()
+      return vec3(place.x, place.y.div(size), place.z)
+    }
+    const before = far.mul(part).mul(a.sqrt()).toVar()
+    const [foot, low, middle, last] = [BOUNDS[0], BOUNDS[1], BOUNDS[2], this.top].map(meets)
+    const way = foot!.toVar()
+    const [left, moved, thick] = [float(1).toVar(), float(0).toVar(), float(0).toVar()]
+    const sum = vec3(0).toVar()
+    const tone = vec2(0.5, 0).toVar()
+    If(air.closed.lessThan(0.5), () => {
+      const bright = mix(air.bright, air.low.mul(1.25), 0.22).toVar()
+      Loop(steps, () => {
+        If(way.greaterThanEqual(last!).or(left.lessThan(0.04)), () => void Break())
+        const place = placeAt(way).toVar()
+        const level = clouds.levelAt(place.y)
+        const inside = clouds.inside(place, level, false).toVar()
+        // The look toward the sun writes it anew
+        const hull = clouds.hull.toVar()
+        const near = this.near(before.add(way)).toVar()
+        const step = this.step(near, level, finest).toVar()
+        const now = inside.mul(SOFT).clamp(0, 1).toVar()
+        const mean = thick.add(now).div(2).toVar()
+        If(mean.greaterThan(0), () => {
+          const seen = exp(mean.mul(moved).div(size.mul(0.97).add(0.03).mul(-THICK))).toVar()
+          const share = left.mul(seen.oneMinus()).toVar()
+          If(share.greaterThan(4 * LEAST), () => {
+            tone.assign(this.lit(place, inside, level, away, toSun))
+          })
+          const painted = mix(
+            mix(air.dark, air.body, tone.x.mul(2).min(1)),
+            bright,
+            tone.x.mul(2).sub(1).max(0)
+          )
+          const soft = mix(painted, mix(air.dark, air.bright, 0.45), air.overcast.mul(0.65))
+          const hazy = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
+          sum.addAssign(mix(air.low, soft, exp(hazy.mul(hazy).negate())).mul(share))
+          left.mulAssign(seen)
+        })
+        thick.assign(now)
+        // Not past the next level without a look
+        const next = select(
+          way.lessThan(low!),
+          low!,
+          select(way.lessThan(middle!), middle!, last!)
+        ).add(1)
+        moved.assign(max(this.free(hull, level), step).min(next.sub(way)))
+        way.addAssign(moved)
+      })
+    })
+    const over = max(air.closed, air.overcast).toVar()
+    If(over.greaterThan(0), () => {
+      const layer = meets(LEVELS[2].foot)
+      const streaks = this.layer(placeAt(layer), this.near(before.add(layer)))
+      const share = streaks.a.mul(over).mul(left).toVar()
+      sum.addAssign(streaks.rgb.mul(share))
+      left.mulAssign(share.div(left.max(0.001)).oneMinus())
+    })
+    return vec4(sum, left)
+  }
+
+  /** The closed layer at a place, and how much of it the air leaves. `near`: see there. */
+  private layer(place: Node<'vec3'>, near: Node<'float'>): Node<'vec4'> {
+    const { air, clouds } = this
+    const own = mix(air.dark, air.bright, clouds.streaks(place.xz))
+    // Through the sand of a storm hardly anything of it is seen
+    const colour = mix(own, air.haze, air.sandy.w.mul(0.7))
+    const hazy = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
+    return vec4(colour, exp(hazy.mul(hazy).negate()).mul(0.9)).toVar()
   }
 
   /** Light on a place in a cloud, 0 to 1, and the bright edge that it has before the sun. */
