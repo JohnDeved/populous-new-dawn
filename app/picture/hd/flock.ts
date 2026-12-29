@@ -48,11 +48,11 @@ const LEVELS = {
   low: { by: 6, steps: 108, finest: 0.011, toSun: [380] },
 } satisfies Record<HdLevel, Size>
 type Size = Care & { by: number }
-/** The same for those that the sea mirrors: waves blur them, so few steps in a small picture are enough. */
+/** The same for those that the sea mirrors, darker and between waves: a smaller picture is enough. */
 const MIRRORED: Record<HdLevel, Size> = {
-  high: { by: 6, steps: 44, finest: 0.013, toSun: [500] },
-  medium: { by: 9, steps: 32, finest: 0.018, toSun: [500] },
-  low: { by: 12, steps: 24, finest: 0.026, toSun: [500] },
+  high: { by: 5, steps: 90, finest: 0.0075, toSun: [180, 700] },
+  medium: { by: 8, steps: 64, finest: 0.012, toSun: [380] },
+  low: { by: 12, steps: 48, finest: 0.018, toSun: [380] },
 }
 /**
  * Seen from far out each cloud is only a few pixels wide and needs few steps. There the picture is finer: as fine
@@ -188,9 +188,10 @@ export class Flock {
         )
       }
       If(lowest.lessThan(-MIRRORS / 2), () => {
-        const slope = view.slopeAt(screenUV).toVar()
-        const up = region.mirrored(slope).toVar()
-        const clouds = sight.mirrored(slope, up, heaven.toSun(up), care).toVar()
+        // The same clouds as the eye would see there, if the picture went on over its upper edge
+        const up = region.mirrored(view.slopeAt(screenUV)).toVar()
+
+        const clouds = sight.clouded(up, float(1e5), heaven.toSun(up), vec2(0, 1e5), care).toVar()
         const flash = heaven.flash(up).mul(clouds.rgb.mul(4).add(clouds.a.oneMinus().mul(0.2)))
         all.assign(vec4(clouds.rgb.add(flash), clouds.a))
       })

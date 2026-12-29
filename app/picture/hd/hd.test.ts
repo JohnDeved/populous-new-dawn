@@ -18,7 +18,7 @@ import { Lamps } from './lamps.ts'
 import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region, WAVES } from './region.ts'
-import { LOWER, NEAR, NEARER, VEIL } from './sight.ts'
+import { NEAR, VEIL } from './sight.ts'
 import { placeAt, USUAL } from './daytime.ts'
 import { standing } from './disc.ts'
 import { Stars } from './stars.ts'
@@ -76,7 +76,7 @@ test('the height over the edge of the land is 0 at that edge, all around the bal
   }
 })
 
-test('the sea mirrors as far above its edge as a look goes below it, from a place under all clouds', () => {
+test('the sea mirrors as far above its edge as a look goes below it', () => {
   for (const camera of VIEWS) {
     for (const width of [640, 1800]) {
       const { region } = lookFrom(camera, width)
@@ -91,9 +91,6 @@ test('the sea mirrors as far above its edge as a look goes below it, from a plac
             assert.ok(Math.abs(region.height(a, b) - edge - (edge - high)) < 1e-6)
         }
       }
-      // See `Sight.mirrored`
-      const part = Math.max(NEARER, 1 - LOWER / region.above)
-      assert.ok(region.above * (1 - part) < BOUNDS[0], `${region.above}`)
     }
   }
 })
