@@ -38,10 +38,12 @@ import { readEdges, screenOf } from './screen.ts'
 import { saveByItself } from './saves/auto.ts'
 import { createSaves, Folder } from './saves/saves.ts'
 import { openStore } from './saves/store.ts'
-import { createSettings } from './settings.ts'
+import { createSettings, isNewPlayer } from './settings.ts'
 import { createSound } from './sound/first.ts'
+import { askFirst } from './windows/first/first.ts'
 import { askForMod } from './windows/mods/ask.ts'
 import { showReport } from './windows/report/report.ts'
+import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
 import { createWindows } from './windows/windows.ts'
@@ -171,6 +173,8 @@ async function start() {
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
+  // A program that drives the page wants the menu. ?welcome asks once more
+  const asks = address.has('welcome') || (isNewPlayer() && !navigator.webdriver)
   const pace = test ? undefined : new Pace()
   const strain = new Strain()
   for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
@@ -425,6 +429,22 @@ async function start() {
   }
   notes.waits = () => (show.playing ? show.waits : flow.loads)
 
+  /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
+  async function welcome() {
+    try {
+      // The letters, and the wall of the menus
+      await Promise.all([flow.boot(), files.load('menu')])
+      const choice = await askFirst(windows, interfaces.art, notes.begun)
+      if (!choice) return
+      setPreset(settings, PRESETS, choice.modern ? '2D-HD' : 'Original')
+      settings.set('improved', choice.improved)
+      // So that something is kept, even if both are the standard
+      settings.set('welcomed', true)
+    } catch (error) {
+      complain(error, 'first choice')
+    }
+  }
+
   // For the console, and for the browser runs of the judge
   const { play, restart } = flow
   const forConsole = {
@@ -453,7 +473,10 @@ async function start() {
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()
-  else await flow.title(address.has('levels'))
+  else {
+    if (asks && !address.has('levels')) await welcome()
+    await flow.title(address.has('levels'))
+  }
 }
 
 if (address.has('viewer')) {

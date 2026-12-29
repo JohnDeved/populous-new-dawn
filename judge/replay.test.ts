@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
 import type { Pointed } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
-import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
+import { IMPROVED, BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Keys } from '../app/controls/keys.ts'
 import { Recorder } from '../app/developer/record.ts'
@@ -339,7 +339,7 @@ test('settings that change in a game are recorded, and nothing beside them', { s
   game.tick()
   game.tick()
   globals.level_flags ^= LETS_GO | CHARGES
-  globals.session_flags_2 |= NO_HINTS
+  globals.session_flags_2 |= NO_HINTS | IMPROVED
   game.tick()
   game.tick()
   const recording = recorder.result!
@@ -351,6 +351,7 @@ test('settings that change in a game are recorded, and nothing beside them', { s
   assert.deepEqual(bits, [
     [2, 'level_flags'],
     [2, 'session_flags_2'],
+    [2, 'session_flags_2'],
   ])
   const again = await begin(recording)
   const flags = again.globals.level_flags
@@ -358,6 +359,7 @@ test('settings that change in a game are recorded, and nothing beside them', { s
   while (playback.step());
   assert.equal(again.globals.level_flags, flags ^ LETS_GO)
   assert.equal(again.globals.session_flags_2 & NO_HINTS, NO_HINTS)
+  assert.equal(again.globals.session_flags_2 & IMPROVED, IMPROVED)
 })
 
 test(

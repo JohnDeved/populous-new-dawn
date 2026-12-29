@@ -48,6 +48,8 @@ export const [HAS_WON, HAS_LOST] = [0x40000, 0x20000]
 export const TUTORIAL = 0x4000000
 /** Bit of `session_flags_2`: the player wants no hints and alarms. */
 export const NO_HINTS = 8
+/** Bit of `session_flags_2`, ours: bugs of the original are repaired. The original never reads it. */
+export const IMPROVED = 0x40000000
 /** Bits of `demo_flags`: the line of the Rolling Demo shows and a key ends it, a recorded game plays. */
 export const [DEMO_SHOWS, DEMO_PLAYS] = [4, 0x10]
 /** Bit of `session_flags`: the original hears the keys of its cheats. */

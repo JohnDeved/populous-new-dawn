@@ -1,10 +1,12 @@
 /** Pictures and letters of the original for windows that are made with React, see app/windows/parts. */
 import type { Game } from '../../game/game.ts'
-import type { Art, ArtName, Drawn } from '../parts.ts'
+import type { Art, ArtName, Drawn, Letters } from '../parts.ts'
+import { screenOf } from '../screen.ts'
 import { frame, glass, HFX, type Item, sprite } from './items.ts'
 import { BUTTON, frameRow, TAB } from './looks.ts'
 import { paint } from './paint.ts'
-import { edition, pictureOf } from './pictures.ts'
+import { frontFont, prepareWalls, shadowOf, wallOf } from './menus/menus.ts'
+import { contentOf, edition, HOLE, pictureOf } from './pictures.ts'
 
 /** Sides of a frame: its corners and a middle that is stretched. Glass has a grain, which repeats. */
 const [TILE, GLASS] = [24, 4]
@@ -19,6 +21,27 @@ const LETTERS = 224
 const FONTS = { small: 'f00t4-0', plain: 'f00t3-0', large: 'f00t9-0' }
 /** Bytes of a palette. */
 const PALETTE = 1024
+
+/** Size 2 of the letters of the menus. */
+const LARGE = 2
+/** The masks of shadows: bytes are rows of a table that makes a colour darker, up to 32. The darkest takes this part. */
+const [SAME, DARKEST] = [32, 0.6]
+const shade = (row: number) => (DARKEST * Math.max(SAME - row, 0)) / SAME
+
+/** A picture of the menus. Their colours are in a file of their own. */
+const front = (file: string, picture: number, isShadow = false): Drawn => {
+  const palette = contentOf('fepal0')!
+  const { width, height, pixels: values } = pictureOf(file, picture)
+  const pixels = new Uint8ClampedArray(4 * width * height)
+  values.forEach((value, i) => {
+    if (value === HOLE) return
+    if (!isShadow) pixels.set(palette.subarray(4 * value, 4 * value + 3), 4 * i)
+    pixels[4 * i + 3] = isShadow ? 255 * shade(value) : 255
+  })
+  return { width, height, pixels }
+}
+const alphabet = (file: string, areShadows = false) =>
+  Array.from({ length: LETTERS }, (_, i) => front(file, i, areShadows))
 
 export function artOf(game: Game): Art {
   const draw = (width: number, height: number, items: Item[]): Drawn => {
@@ -62,6 +85,21 @@ export function artOf(game: Game): Art {
         'knob-lit': single(2, SLIDER),
         handle: handle(TOP, BOTTOM),
         'handle-lit': handle(TOP_LIT, BOTTOM_LIT),
+      }
+    },
+    async menu(width, height) {
+      await prepareWalls()
+      const letters = (state: 'plain' | 'lit'): Letters => {
+        const file = frontFont(LARGE, state)
+        return { height: pictureOf(file, 'A'.charCodeAt(0) - 32).height, letters: alphabet(file) }
+      }
+      const screen = screenOf({ width, height, ratio: 1 })
+      const box = { x: 0, y: 0, width: Math.ceil(screen.width), height: Math.ceil(screen.height) }
+      const { pixels } = paint(game, wallOf(screen), box)
+      return {
+        letters: { plain: letters('plain'), lit: letters('lit') },
+        shadows: alphabet(shadowOf(frontFont(LARGE, 'plain')), true),
+        wall: { width: box.width, height: box.height, pixels },
       }
     },
     letters(font) {

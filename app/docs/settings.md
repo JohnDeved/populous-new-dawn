@@ -11,6 +11,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/own-settings.ts` | the settings of the game, the controls and the sound, and what players had before |
 | `app/picture/settings.ts` | those of the picture, the frame limit, and the looks (`PRESETS`) |
 | `app/windows/settings/` | the page: it shows whatever the store has |
+| `app/windows/first/` | the questions before a new player's first menu |
 | `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
 | `app/windows/parts/` | the parts that windows are made of |
 
@@ -51,6 +52,16 @@ Before a game it stands below the title. During a mission it stands on the left 
 | Quick Defaults | the looks |
 | Direct3D Options | gone |
 | No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
+
+**Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard and repairs bugs that can stop a game: `original/README.md`, "Where the two may differ". Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
+
+**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
+
+- The film shows the same seconds of a recorded game of mission 1 in both looks, one above the other, so they cannot drift apart. `node tools/looks.ts` makes it anew. **Do that after the look of 2D-HD has clearly changed.** The rewards over the Stone Heads are left out.
+- There are two sizes. Windows with more than 1920 pixels in a row get 2560 x 1440 in AV1, if the device plays that smoothly. All others get 1920 x 1080 in H.264.
+- Until the film comes, or if the browser does not play it, its first picture stands there.
+- Letters and shadows are those of the menus before a game (`art.menu`, `light.ts`): a row is lit while the pointer is on its words, and the shadows lean away from the pointer. Only the glow at the pointer is left out. The letters are lighter than there, because they stand on dark ground. The wall of the menus lies behind them as dark stone. For the second question it rises over the world along its own relief (`wall.ts`).
+- The answers count only after the second question. Whoever closes the page before is asked again.
 
 ## 3. Parts for windows
 
@@ -129,6 +140,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 | `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the rules hear, what they change, what earlier versions kept |
 | `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
 | `node judge/cheat-window.ts` | the window of `?cheats`: its key, folding and dragging, that time and weather never reach the rules, and which keys its buttons press |
+| `node judge/welcome.ts` | the questions for a new player: mouse, keys, fingers, a second visit, and without their file |
 | `node judge/windows.ts` | windows without `Window`: what they keep and what the game gets |
 
 Not tried: Safari and Firefox, and a real touch screen.

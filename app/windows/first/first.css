@@ -1,0 +1,151 @@
+/* The questions before the first menu, in the letters of the menus. --u is a unit of them */
+.first {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  text-align: center;
+
+  > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  section {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    margin: calc(26 * var(--u)) 0 calc(6 * var(--u));
+    font: inherit;
+  }
+  small {
+    display: block;
+    font:
+      calc(16 * var(--u)) / 0.75 'Populous Small',
+      sans-serif;
+    opacity: 0.8;
+  }
+  footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    margin-bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+  }
+}
+#windows .first button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.first button:focus {
+  outline: none;
+}
+.first.first-goes {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s;
+}
+@keyframes first-in {
+  from {
+    opacity: 0;
+    /* What cannot be seen yet cannot be chosen */
+    visibility: hidden;
+  }
+}
+
+.first-word {
+  display: inline-block;
+  font:
+    calc(16 * var(--u)) / 1.75 'Populous Menu',
+    serif;
+  /* The letters are dark, for a light wall. Here they are as light as worn stone */
+  filter: saturate(0.4) brightness(2.8);
+}
+.first h1 > .first-word,
+.first-lit .first-word {
+  font-family: 'Populous Menu Lit', serif;
+  /* Their edges are as yellow as the wall of the menus */
+  filter: saturate(0.15) brightness(1.1);
+}
+
+/* The wall of the menus, of dark stone. The world fades into it. For the second question it rises, see wall.ts */
+.first > :is(.first-wall, .first-rising) {
+  max-width: none;
+  image-rendering: pixelated;
+}
+.first-wall {
+  mask-image:
+    linear-gradient(rgb(0 0 0 / 0.85), transparent 26%),
+    linear-gradient(to top, #000, rgb(0 0 0 / 0.92) 22%, transparent 48%);
+}
+.first-words {
+  animation: first-in 0.5s;
+}
+.first-second > .first-words {
+  animation-delay: 0.7s;
+  animation-fill-mode: backwards;
+}
+
+/* The border between both looks. It ends before the words */
+.first-cut {
+  position: absolute;
+  top: calc(92 * var(--u));
+  bottom: calc(140 * var(--u));
+  width: 1px;
+  background: #fff9;
+  pointer-events: none;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: max(32px, 30 * var(--u));
+    aspect-ratio: 1;
+    padding: calc(max(32px, 30 * var(--u)) / 4);
+    border: 1px solid #fffc;
+    border-radius: 50%;
+    background: #0008;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.6;
+  }
+}
+
+.first-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
+  width: 100%;
+  margin: auto 0 calc(20 * var(--u));
+
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  small {
+    max-width: calc(250 * var(--u));
+    margin: calc(4 * var(--u)) calc(8 * var(--u)) calc(10 * var(--u));
+    text-wrap: balance;
+  }
+  .first-second & {
+    margin-bottom: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first,
+  .first * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

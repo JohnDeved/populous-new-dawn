@@ -576,7 +576,21 @@ export interface Art {
   readonly edition: string
   pictures(): Record<ArtName, Drawn>
   /** The letters of a font from the space on, and the height of a line. */
-  letters(font: 'small' | 'plain' | 'large'): { height: number; letters: Drawn[] }
+  letters(font: 'small' | 'plain' | 'large'): Letters
+  /** What the menus before a game are made of, for a window of this size in CSS pixels. Needs the pack `menu`. */
+  menu(width: number, height: number): Promise<MenuArt>
+}
+export interface Letters {
+  height: number
+  letters: Drawn[]
+}
+export interface MenuArt {
+  /** Rows, and the one under the pointer. */
+  letters: Record<'plain' | 'lit', Letters>
+  /** Of each letter, black. */
+  shadows: Drawn[]
+  /** It fills the window. */
+  wall: Drawn
 }
 /** Buttons and the like are frames, so that they fit around everything. */
 export type ArtName =

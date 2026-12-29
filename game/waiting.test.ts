@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, readProgram } from './built.ts'
 import { Game } from './game.ts'
+import { IMPROVED } from './situation.ts'
 
 /** `object.class` */
 const [PERSON, BUILDING, HELPER] = [1, 2, 10]
@@ -10,9 +11,10 @@ const [PERSON, BUILDING, HELPER] = [1, 2, 10]
 const NO_NUMBER = 2574
 
 /** A person waits before a school, and behind him something that has the record of a dead person. */
-function row(link: number) {
+function row(link: number, improved = true) {
   const game = new Game(readProgram())
   const { globals, rules } = game
+  if (improved) globals.session_flags_2 |= IMPROVED
   const make = (id: number, kind: number) => {
     const address = rules.allocate(game.sizeOf('object'))
     rules.data.setUint32(globals.object_by_id + 4 * id, address, true)
@@ -33,7 +35,7 @@ function row(link: number) {
   formation.reservation_next = link
   const at = (place: number) => rules.call('building_queue_person', school.address, place)
   const append = () => rules.call('append_building_queue', late.address, school.address)
-  return { rules, school, person, formation, stranger, late, at, append }
+  return { rules, globals, school, person, formation, stranger, late, at, append }
 }
 
 // The original leaves its memory here (next_in_queue in original/buildings/queue.h), so no judge can compare it
@@ -62,4 +64,13 @@ test('all other numbers are followed as in the original', { skip: !isBuilt() }, 
   none.append()
   assert.equal(none.formation.reservation_next, none.late.id)
   assert.equal(none.at(2), none.late.address)
+})
+
+test('without improved gameplay such a number is looked up too', { skip: !isBuilt() }, () => {
+  const { at, stranger, rules, globals } = row(NO_NUMBER, false)
+  // Behind the end of the table. In a game no address stands there, and the original stops
+  rules.data.setUint32(globals.object_by_id + 4 * NO_NUMBER, stranger.address, true)
+  assert.equal(at(2), stranger.address)
+  globals.session_flags_2 |= IMPROVED
+  assert.equal(at(2), 0)
 })
