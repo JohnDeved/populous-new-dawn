@@ -1,7 +1,8 @@
 name: Preview
 
-# Builds the game for a pull request. preview-publish.yml then puts it on its own address.
-# On main it only fills the caches: pull requests may read those of main, but not each other's.
+# Builds the game for a pull request or a commit on main. preview-publish.yml then puts it on its own
+# address, and what is on main also on prod. Main fills the caches too: pull requests may read those of
+# main, but not each other's.
 on:
   pull_request:
   push:
@@ -71,10 +72,8 @@ jobs:
         run: node --test
 
       - name: Page
-        if: github.event_name == 'pull_request'
         run: pnpm exec vite build --mode game
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'pull_request'
         with:
           name: page
           path: dist

@@ -21,13 +21,13 @@ The goal is a small, fast codebase that plays exactly like the original. Read [P
 3. The change deletes what it replaces.
 4. **One independent review.** Someone who did not write the change compares it with the original and tries to break it. A repair goes back to the same reviewer.
 
-The lead merges. Nobody pushes to `main` directly.
+The lead merges. Nobody pushes to `main` directly. **Every commit on `main` goes to prod by itself** once its build and tests pass, so try the change on its preview address first.
 
 Say plainly what you ran and what you did not run. A failed or skipped check is reported as such. The pull request says what changed and why, which original functions it covers, the judge before and after, what was deleted, what was not checked and who reviewed it. Add a picture when something looks different. No evidence folders, receipts, status files, claims or votes.
 
 ## Only with the owner's approval
 
-- Deploying to prod. Only the workflow "Prod" does it, started by hand with a merged commit that was tried on the preview address. A merge must never publish.
+- Starting the workflow "Prod" by hand, which moves prod back to an older version.
 - Deleting branches or rewriting history.
 - Passwords, paid services and new GitHub workflows.
 - Starting the next phase, or changing a decision in the plan.
