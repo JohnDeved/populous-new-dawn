@@ -34,8 +34,12 @@ const [PLACE, WAY] = [
   { x: 2299, y: 59381, angle: 42 },
   { x: 1.163, angle: 0.2326 },
 ]
+/** It stands so far behind that place, and sees everything smaller than the usual view does. */
+const [BEHIND, SMALLER] = [1200, 0.85]
 /** `object.class` of rewards. They fly over the Stone Heads, and nobody new knows what they are. */
 const REWARD = 6
+/** The lights where the reach of a spell ends stand on the other side of the world. The rules do not hear of it. */
+const AWAY = 0x8000
 /** Bit of `object.render_flags`: only the drawing looks at it. */
 const HIDDEN = 0x10
 const FOLDER = 'app/windows/first'
@@ -70,7 +74,7 @@ async function record(look: string, i: number) {
   await page.waitForFunction('globalThis.drawn')
   await page.addStyleTag({ content: 'body > :not(canvas) { display: none !important }' })
   await page.evaluate(
-    async ({ begin, pictures, place, way, reward, hidden }) => {
+    async ({ begin, pictures, place, way, behind, smaller, reward, away, hidden }) => {
       Object.defineProperty(game, 'showsPanel', { get: () => false })
       const tick = game.tick.bind(game)
       game.tick = given => {
@@ -79,6 +83,8 @@ async function record(look: string, i: number) {
           if (one.class === reward) one.render_flags |= hidden
         })
       }
+      const call = game.rules.call.bind(game.rules)
+      game.rules.call = (name, ...given) => (name === 'spell_range' ? away : call(name, ...given))
       clock.stop()
       while (game.state.turn < begin) {
         // The page has to hand over what it draws next
@@ -88,8 +94,16 @@ async function record(look: string, i: number) {
       const at = camera.at.bind(camera)
       let left = pictures
       camera.at = (...given) => {
-        const { x, y, angle } = place
-        return { ...at(...given), x: x - way.x * left, y, angle: angle - way.angle * left }
+        const view = at(...given)
+        const angle = place.angle - way.angle * left
+        const turned = (angle * Math.PI) / 1024
+        return {
+          ...view,
+          x: place.x - way.x * left - behind * Math.sin(turned),
+          y: place.y - behind * Math.cos(turned),
+          angle,
+          scale: view.scale * smaller,
+        }
       }
       // What is made for this place gets to the card
       for (let times = 0; times < 20; times++) {
@@ -107,7 +121,10 @@ async function record(look: string, i: number) {
       pictures: PICTURES + FADE,
       place: PLACE,
       way: WAY,
+      behind: BEHIND,
+      smaller: SMALLER,
       reward: REWARD,
+      away: AWAY,
       hidden: HIDDEN,
     }
   )

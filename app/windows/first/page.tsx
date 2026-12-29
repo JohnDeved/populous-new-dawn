@@ -32,6 +32,8 @@ const QUESTIONS = [
   },
 ] as const
 const BACK = 'Back'
+/** Milliseconds after which the window has its new size. Until then the wall is stretched. */
+const RESTS = 150
 /** Milliseconds in which it goes dark behind the last answer, as in first.css. */
 const GOES = 500
 
@@ -130,14 +132,19 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
       page.current.style.setProperty('--arrow', cursorOf(dress, unitOf(page.current)))
       paintWall(wall.current, content)
     }
+    let rests: ReturnType<typeof setTimeout> | undefined
     const resize = () => {
       const own = ++size
-      void wallFor().then(content => own === size && show(content))
+      clearTimeout(rests)
+      rests = setTimeout(() => {
+        void wallFor().then(content => own === size && show(content))
+      }, RESTS)
     }
     show(dress.wall)
     addEventListener('resize', resize)
     return () => {
       size = -1
+      clearTimeout(rests)
       removeEventListener('resize', resize)
     }
   }, [dress, wallFor])
