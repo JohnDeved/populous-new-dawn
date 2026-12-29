@@ -61,12 +61,39 @@ test('missions begin with the weather that fits them, and a fair time follows a 
 
 test('people stay easy to see in every weather', () => {
   const usual = lightOf(begin('clear').air)
-  for (const wish of ['sun', 'rain', 'storm', 'snow'] as const) {
-    const { weather, air } = begin(wish)
+  for (const [wish, bank] of [
+    ['sun', 'c'],
+    ['rain', 'c'],
+    ['storm', 'c'],
+    ['snow', 'c'],
+    // A sandstorm
+    ['storm', '4'],
+  ] as const) {
+    const { weather, air } = begin(wish, 3, bank)
     weather.look(1, wish, air)
     const part = lightOf(air) / usual
     assert.ok(part > 0.5 && part < 1.3, `${wish}: ${part}`)
   }
+})
+
+test('a sandstorm colours the air, and nothing of it is left after', () => {
+  const { weather, air } = begin('storm', 3, '4')
+  const clear = begin('clear', 3, '4').air
+  weather.look(1, 'storm', air)
+  assert.equal(weather.kind, 'dust')
+  for (const name of ['haze', 'low', 'high'] as const) {
+    const { r, g, b } = air[name].value
+    assert.ok(r > 1.2 * g && g > 1.2 * b, `${name}: ${r} ${g} ${b}`)
+  }
+  assert.ok(weather.streams.value.x > 0.9)
+  // From the planet the sky is as ever
+  weather.look(1, 'storm', air, 1)
+  assert.equal(weather.streams.value.x, 0)
+  assert.equal(air.sandy.value.w, 0)
+  for (let time = 1; time < 12; time += 0.5) weather.look(time, 'clear', air)
+  assert.deepEqual(air.haze.value, clear.haze.value)
+  assert.deepEqual(air.light.value, clear.light.value)
+  assert.equal(weather.streams.value.x, 0)
 })
 
 test('the weather stands still while the game does, and clear changes nothing', () => {
