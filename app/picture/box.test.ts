@@ -68,8 +68,15 @@ test(
         bitsAt: (column: number, row: number) => (column + row) & 1,
       } as unknown as Ground
       const places: number[] = []
-      const stage = { game, view: new Plan() as unknown as View, ground, sorted }
-      new Box(stage, x => places.push(x)).draw({ camera: { angle }, screen: WIDE } as Moment)
+      const stage: ConstructorParameters<typeof Box>[0] = {
+        game,
+        view: new Plan() as unknown as View,
+        ground,
+        sorted,
+      }
+      const box = new Box(stage, x => places.push(x))
+      const moment = { camera: { angle }, screen: WIDE } as Moment
+      box.draw(moment)
       const [x, y] = [TO.x - FROM.x, TO.y - FROM.y]
       // The rules know the diagonal by its angle in whole steps and a whole length
       const steps = Number(BigInt(game.rules.call('calc_angle', x, -y)) & 2047n)
@@ -77,6 +84,23 @@ test(
       const whole = Math.abs(Math.floor(Math.hypot(x, y)) ** 2 * Math.sin(turn) * Math.cos(turn))
       assert.equal(places.length, 4)
       assert.ok(Math.abs(area / whole - 1) < 0.0005, `${area} at ${angle}, not ${whole}`)
+
+      // The pointer is farther than the rules know
+      const [before, shown] = [area, places.length]
+      stage.boxEnd = { x: FROM.x + 2 * x, y: FROM.y + 2 * y }
+      area = 0
+      box.draw(moment)
+      assert.ok(Math.abs(area / before - 4) < 0.05, `${area} at ${angle}, not 4 * ${before}`)
+      // No side gets longer than in the rules
+      stage.boxEnd = { x: FROM.x + 30_000, y: FROM.y + 30_000 }
+      area = 0
+      box.draw(moment)
+      assert.ok(area <= 0x2800 ** 2 * 1.0005, `${area} at ${angle}`)
+      assert.equal(places.length, 3 * shown)
+
+      // In the middle of a tick no box begins: its start is still that of the last one
+      const half = Object.create(game, { hasRead: { value: true } }) as Game
+      new Box({ ...stage, game: half }, () => assert.fail()).draw(moment)
     }
   }
 )

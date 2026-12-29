@@ -28,8 +28,8 @@ export const MOUSE_MODE = 0x20
 export const MISSIONS = 25
 /** `draw_mode`: on the ground, and the world view. */
 export const [NEAR_GROUND, GLOBE] = [0, 2]
-/** `pointer_tool`: a building in hand, people selected, a spell in hand. */
-export const [BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND] = [7, 0xc, 0xd]
+/** `pointer_tool`: a building in hand, a box is dragged around people, some are selected, a spell in hand. */
+export const [BUILDING_IN_HAND, DRAGS_BOX, SELECTED, SPELL_IN_HAND] = [7, 9, 0xc, 0xd]
 /**
  * Bits of `level_flags_1`: the statistics are open, the rules take no input, for example while a flight
  * or a box shows, and the menu over the game is open.

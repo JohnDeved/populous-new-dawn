@@ -3,6 +3,7 @@ import { showsDemo } from '../../game/demo.ts'
 import { MOUSE } from '../../game/input.ts'
 import {
   CHEATS_ON,
+  DRAGS_BOX,
   GLOBE,
   inMission,
   isBookOpen,
@@ -19,7 +20,7 @@ import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
-import { carryOut } from './at-once.ts'
+import { carryOut, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
@@ -637,6 +638,12 @@ export function createControls(
     screen: begin,
 
     move(dt) {
+      picture.boxEnd = undefined
+      if (known && !none && playing() && globals.pointer_tool === DRAGS_BOX && !camera.isFar) {
+        // After the release it stays where that was
+        const { x, y } = waiting.find(({ at }) => at)?.at ?? pointer
+        picture.boxEnd = picture.pick(x, y).ground
+      }
       if (touch.move(dt)) return
       const free = !locked()
       if (globe?.moved && free) return hold.move(dt, pointer)
@@ -655,6 +662,15 @@ export function createControls(
       const { pointed } = waiting.find(({ at }) => at)?.at ?? { pointed: look() }
       told = pointed.screen
       game.point(pointed)
+    },
+
+    get hurries() {
+      if (!isAtOnce(game)) return false
+      // The order of a box comes at the end of the tick in which the button came up. Tools that work while it is
+      // down give one in every tick
+      const isOrdered = !buttons.size && game.waitingOrder.command !== 0
+      // The book tells the rules how long its page is, once it was shown
+      return (waiting.length > 0 || isOrdered) && !isBookOpen(game) && !camera.due
     },
 
     deliver() {
