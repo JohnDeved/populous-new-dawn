@@ -725,17 +725,18 @@ export class Triangles {
       if (!isCut && (bits & HIDDEN || !(all || bits & SOFT))) continue
       if (!this.take(triangle)) continue
       // A fire beside the picture can still light what is in it.
-      if (frame && !(bits & BRIGHT) && outside(screen, frame)) continue
-      list.begin(this.bucket, cell, this.step)
-      let light: number
-      if (list.lit) {
-        const shines = bits & BRIGHT && !this.cut && BURNING.some(tile => tile === (bits & 255))
-        const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
-        list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
-        if (shines && lamps) this.shineOn()
-        // The pointer adds light, except to flames that are already as bright as they can be.
-        light = FACE + (shines ? 0 : Math.max(data[at + 19]!, 0))
-      } else light = this.light(t, bits)
+      const clipped = frame && !(bits & BRIGHT) && outside(screen, frame)
+      if (!clipped) list.begin(this.bucket, cell, this.step)
+      // Lightning keeps the last face's depths, even offscreen or across a switch to 2D-HD.
+      const shines = bits & BRIGHT && !this.cut && BURNING.some(tile => tile === (bits & 255))
+      const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
+      list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
+      if (shines && lamps) this.shineOn()
+      if (clipped) continue
+      // The pointer adds light, except to flames that are already as bright as they can be.
+      const light = list.lit
+        ? FACE + (shines ? 0 : Math.max(data[at + 19]!, 0))
+        : this.light(t, bits)
       const opacity = this.cut ? 1 : bits & GLASS ? PANE : bits & SOFT ? 1 : 0
       const entry = list.triangle(this.tile(bits), light, opacity)
       // A cut surface shows its whole tile: 0 0, 1 0, 1 1 and in the second half 0 0, 1 1, 0 1
