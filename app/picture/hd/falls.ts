@@ -97,15 +97,20 @@ const [FORWARD, FORWARD_MOST] = [0.25, 4096]
  */
 const [BROAD, TALL, LAND, DRIFTS, BILLOWS] = [1500, 260, 8192, 120, 1900]
 /** In a sandstorm they are clouds of dust that roll over the land: so much wider and higher, and never less in the middle than this. */
-const ROLLS = { broad: 1.35, tall: 2.6, middle: 0.3 } as const
+const ROLLS = { broad: 1.7, tall: 2, middle: 0.3 } as const
+/** From and up to which difference in height a veil falls apart, to a place so far beside it, in units. */
+const [DROPS, BESIDE] = [[70, 230], 400] as const
+/** So much shorter its billows are along the wind than the card is, and so fast they turn into others. */
+const DRAWN = 0.3
+const CHURNS = 0.09
 /** This share of them is enough. */
 const FEWER = 0.7
 /** At night dust is so much darker, or it would shine. */
 const NIGHTLY = 0.86
 /** Its billows are so much lighter and darker than its colour. */
 const [LIT, SHADED] = [1.07, 0.84]
-/** They take their height from places so many cells apart, and glide from one to the next. */
-const APART = 4
+/** They take their height from places so many cells apart, and each has so many columns. */
+const [APART, COLUMNS] = [4, 14]
 /** They end softly so far before what stands in them. */
 const SOFTLY = 900
 /** They are nothing where they are thinner than this. */
@@ -184,7 +189,10 @@ export class Falls {
 
   private made(shape: Shape, material: NodeMaterial): Mesh {
     const geometry = new InstancedBufferGeometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
+    geometry.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array(3 * 6 * (shape === 'veils' ? COLUMNS : 1)), 3)
+    )
     geometry.instanceCount = this.own[shape]
     Object.assign(material, {
       side: DoubleSide,
@@ -460,9 +468,29 @@ export class Falls {
     return material
   }
 
+  /** The height of the land at a place of the map, in units, without its edges and corners: over about 3 x 3 places. */
+  private landAt(place: Node<'vec2'>): Node<'float'> {
+    const at = place.div(256 * APART).toVar()
+    const middle = at.add(0.5).floor().toVar()
+    const off = at.sub(middle).toVar()
+    // A curve through them that has no bend anywhere
+    const shares = [
+      off.sub(0.5).mul(off.sub(0.5)).mul(0.5),
+      off.mul(off).oneMinus().sub(0.25),
+      off.add(0.5).mul(off.add(0.5)).mul(0.5),
+    ].map(share => share.toVar())
+    const { ground } = this.stage
+    const row = (y: number) =>
+      [0, 1, 2]
+        .map(x => ground.cell(middle.add(vec2(x - 1, y - 1)).mul(APART)).y.mul(shares[x]!.x))
+        .reduce((one, two) => one.add(two))
+        .mul(shares[y]!.y)
+    return row(0).add(row(1)).add(row(2))
+  }
+
   /** Large soft veils that stand on the land and drift with the wind. */
   private veils(): NodeMaterial {
-    const { view, ground } = this.stage
+    const { view } = this.stage
     const { corner, drift, rolls } = this
 
     const at = varyingProperty('vec4', 'veilAt')
@@ -476,36 +504,31 @@ export class Falls {
       const way = vec2(1, 0.5).mul(drift).mul(own(0).mul(2).floor().add(1))
       const luck = vec2(own(1), own(2)).mul(LAND).add(way)
       const flat = mod(luck.sub(camera).sub(from), LAND).add(from).toVar()
-      // Softly over hills: with the height of the one cell below it, it would jump from cell to cell
-      const wide = flat
-        .add(camera)
-        .div(256 * APART)
-        .toVar()
-      const first = wide.floor().toVar()
-      const part = wide.sub(first).smoothstep(0, 1).toVar()
-      const land = (x: number, y: number) => ground.cell(first.add(vec2(x, y)).mul(APART)).y
-      const height = mix(
-        mix(land(0, 0), land(1, 0), part.x),
-        mix(land(0, 1), land(1, 1), part.x),
-        part.y
-      )
-
-      const bent = view.bend(vec3(flat.x, height.add(rolls.y.mul(TALL * 0.55)), flat.y)).toVar()
-      const size = own(3).mul(0.7).add(0.65)
-      bent.addAssign(
-        vec3(corner.x.mul(BROAD).mul(rolls.x), corner.y.mul(TALL).mul(rolls.y), 0).mul(size)
-      )
+      // It is a ribbon that lies on the land: each of its columns stands on the height there. In one piece it would
+      // ride over hills like a balloon
+      const column = floor(vertexIndex.toFloat().div(6))
+      const across = column.add(corner.x.mul(0.5).add(0.5)).div(COLUMNS).mul(2).sub(1).toVar()
+      const size = own(3).mul(0.7).add(0.65).toVar()
+      const right = view.right.xz.normalize().toVar()
+      const stands = flat.add(right.mul(across.mul(BROAD).mul(rolls.x).mul(size))).toVar()
+      const high = corner.y.add(0.55).mul(TALL).mul(rolls.y).mul(size)
+      const land = this.landAt(stands.add(camera)).toVar()
+      const bent = view.bend(vec3(stands.x, land.add(high), stands.y)).toVar()
       const away = bent.z.add(view.back).toVar()
       const beside = flat.sub(from).div(LAND).mul(2).sub(1).abs()
+      // For all of its columns alike, or it would be torn
+      const whole = view.bend(vec3(flat.x, 0, flat.y)).z.add(view.back)
       const all = this.strong.veils
         .mul(smoothstep(0.7, 1, max(beside.x, beside.y)).oneMinus())
-        .mul(smoothstep(2200, 4800, away))
+        .mul(smoothstep(2200, 4800, whole))
         .mul(this.low)
         .toVar()
       const place = this.placeOf(bent, away).toVar()
-      at.assign(vec4(corner, away, all))
+      // Where the land drops it falls apart. As a ribbon down a cliff it would look like a beam
+      const drop = land.sub(this.landAt(stands.add(camera).add(right.mul(BESIDE)))).abs()
+      at.assign(vec4(across, corner.y, away, all.mul(drop.smoothstep(...DROPS).oneMinus())))
       kind.assign(vec3(place, own(4)))
-      return select(all.greaterThan(0.005).and(away.greaterThan(EYES)), vec4(place, 0, 1), GONE)
+      return select(all.greaterThan(0.005), vec4(place, 0, 1), GONE)
     })()
     material.fragmentNode = Fn(() => {
       const { x: across, y: up, z: away, w: all } = at
@@ -515,12 +538,15 @@ export class Falls {
       // Beyond its edge and in its holes there is nothing to ask for: that is half of each
       If(round.greaterThan(EDGE / 1.6), () => {
         // The wind draws it out
-        const long = rolls.x.sub(1).mul(-1.9).add(1)
+        const long = mix(1, DRAWN, rolls.z.div(ROLLS.middle))
         const inside = vec2(
           across.mul(BROAD).mul(rolls.x).mul(long),
           up.mul(TALL * 1.6).mul(rolls.y)
         ).div(BILLOWS)
-        const place = vec3(inside.add(kind.z.mul(7)), this.seconds.mul(0.02).add(kind.z))
+        const place = vec3(
+          inside.add(kind.z.mul(7)),
+          this.seconds.mul(mix(0.02, CHURNS, rolls.z.div(ROLLS.middle))).add(kind.z)
+        )
         const hole = this.billow(place).toVar()
         const thick = smoothstep(EDGE, 0.75, round.mul(1.6).sub(hole.mul(0.55))).toVar()
         If(thick.greaterThan(0.004), () => {
