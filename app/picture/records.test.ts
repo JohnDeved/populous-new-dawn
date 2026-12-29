@@ -9,7 +9,7 @@ import type { Lamps } from './hd/lamps.ts'
 import { HANGING, Wind } from './hd/wind.ts'
 import { MODEL, Things } from './objects.ts'
 import { Records, STRIDE, Triangles } from './records.ts'
-import { Sorted } from './sorted.ts'
+import { SHINES, Sorted } from './sorted.ts'
 import { View } from './view.ts'
 
 const skip = !isBuilt()
@@ -86,6 +86,30 @@ test('a face outside the picture can light a face across its edge', () => {
   assert.equal(list.buffer.count, 2)
   assert.ok(list.buffer.data.includes(20))
   assert.deepEqual(lights, [-500 / 3])
+})
+
+test('lightning keeps the depths of the last face outside the picture, even on a switch to HD', () => {
+  const points = [-100, 2, 50, 0, -50, 3, 50, 0, -100, 7, 100, 0]
+  const triangles = new Float32Array(16)
+  triangles.set([0, 1, 2, SOFT])
+  const { faces, data, banks } = topView(points, triangles)
+  const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+  for (const lit of [true, false]) {
+    const list = new Sorted(banks)
+    list.lit = lit
+    faces.of(data, 0, 1)
+    faces.addTo(list, false, undefined, 0, screen)
+    if (!lit) {
+      list.clear()
+      list.lit = true
+    }
+    list.begin(1, 0, 0)
+    list.kind = SHINES + 6
+    list.strip(150, 100, 160, 200, 1, 1)
+    list.finish()
+    assert.equal(list.buffer.count, 1)
+    assert.deepEqual([...list.buffer.spots!.subarray(0, 3)], [2, 3, 7])
+  }
 })
 
 test(
