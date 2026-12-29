@@ -250,18 +250,18 @@ test('cliffs have the colours of the painter, and none of water', () => {
     [7, 9],
     [SIDE - 1, SIDE - 1],
   ] as const) {
-    const [own, light, bright, chance] = texel(0, y * SIDE + x)
-    const [right, below, across] = texel(1, y * SIDE + x)
+    const [own, light, slope, grains] = texel(0, y * SIDE + x)
+    const [right, below] = texel(1, y * SIDE + x)
+    const across = (detail(x + 1, y + 1) - detail(x, y)) >> 2
     assert.equal(own! - 128, detail(x, y))
-    const lit = painter.grainOf(128 + ((detail(x + 1, y + 1) - detail(x, y)) >> 2))
-    assert.ok(Math.abs(light! - 128 - 128 * (lit - 1)) <= 1)
+    assert.equal(slope! - 128, across)
+    assert.ok(Math.abs(light! - 128 - 128 * (painter.grainOf(128 + across) - 1)) <= 1)
     assert.ok(Math.abs(2 * (right! - 128) - (detail(x + 1, y) - detail(x, y))) <= 1)
     assert.ok(Math.abs(2 * (below! - 128) - (detail(x, y + 1) - detail(x, y))) <= 1)
-    assert.equal(across! - 128, (detail(x + 1, y + 1) - detail(x, y)) >> 2)
-    // The painter has 128 x 128 grains
+    // The painter has 128 x 128 grains. Here each has 16 steps for how bright it is, and for its number
     const grain = 2 * ((y & 127) * 128 + (x & 127))
-    assert.ok(Math.abs(bright! / 127.5 - painter.sands[grain]!) < 0.005)
-    assert.ok(Math.abs(chance! / 255 - painter.sands[grain + 1]!) < 0.005)
+    assert.ok(Math.abs(0.89 + ((grains! >> 4) * 0.3) / 15 - painter.sands[grain]!) < 0.011)
+    assert.equal(grains! & 15, Math.floor(painter.sands[grain + 1]! * 16))
   }
   const lights = Array.from({ length: 999 }, (_, i) => texel(0, i)[1]! - 128)
   assert.ok(Math.min(...lights) < -8, 'some of the detail is dark')
