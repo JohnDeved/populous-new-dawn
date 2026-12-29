@@ -93,7 +93,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       page: 'Game',
       group: 'Rules',
       label: 'Gameplay',
-      hint: 'Original has all bugs of 1998. Improved repairs those that can stop a game.',
+      hint: 'Original has all bugs of 1998. Improved has bug fixes and gameplay system improvements.',
       choices: [
         [false, 'Original'],
         [true, 'Improved'],
