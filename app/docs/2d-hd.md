@@ -145,7 +145,7 @@ After each step: pictures, the price, and the owner looks.
 **One number,** `z` in `app/controls/zoom.ts`: how many octaves farther away the eye is than in the normal view. -1 is close up, twice as large, 1 is high up, and about 2.7 is the whole world. The lens stays the same, so most of the way is distance and not turning.
 
 - **The tilt** changes little and evenly, as in strategy games of today: 17 degrees close up, 23 in the normal view, 40 high up, 90 over the planet. So the sky stays in the picture up to a little beyond the normal view. `TILTS` also has a steeper row, with `?steep` in the address. The original's three tilts only count for the rules.
-- **The player tilts it too:** the middle or the right button held turns the view, and tilts it with up and down, 12 to 65 degrees. That stays until he goes far out.
+- **The player tilts it too:** the middle button held turns the view, and tilts it with up and down, 12 to 65 degrees. That stays until he goes far out.
 - **The camera looks at the land** and not at the sea below it, at the mean height of the hills around, and follows that softly. So nothing sinks or rises while the view tilts. Where a hill would come before the eye it looks down more steeply.
 - **What is under the pointer** stays there to the pixel, except far out on the way away.
 - **Keys and the edge of the screen** move the camera at every zoom and while it changes: the land that the wheel holds goes with them. They cross the same part of the picture in a second everywhere, over the whole world a little less, and start and stop softly (`WIDE`, `SOFT` in `hands.ts`).
