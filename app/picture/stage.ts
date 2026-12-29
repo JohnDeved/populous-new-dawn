@@ -35,6 +35,8 @@ export interface Stage {
   disc: Disc
   /** Place of the round map, see `Picture`. */
   mapAt: NonNullable<Picture['mapAt']>
+  /** See `Picture.boxEnd`. */
+  boxEnd?: Picture['boxEnd']
   colours: Colours
   ground: Ground
   footprints: Footprints

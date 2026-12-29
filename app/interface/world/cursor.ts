@@ -4,6 +4,7 @@ import type { Records } from '../../../game/names.ts'
 import {
   BUILDING_IN_HAND,
   CLOSING_IN,
+  DRAGS_BOX,
   GLOBE,
   isBookOpen,
   LAND_SHAPING,
@@ -29,8 +30,8 @@ const MIDDLE = [28, 29]
 /** The sign that something is not possible, a picture of HFX. */
 const NO = 589
 
-/** `pointer_tool`: drags a box, and goes on to plan an order. */
-const [BOX, PLAN_ORDER] = [9, 0x10]
+/** `pointer_tool`: goes on to plan an order. */
+const PLAN_ORDER = 0x10
 /** Orders. For the last two the sign also shows while the pointer is on the control panel. */
 const [WALK, GATHER, BOARD] = [3, 7, 0x16]
 const [DISGUISE, DISMANTLE] = [0x10, 0x22]
@@ -103,7 +104,7 @@ export const cursor: Layout = game => {
       return building(game)
     case SPELL_IN_HAND:
       return shapes ? [] : spell(game)
-    case BOX:
+    case DRAGS_BOX:
       return number(game).items
     case SELECTED:
     case PLAN_ORDER:

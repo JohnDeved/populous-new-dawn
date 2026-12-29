@@ -200,6 +200,7 @@ export class Game {
 
   /** Start from a copy of the memory: a loaded mission or a saved game. */
   restore(image: Image): void {
+    this.hasRead = false
     this.rules.reserve(Math.max(...image.map(part => part.address + part.content.length)))
     for (const { address, content } of image) this.rules.bytes.set(content, address)
   }
@@ -319,6 +320,7 @@ export class Game {
   /** The rules set up a mission or a demo. */
   private load(what: string, setUp: () => void): void {
     this.starting = what
+    this.hasRead = false
     this.shake = undefined
     this.withoutPanel = false
     try {
@@ -362,22 +364,12 @@ export class Game {
    * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
+    const { hasRead } = this
+    this.hasRead = false
     this.lastScreen = this.globals.interface_state
     if (this.lastScreen !== PLAYING) return this.step(controls)
     this.rules.guarded(() => {
-      this.beginPicture()
-      this.input.open()
-      // The interface has shown the last tick by now
-      this.write('tooltip_shown', 0)
-      this.run('draw_message_tabs')
-      this.stepMessageBox()
-      this.write('frames_last_second', Math.round(1000 / this.tickLength))
-      this.run('update_hud_width', 'step_tutorial', 'step_messages', 'step_flyby')
-      this.run('step_message_box')
-      this.run('step_pointer_mark')
-      this.controls = controls
-      if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
-      else this.run('handle_input')
+      if (!hasRead) this.beginTick(controls)
       if (this.left) return
       this.run('process_video_commands')
       this.shake = this.shakeCamera()
@@ -392,6 +384,33 @@ export class Game {
       this.run('remove_camera_shake', 'step_animated_tiles')
     })
     this.events.tell('tick', Number(turn))
+  }
+
+  /**
+   * The first part of the next tick of a mission, up to where the rules have read their input. `tick` then goes
+   * on from there. So the rules do the same in the same order, and what the player does happens sooner.
+   */
+  readInput(controls = () => {}): void {
+    this.rules.guarded(() => this.beginTick(controls))
+    this.hasRead = true
+  }
+  /** `readInput` has begun the next tick. Without it that one begins anew. */
+  hasRead = false
+
+  private beginTick(controls: () => void): void {
+    this.beginPicture()
+    this.input.open()
+    // The interface has shown the last tick by now
+    this.write('tooltip_shown', 0)
+    this.run('draw_message_tabs')
+    this.stepMessageBox()
+    this.write('frames_last_second', Math.round(1000 / this.tickLength))
+    this.run('update_hud_width', 'step_tutorial', 'step_messages', 'step_flyby')
+    this.run('step_message_box')
+    this.run('step_pointer_mark')
+    this.controls = controls
+    if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
+    else this.run('handle_input')
   }
 
   /** The same for the screens without a world. They set themselves up and end by themselves. */

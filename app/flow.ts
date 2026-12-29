@@ -189,6 +189,8 @@ export function createFlow(needs: Needs): Flow {
 
   /** All parts take over what stands in memory. */
   async function enter() {
+    // Also if the old game goes on because another one could not be loaded
+    game.hasRead = false
     if (globals.interface_state === PLAYING) {
       if (game.begins) {
         await files.load(`mission ${globals.level_number}`)
@@ -298,9 +300,20 @@ export function createFlow(needs: Needs): Flow {
     failed = rescue(error)
   }
 
-  function tick(due: Tick) {
+  /** The rules read what waits before the tick is due. */
+  function hurry() {
     camera.before()
-    const turn = controls.aim() ?? due.turn
+    controls.aim()
+    game.readInput(() => controls.deliver())
+    for (const part of parts) part.input?.()
+  }
+
+  function tick(due: Tick) {
+    let { turn } = due
+    if (!game.hasRead) {
+      camera.before()
+      turn = controls.aim() ?? turn
+    }
     game.tick({ turn, controls: () => controls.deliver() })
     camera.after()
     for (const part of parts) part.tick?.({ turn })
@@ -350,6 +363,7 @@ export function createFlow(needs: Needs): Flow {
     run(time) {
       try {
         step(time)
+        if (ready && controls.hurries && !game.hasRead && !game.begins && !game.left) hurry()
       } catch (error) {
         stop(error)
       }
