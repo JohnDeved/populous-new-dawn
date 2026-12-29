@@ -54,7 +54,7 @@ With the real mouse, keys and fingers in Chromium: `node judge/FILE`.
 | `page.ts` | missions in the page and in Node with the same player, without a reload |
 | `page-hands.ts`, `buttons.ts`, `reader.ts` | playing by hand, every button of the control panel, the encyclopaedia |
 | `fingers-page.ts` | everything with fingers |
-| `settings.ts`, `windows.ts`, `mods.ts` | our settings; windows made with React; mods |
+| `settings.ts`, `welcome.ts`, `windows.ts`, `mods.ts` | our settings; the questions for a new player; windows made with React; mods |
 | `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
 | `saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
 | `line.ts`, `errors.ts` | a slow or broken line; errors of each part |

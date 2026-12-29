@@ -108,6 +108,8 @@ export function createFlow(needs: Needs): Flow {
   let ready = false
   let loads = false
   let booted = false
+  /** Something has been on. Before that the title begins with the film. */
+  let opened = false
   /** Counts the changes: only the newest one is carried out. */
   let changes = 0
   let busy = Promise.resolve()
@@ -222,7 +224,7 @@ export function createFlow(needs: Needs): Flow {
       await setUp()
       await enter()
       if (own !== changes) return
-      ready = true
+      ready = opened = true
       loads = false
     })
     // An older one does not matter any more
@@ -237,7 +239,6 @@ export function createFlow(needs: Needs): Flow {
 
   const title = (levels = false) =>
     change(async () => {
-      const first = !booted
       await boot()
       if (levels) await files.load('levels')
       rules.call('set_interface_state', MENUS, MENUS, 1, 0)
@@ -246,7 +247,7 @@ export function createFlow(needs: Needs): Flow {
         await files.load(...PACKS[MENUS]!)
         game.tick()
         rules.call('open_menu', LEVELS)
-      } else if (first) rules.call('play_opening_film')
+      } else if (!opened) rules.call('play_opening_film')
       files.later(...SOON).catch(() => {})
     })
 

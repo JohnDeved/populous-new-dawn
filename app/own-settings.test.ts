@@ -7,6 +7,7 @@ import {
   DEMO_SHOWS,
   FINE_LAND,
   GOOD_SOUND,
+  IMPROVED,
   LETS_GO,
   NO_FOOTSTEPS,
   NO_HINTS,
@@ -100,11 +101,11 @@ test('a new level does not forget the settings', () => {
   const { settings, globals, start, part, tick } = open()
   start()
   settings.set('hints', false)
-  assert.equal(globals.session_flags_2, NO_HINTS)
+  assert.equal(globals.session_flags_2, NO_HINTS | IMPROVED)
   globals.session_flags_2 = 0
   part.mission!()
   tick()
-  assert.equal(globals.session_flags_2, NO_HINTS)
+  assert.equal(globals.session_flags_2, NO_HINTS | IMPROVED)
   assert.equal(settings.get('hints'), false)
 })
 
@@ -187,4 +188,15 @@ test('players keep what they had before', () => {
   assert.equal(controls.originalKeys, true)
   assert.equal(settings.get('performance'), true)
   assert.deepEqual([...kept.keys()], ['settings'])
+})
+
+test('original gameplay is without the repairs, and so is what has to be the same for everybody', () => {
+  const { settings, globals, start } = open()
+  start()
+  assert.equal(globals.session_flags_2, IMPROVED)
+  settings.set('improved', false)
+  assert.equal(globals.session_flags_2, 0)
+  const steady = open(true)
+  steady.start()
+  assert.equal(steady.globals.session_flags_2, 0)
 })

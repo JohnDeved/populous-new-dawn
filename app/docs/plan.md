@@ -39,7 +39,7 @@
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
 | `mods/` | a folder for each mod that comes with the page | [types](../../mods/types.ts) only |
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
-| `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
+| `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
 
 A part imports from `game/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
@@ -47,7 +47,7 @@ A part imports from `game/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The
 
 | Address | Shows |
 | --- | --- |
-| nothing | the title page, as in the original |
+| nothing | the title page, as in the original. Before it a new player chooses graphics and gameplay, with `?welcome` everybody |
 | `?mission=5` | a mission |
 | `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |

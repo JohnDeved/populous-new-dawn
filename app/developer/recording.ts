@@ -8,7 +8,7 @@
 import type { Game, Image, Pointed } from '../../game/game.ts'
 import { readImage, writeImage } from '../../game/image.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
-import { GAME_OPTIONS, GLOBE, NO_FOOTSTEPS, NO_HINTS } from '../../game/situation.ts'
+import { GAME_OPTIONS, GLOBE, IMPROVED, NO_FOOTSTEPS, NO_HINTS } from '../../game/situation.ts'
 import { isZip, unzip } from '../zip.ts'
 
 /** Name of the recording in the report of a player. */
@@ -95,6 +95,7 @@ export const TOLD = [
 export const TOLD_BITS = [
   ['level_flags', GAME_OPTIONS],
   ['session_flags_2', NO_HINTS],
+  ['session_flags_2', IMPROVED],
   // Footprints are objects
   ['level_flags_2', NO_FOOTSTEPS],
 ] as const satisfies [GlobalName, number][]
