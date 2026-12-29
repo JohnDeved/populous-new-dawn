@@ -62,12 +62,13 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   await page.waitForTimeout(1500)
   const border = await page.$eval('.first-cut', ({ style }) => parseFloat(style.left))
   say(border < 45, 'the border shows more of the modern look first', border)
-  const cursors = await page.$$eval('.first, .first button, .first h1', all =>
-    all.map(one => getComputedStyle(one).cursor.slice(0, 40))
+  const cursors = await page.$$eval('.first, .first button', all =>
+    all.map(one => getComputedStyle(one).cursor)
   )
   say(
-    cursors.every(one => /^(url|image-set|-webkit-image-set)/.test(one)),
-    'the pointer is the arrow of the menus'
+    same(cursors, ['default', 'pointer', 'pointer']),
+    'the pointer tells what one can click',
+    cursors
   )
   await page.screenshot({ path: 'work/welcome-graphics.png' })
   await page.hover('.first button:has-text("Modern")')

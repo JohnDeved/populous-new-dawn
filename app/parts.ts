@@ -589,7 +589,6 @@ export interface MenuArt {
   letters: Record<'plain' | 'lit', Letters>
   /** Of each letter, black. */
   shadows: Drawn[]
-  arrow: Drawn
   /** It fills the window. */
   wall: Drawn
 }

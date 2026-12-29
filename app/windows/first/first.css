@@ -41,6 +41,7 @@
 #windows .first button {
   border: 0;
   background: none;
+  cursor: pointer;
 }
 .first button:focus {
   outline: none;
@@ -50,14 +51,6 @@
   pointer-events: none;
   transition: opacity 0.45s;
 }
-/* The arrow of the menus. The number: the page has a rule for all windows */
-#windows > .first {
-  cursor: var(--arrow);
-}
-#windows > .first-keys {
-  cursor: none;
-}
-
 @keyframes first-in {
   from {
     opacity: 0;
@@ -79,35 +72,21 @@
   filter: saturate(0.15) brightness(1.1);
 }
 
-/* How far the wall has risen over the world */
-@property --wall {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
+/* The wall of the menus, of dark stone. The world fades into it. For the second question it rises, see wall.ts */
+.first > :is(.first-wall, .first-rising) {
+  max-width: none;
+  image-rendering: pixelated;
 }
-/* The wall of the menus, of dark stone. The world fades into it. For the second question it rises to the top */
-.first > .first-wall {
-  --wall: 0;
-  --risen: calc(var(--wall) * 110%);
-  filter: grayscale(0.8) contrast(1.7) brightness(0.15);
+.first-wall {
   mask-image:
     linear-gradient(rgb(0 0 0 / 0.85), transparent 26%),
-    linear-gradient(
-      to top,
-      #000 var(--risen),
-      rgb(0 0 0 / 0.92) calc(22% + var(--risen)),
-      transparent calc(48% + var(--risen))
-    );
-  transition: --wall 0.9s ease-in-out;
-}
-.first-second > .first-wall {
-  --wall: 1;
+    linear-gradient(to top, #000, rgb(0 0 0 / 0.92) 22%, transparent 48%);
 }
 .first-words {
   animation: first-in 0.5s;
 }
 .first-second > .first-words {
-  animation-delay: 0.4s;
+  animation-delay: 0.7s;
   animation-fill-mode: backwards;
 }
 

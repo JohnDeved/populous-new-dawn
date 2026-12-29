@@ -17,7 +17,6 @@ const SPACE = 32
 
 export interface Dress {
   shadows: HTMLCanvasElement[]
-  arrow: HTMLCanvasElement
   wall: HTMLCanvasElement
 }
 /** Where the light is, in CSS pixels. */
@@ -35,30 +34,17 @@ function canvasOf({ width, height, pixels }: Drawn): HTMLCanvasElement {
   return canvas
 }
 
-export function dressMenu({ letters, shadows, arrow, wall }: MenuArt): Dress {
+export function dressMenu({ letters, shadows, wall }: MenuArt): Dress {
   for (const [state, name] of Object.entries(FONTS)) {
     if (document.fonts.check(`16px '${name}'`) && hasFont(name)) continue
     document.fonts.add(new FontFace(name, fontOf(name, letters[state as keyof typeof FONTS])))
   }
   return {
     shadows: shadows.map(canvasOf),
-    arrow: canvasOf(arrow),
     wall: canvasOf(wall),
   }
 }
 const hasFont = (name: string) => [...document.fonts].some(({ family }) => family.includes(name))
-
-/** The arrow of the menus as a value of `cursor`, `unit` CSS pixels large. */
-export function cursorOf({ arrow }: Dress, unit: number): string {
-  const ratio = devicePixelRatio
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(arrow.width * unit * ratio)
-  canvas.height = Math.round(arrow.height * unit * ratio)
-  const paper = canvas.getContext('2d')!
-  paper.imageSmoothingEnabled = false
-  paper.drawImage(arrow, 0, 0, canvas.width, canvas.height)
-  return `image-set(url("${canvas.toDataURL()}") ${ratio}x) 0 0, default`
-}
 
 const lean = (at: number, size: number, light: number, most: number) =>
   at - Math.max(-most, Math.min((light - size / 2 - at) * LEANS, most))
