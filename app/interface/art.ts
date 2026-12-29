@@ -27,9 +27,9 @@ export function artOf(game: Game): Art {
   }
   const framed = (row: number) =>
     draw(TILE, TILE, [frame(frameRow(game, row), { x: 0, y: 0, width: TILE, height: TILE })])
-  const single = (picture: number, file: string, colour = '#ffffff') => {
+  const single = (picture: number, file: string, colour = '#ffffff', opacity = 1) => {
     const { width, height } = pictureOf(file, picture)
-    return draw(width, height, [sprite(picture, 0, 0, { file, colour })])
+    return draw(width, height, [sprite(picture, 0, 0, { file, colour, opacity })])
   }
   /** Two rows between the ends are enough to stretch. */
   const handle = (above: number, below: number) => {
@@ -57,7 +57,7 @@ export function artOf(game: Game): Art {
         tab: framed(TAB),
         'tab-open': framed(TAB + 1),
         'tab-lit': framed(TAB + 2),
-        bar: single(0, SLIDER, BROWN),
+        bar: single(0, SLIDER, BROWN, 170 / 255),
         knob: single(1, SLIDER),
         'knob-lit': single(2, SLIDER),
         handle: handle(TOP, BOTTOM),
