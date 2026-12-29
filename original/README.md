@@ -21,7 +21,7 @@ The first command compiles everything for the emulator, the second for the brows
 
 In these places the original uses memory it never set, so its result is chance, or it stops with an error. Ours uses 0 or keeps the sensible value. Where it stops, ours does too, unless the player has chosen improved gameplay.
 
-**Improved gameplay** is a choice of the player (`SessionFlag2::improved`, a bit that the original never reads). What repairs a bug that a game can reach asks for it, so without it ours does the same as the original, also where that stops. The judge plays without it.
+**Improved gameplay** is a choice of the player (`SessionFlag2::improved`, a bit that the original never reads). What repairs a bug that a game can reach asks for it, so without it ours does the same as the original, also where that stops. The judge plays without it. It also makes orders happen at once, but that is no change here: `app/controls/at-once.ts` calls the same functions earlier.
 
 | Function | The original |
 | --- | --- |
