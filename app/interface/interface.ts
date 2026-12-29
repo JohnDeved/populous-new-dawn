@@ -35,7 +35,7 @@ import { runTooltip } from './messages/tooltip.ts'
 import { elementAt as panelAt, mapPlace, takesClick } from './panel/panel.ts'
 import { inPanel } from './panel/place.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
-import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+import { edition, forgetOldFiles, readPicturesFrom } from './pictures.ts'
 import { repeatCredits } from './result/credits.ts'
 import { isOnStarMapButton, underStarMap } from './star-map/star-map.ts'
 import { touchButtonAt } from './touch/touch.ts'
@@ -117,6 +117,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   const [view, card] = [new ScreenView(), new LargeCard()]
   /** The lists belong to an older tick or to another screen. */
   let old = true
+  /** The edition of the picture files that the elements were painted from. */
+  let painted = edition
   /** The rules have read the input of the next tick already. */
   let heard = false
   /** The rules have played a turn that is not shown yet. */
@@ -177,6 +179,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   }
 
   function forget() {
+    painted = edition
     forgetPages()
     elements.clear()
     names = []
@@ -258,7 +261,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       if (touchButtonAt(game, shown, at.x, at.y)) now.large = lit
     }
     screens = keepSame(screens, now)
-    if (forgetOldFiles()) forget()
+    forgetOldFiles()
+    if (edition !== painted) forget()
     if (names !== layouts.names()) {
       names = layouts.names()
       elements = new Map(
@@ -333,7 +337,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     return !name.startsWith('panel.') || takesClick(game, large, at.x, at.y)
   }
 
-  /** The colours can be others, and files are there that somebody has asked for too early. */
+  /** The colours can be others. */
   function begin() {
     forgetOldFiles()
     forget()

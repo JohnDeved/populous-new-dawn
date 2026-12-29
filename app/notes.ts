@@ -117,10 +117,6 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
         }
       }
     },
-    /** The loading picture of the original in place of the first words. */
-    paint(picture: HTMLCanvasElement) {
-      loader.querySelector('b')?.replaceWith(picture)
-    },
     /** The game shows something by itself. */
     begun() {
       if (!fresh) return

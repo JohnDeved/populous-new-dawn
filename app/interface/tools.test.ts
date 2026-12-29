@@ -5,7 +5,7 @@ import { wrap } from './fonts.ts'
 import { above, area, type Item, partsOf } from './items.ts'
 import { kept } from './kept.ts'
 import { paint } from './paint.ts'
-import { forgetOldFiles, pictureOf, readPicturesFrom } from './pictures.ts'
+import { edition, forgetOldFiles, pictureOf, readPicturesFrom } from './pictures.ts'
 
 /** A picture file with pictures of one colour each. */
 function pictureFile(sizes: [width: number, height: number, value: number][]): Uint8Array {
@@ -124,10 +124,16 @@ test('a file that comes later or is replaced is read again', () => {
   const sizeOf = kept((number: number) => ({ width: pictureOf('other', number).width }))
   const [nothing, same] = [sizeOf(1), sizeOf(1)]
   assert.equal(nothing, same)
+  const before = edition
   other = frames
-  assert.ok(forgetOldFiles())
+  // New windows ask without a tick before, which forgets old files
   assert.equal(pictureOf('other', 1).pixels[0], 1)
-  assert.ok(!forgetOldFiles())
+  assert.equal(edition, before + 1)
   assert.notEqual(sizeOf(1).width, nothing.width)
   assert.equal(sizeOf(99).width, 0)
+  forgetOldFiles()
+  assert.equal(edition, before + 1)
+  other = frames.slice()
+  forgetOldFiles()
+  assert.equal(edition, before + 2)
 })
