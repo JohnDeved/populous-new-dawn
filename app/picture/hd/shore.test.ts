@@ -36,6 +36,29 @@ test('distances begin at the shore, and go around the world', () => {
   assert.equal(at(70, 64, DISTANCE), REACH)
 })
 
+test('one wet corner reaches the cell across both map edges until it dries', () => {
+  const shore = new Shore()
+  const rows = mapOf(() => true)
+  /** The four flags that the card reads at the centre of the last cell, including the repeated row. */
+  const dry = () => {
+    const data = shore.map.image.data as Uint16Array
+    const flag = (x: number, y: number) =>
+      DataUtils.fromHalfFloat(data[4 * ((MAP + 2 + 1 + y) * MAP + x) + 2]!)
+    const last = MAP - 1
+    return (flag(last, last) + flag(0, last) + flag(last, MAP) + flag(0, MAP)) / 4
+  }
+  shore.look(rows, LAND)
+  assert.equal(dry(), 1)
+  rows[0] = SEA
+  shore.look(rows, LAND)
+  assert.equal(dry(), 0.75)
+  rows[0] = SAND
+  shore.look(rows, LAND)
+  assert.equal(dry(), 0.75)
+  for (let i = 0; i < RUNS_OFF + DRIES + 5; i++) shore.look(rows, LAND)
+  assert.equal(dry(), 1)
+})
+
 test('around an island the waves are round', () => {
   const at = look(mapOf((x, y) => Math.hypot(x - 64, y - 64) < 6))
   for (let i = 0; i < 32; i++) {

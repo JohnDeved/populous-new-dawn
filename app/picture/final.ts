@@ -81,7 +81,7 @@ export class Final {
   private developed: RenderTarget | undefined
   private developing: Scene | undefined
   /** The meshes of the last step, for each of `Hd.finished.sets`. */
-  private readonly sets: Mesh[][] = []
+  private readonly sets: { upper: Mesh; lower: Mesh; watery: Mesh }[] = []
   /** The method that is there: another than the chosen one if that could not be loaded. */
   smooth: Exclude<Smooth, 'automatic'> = 'off'
   /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
@@ -253,11 +253,11 @@ export class Final {
     const rows = (from: Node<'float'>, to: Node<'float'>) =>
       vec4(x, mix(to, from, y.mul(0.5).add(0.5)).mul(-2).add(1), 1, 1)
     for (const { upper, lower, watery } of sets) {
-      this.sets.push([
-        this.show(scene, () => last(upper.rgb), rows(float(0), split)),
-        this.show(scene, () => last(lower.rgb), rows(split, float(1))),
-        this.show(scene, () => last(watery.rgb), shores.vertexNode, shores.geometry, -0.9),
-      ])
+      this.sets.push({
+        upper: this.show(scene, () => last(upper.rgb), rows(float(0), split)),
+        lower: this.show(scene, () => last(lower.rgb), rows(split, float(1))),
+        watery: this.show(scene, () => last(watery.rgb), shores.vertexNode, shores.geometry, -0.9),
+      })
     }
   }
 
@@ -300,8 +300,11 @@ export class Final {
       hd?.after()
       if (hd) {
         const { fits } = hd.finished
-        for (const [i, set] of this.sets.entries())
-          for (const mesh of set) mesh.visible = i === fits
+        for (const [i, set] of this.sets.entries()) {
+          set.upper.visible = set.lower.visible = i === fits
+          // Far above the sea no pixel mirrors the sky. The water shader would discard them all.
+          set.watery.visible = i === fits && hd.water.mirrors.value > 0
+        }
       }
       if (this.developed) {
         camera.layers.set(SHOWN)

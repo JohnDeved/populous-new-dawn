@@ -273,6 +273,17 @@ export class Painter {
     for (let i = 0; i < CELLS; i++) this.add(i)
   }
 
+  /** Choose the oldest cells first. Within this picture put neighbours together for a single upload. */
+  batch(most: number): number {
+    const count = Math.min(this.count, most)
+    if (count > 1) {
+      const end = this.oldest + count
+      this.changed.subarray(this.oldest, end).sort()
+      if (end > CELLS) this.changed.subarray(0, end - CELLS).sort()
+    }
+    return count
+  }
+
   /** The cell that waits longest. The caller paints it. */
   take(): number {
     const cell = this.changed[this.oldest]!
