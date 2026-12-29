@@ -40,7 +40,7 @@ async function visitor(size: BrowserContextOptions = {}): Promise<Page> {
   return page
 }
 const asked = (page: Page, title: string) =>
-  page.waitForSelector(`.first-heading:text("${title}")`, { timeout: 20_000 })
+  page.waitForSelector(`.first h1 > b:text("${title}")`, { timeout: 20_000 })
 async function reachesMenu(page: Page, text: string) {
   await shows(page, MENUS)
   say((await page.locator('.first').count()) === 0, `${text}: the menu comes`)
@@ -60,6 +60,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   const page = await visitor()
   await asked(page, 'Graphics')
   await page.waitForTimeout(1500)
+  const border = await page.$eval('.first-cut', ({ style }) => parseFloat(style.left))
+  say(border < 45, 'the border shows more of the modern look first', border)
+  const cursors = await page.$$eval('.first, .first button, .first h1', all =>
+    all.map(one => getComputedStyle(one).cursor.slice(0, 40))
+  )
+  say(
+    cursors.every(one => /^(url|image-set|-webkit-image-set)/.test(one)),
+    'the pointer is the arrow of the menus'
+  )
   await page.screenshot({ path: 'work/welcome-graphics.png' })
   await page.hover('.first button:has-text("Modern")')
   await page.waitForTimeout(700)

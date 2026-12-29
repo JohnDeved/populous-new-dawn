@@ -1,6 +1,6 @@
 /**
- * The letters of the menus before a game, and their light: the shadow of each letter leans away from the
- * pointer, and a glow follows it. As app/interface/menus/menus.ts paints them, but over any picture.
+ * The letters of the menus before a game, and the shadow of each, which leans away from the pointer. As
+ * app/interface/menus/menus.ts paints them, but over any picture and without the glow at the pointer.
  */
 import type { Drawn, MenuArt } from '../../parts.ts'
 import { fontOf } from '../parts/font.ts'
@@ -9,10 +9,7 @@ import { fontOf } from '../parts/font.ts'
 const FONTS = {
   plain: 'Populous Menu',
   lit: 'Populous Menu Lit',
-  heading: 'Populous Menu Heading',
 } as const
-/** Milliseconds of each picture of the glow. */
-const GLOWS = 100
 /** A shadow leans by this part of the way to the light, and never further, across and down, in units. */
 const [LEANS, ACROSS, DOWN] = [1 / 32, 20, 15]
 /** First letter of a font. */
@@ -20,16 +17,13 @@ const SPACE = 32
 
 export interface Dress {
   shadows: HTMLCanvasElement[]
-  glow: HTMLCanvasElement[]
   arrow: HTMLCanvasElement
   wall: HTMLCanvasElement
 }
+/** Where the light is, in CSS pixels. */
 export interface Light {
-  /** In CSS pixels. */
   x: number
   y: number
-  /** Only the mouse and a finger glow, not the keys. */
-  glows: boolean
 }
 
 function canvasOf({ width, height, pixels }: Drawn): HTMLCanvasElement {
@@ -41,14 +35,13 @@ function canvasOf({ width, height, pixels }: Drawn): HTMLCanvasElement {
   return canvas
 }
 
-export function dressMenu({ letters, shadows, glow, arrow, wall }: MenuArt): Dress {
+export function dressMenu({ letters, shadows, arrow, wall }: MenuArt): Dress {
   for (const [state, name] of Object.entries(FONTS)) {
     if (document.fonts.check(`16px '${name}'`) && hasFont(name)) continue
     document.fonts.add(new FontFace(name, fontOf(name, letters[state as keyof typeof FONTS])))
   }
   return {
     shadows: shadows.map(canvasOf),
-    glow: glow.map(canvasOf),
     arrow: canvasOf(arrow),
     wall: canvasOf(wall),
   }
@@ -57,26 +50,26 @@ const hasFont = (name: string) => [...document.fonts].some(({ family }) => famil
 
 /** The arrow of the menus as a value of `cursor`, `unit` CSS pixels large. */
 export function cursorOf({ arrow }: Dress, unit: number): string {
+  const ratio = devicePixelRatio
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(arrow.width * unit)
-  canvas.height = Math.round(arrow.height * unit)
+  canvas.width = Math.round(arrow.width * unit * ratio)
+  canvas.height = Math.round(arrow.height * unit * ratio)
   const paper = canvas.getContext('2d')!
   paper.imageSmoothingEnabled = false
   paper.drawImage(arrow, 0, 0, canvas.width, canvas.height)
-  return `url("${canvas.toDataURL()}") 0 0, default`
+  return `image-set(url("${canvas.toDataURL()}") ${ratio}x) 0 0, default`
 }
 
 const lean = (at: number, size: number, light: number, most: number) =>
   at - Math.max(-most, Math.min((light - size / 2 - at) * LEANS, most))
 
-/** Shadows under these words, and the glow. `unit`: CSS pixels of a unit of the menus. */
-export function paintLight(
+/** Shadows under these words. `unit`: CSS pixels of a unit of the menus. */
+export function paintShadows(
   canvas: HTMLCanvasElement,
-  { shadows, glow }: Dress,
+  { shadows }: Dress,
   words: Iterable<HTMLElement>,
   light: Light,
-  unit: number,
-  now: number
+  unit: number
 ): void {
   const ratio = devicePixelRatio
   const [width, height] = [canvas.clientWidth, canvas.clientHeight].map(size =>
@@ -99,7 +92,4 @@ export function paintLight(
       x += shadow.width
     }
   }
-  if (!light.glows) return
-  const picture = glow[Math.floor(now / GLOWS) % glow.length]!
-  paper.drawImage(picture, lightX - picture.width / 2, lightY - picture.height / 2)
 }
