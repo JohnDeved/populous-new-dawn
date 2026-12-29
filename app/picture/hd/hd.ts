@@ -125,6 +125,8 @@ const HAZE = [6, 13.5] as const
 const SPIRIT = vec3(0.62, 0.82, 1)
 /** No building or tree fades more than this in the haze. */
 const SOLID = 0.6
+/** But in a sandstorm, where all land does. What keeps its own light there would shine on dark land at night. */
+const SANDED = 0.92
 /**
  * Light on models: so far the sun reaches around them, how strong it is on them, and so much of the light
  * from all sides they get.
@@ -254,6 +256,7 @@ export class Hd {
     this.water.materials = this.materials
     this.water.light = this.light
     this.materials.weather = this.weather
+    this.materials.gust = place => this.wind.gust(place).div(this.wind.strength.max(0.1))
     if (own.grass) {
       this.trails = new Trails(stage)
       this.forces = new Forces(stage)
@@ -354,10 +357,9 @@ export class Hd {
     this.rays = own.rays
       ? new Rays(renderer, air, view, this.clouds, heaven, distances, own.rays)
       : undefined
-    this.mirror = new Mirror(view, world, this.level, this.water.waves, slope => {
-      const up = region.mirrored(slope).toVar()
-      return flock.before(heaven.colour(up), up)
-    })
+    this.mirror = new Mirror(view, world, this.level, this.water.waves, (slope, place) =>
+      flock.before(heaven.colour(region.mirrored(slope).toVar()), place)
+    )
     this.falls = new Falls(
       this.stage,
       this.weather,
@@ -450,6 +452,7 @@ export class Hd {
     // All its waves fit into this time, so nothing jumps when it begins anew
     film.time.value = seconds % (200 * Math.PI)
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
+    this.solid.value = SOLID + (SANDED - SOLID) * weather.now.dust * (1 - open)
     const last = Math.max(HAZE[1], ((horizon - 1) * back) / 256)
     this.haze.value.set((HAZE[0] * last * (1 - weather.now.near * (1 - open))) / HAZE[1], last)
   }
@@ -483,7 +486,8 @@ export class Hd {
     // While the camera stands each picture has a part of the clouds. But a flash is not slow
     const isFirst = this.still < 2
     const isStruck = this.air.strike.value.y > 0
-    this.flock?.draw(camera, left, isFirst || isStruck ? undefined : this.still)
+    const mirrors = this.water.mirrors.value > 0
+    this.flock?.draw(camera, left, mirrors, isFirst || isStruck ? undefined : this.still)
     if (isFirst || !this.hasShadows) this.rays?.draw(camera, left)
     this.film!.draw(camera)
   }
@@ -604,14 +608,20 @@ export class Hd {
 
   /** Cells behind the middle where the haze begins, and where it is full. The same in all views. */
   private readonly haze = uniform(new Vector2(...HAZE))
+  /** Buildings, trees and people fade no more than this in it. */
+  private readonly solid = uniform(SOLID)
 
   /** Far things take the colour of the air, up to `most`. `distance`: see `Entry`. */
-  hazed(colour: Node<'vec3'>, distance: Node<'float'>, most = 1): Node<'vec3'> {
+  hazed(
+    colour: Node<'vec3'>,
+    distance: Node<'float'>,
+    most: Node<'float'> | number = 1
+  ): Node<'vec3'> {
     return mix(colour, this.air.haze, this.hazeAt(distance, most))
   }
 
   /** How much of it that is. */
-  private hazeAt(distance: Node<'float'>, most: number): Node<'float'> {
+  private hazeAt(distance: Node<'float'>, most: Node<'float'> | number): Node<'float'> {
     const { air, haze } = this
     const cells = distance.sub(1).mul(this.stage.view.back.div(256))
     const far = cells.sub(haze.x).div(haze.y.sub(haze.x)).clamp(0, 1).toVar()
@@ -625,7 +635,7 @@ export class Hd {
     shine: Node<'float'> = float(0),
     stands = false
   ): Node<'vec4'> => {
-    const most = stands ? SOLID : 1
+    const most = stands ? this.solid : 1
     const hazed = Fn(() => vec4(this.hazed(colour.toVar(), distance, most), 1))()
     return both(hazed, vec4(distance, shine, 0, 1))
   }
@@ -641,7 +651,7 @@ export class Hd {
       .mul(front.mul(0.4).add(0.52))
       .add(mix(air.below, air.above, 0.6).mul(1.7))
       .add(stood.rgb)
-    return vec4(light, this.hazeAt(distance, SOLID))
+    return vec4(light, this.hazeAt(distance, this.solid))
   }
 
   /** A face of a model in the sorted list. */
@@ -669,7 +679,7 @@ export class Hd {
           free.assign(turned.w)
         })
         const lit = this.onModel(colour, point, side, free, skin).add(colour.mul(pointed))
-        shown.assign(this.hazed(lit, distance, SOLID))
+        shown.assign(this.hazed(lit, distance, this.solid))
       })
       return vec4(shown, 1).mul(plain.a)
     })()

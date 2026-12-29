@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DataUtils, Vector2, Vector3, type WebGPURenderer } from 'three/webgpu'
+import { DataArrayTexture, DataUtils, Vector2, Vector3, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import type { Game } from '../../../game/game.ts'
-import { kindOf, madeOf, Painter, PRINTS, sandOf } from '../bake.ts'
+import { kindOf, LEVELS as LIGHTS, madeOf, Painter, PRINTS, ROWS, sandOf } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Footprints } from '../footprints.ts'
 import type { Ground } from '../ground.ts'
@@ -18,10 +18,11 @@ import { Lamps } from './lamps.ts'
 import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region, WAVES } from './region.ts'
-import { NEAR, VEIL } from './sight.ts'
+import { LOWER, NEAR, NEARER, VEIL } from './sight.ts'
 import { placeAt, USUAL } from './daytime.ts'
 import { standing } from './disc.ts'
 import { Stars } from './stars.ts'
+import { LAYERS, Walls } from './walls.ts'
 import { snapped } from './sun.ts'
 
 /** The normal view, from high above, close up, on the way out, and the whole world. */
@@ -71,6 +72,28 @@ test('the height over the edge of the land is 0 at that edge, all around the bal
       if (Number.isNaN(edge)) continue
       assert.ok(Math.abs(region.height(side, edge)) < 1e-6)
       assert.ok(region.height(side, edge + 0.01) > 0 && region.height(side, edge - 0.01) < 0)
+    }
+  }
+})
+
+test('the sea mirrors as far above its edge as a look goes below it, from a place under all clouds', () => {
+  for (const camera of VIEWS) {
+    for (const width of [640, 1800]) {
+      const { region } = lookFrom(camera, width)
+      const edge = region.waves.value
+      for (const x of [-0.6, 0, 0.35]) {
+        for (let y = -0.9; y < 0.6; y += 0.05) {
+          const high = region.height(x, y)
+          const [a, b] = region.mirror(x, y)
+          // What goes over the sea stays, all else is turned over at its edge
+          if (high > edge) assert.deepEqual([a, b], [x, y])
+          else if (high > -0.6)
+            assert.ok(Math.abs(region.height(a, b) - edge - (edge - high)) < 1e-6)
+        }
+      }
+      // See `Sight.mirrored`
+      const part = Math.max(NEARER, 1 - LOWER / region.above)
+      assert.ok(region.above * (1 - part) < BOUNDS[0], `${region.above}`)
     }
   }
 })
@@ -207,6 +230,101 @@ test('the ground of 2D-HD is calm, and says what is water, land and lava', () =>
   assert.equal(land, kindOf(1))
   assert.deepEqual(painted(400, 224), [255, 128, 0, 255])
   assert.equal(painted(400, 128)[3], 128)
+})
+
+test('cliffs have the colours of the painter, and none of water', () => {
+  /** Colours by chance, of the brighter half where there is more light. The lowest rows are water. */
+  const heights = Uint8Array.from({ length: ROWS * 256 }, (_, i) =>
+    i >> 8 < 110 ? 1 : 2 + (((i * 2654435761) >>> 9) % 62) + ((i & 255) > 127 ? 63 : 0)
+  )
+  const files: Record<string, Uint8Array> = {
+    bigf0: heights,
+    cliff0: Uint8Array.from({ length: 64 * 128 }, (_, i) => {
+      const own = i & 127
+      return own < 2 ? 1 : 2 + ((i * 7) % 62) + (own > 64 ? 63 : 0)
+    }),
+    fade0: Uint8Array.from({ length: 64 * 256 }, (_, i) => i & 255),
+    disp0: Uint8Array.from({ length: SIDE * SIDE }, (_, i) => (i * 2654435761) >>> 13),
+  }
+  const pixels = Uint32Array.from({ length: 256 }, (_, i) =>
+    i === 1 ? 0xffff0000 : (0xff000000 | (i * 0x010201)) >>> 0
+  )
+  const painter = new Painter()
+  painter.isFlat = true
+  const details = new DataArrayTexture(new Uint8Array(4 * SIDE * SIDE * LAYERS), SIDE, SIDE, LAYERS)
+  const walls = new Walls(details, 0)
+  const bytes = details.image.data as Uint8Array
+  // Another landscape comes first, so all of it has to be made anew
+  for (const colours of [pixels.toReversed(), pixels]) {
+    painter.load({ file: (name: string) => files[name]!, pixels: colours } as unknown as Colours)
+    const { version } = details
+    walls.load(painter, files.disp0!)
+    walls.update(painter)
+    assert.ok(details.version > version, 'the card gets it')
+  }
+  // As the shader finds them
+  const texel = (picture: number, index: number) =>
+    [...bytes.subarray(4 * (picture * SIDE * SIDE + index)).subarray(0, 4)] as const
+  // The detail, its light, and how it goes on to the right and below
+  const detail = (x: number, y: number) =>
+    (files.disp0![(y & (SIDE - 1)) * SIDE + (x & (SIDE - 1))]! << 24) >> 24
+  for (const [x, y] of [
+    [7, 9],
+    [SIDE - 1, SIDE - 1],
+  ] as const) {
+    const [own, light, slope, grains] = texel(0, y * SIDE + x)
+    const [right, below] = texel(1, y * SIDE + x)
+    const across = (detail(x + 1, y + 1) - detail(x, y)) >> 2
+    assert.equal(own! - 128, detail(x, y))
+    assert.equal(slope! - 128, across)
+    assert.ok(Math.abs(light! - 128 - 128 * (painter.grainOf(128 + across) - 1)) <= 1)
+    assert.ok(Math.abs(2 * (right! - 128) - (detail(x + 1, y) - detail(x, y))) <= 1)
+    assert.ok(Math.abs(2 * (below! - 128) - (detail(x, y + 1) - detail(x, y))) <= 1)
+    // The painter has 128 x 128 grains. Here each has 16 steps for how bright it is, and for its number
+    const grain = 2 * ((y & 127) * 128 + (x & 127))
+    assert.ok(Math.abs(0.89 + ((grains! >> 4) * 0.3) / 15 - painter.sands[grain]!) < 0.011)
+    assert.equal(grains! & 15, Math.floor(painter.sands[grain + 1]! * 16))
+  }
+  const lights = Array.from({ length: 999 }, (_, i) => texel(0, i)[1]! - 128)
+  assert.ok(Math.min(...lights) < -8, 'some of the detail is dark')
+  const tables = LAYERS - 2
+  for (const step of [0, 9, 31]) {
+    for (const row of [40, 200, 701, ROWS - 1]) {
+      for (const dark of [0, 5, 15]) {
+        const calm = texel(2, (step * LIGHTS + dark) * ROWS + row)
+        const from = Math.max(row, 110)
+        const own = painter.calmOf(step, dark << 4).subarray(4 * from, 4 * from + 4)
+        assert.deepEqual(calm, [...own], `${step} ${row} ${dark}`)
+      }
+      const index = (row << 8) + 77
+      const ground = texel(tables, index >> 2)[index & 3]!
+      const seen = texel(tables, (ROWS * 256) / 4 + step * 128 + ground)
+      const colour = files.cliff0![(step << 7) + heights[index]!]!
+      const pixel = pixels[colour]!
+      const isWater = colour === 1 ? 255 : 0
+      const parts = [pixel & 255, (pixel >> 8) & 255, (pixel >> 16) & 255, isWater]
+      assert.deepEqual(seen, parts, `${step} ${row}`)
+    }
+  }
+})
+
+test('cliffs follow the land each time it changes', () => {
+  const painter = new Painter()
+  painter.sandAt = corner => -corner / 64
+  const details = new DataArrayTexture(new Uint8Array(4 * SIDE * SIDE * LAYERS), SIDE, SIDE, LAYERS)
+  const walls = new Walls(details, 0)
+  // Tables are not asked for here
+  Reflect.set(walls, 'isLoaded', true)
+  const corners = Reflect.get(walls, 'corners') as { image: { data: Uint16Array } }
+  for (const row of [150, 1151]) {
+    painter.rows[5] = row
+    painter.darkness[5] = 200
+    painter.cliffs[5] = 77
+    painter.version++
+    walls.update(painter)
+    const own = [...corners.image.data.subarray(20, 24)].map(one => DataUtils.fromHalfFloat(one))
+    assert.deepEqual(own, [row, 200, 77, -5 / 64])
+  }
 })
 
 test('the beach of mission 14 keeps the colour that the owner likes', () => {
