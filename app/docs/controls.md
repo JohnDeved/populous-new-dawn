@@ -259,7 +259,7 @@ First match wins. "Ctrl+Alt" always counts like Shift for choosing orders.
 
 Seen in the emulator: selecting, Ctrl adding, order to ground, hut, tree, planned order, guard, deselecting, casting near and far, turning and placing a hut. The others are read. In the building phase of some network games Alt + click raises and lowers land (packets 0x84, 0x85); not needed now.
 
-**With improved gameplay** `deliver` calls `Game.hurryOrder` after each event of the mouse and the keys. It runs `process_tribe_cmd` and `clear_staged_packets`, and counts the selected people again: the rules count them once in a turn, and let go of all if there seem to be none. Orders still wait for the turns in games with others, in the Rolling Demo, under a menu or a message box, and while land is shaped. A recording holds each of these calls as `hurry`, and `judge/replay.py` does the same in the original.
+**With improved gameplay** `deliver` calls `Game.hurryOrder` after each event of the mouse and the keys. It runs `process_tribe_cmd` and `clear_staged_packets`, and counts the selected people again: the rules count them once in a turn, and let go of all if there seem to be none. Orders still wait for the turns in games with others, in the Rolling Demo, under a menu or a message box, on the way out of a mission, and while land is shaped. A recording holds each of these calls as `hurry`, and `judge/replay.py` does the same in the original.
 
 "Stay Selected" (option, on) adds bit 0x20000 to an order. Alt flips it for this click, also for "Autocast".
 
