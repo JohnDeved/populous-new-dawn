@@ -27,8 +27,8 @@ const PACKS: Record<number, string[]> = {
   [STAR_MAP]: ['menu', 'star map', 'levels'],
   [CREDITS]: ['menu'],
 }
-/** Stay in memory while a mission runs. The way back leads there, and `core` has what `first` has. */
-const ALWAYS = ['first', 'core', 'menu', 'star map', 'levels']
+/** Stay in memory while a mission runs. The way back leads there. */
+const ALWAYS = ['core', 'menu', 'star map', 'levels']
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
 /** Menu and row of a service that is gone. It has the original's colour for what is not available. */

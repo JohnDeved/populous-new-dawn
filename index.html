@@ -66,8 +66,8 @@
       }
 
       /*
-       * What shows until the game draws something: the words, later the original's loading picture, and a line
-       * that moves. When the player has to wait again it is only the line, under the picture of the game.
+       * What shows until the game draws something: the original's loading picture, which the build puts in here,
+       * and a line that moves. When the player has to wait again it is only the line, under the picture of the game.
        */
       #loader {
         --unit: min(100vw / 640, 100vh / 480);
@@ -86,29 +86,15 @@
         background: none;
       }
 
-      #loader b,
-      #loader canvas {
+      #loader img {
         position: absolute;
         inset: 0;
         margin: auto;
-      }
-
-      #loader b {
-        height: calc(214 * var(--unit));
-        text-align: center;
-        font:
-          calc(20 * var(--unit)) / 1 Georgia,
-          serif;
-        color: #fff;
-        text-shadow: -1px -1px #838383;
-      }
-
-      #loader canvas {
         width: calc(640 * var(--unit));
         image-rendering: pixelated;
       }
 
-      #loader.late :is(b, canvas),
+      #loader.late img,
       #loader.still i {
         display: none;
       }
@@ -208,7 +194,7 @@
   </head>
   <body>
     <canvas></canvas>
-    <div id="loader"><b>Loading...</b><i></i></div>
+    <div id="loader"><i></i></div>
     <output id="message"></output>
     <script>
       // In words that every browser can read. The newest things that the game needs, without a polyfill

@@ -7,7 +7,9 @@ import { CREDITS, MENUS, SET_UP } from '../game/situation.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { loading } from '../app/interface/result/loading.ts'
 import { screenOf } from '../app/screen.ts'
+import { loadingPicture } from '../tools/loading-picture.ts'
 import { packedFiles } from './packs.ts'
+import { readPng } from './png.ts'
 
 const skip = !isBuilt() || !isPacked()
 const screen = screenOf({ width: 640, height: 480, ratio: 1 })
@@ -41,4 +43,13 @@ test('after the credits it is only black, after a mission the logo shows', { ski
   // Also if a saved game has set the clock back to the credits
   game.milliseconds = globals.credits_time
   assert.equal(shown(), 4)
+})
+
+test('the picture in index.html has the logo and the words', { skip }, async () => {
+  const { width, height, data } = readPng(await loadingPicture())
+  assert.deepEqual([width, height], [640, 480])
+  const whiteIn = (from: number, to: number) =>
+    data.subarray(3 * width * from, 3 * width * to).filter(value => value === 255).length
+  assert.ok(whiteIn(133, 155) > 300, 'the words')
+  assert.ok(whiteIn(159, 320) > 9000, 'the logo')
 })

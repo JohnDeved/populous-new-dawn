@@ -25,7 +25,6 @@ import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
-import { firstPicture } from './interface/result/loading.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
@@ -96,11 +95,7 @@ async function start() {
   const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
   const first = recording?.mission ?? Number(address.get('mission'))
-  // All at once. An error comes up where the files are needed
-  files.load('first').then(
-    () => notes.paint(firstPicture(files)),
-    () => {}
-  )
+  // At once. An error comes up where the files are needed
   if (!scene) files.load('core', first ? `mission ${first}` : 'menu').catch(() => {})
 
   const folder = new Folder()
