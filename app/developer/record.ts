@@ -107,7 +107,7 @@ export class Recorder {
     this.longest = longest
     const { rules } = game
     this.places = TOLD.map(([name]) => rules.address(name))
-    const { point, key, mouse, pressButton, order, action, tick, restore } = game
+    const { point, key, mouse, pressButton, hurryOrder, order, action, tick, restore } = game
     const { call } = rules
     game.point = pointed => {
       if (this.busy) return point.call(game, pointed)
@@ -124,6 +124,7 @@ export class Recorder {
     game.mouse = (button, down) =>
       this.note(['mouse', button, Number(down)], () => mouse.call(game, button, down))
     game.pressButton = id => this.note(['button', id], () => pressButton.call(game, id))
+    game.hurryOrder = () => this.note(['hurry'], () => hurryOrder.call(game))
     const noted: typeof call = (name, ...given) =>
       this.busy
         ? call.call(rules, name, ...given)
