@@ -20,15 +20,15 @@ type Dot = (at: number, value: number) => void
 type Ink = (item: PaintedItem) => Dot
 
 /**
- * Leaves models out, they belong to the graphics card. `asInMission`: in the colours of a mission, also
- * in a menu before one.
+ * Leaves models out, they belong to the graphics card. Our windows use the colours of a mission,
+ * even in a menu before one, and keep the fine edges of the slider.
  */
-export function paint(game: Game, all: readonly Item[], box: Box, asInMission = false): Painting {
+export function paint(game: Game, all: readonly Item[], box: Box, forWindow = false): Painting {
   const items = all.filter(item => item.kind !== 'model')
   const pixels = new Uint8ClampedArray(4 * box.width * box.height)
   const wall = items.find(isWall)
   if (wall) paintMenu(pixels, items, box, wall)
-  else draw(items, box, colours(game, pixels, asInMission))
+  else draw(items, box, colours(game, pixels, forWindow), forWindow)
   return { box, pixels }
 }
 
@@ -129,7 +129,7 @@ function paintMenu(
 
 // Shapes -------------------------------------------------------------------------------------
 
-function draw(items: readonly PaintedItem[], box: Box, ink: Ink): void {
+function draw(items: readonly PaintedItem[], box: Box, ink: Ink, forWindow = false): void {
   for (const item of items) {
     const dot = ink(item)
     const view = clipped(box, item.clip)
@@ -143,7 +143,7 @@ function draw(items: readonly PaintedItem[], box: Box, ink: Ink): void {
     const place = (picture: Picture, at: Box, repeat?: [number, number], mirror?: string) =>
       stretch(picture, common(at, item.clip), repeat, mirror, box, view, dot)
     if (item.kind === 'sprite')
-      place(pictureOf(item.file, item.picture), item, item.repeat, item.mirror)
+      place(pictureOf(item.file, item.picture, forWindow), item, item.repeat, item.mirror)
     else if (item.kind === 'window') nine(item.file, item.pictures, item, place)
     else if (item.kind === 'area') fill(x, y, x + width, y + height, box, view, dot)
     else {

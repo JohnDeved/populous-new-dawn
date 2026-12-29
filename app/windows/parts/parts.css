@@ -4,6 +4,8 @@
 #windows {
   --row: calc(26 * var(--u));
   --cream: #f0e4c0;
+  /* Five pixels on each side of the 308 by 19 rail stay the same at every length. */
+  --rail: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
   font:
     calc(16 * var(--u)) / 1.1875 Populous,
     sans-serif;
@@ -25,7 +27,7 @@
 
 .pop-over {
   --width: calc(480 * var(--u));
-  --dark: 0.5;
+  --frame: var(--glass-window);
   /* Letters and sides of the tabs */
   --tab-size: calc(16 * var(--u));
   --tab-side: calc(6 * var(--u));
@@ -48,8 +50,7 @@
   padding: 0 max(calc(4 * var(--u)), env(safe-area-inset-right)) 0
     max(calc(4 * var(--u)), env(safe-area-inset-left));
   border: calc(12 * var(--u)) solid transparent;
-  border-image: var(--glass) 18.75% fill / calc(12 * var(--u)) / 0 round;
-  background: rgb(32 16 4 / var(--dark)) border-box;
+  border-image: var(--frame) 18.75% fill / calc(12 * var(--u)) / 0 round;
   outline: none;
 
   h1 {
@@ -75,7 +76,7 @@
 /* Over the world: at the side, so that one sees at once what a setting does */
 .pop-left {
   --width: clamp(346 * var(--u), 40%, 400 * var(--u));
-  --dark: 0.66;
+  --frame: var(--glass-left);
   --tab-size: calc(13 * var(--u));
   --tab-side: calc(4 * var(--u));
   justify-content: flex-start;
@@ -140,14 +141,30 @@
     grid-auto-rows: minmax(var(--row), auto) auto;
   }
 }
-.pop-missing > * {
+.pop-missing > *,
+.pop-dropdown:has(> :disabled) {
   opacity: 0.5;
 }
 
 .pop-choice,
+.pop-dropdown,
 .pop-slider,
 .pop-row > :is(.pop-key, .pop-button) {
   width: calc(150 * var(--u));
+}
+
+/* Leave room for "World resolution" before widening the controls on a wider page. */
+.pop-window .pop-row:has(> .pop-dropdown, > .pop-slider) {
+  grid-template-columns: minmax(0, 1fr) clamp(150 * var(--u), 100% - 174 * var(--u), 174 * var(--u));
+
+  > :is(.pop-dropdown, .pop-slider) {
+    width: auto;
+  }
+}
+.pop-row > div:first-child,
+.pop-dropdown span,
+.pop-options button {
+  text-wrap: balance;
 }
 
 /* Buttons */
@@ -195,7 +212,7 @@
   padding: 0;
   border: 0 solid transparent;
   border-width: calc(4 * var(--u)) calc(7 * var(--u));
-  border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+  border-image: var(--rail);
   background: none;
   outline: none;
   font: inherit;
@@ -278,7 +295,7 @@
     width: calc(50 * var(--u));
     height: calc(19 * var(--u));
     border: 0 solid transparent;
-    border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+    border-image: var(--rail);
   }
   i::after {
     content: '';
@@ -311,6 +328,101 @@
   }
 }
 
+/* Keep the rail the height of the knob, even with a taller touch target. */
+.pop-dropdown {
+  > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    min-height: var(--row);
+    border: 0;
+    background: none;
+    outline: none;
+  }
+  span {
+    grid-area: 1 / 1;
+    min-height: 1lh;
+    border: 0 solid transparent;
+    border-width: calc(3 * var(--u)) calc(26 * var(--u)) 0 calc(4 * var(--u));
+    border-image: var(--rail);
+    overflow-wrap: anywhere;
+  }
+  /* The 24 by 24 scroll handle. Keep its two rims and centre one of its arrows. */
+  i {
+    --arrow: var(--handle);
+    grid-area: 1 / 1;
+    justify-self: end;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: calc(24 * var(--u));
+    height: calc(22 * var(--u));
+    border: 0 solid transparent;
+    border-width: calc(5 * var(--u)) 0 calc(6 * var(--u));
+    border-image: var(--arrow) 20.833% 0 25%;
+  }
+  i::before,
+  i::after {
+    content: '';
+    grid-area: 1 / 1;
+    width: 100%;
+  }
+  i::before {
+    height: 100%;
+    border-image: var(--arrow) 41.667% 0 50% fill / 0;
+  }
+  i::after {
+    height: calc(6 * var(--u));
+    border-image: var(--arrow) 54.167% 0 20.833% fill / 0;
+  }
+  > button:is(:hover, :focus-visible, :active) i,
+  &:has(.pop-options) i {
+    --arrow: var(--handle-lit);
+  }
+  &:has(.pop-options) i::after {
+    border-image-slice: 16.667% 0 58.333% fill;
+  }
+}
+
+.pop-options {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(100vw, 260 * var(--u));
+  /* Keep a whole number of rows between the two sides of the frame. */
+  max-height: calc(round(down, var(--room) - 20 * var(--u), var(--row)) + 16 * var(--u));
+  border: calc(8 * var(--u)) solid transparent;
+  border-image: var(--glass-options) 18.75% fill / calc(8 * var(--u)) / 0 round;
+  .pop-list > div {
+    overscroll-behavior: contain;
+  }
+  button {
+    display: block;
+    width: 100%;
+    min-height: var(--row);
+    border: calc(8 * var(--u)) solid transparent;
+    border-width: calc(3 * var(--u)) calc(8 * var(--u));
+    background: none;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .pop-current {
+    font-palette: --gold;
+  }
+  /* The mouse can stand over a different row while the keys move the highlight. */
+  button:focus:where(:hover, :focus-visible) {
+    border-image: var(--button) 33.333% fill / calc(8 * var(--u));
+    font-palette: normal;
+  }
+  button:active {
+    border-image: var(--button-held) 33.333% fill / calc(8 * var(--u));
+  }
+}
+
 .pop-slider {
   display: grid;
   grid-template-columns: 1fr calc(56 * var(--u));
@@ -335,12 +447,12 @@
 .pop-slider input::-webkit-slider-runnable-track {
   height: calc(19 * var(--u));
   border: 0 solid transparent;
-  border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+  border-image: var(--rail);
 }
 .pop-slider input::-moz-range-track {
   height: calc(19 * var(--u));
   border: 0 solid transparent;
-  border-image: var(--bar) 26.316% 1.623% fill / calc(5 * var(--u));
+  border-image: var(--rail);
 }
 .pop-slider input::-webkit-slider-thumb {
   appearance: none;

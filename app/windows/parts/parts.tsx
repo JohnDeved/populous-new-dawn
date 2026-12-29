@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -160,17 +161,14 @@ const takeKeys = (event: MouseEvent<HTMLElement>) => {
   event.currentTarget.focus()
 }
 
-/** One of a few. A click goes to the next one, as in the original, and the arrows go both ways. */
-export function Choice<T>({
-  value,
-  choices,
-  onChange,
-  disabled,
-}: Common & {
+interface Choices<T> extends Common {
   value: T
   choices: readonly (readonly [value: T, label: string])[]
   onChange(value: T): void
-}) {
+}
+
+/** One of a few. A click goes to the next one, as in the original, and the arrows go both ways. */
+export function Choice<T>({ value, choices, onChange, disabled }: Choices<T>) {
   const now = choices.findIndex(([one]) => one === value)
   const go = (way: number) => {
     const next = choices[(now + way + choices.length) % choices.length]
@@ -207,17 +205,165 @@ export function Choice<T>({
   )
 }
 
+/** Pick from the whole list, or step through it with left and right while it is shut. */
+export function Dropdown<T>({ value, choices, onChange, disabled }: Choices<T>) {
+  const button = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const mouse = useRef<{ x: number; y: number; keys?: boolean }>(undefined)
+  const [open, setOpen] = useState<{ at: DOMRect; count: number }>()
+  const now = choices.findIndex(([one]) => one === value)
+  // A mod can remove the entry that has the keys, or disable the whole setting.
+  if (open && (disabled || open.count !== choices.length)) setOpen(undefined)
+  const at = open?.at
+  const position = at && {
+    right: `calc(${innerWidth - at.right}px - 4 * var(--u))`,
+    minWidth: `calc(${at.width}px + 8 * var(--u))`,
+    '--room': `${Math.max(at.top, innerHeight - at.bottom)}px`,
+  }
+
+  const close = useCallback(() => {
+    setOpen(undefined)
+    button.current!.focus({ preventScroll: true })
+  }, [])
+
+  // The list floats over the scrolling page. Open upwards if there is more room there.
+  useLayoutEffect(() => {
+    if (!at) return
+    mouse.current = undefined
+    const list = menu.current!
+    const trigger = button.current!
+    const { top, bottom } = at
+    const below = innerHeight - bottom
+    const up = below < list.offsetHeight && top > below
+    list.style[up ? 'bottom' : 'top'] = `${up ? innerHeight - top : bottom}px`
+    const current =
+      list.querySelector<HTMLButtonElement>('.pop-current') ?? list.querySelector('button')
+    current?.focus()
+
+    const pane = trigger.closest(PANE)
+    const scrolled = () => {
+      if (trigger.getBoundingClientRect().top !== top) close()
+    }
+    const outside = (event: globalThis.PointerEvent) => {
+      if (!trigger.parentElement!.contains(event.target as Node)) close()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    pane?.addEventListener('scroll', scrolled)
+    addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      pane?.removeEventListener('scroll', scrolled)
+      removeEventListener('resize', close)
+    }
+  }, [at, close])
+
+  // WebKit can send a move when the keys scroll a new row under a still mouse.
+  function point({ clientX: x, clientY: y, pointerType, target }: PointerEvent) {
+    if (pointerType !== 'mouse' || (mouse.current?.x === x && mouse.current.y === y)) return
+    mouse.current = { x, y }
+    if (target instanceof HTMLButtonElement && target !== document.activeElement)
+      target.focus({ preventScroll: true })
+  }
+
+  // After a wheel or a drag, Enter must not pick a value that has scrolled out of sight.
+  function followScroll() {
+    const list = menu.current!
+    const current = list.querySelector('button:focus')
+    if (!current) return
+    // :hover can still point to the old row when the scroll arrives.
+    const pointer = mouse.current
+    const under = pointer && !pointer.keys && document.elementFromPoint(pointer.x, pointer.y)
+    if (under instanceof HTMLButtonElement && list.contains(under))
+      return under.focus({ preventScroll: true })
+    const { top, bottom } = current.parentElement!.getBoundingClientRect()
+    const visible = (one: Element) => {
+      const box = one.getBoundingClientRect()
+      return box.top >= top - 1 && box.bottom <= bottom + 1
+    }
+    if (!visible(current))
+      [...list.querySelectorAll('button')].find(visible)?.focus({ preventScroll: true })
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const { key } = event
+    if (!at) {
+      if (key !== 'ArrowLeft' && key !== 'ArrowRight') return
+      event.preventDefault()
+      const step = key === 'ArrowLeft' ? -1 : 1
+      onChange(choices[(now + step + choices.length) % choices.length]![0])
+      return
+    }
+    if (key === 'Escape' || key === 'Tab') {
+      if (key === 'Escape') event.preventDefault()
+      return close()
+    }
+    const items = [...menu.current!.querySelectorAll('button')]
+    const index = items.indexOf(event.target as HTMLButtonElement)
+    if (index < 0) return
+    const page = Math.max(1, Math.floor(menu.current!.clientHeight / items[index]!.offsetHeight))
+    const next = {
+      ArrowUp: index - 1,
+      ArrowDown: index + 1,
+      Home: 0,
+      End: items.length - 1,
+      PageUp: index - page,
+      PageDown: index + page,
+    }[key]
+    if (next === undefined) return
+    event.preventDefault()
+    if (mouse.current) mouse.current.keys = true
+    items[Math.max(0, Math.min(next, items.length - 1))]!.focus()
+  }
+
+  return (
+    <div className="pop-dropdown" onKeyDown={onKeyDown}>
+      <button
+        type="button"
+        ref={button}
+        onClick={event => {
+          if (open) close()
+          else setOpen({ at: event.currentTarget.getBoundingClientRect(), count: choices.length })
+        }}
+        disabled={disabled || !choices.length}
+      >
+        <span>{choices[now]?.[1]}</span>
+        <i />
+      </button>
+      {position && (
+        <div
+          className="pop-options"
+          ref={menu}
+          style={position}
+          onScrollCapture={followScroll}
+          onPointerMove={point}
+          onPointerLeave={() => void (mouse.current = undefined)}
+          onWheel={({ clientX: x, clientY: y }) => void (mouse.current = { x, y })}
+          onMouseDown={event => event.preventDefault()}
+        >
+          <List>
+            {choices.map(([one, label], index) => (
+              <button
+                type="button"
+                key={index}
+                tabIndex={-1}
+                className={index === now ? 'pop-current' : ''}
+                onClick={() => {
+                  close()
+                  if (now !== index) onChange(one)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </List>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** One of many, with the list of the browser. */
-export function Select({
-  value,
-  choices,
-  onChange,
-  disabled,
-}: Common & {
-  value: string
-  choices: readonly (readonly [value: string, label: string])[]
-  onChange(value: string): void
-}) {
+export function Select({ value, choices, onChange, disabled }: Choices<string>) {
   return (
     <select
       className="pop-select"
@@ -366,6 +512,7 @@ export function List({ children }: { children?: ReactNode }) {
   }
   // The window has another size, or the list something else in it
   useLayoutEffect(() => {
+    place()
     const watch = new ResizeObserver(place)
     watch.observe(pane.current!)
     return () => watch.disconnect()
@@ -377,6 +524,8 @@ export function List({ children }: { children?: ReactNode }) {
     const { clientY: y, pointerId, button } = event
     // One hand and its first button. A second finger would leave the list running for ever
     if (button || held.current !== undefined || scrolls.current !== undefined) return
+    // The keys or a newly opened list can move the page before its scroll event arrives.
+    place()
     const at = handle.current!
     const { top, bottom } = at.getBoundingClientRect()
     if (y < top || y >= bottom) return scrollPage(pane.current, y < top ? -1 : 1)

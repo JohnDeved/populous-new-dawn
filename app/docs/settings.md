@@ -36,6 +36,8 @@ The row Options of the menus opens it. For the rules their menu 13 is open: the 
 
 Before a game it stands below the title. During a mission it stands on the left and the world goes on being drawn beside it, so one sees at once what a setting does. On an upright phone it takes the lower part.
 
+**Choices** open a list when you click or tap the value, or press Enter or Space. Up and Down move through the list. Enter takes the value and Esc leaves it alone. With the list shut, Left and Right still change the value by one step.
+
 **Looks** at the top of Graphics change several settings at once. One also takes back what only the others change. If the values are those of none of them, the look is called Own.
 
 **The original's options here:**
@@ -61,6 +63,7 @@ New windows are made with React, which is loaded with the first one. The parts l
 | `List` | everything in it scrolls, with the bar of the encyclopaedia: its handle can be drawn, the arrows on it scroll while they are held, and a click beside it or Page Up and Page Down go a page |
 | `Heading`, `Text` | words. `<Text small>` for hints |
 | `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
+| `Dropdown` | a choice from a list in the glass frame of the window. It opens above the value if there is too little room below and scrolls like a `List` |
 | `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `KeyField` | waits for a key after a click |
@@ -71,6 +74,8 @@ New windows are made with React, which is loaded with the first one. The parts l
 **Letters** are fonts. `font.ts` makes them out of the letter pictures of the game when the first window opens, with a shape for each colour of a letter (the tables COLR and CPAL). So text in a window is ordinary text: it wraps, it is sharp at every size, and `font-family: Populous` is all that a window needs. There are `Populous`, `Populous Small` and `Populous Large`, each with a golden palette: `font-palette: --gold`. Nothing of the original's artwork is in the repository.
 
 **Pictures** are variables of CSS: `--glass`, `--button`, `--button-lit`, `--button-held`, `--tab`, `--tab-open`, `--tab-lit`, `--bar`, `--knob`, `--knob-lit`, `--handle`, `--handle-lit`. The painter of the interface makes them, enlarged to the next whole size. Use them with `border-image`, as `parts.css` does. They are made anew when a mission brings other colours, a mod other files, or the window another size.
+
+The darker glass for windows and dropdowns has its backing in the picture, so its corners stay clear. The rail of a dropdown, switch or slider uses the full picture of the bar. The small texture of the original loses its right and bottom edges.
 
 A window that is no `Window` works as well: beside it every click is the game's, and buttons give the keys back.
 
