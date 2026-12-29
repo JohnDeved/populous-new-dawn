@@ -1,9 +1,9 @@
 name: Preview publish
 
-# Uploads the page that "Preview" has built for a pull request and shows its address there.
+# Uploads the page that "Preview" has built. A pull request shows its address, main goes on to prod.
 # GitHub builds, Cloudflare only gets the finished files. This runs from main, the only branch
 # that may use the token. Nothing from the pull request runs here, its page is only copied.
-# Prod keeps its version: "versions upload" never moves visitors.
+# "versions upload" never moves visitors. Only the job "prod" does, and only for the newest commit on main.
 on:
   workflow_run:
     workflows: [Preview]
@@ -23,9 +23,9 @@ jobs:
   publish:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.pull_requests[0]
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' ||
+      github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0])
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: cloudflare-worker
@@ -33,6 +33,7 @@ jobs:
       actions: read
     outputs:
       output: ${{ steps.upload.outputs.command-output }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -62,6 +63,25 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: '4.136.1'
           command: versions upload --config wrangler.json --preview-alias ${{ steps.settings.outputs.alias }} --tag ${{ env.COMMIT }}
+      - name: Its name at Cloudflare
+        id: version
+        if: github.event.workflow_run.event == 'push'
+        env:
+          OUTPUT: ${{ steps.upload.outputs.command-output }}
+        run: |
+          version=$(grep -oP '^Worker Version ID: \K[0-9a-f-]{36}$' <<< "$OUTPUT")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  prod:
+    needs: publish
+    # github.sha is the newest commit on main. An old "Preview" that somebody runs again stays off prod
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prod.yml
+    with:
+      version: ${{ needs.publish.outputs.version }}
+    secrets: inherit
 
   comment:
     needs: publish
