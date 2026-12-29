@@ -50,7 +50,7 @@ export function createHands(game: Game, kind: 'new' | 'original') {
   const controls = createControls(
     game,
     { pick: () => point, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
-    // Everything is where the original has it, and the right button never turns the view
+    // Everything is where the original has it
     {
       at: () => 'all',
       inPanel: () => undefined,
