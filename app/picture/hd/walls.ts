@@ -240,7 +240,7 @@ export class Walls {
         right.assign(toRight)
         much.assign(1)
       }
-      // Nearly everywhere one side is so clear that nothing has to be read for it
+      // On the steepest walls one side is so clear that nothing has to be read for it
       const [one, two] = sides
       const other = (own: Node<'float'>, isOther: Node<'bool'>) =>
         max(looks.y.add(REACH), select(isOther, own.add(2 * REACH), 0))
@@ -348,7 +348,7 @@ export class Walls {
           const at = texel.add(shift).toVar()
           const here = place.add(along(wall, shift.sub(off).div(side))).toVar()
           const first = at.mul(FINE / side).toVar()
-          const own = this.texel(int(0), int(first.x), int(first.y)).mul(255).toVar()
+          const own = this.texel(int(0), int(first.x), int(first.y)).mul(255).round().toVar()
 
           const grain = own.w.div(16).floor().toVar()
           chance.assign(own.w.sub(grain.mul(16)).div(16))
