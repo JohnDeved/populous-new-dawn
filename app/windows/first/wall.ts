@@ -22,8 +22,6 @@ const [LIT, LIGHT] = [0.16, 4]
 const STEPS = 60_000
 
 export interface Stone {
-  /** The whole wall. */
-  readonly whole: HTMLCanvasElement
   /** Paints the part that has come, 0 to 1. */
   paint(canvas: HTMLCanvasElement, part: number): void
 }
@@ -109,7 +107,6 @@ export function readWall(wall: HTMLCanvasElement): Stone {
   const when = plan(light, width, height)
 
   return {
-    whole,
     paint(canvas, part) {
       if (canvas.width !== width || canvas.height !== height)
         Object.assign(canvas, { width, height })

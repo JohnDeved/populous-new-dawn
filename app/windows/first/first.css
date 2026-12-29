@@ -54,6 +54,8 @@
 @keyframes first-in {
   from {
     opacity: 0;
+    /* What cannot be seen yet cannot be chosen */
+    visibility: hidden;
   }
 }
 

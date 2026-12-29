@@ -163,6 +163,17 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
     }
     if (question === 'Graphics') await page.click('.first button:has-text("Modern")')
   }
+  // Also at once, while somebody drags the edge of the window
+  await page.setViewportSize({ width: 900, height: 600 })
+  await page.waitForTimeout(500)
+  await page.setViewportSize({ width: 1500, height: 840 })
+  // The page hears of it with its next picture, long before the new wall is made
+  const uncovered = await page.$eval('.first-wall', async one => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const { right, bottom } = one.getBoundingClientRect()
+    return [innerWidth - right, innerHeight - bottom].map(size => Math.max(Math.round(size), 0))
+  })
+  say(same(uncovered, [0, 0]), 'the wall covers a window that grows', uncovered)
   await page.context().close()
 }
 {
@@ -181,6 +192,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   say(!(await page.locator('#loader').isVisible()), 'and goes when they are there')
   // A second press that comes too fast answers nothing, and does not end the film
   await page.dblclick('.first button:has-text("Modern")')
+  const seen = await page.$$eval('.first-rows button', all =>
+    all.map(one => getComputedStyle(one).visibility)
+  )
+  say(same(seen, ['hidden', 'hidden']), 'answers that are not seen yet cannot be chosen', seen)
   await asked(page, 'Gameplay')
   await page.waitForTimeout(300)
   say((await page.locator('.first h1').innerText()) === 'Gameplay', 'a double click answers once')

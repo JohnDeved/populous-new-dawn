@@ -151,11 +151,17 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
       const made = readWall(content)
       stone.current = made
       made.paint(wall.current, 1)
-      for (const canvas of [wall.current, rising.current]) fit(canvas, content)
+      stretch()
       risen.current.painted = NaN
+    }
+    /** Both walls over the whole window, as they are. */
+    function stretch() {
+      if (!wall.current || !rising.current) return
+      for (const canvas of [wall.current, rising.current]) fit(canvas, wall.current)
     }
     const resize = () => {
       const own = ++size
+      stretch()
       clearTimeout(rests)
       rests = setTimeout(() => {
         void wallFor().then(content => own === size && show(content))
