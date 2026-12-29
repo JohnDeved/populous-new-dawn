@@ -160,11 +160,10 @@ const KINDS = {
   },
   dust: {
     overcast: 0.9,
-    cover: -0.45,
+    cover: -0.9,
     shadow: 0.2,
     sun: 0.42,
     sky: 1.5,
-    warm: 0.5,
     bright: 0.92,
     haze: 0.95,
     near: 0.9,
@@ -537,7 +536,10 @@ const CLOUDS = 0.3
 const [USUAL, FLOOR] = [1.05, 1.05]
 const lightOf = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
 
-/** Sand in the air, and how much of its hue each colour takes in a sandstorm. The sky has as much as its horizon. */
+/**
+ * Sand in the air, and how much of its hue each colour takes in a sandstorm. The sky has as much as its horizon. None gets
+ * brighter by it, and so the storm is not `warm`: that makes a blue night pale, and far things would shine in the haze.
+ */
 const SAND = new Color('#d09a58')
 const hued = SAND.clone().multiplyScalar(1 / lightOf(SAND))
 const SKY_SANDED = 0.98
