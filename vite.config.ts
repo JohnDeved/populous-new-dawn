@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { extname, join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, transformWithOxc } from 'vite'
 import { isPacked } from './game/built.ts'
 import { loadingPicture } from './tools/loading-picture.ts'
 
@@ -75,16 +75,42 @@ function localFiles(): Plugin {
   }
 }
 
-/** The page carries the loading picture. The check builds it without the packs, and so without one. */
-function firstPicture(): Plugin {
-  const place = '<div id="loader">'
+const readStart = (name: string) =>
+  readFileSync(join(import.meta.dirname, 'app/start', name), 'utf8')
+/**
+ * The page carries all that it shows before other files come: its style, its first script and the loading
+ * picture. The check builds it without the packs, and so without the picture.
+ */
+function firstView(): Plugin {
+  const [style, script, loader] = [
+    '<link rel="stylesheet" href="/app/start/start.css" />',
+    '<script src="/app/start/start.ts"></script>',
+    '<div id="loader">',
+  ]
   return {
-    name: 'first picture',
-    async transformIndexHtml(page) {
-      if (!page.includes(place)) throw new Error(`index.html has no ${place}`)
-      if (!isPacked()) return page
-      const picture = (await loadingPicture()).toString('base64')
-      return page.replace(place, `${place}<img src="data:image/png;base64,${picture}" alt="" />`)
+    name: 'first view',
+    transformIndexHtml: {
+      // Before Vite looks for files that the page names
+      order: 'pre',
+      async handler(page) {
+        const picture = isPacked() && (await loadingPicture()).toString('base64')
+        // Browsers too old for the game have to read it
+        const { code } = await transformWithOxc(readStart('start.ts'), 'start.ts', {
+          target: 'es2017',
+        })
+        const parts = {
+          [style]: `<style>${readStart('start.css')}</style>`,
+          [script]: `<script>${code}</script>`,
+          [loader]: picture
+            ? `${loader}<img src="data:image/png;base64,${picture}" alt="" />`
+            : loader,
+        }
+        for (const [place, content] of Object.entries(parts)) {
+          if (!page.includes(place)) throw new Error(`index.html has no ${place}`)
+          page = page.replace(place, () => content)
+        }
+        return page
+      },
     },
   }
 }
@@ -121,5 +147,5 @@ export default defineConfig({
   server: {
     watch: { ignored: UNWATCHED.map(folder => join(import.meta.dirname, folder, '**')) },
   },
-  plugins: [react(), localFiles(), firstPicture(), gameFiles()],
+  plugins: [react(), localFiles(), firstView(), gameFiles()],
 })

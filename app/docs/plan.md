@@ -23,6 +23,7 @@
 | `app/parts.ts` | types: what the parts offer each other | types only |
 | `app/screen.ts` | size of the window, the one scale | `parts.ts` |
 | `app/zip.ts` | reads and writes zip files, for mods and reports | |
+| `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `game/`, `parts.ts` |
 | `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `game/`, `parts.ts`, `full-screen.ts` |

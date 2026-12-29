@@ -2,6 +2,9 @@
    sets it, and makes the fonts and the pictures out of the files of the game. */
 
 #windows {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
   --row: calc(26 * var(--u));
   --cream: #f0e4c0;
   /* Five pixels on each side of the 308 by 19 rail stay the same at every length. */
@@ -11,6 +14,12 @@
     sans-serif;
   color: var(--cream);
   text-rendering: geometricPrecision;
+}
+
+/* Beside the windows all belongs to the game */
+#windows > * {
+  pointer-events: auto;
+  cursor: default;
 }
 
 /* With fingers everything is as high as one needs */
