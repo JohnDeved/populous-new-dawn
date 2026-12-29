@@ -4,7 +4,7 @@
  * is room for one order, and the original drops all others.
  *
  * People, buildings and tribes only change with the turns. So for the rules this is an order at the start of
- * the next turn. The way out of a mission still goes with the turns: `take_interface_order` orders it there.
+ * the next turn. The way out of a mission still goes with the turns.
  */
 import type { Game } from '../../game/game.ts'
 import {
@@ -13,6 +13,7 @@ import {
   inMission,
   isMenuOpen,
   LAND_SHAPING,
+  LEAVES_RESULT,
   showsBox,
 } from '../../game/situation.ts'
 
@@ -26,6 +27,8 @@ export function carryOut(game: Game): void {
   if (globals.session_flags & NOT_ALONE || globals.demo_flags & DEMO_PLAYS) return
   // A held button shapes the land by one step in a turn
   if (state.game_flags & LAND_SHAPING) return
+  // Until the turns have left the mission, no menu may open
+  if (globals.load_level_flags & LEAVES_RESULT) return
   if (isMenuOpen(game) || showsBox(game)) return
   if (game.waitingOrder.command) game.hurryOrder()
 }

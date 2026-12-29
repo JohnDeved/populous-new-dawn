@@ -6,7 +6,7 @@ import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE, type Pointed } from '../game/input.ts'
-import { DEMO_PLAYS, IMPROVED, LAND_SHAPING, MENU_OPEN } from '../game/situation.ts'
+import { DEMO_PLAYS, IMPROVED, LAND_SHAPING, LEAVES_RESULT, MENU_OPEN } from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, setUp } from '../app/developer/recording.ts'
@@ -263,7 +263,7 @@ test(
 )
 
 test(
-  'under a menu, in the demo, with others and while land is shaped an order waits',
+  'under a menu, in the demo, with others, on the way out and while land is shaped an order waits',
   { skip },
   async () => {
     const game = await begin()
@@ -274,6 +274,7 @@ test(
     for (const [name, bit] of [
       ['level_flags_1', MENU_OPEN],
       ['demo_flags', DEMO_PLAYS],
+      ['load_level_flags', LEAVES_RESULT],
       ['session_flags', NETWORK],
       ['session_flags_2', IMPROVED],
     ] as const) {
