@@ -11,6 +11,8 @@ import {
 import { extname, join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { isPacked } from './game/built.ts'
+import { loadingPicture } from './tools/loading-picture.ts'
 
 /** Folders with what the page needs to play: the built rules and the packed files of the game. */
 const NEEDED = { '/rules/': 'original/out/wasm', '/packs/': 'packs' }
@@ -73,6 +75,20 @@ function localFiles(): Plugin {
   }
 }
 
+/** The page carries the loading picture. The check builds it without the packs, and so without one. */
+function firstPicture(): Plugin {
+  const place = '<div id="loader">'
+  return {
+    name: 'first picture',
+    async transformIndexHtml(page) {
+      if (!page.includes(place)) throw new Error(`index.html has no ${place}`)
+      if (!isPacked()) return page
+      const picture = (await loadingPicture()).toString('base64')
+      return page.replace(place, `${place}<img src="data:image/png;base64,${picture}" alt="" />`)
+    },
+  }
+}
+
 /** `vite build --mode game` puts rules, packs and mods into the build, so that it can be played. */
 function gameFiles(): Plugin {
   return {
@@ -105,5 +121,5 @@ export default defineConfig({
   server: {
     watch: { ignored: UNWATCHED.map(folder => join(import.meta.dirname, folder, '**')) },
   },
-  plugins: [react(), localFiles(), gameFiles()],
+  plugins: [react(), localFiles(), firstPicture(), gameFiles()],
 })

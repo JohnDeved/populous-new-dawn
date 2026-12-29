@@ -21,7 +21,6 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 
 | Pack | Files | Raw | Packed | Loaded |
 | --- | ---: | ---: | ---: | --- |
-| first | 2 | 46,772 | 8,307 | before all others: the loading picture. `core` has the same two |
 | core | 49 | 4,862,315 | 1,500,935 | at start |
 | menu | 28 | 1,394,560 | 565,125 | at start |
 | star map | 75 | 7,063,894 | 2,095,371 | when the menu stands |
@@ -129,7 +128,7 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 5. **Order** (`app/flow.ts`): program, `core` and `menu`, then the logo film and the title page. While the player reads the first menu the star map and mission 1 come. When the camera flies into a planet the mission there begins to load, so the flight hides most of it. Otherwise the original's loading picture shows. Sounds come behind a running mission.
    - `files.load` is for what the player waits for. `files.later` gives way to it, and to a film that still loads: such packs come in their order, four at once. If somebody then waits for one, it goes on at once (`app/files/line.ts`).
    - Each file of a pack is there as soon as it has come, not only when the pack is complete. So the first effects are heard long before the 17 MB are there.
-   - **At first** `index.html` itself shows "Loading..." and a line that moves. Then comes the original's loading picture, from the small pack `first`, over the line. The original shows only black there, but it had its files on the disk. A later wait of more than 1.5 seconds gets the line too (`app/notes.ts`).
+   - **At first** `index.html` itself shows the original's loading picture and a line that moves. The build puts the picture into the page (`tools/loading-picture.ts`), so it waits for no other file. The original shows only black there, but it had its files on the disk. A later wait of more than 1.5 seconds gets the line too (`app/notes.ts`).
    - The logo film is left out if the line has been slower than the film needs, 480 KB in a second.
 6. **Letting go** (`Files.keep`): when a mission begins, land, models and sounds of all others leave the memory. 50 to 60 MB stay. What somebody still waits for, such as the drone of the music, comes all the same and goes the next time. Whoever goes back gets them from the browser's cache.
 7. **When files do not come,** the page says why. `line.ts` tries again by itself, twice as long after each time up to 3 seconds, and a pack goes on where it ended. A line that gives nothing for 12 seconds counts as broken. After 30 seconds without a line, whoever waits hears of it. After a failed change of the screen a key or a click tries again, and so does the page every 10 seconds, or when the browser says that the line is back. What nobody waits for tries on without an end. If the program itself does not come, a few lines in `index.html` load the page again. A saved game that cannot be loaded leaves on what was on: during a mission the line at the edge of the screen says so, elsewhere the page's message.
