@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import { DRAGS_BOX } from '../../game/situation.ts'
 import type { Moment, Screen } from '../parts.ts'
 import { isInPicture, side } from './facet.ts'
 import { BIT, type Ground, MAP } from './ground.ts'
@@ -10,10 +11,10 @@ import { bucketOf, cellOf, REACH, STEP, type View, way } from './view.ts'
 export const FULL = 32
 /** Marks that belong to no cell come behind all others of their bucket. */
 export const LAST_CELL = cellOf(REACH, REACH)
-/** `pointer_tool` */
-const DRAG = 9
 /** Where the record of a tribe has two corners of the box, x and y of each. */
 const ENDS = 0x8b3
+/** A side of the box is not longer (00443d30). */
+const LONGEST = 0x2800
 /** Bytes of a cell, and where its height and its kind are. */
 const [CELL, HEIGHT, CATEGORY] = [16, 4, 12]
 /** Tiles: what the box is filled with, and the light along its ends and around its corners. */
@@ -37,12 +38,15 @@ const DOWN = [0, 1, 1, 0] as const
 /** The first corner of each of the four whole triangles of a cell. */
 const FIRST = [0, 0, 2, 1] as const
 
+type Seen = Pick<Stage, 'game' | 'view' | 'ground' | 'sorted' | 'boxEnd'>
+
 /**
  * The box that selects people, while it is dragged (00422fc0): from one point of the map to another
  * and along the camera, laid on the ground. It can have thousands of parts, so what runs for each
  * of them makes no arrays, not even to take them apart.
  */
 export class Box {
+  private readonly stage: Seen
   private readonly game: Game
   private readonly view: View
   private readonly ground: Ground
@@ -52,6 +56,7 @@ export class Box {
 
   /** The start of the box, the camera's turn, and its ends as seen: near, left, far, right. */
   private readonly frame = { x: 0, y: 0, sin: 0, cos: 0, ends: [0, 0, 0, 0] }
+  private isOpen = false
   /** Has the box an edge, and which of its corners have their light already? */
   private edged = false
   private cornersDone = 0
@@ -69,7 +74,8 @@ export class Box {
   private readonly depths = new Float64Array(8)
   private readonly on = new Uint8Array(8)
 
-  constructor(stage: Pick<Stage, 'game' | 'view' | 'ground' | 'sorted'>, reach: Box['reach']) {
+  constructor(stage: Seen, reach: Box['reach']) {
+    this.stage = stage
     this.game = stage.game
     this.view = stage.view
     this.ground = stage.ground
@@ -80,12 +86,16 @@ export class Box {
   draw({ camera, screen }: Moment): void {
     const { game, view, frame } = this
     const { globals, player, rules } = game
-    if (globals.pointer_tool !== DRAG) return
+    // Where a new one starts comes with the rest of its tick
+    this.isOpen = globals.pointer_tool === DRAGS_BOX && (this.isOpen || !game.hasRead)
+    if (!this.isOpen) return
     const from = player.address + ENDS
     if (rules.data.getInt32(from, true) === -1 || rules.data.getInt32(from + 4, true) === -1) return
     const at = (i: number) => rules.data.getUint16(from + 2 * i, true)
     const [startX, startY] = [at(0), at(1)]
-    const [wayX, wayY] = [way(at(2) - startX), way(at(3) - startY)]
+    // The rules move it with their ticks, and the pointer is there already
+    const to = this.stage.boxEnd ?? { x: at(2), y: at(3) }
+    const [wayX, wayY] = [way(to.x - startX), way(to.y - startY)]
     frame.x = startX
     frame.y = startY
     frame.sin = Math.sin((camera.angle * Math.PI) / 1024)
@@ -93,7 +103,9 @@ export class Box {
     // As the rules take it when they select: the angle of the diagonal in whole steps
     const turn = ((this.angleOf(wayX, wayY) - camera.angle) * Math.PI) / 1024
     const length = Math.floor(Math.hypot(wayX, wayY))
-    const [across, ahead] = [length * Math.sin(turn), length * Math.cos(turn)]
+    const [across, ahead] = [length * Math.sin(turn), length * Math.cos(turn)].map(one =>
+      Math.min(Math.max(one, -LONGEST), LONGEST)
+    ) as [number, number]
     frame.ends[0] = Math.min(ahead, 0)
     frame.ends[1] = Math.min(across, 0)
     frame.ends[2] = Math.max(ahead, 0)
