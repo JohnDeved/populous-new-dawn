@@ -515,10 +515,30 @@ export class Game {
 
   /**
    * Give an order for the player's tribe. The rules carry it out in the next turn. Like in
-   * the original there is room for one order per turn, and the first one wins.
+   * the original there is room for one order per turn, and the first one wins. See `hurryOrder`.
    */
   order(command: number, first = 0, second = 0): void {
     this.rules.call('set_tribe_command', this.read('player_tribe'), command, first, second)
+  }
+
+  /** The player's order that waits for the next turn. `command` 0: there is none. */
+  get waitingOrder(): Records['order_packet'] {
+    const orders = this.rules.address('temp_tribe_command_buffer')
+    const size = this.sizeOf('order_packet')
+    return this.view('order_packet', orders + this.globals.player_tribe * size)
+  }
+
+  /**
+   * Carry out the order that waits, now and not with the turns. Only while the rules read their input, see
+   * `tick`. For people, buildings and tribes it is an order at the start of the next turn.
+   */
+  hurryOrder(): void {
+    const { player, waitingOrder } = this
+    if (!player.active || !waitingOrder.command) return
+    this.rules.call('process_tribe_cmd', player.address, waitingOrder.address)
+    this.run('clear_staged_packets')
+    // The rules count them in a turn, and until then they would let go of those who are selected now
+    player.selected_count = this.rules.call('count_selected_people', player.address)
   }
 
   /**

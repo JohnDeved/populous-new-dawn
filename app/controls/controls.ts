@@ -19,6 +19,7 @@ import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
+import { carryOut } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
@@ -681,6 +682,8 @@ export function createControls(
       const now = obstacles()
       const fewer = now < before
       before = now
+      // From a button of the control panel, or from others since the last tick
+      carryOut(game)
       while (waiting.length) {
         const { at, code, down, act, last } = waiting[0]!
         // A press lasts a tick at least, or a tap on a trackpad draws a box from where the last
@@ -695,6 +698,7 @@ export function createControls(
         if (at) betweenNames = Boolean(down) && keys.types
         waiting.shift()
         act()
+        carryOut(game)
         if (last) return
       }
     },
