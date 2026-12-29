@@ -6,7 +6,7 @@ import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE, type Pointed } from '../game/input.ts'
-import { DEMO_PLAYS, IMPROVED, MENU_OPEN } from '../game/situation.ts'
+import { DEMO_PLAYS, IMPROVED, LAND_SHAPING, MENU_OPEN } from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, setUp } from '../app/developer/recording.ts'
@@ -263,12 +263,12 @@ test(
 )
 
 test(
-  'under a menu, in the demo, with others and on the way out an order waits',
+  'under a menu, in the demo, with others and while land is shaped an order waits',
   { skip },
   async () => {
     const game = await begin()
-    const { globals } = game
-    const [NEARBY, LEAVE, NETWORK] = [0x5f, 0x1a, 8]
+    const { globals, state } = game
+    const [NEARBY, NETWORK] = [0x5f, 8]
     globals.session_flags_2 |= IMPROVED
     game.order(NEARBY)
     for (const [name, bit] of [
@@ -282,11 +282,12 @@ test(
       assert.equal(game.waitingOrder.command, NEARBY, name)
       globals[name] ^= bit
     }
+    state.game_flags |= LAND_SHAPING
+    carryOut(game)
+    assert.equal(game.waitingOrder.command, NEARBY)
+    state.game_flags &= ~LAND_SHAPING
     carryOut(game)
     assert.equal(game.waitingOrder.command, 0)
-    game.order(LEAVE)
-    carryOut(game)
-    assert.equal(game.waitingOrder.command, LEAVE)
   }
 )
 
