@@ -66,7 +66,8 @@ export const [MIRRORS, FINER] = [8, 56]
 export const mirrors = (share: Node<'float'>): Node<'float'> =>
   select(share.greaterThan(0.01), share.mul(FINER).add(MIRRORS).negate(), 0)
 
-/** Places beside the way of a look where its tile asks for things, as parts of the width: small waves bend it so far. */
+/** Places beside the way of a look where its tile asks for things, as parts of the width: small waves bend it so far.
+ * They leave no hole up to 5600 pixels. */
 const ASIDE = [-0.028, -0.017, -0.0056, 0.0056, 0.017, 0.028] as const
 /** They also bend it up by this part of the height. */
 const ABOVE = 0.03
@@ -194,13 +195,8 @@ export class Mirror {
           Loop({ start: int(1), end: int(TILES), type: 'int' }, ({ i }) => {
             const place = at.add(way.mul(float(i).div(long).min(1))).toVar()
             for (const aside of ASIDE) found.addAssign(kinds(place.add(vec2(aside, 0))).y)
-            If(
-              found
-                .greaterThan(0)
-                .or(float(i).greaterThan(long))
-                .or(place.y.lessThan(tile.y.negate())),
-              () => Break()
-            )
+            // On over the edge of the picture: `over` takes what stands there
+            If(found.greaterThan(0).or(float(i).greaterThan(long)), () => Break())
           })
         })
       })
