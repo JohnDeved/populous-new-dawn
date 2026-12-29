@@ -1,0 +1,193 @@
+/* The questions before the first menu. Dark and simple, only the large words are letters of the game */
+@import '@fontsource/barlow/latin-400.css';
+
+.first {
+  /* Its own unit: a pixel of a window of 1280 x 720 */
+  --v: min(100vw / 1280, 100vh / 720);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: #e9e4d8;
+  font:
+    max(14px, 19 * var(--v)) / 1.45 Barlow,
+    sans-serif;
+  text-align: center;
+
+  > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: filter 0.8s;
+  }
+  &.second > canvas {
+    filter: blur(calc(14 * var(--v))) brightness(0.3);
+    /* The blur has no dark rim then */
+    transform: scale(1.06);
+  }
+  section {
+    position: absolute;
+    inset: 0;
+    animation: first-in 0.7s;
+    pointer-events: none;
+  }
+  h1 {
+    margin: calc(44 * var(--v)) 0 calc(14 * var(--v));
+    font:
+      max(26px, 46 * var(--v)) / 1 'Populous Large',
+      serif;
+  }
+  p {
+    margin: 0;
+  }
+  #windows & button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  button:focus {
+    outline: none;
+  }
+  button:focus-visible {
+    outline: 2px solid #e0b23c;
+  }
+  b {
+    display: block;
+    margin-bottom: 0.2em;
+    font:
+      max(22px, 34 * var(--v)) / 1.1 'Populous Large',
+      serif;
+  }
+  footer {
+    position: absolute;
+    inset: auto 0 max(calc(26 * var(--v)), env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: calc(36 * var(--v));
+    color: #a39d90;
+    font-size: max(13px, 16 * var(--v));
+
+    button {
+      min-height: max(36px, 40 * var(--v));
+    }
+    button:hover {
+      color: #fff;
+    }
+  }
+  kbd {
+    margin-right: 0.4em;
+    padding: 0 0.45em;
+    border: 1px solid;
+    border-radius: 3px;
+    font: inherit;
+    font-size: 0.85em;
+  }
+}
+
+@keyframes first-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.first-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#000c, transparent 26%, transparent 52%, #000d 78%, #000);
+  .second & {
+    background: #0004;
+  }
+}
+
+/* The border between both looks. It ends before the words */
+.first-cut {
+  position: absolute;
+  top: calc(156 * var(--v));
+  bottom: calc(210 * var(--v));
+  width: 1px;
+  background: #fff9;
+  pointer-events: none;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: max(32px, 46 * var(--v));
+    aspect-ratio: 1;
+    padding: calc(max(32px, 46 * var(--v)) / 4);
+    border: 1px solid #fffc;
+    border-radius: 50%;
+    background: #0008;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.6;
+  }
+}
+
+.first-picks {
+  position: absolute;
+  inset: auto 0 calc(78 * var(--v));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+
+  /* The number: parts.css takes the distance from all buttons */
+  #windows & button {
+    padding: calc(16 * var(--v)) calc(70 * var(--v));
+    opacity: 0.8;
+    transition: opacity 0.3s;
+    text-wrap: balance;
+  }
+  button:is(:hover, :focus-visible) {
+    opacity: 1;
+    b {
+      font-palette: --gold;
+    }
+  }
+  .second & {
+    inset: 30% 0 24%;
+    align-items: center;
+    background: linear-gradient(#4a463e, #4a463e) center / 1px 100% no-repeat;
+  }
+}
+
+@media (max-aspect-ratio: 1) {
+  .first h1 {
+    margin-top: max(7vh, env(safe-area-inset-top));
+  }
+  .first-cut {
+    top: calc(7vh + 84px);
+    bottom: 226px;
+  }
+  .first-picks,
+  .second .first-picks {
+    bottom: 76px;
+  }
+  #windows .first-picks button {
+    padding: 16px 12px;
+  }
+  .second .first-picks {
+    top: 34%;
+  }
+  .first footer {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    gap: 22px;
+  }
+}
+@media (pointer: coarse) {
+  .first kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .first,
+  .first * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
