@@ -45,7 +45,7 @@ const SKY = 0.7
 /** Small waves bend the look so far to the side and up or down, in two sizes: so many cells is a picture of them. */
 const [BENDS, TALLER, WIDE_WAVES] = [0.034, 2.4, [8, 32]] as const
 /** The same for the clouds in it, as a part of the picture. */
-export const SWAYS = [0.03, 0.05] as const
+export const SWAYS = [0.012, 0.016] as const
 /** Seen so small, in camera units for a pixel, waves are gone. Then what is mirrored is only drawn out. */
 const TINY = [14, 70] as const
 /** What is mirrored is drawn out up and down by this part of the way to it, in so many reads. */
