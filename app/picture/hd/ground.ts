@@ -131,8 +131,10 @@ export interface Ground {
   /** What it shows to the light. */
   normal: Node<'vec3'>
   ripples: Node<'vec2'>
-  /** How much the land itself looks up, without its relief. */
+  /** How much the land itself looks up, without its relief, its normal, and its height above the sea, in cells. */
   level: Node<'float'>
+  land: Node<'vec3'>
+  height: Node<'float'>
   /** Grains, plants, rock and water in it. Lava is all rock and all water. */
   made: Node<'vec4'>
   /** So much brighter its colour is here. */
@@ -203,6 +205,8 @@ export class Materials {
   private readonly trodden = new Uint32Array((PARTS + 2) ** 2)
   /** What it leaves on the ground. */
   weather: Weather | undefined
+  /** How strong the gusts of the wind are at a place, 0 to 1. */
+  gust: (place: Node<'vec2'>) => Node<'float'> = () => float(0)
   private readonly bytes = [
     new Uint8Array(4 * PARTS * PARTS * MAP),
     new Uint8Array(4 * PARTS * PARTS * MAP),
@@ -637,6 +641,8 @@ export class Materials {
     return {
       normal,
       level: up.y,
+      land: up,
+      height: wall.place.y.negate(),
       made,
       tone,
       cold,
@@ -933,6 +939,9 @@ export class Materials {
         toEye,
         half,
         sunny,
+        height: ground.height,
+        land: ground.land,
+        gust: (at: Node<'vec2'>) => this.gust(at),
         fine: ground.fine,
         noise: this.bays,
       }

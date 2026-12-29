@@ -256,6 +256,7 @@ export class Hd {
     this.water.materials = this.materials
     this.water.light = this.light
     this.materials.weather = this.weather
+    this.materials.gust = place => this.wind.gust(place).div(this.wind.strength.max(0.1))
     if (own.grass) {
       this.trails = new Trails(stage)
       this.forces = new Forces(stage)
