@@ -22,6 +22,6 @@ void start_campaign(void)
   queue_order_packet();
   clear_staged_packets();
   campaign_record[0x60] = campaign_record[0x60] | 4;
-  DAT_00749c78 = 1;
+  game_was_picked = 1;
   return;
 }

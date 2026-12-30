@@ -143,7 +143,7 @@ def check():
     signs |= {m[1]: m[2][0] for h in headers for m in re.finditer(r'enum class (\w+) : (\w+)', h.read_text())}
 
     def compile_text(text, *options):
-        return subprocess.run(['clang++', '-m32', '-std=c++20', '-ffreestanding', '-fsyntax-only', '-I', str(HERE), *options, '-x', 'c++', '-'],
+        return subprocess.run(['clang++', '-m32', '-std=c++20', '-ffreestanding', '-fshort-wchar', '-fsyntax-only', '-I', str(HERE), *options, '-x', 'c++', '-'],
                               input=text, capture_output=True, text=True)
 
     shown = compile_text(source, '-Xclang', '-fdump-record-layouts-complete')

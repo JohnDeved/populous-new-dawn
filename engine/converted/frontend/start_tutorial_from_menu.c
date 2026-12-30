@@ -5,6 +5,6 @@
 void start_tutorial_from_menu(void)
 {
   start_tutorial();
-  DAT_00749c78 = 1;
+  game_was_picked = 1;
   set_interface_state_2_3(2);
 }

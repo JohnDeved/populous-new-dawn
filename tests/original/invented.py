@@ -26,6 +26,7 @@ from unicorn.x86_const import UC_X86_REG_ESP
 import calls
 import host
 import invented_buildings
+import invented_menus
 import invented_objects
 from host import STOP
 from names import FORMATS, FUNCTION, RECORDS, address, offset, size
@@ -1345,7 +1346,7 @@ def scenery(s):
 
 TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None), ground=(ground, begin_ground),
               moving=(moving, None), vehicles=(vehicles, None), tribes=(tribes, begin_tribes), scenery=(scenery, None),
-              **{name: (play, invented_objects.calm) for more in (invented_objects, invented_buildings)
+              **{name: (play, invented_objects.calm) for more in (invented_objects, invented_buildings, invented_menus)
                  for name, play in more.TOPICS.items()})
 
 

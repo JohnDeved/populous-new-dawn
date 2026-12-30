@@ -35,9 +35,8 @@ SMALL int can_be_chosen(const T_menu_row *row)
 {
   if (row->item->flags & (ABSENT | NOT_CHOSEN)) return 0;
   switch (row->kind) {
-  case OPENS_MENU: case VALUE_BUTTON: case SLIDER: case 9: case 12: return 1;
-  // The original has no grey buttons. The page makes some, for what means nothing in a browser
-  case BUTTON: case CHOICE: case ON_OFF: return !(row->item->flags & GREY);
+  case OPENS_MENU: case BUTTON: case VALUE_BUTTON: case SLIDER: case 9: case 12: return 1;
+  case CHOICE: case ON_OFF: return !(row->item->flags & GREY);
   }
   return 0;
 }
