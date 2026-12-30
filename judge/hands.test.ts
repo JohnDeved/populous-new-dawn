@@ -6,7 +6,14 @@ import { isBuilt, isPacked, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
 import { MOUSE, type Pointed } from '../game/input.ts'
-import { DEMO_PLAYS, IMPROVED, LAND_SHAPING, LEAVES_RESULT, MENU_OPEN } from '../game/situation.ts'
+import {
+  DEMO_PLAYS,
+  HOLDS_PERSON,
+  IMPROVED,
+  LAND_SHAPING,
+  LEAVES_RESULT,
+  MENU_OPEN,
+} from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, type Recording, setUp } from '../app/developer/recording.ts'
@@ -216,13 +223,19 @@ function clicks(game: Game, improved: boolean, early = false) {
     tick,
     select: () => click(0, { person: id, ground: { x, y } }),
     /** The left button is down for so many ticks, and what is under the pointer goes from one to the other. */
-    hold(from: Omit<Pointed, 'screen'>, to: Omit<Pointed, 'screen'>, ticks: number) {
+    hold(
+      from: Omit<Pointed, 'screen'>,
+      to: Omit<Pointed, 'screen'>,
+      ticks: number,
+      then = () => {}
+    ) {
       under = from
       page.fire('mousedown', { button: 0 })
       tick()
       under = to
       for (let i = 1; i < ticks; i++) tick()
       page.fire('mouseup', { button: 0 })
+      then()
       tick()
     },
     onHim: { person: id, ground: { x, y } },
@@ -365,6 +378,16 @@ test('a click counts where it began, though the world moves under it', { skip },
   // A button that is held for longer draws a box, as always in the original
   assert.deepEqual(played(true, 20, true).orders, [])
   assert.deepEqual(played(false, 3, true).orders, [])
+})
+
+test('the next click counts where it is, not where the last one began', { skip }, async () => {
+  const game = await begin()
+  const { page, tick, select, hold, onHim, beside } = clicks(game, true)
+  select()
+  // The button comes up and goes down again between two ticks, and by then he is under the pointer
+  hold(beside(2000), onHim, 2, () => page.fire('mousedown', { button: 0 }))
+  tick()
+  assert.equal(game.globals.pointer_tool, HOLDS_PERSON)
 })
 
 test('a box takes the people as its button comes up', { skip }, async () => {

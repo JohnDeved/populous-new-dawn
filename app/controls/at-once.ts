@@ -45,8 +45,8 @@ export function carryOut(game: Game): void {
 }
 
 /**
- * When its button comes up, a selection box only notes a command for the camera. The order comes from that at
- * the end of the tick, behind the turn that a tick may have.
+ * When its button comes up, a selection box only notes a command for the camera. The order comes from that
+ * after the input was read, too late for `carryOut`: it would wait for the turns.
  */
 function endBox({ rules, player }: Game): void {
   const command = rules.address('camera_command')

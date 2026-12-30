@@ -139,6 +139,8 @@ export function createControls(
   const buttons = new Set<number>()
   /** The first one is down since then. */
   let pressed: Press | undefined
+  /** In this tick the rules find what was there when it went down. */
+  let asPressed = false
   /** The middle button is down. */
   let drags = false
   /** It drags the view around, wherever it went down: with the free zoom. */
@@ -278,7 +280,8 @@ export function createControls(
   function pointed(): Pointed {
     const event = waiting.find(({ at }) => at)
     const from = event ? event.from : pressed
-    if (from && isClick(from, event?.at ?? pointer)) return from.pointed
+    asPressed = from !== undefined && isClick(from, event?.at ?? pointer)
+    if (from && asPressed) return from.pointed
     return event?.at?.pointed ?? look()
   }
   /** It went down for an order, or on a person, and is no box yet. */
@@ -724,8 +727,8 @@ export function createControls(
         // Nor does it end before it has reached what it was meant for
         if (at && !down && fewer) return
         if (down) fresh.push(code!)
-        // The rules look at one place in a tick
-        if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return
+        // The rules look at one place in a tick, and the next click has its own
+        if (at && spot && (asPressed || at.x !== spot.x || at.y !== spot.y)) return
         spot ??= at
         if (at) betweenNames = Boolean(down) && keys.types
         waiting.shift()
