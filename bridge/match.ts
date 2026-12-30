@@ -26,7 +26,7 @@ import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
 import { endReturn, type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
-import { changeEyes, showOwn, tieHands } from './match-watch.ts'
+import { changeEyes, openAtHome, showOwn, tieHands } from './match-watch.ts'
 import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
@@ -58,8 +58,8 @@ const SUMS = 60
 const [ORDER, RECORD] = [15, 20]
 /** Place of the command in an order. */
 const COMMAND = 12
-/** The order that takes a player out of the match, which only the server gives, and the one for a guard post. */
-const [GONE, PLACE_POST] = [0x1c, 0x62]
+/** The order that takes a player out of the match, which only the server gives, a spell, and a guard post. */
+const [GONE, CAST, PLACE_POST] = [0x1c, 0x51, 0x62]
 /** Bit of `session_flags`: computer players rest. */
 const NO_SCRIPTS = 0x800000
 /** `sky_flash_counter` when a tribe is beaten. */
@@ -240,7 +240,10 @@ export class Match {
       const next = [1, 2, 3].map(way => (now + way) % 4).find(seat => this.lives(seat))
       this.wanted = next ?? now
     }
-    if (this.wanted !== now) changeEyes(this.game, this.screen, this.wanted)
+    if (this.wanted === now) return
+    changeEyes(this.game, this.screen, this.wanted)
+    // He has seen nothing yet
+    if (!this.turn) openAtHome(this.game)
   }
 
   /** Bytes of the server: the number of closed turns, then orders. */
@@ -493,7 +496,10 @@ export class Match {
   }
   private steer(now: number, turn: number): void {
     const late = now - this.origin - turn * TURN
-    const most = this.watches ? (this.behind > GAP ? 0 : HURRIES) : FASTER
+    const { behind } = this
+    // The camera runs as fast as the turns. So who watches hurries only if there are some
+    const hurries = behind > WATCHES_BEHIND && behind <= GAP ? HURRIES : 0
+    const most = this.watches ? hurries : FASTER
     this.pace = 1 + Math.min(Math.max(late / 1500, -SLOWER), most)
   }
 
@@ -603,19 +609,21 @@ export class Match {
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
-    this.lockInput()
+    this.lockInput(replaced)
     globals.status_flags = (globals.status_flags & ~PAUSED) | this.paused
     for (const one of this.later.splice(0)) one()
   }
 
   /**
    * An Armageddon takes the input and the panel from the player. That stays when the match goes back, and the
-   * match can go back before its beginning, or get there behind the picture. Who has lost is free again.
+   * match can go back before its beginning, or get there behind the picture. Who has lost is free again. Who
+   * watches is always free, but the camera goes there with him, also if he has just jumped into it.
    */
-  private lockInput(): void {
+  private lockInput(jumped: boolean): void {
     const { engine, globals, state } = this.game
     const on = (state.game_flags & ARMAGEDDON) !== 0
-    const locks = on && !this.over && !this.winners
+    if (this.watches && jumped) engine.call('restore_armageddon_view')
+    const locks = on && !this.over && !this.watches
     if (locks === ((globals.input_lock_owners & ITS_LOCK) !== 0)) return
     if (locks) return void engine.call('restore_armageddon_view')
     if (!on) engine.call('change_display_setting', PANEL, 0, -1)
@@ -759,9 +767,10 @@ export class Match {
     const tribe = game.tribe(seat)
     if (!tribe.active || !mayGive(game, seat, packet)) return
     if (packet[COMMAND] === GONE) endReturn(game, seat)
-    // Who watches has given none of them, also when he sees the match as this player does
+    // Who watches has given none of them, also when he sees the match as this player does. But a spell has the
+    // voice of the Shaman, and the others get a message
     const { player_tribe } = game.globals
-    if (this.watches) game.globals.player_tribe = seat ^ 1
+    if (this.watches && packet[COMMAND] !== CAST) game.globals.player_tribe = seat ^ 1
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there
     const waits = engine.bytes.slice(at, at + ORDER)

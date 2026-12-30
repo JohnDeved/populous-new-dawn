@@ -19,6 +19,12 @@ const PERSON = 1
 const [GONE, PAUSE] = [0x1c, 0x1d]
 /** Bits of `render_flags`, and of `tribe.flags2`. The action of the first key for a place of the camera. */
 const [SEEN_THROUGH, HIDDEN, CAMERA_PLACES, STORES_PLACE] = [0x4000, 0x10, 0x3c, 0x1e]
+/** Cues of the Shaman as she casts: the first that is not her voice for her own player, and the last of all. */
+const [VOICE, FOR_ENEMIES, LAST_VOICE] = [0x76, 0x8a, 0x9f]
+/** Bit of `input_lock_owners`: an Armageddon has locked it. */
+const ARMAGEDDON_LOCK = 0x20
+/** Half of the world, and a cell. */
+const [HALF, CELL] = [0x8000, 512]
 /** Turns until a player of the plan has won for sure: the engine looks each 16. */
 const UNTIL_WON = 40
 
@@ -31,7 +37,7 @@ const STAGED: Plan = {
   delay: [],
   jitter: 0,
   storm: true,
-  armageddon: 480,
+  armageddon: 300,
 }
 
 /** A match that was played: the orders of each turn, and the sums that the players had after them. */
@@ -127,6 +133,14 @@ class Hands {
   }
 }
 
+/** Cells from his camera to the start of a tribe. */
+function fromHome(game: Game, seat: number): number {
+  const { start_x, start_y } = game.tribe(seat)
+  const { camera_x, camera_y } = game.player
+  const ways = [camera_x - start_x, camera_y - start_y]
+  return Math.max(...ways.map(way => Math.abs(((way + HALF) & 0xffff) - HALF))) / CELL
+}
+
 /** He watches the match to its end. `busy`: with his hands. */
 async function watch(t: TestContext, line: Line, busy = true) {
   const { plan, orders, sums } = await (playing ??= play())
@@ -155,6 +169,23 @@ async function watch(t: TestContext, line: Line, busy = true) {
   let early = 0
   const isEarly = () => match['plays'] === 'certain' && match.certainTurn > match.turn
   t.after(game.events.on('play_sound', () => isEarly() && early++))
+  // Spells that he hears as they are cast, by the player whom he watches and by others
+  const voices = { own: 0, others: 0 }
+  let caster = -1
+  const carryOut = match['carryOut'].bind(match)
+  match['carryOut'] = order => {
+    caster = order.seat
+    carryOut(order)
+    caster = -1
+  }
+  t.after(
+    game.events.on('play_sound', (_, cue) => {
+      if (caster < 0 || cue < VOICE || cue > LAST_VOICE) return
+      const isOwn = caster === match.eyes
+      assert.equal(cue < FOR_ENEMIES, isOwn, `voice of ${caster}`)
+      voices[isOwn ? 'own' : 'others']++
+    })
+  )
   const certain = match['playCertain'].bind(match)
   match['playCertain'] = () => {
     certain()
@@ -178,7 +209,9 @@ async function watch(t: TestContext, line: Line, busy = true) {
   const seen: number[] = []
   /** How many turns he was behind the server at the end of each second. */
   const behind: number[] = []
-  let [stood, jumps, replaced] = [0, 0, 0]
+  let [stood, jumps, replaced, locked] = [0, 0, 0, 0]
+  /** Cells from his camera to the start of tribe 0, where the Armageddon is, as he sees the first turn. */
+  let begins: number | undefined
   const replace = match['replace'].bind(match)
   match['replace'] = () => {
     replaced++
@@ -210,12 +243,16 @@ async function watch(t: TestContext, line: Line, busy = true) {
       const { turn: before } = match
       const { camera_x: x, camera_y: y } = game.player
       game.tick({ ...due, controls: () => busy && hands.use() })
-      // After the opening flight nobody else moves the camera
-      if (!busy && before > 100)
+      // After the opening flight nobody else moves the camera, until the Armageddon
+      if (!busy && before > 100 && before < STAGED.armageddon!)
         assert.deepEqual([game.player.camera_x, game.player.camera_y], [x, y])
       assert.equal(game.globals.session_flags & (WON | LOST), 0)
       assert.equal(sumOf(game.engine), sums[match.turn], `shown turn ${match.turn}`)
       assert.ok(match.turn >= before && match.turn <= match.closed)
+      if (game.globals.input_lock_owners & ARMAGEDDON_LOCK) locked++
+      // The camera and the water run with the clock
+      if (match.turn === match.closed) assert.ok(match['pace'] <= 1)
+      if (match.turn) begins ??= fromHome(game, 0)
       if (!due.turn) continue
       if (match.turn === before && before > 20 && before < last) stood++
       if (match.turn > before + 1) jumps++
@@ -225,17 +262,19 @@ async function watch(t: TestContext, line: Line, busy = true) {
   }
   assert.deepEqual([match.turn, match.certainTurn, match.progress], [last, last, 1])
   assert.equal(early, 0)
+  assert.ok(locked < 2, 'he keeps his camera in the Armageddon')
   // Whatever he does, the game on his screen stays the certain one
   assert.equal(replaced, jumps)
   const heard = told.filter(what => what !== 'sum')
   assert.deepEqual(heard, ['out 0', 'out 1', 'out 2', 'won 3'])
   assert.deepEqual([match.result, match.winners, match.eyes], [undefined, [3], 3])
   if (busy) assert.ok(hands.changes > 5)
-  return { sums: told.length - heard.length, seen, behind, stood, jumps, last }
+  return { sums: told.length - heard.length, seen, behind, stood, jumps, last, voices, begins }
 }
 
 test('who watches from the first turn sees each of them once', { skip }, async t => {
-  const { sums, seen, stood, jumps, last } = await watch(t, { from: 0 })
+  const { sums, seen, stood, jumps, last, voices } = await watch(t, { from: 0 })
+  assert.ok(voices.own && voices.others)
   assert.deepEqual([stood, jumps], [0, 0])
   assert.equal(new Set(seen).size, last + 1)
   assert.equal(sums, Math.floor(last / 60))
@@ -243,10 +282,11 @@ test('who watches from the first turn sees each of them once', { skip }, async t
 
 test('who comes late begins a little behind the server', { skip }, async t => {
   for (const from of [250, 560]) {
-    const { seen, stood, jumps } = await watch(t, { from })
+    const { seen, stood, jumps, begins } = await watch(t, { from })
     assert.deepEqual([stood, jumps], [0, 1])
     const first = seen.find(turn => turn > 0)!
     assert.ok(first > from - 10 && first < from + 20, `${first}`)
+    if (from > STAGED.armageddon!) assert.ok(begins! < 3, `${begins}`)
   }
 })
 
@@ -288,7 +328,20 @@ test('with other eyes he sees what that player sees, from the same place', { ski
     act()
     match['copies'].certain.take()
   }
-  assert.equal(match.eyes, 1)
+  // Before he has seen a turn, the camera goes to the home of whom he takes. Later it stays where it is
+  const fly = (seat: number, count: number) => {
+    match.eyes = seat
+    for (let i = 0; i < count; i++) {
+      game.point({ screen: { x: 300, y: 200 } })
+      game.tick({ turn: false })
+    }
+  }
+  for (const middle of [0, 3, 12, 30, 45]) {
+    fly(1, middle)
+    fly(2, 60)
+    assert.ok(fromHome(game, 2) < 1 && !globals.draw_mode, `after ${middle} ticks`)
+  }
+  match.eyes = 1
   ticks(400)
   const people = [1, 2].map(seat => game.view('person', game.tribe(seat).shaman))
   const look = () => people.map(({ render_flags }) => render_flags & (SEEN_THROUGH | HIDDEN))

@@ -46,6 +46,13 @@ export function changeEyes(game: Game, screen: Screen, seat: number): void {
   showOwn(game)
 }
 
+/** The flight at the beginning of a match, once more from its start, to the home of whom he watches now. */
+export function openAtHome({ engine, player }: Game): void {
+  engine.call('reset_tribe_camera', player.address)
+  engine.call('reset_globe')
+  engine.call('start_view', 0, 0)
+}
+
 /** What only its own player sees: his invisible people and ghosts, and by the smoke how full a building is. */
 export function showOwn(game: Game): void {
   const { engine, globals } = game

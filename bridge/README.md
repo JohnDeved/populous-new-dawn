@@ -107,6 +107,7 @@ To read: `turn` is the one on the screen, `closed` the last one of the server, `
 
 - An order that the server does not send back within 4 seconds vanishes from the picture.
 - Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
+- A match begins with the records of the tribes as `boot` has left them (`unusedTribes`). Each level leaves something there that the start of the next one does not clear, and only on this page.
 - A tribe without a player is gone for good. In the original its Shaman comes back after half a minute and stands there until the end (`endReturn`).
 - A tick changes nothing that counts, but the interface may keep numbers of objects. Whatever a page keeps itself, such as the person whom the camera follows, can be gone after a tick.
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
@@ -115,18 +116,19 @@ To read: `turn` is the one on the screen, `closed` the last one of the server, `
 
 ### Who only watches
 
-A plan with `seat: -1` is for somebody without a seat. All else of the plan is the same as for the players, and so are the calls above. He sees only closed turns, 6 behind the server, so nothing that he sees is taken back. After a short hole in the line his game runs up to twice as fast, after a long one it jumps. He sends sums and no orders, and a click in the world does nothing.
+A plan with `seat: -1` is for somebody without a seat. All else of the plan is the same as for the players, and so are the calls above. He sees only closed turns, 6 behind the server, so nothing that he sees is taken back. After a short hole in the line his game runs up to twice as fast, after a long one it jumps. While no turns come its clock runs as always. He sends sums and no orders, and a click in the world does nothing.
 
 | To read or set | |
 | --- | --- |
 | `watches` | He has no seat |
-| `eyes` | The tribe whose panel, colours, messages and voice he has. At first it is the first one with a player. Set another one at any time: it counts from the next tick, and the camera stays where it is. A tribe that is out or empty is not taken. When his own is out he gets the next one |
+| `eyes` | The tribe whose panel, colours, messages and voice he has. At first it is the first one with a player. Set another one at any time: it counts from the next tick, and the camera stays where it is. Only before he has seen a turn it flies to the home of the new one. A tribe that is out or empty is not taken. When his own is out he gets the next one |
 | `progress` | 0 to 1, how much of the closed turns has been played. For a notice while `behind` is above `GAP` |
 | `winners` | The seats that have won, allies together, or `[]` when all have left. `undefined` until then. The call `over(winners)` tells it once |
 
 - `result`, `ended`, `WON` and `LOST` stay empty: they are for a player.
 - Who comes late plays all turns from the start, without their sounds and messages. Call `match.work(20)` in each frame until `behind` is no longer above `GAP`. Half an hour of a match (21,600 turns) takes 1 to 3 seconds in Node on an M5, by the number of people. That is the work of the engine itself. A sum takes about as long as a turn, so while he catches up he makes only those that he sends.
 - `waits` says that nothing has come for 26 turns.
+- In an Armageddon the camera goes there and the panel closes, as for a player. But he can still move the camera.
 - He can look at the buildings and people of all, but the engine selects nobody for him.
 
 ## A mod
