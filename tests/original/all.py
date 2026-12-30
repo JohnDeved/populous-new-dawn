@@ -117,7 +117,7 @@ def play(game, run):
     """Return (name, seconds, how it ended, what it said). Tells once a minute how far it is."""
     _, judge, *options = run
     name = ' '.join([judge, *(o.name if isinstance(o, Path) else str(o) for o in options)])
-    short = name if len(name) < 100 else f'{name[:100]} ...'
+    short = name if len(name) < 100 else f'{name[:40]} ... {name[-50:]}'  # the mission stands at the end
     start = ['node', HERE / judge] if judge.endswith('.ts') else [sys.executable, '-u', HERE / judge, game]
     options = [os.path.relpath(o) if isinstance(o, Path) else str(o) for o in options]
     begin = told = heard = time.time()
@@ -139,7 +139,7 @@ def play(game, run):
             print(f'...  {now - begin:4.0f} s  {short}: {said[-1].strip() if said else "says nothing yet"}', flush=True)
     code = run.wait()
     ended = ended or ('DIFFERS' if code else 'same')
-    (OUT / f'{name.replace(" ", "_").replace("--", "")[:100]}.txt').write_text(''.join(said))
+    (OUT / f'{short.replace(" ", "_").replace("--", "")}.txt').write_text(''.join(said))
     return short, time.time() - begin, ended, said
 
 
@@ -161,11 +161,13 @@ def main():
     runs = share(runs, *map(int, options.share.split('/')))
     OUT.mkdir(parents=True, exist_ok=True)
     different = stuck = 0
+    called = set()
     with ThreadPoolExecutor(options.at_once) as pool:
         for done in as_completed([pool.submit(play, options.game, run) for run in runs]):
             name, seconds, ended, said = done.result()
             different += ended == 'DIFFERS'
             stuck += ended == 'STUCK'
+            called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): \d+ calls the same$', line))}
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
             if ended != 'same':
                 # replay.ts plays many games. Those that differ count, each with the line behind it
@@ -173,6 +175,9 @@ def main():
                 print(*(f'    {line.rstrip()[:300]}' for line in (bad or said)[-LAST if ended == 'DIFFERS' else -1:]),
                       sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
+    asked = {name for run in runs if run[1] == 'calls.py' for name in run[2:run.index('--mission')]}
+    if asked - called:
+        print(f'Not one call the same in these missions, of {len(asked)} functions:', *sorted(asked - called))
     sys.exit(bool(different + stuck))
 
 
