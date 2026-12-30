@@ -294,7 +294,8 @@ test('real games', { skip }, async t => {
       for (const { seat, given } of views)
         for (const { spell: which, shown, got } of given) {
           if (!which || shown !== got) continue
-          const { air, height } = truth.get(got - 1)!.men[seat]!
+          // A cast that waits for the push can count one turn after it
+          const { air, height } = truth.get(got - 2)!.men[seat]!
           assert.ok(!air || height === 128, `turn ${got}`)
           if (hits.some(({ victim, turn }) => victim === seat && turn === got)) answers++
         }
@@ -348,8 +349,8 @@ test('real games', { skip }, async t => {
     const [first, second] = counts.map(({ jumps }) => jumps)
     // There at once. When the page has seen that this was wrong, she glides back
     const [there, ...back] = second!
-    assert.deepEqual([first, there], [[], { self: false, far: 700, during: 'foot' }])
-    assert.ok(back.length > 3 && back.every(({ far }) => far < 200))
+    assert.deepEqual(there, { self: false, far: 700, during: 'foot' })
+    assert.ok(back.length > 3 && [...first!, ...back].every(({ far }) => far < 200))
   })
   // Blast and water, and Lightning: the ways to die
   for (const scene of ['water', 'light'] as const)

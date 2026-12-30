@@ -43,6 +43,7 @@ import {
   type View,
   wrap,
 } from './duel-count.ts'
+import { carryOut, holdsCast } from '../app/controls/at-once.ts'
 import { booted, skip } from './match-play.ts'
 
 export { skip }
@@ -447,7 +448,8 @@ export async function playDuels(
     private bytes: ((what: Uint8Array) => void) | undefined
     private holeFrom = Infinity
     private holeTo = 0
-    /** Orders that the server has not sent back yet. */
+    /** Orders that the page has not sent yet, and those that the server has not sent back. */
+    private asked: Given[] = []
     private readonly open: Given[] = []
 
     constructor(seat: number) {
@@ -537,7 +539,7 @@ export async function playDuels(
       const match = (this.match = new Match(
         game,
         { map, seat, empty, teams: allies },
-        { send: bytes => this.bytes!(bytes), now: Date.now }
+        { send: bytes => this.send(bytes), now: Date.now }
       ))
       if (mode === 'match') match.measured(plan.pings[seat]!)
       else playPlainly(match)
@@ -587,14 +589,33 @@ export async function playDuels(
           game.tick({
             ...due,
             controls: () => {
-              for (const one of this.clicks.splice(0)) this.act(match, one)
-              match.give()
+              // As on the page: what follows a cast that waits is behind it
+              while (this.clicks.length && !holdsCast(game)) this.act(match, this.clicks.shift()!)
+              this.deliver(match)
             },
           })
           if (due.turn && match.turn === before && before > FIRST) result.stood++
         }
       }
       setTimeout(frame, began - Date.now())
+    }
+
+    private deliver(match: Match) {
+      if (plan.mode === 'match') carryOut(this.game)
+      else match.give()
+      // The match does not take all of them
+      if (!holdsCast(this.game)) this.asked = []
+    }
+    private send(bytes: Uint8Array) {
+      this.bytes!(bytes)
+      const given = bytes.length === 15 && this.asked.shift()
+      if (!given) return
+      // The turn that the order asks for is the one that shows it
+      if (plan.mode === 'match')
+        given.shown = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)
+      this.view.given.push(given)
+      this.open.push(given)
+      result.orders++
     }
 
     private show(match: Match) {
@@ -684,18 +705,14 @@ export async function playDuels(
 
     /** The click becomes orders, as the interface gives them. */
     private act(match: Match, { time, deed }: Click) {
-      const { arena, game, seat, view } = this
+      const { arena, game, seat } = this
       if ('does' in deed) return deed.does()
       const me = arena.shaman(seat)
       if (!me || match.waits || arena.over) return
       const give = (command: number, first: number, second: number, spell = 0) => {
         game.order(command, first >>> 0, second >>> 0)
-        const given = { click: time, spell, shown: 0, got: 0 }
-        view.given.push(given)
-        this.open.push(given)
-        result.orders++
-        match.give()
-        if (plan.mode === 'match') given.shown = match['given'].at(-1)?.turn ?? match.turn + 1
+        this.asked.push({ click: time, spell, shown: 0, got: 0 })
+        this.deliver(match)
       }
       if ('spell' in deed) {
         const { spell, at, on } = deed
