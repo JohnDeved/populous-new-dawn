@@ -13,7 +13,7 @@ import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { levelOf } from './film.ts'
 import { forceOf, treads } from './forces.ts'
-import { paintRelief } from './ground.ts'
+import { Materials, paintRelief, PARTS } from './ground.ts'
 import { Lamps } from './lamps.ts'
 import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
@@ -411,6 +411,52 @@ test('beaches of 2D-HD keep their width, and no ground beside the sea has the co
   const [corner, sea] = [out[31]!, out[31 * 32]!]
   assert.equal(sea >>> 24, 0)
   assert.ok(corner >>> 24 > 0)
+})
+
+test('a swamp on rock is mud, and only lava is all rock and all water', () => {
+  const files: Record<string, Uint8Array> = {
+    bigf0: Uint8Array.from({ length: 1152 * 256 }, (_, i) => (i >> 8 < 110 ? 1 : 2)),
+    cliff0: Uint8Array.from({ length: 64 * 128 }, (_, i) => i & 127),
+    fade0: Uint8Array.from({ length: 64 * 256 }, (_, i) => i & 255),
+    disp0: new Uint8Array(256 * 256),
+  }
+  const pixels = new Uint32Array(256).fill(0xff000000)
+  pixels.set([0xffff0000, 0xff305070], 1)
+  const painter = new Painter()
+  painter.isFlat = true
+  painter.load({ file: (name: string) => files[name]!, pixels } as unknown as Colours)
+  painter.rows.fill(400)
+  painter.darkness.fill(128)
+  painter['seen'].fill(32)
+  const cells = 128 * 128
+  const swamps = new Uint8Array(cells)
+  const made = new Uint8Array(4 * PARTS * PARTS)
+  const ground = Object.create(Materials.prototype) as Materials
+  Object.assign(ground, {
+    stage: { footprints: { onPixels: [] } },
+    bytes: [new Uint8Array(made.length), made],
+    table: new Uint8Array(2 * 64 * 1152),
+    detail: files.disp0,
+    plants: new Uint8Array(cells),
+    swamps,
+  })
+  const [middle, edge] = [64 * 128 + 64, 64 * 128 + 65]
+  /** Rock and water of all texels of a cell. */
+  const painted = (cell: number, cliff: number) => {
+    painter.cliffs.fill(cliff)
+    ground['paint'](painter, cell, 0, PARTS)
+    return Array.from({ length: PARTS * PARTS }, (_, i) => [made[4 * i + 2]!, made[4 * i + 3]!])
+  }
+  const [ROCK, LAVA] = [100, 224]
+  assert.ok(painted(middle, ROCK).every(([rock, wet]) => rock === 255 && !wet))
+  assert.ok(painted(middle, LAVA).every(([rock, wet]) => rock === 255 && wet === 255))
+  for (const y of [-1, 0, 1]) for (const x of [-1, 0, 1]) swamps[middle + 128 * y + x] = 1
+  const swamp = painted(middle, ROCK)
+  assert.ok(swamp.every(([rock, wet]) => !rock && wet === 255))
+  // At its edge there is some of both, and never more than all
+  const border = painted(edge, ROCK)
+  assert.ok(border.some(([rock, wet]) => rock && wet))
+  assert.ok(border.every(([rock, wet]) => rock! + wet! <= 255))
 })
 
 test('paths change the colour of the ground, and its relief can do without them', () => {

@@ -383,9 +383,11 @@ export class Materials {
         : ramp(0.24, 0.1, 1 - least / brightest) * ramp(4 * 80, 4 * 130, brightest)
       // Dull grey ground is stone, also where it is flat
       const grey = ramp(0.32, 0.18, 1 - least / brightest) * ramp(4 * 130, 4 * 100, brightest)
-      const rock = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope, grey) * (1 - white)
-      const bare = isLava ? 0 : 1 - rock
       const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
+      const stone = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope, grey) * (1 - white)
+      // The mud of a swamp covers it: rock and water that are more than 1 together are lava, see `lavaOf`
+      const rock = isLava ? 1 : Math.min(stone, 1 - wet)
+      const bare = isLava ? 0 : 1 - rock
       const worn = isTrodden ? this.wornAt(x, y) : 0
       // As the painter does it, see `Painter.shored`
       const wander =
@@ -593,7 +595,7 @@ export class Materials {
       const clods = this.look(SOIL, place, slope)
       pool.assign(clods.z.add(relief.z.mul(0.5)).smoothstep(-0.03, 0.03).oneMinus().mul(wet))
     })
-    const lava = rock.mul(wet).toVar()
+    const lava = lavaOf(rock, wet).toVar()
     If(lava.greaterThan(0.02), () => {
       const crust = this.look(CRUST, place, slope)
       const all = crust.xy.mul(STEEPEST * 0.5).mul(lava)
@@ -923,8 +925,9 @@ export class Materials {
       const molten = max(own.mul(LAVA_LIGHT), glows).toVar()
       const crust = own.mul(0.16).add(0.012).mul(light)
       const lava = mix(molten, crust, covered)
-      seen.assign(mix(seen, mix(swamp, lava, rock), wet))
-      const hot = heat.mul(covered.oneMinus()).mul(rock).mul(wet)
+      const much = lavaOf(rock, wet).toVar()
+      seen.assign(mix(seen, mix(swamp, lava, much.div(wet)), wet))
+      const hot = heat.mul(covered.oneMinus()).mul(much)
       shine.addAssign(hot.mul(LAVA_GLOW))
     })
     if (this.weather) {
@@ -975,6 +978,12 @@ function faceOf(cells: Node<'vec2'>, height: Node<'float'>, up: Node<'vec3'>) {
   }
   return { face, onMap }
 }
+
+/**
+ * How much of the ground is lava. It is all rock and all water. A sum stays right between two texels, where a
+ * product would paint lava at the edge of a swamp on rock.
+ */
+const lavaOf = (rock: Node<'float'>, wet: Node<'float'>) => rock.add(wet).sub(1).clamp(0, 1)
 
 /** `Materials.plain`, before it is of length 1. */
 const calmed = (up: Node<'vec3'>) => {
