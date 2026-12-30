@@ -225,11 +225,12 @@ static void check_seats(Object &vehicle) {
 // 00466760
 HOOKABLE Object *choose_vehicle_driver(Object *vehicle) {
   VehiclePart &part = vehicle->as_vehicle;
+  const i32 seats = type_of_vehicle(*vehicle).seats;
   if (part.passenger_count == 0) return nullptr;
   check_seats(*vehicle);
   Object *driver = fill_driver_seat(vehicle);
   if (!driver) return nullptr;
-  for (i32 seat = 0; seat < type_of_vehicle(*vehicle).seats; seat++) {
+  for (i32 seat = 0; seat < seats; seat++) {
     const Object *const passenger = find_living(part.seats[seat]);
     if (!passenger || !wants_to_go(*passenger)) continue;
     if (seat == 0) break;

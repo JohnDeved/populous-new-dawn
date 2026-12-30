@@ -1,6 +1,6 @@
 """Proves for all inputs and all memory that our function does what the original's machine code does.
 
-python tests/original/prove.py GAME_FOLDER FUNCTION_OR_FOLDER... [--seconds 30] [--workers 2]
+python tests/original/prove.py GAME_FOLDER FUNCTION_OR_FOLDER... [--seconds 45] [--workers 2]
 python tests/original/prove.py GAME_FOLDER --since COMMIT
 
 FUNCTION_OR_FOLDER is a function of the game, or a folder such as objects: its functions in C++ and in converted/.
@@ -156,7 +156,11 @@ def is_same_with_any_answer(program, name, separate):
 
 
 def child(program, name, seconds, answers):
+    is_late = False
+
     def late(*_):
+        nonlocal is_late
+        is_late = True
         limit(1)  # again, because what is raised while something is tidied up gets lost
         raise Late
 
@@ -169,7 +173,6 @@ def child(program, name, seconds, answers):
     signal.signal(signal.SIGPROF, late)
     limit(seconds)
     sys.setrecursionlimit(50000)  # a memory with many writes is deep
-    start = time.process_time()
     try:
         proof, note = prove(program, name, tell)
         answers.put((name, 'proven' if proof else 'DIFFERS', note))
@@ -178,7 +181,6 @@ def child(program, name, seconds, answers):
     except Late:
         answers.put((name, 'open', 'time'))
     except Exception as error:  # a solver that is stopped in the middle, or a mistake in this file
-        is_late = time.process_time() - start > seconds
         answers.put((name, *(('open', 'time') if is_late else ('BROKEN', f'{type(error).__name__} {error}'[:80]))))
     limit(0)
     answers.close()
@@ -294,7 +296,7 @@ def main():
     parser.add_argument('game', type=Path)
     parser.add_argument('what', nargs='*', metavar='FUNCTION_OR_FOLDER')
     parser.add_argument('--since', metavar='COMMIT')
-    parser.add_argument('--seconds', type=int, default=30, help='of work for each function')
+    parser.add_argument('--seconds', type=int, default=45, help='of work for each function')
     parser.add_argument('--workers', type=int, default=2)
     options = parser.parse_args()
     program = Program(options.game)

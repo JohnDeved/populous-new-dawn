@@ -289,7 +289,7 @@ HOOKABLE void scenery_ground_changed(Object *scenery) {
   }
   if (scenery->has(Flag2::was_hit)) {
     scenery->clear(Flag2::was_hit);
-    if (type.has(SceneryTypeFlag::burns)) ignite_scenery(scenery, false, 0);
+    if (type_of_scenery(*scenery).has(SceneryTypeFlag::burns)) ignite(*scenery, false, 0);
   }
   if (scenery->has(Flag2::is_pushed)) {
     scenery->clear(Flag2::is_pushed);

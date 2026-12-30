@@ -113,18 +113,7 @@ HOOKABLE void step_scenery_fire(Object *flame) {
 }
 
 // 004a7b60
-HOOKABLE void ignite_scenery(Object *scenery, i8 keep, i16 turns) {
-  if (scenery->kind != Kind::scenery) return;
-  SceneryPart &part = scenery->as_scenery;
-  if (scenery->scenery_model == SceneryModel::flame) {
-    part.set(SceneryFlag::burning);
-    part.burn_timer = turns;
-    return;
-  }
-  if (!part.has(SceneryFlag::burning)) enter_state(*scenery, SceneryState::burns);
-  if (turns > 0) part.burn_timer = turns;
-  if (keep) part.set(SceneryFlag::stays_after_fire);
-}
+HOOKABLE void ignite_scenery(Object *scenery, i8 keep, i16 turns) { ignite(*scenery, keep, turns); }
 
 static void light_tree(Object &tree) {
   tree.substate = 1;
