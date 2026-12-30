@@ -294,7 +294,8 @@ function Seat({
         <span className={tribeOf(seat)}>{TRIBES[seat]}</span>
         {seat === host && state !== 'ended' && <span className="pop-gold">Host</span>}
         {ally >= 0 && <span>with {TRIBES[ally]}</span>}
-        {fits ? <Ping {...{ room, one, seat }} /> : <span className="pop-red">No place here</span>}
+        {!fits && <span className="pop-red">No place</span>}
+        <Ping {...{ room, one, seat }} />
       </small>
       <nav>
         {seat !== you && (
