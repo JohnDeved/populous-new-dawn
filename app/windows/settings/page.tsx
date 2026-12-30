@@ -10,6 +10,7 @@ import {
   List,
   Row,
   Slider,
+  Sure,
   Switch,
   Tabs,
   Window,
@@ -114,23 +115,6 @@ export function SettingsPage(given: Given) {
         <Button onClick={onClose}>Back</Button>
       </footer>
     </Window>
-  )
-}
-
-/** Asks once more. */
-function Sure({ children, onClick }: { children: string; onClick(): void }) {
-  const [asks, setAsks] = useState(false)
-  return (
-    <span onBlur={() => setAsks(false)}>
-      <Button
-        onClick={() => {
-          if (asks) onClick()
-          setAsks(!asks)
-        }}
-      >
-        {asks ? 'Sure?' : children}
-      </Button>
-    </span>
   )
 }
 

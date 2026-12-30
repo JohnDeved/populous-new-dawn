@@ -1,0 +1,132 @@
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { Button, Field } from '../parts/parts.tsx'
+import type { Given } from './match.ts'
+import { type Line, WORDS } from './people.ts'
+import { Ping, tribeOf, usePeople } from './room.tsx'
+
+/** `purpose` of a line that the original wants to be typed: the key for the chat, see `open_text_prompt`. */
+const CHAT = 0
+/** So long a line of the chat stays, and news of ours, in milliseconds. */
+const [STAYS, NEWS] = [8000, 6000]
+/** So many lines at most, and while somebody types. */
+const [FEW, MORE] = [5, 8]
+
+const Said = ({ line: { text, who } }: { line: Line }) => (
+  <p className="pop-text pop-small">
+    {who && <b className={tribeOf(who.seat)}>{who.name}: </b>}
+    {text}
+  </p>
+)
+
+/** Over a running match: news, the chat, and who has lost his line. Every click goes through to the game. */
+export function TalkLayer({ game, room, people }: Given) {
+  usePeople(people)
+  /** When this was drawn, or an older time: a line that comes later is fresh in any case. */
+  const [now, look] = useReducer(
+    () => performance.now(),
+    0,
+    () => performance.now()
+  )
+  const [types, setTypes] = useState(false)
+  const [text, setText] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  const end = ({ at, who }: Line) => at + (who ? STAYS : NEWS)
+  const fresh = people.lines.filter(line => end(line) > now)
+  const said = types ? people.lines : fresh
+  const next = Math.min(...fresh.map(end))
+  // The next one goes by itself
+  useEffect(() => {
+    if (next === Infinity) return
+    const timer = setTimeout(look, next - performance.now() + 1)
+    return () => clearTimeout(timer)
+  }, [next])
+  useEffect(
+    () => game.events.on('open_text_prompt', (_, purpose) => purpose === CHAT && setTypes(true)),
+    [game]
+  )
+  useEffect(() => {
+    if (types) box.current!.querySelector('input')!.focus()
+  }, [types])
+
+  function send() {
+    if (text.trim()) room.say(text)
+    setText('')
+    setTypes(false)
+  }
+  const seats = room.seats.flatMap((one, seat) =>
+    one ? [{ one, seat, who: people.at(seat)! }] : []
+  )
+  return (
+    <div className="pop-talk">
+      <div className="pop-news">
+        {room.notice && <p className="pop-heading">{room.notice}</p>}
+        {seats.map(
+          ({ one, seat, who }) =>
+            !one.here &&
+            !one.out &&
+            seat !== room.you && (
+              <p key={seat} className="pop-text pop-small">
+                <b className={tribeOf(seat)}>{who.name}</b>: line lost
+              </p>
+            )
+        )}
+        {fresh
+          .filter(({ who }) => !who)
+          .slice(-FEW)
+          .map(line => (
+            <Said key={line.id} {...{ line }} />
+          ))}
+      </div>
+      <div
+        className={types ? 'pop-chat pop-types' : 'pop-chat'}
+        ref={box}
+        onBlur={() => setTypes(false)}
+        onKeyDownCapture={event => {
+          if (event.key === 'Escape') setTypes(false)
+          // The key that has opened it is still held
+          else if (event.repeat && !text) event.preventDefault()
+        }}
+        // The field keeps the keys while somebody presses a button
+        onMouseDown={event => {
+          if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+        }}
+      >
+        {types && (
+          <table>
+            <tbody>
+              {seats.map(({ one, seat, who }) => (
+                <tr key={seat}>
+                  <td className={tribeOf(seat)}>{who.name}</td>
+                  <td>
+                    <Ping {...{ room, one, seat }} />
+                  </td>
+                  <td>
+                    {seat !== room.you && (
+                      <Button onClick={() => people.mute(who, !who.muted)}>
+                        {who.muted ? 'Unmute' : 'Mute'}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {said
+          .filter(({ who }) => who)
+          .slice(types ? -MORE : -FEW)
+          .map(line => (
+            <Said key={line.id} {...{ line }} />
+          ))}
+        {types && (
+          <Field
+            value={text}
+            placeholder={game.text(486)}
+            onChange={value => setText(value.slice(0, WORDS))}
+            onEnter={send}
+          />
+        )}
+      </div>
+    </div>
+  )
+}

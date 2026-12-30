@@ -2,14 +2,14 @@
 import type { Game } from '../../../bridge/game.ts'
 import type { Pointed } from '../../../bridge/input.ts'
 import type { Places } from '../../../bridge/places.ts'
-import { MOUSE_MODE, OPTIONS, TITLE_PAGE } from '../../../bridge/situation.ts'
+import { MOUSE_MODE, TITLE_PAGE } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, screenOf, WIDTH } from '../../screen.ts'
 import { type Item, sprite, text, TILE } from '../items.ts'
 import { beside, pictureOf } from '../pictures.ts'
 import { STRIP } from '../wall.ts'
-import { type FontOf, type Part, partsOf, type State, under } from './rows.ts'
+import { type FontOf, ownMenus, type Part, partsOf, type State, under } from './rows.ts'
 
 const SIZES = ['20we', '33we']
 const FONTS: Record<State, string> = {
@@ -158,8 +158,8 @@ const menu: Layout = (game, screen, pointer) => {
   const { left, top } = cornerOf(screen)
   const at = pointer && { x: Math.floor(pointer.x) - left, y: Math.floor(pointer.y) - top }
   const light = lightOf(game, parts, at)
-  // Over our settings the pointer is not in the picture
-  const mouse = globals.menu_flags & MOUSE_MODE && globals.menu !== OPTIONS
+  // Over a window of ours the pointer is not in the picture
+  const mouse = globals.menu_flags & MOUSE_MODE && !ownMenus.has(globals.menu)
   const items: Item[] = [...wall(WALLS[globals.menu === TITLE_PAGE ? 1 : 0], screen)]
   for (const part of parts)
     if (part.kind === 'box') items.push(...box(part.x, part.y, part.columns, part.rows))

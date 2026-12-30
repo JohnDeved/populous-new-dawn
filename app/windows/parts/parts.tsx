@@ -131,6 +131,23 @@ export function Button({
   )
 }
 
+/** A button that asks once more. */
+export function Sure({ children, onClick }: { children: string; onClick(): void }) {
+  const [asks, setAsks] = useState(false)
+  return (
+    <span onBlur={() => setAsks(false)}>
+      <Button
+        onClick={() => {
+          if (asks) onClick()
+          setAsks(!asks)
+        }}
+      >
+        {asks ? 'Sure?' : children}
+      </Button>
+    </span>
+  )
+}
+
 /** On or off. */
 export function Switch({
   value,
