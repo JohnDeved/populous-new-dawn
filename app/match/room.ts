@@ -165,11 +165,14 @@ export function createRoom(needs: Needs): MatchRoom {
   let reason: string | undefined
   /** The way out of the match leads to the main menu, but the room is in the menu Multiplayer. */
   let returns = false
-  /** For the room of the next match: the options of the last one. */
+  /** In the room of the next match: the options of the last one. */
   let before: RoomOptions | undefined
 
   // Taken away at once, or the name would be in every report
   settings.add({ name: NAME, page: 'Game', label: '', standard: '', set() {} })()
+
+  /** Two can change their seats before our word is at the server. */
+  const numberOf = (who?: number) => told?.seats[who ?? -1]?.number ?? who
 
   /** Everybody hears that something is different. */
   function change() {
@@ -203,7 +206,11 @@ export function createRoom(needs: Needs): MatchRoom {
   }
 
   /** `address`: where a reload leads to until the server has said that there is this room. */
-  function enter(next: string, { fresh = false, address = next, place = {} as RoomPlace } = {}) {
+  function enter(
+    next: string,
+    about: { fresh?: boolean; host?: boolean; address?: string; place?: RoomPlace } = {}
+  ) {
+    const { fresh = false, address = next, ...more } = about
     line?.close()
     ;[line, told, options, result, trip, lost, reason] = [
       undefined,
@@ -220,8 +227,8 @@ export function createRoom(needs: Needs): MatchRoom {
     if (!rest()) return loadAgain(addressOf(address))
     code = next
     goTo(address)
-    const name = settings.get(NAME) ?? ''
-    line = open({ code, name, fresh, place, have: () => match?.closed ?? 0 }, tells)
+    const name = () => settings.get(NAME) ?? ''
+    line = open({ code, name, fresh, ...more, have: () => match?.closed ?? 0 }, tells)
     change()
   }
 
@@ -578,6 +585,8 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     get missing() {
       if (state === 'ended') return undefined
+      if (told && namesOf(told).length < 2)
+        return before ? 'Waiting for the others' : 'Send the link to your friends'
       const map = mapOf()
       if (told && map) return missingOf(told, map)
       // Those who watch are the first ones here. The first player chooses the map
@@ -594,12 +603,14 @@ export function createRoom(needs: Needs): MatchRoom {
     create() {
       if (isOn()) return
       talk = []
-      enter(newCode(), { fresh: true, address: 'new' })
+      before = undefined
+      enter(newCode(), { fresh: true, host: true, address: 'new' })
     },
     enter(link) {
       const next = codeOf(link)
       if (!next || isOn()) return false
       talk = []
+      before = undefined
       enter(next)
       return true
     },
@@ -622,23 +633,24 @@ export function createRoom(needs: Needs): MatchRoom {
       before = options
       // The others see that he goes, and may wonder where to
       line?.say({ chat: ONCE_MORE })
-      const { you, seats } = told!
-      const team = seats[you]?.team
-      const place: RoomPlace = team === undefined ? { watch: true } : { seat: you, team }
-      enter(options.next, { fresh: true, place })
+      const { you, host } = told!
+      // All pages count the teams alike, and the next room gives other numbers to new ones
+      const team = teamsOf(told!.seats).findIndex(all => all.includes(you))
+      const place: RoomPlace = team < 0 ? { watch: true } : { seat: you, team }
+      enter(options.next, { fresh: true, host: you === host, place })
     },
     name(name) {
       const short = name.trim().slice(0, LETTERS)
       settings.set(NAME, short)
       if (short) line?.say({ name: short })
     },
-    move: (to, who) => line?.say(who === told?.you ? to : { ...to, who }),
+    move: (to, who) => line?.say(who === told?.you ? to : { ...to, who: numberOf(who) }),
     ready(on) {
       const hasPlace = told && told.you < (mapOf()?.players ?? 0)
       line?.say({ ready: on && hasPlace && has === options.map ? told!.choice : 0 })
     },
     choose,
-    kick: who => line?.say({ kick: who }),
+    kick: who => line?.say({ kick: numberOf(who) }),
     start: () => line?.say({ start: true }),
     say(text) {
       if (!text.trim()) return true

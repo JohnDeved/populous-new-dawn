@@ -2,11 +2,18 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { type Line, newCode, openLine, type Told } from '../app/match/line.ts'
+import type { RoomPlace } from '../app/parts.ts'
 import { net, own, pass, placeOf } from './match-net.ts'
 
 /** A page with a line, and what it has heard. */
-function page(code: string, name: string, fresh = false, place = {}) {
+function page(
+  code: string,
+  name: string,
+  fresh = false,
+  more: { place?: RoomPlace; host?: boolean } = {}
+) {
   const heard = {
+    name,
     turn: 0,
     broken: 0,
     chat: [] as string[],
@@ -15,7 +22,7 @@ function page(code: string, name: string, fresh = false, place = {}) {
     room: undefined as Told | undefined,
   }
   const line = openLine(
-    { code, name, fresh, place, have: () => heard.turn },
+    { code, name: () => heard.name, fresh, ...more, have: () => heard.turn },
     {
       told: room => void (heard.room = room),
       chat: (from, text) => void heard.chat.push(`${from} ${text}`),
@@ -53,12 +60,14 @@ function together(play = false) {
   return { code, ann, bob }
 }
 const browser = new Map<string, string>()
-Object.defineProperty(globalThis, 'localStorage', {
+const storage = {
   value: {
     getItem: (name: string) => browser.get(name) ?? null,
     setItem: (name: string, value: string) => browser.set(name, value),
+    removeItem: (name: string) => browser.delete(name),
   },
-})
+}
+Object.defineProperties(globalThis, { localStorage: storage, sessionStorage: storage })
 
 test('codes are long and of the letters that the server takes', () => {
   const codes = Array.from({ length: 200 }, newCode)
@@ -126,10 +135,10 @@ test('a line that comes back in the room has its place there again', () => {
   browser.clear()
   const cat = page(code, 'cat')
   browser.clear()
-  const dan = page(code, 'dan', false, { watch: true })
+  const dan = page(code, 'dan', false, { place: { watch: true } })
   pass(100)
   cat.line.say({ seat: 3 })
-  cat.line.say({ team: 1 })
+  cat.line.say({ team: 5 })
   bob.line.say({ watch: true })
   pass(100)
   const read = () => {
@@ -140,13 +149,48 @@ test('a line that comes back in the room has its place there again', () => {
     ]
   }
   const before = read()
-  assert.deepEqual(before, ['ann 0', null, null, 'cat 1', 'bob', 'dan'])
+  assert.deepEqual(before, ['ann 4', null, null, 'cat 5', 'bob', 'dan'])
   net.isCut = true
   pass(40_000)
   net.isCut = false
   pass(6500)
   assert.ok([bob, cat, dan].every(({ heard }) => heard.broken))
   assert.deepEqual(read(), before)
+})
+
+test('a page that is loaded again in the room has its place, and the name that it has now', () => {
+  const { code, ann, bob } = together()
+  const { team } = ann.heard.room!.seats[0]!
+  bob.line.say({ team })
+  bob.line.say({ name: (bob.heard.name = 'Robert') })
+  pass(100)
+  // The page goes without a word
+  const saved = new Map(browser)
+  placeOf(code).sockets[1]!.close()
+  pass(2000)
+  const read = () => ann.heard.room!.seats.map(one => one && [one.name, one.team])
+  assert.deepEqual(read(), [['ann', team], ['Robert', team], null, null])
+  const again = page(code, 'Robert')
+  pass(100)
+  assert.equal(bob.heard.over, 'again')
+  assert.deepEqual(read()[1], ['Robert', team])
+  for (const [name, value] of saved) browser.set(name, value)
+  again.line.say({ watch: true })
+  pass(100)
+  const third = page(code, 'Robert')
+  pass(100)
+  assert.deepEqual([names(ann), names(third)], [['Robert'], ['Robert']])
+  // Who leaves comes anew. Here all pages share one storage
+  pass(20_000)
+  browser.set('match place', JSON.stringify([code, { watch: true }]))
+  third.line.close()
+  assert.equal(browser.get('match place'), undefined)
+  pass(100)
+  browser.delete('match place')
+  const { heard } = page(code, 'Robert')
+  pass(100)
+  assert.equal(heard.room!.you, 1)
+  assert.notEqual(heard.room!.seats[1]!.team, team)
 })
 
 test('an older server, and a room of an older page', () => {
@@ -168,6 +212,12 @@ test('an older server, and a room of an older page', () => {
   ann.line.say({ options: { ...options, teams: [1, 1, 1, 1] } })
   pass(100)
   assert.deepEqual(teams(), [0, undefined, 2, undefined])
+  // A host can say anything
+  for (const wild of [[1e8, 1], [-1, '2'], [{}, null], 'x', 7]) {
+    ann.line.say({ options: { ...options, teams: wild } })
+    pass(100)
+    assert.deepEqual(teams(), [0, undefined, 2, undefined])
+  }
 })
 
 /** The names of who watches, as this page reads them. */
@@ -184,7 +234,7 @@ test('a spectator says nothing, and comes back after a hole in the line', () => 
   const { heard } = watcher(code, 'cat')
   const said = net.said.length
   pass(20_000)
-  assert.equal(heard.room!.you, 4)
+  assert.equal(heard.room!.you, 6)
   assert.deepEqual(names(ann), ['cat'])
   // One word a second of each player, and no more
   assert.ok(net.said.slice(said).filter(text => text === 'here').length <= 40)
@@ -246,7 +296,7 @@ test('a spectator who finds no free line tries again, and gets in', () => {
   assert.equal(heard.over, '')
   for (const one of closing) one.close()
   pass(3000)
-  assert.equal(heard.room!.you, 4)
+  assert.equal(heard.room!.you, 6)
 })
 
 test('a page whose player is out goes on after a hole, and a new page of his watches', () => {

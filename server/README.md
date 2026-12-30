@@ -19,15 +19,16 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=`.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
 - `have=` is the last closed turn that the page has. It gets all orders after it.
 - `played=1` says that this page had a seat in the room before its line broke, see [Spectators](#spectators).
-- `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, and on the way from one match to the next.
+- `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, after a reload, and on the way from one match to the next. There `team=` is 0 to 3, the place of the team in the order of the last match.
+- `host=1` comes with `new=1` from who makes the room, or was the host of the last match. The first one who says it gets the room.
 
-Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options, places}`, `{kick: who}` and `{start}`.
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
 
 - `{ready: choice}` names what the player has seen: the number `choice` of the room, which grows when the options change, or who plays, where or with whom. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
 - `{options, places}`: the map has so many places. `{start}` works when all who play are ready and there are two teams.
 - `{chat}` comes to everybody, also from a player who is out. A page should show only the last lines, and let a player mute another.
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
-- The host is who has made the room, also while he watches. If he is not there before the match, it is the first player who is. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
+- The host is who has made the room, also while he watches. While he is not there before the match, it is the first player who is. When he comes back he has it again. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
 
 The text `here` says that the page still listens, once a second. The text `ping` comes back as `pong`, so a page can measure its way.
 
@@ -68,12 +69,13 @@ The server does not know who has won. When the match is over for a page, it says
 
 ## The waiting room
 
-There are four seats, one for each tribe, and each player has a team, 0 to 3. Those with the same number are allies. All others in the room watch. Everybody has a number, `who`: a player that of his seat, a spectator one from 4 on.
+There are four seats, one for each tribe, and each player has a team. Those with the same number are allies. All others in the room watch. Everybody has a `number` from 4 on that nobody else in the room gets, whether he plays or watches. `you`, `host` and `from` are the seat of a player, and the number of a spectator.
 
 - Who comes gets the first free seat and a team of his own. If the map has none, he watches. Only the thirteenth is refused.
-- `{team: 2}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.
+- `{team: 5}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.
 - On a seat that is taken the wish stands at the player as `wants`. When the other one names his seat too, the two change. His own seat takes the wish back, and so does every change of the room.
-- With `who` the host moves somebody else: `{who: 4, team: 0}`. His word changes two seats at once.
+- A new team gets the next number, from 4 on, and none is given twice. So who comes back after a break gets his own team, and not that of a stranger. 0 to 3 are for the teams of the last match.
+- With `who` the host moves somebody else: `{who: 6, team: 4}`. His word changes two seats at once. `who` and `kick` are the `number`, because two can change their seats before his word is here. Older pages say the seat.
 - If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself.
 - Who loses his line loses his place, but his page asks for it again.
 

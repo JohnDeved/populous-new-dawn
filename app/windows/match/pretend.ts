@@ -83,7 +83,7 @@ export const STATES: Record<string, Shown> = {
       'Not all have the same version of the game. Load the page again, all of you, and create a new game.',
   },
   Connects: { state: 'enters' },
-  'Host alone': { seats: [ANN, null, null, null], missing: 'Only one plays' },
+  'Host alone': { seats: [ANN, null, null, null], missing: 'Send the link to your friends' },
   Host: { seats: [ANN, BOB, null, null], talk: words(3), missing: 'Not all are ready' },
   'Host, 1 vs 1 and one watches': {
     seats: [ANN, BOB, null, null],

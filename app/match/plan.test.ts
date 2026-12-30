@@ -78,7 +78,7 @@ test('a match begins with two teams, all of them ready, and each on a place of t
 })
 
 test('those with the same number are a team, and for the engine too', () => {
-  const seats = [sits('ann', 3), sits('bob', 12), sits('cat', 3), sits('dan', 3)]
+  const seats = [sits('ann', 3), sits('bob', 1e8), sits('cat', 3), sits('dan', 3)]
   assert.deepEqual(teamsOf(seats), [[0, 2, 3], [1]])
   assert.deepEqual(planOf({ seats, you: 0 }, good, 4).teams, [2, 3, 2, 2])
   assert.deepEqual(planOf(told(sits('ann', 1), null, sits('bob')), good, 4).teams, [3, 1, 2, 1])

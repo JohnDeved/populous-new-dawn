@@ -10,6 +10,8 @@ import type { RoomPlace, RoomSeat, Watcher } from '../parts.ts'
 const SERVER = 'wss://match.stonehead.app/match/'
 /** Where the browser keeps the secret ids: with it a player gets his seat back. So many rooms, the newest. */
 const [PLACE, ROOMS] = ['match', 4]
+/** Where a tab keeps its place in the waiting room, so that a reload leads back there. */
+const SEAT = 'match place'
 /** The letters of a code: none that look like another one. */
 const [LETTERS, LENGTH] = ['abcdefghjkmnpqrstuvwxyz23456789', 12]
 /** Milliseconds from one look at the line to the next, and between pings in a match and in a room. */
@@ -50,17 +52,16 @@ export interface Told {
 }
 /**
  * The same from a server that knows no teams, and of the spectators only the names. And a page that was loaded before
- * there were teams in the seats has them in the options of its room: 1 is alone.
+ * there were teams in the seats has them in the options of its room: 2 to 4 are teams, 1 is alone. A host can say
+ * anything there.
  */
 function read({ seats, watching, watchers = [], ...rest }: Told & { watchers?: string[] }): Told {
-  const { teams } = (rest.options ?? {}) as { teams?: number[] }
+  const { teams } = (rest.options ?? {}) as { teams?: unknown[] }
   return {
     ...rest,
     seats: seats.map((one, seat) => {
-      const team = teams?.[seat]
-      return (
-        one && { ...one, team: teams ? (team! > 1 ? SEATS + team! : seat) : (one.team ?? seat) }
-      )
+      const team = [2, 3, 4].find(number => number === teams?.[seat])
+      return one && { ...one, team: team ? SEATS + team : teams ? seat : (one.team ?? seat) }
     }),
     watching: watching ?? watchers.map((name, i) => ({ who: SEATS + i, name })),
   }
@@ -129,20 +130,43 @@ function idOf(code: string): string {
   return id
 }
 
+/** The place of this tab in this room, or none. */
+function placeIn(code: string): RoomPlace {
+  try {
+    const [room, place] = JSON.parse(sessionStorage.getItem(SEAT) ?? '[]')
+    if (room === code) return place
+  } catch {}
+  return {}
+}
+function keepPlace(code: string, place?: RoomPlace) {
+  try {
+    if (place) sessionStorage.setItem(SEAT, JSON.stringify([code, place]))
+    else sessionStorage.removeItem(SEAT)
+  } catch {}
+}
+
 /**
- * `fresh`: the room is made if there is none. `have` is asked before each try: the last closed turn that the
- * page has. `place`: where he would like to be in the room. `own` is for tests.
+ * `fresh`: the room is made if there is none, and with `host` he would like to be its host. `have` and `name` are
+ * asked before each try: the last closed turn that the page has, and what he is called by then. `place`: where he
+ * would like to be in the room. `own` is for tests.
  */
 export function openLine(
-  where: { code: string; name: string; fresh: boolean; have(): number; place?: RoomPlace },
+  where: {
+    code: string
+    name(): string
+    fresh: boolean
+    host?: boolean
+    have(): number
+    place?: RoomPlace
+  },
   tells: LineTells,
   { Socket = WebSocket, now = () => performance.now() } = {}
 ): Line {
-  const { code, name, have } = where
+  const { code, name, host, have } = where
   const id = idOf(code)
   let { fresh } = where
-  /** Before the match a seat is lost with the line. So a new line asks for the last place. */
-  let place = where.place ?? {}
+  /** Before the match a seat is lost with the line. So a new line asks for the last place, also after a reload. */
+  let place = where.place ?? placeIn(code)
   let socket: WebSocket | undefined
   let again: ReturnType<typeof setTimeout> | undefined
   let over = false
@@ -166,8 +190,13 @@ export function openLine(
 
   function open() {
     clearTimeout(again)
-    const about = new URLSearchParams({ id, name, version: import.meta.env?.VITE_MATCH ?? '' })
+    const about = new URLSearchParams({
+      id,
+      name: name(),
+      version: import.meta.env?.VITE_MATCH ?? '',
+    })
     if (fresh) about.set('new', '1')
+    if (fresh && host) about.set('host', '1')
     if (have()) about.set('have', String(have()))
     if (played) about.set('played', '1')
     for (const [what, value] of Object.entries(place)) about.set(what, String(Number(value)))
@@ -202,6 +231,8 @@ export function openLine(
   }
   function close() {
     over = true
+    // Who leaves comes anew
+    keepPlace(code)
     drop()
     clearTimeout(again)
     clearInterval(looks)
@@ -243,7 +274,10 @@ export function openLine(
       const room = read(said)
       fresh = false
       const me = room.seats[room.you]
-      if (!room.playing) place = me ? { seat: room.you, team: me.team } : { watch: true }
+      if (!room.playing) {
+        place = me ? { seat: room.you, team: me.team } : { watch: true }
+        keepPlace(code, place)
+      }
       const isIn = Boolean(me && !me.out)
       played ||= isIn
       const runs = room.playing && room.seats.some(one => one && !one.out)

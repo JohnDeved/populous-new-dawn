@@ -133,7 +133,7 @@ function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}
   kept.set('match', kept.get(browser) ?? '{}')
   const heard = { room: undefined as Told | undefined, orders: 0 }
   const line = openLine(
-    { code, name: browser, fresh, place, have: () => 0 },
+    { code, name: () => browser, fresh, place, have: () => 0 },
     {
       told: room => void (heard.room = room),
       bytes: ({ length }) => void (heard.orders += (length - 4) / 20),
@@ -164,7 +164,7 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   await play(200)
   assert.equal(room.state, 'waits')
   assert.deepEqual([room.you, room.host, room.options.map], [0, 0, 80])
-  assert.equal(room.missing, 'Only one plays')
+  assert.equal(room.missing, 'Send the link to your friends')
   // The pictures of all maps come with the first question
   assert.equal(room.picture(133), undefined)
   await new Promise<void>(done => room.on(() => room.picture(133) && done()))
@@ -405,11 +405,11 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   const code = codeNow()
   const [bob, cat] = [guest(code), guest(code, 'cat')]
   await play(200)
-  assert.deepEqual([bob.heard.room!.you, cat.heard.room!.you], [1, 4])
+  assert.deepEqual([bob.heard.room!.you, cat.heard.room!.you], [1, 6])
   room.choose({ map: 133 })
   await play(200)
   // Nobody is taken there by himself
-  assert.equal(cat.heard.room!.you, 4)
+  assert.equal(cat.heard.room!.you, 6)
   cat.line.say({ seat: 2 })
   // The room of the others. She has only made it
   const { next } = room.options
@@ -427,7 +427,7 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   room.on(() => void notices.add(room.notice))
   room.enter(code)
   await play(3000)
-  assert.deepEqual([room.watches, room.you, room.match!.plan.seat], [true, 4, -1])
+  assert.deepEqual([room.watches, room.you, room.match!.plan.seat], [true, 7, -1])
   assert.ok([...notices].some(notice => /^Catching up\.\.\. \d+%$/.test(notice ?? '')))
   assert.deepEqual(
     [room.state, room.notice, room.living, room.eyes],
@@ -471,13 +471,13 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   assert.equal(news().at(-1), 'bob has left the game')
   assert.equal(room.state, 'plays')
   await play(15_000)
-  assert.deepEqual([room.state, room.you, game.globals.menu], ['ended', 4, MULTIPLAYER])
+  assert.deepEqual([room.state, room.you, game.globals.menu], ['ended', 8, MULTIPLAYER])
   assert.ok(!back.heard.room!.seats[2]!.out)
   // She is the first in the next room, and chooses nothing there: that is for the first player
   room.again()
   await play(200)
   assert.deepEqual([codeNow(), room.state, room.watches, room.you], [next, 'waits', false, 4])
-  assert.deepEqual([room.host, room.options.map, room.missing], [-1, 0, 'Nobody plays'])
+  assert.deepEqual([room.host, room.options.map, room.missing], [-1, 0, 'Waiting for the others'])
   const host = guest(next, 'cat', { fresh: true, place: { seat: 2, team: 2 } })
   await play(100)
   const { options } = back.heard.room!
@@ -487,7 +487,7 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   assert.ok(room.say('may I play?'))
   room.move({ team: -1 })
   await play(100)
-  assert.deepEqual([room.you, room.teams, room.watchers], [0, [[0], [2]], []])
+  assert.deepEqual([room.you, room.teams, room.watchers], [0, [[2], [0]], []])
   assert.equal(room.talk.at(-1)!.from, 4)
   assert.deepEqual(errors, [])
 })
@@ -520,7 +520,7 @@ test('the host watches a match of two, and all come back', { skip }, async () =>
     room.watchers.map(({ who, name }) => [who, name]),
     [
       [4, 'ann'],
-      [5, 'dan'],
+      [7, 'dan'],
     ]
   )
   // Moving is no news, and he may talk
@@ -559,15 +559,16 @@ test('the host watches a match of two, and all come back', { skip }, async () =>
   await play(20_000)
   assert.deepEqual([room.state, room.winners, room.missing], ['ended', [2], undefined])
   const { next } = room.options
+  const again = guest(next, 'bob', { fresh: true, place: { seat: 1, team: 0 } })
+  await play(100)
+  assert.equal(again.heard.room!.host, 1)
+  // The host is still the host, also if somebody else was faster, and has the map
   room.again()
   await play(100)
-  const { team } = bob.heard.room!.seats[1]!
-  const again = guest(next, 'bob', { fresh: true, place: { seat: 1, team } })
-  const last = guest(next, 'cat', { place: { seat: 2, team: 2 } })
+  const last = guest(next, 'cat', { place: { seat: 2, team: 1 } })
   await play(200)
-  assert.deepEqual([room.watches, room.you, room.teams], [false, 4, [[1], [2]]])
-  // The first player is the host now
-  assert.equal(again.heard.room!.host, 1)
+  assert.deepEqual([room.watches, room.you, room.teams], [false, room.host, [[1], [2]]])
+  assert.deepEqual([again.heard.room!.host, room.options.map], [room.you, 128])
   assert.equal(last.heard.room!.you, 2)
   assert.deepEqual(errors, [])
 })
@@ -638,14 +639,14 @@ test('one against three, from the room to its end and into the next one', { skip
   assert.equal(room.state, 'ended')
 
   const { next } = room.options
-  const mine = room.seats[2]!.team
   // Somebody else is faster, and sits where she was
-  const first = guest(next, 'dan', { fresh: true, place: { seat: 2, team } })
+  const first = guest(next, 'dan', { fresh: true, place: { seat: 2, team: 1 } })
   await play(100)
   room.again()
   await play(200)
-  assert.deepEqual([room.you, room.host, first.heard.room!.host], [0, 2, 2])
-  assert.equal(room.seats[0]!.team, mine)
+  // Her team is the first one again, and she the host
+  assert.deepEqual([room.you, room.host, first.heard.room!.host], [0, 0, 0])
+  assert.deepEqual(room.teams, [[0], [2]])
   assert.deepEqual(errors, [])
 })
 

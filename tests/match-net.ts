@@ -29,7 +29,7 @@ export const net = {
 /** Its words, without what is new. */
 const older = (text: string) =>
   JSON.stringify(JSON.parse(text), (name, value) =>
-    ['team', 'wants', 'watching', 'watchers'].includes(name) ? undefined : value
+    ['team', 'number', 'wants', 'watching', 'watchers'].includes(name) ? undefined : value
   )
 const later = (what: () => void) => void setTimeout(() => net.isCut || what(), net.delay)
 

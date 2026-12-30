@@ -28,9 +28,10 @@ export function optionsOf(said: unknown, maps: readonly NetworkMap[]): RoomOptio
 
 /** The seats of each team, in the order of the numbers of the teams. */
 export function teamsOf(seats: Room['seats']): number[][] {
-  const teams: number[][] = []
-  for (const [seat, one] of seats.entries()) if (one) (teams[one.team] ??= []).push(seat)
-  return teams.filter(Boolean)
+  const teams = new Map<number, number[]>()
+  for (const [seat, one] of seats.entries())
+    if (one) teams.set(one.team, [...(teams.get(one.team) ?? []), seat])
+  return [...teams].toSorted(([a], [b]) => a - b).map(([, team]) => team)
 }
 
 /** Why these players cannot fight each other on this map. */

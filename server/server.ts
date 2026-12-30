@@ -65,6 +65,7 @@ const PLACES = 'wnam enam sam weur eeur apac apac-ne apac-se oc afr me'.split(' 
 
 interface Player {
   id: string // only he and we know it. With it he gets his seat back
+  number: number // everybody may know it. Nobody else in the room gets it
   name: string
   ready: boolean
   out: boolean
@@ -77,7 +78,7 @@ interface Whose {
   id: string
   trip?: number
   watches?: string // the name of a spectator. A player has none
-  who?: number // and his number, from `SEATS` on
+  number?: number // and his, as that of a player
 }
 /** Until this turn sums are not compared, because a page begins anew from the log after a difference. */
 interface Heals {
@@ -88,9 +89,11 @@ interface Heals {
 interface Room {
   version: string
   host: string
+  owner?: string // who has made the room. While he is not here, another one is the host
   playing: boolean
   options: unknown
   places: number // the map has so many of the seats
+  teams: number // the highest number of a team until now. None is given twice
   choice: number // one more with each change of the options, or of who plays where and with whom
   seats: (Player | null)[]
 }
@@ -99,7 +102,10 @@ export interface Told {
   /** `trip`: the way to us and back in milliseconds, as his page has measured it. */
   seats: (
     | null
-    | (Pick<Player, 'name' | 'ready' | 'out' | 'team' | 'wants'> & { here: boolean; trip?: number })
+    | (Pick<Player, 'number' | 'name' | 'ready' | 'out' | 'team' | 'wants'> & {
+        here: boolean
+        trip?: number
+      })
   )[]
   you: number
   host: number
@@ -156,6 +162,11 @@ export class Match extends DurableObject<unknown> {
   private timer: ReturnType<typeof setTimeout> | undefined
   /** Somebody has a new way, and nobody knows it yet. */
   private trips: ReturnType<typeof setTimeout> | undefined
+  /** What everybody knows, and what is written. Only what is new goes out, and costs a write. */
+  private shown = ''
+  private stored = JSON.stringify(this.room)
+  /** The highest number of anybody until now, above the seats. None is given twice. */
+  private number = SEATS - 1
   /** How many messages each player may still send, and when that was so. */
   private readonly left = new Map<unknown, { many: number; at: number }>()
 
@@ -166,11 +177,13 @@ export class Match extends DurableObject<unknown> {
     if (!this.room) return
     // A room that was stored before there were teams
     this.room.places ??= SEATS
+    this.room.teams ??= SEATS - 1
     for (const [seat, player] of this.room.seats.entries()) {
       if (!player) continue
       // After a restart everybody has his whole minute to come back
       player.heard = this.turn
       player.team ??= seat
+      player.number ??= this.newNumber()
     }
   }
 
@@ -188,6 +201,7 @@ export class Match extends DurableObject<unknown> {
    * Somebody comes, or comes back: ?id=&name=&version=&have=turns that he has already. &new=1 makes the room.
    * &played=1 says that this page has played here, so it goes on as it was, also if its player is out by now.
    * In the room &seat= and &team= say where he would like to be, and &watch=1 that he does not want to play.
+   * &host=1 comes from who makes the room, or was the host of the last match. The first one gets it.
    */
   fetch(request: Request): Response {
     const ask = Object.fromEntries(new URL(request.url).searchParams)
@@ -202,6 +216,7 @@ export class Match extends DurableObject<unknown> {
     else {
       for (const old of this.lines(id)) refuse(old, 'again')
       ours.serializeAttachment(whose)
+      this.shown = ''
       const { playing } = this.room!
       if (whose.watches && playing) this.show()
       else this.tell()
@@ -215,7 +230,7 @@ export class Match extends DurableObject<unknown> {
 
   /** What his line keeps, or why he does not get in. */
   private enter(id: string, ask: Record<string, string>): Whose | string {
-    const { version = '', new: fresh, played, watch } = ask
+    const { version = '', new: fresh, played, watch, host } = ask
     const name = clean(ask.name ?? '', 24) || 'Guest'
     if (id.length < 16) return 'id'
     // A match that has just been cleared is still in our memory
@@ -223,17 +238,19 @@ export class Match extends DurableObject<unknown> {
     if (!this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
     this.room ??= {
       version,
-      // Who has watched the last match can be the first here. Then the first player is the host
+      // Who has watched the last match can be the first here. Then the first player is the host, see `tell`
       host: watch ? '' : id,
       playing: false,
       options: {},
       places: SEATS,
+      teams: SEATS - 1,
       choice: 1,
       seats: Array(SEATS).fill(null),
     }
     const { seats, playing } = this.room
     if (!seats.some(Boolean) && !this.lines().length) this.room.version = version
     if (version !== this.room.version) return 'version'
+    if (host) this.room.owner ??= id
     const runs = playing && seats.some(player => player && !player.out)
     const back = seats.find(player => player?.id === id)
     if (back && !(runs && back.out && !played)) {
@@ -244,11 +261,12 @@ export class Match extends DurableObject<unknown> {
     if (playing && !runs) return 'over'
     const others = this.watchers().filter(one => one.id !== id)
     if (seats.filter(Boolean).length + others.length >= PEOPLE) return 'full'
-    if (!playing && !watch && this.sit(id, name, Number(ask.seat), Number(ask.team))) {
+    const number = this.newNumber()
+    if (!playing && !watch && this.sit(id, name, number, Number(ask.seat), Number(ask.team))) {
       this.changed()
       return { id }
     }
-    return { id, watches: name, who: this.freeNumber(id) }
+    return { id, watches: name, number }
   }
 
   webSocketMessage(line: Line, message: string | ArrayBuffer) {
@@ -398,20 +416,23 @@ export class Match extends DurableObject<unknown> {
   }
 
   /**
-   * Another place in the waiting room: `{watch}`, `{seat}`, `{team}`, any other number of a team for a new one.
+   * Another place in the waiting room: `{watch}`, `{seat}`, `{team}`, a number that no team has had for a new one.
    * Two change their seats when both want that, or by the host at once. False: nothing has changed.
    */
   private move(id: string, { watch, seat, team }: Record<string, unknown>, byHost: boolean) {
     const { seats, places } = this.room!
     const from = this.seatOf(id)
     const player = seats[from]
-    const [to, side] = [Number(seat ?? NaN), Number(team ?? NaN)]
+    const [to, side] = [seat, team].map(one => (typeof one === 'number' ? one : NaN)) as [
+      number,
+      number,
+    ]
     if (watch) return player ? this.stand(player) : false
     if (Number.isNaN(to) && Number.isNaN(side)) return false
     if (!player) {
       const [line] = this.lines(id) as [Line]
-      const { watches, trip } = whoseIs(line)!
-      if (!watches || !this.sit(id, watches, to, side)) return false
+      const { watches, number, trip } = whoseIs(line)!
+      if (!watches || !this.sit(id, watches, number!, to, side)) return false
       line.serializeAttachment({ id, trip } satisfies Whose)
       return true
     }
@@ -419,8 +440,8 @@ export class Match extends DurableObject<unknown> {
     let changes = false
     if (!Number.isNaN(side) && side !== player.team) {
       const isAlone = seats.every(one => one === player || one?.team !== player.team)
-      changes = isTeam(side) || !isAlone
-      if (changes) player.team = isTeam(side) ? side : this.freeTeam()
+      changes = this.isTeam(side) || !isAlone
+      if (changes) player.team = this.isTeam(side) ? side : ++this.room!.teams
     }
     const other = to < places ? seats[to] : undefined
     if (other === undefined || other === player) return changes
@@ -433,21 +454,20 @@ export class Match extends DurableObject<unknown> {
     return true
   }
   /** A seat for somebody who has none: this one, or the first that is free. */
-  private sit(id: string, name: string, wish: number, side: number) {
+  private sit(id: string, name: string, number: number, wish: number, side: number) {
     const { seats, places } = this.room!
     const seat = wish < places && seats[wish] === null ? wish : seats.indexOf(null)
     if (seat < 0 || seat >= places) return false
-    const team = isTeam(side) ? side : this.freeTeam()
-    seats[seat] = { id, name, ready: false, out: false, heard: this.turn, team }
+    const team = this.isTeam(side) ? side : ++this.room!.teams
+    seats[seat] = { id, number, name, ready: false, out: false, heard: this.turn, team }
     return true
   }
   /** From now on he watches. */
-  private stand({ id, name }: Player) {
+  private stand({ id, number, name }: Player) {
     const { seats } = this.room!
     seats[this.seatOf(id)] = null
     for (const line of this.lines(id)) {
-      const whose = { ...whoseIs(line)!, watches: name, who: this.freeNumber(id) }
-      line.serializeAttachment(whose satisfies Whose)
+      line.serializeAttachment({ ...whoseIs(line)!, watches: name, number } satisfies Whose)
     }
     return true
   }
@@ -560,15 +580,18 @@ export class Match extends DurableObject<unknown> {
     return joined([this.closed(), ...this.log.filter(record => turnOf(record) > have)])
   }
 
-  /** Everybody hears how the room is, and it is written down. */
+  /** Everybody hears how the room is, and it is written down, if that is new. */
   private tell() {
     const room = this.room!
     const { seats, playing } = room
     const here = seats.filter(one => one && this.players(one.id).length)
     // A host who is not here cannot start the match. One who watches can
-    const isHere = [...here, ...this.watchers()].some(one => one?.id === room.host)
-    if (!playing && here[0] && !isHere) room.host = here[0].id
-    this.store.put('room', room)
+    const isHere = (id?: string) => [...here, ...this.watchers()].some(one => one?.id === id)
+    if (!playing && isHere(room.owner)) room.host = room.owner!
+    else if (!playing && here[0] && !isHere(room.host)) room.host = here[0].id
+    const text = JSON.stringify(room)
+    if (text !== this.stored) this.store.put('room', room)
+    this.stored = text
     this.show()
   }
   private show() {
@@ -576,12 +599,12 @@ export class Match extends DurableObject<unknown> {
     const shown = seats.map(one => {
       if (!one) return null
       const [line] = this.players(one.id)
-      const { name, ready, out, team, wants } = one
+      const { number, name, ready, out, team, wants } = one
       const trip = line && whoseIs(line)?.trip
-      return { name, ready, out, team, wants, here: Boolean(line), trip }
+      return { number, name, ready, out, team, wants, here: Boolean(line), trip }
     })
     const watching = this.watchers().map(one => ({
-      who: one.who!,
+      who: one.number!,
       name: one.watches!,
       trip: one.trip,
     }))
@@ -594,6 +617,9 @@ export class Match extends DurableObject<unknown> {
       watching,
       watchers: watching.map(({ name }) => name),
     }
+    const text = JSON.stringify(told)
+    if (text === this.shown) return
+    this.shown = text
     for (const line of this.lines()) {
       const you = this.numberOf(whoseIs(line)!.id)
       line.send(JSON.stringify({ ...told, you } satisfies Told))
@@ -606,21 +632,21 @@ export class Match extends DurableObject<unknown> {
   /** What the others call him by, and back. */
   private numberOf(id: string) {
     const seat = this.seatOf(id)
-    return seat < 0 ? (this.watchers().find(one => one.id === id)?.who ?? -1) : seat
+    return seat < 0 ? (this.watchers().find(one => one.id === id)?.number ?? -1) : seat
   }
+  /** By his number. An older page names a seat, where another one can be by now. */
   private idOf(who: unknown) {
     if (typeof who !== 'number') return undefined
-    return this.room!.seats[who]?.id ?? this.watchers().find(one => one.who === who)?.id
+    const { seats } = this.room!
+    return (seats[who] ?? [...seats, ...this.watchers()].find(one => one?.number === who))?.id
   }
-  private freeNumber(id: string) {
-    const others = this.watchers().filter(one => one.id !== id)
-    return firstFree(
-      others.map(({ who }) => who),
-      SEATS
-    )
+  private newNumber() {
+    const taken = [...this.room!.seats, ...this.watchers()].map(one => one?.number ?? 0)
+    return (this.number = Math.max(this.number, ...taken) + 1)
   }
-  private freeTeam() {
-    return firstFree(this.room!.seats.map(one => one?.team))
+  /** Somebody has it or had it, or it is one of the last match. New ones come after those. */
+  private isTeam(team: number) {
+    return Number.isInteger(team) && team >= 0 && team <= this.room!.teams
   }
 
   private send(message: string | Uint8Array) {
@@ -646,14 +672,6 @@ export class Match extends DurableObject<unknown> {
       .map(line => whoseIs(line)!)
       .filter(whose => whose.watches)
   }
-}
-
-const isTeam = (team: number) => Number.isInteger(team) && team >= 0 && team < SEATS
-/** The first number that none of them has. */
-function firstFree(taken: unknown[], from = 0) {
-  let number = from
-  while (taken.includes(number)) number++
-  return number
 }
 
 const whoseIs = (line: Line) => line.deserializeAttachment() as Whose | null

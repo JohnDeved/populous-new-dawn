@@ -875,6 +875,8 @@ export interface RoomOptions {
   next: string
 }
 export interface RoomSeat {
+  /** From 4 on. The seat can go to another one, and this stays with him. */
+  number?: number
   name: string
   ready: boolean
   /** Has left, or was away for too long. */

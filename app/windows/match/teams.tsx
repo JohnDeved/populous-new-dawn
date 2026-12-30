@@ -64,33 +64,25 @@ export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: num
 }
 
 export function Teams({ room, people }: Seen) {
-  const { seats, teams, watchers, you, state } = room
+  const { seats, teams, watchers, state } = room
   const waits = state === 'waits'
   const places = waits ? placesOf(room) : teams.length
   const isFull = playing(room) >= places
-  const mayMove = (who: number) => waits && (who === you || you === room.host)
-  const order = JSON.stringify([teams, watchers.map(({ who }) => who)])
-  const drag = useDrag(order, mayMove, (who, place) => {
-    if (!canGo(room, who, place)) return false
-    room.move(place, who)
-    return true
-  })
+  const drag = useDrag(room)
+  const draft = useState<Draft>()
   /** One place for each player that the map can have, so nothing moves when somebody comes. */
   const boxes = Array.from({ length: Math.max(places, teams.length) }, (_, i) => {
-    const team = teams[i]
-    if (team)
+    const seated = teams[i]
+    if (seated) {
+      const { team } = seats[seated[0]!]!
       return (
-        <Box
-          key={i}
-          {...{ room }}
-          name={`Team ${NUMBERS[i + 1]}`}
-          place={{ team: seats[team[0]!]!.team }}
-        >
-          {team.map(seat => (
-            <Player key={seat} {...{ room, people, seat }} one={seats[seat]!} />
+        <Box key={`team ${team}`} {...{ room }} name={`Team ${NUMBERS[i + 1]}`} place={{ team }}>
+          {seated.map(seat => (
+            <Player key={seat} {...{ room, people, seat, draft }} one={seats[seat]!} />
           ))}
         </Box>
       )
+    }
     return i === teams.length && waits ? <NewTeam key={i} {...{ room }} /> : <div key={i} />
   })
   return (
@@ -99,7 +91,7 @@ export function Teams({ room, people }: Seen) {
         {boxes.flatMap((box, i) => [
           i > 0 && (
             <b key={`vs ${i}`} className="pop-gold">
-              {i < Math.max(teams.length, 2) && 'VS'}
+              {teams.length > 0 && i < Math.max(teams.length, 2) && 'VS'}
             </b>
           ),
           box,
@@ -114,7 +106,7 @@ export function Teams({ room, people }: Seen) {
         <List>
           <div className="pop-watchers">
             {watchers.map(one => (
-              <Spectator key={one.who} {...{ room, people, one }} />
+              <Spectator key={one.who} {...{ room, people, one, draft }} />
             ))}
           </div>
         </List>
@@ -209,7 +201,13 @@ const Deeds = ({ given, who, children }: { given: Seen; who: number; children: R
   </Dropdown>
 )
 
-function Player({ room, people, one, seat }: Seen & { one: RoomSeat; seat: number }) {
+function Player({
+  room,
+  people,
+  one,
+  seat,
+  draft,
+}: Seen & { one: RoomSeat; seat: number; draft: Drafts }) {
   const { you, host, state, seats } = room
   const { name, muted } = people.at(seat)!
   const waits = state === 'waits'
@@ -225,7 +223,7 @@ function Player({ room, people, one, seat }: Seen & { one: RoomSeat; seat: numbe
       )}
       {seat === you ? (
         waits ? (
-          <OwnName key={name} {...{ name, tribe }} onChange={room.name} />
+          <OwnName {...{ name, tribe, draft }} onChange={room.name} />
         ) : (
           <b className={tribe}>{name}</b>
         )
@@ -274,12 +272,18 @@ function Colour({ room, seat, one }: { room: Room; seat: number; one: RoomSeat }
   )
 }
 
-function Spectator({ room, people, one: { who, trip } }: Seen & { one: Watcher }) {
+function Spectator({
+  room,
+  people,
+  one: { who, trip },
+  draft,
+}: Seen & { one: Watcher; draft: Drafts }) {
   const { you, host, state } = room
   const { name, muted } = people.at(who)!
+  const isMine = who === you && state === 'waits'
   const words = (
     <>
-      <span>{name}</span>
+      {isMine ? <OwnName {...{ name, draft }} onChange={room.name} /> : <span>{name}</span>}
       {who === host && state === 'waits' && <span className="pop-gold">Host</span>}
       {muted && <span>Muted</span>}
       {!muted && state === 'waits' && trip !== undefined && <span>{Math.round(trip)} ms</span>}
@@ -288,7 +292,7 @@ function Spectator({ room, people, one: { who, trip } }: Seen & { one: Watcher }
   return (
     <div className="pop-card pop-watcher" data-who={who} data-own={who === you}>
       {who === you ? (
-        <b>{words}</b>
+        <div>{words}</div>
       ) : (
         <Deeds given={{ room, people }} {...{ who }}>
           {words}
@@ -298,42 +302,73 @@ function Spectator({ room, people, one: { who, trip } }: Seen & { one: Watcher }
   )
 }
 
-/** The others hear of it when it is ready. */
+/** What the player has typed as his name. */
+interface Draft {
+  text: string
+  /** He is in the field. */
+  types: boolean
+  /** The name before. */
+  old: string
+}
+type Drafts = [Draft | undefined, (draft?: Draft) => void]
+
+/** The others hear of it when it is ready. The draft outlives the card, because somebody can move that meanwhile. */
 function OwnName({
   name,
   tribe,
+  draft: [draft, setDraft],
   onChange,
 }: {
   name: string
-  tribe: string
+  tribe?: string
+  draft: Drafts
   onChange(name: string): void
 }) {
-  const [value, setValue] = useState(name)
-  const done = () => {
-    if (value.trim() && value !== name) onChange(value.trim())
-    else setValue(name)
+  const box = useRef<HTMLSpanElement>(null)
+  // On a new card he types on
+  useLayoutEffect(() => {
+    if (draft?.types) box.current!.querySelector('input')!.focus()
+  })
+  const type = (text: string) => setDraft({ text: text.slice(0, NAME), types: true, old: name })
+  function done() {
+    if (!draft?.types) return
+    const text = draft.text.trim() || name
+    if (text !== name) onChange(text)
+    setDraft({ text, types: false, old: name })
   }
+  // What is ready stays until the server has said it
+  const value = draft && (draft.types || draft.old === name) ? draft.text : name
   return (
-    <span className={tribe} onBlur={done}>
-      <Field {...{ value }} onChange={given => setValue(given.slice(0, NAME))} onEnter={done} />
+    <span className={tribe} ref={box} onFocus={() => type(value)} onBlur={done}>
+      <Field {...{ value }} onChange={type} onEnter={done} />
     </span>
   )
 }
 
+const placeIn = (box: HTMLElement) => JSON.parse(box.dataset.to!) as RoomPlace
+
 /**
  * A mouse drags a picture of the card, and the card stays until the server has moved it. With fingers a list
- * scrolls, so they press. `order`: another one, and everything is where it belongs.
+ * scrolls, so they press.
  */
-function useDrag(
-  order: string,
-  mayMove: (who: number) => boolean,
-  move: (who: number, place: RoomPlace) => boolean
-) {
-  const held = useRef<{ card: HTMLElement; x: number; y: number; image?: HTMLElement }>(undefined)
-  const over = useRef<Element>(undefined)
+function useDrag(room: Room) {
+  const held = useRef<{
+    card: HTMLElement
+    who: number
+    /** Who he is and in which team, or that he watches. */
+    from: string
+    x: number
+    y: number
+    image?: HTMLElement
+  }>(undefined)
+  const over = useRef<HTMLElement>(undefined)
   /** The click at the end of a drag is for nobody. */
   const skips = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const placeOf = (who: number) => {
+    const { number, team } = room.seats[who] ?? {}
+    return `${number} ${team} ${room.watchers.some(one => one.who === who)}`
+  }
   function drop() {
     clearTimeout(timer.current)
     held.current?.image?.remove()
@@ -341,19 +376,25 @@ function useDrag(
     over.current?.classList.remove('pop-lit')
     held.current = over.current = timer.current = undefined
   }
-  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- anew with every order
-  useLayoutEffect(() => drop, [order])
+  // The server has moved him, or he is gone. What others do does not take him out of the hand
+  useLayoutEffect(() => {
+    const now = held.current
+    if (now && (now.from !== placeOf(now.who) || room.state !== 'waits')) drop()
+  })
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- only at the end
+  useLayoutEffect(() => drop, [])
 
   return {
     onClickCapture: (event: MouseEvent) => skips.current && event.stopPropagation(),
     onPointerDown({ target, clientX: x, clientY: y, button, pointerType }: PointerEvent) {
       skips.current = false
       const card = (target as Element).closest<HTMLElement>('[data-who]')
-      if (!card || button || pointerType !== 'mouse') return
+      if (!card || button || pointerType !== 'mouse' || room.state !== 'waits') return
       if ((target as Element).closest('input, .pop-options')) return
-      if (!mayMove(Number(card.dataset.who))) return
+      const who = Number(card.dataset.who)
+      if (who !== room.you && room.you !== room.host) return
       drop()
-      held.current = { card, x, y }
+      held.current = { card, who, from: placeOf(who), x, y }
     },
     onPointerMove({ clientX: x, clientY: y, currentTarget, pointerId, buttons }: PointerEvent) {
       const now = held.current
@@ -372,17 +413,17 @@ function useDrag(
         now.card.classList.add('pop-away')
       }
       now.image.style.translate = `${x - now.x}px ${y - now.y}px`
-      const box = document.elementFromPoint(x, y)?.closest('[data-to]') ?? undefined
+      const under = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-to]')
+      const box = under && canGo(room, now.who, placeIn(under)) ? under : undefined
       if (box === over.current) return
       over.current?.classList.remove('pop-lit')
       box?.classList.add('pop-lit')
       over.current = box
     },
     onPointerUp() {
-      const now = held.current
-      const to = (over.current as HTMLElement | undefined)?.dataset.to
-      if (!now?.image || !now.card.isConnected || !to) return drop()
-      if (!move(Number(now.card.dataset.who), JSON.parse(to) as RoomPlace)) return drop()
+      const [now, box] = [held.current, over.current]
+      if (!now?.image || !box?.isConnected) return drop()
+      room.move(placeIn(box), now.who)
       timer.current = setTimeout(drop, WAITS)
     },
     onPointerCancel: drop,

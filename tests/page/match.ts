@@ -6,10 +6,11 @@
  *     node tests/page/match.ts [--teams 1,1] [--map 80] [--delay 60] [--minutes 3] [--trouble reload|cut|hide]
  *                              [--seconds 10] [--lobby 1] [--watch 1] [--software]
  *
- * --teams is how many play in each team, such as 1,3. --lobby: so many watch from the room on. --delay is the way to the server and back in milliseconds. --trouble happens to the last player in the
- * middle of the match, and lasts --seconds. The graphics card draws, or the times would say nothing; with
- * --software the processor does. --watch: so many come in the middle without a seat, click and press what they can,
- * and see the match to its end. Starts its own page. A picture of each player goes to work/match/.
+ * --teams is how many play in each team, such as 1,3. --lobby: so many watch from the room on. --delay is the way
+ * to the server and back in milliseconds. --trouble happens to the last player in the middle of the match, and lasts
+ * --seconds. The graphics card draws, or the times would say nothing; with --software the processor does. --watch: so
+ * many come in the middle without a seat, click and press what they can, and see the match to its end. Starts its own
+ * page. A picture of each player goes to work/match/.
  */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { mock } from 'node:test'
@@ -355,9 +356,25 @@ const lobby: Seat[] = []
 while (lobby.length < fromLobby) {
   const one = await open(lobby.length, link, 'guest')
   lobby.push(one)
+  const { page, net } = one
   // He has got a place, but only wants to watch
-  await press(one.page, /^watch$/i)
-  await until(one.page, () => room.you > 3)
+  await press(page, /^watch$/i)
+  await until(page, () => room.you > 3)
+  // While he types his name, the host, who is alone in his team, drags him into a new one and back
+  const card = host.getByRole('button', { name: net.name })
+  await page.locator('.pop-watcher input').selectText()
+  await page.keyboard.type('Sir ')
+  await card.dragTo(host.locator('.pop-new'))
+  await until(page, () => room.you < 4)
+  await page.keyboard.type(`${net.name} `)
+  await card.dragTo(host.locator('.pop-teams > .pop-box'))
+  await until(page, () => room.you > 3)
+  await page.keyboard.type('the')
+  await page.keyboard.press('Enter')
+  await host.locator('.pop-watcher', { hasText: `Sir ${net.name} the` }).waitFor()
+  // A reload leads back there
+  await page.reload()
+  await until(page, () => room.state === 'waits' && room.you > 3)
 }
 while (seats.length < players) seats.push(await open(seats.length, link))
 /** Each goes into the box of his team, but the host drags the third one there. */

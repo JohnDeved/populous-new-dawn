@@ -89,7 +89,7 @@
   .pop-over:has(.pop-room) {
     --large: calc(130 * var(--u));
     --small: calc(57 * var(--u));
-    --name: calc(11.5 * var(--u));
+    --name: calc(10.2 * var(--u));
   }
 }
 .pop-narrow {
@@ -184,7 +184,7 @@
   }
   &.pop-goes:hover,
   &:has(> small button:focus-visible),
-  &.pop-new:is(:hover, :focus-visible),
+  &.pop-new:enabled:is(:hover, :focus-visible),
   &.pop-lit {
     --edge: var(--lit);
     background: rgb(255 200 90 / 0.14);
@@ -207,13 +207,17 @@
   background: none;
   border: 0;
   outline: none;
+  /* The host may bring somebody else there */
   &:disabled {
+    pointer-events: auto;
+  }
+  .pop-teams:not(:has(.pop-held)) &:disabled {
     opacity: 0.5;
   }
 }
 /* Beside those who watch there is always room for two rows of them */
 .pop-teams > .pop-box {
-  height: calc(54 * var(--u));
+  height: calc(57 * var(--u));
 }
 .pop-watchers {
   display: flex;
@@ -268,8 +272,7 @@
     overflow: hidden;
     white-space: nowrap;
   }
-  &:not(.pop-watcher) b,
-  .pop-field {
+  &:not(.pop-watcher) :is(b, .pop-field) {
     font:
       var(--name) / var(--line) Populous,
       sans-serif;
@@ -300,10 +303,22 @@
   span + span {
     margin-left: calc(5 * var(--u));
   }
-  b,
+  > div {
+    padding: calc(2 * var(--u)) calc(5 * var(--u));
+  }
+  > .pop-choices {
+    padding: 0;
+  }
   #windows & > .pop-choices > button {
     display: block;
     padding: calc(2 * var(--u)) calc(5 * var(--u));
+  }
+  .pop-field {
+    width: calc(100 * var(--u));
+    min-height: 0;
+    /* No higher than the cards beside it */
+    margin: calc(-1 * var(--u)) 0 calc(-1 * var(--u)) calc(-3 * var(--u));
+    font: inherit;
   }
 }
 .pop-away {
@@ -450,6 +465,9 @@
     flex: 0 1 calc(260 * var(--u));
     min-width: 0;
   }
+  .pop-button {
+    flex: none;
+  }
 }
 /* Fingers need more room */
 @media (pointer: coarse) {
@@ -464,6 +482,13 @@
       min-height: 32px;
       align-content: center;
     }
+    .pop-field {
+      min-height: 30px;
+      margin-block: 0;
+    }
+    > div:has(.pop-field) {
+      padding-block: 0;
+    }
   }
   .pop-teams > .pop-box {
     height: calc(22 * var(--u) + 72px);
@@ -476,6 +501,7 @@
 /* A phone that lies on its side */
 @media (pointer: coarse) and (max-height: 480px) {
   .pop-over:has(.pop-narrow) {
+    --name: calc(12 * var(--u));
     --large: calc(240 * var(--u));
     --picture: calc(62 * var(--u));
     --small: calc(88 * var(--u));

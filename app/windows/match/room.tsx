@@ -227,10 +227,8 @@ function InRoom({ game, room, people }: Given) {
 }
 
 /** What the player waits for. */
-function hintOf({ seats, watchers, missing, you, host }: Room): string {
-  if (seats.filter(Boolean).length + watchers.length < 2) return 'Send the link to your friends.'
-  return missing ?? (you === host ? 'All are ready.' : 'All are ready. The host can start.')
-}
+const hintOf = ({ missing, you, host }: Room): string =>
+  missing ?? (you === host ? 'All are ready.' : 'All are ready. The host can start.')
 
 function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
   const [text, setText] = useState('')
