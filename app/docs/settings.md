@@ -13,6 +13,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/windows/settings/` | the page: it shows whatever the store has |
 | `app/windows/first/` | the questions before a new player's first menu |
 | `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
+| `app/windows/match/` | the room and the chat of a match, see 6 |
 | `app/windows/parts/` | the parts that windows are made of |
 
 **A setting is one record.** It says where it stands, what there is to choose, what a new player gets, and how it is carried out. The page needs no change for a new one. `choices` gives a choice, `range` a slider, neither of them a switch. `missing` makes it grey and says why. `shown` hides it while it is of no use.
@@ -27,13 +28,13 @@ What the player can set stands on one page of our own. The original's options ar
 
 **The engine holds some of them.** The original has bits and numbers for them, in `HELD` of `own-settings.ts`. They get their values right after `apply_default_options`, where the original reads its file `config00.dat`, and again at the start of each mission, because a new level sets some back. Loading a game and Restart Level leave them alone. A scene of the judge never starts the program, so nothing is written there. After each tick we look whether the engine has changed one, for example with Shift+L, and then the setting follows.
 
-- **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test and the Rolling Demo always play at 1.
+- **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test and the Rolling Demo always play at 1. In a match the row rests, and so does Gameplay: both are the same for all players.
 - **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show. The start of the tutorial sets it, so we read it before we write the others.
 - **Recordings** hold the settings among the bits of `level_flags`, `level_flags_2` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the engine changes there itself is not told, so a comparison finds it. A setting with `engine: true` changes the game, so the recording names it when it is not the standard.
 
 ## 2. The page
 
-The row Options of the menus opens it. For the engine its menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for that menu, and the window lies there. `showsOptions` in `bridge/situation.ts` says when. Of the keys that this menu gets, only Esc counts, because nobody sees its rows. The page is loaded as soon as a menu is open that can lead to it.
+The row Options of the menus opens it. For the engine its menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for the menus in `ownMenus`, and the window lies there. `showsOptions` in `bridge/situation.ts` says when. Of the keys that this menu gets, only Esc counts, because nobody sees its rows. The page is loaded as soon as a menu is open that can lead to it.
 
 Before a game it stands below the title. During a mission it stands on the left and the world goes on being drawn beside it, so one sees at once what a setting does. On an upright phone it takes the lower part.
 
@@ -55,7 +56,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 **Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
-**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
+**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Who comes by the link of a match is asked at his next visit, and `welcomed` is `false` until then. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
 
 - The film shows the same seconds of a recorded game of mission 1 in both looks, one above the other, so they cannot drift apart. `node tools/looks.ts` makes it anew. **Do that after the look of 2D-HD has clearly changed.** The rewards over the Stone Heads are left out.
 - There are two sizes. Windows with more than 1920 pixels in a row get 2560 x 1440 in AV1, if the device plays that smoothly. All others get 1920 x 1080 in H.264.
@@ -77,12 +78,13 @@ New windows are made with React, which is loaded with the first one. The parts l
 | `Dropdown` | a choice from a list in the glass frame of the window. It opens above the value if there is too little room below and scrolls like a `List` |
 | `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
+| `Sure` | a button that asks once more |
 | `KeyField` | waits for a key after a click |
 | `Field` | a line to type into |
 
 **Sizes.** `--u` in CSS is a unit of the interface: a pixel of the original at 640 x 480. Write lengths as `calc(8 * var(--u))`. Where a unit would be smaller than 0.7 CSS pixels it is 1, as on the pages of the menus.
 
-**Letters** are fonts. `font.ts` makes them out of the letter pictures of the game when the first window opens, with a shape for each colour of a letter (the tables COLR and CPAL). So text in a window is ordinary text: it wraps, it is sharp at every size, and `font-family: Populous` is all that a window needs. There are `Populous`, `Populous Small` and `Populous Large`, each with a golden palette: `font-palette: --gold`. Nothing of the original's artwork is in the repository.
+**Letters** are fonts. `font.ts` makes them out of the letter pictures of the game when the first window opens, with a shape for each colour of a letter (the tables COLR and CPAL). So text in a window is ordinary text: it wraps, it is sharp at every size, and `font-family: Populous` is all that a window needs. There are `Populous`, `Populous Small` and `Populous Large`, each with a golden palette, `font-palette: --gold`, and those of the tribes: `--blue`, `--red`, `--yellow`, `--green`. Nothing of the original's artwork is in the repository.
 
 **Pictures** are variables of CSS: `--glass`, `--button`, `--button-lit`, `--button-held`, `--tab`, `--tab-open`, `--tab-lit`, `--bar`, `--knob`, `--knob-lit`, `--handle`, `--handle-lit`. The painter of the interface makes them, enlarged to the next whole size. Use them with `border-image`, as `parts.css` does. They are made anew when a mission brings other colours, a mod other files, or the window another size.
 
@@ -133,7 +135,23 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 - **Time of day and weather** are only for the eye, and only the look 2D-HD shows them. The window writes `Picture.sky` and the settings "Weather" and "Day and night". The hour is not kept: each mission begins at its own. Neither the engine nor recordings hear of it.
 - **Cheats of the original:** its buttons press the key below Escape with a digit (`controls.md`, chapter 5), so the game hears the same as from the keyboard, and a recorded game has them.
 
-## 6. Checks
+## 6. The windows of a match
+
+`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. From then on the menu Multiplayer, number 4, belongs to it.
+
+| When | Shows |
+| --- | --- |
+| Menu 4 is open | `RoomPage`: the way to a room, the room, and the same page with the result after a match |
+| A match runs | `TalkLayer`: news, the last lines of the chat, and who has lost his line. Clicks go through it |
+| The match loads | nothing, because the game has its own picture for that |
+
+- **The chat in a match** opens with the original's key, M. The page hears the command of that key in `process_cmd`, so it opens also while the game is paused. While it is open, the players show with their ping. Enter sends, Esc closes it. Without a line the text stays in the field.
+- **Muting** is only for this page. `people.ts` keeps it, and the lines, with the player: also when he changes his seat or his name, and when he comes back.
+- **Esc in the room** asks before it leaves. In a field it only leads out of the field.
+- On a phone one part of the room shows at a time, as pages.
+- `?parts` in the address, page Match, shows every state without a server: `pretend.ts`.
+
+## 7. Checks
 
 | Command | Checks |
 | --- | --- |

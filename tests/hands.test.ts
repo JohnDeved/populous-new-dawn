@@ -312,19 +312,18 @@ test(
 )
 
 test(
-  'under a menu, in the demo, with others, on the way out and while land is shaped an order waits',
+  'under a menu, in the demo, on the way out and while land is shaped an order waits',
   { skip },
   async () => {
     const game = await begin()
     const { globals, state } = game
-    const [NEARBY, NETWORK] = [0x5f, 8]
+    const NEARBY = 0x5f
     globals.session_flags_2 |= IMPROVED
     game.order(NEARBY)
     for (const [name, bit] of [
       ['level_flags_1', MENU_OPEN],
       ['demo_flags', DEMO_PLAYS],
       ['load_level_flags', LEAVES_RESULT],
-      ['session_flags', NETWORK],
       ['session_flags_2', IMPROVED],
     ] as const) {
       globals[name] ^= bit

@@ -1,0 +1,89 @@
+/** WebSockets of a page to the real match server without a network. For tests, with a clock that they turn. */
+import { mock } from 'node:test'
+import { answers, pass, Place, type Socket } from '../server/place.ts'
+
+mock.timers.reset()
+mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] })
+Object.assign(globalThis, { addEventListener() {}, removeEventListener() {} })
+
+const places = new Map<string, Place>()
+/** The object of a room. */
+export function placeOf(code: string): Place {
+  const place = places.get(code) ?? new Place()
+  places.set(code, place)
+  return place
+}
+
+export const net = {
+  /** Nothing comes through, and no line says so. */
+  isCut: false,
+  /** Milliseconds one way. */
+  delay: 10,
+  /** The addresses that the pages have asked for. */
+  asked: [] as URLSearchParams[],
+  /** What the pages have sent as text. */
+  said: [] as string[],
+}
+const later = (what: () => void) => void setTimeout(() => net.isCut || what(), net.delay)
+
+class PageSocket extends EventTarget {
+  readyState = 0
+  binaryType = ''
+  private readonly place: Place
+  private end: Socket | undefined
+  constructor(url: string) {
+    super()
+    const { pathname, search, searchParams } = new URL(url)
+    this.place = placeOf(pathname.split('/').at(-1)!)
+    net.asked.push(searchParams)
+    later(() => {
+      if (this.readyState) return
+      const { place } = this
+      place.match.fetch(new Request(`http://x/${search}`))
+      const end = (this.end = place.sockets.at(-1)!)
+      const isRefused = end.readyState !== WebSocket.OPEN
+      const bring = (data: unknown) => later(() => this.tell('message', data))
+      later(() => {
+        this.readyState = 1
+        this.tell('open')
+      })
+      // What came before anybody listened
+      for (const news of end.got.splice(0))
+        bring(news instanceof Uint8Array ? news.buffer : JSON.stringify(news))
+      end.heard = data => bring(typeof data === 'string' ? data : data.slice().buffer)
+      end.closed = () => later(() => this.close(true))
+      if (isRefused) end.closed()
+    })
+  }
+  private tell(name: string, data?: unknown) {
+    this.dispatchEvent(Object.assign(new Event(name), { data }))
+  }
+  send(data: string | Uint8Array) {
+    if (typeof data === 'string' && data !== 'ping') net.said.push(data)
+    later(() => {
+      const { end } = this
+      if (!end || end.readyState !== WebSocket.OPEN) return
+      const answer = typeof data === 'string' && answers.get(data)
+      if (answer) later(() => this.tell('message', answer))
+      else
+        this.place.match.webSocketMessage(
+          end,
+          typeof data === 'string' ? data : (data.slice().buffer as ArrayBuffer)
+        )
+    })
+  }
+  close(byServer = false) {
+    if (this.readyState === 3) return
+    this.readyState = 3
+    this.tell('close')
+    const { end } = this
+    if (!end || byServer) return
+    delete end.closed
+    later(() => {
+      end.close()
+      this.place.match.webSocketClose(end)
+    })
+  }
+}
+export const own = { Socket: PageSocket as unknown as typeof WebSocket, now: () => Date.now() }
+export { pass }

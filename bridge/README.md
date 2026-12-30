@@ -27,7 +27,7 @@ The page records every mission while it is played. A recording holds what reache
 | `demo.ts` | What the page has to know of the Rolling Demo in advance |
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
-| `copy.ts` | A copy of the mission in memory, for recordings and after an error |
+| `copy.ts` | A copy of the mission in memory, for recordings, after an error and for matches |
 | `input.ts` | Pointer, keys and mouse buttons for the engine, and the codes of the buttons |
 | `situation.ts` | What the engine shows now: which screen, a page over the world, what is in hand. And the numbers for that: screens, menus, missions, bits of flags, options. If more than one file needs such a number, it stands here. Numbers of objects, cells, pictures, texts and actions are not here, but with the code that reads them |
 | `hooks.ts` | What a mod can do with a function of the game |
@@ -36,6 +36,13 @@ The page records every mission while it is played. A recording holds what reache
 | `shared.ts` | Two routines of the original that several parts of the page need: headings, and the rows of pictures |
 | `views.ts` | Records in memory as objects with named fields |
 | `engine.ts` | The WebAssembly module, its memory and its slots |
+| `match.ts` | A match of several players: turns, orders, guesses and going back |
+| `match-start.ts` | How a match begins: map, seats, teams |
+| `match-orders.ts` | Which orders count in a match, for the pages and the server |
+| `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
+| `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
+| `match-sum.ts` | The number that must be the same for all players after a turn |
+| `match-file.ts` | What it takes to play a match again: its plan and its orders, for reports |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
 
 ## How it works
@@ -69,6 +76,41 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 - With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The engine only sets both back.
 - After `left` turns true the engine has asked for another screen, for example with Space after a result. `leave()` ends the mission. `interface_state` then says which screen is on: 7 the menus, 10 the star map, 12 the credits, and `begins` that it is not set up yet. `tick` takes their steps too. `app/flow.ts` does all of this in the page, and loads the files of each screen.
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
+
+## A match
+
+`Match` runs a match of several players. It gets and gives bytes, and knows nothing of lines, rooms and pages; those are in [server/README.md](../server/README.md). The game runs ahead of the server, so an order happens at once. It goes back when the others have done something that it did not foresee.
+
+    const match = new Match(game, { map: 133, seat: 0, empty: [3], teams: [1, 1, 1, 1], seed: 0, names: ['Ann', 'Bob', 'Cleo'] }, {
+      send: bytes => socket.send(bytes), // 15 bytes are an order, 8 a sum
+      ended: result => {},               // 'won' or 'lost'
+      out: seat => {},                   // this tribe is beaten, or its player has left
+      died: ({ id, seat, model }) => {},
+    })
+
+The packs `core` and those of the map must be there before. Of a name count 15 letters, and what the fonts of the original do not have becomes the letter without its sign, or `?`. Everybody plays the improved game. What `ended`, `out` and `died` tell is certain. So are the messages of the engine, and `WON` and `LOST` in `session_flags`; they come later than the picture by the way to the server.
+
+| When | Call |
+| --- | --- |
+| Every frame | `clock.advance(match.time(now), ...)` in place of `clock.advance(now, ...)`, with a new `Clock` for the match. It runs up to 15 % faster or 8 % slower, to be in time. `tick` as always; a tick of a match can be one without a new turn |
+| In `controls` of `tick`, after each thing that can give an order | `match.give()`. During a match `hurryOrder()` is the same. Two orders in one turn need two calls. It ends a box around people too, see `endBox` |
+| Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
+| `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
+| `{differs}` | `match.again()`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
+| The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed` |
+| The page was loaded again | A new `Match` and `have=0`. The server tells everything from the start |
+| The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
+| The match is over for this page | `match.end()` before another mission starts. That one is no network game any more, and has the gameplay that the player has chosen |
+
+To read: `turn` is the one on the screen, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
+
+- An order that the server does not send back within 4 seconds vanishes from the picture.
+- Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
+- A tribe without a player is gone for good. In the original its Shaman comes back after half a minute and stands there until the end (`endReturn`).
+- A tick changes nothing that counts, but the interface may keep numbers of objects. Whatever a page keeps itself, such as the person whom the camera follows, can be gone after a tick.
+- The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
+- A mod that changes the engine must be the same for all, or the games differ.
+- `tests/match-memory.test.ts` finds by itself what a match leaves behind when it goes back. What a page adds to the memory of the engine belongs to `SCREEN` in `match-memory.ts`, or to the match for all.
 
 ## A mod
 

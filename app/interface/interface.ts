@@ -6,7 +6,6 @@ import {
   isMenuOpen,
   MENUS,
   NEAR_GROUND,
-  OPTIONS,
   STAR_MAP,
   STAR_MAP_MENU,
   STATISTICS_OPEN,
@@ -28,7 +27,7 @@ import type { Box, Item } from './items.ts'
 import * as items from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
-import { isButton, scrollList, typedAt } from './menus/rows.ts'
+import { isButton, ownMenus, scrollList, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
 import { nameAt, placeInEngine } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
@@ -87,11 +86,16 @@ const larger = ({ x, y, width, height }: Box, by: number): Box => ({
   height: height * by,
 })
 
+interface Made extends Interface {
+  /** Numbers of menus that are not drawn, because a window of ours lies there. */
+  readonly ownMenus: Set<number>
+}
+
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
  * element shows. Only what has changed is painted again.
  */
-export function createInterface(game: Game, files: Files, picture: Picture): Interface {
+export function createInterface(game: Game, files: Files, picture: Picture): Made {
   readPicturesFrom(files.read)
   const ownRow = createOwnRow(game)
   const layouts = allLayouts(game.complain, ownRow)
@@ -197,8 +201,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     const isMenu = inMission(game)
       ? isMenuOpen(game)
       : on === MENUS || (on === STAR_MAP && (star_map_flags & STAR_MAP_MENU) !== 0)
-    // Our settings scroll by themselves
-    if (isMenu) return menu === OPTIONS ? undefined : `menu ${menu}`
+    // Windows of ours scroll by themselves
+    if (isMenu) return ownMenus.has(menu) ? undefined : `menu ${menu}`
     if (isBookOpen(game)) return BOOK
     return inMission(game) && level_flags_1 & STATISTICS_OPEN ? 'statistics' : undefined
   }
@@ -348,8 +352,9 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     return underStarMap(game, its, at.x, at.y)
   }
 
-  const made: Interface = {
+  const made: Made = {
     layouts,
+    ownMenus,
     items,
     art: artOf(game),
     ownRow,

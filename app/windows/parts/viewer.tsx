@@ -1,5 +1,11 @@
 import { useState } from 'react'
+import type { Game } from '../../../bridge/game.ts'
 import type { Windows } from '../../parts.ts'
+import type { Given } from '../match/match.ts'
+import { createPeople } from '../match/people.ts'
+import { pretendRoom, STATES } from '../match/pretend.ts'
+import { RoomPage } from '../match/room.tsx'
+import { TalkLayer } from '../match/talk.tsx'
 import {
   Button,
   Choice,
@@ -16,14 +22,15 @@ import {
   Window,
 } from './parts.tsx'
 
-const PAGES = ['All parts', 'Much text']
+const PAGES = ['All parts', 'Much text', 'Match']
 const SIZES = [
   ['small', 'Small'],
   ['large', 'Large'],
 ] as const
 const NOT_HERE = 'Not on this device.'
 
-function Viewer({ onClose }: { onClose(): void }) {
+/** `onMatch`: shows the windows of a match in this state. */
+function Viewer({ onClose, onMatch }: { onClose(): void; onMatch(state: string): void }) {
   const [page, setPage] = useState(PAGES[0]!)
   const [on, setOn] = useState(true)
   const [size, setSize] = useState<'small' | 'large'>('small')
@@ -93,8 +100,14 @@ function Viewer({ onClose }: { onClose(): void }) {
               </Button>
             </Row>
           </>
-        ) : (
+        ) : page === PAGES[1] ? (
           Array.from({ length: 40 }, (_, i) => <Text key={i}>Line {i + 1}</Text>)
+        ) : (
+          Object.keys(STATES).map(state => (
+            <Row key={state} label={state}>
+              <Button onClick={() => onMatch(state)}>Show</Button>
+            </Row>
+          ))
         )}
       </List>
       <footer>
@@ -107,5 +120,32 @@ function Viewer({ onClose }: { onClose(): void }) {
 
 /** Every part in every state: `&parts` in the address. */
 export function showParts(windows: Windows): void {
-  const close = windows.add('parts', () => <Viewer onClose={() => close()} />)
+  const open = () => {
+    const close = windows.add('parts', () => (
+      <Viewer
+        onClose={() => close()}
+        onMatch={state => {
+          close()
+          match(state)
+        }}
+      />
+    ))
+  }
+  function match(name: string) {
+    const room = pretendRoom(STATES[name]!)
+    const { game } = globalThis as unknown as { game: Game }
+    const given: Given = {
+      game,
+      room,
+      people: createPeople(room),
+      settings: { get: () => 'Ann' },
+      onBack() {
+        close()
+        open()
+      },
+    }
+    const Page = room.state === 'plays' ? TalkLayer : RoomPage
+    const close = windows.add('match', () => <Page {...given} />)
+  }
+  open()
 }

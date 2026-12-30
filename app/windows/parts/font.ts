@@ -13,8 +13,18 @@ const PIXEL = 64
 const EM = 16 * PIXEL
 /** Character of the first letter. */
 const FIRST = 32
-/** The other palette is golden, for headings: the colours multiplied by this. */
-const GOLD = [255, 200, 90]
+/**
+ * The palettes: the colours multiplied by these. As they are, golden for headings, and those of the
+ * tribes. parts.css gives them their names.
+ */
+const TINTS = [
+  [255, 255, 255],
+  [255, 200, 90],
+  [120, 185, 340],
+  [255, 130, 110],
+  [255, 235, 80],
+  [130, 235, 110],
+]
 
 type Point = readonly [x: number, y: number]
 /** Numbers of 1, 2 or 4 bytes, the highest byte first. */
@@ -139,15 +149,15 @@ export function fontOf(name: string, { height, letters }: { height: number; lett
   ])
   const paint = (tint: number[]) =>
     colours.flatMap(colour => [
-      ...[colour & 255, (colour >> 8) & 255, colour >> 16].map(
-        (part, i) => (part * tint[2 - i]!) / 255
+      ...[colour & 255, (colour >> 8) & 255, colour >> 16].map((part, i) =>
+        Math.min((part * tint[2 - i]!) / 255, 255)
       ),
       255,
     ])
   const words = (text: string) => [...text].flatMap(letter => u16(letter.charCodeAt(0)))
   const names = [name, 'Regular', name, name, '1', name.replaceAll(' ', '')]
   let text = 0
-  const [COLR, CPAL] = [14, 16]
+  const [COLR, CPAL] = [14, 12 + 2 * TINTS.length]
   return assemble({
     COLR: [
       ...u16(0, letters.length),
@@ -157,11 +167,10 @@ export function fontOf(name: string, { height, letters }: { height: number; lett
       ...layers!,
     ],
     CPAL: [
-      ...u16(0, colours.length, 2, 2 * colours.length),
+      ...u16(0, colours.length, TINTS.length, TINTS.length * colours.length),
       ...u32(CPAL),
-      ...u16(0, colours.length),
-      ...paint([255, 255, 255]),
-      ...paint(GOLD),
+      ...u16(...TINTS.map((_, i) => i * colours.length)),
+      ...TINTS.flatMap(paint),
     ],
     'OS/2': [
       ...u16(4, widest, 400, 5, 0, ...Array.from({ length: 10 }, () => EM / 2), 0),
