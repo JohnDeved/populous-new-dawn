@@ -113,19 +113,19 @@ def prove(program, name, tell):
         raise Open('not in original.h')
     problem, has_records = None, False
     for separate in (1, 2, 0):  # what is true of the records of the game: what is easy to solve, all, and nothing
-        run, needs = Run(program, name, True, separate), []
+        run = Run(program, name, True, separate)
         try:
             found, note = compare(run, name)
-            if found and run.uses_unset and not differs_with_0(program, name, separate):
-                found, needs = None, ['what the original never sets is 0']
         except Open as this:
             reason = this
             continue
         finally:
             has_records |= run.has_records
         if not found:
-            needs = [ROWS] * run.has_records + needs
-            if run.small_answers and not is_same_with_any_answer(program, name, separate):
+            needs = [ROWS] * run.has_records
+            if run.uses_unset and not is_same_too(Run(program, name, True, separate, unset_is_0=False), name):
+                needs.append('what the original never sets is 0')
+            if run.small_answers and not is_same_too(Run(program, name, False, separate), name):
                 needs.append(f'{" and ".join(sorted(run.small_answers))} answers with 0 above it')
             return True, 'if ' + ', and '.join(needs) if needs else note
         if run.is_vague or separate == 0 and has_records:  # products are only known by their factors. So this may be
@@ -140,19 +140,20 @@ def prove(program, name, tell):
     raise reason
 
 
-def differs_with_0(program, name, separate):
-    """Whether the two still differ if what the original reads before it has set it is 0, as in ours."""
+def is_same_too(run, name):
+    """Whether they are also the same with less that is taken for granted. No time left means that nobody knows."""
     try:
-        return bool(compare(Run(program, name, True, separate, True), name)[0])
-    except Open:
-        return True
-
-
-def is_same_with_any_answer(program, name, separate):
-    try:
-        return not compare(Run(program, name, False, separate), name)[0]
+        return not compare(run, name)[0]
     except Open:
         return False
+    except Late:
+        limit(0)
+        return False
+
+
+def limit(seconds):
+    """Stop after so much work of this process, however busy the machine is."""
+    signal.setitimer(signal.ITIMER_PROF, seconds)
 
 
 def child(program, name, seconds, answers):
@@ -163,8 +164,6 @@ def child(program, name, seconds, answers):
         is_late = True
         limit(1)  # again, because what is raised while something is tidied up gets lost
         raise Late
-
-    def limit(seconds): signal.setitimer(signal.ITIMER_PROF, seconds)  # of work, however busy the machine is
     sys.unraisablehook = lambda _: None
 
     def tell(problem):
@@ -182,7 +181,7 @@ def child(program, name, seconds, answers):
         answers.put((name, 'open', 'time'))
     except Exception as error:  # a solver that is stopped in the middle, or a mistake in this file
         answers.put((name, *(('open', 'time') if is_late else ('BROKEN', f'{type(error).__name__} {error}'[:80]))))
-    limit(0)
+    signal.signal(signal.SIGPROF, signal.SIG_IGN)
     answers.close()
     answers.join_thread()
 

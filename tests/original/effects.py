@@ -30,12 +30,13 @@ class Use:
         self.always = set()  # written in every way
         self.is_known = True
         self.is_tested = False  # it asks whether it is 0
+        self.is_late = False  # it may read there when it has written somewhere, perhaps just there by another way
 
 
 def point(size, is_const):
     """What the type of an argument says: it leads to one point. It may be read, and written if it is not const."""
     use = Use()
-    use.reads = set(range(size))
+    use.reads, use.is_late = set(range(size)), True
     use.writes = use.always = set() if is_const else use.reads
     return use
 
@@ -90,14 +91,17 @@ def places_in_table(read, block):
 
 
 class State:
-    """At the start of a block: registers, own stack, and the bytes behind arguments that are written for sure."""
+    """At the start of a block: registers, own stack, the bytes behind arguments that are written for sure, and whether
+    anything outside of the own stack may have been written."""
 
-    def __init__(self, registers, stack, done):
-        self.registers, self.stack, self.done = registers, stack, done
+    def __init__(self, registers, stack, done, has_written=False):
+        self.registers, self.stack, self.done, self.has_written = registers, stack, done, has_written
 
-    def copy(self): return State(dict(self.registers), dict(self.stack), set(self.done))
+    def copy(self): return State(dict(self.registers), dict(self.stack), set(self.done), self.has_written)
 
-    def key(self): return frozenset(self.registers.items()), frozenset(self.stack.items()), frozenset(self.done)
+    def key(self):
+        return (frozenset(self.registers.items()), frozenset(self.stack.items()), frozenset(self.done),
+                self.has_written)
 
     def forget(self, start, size):
         for at in range(start - 3, start + size):
@@ -163,8 +167,9 @@ class Function:
                 return state.slot(at[1])
             self.escapes(state.slot(at[1] & ~3))
         elif at and at[0] == 'argument':
-            self.effects.use(at[1]).reads.update(
-                at[2] + i for i in range(size) if (at[1], at[2] + i) not in state.done)
+            new = {at[2] + i for i in range(size) if (at[1], at[2] + i) not in state.done}
+            self.effects.use(at[1]).reads |= new
+            self.effects.use(at[1]).is_late |= bool(new) and state.has_written
         elif at and at[0] == 'comes in':
             self.effects.registers = True
         return None
@@ -182,7 +187,9 @@ class Function:
             raise TooMuch  # others can write its own stack from now on
         if at == OWN:
             state.stack = {slot: None for slot in state.stack} | {4 * i: None for i in range(1, 12)}
-        elif at and at[0] == 'argument':
+            return
+        state.has_written = True
+        if at and at[0] == 'argument':
             self.effects.use(at[1]).writes.update(range(at[2], at[2] + size))
             state.done.update((at[1], at[2] + i) for i in range(size))
         else:
@@ -329,6 +336,8 @@ class Function:
                     raise TooMuch
                 self.effects.registers |= bool(given and given[0] == 'comes in')
         self.effects.other |= its.other
+        for i, size in its.sizes.items():  # after a jump its arguments are the own ones
+            self.effects.looks_at(stack + 4 + 4 * i, size)
         given = {i: state.slot(stack + 4 + 4 * i) for i in its.uses}
         for i, use in its.uses.items():
             if not use.is_known or given[i] and given[i][0] in ('number', 'comes in') and use.writes:
@@ -349,6 +358,7 @@ class Function:
                     state.forget(given[i][1] + at, 1)
             else:
                 self.effects.other |= bool(use.writes)
+        state.has_written |= its.other or any(use.writes for use in its.uses.values())
         for register in SCRATCH:
             state.registers[register] = None
         state.registers[ESP] = 'stack', stack + 4 + its.pops
@@ -356,7 +366,9 @@ class Function:
     def pass_on(self, state, argument, use):
         _, i, start = argument
         mine = self.effects.use(i)
-        mine.reads |= {start + at for at in use.reads if (i, start + at) not in state.done}
+        new = {start + at for at in use.reads if (i, start + at) not in state.done}
+        mine.reads |= new
+        mine.is_late |= bool(new) and (use.is_late or state.has_written)
         mine.writes |= {start + at for at in use.writes}
         mine.is_tested |= use.is_tested
         state.done |= {(i, start + at) for at in use.always}

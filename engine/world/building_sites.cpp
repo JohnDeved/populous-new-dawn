@@ -15,15 +15,13 @@ HOOKABLE u8 cell_has_blocking_scenery(PackedCell cell) { return has_blocking_sce
 // 0044f220
 HOOKABLE u8 neighbors_clear(PackedCell cell_number, i16 own_building, i8 tribe) {
   const HalfCell first = unpacked(cell_number).moved(-2, -2);
-  bool is_clear = true;
-  for (i32 y = 0; y < 3; y++)
-    for (i32 x = 0; x < 3; x++) {
-      const Cell &cell = cell_at(first.moved(2 * x, 2 * y));
-      const ObjectId id = cell.building_id();
-      if (id == ObjectId::none || i32(id) == own_building) continue;
-      if (cell.has(CellFlag::building) || !is_foreign_tower_plan(find(id), tribe)) is_clear = false;
-    }
-  return is_clear;
+  for (i32 i = 0; i < 9; i++) {
+    const Cell &cell = cell_at(first.moved(i % 3 * 2, i / 3 * 2));
+    const ObjectId id = cell.building_id();
+    if (id == ObjectId::none || i32(id) == own_building) continue;
+    if (cell.has(CellFlag::building) || !is_foreign_tower_plan(find(id), tribe)) return false;
+  }
+  return true;
 }
 
 static bool is_too_steep_for(BuildingModel model, PackedCell cell) {

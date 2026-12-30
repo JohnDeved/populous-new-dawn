@@ -104,7 +104,7 @@ HOOKABLE void terrain_drift(const Position *place, i16 *velocity) {
   terrain_slope_velocity(&plus_x, at_plus_x);
   terrain_slope_velocity(&minus_y, at_minus_y);
   terrain_slope_velocity(&minus_x, at_minus_x);
-  velocity[x] = velocity[height] = velocity[y] = 0;
+  velocity[x] = velocity[height] = velocity[y] = 0;  // the original does so before the call, too
   terrain_slope_velocity(place, velocity);
   // Between two slopes that face each other nothing slides
   if (at_plus_x[x] < 0 && at_minus_x[x] > 0) velocity[x] = 0;

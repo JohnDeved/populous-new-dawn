@@ -4,7 +4,7 @@ import re
 import struct
 from bisect import bisect
 from functools import cache
-from itertools import takewhile
+from itertools import combinations, takewhile
 from math import prod
 from pathlib import Path
 
@@ -397,7 +397,7 @@ class Way:
 class Run:
     """Follows the ways through one function, the original's and ours."""
 
-    def __init__(self, program, name, clean, separate=0, unset_is_0=False):
+    def __init__(self, program, name, clean, separate=0, unset_is_0=True):
         # clean: a small answer of a call has 0 above it. separate: see `rows`
         self.kinds = [table_of(kind) for kind in program.types[name][1]]
         self.is_vague = False  # a product was only known by its factors
@@ -470,8 +470,8 @@ class Run:
         return way.stack[at]
 
     def passed(self, way, at):
-        """A byte of a local whose address is given to a function. What the original has never set there it does not
-        use either. Ours has 0 there."""
+        """A byte of a local whose address is given to a function. If the original has never set it, that function does
+        not read it either. Ours has 0 there."""
         never_set = BitVec(f'stack {at - STACK}', 8)
         if not self.is_ours and at < STACK and way.stack.get(at, never_set).eq(never_set):
             return number(0, 8)
@@ -777,8 +777,8 @@ class Run:
                     raise Open('address of a local given')
                 own[i] = argument.as_long()
                 argument = number(1 + list(own.values()).index(own[i]))  # where it lies is of no interest
-            if use and use.is_known and use.reads and not use.writes:
-                # It only reads there. So the bytes count and not the address, which can be that of a copy
+            if use and use.is_known and use.reads and not use.writes and not use.is_late:
+                # It only reads there, and before it writes anything. So the bytes count and not the address, which can be that of a copy
                 argument = simplify(If(argument == 0, number(0), number(1))) if use.is_tested else number(0)
             elif (bits := min(width(kind), its.bits(i))) < 32:  # it does not look at what is above
                 argument = simplify(ZeroExt(32 - bits, Extract(bits - 1, 0, argument))) if bits else number(0)
@@ -787,9 +787,9 @@ class Run:
                 given += [self.passed(way, own[i] + at) if i in own else self.byte(way, simplify(start + at))
                           for at in sorted(use.reads)]
         uses = {i: use for i in own if (use := types.get(i) or its.uses.get(i))}
-        ranges = sorted({(own[i] + min(u.reads | u.writes), own[i] + max(u.reads | u.writes)) for i, u in uses.items()
-                         if u.reads | u.writes})
-        if any(b[0] <= a[1] for a, b in zip(ranges, ranges[1:])):
+        ranges = [(own[i] + min(u.reads | u.writes), own[i] + max(u.reads | u.writes), bool(u.writes))
+                  for i, u in uses.items() if u.reads | u.writes]
+        if any(a[0] <= b[1] and b[0] <= a[1] and (a[2] or b[2]) for a, b in combinations(ranges, 2)):
             raise Open('locals that overlap given')
         writes = [(i, at, at in use.always) for i, use in sorted(uses.items()) for at in sorted(use.writes)]
         changes_memory = its.other or any(use.writes for i, use in its.uses.items() if i not in own)
@@ -813,7 +813,7 @@ class Run:
         is_written = iter(rest[len(writes):])
         for (i, at, always), byte in zip(writes, rest):
             if not always:
-                byte = If(next(is_written) == 1, byte, self.passed(way, own[i] + at))
+                byte = If(next(is_written) == 1, byte, self.own_byte(way, own[i] + at))
             way.stack[own[i] + at] = byte
         way.registers[REGISTER['eax']] = answer
         if table := table_of(result.strip() + ' '):

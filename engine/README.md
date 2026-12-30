@@ -33,7 +33,7 @@ In these places the original uses memory it never set, so its result is chance, 
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
 | `start_cell_search`, `next_search_cell` | A search goes in rings or in squares. With a third kind it leaves part of its record as it was, and answers with what an earlier call has left. Ours takes any other kind for rings. All 34 calls in the program ask for rings |
 | `menu_key` | At a grey choice it reads a variable that it has never set, so chance decides whether the cursor keys stop there. Ours goes past it. Only its own options, which the page replaces, have grey choices |
-| `init_hut_annex` | An annex without the arguments that name its hut gets a shape from memory that was never set. Only `set_up_building` creates one, and it gives them |
+| `init_hut_annex` | An annex without the arguments that name its hut gets a shape from memory that was never set. In a game only `set_up_building` creates one, and it gives them. Level files cannot have any. Command 0x86, a cheat that puts any object on the map, gives none |
 | `append_obstacle_path` | With a third follower, or a path of more than 256 nodes, it copies over other memory, and byte by byte in another order than ours. The only call, in `solve_person_path`, asks for follower 0 or 1, and `search_person_path` takes the most nodes from a byte |
 | `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |
 

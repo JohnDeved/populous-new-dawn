@@ -720,7 +720,7 @@ class Loop:
                 if not is_local(at) and self.is_known(at):
                     found.update((x.sexpr(), x) for i in range(size) for x in [simplify(at + i)])
         news = False
-        for key, at in found.items():
+        for key, at in {**self.kept, **found}.items():  # also what this way does not look at
             if key in self.not_kept:
                 continue
             was, now = simplify(Select(self.now[0].memory, at)), simplify(self.run.byte(a, at))
