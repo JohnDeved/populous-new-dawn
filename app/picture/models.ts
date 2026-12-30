@@ -424,9 +424,15 @@ export function models(stage: Stage): Layer {
         records.update()
         upload(records)
       }
-      for (let at = 0; at < records.count * STRIDE; at += STRIDE) {
-        faces.of(records.data, at, turnPart)
-        if (faces.inPicture(screen)) faces.addTo(sorted, false, stage.hd?.lamps)
+      // Only the card needs the model in pieces. Its faces share a pose and a test against the screen.
+      let visible = false
+      for (let i = 0; i < records.count; i++) {
+        const at = i * STRIDE
+        if (!i || records.thing[i] !== records.thing[i - 1]) {
+          faces.of(records.data, at, turnPart)
+          visible = faces.inPicture(screen)
+        }
+        if (visible) faces.addTo(sorted, false, stage.hd?.lamps, at, screen)
       }
     },
   }

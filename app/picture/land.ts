@@ -5,7 +5,6 @@
  */
 import {
   attribute,
-  bool,
   float,
   Fn,
   If,
@@ -111,87 +110,90 @@ export function land(stage: Stage): Layer {
   /** What it writes there. */
   const cast = varyingProperty('vec4', 'landCast')
   /** `casts`: into the map of the sun. */
+  const triangle = (
+    casts: boolean,
+    offset: Node<'vec2'>,
+    here: Node<'vec2'>,
+    bits: Node<'float'>
+  ) => {
+    const crossed = has(bits, BIT.crossed).greaterThan(0.5)
+    const find = (name: string) => {
+      const both = attribute<'vec4'>(name, 'vec4')
+      const corner = select(crossed, both.zw, both.xy).toVar()
+      const at = here.add(corner).toVar()
+      const { x: height, y: light } = ground.corner(at).toVar()
+      // Half around the world the short way would not be the same for all corners of a triangle
+      const way = at.mul(512).sub(view.camera).div(2)
+      const flat = stage.hd ? vec3(way.x, height, way.y) : view.worldPoint(at.mul(512), height)
+      const bent = view.bend(flat).toVar()
+      const dim = stage.hd ? ground.shade(at) : float(0)
+      return {
+        corner,
+        light,
+        dim,
+        flat,
+        bent,
+        footprint: has(ground.cell(at).x, BIT.footprint),
+      }
+    }
+    const [a, b, c] = [find('first'), find('second'), find('third')]
+    const own = attribute<'vec3'>('position', 'vec3')
+    const { hd } = stage
+    if (hd && casts) {
+      const flat = a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).toVar()
+      cast.assign(hd.shadow.height(flat))
+      return hd.shadow.clip(flat, true)
+    }
+    const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
+    const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))
+    const far = max(bent.z.sub(dimming.x), 0).div(256)
+    const lost = min(far.mul(far).mul(dimming.y), 32)
+    const light = a.light
+      .mul(own.x)
+      .add(b.light.mul(own.y))
+      .add(c.light.mul(own.z))
+      .sub(exact ? lost.floor() : lost)
+      .toVar()
+
+    const flat = view.weight(bent).toVar()
+    weight.assign(flat)
+    place.assign(corner.mul(flat))
+    cell.assign(mod(here, MAP))
+    sea.assign(has(bits, BIT.sea))
+    if (hd) {
+      const dim = a.dim.mul(own.x).add(b.dim.mul(own.y)).add(c.dim.mul(own.z))
+      dark.assign(dim.div(SHADED).min(1).mul(flat))
+      point.assign(a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).mul(flat))
+      const high = (x: number, y: number) => ground.corner(here.add(corner).add(vec2(x, y))).x
+      const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
+      normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
+      near.assign(hd.water.near(here.add(corner)).mul(flat))
+      if (hd.mist) open.assign(hd.mist.open(here.add(corner)).mul(flat))
+    } else {
+      lit.assign(shade(light).mul(flat))
+      warm.assign(glow(light).mul(flat))
+    }
+    const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
+    const bias = isUnder.mul(FOOTPRINT)
+    const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
+    return view.clip(bent, view.paint(depths, bias, cellNode(offset.clamp(-LAST, LAST)), STEP.land))
+  }
+
   const placed = (casts: boolean, wanted?: Node<'float'>) =>
     Fn(() => {
       const offset = attribute<'vec2'>('cell', 'vec2')
       const here = offset.add(view.cell).toVar()
       const bits = ground.cell(here).x.toVar()
-      const crossed = has(bits, BIT.crossed).greaterThan(0.5)
-      const find = (name: string) => {
-        const both = attribute<'vec4'>(name, 'vec4')
-        const corner = select(crossed, both.zw, both.xy).toVar()
-        const at = here.add(corner).toVar()
-        const { x: height, y: light } = ground.corner(at).toVar()
-        // Half around the world the short way would not be the same for all corners of a triangle
-        const way = at.mul(512).sub(view.camera).div(2)
-        const flat = stage.hd ? vec3(way.x, height, way.y) : view.worldPoint(at.mul(512), height)
-        const bent = view.bend(flat).toVar()
-        const dim = stage.hd ? ground.shade(at) : float(0)
-        return {
-          corner,
-          light,
-          dim,
-          flat,
-          bent,
-          footprint: has(ground.cell(at).x, BIT.footprint),
-        }
-      }
-      const [a, b, c] = [find('first'), find('second'), find('third')]
-      const own = attribute<'vec3'>('position', 'vec3')
       const { hd } = stage
-      /** For 2D-HD: this triangle belongs to the other one of both meshes. */
-      const other = bool(false).toVar()
-      if (hd && casts) {
-        const flat = a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).toVar()
-        cast.assign(hd.shadow.height(flat))
-        return hd.shadow.clip(flat, true)
-      }
-      const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
-      const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))
-      const far = max(bent.z.sub(dimming.x), 0).div(256)
-      const lost = min(far.mul(far).mul(dimming.y), 32)
-      const light = a.light
-        .mul(own.x)
-        .add(b.light.mul(own.y))
-        .add(c.light.mul(own.z))
-        .sub(exact ? lost.floor() : lost)
-        .toVar()
-
-      const flat = view.weight(bent).toVar()
-      weight.assign(flat)
-      place.assign(corner.mul(flat))
-      cell.assign(mod(here, MAP))
-      sea.assign(has(bits, BIT.sea))
-      if (hd) {
-        const dim = a.dim.mul(own.x).add(b.dim.mul(own.y)).add(c.dim.mul(own.z))
-        dark.assign(dim.div(SHADED).min(1).mul(flat))
-        point.assign(a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).mul(flat))
-        const high = (x: number, y: number) => ground.corner(here.add(corner).add(vec2(x, y))).x
-        const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
-        normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
-        near.assign(hd.water.near(here.add(corner)).mul(flat))
-        if (wanted) {
-          // The painter goes by all corners of the cell, so both of its triangles are drawn by the same mesh
-          const wets = (x: number, y: number) => hd.water.wets(here.add(vec2(x, y)))
-          const isWet = max(max(wets(0, 0), wets(1, 0)), max(wets(0, 1), wets(1, 1)))
-            .greaterThan(0)
-            .or(has(bits, BIT.sea).greaterThan(0.5))
-          other.assign(select(isWet, 1, 0).notEqual(wanted))
-        }
-        if (hd.mist) open.assign(hd.mist.open(here.add(corner)).mul(flat))
-      } else {
-        lit.assign(shade(light).mul(flat))
-        warm.assign(glow(light).mul(flat))
-      }
-      const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
-      const bias = isUnder.mul(FOOTPRINT)
-      const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
-      const clip = view.clip(
-        bent,
-        view.paint(depths, bias, cellNode(offset.clamp(-LAST, LAST)), STEP.land)
+      if (!hd || !wanted) return triangle(casts, offset, here, bits)
+      // Both triangles belong to the same mesh. Leave the other one beside the picture.
+      const wet = hd.water.wets(here).or(has(bits, BIT.sea).greaterThan(0.5))
+      const clip = vec4(2, 2, 0, 1).toVar()
+      If(
+        select(wet, 1, 0).equal(wanted),
+        () => void clip.assign(triangle(casts, offset, here, bits))
       )
-      // Beside the picture, all three corners in one place
-      return wanted ? select(other, vec4(2, 2, 0, 1), clip) : clip
+      return clip
     })
 
   /** The colour of a pixel, by what the player has chosen. */

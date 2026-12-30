@@ -569,25 +569,36 @@ const down = (value: number, exact: boolean) => (exact ? Math.floor(value + 0.00
 const cellAt = (column: number, row: number) => 16 * ((row & 127) * 128 + (column & 127))
 const HEIGHT = 4
 
+/** One point of a posed model, on the map and on the screen. */
+class Projected {
+  pose = 0
+  leaf = 0
+  low = 0
+  x = 0
+  height = 0
+  y = 0
+  across = 0
+  down = 0
+  depth = 0
+}
+
 /** One triangle at a time as the vertex shader has it, for the sorted list and the pointer. */
 export class Triangles {
   /** Places of the three corners on the screen, in units. */
   readonly screen = new Float64Array(6)
   /** Depths of the corners. */
   readonly depths = new Float64Array(3)
-  light = 0
   /** We see its front. The back is seen only of unfinished buildings. */
   front = true
   bucket = 0
   step = 0
-  /** Number of its tile, `TILES` for none. */
-  tile = 0
   /** Shows the cut through an unfinished building. */
   cut = false
   /** For 2D-HD: it moves leaves. */
   wind: Wind | undefined
-  /** The face that was worked out last is one of leaves in the wind. */
-  private leaf = false
+  /** Faces share points. Keep their projections only for the chosen pose and view. */
+  private pose = 0
+  private readonly projected: Projected[] = []
   private readonly banks: Banks
   private readonly view: View
   private readonly points: Points
@@ -603,45 +614,68 @@ export class Triangles {
     this.points = new Points(stage)
   }
 
-  /** Choose a record. */
+  /** Choose the model. All of its pieces have the same pose. */
   of(data: Float32Array, at: number, turnPart: number): void {
+    this.pose++
     this.data = data
     this.at = at
     this.points.of(data, at, turnPart)
   }
 
-  private isLeaf(t: number): boolean {
+  private leaf(t: number): number {
     const { triangles } = this.banks.models
     const bits = triangles[t + 3]! | 0
-    if (!(bits & SOFT)) return false
-    return isLeaf(bits & 255, Math.min(triangles[t + 4]!, triangles[t + 6]!, triangles[t + 8]!))
+    if (!(bits & SOFT)) return 0
+    const tile = bits & 255
+    const u = Math.min(triangles[t + 4]!, triangles[t + 6]!, triangles[t + 8]!)
+    return isLeaf(tile, u) ? tile : 0
+  }
+
+  /** A point on a trunk may also be on a moving leaf. Hanging leaves can move by different amounts. */
+  private project(number: number, leaf: number, low: number): Projected | undefined {
+    const p = (this.projected[number] ??= new Projected())
+    if (p.pose === this.pose && p.leaf === leaf && p.low === low) return p
+    const { points, view } = this
+    points.take(number)
+    if (leaf) {
+      points.now[13] = low
+      this.wind!.swayAt(points.now, leaf === PALM)
+    }
+    if (!view.locateAt(points.now)) return
+    p.pose = this.pose
+    p.leaf = leaf
+    p.low = low
+    p.x = points.x / 2
+    p.height = points.height
+    p.y = points.y / 2
+    p.across = view.found.x
+    p.down = view.found.y
+    p.depth = view.found.depth
+    return p
   }
 
   /** Work out a triangle of the chosen model. False: nothing of it is seen. */
   take(triangle: number): boolean {
-    const { view, points, corners, screen, depths, data, at } = this
+    const { corners, screen, depths, data, at } = this
     const { triangles } = this.banks.models
     const t = 16 * triangle
     const stages = triangles[t + 11]! >> 8
     const stage = data[at + 18]!
     this.cut = stage >= 0 && ((stages >> (stage + 4)) & 1) !== 0
     if (stage >= 0 && !((stages >> stage) & 1)) return false
-    const kind = triangles[t + 3]! & 255
-    this.leaf = this.wind !== undefined && data[at + 27] === 1 && this.isLeaf(t)
+    const leaf = this.wind && data[at + 27] === 1 ? this.leaf(t) : 0
     let sum = 0
     for (let i = 0; i < 3; i++) {
-      points.take(triangles[t + i]! | 0)
-      if (this.leaf) {
-        points.now[13] = kind === HANGING ? triangles[t + 5 + 2 * i]! : 0
-        this.wind!.swayAt(points.now, kind === PALM)
-      }
-      if (!view.locateAt(points.now)) return false
-      corners[3 * i] = points.x / 2
-      corners[3 * i + 1] = points.height
-      corners[3 * i + 2] = points.y / 2
-      screen[2 * i] = view.found.x
-      screen[2 * i + 1] = view.found.y
-      sum += depths[i] = view.found.depth
+      const number = triangles[t + i]! | 0
+      const low = leaf === HANGING ? triangles[t + 5 + 2 * i]! : 0
+      const p = this.project(number, leaf, low)
+      if (!p) return false
+      corners[3 * i] = p.x
+      corners[3 * i + 1] = p.height
+      corners[3 * i + 2] = p.y
+      screen[2 * i] = p.across
+      screen[2 * i + 1] = p.down
+      sum += depths[i] = p.depth
     }
     const front =
       (screen[2]! - screen[0]!) * (screen[5]! - screen[1]!) -
@@ -649,32 +683,35 @@ export class Triangles {
     this.front = front > 0
     if (!this.front && stage < 0) return false
 
-    const bits = triangles[t + 3]! | 0
-    let light = data[at + 19]!
-    if (light < 0) {
-      light = this.shine(t, bits, data[at + 16]! & BELOW)
-      const first = depths[0]!
-      if (first > DARKER) light = Math.max(light + Math.ceil((DARKER - first) / 256), 1)
-    }
-    if (bits & BRIGHT && !this.cut) light = Math.max(light, 32)
-    // Kept as whole numbers, because others are garbage
-    this.light = light | 0
     this.bucket = bucketOf(meanOf(sum), -16 * triangles[t + 10]!)
     this.step = STEP.model + (triangles[t + 11]! & 255)
-    if (bits & PLAIN && !this.cut) this.tile = TILES
-    else {
-      const tile = this.cut ? CUT : bits + (bits & TRIBE_TILE ? data[at + 17]! : 0)
-      this.tile = (this.banks.shownTiles.image.data as Float32Array)[tile & 255]! | 0
-    }
     return true
   }
 
+  /** The original light. In 2D-HD the card lights the face instead. */
+  private light(t: number, bits: number): number {
+    const { data, at } = this
+    let light = data[at + 19]!
+    if (light < 0) {
+      light = this.shine(t, bits, data[at + 16]! & BELOW)
+      const first = this.depths[0]!
+      if (first > DARKER) light = Math.max(light + Math.ceil((DARKER - first) / 256), 1)
+    }
+    if (bits & BRIGHT && !this.cut) light = Math.max(light, 32)
+    return light | 0
+  }
+
+  private tile(bits: number): number {
+    if (bits & PLAIN && !this.cut) return TILES
+    const tile = this.cut ? CUT : bits + (bits & TRIBE_TILE ? this.data[this.at + 17]! : 0)
+    return (this.banks.shownTiles.image.data as Float32Array)[tile & 255]! | 0
+  }
+
   /**
-   * Adds the soft faces of the chosen record to the sorted list, or all of them. Those that shine throw
-   * light, if there are `lamps`.
+   * Adds the soft faces of the piece at `at`, or all of them. Each piece still has its own light for flames.
    */
-  addTo(list: Sorted, all = false, lamps?: Lamps): void {
-    const { data, at, screen, depths } = this
+  addTo(list: Sorted, all = false, lamps?: Lamps, at = this.at, frame?: Screen): void {
+    const { data, screen, depths } = this
     const { triangles } = this.banks.models
     const first = data[at + 12]!
     const end = first + data[at + 13]!
@@ -687,18 +724,21 @@ export class Triangles {
       const isCut = triangles[t + 11]! & cuts
       if (!isCut && (bits & HIDDEN || !(all || bits & SOFT))) continue
       if (!this.take(triangle)) continue
-      list.begin(this.bucket, cell, this.step)
+      // A fire beside the picture can still light what is in it.
+      const clipped = frame && !(bits & BRIGHT) && outside(screen, frame)
+      if (!clipped) list.begin(this.bucket, cell, this.step)
+      // Lightning keeps the last face's depths, even offscreen or across a switch to 2D-HD.
       const shines = bits & BRIGHT && !this.cut && BURNING.some(tile => tile === (bits & 255))
       const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
       list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
       if (shines && lamps) this.shineOn()
-      let opacity = 1
-      if (!this.cut) opacity = bits & GLASS ? PANE : bits & SOFT ? 1 : 0
-      // 2D-HD has light and haze of its own, and only adds some under the pointer. Flames are as bright as
-      // they can be, and a higher number would stand for a colour
-      const more = shines ? 0 : Math.max(data[at + 19]!, 0)
-      const light = list.lit ? FACE + more : this.light
-      const entry = list.triangle(this.tile, light, opacity)
+      if (clipped) continue
+      // The pointer adds light, except to flames that are already as bright as they can be.
+      const light = list.lit
+        ? FACE + (shines ? 0 : Math.max(data[at + 19]!, 0))
+        : this.light(t, bits)
+      const opacity = this.cut ? 1 : bits & GLASS ? PANE : bits & SOFT ? 1 : 0
+      const entry = list.triangle(this.tile(bits), light, opacity)
       // A cut surface shows its whole tile: 0 0, 1 0, 1 1 and in the second half 0 0, 1 1, 0 1
       const second = bits & SECOND ? 1 : 0
       for (let i = 0; i < 3; i++) {
@@ -758,4 +798,14 @@ export class Triangles {
     edges[5] = points.y / 2 - c[2]!
     return this.banks.lightOf(edges, under)
   }
+}
+
+/** All three corners are past one edge. Leave a unit for rounding on the card. */
+function outside(p: Float64Array, { width, height }: Screen): boolean {
+  return (
+    (p[0]! < -1 && p[2]! < -1 && p[4]! < -1) ||
+    (p[0]! > width + 1 && p[2]! > width + 1 && p[4]! > width + 1) ||
+    (p[1]! < -1 && p[3]! < -1 && p[5]! < -1) ||
+    (p[1]! > height + 1 && p[3]! > height + 1 && p[5]! > height + 1)
+  )
 }
