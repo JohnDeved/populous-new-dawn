@@ -57,6 +57,7 @@ const SCREEN = [
   [STATE + 0xc356e, STATE + 0xc3586], // places of the camera
   [STATE + 0xccd12, STATE + 0xccd14], // portrait in the panel
   [STATE + 0xccd1c, STATE + 0xccd20], // camera that follows somebody
+  [STATE + 0xcd6f0, STATE + 0xcd6f8], // where the camera looks at its places
 ] as const
 /** The same in the record of his tribe. */
 const OWN = [

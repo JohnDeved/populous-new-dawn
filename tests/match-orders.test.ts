@@ -2,6 +2,7 @@
 // in time, late, or never arrive, and what he sees when the server is silent or his guess was wrong.
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
+import { HEAP } from '../bridge/engine.ts'
 import type { Game } from '../bridge/game.ts'
 import { MOUSE, type Pointed } from '../bridge/input.ts'
 import { GAP, Match } from '../bridge/match.ts'
@@ -37,6 +38,8 @@ const POST_ENTRY = 16
 const REMOVES_POST = 0x7a
 /** The bytes of an object after its places in lists. */
 const [CONTENT, OBJECT] = [0x26, 179]
+/** Where the program's data begins, and in it the objects. */
+const [DATA, OBJECTS] = [0x580000, 0x89d178 + 0x432b0]
 /** Class of a spell that has been cast, and the model of the last one. */
 const [SPELL, ARMAGEDDON] = [11, 18]
 /** An arrow key. */
@@ -531,6 +534,45 @@ test('a click gives the same order however busy the enemy is', { skip }, async t
     given.map(([name, all]) => [name, ...all.map(one => one.slice(4).join(' '))])
   )
   assert.deepEqual(busy, quiet)
+})
+
+test('to go back to the same turns changes nothing in memory', { skip }, async t => {
+  const it = await table(t)
+  const { create, game, goBack, order, turn } = it
+  const { engine, player, state } = game
+  const mod = game.mod('ride')
+  t.after(() => mod.remove())
+  mod.hook('step_countdown', {
+    before() {
+      if (state.order_turn !== 140) return
+      game.view('person', player.shaman).vehicle = create(VEHICLE, BALLOON, 0, 0).id
+    },
+  })
+  play(it, 145)
+  // All that he can have in his hand or keep. A new kind of that needs a line here
+  player.camera_angle = 300
+  engine.call('save_camera_place', 1)
+  const shaman = game.view('object', player.shaman)
+  const { x, y } = shaman
+  for (let i = 0; i < 3; i++) {
+    game.point({ screen: { x: 300, y: 200 }, ground: { x, y } })
+    turn(() => i || order(PICK, 0, shaman.id))
+  }
+  assert.equal(player.selected_count, 1)
+  const before = engine.bytes.slice(DATA, HEAP)
+  goBack()
+  const globals = Object.entries(engine.description.globals).toSorted(([, a], [, b]) => a[0] - b[0])
+  const lost: string[] = []
+  engine.bytes.subarray(DATA, HEAP).forEach((now, i) => {
+    const at = DATA + i
+    // A picture writes into the objects that it shows
+    if (now === before[i] || (at >= OBJECTS && at < OBJECTS + 2000 * OBJECT)) return
+    const [name, [from]] = globals.findLast(([, [address]]) => address <= at)!
+    // Written anew before it is read
+    if (name === 'creation_args') return
+    lost.push(`${name} + 0x${(at - from).toString(16)}: ${before[i]} is ${now}`)
+  })
+  assert.deepEqual(lost, [])
 })
 
 test('to go back changes nothing that the player sees', { skip }, async t => {
