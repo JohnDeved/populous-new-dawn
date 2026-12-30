@@ -63,7 +63,8 @@ export function drawSpell(game: Game, button: Look, number: number, box: Box): I
 
   const held = isHeld(button)
   const stock = engine.bytes[profile.spell_stock + number]!
-  const [shots, gifts] = [stock & 15, stock >> 4]
+  const spent = Number(game.waitingCast === number && number !== 0)
+  const [shots, gifts] = [Math.max(stock & 15, spent) - spent, Math.max(stock >> 4, spent) - spent]
   const most = shaping ? type.shaping_max_stock : type.max_stock
   const empty = gift ? ROOM_IN_GIFT + Number(held) : held ? ROOM_HELD : ROOM
   const waits = number !== 0 && !(profile.paused_spells & (1 << (number - 1)))

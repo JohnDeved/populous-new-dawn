@@ -101,7 +101,7 @@ test('a match that goes back leaves nothing behind', { skip }, async () => {
     name: 'memory',
     map: 133,
     players: 2,
-    seconds: 26,
+    seconds: 34,
     delay: [60, 25],
     jitter: 15,
     storm: true,
