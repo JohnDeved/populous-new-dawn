@@ -7,6 +7,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 | `app/match/line.ts` | One line to one room: pings, breaks, comes back. It knows nothing of the game |
 | `app/match/plan.ts` | What the host has chosen: whether that can be, what is missing, and the plan of the match |
 | `app/match/maps.ts` | The maps of the original for several players, with their names, and a small picture of each with the start places |
+| `app/match/presses.ts` | What the player presses, for the log of the match, see [the reports](platform.md#reports-of-players). Nothing that he types |
 | `app/match/room.ts` | The room that the player is in, and the match that runs in it. The only file that knows both |
 
 `app/match` and the windows never import each other. They meet in `Room` of `app/parts.ts`, and `main.tsx` puts them together.

@@ -69,7 +69,7 @@ With the real mouse, keys and fingers in Chromium: `node tests/page/FILE`.
 | `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
 | `price.ts` | what each pass of a picture costs a real card: ten frozen scenes, old and new code in turn |
 | `report.ts` | reports of players: the window, the file, and the replay of it |
-| `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page |
+| `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page, and what the report of a player says of it |
 
 ## The report of a player
 
@@ -78,6 +78,8 @@ The page makes a zip file with a recording of the game, see "Reports of players"
     node tests/original/replay.ts stonehead-report-...zip                         says what the player wrote, and plays the game: the same, or between which turns it differs. After a crash it must stop in the last tick
     python tests/original/replay.py .tools/game stonehead-report-...zip           the same game in the original, every tick compared: where the engine is wrong. --every 100 is faster
     http://localhost:5173/?watch=/work/stonehead-report-...zip           shows the game in the page, from a folder of the project
+
+From a match, `replay.ts` says in this order what the player wrote, whether the match plays again to the sums that his page has sent and between which times it went another way, and what he saw: breaks of the line, the largest corrections, late and lost orders, and clicks that gave no order though something was in his hand. All times are minutes and seconds of the match. If the file is of another version of the game it says so first, and then a difference means nothing: play it with the commit that it names. An older file has only the orders.
 
 A game that was played with mods goes another way without them; `node tests/original/replay.ts` names them. `save.gz` in the file is the game at the end of the recording. The page opens it with `?saves` in the address, "Open a file". `node tests/page/report.ts` tries all of this, from the window in the page to the replay.
 
