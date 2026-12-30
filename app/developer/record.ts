@@ -342,7 +342,8 @@ export class Recorder {
     else now.push(['point', JSON.parse(JSON.stringify(pointed)) as Pointed])
   }
   private note<Result>(step: Step, action: () => Result): Result {
-    if (this.busy) return action()
+    // What is silent leaves nothing behind, see `comesSoon`
+    if (this.busy || this.game.events.silent) return action()
     ;(this.inTick ? this.during : this.before).push(step)
     this.busy = true
     try {

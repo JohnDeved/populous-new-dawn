@@ -23,7 +23,7 @@ import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
-import { carryOut, isAtOnce } from './at-once.ts'
+import { carryOut, dropCast, holdsCast, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
@@ -315,7 +315,8 @@ export function createControls(
     if (code === undefined || at?.covered) return false
     if (at && code === MOUSE.middle) return false
     if (!at && (down ? !HELD.has(code) : fresh.has(code) && !MODIFIERS.has(code))) return false
-    if (unseen || !game.hears || !isAtOnce(game) || locked() || keys.types) return false
+    if (unseen || holdsCast(game) || !game.hears || !isAtOnce(game) || locked() || keys.types)
+      return false
     return globals.draw_mode !== GLOBE && !isCovered(game)
   }
   function pass(event: Event) {
@@ -681,6 +682,7 @@ export function createControls(
     keys.mission()
     touch.mission()
     camera.mission()
+    dropCast(game)
     buttons.clear()
     pressed = undefined
     globe = undefined
@@ -742,7 +744,7 @@ export function createControls(
 
     get hurries() {
       // The release of a tap would come before anyone has seen the button down
-      return waiting.length > 0 && !unseen && isAtOnce(game)
+      return waiting.length > 0 && !unseen && isAtOnce(game) && !holdsCast(game)
     },
 
     deliver() {
@@ -752,7 +754,7 @@ export function createControls(
       before = now
       // From a button of the control panel, or from others since the last tick
       carryOut(game)
-      while (waiting.length) {
+      while (waiting.length && !holdsCast(game)) {
         const event = waiting[0]!
         const { at, code, down, last } = event
         // Of a flight too the engine only takes a note, and the next `aim` would wipe it out

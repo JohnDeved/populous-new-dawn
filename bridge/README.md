@@ -28,6 +28,7 @@ The page records every mission while it is played. A recording holds what reache
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
 | `copy.ts` | A copy of the mission in memory, for recordings, after an error and for matches |
+| `ahead.ts` | Whether something comes within the next turns: it plays them without a trace |
 | `input.ts` | Pointer, keys and mouse buttons for the engine, and the codes of the buttons |
 | `situation.ts` | What the engine shows now: which screen, a page over the world, what is in hand. And the numbers for that: screens, menus, missions, bits of flags, options. If more than one file needs such a number, it stands here. Numbers of objects, cells, pictures, texts and actions are not here, but with the code that reads them |
 | `hooks.ts` | What a mod can do with a function of the game |
@@ -105,6 +106,7 @@ The packs `core` and those of the map must be there before. Of a name count 15 l
 
 To read: `turn` is the one on the screen, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
 
+- A cast shortly before a hit throws the Shaman comes to `give` one turn late, see `app/controls/at-once.ts`. For the match it is an order like all others.
 - An order that the server does not send back within 4 seconds vanishes from the picture.
 - Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
 - A match begins with the records of the tribes as `boot` has left them (`unusedTribes`). Each level leaves something there that the start of the next one does not clear, and only on this page.

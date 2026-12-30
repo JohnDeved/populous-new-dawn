@@ -14,13 +14,11 @@ import {
   LEAVES_RESULT,
   MENU_OPEN,
 } from '../bridge/situation.ts'
-import type { Interface, Moment, Picture } from '../app/parts.ts'
+import type { Moment } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, setUp } from '../app/developer/recording.ts'
 import { carryOut } from '../app/controls/at-once.ts'
-import { CameraMan } from '../app/controls/camera.ts'
-import { createControls } from '../app/controls/controls.ts'
-import { pretendPage } from '../app/controls/pretend.ts'
+import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
 const [PERSON, BRAVE] = [1, 2]
@@ -88,34 +86,6 @@ function original(game: Game, { keys = [], drag }: Deed) {
     })
   }
   return where(game)
-}
-
-/** Our controls on a page of 640 x 480, with what is under the pointer: of the world, and of the interface. */
-function connect(
-  game: Game,
-  under: () => Omit<Pointed, 'screen'> = () => ({}),
-  at: () => string | undefined = () => undefined
-) {
-  const page = pretendPage()
-  const camera = new CameraMan(game)
-  const controls = createControls(
-    game,
-    { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
-    {
-      at,
-      inPanel: () => undefined,
-      ownRow: { takesKey: () => false },
-      pressOwnRow: () => false,
-      under: () => ({}),
-    } as unknown as Interface,
-    camera
-  )
-  controls.mission!()
-  controls.draw!({
-    screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: 100 },
-  } as Moment)
-  camera.at(1, 1)
-  return { page, camera, controls }
 }
 
 /** The page at so many pictures per second. */
