@@ -32,8 +32,8 @@ export interface AllMods extends Mods {
   /** Some shall run from the start on. */
   readonly wanted: boolean
   /**
-   * All players of a match need the same game, so mods rest until `rest(false)`. False: one has run in this
-   * visit, and may have left something behind. Then the page has to be loaded again.
+   * All players of a match need the same game, so mods rest until `rest(false)`. False: one runs, has run or
+   * starts in this visit, and may have left something behind. Then the page has to be loaded again.
    */
   rest(on: boolean): boolean
   /** For a saved game. */
@@ -69,7 +69,7 @@ export function createMods(needs: More): AllMods {
   let saved: Record<string, Record<string, unknown>> = {}
   let brought: typeof saved | undefined
   let { rests } = needs
-  /** One has run in this visit. */
+  /** One has run in this visit, or is on its way to. */
   let used = false
 
   const told = () => {
@@ -252,6 +252,7 @@ export function createMods(needs: More): AllMods {
   /** Before the program starts, or before mods run again in it. */
   async function prepareAll() {
     if (!wanted.length) return
+    used = true
     if (!only && !(await canStart())) {
       wanted = []
       return tell(
@@ -308,6 +309,7 @@ export function createMods(needs: More): AllMods {
       if (!(await needs.ask(info, place, hasCode))) return
       // The window stays while a match begins
       if (rests) throw new Error(NONE)
+      used = true
       await look()
       const { put } = await import('./store.ts')
       // If the browser keeps nothing it lasts until the page closes

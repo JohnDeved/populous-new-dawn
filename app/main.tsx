@@ -36,7 +36,8 @@ import { createInterface } from './interface/interface.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
-import { late } from './late.ts'
+import { late, reach } from './late.ts'
+import { goTo } from './match/address.ts'
 import type { MatchRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
@@ -283,6 +284,7 @@ async function start() {
       play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
       menu: () => void flow.title(MULTIPLAYER),
       rest: () => mods.rest(true),
+      reach,
     })
     add('room', room)
     Object.assign(globalThis, { room })
@@ -295,6 +297,12 @@ async function start() {
     link,
     settings,
     mods,
+    leave() {
+      if (room) room.leave()
+      // Its files are not there yet
+      else goTo('')
+      mods.rest(false)
+    },
     tell: notes.fail,
   })
   add('match window', matches)
@@ -307,7 +315,14 @@ async function start() {
     test?.open()
     player?.begin()
   }
-  const menu = ['Menu', () => void flow.title()] as const
+  /** Out of a match it leads to the room, as every way does. */
+  const menu = [
+    'Menu',
+    () => {
+      const isOn = room?.state === 'loads' || room?.state === 'plays'
+      void flow.title(isOn ? MULTIPLAYER : undefined)
+    },
+  ] as const
   const flow = createFlow({
     game,
     files,

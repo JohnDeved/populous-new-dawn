@@ -16,6 +16,7 @@ import type {
   Sound,
   Talk,
 } from '../parts.ts'
+import { addressOf, goTo } from './address.ts'
 import { type Line, type LineTells, newCode, openLine, type Refused, type Told } from './line.ts'
 import { drawMap, listMaps } from './maps.ts'
 import { ALONE, codeOf, faultOf, missingOf, optionsOf, planOf, sidesOf } from './plan.ts'
@@ -48,6 +49,8 @@ const [NO_FILE, NO_LINE] = [
   'The map does not come. Trying again...',
 ]
 const SILENT = 'The match server does not answer. Look at your connection, or try again later.'
+const NO_RELOAD =
+  'The page could not be loaded again without your mods. Look at your connection, or try again later.'
 /** The free day of the server begins at midnight UTC. */
 const opens = () =>
   new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], {
@@ -88,6 +91,8 @@ interface Needs {
   menu(): void
   /** Lets the mods rest. False: only a page that is loaded again has none. */
   rest(): boolean
+  /** Fails if the page could not be loaded now. */
+  reach(): Promise<void>
 }
 
 export interface MatchRoom extends Room {
@@ -97,12 +102,14 @@ export interface MatchRoom extends Room {
 }
 
 export function createRoom(needs: Needs): MatchRoom {
-  const { game, files, settings, sound, play, menu, rest, line: open = openLine } = needs
+  const { game, files, settings, sound, play, menu, rest, reach, line: open = openLine } = needs
   const { now = () => performance.now() } = needs
   const { globals } = game
   const listeners = new Set<() => void>()
   let state: Room['state'] = 'none'
   let code = ''
+  /** The page loads this address as soon as that is sure to work. */
+  let loads: URL | undefined
   let line: Line | undefined
   let told: Told | undefined
   let options = NOTHING
@@ -167,10 +174,11 @@ export function createRoom(needs: Needs): MatchRoom {
     sound.draw()
   }
 
-  function enter(next: string, fresh = false) {
-    if (!rest()) return location.replace(addressOf(fresh ? 'new' : next))
+  /** `place`: where a reload leads to until the server has said that there is this room. */
+  function enter(next: string, fresh = false, place = next) {
     line?.close()
-    ;[told, options, result, trip, lost, reason] = [
+    ;[line, told, options, result, trip, lost, reason] = [
+      undefined,
       undefined,
       NOTHING,
       undefined,
@@ -178,12 +186,23 @@ export function createRoom(needs: Needs): MatchRoom {
       undefined,
       undefined,
     ]
-    code = next
     isOwn = false
     state = 'enters'
-    goTo(code)
+    if (!rest()) return loadAgain(addressOf(place))
+    code = next
+    goTo(place)
     const name = settings.get(NAME) ?? ''
     line = open({ code, name, fresh, have: () => match?.closed ?? 0 }, tells)
+    change()
+  }
+
+  function loadAgain(to: URL) {
+    code = ''
+    loads = to
+    reach().then(
+      () => loads === to && location.replace(to),
+      () => loads === to && refuse(NO_RELOAD)
+    )
     change()
   }
 
@@ -213,6 +232,7 @@ export function createRoom(needs: Needs): MatchRoom {
 
   const tells: LineTells = {
     told(room) {
+      if (!told) goTo(code)
       compare(told, room)
       told = room
       lost = undefined
@@ -452,7 +472,7 @@ export function createRoom(needs: Needs): MatchRoom {
     create() {
       if (isOn()) return
       talk = []
-      enter(newCode(), true)
+      enter(newCode(), true, 'new')
     },
     enter(link) {
       const next = codeOf(link)
@@ -466,6 +486,7 @@ export function createRoom(needs: Needs): MatchRoom {
       line?.say({ leave: true })
       line?.close()
       ;[line, told, reason, lost, options] = [undefined, undefined, undefined, undefined, NOTHING]
+      loads = undefined
       code = ''
       talk = []
       state = 'none'
@@ -547,12 +568,3 @@ export function createRoom(needs: Needs): MatchRoom {
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const NOBODY: Room['seats'] = [null, null, null, null]
 const namesOf = (seats: Room['seats']) => seats.flatMap(one => (one ? [one.name] : []))
-/** The address of the page with this room, or without one. */
-function addressOf(code: string): URL {
-  const address = new URL(location.href)
-  if (code) address.searchParams.set('match', code)
-  else address.searchParams.delete('match')
-  return address
-}
-/** From now on the page leads to the room, also after a reload. */
-const goTo = (code: string) => history.replaceState(null, '', addressOf(code))

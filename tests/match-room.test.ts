@@ -76,6 +76,8 @@ async function page() {
     },
   } as unknown as Controls
   const played: unknown[] = []
+  /** Whether mods have run, and whether the page can be loaded again. */
+  const again = { needed: false, works: true }
   const room = createRoom({
     game,
     files,
@@ -89,7 +91,8 @@ async function page() {
     now: own.now,
     play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
     menu: () => void flow.title(MULTIPLAYER),
-    rest: () => true,
+    rest: () => !again.needed,
+    reach: () => (again.works ? Promise.resolve() : Promise.reject(new Error('no line'))),
   })
   const flow = createFlow({
     game,
@@ -119,7 +122,7 @@ async function page() {
     }
   }
   const give = (command: number) => void (order = command)
-  return { game, room, flow, errors, maps, play, give, played }
+  return { game, room, flow, errors, maps, play, give, played, again }
 }
 /** Bob has only a line, and a browser of his own. Without that he is Ann in another tab. */
 function guest(code: string, browser = 'bob') {
@@ -363,5 +366,50 @@ test('the end of a match, and a line that is gone', { skip }, async () => {
   await play(200)
   assert.equal(room.state, 'ended')
   assert.equal(room.notice, 'You are out of this game.')
+  assert.deepEqual(errors, [])
+})
+
+const settle = () => new Promise(done => setImmediate(done))
+
+test('what a reload does on the way into a room', { skip }, async () => {
+  const { room, flow, errors, play, again } = await page()
+  const went: string[] = []
+  Object.assign(location, { replace: (to: URL) => went.push(to.search) })
+  await flow.title(MULTIPLAYER)
+  // The server is gone. Nobody has made this room, so it must not be looked for
+  net.isCut = true
+  room.create()
+  await play(12_000)
+  assert.equal(location.search, '?match=new')
+  assert.match(room.notice!, /does not answer/)
+  net.isCut = false
+  await play(12_000)
+  assert.equal(room.state, 'waits')
+  assert.equal(location.search, `?match=${codeNow()}`)
+  assert.equal(codeNow().length, 12)
+  const code = codeNow()
+  room.leave()
+
+  // With mods the page is loaded again, but only if that works
+  Object.assign(again, { needed: true, works: false })
+  room.create()
+  assert.equal(room.state, 'enters')
+  await settle()
+  assert.deepEqual([room.state, room.link, location.search], ['none', '', ''])
+  assert.match(room.notice!, /could not be loaded again/)
+  again.works = true
+  // Back comes before the answer
+  room.enter(code)
+  room.leave()
+  await settle()
+  assert.deepEqual(went, [])
+  room.enter(code)
+  room.leave()
+  room.create()
+  await settle()
+  assert.deepEqual(went, ['?match=new'])
+  room.enter(code)
+  await settle()
+  assert.equal(went[1], `?match=${code}`)
   assert.deepEqual(errors, [])
 })

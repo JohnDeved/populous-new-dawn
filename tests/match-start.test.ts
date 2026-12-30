@@ -53,6 +53,14 @@ test('names stand where the original has them, and cheats and saves rest', { ski
   assert.equal(state.level_clock, 0)
   globals.session_flags &= ~NETWORK
   assert.ok(canSave(game))
+  // After a match they are as they were before it
+  for (const mine of [0, CHEATS_ON]) {
+    globals.session_flags = (globals.session_flags & ~CHEATS_ON) | mine
+    const match = new Match(game, { map: 80, seat: 0 }, { now: () => 0, send() {} })
+    assert.ok(!(globals.session_flags & CHEATS_ON))
+    match.end()
+    assert.equal(globals.session_flags & (CHEATS_ON | NETWORK), mine)
+  }
 })
 
 test('the keys for a quick save ask nothing in a match, and send nothing', { skip }, async () => {

@@ -11,6 +11,8 @@ import type { People } from './people.ts'
 
 const NO_PAGE =
   'The page for matches could not be loaded. There may be a new version, so please load the page again, or look at the connection'
+/** So long the player looks at the wall alone, in milliseconds. A phone has no Esc. */
+const LASTS = 15_000
 /** Row Multiplayer of the main menu. */
 const ROW = 4
 
@@ -24,6 +26,8 @@ export interface Needs {
   /** For the name of the player. */
   settings: Pick<Settings, 'get'>
   mods: Pick<Mods, 'all'> & { rest(on: boolean): boolean }
+  /** Out of the room and out of its address. The mods start again. */
+  leave(): void
   /** Shows the player an error. */
   tell(error: Error): void
 }
@@ -39,7 +43,7 @@ export interface Given extends Pick<Needs, 'game' | 'settings'> {
 
 /** The menu Multiplayer is ours. Who never comes near it loads nothing for it. */
 export function createMatchWindow(needs: Needs): Part & { readonly loads: boolean } {
-  const { game, windows, openRoom, settings, mods, tell } = needs
+  const { game, windows, openRoom, settings, mods, leave, tell } = needs
   let { link } = needs
   let room: Room | undefined
   let given: Given | undefined
@@ -58,11 +62,15 @@ export function createMatchWindow(needs: Needs): Part & { readonly loads: boolea
     ])
     return { ...react, files }
   }
+  const inTime = () =>
+    Promise.race([
+      load(),
+      new Promise<never>((_, fail) => setTimeout(fail, LASTS, new Error('It took too long'))),
+    ])
+  const goBack = () => game.engine.call('menu_back_to_root')
   function onBack() {
-    // Also what it has said, and its place in the address
-    room?.leave()
-    mods.rest(false)
-    game.engine.call('menu_back_to_root')
+    leave()
+    goBack()
   }
 
   function wanted(): typeof shown {
@@ -77,17 +85,21 @@ export function createMatchWindow(needs: Needs): Part & { readonly loads: boolea
     let gone = false
     close = () => ((gone = true), (loads = false))
     loads = true
-    const loaded = await load().catch((error: unknown) => {
+    const loaded = await inTime().catch((error: unknown) => {
       if (gone) return
       loads = false
       tell(new Error(NO_PAGE, { cause: error }))
-      if (what === 'room') onBack()
+      if (what === 'talk') return
+      // The address keeps the room, for another try
+      shown = undefined
+      mods.rest(false)
+      goBack()
     })
     if (gone || !loaded) return
     loads = false
     const [{ RoomPage }, { TalkLayer }, { createPeople }] = loaded.files
     if (!given) {
-      const hasMods = () => mods.all.some(({ runs }) => runs)
+      const hasMods = () => mods.all.some(({ on }) => on)
       given = { game, room: room!, settings, people: createPeople(room!), hasMods, onBack }
       // Not only with the next tick: when a match begins, the next one comes after its files
       room!.on(look)
@@ -128,7 +140,13 @@ export function createMatchWindow(needs: Needs): Part & { readonly loads: boolea
     mission: look,
     screen: look,
     tick() {
+      const last = shown
       look()
+      // Esc, while the files still load
+      if (last === 'room' && !shown && room?.state !== 'loads' && room?.state !== 'plays') {
+        link = ''
+        leave()
+      }
       // The engine does not see what the player does here, and would begin the Rolling Demo
       if (shown === 'room') game.globals.menu_idle_since = game.milliseconds
       const was = near

@@ -11,9 +11,8 @@ import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 
-/** How a text looks: as it is, chosen or under the pointer, a heading, or not available. */
-/** `column`: heads of columns. `off`: a row that does nothing now. */
-export type State = 'plain' | 'lit' | 'heading' | 'column' | 'off'
+/** How a text looks: as it is, chosen or under the pointer, a heading, or the head of a column. */
+export type State = 'plain' | 'lit' | 'heading' | 'column'
 /** Font of a text by its size, 1 small or 2 large. */
 export type FontOf = (size: number, state: State) => string
 
@@ -38,8 +37,8 @@ export type Part = Words | List
 
 /** `menu_row.kind` */
 const [HEADING, LINE, OPENS, BUTTON, LIST] = [2, 3, 4, 5, 6]
-/** Bits of `flags` of a row: it is not shown, it does nothing now. */
-const [HIDDEN, GREY] = [2, 0x10]
+/** Bit of `flags` of a row: it is not shown. */
+const HIDDEN = 2
 /** Of a list: names are typed into it, empty places say so, it has arrows. */
 const [TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x20, 0x80]
 /** Numbers of texts. */
@@ -170,8 +169,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       const text = game.text(button.text)
       const plain = fontOf(button.size, 'plain')
       const box = place(button, widthOf(plain, text), heightOf(plain, text), moved.get(row))
-      let state: State = byKeys || pointed(box) ? 'lit' : 'plain'
-      if (button.flags & GREY) state = 'off'
+      const state = byKeys || pointed(box) ? 'lit' : 'plain'
       yield { kind: 'text', row, text, font: fontOf(button.size, state), state, ...box }
     } else if (kind === LIST) {
       yield* listParts(game, row, game.view('menu_list', at), fontOf, pointed, chosen === row)
@@ -283,7 +281,7 @@ export function under(
 ): Pick<Pointed, 'row' | 'entryOfList'> {
   let found = {}
   for (const part of parts) {
-    if (part.kind === 'box' || part.state === 'column' || part.state === 'off') continue
+    if (part.kind === 'box' || part.state === 'column') continue
     const { row, entry } = part
     if (holds(part.area ?? part, x, y))
       found = { row, ...(entry !== undefined && { entryOfList: entry }) }
