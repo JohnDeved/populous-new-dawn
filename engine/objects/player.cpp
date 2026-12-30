@@ -68,3 +68,4 @@ HOOKABLE void step_tower_alarm() {
     play_sound(nullptr, tower_alarm_cue, 1);
   }
 }
+// Compared once, see issue 1872

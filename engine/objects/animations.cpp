@@ -150,3 +150,4 @@ HOOKABLE void step_animations() {
   for (Object *object = objects_active; object; object = object->next) step_object_animation(object);
   for (Object *object = secondary_objects_active; object; object = object->next) step_object_animation(object);
 }
+// Compared once, see issue 1872

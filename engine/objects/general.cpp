@@ -202,3 +202,4 @@ HOOKABLE void step_general_object(Object *object) {
     default: return;
   }
 }
+// Compared once, see issue 1872

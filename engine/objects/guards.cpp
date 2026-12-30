@@ -430,3 +430,4 @@ HOOKABLE void step_shaman_guards() {
     if (tribe.active && tribe.shaman) guard_shaman(TribeId(i), *tribe.shaman);
   }
 }
+// Compared once, see issue 1872

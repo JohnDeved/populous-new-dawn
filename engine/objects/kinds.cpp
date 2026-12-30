@@ -118,3 +118,4 @@ HOOKABLE void suspend_trigger_templates() {
       if (link != ObjectId::none && find(link)->has(Flag4::counted)) suspend(*find(link));
   }
 }
+// Compared once, see issue 1872

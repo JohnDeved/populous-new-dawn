@@ -367,3 +367,4 @@ HOOKABLE void delete_object(Object *object) {
     default: return take_away(*object);
   }
 }
+// Compared once, see issue 1872

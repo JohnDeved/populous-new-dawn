@@ -237,3 +237,4 @@ HOOKABLE void recount_tribes() {
     all_people += tribe.people_count;
   }
 }
+// Compared once, see issue 1872

@@ -71,3 +71,4 @@ HOOKABLE void get_unit_name(u16 kind, u16 model, wchar_t *kind_name, wchar_t *mo
   _wcscpy(kind_name, kind_names[kind]);
   if (model < most_models && model_names[kind][model]) _wcscpy(model_name, model_names[kind][model]);
 }
+// Compared once, see issue 1872

@@ -46,3 +46,4 @@ HOOKABLE u8 model_may_share_cell(i16 model, i16) {
   // This is meant for rewards and triggers. But the original forgets the kind, so it also stops a Brave
   return model != i16(GeneralModel::reward) && model != i16(GeneralModel::trigger);
 }
+// Compared once, see issue 1872

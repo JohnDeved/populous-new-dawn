@@ -418,3 +418,4 @@ HOOKABLE void step_trigger(Object *object) {
   else if (is_ready && trigger.chance) is_ready = next_random(game_state.random) % trigger.chance == 0;
   if (fires_now(*object, is_ready)) fire(*object);
 }
+// Compared once, see issue 1872

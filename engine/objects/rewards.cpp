@@ -200,3 +200,4 @@ HOOKABLE void deliver_reward(Object *object) {
   award(reward);
   delete_object(object);
 }
+// Compared once, see issue 1872

@@ -168,3 +168,4 @@ HOOKABLE void main_loop_inner() {
   note_follower_tasks();
   if (combat_mood_receiver) *reinterpret_cast<u32 *>(combat_mood_receiver + 8) = combat_mood;
 }
+// Compared once, see issue 1872

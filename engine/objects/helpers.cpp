@@ -132,3 +132,4 @@ HOOKABLE void step_internal_object(Object *helper) {
     default: return;
   }
 }
+// Compared once, see issue 1872

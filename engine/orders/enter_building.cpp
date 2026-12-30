@@ -319,3 +319,4 @@ HOOKABLE u8 step_enter_building_order(Object *person) {
   }
   return false;
 }
+// Compared once, see issue 1872
