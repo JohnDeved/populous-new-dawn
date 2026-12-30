@@ -34,10 +34,11 @@ class Use:
 
 
 def point(size, is_const):
-    """What the type of an argument says: it leads to one point. It may be read, and written if it is not const."""
+    """What the type of an argument says: it leads to one point. It may be read, and perhaps written if it
+    is not const."""
     use = Use()
     use.reads, use.is_late = set(range(size)), True
-    use.writes = use.always = set() if is_const else use.reads
+    use.writes = set() if is_const else set(use.reads)
     return use
 
 

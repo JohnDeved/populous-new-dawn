@@ -123,10 +123,14 @@ def prove(program, name, tell):
             has_records |= run.has_records
         if not found:
             needs = [ROWS] * run.has_records
-            if run.uses_unset and not is_same_too(Run(program, name, True, separate, unset_is_0=False), name):
-                needs.append('what the original never sets is 0')
-            if run.small_answers and not is_same_too(Run(program, name, False, separate), name):
-                needs.append(f'{" and ".join(sorted(run.small_answers))} answers with 0 above it')
+            # What else has been taken for granted is only named if it does not hold without it
+            unset, small = run.uses_unset, bool(run.small_answers)
+            def holds(clean, unset_is_0): return is_same_too(Run(program, name, clean, separate, unset_is_0), name)
+            needs_unset, needs_small = unset and not holds(True, False), small and not holds(False, True)
+            if unset and small and not needs_unset and not needs_small and not holds(False, False):
+                needs_unset = needs_small = True  # one of them is enough, but nobody says which
+            needs += ['what the original never sets is 0'] * needs_unset
+            needs += [f'{" and ".join(sorted(run.small_answers))} answers with 0 above it'] * needs_small
             return True, 'if ' + ', and '.join(needs) if needs else note
         if run.is_vague or separate == 0 and has_records:  # products are only known by their factors. So this may be
             # no difference
@@ -147,7 +151,7 @@ def is_same_too(run, name):
     except Open:
         return False
     except Late:
-        limit(0)
+        limit(MORE)  # for what is still to do
         return False
 
 
