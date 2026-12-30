@@ -73,10 +73,11 @@ const EIGHT = watching(
   'Ida',
   'Theo van Berg'
 )
-const words = (count: number): Talk[] =>
+/** `speakers`: with the fifth somebody who watches speaks too. */
+const words = (count: number, speakers = 4): Talk[] =>
   Array.from({ length: count }, (_, i) => ({
     at: performance.now(),
-    ...(i % 9 !== 8 && { from: i % 4 }),
+    ...(i % 9 !== 8 && { from: i % speakers }),
     text:
       i % 9 === 8
         ? 'Somebody joined'
@@ -103,7 +104,7 @@ export const STATES: Record<string, Shown> = {
     seats: [ANN, BOB, null, null],
     options: four,
     watchers: watching('Cat'),
-    talk: words(5),
+    talk: words(5, 5),
   },
   'Host, 1 vs 3': {
     seats: [
@@ -121,7 +122,7 @@ export const STATES: Record<string, Shown> = {
     seats: FOUR.map((one, i) => ({ ...one, team: i % 2 })),
     options: four,
     watchers: EIGHT,
-    talk: words(5),
+    talk: words(5, 5),
     missing: 'Waiting for Zoe',
   },
   'One team': {
@@ -178,7 +179,7 @@ export const STATES: Record<string, Shown> = {
     seats: LONG,
     options: four,
     watchers: MANY,
-    talk: words(50),
+    talk: words(50, 5),
     missing: 'Waiting for Maximilian Moor and Дмитрий Петров!',
   },
   'Full, guest': {
@@ -186,14 +187,14 @@ export const STATES: Record<string, Shown> = {
     options: four,
     watchers: MANY,
     you: 2,
-    talk: words(50),
+    talk: words(50, 5),
     missing: 'Waiting for Maximilian Moor and Дмитрий Петров!',
   },
   'All against all': {
     seats: FOUR.map((one, team) => ({ ...one, team })),
     options: four,
     watchers: EIGHT,
-    talk: words(50),
+    talk: words(50, 5),
     missing: 'Waiting for Zoe',
   },
   'Line gone': {

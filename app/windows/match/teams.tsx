@@ -17,8 +17,8 @@ import { NAME } from './people.ts'
 
 /** By seat, as in the original. */
 export const TRIBES = ['Blue', 'Red', 'Yellow', 'Green']
-/** Class with the colour of a tribe. Who watches has a number of his own, and none. */
-export const tribeOf = (who: number) => `pop-${TRIBES[who]?.toLowerCase() ?? 'watcher'}`
+/** Class with the colour of a tribe. Who watches has a number of his own, and no colour. */
+export const tribeOf = (who: number) => (TRIBES[who] ? `pop-${TRIBES[who].toLowerCase()}` : '')
 
 /** A way to the server and back in milliseconds: from here on it is felt, and from here on it disturbs. */
 const [FELT, BAD] = [120, 250]
@@ -222,7 +222,6 @@ function Player({
       {seat === you ? (
         <div>
           <OwnName {...{ name, tribe, draft, waits }} onChange={room.name} />
-          <small>you</small>
         </div>
       ) : (
         <Deeds given={{ room, people }} who={seat}>
@@ -282,7 +281,6 @@ function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher;
       {who === you ? (
         <div>
           <OwnName {...{ name, draft, waits }} onChange={room.name} />
-          <small>you</small>
           {isHost}
         </div>
       ) : (
@@ -307,7 +305,7 @@ interface Draft {
 type Drafts = [Draft | undefined, (draft?: Draft) => void]
 
 /**
- * A click on it lets him write. The others hear of it when it is ready. The draft outlives the row, because somebody
+ * "Ann, you". A click on it lets him write. The others hear of it when it is ready. The draft outlives the row, because somebody
  * can move that meanwhile.
  */
 function OwnName({
@@ -332,7 +330,14 @@ function OwnName({
     input.focus()
     if (draft!.text === name) input.select()
   })
-  if (!waits) return <b className={tribe}>{name}</b>
+  const you = <small>you</small>
+  if (!waits)
+    return (
+      <>
+        <b className={tribe}>{name}</b>
+        {you}
+      </>
+    )
   const type = (text: string) => setDraft({ text: text.slice(0, NAME), types: true, old: name })
   function done() {
     if (!draft?.types) return
@@ -354,12 +359,15 @@ function OwnName({
       ) : (
         <button type="button" title="Change your name" onClick={() => type(value)}>
           <b>{value}</b>
+          {/* The pen goes into the next line only with the end of the name */}
+          {'\u00a0'}
           <svg viewBox="0 0 9 9" shapeRendering="crispEdges">
             <path
               fill="currentColor"
               d="M6 0h1v1h1v1h1v1H8v1H7V3H6V2H5V1h1zM4 2h1v1h1v1h1v1H6v1H5v1H4v1H3v1H0V6h1V5h1V4h1V3h1z"
             />
           </svg>
+          {you}
         </button>
       )}
     </span>

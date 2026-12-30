@@ -91,7 +91,8 @@
     }
   }
   h2 {
-    min-height: calc(20 * var(--u));
+    /* As high as its button, also without one */
+    min-height: max(20 * var(--u), 0.75 * var(--finger));
     margin: 0;
     padding: 0 calc(2 * var(--u)) calc(1 * var(--u));
     font: inherit;
@@ -152,8 +153,13 @@
     calc(16 * var(--u)) / 1 'Populous Small',
     sans-serif;
 }
-.pop-chosen .pop-button {
-  font-palette: --green;
+/* It takes back that he is ready. That is not the next thing to do */
+.pop-back .pop-button:enabled {
+  opacity: 0.8;
+}
+/* As wide as "Copy invite link" */
+.pop-copied .pop-button {
+  min-width: calc(158 * var(--u));
 }
 .pop-room {
   flex: 1;
@@ -211,7 +217,12 @@
   font-palette: normal;
   white-space: nowrap;
 }
-#windows :is(.pop-goes:hover .pop-light, .pop-light:is(:hover, :focus-visible)) {
+/* Not over a player: there a click is for him */
+#windows
+  :is(
+    .pop-goes:hover:not(:has(.pop-card:hover)) h2 .pop-light,
+    .pop-light:is(:hover, :focus-visible)
+  ) {
   background: rgb(255 214 130 / 0.32);
 }
 #windows .pop-new {
@@ -237,7 +248,7 @@
   position: relative;
   display: grid;
   grid-template-columns:
-    max(20 * var(--u), 0.8 * var(--finger)) minmax(0, 1fr) auto
+    calc(20 * var(--u)) minmax(0, 1fr) auto
     minmax(calc(34 * var(--u)), auto);
   align-items: center;
   gap: calc(8 * var(--u));
@@ -255,22 +266,22 @@
     background: rgb(255 214 130 / 0.3);
   }
   i {
-    flex: none;
+    display: block;
     width: calc(12 * var(--u));
     height: calc(12 * var(--u));
-    justify-self: end;
     margin-left: auto;
     background: var(--cream);
     box-shadow: 0 0 0 calc(1 * var(--u)) rgb(0 0 0 / 0.6);
   }
-  > div:not(.pop-choices),
   > .pop-choices > button,
   .pop-name button {
-    display: flex;
-    align-items: baseline;
-    gap: calc(8 * var(--u));
-    width: 100%;
     text-align: left;
+  }
+  > .pop-choices > button {
+    width: 100%;
+  }
+  :is(b, .pop-name) ~ small {
+    margin-left: calc(8 * var(--u));
   }
   /* A long name goes on in the next line */
   b {
@@ -294,19 +305,20 @@
   align-self: stretch;
   > button {
     height: 100%;
-    align-items: center;
+  }
+  /* For a finger more than the colour, over the first letter */
+  > button::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 auto 0 0;
+    width: max(28 * var(--u), 0.8 * var(--finger));
   }
 }
 /* His own name. The pen says that he can change it */
 .pop-name {
-  min-width: 0;
-  #windows & button {
-    width: auto;
-    align-items: center;
-    gap: calc(5 * var(--u));
-  }
   svg {
-    flex: none;
+    vertical-align: calc(3 * var(--u));
     width: calc(9 * var(--u));
     height: calc(9 * var(--u));
     color: #f0e4c0;
@@ -345,7 +357,7 @@
   > .pop-choices > button {
     box-sizing: border-box;
     min-height: max(22 * var(--u), 0.8 * var(--finger));
-    align-items: center;
+    align-content: center;
     #windows & {
       padding: 0 calc(9 * var(--u));
     }
@@ -577,8 +589,13 @@
       display: none;
     }
   }
-  .pop-room:has(.pop-chat input:focus) :is(.pop-teams, .pop-land) {
-    display: none;
+  .pop-room:has(.pop-chat input:focus) {
+    :is(.pop-teams, .pop-land) {
+      display: none;
+    }
+    > aside {
+      grid-column: 1 / -1;
+    }
   }
 }
 

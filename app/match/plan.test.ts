@@ -71,7 +71,7 @@ test('a match begins with two teams, all of them ready, and each on a place of t
   const [late, later] = [sits('bob', 1, false), sits('cat', 1, false)]
   assert.equal(missing([ann, late]), 'Waiting for bob')
   assert.equal(missing([ann, late, later]), 'Waiting for bob and cat')
-  assert.equal(missing([ann, late, later, late]), 'Waiting for three players')
+  assert.equal(missing([ann, late, later, late]), 'Three players are not ready')
   assert.equal(missing([ann, late, later], four, { you: 2 }), 'Waiting for you')
   assert.equal(missing([ann, bob], four, {}, false), 'Loading the map')
   assert.match(missing([ann, null, null, dan])!, /two teams/)

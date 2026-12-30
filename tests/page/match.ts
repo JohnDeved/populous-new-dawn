@@ -350,9 +350,24 @@ const host = seats[0]!.page
 await until(host, () => room.options.map > 0)
 const link = await host.evaluate(() => room.link)
 const nth = await host.evaluate(number => room.maps.findIndex(one => one.map === number), map)
+const typed = host.locator('.pop-chat input')
+await typed.fill('Half a line')
 await press(host, /^change$/i)
 await host.locator('.pop-maps button').nth(nth).click()
 await host.waitForFunction(`room.options.map === ${map}`)
+report((await typed.inputValue()) === 'Half a line', 'the line of the chat waits behind the maps')
+// The last line stays in sight when the window gets another size
+const sizes = [{ width: 1280, height: 720 }, host.viewportSize()!]
+for (let i = 0; i < 12; i++) await typed.press('Enter').then(() => typed.fill(`Line ${i}`))
+await typed.fill('')
+for (const size of sizes) {
+  await host.setViewportSize(size)
+  await wait(500)
+  const hidden = await host.locator('.pop-chat .pop-list > div').evaluate(pane => {
+    return Math.round(pane.scrollHeight - pane.clientHeight - pane.scrollTop)
+  })
+  report(Math.abs(hidden) < 2, `pixels below the chat at ${size.width} by ${size.height}:`, hidden)
+}
 /** One of the teams, or at the end those who watch. */
 const group = (page: Page, which: number) => page.locator('.pop-group').nth(which)
 const rowOf = (name: string) => host.locator('.pop-card', { hasText: name })

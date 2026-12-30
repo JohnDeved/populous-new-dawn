@@ -11,8 +11,19 @@ import './match.css'
 /** Numbers of texts of the original. Of what is new it has none. */
 const [START, BACK, MULTIPLAYER] = [318, 328, 307]
 const [CREATE, JOIN, CONNECTING, PLAYER_NAME, MESSAGE] = [455, 456, 481, 485, 486]
-/** How long the question stays whether the player wants to leave, in milliseconds. */
-const ASKS = 4000
+/** What only shows for a while, in milliseconds: "Sure?", "Link copied", and that somebody is the host now. */
+const [ASKS, COPIED, NEW] = [4000, 2500, 2500]
+
+/** On, and by itself off again. */
+function useBriefly(milliseconds: number) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(() => setOn(false), milliseconds)
+    return () => clearTimeout(timer)
+  }, [on, milliseconds])
+  return [on, setOn] as const
+}
 
 /** Draws the component anew after each change of the room, and when somebody is muted. */
 export const usePeople = (people: People) => useSyncExternalStore(people.on, () => people.count)
@@ -108,15 +119,19 @@ const Waits = ({ game, room }: Given) => (
 function InRoom({ game, room, people }: Given) {
   /** The host chooses a map, in place of the room. */
   const [picks, setPicks] = useState(false)
-  const [asks, setAsks] = useState(false)
-  useEffect(() => {
-    if (!asks) return
-    const timer = setTimeout(() => setAsks(false), ASKS)
-    return () => clearTimeout(timer)
-  }, [asks])
+  const [asks, setAsks] = useBriefly(ASKS)
+  /** The line of the chat. It waits while the maps are there. */
+  const text = useState('')
   const { you, seats, state, notice, missing } = room
   const ended = state === 'ended'
   const isHost = you === room.host
+  // Start comes to the place of Ready. Who was about to press that must not begin the match
+  const [wasHost, setWasHost] = useState(isHost)
+  const [isNew, setNew] = useBriefly(NEW)
+  if (wasHost !== isHost) {
+    setWasHost(isHost)
+    setNew(isHost)
+  }
   const me = seats[you]
   const leave = () => (asks || ended ? room.leave() : setAsks(true))
   // Another one is the host now
@@ -148,28 +163,30 @@ function InRoom({ game, room, people }: Given) {
           <Teams {...{ room, people }} />
           <aside>
             <Land {...{ room }} onChange={isHost && !ended ? () => setPicks(true) : undefined} />
-            <Chat {...{ game, room, people }} />
+            <Chat {...{ game, room, people, text }} />
           </aside>
         </div>
         <footer>
           <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
-          <p>{notice ?? (ended ? '' : (missing ?? 'All are ready'))}</p>
+          <p>
+            {notice ?? (ended ? '' : isNew ? 'You are the host now' : (missing ?? 'All are ready'))}
+          </p>
           {ended ? (
             <Button onClick={room.again}>
               {room.watches && !room.winners ? 'Watch again' : 'Play again'}
             </Button>
           ) : isHost ? (
-            <Button onClick={room.start} disabled={(notice ?? missing) !== undefined}>
+            <Button onClick={room.start} disabled={isNew || (notice ?? missing) !== undefined}>
               {game.text(START)}
             </Button>
           ) : (
             me && (
-              <span className={me.ready ? 'pop-chosen' : ''}>
+              <span className={me.ready ? 'pop-back' : ''}>
                 <Button
                   onClick={() => room.ready(!me.ready)}
                   disabled={!room.loaded || notice !== undefined}
                 >
-                  Ready
+                  {me.ready ? 'Cancel' : 'Ready'}
                 </Button>
               </span>
             )
@@ -189,14 +206,28 @@ const resultOf = (room: Room) =>
         ? 'You have lost'
         : 'You have left the game'
 
-function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
-  const [text, setText] = useState('')
+function Chat({
+  game,
+  room,
+  people,
+  text: [text, setText],
+}: Pick<Given, 'game' | 'room' | 'people'> & { text: [string, (text: string) => void] }) {
   const box = useRef<HTMLDivElement>(null)
   /** Whoever reads what was said before stays there. */
   const atEnd = useRef(true)
+  /** The size of the lines and of their pane. */
+  const size = useRef('')
   const pane = () => box.current!.querySelector('.pop-list > div')!
-  useLayoutEffect(() => {
+  const measured = () => `${pane().scrollHeight} ${pane().clientHeight}`
+  function follow() {
     if (atEnd.current) pane().scrollTop = pane().scrollHeight
+    size.current = measured()
+  }
+  useLayoutEffect(() => {
+    follow()
+    const watch = new ResizeObserver(follow)
+    watch.observe(pane())
+    return () => watch.disconnect()
   })
   function send() {
     if (!room.say(text)) return
@@ -208,6 +239,8 @@ function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
       className="pop-chat"
       ref={box}
       onScrollCapture={() => {
+        // With another size it is the browser that scrolls, and not the player
+        if (size.current !== measured()) return follow()
         const { scrollTop, scrollHeight, clientHeight } = pane()
         atEnd.current = scrollHeight - scrollTop - clientHeight < 8
       }}
@@ -234,32 +267,35 @@ function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
 
 /** The way for friends. On a phone the list of its apps opens. */
 function Invite({ link }: { link: string }) {
-  const [state, setState] = useState<'copied' | 'refused'>()
+  const [copied, setCopied] = useBriefly(COPIED)
+  const [refused, setRefused] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const shares = matchMedia('(pointer: coarse)').matches && 'share' in navigator
   async function copy() {
     try {
       if (shares) return await navigator.share({ url: link })
       await navigator.clipboard.writeText(link)
-      setState('copied')
+      setCopied(true)
     } catch (error) {
       // The player has put the list away again
-      if (!(error instanceof Error && error.name === 'AbortError')) setState('refused')
+      if (!(error instanceof Error && error.name === 'AbortError')) setRefused(true)
     }
   }
   // The browser refuses, so he copies the address himself
   useLayoutEffect(() => {
-    if (state === 'refused') box.current!.querySelector('input')!.select()
-  }, [state])
-  if (state === 'refused')
+    if (refused) box.current!.querySelector('input')!.select()
+  }, [refused])
+  if (refused)
     return (
       <span className="pop-address" ref={box}>
         <Field value={link} onChange={() => {}} />
       </span>
     )
   return (
-    <Button onClick={() => void copy()}>
-      {state ? 'Link copied' : shares ? 'Invite' : 'Copy invite link'}
-    </Button>
+    <span className={copied ? 'pop-copied' : ''}>
+      <Button onClick={() => void copy()}>
+        {copied ? 'Link copied' : shares ? 'Invite' : 'Copy invite link'}
+      </Button>
+    </span>
   )
 }

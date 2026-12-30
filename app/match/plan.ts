@@ -58,7 +58,7 @@ export function missingOf(
   if (here[you] && !loaded) return 'Loading the map'
   if (you !== host && here[you]?.ready === false) return 'Waiting for you'
   const late = here.flatMap((one, seat) => (one && !one.ready && seat !== host ? [one.name] : []))
-  if (late.length > 2) return `Waiting for ${late.length === 3 ? 'three' : 'four'} players`
+  if (late.length > 2) return `${late.length === 3 ? 'Three' : 'Four'} players are not ready`
   if (late.length) return `Waiting for ${late.join(' and ')}`
   const { name } = seats[host] ?? watching.find(({ who }) => who === host) ?? { name: 'the host' }
   return you === host ? undefined : `Waiting for ${name} to start`
