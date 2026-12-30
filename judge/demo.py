@@ -99,6 +99,7 @@ class Own(player.Browser):
 
 class Demo(player.Pair):
     browser_half = Own
+    sets_land_view = True
 
     def __init__(self, game):
         super().__init__(game, 'menu')

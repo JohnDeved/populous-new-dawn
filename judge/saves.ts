@@ -52,6 +52,8 @@ const NOT_KEPT = {
     minimap_interpolation_adj_1 minimap_interpolation_adj_2 minimap_ref_1 minimap_ref_2
     screen_width_2 screen_height_2 screen_width_2_half screen_height_2_half current_frame_buffer
     temp_pnts_related_array object_cache_start frames_last_second`,
+  // Every second moving stone makes a sound. The original does not save this number either
+  sound: 'moved_stone_count',
   scratch: 'global_string_buffer error_str',
 }
 const notKept = new Set(Object.values(NOT_KEPT).join(' ').split(/\s+/))

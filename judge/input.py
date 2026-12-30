@@ -92,11 +92,18 @@ def fields(kind):
     return mask
 
 
-def watched():
-    """Which bytes of the original's data our code names, as a mask."""
+FIELD = r'^ +(?!extern|return)\w[\w:<>, *\[\]]*;'  # such as `  u16 pointer_x, pointer_y;`
+
+
+def watched(land_view):
+    """Which bytes of the original's data our code names, as a mask. `land_view`: both sides set the view of the land."""
     text = (RAW / 'original.h').read_text()
-    used = set(re.findall(r'\w+', '\n'.join(re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S)
-                                            for p in CODE if p.stem not in PICTURE_ONLY)))
+    code = {p: re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S) for p in CODE if p.stem not in PICTURE_ONLY}
+    # A field of a record can have the name of a global, such as `pointer_x`: where records/ declares it, and
+    # where somebody uses it as `place->pointer_x`
+    code = '\n'.join(re.sub(FIELD, '', text, flags=re.M) if p.parent.name == 'records' else text
+                     for p, text in code.items())
+    used = set(re.findall(r'\w+', re.sub(r'(->|\.)\s*[A-Za-z_]\w*', '', code)))
     known = {item['name']: int(at, 16) for at, item in NAMES['globals'].items() if item.get('name')}
     simple = dict(uint8_t=1, int8_t=1, char=1, uint16_t=2, int16_t=2, wchar_t=2)
     mask = np.zeros(DATA[1] - DATA[0], bool)
@@ -121,6 +128,9 @@ def watched():
     goals = 0x651370 - DATA[0]
     for i in range(8):
         mask[goals + 10 * i + 8:goals + 10 * i + 10] = False
+    if land_view:
+        for name, length in (('pointer_x', 2), ('pointer_y', 2), ('depth_offset', 4)):
+            mask[address(name) - DATA[0]:address(name) - DATA[0] + length] = True
     return mask
 
 
@@ -172,6 +182,7 @@ class Browser:
 class Pair:
     """Both games, side by side."""
     browser_half = Browser
+    sets_land_view = False  # the original does not draw the land
 
     def __init__(self, game, mission, opening=False):
         self.picture = Picture(game)
@@ -181,7 +192,7 @@ class Pair:
         self.o = self.picture.o
         self.scratch = self.o.allocate(OBJECT_SIZE)  # a reward without an object behind it
         self.browser = self.browser_half(self.o)
-        self.mask, self.known = watched(), set()
+        self.mask, self.known = watched(self.sets_land_view), set()
         self.pointer, self.under, self.ticks, self.in_globe = (320, 240), {}, 0, False
         point = FUNCTION['locate_pointer_in_cell']
         self.o.cpu.hook_add(UC_HOOK_CODE, self._ground_point, begin=point, end=point)
@@ -198,9 +209,9 @@ class Pair:
         takes random numbers for its glitter, which are no rules. So the flights get what was there before."""
         at = address('cosmetic_random')
         if self.o.u8(cpu.reg_read(UC_X86_REG_ESP) + 4):
-            self.random = self.o.read(at, 4)
+            self.glitter = self.o.read(at, 4)
         else:
-            self.o.write(at, self.random)
+            self.o.write(at, self.glitter)
 
     def _keep(self, *_):
         """Drawing marks the tooltip and message tabs as shown, moves the message box, and centres the
