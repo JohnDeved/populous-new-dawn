@@ -1,10 +1,10 @@
 /**
- * Saved games, and the automatic one. The rules save and load with the original's functions
+ * Saved games, and the automatic one. The engine saves and loads with the original's functions
  * `save_game` and `load_game`, whoever calls them: a row of a menu, the message box, F8 and F9.
- * Their files are here in memory, and for good in the browser. game/save.ts says what is in a save.
+ * Their files are here in memory, and for good in the browser. bridge/save.ts says what is in a save.
  */
-import type { Game } from '../../game/game.ts'
-import { type SavedMods, writeImage } from '../../game/image.ts'
+import type { Game } from '../../bridge/game.ts'
+import { type SavedMods, writeImage } from '../../bridge/image.ts'
 import {
   canSave,
   capture,
@@ -20,7 +20,7 @@ import {
   saveQuietly,
   statePath,
   wonMissions,
-} from '../../game/save.ts'
+} from '../../bridge/save.ts'
 import {
   LOAD_MENU,
   LOST,
@@ -29,7 +29,7 @@ import {
   STAR_MAP,
   TUTORIAL,
   WON,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import type { Files, Save, Saves } from '../parts.ts'
 import { type Content, OUTDATED, same, type Store } from './store.ts'
 
@@ -43,7 +43,7 @@ export class Folder {
 
 /**
  * Behind the places of the player come those that tabs hold for themselves: a quick save, two
- * automatic ones, and so on, see original/raw/frontend/saves.h. Each open tab holds one for its quick
+ * automatic ones, and so on, see engine/converted/frontend/saves.h. Each open tab holds one for its quick
  * save, and one for the automatic saves of the game that runs there.
  */
 const [OWN, LAST, EACH] = [8, 20, 3]
@@ -101,7 +101,7 @@ interface Origin {
 
 export function createSaves(needs: Needs): Saves {
   const { game, files, folder, change, ready, tell, mods } = needs
-  const { globals, rules } = game
+  const { globals, engine } = game
   /** Their records are in `folder` too, where the menus read the names. */
   const places = new Map<number, Place>()
   /** What the browser has there, as far as we know, also if it cannot be read. */
@@ -246,7 +246,7 @@ export function createSaves(needs: Needs): Saves {
     const slotAt = (row: number) =>
       game.view('menu_entry', list.entries + row * game.sizeOf('menu_entry')).value
     const chosen = slotAt(list.chosen)
-    rules.call(menu === LOAD_MENU ? 'list_games_to_load' : 'list_games_to_save', item)
+    engine.call(menu === LOAD_MENU ? 'list_games_to_load' : 'list_games_to_save', item)
     for (let row = 0; row < list.count; row++) if (slotAt(row) === chosen) list.chosen = row
   }
 
@@ -342,7 +342,7 @@ export function createSaves(needs: Needs): Saves {
     return empty.find(slot => !kept.has(slot)) ?? empty[0]
   }
 
-  /** The rules have written the files of a place. `isTaken`: see `put`. */
+  /** The engine has written the files of a place. `isTaken`: see `put`. */
   function keep(slot: number, isTaken: boolean) {
     const record = folder.files.get(recordPath(slot))!
     // The star map after a mission is only in place 0
@@ -493,10 +493,10 @@ export function createSaves(needs: Needs): Saves {
         // Its mission may belong to one of them
         const error = missing ? new Error(missing, { cause }) : cause
         if (!before) throw error
-        // What was on goes on. The rules have asked for the screen of the save by now
-        rules.call('set_interface_state', screen, screen, 0, 0)
-        rules.call('set_interface_state_3', phase)
-        // The rules forget the outcome when they load
+        // What was on goes on. The engine has asked for the screen of the save by now
+        engine.call('set_interface_state', screen, screen, 0, 0)
+        engine.call('set_interface_state_3', phase)
+        // The engine forgets the outcome when it loads
         globals.session_flags |= session_flags & (WON | LOST)
         if (screen !== PLAYING || missing) return tell(error)
         console.error(error)
@@ -521,9 +521,9 @@ export function createSaves(needs: Needs): Saves {
 
   function say(what: number, how: number) {
     const words = `${game.text(what)}: ${game.text(how)}`
-    rules.borrow(2 * words.length + 2, at => {
-      rules.writeText(at, words)
-      rules.call('show_status_text', at, NOTE, -1, 0)
+    engine.borrow(2 * words.length + 2, at => {
+      engine.writeText(at, words)
+      engine.call('show_status_text', at, NOTE, -1, 0)
     })
   }
   /** Two saves of the same mission that nobody has named look alike, so the list shows when they were made. */
@@ -533,11 +533,11 @@ export function createSaves(needs: Needs): Saves {
       const at = entries + row * game.sizeOf('menu_entry')
       const slot = game.view('menu_entry', at).value
       const place = places.get(slot)
-      if (slot > QUICK && place) rules.writeText(at, `${game.words(at)}  ${timeOf(place.date)}`)
+      if (slot > QUICK && place) engine.writeText(at, `${game.words(at)}  ${timeOf(place.date)}`)
     }
   }
 
-  /** The rules only know one quick save: that of this page, or else the newest. */
+  /** The engine only knows one quick save: that of this page, or else the newest. */
   function lastQuick(): number {
     const all = list().filter(({ slot }) => isQuick(slot))
     const own = all.find(({ slot }) => places.get(slot) === quick)
@@ -593,7 +593,7 @@ export function createSaves(needs: Needs): Saves {
   })
   // Button Save of a message box. The original writes a file here that it never reads
   game.answers.write_gam0_dat_ver = () =>
-    globals.load_level_flags & TUTORIAL ? 0 : rules.call('save_game', QUICK)
+    globals.load_level_flags & TUTORIAL ? 0 : engine.call('save_game', QUICK)
 
   const opened = open().catch(console.error)
   // As the original's list shows it

@@ -28,10 +28,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/node
       - uses: ./.github/actions/packs
-      - uses: ./.github/actions/rules
-      - name: Names of the rules
+      - uses: ./.github/actions/engine
+      - name: Names of the engine
         run: node tools/types.ts
-      - name: Tests with the rules and the game's files, which Check leaves out
+      - name: Tests with the engine and the game's files, which Check leaves out
         run: node --test
       - name: Page
         run: pnpm exec vite build --mode game

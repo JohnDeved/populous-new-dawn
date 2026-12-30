@@ -4,5 +4,5 @@
   "printWidth": 100,
   "trailingComma": "es5",
   "arrowParens": "avoid",
-  "ignorePatterns": ["**/*.md", "original/**", "public/**"]
+  "ignorePatterns": ["**/*.md", "engine/**", "public/**"]
 }

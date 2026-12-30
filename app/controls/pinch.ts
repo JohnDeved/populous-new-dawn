@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import { GLOBE } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { GLOBE } from '../../bridge/situation.ts'
 import type { CameraMan } from './camera.ts'
 import { HIGHER, NEARER } from './keys.ts'
 
@@ -41,7 +41,7 @@ export class Pinch {
     this.game = game
     this.camera = camera
     this.later = later
-    // The rules have a view of their own now, for example for the Armageddon
+    // The engine has a view of its own now, for example for the Armageddon
     game.mod().hook('change_display_setting', {
       before: ({ args }) => {
         if (SETS_VIEW.includes(args[0]!)) this.forget()
@@ -100,14 +100,14 @@ export class Pinch {
 
   /** Before each tick. */
   tick(): void {
-    const { rules, globals } = this.game
+    const { engine, globals } = this.game
     const { wanted, counts, left, after, shown = wanted } = this
     if (!counts && !left) return
     if (globals.view_change_left || globals.draw_mode === GLOBE) return this.forget()
     if (left === 1) {
       this.forget()
       // Always, or the view would stay between two for good
-      this.later(() => rules.call('change_display_setting', VIEW, VIEWS[wanted + 1]!, 1), true)
+      this.later(() => engine.call('change_display_setting', VIEW, VIEWS[wanted + 1]!, 1), true)
       if (after) this.later(() => this.game.action(after))
       return
     }
@@ -118,8 +118,8 @@ export class Pinch {
     const share = Math.round(place * WHOLE)
     this.later(() => {
       // This is the normal view, and the others start from it
-      rules.call('camera_config', 0, WHOLE)
-      if (share) rules.call('camera_config', share, WHOLE)
+      engine.call('camera_config', 0, WHOLE)
+      if (share) engine.call('camera_config', share, WHOLE)
     }, true)
   }
 }

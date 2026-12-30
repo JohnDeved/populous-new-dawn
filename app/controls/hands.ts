@@ -98,7 +98,7 @@ function rest(speed: number, keep: number): number {
 }
 
 export class Hands {
-  /** Moved, but not yet handed to the rules. */
+  /** Moved, but not yet handed to the engine. */
   x = 0
   y = 0
   angle = 0
@@ -179,7 +179,7 @@ export class Hands {
     this.angle += turn
   }
 
-  /** End every glide and forget what the rules have not got yet. */
+  /** End every glide and forget what the engine has not got yet. */
   stop(): void {
     this.x = this.y = this.angle = 0
     this.forward.stop()

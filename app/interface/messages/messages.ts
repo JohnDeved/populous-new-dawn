@@ -1,6 +1,6 @@
-import type { Game, Pointed } from '../../../game/game.ts'
-import type { Places } from '../../../game/places.ts'
-import { GLOBE, inMission } from '../../../game/situation.ts'
+import type { Game, Pointed } from '../../../bridge/game.ts'
+import type { Places } from '../../../bridge/places.ts'
+import { GLOBE, inMission } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { placeOn, type Screens } from '../zoom.ts'
@@ -25,9 +25,9 @@ export function messages(layouts: Places<Layout>): void {
 }
 
 /** The player turns the globe. The way of the pointer counts then, whatever lies under it. */
-const turnsGlobe = ({ globals, rules, view }: Game) =>
+const turnsGlobe = ({ globals, engine, view }: Game) =>
   globals.draw_mode === GLOBE &&
-  view('tex_struct_1', rules.address('globe_tex_struct')).dragged !== 0
+  view('tex_struct_1', engine.address('globe_tex_struct')).dragged !== 0
 
 /** Name of the element at a place in units, if it takes clicks. */
 export function nameAt(game: Game, screens: Screens, x: number, y: number): string | undefined {
@@ -39,15 +39,15 @@ export function nameAt(game: Game, screens: Screens, x: number, y: number): stri
   return !turnsGlobe(game) && tabAt(game, large, at.x, at.y) ? 'messageTabs' : undefined
 }
 
-/** A row where the rules have neither tabs nor a box. */
+/** A row where the engine has neither tabs nor a box. */
 const NOTHING = 1
 
 /**
- * Where the rules find what is here, if it is another place. On their screen of 640 x 480 the box
+ * Where the engine finds what is here, if it is another place. On its screen of 640 x 480 the box
  * is further to the left and the tabs are higher up than on ours, so there the pointer must not
  * touch them by accident.
  */
-export function placeInRules(
+export function placeInEngine(
   game: Game,
   screens: Screens,
   x: number,

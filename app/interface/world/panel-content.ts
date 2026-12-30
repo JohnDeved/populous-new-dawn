@@ -1,6 +1,6 @@
-/** What the info panels show: people, wood, bars and buttons, out of the records of the rules. */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
+/** What the info panels show: people, wood, bars and buttons, out of the records of the engine. */
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
 import type { colour } from '../looks.ts'
 import { rowOf } from '../panel/parts.ts'
 
@@ -88,7 +88,7 @@ export interface Content {
 const logs = (wood: number) => Math.trunc(wood / 100)
 
 export function contentOf(game: Game, object: Thing, helper: Helper): Content {
-  const { rules, globals } = game
+  const { engine, globals } = game
   const { address } = object
   const content: Content = {
     bars: [],
@@ -138,7 +138,7 @@ export function contentOf(game: Game, object: Thing, helper: Helper): Content {
       break
     }
     case EFFECT:
-      content.taken = rules.data.getInt16(address + SWALLOWED, true)
+      content.taken = engine.data.getInt16(address + SWALLOWED, true)
       content.places = globals.swamp_people
       break
     case HELPER:
@@ -168,7 +168,7 @@ function buildingContent(
   { kind, bars }: Helper,
   content: Content
 ): void {
-  const { globals, rules } = game
+  const { globals, engine } = game
   const type = buildingType(game, building.model)
   const goes = (building.building_flags & GOES) !== 0
   const own = building.tribe === globals.player_tribe
@@ -196,7 +196,7 @@ function buildingContent(
   }
   if (kind !== OTHER_BUILDING) return
   if (bars & BIRTHS) {
-    const most = rules.call('birth_work_needed', building.tribe, building.model)
+    const most = engine.call('birth_work_needed', building.tribe, building.model)
     content.bars.push({ value: building.progress, most, ink: 'green', text: TEXT.births })
   }
   if (bars & GROWTH) {
@@ -208,12 +208,12 @@ function buildingContent(
 
 /** A Stone Head or a Vault: who prays, and how far they are. */
 function prayers(game: Game, object: Thing, content: Content): void {
-  const { rules, globals } = game
-  const address = rules.call('vault_trigger', object.address)
+  const { engine, globals } = game
+  const address = engine.call('vault_trigger', object.address)
   if (!address) return
   const trigger = game.view('trigger', address)
   const { wanted_people: people, restart_delay: delay, restart_timer: left } = trigger
-  content.taken = rules.data.getInt16(trigger.people_by_tribe + 2 * globals.player_tribe, true)
+  content.taken = engine.data.getInt16(trigger.people_by_tribe + 2 * globals.player_tribe, true)
   content.places = people
   content.rests = !(trigger.flags & READY)
   content.forShaman = Boolean(trigger.flags & FOR_SHAMAN) || SHAMAN_KINDS.includes(trigger.kind)
@@ -227,12 +227,12 @@ function prayers(game: Game, object: Thing, content: Content): void {
 }
 
 /** Pictures of the orders of a person. */
-function ordersOf({ rules }: Game, person: Records['person']): number[] {
+function ordersOf({ engine }: Game, person: Records['person']): number[] {
   if (!person.order_state) return [IDLE]
-  return rules.borrow(5 * ORDERS, at => {
+  return engine.borrow(5 * ORDERS, at => {
     const icons = at + ORDERS
-    const count = rules.call('person_order_icons', person.address, at, icons)
-    return Array.from({ length: count }, (_, i) => rules.data.getUint32(icons + 4 * i, true))
+    const count = engine.call('person_order_icons', person.address, at, icons)
+    return Array.from({ length: count }, (_, i) => engine.data.getUint32(icons + 4 * i, true))
   })
 }
 
@@ -242,10 +242,10 @@ export function* standing(
   object: Thing,
   helper: Helper
 ): Generator<{ person: Records['person'] | undefined; entry: number } | undefined> {
-  const { rules, globals, player } = game
+  const { engine, globals, player } = game
   const { address, model } = object
   const list = (places: number, count: number) =>
-    Array.from({ length: count }, (_, i) => rules.data.getUint16(places + 2 * i, true))
+    Array.from({ length: count }, (_, i) => engine.data.getUint16(places + 2 * i, true))
   let ids: number[] = []
   switch (object.class) {
     case BUILDING: {
@@ -259,7 +259,7 @@ export function* standing(
       const { attacker } = helper
       if (
         object.tribe !== globals.player_tribe &&
-        rules.call('find_building_attacker', address, globals.player_tribe)
+        engine.call('find_building_attacker', address, globals.player_tribe)
       ) {
         for (;;) yield { person: game.object(attacker, 'person'), entry: attacker }
       }
@@ -277,10 +277,10 @@ export function* standing(
       return
     case SCENERY:
       for (let entry = 0; ; entry++) {
-        const found = rules.borrow(4, at => {
-          rules.data.setInt32(at, entry, true)
-          const person = rules.call('next_worshipper', address, at, globals.player_tribe)
-          entry = rules.data.getInt32(at, true)
+        const found = engine.borrow(4, at => {
+          engine.data.setInt32(at, entry, true)
+          const person = engine.call('next_worshipper', address, at, globals.player_tribe)
+          entry = engine.data.getInt32(at, true)
           return person
         })
         yield { person: found ? game.view('person', found) : undefined, entry }

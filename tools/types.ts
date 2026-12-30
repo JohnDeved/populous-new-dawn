@@ -1,5 +1,5 @@
 /**
- * Writes game/names.ts: the names of original/names.json as types, so that a wrong name in
+ * Writes bridge/names.ts: the names of engine/names.json as types, so that a wrong name in
  * our code or in a mod is an error in the editor. `pnpm run check` and `pnpm run dev` call it.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -18,17 +18,17 @@ interface Names {
 
 const here = (path: string) => new URL(`../${path}`, import.meta.url)
 const { structs, globals, functions } = JSON.parse(
-  readFileSync(here('original/names.json'), 'utf8')
+  readFileSync(here('engine/names.json'), 'utf8')
 ) as Names
 
 /** A C file holds one function and is named like it, a C++ file holds several. */
 const converted = new Set(
-  readdirSync(here('original'), { recursive: true, encoding: 'utf8' })
+  readdirSync(here('engine'), { recursive: true, encoding: 'utf8' })
     .filter(path => !path.startsWith('out'))
     .flatMap(path => {
       if (path.endsWith('.c')) return path.split('/').at(-1)!.slice(0, -2)
       if (!path.endsWith('.cpp')) return []
-      const text = readFileSync(here(`original/${path}`), 'utf8')
+      const text = readFileSync(here(`engine/${path}`), 'utf8')
       return [...text.matchAll(/^HOOKABLE .*?(\w+)\(/gm)].map(match => match[1]!)
     })
 )
@@ -45,7 +45,7 @@ const parameter = (text: string) => {
 }
 
 const lines = [
-  '// Made by tools/types.ts from original/names.json. Do not edit.',
+  '// Made by tools/types.ts from engine/names.json. Do not edit.',
   '',
   '/** Numbers are read and written in place. Arrays, texts and inner records give their address. */',
   'export interface Records {',
@@ -69,7 +69,7 @@ const lines = [
   '}',
   "export type GlobalName = Exclude<keyof Globals, 'address'>",
   '',
-  '/** The functions of the rules, with the parameters whose names are known. */',
+  '/** The functions of the engine, with the parameters whose names are known. */',
   'export interface Functions {',
   ...known.map(
     ({ name, params = [], purpose }) =>
@@ -83,4 +83,4 @@ const lines = [
   'export type FunctionName = keyof Functions',
   '',
 ]
-writeFileSync(here('game/names.ts'), lines.join('\n'))
+writeFileSync(here('bridge/names.ts'), lines.join('\n'))

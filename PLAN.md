@@ -10,19 +10,19 @@ The game rules become clean C++, taken from the original program and proven agai
 | --- | --- |
 | Name | **Populous: Stonehead**, after the Stone Heads of the game. The address is `stonehead.app`, the repo `populous-stonehead`. |
 | Size | Whole repo from about 1.2M lines to at most 240k, including the C++. The estimate below is 135k. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
-| Simulation | The original's own rules, converted to C and later cleaned into small, modern C++ in `original/`, compiled to WebAssembly. The old core is deleted, not migrated. |
+| Simulation | The original's own rules, converted to C and later cleaned into small, modern C++ in `engine/`, compiled to WebAssembly. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
 | Original code | In this public repo, for the rules only: everything that decides what happens in the game. That includes which people a selection catches, what an order does, and when a message or sound starts. Library code and Windows glue stay out. |
 | Exactness | Classic mode matches the original, quirks included. Fixes for original bugs are on by default and can be switched off. |
 | Rendering | New, in Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. The standard picture has the original's look. Modern light, shadows, water, shaders and post effects are options the player turns on. |
-| Look "2D-HD" | A preset of its own beside Original, Ultra and Pixel art, after the HD-2D games: **the pixels stay hard, the light becomes modern.** The colours of land, people and sky stay those of the original. Real shadows, also of people; light from shots, spells, fire and lava; glow, haze, water, materials. Blur is gentle in the normal view and strong up close. Day and night begin in the mood of the original's landscape and then move on, about 20 minutes a day, bright enough to play. Weather fits the landscape and changes. It is picture only and never changes the rules. Speed comes first: a fixed budget, a measured price for each effect, three levels that adjust by themselves, and nothing of it costs the other looks. The steps are in `app/docs/2d-hd.md`. |
+| Look "2D-HD" | A preset of its own beside Original, Ultra and Pixel art, after the HD-2D games: **the pixels stay hard, the light becomes modern.** The colours of land, people and sky stay those of the original. Real shadows, also of people; light from shots, spells, fire and lava; glow, haze, water, materials. Blur is gentle in the normal view and strong up close. Day and night begin in the mood of the original's landscape and then move on, about 20 minutes a day, bright enough to play. Weather fits the landscape and changes. It is picture only and never changes the engine. Speed comes first: a fixed budget, a measured price for each effect, three levels that adjust by themselves, and nothing of it costs the other looks. The steps are in `app/docs/2d-hd.md`. |
 | Interface | New, painted on canvas from lists of pictures, frames and text, with plain Vite. This is the fastest way to a complete game that matches the original. The original's interface is one canvas over the world; React neither holds nor places it. What the original does not have, such as new windows, tools and windows of mods, is made with React. It must look and behave exactly like the original: frames, spacing, line breaks, transparency, timing. Only two things differ: text and pictures are drawn crisply at any size, and the layout fills wide screens. The version before the big delete was too different in places, for example its message boxes, so it is not the template. |
 | Settings | Our own page in place of the original's options, before a game and during one, because most of them mean something else here. It looks as if it belonged to the original, but it is made with React like all new windows, and new settings, also those of mods, are easy to add. The interface always has the size it has at 480 lines. What was the resolution is now how much of the world one sees. First graphics settings: detail of land, buildings and objects up to sharper than the original's highest, all of them with sharp pixels as a style, people and effects that get smaller with distance (the original draws them in one size), kinds of smoothed edges, and a CRT filter. The standard values give the original's look. |
 | Extras that stay | Modern displays, extra camera controls and keys, touch controls for tablets. |
 | Extras that go | Help and hint texts, invented UI, accessibility attributes the original has no use for. The all-missions list moves to the developer menu. |
 | Controls | What the player's hands do (keys, mouse, touch) is new TypeScript with the original's exact numbers, independent of the frame rate. Automatic camera movement (flights, following, world view, tours) is the original's converted code, blended between its steps. Both are tested against the original. |
 | Keys | W, A, S and D move the camera from the start. Statistics (S) and scatter (D) get other keys. A switch in the options brings back the original keys. |
-| Names of folders | `original/` becomes `engine/`, `original/raw/` `engine/converted/`, `original/docs/` `docs/original/`, `game/` `bridge/`, and `judge/` `tests/` with the parts `original`, `player` and `page`. "The rules" become "the engine", also in `engine.wasm` and `game.engine`. The class `Game` stays. All in one pull request with nothing else in it, once the running work is joined and before mods reach prod. The compiled file stays the same byte for byte. |
+| Names of folders | `engine/` holds the engine, that is the rules of the original program, `engine/converted/` what is still converted C, `docs/original/` the documents about the original, `bridge/` the connection to the engine, and `tests/` the comparisons with the parts `original`, `player` and `page`. The class is called `Game`. `game.rules` stays as a second name of `game.engine`, for mods that exist. |
 | Preview | A separate address on the owner's Cloudflare account shows the newest state. The owner sees its GitHub workflow before it goes in. It builds only what has changed, which takes about 20 seconds instead of two minutes. |
 | Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
 | Devices | Desktop and tablets, in current browsers. |
@@ -82,8 +82,8 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 ### 2. Deep delete (done)
 
-- Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
-- `original/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
+- Ten system documents in `docs/original/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
+- `engine/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
 - The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
 - One GitHub workflow remains: check. Preview links return in phase 3, and prod with the workflow "Prod", both approved by the owner.
 
@@ -91,11 +91,11 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 The owner put this first: a rule that works is good enough to play with, clean or not.
 
-- **Rules:** the converted C in `original/raw/`, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
+- **Engine:** the converted C in `engine/converted/`, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
 - **The converted C runs.** All 1,450 rule functions compile. With all of them swapped in at once, every mission plays at least 200 turns without input exactly like the original, and Mission 1 plays 1,000.
-- **Tools:** `original/build.py` compiles everything. `judge/swap.py` plays the original and our version side by side, with random orders if wanted, and finds the function behind a difference. `judge/calls.py` compares single calls and shows how much of a function ran.
-- **All missions at once:** the rules cover all 25, so none of them waits for its own phase. Long games with random orders find what is still wrong.
-- **The connection** (`game/`): typed views on the game state, orders, events, and one slot per game function that a mod can take over. A trial ran at the same speed with and without it. Rules, interface, picture and mods meet only here.
+- **Tools:** `engine/build.py` compiles everything. `tests/original/swap.py` plays the original and our version side by side, with random orders if wanted, and finds the function behind a difference. `tests/original/calls.py` compares single calls and shows how much of a function ran.
+- **All missions at once:** the engine covers all 25, so none of them waits for its own phase. Long games with random orders find what is still wrong.
+- **The connection** (`bridge/`): typed views on the game state, orders, events, and one slot per game function that a mod can take over. A trial ran at the same speed with and without it. Engine, interface, picture and mods meet only here.
 - **Data:** read the original level, model, sprite, text and sound files directly. A save is a copy of the state.
 - **Picture:** Three.js reads the state after each turn and blends between turns at the screen's own rate. Land, models, people, effects, sky, globe and minimap.
 - **Interface:** main menu, star map, control panel, info panels and messages, painted on canvas.
@@ -113,7 +113,7 @@ First steps, each one visible in the browser:
 3. Main menu, star map, sound, saves, winning and losing. All 25 missions start.
 4. Tablets, modern picture options, and a first example mod.
 
-**Reports of players:** every mission is recorded while it is played, as long as that costs nothing one can notice. The menu during a mission has a row to report a bug: a description, what kind of problem it is, and whether it can be seen right now. The recording goes with it, so that the original can play the same game beside ours. If the rules crash, the same window opens by itself.
+**Reports of players:** every mission is recorded while it is played, as long as that costs nothing one can notice. The menu during a mission has a row to report a bug: a description, what kind of problem it is, and whether it can be seen right now. The recording goes with it, so that the original can play the same game beside ours. If the engine crashes, the same window opens by itself.
 
 **Done when** the owner can play the campaign from the main menu, it looks and controls like the original, and long games with random orders match in all missions.
 
@@ -121,7 +121,7 @@ First steps, each one visible in the browser:
 
 - A recorded win of every mission, started like the campaign starts it.
 - Every function that no game reaches is compared by direct calls, or marked as unproven.
-- **Automatic check:** `pnpm run check` compiles the rules and compares them with recorded results of the original, without needing the game.
+- **Automatic check:** `pnpm run check` compiles the engine and compares it with recorded results of the original, without needing the game.
 - The tutorial.
 
 **Done when** all 25 missions match in a run without input and in a recorded win.
@@ -131,8 +131,8 @@ First steps, each one visible in the browser:
 Runs on the side from now on, whenever it does not hold up phases 3 and 4. The game stays playable and matching after every step.
 
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
-- **Then the functions,** system by system, one file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
-- A converted file is deleted when its clean version is proven. Every function of the rules stays, also the ones the finished game never uses: the owner may want to bring them back (`original/docs/unused.md`).
+- **Then the functions,** system by system, one file per topic, for example `engine/people/orders.cpp`. Each function keeps its original address in a comment.
+- A converted file is deleted when its clean version is proven. Every function of the engine stays, also the ones the finished game never uses: the owner may want to bring them back (`docs/original/unused.md`).
 
 **Done when** no converted C is left, and Ghidra is no longer needed for the rules.
 
@@ -152,11 +152,11 @@ Wishes of the owner for after the game matches the original. None of them belong
 - **Two new computer opponents:** a varied one that is fun, and a very hard one that does not cheat.
 - **An endless campaign** of generated maps.
 - **Better path finding** as an option.
-- **Things the original never finished,** for example its animals, portals or a second Shaman. [What there is and what each would take](original/docs/unused.md).
+- **Things the original never finished,** for example its animals, portals or a second Shaman. [What there is and what each would take](docs/original/unused.md).
 
 ## The judge
 
-Today `judge/trial.py` shows that the original can be stepped, repeated and compared. It becomes the judge:
+Today `tests/original/trial.py` shows that the original can be stepped, repeated and compared. It becomes the judge:
 
 - One command: `judge <mission> [recording]`. It prints the first difference as turn, object, field, expected and actual value.
 - It will ignore the few filler bytes the original never sets and never reads. They hold leftovers from scratch memory, so any new code changes them. At most 16 of 858,468 bytes in the runs so far.

@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Camera } from '../parts.ts'
 
 /**
@@ -35,7 +35,7 @@ export interface View extends Pick<
 }
 
 /**
- * The rules know only the records of 640 x 480. This leads from there to those for more of the world,
+ * The engine knows only the records of 640 x 480. This leads from there to those for more of the world,
  * blended between two resolutions. The pitch is the same in all.
  */
 export class Views {
@@ -117,7 +117,7 @@ export class Views {
   private record(resolution: number, view: number): View {
     const { game } = this
     const at = (resolution * RECORDS + view) * game.sizeOf('view_settings')
-    const record = game.view('view_settings', game.rules.address('vconfig_dat_mem') + at)
+    const record = game.view('view_settings', game.engine.address('vconfig_dat_mem') + at)
     return {
       curvature: record.curvature,
       scale: record.scale,

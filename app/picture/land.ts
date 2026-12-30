@@ -39,7 +39,7 @@ import {
 import { CLIFF, COARSE, FINE, HEIGHT, LAVA, Painter, sideOf } from './bake.ts'
 import { type Colours, glow, shade } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
-import { originalPart } from '../../game/drawn-land.ts'
+import { originalPart } from '../../bridge/drawn-land.ts'
 import { BIT, has, MAP } from './ground.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Hd } from './hd/hd.ts'
@@ -492,8 +492,8 @@ class Pools {
   /** Cells only change with the turns of the game. */
   turn(): void {
     const { found } = this
-    const { rules, state } = this.game
-    const { bytes, data } = rules
+    const { engine, state } = this.game
+    const { bytes, data } = engine
     found.length = 0
     for (let row = 0; row < MAP; row += POOL) {
       for (let column = 0; column < MAP; column += POOL) {

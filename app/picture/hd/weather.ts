@@ -1,6 +1,6 @@
 /**
  * The weather of 2D-HD: a few numbers that change softly, and that all others read. It is only for the eye.
- * Each mission has its own, always the same, with the clock of the game: it stands still in a pause. The rules
+ * Each mission has its own, always the same, with the clock of the game: it stands still in a pause. The engine
  * and the recordings know nothing of it.
  */
 import { uniform } from 'three/tsl'

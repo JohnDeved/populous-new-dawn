@@ -1,7 +1,7 @@
-import type { Game, Pointed } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
-import type { Places } from '../../../game/places.ts'
-import { CLOSING_IN, STAR_MAP, STAR_MAP_MENU } from '../../../game/situation.ts'
+import type { Game, Pointed } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
+import type { Places } from '../../../bridge/places.ts'
+import { CLOSING_IN, STAR_MAP, STAR_MAP_MENU } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import { lineHeight, widthOf } from '../fonts.ts'
@@ -32,22 +32,22 @@ const isMenuOpen = ({ globals }: Game) => (globals.star_map_flags & STAR_MAP_MEN
 
 /** Number and name of the chosen level. */
 function title(game: Game): string {
-  const { rules, globals } = game
+  const { engine, globals } = game
   const body = globals.star_map_bodies + globals.star_map_body * game.sizeOf('star_map_body')
-  return rules.borrow(TITLE_SIZE, at => {
-    rules.call('level_title', at, game.view('star_map_body', body).level, 1)
+  return engine.borrow(TITLE_SIZE, at => {
+    engine.call('level_title', at, game.view('star_map_body', body).level, 1)
     return game.words(at)
   })
 }
 
 /** The holes of the open levels. `won`: 1 for the levels that are won. */
 function buttonsOf(game: Game): { button: Records['star_map_button']; won: number }[] {
-  const { rules, globals } = game
-  const record = rules.address('campaign_record') + FIRST_RECORD
+  const { engine, globals } = game
+  const record = engine.address('campaign_record') + FIRST_RECORD
   return game
     .list('star_map_buttons', 'star_map_button', globals.star_map_button_count)
     .flatMap((button, i) => {
-      const flags = rules.data.getUint32(record + i * RECORD, true)
+      const flags = engine.data.getUint32(record + i * RECORD, true)
       return flags & (WON | OPEN) ? [{ button, won: flags & WON ? 1 : 0 }] : []
     })
 }

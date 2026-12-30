@@ -4,7 +4,7 @@
  */
 import { floor, int, ivec2, mix, mod, textureLoad, uniform, vec2 } from 'three/tsl'
 import { DataTexture, FloatType, type Node, RGBAFormat } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Files } from '../parts.ts'
 import { needed } from './colours.ts'
 
@@ -65,9 +65,9 @@ export class Ground {
    */
   turn(wholeFeet = false): void {
     const { game, waves } = this
-    const { bytes, data } = game.rules
+    const { bytes, data } = game.engine
     const start = game.state.cells
-    const categories = game.rules.address('terrain_categories')
+    const categories = game.engine.address('terrain_categories')
     const fog = this.fog
     const turn = (game.state.turn & 255) * 257
     const corners = this.corners.image.data as Float32Array

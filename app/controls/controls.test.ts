@@ -1,7 +1,7 @@
-// What the browser reports, and what the rules hear of it.
+// What the browser reports, and what the engine hears of it.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game, Pointed } from '../../game/game.ts'
+import type { Game, Pointed } from '../../bridge/game.ts'
 import {
   DEMO_SHOWS,
   LOCKED,
@@ -9,7 +9,7 @@ import {
   MENU_OPEN,
   MENUS,
   TITLE_PAGE,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
@@ -24,7 +24,7 @@ const OFF_MAP = 300
 const LETTERS = 'p-+ynmbdsg123456hlZXCV '
 const row = (key: string) => ({ key: key.charCodeAt(0), events: 0x11, gate: 0 })
 
-/** A page, and as much of the rules as the controls touch. */
+/** A page, and as much of the engine as the controls touch. */
 function pretend(size = { width: 640, height: 480 }, refuses = false) {
   const browser = pretendPage(refuses)
   const page = pretendFull()
@@ -58,7 +58,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       hook: (name: string, { before }: { before(call: object): void }) => (hooks[name] = before),
       on: (name: string, listener: () => void) => (told[name] = listener),
     }),
-    rules: {
+    engine: {
       bytes,
       address: (name: string) => ({ keys_held: HELD, keys_down: 1300, keys_up: 1600 })[name],
       call(name: string) {
@@ -127,7 +127,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       browser.fire('keydown', { code, key, ...more })
       browser.fire('keyup', { code, key, ...more })
     },
-    /** One picture with a tick. Gives what the rules hear in it, first the place. */
+    /** One picture with a tick. Gives what the engine hears in it, first the place. */
     tick() {
       controls.move(0.025)
       controls.aim()
@@ -196,7 +196,7 @@ test('a selection box ends at the pointer, and after the release where that was'
   at(300, 200)
   controls.move(0.004)
   assert.deepEqual(picture.boxEnd, { x: 300, y: 200 })
-  // Nothing gets orders on the whole world, so there the rules do not hear of the ground
+  // Nothing gets orders on the whole world, so there the engine does not hear of the ground
   camera.isFar = true
   controls.move(0.004)
   assert.equal(picture.boxEnd, undefined)
@@ -311,7 +311,7 @@ test('F is the full screen on every keyboard, and nobody else hears of it', () =
   tick()
 })
 
-test('the button of the full screen takes the mouse, and the rules hear nothing', () => {
+test('the button of the full screen takes the mouse, and the engine hears nothing', () => {
   const { fire, at, tick, page } = pretend()
   const click = (from: number, to: number, button = LEFT) => {
     at(from, 200)
@@ -477,7 +477,7 @@ test('without the window everything is dropped, and nothing counts as a click', 
   assert.deepEqual(tick().slice(1), ['23 down'])
 })
 
-test('the way of a drag waits until the rules know which one it is', () => {
+test('the way of a drag waits until the engine knows which one it is', () => {
   const { fire, at, tick, moves, globals } = pretend()
   at(300, 200)
   fire('mousedown', { button: MIDDLE })
@@ -533,7 +533,7 @@ test('one swipe or quick turn of the wheel is one step', () => {
   assert.deepEqual(steps(), [])
 })
 
-test('an open book takes the wheel, also while the rules take no input', () => {
+test('an open book takes the wheel, also while the engine takes no input', () => {
   const { fire, tick, globals, book } = pretend()
   book.open = true
   globals.level_flags_1 = LOCKED

@@ -1,11 +1,11 @@
-// Needs `python original/build.py wasm` and `node tools/pack.ts`.
+// Needs `python engine/build.py wasm` and `node tools/pack.ts`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
-import { showsDemo } from '../game/demo.ts'
-import { Game } from '../game/game.ts'
-import { canSave } from '../game/save.ts'
-import { MAIN_MENU, MENUS, PLAYING, TITLE_PAGE } from '../game/situation.ts'
+import { isBuilt, isPacked, readPack, readProgram } from '../bridge/built.ts'
+import { showsDemo } from '../bridge/demo.ts'
+import { Game } from '../bridge/game.ts'
+import { canSave } from '../bridge/save.ts'
+import { MAIN_MENU, MENUS, PLAYING, TITLE_PAGE } from '../bridge/situation.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
 import type { Controls, Part } from './parts.ts'
@@ -93,13 +93,13 @@ test('title page, main menu, tutorial and back, again and again', { skip }, asyn
     await press(round ? 0 : DOWN, ENTER, 0, 0, 0)
     assert.equal(globals.interface_state, PLAYING)
     assert.equal(globals.level_number, 79)
-    game.rules.call('open_pause_menu')
-    game.rules.call('quit_game')
+    game.engine.call('open_pause_menu')
+    game.engine.call('quit_game')
     await press(0, 0, 0)
     assert.equal(globals.interface_state, MENUS)
-    if (round === 1) memory = game.rules.memory.buffer.byteLength
+    if (round === 1) memory = game.engine.memory.buffer.byteLength
   }
-  assert.equal(game.rules.memory.buffer.byteLength, memory)
+  assert.equal(game.engine.memory.buffer.byteLength, memory)
   assert.deepEqual(begun, [MENUS, ...Array.from({ length: 4 }, () => [PLAYING, MENUS]).flat()])
   assert.deepEqual(errors, [])
 })
@@ -145,7 +145,7 @@ test('only the newest wish is carried out', { skip }, async () => {
 })
 
 test(
-  'an error of the rules stops the game until a key brings back something whole',
+  'an error of the engine stops the game until a key brings back something whole',
   { skip },
   async () => {
     const { game, globals, flow, errors, press, settled } = pretend()

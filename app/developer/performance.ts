@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Moment, Part } from '../parts.ts'
 import { addButton, addCopy, addText, createBox } from './box.ts'
 import { Clocks, type Watched } from './clocks.ts'

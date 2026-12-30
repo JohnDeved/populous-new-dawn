@@ -32,7 +32,7 @@ interface Own {
 }
 
 /**
- * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the
+ * The game's files, all in memory before the engine asks for them. `fetched` gives a file of the
  * folder with the packs.
  */
 export function createFiles(

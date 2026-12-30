@@ -1,8 +1,8 @@
 /** The menus before a game, painted in 256 colours: see "8. Menus before the game" in interface.md. */
-import type { Game } from '../../../game/game.ts'
-import type { Pointed } from '../../../game/input.ts'
-import type { Places } from '../../../game/places.ts'
-import { MOUSE_MODE, OPTIONS, TITLE_PAGE } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Pointed } from '../../../bridge/input.ts'
+import type { Places } from '../../../bridge/places.ts'
+import { MOUSE_MODE, OPTIONS, TITLE_PAGE } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, screenOf, WIDTH } from '../../screen.ts'
@@ -47,13 +47,13 @@ interface Light {
   y: number
 }
 
-/** Our controls keep the pointer of the rules on their screen, a pixel from its ends. There it can be further out. */
+/** Our controls keep the pointer of the engine on its screen, a pixel from its ends. There it can be further out. */
 const further = (at: number, size: number, real: number) =>
   at <= 1 ? Math.min(real, at) : at >= size - 2 ? Math.max(real, at) : at
 
 /** The pointer, or what the keys have chosen: a row, or the whole box of a list. */
 function lightOf(game: Game, parts: readonly Part[], pointer: Light | undefined): Light {
-  const { globals, rules } = game
+  const { globals, engine } = game
   const light = { x: globals.menu_pointer_x, y: globals.menu_pointer_y }
   if (globals.menu_flags & MOUSE_MODE) {
     if (pointer) {
@@ -63,7 +63,7 @@ function lightOf(game: Game, parts: readonly Part[], pointer: Light | undefined)
     return light
   }
   const { list, lists } = game.list('menus', 'menu')[globals.menu]!
-  const listed = list === -1 ? undefined : rules.data.getInt32(lists + 4 * list, true)
+  const listed = list === -1 ? undefined : engine.data.getInt32(lists + 4 * list, true)
   for (const part of parts) {
     if (part.kind === 'text' && (part.state !== 'lit' || part.entry !== undefined)) continue
     if (part.kind === 'box' && part.row !== listed) continue
@@ -197,7 +197,7 @@ const menu: Layout = (game, screen, pointer) => {
   return items
 }
 
-/** What the pointer is on, for the rules. */
+/** What the pointer is on, for the engine. */
 export function menuUnder(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
   const { left, top } = cornerOf(screen)
   const parts = partsOf(game, game.globals.menu, frontFont)

@@ -23,8 +23,8 @@ const PACKAGES: Record<string, string[]> = {
 
 const part = (path: string) => path.split('/').slice(0, 2).join('/')
 
-test('parts import only game/, what is shared, and themselves', () => {
-  const files = ['app', 'game'].flatMap(folder =>
+test('parts import only bridge/, what is shared, and themselves', () => {
+  const files = ['app', 'bridge'].flatMap(folder =>
     readdirSync(folder, { recursive: true, encoding: 'utf8' })
       .filter(name => /\.tsx?$/.test(name))
       .map(name => `${folder}/${name}`)
@@ -39,7 +39,7 @@ test('parts import only game/, what is shared, and themselves', () => {
       const inside = wanted!.startsWith('.')
       const target = inside ? normalize(join(dirname(file), wanted!)) : wanted!
       const allowed = inside
-        ? target.startsWith('game/') ||
+        ? target.startsWith('bridge/') ||
           (file.startsWith('app/') && (SHARED.includes(target) || part(target) === part(file)))
         : target.startsWith('node:') ||
           (PACKAGES[target.split('/')[0]!.replace('react-dom', 'react')] ?? []).some(folder =>

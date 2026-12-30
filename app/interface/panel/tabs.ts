@@ -1,6 +1,6 @@
 /** The buttons of the three tabs: spells, buildings and followers. */
-import type { Game } from '../../../game/game.ts'
-import { LAND_SHAPING } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { LAND_SHAPING } from '../../../bridge/situation.ts'
 import { type Box, centred, GLASS, HFX, type Item, sprite } from '../items.ts'
 import { keptFor } from '../kept.ts'
 import { BUILDING_BUTTON, BUTTON, cream, frameRow, GIFT_BUTTON, SMALL_BUTTON } from '../looks.ts'
@@ -43,13 +43,13 @@ const SHOTS = [
 
 const spell: ButtonLayout = (button, game) => {
   if (!button.picture) return [buttonFrame(game, button, BUTTON)]
-  const number = game.rules.call('spell_order', button.key)
+  const number = game.engine.call('spell_order', button.key)
   return drawSpell(game, button, number, boxOf(game, button))
 }
 
 /** Frame, shots, icon and charge. The encyclopaedia shows spells like this too. */
 export function drawSpell(game: Game, button: Look, number: number, box: Box): Item[] {
-  const { rules, state } = game
+  const { engine, state } = game
   const type = rowOf(game, game.globals.spell_table, 'spell_type', number)
   const profile = rowOf(game, state.profiles, 'tribe_profile', game.globals.player_tribe)
   const shaping = state.game_flags & LAND_SHAPING
@@ -62,7 +62,7 @@ export function drawSpell(game: Game, button: Look, number: number, box: Box): I
     return [windowOf(box, pictures, enabled), centred(UNKNOWN_SPELL, box, { opacity: GLASS })]
 
   const held = isHeld(button)
-  const stock = rules.bytes[profile.spell_stock + number]!
+  const stock = engine.bytes[profile.spell_stock + number]!
   const [shots, gifts] = [stock & 15, stock >> 4]
   const most = shaping ? type.shaping_max_stock : type.max_stock
   const empty = gift ? ROOM_IN_GIFT + Number(held) : held ? ROOM_HELD : ROOM
@@ -78,9 +78,9 @@ export function drawSpell(game: Game, button: Look, number: number, box: Box): I
     shots,
     shaping ? most : gifts
   )
-  if (rules.call('spell_can_charge', number) & 0xff && known && waits && !shaping && !held) {
+  if (engine.call('spell_can_charge', number) & 0xff && known && waits && !shaping && !held) {
     const bar = chargeBox(box)
-    const mana = rules.data.getInt32(game.player.spell_progress + 4 * number, true)
+    const mana = engine.data.getInt32(game.player.spell_progress + 4 * number, true)
     const spark = (end: number) => (shots < most ? sparkle(game, bar, button.key, end) : [])
     return [...still, meter(game, bar), ...charge(game, bar, type.cost, mana, spark)]
   }
@@ -163,7 +163,7 @@ const building: ButtonLayout = (button, game) => {
   if (button.state === SINGLE_USE && game.globals.frame_counter & 2) {
     // The original moves it by half its size, but in 1/65536 of the screen: at most one pixel
     const { width, height } = pictureOf(HFX, ONCE)
-    const { data } = game.rules
+    const { data } = game.engine
     const x = toX(data.getInt32(button.draw_place, true) + (width >> 1))
     items.push(sprite(ONCE, x, toY(data.getInt32(button.draw_place + 4, true) + (height >> 1))))
   }

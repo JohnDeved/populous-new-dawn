@@ -30,8 +30,8 @@ import {
   Vector4,
   type Wrapping,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
-import { SKY } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { SKY } from '../../bridge/situation.ts'
 import type { Camera } from '../parts.ts'
 import { needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
@@ -214,7 +214,7 @@ export function sky(stage: Stage): Layer {
       const { sky_flash_counter: count, last_defeated_tribe: tribe } = game.globals
       flash.value.w = 0
       if (!count) return
-      const colour = 4 * game.rules.bytes[game.rules.address('tribe_palette') + tribe * 5]!
+      const colour = 4 * game.engine.bytes[game.engine.address('tribe_palette') + tribe * 5]!
       flash.value
         .fromArray(colours.palette, colour)
         .setW(FLASH[count & 3]!)
@@ -241,9 +241,9 @@ function grid(game: Game, file: Uint8Array): BufferGeometry {
       layers[i]!.push(...lens(x / STEP, (y < 0 ? row : Math.floor(row)) / STEP))
     })
   }
-  const { data } = game.rules
+  const { data } = game.engine
   const [points, corners] = ['sky_screen_points', 'sky_vertices'].map(name =>
-    game.rules.address(name)
+    game.engine.address(name)
   ) as Point
   const point = (i: number): Point => [
     data.getInt32(points + 8 * i, true),

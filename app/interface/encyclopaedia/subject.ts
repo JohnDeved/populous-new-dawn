@@ -1,6 +1,6 @@
 /** The pane that shows what a page is about: a person, a turning model or a spell (0045ddf0). */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
 import type { Box, Item } from '../items.ts'
 import { cosine, sine } from '../lines.ts'
 import { toX, toY } from '../panel/buttons.ts'
@@ -32,13 +32,13 @@ const [FOR_ALL, OF_TRIBE] = [0, 1]
 /** Variant of the layer for all that only the world shows. */
 const WORLD_ONLY = 1
 
-function topicOf({ rules, globals }: Game) {
-  const row = rules.address('book_topics') + ROW * globals.help_topic
+function topicOf({ engine, globals }: Game) {
+  const row = engine.address('book_topics') + ROW * globals.help_topic
   return {
-    kind: rules.data.getInt8(row + KIND),
-    number: rules.data.getInt32(row + NUMBER, true),
-    size: rules.data.getInt32(row + SIZE, true),
-    other: rules.data.getUint16(row + OTHER, true),
+    kind: engine.data.getInt8(row + KIND),
+    number: engine.data.getInt32(row + NUMBER, true),
+    size: engine.data.getInt32(row + SIZE, true),
+    other: engine.data.getUint16(row + OTHER, true),
   }
 }
 
@@ -85,12 +85,12 @@ function turning(game: Game, model: number, size: number, x: number, y: number):
 
 /** The animation of a person, and which layers belong to it. */
 function animation(game: Game, number: number) {
-  const { rules, globals } = game
-  const at = rules.address('person_animations') + 4 * number
-  const [row, type] = [rules.data.getInt16(at, true), rules.data.getInt16(at + 2, true)]
+  const { engine, globals } = game
+  const at = engine.address('person_animations') + 4 * number
+  const [row, type] = [engine.data.getInt16(at, true), engine.data.getInt16(at + 2, true)]
   return {
     start: rowOf(game, globals.animation_directions, 'animation_direction', row),
-    type: rowOf(game, rules.address('draw_types'), 'draw_type', type),
+    type: rowOf(game, engine.address('draw_types'), 'draw_type', type),
   }
 }
 
@@ -109,9 +109,9 @@ function person(game: Game, number: number, x: number, y: number): Item[] {
 
 /** The button of the spell, as large as on the control panel, in the middle. */
 function spell(game: Game, number: number, pane: Box): Item[] {
-  const { rules } = game
-  const button = game.view('button', rules.call('spell_button', BLAST))
-  const [wide, high] = [0, 4].map(at => rules.data.getInt32(button.size + at, true)) as [
+  const { engine } = game
+  const button = game.view('button', engine.call('spell_button', BLAST))
+  const [wide, high] = [0, 4].map(at => engine.data.getInt32(button.size + at, true)) as [
     number,
     number,
   ]

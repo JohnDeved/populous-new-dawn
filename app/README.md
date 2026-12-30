@@ -4,7 +4,7 @@
 
 ## Extras we keep
 
-They help on modern machines and leave the rules alone.
+They help on modern machines and leave the engine alone.
 
 | Extra key | Does | In the original |
 | --- | --- | --- |

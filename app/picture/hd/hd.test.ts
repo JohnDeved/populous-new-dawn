@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DataArrayTexture, DataUtils, Vector2, Vector3, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
-import type { Game } from '../../../game/game.ts'
+import type { Game } from '../../../bridge/game.ts'
 import { kindOf, LEVELS as LIGHTS, madeOf, Painter, PRINTS, ROWS, sandOf } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Footprints } from '../footprints.ts'
@@ -460,7 +460,7 @@ test('paths change the colour of the ground, and its relief can do without them'
 test('slopes keep their painted light in 2D-HD, and shadows of buildings do not count', () => {
   const bytes = new Uint8Array(16 * 128 * 128)
   const data = new DataView(bytes.buffer)
-  const game = { rules: { bytes, data }, state: { cells: 0 }, globals: { level_flags_2: 0 } }
+  const game = { engine: { bytes, data }, state: { cells: 0 }, globals: { level_flags_2: 0 } }
   const painter = new Painter()
   painter.isFlat = true
   const darknessOf = (corner: number) => {

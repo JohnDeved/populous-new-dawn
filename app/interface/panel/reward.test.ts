@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game } from '../../../game/game.ts'
+import type { Game } from '../../../bridge/game.ts'
 import { screenOf } from '../../screen.ts'
 import { turning } from '../items.ts'
 import { inOriginal, isDrawn, shift } from './reward.ts'
@@ -51,7 +51,7 @@ test('a reward is drawn up to 39 cells ahead, on a disc of land up to its edge',
   ] as const) {
     const game = {
       player: { camera_x: x, camera_y: y, camera_angle: angle },
-      rules: { data: corners, address: () => 0 },
+      engine: { data: corners, address: () => 0 },
       view: () => ({ corners: 0, bounds_kind: 1 }),
     } as unknown as Game
     assert.equal(isDrawn(game, 768, 57088), drawn, `${x} ${y} ${angle}`)

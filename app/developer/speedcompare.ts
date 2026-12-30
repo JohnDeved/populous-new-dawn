@@ -82,7 +82,7 @@ export function compare(before: SpeedResult, after: SpeedResult, all = false): s
       })),
     ]
     lines.push(`\n${scene.name}`, ...main.map(line))
-    if (old.checksum !== scene.checksum) lines.push('  The rules played another game here')
+    if (old.checksum !== scene.checksum) lines.push('  The engine played another game here')
     lines.push(...parts.filter(one => all || isClear(one)).map(line))
   }
   const gone = before.scenes.filter(({ name }) => !after.scenes.some(one => one.name === name))

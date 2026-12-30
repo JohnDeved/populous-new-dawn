@@ -1,7 +1,7 @@
-// Fingers have to end in what the mouse would have told the rules.
+// Fingers have to end in what the mouse would have told the engine.
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import {
   BUILDING_IN_HAND,
   LOCKED,
@@ -11,7 +11,7 @@ import {
   SPELL_IN_HAND,
   STATISTICS_OPEN,
   WON,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
@@ -30,11 +30,11 @@ const BRAVE = { x: 300, y: 200 }
 
 interface Heard {
   what: string
-  /** The place that the rules know then. */
+  /** The place that the engine knows then. */
   at: string
 }
 
-/** A page with fingers and a mouse, and as much of the rules as the controls touch. */
+/** A page with fingers and a mouse, and as much of the engine as the controls touch. */
 function pretend(context: TestContext) {
   const { timers } = context.mock
   timers.enable({ apis: ['setTimeout'] })
@@ -57,7 +57,7 @@ function pretend(context: TestContext) {
   }
   const player = { selected_count: 0, people: 0 }
   const bytes = new Uint8Array(2000)
-  /** What is to be told when the rules set a view. */
+  /** What is to be told when the engine sets a view. */
   let setsView: ((call: { args: number[] }) => void) | undefined
   let place = ''
   let heard: Heard[] = []
@@ -76,7 +76,7 @@ function pretend(context: TestContext) {
       },
       on() {},
     }),
-    rules: {
+    engine: {
       bytes,
       address: (name: string) => ({ keys_held: HELD, keys_down: 1300, keys_up: 1600 })[name],
       call: (name: string, ...given: number[]) => {
@@ -169,7 +169,7 @@ function pretend(context: TestContext) {
       browser.fire('pointermove', { pointerType: 'mouse', clientX: x, clientY: y })
       if (name !== 'move') browser.fire(`mouse${name}`, { button: which })
     },
-    /** Everything that the rules hear, tick by tick. */
+    /** Everything that the engine hears, tick by tick. */
     listen(ticks = 8) {
       heard = []
       for (let i = 0; i < ticks; i++) {
@@ -405,7 +405,7 @@ for (const [what, interrupt] of INTERRUPTS)
     assert.equal(words(listen(12)).at(-1), 'view 0')
   })
 
-test('a pinch gives way to a view that the rules set meanwhile', context => {
+test('a pinch gives way to a view that the engine sets meanwhile', context => {
   const { down, move, up, listen, setView } = pretend(context)
   down(300, 250)
   down(400, 250, 2)

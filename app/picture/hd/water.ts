@@ -558,7 +558,7 @@ export class Water {
   }
 
   /**
-   * How deep the sea is, 0 to 1, only for the picture: the rules know no floor. A shelf before flat beaches,
+   * How deep the sea is, 0 to 1, only for the picture: the engine knows no floor. A shelf before flat beaches,
    * then a fall, and broad banks and hollows. `far`: cells to the shore. `flat`: 1 before a beach, 0 at a cliff.
    */
   private depthAt(at: Node<'vec2'>, far: Node<'float'>, flat: Node<'float'>): Node<'float'> {

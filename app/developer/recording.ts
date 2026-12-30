@@ -1,14 +1,14 @@
 /**
- * A recorded game: how the mission began and everything that reached the rules since, tick by
- * tick. The rules do the rest, so a few kilobytes repeat a whole game.
+ * A recorded game: how the mission began and everything that reached the engine since, tick by
+ * tick. The engine does the rest, so a few kilobytes repeat a whole game.
  *
- * The page writes one (record.ts), judge/replay.ts plays it in Node and judge/replay.py in the
+ * The page writes one (record.ts), tests/original/replay.ts plays it in Node and tests/original/replay.py in the
  * original program.
  */
-import type { Game, Image, Pointed } from '../../game/game.ts'
-import { readImage, writeImage } from '../../game/image.ts'
-import type { FunctionName, GlobalName } from '../../game/names.ts'
-import { GAME_OPTIONS, GLOBE, IMPROVED, NO_FOOTSTEPS, NO_HINTS } from '../../game/situation.ts'
+import type { Game, Image, Pointed } from '../../bridge/game.ts'
+import { readImage, writeImage } from '../../bridge/image.ts'
+import type { FunctionName, GlobalName } from '../../bridge/names.ts'
+import { GAME_OPTIONS, GLOBE, IMPROVED, NO_FOOTSTEPS, NO_HINTS } from '../../bridge/situation.ts'
 import { isZip, unzip } from '../zip.ts'
 
 /** Name of the recording in the report of a player. */
@@ -17,7 +17,7 @@ export const IN_REPORT = 'recording.gz'
 export type Start = 'campaign' | 'single' | 'tutorial'
 
 /**
- * Something that reaches the rules, as a call of `Game`, of a function of the rules, or a value. `set` holds
+ * Something that reaches the engine, as a call of `Game`, of a function of the engine, or a value. `set` holds
  * until the next one, `bits` is written once: these bits of `mask`.
  */
 export type Step =
@@ -32,7 +32,7 @@ export type Step =
 /** A tick in which something changed. In all others the pointer rests as in the last one. */
 export interface Moment {
   tick: number
-  /** Before the tick, and where the rules read their input. */
+  /** Before the tick, and where the engine reads its input. */
   before?: Step[]
   during?: Step[]
   /** Way of the camera by the player's hands: x, y and angle. */
@@ -44,11 +44,11 @@ export interface Moment {
 export interface Recording {
   mission: number
   start: Start
-  /** A game of the Rolling Demo, by its number. The game's files say what happens: judge/demo.py --confirm. */
+  /** A game of the Rolling Demo, by its number. The game's files say what happens: tests/original/demo.py --confirm. */
   demo?: number
   /** `campaign_record` in hex: what Blue brings from earlier missions. */
   campaign?: string
-  /** `game_state.random`, `frame_counter` and the clock of the rules when the mission began. */
+  /** `game_state.random`, `frame_counter` and the clock of the engine when the mission began. */
   random: number
   frames: number
   milliseconds: number
@@ -56,15 +56,15 @@ export interface Recording {
   options?: number
   /**
    * The mission had a past when the recording began: a save, a campaign, or another mission before it.
-   * This is a copy of what belongs to it (game/copy.ts), from `writeImage`, packed, in base64. It takes
+   * This is a copy of what belongs to it (bridge/copy.ts), from `writeImage`, packed, in base64. It takes
    * the place of the start of a single mission.
    */
   memory?: string
-  /** What else can have changed the rules: cheats, and settings that are not the standard. */
+  /** What else can have changed the engine: cheats, and settings that are not the standard. */
   changed?: string[]
   /** Names and versions of the mods that ran. Without them the game goes another way. */
   mods?: string[]
-  /** The rules stopped with this error in the last tick. */
+  /** The engine stopped with this error in the last tick. */
   error?: string
   /**
    * While it draws the land the original also changes the state: splashes, dust, the wobble after
@@ -77,11 +77,11 @@ export interface Recording {
   moments: Moment[]
   /** `checksum` after this many ticks. */
   sums: [ticks: number, sum: number][]
-  /** The sums are those of the original, which has played this game too: judge/replay.py --confirm. */
+  /** The sums are those of the original, which has played this game too: tests/original/replay.py --confirm. */
   confirmed?: boolean
 }
 
-/** What the interface and the player's own keys tell the rules by writing it, as i32. */
+/** What the interface and the player's own keys tell the engine by writing it, as i32. */
 export const TOLD = [
   ['default_key_bindings', 564],
   ['message_box_places', 12],
@@ -90,7 +90,7 @@ export const TOLD = [
   ['tooltip_scroll_wait', 1],
 ] as const satisfies [GlobalName, number][]
 /**
- * Settings of the player, by their bits. The rules change them too, for example with Shift+L, and all the
+ * Settings of the player, by their bits. The engine changes them too, for example with Shift+L, and all the
  * others there, so only what has changed between two ticks is told.
  */
 export const TOLD_BITS = [
@@ -119,13 +119,13 @@ const MANY = 0x8000
 
 /**
  * One number for the whole state of the game. Left out are bytes that the original copies from
- * memory it never set, and its notes about what it has drawn. judge/replay.py has the same.
+ * memory it never set, and its notes about what it has drawn. tests/original/replay.py has the same.
  */
 export function checksum(game: Game): number {
-  const { rules, state } = game
-  const { bytes } = rules
+  const { engine, state } = game
+  const { bytes } = engine
   const start = state.address
-  let sum = rules.sumWords(start, game.sizeOf('game_state') >> 2)
+  let sum = engine.sumWords(start, game.sizeOf('game_state') >> 2)
   // It is a sum, so what does not count is taken out again. No byte may go twice
   const routes = game.sizeOf('route')
   for (let i = 0; i < ROUTES; i++) {
@@ -137,7 +137,7 @@ export function checksum(game: Game): number {
   for (let i = 0; i < FAILED_ROUTES; i++)
     for (const place of [4, 5, 8, 9])
       sum -= share(bytes, start, state.failed_routes + i * failed + place)
-  const { fields } = rules.description.records.object!
+  const { fields } = engine.description.records.object!
   const [flags, kind, model] = ['render_flags', 'class', 'model'].map(
     wanted => fields.find(([, , name]) => name === wanted)![0]
   ) as [number, number, number]
@@ -159,7 +159,7 @@ export function checksum(game: Game): number {
   return sum >>> 0
 }
 
-/** The odd number that a word of the state counts with, as in `sum_words` of original/raw/runtime.c. */
+/** The odd number that a word of the state counts with, as in `sum_words` of engine/converted/runtime.c. */
 const factorOf = (word: number) => Math.imul(word, MIX) | 1
 
 /** What these bits of a byte add to the sum of the state that begins at `start`. */
@@ -173,12 +173,12 @@ function share(bytes: Uint8Array, start: number, at: number, bits = 0xff): numbe
 export const startOf = ({ start, memory }: Pick<Recording, 'start' | 'memory'>): Start =>
   memory && start === 'campaign' ? 'single' : start
 
-/** Whether these rules do what the drawing of the land changes, see `Recording.land`. */
-export function drawsLand({ rules }: Game): boolean {
-  const { draw_land: known } = rules.description.functions
+/** Whether this engine does what the drawing of the land changes, see `Recording.land`. */
+export function drawsLand({ engine }: Game): boolean {
+  const { draw_land: known } = engine.description.functions
   return known !== undefined && !known.outside
 }
-/** Leave it out. Then a game only follows from the rules and the player. */
+/** Leave it out. Then a game only follows from the engine and the player. */
 export function leaveLandOut(game: Game): void {
   game.landLeftOut = true
   if (drawsLand(game)) game.mod().hook('draw_land' as FunctionName, { replace: () => 0 })
@@ -209,25 +209,25 @@ export class Playback {
     if (recording.demo) return // its files have the camera too
 
     const mod = game.mod()
-    const { globals, rules } = game
+    const { globals, engine } = game
     mod.hook('reward_flight_start_point', {
       replace: (original, place, reward) => {
         const flight = this.now.flights?.shift()
         if (!flight) return original(place!, reward!)
-        rules.data.setInt16(place!, flight[0], true)
-        rules.data.setInt16(place! + 2, flight[1], true)
+        engine.data.setInt16(place!, flight[0], true)
+        engine.data.setInt16(place! + 2, flight[1], true)
         return flight[2]
       },
     })
-    // The way of the camera is known. The rules still see the keys and drags, see CameraMan
+    // The way of the camera is known. The engine still sees the keys and drags, see CameraMan
     mod.hook('step_pointer_input', {
       before() {
-        const pointer = rules.call('pointer_position')
-        globals.camera_drag_x = rules.data.getInt32(pointer, true)
-        globals.camera_drag_y = rules.data.getInt32(pointer + 4, true)
+        const pointer = engine.call('pointer_position')
+        globals.camera_drag_x = engine.data.getInt32(pointer, true)
+        globals.camera_drag_y = engine.data.getInt32(pointer + 4, true)
       },
     })
-    const globe = game.view('tex_struct_1', rules.address('globe_tex_struct'))
+    const globe = game.view('tex_struct_1', engine.address('globe_tex_struct'))
     const place = { x: 0, y: 0, angle: 0, globeX: 0, globeY: 0 }
     mod.hook('step_camera_input', {
       before() {
@@ -242,7 +242,7 @@ export class Playback {
         player.camera_angle = (place.angle + angle) & 2047
         const onGlobe = globals.draw_mode === GLOBE
         const [wayX, wayY] = [place.globeX + x - globe.x, place.globeY + y - globe.y]
-        if (onGlobe && (wayX | 0 || wayY | 0)) rules.call('pan_globe', wayX, wayY)
+        if (onGlobe && (wayX | 0 || wayY | 0)) engine.call('pan_globe', wayX, wayY)
       },
     })
   }
@@ -273,7 +273,7 @@ export class Playback {
       this.now = { tick, before: before?.filter(isPoint), during: during?.filter(isPoint) }
       this.rests = true
     }
-    for (const [at, values] of this.told) game.rules.bytes.set(values, at)
+    for (const [at, values] of this.told) game.engine.bytes.set(values, at)
     for (const step of this.now.before ?? []) this.take(step)
     return this.turns.has(this.ticks++)
   }
@@ -281,12 +281,12 @@ export class Playback {
   private hear([kind, name, ...values]: Step): void {
     if (kind === 'set')
       this.told.set(
-        this.game.rules.address(name),
+        this.game.engine.address(name),
         new Uint8Array(new Int32Array(values as number[]).buffer)
       )
   }
 
-  /** Where the rules read their input. */
+  /** Where the engine reads its input. */
   during(): void {
     this.now.during?.forEach(step => this.take(step))
   }
@@ -298,11 +298,11 @@ export class Playback {
     else if (step[0] === 'mouse') game.mouse(step[1], step[2] !== 0)
     else if (step[0] === 'button') game.pressButton(step[1])
     else if (step[0] === 'hurry') game.hurryOrder()
-    else if (step[0] === 'call') game.rules.call(step[1], ...step.slice(2).map(Number))
+    else if (step[0] === 'call') game.engine.call(step[1], ...step.slice(2).map(Number))
     else if (step[0] === 'bits') {
       const [, name, mask, value] = step
-      const { data } = game.rules
-      const at = game.rules.address(name)
+      const { data } = game.engine
+      const at = game.engine.address(name)
       data.setInt32(at, (data.getInt32(at, true) & ~mask) | value, true)
     }
   }

@@ -1,5 +1,5 @@
 /** Films over the whole window, as the original's player (0057a9a0) shows them. */
-import type { Game } from '../../../game/game.ts'
+import type { Game } from '../../../bridge/game.ts'
 import { isHeard, onFront } from '../../front.ts'
 import type { FilmPicture } from './tqi.ts'
 import type { Answer, Order } from './worker.ts'
@@ -17,7 +17,7 @@ export interface Films {
    * the main loop must wait too, as long as `playing` is true.
    */
   play(name: FilmName): Promise<void>
-  /** Also true from the moment on when the rules ask for a film with `play_video`. */
+  /** Also true from the moment on when the engine asks for a film with `play_video`. */
   readonly playing: boolean
   /** Its files are still on their way. */
   readonly loads: boolean
@@ -91,7 +91,7 @@ export function createFilms(
 
   game.events.on('play_video', file => {
     // Its name is a text in memory, such as FMV\\outro.tgq
-    const text = new Uint8Array(game.rules.memory.buffer, file)
+    const text = new Uint8Array(game.engine.memory.buffer, file)
     const name = String.fromCharCode(...text.subarray(0, text.indexOf(0)))
     void play(name.toLowerCase().replace(/^.*\\|\.tgq$/g, ''))
   })

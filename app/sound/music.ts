@@ -2,8 +2,8 @@
  * What the original's music plays: a long, quiet drone, and drums that follow the mood of the
  * fights. What plays them is a `Player`.
  */
-import type { Game } from '../../game/game.ts'
-import { GLOBE, MENUS, PLAYING } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { GLOBE, MENUS, PLAYING } from '../../bridge/situation.ts'
 
 export interface Player {
   /** Starts a drone, 1 to 5, and with it a set of drums, 0 to 9. It asks `next` for each part. */

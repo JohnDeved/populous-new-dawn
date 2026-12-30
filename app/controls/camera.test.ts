@@ -1,8 +1,8 @@
-// What the display shows between ticks. judge/camera.ts compares the ticks with the original.
+// What the display shows between ticks. tests/original/camera.ts compares the ticks with the original.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Clock, SHOW_TURN } from '../../game/clock.ts'
-import type { Game } from '../../game/game.ts'
+import { Clock, SHOW_TURN } from '../../bridge/clock.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Camera, Screen } from '../parts.ts'
 import { CameraMan } from './camera.ts'
 
@@ -10,7 +10,7 @@ const RATES = [[25], [1000 / 60], [1000 / 144], [3, 40, 11, 90]]
 const WORLD = 0x10000
 const near = (way: number, whole = WORLD) => way - whole * Math.round(way / whole)
 
-/** As much of the rules as the camera touches. */
+/** As much of the engine as the camera touches. */
 function pretend() {
   const hooks: Record<string, { before(): void; after?(): void }> = {}
   const player = {
@@ -49,7 +49,7 @@ function pretend() {
     player,
     globals,
     state,
-    rules: { address: () => 0 },
+    engine: { address: () => 0 },
     view: (record: string) => records[record],
     object: () => person,
     mod: () => ({
@@ -57,12 +57,12 @@ function pretend() {
     }),
   }
   const camera = new CameraMan(game as unknown as Game)
-  /** One tick: the hands' movement goes in, then the rules do theirs. */
-  const tick = (rules: () => void) => {
+  /** One tick: the hands' movement goes in, then the engine does its own. */
+  const tick = (engine: () => void) => {
     camera.before()
     hooks.step_camera_input!.before()
     hooks.step_camera_input!.after!()
-    rules()
+    engine()
     player.camera_x &= WORLD - 1
     player.camera_y &= WORLD - 1
     player.camera_angle &= 2047
@@ -76,7 +76,7 @@ type Pretended = ReturnType<typeof pretend>
 function show(
   { camera, tick }: Pretended,
   lengths: number[],
-  rules: (tick: number, turn: boolean) => void,
+  engine: (tick: number, turn: boolean) => void,
   bits = 0
 ) {
   const clock = new Clock()
@@ -88,7 +88,7 @@ function show(
     camera.move(dt, bits)
     for (const due of clock.advance(now, () => 25)) {
       if (due === SHOW_TURN) camera.turn()
-      else tick(() => rules(ticks++, due.turn))
+      else tick(() => engine(ticks++, due.turn))
     }
     shown.push({ ...camera.at(clock.tickPart, clock.turnPart), time: now })
   }
@@ -130,7 +130,7 @@ function follow({ player, person, state, globals }: Pretended, steps: number) {
 for (const lengths of RATES) {
   const name = `with pictures of ${lengths.map(length => length.toFixed(1)).join(', ')} ms`
 
-  test(`what the rules move is even, over the edge of the map too, ${name}`, () => {
+  test(`what the engine moves is even, over the edge of the map too, ${name}`, () => {
     const world = pretend()
     const { player } = world
     player.camera_x = 60_000
@@ -170,7 +170,7 @@ for (const lengths of RATES) {
     )
     // No picture late: after `time` milliseconds the whole way is done
     for (const { y, time } of shown) assert.ok(Math.abs(near(y - 60_000 - 7.68 * time)) < 1e-6)
-    // The rules have it in whole units, and are at most a tick behind
+    // The engine has it in whole units, and is at most a tick behind
     assert.equal(world.player.camera_y % 1, 0)
   })
 
@@ -280,7 +280,7 @@ function pretendFree() {
   })
   let before = 0
   Object.assign(camera['game'], {
-    // Into the world view and back, where the rules look north
+    // Into the world view and back, where the engine looks north
     action() {
       const out = globals.draw_mode !== 2
       globals.draw_mode = out ? 2 : 0
@@ -288,7 +288,7 @@ function pretendFree() {
       player.camera_angle = out ? 0 : before
     },
   })
-  Object.assign(camera['game'].rules, {
+  Object.assign(camera['game'].engine, {
     call(name: string, _: number, preset: number) {
       if (name === 'calc_point_height') return 0
       globals.vconfig_index_start = preset
@@ -305,7 +305,7 @@ function pretendFree() {
   return { ...world, picture }
 }
 
-test('the rules lead the free zoom when they change the view, but not when they get one from us', () => {
+test('the engine leads the free zoom when it changes the view, but not when it gets one from us', () => {
   const { camera, picture, view } = pretendFree()
   view.pitch = 1988
   for (let i = 0; i < 200; i++) picture()
@@ -319,7 +319,7 @@ test('the rules lead the free zoom when they change the view, but not when they 
   assert.equal(camera.due, undefined)
 })
 
-test('the zoom goes out to the whole world and back to where it was, by the key, the rules and a click', () => {
+test('the zoom goes out to the whole world and back to where it was, by the key, the engine and a click', () => {
   const { camera, picture, globals } = pretendFree()
   const rest = () => {
     for (let i = 0; i < 300; i++) picture()
@@ -331,7 +331,7 @@ test('the zoom goes out to the whole world and back to where it was, by the key,
   assert.ok(most > 2.5 && most < 3.2 && camera.isFar)
   camera.leap()
   assert.equal(rest(), -0.3)
-  // The rules go there with a script or a button, and come back
+  // The engine goes there with a script or a button, and comes back
   globals.world_view_step = 0xb
   assert.equal(rest(), most)
   Object.assign(globals, { draw_mode: 2, world_view_step: 0, globe_flat_goal: 0 })
@@ -348,7 +348,7 @@ test('the zoom goes out to the whole world and back to where it was, by the key,
   assert.ok(Math.abs(near(x - 65_000)) < 20 && Math.abs(near(y - 700)) < 20)
 })
 
-test('out of the world view of the rules the player still looks where he looked', () => {
+test('out of the world view of the engine the player still looks where he looked', () => {
   const { camera, picture, globals, player, tick } = pretendFree()
   player.camera_angle = 700
   tick(() => {})

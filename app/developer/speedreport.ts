@@ -54,7 +54,7 @@ export interface Scene extends Pick<Station, 'name' | 'about' | 'mission' | 'loo
   people: number
   /** Bytes of the card and of the page. The page only says it in some browsers. */
   memory: { card: number; page?: number }
-  /** Of the rules at the end. The same on every machine with this version. */
+  /** Of the engine at the end. The same on every machine with this version. */
   checksum: string
 }
 
@@ -186,11 +186,11 @@ export function byDrawer(passes: readonly Pass[]): Map<string, number> {
 const HOW = `## How to read this
 
 - **Two measurements for each scene.** *Live*: the game runs for 4 seconds, and pictures come as the screen wants them. It shows stutter and the work of the processor. *Still*: the last picture is drawn again and again without a pause. It shows what the card has to do, at its full speed. A card with little to do slows down, so its live times are often longer. **Compare the still times of two versions, not the live ones.**
-- **cpu** is the work of our own code while the game runs, all of it on one thread. A processor with little to do slows down too, so the still pictures, which leave out the rules, can take half of it. What the browser does afterwards does not show, only as missed pictures.
+- **cpu** is the work of our own code while the game runs, all of it on one thread. A processor with little to do slows down too, so the still pictures, which leave out the engine, can take half of it. What the browser does afterwards does not show, only as missed pictures.
 - **A pass** is one call of \`render\`. Its name says who draws it (a file in \`app/picture/hd/\`, or \`world\`, or \`window\` for the last step with the interface), what, and how many pixels that has. Its time is its own, without waiting for the one before. The browser may cut each time to 0.1 ms: a mean over many pictures is right, a single one is not.
 - **"Without"** hides one thing in the world and measures again. That is the price of what is on the screen of it: what it hides has to be drawn then. The parts do not add up to the whole. Less than twice the noise says nothing.
 - **A section** of the processor does not count what is listed on its own inside it. \`- name\` is a layer in \`app/picture/\`, \`- hd/name\` a file in \`app/picture/hd/\`, \`to the card\` all of Three.js.
-- **The scenes** are in \`app/developer/stations.ts\`. The same game runs on every machine, so the same version has the same checksums. If one differs from another run, something has changed the rules, and the scenes cannot be compared.
+- **The scenes** are in \`app/developer/stations.ts\`. The same game runs on every machine, so the same version has the same checksums. If one differs from another run, something has changed the engine, and the scenes cannot be compared.
 - \`node tools/speed-compare.ts before.zip after.zip\` compares two reports of the same machine and window.
 
 | File | Holds |

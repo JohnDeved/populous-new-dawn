@@ -1,6 +1,6 @@
 /** The page with the numbers of a mission: key I (S with the original keys) while it runs, Space when it is decided. */
-import type { Game } from '../../../game/game.ts'
-import { inMission, LOST, PAUSED, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { inMission, LOST, PAUSED, STATISTICS_OPEN, WON } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { PLAIN, widthOf } from '../fonts.ts'
 import {
@@ -59,10 +59,10 @@ interface Row {
 }
 
 function rowsOf(game: Game): Row[] {
-  const { data } = game.rules
+  const { data } = game.engine
   const rows: Row[] = []
   for (
-    let at = game.rules.address('statistics_rows'), number;
+    let at = game.engine.address('statistics_rows'), number;
     (number = data.getInt16(at, true));
     at += 4
   ) {
@@ -103,14 +103,14 @@ function found(game: Game, statistic: (number: number) => number): number[] {
 
 /** 00523fa0, with the sizes of 0042b940. */
 export const statistics: Layout = (game, screen) => {
-  const { globals, state, rules } = game
+  const { globals, state, engine } = game
   const { level_flags_1, load_level_flags, session_flags, player_tribe } = globals
   if (!inMission(game)) return []
   if (!(level_flags_1 & STATISTICS_OPEN) || load_level_flags & CLOCK_STOPPED) return []
   const decided = session_flags & (WON | LOST)
   const rows = rowsOf(game)
   const statistic = (number: number) =>
-    rules.data.getUint32(state.statistics + 4 * (12 * player_tribe + number), true)
+    engine.data.getUint32(state.statistics + 4 * (12 * player_tribe + number), true)
 
   const field = pictureOf(HFX, FIELD)
   const longest = Math.max(...rows.map(({ words }) => width(words))) + width(':')
@@ -133,8 +133,8 @@ export const statistics: Layout = (game, screen) => {
   const middle = { ...box, x: box.x + Math.trunc((box.width - inside) / 2), width: inside }
   let y = box.y + EDGE + Math.trunc((box.height - height) / 2)
   // The tutorial has no name
-  const name = rules.borrow(NAME_SIZE, at => {
-    rules.call('level_title', at, globals.level_number, 1)
+  const name = engine.borrow(NAME_SIZE, at => {
+    engine.call('level_title', at, globals.level_number, 1)
     return game.words(at)
   })
   if (name) items.push(centredText(PLAIN, name, middle, y))

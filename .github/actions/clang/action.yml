@@ -1,5 +1,5 @@
 name: Clang
-description: The compiler for original/build.py, under the names that it calls
+description: The compiler for engine/build.py, under the names that it calls
 runs:
   using: composite
   steps:

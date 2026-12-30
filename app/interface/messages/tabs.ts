@@ -1,7 +1,7 @@
 /** Message tabs: they fall down the left edge of the view and lie on top of each other. */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
-import { showsBox } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
+import { showsBox } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf } from '../fonts.ts'
@@ -28,7 +28,7 @@ const UPPER = 65536 / 8
 const half = (value: number) => Math.trunc(value / 2)
 
 export const messageAt = (game: Game, index: number): Message =>
-  game.view('message', game.rules.address('messages') + index * game.sizeOf('message'))
+  game.view('message', game.engine.address('messages') + index * game.sizeOf('message'))
 
 /**
  * How much lower a tab stands than in the original: its floor is higher than that of a tall
@@ -63,10 +63,10 @@ export const messageTabs: Layout = (game, screen) =>
   [...shownMessages(game)].flatMap(message => tab(game, screen, message))
 
 function tab(game: Game, screen: Screen, message: Message): Item[] {
-  const { globals, rules } = game
+  const { globals, engine } = game
   const { flags, tribe } = message
   const box = tabBox(screen, message)
-  const kind = rowOf(game, rules.address('message_kinds'), 'message_kind', message.kind)
+  const kind = rowOf(game, engine.address('message_kinds'), 'message_kind', message.kind)
   const read =
     flags & HAS_TEXT &&
     showsBox(game) &&
@@ -98,13 +98,13 @@ function tab(game: Game, screen: Screen, message: Message): Item[] {
     box.y + half(box.height - size.height),
   ]
   if (kind.icon_type === LETTER) {
-    const letter = String.fromCharCode(rules.bytes[kind.letter]!)
+    const letter = String.fromCharCode(engine.bytes[kind.letter]!)
     const size = { width: widthOf(SMALL, letter), height: lineHeight(SMALL) }
     return [...items, text(SMALL, letter, ...middle(size), look)]
   }
   let picture = held ? kind.icon_pressed : kind.icon
   if (kind.icon_type === SPELL) {
-    const spell = rowOf(game, rules.address('spell_table'), 'spell_type', message.spell)
+    const spell = rowOf(game, engine.address('spell_table'), 'spell_type', message.spell)
     picture = held ? spell.icon_pressed : spell.icon
   }
   return [...items, sprite(picture, ...middle(pictureOf(HFX, picture)), look)]

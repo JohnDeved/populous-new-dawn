@@ -24,7 +24,7 @@ export default async function feast(api) {
     set: value => (mana = value),
   })
 
-  // A hook on a function of the rules: `before` can change what it gets
+  // A hook on a function of the engine: `before` can change what it gets
   api.hook('add_mana', {
     before(call) {
       if (call.tribe.address === game.player.address) call.args[1] *= mana

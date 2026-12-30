@@ -9,7 +9,7 @@ test('of an address only the name of the file and the line stay', () => {
     ['https://my-host.example?token=abc', ''],
     ['http://localhost:5173/?mods=https://joe.example/m', ''],
     ['file:///home/joe/index.html', 'index.html'],
-    ['wasm://wasm/rules.wasm-0050', 'wasm://wasm/rules.wasm-0050'],
+    ['wasm://wasm/engine.wasm-0050', 'wasm://wasm/engine.wasm-0050'],
   ])
     assert.equal(wordsOf(given), wanted)
 })

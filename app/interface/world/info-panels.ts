@@ -1,12 +1,12 @@
 /**
- * The little panels over people, buildings, plans, vehicles, wood and so on (00504bc0). The rules
- * open and close them and keep who has one. Everything here counts from the point that a panel
+ * The little panels over people, buildings, plans, vehicles, wood and so on (00504bc0). The engine
+ * opens and closes them and keeps who has one. Everything here counts from the point that a panel
  * hangs on: the middle of its lower end, smoke included.
  */
-import { cellOf, isOnGlobe, panelsOf } from '../../../game/drawn-land.ts'
-import type { Game, Pointed } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
-import { GLOBE } from '../../../game/situation.ts'
+import { cellOf, isOnGlobe, panelsOf } from '../../../bridge/drawn-land.ts'
+import type { Game, Pointed } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
+import { GLOBE } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { above, area, type Box, GLASS, HFX, isIn, type Item, sprite, type Spot } from '../items.ts'
 import { landEnd } from '../horizon.ts'
@@ -140,8 +140,8 @@ class PanelLayout {
     this.content = contentOf(game, object, helper)
     this.sizes = measure(this.content)
     this.people = standing(game, object, helper)
-    const { rules } = game
-    this.seen = !this.content.blinks || rules.bytes[rules.address('hover_blink') + 2] !== 0
+    const { engine } = game
+    this.seen = !this.content.blinks || engine.bytes[engine.address('hover_blink') + 2] !== 0
     this.dark = colour(game, 'dark')
     const { content, sizes } = this
     const left = -(panel.width >> 1) + half(sizes.width - sizes.total)
@@ -356,10 +356,10 @@ const way = (from: number, to: number) => ((to - from) << 16) >> 16
  * of land has one row less. To the sides our picture can be wider than the original's land.
  */
 function isDrawn(game: Game, helper: Thing, depth: number): boolean {
-  const { globals, rules, view } = game
+  const { globals, engine, view } = game
   const cell = cellOf(game, helper)
   if (globals.draw_mode === GLOBE) return isOnGlobe(game, helper)
-  const { bounds_kind } = view('view_settings', rules.address('current_view'))
+  const { bounds_kind } = view('view_settings', engine.address('current_view'))
   if (depth > (landEnd(game) - (bounds_kind ? 1 : 1.5)) * CELL) return false
   return !(globals.level_flags & FOG) || (cell.flags & SEEN) !== 0
 }
@@ -437,7 +437,7 @@ export function pointedEntry(
   return pointed
 }
 
-/** The rules measure a panel when it opens, and keep the size. */
+/** The engine measures a panel when it opens, and keeps the size. */
 export function measurePanel(game: Game, address: number, about: number): void {
   const panel = game.view('info_panel', address)
   const helper = game.view('panel_helper', game.object(panel.panel_object)!.address)

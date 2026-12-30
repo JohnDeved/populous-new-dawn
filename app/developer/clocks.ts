@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Part, Picture } from '../parts.ts'
 import { type Meter, PICTURES } from './meter.ts'
 
@@ -54,7 +54,7 @@ export class Clocks {
   put(): void {
     const { game, meter, parts } = this
     const { tick, readInput } = game
-    const [plain, turn] = [meter.section('rules, ticks'), meter.section('rules, turns')]
+    const [plain, turn] = [meter.section('engine, ticks'), meter.section('engine, turns')]
     this.replace(game, 'tick', (options: { turn?: boolean } | undefined) => {
       const withTurn = Boolean(options?.turn)
       meter.tick(withTurn)

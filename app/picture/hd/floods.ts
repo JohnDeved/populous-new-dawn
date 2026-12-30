@@ -1,6 +1,6 @@
 /**
  * Land that has just come out of the sea or gone under: how much water still stands on each corner, how wet
- * it is, and how the sea still foams where it has come in. The rules change a corner at once. Here it takes
+ * it is, and how the sea still foams where it has come in. The engine changes a corner at once. Here it takes
  * its time.
  */
 import { MAP } from '../ground.ts'

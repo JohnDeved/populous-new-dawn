@@ -11,7 +11,7 @@ import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { promisify } from 'node:util'
 import type { Camera } from '../app/parts.ts'
-import type { Game } from '../game/game.ts'
+import type { Game } from '../bridge/game.ts'
 import { openBrowser } from './browser.ts'
 
 declare const game: Game
@@ -38,7 +38,7 @@ const [PLACE, WAY] = [
 const [BEHIND, SMALLER] = [1200, 0.85]
 /** `object.class` of rewards. They fly over the Stone Heads, and nobody new knows what they are. */
 const REWARD = 6
-/** The lights where the reach of a spell ends stand on the other side of the world. The rules do not hear of it. */
+/** The lights where the reach of a spell ends stand on the other side of the world. The engine does not hear of it. */
 const AWAY = 0x8000
 /** Bit of `object.render_flags`: only the drawing looks at it. */
 const HIDDEN = 0x10
@@ -83,8 +83,8 @@ async function record(look: string, i: number) {
           if (one.class === reward) one.render_flags |= hidden
         })
       }
-      const call = game.rules.call.bind(game.rules)
-      game.rules.call = (name, ...given) => (name === 'spell_range' ? away : call(name, ...given))
+      const call = game.engine.call.bind(game.engine)
+      game.engine.call = (name, ...given) => (name === 'spell_range' ? away : call(name, ...given))
       clock.stop()
       while (game.state.turn < begin) {
         // The page has to hand over what it draws next

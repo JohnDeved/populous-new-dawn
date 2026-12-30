@@ -1,4 +1,4 @@
-// Against recordings of the original, made with judge/camera.py and `judge/camera.ts --write`.
+// Against recordings of the original, made with tests/original/camera.py and `tests/original/camera.ts --write`.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'

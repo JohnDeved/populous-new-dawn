@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import { Clocks, type Watched } from './clocks.ts'
 import { Meter } from './meter.ts'
 
 test('the clocks measure every part, and leave nothing behind', async () => {
   let time = 0
   const calls: unknown[] = []
-  class Rules {
+  class Engine {
     tick(options: unknown) {
       calls.push(options)
       time += 5
@@ -23,7 +23,7 @@ test('the clocks measure every part, and leave nothing behind', async () => {
     renderer.render()
   }
   const picture = { draw, inside: () => inside }
-  const game = new Rules()
+  const game = new Engine()
   const plain = { ...layer }
   const meter = new Meter(() => time)
   const clocks = new Clocks(game as unknown as Game, { picture } as unknown as Watched, meter)
@@ -37,7 +37,7 @@ test('the clocks measure every part, and leave nothing behind', async () => {
   assert.deepEqual(
     sections.filter(({ average }) => average).map(({ name, average }) => [name, average]),
     [
-      ['rules, turns', 5],
+      ['engine, turns', 5],
       ['picture, without these:', 1],
       ['- land', 3],
       ['to the card', 4],

@@ -1,5 +1,5 @@
 /** The icon of the original program, for the browser's tab and for the game as an app. */
-import { writePng } from '../judge/png.ts'
+import { writePng } from '../tests/png.ts'
 
 /** Kinds of resources: one picture, and the list of all sizes. */
 const [PICTURE, LIST] = [3, 14]

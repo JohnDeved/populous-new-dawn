@@ -4,7 +4,7 @@
  * original's numbers for 640 x 480 (0046cb90, 0046d070, 0046e930, 004673b0). So a wide window sounds
  * the same.
  */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Files, Heard } from '../parts.ts'
 import { offsets } from './banks.ts'
 
@@ -83,7 +83,7 @@ export class Look implements Heard {
   private cells = 0
   private readonly categories: number
   private readonly preset: number
-  /** Memory for a place that the rules work out, borrowed for a look. */
+  /** Memory for a place that the engine works out, borrowed for a look. */
   private place = 0
   private waves: Uint8Array = new Uint8Array()
   private turn = 0
@@ -97,8 +97,8 @@ export class Look implements Heard {
     this.game = game
     this.files = files
     this.at = offsets(game, 'object')
-    this.categories = game.rules.address('terrain_categories')
-    this.preset = game.rules.address('current_view')
+    this.categories = game.engine.address('terrain_categories')
+    this.preset = game.engine.address('current_view')
   }
 
   sees(id: number): boolean {
@@ -106,7 +106,7 @@ export class Look implements Heard {
   }
 
   look(): void {
-    if (this.hasChanged()) this.game.rules.borrow(6, this.lookWith)
+    if (this.hasChanged()) this.game.engine.borrow(6, this.lookWith)
   }
 
   /** The camera of the last look, then the turn and the width of the view. */
@@ -132,10 +132,10 @@ export class Look implements Heard {
   private readonly lookWith = (place: number): void => {
     this.place = place
     const { game, view } = this
-    const { data } = game.rules
+    const { data } = game.engine
     const { globals, state, player: tribe } = game
     // The original's picture begins with it: size of the view, and which cells are in it
-    game.rules.call('set_land_view', this.preset)
+    game.engine.call('set_land_view', this.preset)
     this.cells = state.cells
     this.turn = (state.turn & 255) * 257
     this.waves = this.files.read('data/watdisp.dat')!
@@ -158,7 +158,7 @@ export class Look implements Heard {
     this.weak.length = this.weakBuckets.length = 0
 
     // First and last cell of each row in view
-    let bounds = game.rules.address('mesh_render_bounds_related_array') + 4
+    let bounds = game.engine.address('mesh_render_bounds_related_array') + 4
     let row = 0
     while (row < SPAN && data.getInt16(bounds, true) >= data.getInt16(bounds + 2, true)) {
       row++
@@ -190,7 +190,7 @@ export class Look implements Heard {
   /** Puts the corners of a row into `below`. */
   private project(row: number, first: number, last: number): void {
     const { below, view, found } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const z = (row - HALF) * 256 - ((view.y & 0x1fe) >> 1)
     for (let column = first; column <= last; column++) {
       const x = (column - HALF) * 256 - ((view.x & 0x1fe) >> 1)
@@ -226,7 +226,7 @@ export class Look implements Heard {
   /** Two triangles and the objects of a cell. */
   private cell(column: number, row: number): void {
     const { above, below, fog } = this
-    const { bytes, data } = this.game.rules
+    const { bytes, data } = this.game.engine
     const cell = this.address(column, row)
     const flags = data.getUint32(cell, true)
     if (!fog || flags & SEEN) this.objects(cell)
@@ -285,9 +285,9 @@ export class Look implements Heard {
   /** Trees, shields and people of a cell (0046ec80). */
   private objects(cell: number): void {
     const { game, at } = this
-    const { bytes, data } = game.rules
+    const { bytes, data } = game.engine
     const table = game.globals.object_by_id
-    const types = game.rules.address('draw_types')
+    const types = game.engine.address('draw_types')
     let id = data.getUint16(cell + FIRST_OBJECT, true)
     for (let left = IDS; id && left; left--) {
       const object = data.getUint32(table + 4 * id, true)
@@ -315,8 +315,8 @@ export class Look implements Heard {
    */
   private addWeak(id: number, object: number, flags3: number): void {
     const { game, at, place, view, found, weak, weakBuckets } = this
-    const { data } = game.rules
-    game.rules.call('drawn_place', object, place)
+    const { data } = game.engine
+    game.engine.call('drawn_place', object, place)
     const x = short(data.getInt16(place, true) - view.x) >> 1
     const z = short(data.getInt16(place + 2, true) - view.y) >> 1
     const height = data.getInt16(place + 4, true) + data.getInt16(object + at.support_height, true)
@@ -333,7 +333,7 @@ export class Look implements Heard {
   /** Can the listener hear it? */
   private near(object: number): boolean {
     const { at, listener } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const x = listener.x - data.getUint16(object + at.x, true)
     const y = listener.y - data.getUint16(object + at.y, true)
     return short(x) ** 2 + short(y) ** 2 <= RANGE
@@ -348,13 +348,13 @@ export class Look implements Heard {
   }
 
   private category(cell: number): number {
-    return this.categories + (this.game.rules.bytes[cell + CATEGORY]! & 15) * CATEGORY_SIZE
+    return this.categories + (this.game.engine.bytes[cell + CATEGORY]! & 15) * CATEGORY_SIZE
   }
 
   /** Of the corner of a cell, with the waves of the sea (0046cb90). */
   private height(cell: number): number {
     const { turn, waves } = this
-    const { bytes, data } = this.game.rules
+    const { bytes, data } = this.game.engine
     const category = this.category(cell)
     const kind = bytes[category]!
     const coast = kind & COAST && bytes[category + CATEGORY_SIZE - 1]! & CORNER_IS_LAND

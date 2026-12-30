@@ -3,7 +3,7 @@
  * replaces what it found before (004673b0). So we find everything that is painted under the
  * pointer, bring it into the order of painting, and go through it in the same way.
  */
-import type { Pointed } from '../../game/game.ts'
+import type { Pointed } from '../../bridge/game.ts'
 import type { Moment } from '../parts.ts'
 import { offsets } from './banks.ts'
 import { Facet, HALVES, side } from './facet.ts'
@@ -70,7 +70,7 @@ export class Pointer {
     this.faces = new Triangles(stage)
     this.facet = new Facet(stage)
     this.at = offsets(stage.game, 'object')
-    this.globe = stage.game.view('tex_struct_1', stage.game.rules.address('globe_tex_struct'))
+    this.globe = stage.game.view('tex_struct_1', stage.game.engine.address('globe_tex_struct'))
   }
 
   /** What the player sees from now on. */
@@ -160,7 +160,7 @@ export class Pointer {
   /** Can the pointer be on this thing, and has it not gone since the last picture? */
   private isPointed(i: number): boolean {
     const { things, game } = this.stage
-    const { data } = game.rules
+    const { data } = game.engine
     const address = things.address[i]!
     if (data.getUint32(game.globals.object_by_id + 4 * things.id[i]!, true) !== address)
       return false
@@ -208,14 +208,14 @@ export class Pointer {
   private isInTower(i: number): boolean {
     const { things, game } = this.stage
     const address = things.address[i]!
-    if (game.rules.bytes[address + this.at.class] !== PERSON) return false
-    return game.rules.call('person_in_completed_tower', address) !== 0
+    if (game.engine.bytes[address + this.at.class] !== PERSON) return false
+    return game.engine.call('person_in_completed_tower', address) !== 0
   }
 
   private findModels(moment: Moment): void {
     const { at, faces, points, triangle, stage } = this
     const { records, things, game, banks, view } = stage
-    const { data } = game.rules
+    const { data } = game.engine
     const { models } = banks
     const back = view.back.value
     let last = -1

@@ -1,4 +1,4 @@
-import type { Places } from '../../../game/places.ts'
+import type { Places } from '../../../bridge/places.ts'
 import type { Layout } from '../../parts.ts'
 import { armageddon } from '../messages/lines.ts'
 import { cursor, middleDrag, pointer } from './cursor.ts'

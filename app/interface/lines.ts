@@ -1,12 +1,12 @@
-import type { Game } from '../../game/game.ts'
-import { angleOf } from '../../game/shared.ts'
+import type { Game } from '../../bridge/game.ts'
+import { angleOf } from '../../bridge/shared.ts'
 import type { Item } from './items.ts'
 
 /** The game's sine table: 2048 steps around, 65536 for 1. The cosine starts a quarter later. */
-export const sine = ({ rules, globals }: Game, angle: number) =>
-  rules.data.getInt32(globals.sine_table + 4 * (angle & 2047), true)
-export const cosine = ({ rules, globals }: Game, angle: number) =>
-  rules.data.getInt32(globals.cosine_table + 4 * (angle & 2047), true)
+export const sine = ({ engine, globals }: Game, angle: number) =>
+  engine.data.getInt32(globals.sine_table + 4 * (angle & 2047), true)
+export const cosine = ({ engine, globals }: Game, angle: number) =>
+  engine.data.getInt32(globals.cosine_table + 4 * (angle & 2047), true)
 
 /** A point on a circle around 0, 0, as the original rounds it. */
 export function onCircle(game: Game, radius: number, angle: number): [x: number, y: number] {

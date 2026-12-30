@@ -1,8 +1,8 @@
-// Needs `python original/build.py wasm`, but not the game itself.
+// Needs `python engine/build.py wasm`, but not the game itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
+import { isBuilt, readProgram } from '../../bridge/built.ts'
+import { Game } from '../../bridge/game.ts'
 import { screenOf } from '../screen.ts'
 import { type Banks, BRIGHT, BURNING, SOFT } from './banks.ts'
 import type { Lamps } from './hd/lamps.ts'
@@ -113,11 +113,11 @@ test('lightning keeps the depths of the last face outside the picture, even on a
 })
 
 test(
-  'a blast shakes models for three pictures, but not beside the window of the rules',
+  'a blast shakes models for three pictures, but not beside the window of the engine',
   { skip },
   () => {
     const game = new Game(readProgram())
-    game.rules.reserve(AT + 0x1000)
+    game.engine.reserve(AT + 0x1000)
     const things = new Things(game)
     things.count = 1
     things.kind[0] = MODEL
@@ -146,9 +146,9 @@ test(
   { skip },
   () => {
     const game = new Game(readProgram())
-    game.rules.reserve(AT + 0x1000)
-    const { data } = game.rules
-    const [HEAD, MORPHS, MOVES, SLOW] = [45, 8, game.rules.address('morphs') + 0x170, 9]
+    game.engine.reserve(AT + 0x1000)
+    const { data } = game.engine
+    const [HEAD, MORPHS, MOVES, SLOW] = [45, 8, game.engine.address('morphs') + 0x170, 9]
     data.setInt32(MOVES, HEAD, true)
     data.setInt32(MOVES + 4, 2, true)
     // From one shape to the other in nine steps, and back
@@ -190,10 +190,10 @@ test(
 
 test('the Angel changes her pose without a stop or a jump', { skip }, () => {
   const game = new Game(readProgram())
-  game.rules.reserve(AT + 0x1000)
-  const { data, bytes } = game.rules
+  game.engine.reserve(AT + 0x1000)
+  const { data, bytes } = game.engine
   const [ANGEL, MORPHS, ONCE, HELD] = [69, 8, 0x1000, 0x400]
-  const MOVES = game.rules.address('morphs') + 0x170
+  const MOVES = game.engine.address('morphs') + 0x170
   data.setInt32(MOVES, ANGEL, true)
   const things = new Things(game)
   things.count = 1

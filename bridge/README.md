@@ -1,0 +1,126 @@
+# The engine in the browser
+
+This folder runs the converted engine (`engine/converted/`) as WebAssembly. It is the one connection between the engine and everything else. The interface, the picture, the sound, the controls and mods all use the class `Game`.
+
+    python engine/build.py wasm                                                             builds engine/out/wasm/
+    node tools/pack.ts                                                                      packs the game's files into packs/
+    node --test                                                                             tests of this folder
+    python tests/original/browser.py .tools/game --mission 5 --turns 300 --seed 1           compares every turn with the original
+    python tests/original/input.py .tools/game --mission 5 --ticks 300 --seed 1             the same with keys, clicks and the control panel
+    python tests/original/menus.py .tools/game --seed 1                                     the menus before a game, from the start of the program
+    python tests/original/demo.py .tools/game                                               the Rolling Demo, every turn of all recorded games
+    node tests/page/rolling.ts                                                              Rolling Demo and Coming Soon in the page, with real mouse and keys
+    node tests/page/page.ts                                                                 plays missions in Chromium and in Node, and compares the memory
+    pnpm exec vite build --mode game                                                        dist/: the page with engine and packs, for any folder of a static host
+    node tests/player/games.ts                                                              plays whole games as a player would, and writes them to tests/player/recordings/
+    python tests/original/saves.py .tools/game --mission 5                                  saves and loads in the original and with the engine, and compares files, memory and turns
+    node tests/saves.ts                                                                     a loaded game goes on exactly like the saved one, in all missions; --page in Chromium
+    node tests/original/replay.ts                                                           plays recorded games again, and compares the state with what was recorded
+    python tests/original/replay.py .tools/game tests/player/recordings/mission-2.gz        the same game in the original, every tick compared
+
+The page records every mission while it is played. A recording holds what reached the engine and checksums of the state. One that begins with a save, in a campaign or after another mission also holds the memory of the mission at that moment, as a save does; no other part of the original. The reports of players have one in them, see [tests/README.md](../tests/README.md).
+
+| File | Holds |
+| --- | --- |
+| `game.ts` | Start of a mission, turns, ticks, orders, reading and writing the state, mods |
+| `boot.ts` | What the program does before the main menu |
+| `demo.ts` | What the page has to know of the Rolling Demo in advance |
+| `image.ts` | Reads and writes copies of the memory |
+| `save.ts` | Saved games: what is in one, and how it goes on |
+| `copy.ts` | A copy of the mission in memory, for recordings and after an error |
+| `input.ts` | Pointer, keys and mouse buttons for the engine, and the codes of the buttons |
+| `situation.ts` | What the engine shows now: which screen, a page over the world, what is in hand. And the numbers for that: screens, menus, missions, bits of flags, options. If more than one file needs such a number, it stands here. Numbers of objects, cells, pictures, texts and actions are not here, but with the code that reads them |
+| `hooks.ts` | What a mod can do with a function of the game |
+| `events.ts` | Everything the engine asks the outside to show or play |
+| `library.ts` | Files, texts and memory for the engine |
+| `shared.ts` | Two routines of the original that several parts of the page need: headings, and the rows of pictures |
+| `views.ts` | Records in memory as objects with named fields |
+| `engine.ts` | The WebAssembly module, its memory and its slots |
+| `built.ts` | Reads the built files and the packs, for tests in Node |
+
+## How it works
+
+- **Same addresses.** Every global sits where the original has it. So names, addresses and record layouts all come from `engine/names.json`, a save is a copy of the memory, and the judge compares byte by byte.
+- **Slots.** Every call from one game function to another goes through a variable that holds the function to call. A mod replaces its content. Functions without a hook stay as fast as before.
+- **Pointers to functions.** Tables in the program hold addresses of the original's functions, for example what computer tribes can plan, the tracks of a flyby or the settings. The memory keeps these addresses. A call through a pointer goes to `call_address`, which finds the function that belongs to the address, and its slot. So nothing is translated when a mission loads.
+- **Outside.** What only shows something is not converted. The engine calls it, and the call becomes an event. A few functions must give an answer, such as the time. They are in `Game.answers`. Tables name such functions too, for example what a row of a menu does; these calls become events the same way.
+
+## One second
+
+The original draws at most 40 pictures and plays 12 turns per second, in the Rolling Demo 14 of both. Parts of the interface, the camera, trees and effects count in pictures. Each of these pictures is a tick here. `clock.ts` says when a tick is due and if it has a turn, and faster screens blend between two ticks.
+
+    game.point({ screen: { x: 320, y: 200 }, ground: { x, y }, person: 12 })
+    game.tick({
+      turn: true,
+      controls() {
+        game.key(0x1f, true) // S, the statistics
+        game.mouse(MOUSE.left, true)
+        game.mouse(MOUSE.left, false)
+      },
+    })
+
+`point` says what is under the pointer: ground, person, thing, an info panel and its entry, a link or button of the encyclopaedia, a row of a menu. `key` and `mouse` pass on what the player does. The engine decides what that means: it finds the button of the control panel under the pointer, knows when a tooltip shows, which key fits first, what a box around people catches and whether a building fits. The interface only reads the result: `panels` and `buttons`, `tooltip_text` and `tooltip_shown`, `help_topic`, `menu`, the reward flights.
+
+- `readInput` runs the first part of the next tick before its time, up to where the engine has read its input. `tick` then does the rest. The engine does the same in the same order, so games and recordings stay the same (`tests/hands.test.ts`).
+- The place of the pointer counts in pixels of 640 x 480, whatever the window has.
+- `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost while the input is locked, the menu is open or the panel is hidden, like a click. With the help pointer, the encyclopaedia or the statistics open use `point` and `mouse`: a click then shows the help page of the button, or closes the statistics, and `pressButton` does not.
+- `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `docs/original/interface.md` describes them.
+- The interface lays out texts, so it tells the engine three results: `message_box_places` (as on a screen of 640 x 480, whatever the window has), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace). It also answers `draw_credits_text` after each step of the credits: when no line shows any more, it lets them begin again.
+- `pressBoxButton(0)` presses the first button of the message box without the mouse, in the next tick.
+- With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The engine only sets both back.
+- After `left` turns true the engine has asked for another screen, for example with Space after a result. `leave()` ends the mission. `interface_state` then says which screen is on: 7 the menus, 10 the star map, 12 the credits, and `begins` that it is not set up yet. `tick` takes their steps too. `app/flow.ts` does all of this in the page, and loads the files of each screen.
+- `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
+
+## A mod
+
+[app/docs/mods.md](../app/docs/mods.md) is the page for makers of mods. In a mod `api.hook` and `api.on` do what is here `mod.hook` and `mod.on`.
+
+    const mod = game.mod()
+
+    // Mana comes twice as fast
+    mod.hook('add_mana', { before: call => void (call.args[1] *= 2) })
+
+    // Braves have double life
+    mod.hook('init_person', {
+      after({ args: [address] }) {
+        const person = game.view('person', address)
+        if (person.model === 2) person.life *= 2
+      },
+    })
+
+    // The Shield spell passes over tribe 3
+    mod.hook('shield_applies', {
+      replace: (original, tribe, person) => (tribe === 3 ? 0 : original(tribe, person)),
+    })
+
+    mod.on('play_sound', (object, cue) => console.log('sound', cue))
+    mod.remove() // takes everything back
+
+`before`, `after` and `replace` work like Prefix, Postfix and a replacing patch in HarmonyX. Several mods can hook the same function. An error in a mod is reported, and the game goes on.
+
+## Starting
+
+    const files = createFiles(name => fetch(`packs/${name}`)) // app/files
+    await files.load('core', 'mission 5')
+    const game = new Game(program, { readFile: files.read })
+    game.boot()
+    game.start(5, 'single')
+
+`boot` sets the memory up like the original does before its main menu (004a4450). The start has two parts:
+
+1. **The tables of the program,** from `start.bin`. `tools/pack.ts` cuts them out of `d3dpoptb.exe`: the sections `.rdata` and `.data`, and two small tables that lie between the code. No code of the program is in it.
+2. **The original's own start,** converted: options (`apply_default_options`), texts (`init_lang`) and everything else (`init_all`). As in the original, mission 1 is started once on the way, unseen. That leaves traces: without it, the computer tribes keep a spell in the first campaign mission that they should lose.
+
+`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.engine.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. `start` throws an error with the name of the first file that is missing; load the packs and call it again. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one. `restart()` is Restart Level of the menu over the game, for the mission that runs. `demo()` starts the Rolling Demo; `demo 1` stands for the packs of its first game. A mission or a saved game that starts meanwhile ends it.
+
+Compare a start without any help of the emulator with the original:
+
+    python tests/original/browser.py .tools/game --start single --mission 5 --turns 600 --seed 1
+    python tests/original/browser.py .tools/game --start campaign --mission 5 --after 4
+    python tests/original/browser.py .tools/game --start single --mission 5 --again
+
+After loading, the whole state and all globals that the engine uses must be the same, and everything they point to: texts, models, shapes, animations, the lists of sprites. `OUTSIDE` in `tests/original/browser.py` lists the exceptions: the control panel, the star map and other things for the picture and the interface. Then every turn must be the same.
+
+A saved game is a copy of parts of the memory with their addresses, see `save.ts` and `app/docs/platform.md`. The engine writes and reads the original's files through `writeFile` and `readFile`; `app/saves` keeps them in the browser.
+
+In the page `play(mission, how)` and `restart()` of `app/flow.ts` do all of this, again and again without a reload. Without anything in the address the page begins with the title page. `?mission=5` starts a mission, `?levels` shows the original's list of single levels, `?missions` shows a row with all of them, and `&state` a line with the turn.

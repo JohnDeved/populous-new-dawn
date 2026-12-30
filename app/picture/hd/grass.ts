@@ -193,7 +193,7 @@ export class Grass {
   private list(screen: Moment['screen'], dt: number): void {
     const { stage, around, grown, materials, most, geometry } = this
     const { view, ground, game } = stage
-    const { data } = game.rules
+    const { data } = game.engine
     const { cells } = game.state
     const { x: cameraX, y: cameraY } = view.cell.value
     const patches = this.patches.array as Float32Array

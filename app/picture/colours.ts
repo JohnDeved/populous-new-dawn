@@ -4,8 +4,8 @@
  */
 import { clamp, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
-import { landOf } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { landOf } from '../../bridge/situation.ts'
 import type { Files } from '../parts.ts'
 
 /** The warm glow of light above 32 (0046c340). */

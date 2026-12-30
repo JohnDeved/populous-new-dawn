@@ -3,9 +3,9 @@
  * eye, and the cheats of the original. It stands beside the game, which goes on. Without the address
  * nobody finds the window: there is no key and no setting for it.
  */
-import { showsDemo } from '../../../game/demo.ts'
-import type { Game } from '../../../game/game.ts'
-import { inMission, isMenuOpen } from '../../../game/situation.ts'
+import { showsDemo } from '../../../bridge/demo.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { inMission, isMenuOpen } from '../../../bridge/situation.ts'
 import type { CheatWindow, Part, Picture, Settings, Windows } from '../../parts.ts'
 
 /** Bit of `session_flags`: a game with others. */

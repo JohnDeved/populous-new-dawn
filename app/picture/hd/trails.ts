@@ -1,6 +1,6 @@
 /**
  * Where people have just been: a picture of the whole map from above that fades with the turns of the game,
- * and into which each of them draws his way since the last picture. Only for the eye, the rules know nothing
+ * and into which each of them draws his way since the last picture. Only for the eye, the engine knows nothing
  * of it. In a pause it stands still. Red is how fresh a step is, green how near it was.
  */
 import {
@@ -161,7 +161,7 @@ export class Trails {
   private list(part: number, past: number): void {
     const { stage, buffer, geometry } = this
     const { things, ground, game } = stage
-    const { bytes } = game.rules
+    const { bytes } = game.engine
     const { address, at, kind, id, x, y, height, dx, dy } = things
     this.count = 0
     for (let i = 0; i < things.count; i++) {

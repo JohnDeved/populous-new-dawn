@@ -3,12 +3,12 @@
  * says about it, in one zip file. The menu over a game and the settings open the window for it, and an
  * error that stops the game does. app/docs/platform.md says how it goes on from there.
  */
-import { Copy } from '../../game/copy.ts'
-import { showsDemo } from '../../game/demo.ts'
-import type { Game } from '../../game/game.ts'
-import { type SavedMods, writeImage } from '../../game/image.ts'
-import { canSave, saveApart } from '../../game/save.ts'
-import { inMission, isMenuOpen } from '../../game/situation.ts'
+import { Copy } from '../../bridge/copy.ts'
+import { showsDemo } from '../../bridge/demo.ts'
+import type { Game } from '../../bridge/game.ts'
+import { type SavedMods, writeImage } from '../../bridge/image.ts'
+import { canSave, saveApart } from '../../bridge/save.ts'
+import { inMission, isMenuOpen } from '../../bridge/situation.ts'
 import type { Complaint, Mods, OwnRow, Part, Report, Settings } from '../parts.ts'
 import { zip } from '../zip.ts'
 import { wordsOf } from './console.ts'
@@ -56,7 +56,7 @@ interface Needs {
   settings: Settings
   /** The game is one that a player plays, so it is recorded. */
   isGame: boolean
-  /** What the rules write as saves. */
+  /** What the engine writes as saves. */
   files: Map<string, Uint8Array>
   /** Our row in the menu over a game. */
   row: OwnRow
@@ -79,7 +79,7 @@ export interface Reports extends Part {
   open(): void
   /**
    * The game does not go on: the same window, with ways to go on. `whole`: nothing is wrong with the
-   * memory of the rules.
+   * memory of the engine.
    */
   stop(error: unknown, ways: Stopped['ways'], whole?: boolean): void
   /** Takes that window away, because the game goes on. */
@@ -157,9 +157,9 @@ export function createReports(needs: Needs): Reports {
         game.complain(error, `report ${name}`)
       }
     }
-    const rules = changed.filter(one => one.rules).map(({ name }) => name)
+    const engine = changed.filter(one => one.engine).map(({ name }) => name)
     // Of the same moment as the save
-    const recordings = recorder?.whole(rules, [...ran]).catch(() => [])
+    const recordings = recorder?.whole(engine, [...ran]).catch(() => [])
     await add('save.gz', () => {
       const saved = stopped ? kept : save()
       return saved && gzip(saved)

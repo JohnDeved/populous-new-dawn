@@ -3,7 +3,7 @@
  * the menus. A picture is bytes, one for each pixel. What a byte means depends on its use: a
  * colour of the palette as a rule, a row of a table for shadows and glass.
  */
-import { eachRun } from '../../game/shared.ts'
+import { eachRun } from '../../bridge/shared.ts'
 import { continued, type Side } from './wall.ts'
 
 /** Such a pixel shows what is below. */

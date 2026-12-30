@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
-import { GOOD_SOUND, PAUSED } from '../../game/situation.ts'
+import { isBuilt, readProgram } from '../../bridge/built.ts'
+import { Game } from '../../bridge/game.ts'
+import { GOOD_SOUND, PAUSED } from '../../bridge/situation.ts'
 import { FLAG, type Output, type Voice, Voices } from './voices.ts'
 
 const [NEAR, FAR, BURNS] = [0x10, 0x11, 0x51]
@@ -10,16 +10,16 @@ const [NEAR, FAR, BURNS] = [0x10, 0x11, 0x51]
 /** A world with a listener in the corner and objects east of him, 1000 units from one to the next. */
 function world() {
   const game = new Game(readProgram())
-  const { globals, rules } = game
+  const { globals, engine } = game
   globals.sound_on = 1
   globals.sound_volume = 127
   for (const cue of game.list('sound_cues', 'sound_cue')) {
     Object.assign(cue, { sample: 1, count: 1, volume: 127, priority: 50, start_frame: -1 })
   }
   const objects = Array.from({ length: 20 }, (_, i) => {
-    const object = game.view('object', rules.allocate(game.sizeOf('object')))
+    const object = game.view('object', engine.allocate(game.sizeOf('object')))
     Object.assign(object, { id: i, class: 1, x: 1000 * i })
-    rules.data.setUint32(globals.object_by_id + 4 * i, object.address, true)
+    engine.data.setUint32(globals.object_by_id + 4 * i, object.address, true)
     return object
   })
   const told: string[] = []
@@ -73,7 +73,7 @@ test('one lasting sound for each object, and it fades with it', { skip: !isBuilt
   const { game, objects, output, voices, told } = world()
   game.globals.level_flags = GOOD_SOUND
   const { address } = objects[1]!
-  // The rules ask again in every turn
+  // The engine asks again in every turn
   for (let turn = 0; turn < 3; turn++, output.now += 83 * 4) voices.play(BURNS, address, FLAG.chain)
   assert.equal(voices.playing(BURNS), 1)
   voices.update()

@@ -1,7 +1,7 @@
 /** The message box: as large as its text needs. It grows out of the tab that it belongs to. */
-import type { Game } from '../../../game/game.ts'
-import { MOUSE } from '../../../game/input.ts'
-import { BOX_CLOSES, BOX_OPEN, BOX_OPENS, NO_PANEL } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { MOUSE } from '../../../bridge/input.ts'
+import { BOX_CLOSES, BOX_OPEN, BOX_OPENS, NO_PANEL } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { enlarged, HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf, wrap } from '../fonts.ts'
@@ -22,10 +22,10 @@ const cut = Math.trunc
 /** The box on a screen of 640 x 480 (004afb00). `beside`: beside a control panel. */
 export function layOut(game: Game, beside: boolean) {
   const { message_box_text: number, message_box_buttons: count } = game.globals
-  const actions = game.rules.address('message_box_actions')
+  const actions = game.engine.address('message_box_actions')
   let labels = ''
   for (let i = 0; i < count; i++)
-    labels += `${i ? '\n' : ''}${game.text(LABELS[game.rules.bytes[actions + i]!]!)}`
+    labels += `${i ? '\n' : ''}${game.text(LABELS[game.engine.bytes[actions + i]!]!)}`
   return laidOut(beside ? PANEL : 0, game.text(number), count ? labels : undefined)
 }
 
@@ -94,14 +94,14 @@ export function isOnButton(game: Game, screen: Screen, x: number, y: number): bo
   return layOut(game, screen.panel > 0).buttons.some(button => isIn(button, right, y))
 }
 
-/** Tell the rules where the buttons are, for clicks. They think of a screen of 640 x 480. */
+/** Tell the engine where the buttons are, for clicks. It thinks of a screen of 640 x 480. */
 export function placeButtons(game: Game): void {
-  const { rules, globals } = game
-  const places = rules.address('message_box_places')
+  const { engine, globals } = game
+  const places = engine.address('message_box_places')
   layOut(game, !(globals.session_flags & NO_PANEL)).buttons.forEach((button, i) => {
     const { x, y, width, height } = button
     ;[x, y, x + width, y + height].forEach((edge, j) =>
-      rules.data.setInt32(places + 16 * i + 4 * j, edge, true)
+      engine.data.setInt32(places + 16 * i + 4 * j, edge, true)
     )
   })
 }
@@ -123,11 +123,11 @@ export const messageBox: Layout = (game, screen) => {
 }
 
 /** Pressed, blinking under the pointer, or normal (004a2560). */
-function buttonRow({ rules, globals }: Game, { x, y, width, height }: Box): number {
-  const right = rules.data.getInt32(globals.mouse_pointer, true) - x
-  const down = rules.data.getInt32(globals.mouse_pointer + 4, true) - y
+function buttonRow({ engine, globals }: Game, { x, y, width, height }: Box): number {
+  const right = engine.data.getInt32(globals.mouse_pointer, true) - x
+  const down = engine.data.getInt32(globals.mouse_pointer + 4, true) - y
   if (right < 0 || right > width || down < 0 || down > height) return BUTTON
-  if (rules.bytes[globals.keys_down + MOUSE.left] && !rules.bytes[globals.keys_up + MOUSE.left])
+  if (engine.bytes[globals.keys_down + MOUSE.left] && !engine.bytes[globals.keys_up + MOUSE.left])
     return BUTTON + 1
   return globals.frame_counter & 4 ? BUTTON + 2 : BUTTON
 }

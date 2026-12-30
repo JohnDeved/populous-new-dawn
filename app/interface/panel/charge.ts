@@ -1,4 +1,4 @@
-import type { Game } from '../../../game/game.ts'
+import type { Game } from '../../../bridge/game.ts'
 import { area, type Box, inset, type Item } from '../items.ts'
 import { CHARGE, colour, tribeColour } from '../looks.ts'
 

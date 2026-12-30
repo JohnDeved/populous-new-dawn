@@ -8,7 +8,7 @@ runs:
       id: packs
       with:
         path: packs
-        key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
+        key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'tests/original/get_game.py', 'tests/png.ts', 'bridge/boot.ts', 'bridge/image.ts') }}
     - uses: ./.github/actions/game
       if: steps.packs.outputs.cache-hit != 'true'
     - uses: ./.github/actions/node

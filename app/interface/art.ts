@@ -1,5 +1,5 @@
 /** Pictures and letters of the original for windows that are made with React, see app/windows/parts. */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Art, ArtName, Drawn, Letters } from '../parts.ts'
 import { screenOf } from '../screen.ts'
 import { frame, glass, HFX, type Item, sprite } from './items.ts'
@@ -66,8 +66,8 @@ export function artOf(game: Game): Art {
   }
   return {
     get edition() {
-      const { rules, globals } = game
-      const palette = rules.bytes.subarray(globals.pal0_mem, globals.pal0_mem + PALETTE)
+      const { engine, globals } = game
+      const palette = engine.bytes.subarray(globals.pal0_mem, globals.pal0_mem + PALETTE)
       return `${edition} ${palette.reduce((sum, byte) => (sum * 31 + byte) | 0, 0)}`
     },
     pictures(): Record<ArtName, Drawn> {

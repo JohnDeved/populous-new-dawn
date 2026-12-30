@@ -1,6 +1,6 @@
-import type { Game } from '../../../game/game.ts'
-import type { Places } from '../../../game/places.ts'
-import { inMission } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Places } from '../../../bridge/places.ts'
+import { inMission } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, PANEL } from '../../screen.ts'
 import type { Box, Item } from '../items.ts'
@@ -23,8 +23,8 @@ import { tabParts } from './tabs.ts'
 const parts = { ...fixedParts, ...tabParts }
 
 /** Address of a function of the original, by its name, or the address itself. */
-const addressOf = ({ rules }: Game, name: string) =>
-  rules.description.others[name] ?? parseInt(name, 16)
+const addressOf = ({ engine }: Game, name: string) =>
+  engine.description.others[name] ?? parseInt(name, 16)
 
 /** Helpers of the original that put some of an element's items into the lists. */
 const HELPERS: Record<string, string[]> = {

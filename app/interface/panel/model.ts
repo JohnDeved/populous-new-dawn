@@ -3,10 +3,10 @@
  * faces (00473210). It has no perspective. At a tick all numbers are whole, as in the original.
  * Between two ticks places are not rounded, or everything would tremble.
  */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
 import { between, type ModelItem, turning } from '../items.ts'
-import { angleOf, WHOLE } from '../../../game/shared.ts'
+import { angleOf, WHOLE } from '../../../bridge/shared.ts'
 import { cosine, sine } from '../lines.ts'
 import { rowOf } from './parts.ts'
 
@@ -59,11 +59,11 @@ export function modelOf(
   y: number,
   target: ModelItem['target'] = { x, y }
 ): ModelItem {
-  const { rules, globals } = game
-  const { data, bytes } = rules
+  const { engine, globals } = game
+  const { data, bytes } = engine
   const model = rowOf(game, globals.models, 'model', flight.model)
-  const sun = rules.address('sun_light_table')
-  const versions = rules.address('tile_has_tribe_versions')
+  const sun = engine.address('sun_light_table')
+  const versions = engine.address('tile_has_tribe_versions')
   const faces = Array.from({ length: model.facs_num }, (_, i): Face => {
     const face = rowOf(game, model.facs0_ptr, 'facs0_struct', i)
     const piece = rowOf(game, flight.pieces, 'model_piece', i)
@@ -290,7 +290,7 @@ const step = (angle: number) => ((angle + 32) >> 6) & 31
 
 /** The sun on a face that turns (0040cd00), and more on what comes near. */
 function lightOn(game: Game): number {
-  const { rules } = game
+  const { engine } = game
   const [aX, aY, aZ] = [SEEN[3]! - SEEN[0]!, SEEN[4]! - SEEN[1]!, SEEN[5]! - SEEN[2]!]
   const [bX, bY, bZ] = [SEEN[6]! - SEEN[0]!, SEEN[7]! - SEEN[1]!, SEEN[8]! - SEEN[2]!]
   const right = Math.trunc(aY * bZ - aZ * bY)
@@ -299,7 +299,7 @@ function lightOn(game: Game): number {
   // The original has only 32 bits for the squares
   const flat = Math.floor(Math.sqrt((Math.imul(away, away) + Math.imul(right, right)) >>> 0))
   const up = angleOf(bX * aZ - aX * bZ, -flat)
-  const sun = rules.bytes[rules.address('sun_light_table') + step(up) * 32 + step(side)]!
+  const sun = engine.bytes[engine.address('sun_light_table') + step(up) * 32 + step(side)]!
   const near = SEEN[2]!
   return Math.min(63, Math.max(0, near >= 400 ? sun - 20 : near < -399 ? sun + 4 : sun))
 }

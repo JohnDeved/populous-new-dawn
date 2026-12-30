@@ -1,4 +1,4 @@
-import type { Places } from '../../../game/places.ts'
+import type { Places } from '../../../bridge/places.ts'
 import type { Layout } from '../../parts.ts'
 import { credits } from './credits.ts'
 import { loading } from './loading.ts'

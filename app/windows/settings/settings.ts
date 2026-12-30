@@ -1,10 +1,10 @@
 /**
- * Our settings in place of the original's options. For the rules their menu is open: the row Options
+ * Our settings in place of the original's options. For the engine its menu is open: the row Options
  * opens it, the world stands still, and Back leads to where the player came from. Only nobody draws it,
  * and this window lies there.
  */
-import type { Game } from '../../../game/game.ts'
-import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../bridge/situation.ts'
 import type { Controls, Mods, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
@@ -31,7 +31,7 @@ export function createSettingsWindow(needs: Needs): Part {
   /** A menu is open that may lead to the options. */
   let near = false
   const load = () => Promise.all([windows.react(), import('./page.tsx')])
-  const back = () => void game.rules.call('menu_back_to_root')
+  const back = () => void game.engine.call('menu_back_to_root')
 
   async function open(beside: boolean) {
     let gone = false
@@ -57,7 +57,7 @@ export function createSettingsWindow(needs: Needs): Part {
       // So that nobody waits for the page. If it does not come now, the row asks once more
       if (near && !wasNear) load().catch(() => {})
       const isOpen = showsOptions(game)
-      // The rules do not see what the player does here, and would begin the Rolling Demo
+      // The engine does not see what the player does here, and would begin the Rolling Demo
       if (isOpen) game.globals.menu_idle_since = game.milliseconds
       if (isOpen === Boolean(close)) return
       if (isOpen)

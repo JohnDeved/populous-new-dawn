@@ -11,7 +11,7 @@ import { GHOST } from './sprites.ts'
 import { LIES, SHINES, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, REACH, STEP, type View } from './view.ts'
-import { SPELL_IN_HAND } from '../../game/situation.ts'
+import { SPELL_IN_HAND } from '../../bridge/situation.ts'
 
 /** Depth of a shadow and of everything else here becomes a bucket with these. */
 const [SHADOW_BIAS, BIAS] = [-192, -300]
@@ -85,7 +85,7 @@ export class Shadows {
 
   draw(moment: Moment): void {
     const { things, at } = this
-    const { rules } = this.stage.game
+    const { engine } = this.stage.game
     if (moment.camera.globe) return
     this.moment = moment
     this.size.look(moment)
@@ -93,8 +93,9 @@ export class Shadows {
       const kind = things.kind[i]!
       const address = things.address[i]!
       if (kind === SWAMP) this.drawSwamp(address, things.cell[i]!)
-      else if (rules.data.getUint16(address + at.render_flags, true) & HAS_SHADOW) {
-        if (kind === EFFECT && rules.data.getUint16(address + at.sprite, true) === NOTHING) continue
+      else if (engine.data.getUint16(address + at.render_flags, true) & HAS_SHADOW) {
+        if (kind === EFFECT && engine.data.getUint16(address + at.sprite, true) === NOTHING)
+          continue
         if (kind === MODEL) this.shadow(i, LARGE_SHADOW, STEP.model)
         else if (kind === DEBRIS) this.shadow(i, SHADOW, STEP.model)
         else if (kind === EFFECT || kind === PERSON || kind === TORNADO)
@@ -117,8 +118,8 @@ export class Shadows {
   /** Nine bubbles and five plants (0046f290). */
   private drawSwamp(address: number, cell: number): void {
     const { at } = this
-    const { rules, globals } = this.stage.game
-    const { data } = rules
+    const { engine, globals } = this.stage.game
+    const { data } = engine
     const x = data.getUint16(address + at.x, true)
     const y = data.getUint16(address + at.y, true)
     for (let i = 0; i < BUBBLES.length / 2; i++) {
@@ -131,7 +132,7 @@ export class Shadows {
     }
     const variant = data.getInt8(address + VARIANT)
     const id = data.getUint16(address + at.id, true)
-    const offset = rules.address('swamp_plant_offsets') + variant * PLANTS * 4
+    const offset = engine.address('swamp_plant_offsets') + variant * PLANTS * 4
     for (let i = 0; i < PLANTS; i++) {
       const plantX = x + data.getInt16(offset + 4 * i, true)
       const plantY = y + data.getInt16(offset + 4 * i + 2, true)
@@ -144,27 +145,27 @@ export class Shadows {
 
   private grows(column: number, row: number): boolean {
     const { game } = this.stage
-    const { bytes } = game.rules
+    const { bytes } = game.engine
     const cell = game.state.cells + 16 * ((row & 127) * 128 + (column & 127))
     if (bytes[cell + this.cell.cliff]! >= LAVA) return false
     const category = bytes[cell + this.cell.category]! & 15
-    return !(bytes[game.rules.address('terrain_categories') + 14 * category]! & ALL_SEA)
+    return !(bytes[game.engine.address('terrain_categories') + 14 * category]! & ALL_SEA)
   }
 
   /** Lights around the Shaman where the reach of a spell ends (00475a70). */
   private drawRing(): void {
     const { things, at, stage } = this
     const { game, exact } = stage
-    const { rules, globals } = game
+    const { engine, globals } = game
     const tool = globals.pointer_tool
     const spell = tool === SPELL_IN_HAND ? globals.selected_spell : globals.pointed_spell
     const { shaman } = game.player
     if (!spell || !shaman) return
-    const type = rules.address('spell_table') + spell * game.sizeOf('spell_type')
+    const type = engine.address('spell_table') + spell * game.sizeOf('spell_type')
     if (game.view('spell_type', type).flags2 & NO_RING) return
-    const range = rules.call('spell_range', shaman, globals.player_tribe, spell)
+    const range = engine.call('spell_range', shaman, globals.player_tribe, spell)
     // The original draws the ring one turn ahead of her
-    const id = rules.data.getUint16(shaman + at.id, true)
+    const id = engine.data.getUint16(shaman + at.id, true)
     things.locate(id, exact ? 1 : this.moment.turnPart, exact)
     const { shownX, shownY } = things
     const start = this.angle - TURN * (1 - this.moment.tickPart)

@@ -1,7 +1,7 @@
 /** The part of the control panel that is always there. */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
-import { LAND_SHAPING, TUTORIAL } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
+import { LAND_SHAPING, TUTORIAL } from '../../../bridge/situation.ts'
 import { area, type Box, frame, GLASS, HFX, inset, type Item, outline, sprite } from '../items.ts'
 import { kept } from '../kept.ts'
 import { line, onCircle } from '../lines.ts'
@@ -121,7 +121,7 @@ const ENOUGH = 200
 
 /** What came in lately, against what the spells need. */
 const mana: ButtonLayout = (button, game) => {
-  const { globals, player, rules } = game
+  const { globals, player, engine } = game
   const box = boxOf(game, button)
   const inside = inset(box, 2)
   const pictures = frameRow(game, METER)
@@ -134,10 +134,10 @@ const mana: ButtonLayout = (button, game) => {
   const end = inside.x + Math.trunc((inside.width * have) / full)
   const enough = inside.x + ((inside.width * ENOUGH) >> 8)
   const wasted = globals.session_flags_2 & MANA_BLINK
-  const blink = wasted && !rules.bytes[rules.address('hover_blink') + EVERY_SIX_TURNS]
+  const blink = wasted && !engine.bytes[engine.address('hover_blink') + EVERY_SIX_TURNS]
   const ink = (colours: number, filled: number) =>
-    colour(game, blink ? 'red' : rules.bytes[colours + filled]!)
-  const near = rules.address('mana_bar_colours')
+    colour(game, blink ? 'red' : engine.bytes[colours + filled]!)
+  const near = engine.address('mana_bar_colours')
   const far = near + RIGHT_OF_MARK
   return manaBar(
     box,
@@ -238,7 +238,7 @@ const TRIBES_CLICKABLE = 0x10
 const tribe: ButtonLayout = (button, game) => {
   const { frame_counter: time, load_level_flags, player_tribe } = game.globals
   const other = [0, 1, 2, 3].filter(one => one !== player_tribe)[button.key - 1]!
-  if (game.rules.call('is_tribe_being_defeated', other) & 0xff && time & 2) return []
+  if (game.engine.call('is_tribe_being_defeated', other) & 0xff && time & 2) return []
   const used = isHeld(button) || button.pointer_over
   const lit =
     (load_level_flags & TRIBES_CLICKABLE && used) || (game.tribe(other).loss_timer && time & 4)
@@ -332,8 +332,8 @@ export function layersOf(
   y: number,
   shows: (layer: Layer) => boolean
 ): Item[] {
-  const { rules, globals } = game
-  const row = rules.data.getUint16(start.frames + 2 * step, true)
+  const { engine, globals } = game
+  const row = engine.data.getUint16(start.frames + 2 * step, true)
   const items: Item[] = []
   let next = rowOf(game, globals.vfra_related_2, 'vfra_struct_2', row).first_element
   while (next) {

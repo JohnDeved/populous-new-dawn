@@ -1,8 +1,8 @@
-// Needs `python original/build.py wasm`, but not the game itself.
+// Needs `python engine/build.py wasm`, but not the game itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
+import { isBuilt, readProgram } from '../../bridge/built.ts'
+import { Game } from '../../bridge/game.ts'
 import type { Moment } from '../parts.ts'
 import { Box } from './box.ts'
 import type { Ground } from './ground.ts'
@@ -34,7 +34,7 @@ test(
   () => {
     const game = new Game(readProgram())
     game.globals.pointer_tool = 9
-    const { data } = game.rules
+    const { data } = game.engine
     for (let i = 0; i <= 256; i++) {
       data.setUint16(ANGLES + 2 * i, Math.round((Math.atan(i / 256) * 1024) / Math.PI), true)
     }
@@ -78,20 +78,20 @@ test(
       const moment = { camera: { angle }, screen: WIDE } as Moment
       box.draw(moment)
       const [x, y] = [TO.x - FROM.x, TO.y - FROM.y]
-      // The rules know the diagonal by its angle in whole steps and a whole length
-      const steps = Number(BigInt(game.rules.call('calc_angle', x, -y)) & 2047n)
+      // The engine knows the diagonal by its angle in whole steps and a whole length
+      const steps = Number(BigInt(game.engine.call('calc_angle', x, -y)) & 2047n)
       const turn = ((steps - angle) * Math.PI) / 1024
       const whole = Math.abs(Math.floor(Math.hypot(x, y)) ** 2 * Math.sin(turn) * Math.cos(turn))
       assert.equal(places.length, 4)
       assert.ok(Math.abs(area / whole - 1) < 0.0005, `${area} at ${angle}, not ${whole}`)
 
-      // The pointer is farther than the rules know
+      // The pointer is farther than the engine knows
       const [before, shown] = [area, places.length]
       stage.boxEnd = { x: FROM.x + 2 * x, y: FROM.y + 2 * y }
       area = 0
       box.draw(moment)
       assert.ok(Math.abs(area / before - 4) < 0.05, `${area} at ${angle}, not 4 * ${before}`)
-      // No side gets longer than in the rules
+      // No side gets longer than in the engine
       stage.boxEnd = { x: FROM.x + 30_000, y: FROM.y + 30_000 }
       area = 0
       box.draw(moment)

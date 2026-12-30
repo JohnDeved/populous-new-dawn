@@ -7,13 +7,13 @@ import {
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
-import { PLAYING, STAR_MAP } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { PLAYING, STAR_MAP } from '../../bridge/situation.ts'
 import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
-import { originalPart } from '../../game/drawn-land.ts'
+import { originalPart } from '../../bridge/drawn-land.ts'
 import { Final } from './final.ts'
 import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'
@@ -402,7 +402,7 @@ export async function createPicture(
   /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
   function clear({ renderer, colours: { palette } }: Stage) {
     // The number behind the one for the ground view, and still without a name
-    const at = 4 * game.rules.bytes[game.rules.address('sky_clear_color') + 1]!
+    const at = 4 * game.engine.bytes[game.engine.address('sky_clear_color') + 1]!
     const [red, green, blue] = [palette[at]! / 255, palette[at + 1]! / 255, palette[at + 2]! / 255]
     renderer.setClearColor(empty.setRGB(red, green, blue, LinearSRGBColorSpace), 1)
   }
@@ -488,7 +488,7 @@ export async function createPicture(
     turn() {
       stage?.ground.turn(picture.wholeFeet && !exact)
       each(layers, layer => layer.turn?.())
-      // The rules can begin to hide things in the middle of a mission
+      // The engine can begin to hide things in the middle of a mission
       if (stage?.hd && hidesNow() !== Boolean(stage.hd.mist)) mods.changed?.(false)
     },
     looks,
@@ -574,4 +574,4 @@ export async function createPicture(
 }
 
 /** The camera's rotation starts the record of the tribe. */
-const matrixOf = (game: Game) => new Int32Array(game.rules.memory.buffer, game.player.address, 9)
+const matrixOf = (game: Game) => new Int32Array(game.engine.memory.buffer, game.player.address, 9)

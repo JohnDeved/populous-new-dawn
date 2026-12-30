@@ -30,7 +30,7 @@ import {
   RGFormat,
   Vector2,
 } from 'three/webgpu'
-import type { Game } from '../../../game/game.ts'
+import type { Game } from '../../../bridge/game.ts'
 import type { HdLevel } from '../../parts.ts'
 import { MAP } from '../ground.ts'
 import type { Hd } from './hd.ts'
@@ -106,9 +106,9 @@ export class Mist {
   }
 
   /** A new picture. `seconds`: of the game, `out`: 1 where the whole world is seen. */
-  look({ rules, state }: Game, seconds: number, dt: number, out: number): void {
+  look({ engine, state }: Game, seconds: number, dt: number, out: number): void {
     this.near.value = 1 - (1 - CALM) * out
-    if (state.turn !== this.turn) this.unseen.turn(rules.bytes, state.cells)
+    if (state.turn !== this.turn) this.unseen.turn(engine.bytes, state.cells)
     this.turn = state.turn
     if (this.unseen.look(dt)) this.map.needsUpdate = true
     // Around the map a whole number of times, so nothing jumps
@@ -148,7 +148,7 @@ export class Mist {
     return Math.min(Math.max(-this.unseen.depth[cell]!, 0), 1)
   }
 
-  /** What the rules have just shown comes out of the mist. */
+  /** What the engine has just shown comes out of the mist. */
   out(colour: Node<'vec3'>, cells: Node<'vec2'>): Node<'vec3'> {
     return mix(colour, this.tone, this.read(cells).y)
   }

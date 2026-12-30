@@ -25,7 +25,7 @@ test('grass parts where a person is drawn in each picture, not where he is after
     things,
     renderer: { setRenderTarget() {}, render: () => void drawn++ },
     ground: { part: { value: 0 }, heightAt: () => 0 },
-    game: { rules: { bytes: [1] } },
+    game: { engine: { bytes: [1] } },
   }
   const trails = new Trails(stage as unknown as Stage)
   const camera = new OrthographicCamera()

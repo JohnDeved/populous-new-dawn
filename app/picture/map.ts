@@ -22,7 +22,7 @@ import {
   Vector2,
   Vector4,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Camera, Part, Picture, Screen } from '../parts.ts'
 import type { Colours } from './colours.ts'
 import { Dots, FOG, HEIGHT, SEEN, WIDTH } from './dots.ts'
@@ -173,11 +173,11 @@ export class MapLand {
 }
 
 /** The colour of each cell, as a number of the palette. */
-export function landOf({ rules, state, globals }: Game, colours: Colours, out: Uint8Array): void {
-  const { bytes, data } = rules
+export function landOf({ engine, state, globals }: Game, colours: Colours, out: Uint8Array): void {
+  const { bytes, data } = engine
   const heights = colours.file('bigf0')
   const fog = (globals.level_flags & FOG) !== 0
-  const dark = bytes[rules.address('global_palette_indexes') + DARK]!
+  const dark = bytes[engine.address('global_palette_indexes') + DARK]!
   let cell = state.cells
   for (let i = 0; i < out.length; i++, cell += CELL) {
     const height = data.getInt16(cell + CELL_HEIGHT, true)

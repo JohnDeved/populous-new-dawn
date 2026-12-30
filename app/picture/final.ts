@@ -31,7 +31,7 @@ import {
   type Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
 import type { Hd } from './hd/hd.ts'
 import { sharpnessFor } from './looks.ts'

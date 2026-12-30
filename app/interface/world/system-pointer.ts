@@ -1,4 +1,4 @@
-import type { Game } from '../../../game/game.ts'
+import type { Game } from '../../../bridge/game.ts'
 import type { Screen } from '../../parts.ts'
 import { around } from '../element.ts'
 import type { Box, Item, PaintedItem } from '../items.ts'

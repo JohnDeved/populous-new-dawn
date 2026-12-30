@@ -4,7 +4,7 @@ import { CLEAR } from './mist.ts'
 import { APPEARS, DEEP, Unseen } from './unseen.ts'
 
 const SIDE = 128
-/** A small memory of the rules, and who looks at it. */
+/** A small memory of the engine, and who looks at it. */
 const world = () => {
   const cells = new Uint8Array(16 * SIDE * SIDE)
   const unseen = new Unseen()

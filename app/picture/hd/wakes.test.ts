@@ -29,7 +29,7 @@ function wakeOf(x: number, y: number, dx: number, dy: number, camera: { x: numbe
     things,
     game: {
       list: () => [{ flags: SAILS }, { flags: FLIES }],
-      rules: { bytes: [VEHICLE, 0, VEHICLE, 1] },
+      engine: { bytes: [VEHICLE, 0, VEHICLE, 1] },
     },
     view: { camera: { value: camera }, cell: { value: cell } },
   }
@@ -75,7 +75,7 @@ test('foam lies on the triangles of the land, with their depths', () => {
   const things = { count: 0, at: {}, shownTurn: 0 }
   const stage = {
     things,
-    game: { list: () => [], rules: { bytes: [] } },
+    game: { list: () => [], engine: { bytes: [] } },
     view: { camera: vec2(0, 0) },
   }
   const air = { light: vec3(1), below: vec3(0), above: vec3(1), toSun: vec3(0, 1, 0) }

@@ -2,10 +2,10 @@
  * Where everything of a menu stands, from the tables of the original (0045b6e0). The menus before a
  * game, on the star map and over the game share this. Each chooses its own fonts and colours.
  */
-import type { Game } from '../../../game/game.ts'
-import type { Pointed } from '../../../game/input.ts'
-import type { Records } from '../../../game/names.ts'
-import { MOUSE_MODE, OPTIONS } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Pointed } from '../../../bridge/input.ts'
+import type { Records } from '../../../bridge/names.ts'
+import { MOUSE_MODE, OPTIONS } from '../../../bridge/situation.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
@@ -120,17 +120,17 @@ export const holds = ({ x, y, width, height }: Box, atX: number, atY: number) =>
   x < atX && atX <= x + width && y < atY && atY <= y + height
 
 /** How far the next rows are from the end of a heading that places them (004c5c30, 004c5b20). */
-function below({ rules }: Game, placed: number): number[] {
-  if (placed === rules.address('place_startup_lines')) return [10]
-  return placed === rules.address('place_question_rows') ? [0, 30] : []
+function below({ engine }: Game, placed: number): number[] {
+  if (placed === engine.address('place_startup_lines')) return [10]
+  return placed === engine.address('place_question_rows') ? [0, 30] : []
 }
 
 /** All that a menu shows, from back to front. The pointer lights up what it is on. */
 export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<Part> {
   // A window of ours lies there, see app/windows/settings
   if (number === OPTIONS) return
-  const { globals, rules } = game
-  const { data } = rules
+  const { globals, engine } = game
+  const { data } = engine
   const { rows, row_count: count, chosen, list: tab } = game.list('menus', 'menu')[number]!
   const mouse = (globals.menu_flags & MOUSE_MODE) !== 0
   const { menu_pointer_x: x, menu_pointer_y: y } = globals

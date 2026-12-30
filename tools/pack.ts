@@ -22,8 +22,8 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { TABLES } from '../game/boot.ts'
-import { writeImage } from '../game/image.ts'
+import { TABLES } from '../bridge/boot.ts'
+import { writeImage } from '../bridge/image.ts'
 import type { PackIndex } from '../app/files/files.ts'
 import wantedFiles from './files.json' with { type: 'json' }
 import { cutFilm } from './films.ts'
@@ -127,7 +127,7 @@ const DEMO_LAND = 0xd1958
 const bank = (number: number) => number.toString(36)
 
 function main(folder = '.tools/game', target = 'packs') {
-  if (!existsSync(folder)) throw new Error(`No game in ${folder}, see judge/get_game.py`)
+  if (!existsSync(folder)) throw new Error(`No game in ${folder}, see tests/original/get_game.py`)
   const names = new Map(
     readdirSync(folder, { recursive: true, encoding: 'utf8' }).map(name => [
       name.toLowerCase().replaceAll('\\', '/'),

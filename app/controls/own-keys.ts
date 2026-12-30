@@ -2,8 +2,8 @@
  * The keys of the player's own. The original has a page for them too (00488210), a bare list that nothing
  * in the program opens. Ours are the same actions: those that `key_action_texts` has a name for.
  */
-import type { Game } from '../../game/game.ts'
-import type { Records } from '../../game/names.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { Records } from '../../bridge/names.ts'
 import type { OwnKeys } from '../parts.ts'
 import type { OwnActions } from './actions.ts'
 import { hears, type Keys } from './keys.ts'
@@ -31,10 +31,10 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 /** `actions` are those of mods, which come behind the original's. */
 export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): OwnKeys {
-  const { rules } = game
+  const { engine } = game
   const table = game.list('default_key_bindings', 'key_binding')
   const nameOf = ({ action }: Row) =>
-    rules.data.getInt32(rules.address('key_action_texts') + 4 * action, true)
+    engine.data.getInt32(engine.address('key_action_texts') + 4 * action, true)
   const rows = () => table.filter(row => row.key && nameOf(row) !== FIXED)
 
   /** As the program has them, by action. */
@@ -107,8 +107,8 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   function keyOf(row: Row): string {
     const code = keys.codeOf(row)
     if (!keys.reaches(code)) return ''
-    const names = rules.address('key_names')
-    const name = rules.data.getInt16(names + 2 * keys.pressed(code), true)
+    const names = engine.address('key_names')
+    const name = engine.data.getInt16(names + 2 * keys.pressed(code), true)
     const needed = MODIFIERS.filter((_, i) => (row.modifiers >> i) & 1)
     const word = name < 0 ? game.text(-name) : String.fromCharCode(name)
     return [...needed, capital(word)].join(' ')
@@ -116,7 +116,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
 
   /** False: the key is taken, or another action would get one that is. */
   function change(row: Row, code: number, needed: number): boolean {
-    const letter = rules.data.getInt16(rules.address('key_names') + 2 * code, true)
+    const letter = engine.data.getInt16(engine.address('key_names') + 2 * code, true)
     const isLetter = letter >= 97 && letter <= 122
     const before = settingOf(row)
     const wanted = {

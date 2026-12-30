@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import { offsets } from './banks.ts'
 import { CELL_SIZE, FINE } from './bake.ts'
 import { MAP } from './ground.ts'
@@ -16,7 +16,7 @@ const PIXEL = CELL_SIZE / FINE
 const [MARK_SIZE, LIST_SIZE] = [8, 10]
 
 /**
- * Where people have walked (004bf630). Nothing in the rules depends on it. Every cell has a list
+ * Where people have walked (004bf630). Nothing in the engine depends on it. Every cell has a list
  * of its marks, the oldest first.
  */
 export class Footprints {
@@ -39,8 +39,8 @@ export class Footprints {
     this.game = game
     const at = offsets(game, 'object')
     game.events.on('add_footprints', person => {
-      const x = game.rules.data.getUint16(person + at.x, true)
-      const y = game.rules.data.getUint16(person + at.y, true)
+      const x = game.engine.data.getUint16(person + at.x, true)
+      const y = game.engine.data.getUint16(person + at.y, true)
       this.add(x, y)
       this.add(x - MARK, y)
       this.add(x - MARK, y - MARK)
@@ -52,17 +52,17 @@ export class Footprints {
   /** A new mission has none. A saved moment of the original holds its own. */
   mission(): void {
     this.clear()
-    const { rules, globals } = this.game
+    const { engine, globals } = this.game
     const { res_array_5: marks, res_array_6: lists, footprint_cursor } = globals
     if (!marks || !lists) return
     for (let i = 0; i < MARKS; i++) {
-      this.place[i] = rules.data.getUint32(marks + i * MARK_SIZE, true)
-      this.next[i] = rules.data.getInt32(marks + i * MARK_SIZE + 4, true)
+      this.place[i] = engine.data.getUint32(marks + i * MARK_SIZE, true)
+      this.next[i] = engine.data.getInt32(marks + i * MARK_SIZE + 4, true)
     }
     for (let i = 0; i < CELLS; i++) {
-      this.last[i] = rules.data.getInt32(lists + i * LIST_SIZE, true)
-      this.first[i] = rules.data.getInt32(lists + i * LIST_SIZE + 4, true)
-      this.count[i] = rules.data.getUint16(lists + i * LIST_SIZE + 8, true)
+      this.last[i] = engine.data.getInt32(lists + i * LIST_SIZE, true)
+      this.first[i] = engine.data.getInt32(lists + i * LIST_SIZE + 4, true)
+      this.count[i] = engine.data.getUint16(lists + i * LIST_SIZE + 8, true)
     }
     this.cursor = footprint_cursor
     for (const first of this.first)

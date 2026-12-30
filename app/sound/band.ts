@@ -2,7 +2,7 @@
  * Plays the music with Web Audio: the drone, decoded a little ahead and again in each round, and
  * the drums, part after part without a gap.
  */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Files } from '../parts.ts'
 import { FRAME, Layer2 } from './layer2.ts'
 import { RATE, settle, toBuffer } from './mixer.ts'
@@ -65,10 +65,10 @@ export class Band implements Player {
       // It may have been stopped, and another one started
       if (this.out !== out) return
       const file = this.files.read(`sound/drones/${drone}`)!
-      const window = this.game.rules.address('mpeg_window')
+      const window = this.game.engine.address('mpeg_window')
       this.drone = new Layer2(
         file.subarray(HEADER),
-        new Int32Array(this.game.rules.memory.buffer, window, HALF_WINDOW)
+        new Int32Array(this.game.engine.memory.buffer, window, HALF_WINDOW)
       )
       this.bank = drums === undefined ? undefined : this.files.read(`sound/popdrum${drums}22.sdt`)
       this.parts = []

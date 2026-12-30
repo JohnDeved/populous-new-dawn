@@ -1,10 +1,10 @@
 /**
  * The light of an hour of the day, and the colours of the sky. They are our own in all missions. The sky of the
  * original only says at which hour a mission begins. While the time runs, each picture has the light of its own
- * moment, without steps. It is only for the eye: the rules know nothing of it.
+ * moment, without steps. It is only for the eye: the engine knows nothing of it.
  */
 import { Color } from 'three/webgpu'
-import { TURN } from '../../../game/clock.ts'
+import { TURN } from '../../../bridge/clock.ts'
 import type { Sky } from '../../parts.ts'
 import type { Heaven } from './heaven.ts'
 import { type Hues, paintedFor, ROWS } from './hues.ts'

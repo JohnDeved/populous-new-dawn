@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import { type Changing, Views } from './views.ts'
 
 /** From `vconfig0.dat`: curvature, scale, pitch, centre and row of the horizon of each view. */
@@ -33,7 +33,7 @@ const camera = ([curvature, scale, pitch, centreY, horizon]: number[]) =>
     nextPitch: pitch,
   }) as Changing
 const game = {
-  rules: { address: () => 0 },
+  engine: { address: () => 0 },
   sizeOf: () => 1,
   view(_: string, at: number) {
     const { centreY, horizon, ...record } = camera(RECORDS[at] ?? RECORDS[at % 5]!)

@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 
@@ -61,7 +61,7 @@ export class Hold {
       if (!ground) continue
       this.held.x = ground.x
       this.held.y = ground.y
-      this.held.height = this.game.rules.call('calc_point_height', ground.x, ground.y)
+      this.held.height = this.game.engine.call('calc_point_height', ground.x, ground.y)
       this.holds = true
       return
     }

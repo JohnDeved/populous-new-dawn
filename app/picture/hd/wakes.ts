@@ -163,7 +163,7 @@ export class Wakes {
     this.count = 0
     const { stage, swims, geometry, buffer } = this
     const { things, game } = stage
-    const { bytes } = game.rules
+    const { bytes } = game.engine
     const { at } = things
     const now = things.shownTurn + turnPart
     for (let i = 0; i < things.count && this.count < MOST; i++) {

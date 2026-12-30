@@ -5,8 +5,8 @@
  * gets them when the program has started, and some also change there: by a key of the original, or
  * because the player leaves the full screen with a key of the browser. Then the setting follows.
  */
-import type { Game } from '../game/game.ts'
-import { showsDemo } from '../game/demo.ts'
+import type { Game } from '../bridge/game.ts'
+import { showsDemo } from '../bridge/demo.ts'
 import {
   AUTOCAST,
   FINE_LAND,
@@ -20,7 +20,7 @@ import {
   ROTATES,
   SCROLLS,
   SKY,
-} from '../game/situation.ts'
+} from '../bridge/situation.ts'
 import { isFull, setFull } from './full-screen.ts'
 import type { Controls, Part, Setting, Settings, Sound } from './parts.ts'
 
@@ -98,7 +98,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
         [false, 'Original'],
         [true, 'Improved'],
       ],
-      rules: true,
+      engine: true,
       standard: true,
     },
     {
@@ -107,7 +107,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       group: 'Followers',
       label: 'Stay selected',
       hint: 'They wait for the next order after each one.',
-      rules: true,
+      engine: true,
       standard: true,
     },
     {
@@ -116,7 +116,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       group: 'Followers',
       label: 'Autocast',
       hint: 'If a spell cannot reach, the Shaman walks there and casts it. Else she only walks.',
-      rules: true,
+      engine: true,
       standard: true,
     },
     {
@@ -125,7 +125,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       group: 'Messages',
       label: 'Hints and alarms',
       hint: 'The tabs that explain something new, or tell of an attack.',
-      rules: true,
+      engine: true,
       standard: true,
     },
     {
@@ -175,7 +175,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
       page: 'Graphics',
       group: 'World',
       label: 'Footprints',
-      rules: true,
+      engine: true,
       standard: true,
     },
   ],
@@ -224,14 +224,14 @@ export interface Wishes {
   measure(on: boolean): void
   /**
    * The speed test and recorded games are the same for everybody. So the speed of the game stays, and
-   * what changes the rules.
+   * what changes the game.
    */
   steady?: boolean
 }
 
 export function addSettings(wishes: Wishes): Part {
   const { game, settings, controls, sound, size, measure, steady } = wishes
-  const { globals, rules } = game
+  const { globals, engine } = game
   /** The program has started here. A scene of the original keeps its own. */
   let started = false
   const read = (name: HeldName) => HELD[name].read(globals[HELD[name].at])
@@ -258,9 +258,9 @@ export function addSettings(wishes: Wishes): Part {
         set() {
           if (!started || read(name) === settings.get(name)) return
           put(name)
-          if (name === 'sound on' && !globals.sound_on) rules.call('stop_sounds_at_once')
+          if (name === 'sound on' && !globals.sound_on) engine.call('stop_sounds_at_once')
           if (name === 'music on')
-            rules.call(globals.music_mode ? 'start_level_music' : 'stop_music')
+            engine.call(globals.music_mode ? 'start_level_music' : 'stop_music')
         },
       })
     }
@@ -274,7 +274,7 @@ export function addSettings(wishes: Wishes): Part {
     label: 'Speed',
     hint: 'From the start of each mission. Shift with + and - only changes the one that runs.',
     range: { from: 1, to: FASTEST, step: 1, show: value => `${value} x` },
-    rules: true,
+    engine: true,
     standard: 1,
     set: value => void (speed = value),
   })

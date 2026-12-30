@@ -1,8 +1,8 @@
 import type { CheatWindow } from '../parts.ts'
-import { showsDemo } from '../../game/demo.ts'
-import type { Game } from '../../game/game.ts'
-import type { Records } from '../../game/names.ts'
-import { inMission, RUNS } from '../../game/situation.ts'
+import { showsDemo } from '../../bridge/demo.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { Records } from '../../bridge/names.ts'
+import { inMission, RUNS } from '../../bridge/situation.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
 const PLACES =
@@ -64,7 +64,7 @@ const FULL = codeOf('KeyF')
 
 /**
  * Keys that move the camera besides the arrows, by their place: forward, left, back, right, and
- * turning. For the rules they are the keypad, which Ctrl and the option Rotation never swap.
+ * turning. For the engine they are the keypad, which Ctrl and the option Rotation never swap.
  */
 const MOVING = new Map([
   ['KeyW', codeOf('Numpad8')],
@@ -177,11 +177,11 @@ export class Keys {
 
   /** Scan code of a row of the table. */
   codeOf({ events, key }: Pick<Records['key_binding'], 'events' | 'key'>): number {
-    return events & BY_LETTER ? this.game.rules.call('key_layout_scan_code', 0, key) : key
+    return events & BY_LETTER ? this.game.engine.call('key_layout_scan_code', 0, key) : key
   }
 
   /**
-   * What the rules hear in a mission when this key goes down, for the player who chooses a key.
+   * What the engine hears in a mission when this key goes down, for the player who chooses a key.
    * Nothing if it moves the camera, or does something that the original does not know.
    */
   heard(key: string, typed: string): number | undefined {

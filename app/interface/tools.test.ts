@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import { wrap } from './fonts.ts'
 import { above, area, type Item, partsOf } from './items.ts'
 import { kept } from './kept.ts'
@@ -39,7 +39,7 @@ readPicturesFrom(path => (path.includes('f00t') ? font : path.includes('other') 
 
 /** Colour n of the palette is n, n, n. */
 const game = {
-  rules: { bytes: Uint8Array.from({ length: 1024 }, (_, i) => i >> 2) },
+  engine: { bytes: Uint8Array.from({ length: 1024 }, (_, i) => i >> 2) },
   globals: { pal0_mem: 0, al0_mem: 0 },
 } as unknown as Game
 

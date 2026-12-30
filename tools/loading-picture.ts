@@ -6,8 +6,8 @@ import { type Picture, HOLE, pictureOf, readPicturesFrom } from '../app/interfac
 import { FONT, GREY, PICTURE, placesOn, WHITE } from '../app/interface/result/loading.ts'
 import { letter } from '../app/interface/fonts.ts'
 import { HEIGHT, WIDTH } from '../app/screen.ts'
-import { packedFiles } from '../judge/packs.ts'
-import { writePng } from '../judge/png.ts'
+import { packedFiles } from '../tests/packs.ts'
+import { writePng } from '../tests/png.ts'
 
 const WORDS = 'Loading...'
 

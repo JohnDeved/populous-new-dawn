@@ -41,11 +41,11 @@ export class Size {
 
   /** With `whole` sizes are always whole numbers in the original's way. */
   constructor(stage: Sized, whole = stage.exact) {
-    const { rules } = stage.game
+    const { engine } = stage.game
     this.stage = stage
     this.fine = whole ? 1 : FINE
-    this.now = stage.game.view('view_settings', rules.address('current_view'))
-    this.normal = stage.game.view('view_settings', rules.address('vconfig_dat_mem'))
+    this.now = stage.game.view('view_settings', engine.address('current_view'))
+    this.normal = stage.game.view('view_settings', engine.address('vconfig_dat_mem'))
   }
 
   /** Once per picture. */

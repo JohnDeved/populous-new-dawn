@@ -4,9 +4,9 @@
  * app/controls/touch.ts carries them out. The one for the full screen is also for the mouse, in the
  * menus before a game.
  */
-import { showsDemo } from '../../../game/demo.ts'
-import type { Game } from '../../../game/game.ts'
-import type { Places } from '../../../game/places.ts'
+import { showsDemo } from '../../../bridge/demo.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Places } from '../../../bridge/places.ts'
 import {
   BUILDING_IN_HAND,
   CLOSING_IN,
@@ -19,7 +19,7 @@ import {
   SPELL_IN_HAND,
   STAR_MAP,
   STAR_MAP_MENU,
-} from '../../../game/situation.ts'
+} from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { area, type Box, frame, HFX, inset, isIn, type Item, outline, sprite } from '../items.ts'
 import { frameRow, SMALL_BUTTON } from '../looks.ts'
@@ -134,8 +134,8 @@ function onPage(name: Name, box: Box): Item[] {
 
 const buttonsOfFingers: Layout = (game, screen) => {
   const items: Item[] = []
-  const { bytes } = game.rules
-  const held = game.rules.address('keys_held')
+  const { bytes } = game.engine
+  const held = game.engine.address('keys_held')
   const covered = isCovered(game)
   const inMenus = game.globals.interface_state === MENUS
   for (const { name, box } of buttons(game, screen)) {

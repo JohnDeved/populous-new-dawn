@@ -1,5 +1,5 @@
 /** The scenes of the speed test. Each plays the same game, whatever was before it. */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 
 /** What a scene can do with the world. */
 export interface Hand {
@@ -30,7 +30,7 @@ export interface Station {
 
 /** Models of people. */
 const [WARRIOR, FIREWARRIOR] = [3, 6]
-/** Spells by the numbers of the rules. */
+/** Spells by the numbers of the engine. */
 const [LIGHTNING, TORNADO, FIRESTORM, EARTHQUAKE, VOLCANO] = [3, 4, 8, 14, 16]
 /** Action of the original's key for a higher view. */
 const HIGHER = 0x2b

@@ -10,9 +10,9 @@ import {
   RGBAFormat,
   RGFormat,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
-import type { RecordName, Records } from '../../game/names.ts'
-import { eachRun, WHOLE } from '../../game/shared.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { RecordName, Records } from '../../bridge/names.ts'
+import { eachRun, WHOLE } from '../../bridge/shared.ts'
 import type { Files, Looks } from '../parts.ts'
 import { type Colours, needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
@@ -62,7 +62,7 @@ const MOST_STEPS = STEP.mark - STEP.model - 1
  * never get dark in the original, so in 2D-HD they have the light of the world.
  */
 export const BURNING = [92, 190] as const
-/** Modes of faces: original/docs/drawing.md, chapter 6. */
+/** Modes of faces: docs/original/drawing.md, chapter 6. */
 export const MODES: Record<number, number> = {
   1: PLAIN,
   3: BRIGHT,
@@ -140,7 +140,7 @@ export interface Models {
 
 /** Addresses of the fields of a record. For loops that read many of them. */
 export function offsets<Name extends RecordName>(game: Game, record: Name) {
-  const { fields } = game.rules.description.records[record]!
+  const { fields } = game.engine.description.records[record]!
   return Object.fromEntries(fields.map(([at, , name]) => [name, at])) as Record<
     Exclude<keyof Records[Name], 'address'>,
     number
@@ -230,13 +230,13 @@ export class Banks {
     this.readColours(this.landscape.palette)
     this.readTiles(this.landscape.file('bl320'))
     const [sun, below] = [
-      game.rules.address('sun_light_table'),
-      game.rules.address('under_light_table'),
+      game.engine.address('sun_light_table'),
+      game.engine.address('under_light_table'),
     ]
     const lights = this.lights.image.data as Float32Array
     for (let i = 0; i < 32 * 32; i++) {
-      lights[2 * i] = game.rules.bytes[sun + i]!
-      lights[2 * i + 1] = game.rules.bytes[below + i]!
+      lights[2 * i] = game.engine.bytes[sun + i]!
+      lights[2 * i + 1] = game.engine.bytes[below + i]!
     }
     this.lights.needsUpdate = true
     this.models = readModels(game)
@@ -267,13 +267,13 @@ export class Banks {
     this.withInsect = true
   }
 
-  /** Flames and the like: the rules count, once per tick. */
+  /** Flames and the like: the engine counts, once per tick. */
   moveTiles(): void {
     const shown = this.shownTiles.image.data as Float32Array
     for (const moving of this.moving) {
       if (moving.flags & 1) break
       if (moving.frame_count <= 0) continue
-      const now = this.game.rules.bytes[moving.frames + moving.counter]!
+      const now = this.game.engine.bytes[moving.frames + moving.counter]!
       if (shown[moving.tile] === now) continue
       shown[moving.tile] = now
       this.shownTiles.needsUpdate = true
@@ -320,14 +320,14 @@ export class Banks {
 
   /** Colours of the model tiles. Empty texels next to seen ones get their colour, or edges are dark. */
   private readTiles(content: Uint8Array): void {
-    const { rules } = this.game
-    const alpha = rules.address('tile_is_alpha')
+    const { engine } = this.game
+    const alpha = engine.address('tile_is_alpha')
     // Whole pixels: opacity is in the highest byte
     const colours = new Uint32Array((this.colours.image.data as Uint8Array).buffer)
     const out = new Uint32Array(this.texels.buffer).fill(0)
     const filled = new Uint8Array(TILE * TILE)
     for (let tile = 0; tile < TILES; tile++) {
-      const row = rules.data.getUint32(alpha + 4 * tile, true) ? 256 : 0
+      const row = engine.data.getUint32(alpha + 4 * tile, true) ? 256 : 0
       const from = (tile >> 3) * TILE * 256 + (tile & 7) * TILE
       const start = tile * TILE * TILE
       for (let i = 0; i < TILE * TILE; i++) {
@@ -386,14 +386,14 @@ export class Banks {
 
   /** Tiles without a grain, one number each: light, smoke and flames. In a flame it would jump. */
   private even(): Uint8Array {
-    const { rules } = this.game
-    const alpha = rules.address('tile_is_alpha')
+    const { engine } = this.game
+    const alpha = engine.address('tile_is_alpha')
     const even = Uint8Array.from({ length: TILES }, (_, tile) =>
-      rules.data.getUint32(alpha + 4 * tile, true)
+      engine.data.getUint32(alpha + 4 * tile, true)
     )
     for (const { flags, frames, frame_count: count } of this.moving) {
       if (flags & 1) break
-      for (let i = 0; i < count; i++) even[rules.bytes[frames + i]!] = 1
+      for (let i = 0; i < count; i++) even[engine.bytes[frames + i]!] = 1
     }
     return even
   }
@@ -606,15 +606,15 @@ function readAnimations(starts: Uint8Array, frames: Uint8Array, elements: Uint8A
 /** Numbers for whole rows of a table. */
 const rows = (texels: number) => new Float32Array(Math.ceil(texels / ROW) * ROW * 4)
 
-/** All models of the bank in memory. The rules load them with the mission. */
+/** All models of the bank in memory. The engine loads them with the mission. */
 function readModels(game: Game): Models {
-  const { rules, globals } = game
-  const { data, bytes } = rules
+  const { engine, globals } = game
+  const { data, bytes } = engine
   const [model, face] = [offsets(game, 'model'), offsets(game, 'facs0_struct')]
   const [modelSize, faceSize] = [game.sizeOf('model'), game.sizeOf('facs0_struct')]
   const [sun, below, tribes] = (
     ['sun_light_table', 'under_light_table', 'tile_has_tribe_versions'] as const
-  ).map(name => rules.address(name)) as [number, number, number]
+  ).map(name => engine.address(name)) as [number, number, number]
   const start = globals.models
   const total = Math.floor((globals.obj_mem_end - start) / modelSize)
   const u16 = (at: number) => data.getUint16(at, true)
