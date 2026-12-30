@@ -611,7 +611,7 @@ Plus `feft15we` and `fettwe` (small tooltip of the star map). Same container and
 | 20 | Startup page | set 1, three paragraphs in gold, 20 high font but 15 apart, from y 129, 243, 297; limit 640 |
 | 21 | On the star map | Continue 159, Load 189, Save 219, Quit 249 |
 
-Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because "Multiplayer" stands in the main menu: gold "No multiplayer services available", a dark row "Play on Internet Matchup Service", Back (reference picture `multiplayer`).
+Numbers 4 to 12 are network screens. With us 4 is a window of our own, see `match.md`, and nothing opens the others. In the original it says in gold "No multiplayer services available", with a dark row "Play on Internet Matchup Service" and Back (reference picture `multiplayer`).
 
 - Options text: `"%s : <%s>"`. A click goes to the next value, the right button to the one before.
 - **Headings break their lines in their own way** (004febc0), not as in 3.5: a line counts from the width of the widest letter of the font (29 in the large one), and the character where it breaks is lost, a comma too. The rows of the question about the tutorial and the next paragraphs of the startup page begin below the last line (`placed` in the record `menu_heading`).
@@ -621,8 +621,7 @@ Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because
 - Slider: bar 308 x 19 (mask), knob picture 1 (23 x 22), picture 2 when held or hovered; held also moves 1 right and down. Knob x = left + (308 - 23) * value. If the window loses the focus while the knob is held, the release is lost and the knob follows the pointer until the next click, in the original too.
 - Text entry (names of saves): caret `_` behind the text, 250 ms on and off, at most 31 letters.
 - Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
-- Not available with us: Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
-- **A row that does nothing now** has the normal letters at a third of their opacity and no shadow, as in the menu over a game. The original shows it here in gold (`feti`, `felo`), like a heading or a chosen row.
+- Quit goes back to the title page.
 - Rolling Demo: the engine plays it (`engine/converted/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself. If the files of the next demo are not there when one ends, the menu comes.
 - Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]

@@ -137,7 +137,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 
 ## 6. The windows of a match
 
-`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. From then on the menu Multiplayer, number 4, belongs to it.
+`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. The menu Multiplayer, number 4, belongs to it, as 13 does to the settings. It loads its pages and the room when the pointer or the keys come to the row.
 
 | When | Shows |
 | --- | --- |

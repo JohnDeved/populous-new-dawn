@@ -50,8 +50,11 @@ export const NETWORK = 8
 export const NO_PLACE = 0x200000
 /** Bits of `tribe.flags`: a script says that the tribe has won or lost. */
 export const [HAS_WON, HAS_LOST] = [0x40000, 0x20000]
-/** Bits of `load_level_flags`: the tutorial, and the player leaves the result of a mission. */
-export const [TUTORIAL, LEAVES_RESULT] = [0x4000000, 0x8000000]
+/**
+ * Bits of `load_level_flags`: the tutorial, the player leaves the result of a mission, and he has quit, so Esc in
+ * the main menu does not lead back into it.
+ */
+export const [TUTORIAL, LEAVES_RESULT, HAS_QUIT] = [0x4000000, 0x8000000, 0x80000]
 /** Bit of `session_flags_2`: the player wants no hints and alarms. */
 export const NO_HINTS = 8
 /** Bit of `session_flags_2`, ours: bugs of the original are repaired. The original never reads it. */

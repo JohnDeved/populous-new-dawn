@@ -13,7 +13,7 @@ const SMALL = 1
 /** Here the letters keep their colours, and what is not lit is dimmer. */
 const fontOf: FontOf = size => (size === SMALL ? PLAIN : MENU)
 /** Opacity of each kind of text, in thirds. */
-const OPACITY: Record<State, number> = { plain: 2, lit: 3, heading: 3, column: 1, off: 1 }
+const OPACITY: Record<State, number> = { plain: 2, lit: 3, heading: 3, column: 1 }
 /** `menu_fade` when the menu is all there. */
 const ALL = 512
 

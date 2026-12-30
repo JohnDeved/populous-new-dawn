@@ -86,16 +86,11 @@ const larger = ({ x, y, width, height }: Box, by: number): Box => ({
   height: height * by,
 })
 
-interface Made extends Interface {
-  /** Numbers of menus that are not drawn, because a window of ours lies there. */
-  readonly ownMenus: Set<number>
-}
-
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
  * element shows. Only what has changed is painted again.
  */
-export function createInterface(game: Game, files: Files, picture: Picture): Made {
+export function createInterface(game: Game, files: Files, picture: Picture): Interface {
   readPicturesFrom(files.read)
   const ownRow = createOwnRow(game)
   const layouts = allLayouts(game.complain, ownRow)
@@ -352,9 +347,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Mad
     return underStarMap(game, its, at.x, at.y)
   }
 
-  const made: Made = {
+  const made: Interface = {
     layouts,
-    ownMenus,
     items,
     art: artOf(game),
     ownRow,

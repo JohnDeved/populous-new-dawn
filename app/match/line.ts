@@ -46,7 +46,16 @@ export interface Told {
   /** The names of the spectators. */
   watchers: string[]
 }
-export type Refused = 'version' | 'over' | 'full' | 'again' | 'kicked' | 'gone' | 'id' | 'flood'
+export type Refused =
+  | 'version'
+  | 'over'
+  | 'full'
+  | 'again'
+  | 'kicked'
+  | 'gone'
+  | 'limit'
+  | 'id'
+  | 'flood'
 
 export interface LineTells {
   told(room: Told): void
@@ -187,15 +196,22 @@ export function openLine(
     open()
   }
 
-  function hear(data: string | ArrayBuffer) {
+  function works() {
     heard = now()
     doubts = 0
     if (heard - began > LASTS) [tries, lost] = [0, undefined]
+  }
+  function hear(data: string | ArrayBuffer) {
+    if (data === 'pong') {
+      measured(now() - pinged)
+      // The platform gives it also for a match that stands still. For a spectator it may: without a player it does
+      return plays && !watches ? undefined : works()
+    }
+    works()
     if (typeof data !== 'string') {
       if (heard - spoke >= 1000 && !watches) give('here')
       return tells.bytes(new Uint8Array(data))
     }
-    if (data === 'pong') return measured(heard - pinged)
     const said = JSON.parse(data)
     if (said.refused === 'flood') broke(FLOOD)
     else if (said.refused) end(said.refused)
@@ -225,8 +241,8 @@ export function openLine(
     const isNew = told
       ? Math.abs(usual - told.trip) > LEAST + CHANGED * told.trip
       : ways.length > WAYS / 2
-    if (isNew && !watches && heard - (told?.at ?? -TELLS) >= TELLS) {
-      told = { trip: usual, at: heard }
+    if (isNew && !watches && now() - (told?.at ?? -TELLS) >= TELLS) {
+      told = { trip: usual, at: now() }
       line.say({ trip: Math.round(usual) })
     }
     tells.trip(trip, usual)

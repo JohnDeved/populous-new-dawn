@@ -731,6 +731,8 @@ export interface ModInfo {
 /** The list of mods, for the page of the settings. */
 export interface Mods {
   readonly all: readonly ModState[]
+  /** The player is in a room or a match, or the page was opened for one: none runs, and none can be added. */
+  readonly rests: boolean
   on(change: () => void): () => void
   /** Fetches the list. It is empty before, because without mods nobody needs it. */
   look(): Promise<void>

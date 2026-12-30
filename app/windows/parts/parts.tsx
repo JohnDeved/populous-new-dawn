@@ -35,6 +35,10 @@ const PANE = '.pop-list > div'
 const scrollPage = (pane: Element | null, way: number) =>
   pane?.scrollBy({ top: way * 0.9 * pane.clientHeight })
 
+/** A field for one line has the keys. */
+const isTyped = () => document.activeElement?.matches('.pop-field') ?? false
+const isButton = (target: EventTarget) => (target as Element).closest('button') !== null
+
 /** Beside a window a click does nothing, and the keys stay in it. */
 const keep = (event: { target: unknown; currentTarget: unknown; preventDefault(): void }) => {
   if (event.target === event.currentTarget) event.preventDefault()
@@ -102,6 +106,10 @@ export function Window({
         ref={frame}
         tabIndex={-1}
         onPointerDown={({ target }) => void (pressed.current = target as Element)}
+        // A field gives the keys away only with the click. The window can move then, see match.css, and
+        // the click would miss the button
+        onMouseDown={event => isTyped() && isButton(event.target) && event.preventDefault()}
+        onClickCapture={({ target }) => isTyped() && isButton(target) && frame.current!.focus()}
         {...{ onKeyDown }}
       >
         {title && <h1>{title}</h1>}

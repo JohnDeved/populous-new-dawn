@@ -27,7 +27,7 @@ import { ALLOWED, mayGive } from './match-orders.ts'
 import { endReturn, type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
 import { changeEyes, openAtHome, showOwn, tieHands } from './match-watch.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
+import { CHEATS_ON, HAS_QUIT, IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
@@ -143,6 +143,8 @@ export class Match {
   private readonly undo: () => void
   /** The certain game before its first turn. */
   private readonly start: Copy
+  /** Whether the player had switched the cheats on. */
+  private readonly cheats: number
   /** The bit IMPROVED as the player had chosen it. */
   private readonly improved: number
 
@@ -189,6 +191,7 @@ export class Match {
     this.seat = plan.seat
     this.watches = plan.seat < 0
     this.now = tells.now ?? (() => performance.now())
+    this.cheats = game.globals.session_flags & CHEATS_ON
     this.improved = game.globals.session_flags_2 & IMPROVED
     startMap(game, plan)
     this.wanted = game.globals.player_tribe
@@ -310,7 +313,9 @@ export class Match {
   /** The match is over for this page. What starts next is no network game, and has the engine of the player. */
   end(): void {
     const { globals } = this.game
-    globals.session_flags &= ~(NETWORK | NO_PLACE)
+    globals.session_flags = (globals.session_flags & ~(NETWORK | NO_PLACE)) | this.cheats
+    // Esc in the main menu would lead back into it
+    globals.load_level_flags |= HAS_QUIT
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
     this.mod.remove()
     this.undo()

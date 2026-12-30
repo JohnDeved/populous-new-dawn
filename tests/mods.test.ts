@@ -11,6 +11,7 @@ import { allLayouts } from '../app/interface/layouts.ts'
 import { forgetOldFiles, pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { createApi, type Needs } from '../app/mods/api.ts'
 import { withPictures } from '../app/mods/bank.ts'
+import { createMods } from '../app/mods/mods.ts'
 import { compare, order, readInfo } from '../app/mods/order.ts'
 import { readFiles } from '../app/mods/source.ts'
 import { unzip } from '../app/zip.ts'
@@ -94,6 +95,26 @@ test('a zip file gives the files of the folder with mod.json', async () => {
   const wrong = new File([zip({ 'mod.json': '{"id":"A b","name":"x","version":"1"}' })], 'a.zip')
   await assert.rejects(readFiles([wrong]), /small letters/)
   await assert.rejects(unzip(new Uint8Array(40)), /damaged/)
+})
+
+type All = Parameters<typeof createMods>[0]
+
+test('a mod that is only starting does not get into a match', async () => {
+  const kept = {
+    getItem: (name: string) => (name === 'mods' ? '{"slow":true}' : null),
+    setItem() {},
+    removeItem() {},
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: kept, configurable: true })
+  globalThis.addEventListener ??= () => {}
+  // The list of the mods does not come
+  const needs = { fetched: () => new Promise(() => {}) } as Partial<All> as All
+  const mods = createMods({ ...needs, rests: true })
+  assert.ok(mods.rest(true))
+  assert.ok(mods.rest(false))
+  assert.ok(!mods.rest(true), 'the page has to be loaded again')
+  const fresh = createMods({ ...needs, rests: false })
+  assert.ok(fresh.rest(true), 'nothing has begun yet')
 })
 
 test('a sound of numbers is a file as the original has them', () => {

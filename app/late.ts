@@ -2,7 +2,7 @@
 const [SMALL, LASTS] = ['manifest.webmanifest', 5000]
 
 /** Over once the line works. It asks only once, because somebody waits for what comes next. */
-async function reach(): Promise<void> {
+export async function reach(): Promise<void> {
   const { status } = await fetch(`${import.meta.env.BASE_URL}${SMALL}`, {
     method: 'HEAD',
     cache: 'no-store',
