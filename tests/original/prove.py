@@ -9,7 +9,7 @@ through the function, and a solver looks for an input where they end with anothe
 Build first with engine/build.py. One line per function:
 
 proven    there is no such input. calls.py, invented.py and mutate.py have nothing to add
-          Some proofs name a condition. "If each record that it is given is one of the game" is the usual one: an
+          Some proofs name a condition. "If each record that it follows is one of the game" is the usual one: an
           object, a tribe and a cell is a row of its table, and there is one route that is found. Nothing is taken
           for granted of other pointers, such as one to a place
 DIFFERS   the solver has found one, and nobody has explained it yet. engine/STYLE.md says what to do then
@@ -24,11 +24,11 @@ the text looks like. If the prover itself has changed all is proven again, and s
 the table. Ends with an error if one DIFFERS.
 
 What the proof takes for granted: nothing writes into the tables of sines and cosines. A call of another function does
-the same on both sides when it gets the same numbers and the same memory, so also the order of calls is proven.
-Pointers that come in do not point into the function's own locals. The original never divides by 0. A number of 8 or
-16 bits that a call gives has nothing useful above them; where that is needed, or that a call changes nothing, the line
-says so. It is about the x86 code only, browser.py is there for WebAssembly. Needs pyvex and z3-solver, see
-requirements.txt.
+the same on both sides when it gets the same numbers and the same memory, so also the order of calls is proven, and it
+changes nothing if the original's code of it, with all that it calls, writes nothing. Pointers that come in do not point
+into the function's own locals. The original never divides by 0. A number of 8 or 16 bits that a call gives has nothing
+useful above them; where that is needed the line says so. It is about the x86 code only, browser.py is there for
+WebAssembly. Needs pyvex and z3-solver, see requirements.txt.
 """
 import argparse
 import hashlib
@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import cache
 from pathlib import Path
 
 import archinfo
@@ -56,6 +57,7 @@ from swap import FAILED_ROUTES, PATH_WRAPS, ROUTE, ROUTE_COUNT, ROUTES, SEARCH_R
 ENGINE = Path(__file__).parents[2] / 'engine'
 BUILD = ENGINE / 'out/x86'
 STATE = 0x0089D178  # game_state
+NAMED = 0x580000, 0xD0D000  # where the program has its data
 CODE = 0x04000000  # where our functions lie, see engine/build.py
 X86 = archinfo.ArchX86()
 REGISTER = {name: X86.registers[name][0] for name in 'eax ecx edx ebx esp ebp esi edi'.split()}
@@ -67,13 +69,21 @@ LOW, HIGH = STACK - 0x100000, STACK + 0x1000
 END, STOPS = 0xDEAD0000, 0xDEAD0004  # where a function returns to, and where a division by 0 leads
 MOST_WAYS, MOST_ROUNDS = 400, 64
 GIVES_UP = 'the solver gives up'
-ROWS = 'if each record that it is given is one of the game'
+ROWS = 'each record that it follows is one of the game'
 MORE = 8  # times as long to find out whether a difference can happen
 SMALL = ((8, r'\b(byte|char|sbyte|bool|undefined1|u?int8_t|undefined)\b'), (16, r'\b(short|ushort|undefined2|u?int16_t)\b'))
 
 
 class Open(Exception):
     """Something that this proof cannot do."""
+
+
+class Split(Exception):
+    """An address depends on a condition. Two ways are easier to solve than one with a choice in it."""
+
+
+class Nowhere(Exception):
+    """Ours follows a pointer that the original does not follow, and it may lead nowhere."""
 
 
 class Table:
@@ -121,11 +131,65 @@ class Program:
         self.functions = json.loads((BUILD / 'functions.json').read_text())
         names = json.loads((ENGINE / 'names.json').read_text())['functions']
         self.names = {int(at, 16): item.get('name') or f'FUN_{at}' for at, item in names.items()}
-        self.types = {}
+        self.types, self.quiet = {}, {}
         header = (ENGINE / 'converted/original.h').read_text()
         for result, name, given in re.findall(r'^([^\n;{}()]*?)\b(\w+)\(([^;{}]*?)\);', header, re.M):
             if '...' not in given:
                 self.types[name] = result, [] if given.strip() in ('', 'void') else given.split(',')
+
+    def writes_nothing(self, at):
+        """Whether a function of the original, with all that it calls, writes only to its own stack. Not everything
+        that writes nothing is found: a switch, a call by pointer or a pointer from another block counts as writing."""
+        if at not in self.quiet:
+            self.quiet[at] = False  # while it is looked at, so for one that calls itself
+            self.quiet[at] = self._writes_nothing(at)
+        return self.quiet[at]
+
+    def _writes_nothing(self, at):
+        stack = REGISTER['esp']
+        todo, seen = [(at, frozenset([stack]))], set()
+        while todo:
+            state = at, registers = todo.pop()
+            if state in seen:
+                continue
+            seen.add(state)
+            block = pyvex.lift(self.read(at, 400), at, X86, max_inst=30, opt_level=1)
+            if block.size == 0 or len(seen) > 2000:
+                return False
+            registers, own = set(registers), set()  # what holds an address of its own stack
+
+            def is_own(e):
+                if e.tag == 'Iex_RdTmp':
+                    return e.tmp in own
+                if e.tag == 'Iex_Get':
+                    return e.offset in registers and e.ty == 'Ity_I32'
+                return e.tag == 'Iex_Binop' and e.op in ('Iop_Add32', 'Iop_Sub32') and is_own(e.args[0]) and \
+                    e.args[1].tag == 'Iex_Const'
+            for s in block.statements:
+                if s.tag == 'Ist_WrTmp' and is_own(s.data):
+                    own.add(s.tmp)
+                elif s.tag == 'Ist_Put':
+                    (registers.add if is_own(s.data) else registers.discard)(s.offset & ~3)
+                elif s.tag == 'Ist_Store' and not is_own(s.addr) or s.tag in ('Ist_StoreG', 'Ist_CAS', 'Ist_LLSC', 'Ist_Dirty'):
+                    return False
+                elif s.tag == 'Ist_Exit':
+                    todo.append((s.dst.value, frozenset(registers)))
+            if stack not in registers:
+                return False
+            if block.jumpkind == 'Ijk_Ret':
+                continue
+            if block.next.tag != 'Iex_Const' or block.jumpkind not in ('Ijk_Boring', 'Ijk_Call'):
+                return False
+            to = block.next.con.value
+            if block.jumpkind == 'Ijk_Call' or to in self.names:
+                if not self.writes_nothing(to):
+                    return False
+                if block.jumpkind == 'Ijk_Call':  # it keeps the registers that belong to its caller
+                    kept = registers & {REGISTER[name] for name in ('esp', 'ebp', 'ebx', 'esi', 'edi')}
+                    todo.append((block.addr + block.size, frozenset(kept)))
+            else:
+                todo.append((to, frozenset(registers)))
+        return True
 
     def read(self, at, size):
         for start, content in self.code:
@@ -271,6 +335,18 @@ def flat(x):
     return [b for part in x.children() for b in flat(part)] if x.decl().kind() == Z3_OP_CONCAT else [x]
 
 
+@cache
+def is_in_fixed_table(at):
+    """Whether an address always lies in a table that nothing writes, whatever the index is."""
+    for start, end in NEVER_WRITTEN:
+        if start <= parts(at)[1] < end:
+            solver = Solver()
+            solver.set('timeout', 1000)
+            if solver.check(Or(ULT(at, start), UGE(at, end))) == unsat:
+                return True
+    return False
+
+
 def is_local(at):
     """Whether a place that is not fixed counts from the stack."""
     top = simplify(Extract(31, 8, at))
@@ -279,7 +355,7 @@ def is_local(at):
 
 class Way:
     """One way through a function, as far as it has gone."""
-    __slots__ = 'registers memory calls stack at conditions visits used'.split()
+    __slots__ = 'registers memory calls stack at conditions visits used known'.split()
 
     def __init__(self, at):
         # Whoever calls leaves the direction of `rep movs` upward
@@ -288,12 +364,13 @@ class Way:
         self.stack = {STACK + i: number(END >> 8 * i & 255, 8) for i in range(4)}
         self.conditions, self.visits = [], {}
         self.used = {}  # memory that it has read or written: the text of an address and a size -> the address
+        self.known = {}  # the text of a condition that has split it -> whether it holds here
 
     def fork(self):
         new = Way.__new__(Way)
         new.registers, new.stack, new.conditions = dict(self.registers), dict(self.stack), list(self.conditions)
         new.memory, new.at, new.visits, new.calls = self.memory, self.at, dict(self.visits), self.calls
-        new.used = dict(self.used)
+        new.used, new.known = dict(self.used), dict(self.known)
         return new
 
     def register(self, at, bits=32):
@@ -320,15 +397,15 @@ class Run:
     """All ways through one function."""
     has_loop = False  # of any function in this process, for the reason when the time is over
 
-    def __init__(self, program, name, clean, quiet, separate=0):
-        # clean: a small answer of a call has 0 above it. quiet: calls change nothing that this function uses.
-        # separate: see `rows`
+    def __init__(self, program, name, clean, separate=0):
+        # clean: a small answer of a call has 0 above it. separate: see `rows`
         self.kinds = [table_of(kind) for kind in program.types[name][1]]
         self.is_vague = False  # a product was only known by its factors
-        self.program, self.clean, self.quiet, self.separate = program, clean, quiet, separate
+        self.program, self.clean, self.separate = program, clean, separate
+        self.has_records = False
         self.solver = Solver()
         self.solver.set('timeout', 2000)
-        self.small_answers, self.called = set(), set()
+        self.small_answers = set()
 
     def possible(self, conditions): return self.solver.check(*conditions) != unsat
 
@@ -358,6 +435,15 @@ class Run:
             while memory.decl().kind() == Z3_OP_STORE and self.are_apart(at, memory.arg(1)):
                 memory = memory.arg(0)
         return Select(memory, at)
+
+    def choice(self, way, condition, a, b):
+        def is_address(x): return bool(self.table_behind(x)) or is_bv_value(x) and NAMED[0] <= x.as_long() < NAMED[1]
+        if (key := condition.sexpr()) in way.known:
+            return a if way.known[key] else b
+        if self.separate and a.size() == 32 and not (is_true(condition) or is_false(condition)) and \
+                (is_address(a) or is_address(b)):
+            raise Split(condition)
+        return If(condition, a, b)
 
     def table_behind(self, x):
         """The table that four bytes lead to, if their type says so: an argument, a global, or a field."""
@@ -392,28 +478,53 @@ class Run:
 
     def are_apart(self, read, written):
         """Whether two addresses can never be the same, by what `rows` takes for granted."""
-        if any(start <= parts(read)[1] < end for start, end in NEVER_WRITTEN):
+        if is_in_fixed_table(read):
             return True
         a, b = self.where(read), self.where(written)
         return bool(a and b) and (a[1] <= b[0] or b[1] <= a[0])
 
-    def rows(self, *ways):
-        """What is true of all pointers to objects, tribes and cells in the game: one that is followed leads to a row
-        of its table. So two of them lead to the same record or to two that do not touch. `separate` 1 says only that
-        and where the table is, which is easier to solve."""
-        found = {}
-        for way in ways:
-            for at in way.used.values():
-                for x in parts(at)[0]:
-                    if table := self.table_behind(x):
-                        found[x.sexpr()] = x, table
-        found, rules = list(found.values()), []
-        for i, (x, table) in enumerate(found):
+    def followed(self, way):
+        """The pointers to objects, tribes and cells that this way reads or writes by."""
+        return {x.sexpr(): (x, table) for at in way.used.values() for x in parts(at)[0] if (table := self.table_behind(x))}
+
+    @staticmethod
+    def rows(found, others, exact):
+        """What is true of these pointers in the game: each leads to a row of its table. So two of them, or one of
+        them and one of the others, lead to the same record or to two that do not touch. Without `exact` it is only
+        said where the table is, which is easier to solve."""
+        rules, others = [], list(others.values())
+        for x, table in found.values():
             row = BitVec(f'row {x.sexpr()}', 32)
-            rules.append(And(ULT(row, table.count), x == table.start + row * table.row) if self.separate == 2 else
+            rules.append(And(ULT(row, table.count), x == table.start + row * table.row) if exact else
                          And(UGE(x, table.start), ULE(x, table.end - table.row)))
-            rules += [Or(x == y, And(UGE(x - y, table.row), UGE(y - x, table.row)))
-                      for y, other in found[:i] if other is table]
+            rules += [Or(x == y, And(UGE(x - y, table.row), UGE(y - x, table.row))) for y, other in others if other is table]
+            others.append((x, table))
+        return rules
+
+    def rules(self, a, b):
+        """The rules for the original's way and ours. What the original follows is a row, or it would have stopped.
+        What only ours follows has to be shown: it may have forgotten to ask whether there is a record."""
+        if not self.separate:
+            return []
+        theirs, ours = self.followed(a), self.followed(b)
+        self.has_records |= bool(theirs or ours)
+        rules = self.rows(theirs, {}, self.separate == 2)
+        solver = Solver()
+        solver.set('timeout', 10000)
+        solver.add(*a.conditions, *b.conditions, *rules)
+        for key, (x, table) in ours.items():
+            if key in theirs:
+                continue
+            same = Or(*(x == y for y, other in theirs.values() if other is table))
+            if solver.check(Not(same)) == unsat:  # mostly it is one of theirs, only reached in another way
+                rules.append(same)
+                continue
+            more = And(*self.rows({key: (x, table)}, theirs, False))
+            if (found := solver.check(Not(more))) != unsat:
+                if found == sat and self.separate == 2:
+                    raise Nowhere
+                raise Open(GIVES_UP)
+            rules.append(more)
         return rules
 
     @staticmethod
@@ -473,7 +584,7 @@ class Run:
         if kind == 'Iex_Unop':
             return unary(e.op, of(e.args[0]))
         if kind == 'Iex_ITE':
-            return If(of(e.cond) == 1, of(e.iftrue), of(e.iffalse))
+            return self.choice(way, simplify(of(e.cond) == 1), simplify(of(e.iftrue)), simplify(of(e.iffalse)))
         if kind == 'Iex_CCall':
             given = [simplify(of(x)) for x in e.args]
             if e.callee.name == 'x86g_calculate_condition':
@@ -557,7 +668,6 @@ class Run:
             if (bits := width(kind)) < 32:
                 argument = simplify(ZeroExt(32 - bits, Extract(bits - 1, 0, argument)))
             given.append(argument)
-        self.called.add(name)
         sorts, seen = [*[WORD] * len(given), MEMORY.sort(), WORD], (*given, way.memory, way.calls)
         answer = Function(f'answer of {name}', *sorts, WORD)(*seen)
         if 0 < width(result) < 32:
@@ -565,7 +675,7 @@ class Run:
             if self.clean:
                 answer = ZeroExt(32 - width(result), Extract(width(result) - 1, 0, answer))
         way.calls = Function(f'after {name}', *sorts, WORD)(*seen)
-        if not self.quiet:
+        if not self.program.writes_nothing(at):
             way.memory = Function(f'memory after {name}', *sorts, MEMORY.sort())(*seen)
         way.registers[REGISTER['eax']] = answer
         for register in ('ecx', 'edx'):
@@ -582,7 +692,19 @@ class Run:
                 Run.has_loop |= way.visits[way.at] > 1
                 if way.visits[way.at] > MOST_ROUNDS:
                     raise Open('loop')
-                if not self.block(way, todo):
+                before, left = way.fork(), len(todo)
+                try:
+                    if not self.block(way, todo):
+                        break
+                except Split as split:
+                    del todo[left:]
+                    condition, = split.args
+                    for holds_here in (True, False):
+                        branch = before.fork()
+                        branch.known[condition.sexpr()] = holds_here
+                        branch.conditions.append(condition if holds_here else Not(condition))
+                        if self.possible(branch.conditions):
+                            todo.append(branch)
                     break
             else:
                 done.append(way)
@@ -624,10 +746,10 @@ def differs_at(solver, conditions, a, b, at):
     return solver.model().eval(at, True).as_long() if found == sat else 'same' if found == unsat else 'no answer'
 
 
-def compare(program, name, clean, quiet, separate=0):
+def compare(program, name, clean, separate=0):
     """Return (None or what differs, the run, a note)."""
     old, new = program.functions[name]
-    run = Run(program, name, clean, quiet, separate)
+    run = Run(program, name, clean, separate)
     first, second = run.ways(old), run.ways(new)
     bits, solver, place = width(program.types[name][0]), Solver(), BitVec('any place', 32)
     is_left = False  # a pair of ways that the rules allow. Without one nothing would be compared
@@ -635,7 +757,10 @@ def compare(program, name, clean, quiet, separate=0):
         for b in second:
             if a.at == STOPS or not run.possible([*a.conditions, *b.conditions]):
                 continue  # where the original itself stops, there is nothing to compare
-            both = [*a.conditions, *b.conditions, *(run.rows(a, b) if separate else ())]
+            try:
+                both = [*a.conditions, *b.conditions, *run.rules(a, b)]
+            except Nowhere:
+                return 'ours follows a pointer that may lead nowhere', run, ''
             if separate and not is_left:
                 solver.set('timeout', 10000)
                 is_left = solver.check(*both) == sat
@@ -678,25 +803,23 @@ def prove(program, name, tell):
         raise Open('not in original.h')
     def by_rows():
         """(True with a note, or False with a difference that counts)."""
-        reason = difference = None
-        for separate, quiet in ((1, False), (2, False), (2, True)):
+        reason = None
+        for separate in (1, 2):
             try:
-                found, run, _ = compare(program, name, True, quiet, separate)
+                found, run, note = compare(program, name, True, separate)
             except Open as this:
                 reason = this
                 continue
             if not found:
-                small = f', and the answer of {" and ".join(sorted(run.small_answers))} has 0 above it'
-                calls = f', and {" and ".join(sorted(run.called))} changes nothing that is used here'
-                return True, ROWS + small * bool(run.small_answers) + calls * quiet
-            if (separate, quiet) == (2, False) and not run.is_vague:
-                difference = f'{found}, also {ROWS}'
-        if reason and not difference:
-            raise reason
-        return False, difference
+                needs = [ROWS] * run.has_records + [f'{" and ".join(sorted(run.small_answers))} answers with 0 above it']
+                needs = needs[:len(needs) - (not run.small_answers)]
+                return True, 'if ' + ', and '.join(needs) if needs else note
+            if separate == 2:
+                return False, None if run.is_vague else f'{found}, also if {ROWS}'
+        raise reason
 
     try:
-        problem, run, note = compare(program, name, False, False)
+        problem, run, note = compare(program, name, False)
     except Open as reason:
         if str(reason) != GIVES_UP:
             raise
@@ -708,10 +831,8 @@ def prove(program, name, tell):
         return True, note
     tell(problem)
     try:  # from here on a difference is found, and only a proof takes it back
-        if run.small_answers and not compare(program, name, True, False)[0]:
+        if run.small_answers and not compare(program, name, True)[0]:
             return True, f'if the answer of {" and ".join(sorted(run.small_answers))} has 0 above it'
-        if run.called and not compare(program, name, True, True)[0]:
-            return True, f'if {" and ".join(sorted(run.called))} changes nothing that is used here'
     except Open:
         pass
     try:

@@ -46,12 +46,6 @@ Here ours does something else on purpose:
 | `load_picked_game`, `pick_game_to_load` | The original shows the last picture again until the game comes. The page does that by itself |
 | `get_unit_name` | The names are in our code, so the same texts have other addresses |
 
-Here the prover only finds a difference that the game never has, and no end when it leaves that out:
-
-| Function | Evidence |
-| --- | --- |
-| `free_object` | It takes the same steps as `unlink_object`, which is proven, but goes into one of two lists. `invented.py objects` finds no difference |
-
 Keys: the original sorts `default_key_bindings` into lists by key when it starts, and own keys change these lists. Ours reads the table itself, so own keys change its rows. `key_layout` chooses the keyboard: 0x14 American, 6 German, 5 French and so on.
 
 With orders that make no sense, such as leaving a building that is not one, the original can crash in `set_person_occupancy`. Or it takes some other memory for a person, even the background picture of the star map, which we do not load.
