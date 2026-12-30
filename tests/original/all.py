@@ -172,13 +172,11 @@ def main():
             stuck += ended == 'STUCK'
             called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): [1-9]\d* calls the same$', line))}
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
-            if ended == 'same' and 'prove.py' in name:
-                print(*(f'    {line.rstrip()}' for line in said), sep='\n', flush=True)
-            if ended != 'same':
-                # replay.ts plays many games. Those that differ count, each with the line behind it
+            if ended != 'same' or 'prove.py' in name:
+                # replay.ts plays many games. Those that differ count, each with the line behind it. Of a proof all counts
                 bad = [line for before, line in zip(['', *said], said) if 'BAD ' in (before[:4], line[:4])]
-                print(*(f'    {line.rstrip()[:300]}' for line in (bad or said)[-LAST if ended == 'DIFFERS' else -1:]),
-                      sep='\n', flush=True)
+                last = len(said) if 'prove.py' in name else LAST if ended == 'DIFFERS' else 1
+                print(*(f'    {line.rstrip()[:300]}' for line in (bad or said)[-last:]), sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
     asked = {name for run in runs if run[1] == 'calls.py' for name in run[2:run.index('--mission')]}
     if asked - called:

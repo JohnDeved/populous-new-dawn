@@ -577,7 +577,12 @@ def compare(program, name, clean, quiet, separate=False):
             if a.at == STOPS or not run.possible([*a.conditions, *b.conditions]):
                 continue  # where the original itself stops, there is nothing to compare
             if b.at == STOPS:
-                return 'ours divides by 0', run, ''
+                found = solver.check(*a.conditions, *b.conditions)
+                if found == sat:
+                    return 'ours divides by 0', run, ''
+                if found != unsat:
+                    raise Open(GIVES_UP)
+                continue
             pairs = [(a.calls, b.calls, 'the calls, or what they are given')]
             if bits:
                 pairs.append((*(simplify(Extract(bits - 1, 0, way.register(REGISTER['eax']))) for way in (a, b)), 'the answer'))
@@ -741,11 +746,16 @@ def main():
     elif not names:
         parser.error('not built, or no such folder')
     counts, reasons = dict(proven=0, explained=0, DIFFERS=0, open=0), explained()
+    differs = []
     for name, result, note in prove_all(program, names, options.seconds, options.workers):
         result = 'explained' if result == 'DIFFERS' and name in reasons else result
         counts[result] += 1
-        print(f'{result:9} {name}: {note}', flush=True)
+        line = f'{result:9} {name}: {note}'
+        differs += [line] * (result == 'DIFFERS')
+        print(line, flush=True)
     print(', '.join(f'{count} {result}' for result, count in counts.items()))
+    if differs:
+        print('To be repaired or explained, see engine/STYLE.md:', *differs, sep='\n')
     sys.exit(bool(counts['DIFFERS']))
 
 
