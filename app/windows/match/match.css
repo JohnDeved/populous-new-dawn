@@ -222,9 +222,9 @@
     white-space: normal;
     text-align: center;
   }
-  :disabled {
-    opacity: 0.5;
-  }
+}
+:is(.pop-ends, .pop-join) :disabled {
+  opacity: 0.5;
 }
 .pop-chosen .pop-button {
   border-image-source: var(--button-held);

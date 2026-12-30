@@ -18,7 +18,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 - **The files of the map** load as soon as it is chosen, and Ready only works once they are there. So nobody waits after Start.
 - **The next room** is known to all from the beginning (`next`). "Play again" needs no message: everybody goes there, the first one is the host, and each asks for his old seat.
 - **The way** to the server and back is the middle of the last five pings. The page says it when it has changed, at most every 10 seconds.
-- Mods are off. They would make the games differ.
+- Mods are off, and the options have no page for them. They would make the games differ.
 
 ## The line
 

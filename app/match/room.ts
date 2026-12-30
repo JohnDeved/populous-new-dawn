@@ -6,7 +6,16 @@ import type { Game } from '../../bridge/game.ts'
 import { GAP, Match } from '../../bridge/match.ts'
 import { MAIN_MENU, MENUS, MULTIPLAYER, RUNS } from '../../bridge/situation.ts'
 import { call } from '../front.ts'
-import type { Files, NetworkMap, Room, RoomOptions, Settings, Sound, Talk } from '../parts.ts'
+import type {
+  Drawn,
+  Files,
+  NetworkMap,
+  Room,
+  RoomOptions,
+  Settings,
+  Sound,
+  Talk,
+} from '../parts.ts'
 import { type Line, type LineTells, newCode, openLine, type Refused, type Told } from './line.ts'
 import { drawMap, listMaps } from './maps.ts'
 import { ALONE, codeOf, missingOf, optionsOf, planOf, sidesOf } from './plan.ts'
@@ -45,6 +54,8 @@ const WORDS: Record<Refused | 'silent', string> = {
   flood: SILENT,
   silent: SILENT,
 }
+/** Another try would end the same way. */
+const NEVER = new Set<string>(['playing', 'over', 'kicked', 'gone'])
 const NOTHING: RoomOptions = { map: 0, teams: ALONE, seed: 0, next: '' }
 
 interface Needs {
@@ -77,10 +88,14 @@ export function createRoom(needs: Needs): MatchRoom {
   let line: Line | undefined
   let told: Told | undefined
   let options = NOTHING
+  /** Those are the choice of the host here, and the server has not told them yet. */
+  let isOwn = false
   let talk: readonly Talk[] = []
   let maps: readonly NetworkMap[] | undefined
   /** The last map whose files were wanted, and whose are here. */
   let [wants, has] = [0, 0]
+  /** The last one that was drawn. */
+  let picture: { map: number; drawn: Drawn | undefined } | undefined
   let trip: number | undefined
   let match: Match | undefined
   /** What the server has said of a match before that was there. */
@@ -140,6 +155,7 @@ export function createRoom(needs: Needs): MatchRoom {
       undefined,
     ]
     code = next
+    isOwn = false
     state = 'enters'
     goTo(code)
     const name = settings.get(NAME) ?? ''
@@ -154,9 +170,11 @@ export function createRoom(needs: Needs): MatchRoom {
       for (const [seat, one] of seats.entries()) {
         const last = old.seats[seat]
         if (!one || !last || last.out || seat === you) continue
+        // Once it is decided, everybody leaves
+        if (one.out && (decided || state === 'ended')) continue
         if (one.out) tell(`${one.name} has left the game`)
-        else if (one.here !== last.here)
-          tell(`${one.name} ${one.here ? 'is back' : 'has lost the connection'}`)
+        // That he is away stands over the match until then
+        else if (one.here && !last.here) tell(`${one.name} is back`)
       }
       return
     }
@@ -176,10 +194,12 @@ export function createRoom(needs: Needs): MatchRoom {
       lost = undefined
       const me = room.seats[room.you]
       const found = optionsOf(room.options, allMaps())
-      if (found) options = found
+      // Another choice could come before the answer to the last one, and must not begin from an old state
+      if (room.you !== room.host || isSame(found, options)) isOwn = false
+      if (found) options = isOwn ? options : found
       // A room begins without
       else if (Object.keys(room.options ?? {}).length || room.playing) return refuse(OTHER)
-      else if (room.you === room.host)
+      else if (room.you === room.host && !isOwn)
         choose({ seed: Math.floor(Math.random() * 2 ** 31), next: newCode() })
       load()
       if (before) {
@@ -216,12 +236,15 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     broken() {
       lost ??= now()
+      isOwn = false
       // The next line tells everything once more
       early = []
       match?.reconnected()
     },
     over(why) {
       line = undefined
+      // There is no way in later either
+      if (NEVER.has(why)) goTo((code = ''))
       refuse(WORDS[why])
     },
   }
@@ -246,7 +269,12 @@ export function createRoom(needs: Needs): MatchRoom {
     const playersOf = (number: number) => allMaps().find(({ map }) => map === number)?.players
     // The teams are for the seats of a map
     if (!given.teams && playersOf(next.map) !== playersOf(old.map)) next.teams = ALONE
-    line?.say({ options: next })
+    if (!line?.open) return
+    options = next
+    isOwn = true
+    line.say({ options })
+    load()
+    change()
   }
 
   /** The files of the map come while the players still talk, so nobody waits for them later. */
@@ -256,10 +284,13 @@ export function createRoom(needs: Needs): MatchRoom {
     wants = map
     files.load(`mission ${map}`).then(
       () => {
+        // Meanwhile it can be another one
+        if (wants !== map) return
         has = map
         change()
       },
       () => {
+        if (wants !== map) return
         wants = 0
         setTimeout(load, AGAIN)
       }
@@ -375,7 +406,11 @@ export function createRoom(needs: Needs): MatchRoom {
     get match() {
       return match
     },
-    picture: map => drawMap(game, files, map),
+    picture(map) {
+      if (picture?.map !== map || !picture.drawn)
+        picture = { map, drawn: drawMap(game, files, map) }
+      return picture.drawn
+    },
 
     create() {
       if (isOn()) return
@@ -403,6 +438,8 @@ export function createRoom(needs: Needs): MatchRoom {
     again() {
       if (state !== 'ended' || !options.next) return
       before = { seat: told!.you, options }
+      // The others see that he goes, and may wonder where to
+      line?.say({ chat: 'Play again!' })
       enter(options.next, true)
     },
     name(name) {
@@ -463,6 +500,7 @@ export function createRoom(needs: Needs): MatchRoom {
   }
 }
 
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const NOBODY: Room['seats'] = [null, null, null, null]
 const namesOf = (seats: Room['seats']) => seats.flatMap(one => (one ? [one.name] : []))
 /** The address of the page leads to the room, also after a reload. */

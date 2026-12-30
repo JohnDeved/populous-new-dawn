@@ -18,7 +18,8 @@ interface Needs {
   settings: Settings
   presets: Presets
   controls: Pick<Controls, 'ownKeys'>
-  mods: Mods
+  /** Nothing: no page for them. */
+  mods: Mods | undefined
   /** Shows the player an error. */
   tell(error: Error): void
   /** Opens the window for a report. */

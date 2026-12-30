@@ -21,7 +21,7 @@ import type { Game, Mod } from './game.ts'
 import { Heard } from './match-heard.ts'
 import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
-import { type MatchPlan, startMap } from './match-start.ts'
+import { endReturn, type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
 import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
 
@@ -310,6 +310,8 @@ export class Match {
           if (this.isRecent) this.later.push(() => engine.call(name, ...given))
         },
       })
+    // That somebody has left. The page says it, and not while it catches up
+    mod.hook('show_status_text', { before: call => void (call.skip ||= Boolean(this.plays)) })
     // They step in the turns, but stand only in the shown game
     for (const name of ['open_activity_panel', 'validate_info_panels'] as const)
       mod.hook(name, {
@@ -664,6 +666,7 @@ export class Match {
     const { engine } = game
     const tribe = game.tribe(seat)
     if (!tribe.active || !mayGive(game, seat, packet)) return
+    if (packet[COMMAND] === GONE) endReturn(game, seat)
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there
     const waits = engine.bytes.slice(at, at + ORDER)

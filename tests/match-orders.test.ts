@@ -578,7 +578,7 @@ test('and also when the order for it counts later than he saw it', { skip }, asy
 
 test('the last one who is left has won, as soon as it is certain', { skip }, async t => {
   const it = await table(t)
-  const { match, other, server, told, turn } = it
+  const { game, match, other, server, told, turn } = it
   play(it, 10)
   const gone = match.turn + 2
   server(match.closed, other(gone, 1, GONE, 4, 0))
@@ -592,6 +592,9 @@ test('the last one who is left has won, as soon as it is certain', { skip }, asy
   assert.ok(match.out[1] && !match.out[0])
   assert.equal(told.filter(what => what === 'won').length, 1)
   assert.equal(told.filter(what => what === 'out 1').length, 1)
+  // His Shaman does not come back
+  play(it, 600)
+  assert.deepEqual([game.tribe(1).people_count, game.tribe(1).shaman], [0, 0])
 })
 
 test('played again from the start it is the same game', { skip }, async t => {

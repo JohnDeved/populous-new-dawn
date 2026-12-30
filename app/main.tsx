@@ -260,7 +260,7 @@ async function start() {
     settings,
     presets: PRESETS,
     controls,
-    mods,
+    mods: wantsMatch === null ? mods : undefined,
     tell: notes.fail,
     onReport: reports.open,
   })

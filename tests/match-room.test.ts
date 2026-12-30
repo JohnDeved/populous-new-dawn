@@ -1,9 +1,8 @@
 /**
  * The room of a page, with the real server, the real game and the flow of the page: from the menu into a match,
- * out of it, and into the next one. Needs the built engine, the packs and the original's files.
+ * out of it, and into the next one. Needs the built engine and the packs.
  */
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { afterEach, test } from 'node:test'
 import { carryOut } from '../app/controls/at-once.ts'
 import { createFlow } from '../app/flow.ts'
@@ -18,7 +17,7 @@ import { IMPROVED, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
 import { own, pass } from './match-net.ts'
 import { packedFiles } from './packs.ts'
 
-const skip = !isBuilt() || !isPacked() || !existsSync('.tools/game')
+const skip = !isBuilt() || !isPacked()
 /** An order that the server passes on. */
 const ORDER = 0x55
 const [ESCAPE, ENTER, DOWN] = [1, 0x1c, 0xd0]
@@ -46,19 +45,15 @@ afterEach(() => lines.splice(0).forEach(line => line.close()))
 
 /** The page of Ann, who has the real game. */
 async function page() {
-  const { readGameFile } = await import('./files.ts')
   const packed = packedFiles()
   const maps = { load: Promise.resolve() }
   const files: Files = {
     ...packed,
-    // Some maps are not in the packs
     async load(...names) {
-      const map = names.includes('mission 80')
-      if (map) await maps.load
-      await packed.load(...names.filter(name => name !== 'mission 80'))
+      if (names.includes('mission 80')) await maps.load
+      await packed.load(...names)
     },
     keep: async () => {},
-    read: path => packed.read(path) ?? readGameFile(path),
   }
   const errors: unknown[] = []
   const game = new Game(readProgram(), {
@@ -104,8 +99,10 @@ async function page() {
     },
   })
   let time = 0
+  /** The files take real time. */
   async function settled() {
-    while (flow.loads) await new Promise(resolve => setImmediate(resolve))
+    while (flow.loads || (room.state === 'waits' && !room.loaded))
+      await new Promise(resolve => setImmediate(resolve))
   }
   /** A picture every 25 ms for so long. */
   async function play(length: number, ...pressed: number[]) {
@@ -172,9 +169,14 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   listeners.get('focus')!(new Event('focus'))
   assert.equal(document.title, 'Stonehead')
   assert.equal(room.seats[0]!.name, 'Ann with a very')
+  // The second choice comes before the answer to the first
+  const first = room.options
+  room.choose({ map: 82 })
   room.choose({ teams: [1, 2, 1, 1] })
+  room.choose({ map: 80 })
   await play(100)
-  assert.deepEqual(room.options.teams, [1, 2, 1, 1])
+  assert.deepEqual(room.options, { ...first, teams: [1, 2, 1, 1] })
+  assert.deepEqual(bob.heard.room!.options, room.options)
   bob.line.say({ ready: bob.heard.room!.choice })
   room.ready(true)
   await play(100)

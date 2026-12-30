@@ -52,7 +52,8 @@ export const usePeople = (people: People) => useSyncExternalStore(people.on, () 
 
 export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: number }) {
   const trip = seat === room.you ? room.trip : one.trip
-  if (one.out) return <span>Has left</span>
+  // After a match all have left it, but some are still in the room
+  if (one.out && (room.state !== 'ended' || !one.here)) return <span>Has left</span>
   if (!one.here) return <span className="pop-red">Line lost</span>
   if (trip === undefined) return null
   const colour = trip < FELT ? 'pop-green' : trip < BAD ? 'pop-yellow' : 'pop-red'
@@ -78,7 +79,12 @@ function Enter({ game, room, settings, onBack }: Given) {
   return (
     <Window title={game.text(MULTIPLAYER)} onClose={onBack}>
       <List>
-        {room.notice && <Heading>{room.notice}</Heading>}
+        {room.notice && (
+          <Row label={room.notice}>
+            {/* The address still leads into the room. It can also need the newest page */}
+            {room.link && <Button onClick={() => location.reload()}>Try again</Button>}
+          </Row>
+        )}
         <Row label={game.text(PLAYER_NAME)}>
           <Field
             value={name}
@@ -115,12 +121,11 @@ function Enter({ game, room, settings, onBack }: Given) {
   )
 }
 
-/** On the way into a room, or it cannot be entered. */
+/** On the way into a room. */
 const Waits = ({ game, room }: Given) => (
   <Window title={game.text(MULTIPLAYER)} onClose={room.leave}>
     <div className="pop-waits-for">
       <Text>{room.notice ?? `${game.text(CONNECTING)}...`}</Text>
-      {room.notice && <Button onClick={() => location.reload()}>Load the page again</Button>}
     </div>
     <footer>
       <Button onClick={room.leave}>{game.text(BACK)}</Button>
@@ -200,7 +205,7 @@ function InRoom({ game, room, people }: Given) {
             ? 'You have won'
             : room.result
               ? 'You have lost'
-              : 'The game is over'}
+              : 'You have left the game'}
         </h1>
       ) : (
         <Link link={room.link} />
@@ -287,7 +292,7 @@ function Seat({
       <small>{state === 'waits' && one.ready && <span className="pop-green">Ready</span>}</small>
       <small>
         <span className={tribeOf(seat)}>{TRIBES[seat]}</span>
-        {seat === host && <span className="pop-gold">Host</span>}
+        {seat === host && state !== 'ended' && <span className="pop-gold">Host</span>}
         {ally >= 0 && <span>with {TRIBES[ally]}</span>}
         {fits ? <Ping {...{ room, one, seat }} /> : <span className="pop-red">No place here</span>}
       </small>

@@ -22,7 +22,7 @@ import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
 import type { MatchFile } from '../../bridge/match-file.ts'
-import { IMPROVED, NETWORK, PLAYING, RUNS } from '../../bridge/situation.ts'
+import { IMPROVED, NETWORK, NO_PLACE, PLAYING, RUNS } from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
 import { again, booted } from '../match-play.ts'
 
@@ -42,7 +42,7 @@ interface Probe {
   /** Milliseconds and pictures from the button of the mouse until its order is carried out. */
   answers: [milliseconds: number, pictures: number][]
   hide(on: boolean): void
-  /** Notes the answers from now on. */
+  /** Forgets the answers until now. */
   listen(): void
   play(seed: number): Promise<void>
 }
@@ -64,8 +64,15 @@ const seconds = Number(values.seconds)
 const { trouble } = values
 /** Bytes of a sum, and of an order. */
 const [SUM, ORDER] = [8, 15]
-const SHAMAN = 7
-const CLICKS = 10
+/** Rounds of clicks, and where in the panel of a window of 480 lines the tabs and the first button of each lie. */
+const CLICKS = 5
+const [HUTS, HUT, SPELLS, BLAST] = [
+  [17, 97],
+  [17, 231],
+  [48, 97],
+  [48, 447],
+] as const
+const [SHAMAN, HOLDS_BUILDING] = [7, 7]
 const FOLDER = 'work/match'
 /** What each player may have as he likes. The games have to stay equal all the same. */
 const TASTES = [
@@ -171,6 +178,7 @@ function prepare() {
   /** The picture that is made now. */
   let [number, time] = [0, 0]
   let pressed: { at: number; picture: number } | undefined
+  let listens = false
   const held: FrameRequestCallback[] = []
   const [ask, later] = [requestAnimationFrame, setTimeout]
   // As in a hidden page: no pictures, and timers once a second at most
@@ -198,6 +206,9 @@ function prepare() {
     },
     listen() {
       pressed = undefined
+      own.answers = []
+      if (listens) return
+      listens = true
       game.mod('probe').hook('process_tribe_cmd', {
         before({ args: [tribe] }) {
           if (tribe !== game.player.address) return
@@ -317,33 +328,60 @@ report(true, 'milliseconds from Start to the match', starts)
 // Real clicks, one player after the other, and not while the camera flies to the Shaman
 await until(host, () => room.match!.turn > 36)
 for (const { net, page } of seats) {
-  await page.evaluate(() => probe.listen())
-  for (let i = 0; i < CLICKS; i++) {
-    const at = await page.evaluate(model => {
-      let found = { x: 0, y: 0 }
-      game.each(person => {
-        if (person.model !== model || person.tribe !== game.globals.player_tribe) return
-        const foot = picture.project(person.x, person.y, person.height)
-        const unit = innerHeight / 480
-        if (foot) found = { x: foot.x * unit, y: (foot.y - 8) * unit }
-      }, 1)
-      return found
-    }, SHAMAN)
-    await page.mouse.move(at.x, at.y)
-    await wait(200)
+  const click = async ([x, y]: readonly [number, number]) => {
+    await page.mouse.move(x, y)
+    // The page finds out what is there
+    await wait(150)
+    await page.evaluate(() => probe.listen())
     await page.mouse.down()
     await wait(40)
     await page.mouse.up()
     // No multiple of a turn or a picture
-    await wait(207)
+    await wait(107)
+    return page.evaluate(() => probe.answers)
   }
-  const given = await page.evaluate(() => probe.answers)
-  const late = given.filter(([, pictures]) => pictures > 1).length
-  report(
-    given.length === CLICKS && !late,
-    `${net.name}: ${given.length} of ${CLICKS} clicks are orders, ${late} after the first picture; milliseconds`,
-    given.map(([milliseconds]) => Math.round(milliseconds))
-  )
+  const shaman = () =>
+    page.evaluate(model => {
+      let found: [number, number] = [0, 0]
+      game.each(person => {
+        if (person.model !== model || person.tribe !== game.globals.player_tribe) return
+        const foot = picture.project(person.x, person.y, person.height)
+        const unit = innerHeight / 480
+        if (foot) found = [foot.x * unit, (foot.y - 8) * unit]
+      }, 1)
+      return found
+    }, SHAMAN)
+  /** Where the building in hand can stand. */
+  async function free(): Promise<[number, number]> {
+    for (let y = 440; y > 130; y -= 35)
+      for (let x = 120; x < 630; x += 50) {
+        await page.mouse.move(x, y)
+        await wait(60)
+        const fits = await page.evaluate(
+          ([tool, bit]) =>
+            game.globals.pointer_tool === tool && !(game.globals.session_flags & bit),
+          [HOLDS_BUILDING, NO_PLACE] as const
+        )
+        if (fits) return [x, y]
+      }
+    return [0, 0]
+  }
+  const given: Record<string, [number, number][][]> = { select: [], send: [], build: [], cast: [] }
+  for (let i = 0; i < CLICKS; i++) {
+    given.select!.push(await click(await shaman()))
+    given.send!.push(await click([300 + 40 * i, 400]))
+  }
+  await click(HUTS)
+  await click(HUT)
+  given.build!.push(await click(await free()))
+  await click(SPELLS)
+  await click(BLAST)
+  given.cast!.push(await click([420, 380]))
+  for (const [what, all] of Object.entries(given)) {
+    const good = all.every(one => one.length === 1 && one[0]![1] === 1)
+    const milliseconds = all.map(one => one.map(([time]) => Math.round(time)))
+    report(good, `${net.name}: ${what} is in the first picture, after milliseconds`, milliseconds)
+  }
 }
 
 for (const [who, { page }] of seats.entries())

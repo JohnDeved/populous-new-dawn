@@ -41,6 +41,7 @@ test('names stand where the original has them, and cheats and saves rest', { ski
   const { state, engine, globals } = game
   game.action(CHEAT_WORD)
   assert.ok(globals.session_flags & CHEATS_ON)
+  game.milliseconds = 5000
   startMap(game, { map: 80, seat: 0, names: ['Zoë Čapek', 'Борис, the 15th of his name'] })
   const names = (at: number, size: number) => [0, 1, 2].map(tribe => game.words(at + tribe * size))
   const wanted = ['Zoë Capek', '?????, the 15th', 'Chumara']
@@ -49,6 +50,7 @@ test('names stand where the original has them, and cheats and saves rest', { ski
   game.action(CHEAT_WORD)
   assert.ok(!(globals.session_flags & CHEATS_ON))
   assert.ok(!canSave(game))
+  assert.equal(state.level_clock, 0)
   globals.session_flags &= ~NETWORK
   assert.ok(canSave(game))
 })

@@ -66,7 +66,7 @@ export function TalkLayer({ game, room, people }: Given) {
             !one.out &&
             seat !== room.you && (
               <p key={seat} className="pop-text pop-small">
-                <b className={tribeOf(seat)}>{who.name}</b>: line lost
+                <b className={tribeOf(seat)}>{who.name}</b> has lost the connection
               </p>
             )
         )}
