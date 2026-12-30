@@ -9,7 +9,8 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../bridge/game.ts'
 import { PLAYING, STAR_MAP } from '../../bridge/situation.ts'
-import type { Files, Inside, Late, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
+import { late } from '../late.ts'
+import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
@@ -97,6 +98,9 @@ const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 /** The layers over another screen, and over the world without and with the control panel. */
 const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON_PANEL, OVER]]
 
+/** The file of 2D-HD, once it was needed. */
+const hdFile = late(() => import('./hd/hd.ts'))
+
 /** So long WebGPU has to begin, in milliseconds. */
 const BEGINS = 10_000
 
@@ -105,11 +109,7 @@ export async function createPicture(
   game: Game,
   files: Files,
   canvas: HTMLCanvasElement,
-  {
-    exact = false,
-    webgl = false,
-    late = load => load,
-  }: { exact?: boolean; webgl?: boolean; late?: Late } = {}
+  { exact = false, webgl = false } = {}
 ): Promise<Picture> {
   /** Only its layers count, see `ON_GLOBE`. The shaders place everything themselves. */
   const camera = new OrthographicCamera()
@@ -202,7 +202,9 @@ export async function createPicture(
     if (!(await (webgl ? begins : Promise.race([begins, waited])))) {
       begins.catch(() => {})
       renderer.onDeviceLost = () => {}
-      renderer = make(true)
+      // Nor is it asked again, each time that all is built anew
+      webgl = true
+      renderer = make(webgl)
       await renderer.init()
     }
     // Nobody has to work out matrices for each picture
@@ -352,9 +354,6 @@ export async function createPicture(
     for (const layer of layers) await layer.restyle?.()
     if (newTiles) over?.restyle()
   }
-
-  /** The file of 2D-HD, once it was needed. */
-  const hdFile = late(() => import('./hd/hd.ts'))
 
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
   async function dressHd(on: Stage) {

@@ -23,6 +23,7 @@
 | `bridge/` | the connection to the engine. No browser, no React, no Three.js | nothing outside |
 | `app/parts.ts` | types: what the parts offer each other | types only |
 | `app/screen.ts` | size of the window, the one scale | `parts.ts` |
+| `app/late.ts` | gives program files that are only needed later | |
 | `app/zip.ts` | reads and writes zip files, for mods and reports | |
 | `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
@@ -43,7 +44,7 @@
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
 
-A part imports from `bridge/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
+A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
 `pnpm run dev` serves the packs, the built engine and the reference scenes. The address chooses what the page shows:
 

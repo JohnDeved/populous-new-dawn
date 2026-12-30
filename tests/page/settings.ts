@@ -447,7 +447,10 @@ if (runs('keys')) {
   await page.keyboard.press('ArrowRight')
   say((await lit()) === 'Controls', 'right opens the next page', await lit())
   await page.keyboard.press('ArrowLeft')
+  // Over the row "Gameplay", which is a list
   await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  say((await row()) === 'Stay selected', 'down goes from row to row', await row())
   await page.keyboard.press('ArrowLeft')
   say(!(await page.evaluate(() => settings.get('stay selected'))), 'left switches off')
   await page.keyboard.press('Enter')
@@ -622,7 +625,13 @@ if (runs('slow')) {
   page.removeAllListeners('console')
   await load(page, 1)
   await pause(page)
-  await page.evaluate(number => void game.engine.call('open_menu', number), OPTIONS)
+  const askForThem = () =>
+    page.evaluate(number => void game.engine.call('open_menu', number), OPTIONS)
+  await askForThem()
+  await page.getByText('The settings do not come').first().waitFor({ timeout: 3000 })
+  say(!early, 'without a line the page says so, and asks for no program file', early)
+  works = true
+  await askForThem()
   await until(page, OPTIONS)
   const flags = () => page.evaluate(() => [game.globals.level_flags, game.globals.level_flags_2])
   const before = String(await flags())
@@ -632,10 +641,8 @@ if (runs('slow')) {
   }
   const shown = await page.locator('.pop-window').count()
   say(!shown && String(await flags()) === before, 'until the page is there the keys change nothing')
-  say(!early, 'without a line no program file is asked for', early)
-  works = true
   await page.waitForSelector('.pop-window', { timeout: 30_000 })
-  say(asked >= 2, 'and with the line the page comes', asked)
+  say(asked >= 2, 'and with the line it comes', asked)
   await page.context().close()
 }
 

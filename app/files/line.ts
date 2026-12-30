@@ -1,5 +1,4 @@
 /** Fetches files over a line that can be slow, or break and come back. */
-import type { Late } from '../parts.ts'
 
 /** What somebody wants of a file. It can change while the file comes. */
 export interface Wish {
@@ -200,26 +199,3 @@ export function createLine(base: string, busy: () => boolean, load: typeof fetch
     },
   }
 }
-
-/** A small file that every version of the page has. */
-const SMALL = 'manifest.webmanifest'
-
-/**
- * For program files that come later, such as those of the settings. A browser remembers one that did not
- * come, and does not ask for it again before the page is loaded anew. So the line has to work first. The
- * answer gives the file, and tries again after an error.
- */
-export const createLate =
-  (line: Line): Late =>
-  load => {
-    let file: ReturnType<typeof load> | undefined
-    return () =>
-      (file ??= line
-        .fetched(SMALL)
-        .then(readAll)
-        .then(load)
-        .catch((error: unknown) => {
-          file = undefined
-          throw error
-        }))
-  }

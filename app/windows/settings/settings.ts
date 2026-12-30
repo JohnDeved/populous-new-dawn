@@ -5,6 +5,7 @@
  */
 import type { Game } from '../../../bridge/game.ts'
 import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../bridge/situation.ts'
+import { late } from '../../late.ts'
 import type { Controls, Mods, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
@@ -30,7 +31,7 @@ export function createSettingsWindow(needs: Needs): Part {
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
   let near = false
-  const page = windows.late(() => import('./page.tsx'))
+  const page = late(() => import('./page.tsx'))
   const load = () => Promise.all([windows.react(), page()])
   const back = () => void game.engine.call('menu_back_to_root')
 

@@ -3,17 +3,17 @@
  * app/interface. React is loaded with the first window.
  */
 import type { Game } from '../../bridge/game.ts'
-import type { Art, Late, Windows } from '../parts.ts'
+import { late } from '../late.ts'
+import type { Art, Windows } from '../parts.ts'
 
 /** `click`: the sound of a button. */
-export function createWindows(game: Game, art: Art, late: Late, click: () => void): Windows {
+export function createWindows(game: Game, art: Art, click: () => void): Windows {
   const load = late(async () => {
     const place = await import('./place.tsx')
     place.open(game, art, click)
     return place
   })
   return {
-    late,
     react: async () => {
       const { useGame, parts, React } = await load()
       return { ...React, useGame, parts }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
-import { createLate, createLine, NotLoaded } from './line.ts'
+import { createLine, NotLoaded } from './line.ts'
 
 const whole = new Uint8Array(100).map((_, i) => i)
 
@@ -68,23 +68,4 @@ test('a file that is not there is an error at once', async () => {
   const line = createLine('', () => false, serve().load)
   await assert.rejects(line.fetched('none'), (error: NotLoaded) => error.missing)
   assert.ok(!line.broken)
-})
-
-test('a program file that did not come is asked for again, and only over a line that works', async () => {
-  const { load, asked, state } = serve({ breaks: 0 })
-  const line = createLine('', () => false, load)
-  let tries = 0
-  const file = createLate(line)(async () => {
-    if (++tries === 1) throw new TypeError('it did not come')
-    return 'file'
-  })
-  const first = file()
-  while (!line.broken) await setTimeout(5)
-  assert.equal(tries, 0, 'without a line nobody asks: the browser would remember it')
-  state.breaks = Infinity
-  await assert.rejects(first, /did not come/)
-  assert.deepEqual(await Promise.all([file(), file()]), ['file', 'file'])
-  const before = asked.length
-  assert.equal(await file(), 'file')
-  assert.deepEqual([tries, asked.length], [2, before], 'once it is there nothing is asked for')
 })

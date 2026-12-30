@@ -197,7 +197,7 @@ const GROWTH = 20
 const asked = new Set<string>()
 /**
  * Packs that it lets go of when another mission begins, see `Files.keep`. The browser takes the icon when
- * it likes, and the manifest shows that the line works, see `createLate`.
+ * it likes, and the manifest shows that the line works, see `late`.
  */
 const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-|icon\.ico|manifest/
 
