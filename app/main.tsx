@@ -54,6 +54,7 @@ import { showReport } from './windows/report/report.ts'
 import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
+import { tellBrowser } from './windows/browser/browser.ts'
 import { createWindows } from './windows/windows.ts'
 
 /** Cue of a button. */
@@ -315,6 +316,11 @@ async function start() {
     player?.begin()
   }
   const menu = ['Menu', () => void flow.title()] as const
+  // A program that drives the page only sees it with ?browser
+  const tells =
+    address.has('browser') || !(plain || navigator.webdriver)
+      ? tellBrowser(windows, address.has('browser'), complain)
+      : undefined
   const flow = createFlow({
     game,
     files,
@@ -323,7 +329,13 @@ async function start() {
     camera,
     leaves: room?.stop,
     prepare,
-    around: mods.around,
+    around: {
+      files: mods.around.files,
+      async run() {
+        await mods.around.run()
+        await tells?.()
+      },
+    },
     fail(error, key) {
       // Without a file the game only waits
       if (!key || error instanceof NotLoaded) {
