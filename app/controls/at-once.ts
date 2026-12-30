@@ -32,10 +32,13 @@ const CAST = 0x51
 const FLIES = 0x400
 /** The original carries an order out in the second turn from now. */
 const LATER = 2
+/** So many ticks a cast waits at most, 300 ms. A match whose line is down has no next turn. */
+const WAITS = 12
 
-/** A cast that waits until the next turn is over, and `order_turn` before that. */
+/** A cast that waits until the next turn is over, `order_turn` before that, and the ticks since then. */
 interface Held {
   turn: number
+  ticks: number
   cast: [command: number, first: number, second: number]
 }
 const held = new WeakMap<Game, Held>()
@@ -65,12 +68,13 @@ export function carryOut(game: Game): void {
     game.endBox()
     const { command, arg1, arg2 } = game.waitingOrder
     if (command === CAST && isThrownSoon(game)) {
-      held.set(game, { turn: game.state.order_turn, cast: [command, arg1, arg2] })
+      held.set(game, { turn: game.state.order_turn, ticks: 0, cast: [command, arg1, arg2] })
       game.engine.call('clear_staged_packets')
     } else if (command) game.hurryOrder()
   }
   const one = held.get(game)
-  if (!one || (atOnce && one.turn === game.state.order_turn)) return
+  if (!one) return
+  if (atOnce && one.turn === game.state.order_turn && one.ticks++ < WAITS) return
   held.delete(game)
   game.order(...one.cast)
   if (atOnce) game.hurryOrder()
@@ -87,5 +91,6 @@ function isThrownSoon(game: Game): boolean {
   const { shaman } = game.player
   if (!shaman) return false
   const flies = () => (game.view('person', shaman).flags4 & FLIES) !== 0
-  return !flies() && comesSoon(game, LATER, flies)
+  // With a higher game speed the engine plays more than one turn in the time of a turn
+  return !flies() && comesSoon(game, LATER * (game.globals.extra_turns + 1), flies)
 }

@@ -1,5 +1,5 @@
 // The "Blast Trick": who casts just before a Blast throws his Shaman saves her from the hard landing. With improved
-// gameplay the same clicks do that as in the original, no more and no fewer, also in a match.
+// gameplay the same clicks do that as in the original, no more and no fewer, also in a match and at a higher speed.
 // Needs the built engine and the packed files of the game.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -8,7 +8,7 @@ import { checksum, Playback, setUp } from '../app/developer/recording.ts'
 import { readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
 import { Match } from '../bridge/match.ts'
-import { IMPROVED } from '../bridge/situation.ts'
+import { IMPROVED, isMenuOpen } from '../bridge/situation.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 import { booted, files, skip } from './match-play.ts'
@@ -31,6 +31,8 @@ const [TICKS, TICK] = [3, 1000 / 12 / 3]
 
 /** The button comes up so many turns before the push or after it, first never. */
 const CLICKS = [undefined, -3, -2, -1, 0, 1]
+/** So many turns a match goes on without news. */
+const AHEAD = 20
 /** The turn in which the cast counts, from the push, and how she lands. */
 const AS_ORIGINAL = ['none, hard', '-2, hard', '-1, hard', '0, soft', '1, soft', 'none, hard']
 /** Far from a push every cast counts one turn earlier. */
@@ -50,7 +52,12 @@ interface Course {
 /** Both Shamans stand near each other. The one of the player walks away and gets a Blast. */
 function duel(game: Game, { turnNow, isReal }: Course) {
   const { engine } = game
-  const seen = { push: 0, orders: [] as { command: number; turn: number }[], hard: false }
+  const seen = {
+    push: 0,
+    orders: [] as { command: number; turn: number }[],
+    hard: false,
+    menu: false,
+  }
   const shaman = (seat: number) => game.view('person', game.tribe(seat).shaman)
   const give = (seat: number, command: number, first: number, second: number) =>
     engine.borrow(16, at => {
@@ -123,6 +130,7 @@ function play(game: Game, course: Course, at?: number, then = (_page: Page) => {
       controls.deliver()
     })
   }
+  seen.menu = isMenuOpen(game)
   return seen
 }
 type Page = ReturnType<typeof connect>['page']
@@ -153,13 +161,16 @@ function begun(improved: boolean): Game {
 }
 
 /**
- * On the page of a match, with a server that closes a turn every 83 ms. `wait`: milliseconds to the server, and back. */
+ * On the page of a match, with a server that closes a turn every 83 ms. `wait`: milliseconds to the server, and back.
+ * `downFrom`: the line is down for 2.5 seconds when so many turns are closed.
+ */
 async function matches(wait: number) {
   const { engine } = await booted(MAP)
   const lines: { at: number; tell(): void }[] = []
   let [now, closed] = [0, 0]
   const later = (tell: () => void) => lines.push({ at: now + wait, tell })
-  return (at?: number) => {
+  return (at?: number, then?: (page: Page) => void, downFrom?: number) => {
+    let down = downFrom === undefined ? 0 : 2500
     const game = new Game(readProgram(), { readFile: files.read })
     game.restore([{ address: 0, content: engine.bytes }])
     lines.length = now = closed = 0
@@ -198,7 +209,8 @@ async function matches(wait: number) {
         tick(turn, controls) {
           now += TICK
           // It waits until an order for the turn on the screen can have come
-          if (now > (closed + 1) * TICK * TICKS + wait + 50) {
+          if (closed === downFrom && down > 0) down -= TICK
+          else if (now > (closed + 1) * TICK * TICKS + wait + 50) {
             closed++
             say()
           }
@@ -206,7 +218,8 @@ async function matches(wait: number) {
           game.tick({ turn, controls })
         },
       },
-      at
+      at,
+      then
     )
     match.end()
     return seen
@@ -226,19 +239,58 @@ function table(duelWith: (at?: number) => ReturnType<typeof duel>): string[] {
   })
 }
 
-test('the same clicks save a thrown Shaman as in the original', { skip }, () => {
-  const duelWith = (improved: boolean) => (at?: number) => {
+/** In a mission. `extra`: so many more turns are played in the time of one, once the Blast is on its way. */
+const missions =
+  (improved: boolean, extra = 0) =>
+  (at?: number) => {
     const game = begun(improved)
-    return play(game, inMission(game), at)
+    const course = inMission(game, (turn, controls) => {
+      if (course.turnNow() > CASTS) game.globals.extra_turns = extra
+      game.tick({ turn, controls })
+    })
+    return play(game, course, at)
   }
-  assert.deepEqual(table(duelWith(false)), AS_ORIGINAL)
-  assert.deepEqual(table(duelWith(true)), AS_IMPROVED)
+
+test('the same clicks save a thrown Shaman as in the original', { skip }, () => {
+  assert.deepEqual(table(missions(false)), AS_ORIGINAL)
+  assert.deepEqual(table(missions(true)), AS_IMPROVED)
+})
+
+test('the same at a higher game speed', { skip }, () => {
+  for (const extra of [1, 2]) {
+    const [original, improved] = [missions(false, extra), missions(true, extra)]
+    const { push } = original()
+    const clicks = [push - 1, push]
+    const landings = clicks.map(at => original(at))
+    assert.ok(landings.some(({ hard }) => !hard))
+    assert.deepEqual(
+      clicks.map(at => improved(at)),
+      landings
+    )
+  }
 })
 
 for (const ping of [30, 150, 250])
   test(`the same in a match with a ping of ${ping}`, { skip }, async () => {
     assert.deepEqual(table(await matches(ping / 2)), AS_IMPROVED)
   })
+
+const escape = (page: Page) => {
+  page.fire('keydown', { code: 'Escape', key: 'Escape' })
+  page.fire('keyup', { code: 'Escape', key: 'Escape' })
+}
+test(
+  'a cast that waits lets the keys through when the line of a match is down',
+  { skip },
+  async () => {
+    const duelWith = await matches(50)
+    const { push } = duelWith()
+    // The picture stands still one turn before the push
+    const { orders, menu } = duelWith(push, escape, push - 1 - AHEAD)
+    assert.ok(menu)
+    assert.deepEqual(orders, [{ command: CAST, turn: push }])
+  }
+)
 
 test('what follows a cast stays behind it, and a recording holds both', { skip }, () => {
   const game = begun(true)
