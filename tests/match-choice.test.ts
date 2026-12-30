@@ -11,8 +11,8 @@ const TURN = 1000 / 12
 const [PERSON, BRAVE, CHOSEN] = [1, 2, 0x80]
 /** In a person: his first order. */
 const ORDERS = 0x8b
-/** Commands: choose only this one, one more, send, cast. */
-const [PICK, PICK_MORE, SEND, CAST] = [0x7b, 0x2a, 0x57, 0x51]
+/** Commands: choose only this one, one more, send, cast, keep as a group. */
+const [PICK, PICK_MORE, SEND, CAST, KEEP] = [0x7b, 0x2a, 0x57, 0x51, 0x46]
 /** Spells, and what the own Shaman calls when she casts: her word for each spell comes from here on. */
 const [BLAST, LIGHTNING, OWN_CASTS] = [2, 3, 0x74]
 /** Goes to a place on the ground. */
@@ -21,6 +21,8 @@ const WALK = 3
 const [SENDS, CASTS] = [12, 13]
 /** So many turns ahead the server takes an order. */
 const AHEAD = 24
+/** Where the command stands in an order. */
+const COMMAND = 12
 
 const word = (value: number) => new Uint8Array(Uint32Array.of(value).buffer)
 /** The turn stands first, in an order as in what the server sends. */
@@ -243,6 +245,47 @@ test('no order overtakes an older one', { skip }, async t => {
     order(PICK, 0, people[2].id)
     assert.equal(asked[2], match.turn + 6)
   })
+})
+
+test('an order that the server moves is not carried out twice', { skip }, async t => {
+  // The page has time to work on a better guess, or not for a while
+  for (const [ping, late, moved, slice] of [
+    [20, 40, 1, 1000],
+    [40, 140, 2, 0],
+  ] as const) {
+    const { asked, chosen, got, hole, match, order, people, turn } = await table(t, ping)
+    // The same order again would let go of him
+    turn(() => {
+      hole(late)
+      order(PICK_MORE, 0, people[0].id)
+      match.slice = slice
+    })
+    turn(() => order(KEEP, 1, 0))
+    for (let i = 0; i < 12; i++) {
+      if (i === 6) match.slice = 1000
+      turn(() => assert.deepEqual(chosen(), [people[0].id]))
+    }
+    assert.equal(got[0], asked[0]! + moved)
+    assert.equal(asked.length, 2, 'the engine lets go of nobody by itself')
+    match.end()
+  }
+})
+
+test('two equal orders of somebody else in two turns both happen', { skip }, async t => {
+  const { game, match, turn } = await table(t, 60)
+  const happened: number[] = []
+  const mod = game.mod('counts')
+  t.after(() => mod.remove())
+  mod.hook('process_tribe_cmd', {
+    before: () => void (match['plays'] === 'shown' && happened.push(match['turnNow'])),
+  })
+  const next = match.turn + 1
+  const [ofSeat1, packet] = [1, new Uint8Array(15)]
+  packet[COMMAND] = KEEP
+  const later = [next, next + 1].flatMap(when => [...word(when), ofSeat1, ...packet])
+  match.hear(Uint8Array.from([...word(match.closed), ...later]))
+  for (let i = 0; i < 6; i++) turn()
+  assert.deepEqual(happened, [next, next + 1])
 })
 
 test('two equal orders in a turn both happen', { skip }, async t => {

@@ -77,7 +77,7 @@ When an order of the enemy arrives, the match goes back and plays the last turns
 
 - `match-acts.ts` is the table of what the hand does. A line is `name: [what he does, orders, what changes on the screen]`. The words come from the test, so write a new line with empty ones and it tells them. Then compare them with what the original does.
 - `match-hand.ts` is the hand, and the scene with everything one can click.
-- `match-waits.test.ts` does the same acts while his own orders wait two turns and more, or while the server lets them count later. He goes on at once: a quick click on somebody else and one on the ground, and after some acts also a box, a spell, a hut or a row of orders. The right people have to go, no click may be lost, and none may become a box.
+- `match-waits.test.ts` does the same acts while his own orders wait two turns and more, or while the server lets them count later. He goes on at once: a quick click on somebody else and one on the ground, and after some acts also a box, a spell, a hut or a row of orders. The right people have to go, no click may be lost, and none may become a box. A building or a guard post in his hand has to stay under the pointer.
 - The last part of `match-clicks.test.ts` fails when a kind of order, tool, spell, key or button of the panel has no line. What cannot have one stands in a short list with the reason. It does not ask for W, A, S, D, Q and E, nor for the gestures of fingers. And no line tries the free zoom of 2D-HD.
 
 ## The report of a player

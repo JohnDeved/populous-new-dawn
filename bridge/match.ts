@@ -30,7 +30,7 @@ import { ALLOWED, mayGive } from './match-orders.ts'
 import { endReturn, type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
 import { changeEyes, openAtHome, showOwn, tieHands } from './match-watch.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
+import { BUILDING_IN_HAND, IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
@@ -440,12 +440,23 @@ export class Match {
     this.plays = undefined
   }
 
+  /**
+   * The orders of the next turn that the shown game has not carried out. The server may have moved one here from a turn
+   * in which that is done already.
+   */
+  private undone(turn: number): Order[] {
+    const done = [...this.shown.done].flatMap(([at, all]) =>
+      at === turn ? all : without(all, this.due(at))
+    )
+    return without(this.due(turn), done)
+  }
+
   /** Own orders for the next turn that the shown game has not carried out. */
   private giveOwn(): void {
     const { choice, seat, shown } = this
     const turn = shown.turn + 1
     const done = shown.done.get(turn) ?? []
-    const rest = without(this.due(turn), done).filter(one => one.seat === seat)
+    const rest = this.undone(turn).filter(one => one.seat === seat)
     if (!rest.length && !choice.isEarly) return
     shown.done.set(turn, [...done, ...rest])
     this.run('shown', turn, () => rest.forEach(one => this.carryOut(one)))
@@ -590,7 +601,7 @@ export class Match {
     })
     this.ticks.delete(turn - REMEMBERED)
     const done = shown.done.get(turn) ?? []
-    const rest = without(this.due(turn), done)
+    const rest = this.undone(turn)
     shown.done.set(turn, [...done, ...rest])
     this.play('shown', turn, rest)
     shown.sums.set(turn, sumOf(this.game.engine))
@@ -680,7 +691,7 @@ export class Match {
     const began = performance.now()
     const inTime = (times = 1) => performance.now() - began < time * times
     // The one in hand stands in the cells of the shown game and among its objects
-    const holds = globals.pointer_tool === 7
+    const holds = globals.pointer_tool === BUILDING_IN_HAND
     if (holds) this.dropPreview()
     this.screen.take()
     copies.shown.take()
@@ -798,8 +809,9 @@ export class Match {
       if (!guess || guess.turn < turn) continue
       const isSameTurn = guess.sums.get(turn) === sum && guess.struck !== turn
       if (!isSameTurn || !isSameList(guess.done.get(turn), this.due(turn))) guess.wrong = true
+      // What a wrong one has done stays, see `undone`
+      else guess.done.delete(turn)
       guess.sums.delete(turn)
-      guess.done.delete(turn)
     }
     this.settle(turn)
     if (turn % SUMS) return
@@ -916,6 +928,9 @@ export class Match {
     // What it does to the interface was there when the player gave it, see `showChoice`, and he has gone on since
     const isOld = seat === this.seat && order !== this.fresh && !this.isEarly
     const keeps = this.plays === 'shown' && isOld && choiceOf(packet) !== undefined
+    // The engine takes the building or guard post in his hand from the ground as it changes the tool
+    const holds = keeps && game.globals.pointer_tool === BUILDING_IN_HAND
+    if (holds) this.dropPreview()
     if (keeps) screen.take()
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there
@@ -931,6 +946,7 @@ export class Match {
     game.globals.player_tribe = player_tribe
     engine.bytes.set(waits, at)
     if (keeps) screen.put()
+    if (holds) engine.call('update_placement_preview')
     countChosen(game, seat)
     if (seat !== this.seat || packet[COMMAND] !== PLACE_POST) return
     // It counts later than the player saw it, and he may have taken the guard post away in between

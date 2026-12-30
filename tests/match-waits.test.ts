@@ -8,10 +8,10 @@ import { test } from 'node:test'
 import { acts } from './match-acts.ts'
 import { createHand, type Hand, type Line, RIGHT } from './match-hand.ts'
 import { skip } from './match-play.ts'
-import { PERSON } from './match-table.ts'
+import { HELPER, PERSON } from './match-table.ts'
 
 const CHOSEN = 0x80
-const [HUT, LIGHTNING] = [1, '9']
+const [HUT, POST, LIGHTNING] = [1, 17, '9']
 const ground = [7, 16] as const
 
 /** The orders wait two turns and more. Then they come while he points, while his button is down, and between two clicks. */
@@ -25,6 +25,8 @@ const MOVED = { later: 4, rest: 0 }
 const STOPS = new Set(['pause', 'pause, and go on', 'clicks in a pause'])
 /** An Armageddon lets go of all people when it begins, and that too is up to the turns. */
 const ARMAGEDDON = 'cast 18'
+
+let made: Promise<Hand> | undefined
 
 function next(hand: Hand) {
   const { button, key, mouse, point, run, site } = hand
@@ -82,7 +84,7 @@ function play(hand: Hand, act: () => void, goOn: () => void, line: Line & { rest
 }
 
 test('an own order that waits does not get in the way of the next click', { skip }, async t => {
-  const hand = await createHand()
+  const hand = await (made ??= createHand())
   const goesOn = next(hand)
   const { [ARMAGEDDON]: _, ...all } = acts(hand)
   const compare = (name: string, goOn: () => void) => {
@@ -100,4 +102,32 @@ test('an own order that waits does not get in the way of the next click', { skip
   for (const [what, goOn] of Object.entries(goesOn).slice(1))
     for (const name of ['walk', '3 ways', '8 ways', 'one more', 'let go', 'a spell put away'])
       await t.test(`${name}, then ${what}`, () => compare(name, goOn))
+})
+
+test('what he has in his hand stays under the pointer', { skip }, async t => {
+  const hand = await (made ??= createHand())
+  const { button, click, game, key, point, run, site } = hand
+  const { globals, state } = game
+  let shown = new Set<string>()
+  // As the next picture shows it
+  const stop = game.events.on('tick', () => {
+    const { guard_post_preview: post, preview_cell: cell } = globals
+    const at = state.cells + (((cell & 0xfe) >> 1) + ((cell & 0xfe00) >> 2)) * game.sizeOf('cell')
+    const kind = post ? game.view('object', post).class : 0
+    shown.add(`${kind} ${game.view('cell', at).flags}`)
+  })
+  t.after(stop)
+  for (const model of [HUT, POST]) {
+    hand.begin(false, { trip: 1200 })
+    click('warrior')
+    click(ground)
+    key('Insert', 30)
+    button('click_building_button', model)
+    point(model === HUT ? site(0) : [3, 11])
+    run(60)
+    shown = new Set()
+    run(1000)
+    assert.equal(shown.size, 1, [...shown].join())
+    if (model === POST) assert.ok([...shown][0]!.startsWith(`${HELPER} `))
+  }
 })
