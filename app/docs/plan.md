@@ -98,7 +98,9 @@ Today every function is its own file, so every call goes through its slot. Clean
 - More than 0.25 s behind, or the page was hidden: the missing time is forgotten. The original loses turns then; ours never sees it.
 - Pause, message box and speed setting need nothing here. The C handles them.
 
-**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the engine what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick, or with improved gameplay only for the next picture (`hurry` in `flow.ts`). Until the tick is whole only what hangs at the pointer is laid out anew: the control panel, for example, stands half open in memory.
+**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the engine what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick.
+
+**With improved gameplay a click brings its tick with it** (`Controls.hurries`): the next tick runs whole in the next picture, up to a tick before its time, and so do its sound, its mark and the look of the panel. At most one tick is ahead, so the game is no faster. Which ticks there are and which of them have a turn stays the same, also in a recording. The shown time stays the same too: `tickPart` begins below 0, on the way to the tick before, and what is blended goes on from there. Turns show exactly when they always do. One case waits for its time: a tick with a turn, while the turn before is not shown yet. That can only be while ticks are long.
 
 **Everything is shown as it was one tick ago.** So the end of every step is known, and nothing has to be guessed.
 

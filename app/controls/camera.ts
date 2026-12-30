@@ -114,6 +114,8 @@ export class CameraMan {
   private readonly old = nowhere()
   private readonly now = nowhere()
   private readonly step = nowhere()
+  /** The way of the tick before. */
+  private readonly last = nowhere()
   private ticked = false
   /** What the hands have moved in this tick. */
   private readonly given = { x: 0, y: 0, angle: 0 }
@@ -257,8 +259,13 @@ export class CameraMan {
     this.read(this.old, this.ticked ? this.now.lateCurvature : this.view.curvature)
     this.given.x = this.given.y = this.given.angle = 0
   }
-  after(): void {
-    const { old, now, step, given } = this
+  /**
+   * `left`: see `Clock`. After an early tick the camera is still on the way to the one before. So it goes
+   * on from there to the new place, evenly.
+   */
+  after(left = 0): void {
+    const { old, now, step, last, given } = this
+    Object.assign(last, step)
     this.read(now, old.curvature)
     this.ticked = true
     this.follows = this.sitsOnPerson()
@@ -266,13 +273,15 @@ export class CameraMan {
     step.x = near(now.x - old.x - given.x, WORLD)
     step.y = near(now.y - old.y - given.y, WORLD)
     step.angle = near(now.angle - old.angle - given.angle, CIRCLE)
-    if (Math.hypot(step.x, step.y) > FAR) step.x = step.y = step.angle = 0
-    if (Math.abs(step.angle) > SUDDEN) step.angle = 0
-    // The world view at once, without the way there
-    if (Math.abs(step.globe) > 0.5) step.globe = 0
-    if (Math.max(Math.abs(step.curvature), Math.abs(step.scale)) > OTHER_VIEW) {
-      for (const field of VIEW) step[field] = 0
+    const jump = (...fields: readonly Field[]) => {
+      for (const field of fields) step[field] = last[field] = 0
     }
+    if (Math.hypot(step.x, step.y) > FAR) jump('x', 'y', 'angle')
+    if (Math.abs(step.angle) > SUDDEN) jump('angle')
+    // The world view at once, without the way there
+    if (Math.abs(step.globe) > 0.5) jump('globe')
+    if (Math.max(Math.abs(step.curvature), Math.abs(step.scale)) > OTHER_VIEW) jump(...VIEW)
+    for (const field of FIELDS) step[field] = (step[field] + last[field] * left) / (1 + left)
   }
 
   /** Take over the places of everything that moves with the turns. */

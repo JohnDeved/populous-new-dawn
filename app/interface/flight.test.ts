@@ -16,10 +16,10 @@ const thing = (flies: number, x: number): SpriteItem => ({
 
 test('a thing flies evenly between two ticks, but a new flight begins at its own place', () => {
   const flight = new Flight()
-  const middle = () => {
+  const middle = (tickPart = 0.5) => {
     let shown = NaN
     const card = { picture: (_picture: number, x: number) => (shown = x) }
-    const view = { moment: { tickPart: 0.5 } }
+    const view = { moment: { tickPart } }
     flight.draw(...([view, card] as unknown as Parameters<Flight['draw']>))
     return shown
   }
@@ -28,4 +28,16 @@ test('a thing flies evenly between two ticks, but a new flight begins at its own
     return middle()
   })
   assert.deepEqual(places, [400, 410, 50, 55])
+  // A tick that comes early finds it still on the way to the one before
+  flight.show([thing(1, 80)], false)
+  assert.deepEqual(
+    [-0.5, 0, 0.5].map(part => middle(part)),
+    [55, 60, 70]
+  )
+  // What is new in it begins only at its time
+  flight.show([thing(-1, 300)], false)
+  assert.deepEqual(
+    [-0.5, 0, 0.5].map(part => middle(part)),
+    [70, 300, 300]
+  )
 })

@@ -2,22 +2,37 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Clock, SHOW_TURN } from './clock.ts'
 
-/** Plays `seconds` with a picture at each of the given distances, over and over. */
-function play(seconds: number, distances: number[], length = (_time: number) => 25) {
+/**
+ * Plays `seconds` with a picture at each of the given distances, over and over. `hurries`: in this picture
+ * the next tick cannot wait.
+ */
+function play(
+  seconds: number,
+  distances: number[],
+  length = (_time: number, _ticks: number) => 25,
+  hurries = (_time: number) => false
+) {
   const clock = new Clock()
   let [ticks, turns, shown] = [0, 0, 0]
+  /** The ticks that have a turn. */
+  const withTurn: number[] = []
   const places: { now: number; tick: number; turn: number }[] = []
   for (let now = 0, i = 0; now <= seconds * 1000; now += distances[i++ % distances.length]!) {
-    for (const due of clock.advance(now, () => length(now))) {
-      if (due === SHOW_TURN) assert.equal(++shown, turns, 'the memory still holds the shown turn')
+    const due = clock.advance(
+      now,
+      () => length(now, ticks),
+      () => hurries(now)
+    )
+    for (const one of due) {
+      if (one === SHOW_TURN) assert.equal(++shown, turns, 'the memory still holds the shown turn')
       else {
         ticks++
-        if (due.turn) turns++
+        if (one.turn) turns = withTurn.push(ticks)
       }
     }
     places.push({ now, tick: ticks - 1 + clock.tickPart, turn: shown - 1 + clock.turnPart })
   }
-  return { ticks, turns, places }
+  return { ticks, turns, withTurn, places }
 }
 
 /** Milliseconds between the pictures of usual screens, and of a slow and uneven page. */
@@ -66,4 +81,30 @@ test('turns come in the same ticks as in the original', () => {
 test('a hidden page is not caught up with', () => {
   const { ticks } = play(60, [1000 / 60, 1000 / 60, 10_000])
   assert.ok(ticks < 100)
+})
+
+/** Some ticks are longer, as while a reward flies: from these times on, and not at the start. */
+const CHANGES = [0, 2000, 3950]
+const lengths = (_: number, ticks: number) => (ticks > 80 && ticks < 120 ? 50 : 25)
+
+test('ticks that come early are the same ones, and the shown time does not notice', () => {
+  // A few pictures hurry, then most of them, then all
+  for (const share of [0.1, 0.7, 1]) {
+    for (const distances of RATES) {
+      const late = play(6, distances, lengths)
+      const early = play(6, distances, lengths, now => (now * 0.6180339887) % 1 < share)
+      // So the game is no faster
+      assert.ok(early.ticks - late.ticks <= 1)
+      const { length } = late.withTurn
+      assert.deepEqual(early.withTurn.slice(0, length), late.withTurn)
+      for (const [i, { now, tick, turn }] of early.places.entries()) {
+        const { tick: before, turn: turnBefore } = early.places[Math.max(i - 1, 0)]!
+        assert.ok(tick >= before - 1e-9 && turn >= turnBefore - 1e-9, `back at ${now}`)
+        // A tick that comes early makes the next ones longer a little sooner, or shorter
+        if (CHANGES.some(change => Math.abs(now - change) < 250)) continue
+        const wanted = late.places[i]!
+        assert.ok(Math.abs(tick - wanted.tick) + Math.abs(turn - wanted.turn) < 1e-6, `at ${now}`)
+      }
+    }
+  }
 })
