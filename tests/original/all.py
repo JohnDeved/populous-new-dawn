@@ -96,7 +96,8 @@ def changed(since):
 
 
 def sources():
-    return [file for kind in ('converted/*/*.c', '[!or]*/*.cpp') for file in sorted(ENGINE.glob(kind))]
+    return [file for kind in ('converted/*/*.c', '*/*.cpp') for file in sorted(ENGINE.glob(kind))
+            if file.parent.name != 'out']
 
 
 KINDS = dict(ours=ours, new=new, calls=calls)
