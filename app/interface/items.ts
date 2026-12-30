@@ -3,6 +3,7 @@
  * fields are those of the lists of tests/original/picture.py, so tests/original/lists.ts can compare ours with
  * the original's. Places are whole units, x and y the top left corner.
  */
+import type { Aside } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import { lineHeight, widthOf } from './fonts.ts'
 import type { Face } from './panel/model.ts'
@@ -150,11 +151,20 @@ type Thing = Pick<
 >
 /** Bit of `flags3`: the object is drawn on its way. All others are drawn a step behind. */
 const SMOOTH = 0x100
+const NOWHERE: Aside = { x: 0, y: 0, height: 0, way: { x: 0, y: 0, height: 0 } }
 
-/** So far above an object, wherever the picture shows it. */
-export function above(object: Thing, distance = 0): Spot {
-  const way = { x: object.velocity_x, y: object.velocity_y, height: object.velocity_height }
-  const spot = { x: object.x, y: object.y, height: object.height + distance }
+/** So far above an object, wherever the picture shows it. `aside`: that of `Game.asides`. */
+export function above(object: Thing, distance = 0, aside = NOWHERE): Spot {
+  const way = {
+    x: object.velocity_x + aside.way.x,
+    y: object.velocity_y + aside.way.y,
+    height: object.velocity_height + aside.way.height,
+  }
+  const spot = {
+    x: object.x + aside.x,
+    y: object.y + aside.y,
+    height: object.height + aside.height + distance,
+  }
   const name = `object ${object.id} ${distance}`
   if (object.flags3 & SMOOTH) return { name, ...spot, way }
   return { name, x: spot.x - way.x, y: spot.y - way.y, height: spot.height - way.height }

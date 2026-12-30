@@ -21,6 +21,9 @@
  */
 import { Copy } from './copy.ts'
 import type { Game, Mod } from './game.ts'
+import { Choice, choiceOf, countChosen } from './match-choice.ts'
+import { holdDeaths } from './match-deaths.ts'
+import { Glide } from './match-glide.ts'
 import { Heard } from './match-heard.ts'
 import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
@@ -33,10 +36,24 @@ import { CHEATS_ON, HAS_QUIT, IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from '.
 const [TURN, COUNTED] = [1000 / 12, 84]
 /** So many turns the game runs on without news. A way of 300 ms needs five or six. */
 const MOST_AHEAD = 20
-/** So many turns late, and behind the server, it does not run faster to be in time, but jumps. */
-const JUMPS = 3
-/** Milliseconds that an order comes too early rather than too late. */
-const MARGIN = 15
+/**
+ * So many turns late, and behind the server, it does not run faster to be in time, but jumps. So many turns too
+ * early it does not run slower, but goes back.
+ */
+const [JUMPS, TOO_EARLY] = [3, 6]
+/**
+ * Milliseconds that the page is ahead of what the line needs, and that an order has to spare at the server. The
+ * first is more, because a turn can come on the screen almost a tick late.
+ */
+const [MARGIN, SPARE] = [25, 5]
+/** The way to the server is measured by so many of the last orders. What comes in so few milliseconds is one of them. */
+const [MEASURED, TOGETHER] = [20, 40]
+/**
+ * The clock of the server follows from so many of the last turns. It can stand still, and goes on from there: then
+ * all turns are more than so many milliseconds late, and those of before say nothing any more. After a hole in the
+ * line the first ones are late too, but what has waited comes in fewer milliseconds than the last number.
+ */
+const [CLOCKED, STOOD_STILL, HOLE_FILLS] = [24, 900, 500]
 /** An order that has not come back after so many milliseconds is lost, or the server refuses it. */
 const LOST_AFTER = 4000
 /** How much slower or faster the game runs to be in time. */
@@ -56,10 +73,12 @@ export const GAP = 24
 const SUMS = 60
 /** Bytes of an order, and with its turn and seat as the server sends it. */
 const [ORDER, RECORD] = [15, 20]
-/** Place of the command in an order. */
-const COMMAND = 12
+/** Places in an order: the command, and in the one for a cast the spell, above three other bits. */
+const [COMMAND, SPELL] = [12, 7]
 /** The order that takes a player out of the match, which only the server gives, a spell, and a guard post. */
 const [GONE, CAST, PLACE_POST] = [0x1c, 0x51, 0x62]
+/** What the own Shaman calls when she casts: her word for each spell comes from here on. */
+const OWN_CASTS = 0x74
 /** Bit of `session_flags`: computer players rest. */
 const NO_SCRIPTS = 0x800000
 /** `sky_flash_counter` when a tribe is beaten. */
@@ -100,6 +119,8 @@ class Guess {
   done = new Map<number, Order[]>()
   sums = new Map<number, number>()
   wrong = false
+  /** The turn in which Lightning has struck a Shaman and the picture does not show it. */
+  struck = 0
 }
 
 export interface MatchTells {
@@ -152,6 +173,12 @@ export class Match {
   readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
+  /** The turn that the server has given to the last one that it has announced. */
+  private lastTurn = 0
+  private readonly choice: Choice
+  /** The turn of the cast that waits. */
+  private castTurn = 0
+  private readonly glide: Glide
   /** Guard posts that the player has taken away, and the turn for that. */
   private readonly freed: { turn: number; x: number; y: number }[] = []
 
@@ -170,6 +197,8 @@ export class Match {
   /** Of each turn on the screen: its first tick, and how many it had. */
   private readonly ticks = new Map<number, { frame: number; random: number; count: number }>()
   private readonly heard = new Heard()
+  /** What is told now belongs to an order that waits, see `early`. */
+  private isEarly = false
   /** For the screen, once the shown game is back in memory. */
   private later: (() => void)[] = []
   /** Bits of `session_flags` as the shown turns have left them, and as the certain ones. */
@@ -180,7 +209,12 @@ export class Match {
 
   /** When turn 0 would have come from the server, by each of the last messages. */
   private readonly starts: number[] = []
+  /** When the last closed turn has come. */
+  private heardAt = Infinity
+  /** Since when all of them come far too late. */
+  private lateSince = Infinity
   private readonly trips: number[] = []
+  private measuredAt = -Infinity
   private pace = 1
   private time0: { real: number; shown: number } | undefined
 
@@ -190,6 +224,8 @@ export class Match {
     this.tells = tells
     this.seat = plan.seat
     this.watches = plan.seat < 0
+    this.glide = new Glide(game)
+    this.choice = new Choice(game, plan.seat)
     this.now = tells.now ?? (() => performance.now())
     this.cheats = game.globals.session_flags & CHEATS_ON
     this.improved = game.globals.session_flags_2 & IMPROVED
@@ -217,7 +253,7 @@ export class Match {
   get waits(): boolean {
     if (!this.watches) return this.turn >= this.closed + MOST_AHEAD
     // Not by `origin`: the server stands still while no player is there
-    return (this.now() - this.starts.at(-1)!) / TURN > this.closed + MOST_AHEAD + WATCHES_BEHIND
+    return (this.now() - this.heardAt) / TURN > MOST_AHEAD + WATCHES_BEHIND
   }
   /** How much of the closed turns has been played, 0 to 1. While somebody catches up. */
   get progress(): number {
@@ -258,13 +294,21 @@ export class Match {
       if (turn <= this.closed) continue
       const [seat, packet] = [message[at + 4]!, message.slice(at + 5, at + RECORD)]
       this.orders.set(turn, [...(this.orders.get(turn) ?? []), { seat, packet }])
-      if (seat === this.seat) this.answered(packet, now)
+      if (seat !== this.seat) continue
+      this.lastTurn = turn
+      this.answered(packet, now)
     }
     const closed = view.getUint32(0, true)
     if (closed > this.closed) {
-      this.starts.push(now - closed * TURN)
-      if (this.starts.length > 60) this.starts.shift()
+      const start = now - closed * TURN
+      const isLate = start - Math.min(...this.starts) > STOOD_STILL
+      this.lateSince = isLate ? Math.min(this.lateSince, now) : Infinity
+      if (now - this.lateSince > HOLE_FILLS) this.starts.length = 0
+      // Late ones do not push out those that tell the clock
+      if (!isLate || !this.starts.length) this.starts.push(start)
+      if (this.starts.length > CLOCKED) this.starts.shift()
       this.closed = closed
+      this.heardAt = now
     }
     // A new line begins with all that the server knows. What is not in it never came there
     this.given = this.given.filter(({ old }) => !old)
@@ -280,8 +324,12 @@ export class Match {
 
   /** The page has measured the way to the server and back. */
   measured(trip: number): void {
+    const now = this.now()
+    // After a hole in the line all that has waited comes at once. Only the last one says how long the way is
+    if (now - this.measuredAt < TOGETHER) trip = Math.min(trip, this.trips.pop()!)
+    else this.measuredAt = now
     this.trips.push(trip)
-    if (this.trips.length > 20) this.trips.shift()
+    if (this.trips.length > MEASURED) this.trips.shift()
     // Now and then one takes very long. That is no reason to be far ahead all the time
     this.trip = this.trips.toSorted((a, b) => b - a)[Math.ceil((this.trips.length - 1) / 4)]!
   }
@@ -317,13 +365,14 @@ export class Match {
     // Esc in the main menu would lead back into it
     globals.load_level_flags |= HAS_QUIT
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
+    this.game.asides = undefined
     this.mod.remove()
     this.undo()
   }
 
   /**
-   * The order that waits happens now, and goes to the server. Call it where the engine has read its input,
-   * more than once in a turn if there is more.
+   * The order that waits goes to the server, and happens now if it comes in time for the next turn. Call it
+   * where the engine has read its input, more than once in a turn if there is more.
    */
   give(): void {
     this.game.stepBox()
@@ -336,13 +385,62 @@ export class Match {
     const packet = game.engine.bytes.slice(address, address + ORDER)
     game.engine.bytes.fill(0, address, address + ORDER)
     if (!ALLOWED.has(command) || this.behind > GAP || this.watches) return
-    const turn = shown.turn + 1
+    const at = this.now()
+    const inTime = this.starts.length ? Math.ceil((at - this.latest) / TURN) : 0
+    // No order comes before an older one. Without news nobody knows how far the server is
+    const last = Math.max(this.lastTurn, this.given.at(-1)?.turn ?? 0)
+    const most = this.closed + MOST_AHEAD + 1
+    const turn = Math.max(shown.turn + 1, this.closed + 1, Math.min(inTime, most), last)
     new DataView(packet.buffer).setUint32(0, turn, true)
     this.tells.send(packet)
-    const order = { seat, packet, turn, at: this.now() }
-    this.given.push(order)
-    shown.done.set(turn, [...(shown.done.get(turn) ?? []), order])
-    this.run('shown', turn, () => this.carryOut(order))
+    const waits = turn > shown.turn + 1
+    this.given.push({ seat, packet, turn, at })
+    if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
+    if (waits || this.choice.isEarly) this.showChoice(turn, packet)
+    this.giveOwn()
+  }
+
+  /**
+   * A cast that waits for its turn: the Shaman calls out at once, and there is a shot less on the button. Her turn
+   * does not tell it again. While she casts already, nothing comes of another one.
+   */
+  private announceCast(spell: number, turn: number): void {
+    const { game, seat } = this
+    const { cast_cooldown, shaman } = game.tribe(seat)
+    if (cast_cooldown || !shaman) return
+    this.castTurn = turn
+    if (game.waitingCast) return
+    game.waitingCast = spell
+    this.early(turn, () => game.events.tell('play_sound', shaman, OWN_CASTS + spell, 0))
+  }
+
+  /** An order that waits shows at once whom the player has chosen. */
+  private showChoice(turn: number, packet: Uint8Array): void {
+    const { choice, game, seat } = this
+    const chooses = choiceOf(packet)
+    if (chooses === 'stays') game.engine.call('clear_staged_orders', game.tribe(seat).address)
+    else if (chooses)
+      this.early(turn, () => choice.early(turn, () => this.carryOut({ seat, packet: chooses })))
+  }
+  /** What the picture shows before its turn. */
+  private early(turn: number, shows: () => void): void {
+    this.plays = 'shown'
+    this.turnNow = turn
+    this.isEarly = true
+    shows()
+    this.isEarly = false
+    this.plays = undefined
+  }
+
+  /** Own orders for the next turn that the shown game has not carried out. */
+  private giveOwn(): void {
+    const { choice, seat, shown } = this
+    const turn = shown.turn + 1
+    const done = shown.done.get(turn) ?? []
+    const rest = without(this.due(turn), done).filter(one => one.seat === seat)
+    if (!rest.length && !choice.isEarly) return
+    shown.done.set(turn, [...done, ...rest])
+    this.run('shown', turn, () => rest.forEach(one => this.carryOut(one)))
   }
 
   /** What goes around the engine, see `end`. */
@@ -398,6 +496,12 @@ export class Match {
         if (this.isRecent) this.later.push(() => this.tells.died?.({ id, seat, model }))
       },
     })
+    holdDeaths(
+      this.game,
+      mod,
+      () => this.guess !== undefined,
+      () => (this.guess!.struck ||= this.turnNow)
+    )
     // Only the computer of the owner has them, so a click takes one away without an order
     mod.hook('free_guard_post', {
       before: ({ post: { address, x, y } }) => {
@@ -419,14 +523,20 @@ export class Match {
         if (this.plays === 'shown') tell.call(events, name, ...given)
       } else if (this.isNew(this.nameOf(name, given))) tell.call(events, name, ...given)
     }
-    const { hurryOrder } = this.game
+    const { announceCast, hurryOrder } = this.game
     this.game.hurryOrder = () => this.give()
+    this.game.announceCast = spell => this.announceCast(spell, this.turn + 2)
     return () => {
       events.tell = tell
-      this.game.hurryOrder = hurryOrder
+      Object.assign(this.game, { announceCast, hurryOrder, waitingCast: 0 })
     }
   }
 
+  /** The game that plays a turn now, if it is not certain. */
+  private get guess(): Guess | undefined {
+    if (this.watches) return
+    return this.plays === 'shown' ? this.shown : this.plays === 'redone' ? this.redone : undefined
+  }
   /** The same sound of the same object is the same, even if it comes a turn later. */
   private nameOf(name: string, given: number[]): string {
     const { data } = this.game.engine
@@ -442,6 +552,7 @@ export class Match {
     return this.watches ? this.turnNow <= this.turn : this.closed - this.turnNow <= GAP
   }
   private isNew(what: string): boolean {
+    if (this.isEarly) return this.heard.early(what, this.turnNow)
     if (this.plays === 'again' || (this.plays === 'certain' && !this.isRecent)) return false
     return this.heard.isNew(what, this.turnNow, this.plays === 'certain')
   }
@@ -471,11 +582,14 @@ export class Match {
     })
     this.ticks.delete(turn - REMEMBERED)
     const done = shown.done.get(turn) ?? []
-    const rest = this.due(turn).filter(one => !done.some(other => isSameOrder(one, other)))
+    const rest = without(this.due(turn), done)
     shown.done.set(turn, [...done, ...rest])
     this.play('shown', turn, rest)
     shown.sums.set(turn, sumOf(this.game.engine))
     shown.turn = turn
+    this.glide.turn()
+    // Also of one that was lost on its way
+    if (turn >= this.castTurn) this.game.waitingCast = 0
   }
 
   /** The turn that should be on the screen: an order for the next one just comes in time. */
@@ -487,7 +601,8 @@ export class Match {
   }
   private jumps(now: number): boolean {
     if (this.watches) return this.behind > GAP
-    return this.turn < this.closed && this.goal(now) - this.turn > JUMPS
+    const late = this.goal(now) - this.turn
+    return (this.turn < this.closed && late > JUMPS) || late < -TOO_EARLY
   }
   /** When turn 0 had to be on the screen. */
   private get origin(): number {
@@ -498,6 +613,10 @@ export class Match {
   private last(now: number): number {
     if (!this.watches) return this.closed
     return Math.max(this.certainTurn, this.turn, this.jumps(now) ? this.goal(now) : 0)
+  }
+  /** Until when an order for turn 0 came in time. */
+  private get latest(): number {
+    return Math.min(...this.starts) - this.trip - SPARE
   }
   private steer(now: number, turn: number): void {
     const late = now - this.origin - turn * TURN
@@ -610,8 +729,9 @@ export class Match {
     this.away = false
     this.screen.put()
     if (replaced) {
-      this.replace()
+      // The own orders after it need the pause that this guess has left
       this.paused = globals.session_flags & PAUSED
+      this.replace()
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
@@ -647,19 +767,17 @@ export class Match {
 
   /** The better guess is in memory, and takes the place of the shown game. */
   private replace(): void {
-    const shown = (this.shown = this.redone!)
+    const old = this.copies.shown.image[0]!.content
+    this.shown = this.redone!
     this.redone = undefined
     this.vain = 0
-    this.screen.bringAlong(this.copies.shown.image[0]!.content)
+    this.screen.bringAlong(old)
     if (this.watches) showOwn(this.game)
-    const { turn } = shown
-    // The orders that the player has given since that turn
-    const own = this.due(turn + 1).filter(one => one.seat === this.seat)
-    if (!own.length) return
-    shown.done.set(turn + 1, own)
+    this.glide.correct(old)
+    this.choice.replaced()
     // His screen has them already, and he may have pressed a button since
     this.screen.take()
-    this.run('redone', turn + 1, () => own.forEach(one => this.carryOut(one)))
+    this.giveOwn()
     this.screen.put()
   }
 
@@ -673,8 +791,8 @@ export class Match {
     const sum = this.watches && turn > shown.turn && turn % SUMS ? 0 : sumOf(this.game.engine)
     for (const guess of [shown, redone]) {
       if (!guess || guess.turn < turn) continue
-      if (guess.sums.get(turn) !== sum || !isSameList(guess.done.get(turn), this.due(turn)))
-        guess.wrong = true
+      const isSameTurn = guess.sums.get(turn) === sum && guess.struck !== turn
+      if (!isSameTurn || !isSameList(guess.done.get(turn), this.due(turn))) guess.wrong = true
       guess.sums.delete(turn)
       guess.done.delete(turn)
     }
@@ -762,9 +880,15 @@ export class Match {
     game.milliseconds = (turn - 1) * COUNTED
     globals.session_flags_2 |= IMPROVED
     // Only an order may pause. The opening camera changes this bit too, and only on one computer
-    if (which === 'shown') globals.session_flags = (globals.session_flags & ~PAUSED) | this.paused
+    if (which === 'shown') {
+      globals.session_flags = (globals.session_flags & ~PAUSED) | this.paused
+      this.choice.before()
+    }
     work()
-    if (which === 'shown') this.paused = globals.session_flags & PAUSED
+    if (which === 'shown') {
+      this.choice.after(turn)
+      this.paused = globals.session_flags & PAUSED
+    }
     // A guess may see a victory that never comes, and it is never that of somebody who watches
     if (which === 'shown' || which === 'redone' || this.watches)
       globals.session_flags = (globals.session_flags & ~RESULT) | this.over
@@ -772,15 +896,21 @@ export class Match {
   }
 
   private carryOut({ seat, packet }: Order): void {
-    const { game } = this
+    const { choice, game, screen } = this
     const { engine } = game
     const tribe = game.tribe(seat)
+    if (this.plays === 'shown' && seat === this.seat && packet[COMMAND] === CAST)
+      game.waitingCast = 0
     if (!tribe.active || !mayGive(game, seat, packet)) return
     if (packet[COMMAND] === GONE) endReturn(game, seat)
     // Who watches has given none of them, also when he sees the match as this player does. But a spell has the
     // voice of the Shaman, and the others get a message
     const { player_tribe } = game.globals
     if (this.watches && packet[COMMAND] !== CAST) game.globals.player_tribe = seat ^ 1
+    // What it does to the interface was there before, see `showChoice`, and the player has gone on since
+    const isShown = this.plays === 'shown' && seat === this.seat && choice.isEarly && !this.isEarly
+    const keeps = isShown && choiceOf(packet) !== undefined
+    if (keeps) screen.take()
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there
     const waits = engine.bytes.slice(at, at + ORDER)
@@ -794,8 +924,8 @@ export class Match {
     }
     game.globals.player_tribe = player_tribe
     engine.bytes.set(waits, at)
-    // The next order can be for those that this one has selected
-    tribe.selected_count = engine.call('count_selected_people', tribe.address)
+    if (keeps) screen.put()
+    countChosen(game, seat)
     if (seat !== this.seat || packet[COMMAND] !== PLACE_POST) return
     // It counts later than the player saw it, and he may have taken the guard post away in between
     const seen = new DataView(packet.buffer, packet.byteOffset).getUint32(0, true)
@@ -834,5 +964,14 @@ const UNHEARD = new Set(['rebuild_globe_tile', 'autosave'])
 
 const isSame = (a: Uint8Array, b: Uint8Array) => a.every((byte, i) => byte === b[i])
 const isSameOrder = (a: Order, b: Order) => a.seat === b.seat && isSame(a.packet, b.packet)
+/** Those that are not among the others. Two can be the same, and both count. */
+function without(orders: Order[], others: Order[]): Order[] {
+  const left = [...others]
+  return orders.filter(one => {
+    const at = left.findIndex(other => isSameOrder(one, other))
+    if (at >= 0) left.splice(at, 1)
+    return at < 0
+  })
+}
 const isSameList = (a: Order[] = [], b: Order[] = []) =>
   a.length === b.length && a.every((one, i) => isSameOrder(one, b[i]!))

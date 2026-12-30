@@ -8,7 +8,8 @@
  *
  * One thing waits a turn longer, as in the original: a cast shortly before a hit throws the Shaman, see `carryOut`.
  *
- * In a match `hurryOrder` also sends the order to the others, see `Match.give`.
+ * In a match `hurryOrder` also sends the order to the others, see `Match.give`, and `announceCast` tells of a cast
+ * that waits.
  *
  * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`. And a click on the
  * world needs no tick of its own: see `Controls.hear`.
@@ -70,6 +71,7 @@ export function carryOut(game: Game): void {
     const { command, arg1, arg2 } = game.waitingOrder
     if (command === CAST && isThrownSoon(game)) {
       held.set(game, { turn: game.state.order_turn, ticks: 0, cast: [command, arg1, arg2] })
+      game.announceCast(arg1 >>> 27)
       game.engine.call('clear_staged_packets')
     } else if (command) game.hurryOrder()
   }
