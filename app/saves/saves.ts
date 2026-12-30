@@ -43,7 +43,7 @@ export class Folder {
 
 /**
  * Behind the places of the player come those that tabs hold for themselves: a quick save, two
- * automatic ones, and so on, see engine/converted/frontend/saves.h. Each open tab holds one for its quick
+ * automatic ones, and so on, see engine/frontend/saves.cpp. Each open tab holds one for its quick
  * save, and one for the automatic saves of the game that runs there.
  */
 const [OWN, LAST, EACH] = [8, 20, 3]

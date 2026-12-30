@@ -23,11 +23,11 @@ static bool can_be_chosen(const MenuRow &row) {
   if (row.item->has(ItemFlag::unavailable)) return false;
   switch (row.kind) {
     case RowKind::opens_menu:
-    case RowKind::button:
     case RowKind::value_button:
     case RowKind::text_field:
     case RowKind::number:
     case RowKind::slider: return true;
+    case RowKind::button:  // ours: the original has no grey buttons, see `greyOut` in app/flow.ts
     case RowKind::choice:
     case RowKind::on_off: return !row.item->has(ItemFlag::grey);
     default: return false;

@@ -5,15 +5,23 @@
 
 /** Places 1 to 8 are the player's own. The quick save has the next one, and can only be loaded. */
 constexpr i32 own_places = 8, quick_save = 9;
+/**
+ * Ours: the tabs of the browser share four quick saves, each with two automatic ones behind it, see
+ * app/saves/saves.ts. The original only has the first quick save.
+ */
+constexpr i32 first_own = 10, last_own = 20, places_of_a_tab = 3;
 /** Row of the list in both menus. In the menu to load the next row is the button Load. */
 constexpr i32 list_row = 1, load_row = 2, ok_row = 2, cancel_row = 3;
 /** Numbers of texts. */
-constexpr i32 no_name = 284, quick_save_name = 1183;
+constexpr i32 automatic_name = 264, no_name = 284, quick_save_name = 1183;
 /** Letters that a name can have. */
 constexpr i32 name_room = 31;
 
 /** The campaign record, which is the file HDR of a saved game. */
-constexpr i32 record_size = 0x1398, record_name = 0x38;
+constexpr i32 record_size = 0x1398, record_name = 0x38, record_levels = 0x60, record_flags = 0x1390,
+              record_level = 0x1396;
+constexpr i32 level_size = 0xa4, campaign_levels = 25;
+constexpr u32 level_won = 0x1, single_mission = 0x100;  // bits of a level, and of the flags
 
 static MenuList &list_of(MenuId number) { return reinterpret_cast<MenuList &>(item_of(number, list_row)); }
 static i32 chosen_place(const MenuList &list) { return list.entries[list.chosen].value; }
@@ -39,22 +47,53 @@ static void copy_name(wchar_t *to, const u8 *record) {
   while (record[record_name + i++]);
 }
 
+static bool is_quick(i32 slot) { return slot >= quick_save && (slot - quick_save) % places_of_a_tab == 0; }
+
+/** Where a saved game goes on. On the star map after a mission that is the first one that is not won. */
+static i32 mission_of(const u8 *record) {
+  const u8 level = record[record_level];
+  if (*reinterpret_cast<const u32 *>(record + record_flags) & single_mission) return level;
+  if (level < campaign_levels) return level + 1;
+  i32 mission = 1;
+  while (mission < campaign_levels && record[record_levels + (mission - 1) * level_size] & level_won) mission++;
+  return mission;
+}
+
+static void write_entry(MenuEntry &entry, const u8 *record) {
+  if (is_quick(entry.value)) _wcscpy(entry.text, texts[quick_save_name]);
+  else if (entry.value > quick_save) _swprintf(entry.text, L"%s %d", texts[automatic_name], mission_of(record));
+  else if (!record[record_name]) _wcscpy(entry.text, texts[no_name]);
+  else copy_name(entry.text, record);
+}
+
+/** Ours: the list can have more or fewer entries than the last time, and more than the box has room for. */
+static void fit_list(MenuList &list) {
+  const i32 hidden = larger(list.count - list.shown, 0);
+  if (hidden) list.set(ItemFlag::scrolls);
+  list.first = smaller(list.first, hidden);
+  list.chosen = smaller(list.chosen, list.count - 1);
+}
+
 // 004c4040
+/** The original knows nothing of the saves that are ours. If there are some, empty places are left out. */
 HOOKABLE void list_saves(MenuList *list, i32 to_load) {
   u8 record[record_size];
+  bool has_ours = false;
+  for (i32 slot = first_own; to_load && slot <= last_own; slot++) has_ours |= read_record(record, slot);
+  const i32 places = has_ours ? last_own : to_load ? quick_save : own_places;
   if (list->entries) free_1(list->entries);
-  list->count = to_load ? quick_save : own_places;
-  list->entries = static_cast<MenuEntry *>(malloc_1(list->count * sizeof(MenuEntry)));
-  for (i32 slot = 1; slot <= list->count; slot++) {
-    MenuEntry &entry = list->entries[slot - 1];
+  list->entries = static_cast<MenuEntry *>(malloc_1(places * sizeof(MenuEntry)));
+  list->count = 0;
+  for (i32 slot = 1; slot <= places; slot++) {
+    const bool is_there = read_record(record, slot);
+    if (has_ours && !is_there) continue;
+    MenuEntry &entry = list->entries[list->count++];
     entry.text[0] = 0;  // an empty place
     entry.pointed = 0;
     entry.value = slot;
-    if (!read_record(record, slot)) continue;
-    if (slot == quick_save) _wcscpy(entry.text, texts[quick_save_name]);
-    else if (!record[record_name]) _wcscpy(entry.text, texts[no_name]);
-    else copy_name(entry.text, record);
+    if (is_there) write_entry(entry, record);
   }
+  fit_list(*list);
 }
 
 static void forget_entries(MenuList &list, i32 &is_new) {
@@ -101,10 +140,11 @@ HOOKABLE void pick_game_to_load(MenuList *, i32 twice) {
 }
 
 // 004c43a0
+/** The original takes the row for the place. Ours can leave places out, see `list_saves`. */
 HOOKABLE void delete_picked_game() {
   char path[272];
   MenuList &list = list_of(MenuId::load);
-  const i32 slot = list.chosen + 1;
+  const i32 slot = chosen_place(list);
   path_of_record(path, slot);
   if (!get_file_attrs(path)) return;
   delete_file(path);

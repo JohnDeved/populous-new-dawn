@@ -35,6 +35,8 @@ HOOKABLE void step_star_map() {
   measure_time();
   // A key or the menu may have changed that
   if (!has(StarMapFlag::menu_open)) {
+    // Ours: the original finds the button under the pointer only after the click, so a quick click misses
+    draw_star_map_panel();
     click_star_map_panel();
     draw_star_map_panel();
   }
