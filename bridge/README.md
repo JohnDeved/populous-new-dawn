@@ -94,7 +94,7 @@ The packs `core` and those of the map must be there before. Of a name count 15 l
 | When | Call |
 | --- | --- |
 | Every frame | `clock.advance(match.time(now), ...)` in place of `clock.advance(now, ...)`, with a new `Clock` for the match. It runs up to 15 % faster or 8 % slower, to be in time. `tick` as always; a tick of a match can be one without a new turn |
-| In `controls` of `tick`, after each thing that can give an order | `match.give()`. During a match `hurryOrder()` is the same. Two orders in one turn need two calls. It ends a box around people too, see `endBox` |
+| In `controls` of `tick`, after each thing that can give an order | `match.give()`. During a match `hurryOrder()` is the same. Two orders in one turn need two calls. It ends a box around people too, see `stepBox` |
 | Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
 | `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
 | `{differs}` | `match.again()`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |

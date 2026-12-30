@@ -43,7 +43,8 @@ const LONGEST = 4 * 60 * 60 * SECOND
 /** Turns after a difference until the next one counts. */
 const PAUSE = 10 * SECOND
 /**
- * Messages of a player in a second, and at once. The fastest has 12 orders, a sum and a word in a second.
+ * Messages of a player in a second, and at once. A hand that clicks 20 times
+ * in a second sends about 18 orders, a sum and a word in it. Only a program that clicks reaches the limit.
  * After a hole in his line all of them come together, and after a minute he is out. A longer one, such as a
  * line of chat, counts as one for each `PIECE` bytes.
  */

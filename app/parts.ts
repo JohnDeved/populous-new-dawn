@@ -500,6 +500,8 @@ export interface Controls extends Part {
   deliver(): void
   /** Something waits that should not wait for the time of the next tick, see bridge/clock.ts. */
   readonly hurries?: boolean
+  /** Once per picture in a mission, after its ticks: clicks on the world that still wait, and need no tick. */
+  hear?(): void
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }

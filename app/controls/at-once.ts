@@ -8,7 +8,8 @@
  *
  * In a match `hurryOrder` also sends the order to the others, see `Match.give`.
  *
- * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`.
+ * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`. And a click on the
+ * world needs no tick of its own: see `Controls.hear`.
  */
 import type { Game } from '../../bridge/game.ts'
 import {
@@ -39,6 +40,6 @@ export function isAtOnce(game: Game): boolean {
 /** Carry out the order that waits, if there is one. */
 export function carryOut(game: Game): void {
   if (!isAtOnce(game)) return
-  game.endBox()
+  game.stepBox()
   if (game.waitingOrder.command) game.hurryOrder()
 }

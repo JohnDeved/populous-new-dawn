@@ -287,6 +287,8 @@ class Replay(Pair):
         o, self.under, link = self.o, point, point.get('link')
         o.set_u16(address('window_button'), point.get('button', -1))
         o.set_u8(address('info_panel_pointed'), 2 if point.get('panel') else 0)
+        if point.get('onWorld'):
+            o.set_u32(address('pointer_on_panel'), 0)
         for number in point.get('stays', ()):
             panel = address('info_panels') + size('info_panel') * number
             if o.u8(panel + offset('info_panel', 'phase')) == 1:
@@ -409,8 +411,12 @@ class Replay(Pair):
         if any(step[:2] == ['set', 'default_key_bindings'] for step in self.now.get('before', ())):
             o.call(FUNCTION['load_key_bindings'], 0)  # it asks lists that it has made from the table
         self.before = {}
+        # The page did this before the tick, and new objects remember the picture
+        frame = o.u32(address('frame_counter'))
+        o.set_u32(address('frame_counter'), frame - 1)
         for step in self.now.get('before', ()):
             self.take(step)
+        o.set_u32(address('frame_counter'), frame)
         self.dropped, self.to_menu = False, self.menu_open
         o.cpu.context_restore(self.started)
         self.run(FIRST_STEP, FUNCTION['deliver_input_events'])

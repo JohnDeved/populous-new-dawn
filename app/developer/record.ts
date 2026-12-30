@@ -35,6 +35,8 @@ const LONGEST = 2 * 60 * 60 * 40
 /** Bit of `session_flags`: the original's cheats are on. */
 const CHEATS = 0x8000
 const NOTHING: readonly Step[] = []
+/** They change nothing, and `Controls` calls them for each click. */
+const ASKS = new Set<string>(['window_is_open'])
 
 /** One recording as it grows. */
 interface Part {
@@ -107,7 +109,7 @@ export class Recorder {
     this.longest = longest
     const { engine } = game
     this.places = TOLD.map(([name]) => engine.address(name))
-    const { point, key, mouse, pressButton, hurryOrder, order, action, tick, restore } = game
+    const { point, key, mouse, pressButton, hurryOrder, order, action, tick, hear, restore } = game
     const { call } = engine
     game.point = pointed => {
       if (this.busy) return point.call(game, pointed)
@@ -126,7 +128,7 @@ export class Recorder {
     game.pressButton = id => this.note(['button', id], () => pressButton.call(game, id))
     game.hurryOrder = () => this.note(['hurry'], () => hurryOrder.call(game))
     const noted: typeof call = (name, ...given) =>
-      this.busy
+      this.busy || ASKS.has(name)
         ? call.call(engine, name, ...given)
         : this.note(['call', name, ...given], () => call.call(engine, name, ...given))
     /** The engine reads its input: what is called now comes from the player. */
@@ -156,6 +158,12 @@ export class Recorder {
       ;({ controls } = given)
       tick.call(game, { ...given, controls: asked })
       this.finish()
+    }
+    game.hear = given => {
+      if (this.busy) return hear.call(game, given)
+      this.readTold()
+      hear.call(game, () => reading(given))
+      this.readBits()
     }
     game.restore = image => {
       // Too late for a checksum: the engine has begun to load it
@@ -366,7 +374,13 @@ export class Recorder {
       const value = globals[name] & mask
       if (value !== this.bits[i]) (steps ??= []).push(['bits', name, mask, value])
     }
-    if (steps) this.before.unshift(...steps)
+    if (steps) this.before.push(...steps)
+  }
+  /** What the engine itself has changed there needs no word. */
+  private readBits(): void {
+    const { globals } = this.game
+    for (let i = 0; i < TOLD_BITS.length; i++)
+      this.bits[i] = globals[TOLD_BITS[i]![0]] & TOLD_BITS[i]![1]
   }
 
   private forget(): void {
@@ -379,8 +393,7 @@ export class Recorder {
     const { part, before, during, restBefore, restDuring, hands, flights, tick } = this
     this.inTick = false
     const { globals } = this.game
-    for (let i = 0; i < TOLD_BITS.length; i++)
-      this.bits[i] = globals[TOLD_BITS[i]![0]] & TOLD_BITS[i]![1]
+    this.readBits()
     this.tick++
     if (part && !this.over) {
       const { recording } = part

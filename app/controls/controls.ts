@@ -27,7 +27,7 @@ import { carryOut, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
-import { FIND, HIGHER, Keys, NEARER } from './keys.ts'
+import { FIND, HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
 import { createOwnKeys } from './own-keys.ts'
 import { isOnPage } from './page.ts'
 import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
@@ -82,6 +82,8 @@ interface Spot {
   x: number
   y: number
   pointed: Pointed
+  /** That is a part of the interface. */
+  covered: boolean
 }
 /** Where the first button went down, and the ticks since then. */
 interface Press extends Spot {
@@ -161,6 +163,8 @@ export function createControls(
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
+  /** Codes of what went down, and no tick has seen it down yet. */
+  const fresh = new Set<number>()
   /** Something of the interface went down, and no picture has shown it yet. */
   let unseen = false
   /** What `obstacles` has said in the last tick. */
@@ -275,7 +279,7 @@ export function createControls(
     const { x, y } = pointer
     if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
-    const at = { x, y, pointed: look() }
+    const at = { x, y, pointed: look(), covered: interfaces.at(x, y) !== undefined }
     const from = button === FIRST && !down ? pressed : undefined
     waiting.push({ at, from, code, down, act: () => game.mouse(code, down) })
     if (button === FIRST) pressed = down ? { ...at, ticks: 0 } : undefined
@@ -285,16 +289,43 @@ export function createControls(
   function pointed(): Pointed {
     const event = waiting.find(({ at }) => at)
     const from = event ? event.from : pressed
-    asPressed = from !== undefined && isClick(from, event?.at ?? pointer)
-    if (from && asPressed) return from.pointed
-    return event?.at?.pointed ?? look()
+    if (from) from.ticks++
+    return foundAt(event?.at, from)
+  }
+  /** The same for a click, or where the pointer is now. */
+  function foundAt(at: Spot | undefined, from: Press | undefined): Pointed {
+    asPressed = from !== undefined && isClick(from, at ?? pointer)
+    const now = from && asPressed ? from.pointed : (at?.pointed ?? look())
+    told = now.screen
+    return at && !at.covered && isAtOnce(game) ? { ...now, onWorld: true } : now
   }
   /** It went down for an order, or on a person, and is no box yet. */
   function isClick(from: Press, { x, y }: { x: number; y: number }): boolean {
-    if (++from.ticks > CLICK_LASTS || !isAtOnce(game)) return false
+    if (from.ticks > CLICK_LASTS || !isAtOnce(game)) return false
     const { pointer_tool: tool } = globals
     if (tool !== HOLDS_ORDER && tool !== HOLDS_PERSON) return false
     return Math.hypot(x - from.x, y - from.y) <= DRAG_STARTS * size.seen
+  }
+
+  /**
+   * A click on the world that needs no tick of its own, however many the tick has had, and none at all if one
+   * is ahead already. And a key that is only held. All others wait for what a tick does with them.
+   */
+  function isQuick({ at, code, down }: Event): boolean {
+    if (code === undefined || at?.covered) return false
+    if (at && code === MOUSE.middle) return false
+    if (!at && (down ? !HELD.has(code) : fresh.has(code) && !MODIFIERS.has(code))) return false
+    if (unseen || !game.hears || !isAtOnce(game) || locked() || keys.types) return false
+    return globals.draw_mode !== GLOBE && !isCovered(game)
+  }
+  function pass(event: Event) {
+    const { at, code, down } = event
+    waiting.shift()
+    if (down) fresh.add(code!)
+    if (at) betweenNames = Boolean(down) && keys.types
+    if (down && at?.covered) unseen = true
+    event.act()
+    carryOut(game)
   }
 
   /** With the free zoom the middle button turns the view, and tilts it. */
@@ -353,7 +384,7 @@ export function createControls(
       pushExtra(() => game.action(INSPECT_END))
       // The release of the right button must not let the selected people go
       waiting.push({
-        at: { x: -1, y: -1, pointed: { screen: NOWHERE } },
+        at: { x: -1, y: -1, pointed: { screen: NOWHERE }, covered: true },
         act: () => game.mouse(MOUSE.right, false),
       })
     },
@@ -706,9 +737,7 @@ export function createControls(
       touch.tick()
       const { due } = camera
       if (due) pushExtra(due)
-      const now = pointed()
-      told = now.screen
-      game.point(now)
+      game.point(pointed())
     },
 
     get hurries() {
@@ -718,30 +747,41 @@ export function createControls(
 
     deliver() {
       let spot: Event['at']
-      const fresh: number[] = []
       const now = obstacles()
       const fewer = now < before
       before = now
       // From a button of the control panel, or from others since the last tick
       carryOut(game)
       while (waiting.length) {
-        const { at, code, down, act, last } = waiting[0]!
-        // A press lasts a tick at least, or a tap on a trackpad draws a box from where the last
-        // one began
-        if (!down && fresh.includes(code!)) return
-        // Nor does it end before it has reached what it was meant for
-        if (at && !down && fewer) return
-        if (down) fresh.push(code!)
-        // The engine looks at one place in a tick, and the next click has its own
-        if (at && spot && (asPressed || at.x !== spot.x || at.y !== spot.y)) return
-        spot ??= at
-        if (at) betweenNames = Boolean(down) && keys.types
-        waiting.shift()
-        if (down && at && interfaces.at(at.x, at.y)) unseen = true
-        act()
-        carryOut(game)
-        if (last) return
+        const event = waiting[0]!
+        const { at, code, down, last } = event
+        // Of a flight too the engine only takes a note, and the next `aim` would wipe it out
+        const flies = engine.bytes[engine.address('camera_command')]
+        if ((!at || spot) && !flies && isQuick(event)) {
+          if (at) game.aim(foundAt(at, event.from))
+        } else {
+          // A press lasts a tick at least, or the engine never sees it down
+          if (!down && fresh.has(code!)) break
+          // Nor does it end before it has reached what it was meant for
+          if (at && !down && fewer) break
+          // The engine looks at one place in a tick, and the next click has its own
+          if (at && spot && (asPressed || at.x !== spot.x || at.y !== spot.y)) break
+        }
+        spot = at ?? spot
+        pass(event)
+        if (last) break
       }
+      fresh.clear()
+    },
+
+    hear() {
+      if (!waiting.length || !isQuick(waiting[0]!)) return
+      game.hear(() => {
+        for (let event; (event = waiting[0]) && isQuick(event);) {
+          if (event.at) game.aim(foundAt(event.at, event.from))
+          pass(event)
+        }
+      })
     },
 
     turn: () => camera.turn(),
