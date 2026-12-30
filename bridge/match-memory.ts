@@ -58,10 +58,11 @@ const SCREEN = [
   [STATE + 0xccd12, STATE + 0xccd14], // portrait in the panel
   [STATE + 0xccd1c, STATE + 0xccd20], // camera that follows somebody
 ] as const
-/** The same in the record of his tribe: camera, box around people, orders that are being given. */
+/** The same in the record of his tribe. */
 const OWN = [
-  [0, 0x36],
-  [0x8b1, 0x911],
+  [0, 0x36], // camera
+  [0x8b1, 0x911], // box around people, orders that are being given
+  [0xc23, 0xc24], // which kinds of people he has chosen
 ] as const
 
 /** Bits of `session_flags` that a turn decides. The others are the player's. */

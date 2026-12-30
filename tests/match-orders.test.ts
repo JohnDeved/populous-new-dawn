@@ -24,7 +24,7 @@ import { booted, files, skip } from './match-play.ts'
 const TURN = 1000 / 12
 /** Classes of objects, two models of the first, and one of the last. */
 const [PERSON, BUILDING, VEHICLE, PLAN, HELPER, BRAVE, SPY, POST] = [1, 2, 4, 9, 10, 2, 5, 16]
-const [SCENERY, TREE, BOAT, BALLOON] = [5, 1, 1, 3]
+const [SCENERY, TREE, STONE_HEAD, BOAT, BALLOON] = [5, 1, 9, 1, 3]
 /** Commands: build, choose only this one, one more, send, leave (only the server), end of a level, pause, guard post. */
 const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST, CAST] = [
   0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62, 0x51,
@@ -43,8 +43,8 @@ const [SPELL, ARMAGEDDON] = [11, 18]
 const UP = 0xc8
 /** Goes to a place on the ground, and attacks somebody. */
 const [WALK, ATTACK] = [3, 0x1c]
-/** Goes into his building, attacks one, chops a tree, and boards a boat or balloon. */
-const [ENTER, RAID, CHOP, BOARD] = [8, 0x13, 7, 0x16]
+/** Goes into his building, attacks one, chops a tree, boards a boat or balloon, and prays. */
+const [ENTER, RAID, CHOP, BOARD, PRAY] = [8, 0x13, 7, 0x16, 0x1b]
 /** Bit of `load_level_flags`: what is under the pointer decides the order. */
 const HAS_CHOSEN = 0x20000
 type Order = readonly [seat: number, command: number, first: number, second: number]
@@ -435,6 +435,12 @@ const onThing = ({ id, x, y }: Records['object']) => ({ thing: id, ground: { x, 
 async function clicks(t: TestContext, busy: boolean) {
   const it = await table(t)
   const { braves, create, game, match, orders, other, server, turn } = it
+  const { engine, player } = game
+  const scenery = (model: number) => {
+    const all: Records['object'][] = []
+    game.each(one => void (one.model === model && all.push(one)), SCENERY)
+    return all[0]!
+  }
   const things: Record<'hut' | 'hisHut' | 'boat' | 'balloon', Records['object']>[] = []
   const mod = game.mod('things')
   t.after(() => mod.remove())
@@ -447,6 +453,10 @@ async function clicks(t: TestContext, busy: boolean) {
         boat: create(VEHICLE, BOAT, 0, 1000),
         balloon: create(VEHICLE, BALLOON, 0, 1500),
       }
+      // Only the Shaman may use it
+      const trigger = engine.call('vault_trigger', scenery(STONE_HEAD).address)
+      engine.bytes.set([3], trigger + 0x68)
+      engine.bytes.set([1], trigger + 0x6d)
     },
   })
   play(it, 125)
@@ -471,9 +481,9 @@ async function clicks(t: TestContext, busy: boolean) {
     }
   }
   const { hut, hisHut, boat, balloon } = things[0]!
-  const trees: Records['object'][] = []
-  game.each(one => void (one.model === TREE && trees.push(one)), SCENERY)
-  const { start_x: x, start_y: y } = game.player
+  const { start_x: x, start_y: y } = player
+  const shaman = onPerson(game.view('object', player.shaman))
+  const head = onThing(scenery(STONE_HEAD))
   const [brave, sailor, pilot] = braves().map(onPerson) as [Place, Place, Place]
   const water = { ground: { x: 0, y: 0 } }
   const rows: Record<string, Place[]> = {
@@ -482,9 +492,11 @@ async function clicks(t: TestContext, busy: boolean) {
     'enemy man': [brave, onPerson(braves(1)[0]!)],
     'enemy hut': [brave, onThing(hisHut)],
     'own hut': [brave, onThing(hut)],
-    tree: [brave, onThing(trees[0]!)],
+    tree: [brave, onThing(scenery(TREE))],
     'boat, water': [sailor, onThing(boat), water],
     'balloon, water': [pilot, onThing(balloon), water],
+    'stone head': [brave, head],
+    'stone head, Shaman': [shaman, head],
   }
   const given = Object.entries(rows).map(([name, places]) => {
     const before = orders().length
@@ -511,6 +523,8 @@ test('a click gives the same order however busy the enemy is', { skip }, async t
     ['tree', CHOP],
     ['boat, water', BOARD, WALK],
     ['balloon, water', BOARD, WALK],
+    ['stone head'],
+    ['stone head, Shaman', PRAY],
   ])
   // All of an order but its turn
   const [quiet, busy] = runs.map(({ given }) =>
