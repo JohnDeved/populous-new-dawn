@@ -37,19 +37,31 @@ export function teamsOf(seats: Room['seats']): number[][] {
 /** Why these players cannot fight each other on this map. */
 export function faultOf(seats: Room['seats'], { players }: NetworkMap): string | undefined {
   const count = seats.filter(Boolean).length
-  if (count < 2) return count ? 'Only one plays' : 'Nobody plays'
+  if (count < 2) return 'A match needs two players'
   if (seats.some((one, seat) => one && seat >= players))
     return `This map has only ${players} places`
-  return teamsOf(seats).length < 2 ? 'All are in one team' : undefined
+  return teamsOf(seats).length < 2 ? 'A match needs two teams' : undefined
 }
 
-/** Why the match cannot begin yet. Without a line nobody is waited for, because the server leaves him out. */
-export function missingOf({ seats, you, host }: Told, map: NetworkMap): string | undefined {
+/**
+ * What the match waits for, as the player reads it. The host is ready when he starts it. Without a line nobody is
+ * waited for, because the server leaves him out. `loaded`: the files of the map are here.
+ */
+export function missingOf(
+  { seats, you, host, watching }: Told,
+  map: NetworkMap,
+  loaded = true
+): string | undefined {
   const here = seats.map(one => (one?.here ? one : null))
   const fault = faultOf(here, map)
   if (fault) return fault
-  if (here.some(one => one && !one.ready)) return 'Not all are ready'
-  return you === host ? undefined : 'The host starts the match'
+  if (here[you] && !loaded) return 'Loading the map'
+  if (you !== host && here[you]?.ready === false) return 'Waiting for you'
+  const late = here.flatMap((one, seat) => (one && !one.ready && seat !== host ? [one.name] : []))
+  if (late.length > 2) return `Waiting for ${late.length === 3 ? 'three' : 'four'} players`
+  if (late.length) return `Waiting for ${late.join(' and ')}`
+  const { name } = seats[host] ?? watching.find(({ who }) => who === host) ?? { name: 'the host' }
+  return you === host ? undefined : `Waiting for ${name} to start`
 }
 
 /** The same for all players but for `seat`. Who has come back finds it as it was. */

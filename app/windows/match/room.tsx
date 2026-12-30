@@ -1,14 +1,7 @@
-import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Room } from '../../parts.ts'
-import { Button, Field, Heading, List, Row, Tabs, Text, Window } from '../parts/parts.tsx'
-import { Land } from './land.tsx'
+import { Button, Field, List, Row, Text, Window } from '../parts/parts.tsx'
+import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
 import { NAME, type People, WORDS } from './people.ts'
 import { gameOf, Teams, TRIBES, tribeOf } from './teams.tsx'
@@ -16,10 +9,8 @@ import { gameOf, Teams, TRIBES, tribeOf } from './teams.tsx'
 import './match.css'
 
 /** Numbers of texts of the original. Of what is new it has none. */
-const [START, BACK, MULTIPLAYER, PLAYERS] = [318, 328, 307, 339]
-const [READY, CREATE, JOIN, CONNECTING, PLAYER_NAME, MESSAGE, LOADING] = [
-  386, 455, 456, 481, 485, 486, 515,
-]
+const [START, BACK, MULTIPLAYER] = [318, 328, 307]
+const [CREATE, JOIN, CONNECTING, PLAYER_NAME, MESSAGE] = [455, 456, 481, 485, 486]
 /** How long the question stays whether the player wants to leave, in milliseconds. */
 const ASKS = 4000
 
@@ -114,76 +105,34 @@ const Waits = ({ game, room }: Given) => (
   </Window>
 )
 
-/** On a phone one part after the other shows. The sizes are those of parts.css and match.css. */
-const phone = matchMedia('(max-width: 480px), (pointer: coarse) and (max-height: 480px)')
-const onPhone = (tell: () => void) => {
-  phone.addEventListener('change', tell)
-  return () => phone.removeEventListener('change', tell)
-}
-
 function InRoom({ game, room, people }: Given) {
-  const isNarrow = useSyncExternalStore(onPhone, () => phone.matches)
-  const [open, setOpen] = useState(0)
-  /** The last line that was seen while the chat did not show. */
-  const [seen, setSeen] = useState(-1)
+  /** The host chooses a map, in place of the room. */
+  const [picks, setPicks] = useState(false)
   const [asks, setAsks] = useState(false)
   useEffect(() => {
     if (!asks) return
     const timer = setTimeout(() => setAsks(false), ASKS)
     return () => clearTimeout(timer)
   }, [asks])
-  const { you, seats, state } = room
+  const { you, seats, state, notice, missing } = room
   const ended = state === 'ended'
+  const isHost = you === room.host
   const me = seats[you]
   const leave = () => (asks || ended ? room.leave() : setAsks(true))
-
-  const last = people.lines.at(-1)?.id ?? -1
-  const news = people.lines.filter(({ id, who }) => who && id > seen).length
-  const result = (
-    <h1 className="pop-result">
-      {room.watches
-        ? wonBy(room)
-        : room.result === 'won'
-          ? 'You have won'
-          : room.result
-            ? 'You have lost'
-            : 'You have left the game'}
-    </h1>
-  )
-  const players = game.text(PLAYERS)
-  const parts: Record<string, ReactNode> = {
-    Map: <Land {...{ room }} />,
-    Chat: <Chat {...{ game, room, people }} />,
-    [players]: (
-      <>
-        <header>
-          {!isNarrow && <Heading>{players}</Heading>}
-          <strong>{gameOf(room)}</strong>
-          {!ended && <Link link={room.link} />}
-        </header>
-        <Teams {...{ room, people }} />
-      </>
-    ),
+  // Another one is the host now
+  if (picks && (!isHost || ended)) setPicks(false)
+  if (picks) {
+    const back = () => setPicks(false)
+    return (
+      <Window onClose={back}>
+        <Maps {...{ room }} onBack={back} />
+      </Window>
+    )
   }
-  const pages = [players, 'Chat', 'Map']
-  const names = pages.map((name, i) => (i === 1 && open !== 1 && news ? `${name} (${news})` : name))
-  const shown = isNarrow ? [pages[open]!] : Object.keys(parts)
   return (
     <Window onClose={leave}>
-      {ended && result}
-      {isNarrow && (
-        <Tabs
-          pages={names}
-          open={names[open]!}
-          onOpen={name => {
-            // What has come until now was seen, or will be at once
-            if (open === 1 || names.indexOf(name) === 1) setSeen(last)
-            setOpen(names.indexOf(name))
-          }}
-        />
-      )}
       <div
-        className={isNarrow ? 'pop-room pop-narrow' : 'pop-room'}
+        className="pop-match"
         onKeyDown={event => {
           // From a field Esc only leads back to the window, or a line of the chat would end in leaving
           if (event.key !== 'Escape' || !(event.target instanceof HTMLInputElement)) return
@@ -191,44 +140,54 @@ function InRoom({ game, room, people }: Given) {
           event.currentTarget.closest<HTMLElement>('.pop-window')!.focus()
         }}
       >
-        {shown.map(name => (
-          <section key={name}>
-            {!isNarrow && name !== players && <Heading>{name}</Heading>}
-            {parts[name]}
-          </section>
-        ))}
-      </div>
-      <footer className="pop-ends">
-        <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
-        <Text small>{room.notice ?? (ended ? (room.missing ?? '') : hintOf(room))}</Text>
-        {ended ? (
-          <Button onClick={room.again} disabled={room.missing !== undefined}>
-            {room.watches && !room.winners ? 'Watch again' : 'Play again'}
-          </Button>
-        ) : (
-          <>
-            {me && (
+        <header>
+          <h1 className={ended ? 'pop-gold' : ''}>{ended ? resultOf(room) : gameOf(room)}</h1>
+          {!ended && <Invite link={room.link} />}
+        </header>
+        <div className="pop-room">
+          <Teams {...{ room, people }} />
+          <aside>
+            <Land {...{ room }} onChange={isHost && !ended ? () => setPicks(true) : undefined} />
+            <Chat {...{ game, room, people }} />
+          </aside>
+        </div>
+        <footer>
+          <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
+          <p>{notice ?? (ended ? '' : (missing ?? 'All are ready'))}</p>
+          {ended ? (
+            <Button onClick={room.again}>
+              {room.watches && !room.winners ? 'Watch again' : 'Play again'}
+            </Button>
+          ) : isHost ? (
+            <Button onClick={room.start} disabled={(notice ?? missing) !== undefined}>
+              {game.text(START)}
+            </Button>
+          ) : (
+            me && (
               <span className={me.ready ? 'pop-chosen' : ''}>
-                <Button onClick={() => room.ready(!me.ready)} disabled={!room.loaded}>
-                  {room.loaded ? (me.ready ? 'Ready' : game.text(READY)) : game.text(LOADING)}
+                <Button
+                  onClick={() => room.ready(!me.ready)}
+                  disabled={!room.loaded || notice !== undefined}
+                >
+                  Ready
                 </Button>
               </span>
-            )}
-            {you === room.host && (
-              <Button onClick={room.start} disabled={room.missing !== undefined}>
-                {game.text(START)}
-              </Button>
-            )}
-          </>
-        )}
-      </footer>
+            )
+          )}
+        </footer>
+      </div>
     </Window>
   )
 }
 
-/** What the player waits for. */
-const hintOf = ({ missing, you, host }: Room): string =>
-  missing ?? (you === host ? 'All are ready.' : 'All are ready. The host can start.')
+const resultOf = (room: Room) =>
+  room.watches
+    ? wonBy(room)
+    : room.result === 'won'
+      ? 'You have won'
+      : room.result
+        ? 'You have lost'
+        : 'You have left the game'
 
 function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
   const [text, setText] = useState('')
@@ -273,28 +232,34 @@ function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
   )
 }
 
-function Link({ link }: { link: string }) {
-  const [copied, setCopied] = useState(false)
-  const row = useRef<HTMLDivElement>(null)
+/** The way for friends. On a phone the list of its apps opens. */
+function Invite({ link }: { link: string }) {
+  const [state, setState] = useState<'copied' | 'refused'>()
+  const box = useRef<HTMLSpanElement>(null)
+  const shares = matchMedia('(pointer: coarse)').matches && 'share' in navigator
   async function copy() {
     try {
-      if (matchMedia('(pointer: coarse)').matches && 'share' in navigator)
-        return await navigator.share({ url: link })
+      if (shares) return await navigator.share({ url: link })
       await navigator.clipboard.writeText(link)
-      setCopied(true)
+      setState('copied')
     } catch (error) {
-      // The player has put the list of ways away again
-      if (error instanceof Error && error.name === 'AbortError') return
-      // The browser refuses, so he does it himself
-      const input = row.current!.querySelector('input')!
-      input.focus()
-      input.select()
+      // The player has put the list away again
+      if (!(error instanceof Error && error.name === 'AbortError')) setState('refused')
     }
   }
+  // The browser refuses, so he copies the address himself
+  useLayoutEffect(() => {
+    if (state === 'refused') box.current!.querySelector('input')!.select()
+  }, [state])
+  if (state === 'refused')
+    return (
+      <span className="pop-address" ref={box}>
+        <Field value={link} onChange={() => {}} />
+      </span>
+    )
   return (
-    <div className="pop-link" ref={row}>
-      <Field value={link} onChange={() => {}} />
-      <Button onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</Button>
-    </div>
+    <Button onClick={() => void copy()}>
+      {state ? 'Link copied' : shares ? 'Invite' : 'Copy invite link'}
+    </Button>
   )
 }

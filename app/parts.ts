@@ -953,7 +953,7 @@ export interface Room extends Part {
   readonly living: readonly number[]
   readonly eyes: number | undefined
   watch(seat: number): void
-  /** Why Start does nothing. */
+  /** What the match waits for, in a sentence. Nothing: the host can start. */
   readonly missing: string | undefined
   /** It is made once. The first question brings its file, and `on` tells when it is there. */
   picture(map: number): MapPicture | undefined
@@ -971,6 +971,7 @@ export interface Room extends Part {
    * a place where none is free, does nothing.
    */
   move(to: RoomPlace, who?: number): void
+  /** Of a player. The host is ready when he starts. */
   ready(on: boolean): void
   choose(options: Partial<RoomOptions>): void
   /** Of the host, before the match. */

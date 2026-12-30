@@ -60,21 +60,31 @@ test('options that another page would understand in another way are none', () =>
 
 test('a match begins with two teams, all of them ready, and each on a place of the map', () => {
   const [two, four] = maps as [NetworkMap, NetworkMap]
-  const missing = (seats: (RoomSeat | null)[], map = four, more = {}) =>
-    missingOf({ ...told(...seats), ...more }, map)
+  const missing = (seats: (RoomSeat | null)[], map = four, more = {}, loaded = true) =>
+    missingOf({ ...told(...seats), ...more }, map, loaded)
   const [ann, bob, dan] = [sits('ann'), sits('bob', 1), sits('dan')]
   assert.equal(missing([ann, bob]), undefined)
-  assert.equal(missing([]), 'Nobody plays')
-  assert.match(missing([ann])!, /one plays/)
-  assert.match(missing([ann, sits('bob', 1, false)])!, /ready/)
-  assert.match(missing([ann, null, null, dan])!, /team/)
+  assert.match(missing([])!, /two players/)
+  assert.match(missing([ann])!, /two players/)
+  // The host says with Start that he is ready
+  assert.equal(missing([sits('ann', 0, false), bob]), undefined)
+  const [late, later] = [sits('bob', 1, false), sits('cat', 1, false)]
+  assert.equal(missing([ann, late]), 'Waiting for bob')
+  assert.equal(missing([ann, late, later]), 'Waiting for bob and cat')
+  assert.equal(missing([ann, late, later, late]), 'Waiting for three players')
+  assert.equal(missing([ann, late, later], four, { you: 2 }), 'Waiting for you')
+  assert.equal(missing([ann, bob], four, {}, false), 'Loading the map')
+  assert.match(missing([ann, null, null, dan])!, /two teams/)
   assert.equal(missing([ann, bob, null, dan]), undefined)
   // The server starts without him
   const gone = { ...sits('cat', 2, false), here: false }
   assert.equal(missing([ann, bob, gone]), undefined)
-  assert.match(missing([ann, gone])!, /one plays/)
+  assert.match(missing([ann, gone])!, /two players/)
   assert.match(missing([ann, null, bob], two)!, /2 places/)
-  assert.match(missing([ann, bob], four, { you: 1 })!, /host/)
+  assert.equal(missing([ann, bob], four, { you: 1 }), 'Waiting for ann to start')
+  const watches = { you: 1, host: 4, watching: [{ who: 4, name: 'eve' }] }
+  assert.equal(missing([ann, bob], four, watches), 'Waiting for eve to start')
+  assert.equal(missing([ann, bob], four, { ...watches, you: 4 }, false), undefined)
 })
 
 test('those with the same number are a team, and for the engine too', () => {

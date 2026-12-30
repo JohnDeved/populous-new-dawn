@@ -196,9 +196,9 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   assert.deepEqual(room.options, { ...first, map: 82, seed: 7 })
   assert.deepEqual(bob.heard.room!.options, room.options)
   bob.line.say({ ready: bob.heard.room!.choice })
-  room.ready(true)
   await play(100)
-  assert.equal(room.missing, undefined)
+  // The host says with Start that he is ready, and not before
+  assert.deepEqual([room.missing, room.seats[0]!.ready], [undefined, false])
 
   // The first turns come before the files
   const { promise, resolve } = Promise.withResolvers<void>()
@@ -357,7 +357,6 @@ test('the end of a match, and a line that is gone', { skip }, async () => {
   const bob = guest(code)
   await play(200)
   bob.line.say({ ready: bob.heard.room!.choice })
-  room.ready(true)
   await play(100)
   room.start()
   // The server begins with what was chosen before
@@ -483,7 +482,10 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   const { options } = back.heard.room!
   host.line.say({ options: { ...(options as object), next: 'abcdefghjkmn' }, places: 4 })
   await play(200)
-  assert.deepEqual([room.host, room.options.map, room.missing], [2, 133, 'Only one plays'])
+  assert.deepEqual(
+    [room.host, room.options.map, room.missing],
+    [2, 133, 'A match needs two players']
+  )
   assert.ok(room.say('may I play?'))
   room.move({ team: -1 })
   await play(100)
@@ -531,7 +533,7 @@ test('the host watches a match of two, and all come back', { skip }, async () =>
   assert.ok(room.say('have fun'))
   await play(100)
   assert.deepEqual([room.talk.at(-1)!.text, room.talk.at(-1)!.from], ['have fun', 4])
-  assert.equal(room.missing, 'Not all are ready')
+  assert.equal(room.missing, 'Waiting for bob and cat')
   allReady(bob, cat)
   await play(100)
   assert.equal(room.missing, undefined)
@@ -599,7 +601,6 @@ test('one against three, from the room to its end and into the next one', { skip
   await play(100)
   assert.deepEqual([room.you, room.teams], [2, [[2], [0, 1, 3]]])
   allReady(bob, cat, dan)
-  room.ready(true)
   await play(100)
   // A smaller map in the last moment: nobody is ready for it, and the last ones watch
   room.choose({ map: 100 })
@@ -616,7 +617,6 @@ test('one against three, from the room to its end and into the next one', { skip
   dan.line.say({ team })
   await play(100)
   allReady(bob, cat, dan)
-  room.ready(true)
   await play(100)
   assert.equal(room.missing, undefined)
   room.start()
@@ -686,7 +686,6 @@ test('a player reads who watches, but not of each break of a line', { skip }, as
   const bob = guest(code)
   await play(200)
   bob.line.say({ ready: bob.heard.room!.choice })
-  room.ready(true)
   await play(100)
   room.start()
   await play(1000)

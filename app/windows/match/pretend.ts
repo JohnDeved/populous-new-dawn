@@ -43,7 +43,7 @@ const LONG = [
   seat('WWWWWWWWWWWWWWW', { ready: true }),
   seat('Maximilian Moor', { team: 1, trip: 1312 }),
   seat('Zoë of Çatalhöy', { ready: true, team: 1, trip: 180 }),
-  seat('Дмитрий Петров!', { ready: true }),
+  seat('Дмитрий Петров!'),
 ]
 const watching = (...names: string[]): Watcher[] =>
   names.map((name, i) => ({ who: 4 + i, name, trip: 30 + 40 * i }))
@@ -51,13 +51,27 @@ const MANY = watching(
   'Cat',
   'Maximilian Moor',
   'Дмитрий Петров!',
-  'Eve',
   'WWWWWWWWWWWWWWW',
-  'Fritz',
   'Zoë of Çatalhö',
   'Gus',
   'Hannah',
   'Ida'
+)
+const FOUR = [
+  seat('Wolfgang', { trip: 38 }),
+  seat('Berthold B', { ready: true, trip: 64 }),
+  seat('Maximilian', { ready: true, trip: 91 }),
+  seat('Zoe', { trip: 120 }),
+]
+const EIGHT = watching(
+  'Dora',
+  'Emil K',
+  'Wilhelmina',
+  'Fritz',
+  'Hannah',
+  'Gustav M',
+  'Ida',
+  'Theo van Berg'
 )
 const words = (count: number): Talk[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -84,37 +98,49 @@ export const STATES: Record<string, Shown> = {
   },
   Connects: { state: 'enters' },
   'Host alone': { seats: [ANN, null, null, null], missing: 'Send the link to your friends' },
-  Host: { seats: [ANN, BOB, null, null], talk: words(3), missing: 'Not all are ready' },
+  Host: { seats: [ANN, BOB, null, null], talk: words(3), missing: undefined },
   'Host, 1 vs 1 and one watches': {
     seats: [ANN, BOB, null, null],
     options: four,
     watchers: watching('Cat'),
     talk: words(5),
-    missing: 'Not all are ready',
   },
   'Host, 1 vs 3': {
-    seats: [ANN, BOB, seat('Cat', { team: 1, trip: 66 }), seat('Dan', { team: 1, trip: 98 })],
+    seats: [
+      ANN,
+      BOB,
+      seat('Cat', { ready: true, team: 1, trip: 66 }),
+      seat('Dan', { team: 1, trip: 98 }),
+    ],
     options: four,
+    watchers: watching('Eve'),
+    talk: words(3),
+    missing: 'Waiting for Dan',
+  },
+  'Host, 2 vs 2 and eight watch': {
+    seats: FOUR.map((one, i) => ({ ...one, team: i % 2 })),
+    options: four,
+    watchers: EIGHT,
     talk: words(5),
-    missing: 'Not all are ready',
+    missing: 'Waiting for Zoe',
   },
   'One team': {
     seats: [ANN, { ...BOB, team: 0 }, null, null],
     options: four,
-    missing: 'All are in one team',
+    missing: 'A match needs two teams',
   },
   'Wants a colour': {
     seats: [ANN, { ...BOB, wants: 2 }, seat('Cat', { team: 2, wants: 0 }), null],
     options: four,
     host: 1,
-    missing: 'Not all are ready',
+    missing: 'Waiting for you',
   },
   Watching: {
     seats: [ANN, BOB, null, null],
     options: four,
     you: 5,
     watchers: watching('Cat', 'Dan'),
-    missing: 'Not all are ready',
+    missing: 'Waiting for Ann to start',
   },
   'Host, watches': {
     seats: [null, BOB, seat('Cat', { team: 2 }), null],
@@ -122,33 +148,38 @@ export const STATES: Record<string, Shown> = {
     you: 4,
     host: 4,
     watchers: watching('Ann'),
-    missing: 'Not all are ready',
+    missing: 'Waiting for Cat',
   },
   'Watching, full': {
     seats: LONG,
     options: four,
     you: 5,
     watchers: watching('Cat', 'Dan'),
-    missing: 'Not all are ready',
+    missing: 'Waiting for Maximilian Moor',
   },
   Loads: {
     seats: [ANN, BOB, null, null],
     loaded: false,
     picture: () => undefined,
-    missing: 'Loading',
+    missing: 'Loading the map',
   },
   'No file': {
     seats: [ANN, BOB, null, null],
     loaded: false,
     notice: 'A file of this map is missing. Load the page again.',
   },
-  Guest: { seats: [ANN, BOB, null, null], you: 1, talk: words(3), missing: 'Not all are ready' },
+  Guest: {
+    seats: [ANN, { ...BOB, ready: false }, null, null],
+    you: 1,
+    talk: words(3),
+    missing: 'Waiting for you',
+  },
   Full: {
     seats: LONG,
     options: four,
     watchers: MANY,
     talk: words(50),
-    missing: 'Not all are ready',
+    missing: 'Waiting for Maximilian Moor and Дмитрий Петров!',
   },
   'Full, guest': {
     seats: LONG,
@@ -156,12 +187,14 @@ export const STATES: Record<string, Shown> = {
     watchers: MANY,
     you: 2,
     talk: words(50),
-    missing: 'Not all are ready',
+    missing: 'Waiting for Maximilian Moor and Дмитрий Петров!',
   },
   'All against all': {
-    seats: LONG.map((one, team) => ({ ...one, ready: true, team })),
+    seats: FOUR.map((one, team) => ({ ...one, team })),
     options: four,
+    watchers: EIGHT,
     talk: words(50),
+    missing: 'Waiting for Zoe',
   },
   'Line gone': {
     seats: [ANN, { ...BOB, here: false }, null, null],

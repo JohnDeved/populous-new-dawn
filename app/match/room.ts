@@ -171,6 +171,9 @@ export function createRoom(needs: Needs): MatchRoom {
   // Taken away at once, or the name would be in every report
   settings.add({ name: NAME, page: 'Game', label: '', standard: '', set() {} })()
 
+  /** The number of the room that the player has seen. 0: he cannot play here yet. */
+  const seen = () =>
+    told && told.you < (mapOf()?.players ?? 0) && has === options.map ? told.choice : 0
   /** Two can change their seats before our word is at the server. */
   const numberOf = (who?: number) => told?.seats[who ?? -1]?.number ?? who
 
@@ -588,9 +591,9 @@ export function createRoom(needs: Needs): MatchRoom {
       if (told && namesOf(told).length < 2)
         return before ? 'Waiting for the others' : 'Send the link to your friends'
       const map = mapOf()
-      if (told && map) return missingOf(told, map)
+      if (told && map) return missingOf(told, map, has === options.map)
       // Those who watch are the first ones here. The first player chooses the map
-      return told && told.host < 0 ? 'Nobody plays' : 'Loading'
+      return told && told.host < 0 ? 'A match needs two players' : 'Loading the map'
     },
     get match() {
       return match
@@ -645,13 +648,11 @@ export function createRoom(needs: Needs): MatchRoom {
       if (short) line?.say({ name: short })
     },
     move: (to, who) => line?.say(who === told?.you ? to : { ...to, who: numberOf(who) }),
-    ready(on) {
-      const hasPlace = told && told.you < (mapOf()?.players ?? 0)
-      line?.say({ ready: on && hasPlace && has === options.map ? told!.choice : 0 })
-    },
+    ready: on => line?.say({ ready: on ? seen() : 0 }),
     choose,
     kick: who => line?.say({ kick: numberOf(who) }),
-    start: () => line?.say({ start: true }),
+    // Not before: who is no host any more must not be ready without his word
+    start: () => line?.say({ ready: seen(), start: true }),
     say(text) {
       if (!text.trim()) return true
       // A line can be dead for seconds before it is known

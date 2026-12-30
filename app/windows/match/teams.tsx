@@ -1,6 +1,6 @@
 /**
- * Who plays with whom, and who watches. A click into a box leads there, and a mouse can drag a card too. The
- * host moves everybody. What comes of it, the server says.
+ * Who plays with whom, and who watches: one list, a row for each player. A click on Join leads there, and a mouse
+ * can drag a row too. The host moves everybody. What comes of it, the server says.
  */
 import {
   type MouseEvent,
@@ -11,7 +11,7 @@ import {
   useState,
 } from 'react'
 import type { Room, RoomPlace, RoomSeat, Watcher } from '../../parts.ts'
-import { Button, Dropdown, Field, List } from '../parts/parts.tsx'
+import { Dropdown, Field, List } from '../parts/parts.tsx'
 import type { Given } from './match.ts'
 import { NAME } from './people.ts'
 
@@ -23,8 +23,8 @@ export const tribeOf = (who: number) => `pop-${TRIBES[who]?.toLowerCase() ?? 'wa
 /** A way to the server and back in milliseconds: from here on it is felt, and from here on it disturbs. */
 const [FELT, BAD] = [120, 250]
 /** The letters of the original have a 1 that nobody knows for one. */
-const NUMBERS = ['', 'one', 'two', 'three', 'four']
-/** A mouse that moves so far drags, in pixels. So long a card waits for the server where it was dropped. */
+export const NUMBERS = ['', 'one', 'two', 'three', 'four']
+/** A mouse that moves so far drags, in pixels. So long a row waits for the server where it was dropped. */
 const [FAR, WAITS] = [5, 1000]
 
 type Seen = Pick<Given, 'room' | 'people'>
@@ -32,7 +32,7 @@ type Seen = Pick<Given, 'room' | 'people'>
 /** So many players the map is for. */
 export const placesOf = ({ maps, options, seats }: Room) =>
   maps.find(({ map }) => map === options.map)?.players ?? seats.length
-const playing = ({ seats }: Room) => seats.filter(Boolean).length
+export const playing = ({ seats }: Room) => seats.filter(Boolean).length
 /** The seats of the team of a player, or nothing. */
 const teamOf = ({ teams }: Room, who: number) => teams.find(team => team.includes(who))
 
@@ -40,9 +40,9 @@ const teamOf = ({ teams }: Room, who: number) => teams.find(team => team.include
 export function gameOf({ teams }: Pick<Room, 'teams'>): string {
   const sizes = teams.map(team => team.length)
   if (sizes.length < 2) return sizes[0]! > 1 ? 'All in one team' : 'Waiting for players'
-  return sizes.length > 2 && sizes.every(size => size === 1)
-    ? 'All against all'
-    : sizes.map(size => NUMBERS[size]).join(' vs ')
+  if (sizes.length > 2 && sizes.every(size => size === 1)) return 'All against all'
+  const words = sizes.map(size => NUMBERS[size]).join(' vs ')
+  return words[0]!.toUpperCase() + words.slice(1)
 }
 
 /** Whether somebody can come to this place, and it is another one than he has. */
@@ -59,98 +59,92 @@ export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: num
   if (one.out && (room.state !== 'ended' || !one.here)) return <span>Has left</span>
   if (!one.here) return <span className="pop-red">Connection lost</span>
   if (trip === undefined) return null
-  const colour = trip < FELT ? 'pop-green' : trip < BAD ? 'pop-yellow' : 'pop-red'
+  const colour = trip < FELT ? '' : trip < BAD ? 'pop-yellow' : 'pop-red'
   return <span className={colour}>{Math.round(trip)} ms</span>
 }
 
 export function Teams({ room, people }: Seen) {
-  const { seats, teams, watchers, state } = room
+  const { seats, teams, watchers, state, you, host } = room
   const waits = state === 'waits'
-  const places = waits ? placesOf(room) : teams.length
-  const isFull = playing(room) >= places
   const drag = useDrag(room)
   const draft = useState<Draft>()
-  /** One place for each player that the map can have, so nothing moves when somebody comes. */
-  const boxes = Array.from({ length: Math.max(places, teams.length) }, (_, i) => {
-    const seated = teams[i]
-    if (seated) {
-      const { team } = seats[seated[0]!]!
-      return (
-        <Box key={`team ${team}`} {...{ room }} name={`Team ${NUMBERS[i + 1]}`} place={{ team }}>
-          {seated.map(seat => (
-            <Player
-              // An open choice stays with him when he changes his seat
-              key={seats[seat]!.number ?? seat}
-              {...{ room, people, seat, draft }}
-              one={seats[seat]!}
-            />
-          ))}
-        </Box>
-      )
-    }
-    return i === teams.length && waits ? <NewTeam key={i} {...{ room }} /> : <div key={i} />
-  })
+  /** Those whom he can move. */
+  const movable = you === host ? [...teams.flat(), ...watchers.map(({ who }) => who)] : [you]
   return (
     <div className="pop-teams" {...drag}>
-      <div className="pop-boxes">
-        {boxes.flatMap((box, i) => [
-          i > 0 && (
-            <b key={`vs ${i}`} className="pop-gold">
-              {teams.length > 0 && i < Math.max(teams.length, 2) && 'VS'}
-            </b>
-          ),
-          box,
-        ])}
-      </div>
-      <Box
-        {...{ room }}
-        name="Watching"
-        place={{ watch: true }}
-        note={isFull && waits && watchers.length ? 'All places are taken' : ''}
-      >
-        <List>
-          <div className="pop-watchers">
-            {watchers.map(one => (
-              <Spectator key={one.who} {...{ room, people, one, draft }} />
-            ))}
-          </div>
-        </List>
-      </Box>
+      <List>
+        {teams.map((team, i) => {
+          const number = seats[team[0]!]!.team
+          return (
+            <Group
+              key={number}
+              {...{ room }}
+              name={`Team ${NUMBERS[i + 1]}`}
+              place={{ team: number }}
+            >
+              {team.map(seat => (
+                <Player
+                  // An open choice stays with him when he changes his seat
+                  key={seats[seat]!.number ?? seat}
+                  {...{ room, people, seat, draft }}
+                  one={seats[seat]!}
+                />
+              ))}
+            </Group>
+          )
+        })}
+        {waits && movable.some(who => canGo(room, who, { team: -1 })) && <NewTeam {...{ room }} />}
+        {(waits || watchers.length > 0) && (
+          <Group {...{ room }} name="Watching" place={{ watch: true }}>
+            <div className="pop-watchers">
+              {watchers.map(one => (
+                <Spectator key={one.who} {...{ room, people, one, draft }} />
+              ))}
+              {!watchers.length && <small>Nobody</small>}
+            </div>
+          </Group>
+        )}
+      </List>
     </div>
   )
 }
 
-/** A click anywhere in it does what its button says. */
-function Box({
+/** A click on the heading does what its button says. */
+function Group({
   room,
   name,
   place,
-  note,
   children,
 }: {
   room: Room
   name: string
   place: RoomPlace
-  note?: string
   children: ReactNode
 }) {
   const { you, state } = room
-  const goes = state === 'waits' && canGo(room, you, place)
+  const waits = state === 'waits'
+  const goes = waits && canGo(room, you, place)
+  /** Why he only watches. */
+  const isFull = waits && place.watch && you > 3 && playing(room) >= placesOf(room)
   return (
-    <div
-      className={goes ? 'pop-box pop-goes' : 'pop-box'}
+    <section
+      className={goes ? 'pop-group pop-goes' : 'pop-group'}
       data-to={JSON.stringify(place)}
       onClick={({ target }) => {
-        if (goes && !(target as Element).closest('.pop-card, aside')) room.move(place)
+        if (goes && !(target as Element).closest('.pop-card')) room.move(place)
       }}
     >
-      <small>
-        <span>{name}</span>
-        {note && <span>{note}</span>}
-        {goes && <button type="button">{place.watch ? 'Watch' : 'Join'}</button>}
-      </small>
+      <h2>
+        {name}
+        {goes && (
+          <button type="button" className="pop-light">
+            Join
+          </button>
+        )}
+        {isFull && <small>All places are taken</small>}
+      </h2>
       {children}
-    </div>
+    </section>
   )
 }
 
@@ -159,12 +153,12 @@ function NewTeam({ room }: { room: Room }) {
   return (
     <button
       type="button"
-      className="pop-box pop-new"
+      className="pop-new"
       data-to={JSON.stringify(place)}
       onClick={() => room.move(place)}
       disabled={!canGo(room, room.you, place)}
     >
-      New team
+      + New team
     </button>
   )
 }
@@ -218,7 +212,6 @@ function Player({
   const waits = state === 'waits'
   const { wants } = one
   const tribe = tribeOf(seat)
-  const asks = waits && wants !== undefined && wants === you
   return (
     <div className="pop-card" data-who={seat} data-own={seat === you}>
       {waits && (seat === you || you === host) ? (
@@ -227,31 +220,33 @@ function Player({
         <i className={tribe} />
       )}
       {seat === you ? (
-        waits ? (
-          <OwnName {...{ name, tribe, draft }} onChange={room.name} />
-        ) : (
-          <b className={tribe}>{name}</b>
-        )
+        <div>
+          <OwnName {...{ name, tribe, draft, waits }} onChange={room.name} />
+          <small>you</small>
+        </div>
       ) : (
         <Deeds given={{ room, people }} who={seat}>
           <b className={tribe}>{name}</b>
+          {muted && <small>Muted</small>}
         </Deeds>
       )}
-      <small>
-        {asks ? (
-          <Button onClick={() => room.move({ seat })}>Swap colours?</Button>
+      {waits &&
+        one.here &&
+        (wants !== undefined && wants === you ? (
+          <button type="button" className="pop-light" onClick={() => room.move({ seat })}>
+            Swap colours?
+          </button>
+        ) : wants !== undefined && seats[wants] ? (
+          <small className={tribeOf(wants)}>Wants {TRIBES[wants]!.toLowerCase()}</small>
+        ) : seat === host ? (
+          <small className="pop-gold">Host</small>
+        ) : one.ready ? (
+          <small className="pop-green">Ready</small>
         ) : (
-          <>
-            {seat === host && state !== 'ended' && <span className="pop-gold">Host</span>}
-            {waits && one.ready && <span className="pop-green">Ready</span>}
-            {waits && wants !== undefined && seats[wants] ? (
-              <span className={tribeOf(wants)}>Wants {TRIBES[wants]!.toLowerCase()}</span>
-            ) : (
-              <Ping {...{ room, one, seat }} />
-            )}
-            {muted && <span>Muted</span>}
-          </>
-        )}
+          <small className="pop-dim">Not ready</small>
+        ))}
+      <small className="pop-dim">
+        <Ping {...{ room, one, seat }} />
       </small>
     </div>
   )
@@ -277,30 +272,24 @@ function Colour({ room, seat, one }: { room: Room; seat: number; one: RoomSeat }
   )
 }
 
-function Spectator({
-  room,
-  people,
-  one: { who, trip },
-  draft,
-}: Seen & { one: Watcher; draft: Drafts }) {
+function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher; draft: Drafts }) {
   const { you, host, state } = room
   const { name, muted } = people.at(who)!
-  const isMine = who === you && state === 'waits'
-  const words = (
-    <>
-      {isMine ? <OwnName {...{ name, draft }} onChange={room.name} /> : <span>{name}</span>}
-      {who === host && state === 'waits' && <span className="pop-gold">Host</span>}
-      {muted && <span>Muted</span>}
-      {!muted && state === 'waits' && trip !== undefined && <span>{Math.round(trip)} ms</span>}
-    </>
-  )
+  const waits = state === 'waits'
+  const isHost = who === host && waits && <small className="pop-gold">Host</small>
   return (
     <div className="pop-card pop-watcher" data-who={who} data-own={who === you}>
       {who === you ? (
-        <div>{words}</div>
+        <div>
+          <OwnName {...{ name, draft, waits }} onChange={room.name} />
+          <small>you</small>
+          {isHost}
+        </div>
       ) : (
         <Deeds given={{ room, people }} {...{ who }}>
-          {words}
+          <b>{name}</b>
+          {isHost}
+          {muted && <small>Muted</small>}
         </Deeds>
       )}
     </div>
@@ -317,23 +306,33 @@ interface Draft {
 }
 type Drafts = [Draft | undefined, (draft?: Draft) => void]
 
-/** The others hear of it when it is ready. The draft outlives the card, because somebody can move that meanwhile. */
+/**
+ * A click on it lets him write. The others hear of it when it is ready. The draft outlives the row, because somebody
+ * can move that meanwhile.
+ */
 function OwnName({
   name,
   tribe,
+  waits,
   draft: [draft, setDraft],
   onChange,
 }: {
   name: string
   tribe?: string
+  /** He can change it. */
+  waits: boolean
   draft: Drafts
   onChange(name: string): void
 }) {
   const box = useRef<HTMLSpanElement>(null)
-  // On a new card he types on
+  // In a new row he types on
   useLayoutEffect(() => {
-    if (draft?.types) box.current!.querySelector('input')!.focus()
+    const input = box.current?.querySelector('input')
+    if (!input || input === document.activeElement) return
+    input.focus()
+    if (draft!.text === name) input.select()
   })
+  if (!waits) return <b className={tribe}>{name}</b>
   const type = (text: string) => setDraft({ text: text.slice(0, NAME), types: true, old: name })
   function done() {
     if (!draft?.types) return
@@ -344,8 +343,25 @@ function OwnName({
   // What is ready stays until the server has said it
   const value = draft && (draft.types || draft.old === name) ? draft.text : name
   return (
-    <span className={tribe} ref={box} onFocus={() => type(value)} onBlur={done}>
-      <Field {...{ value }} onChange={type} onEnter={done} />
+    <span className={`pop-name ${tribe ?? ''}`} ref={box} onBlur={done}>
+      {draft?.types ? (
+        // The keys go back to the window, and that ends it
+        <Field
+          {...{ value }}
+          onChange={type}
+          onEnter={() => box.current!.closest<HTMLElement>('.pop-window')!.focus()}
+        />
+      ) : (
+        <button type="button" title="Change your name" onClick={() => type(value)}>
+          <b>{value}</b>
+          <svg viewBox="0 0 9 9" shapeRendering="crispEdges">
+            <path
+              fill="currentColor"
+              d="M6 0h1v1h1v1h1v1H8v1H7V3H6V2H5V1h1zM4 2h1v1h1v1h1v1H6v1H5v1H4v1H3v1H0V6h1V5h1V4h1V3h1z"
+            />
+          </svg>
+        </button>
+      )}
     </span>
   )
 }
@@ -353,7 +369,7 @@ function OwnName({
 const placeIn = (box: HTMLElement) => JSON.parse(box.dataset.to!) as RoomPlace
 
 /**
- * A mouse drags a picture of the card, and the card stays until the server has moved it. With fingers a list
+ * A mouse drags a picture of the row, and the row stays until the server has moved it. With fingers a list
  * scrolls, so they press.
  */
 function useDrag(room: Room) {
@@ -395,8 +411,8 @@ function useDrag(room: Room) {
       skips.current = false
       const card = (target as Element).closest<HTMLElement>('[data-who]')
       if (!card || button || pointerType !== 'mouse' || room.state !== 'waits') return
-      // In his name he marks letters while he types
-      if (target === document.activeElement || (target as Element).closest('.pop-options')) return
+      // In his name he marks letters
+      if ((target as Element).closest('input, .pop-options')) return
       const who = Number(card.dataset.who)
       if (who !== room.you && room.you !== room.host) return
       drop()
@@ -409,9 +425,6 @@ function useDrag(room: Room) {
       if (!now.image) {
         if (Math.hypot(x - now.x, y - now.y) < FAR) return
         skips.current = true
-        // The press has gone into his name
-        if (now.card.contains(document.activeElement))
-          (document.activeElement as HTMLElement).blur()
         currentTarget.setPointerCapture(pointerId)
         const { left, top, width, height } = now.card.getBoundingClientRect()
         now.image = now.card.cloneNode(true) as HTMLElement

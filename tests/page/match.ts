@@ -350,24 +350,29 @@ const host = seats[0]!.page
 await until(host, () => room.options.map > 0)
 const link = await host.evaluate(() => room.link)
 const nth = await host.evaluate(number => room.maps.findIndex(one => one.map === number), map)
+await press(host, /^change$/i)
 await host.locator('.pop-maps button').nth(nth).click()
 await host.waitForFunction(`room.options.map === ${map}`)
+/** One of the teams, or at the end those who watch. */
+const group = (page: Page, which: number) => page.locator('.pop-group').nth(which)
+const rowOf = (name: string) => host.locator('.pop-card', { hasText: name })
+const joinIt = (page: Page, which: number) => group(page, which).getByText('Join').click()
 const lobby: Seat[] = []
 while (lobby.length < fromLobby) {
   const one = await open(lobby.length, link, 'guest')
   lobby.push(one)
   const { page, net } = one
   // He has got a place, but only wants to watch
-  await press(page, /^watch$/i)
+  await joinIt(page, -1)
   await until(page, () => room.you > 3)
   // While he types his name, the host, who is alone in his team, drags him into a new one and back
-  const card = host.getByRole('button', { name: net.name })
-  await page.locator('.pop-watcher input').selectText()
+  const card = rowOf(net.name)
+  await page.locator('.pop-watcher .pop-name button').click()
   await page.keyboard.type('Sir ')
   await card.dragTo(host.locator('.pop-new'))
   await until(page, () => room.you < 4)
   await page.keyboard.type(`${net.name} `)
-  await card.dragTo(host.locator('.pop-teams > .pop-box'))
+  await card.dragTo(group(host, -1))
   await until(page, () => room.you > 3)
   await page.keyboard.type('the')
   await page.keyboard.press('Enter')
@@ -377,29 +382,28 @@ while (lobby.length < fromLobby) {
   await until(page, () => room.state === 'waits' && room.you > 3)
 }
 while (seats.length < players) seats.push(await open(seats.length, link))
-/** Each goes into the box of his team, but the host drags the third one there. */
+/** Each goes into his team, but the host drags the third one there. */
 let next = 0
 for (const [team, size] of teams.entries())
   for (let i = 0; i < size; i++) {
     const { page, net } = seats[next++]!
-    const box = (one: Page) => one.locator('.pop-boxes .pop-box').nth(team)
-    if (i === 1) await box(page).getByText('Join').click()
-    if (i === 2) await host.getByRole('button', { name: net.name }).dragTo(box(host))
-    if (i) await host.locator('.pop-boxes .pop-box', { hasText: net.name }).nth(0).waitFor()
+    if (i === 1) await joinIt(page, team)
+    if (i === 2) await rowOf(net.name).dragTo(group(host, team))
+    if (i) await group(host, team).getByText(net.name).waitFor()
   }
 /** All see the same teams and the same people who watch. */
 const placed = `JSON.stringify(room.teams.map(all => all.length)) === '${JSON.stringify(teams)}' &&
   room.watchers.length === ${fromLobby}`
-/** All are ready, and one of them starts. */
+/** All others are ready, and the host starts. */
 async function start(name: string) {
   for (const { page } of [...seats, ...lobby]) await page.waitForFunction(placed)
-  for (const { page } of seats) {
-    await until(page, () => room.loaded)
-    await press(page, /^ready/i)
-  }
   const hosts = await Promise.all(
     seats.map(({ page }) => page.evaluate(() => room.you === room.host))
   )
+  for (const [who, { page }] of seats.entries()) {
+    await until(page, () => room.loaded)
+    if (!hosts[who]) await press(page, /^ready/i)
+  }
   const { page } = seats[hosts.indexOf(true)]!
   await until(page, () => !room.missing)
   await page.screenshot({ path: `${FOLDER}/${name}.png` })
@@ -624,7 +628,7 @@ if (watching + fromLobby) report(!spoken.length, 'those who watch have only sent
   const all = [...lobby, ...watchers]
   for (const { net, page } of all) {
     await until(page, () => room.state === 'ended')
-    const text = await page.locator('.pop-result').textContent()
+    const text = await page.locator('.pop-match h1').textContent()
     report(names.every(name => text!.includes(name)) && text!.endsWith(words), net.name, text)
     await page.screenshot({ path: `${FOLDER}/${net.name.replace(' ', '-')}-end.png` })
   }
