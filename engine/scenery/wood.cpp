@@ -200,14 +200,12 @@ HOOKABLE void shift_point_to_door(MapPoint *point) {
 // 004a6cc0
 HOOKABLE void drop_loose_wood(Object *log) {
   log->tribe = TribeId::nobody;
-  MapPoint place = log->position.point();
+  MapPoint &place = *log->position.own_point();
   find_log_drop_cell(&place);
   place = centre_of_cell(place.half_cell());
   shift_point_to_door(&place);
   place.x += 32 - next_random(game_state.random) % 64;
   place.y += 32 - next_random(game_state.random) % 64;
-  log->position.x = place.x;
-  log->position.y = place.y;
   insert_object_in_cell(log, &place);
   enter_state(*log, SceneryState::loose);
   log->set(Flag3::measures_velocity);
@@ -215,7 +213,7 @@ HOOKABLE void drop_loose_wood(Object *log) {
   const SceneryType &type = type_of_scenery(*log);
   set_scenery_model(log, type.draw_type, type.model);
   log->support_height = -32;
-  take_wood(log, type.wood, -1);
+  take_wood(log, type_of_scenery(*log).wood, -1);
 }
 
 static void step_flying_log(Object &log) {

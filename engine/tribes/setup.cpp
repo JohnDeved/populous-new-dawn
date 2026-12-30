@@ -92,11 +92,11 @@ HOOKABLE void reset_tribe_camera(Tribe *tribe) {
 // 00419810
 HOOKABLE void set_shaman_start_point(Tribe *tribe) {
   tribe->start = {0, 0, 0};
+  MapPoint &site = *tribe->start.own_point();
   if (const Object *const shaman = tribe->shaman) {
-    const MapPoint middle = centre_of_cell(shaman->position.point().half_cell());
-    tribe->start = {middle.x, middle.y, shaman->position.height};
+    tribe->start = shaman->position;
+    site = centre_of_cell(site.half_cell());
   }
-  const MapPoint site = tribe->start.point();
   mark_reincarnation_site(&site, TribeId(tribe->index), true);
 }
 
@@ -107,14 +107,13 @@ HOOKABLE void order_shaman_start(Tribe *tribe) {
   const i16 order = allocate_person_order();
   if (order == 0) return;
   clear_person_orders(shaman);
-  const MapPoint site = tribe->start.point();
   if (building_at_person(shaman, i8(BuildingModel::prison))) {
     change_state(*shaman, PersonState::in_prison);
     tribe->set(TribeFlag::no_reincarnation);
-    mark_reincarnation_site(&site, TribeId::nobody, false);
+    mark_reincarnation_site(tribe->start.own_point(), TribeId::nobody, false);
     return;
   }
-  u32 target = site.x | site.y << 16;
+  u32 target = tribe->start.x | tribe->start.y << 16;
   fill_order(order, OrderCommand::shaman_start, &target, u8(OrderBit::by_program));
   attach_person_order(shaman, order, 0);
   cancel_obstacle_steering(shaman);

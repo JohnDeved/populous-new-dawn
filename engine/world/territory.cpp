@@ -123,18 +123,18 @@ HOOKABLE void mark_tower_coverage(u8 tribes) {
   }
 }
 
-static void clear_vehicle_marks(NavigationFlag of_first_tribe, i32 tribe) {
-  const u32 mark = u32(of_first_tribe) << tribe;
+static void clear_vehicle_marks(NavigationFlag of_first_tribe, const Tribe &tribe) {
+  const i32 first_bit = __builtin_ctz(u32(of_first_tribe));
   for (Object *o = objects_active; o; o = o->next)
-    if (o->kind == Kind::vehicle) o->as_vehicle.navigation_flags &= ~mark;
+    if (o->kind == Kind::vehicle) o->as_vehicle.navigation_flags &= ~(1u << (first_bit + tribe.index));
 }
 
 // 004f7660
 HOOKABLE void clear_vehicle_park_marks(const Tribe *tribe) {
-  clear_vehicle_marks(NavigationFlag::first_park_mark, tribe->index);
+  clear_vehicle_marks(NavigationFlag::first_park_mark, *tribe);
 }
 
 // 004f76a0
 HOOKABLE void clear_vehicle_fetch_marks(const Tribe *tribe) {
-  clear_vehicle_marks(NavigationFlag::first_fetch_mark, tribe->index);
+  clear_vehicle_marks(NavigationFlag::first_fetch_mark, *tribe);
 }

@@ -42,7 +42,7 @@ FROM_GAMES = (1, 5, 9, 14, 20, 24)  # missions whose calls are compared: other t
 DEMOS, UNLISTED = (1, 2, 3, 5, 6), 4
 # Those of invented.py, which cannot be asked without the emulator
 TOPICS = 'boats wood counts ground moving vehicles tribes scenery objects triggers guards schools menus'.split()
-PROOFS = r'engine/(?!.*\.md$|out/)|engine/README\.md|tests/original/(prove|swap|names)\.py'  # what a proof depends on
+PROOFS = r'engine/(?!.*\.md$|out/)|engine/README\.md|tests/original/(prove|ways|pairs|effects|swap|names)\.py'  # what a proof depends on
 LAST = 25  # lines of a run that differs
 MINUTE, STUCK = 60, 300  # seconds from one word about a run to the next, and until it is stopped if it says nothing
 MACHINE, MOST = 1200, 20  # seconds of work for one machine, and machines

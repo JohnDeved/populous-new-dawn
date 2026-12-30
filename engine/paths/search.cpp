@@ -26,8 +26,8 @@ static Obstacle step_into_water(const Cell &cell, PathProbe &last) {
   if (!terrain_of(cell).is(Terrain::coast) || !may_change_vehicle) return Obstacle::water;
   Object *const boat = boarding_boat(game_state.path_person, &cell);
   if (!boat || boat == last.vehicle) return Obstacle::water;
-  last.vehicle = boat;
   changes_vehicle = true;
+  last.vehicle = boat;
   return Obstacle::none;
 }
 
@@ -54,8 +54,9 @@ static Obstacle step_by_boat(HalfCell from, HalfCell to, const Cell &cell, const
 
 // 00422020
 HOOKABLE Obstacle probe_path_step(const PathNode *from, Direction direction, PathProbe *last) {
+  const u8 in_vehicle = from->in_vehicle;
   changes_vehicle = false;
-  const HalfCell to = moved(from->place(), direction);
+  const HalfCell place = from->place(), to = moved(place, direction);
   if (!is_walkable(to)) return Obstacle::steep;
 
   // Two steps in a row often end in the same cell
@@ -63,8 +64,8 @@ HOOKABLE Obstacle probe_path_step(const PathNode *from, Direction direction, Pat
   if (last->cell == &cell) return last->answer;
 
   Obstacle answer = Obstacle::none;
-  if (from->in_vehicle == 0) answer = step_on_foot(cell, *last);
-  if (from->in_vehicle == 1) answer = step_by_boat(from->place(), to, cell, *last);
+  if (in_vehicle == 0) answer = step_on_foot(cell, *last);
+  if (in_vehicle == 1) answer = step_by_boat(place, to, cell, *last);
 
   if (changes_vehicle) {
     last->cell = nullptr;
@@ -75,11 +76,15 @@ HOOKABLE Obstacle probe_path_step(const PathNode *from, Direction direction, Pat
   return answer;
 }
 
-/** Walk along a straight line, without a change of vehicle. */
-static Obstacle first_obstacle(PathNode position, PathNode goal) {
+/** A straight line, without a change of vehicle. */
+static void begin_line(const PathNode *from, const PathNode *to) {
   may_change_vehicle = false;
   line_probe.cell = nullptr;
-  initialize_path_line(&position, &goal);
+  initialize_path_line(from, to);
+}
+
+/** Walk along the line that begin_line has begun. */
+static Obstacle first_obstacle(PathNode position, PathNode goal) {
   while (!position.is_at(goal)) {
     const Direction ahead = path_line.next();
     const Obstacle obstacle = probe_path_step(&position, ahead, &line_probe);
@@ -91,8 +96,10 @@ static Obstacle first_obstacle(PathNode position, PathNode goal) {
 
 // 00421cb0
 HOOKABLE u8 path_segment_clear(const PathNode *from, const PathNode *to, u8 in_vehicle) {
+  const PathNode position = *from, goal = *to;
   line_in_vehicle = in_vehicle;
-  return first_obstacle(*from, *to) == Obstacle::none;
+  begin_line(from, to);
+  return first_obstacle(position, goal) == Obstacle::none;
 }
 
 // 00421da0
@@ -107,6 +114,7 @@ HOOKABLE Obstacle test_straight_line(Object *person, PackedCell from, PackedCell
   line_probe.vehicle = terrain_of(cell).is(Terrain::land) ? nullptr : boat_in_cell(&cell);
   position.in_vehicle = line_probe.vehicle != nullptr;
   line_in_vehicle = position.in_vehicle;
+  begin_line(&position, &goal);
   return first_obstacle(position, goal);
 }
 

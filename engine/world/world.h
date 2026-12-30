@@ -96,7 +96,7 @@ extern "C" {
   /** Tell objects around this PackedCell of a TerrainChange. The attacker is the tribe that made it, or -1. */
   void notify_terrain_objects(u8 changes, u16 cell, u32 radius, i8 attacker);
   /** Set the cell flags that tell what scenery stands in this PackedCell. */
-  void refresh_scenery_flags(u32 cell);
+  void refresh_scenery_flags(PackedCell cell);
   void clear_cell_categories();
   /** Open the cells that the last level has closed, and take their shade and light away. */
   void clear_cell_flag_4_and_light();
@@ -175,10 +175,8 @@ void reveal_ahead(const Object &person, const Object &at);
 
 /** Begin a walk over connected cells. Marks of older walks have lower numbers. */
 inline void begin_marking(u8 highest_mark) {
-  if (cell_mark_value < highest_mark) {
-    cell_mark_value++;
-    return;
-  }
+  cell_mark_value = cell_mark_value < highest_mark ? cell_mark_value + 1 : 0;
+  if (cell_mark_value != 0) return;
   for (u8 &mark : cell_marks) mark = 0;
   cell_mark_value = 1;
 }
