@@ -71,6 +71,27 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
     cursors
   )
   await page.screenshot({ path: 'work/welcome-graphics.png' })
+
+  await page.mouse.move(300, 300)
+  await page.waitForTimeout(1000)
+  // In the very picture that comes after a move
+  await page.evaluate(() => {
+    const places: [number, number][] = []
+    const look = ({ clientX }: PointerEvent) =>
+      requestAnimationFrame(() => {
+        const cut = document.querySelector<HTMLElement>('.first-cut')
+        if (cut) places.push([clientX / innerWidth, parseFloat(cut.style.left) / 100])
+      })
+    // The place of the windows lets none of them out
+    addEventListener('pointermove', look, true)
+    Object.assign(globalThis, { places })
+  })
+  await page.mouse.move(900, 320, { steps: 12 })
+  await page.waitForTimeout(100)
+  const ways = (
+    await page.evaluate(() => Reflect.get(globalThis, 'places') as [number, number][])
+  ).map(([pointer, at]) => Math.abs(pointer - at))
+  say(ways.length > 5 && Math.max(...ways) < 0.001, 'the border stays with the pointer', ways)
   await page.hover('.first button:has-text("Modern")')
   await page.waitForTimeout(700)
   await page.screenshot({ path: 'work/welcome-modern.png' })
