@@ -25,6 +25,8 @@ extern "C" {
   void set_tribe_command(u8 tribe, u16 command, u32 a, u32 b);
   void unlock_input(u32 owners);
   void begin_result_camera(TribeId tribe);
+  /** Room for the topics that the player reads. At the start of the program. */
+  void init_help_history();
   /** Let the camera glide to a place. Angle 0xffff keeps its own. */
   void plan_camera_motion(const MapPoint *point, u16 angle);
 }

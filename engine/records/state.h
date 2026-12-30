@@ -182,6 +182,7 @@ enum class LevelFlag : u32 { fog = 0x4, no_footprints = 0x8, mana_hint_shown = 0
 enum class LevelFlag1 : u32 {
   palette_changed = 0x8,
   early_visit = 0x40,  // objects in late_step_objects do their work later in the turn
+  menu_open = 0x80000000,
 };
 enum class LevelFlag2 : u32 {
   sun_turns = 0x800,
@@ -210,6 +211,7 @@ extern "C" {
   extern u8 combat_mood;            // 0 quiet, 1 the player attacks, 2 his people fight
   extern u32 combat_mood_receiver;  // address, always 0
   extern wchar_t *texts[1318];      // of the game's language, by number
+  extern u8 campaign_record[5016];  // of the campaign that is played
 
   // An enemy in sight of the player's towers
   extern Object *tower_alarm_enemy;
@@ -231,6 +233,7 @@ inline void set(LevelFlag flag) { level_flags |= u32(flag); }
 inline void set(LevelFlag1 flag) { level_flags_1 |= u32(flag); }
 inline void clear(SessionFlag flag) { session_flags &= ~u32(flag); }
 inline void clear(SessionFlag2 flag) { session_flags_2 &= ~u32(flag); }
+inline void clear(LoadFlag flag) { load_level_flags &= ~u32(flag); }
 inline void clear(LevelFlag1 flag) { level_flags_1 &= ~u32(flag); }
 
 /** The cell that holds a place on the walking grid. */
