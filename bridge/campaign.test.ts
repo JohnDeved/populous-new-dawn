@@ -8,11 +8,11 @@ import { isBuilt, readProgram } from './built.ts'
  * map proposes, and the screen that comes: 10 the star map, 12 the credits.
  */
 import cases from './campaign.json' with { type: 'json' }
+import { NEXT, RESULT, WON } from './campaign.ts'
 import { Game } from './game.ts'
 import { MISSIONS, WON as WON_NOW } from './situation.ts'
 
-const [WON, OPEN] = [1, 4]
-const [FIRST_RECORD, RECORD] = [0x60, 0xa4]
+const OPEN = 4
 
 const has = (bits: string | undefined, level: number) => (parseInt(bits!, 16) >> (level - 1)) & 1
 
@@ -24,8 +24,7 @@ test('the levels open as in the original', { skip: !isBuilt() }, () => {
   globals.star_map_body_count = MISSIONS
   const bodies = game.list('star_map_bodies', 'star_map_body', MISSIONS)
   bodies.forEach((body, i) => (body.level = MISSIONS - i))
-  const flagsOf = (level: number) =>
-    engine.address('campaign_record') + FIRST_RECORD + (level - 1) * RECORD
+  const flagsOf = (level: number) => engine.address('campaign_record') + RESULT + (level - 1) * NEXT
   const levels = Array.from({ length: MISSIONS }, (_, i) => i + 1)
   for (const line of cases) {
     const [won, open, now, after, next, screen] = line.split(' ') as string[]

@@ -153,7 +153,7 @@ function placeOf(game: Game): { at: 'pointer' | Spot; below: number } | undefine
   const object = flags & AT_OBJECT ? game.object(place) : undefined
   if (flags & AT_OBJECT && (!object?.class || object.flags2 & 1)) return undefined
   const spot = object
-    ? above(object)
+    ? above(object, 0, game.asides?.get(object.id))
     : { name: 'cell', x: ((place & 0xfe) + 1) << 8, y: ((place >> 8) | 1) << 8, height: 0 }
   const angle = ((game.player.camera_angle + 0x200) * Math.PI) / 1024
   const x = (spot.x + Math.round(CLOSER * Math.sin(angle))) & 0xffff

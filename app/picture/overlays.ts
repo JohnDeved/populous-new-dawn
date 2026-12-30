@@ -296,9 +296,11 @@ export class Marks {
     } else if (globals.pointer_tool !== SELECTED && globals.pointer_tool !== SPELL_IN_HAND) return
 
     // It stands where the engine has him, not on his way there
-    const height = data.getInt16(address + at.height, true)
-    const [x, y] = [at.x, at.y].map(field => data.getUint16(address + field, true))
-    if (!view.locate(x!, y!, height)) return
+    const aside = game.asides?.get(id)
+    const height = data.getInt16(address + at.height, true) + (aside?.height ?? 0)
+    const x = data.getUint16(address + at.x, true) + (aside?.x ?? 0)
+    const y = data.getUint16(address + at.y, true) + (aside?.y ?? 0)
+    if (!view.locate(x, y, height)) return
     sorted.begin(bucketOf(view.found.depth, BEFORE_PERSON), LAST_CELL, STEP.sprite)
     const clock = globals.frame_counter
     // A click makes them thick in every other picture

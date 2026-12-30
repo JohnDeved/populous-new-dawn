@@ -14,6 +14,8 @@ import { begin } from './first.ts'
 import { booted, files, skip } from './match-play.ts'
 
 const BLAST = 2
+/** What the Shaman of the player calls when she casts. */
+const OWN_CAST = 0x76
 /** A map for a match. */
 const MAP = 80
 /** Orders: cast, choose somebody, and send him to a cell. */
@@ -108,6 +110,10 @@ function duel(game: Game, { turnNow, isReal }: Course) {
   return seen
 }
 
+/** In the last duel: ticks from the click until she calls out, and how long the button shows a shot less early. */
+let calls: number[] = []
+let early = 0
+
 /** The whole duel with one click, in the last tick but one before the turn `at`. `then` comes right behind it. */
 function play(game: Game, course: Course, at?: number, then = (_page: Page) => {}) {
   const seen = duel(game, course)
@@ -116,7 +122,10 @@ function play(game: Game, course: Course, at?: number, then = (_page: Page) => {
   page.fire('pointermove', { clientX: 300, clientY: 200 })
   // The first tick has turn 1
   const press = (at! - 1) * TICKS - 2
-  for (let i = 0; i <= LASTS * TICKS; i++) {
+  let i = 0
+  ;[calls, early] = [[], 0]
+  game.events.on('play_sound', (_, sound) => sound === OWN_CAST && calls.push(i - press - 1))
+  for (; i <= LASTS * TICKS; i++) {
     if (i === press) page.fire('mousedown', { button: 0 })
     if (i === press + 1) {
       page.fire('mouseup', { button: 0 })
@@ -130,6 +139,7 @@ function play(game: Game, course: Course, at?: number, then = (_page: Page) => {
       if (i === press) engine.call('click_spell_button', engine.call('spell_button', BLAST))
       controls.deliver()
     })
+    if (game.waitingCast) early++
   }
   seen.menu = isMenuOpen(game)
   return seen
@@ -275,6 +285,19 @@ for (const ping of [30, 150, 250])
   test(`the same in a match with a ping of ${ping}`, { skip }, async () => {
     assert.deepEqual(table(await matches(ping / 2)), AS_IMPROVED)
   })
+
+test('her voice comes with the click in a match, and once', { skip }, async () => {
+  const game = begun(true)
+  const { push } = play(game, inMission(game))
+  // In a mission with the turn of the cast, as in the original
+  missions(true)(push)
+  assert.deepEqual([calls, early], [[2], 0])
+  for (const ping of [30, 250]) {
+    const duelWith = await matches(ping / 2)
+    duelWith(duelWith().push)
+    assert.deepEqual([calls, early], [[0], 2])
+  }
+})
 
 const escape = (page: Page) => {
   page.fire('keydown', { code: 'Escape', key: 'Escape' })
