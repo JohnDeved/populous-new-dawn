@@ -85,7 +85,7 @@ The dearest turns are full of path searches that find nothing: 7 people ordered 
 
 ## Proof, then delete
 
-1. Read the C, the page in `docs/` and all callers. Write the C++ and delete the C file in the same change. Its line in `converted/original.h` stays: C callers and `tests/original/calls.py` read it.
+1. Read the C, the page in `docs/original/` and all callers. Write the C++ and delete the C file in the same change. Its line in `converted/original.h` stays: C callers and `tests/original/calls.py` read it.
 2. Build both: `python engine/build.py` and `python engine/build.py wasm`. A new line in `converted/original.h` compiles all C anew, which takes minutes.
 3. **`tests/original/prove.py .tools/game NAME` first.** It compares both machine codes with symbols instead of numbers. "proven" means the same for every input and all memory, and nothing more is needed for that function. "DIFFERS" is a mistake until you know better. "open" comes with a reason, such as a loop or a local given to another function. Then the next steps are the way.
 4. `tests/original/calls.py .tools/game NAME` with missions that use the function. Look at "covered". What no game reaches needs a situation: `tests/original/invented.py` mixes up boats, wood searches, ground, objects, triggers, guards, tribes and scenery, and a system adds its own topic there. `--order` also compares what each function calls, and with what: sounds leave no trace in memory. `--invent` is a last resort. Say in the pull request what stays uncovered.

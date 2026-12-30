@@ -750,7 +750,7 @@
    ["0x8", "u32", "arg2"],
    ["0xc", "u8", "command"]]},
   "computer_task": {"size": "0x52", "confidence": "confirmed", "fields": [
-   ["0x0", "i32", "scratch", "bytes 0x0 to 0x31 have a different meaning per type, see docs/computer.md"],
+   ["0x0", "i32", "scratch", "bytes 0x0 to 0x31 have a different meaning per type, see docs/original/computer.md"],
    ["0x4", "i32", "selected"],
    ["0x8", "i32", "remaining"],
    ["0xc", "i32", "elapsed"],
@@ -1375,7 +1375,7 @@
    ["0x2", "i8", "tribe", "-1 nobody"],
    ["0x3", "u16", "x"],
    ["0x5", "u16", "y"],
-   ["0x7", "u8[48]", "data", "per class, see docs/missions.md"]]},
+   ["0x7", "u8[48]", "data", "per class, see docs/original/missions.md"]]},
   "creation_args": {"size": "0x14", "confidence": "confirmed", "fields": [
    ["0x0", "i32[5]", "values", "meaning by class and model"]]},
   "movement_type": {"size": "0x1a", "confidence": "hint", "fields": [
@@ -1572,7 +1572,7 @@
    ["0xc", "u32", "people", "bit per person model"],
    ["0x10", "u8", "cursor_x"],
    ["0x11", "u8", "cursor_y"],
-   ["0x12", "u32", "flags", "see docs/orders.md"]]},
+   ["0x12", "u32", "flags", "see docs/original/orders.md"]]},
   "order_picture": {"size": "0x4", "confidence": "confirmed", "fields": [
    ["0x0", "i16", "first", "point0-0"],
    ["0x2", "i8", "count"],
@@ -3016,7 +3016,7 @@
   "0087eff8": {"name": "pal0_mem", "type": "u32 *", "confidence": "hint"},
   "0087f000": {"name": "al0_mem", "type": "u8[65536]", "confidence": "hint"},
   "0088e000": {"name": "cliff_palette_mem", "confidence": "hint"},
-  "0088f000": {"name": "interface_state", "type": "u8", "confidence": "confirmed", "purpose": "2 a mission, 7 menus, 10 star map, see docs/interface.md. 3 only inside step_angel_hole: a trigger that is deleted then leaves its Stone Head"},
+  "0088f000": {"name": "interface_state", "type": "u8", "confidence": "confirmed", "purpose": "2 a mission, 7 menus, 10 star map, see docs/original/interface.md. 3 only inside step_angel_hole: a trigger that is deleted then leaves its Stone Head"},
   "0088f001": {"name": "interface_state_2", "confidence": "hint"},
   "0088f002": {"name": "interface_state_3", "confidence": "hint"},
   "0088f003": {"name": "interface_state_4", "confidence": "hint"},
@@ -3129,7 +3129,7 @@
   "00895fb9": {"name": "info_panels", "type": "info_panel[32]", "confidence": "confirmed"},
   "00897981": {"name": "frame_counter", "hint": "sprite_animation_counter", "type": "u32", "confidence": "confirmed", "purpose": "displayed frames"},
   "00897987": {"name": "hover_blink", "type": "u8", "confidence": "confirmed", "purpose": "(order_turn / 2) & 1; 1 = white, 0 = grey 0xc8"},
-  "0089798d": {"type": "rddata_chunk_data", "confidence": "hint"},
+  "0089798d": {"name": "camera_command", "type": "rddata_chunk_data", "confidence": "confirmed", "purpose": "what a key or a button wants of the camera in this tick. 0x6a to 0x6c begin, move and end a selection box"},
   "00897997": {"name": "temp_tribe_command_buffer", "type": "order_packet[4]", "confidence": "hint"},
   "008979d3": {"name": "tribe_commands", "type": "order_packet_queue[4]", "confidence": "hint"},
   "0089915b": {"name": "screen_coord_2_x", "confidence": "hint"},

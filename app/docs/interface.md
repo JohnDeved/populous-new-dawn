@@ -14,7 +14,7 @@ An element is a **layout**: a function that reads the game's memory and returns 
 
 ```ts
 // app/interface/messages/messages.ts
-import type { Places } from '../../../game/places.ts'
+import type { Places } from '../../../bridge/places.ts'
 import type { Layout } from '../../parts.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
 import { text } from '../items.ts'

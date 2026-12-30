@@ -30,6 +30,8 @@ export const MISSIONS = 25
 export const [NEAR_GROUND, GLOBE] = [0, 2]
 /** `pointer_tool`: a building in hand, a box is dragged around people, some are selected, a spell in hand. */
 export const [BUILDING_IN_HAND, DRAGS_BOX, SELECTED, SPELL_IN_HAND] = [7, 9, 0xc, 0xd]
+/** `pointer_tool` while the button is down: on an own person, or on what the selected people get as an order. */
+export const [HOLDS_PERSON, HOLDS_ORDER] = [0xf, 0x10]
 /**
  * Bits of `level_flags_1`: the statistics are open, the engine takes no input, for example while a flight
  * or a box shows, and the menu over the game is open.

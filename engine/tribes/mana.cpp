@@ -1,4 +1,4 @@
-// Where mana comes from and where it goes. docs/state.md has the order.
+// Where mana comes from and where it goes. docs/original/state.md has the order.
 #include "interface/hints.h"
 #include "interface/interface.h"
 #include "people/people.h"

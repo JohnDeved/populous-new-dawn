@@ -5,6 +5,8 @@ import {
   CHEATS_ON,
   DRAGS_BOX,
   GLOBE,
+  HOLDS_ORDER,
+  HOLDS_PERSON,
   inMission,
   isBookOpen,
   isCovered,
@@ -69,10 +71,29 @@ const PHONE = 600
 /** Bit of `session_flags`: other people play too, so the game never waits. */
 const NETWORK = 8
 
+/**
+ * With improved gameplay a click counts where it began while the pointer stays within `DRAG_STARTS`, for so many
+ * ticks: 300 ms. People walk on and the camera moves, and the original takes that for a box. So the
+ * click is lost. Who holds the button for longer draws a box, also with the camera alone.
+ */
+const CLICK_LASTS = 12
+
+/** Where a click was made, in units, and what was there. */
+interface Spot {
+  x: number
+  y: number
+  pointed: Pointed
+}
+/** Where the first button went down, and the ticks since then. */
+interface Press extends Spot {
+  ticks: number
+}
+
 /** Something that the player did since the last tick. */
 interface Event {
-  /** Where a click was made, in units, and what was there. */
-  at?: { x: number; y: number; pointed: Pointed }
+  at?: Spot
+  /** The first button comes up again. */
+  from?: Press | undefined
   /** Code of a key or a mouse button, and whether it goes down. */
   code?: number
   down?: boolean
@@ -116,6 +137,10 @@ export function createControls(
   const size = { width: WIDTH, height: HEIGHT, panel: 0, seen: 1 }
   /** Mouse buttons that are down. */
   const buttons = new Set<number>()
+  /** The first one is down since then. */
+  let pressed: Press | undefined
+  /** In this tick the engine finds what was there when it went down. */
+  let asPressed = false
   /** The middle button is down. */
   let drags = false
   /** It drags the view around, wherever it went down: with the free zoom. */
@@ -249,12 +274,26 @@ export function createControls(
     const { x, y } = pointer
     if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
-    waiting.push({
-      at: { x, y, pointed: look() },
-      code,
-      down,
-      act: () => game.mouse(code, down),
-    })
+    const at = { x, y, pointed: look() }
+    const from = button === FIRST && !down ? pressed : undefined
+    waiting.push({ at, from, code, down, act: () => game.mouse(code, down) })
+    if (button === FIRST) pressed = down ? { ...at, ticks: 0 } : undefined
+  }
+
+  /** What the engine finds under the pointer in this tick. */
+  function pointed(): Pointed {
+    const event = waiting.find(({ at }) => at)
+    const from = event ? event.from : pressed
+    asPressed = from !== undefined && isClick(from, event?.at ?? pointer)
+    if (from && asPressed) return from.pointed
+    return event?.at?.pointed ?? look()
+  }
+  /** It went down for an order, or on a person, and is no box yet. */
+  function isClick(from: Press, { x, y }: { x: number; y: number }): boolean {
+    if (++from.ticks > CLICK_LASTS || !isAtOnce(game)) return false
+    const { pointer_tool: tool } = globals
+    if (tool !== HOLDS_ORDER && tool !== HOLDS_PERSON) return false
+    return Math.hypot(x - from.x, y - from.y) <= DRAG_STARTS * size.seen
   }
 
   /** With the free zoom the middle button turns the view, and tilts it. */
@@ -338,6 +377,7 @@ export function createControls(
     acting.clear()
     touch.forget()
     buttons.clear()
+    pressed = undefined
     globe = undefined
     drags = turns = false
     shift.x = shift.y = waiting.length = 0
@@ -610,6 +650,7 @@ export function createControls(
     touch.mission()
     camera.mission()
     buttons.clear()
+    pressed = undefined
     globe = undefined
     drags = turns = false
     shift.x = shift.y = waiting.length = 0
@@ -663,18 +704,15 @@ export function createControls(
       touch.tick()
       const { due } = camera
       if (due) pushExtra(due)
-      const { pointed } = waiting.find(({ at }) => at)?.at ?? { pointed: look() }
-      told = pointed.screen
-      game.point(pointed)
+      const now = pointed()
+      told = now.screen
+      game.point(now)
     },
 
     get hurries() {
       if (!isAtOnce(game)) return false
-      // The order of a box comes at the end of the tick in which the button came up. Tools that work while it is
-      // down give one in every tick
-      const isOrdered = !buttons.size && game.waitingOrder.command !== 0
       // The book tells the engine how long its page is, once it was shown
-      return (waiting.length > 0 || isOrdered) && !isBookOpen(game) && !camera.due
+      return waiting.length > 0 && !isBookOpen(game) && !camera.due
     },
 
     deliver() {
@@ -693,8 +731,8 @@ export function createControls(
         // Nor does it end before it has reached what it was meant for
         if (at && !down && fewer) return
         if (down) fresh.push(code!)
-        // The engine looks at one place in a tick
-        if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return
+        // The engine looks at one place in a tick, and the next click has its own
+        if (at && spot && (asPressed || at.x !== spot.x || at.y !== spot.y)) return
         spot ??= at
         if (at) betweenNames = Boolean(down) && keys.types
         waiting.shift()

@@ -6647,7 +6647,7 @@ extern uint16_t _DAT_0098cecc;
 extern int32_t moved_stone_count;
 extern int32_t _DAT_0098f648;
 extern T_cell_search cell_searches[16];
-extern T_rddata_chunk_data rddata_chunk_data_0089798d;
+extern T_rddata_chunk_data camera_command;
 extern char s_CPATR_005a1e48[];
 extern char s_CPSCR_005a1e70[];
 extern char s_LEVELS_0059cd2c[];
