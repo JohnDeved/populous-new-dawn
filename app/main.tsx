@@ -106,7 +106,12 @@ async function start() {
   /** The mission to begin with. Without a number the program starts with its title page. */
   const first = recording?.mission ?? Number(address.get('mission'))
   /** The campaign goes on from there: the star map comes, and not the mission. */
-  const onMap = address.has('campaign') && !recording && first > 0 && first <= MISSIONS
+  const onMap =
+    address.has('campaign') &&
+    !recording &&
+    Number.isInteger(first) &&
+    first > 0 &&
+    first <= MISSIONS
   // At once. An error comes up where the files are needed
   if (!scene) files.load('core', first && !onMap ? `mission ${first}` : 'menu').catch(() => {})
 

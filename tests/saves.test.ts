@@ -279,7 +279,7 @@ test('a game goes on after it was saved over the encyclopaedia', { skip }, async
 })
 
 test('missions that only count as won do not cost a real campaign', { skip }, async () => {
-  const { game, saves, start, settled } = await begin()
+  const { game, saves, start, settled, told } = await begin()
   start()
   win(game, 1)
   await saves.auto()
@@ -289,10 +289,28 @@ test('missions that only count as won do not cost a real campaign', { skip }, as
     startCampaign(game, 20)
     await saves.auto()
   }
+  start()
+  await saves.auto()
   assert.equal(slots(saves).length, 8)
+  assert.deepEqual(told, [], 'each one has found a place')
   saves.load(AUTOMATIC)
   await settled()
   assert.deepEqual(won(game).map(Boolean), [true, false])
+})
+
+test('a campaign that goes on in the middle is saved on the star map', { skip }, async () => {
+  const { game, saves, settled } = await begin()
+  await files.load('star map', 'levels')
+  for (const mission of [1, 2, 12, 17, 25]) {
+    startCampaign(game, mission)
+    const proposed = next(game)
+    assert(saves.save(1))
+    assert.equal(saves.list()[0]!.mission, 0, 'the star map')
+    startCampaign(game, mission === 1 ? 2 : 1)
+    saves.load(1)
+    await settled()
+    assert.deepEqual([game.globals.interface_state, next(game)], [STAR_MAP, proposed])
+  }
 })
 
 /** How many missions are won in each save that is kept. */

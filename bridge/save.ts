@@ -3,7 +3,7 @@
  * 00427730). What it leaves out or makes anew is kept here too, so that a loaded game goes on
  * exactly like the one that was saved.
  */
-import { GIVEN, NEXT, RESULT, WON } from './campaign.ts'
+import { GIVEN, LEVEL, NEXT, NO_MISSION, RESULT, WON } from './campaign.ts'
 import { showsDemo } from './demo.ts'
 import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
@@ -90,8 +90,7 @@ const VERSION = 1
 /** Bits of the flags in the campaign record: a single mission, saved on the star map. */
 const [SINGLE, ON_MAP] = [0x100, 0x2000000]
 /** Places in the campaign record. */
-const [NAME, FLAGS, LEVEL] = [0x38, 0x1390, 0x1396]
-const NO_MISSION = 99
+const [NAME, FLAGS] = [0x38, 0x1390]
 /** Most letters of a name. */
 const LETTERS = 31
 
