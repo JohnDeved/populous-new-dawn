@@ -43,7 +43,7 @@ import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
 const LEVELS = {
-  high: { by: 3, steps: 180, finest: 0.0042, toSun: [130, 400, 950] },
+  high: { by: 4, steps: 180, finest: 0.0042, toSun: [130, 400, 950] },
   medium: { by: 4, steps: 144, finest: 0.0065, toSun: [180, 700] },
   low: { by: 6, steps: 108, finest: 0.011, toSun: [380] },
 } satisfies Record<HdLevel, Size>
@@ -245,13 +245,18 @@ export class Flock {
     await compile(this.renderer, this.sea.quad, camera, this.sea.target)
   }
 
+  /** The rows of a picture in blocks that are drawn now. */
+  private rowsOf(turn: number): [from: number, to: number] {
+    const rowOf = (end: number) => Math.round((((turn % PARTS) + end) / PARTS) * this.blocks.height)
+    return [rowOf(0), rowOf(1)]
+  }
+
   /**
-   * Nothing is seen up to `left`, a part of the picture. `turn`: only one of `PARTS` is drawn, each in its turn, and
-   * the others stay as they are. `mirrors`: the sea does.
+   * Where clouds are at all. It needs nothing of the world, so it comes before that: the card then works on both at
+   * once, and does not wait for these few pixels with their many steps. `turn`: see `draw`.
    */
-  draw(camera: OrthographicCamera, left: number, mirrors: boolean, turn?: number): void {
+  find(camera: OrthographicCamera, turn?: number): void {
     this.sight.look()
-    this.left.value = left
     const isFine = this.sight.out > FINER[this.isFine ? 0 : 1]
     if (isFine !== this.isFine) {
       this.isFine = isFine
@@ -262,24 +267,39 @@ export class Flock {
     this.spread.value = isFine
       ? 0
       : 1.5 * Math.hypot(BLOCK / target.width / x, BLOCK / target.height / y)
-    cut(target, left)
+    if (isFine) return
     blocks.scissorTest = false
     const isPart = turn !== undefined && this.isWhole
     if (isPart) {
-      const [from, to] = [0, 1].map(end =>
-        Math.round((((turn % PARTS) + end) / PARTS) * blocks.height)
-      )
-      slice(target, from! * BLOCK, to! * BLOCK)
+      const [from, to] = this.rowsOf(turn)
       // A bit more: the rows of both begin at the other end in WebGL 2
-      slice(blocks, from! - 1, to! + 1)
+      slice(blocks, from - 1, to + 1)
     }
     // Or the other parts would be empty
     renderer.autoClear = !isPart
     try {
-      if (!isFine) {
-        renderer.setRenderTarget(blocks)
-        renderer.render(this.scout, camera)
-      }
+      renderer.setRenderTarget(blocks)
+      renderer.render(this.scout, camera)
+    } finally {
+      renderer.autoClear = true
+    }
+  }
+
+  /**
+   * After `find`. Nothing is seen up to `left`, a part of the picture. `turn`: only one of `PARTS` is drawn, each in its
+   * turn, and the others stay as they are. `mirrors`: the sea does.
+   */
+  draw(camera: OrthographicCamera, left: number, mirrors: boolean, turn?: number): void {
+    const { renderer, target } = this
+    this.left.value = left
+    cut(target, left)
+    const isPart = turn !== undefined && this.isWhole
+    if (isPart) {
+      const [from, to] = this.rowsOf(turn)
+      slice(target, from * BLOCK, to * BLOCK)
+    }
+    renderer.autoClear = !isPart
+    try {
       renderer.setRenderTarget(target)
       renderer.render(this.quad, camera)
       if (mirrors) this.mirror(camera, left, turn)

@@ -470,6 +470,11 @@ export class Hd {
     await this.film?.prepare(this.camera)
   }
 
+  /** While the camera stands each picture has a part of the clouds, the one of this number. But a flash is not slow. */
+  private get turn(): number | undefined {
+    return this.still < 2 || this.air.strike.value.y > 0 ? undefined : this.still
+  }
+
   /** What the world needs before it is drawn. After the layers. */
   before(): void {
     this.trails?.draw(this.camera)
@@ -477,18 +482,16 @@ export class Hd {
     if (this.hasShadows) this.shadow.draw(this.camera)
     this.lamps.draw(this.camera)
     this.heaven.draw(this.camera)
+    this.flock?.find(this.camera, this.turn)
   }
 
   /** What is worked out from the world. */
   after(): void {
     const { camera } = this
     const { left } = this.film!
-    // While the camera stands each picture has a part of the clouds. But a flash is not slow
-    const isFirst = this.still < 2
-    const isStruck = this.air.strike.value.y > 0
     const mirrors = this.water.mirrors.value > 0
-    this.flock?.draw(camera, left, mirrors, isFirst || isStruck ? undefined : this.still)
-    if (isFirst || !this.hasShadows) this.rays?.draw(camera, left)
+    this.flock?.draw(camera, left, mirrors, this.turn)
+    if (this.still < 2 || !this.hasShadows) this.rays?.draw(camera, left)
     this.film!.draw(camera)
   }
 

@@ -1,7 +1,8 @@
 /**
  * What stands at the shore and on the water, seen in the water below it. It is looked up in the finished
- * picture of the world, so it needs no pass of its own: the last step follows the way of the light for the
+ * picture of the world, so nothing is drawn twice: the last step follows the way of the light for the
  * pixels of water, in the bent space of the vertex shader. Where that meets nothing the sky lies in the water.
+ * Before that a small picture says for each tile whether its water can meet a thing at all, see `Mirror.meets`.
  * Small waves that move over the water bend the look a little, so all of it sways and is drawn out.
  */
 import {
@@ -44,6 +45,8 @@ const LEVEL = 32
 const SKY = 0.7
 /** Small waves bend the look so far to the side and up or down, in two sizes: so many cells is a picture of them. */
 const [BENDS, TALLER, WIDE_WAVES] = [0.034, 2.4, [8, 32]] as const
+/** They turn it up or down by no more than this, in radians. */
+const TURNS = 0.06
 /** The same for the clouds in it, as a part of the picture. */
 export const SWAYS = [0.012, 0.016] as const
 /** Seen so small, in camera units for a pixel, waves are gone. Then what is mirrored is only drawn out. */
@@ -62,6 +65,19 @@ const CLEARER = 1.45
 export const [MIRRORS, FINER] = [8, 56]
 export const mirrors = (share: Node<'float'>): Node<'float'> =>
   select(share.greaterThan(0.01), share.mul(FINER).add(MIRRORS).negate(), 0)
+
+/** Places beside the way of a look where its tile asks for things, as parts of the width: small waves bend it so far.
+ * They leave no hole up to 5600 pixels. */
+const ASIDE = [-0.028, -0.017, -0.0056, 0.0056, 0.017, 0.028] as const
+/** They also bend it up by this part of the height. */
+const ABOVE = 0.03
+/** Places on that way of which one is the highest in the picture, and more tiles than the picture is high. */
+const [HEIGHTS, TILES] = [16, 160] as const
+
+/** Water and sky are no things, and neither are the pixels at their edges. `second`: from `Film`. */
+export const isThing = (second: Node<'vec2'>): Node<'bool'> =>
+  second.y.greaterThan(-0.1).and(second.x.greaterThan(0.01))
+const isWater = (second: Node<'vec2'>): Node<'bool'> => second.y.lessThan(-MIRRORS)
 
 /** Gives the colour of what is mirrored, from a place in the picture. */
 export type Found = (place: Node<'vec2'>) => Node<'vec3'>
@@ -102,6 +118,89 @@ export class Mirror {
 
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
 
+  /** It shows things, and not only the sky. */
+  get hasThings(): boolean {
+    return this.steps > 0
+  }
+
+  /** From a pixel of water at this distance: where it is in the bent world, and how the light leaves it, both ways. */
+  private leaves(at: Node<'vec2'>, distance: Node<'float'>) {
+    const { back, radius, core, middle, zoom } = this.view
+    const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
+    const far = distance.mul(back).toVar()
+    const pixel = vec3(slopeOf.mul(far), far).toVar()
+    /** The middle of the world, and from there to the water below the pixel. */
+    const centre = vec3(0, core.x.negate(), core.y).toVar()
+    const up = normalize(pixel.sub(centre)).toVar()
+    const high = radius.add(LEVEL).toVar()
+    const from = up.mul(high).toVar()
+    // On along the look, now under the water. The place as high over it is what is seen there: so things
+    // stand upright below themselves, though the land is a ball
+    const start = centre.add(from).toVar()
+    const look = normalize(start).toVar()
+    /** What is seen so far on the way, and its place in the picture. */
+    const seenAt = (way: Node<'float'>) => {
+      const out = from.add(look.mul(way)).toVar()
+      const point = centre.add(out.mul(high.mul(2).div(out.length()).sub(1))).toVar()
+      const place = point.xy
+        .div(point.z)
+        .mul(zoom)
+        .add(middle)
+        .mul(vec2(0.5, -0.5))
+        .add(0.5)
+        .toVar()
+      return { point, place }
+    }
+    return { far, pixel, up, start, look, seenAt }
+  }
+
+  /**
+   * For a small picture with a texel for each tile: 0 if its water surely mirrors only the sky. It is 1 if that can
+   * be a thing, and without water. `at`: the middle of the tile. `tile`: its size. `things`: more than 0 where some are.
+   */
+  meets(
+    at: Node<'vec2'>,
+    tile: Node<'vec2'>,
+    things: (place: Node<'vec2'>) => Node<'float'>
+  ): Node<'float'> {
+    return Fn(() => {
+      const found = float(0).toVar()
+      // The nearest water has the longest way in the picture
+      const near = float(1e5).toVar()
+      for (const [x, y] of [
+        [0, 0],
+        [-0.4, -0.4],
+        [0.4, -0.4],
+        [-0.4, 0.4],
+        [0.4, 0.4],
+      ] as const) {
+        const second = this.second(at.add(vec2(x, y).mul(tile))).toVar()
+        near.assign(near.min(select(isWater(second.xy), second.x, 1e5)))
+      }
+      found.assign(select(near.greaterThan(1e4).or(things(at).greaterThan(0)), 1, 0))
+      If(found.equal(0), () => {
+        const { look, up, seenAt } = this.leaves(at, near)
+        const steep = dot(look, up).negate().sub(TURNS).max(0.05)
+        const most = float(HIGHEST).div(steep).min(LONG).toVar()
+        // The world is a ball. So at a flat angle the way goes up in the picture and comes down again
+        const end = at.toVar()
+        Loop({ start: int(1), end: int(HEIGHTS), type: 'int', condition: '<=' }, ({ i }) => {
+          const { place } = seenAt(most.mul(float(i).div(HEIGHTS)))
+          end.assign(select(place.y.lessThan(end.y), place, end))
+        })
+        const way = end.sub(vec2(0, ABOVE)).sub(at).toVar()
+        const long = way.div(tile).length().max(1).toVar()
+        Loop({ start: int(1), end: int(TILES), type: 'int' }, ({ i }) => {
+          const place = at.add(way.mul(float(i).div(long).min(1))).toVar()
+          for (const aside of ASIDE) found.addAssign(things(place.add(vec2(aside, 0))))
+          // On over the edge of the picture: `over` takes what stands there
+          If(found.greaterThan(0).or(float(i).greaterThan(long)), () => Break())
+        })
+      })
+      return select(found.greaterThan(0), 1, 0)
+    })()
+  }
+
   /** A place of the finished picture. */
   private sharp(place: Node<'vec2'>): Node<'vec3'> {
     return texture(this.world.textures[0]!, place).level(float(0)).rgb
@@ -109,34 +208,24 @@ export class Mirror {
 
   /**
    * The colour of a pixel with what it mirrors. All in the space of the bent world, with the eye at 0, 0, 0.
+   * `meets`: see there. More than 0 where a thing can be, or it is looked for everywhere.
    */
   readonly over = (
     colour: Node<'vec3'>,
     second: Node<'vec2'>,
     at: Node<'vec2'>,
-    found: Found = place => this.sharp(place)
+    found: Found = place => this.sharp(place),
+    meets?: Node<'float'>
   ): Node<'vec3'> =>
     Fn(() => {
       const { view, steps } = this
-      const { back, radius, core, middle, zoom } = view
+      const { back, zoom } = view
       const all = colour.toVar()
       If(second.y.lessThan(-MIRRORS), () => {
         const share = second.y.negate().sub(MIRRORS).div(FINER).clamp(0, 1).toVar()
-        const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
-        const far = second.x.mul(back).toVar()
-        const pixel = vec3(slopeOf.mul(far), far).toVar()
+        const { far, pixel, up, start, look, seenAt } = this.leaves(at, second.x)
         const flat = view.flatten(pixel.sub(vec3(0, 0, back)))
         const size = this.pixel.mul(far).toVar()
-        /** The middle of the world, and from there to the water below the pixel. */
-        const centre = vec3(0, core.x.negate(), core.y).toVar()
-        const up = normalize(pixel.sub(centre)).toVar()
-        const high = radius.add(LEVEL).toVar()
-        const from = up.mul(high).toVar()
-
-        // On along the look, now under the water. The place as high over it is what is seen there: so things
-        // stand upright below themselves, though the land is a ball
-        const start = centre.add(from).toVar()
-        const look = normalize(start).toVar()
         const cells = flat.xz.add(this.here).div(256)
         const [small, large] = WIDE_WAVES.map((wide, i) =>
           texture(
@@ -165,26 +254,16 @@ export class Mirror {
         const shown = vec3(0).toVar()
         /** So much of `shown` is a thing. The rest is sky. */
         const known = float(0).toVar()
-        if (steps) {
+        const follow = () => {
           const most = float(HIGHEST).div(dot(look, up).negate().max(0.05)).min(LONG).toVar()
           const before = float(0).toVar()
           const part = float(0).toVar()
           /** Where the last look has met something in the picture, and so far behind it. */
           const met = vec3(0).toVar()
           const lookAt = (way: Node<'float'>) => {
-            const out = from.add(look.mul(way)).toVar()
-            const point = centre.add(out.mul(high.mul(2).div(out.length()).sub(1))).toVar()
-            const place = point.xy
-              .div(point.z)
-              .mul(zoom)
-              .add(middle)
-              .mul(vec2(0.5, -0.5))
-              .add(0.5)
-              .toVar()
+            const { point, place } = seenAt(way)
             const thing = this.second(place).toVar()
-            // Water and sky are no things, and neither are the pixels at their edges
-            const isThing = thing.y.greaterThan(-0.1).and(thing.x.greaterThan(0.01))
-            return vec3(place, select(isThing, point.z.sub(thing.x.mul(back)), 0)).toVar()
+            return vec3(place, select(isThing(thing.xy), point.z.sub(thing.x.mul(back)), 0)).toVar()
           }
           Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
             part.assign(float(i).add(1).div(steps).pow(SHORTER).mul(most))
@@ -226,6 +305,10 @@ export class Mirror {
               shown.assign(mirrored.mul(known))
             })
           })
+        }
+        if (steps) {
+          if (meets) If(meets.greaterThan(0), follow)
+          else follow()
         }
         If(known.lessThan(1), () => {
           shown.addAssign(this.sky(start.xy.div(start.z), at.add(sways)).mul(known.oneMinus()))

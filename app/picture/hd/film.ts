@@ -26,6 +26,7 @@ import {
   sin,
   smoothstep,
   texture,
+  textureSize,
   uniform,
   varyingProperty,
   vec2,
@@ -56,13 +57,18 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import { BESIDE, both, compile, covering, lightFormat } from './light.ts'
-import { type Found, type Mirror, MIRRORS } from './mirror.ts'
+import { type Found, isThing, type Mirror, MIRRORS } from './mirror.ts'
 import type { Air } from './moods.ts'
 import type { Flock } from './flock.ts'
 import type { Rays } from './rays.ts'
 
 /** The largest glow is worked out on a quarter of the size each way. */
 const SMALLER = 4
+/**
+ * The opacity of the glow, in the sizes up to this one, says what the water can mirror. The texels of this size are the
+ * tiles of `Mirror.meets`, 32 pixels wide. Those before say where things are.
+ */
+const TOLD = 3
 /** Places around a pixel for the soft distance: at most two rings, each with 7 places more. All count the same. */
 const [RINGS, PLACES] = [2, 7]
 /** The rings of a disc with one and with two of them are so far apart, as parts of its radius. So both are equally soft. */
@@ -208,6 +214,13 @@ export class Film {
   private readonly passes: Pass[] = []
   private readonly blurred: RenderTarget | undefined
   private readonly shining: RenderTarget
+  /** The glow in the size `TOLD`, if the water mirrors things. */
+  private readonly meeting: RenderTarget | undefined
+  /** So much of that the picture covers, and of the size before it: they are rounded up to whole texels. */
+  private readonly told = uniform(new Vector2(1, 1))
+  private readonly telling = uniform(new Vector2(1, 1))
+  /** Size of a tile, as a part of the picture. */
+  private readonly tileSize = uniform(new Vector2(1, 1))
   private readonly flock: Flock
   private readonly rays: Rays | undefined
   /** Tiles that throw discs: the light of each, and where in it that is. */
@@ -268,13 +281,21 @@ export class Film {
       this.add(blurred, blur, blur, () => this.filled(gathered, small))
       this.addDiscs(small, lights, tiles, blur)
     }
-    const levels = Array.from({ length: glow }, () => target(lightFormat(renderer)))
+    const { hasThings } = mirror
+    const levels = Array.from({ length: glow }, (_, i) =>
+      target(hasThings && i <= TOLD ? {} : lightFormat(renderer))
+    )
     this.shining = levels[0]!
+    if (hasThings) this.meeting = levels[TOLD]!
     /** Each is half as large as the one before. */
     const sizeOf = (level: number) => SMALLER << level
     this.add(levels[0]!, SMALLER, 1, pixel => this.bright(pixel))
     for (let i = 1; i < levels.length; i++) {
-      this.add(levels[i]!, sizeOf(i), sizeOf(i - 1), pixel => spreadOut(levels[i - 1]!, pixel, 1))
+      const from = levels[i - 1]!
+      const told = () => (i < TOLD ? thingsIn(from, i === TOLD - 1) : this.met(from))
+      this.add(levels[i]!, sizeOf(i), sizeOf(i - 1), pixel =>
+        spreadOut(from, pixel, 1, hasThings && i <= TOLD ? told() : undefined)
+      )
     }
     for (let i = levels.length - 1; i > 0; i--) {
       const wide = (pixel: Node<'vec2'>) => spreadOut(levels[i]!, pixel, 0.9)
@@ -344,6 +365,16 @@ export class Film {
       pixel.value.set(from / width, from / height)
     }
     if (this.tiles) this.grid.value.set(this.tiles.width, this.tiles.height)
+    const { width: wide, height: high } = this.shining
+    if (this.meeting) {
+      const covers = (level: number) => {
+        const by = 1 << level
+        return [wide / by / Math.ceil(wide / by), high / by / Math.ceil(high / by)] as const
+      }
+      this.told.value.set(...covers(TOLD))
+      this.telling.value.set(...covers(TOLD - 1))
+      this.tileSize.value.set((1 << TOLD) / wide, (1 << TOLD) / high)
+    }
     this.aspect.value = height / width
     this.pixel.value = 1 / height
   }
@@ -696,10 +727,11 @@ export class Film {
     return light
   })
 
-  /** Only what shines by itself. */
+  /** Only what shines by itself. Its opacity is more than 0 where things are. */
   private bright(pixel: Node<'vec2'>): Node<'vec4'> {
     return Fn(() => {
       const sum = vec3(0).toVar()
+      const thing = float(0).toVar()
       for (const [x, y] of [
         [-1, -1],
         [1, -1],
@@ -708,6 +740,7 @@ export class Film {
       ] as const) {
         const at = here().add(vec2(x, y).mul(pixel)).toVar()
         const second = this.second(at).toVar()
+        thing.assign(select(isThing(second.xy), 1, thing))
         If(second.y.greaterThan(0), () => {
           const colour = this.colour(at).rgb.mul(second.y).toVar()
           // Where a light is soft its disc glows
@@ -717,8 +750,15 @@ export class Film {
         })
       }
       if (this.lights) sum.addAssign(this.lit(here()).mul(GLOWS))
-      return vec4(sum.div(4), 1)
+      return vec4(sum.div(4), thing)
     })()
+  }
+
+  /** For the size `TOLD`: more than 0 where water can mirror a thing. `from`: the size before it. */
+  private met(from: RenderTarget): Node<'float'> {
+    const things = (place: Node<'vec2'>) =>
+      texture(from.texture, place.mul(this.telling)).level(float(0)).a
+    return this.mirror.meets(here().div(this.told).toVar(), this.tileSize, things)
   }
 
   /**
@@ -851,7 +891,11 @@ export class Film {
     }
     If(part.lessThan(1), () => {
       colour.assign(this.colour(at).rgb)
-      if (water) colour.assign(this.mirror.over(colour, second.xy, at, found))
+      if (water) {
+        const { meeting } = this
+        const meets = meeting && texture(meeting.texture, at.mul(this.told)).level(float(0)).a
+        colour.assign(this.mirror.over(colour, second.xy, at, found, meets))
+      }
       colour.assign(this.flock.over(colour, at, second.xy, clouds))
     })
     if (blurred) {
@@ -895,7 +939,12 @@ export class Film {
 }
 
 /** A soft square of 13 pixels from 5 reads, for each step down or up. */
-function spreadOut(from: RenderTarget, pixel: Node<'vec2'>, strength: number): Node<'vec4'> {
+function spreadOut(
+  from: RenderTarget,
+  pixel: Node<'vec2'>,
+  strength: number,
+  opacity: Node<'float'> = float(1)
+): Node<'vec4'> {
   const read = (x: number, y: number) =>
     texture(from.texture, here().add(vec2(x, y).mul(pixel))).level(float(0)).rgb
   const around = read(-1, -1).add(read(1, -1)).add(read(-1, 1)).add(read(1, 1))
@@ -903,8 +952,24 @@ function spreadOut(from: RenderTarget, pixel: Node<'vec2'>, strength: number): N
     read(0, 0)
       .add(around)
       .mul(strength / 5),
-    1
+    opacity
   )
+}
+
+/**
+ * More than 0 where a texel of half the size has things below it, by the opacity of the size before. `wide`: also up to
+ * two texels of that beside it. Read between texels then, no gap is left up to a tile of `Mirror.meets` away. Each
+ * read lies between four texels and has all of them.
+ */
+function thingsIn(from: RenderTarget, wide: boolean): Node<'float'> {
+  const middle = floor(screenCoordinate.xy).mul(2).add(1)
+  const beside = wide ? [-2, 0, 2] : [0]
+  return beside
+    .flatMap(x =>
+      beside.map(y => middle.add(vec2(x, y)).div(vec2(textureSize(texture(from.texture)))))
+    )
+    .map(place => texture(from.texture, place).level(float(0)).a)
+    .reduce((sum, one) => sum.add(one))
 }
 
 /** The brightest colour that is shown as it is. What is brighter comes ever closer to the end. */
