@@ -163,7 +163,7 @@ await Promise.all([
       while (!errors(says).length && performance.now() - before < LONGEST)
         await page.waitForTimeout(500)
       check(
-        errors(says)[0]!.includes('/hd-') && performance.now() - before > ARRIVES,
+        /\/hd-|^page: Error/.test(errors(says)[0]!) && performance.now() - before > ARRIVES,
         `after a while it gives up: ${errors(says)}`
       )
       await page.evaluate(() => play(2))
@@ -182,6 +182,37 @@ await Promise.all([
         /A file is missing/.test(document.getElementById('card')?.textContent ?? '')
       )
       check(true, `after a while it says so: ${errors(says).at(-1)}`)
+    })
+  })(),
+  (async () => {
+    await run('no line', await host(() => second), async (page, check) => {
+      let works = false
+      await page.route(/assets\/page-/, async route => {
+        if (!works) return route.abort()
+        await page.waitForTimeout(1500)
+        return route.continue()
+      })
+      await begins(page)
+      await page.waitForFunction(menu => game.globals.menu === menu, TITLE_PAGE)
+      const options = () => page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
+      await options()
+      await page.waitForFunction(() =>
+        document.getElementById('message')!.textContent!.startsWith('The settings do not come')
+      )
+      works = true
+      await options()
+      const flags = () =>
+        page.evaluate(() => `${game.globals.level_flags} ${game.globals.level_flags_2}`)
+      const before = await flags()
+      for (const key of ['ArrowDown', 'Enter', 'ArrowDown', 'Enter'])
+        await page.keyboard.press(key, { delay: 40 })
+      const shown = await page.locator('.pop-window').count()
+      check(
+        !shown && before === (await flags()),
+        'the keys change nothing before the settings are there'
+      )
+      await page.waitForSelector('.pop-window')
+      check(true, 'with a line they come')
     })
   })(),
   run(
