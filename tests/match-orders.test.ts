@@ -56,6 +56,8 @@ async function table(t: TestContext) {
   )
   t.after(() => match.end())
   match.measured(100)
+  // However busy this computer is, a better guess is there in one tick
+  match.slice = 1000
   return {
     game,
     match,
@@ -397,6 +399,10 @@ test('only an order stops the game, and one lets it go on', { skip }, async t =>
   match.work()
   assert.equal(match.certainTurn, match.turn - 1)
   assert.deepEqual(isPaused(), [false, false])
+  // And when another player stops it, which nobody foresaw
+  server(match.turn - 1, it.other(match.turn, 1, PAUSE, 0, 0))
+  goBack()
+  assert.deepEqual(isPaused(), [true, true])
 })
 
 test(

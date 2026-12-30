@@ -65,6 +65,8 @@ const OWN = [
 /** Bits of `session_flags` that a turn decides. The others are the player's. */
 export const RESULT = WON | LOST
 const DECIDED = RESULT | PAUSED
+/** The same of `level_flags_2`: an Armageddon is on. */
+const ARMAGEDDON = 0x2500000
 /** Bits of `tribe.flags2`: there is a place of the camera. */
 const CAMERA_PLACES = 0x3c
 
@@ -73,6 +75,7 @@ export class Screen {
   private readonly parts: { at: number; content: Uint8Array }[]
   private readonly game: Game
   private session = 0
+  private options = 0
   private places = 0
 
   constructor(game: Game) {
@@ -90,6 +93,7 @@ export class Screen {
     for (const { at, content } of this.parts)
       content.set(engine.bytes.subarray(at, at + content.length))
     this.session = globals.session_flags
+    this.options = globals.level_flags_2
     this.places = player.flags2 & CAMERA_PLACES
   }
 
@@ -137,6 +141,7 @@ export class Screen {
     const { globals, player, engine } = this.game
     for (const { at, content } of this.parts) engine.bytes.set(content, at)
     globals.session_flags = (this.session & ~DECIDED) | (globals.session_flags & DECIDED)
+    globals.level_flags_2 = (this.options & ~ARMAGEDDON) | (globals.level_flags_2 & ARMAGEDDON)
     player.flags2 = (player.flags2 & ~CAMERA_PLACES) | this.places
   }
 }

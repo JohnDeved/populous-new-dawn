@@ -29,6 +29,12 @@ export class Heard {
     return at < 0
   }
 
+  /** This is heard before its turn is played. Then it will not be new. */
+  early(what: string, turn: number): boolean {
+    this.all.set(what, [...(this.all.get(what) ?? []), { turn, attempt: -1 }])
+    return true
+  }
+
   /** Forget what is over. */
   clean(certain: number): void {
     for (const [what, times] of this.all) {

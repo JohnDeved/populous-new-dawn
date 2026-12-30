@@ -1,0 +1,273 @@
+// What a player relies on when he is quick: his orders keep their order, whom he has chosen shows at once though an
+// order has to wait for its turn, and neither a better guess nor a server that stood still gets in his way.
+import assert from 'node:assert/strict'
+import { type TestContext, test } from 'node:test'
+import type { Game } from '../bridge/game.ts'
+import { Match } from '../bridge/match.ts'
+import type { Records } from '../bridge/names.ts'
+import { booted, skip } from './match-play.ts'
+
+const TURN = 1000 / 12
+const [PERSON, BRAVE, CHOSEN] = [1, 2, 0x80]
+/** In a person: his first order. */
+const ORDERS = 0x8b
+/** Commands: choose only this one, one more, send. */
+const [PICK, PICK_MORE, SEND] = [0x7b, 0x2a, 0x57]
+/** Goes to a place on the ground. */
+const WALK = 3
+/** The tool of the pointer when people are chosen, and when a spell is. */
+const [SENDS, CASTS] = [12, 13]
+/** So many turns ahead the server takes an order. */
+const AHEAD = 24
+
+const word = (value: number) => new Uint8Array(Uint32Array.of(value).buffer)
+/** The turn stands first, in an order as in what the server sends. */
+const turnOf = (packet: Uint8Array) =>
+  new DataView(packet.buffer, packet.byteOffset).getUint32(0, true)
+
+let booting: Promise<Game> | undefined
+/** The player of tribe 0, and a stand-in for the server that gives turns to his orders as server.ts does. */
+async function table(t: TestContext, ping: number) {
+  const game = await (booting ??= booted())
+  let now = 0
+  const [up, down]: { packet: Uint8Array; at: number }[][] = [[], []]
+  /** The turn that each order has asked for, and the one that it got. */
+  const [asked, got]: number[][] = [[], []]
+  const match = new Match(
+    game,
+    { map: 80, seat: 0 },
+    {
+      now: () => now,
+      send(packet) {
+        if (packet.length !== 15) return
+        asked.push(turnOf(packet))
+        up!.push({ packet, at: arrives() })
+      },
+    }
+  )
+  t.after(() => match.end())
+  match.measured(ping)
+  match.slice = 1000
+  let [closed, began, last, stopped, broken, next] = [0, 0, 0, 0, 0, 0]
+  let parts: { many: number; at: number }[] = []
+  const arrives = () => Math.max(now, broken) + ping / 2
+  const tell = (...order: number[]) => {
+    while (parts[0] && (!parts[0].many || now > parts[0].at)) parts.shift()
+    const at = parts[0] ? parts[0].at + ping / 2 : arrives()
+    if (parts[0]) parts[0].many--
+    down!.push({ packet: Uint8Array.from([...word(closed), ...order]), at })
+  }
+  /** A millisecond of the server and of the line. */
+  function step() {
+    now++
+    if (now > stopped) {
+      for (; up![0] && up![0].at <= now;) {
+        const { packet } = up!.shift()!
+        last = Math.max(closed + 1, last, Math.min(turnOf(packet), closed + AHEAD))
+        got.push(last)
+        tell(...word(last), 0, ...packet)
+      }
+      if (now - began >= (closed + 1) * TURN) {
+        closed++
+        tell()
+      }
+    }
+    for (; down![0] && down![0].at <= now;) match.hear(down!.shift()!.packet)
+  }
+  /** Until the next turn of the page, and when that is. `reads` is where the engine reads its input. */
+  function turn(reads = () => {}) {
+    do step()
+    while (match.time(now) < next)
+    next += TURN
+    game.tick({ turn: true, controls: reads })
+    return now
+  }
+  for (let i = 0; i < 40; i++) turn()
+  const people: Records['person'][] = []
+  game.each(({ address, model, tribe }) => {
+    if (model === BRAVE && !tribe) people.push(game.view('person', address))
+  }, PERSON)
+  return {
+    game,
+    match,
+    turn,
+    asked,
+    got,
+    people: people as [Records['person'], Records['person'], Records['person']],
+    chosen: () => people.filter(one => one.selection_flags & CHOSEN).map(one => one.id),
+    order(command: number, what: number, whom: number) {
+      game.order(command, what, whom)
+      match.give()
+    },
+    /** All that is on its way to the server is lost. */
+    lose: () => void up!.splice(0),
+    /** For so long nothing gets through, and then all comes at once. Or in parts: how many, and how much later. */
+    hole(time: number, ...later: [many: number, after: number][]) {
+      broken = now + time
+      parts = later.map(([many, after]) => ({ many, at: broken + after }))
+    },
+    /** The server stands still for so long, and goes on from there. Plays until the page is sure of it. */
+    stop(time: number, reads?: () => void) {
+      stopped = now + time
+      began += time
+      const heard = stopped + ping / 2 + 8 * TURN
+      for (let at = now; at < heard; at = turn(at < stopped - 2 * TURN ? reads : undefined));
+    },
+  }
+}
+
+test('one is sent and others are chosen before the first one goes', { skip }, async t => {
+  const { asked, chosen, game, match, order, people, turn } = await table(t, 250)
+  const { globals, player } = game
+  const [first, second, third] = people
+  turn(() => {
+    order(PICK, 0, first.id)
+    assert.deepEqual(chosen(), [first.id])
+    assert.equal(globals.pointer_tool, SENDS)
+  })
+  // That counts now
+  for (let i = 0; i < 5; i++) turn()
+  assert.deepEqual(chosen(), [first.id])
+  turn(() => {
+    order(SEND, WALK, ((first.x >> 8) & 0xfe) | ((first.y + 3000) & 0xfe00))
+    assert.deepEqual([chosen(), globals.pointer_tool], [[], 0])
+    order(PICK, 0, second.id)
+    order(PICK_MORE, 0, third.id)
+    assert.deepEqual([chosen(), player.selected_count], [[second.id, third.id], 2])
+    // And he takes a spell in the hand
+    game.engine.call('set_pointer_tool', CASTS, player.address)
+  })
+  assert.equal(asked.length, 4)
+  const orders = () =>
+    [first, second, third].map(one => game.engine.data.getUint16(one.address + ORDERS, true) > 0)
+  assert.deepEqual(orders(), [false, false, false])
+  // Before the server has said anything
+  for (let i = 0; i < 2; i++) turn()
+  assert.deepEqual(orders(), [true, false, false])
+  assert.ok(!match['choice'].isEarly, 'what he sees is what counts')
+  assert.deepEqual([chosen(), player.selected_count], [[second.id, third.id], 2])
+  assert.equal(globals.pointer_tool, CASTS)
+})
+
+test('who was chosen by a lost order is not chosen any more', { skip }, async t => {
+  const { chosen, lose, match, order, people, turn } = await table(t, 250)
+  const [first, second] = people
+  turn(() => order(PICK, 0, first.id))
+  lose()
+  for (let i = 0; i < 4; i++) turn()
+  assert.deepEqual(chosen(), [first.id])
+  match.reconnected()
+  // It waits while the match goes back
+  turn(() => order(PICK_MORE, 0, second.id))
+  for (let i = 0; i < 8; i++) turn()
+  assert.deepEqual(chosen(), [second.id])
+})
+
+test('no order overtakes an older one', { skip }, async t => {
+  const { asked, got, match, order, people, turn } = await table(t, 250)
+  turn(() => {
+    order(PICK, 0, people[0].id)
+    assert.ok(asked[0]! > match.turn + 1, 'it waits')
+    // The line is quicker now
+    match.trip = 60
+    order(PICK, 0, people[1].id)
+  })
+  assert.equal(asked[1], asked[0])
+  for (let i = 0; i < 8; i++) turn()
+  assert.deepEqual(got, asked)
+  // The server has given an order a later turn than it asked for
+  const later = [...word(match.turn + 6), ...new Uint8Array(16)]
+  match.hear(Uint8Array.from([...word(match.closed), ...later]))
+  turn(() => {
+    order(PICK, 0, people[2].id)
+    assert.equal(asked[2], match.turn + 6)
+  })
+})
+
+test('two equal orders in a turn both happen', { skip }, async t => {
+  const { game, match, order, people, turn } = await table(t, 60)
+  let happened = 0
+  const mod = game.mod('counts')
+  t.after(() => mod.remove())
+  mod.hook('process_tribe_cmd', { before: () => void (match['plays'] === 'shown' && happened++) })
+  turn(() => {
+    for (const times of [1, 2]) {
+      order(PICK, 0, people[0].id)
+      assert.equal(happened, times)
+    }
+  })
+  for (let i = 0; i < 8; i++) turn()
+  assert.equal(happened, 2)
+})
+
+test('a spell in the hand stays there when a better guess comes', { skip }, async t => {
+  const { game, match, order, people, turn } = await table(t, 60)
+  turn(() => {
+    order(PICK, 0, people[0].id)
+    game.engine.call('set_pointer_tool', CASTS, game.player.address)
+    match['shown'].wrong = true
+  })
+  assert.ok(!match['shown'].wrong)
+  assert.equal(game.globals.pointer_tool, CASTS)
+})
+
+test('after the server has stood still the game is in time again', { skip }, async t => {
+  for (const [stops, clicks] of [
+    [2000, false],
+    [5000, false],
+    [5000, true],
+  ] as const) {
+    const { asked, got, match, order, people, stop, turn } = await table(t, 60)
+    const click = () => {
+      order(PICK, 0, people[0].id)
+      assert.ok(asked.at(-1)! <= match.turn + 1, `${asked.at(-1)} in turn ${match.turn}`)
+    }
+    stop(stops, clicks ? click : undefined)
+    // Those of before have a turn that he has seen
+    if (clicks) for (let i = 0; i < 20; i++) turn()
+    for (let i = 0; i < 30; i++)
+      turn(() => {
+        click()
+        assert.ok(match.turn <= match.closed + 3, `turn ${match.turn}, ${match.closed} closed`)
+      })
+    for (let i = 0; i < 4; i++) turn()
+    assert.deepEqual(got.slice(-30), asked.slice(-30))
+    match.end()
+  }
+})
+
+test('after a hole in the line an order waits no longer than before', { skip }, async t => {
+  const { asked, hole, match, order, people, turn } = await table(t, 60)
+  hole(900)
+  for (let i = 0; i < 40; i++)
+    turn(() => {
+      order(PICK, 0, people[0].id)
+      assert.equal(asked.at(-1), match.turn + 1)
+    })
+  assert.ok(match.trip < 60 + TURN, `${match.trip} ms`)
+})
+
+test(
+  'the picture does not go back when news come in parts after a hole in the line',
+  { skip },
+  async t => {
+    const all = Infinity
+    for (const [ping, time, ...parts] of [
+      [60, 1200, [1, 0], [all, 60]],
+      [250, 1500, [1, 0], [2, 250], [all, 500]],
+      [60, 1500, [5, 0], [all, 100]],
+      [60, 2700, [22, 0], [4, 100], [all, 200]],
+    ] as [number, number, ...[number, number][]][]) {
+      const { hole, match, turn } = await table(t, ping)
+      // The second one is a hole like the first one
+      for (let i = 0; i < 80; i++) {
+        if (i % 40 === 0) hole(time, ...parts)
+        const before = match.turn
+        turn()
+        assert.ok(match.turn >= before, `from ${before} to ${match.turn}, ${time} ms`)
+      }
+      assert.ok(match.closed > 110)
+      match.end()
+    }
+  }
+)

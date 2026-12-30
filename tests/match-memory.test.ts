@@ -54,6 +54,7 @@ const STAYS: Record<string, string[]> = {
     'screen_height_2',
     'screen_width_2_half',
     'screen_height_2_half',
+    'hud_width',
   ],
   'the screen has all of its bits but those that a turn decides': ['session_flags'],
   'nothing reads it': ['all_people'],
@@ -97,10 +98,11 @@ test('a match that goes back leaves nothing behind', { skip }, async () => {
     name: 'memory',
     map: 133,
     players: 2,
-    seconds: 26,
+    seconds: 34,
     delay: [60, 25],
     jitter: 15,
     storm: true,
+    armageddon: 290,
   }
   const { differs } = await playMatch(plan, match => {
     watch(match, match['seat'] ? broken : whole)

@@ -39,6 +39,9 @@ The page records every mission while it is played. A recording holds what reache
 | `match.ts` | A match of several players: turns, orders, guesses and going back |
 | `match-start.ts` | How a match begins: map, seats, teams |
 | `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
+| `match-choice.ts` | Shows at once whom the player has chosen, though his order waits for its turn |
+| `match-deaths.ts` | Shows no Shaman dead before it is certain |
+| `match-glide.ts` | Where people are drawn after a correction, so that nobody jumps |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
 | `match-sum.ts` | The number that must be the same for all players after a turn |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
@@ -80,6 +83,17 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 `Match` runs a match of several players. It gets and gives bytes, and knows nothing of lines, rooms and pages; those are in [server/README.md](../server/README.md). The game runs ahead of the server, so an order happens at once. It goes back when the others have done something that it did not foresee.
 
+What a player can rely on, above all in a duel of Shamans:
+
+- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later.
+- **The page guesses at most 150 ms.** Up to a ping of 125 ms no order waits. Over a longer line his orders wait for the rest, for example 125 ms at 250. More guessing would show others where they never were. Whom he has chosen shows at once all the same, and his Shaman calls out at the click.
+- **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
+- **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain, 80 to 270 ms later.
+- **Nobody jumps after a correction,** but only if the page draws people and vehicles with `glide.off`, see below. Then they are where they were seen, and glide to their place in a few turns.
+- **A server that stands still costs only that time.** Half a second after it goes on, the match goes back to the turn that is due, and orders do not wait for long. The page is not sure before, because after a hole in the line news can come in parts. For up to a second and a half they can wait for those that he has given meanwhile.
+
+`tests/duel.test.ts` proves this with duels over bad lines. `MATCHES=long` adds two that take longer. `node tests/duels.ts` makes long tables of how a duel feels.
+
     const match = new Match(game, { map: 133, seat: 0, empty: [3], teams: [1, 1, 1, 1], seed: 0 }, {
       send: bytes => socket.send(bytes), // 15 bytes are an order, 8 a sum
       ended: result => {},               // 'won' or 'lost'
@@ -101,7 +115,9 @@ The packs `core` and those of the map must be there before. Everybody plays the 
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
 | The match is over for this page | `match.end()` before another mission starts. That one is no network game any more, and has the gameplay that the player has chosen |
 
-To read: `turn` is the one on the screen, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
+To draw: `glide.off` has, by the number of a person or vehicle, how far from the place in the game he is drawn: x, y and height to add. The page has to do that, or the player sees every jump. It changes with each turn. Clicks on somebody work by his number.
+
+To read: `trip` is the way to the server and back in milliseconds, time for a sign above 250. `turn` is the one on the screen, and can go back after the server has stood still, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
 
 - An order that the server does not send back within 4 seconds vanishes from the picture.
 - Orders for speed, options, cheats, alliances and the end of a level do not go out. A page that leaves says so to the server, which takes the tribe out for all.
