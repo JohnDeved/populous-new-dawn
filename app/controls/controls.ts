@@ -23,7 +23,7 @@ import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
-import { carryOut, isAtOnce } from './at-once.ts'
+import { carryOut, dropCast, holdsCast, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
@@ -650,6 +650,7 @@ export function createControls(
     keys.mission()
     touch.mission()
     camera.mission()
+    dropCast(game)
     buttons.clear()
     pressed = undefined
     globe = undefined
@@ -713,7 +714,7 @@ export function createControls(
 
     get hurries() {
       // The release of a tap would come before anyone has seen the button down
-      return waiting.length > 0 && !unseen && isAtOnce(game)
+      return waiting.length > 0 && !unseen && isAtOnce(game) && !holdsCast(game)
     },
 
     deliver() {
@@ -724,7 +725,7 @@ export function createControls(
       before = now
       // From a button of the control panel, or from others since the last tick
       carryOut(game)
-      while (waiting.length) {
+      while (waiting.length && !holdsCast(game)) {
         const { at, code, down, act, last } = waiting[0]!
         // A press lasts a tick at least, or a tap on a trackpad draws a box from where the last
         // one began
