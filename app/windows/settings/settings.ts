@@ -38,8 +38,15 @@ export function createSettingsWindow(needs: Needs): Part {
   async function open(beside: boolean) {
     let gone = false
     close = () => void (gone = true)
-    const [{ createElement }, { SettingsPage }] = await load()
-    if (gone) return
+    const loaded = await load().catch((error: unknown) => {
+      if (gone) return
+      // At once, or options that are opened again before the next tick would have no window
+      close = undefined
+      tell(new Error(NO_PAGE, { cause: error }))
+      back()
+    })
+    if (gone || !loaded) return
+    const [{ createElement }, { SettingsPage }] = loaded
     close = windows.add('settings', () =>
       createElement(SettingsPage, {
         settings,
@@ -62,11 +69,7 @@ export function createSettingsWindow(needs: Needs): Part {
       // The engine does not see what the player does here, and would begin the Rolling Demo
       if (isOpen) game.globals.menu_idle_since = game.milliseconds
       if (isOpen === Boolean(close)) return
-      if (isOpen)
-        open(inMission(game)).catch((error: unknown) => {
-          tell(new Error(NO_PAGE, { cause: error }))
-          back()
-        })
+      if (isOpen) void open(inMission(game))
       else {
         close!()
         close = undefined
