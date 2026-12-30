@@ -17,7 +17,6 @@ import { relative } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { parentPort, Worker, workerData } from 'node:worker_threads'
 import { SUM_EVERY } from '../app/developer/record.ts'
 import {
   checksum,
@@ -33,20 +32,19 @@ import {
 } from '../app/developer/recording.ts'
 import { readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
-import { Game, type Program } from '../game/game.ts'
+import { Game } from '../game/game.ts'
 import { LOST, WON } from '../game/situation.ts'
 import { Activity } from './activity.ts'
 import { packedFiles } from './packs.ts'
 import { canCut, countPieces, Cutter, goOn, meets, nameOf, readPiece, Start } from './pieces.ts'
+import { createPool, serve, sharedProgram } from './pool.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const HERE = pathToFileURL(`${process.cwd()}/`)
 const BLAST = 2
 /** Turns between two sums of the original: SUM_EVERY of judge/replay.py. */
 const CONFIRMED_EVERY = 8
-/** What a worker gets from the one who has started it. */
-const shared = workerData as { program: Program } | null
-const program = shared?.program ?? readProgram()
+const program = sharedProgram ?? readProgram()
 const files = packedFiles()
 
 const read = (file: string | URL) => new Uint8Array(readFileSync(file))
@@ -118,6 +116,8 @@ export async function replay(
   activity?: Activity,
   watch: {
     begun?: (game: Game, playback: Playback) => void
+    /** The next tick comes. */
+    tick?: (tick: number) => void
     /** The game has reached a sum. */
     sum?: (ticks: number) => void
   } = {}
@@ -180,6 +180,7 @@ export async function replay(
           previous = tick
         }
       }
+      watch.tick?.(playback.ticks)
       playback.step()
       // Other spells and training may still spend mana while Blast is full.
       if (requireWin && won === undefined && game.state.turn !== measured) {
@@ -352,43 +353,6 @@ async function work({ file, wins, count, piece }: Task): Promise<Answer> {
   return { different: difference !== undefined, lines, turns: game.state.turn, seconds }
 }
 
-/** Workers that share the compiled rules. Each takes the next task as soon as it is free. */
-function createPool(size: number) {
-  const waiting: { task: Task; done: (answer: Answer) => void }[] = []
-  const free: Worker[] = []
-  const busy = new Map<Worker, (answer: Answer) => void>()
-  const next = () => {
-    while (waiting.length && free.length) {
-      const [{ task, done }, worker] = [waiting.shift()!, free.shift()!]
-      busy.set(worker, done)
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker has none
-      worker.postMessage(task)
-    }
-  }
-  const workers = Array.from({ length: size }, () => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { program } })
-    worker.on('message', (played: Answer) => {
-      busy.get(worker)!(played)
-      free.push(worker)
-      next()
-    })
-    worker.on('error', error => {
-      throw error
-    })
-    free.push(worker)
-    return worker
-  })
-  return {
-    /** `soon`: before all others that wait. */
-    ask: (task: Task, soon = false) =>
-      new Promise<Answer>(done => {
-        waiting[soon ? 'unshift' : 'push']({ task, done })
-        next()
-      }),
-    end: () => Promise.all(workers.map(worker => worker.terminate())),
-  }
-}
-
 async function main(given: string[]) {
   const { values, positionals } = parseArgs({
     args: given,
@@ -418,7 +382,8 @@ async function main(given: string[]) {
     return { file, size: content.length, pieces }
   })
   const most = tasks.reduce((sum, { pieces }) => sum + (pieces.length || 1), 0)
-  const pool = createPool(Math.min(most, Math.max(1, Number(values['at-once']))))
+  const size = Math.min(most, Math.max(1, Number(values['at-once'])))
+  const pool = createPool<Task, Answer>(import.meta.url, size, program)
 
   async function judge(file: string, pieces: Task['piece'][]): Promise<Answer> {
     const task = { file, wins, count }
@@ -448,10 +413,7 @@ async function main(given: string[]) {
 }
 
 // In a worker `import.meta.main` holds too
-if (shared)
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker has none
-  parentPort!.on('message', async (task: Task) => parentPort!.postMessage(await work(task)))
-else if (import.meta.main) {
+if (!serve(import.meta.url, work) && import.meta.main) {
   const [first, ...rest] = process.argv.slice(2)
   if (first === '--memory') await besideTheOriginal(rest[0]!)
   else await main(process.argv.slice(2))
