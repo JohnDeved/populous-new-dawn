@@ -36,6 +36,7 @@ const SCREEN = [
   [0x895dd4, 0x895ec0], // building that is being placed, click
   [0x895fad, 0x897379], // info panels
   [0x897381, 0x8979d2], // pictures counted, blinking, the order that waits
+  [0x899ed3, 0x899f8b], // whom a right click in the panel has shown last, of each kind
   [0x89b9a9, 0x89bc62], // message box, flights of the camera
   [0x89bc72, 0x89bc76], // second random number
   [0x89c669, 0x89c671], // flags of the interface and options
@@ -55,8 +56,8 @@ const SCREEN = [
   [0x98f74c, 0x98f74d],
   [0x9fcfe0, 0x9fcfff], // spells of the control panel
   [STATE + 0xc356e, STATE + 0xc3586], // places of the camera
-  [STATE + 0xccd12, STATE + 0xccd14], // portrait in the panel
-  [STATE + 0xccd1c, STATE + 0xccd20], // camera that follows somebody
+  [STATE + 0xccd0e, STATE + 0xccd14], // where the followed person was, portrait in the panel
+  [STATE + 0xccd1c, STATE + 0xccd25], // camera that follows somebody, and how long he has stood still
   [STATE + 0xcd6f0, STATE + 0xcd6f8], // where the camera looks at its places
 ] as const
 /** The same in the record of his tribe. */

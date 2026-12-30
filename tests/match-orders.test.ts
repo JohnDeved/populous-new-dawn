@@ -540,7 +540,7 @@ test('a click gives the same order however busy the enemy is', { skip }, async t
 
 test('to go back to the same turns changes nothing in memory', { skip }, async t => {
   const it = await table(t)
-  const { create, game, goBack, order, turn } = it
+  const { braves, create, game, goBack, order, turn } = it
   const { engine, globals, player, state } = game
   const mod = game.mod('ride')
   t.after(() => mod.remove())
@@ -563,6 +563,11 @@ test('to go back to the same turns changes nothing in memory', { skip }, async t
     turn(() => i || order(PICK, 0, shaman.id))
   }
   assert.equal(player.selected_count, 1)
+  // A right click on the braves in the panel, and the camera follows one who stands
+  engine.call('focus_next_person', BRAVE, 0, 0)
+  state.portrait_person = braves()[0]!.id
+  state.camera_follows = 1
+  engine.call('step_follow_camera')
   const before = engine.bytes.slice(DATA, HEAP)
   goBack()
   const names = Object.entries(engine.description.globals).toSorted(([, a], [, b]) => a[0] - b[0])
