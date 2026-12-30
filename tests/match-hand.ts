@@ -1,13 +1,14 @@
 /**
- * A player of a match with the mouse, the keys and the camera of the page, in a small world that has one of
+ * A player of a match with the mouse, the keys, his fingers and the camera of the page, in a small world that has one of
  * everything. match-clicks.test.ts says what he does there.
  */
+import { mock } from 'node:test'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { HEAP } from '../bridge/engine.ts'
 import type { Pointed } from '../bridge/input.ts'
+import { SHOWS } from '../bridge/match-sum.ts'
 import type { Records } from '../bridge/names.ts'
 import { connect, PANEL } from './connect.ts'
-import { SPELLS } from './match-bot.ts'
 import {
   BALLOON,
   BOAT,
@@ -31,7 +32,8 @@ type Thing = Records['object']
 /** What is under the pointer now: things walk. */
 type Place = () => Omit<Pointed, 'screen'>
 /** A thing by its name, or a place on the ground in cells from where his tribe has begun. */
-type Target = string | readonly [x: number, y: number] | Place
+type Target = string | Spot | Place
+type Spot = readonly [x: number, y: number]
 
 /** Where the data of the program begins. Below lies the stack of the engine. */
 export const DATA = 0x580000
@@ -46,6 +48,10 @@ export const [MIDDLE, RIGHT] = [1, 2]
 const LEFT = 0
 /** Models of people, and of a building and an effect. */
 const [WARRIOR, PREACHER, SPY, FIREWARRIOR, HUT, SWAMP, EFFECT] = [3, 4, 5, 6, 1, 18, 7]
+/** All that the game uses: 1 is Burn, which it does not. For the last gift of these the panel has one place. */
+export const SPELLS = Array.from({ length: 20 }, (_, i) => i + 2)
+const [ARMAGEDDON, BLOODLUST, TELEPORT] = [18, 20, 21]
+const GIFTS = new Set([ARMAGEDDON, BLOODLUST, TELEPORT])
 /** Class and model of a gift that lies on the ground. */
 const [INNER, GIFT] = [6, 2]
 /** Orders, and where somebody who is sent goes. */
@@ -80,16 +86,24 @@ export async function createHand() {
   // Here the random number of the picture decides about an order: from where the shot of a spell comes
   const mod = game.mod('hand')
   mod.hook('sky_shot_start', { before: () => void (globals.cosmetic_random = 1) })
+  /** Orders that the engine has carried out since the act has begun, without their turns. */
+  const reached = new Set<string>()
+  mod.hook('process_tribe_cmd', {
+    before: ({ args: [, at] }) => void reached.add(engine.bytes.slice(at! + 4, at! + 15).join(' ')),
+  })
   // Until the opening camera has let the input go
   play(it, 125)
 
   let under: Place = nowhere
-  let isOnPanel = false
+  /** What of the interface is there. */
+  let cover: string | undefined
   const { page, controls, camera, draw } = connect(
     game,
     () => under(),
-    () => (isOnPanel ? PANEL : undefined)
+    () => cover
   )
+  // A finger that rests is one for a timer of the browser
+  mock.timers.enable({ apis: ['setTimeout'] })
   let clock = new Clock()
   let isBusy = false
   /** Since the act has begun: the time, orders that the server has told, and how often the match has gone back. */
@@ -116,6 +130,7 @@ export async function createHand() {
     for (const end = now + time; now < end;) {
       now += PICTURE
       wait(PICTURE)
+      mock.timers.tick(PICTURE)
       controls.move!(PICTURE / 1000)
       const hurries = () => controls.hurries === true
       for (const due of clock.advance(now, () => game.tickLength, hurries)) {
@@ -141,9 +156,13 @@ export async function createHand() {
   })
   const things: Record<string, number> = {}
   const named = (name: string) => game.object(things[name]!) as Thing
-  /** Whether it is still there. A new thing can have its number. */
+  /** Whether it is still there. A new thing can have its number, and soon if they only show something. */
   const kinds: Record<string, string> = {}
-  const kindOf = (name: string) => `${named(name).class} ${named(name).model}`
+  function kindOf(name: string) {
+    const { id, address, class: kind, model, x, y } = named(name)
+    if (id < SHOWS) return `${kind} ${model}`
+    return address === globals.guard_post_preview ? '' : `${kind} ${model} ${x} ${y}`
+  }
   const isThere = (name: string) => kindOf(name) === kinds[name]
 
   /** Where huts fit, far enough from each other. */
@@ -207,6 +226,8 @@ export async function createHand() {
     }
     for (const [name, { id }] of Object.entries(made)) things[name] = id
     game.view('person', made.ghost.address).flags4 |= GHOST
+    // He looks like one of tribe 0
+    game.view('person', made['his spy'].address).disguise = 0
     engine.call('board_vehicle', made.pilot.address, made['full balloon'].address)
     engine.call('board_vehicle', made.sailor.address, made['full boat'].address)
     // Only the Shaman may use it
@@ -250,7 +271,10 @@ export async function createHand() {
     match.certainTurn = match.closed = turn
     match.orders.clear()
     match['shown'] = { turn, done: new Map(), sums: new Map(), wrong: false }
-    Object.assign(match, { redone: undefined, given: [], later: [], vain: 0, paused: 0, over: 0 })
+    match['redone'] = undefined
+    match['given'] = []
+    match['later'] = []
+    match['vain'] = match['paused'] = match['over'] = 0
     for (const list of ['freed', 'starts', 'trips'] as const) match[list].length = 0
     match['heard'].clean(Infinity)
     match['ticks'].clear()
@@ -261,12 +285,15 @@ export async function createHand() {
   // The hand
 
   const move = (x: number, y: number) => page.fire('pointermove', { clientX: x, clientY: y })
-  /** The pointer goes there. The picture says what is under it. */
-  function point(to: Target, x = 300, y = 200) {
+  /** The picture says that this is under the pointer. */
+  function find(to: Target) {
     if (typeof to === 'function') under = to
     else if (typeof to === 'string') under = on(to)
     else under = () => ({ ground: at(to) })
-    isOnPanel = false
+    cover = undefined
+  }
+  function point(to: Target, x = 300, y = 200) {
+    find(to)
     move(x, y)
   }
   function on(name: string): Place {
@@ -315,7 +342,7 @@ export async function createHand() {
   /** On the control panel. */
   function clickPanel(x: number, y: number, button = LEFT, time = HOLD) {
     point(nowhere, x, y)
-    isOnPanel = true
+    cover = PANEL
     run(REST)
     press(button, time)
   }
@@ -330,6 +357,24 @@ export async function createHand() {
       engine.data.getInt32(one.address + 0x3f + 4 * i, true)
     ) as [number, number, number, number]
     clickPanel(middle(x, width, 640), middle(y, height, 480), button)
+  }
+  /** One of his fingers. */
+  const finger = (what: 'down' | 'move' | 'up', pointerId = 1, x = 300, y = 200) =>
+    page.fire(`pointer${what}`, {
+      pointerType: 'touch',
+      pointerId,
+      clientX: x,
+      clientY: y,
+      timeStamp: now,
+    })
+  const touch = (meanwhile?: () => void) => hold(down => finger(down ? 'down' : 'up'), meanwhile)
+  /** Over the ground, and to the right and down on the screen. */
+  function slide([fromX, fromY]: Spot, [toX, toY]: Spot, go: (x: number, y: number) => void) {
+    for (let part = 1 / 8; part <= 1; part += 1 / 8) {
+      find([fromX + (toX - fromX) * part, fromY + (toY - fromY) * part])
+      go(200 + 160 * part, 200 + 112 * part)
+      run(40)
+    }
   }
   let wheels = 0
 
@@ -348,6 +393,7 @@ export async function createHand() {
     point(nowhere)
     clock = new Clock()
     whileDown = []
+    reached.clear()
     now = back = 0
     isBusy = busy
     // The first order of the busy enemy has to come
@@ -356,9 +402,11 @@ export async function createHand() {
 
   return {
     game,
+    actions: controls.actions!,
     things,
     isThere,
     orders,
+    reached,
     begin,
     get back() {
       return back
@@ -421,8 +469,10 @@ export async function createHand() {
       const { address } = engine.description.functions.click_tab!
       clickButton(buttons().filter(({ on_left }) => on_left === address)[i]!)
     },
-    spell: (spell: number, button = LEFT) =>
-      clickButton(game.view('button', engine.call('spell_button', spell)), button),
+    spell(spell: number, button = LEFT) {
+      if (GIFTS.has(spell)) engine.call('set_special_spell', spell)
+      clickButton(game.view('button', engine.call('spell_button', spell)), button)
+    },
     /** He keeps the right button down there until the info panel is open. */
     open(name: string) {
       point(name)
@@ -446,19 +496,42 @@ export async function createHand() {
     gift: () => engine.call('start_reward_sparkles', named('shaman').address),
     wheel: (way: number) => page.fire('wheel', { deltaY: way, timeStamp: (wheels += 1000) }),
     /** The pointer goes over the ground while the button is down. */
-    drag([fromX, fromY]: [number, number], [toX, toY]: [number, number], button = LEFT) {
-      point([fromX, fromY], 200, 200)
+    drag(from: Spot, to: Spot, button = LEFT) {
+      point(from, 200, 200)
       run(REST)
       hold(
         down => mouse(down, button),
-        () => {
-          for (let part = 1 / 8; part <= 1; part += 1 / 8) {
-            const place = [fromX + (toX - fromX) * part, fromY + (toY - fromY) * part] as const
-            point(place, 200 + 160 * part, 200 + 112 * part)
-            run(40)
-          }
-        }
+        () => slide(from, to, move)
       )
+    },
+
+    // The same with fingers
+
+    /** One that stays for 350 ms is the right button. */
+    tap(to: Target, time = HOLD) {
+      find(to)
+      touch(() => run(time))
+    },
+    /** One of the buttons that only fingers have. */
+    tapButton(name: string) {
+      cover = name
+      touch()
+    },
+    tapTwice() {
+      find(nowhere)
+      touch(() => {
+        finger('down', 2, 340)
+        run(HOLD)
+        finger('up', 2)
+      })
+    },
+    /** `rests`: so long before it goes. */
+    slideFinger(from: Spot, to: Spot, rests: number) {
+      find(from)
+      touch(() => {
+        run(rests)
+        slide(from, to, (x, y) => finger('move', 1, x, y))
+      })
     },
   }
 }

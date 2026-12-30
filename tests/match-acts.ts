@@ -1,6 +1,5 @@
-/** What a player can do in a match with mouse and keys, for match-clicks.test.ts. */
-import { SPELLS } from './match-bot.ts'
-import { type Hand, MIDDLE, RIGHT } from './match-hand.ts'
+/** What a player can do in a match with mouse, keys and fingers, for match-clicks.test.ts. */
+import { type Hand, MIDDLE, RIGHT, SPELLS } from './match-hand.ts'
 
 /** What he does, the orders that go out, and what is different on his screen afterwards. */
 type Act = [does: () => void, orders: string, screen: string]
@@ -10,11 +9,9 @@ export function acts(hand: Hand): Record<string, Act> {
   const { button, click, drag, entry, hold, holding, key, mouse, open, point } = hand
   const { run, site, spell } = hand
   /** Keys of buttons: a kind of people, a task of them, a kind of vehicle, and buildings. */
-  const [BRAVES, SHAMAN, WAITS, BOATS, HUT, POST] = [2, 7, 1, 2, 1, 17]
-  /** No level gives this spell to a player. */
-  const NO_BUTTON = 20
-  /** The Shaman casts it from wherever she is. */
-  const FAR = 17
+  const [BRAVES, WARRIORS, SHAMAN, WAITS, BOATS, HUT, POST] = [2, 3, 7, 1, 2, 1, 17]
+  /** The Shaman casts them from wherever she is. */
+  const FAR = new Set([17, 18, 21])
   const ground = [2, 16] as const
   const away = [1, 11] as const
   /** He chooses somebody and clicks on something. */
@@ -50,11 +47,32 @@ export function acts(hand: Hand): Record<string, Act> {
   return {
     // People are sent
     walk: [send('brave', ground), 'choose brave; walk to 2,16', 'chosen brave'],
+    'walk, the button held for long': [
+      () => (
+        click('brave'),
+        point(ground),
+        run(150),
+        hold(
+          down => mouse(down),
+          () => run(400)
+        )
+      ),
+      'choose brave; walk to 2,16',
+      'chosen brave',
+    ],
     'attack a man': [send('warrior', 'foe'), 'choose warrior; fight foe', 'chosen warrior'],
     'attack a hut': [
       send('warrior', 'his hut'),
       'choose warrior; attack his hut',
       'chosen warrior',
+    ],
+    'attack with all of a kind': [
+      () => {
+        withKey('Shift', people('click_follower_button', WARRIORS))()
+        click('his hut')
+      },
+      'choose all of kind 3; attack his hut',
+      'chosen guard+raider+warrior; tab',
     ],
     'go into a hut': [send('brave', 'hut'), 'choose brave; go into hut', 'chosen brave'],
     'chop a tree': [send('brave', 'tree'), 'choose brave; chop at tree', 'chosen brave'],
@@ -88,7 +106,7 @@ export function acts(hand: Hand): Record<string, Act> {
         key('Insert'),
         holding('Shift', () => button('click_building_button', HUT))
       ),
-      'choose brave; go into all of kind 1, guards',
+      'choose brave; go into all of kind 1, with Shift',
       'chosen brave; tab',
     ],
     'help to tear down': [
@@ -112,17 +130,17 @@ export function acts(hand: Hand): Record<string, Act> {
     ],
     'walk with Shift': [
       () => (click('brave'), holding('Shift', () => click(ground))),
-      'choose brave; walk to 2,16, guards',
+      'choose brave; walk to 2,16, with Shift',
       'chosen brave',
     ],
     'walk with Alt': [
       () => (click('brave'), holding('Alt', () => click(ground))),
-      'choose brave; walk to 2,16, stays',
+      'choose brave; walk to 2,16, lets go',
       'nothing',
     ],
     'guard the Shaman': [
       () => (click('warrior'), holding('Shift', () => click('shaman'))),
-      'choose warrior; follow shaman, guards',
+      'choose warrior; follow shaman, with Shift',
       'chosen warrior',
     ],
     'guard the Shaman, key': [
@@ -132,7 +150,7 @@ export function acts(hand: Hand): Record<string, Act> {
     ],
     'guard a place': [
       () => (click('warrior'), holding('Ctrl+Alt', () => click(ground))),
-      'choose warrior; 1. guard 2,16, stays',
+      'choose warrior; 1. guard 2,16, lets go',
       'chosen warrior',
     ],
     'guard an area': [
@@ -142,7 +160,7 @@ export function acts(hand: Hand): Record<string, Act> {
     ],
     patrol: [
       () => (click('warrior'), holding('Ctrl+Alt', () => (click([1, 14]), click([4, 14])))),
-      'choose warrior; 1. guard 1,14, stays; 2. guard 4,14, stays',
+      'choose warrior; 1. guard 1,14, lets go; 2. guard 4,14, lets go',
       'chosen warrior',
     ],
     ...Object.fromEntries(
@@ -161,6 +179,12 @@ export function acts(hand: Hand): Record<string, Act> {
       'choose brave; choose warrior',
       'chosen brave+warrior',
     ],
+    'one less': [
+      () => (click('brave'), holding('Ctrl', () => (click('warrior'), click('brave')))),
+      'choose brave; choose warrior; choose brave',
+      'chosen warrior',
+    ],
+    'a guard post, clicked': [() => click('post'), 'box', 'nothing'],
     'let go': [() => (click('brave'), click(away, RIGHT)), 'choose brave; let go', 'nothing'],
     'let go, key': [() => (click('brave'), key('Shift+Escape')), 'choose brave; let go', 'nothing'],
     'a box': [() => drag([-5, 10], [1, 13]), 'box', 'chosen preacher+spy+warrior'],
@@ -174,14 +198,14 @@ export function acts(hand: Hand): Record<string, Act> {
       'choose brave; one more box',
       'chosen brave+spy',
     ],
-    'all in a hut': [
+    'one out of a hut': [
       withKey('Shift', () => click('full hut')),
-      'choose all in full hut',
+      'one out of full hut',
       'nothing',
     ],
-    'crew off board': [
+    'one off board': [
       withKey('Shift', () => click('full balloon')),
-      'leave full balloon',
+      'one out of full balloon',
       'nothing',
     ],
     groups: [
@@ -228,9 +252,9 @@ export function acts(hand: Hand): Record<string, Act> {
 
     // Spells
     ...Object.fromEntries(
-      SPELLS.filter(one => one !== NO_BUTTON).map((one): [string, Act] => [
+      SPELLS.map((one): [string, Act] => [
         `cast ${one}`,
-        [cast(one, [4, 12]), `${one === FAR ? '' : 'walk and '}cast ${one} at 4,12`, 'nothing'],
+        [cast(one, [4, 12]), `${FAR.has(one) ? '' : 'walk and '}cast ${one} at 4,12`, 'nothing'],
       ])
     ),
     'cast on a man': [cast(2, 'foe'), 'walk and cast 2 at 10,19', 'nothing'],
@@ -249,16 +273,31 @@ export function acts(hand: Hand): Record<string, Act> {
       'cast 2 at 2,1; cast 2 at 3,1',
       'camera',
     ],
+    'cast with Alt': [
+      () => (spell(2), holding('Alt', () => click([4, 12]))),
+      'only walk to cast 2 at 4,12',
+      'nothing',
+    ],
+    'choose, then cast': [
+      () => (click('brave'), cast(2, [4, 12])()),
+      'choose brave; walk and cast 2 at 4,12',
+      'chosen brave',
+    ],
     'a spell put away': [() => (spell(2), click(away, RIGHT)), 'nothing', 'nothing'],
+    'choose, and a spell put away': [
+      () => (click('brave'), spell(2), click(away, RIGHT)),
+      'choose brave',
+      'chosen brave',
+    ],
     'a spell put away by the menu': [
       () => (spell(2), each('Escape Escape')()),
       'nothing',
       'nothing',
     ],
-    'spell, key 7': [() => key('7'), 'nothing', 'hand a spell'],
-    'spell, key 8': [() => key('8'), 'nothing', 'hand a spell'],
-    'spell, key 9': [() => key('9'), 'nothing', 'hand a spell'],
-    'spell, key 0': [() => key('0'), 'nothing', 'hand a spell'],
+    'spell, key 7': [() => (key('7'), click([4, 12])), 'walk and cast 8 at 4,12', 'nothing'],
+    'spell, key 8': [() => (key('8'), click([4, 12])), 'walk and cast 14 at 4,12', 'nothing'],
+    'spell, key 9': [() => (key('9'), click([4, 12])), 'walk and cast 4 at 4,12', 'nothing'],
+    'spell, key 0': [() => (key('0'), click([4, 12])), 'walk and cast 19 at 4,12', 'nothing'],
     'a spell stops charging': [() => spell(3, RIGHT), 'spell 3 does not charge', 'nothing'],
     'only one spell charges': [
       withKey('Ctrl', () => spell(3, RIGHT)),
@@ -277,6 +316,11 @@ export function acts(hand: Hand): Record<string, Act> {
       () => (take(HUT), key('Space'), click(site(0))),
       'building in hand; build 257 at -7,10',
       'tab',
+    ],
+    'choose, then a hut': [
+      () => (click('brave'), take(HUT), click(site(0))),
+      'choose brave; building in hand; build 1 at -7,10',
+      'chosen brave; tab',
     ],
     'two huts': [
       () => (take(HUT), holding('Ctrl', () => click(site(0))), click(site(1))),
@@ -298,6 +342,16 @@ export function acts(hand: Hand): Record<string, Act> {
       () => (take(POST), click([3, 11])),
       'building in hand; guard post at 3,11',
       'tab',
+    ],
+    'two guard posts': [
+      () => (take(POST), holding('Ctrl', () => click([3, 11])), click(ground)),
+      'building in hand; guard post at 3,11; guard post at 2,16',
+      'tab',
+    ],
+    'a guard post on another one': [
+      () => (take(POST), click('post')),
+      'building in hand',
+      'hand a building; tab; gone post',
     ],
     'a plan taken away': [
       withKey('Shift', () => click('plan', RIGHT)),
@@ -339,7 +393,7 @@ export function acts(hand: Hand): Record<string, Act> {
     ],
     'panel of a balloon: unload': [
       () => (open('full balloon'), entry('full balloon', -2)),
-      'leave full balloon',
+      'all out of full balloon',
       'panel full balloon',
     ],
     'panel of a guard post': [
@@ -357,7 +411,11 @@ export function acts(hand: Hand): Record<string, Act> {
       'choose who raids raided hut',
       'chosen raider; panel raided hut',
     ],
-    'the pointer rests on a foe': [() => (point('foe'), run(1500)), 'look at foe', 'nothing'],
+    'the pointer rests on a Spy': [
+      () => (point('his spy'), run(1500)),
+      'unmask his spy',
+      'disguise',
+    ],
     'the pointer rests on a hut': [() => (point('hut'), run(1500)), 'nothing', 'panel hut'],
 
     // The control panel
@@ -508,6 +566,19 @@ export function acts(hand: Hand): Record<string, Act> {
     'W, A and Q': [each('W A Q', 250), 'nothing', 'camera; angle'],
     'S, D and E': [each('S D E', 250), 'nothing', 'camera; angle'],
     'drag the land': [() => drag([0, 12], [3, 12], MIDDLE), 'nothing', 'camera'],
+    'turn the view': [
+      () => {
+        point(ground, 300, 400)
+        run(150)
+        hold(
+          down => mouse(down, MIDDLE),
+          () => (point(ground, 340, 400), run(200))
+        )
+      },
+      'nothing',
+      'angle',
+    ],
+    'the edge of the screen': [() => (point(ground, 1, 200), run(400)), 'nothing', 'camera'],
     'the wheel': [() => (hand.wheel(-200), run(400)), 'nothing', 'zoom'],
     'nearer, key': [() => (key('NumpadAdd'), run(400)), 'nothing', 'zoom'],
     'farther, key': [() => (key('NumpadSubtract'), run(400)), 'nothing', 'zoom'],
@@ -554,6 +625,12 @@ export function acts(hand: Hand): Record<string, Act> {
     // Windows
     pause: [() => key('P'), 'pause', 'paused'],
     'pause, and go on': [each('P P'), 'pause; pause', 'nothing'],
+    // The original does not hear the clicks
+    'clicks in a pause': [
+      () => (key('P'), send('brave', ground)(), key('P')),
+      'pause; pause',
+      'nothing',
+    ],
     statistics: [() => key('I'), 'nothing', 'statistics'],
     'statistics, and away': [each('I I'), 'nothing', 'nothing'],
     encyclopaedia: [
@@ -590,6 +667,43 @@ export function acts(hand: Hand): Record<string, Act> {
     'speed of the game, not in a match': [
       each('Shift+NumpadAdd Shift+NumpadSubtract'),
       'nothing',
+      'nothing',
+    ],
+    'the key for cheats, and 0': [withKey('Backquote', () => key('0')), 'nothing', 'nothing'],
+
+    // Fingers
+    'finger: walk': [
+      () => (hand.tap('brave'), hand.tap(ground)),
+      'choose brave; walk to 2,16',
+      'chosen brave',
+    ],
+    'finger: attack a man': [
+      () => (hand.tap('warrior'), hand.tap('foe')),
+      'choose warrior; fight foe',
+      'chosen warrior',
+    ],
+    'finger: one more': [
+      () => (hand.tap('brave'), hand.tapButton('touch.add'), hand.tap('warrior')),
+      'choose brave; choose warrior',
+      'chosen brave+warrior',
+    ],
+    'finger: guard a place': [
+      () => (hand.tap('warrior'), hand.tapButton('touch.guard'), hand.tap(ground)),
+      'choose warrior; 1. guard 2,16, lets go',
+      'chosen warrior',
+    ],
+    'finger: a box': [() => hand.slideFinger([-5, 10], [1, 13], 400), 'box', 'chosen preacher+spy'],
+    'finger: look at a man': [() => hand.tap('brave', 400), 'nothing', 'panel brave'],
+    'finger: cast': [() => (spell(2), hand.tap([4, 12])), 'walk and cast 2 at 4,12', 'nothing'],
+    'finger: a hut': [
+      () => (take(HUT), hand.tapButton('touch.turn'), hand.tap(site(0))),
+      'building in hand; build 257 at -7,10',
+      'tab',
+    ],
+    'finger: move the land': [() => hand.slideFinger([0, 12], [3, 12], 0), 'nothing', 'camera'],
+    'two fingers: let go': [
+      () => (hand.tap('brave'), hand.tapTwice()),
+      'choose brave; let go',
       'nothing',
     ],
   }

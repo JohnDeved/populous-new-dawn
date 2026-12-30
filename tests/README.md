@@ -73,11 +73,11 @@ With the real mouse, keys and fingers in Chromium: `node tests/page/FILE`.
 
 ## Does an order of the enemy disturb the player?
 
-When an order of the enemy arrives, the match goes back and plays the last turns again. `match-clicks.test.ts` asks whether the player notices: a hand does every kind of click and key once with an enemy who stands still, and once with one who orders all the time. Orders, screen and memory have to be the same.
+When an order of the enemy arrives, the match goes back and plays the last turns again. `match-clicks.test.ts` asks whether the player notices: a hand does every kind of click and key, and the most common gestures with fingers, once with an enemy who stands still, and once with one who orders all the time. Orders, screen and memory have to be the same, and the engine has to get each order.
 
 - `match-acts.ts` is the table of what the hand does. A line is `name: [what he does, orders, what changes on the screen]`. The words come from the test, so write a new line with empty ones and it tells them. Then compare them with what the original does.
 - `match-hand.ts` is the hand, and the scene with everything one can click.
-- The last part fails when a kind of order, tool, spell, key or button of the panel has no line. What cannot have one stands in a short list with the reason.
+- The last part fails when a kind of order, tool, spell, key or button of the panel has no line. What cannot have one stands in a short list with the reason. It does not ask for W, A, S, D, Q and E, nor for the gestures of fingers. And no line tries the free zoom of 2D-HD.
 
 ## The report of a player
 

@@ -9,9 +9,8 @@ import { GAME_OPTIONS, MENU_OPEN, PAUSED, STATISTICS_OPEN } from '../bridge/situ
 import { ALLOWED } from '../bridge/match-orders.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import { acts } from './match-acts.ts'
-import { SPELLS } from './match-bot.ts'
 import { HEAP } from '../bridge/engine.ts'
-import { createHand, DATA, type Hand } from './match-hand.ts'
+import { createHand, DATA, type Hand, SPELLS } from './match-hand.ts'
 import { skip } from './match-play.ts'
 import { PERSON } from './match-table.ts'
 
@@ -79,18 +78,17 @@ const COMMANDS: Record<number, string> = {
   0x1d: 'pause',
   0x1e: 'let go',
   0x2a: 'choose in panel B',
-  0x2b: 'choose all in A',
+  0x2b: 'one out of A',
   0x40: 'tear down B',
   0x46: 'keep group a',
   0x47: 'choose group a',
   0x48: 'choose everybody',
-  0x4e: 'look at B',
+  0x4e: 'unmask B',
   0x53: 'choose all of kind K',
   0x54: 'choose all with task T',
   0x55: 'choose all of kind K with task T',
   0x56: 'spell a does not charge',
   0x5f: 'only near a',
-  0x60: 'leave A',
   0x61: 'choose all in panel of B',
   0x62: 'guard post at @',
   0x66: 'choose at @',
@@ -117,6 +115,8 @@ const COMMANDS: Record<number, string> = {
 }
 
 const [CAST, WALK_AND_CAST] = [0x51, 0x6e]
+/** The option Autocast Spell: she also casts when she is there. */
+const AUTOCAST = 0x80
 /** `key_binding.gate`: only with cheats. */
 const CHEAT = 2
 /** What no act can do, and why. The first are commands, the last ones actions of keys. */
@@ -129,12 +129,8 @@ const NO_ERRAND: Record<number, string> = {
   20: 'needs scenery that stands on no map of a match',
   33: 'the same click as at a stone head, but this map has no Vault',
 }
-const NO_SPELL: Record<number, string> = { 20: 'it has no button' }
 const NO_KEY: Record<number, string> = {
   0x46: 'the network window of the original, which the page never opens',
-  0x4f: 'Tab, which the browser keeps',
-  0x50: 'the same',
-  0x51: 'F11, the same',
   0x5b: 'the match is over',
   0x9c: 'yes, but only quick save and load ask, and not in a match',
   0x9d: 'no, the same',
@@ -178,6 +174,7 @@ function look({ game, isThere, things }: Hand): Record<string, string> {
     statistics: level_flags_1 & STATISTICS_OPEN ? 'open' : '',
     message: globals.message_box_state ? 'open' : '',
     paused: session_flags & PAUSED ? 'yes' : '',
+    disguise: game.engine.call('shown_tribe', game.object(things['his spy']!)!.address) ? '' : 'on',
   }
 }
 /** What has changed: of lists what is new, of numbers only the name. */
@@ -207,7 +204,9 @@ function inWords({ things, where }: Hand, packet: Uint8Array): string {
   const nameOf = (id: number) => Object.keys(things).find(name => things[name] === id)
   const command = packet[12]!
   if (command === 0x51) return `cast ${a >>> 27} at ${where(cellOf(b))}`
-  if (command === 0x6e) return `walk and cast ${a & 0x7f} at ${where(cellOf(b))}`
+  if (command === 0x6e)
+    return `${a & AUTOCAST ? 'walk and' : 'only walk to'} cast ${a & 0x7f} at ${where(cellOf(b))}`
+  if (command === 0x60) return `${b ? 'all' : 'one'} out of ${nameOf(a)}`
   const isLast = command >= 0x57
   if (!isErrand(command))
     return (COMMANDS[command] ?? `? ${command.toString(16)}`).replace(
@@ -217,7 +216,6 @@ function inWords({ things, where }: Hand, packet: Uint8Array): string {
           A: `${nameOf(a)}`,
           B: `${nameOf(b)}`,
           a: `${a}`,
-          b: `${b}`,
           K: `${a >>> 16}`,
           T: `${a & 0xffff}`,
           '@': where(b & 0xffff),
@@ -228,7 +226,7 @@ function inWords({ things, where }: Hand, packet: Uint8Array): string {
   const what = `${ERRANDS[errand] ?? errand} ${to}`
   const way = isLast ? command - 0x56 : command - 0x36
   const row = !isLast ? `${way}. ` : way > 1 ? `${way}., the last: ` : ''
-  return `${row}${what}${held & 2 ? '' : ', stays'}${held & 4 ? ', guards' : ''}`
+  return `${row}${what}${held & 2 ? '' : ', lets go'}${held & 4 ? ', with Shift' : ''}`
 }
 /** Where two memories differ outside of the world, by the names of the globals. */
 function differences({ game }: Hand, one: Uint8Array, other: Uint8Array): string[] {
@@ -257,6 +255,10 @@ interface Result {
   screen: string
   /** Every byte of the orders but their turns. */
   packets: string[]
+  /** Those that the match has not let through to the engine. */
+  refused: string[]
+  /** Who is chosen and in which groups, of all people. */
+  people: string[]
   world: number
   memory: Uint8Array
   back: number
@@ -264,6 +266,7 @@ interface Result {
 }
 /** The numbers of light, smoke and figures, which are made anew, and what nothing in a match reads. */
 function forget({ game }: Hand): void {
+  if (game.globals.guard_post_preview) game.globals.guard_post_preview = 1
   game.tribe(0).flags &= ~FOR_LESSONS
   for (const panel of game.list('info_panels', 'info_panel')) panel.panel_object = 0
   for (let i = 0; i < LIGHTS; i++)
@@ -274,13 +277,21 @@ function carryOut(hand: Hand, act: () => void, busy: boolean): Result {
   hand.begin(busy)
   const before = look(hand)
   act()
-  const packets = hand.orders()
+  const given = hand.orders()
+  const packets = given.map(one => one.subarray(4).join(' '))
   const screen = changesOf(before, look(hand))
   forget(hand)
+  const people: string[] = []
+  game.each(({ id, address }) => {
+    const { selection_flags } = game.view('person', address)
+    if (selection_flags) people.push(`${id}: ${selection_flags.toString(2)}`)
+  }, PERSON)
   return {
-    orders: packets.map(one => inWords(hand, one)).join('; ') || none,
+    orders: given.map(one => inWords(hand, one)).join('; ') || none,
     screen: screen || none,
-    packets: packets.map(one => one.subarray(4).join(' ')),
+    packets,
+    refused: packets.filter(one => !hand.reached.has(one)),
+    people,
     world: sumOf(game.engine),
     memory: game.engine.bytes.slice(DATA, HEAP),
     back: hand.back,
@@ -302,9 +313,12 @@ test('whatever the player does, a busy enemy changes nothing of it', { skip }, a
     tools: new Set<number>(),
   }
   const actions = new Set<number>()
+  const ownActions = new Set<string>()
   const mod = game.mod('seen')
   for (const name of ['process_cmd', 'move_camera_by_key'] as const)
     mod.hook(name, { before: ({ args }) => void actions.add(args[0]!) })
+  const own = hand.actions.names()
+  for (const name of own) hand.actions.hook(name, { before: () => void ownActions.add(name) })
   mod.hook('set_pointer_tool', { after: () => void used.tools.add(game.globals.pointer_tool) })
 
   for (const [name, [act, orders, screen]] of Object.entries(acts(hand)))
@@ -322,6 +336,8 @@ test('whatever the player does, a busy enemy changes nothing of it', { skip }, a
       assert.deepEqual([quiet.orders, quiet.screen], [orders, screen], 'with a quiet enemy')
       assert.deepEqual([busy.orders, busy.screen], [orders, screen], 'with a busy enemy')
       assert.deepEqual(busy.packets, quiet.packets)
+      assert.deepEqual([quiet.refused, busy.refused], [[], []])
+      assert.deepEqual(busy.people, quiet.people)
       assert.equal(busy.world, quiet.world)
       assert.deepEqual(differences(hand, quiet.memory, busy.memory), [])
       // The match has gone back all the time, also while each button and key was down
@@ -334,10 +350,14 @@ test('whatever the player does, a busy enemy changes nothing of it', { skip }, a
     assert.deepEqual(missing(ALLOWED, used.commands, NO_ORDER), [])
     assert.deepEqual(missing(Object.keys(ERRANDS).map(Number), used.errands, NO_ERRAND), [])
     assert.deepEqual(missing(Object.keys(TOOLS).map(Number), used.tools, {}), [])
-    assert.deepEqual(missing(SPELLS, used.spells, NO_SPELL), [])
+    assert.deepEqual(missing(SPELLS, used.spells, {}), [])
     const rows = game.list('default_key_bindings', 'key_binding')
     const keys = rows.filter(({ key, gate }) => key && !(gate & CHEAT)).map(one => one.action)
     assert.deepEqual(missing(keys, actions, NO_KEY), [])
+    assert.deepEqual(
+      own.filter(name => !ownActions.has(name)),
+      []
+    )
     const calls = ['Home', 'Insert', 'PageUp'].flatMap(tab => {
       hand.begin(false)
       hand.key(tab)
