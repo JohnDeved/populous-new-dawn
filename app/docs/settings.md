@@ -14,6 +14,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/windows/first/` | the questions before a new player's first menu |
 | `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
 | `app/windows/match/` | the room and the chat of a match, see 6 |
+| `app/windows/update/` | the card for a new version, made without React, see "A new release while pages are open" in `platform.md` |
 | `app/windows/parts/` | the parts that windows are made of |
 
 **A setting is one record.** It says where it stands, what there is to choose, what a new player gets, and how it is carried out. The page needs no change for a new one. `choices` gives a choice, `range` a slider, neither of them a switch. `missing` makes it grey and says why. `shown` hides it while it is of no use.

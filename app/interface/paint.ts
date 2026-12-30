@@ -3,7 +3,7 @@
  * unit; the graphics card enlarges the result. It needs no browser, so tests run it too.
  */
 import type { Game } from '../../bridge/game.ts'
-import { MENUS, TITLE_PAGE } from '../../bridge/situation.ts'
+import { MENUS, STAR_MAP, TITLE_PAGE } from '../../bridge/situation.ts'
 import { letter } from './fonts.ts'
 import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
 import { contentOf, coveredPart, HOLE, type Picture, pictureOf, WALL } from './pictures.ts'
@@ -34,13 +34,23 @@ export function paint(game: Game, all: readonly Item[], box: Box, forWindow = fa
 
 // Colours ------------------------------------------------------------------------------------
 
+/** The colours for our windows: those of the land. The star map has its own in their place. */
+export const windowPalette = ({
+  engine,
+  globals: { interface_state, pal0_mem },
+}: Game): Uint8Array =>
+  (interface_state === STAR_MAP && contentOf('pal0-c')) ||
+  engine.bytes.subarray(pal0_mem, pal0_mem + PALETTE)
+/** Its bytes. */
+const PALETTE = 1024
+
 /** Everything but the menus before a game: full colours, one over the other. */
-function colours({ engine, globals }: Game, pixels: Uint8ClampedArray, asInMission: boolean): Ink {
+function colours(game: Game, pixels: Uint8ClampedArray, asInMission: boolean): Ink {
+  const { engine, globals } = game
   // Before a game the arrow and the sides have the colours of the wall
   const { interface_state: screen, menu } = globals
-  const own =
-    screen === MENUS && !asInMission && contentOf(menu === TITLE_PAGE ? 'fepal1' : 'fepal0')
-  const palette = own || engine.bytes.subarray(globals.pal0_mem)
+  const own = screen === MENUS && contentOf(menu === TITLE_PAGE ? 'fepal1' : 'fepal0')
+  const palette = asInMission ? windowPalette(game) : own || engine.bytes.subarray(globals.pal0_mem)
   const tints = engine.bytes.subarray(globals.al0_mem)
 
   const put = (at: number, red: number, green: number, blue: number, opacity: number) => {

@@ -7,101 +7,23 @@
  * It needs the engine and the packs, and makes two builds in work/release/. All pages are open at the same time, for
  * two minutes. What it says at the end of a line: how often the page was loaded, and how many files were missing.
  */
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { extname, join } from 'node:path'
-import { firefox, type Page, webkit } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import type { Game } from '../../bridge/game.ts'
 import { OPTIONS, TITLE_PAGE } from '../../bridge/situation.ts'
 import type { Settings } from '../../app/parts.ts'
-import { openBrowser } from '../../tools/browser.ts'
+import { builds, host, open, ROOT, type Site } from './releases.ts'
 
 declare const [game, settings]: [Game, Settings]
 declare const reports: { open(): void }
 declare const play: (mission: number) => Promise<void>
 
 const [kind = 'chromium'] = process.argv.slice(2)
-const ROOT = 'work/release'
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.wasm': 'application/wasm',
-}
 /** In milliseconds: a file may be missing for so long, and nothing here takes longer than that. */
 const [ARRIVES, LONGEST] = [90_000, 140_000]
 
-/** A build with an engine of its own: some bytes more that nobody reads. */
-function build(name: string): string {
-  const folder = join(ROOT, name)
-  execFileSync(
-    'pnpm',
-    ['exec', 'vite', 'build', '--mode', 'game', '--outDir', folder, '--emptyOutDir'],
-    {
-      env: { ...process.env, VITE_VERSION: name },
-      stdio: 'pipe',
-    }
-  )
-  const list = readFileSync(join(folder, 'release.json'), 'utf8')
-  const engine = list.match(/engine\/engine\.\w+\.wasm/)![0]
-  const own = `engine/engine.${name}.wasm`
-  const section = Buffer.from([0, name.length + 1, name.length, ...Buffer.from(name)])
-  writeFileSync(join(folder, own), Buffer.concat([readFileSync(join(folder, engine)), section]))
-  rmSync(join(folder, engine))
-  for (const file of ['release.json', list.match(/assets\/index-[\w-]+\.js/)![0]]) {
-    const text = readFileSync(join(folder, file), 'utf8')
-    writeFileSync(join(folder, file), text.replace(engine, own))
-  }
-  return folder
-}
-
-rmSync(ROOT, { recursive: true, force: true })
-const [first, second] = [build('first'), build('second')]
-/** The second release as the workflow makes it, with the files of the first. */
-const both = join(ROOT, 'both')
-execFileSync('cp', ['-R', second, both])
-
-/** A host like Cloudflare. `pick` says from which release a file comes. */
-async function host(pick: (path: string) => string) {
-  const site = { pick, missing: [] as string[], given: [] as string[], address: '' }
-  const server = createServer((request, response) => {
-    const path = decodeURIComponent(request.url!.split('?')[0]!).slice(1) || 'index.html'
-    const file = join(site.pick(path), path)
-    const isThere = existsSync(file)
-    ;(isThere ? site.given : site.missing).push(path)
-    response.writeHead(isThere ? 200 : 404, {
-      'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-      // As in public/_headers, also if it is missing
-      'Cache-Control': path.startsWith('assets/')
-        ? 'public, max-age=3600'
-        : 'public, max-age=0, must-revalidate',
-    })
-    response.end(isThere ? readFileSync(file) : '')
-  }).listen(0)
-  await new Promise(done => server.once('listening', done))
-  site.address = `http://localhost:${(server.address() as AddressInfo).port}/`
-  return site
-}
-
-const last = await host(() => first)
-console.log(execFileSync(process.execPath, ['--version'], { encoding: 'utf8' }).trim(), kind)
-const { execFile } = await import('node:child_process')
-await new Promise<void>((done, fail) =>
-  execFile(process.execPath, ['tools/keep.ts', both, last.address.slice(0, -1)], (error, said) => {
-    console.log(said.trim())
-    if (error) fail(error)
-    else done()
-  })
-)
-
-const browser = await (kind === 'firefox'
-  ? firefox.launch()
-  : kind === 'webkit'
-    ? webkit.launch()
-    : openBrowser(true))
+console.log(process.version, kind)
+const { first, second, both } = await builds()
+const browser = await open(kind)
 let bad = 0
 const start = performance.now()
 const seconds = () => ((performance.now() - start) / 1000).toFixed(0)
@@ -109,7 +31,7 @@ const seconds = () => ((performance.now() - start) / 1000).toFixed(0)
 /** One page at one host. The script says what has to be true. */
 async function run(
   name: string,
-  site: Awaited<ReturnType<typeof host>>,
+  site: Site,
   script: (
     page: Page,
     check: (good: boolean, what: string) => void,
@@ -129,7 +51,9 @@ async function run(
   await page.exposeFunction('told', (text: string) => says.push(text))
   await page.addInitScript(() =>
     setInterval(() => {
-      const text = document.getElementById('message')?.textContent
+      const text = ['message', 'card']
+        .map(id => document.getElementById(id)?.textContent)
+        .find(Boolean)
       if (!text || text === Reflect.get(globalThis, 'before')) return
       Reflect.set(globalThis, 'before', text)
       Reflect.get(globalThis, 'told')(text)
@@ -155,7 +79,7 @@ async function run(
 }
 const begins = (page: Page) => page.waitForFunction('globalThis.drawn && flow.ready')
 const errors = (says: string[]) =>
-  says.filter(text => !/arriving|Failed to load resource/.test(text))
+  says.filter(text => !/New version|Failed to load resource/.test(text))
 const ARRIVING = /just arriving/
 
 /** From the first one on for so long. */
@@ -239,7 +163,7 @@ await Promise.all([
       while (!errors(says).length && performance.now() - before < LONGEST)
         await page.waitForTimeout(500)
       check(
-        errors(says)[0]!.startsWith('2D-HD') && performance.now() - before > ARRIVES,
+        errors(says)[0]!.includes('/hd-') && performance.now() - before > ARRIVES,
         `after a while it gives up: ${errors(says)}`
       )
       await page.evaluate(() => play(2))
@@ -255,7 +179,7 @@ await Promise.all([
       await page.waitForFunction(menu => game.globals.menu === menu, TITLE_PAGE)
       await page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
       await page.waitForFunction(() =>
-        /The settings do not come/.test(document.getElementById('message')!.textContent)
+        /A file is missing/.test(document.getElementById('card')?.textContent ?? '')
       )
       check(true, `after a while it says so: ${errors(says).at(-1)}`)
     })
@@ -265,7 +189,7 @@ await Promise.all([
     await host(path => (path.startsWith('engine/') ? 'nowhere' : second)),
     async (page, check, says) => {
       await page.waitForFunction(() =>
-        /is missing/.test(document.getElementById('message')!.textContent)
+        /A file is missing/.test(document.getElementById('card')?.textContent ?? '')
       )
       check(
         ARRIVING.test(says.find(text => !/Failed to load/.test(text))!) &&

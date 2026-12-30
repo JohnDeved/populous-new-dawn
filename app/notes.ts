@@ -1,15 +1,13 @@
 /** What the page says and shows by itself: that something loads, and what does not work. */
 import type { Line } from './files/line.ts'
 import { absent, NotLoaded } from './late.ts'
+import type { Update } from './windows/update/update.ts'
 
 /** What a key or a click does after an error. */
 export const [TRIES, RESTARTS] = ['tries again', 'loads the page again'] as const
 export type Key = typeof TRIES | typeof RESTARTS
 
 const NO_LINE = 'The connection is gone. The game tries again by itself.'
-const ARRIVES = 'A new version is just arriving. The game goes on by itself, in a minute at most.'
-const MISSING =
-  'A file of the game is missing. There may be a new version, so please load the page again'
 const NOTHING_COMES = 'The files of the game do not come. Please look at the connection'
 /**
  * In milliseconds: how often we look; how long nothing moves before something should; the time to read
@@ -19,16 +17,19 @@ const [LOOK, LATE, READING, STAYS, AGAIN] = [200, 1500, 1000, 6000, 10_000]
 
 const wordsOf = (error: unknown): string =>
   error instanceof NotLoaded
-    ? error.missing
-      ? MISSING
-      : NOTHING_COMES
+    ? NOTHING_COMES
     : error instanceof Error
       ? error.message
       : String(error)
 
 export type Notes = ReturnType<typeof createNotes>
 
-export function createNotes(line: Line, complain: (error: unknown, name: string) => void) {
+/** `update` has the words for a file that is not on the server, for that can be a new version. */
+export function createNotes(
+  line: Line,
+  update: Pick<Update, 'arrives' | 'fail' | 'goOn'>,
+  complain: (error: unknown, name: string) => void
+) {
   const message = document.getElementById('message')!
   const loader = document.getElementById('loader')!
   /** What stands there, unless it is only about the line. */
@@ -53,8 +54,15 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     timer = undefined
     key = does
     since = performance.now()
-    if (error === undefined) return tell()
+    if (error === undefined) {
+      update.goOn()
+      return tell()
+    }
     complain(error, 'page')
+    if (error instanceof NotLoaded && error.missing) {
+      tell()
+      return update.fail(does && press)
+    }
     const words = wordsOf(error)
     tell(
       `${words}.${does && !isLine(error) ? hint() : ''}${does ? ` A key or a click ${does}.` : ''}`
@@ -89,9 +97,12 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     if (waits) start ??= performance.now()
     else start = undefined
     if (fresh) loader.classList.toggle('still', !waits)
-    else loader.hidden = !waits || performance.now() - start! < LATE
+    const arrives = absent.size > 0 && waits && performance.now() - start! > LATE
+    update.arrives = arrives
+    // The card has a line of its own
+    if (!fresh) loader.hidden = !waits || arrives || performance.now() - start! < LATE
     if (told) return
-    const text = !waits ? '' : absent.size ? ARRIVES : line.broken ? NO_LINE : ''
+    const text = waits && line.broken ? NO_LINE : ''
     if (message.textContent !== text) message.textContent = text
   }, LOOK)
 

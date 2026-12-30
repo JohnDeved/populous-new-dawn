@@ -147,7 +147,8 @@ function gameFiles(): Plugin {
           if (own !== name || /\.(pack|film)$/.test(own)) files.push(own)
         }
       }
-      const release = { name: process.env.VITE_VERSION, files }
+      const { VITE_VERSION: name, VITE_TIME: time } = process.env
+      const release = { name, time: Number(time), files }
       writeFileSync(join(dir!, 'release.json'), JSON.stringify(release))
       for (const folder of modFolders())
         cpSync(join(MODS, folder), join(dir!, MODS, folder), { recursive: true })
@@ -197,6 +198,8 @@ function programFiles(): Plugin {
 // The performance display says which version it measures
 const version = "git describe --always --dirty --exclude '*' || echo unknown"
 process.env.VITE_VERSION ??= execSync(version, { encoding: 'utf8' }).trim()
+// And an open page knows by its time whether another version is newer
+process.env.VITE_TIME ??= execSync('git log -1 --format=%ct || echo 0', { encoding: 'utf8' }).trim()
 // Players of a match need the same game, but not the same page, which changes many times a day
 const sameGame = 'git rev-parse HEAD:engine HEAD:bridge HEAD:tools/files.json || echo unknown'
 process.env.VITE_MATCH ??= execSync(sameGame, { encoding: 'utf8' }).replace(/(.{1,8}).*\n/g, '$1')

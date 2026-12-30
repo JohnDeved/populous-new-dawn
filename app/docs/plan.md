@@ -32,7 +32,7 @@
 | `app/full-screen.ts` | the one way into the full screen and out | |
 | `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
-| `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts` |
+| `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts`, `late.ts` |
 | `app/picture/` | land, models, people, effects, sky, globe, map, star map | also `three` |
 | `app/interface/` | panel, messages, menus, star map, encyclopaedia, result, credits, films | |
 | `app/controls/` | mouse, keyboard, touch, the camera under the player's hands, own keys | |
@@ -40,7 +40,7 @@
 | `app/match/` | the room of a match of several players, and the line to it. See `match.md` | |
 | `app/saves/` | saved games, the automatic one | |
 | `app/mods/` | finds, loads, orders and removes mods, and makes the `Api` that each gets. See `mods.md` | |
-| `app/windows/` | new windows, made with React, such as the settings | also `react` |
+| `app/windows/` | new windows, made with React, such as the settings. The card for a new version in `update/` does without it | also `react` |
 | `mods/` | a folder for each mod that comes with the page | [types](../../mods/types.ts) only |
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports), `keep.ts` (old files in a new release) | |
