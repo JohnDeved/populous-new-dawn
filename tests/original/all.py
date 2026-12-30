@@ -167,7 +167,7 @@ def main():
             name, seconds, ended, said = done.result()
             different += ended == 'DIFFERS'
             stuck += ended == 'STUCK'
-            called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): \d+ calls the same$', line))}
+            called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): [1-9]\d* calls the same$', line))}
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
             if ended != 'same':
                 # replay.ts plays many games. Those that differ count, each with the line behind it
@@ -177,7 +177,7 @@ def main():
     print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
     asked = {name for run in runs if run[1] == 'calls.py' for name in run[2:run.index('--mission')]}
     if asked - called:
-        print(f'Not one call the same in these missions, of {len(asked)} functions:', *sorted(asked - called))
+        print(f'Not one call the same in any run here, of {len(asked)} functions:', *sorted(asked - called))
     sys.exit(bool(different + stuck))
 
 
