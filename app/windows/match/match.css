@@ -280,7 +280,9 @@
       border: 0;
       background: none;
       outline: none;
-      color: var(--cream);
+      #windows & {
+        color: var(--cream);
+      }
       &:not([aria-pressed='true'], :hover, :focus-visible) {
         opacity: 0.6;
       }

@@ -554,6 +554,7 @@ export class Match {
     copies.shown.take()
     this.away = true
     let replaced = false
+    const wasOn = this.hasArmageddon
     engine.guarded(() => {
       let inMemory = 'shown' as keyof Match['copies']
       const change = (to: keyof Match['copies']) => {
@@ -609,7 +610,7 @@ export class Match {
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
-    this.lockInput(replaced)
+    this.lockInput(replaced && !wasOn)
     globals.status_flags = (globals.status_flags & ~PAUSED) | this.paused
     for (const one of this.later.splice(0)) one()
   }
@@ -617,17 +618,21 @@ export class Match {
   /**
    * An Armageddon takes the input and the panel from the player. That stays when the match goes back, and the
    * match can go back before its beginning, or get there behind the picture. Who has lost is free again. Who
-   * watches is always free, but the camera goes there with him, also if he has just jumped into it.
+   * watches is always free, but the camera goes there with him, also if he has just `jumped` into it.
    */
   private lockInput(jumped: boolean): void {
-    const { engine, globals, state } = this.game
-    const on = (state.game_flags & ARMAGEDDON) !== 0
+    const { engine, globals } = this.game
+    const on = this.hasArmageddon
     if (this.watches && jumped) engine.call('restore_armageddon_view')
     const locks = on && !this.over && !this.watches
     if (locks === ((globals.input_lock_owners & ITS_LOCK) !== 0)) return
     if (locks) return void engine.call('restore_armageddon_view')
     if (!on) engine.call('change_display_setting', PANEL, 0, -1)
     engine.call('unlock_input', ITS_LOCK)
+  }
+
+  private get hasArmageddon(): boolean {
+    return (this.game.state.game_flags & ARMAGEDDON) !== 0
   }
 
   private dropPreview(): void {

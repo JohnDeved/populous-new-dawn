@@ -140,10 +140,10 @@ export function createRoom(needs: Needs): MatchRoom {
   let reason: string | undefined
   /** The way out of the match leads to the main menu, but the room is in the menu Multiplayer. */
   let returns = false
-  /** A player has gone to the next room. */
-  let goesOn = false
-  /** For the room of the next match: what was in the one before. */
-  let before: { seat: number; options: RoomOptions } | undefined
+  /** The seats of players who have said that they go to the next room. */
+  let going: number[] = []
+  /** For the room of the next match: the seats that he may take, and the options of the one before. */
+  let before: { places: readonly number[]; options: RoomOptions } | undefined
 
   // Taken away at once, or the name would be in every report
   settings.add({ name: NAME, page: 'Game', label: '', standard: '', set() {} })()
@@ -179,6 +179,7 @@ export function createRoom(needs: Needs): MatchRoom {
     const count = freePlaces().length
     if (!count) return NO_PLACE
     const allGone = !line?.open || !seats.some(one => one?.here)
+    const goesOn = going.some(seat => !seats[seat]?.here)
     return allGone || (goesOn && names.length <= count) ? undefined : NOT_YET
   }
   const allMaps = () => (maps ??= listMaps(game))
@@ -207,7 +208,8 @@ export function createRoom(needs: Needs): MatchRoom {
       undefined,
     ]
     code = next
-    isOwn = watches = goesOn = false
+    isOwn = watches = false
+    going = []
     winners = undefined
     state = 'enters'
     goTo(code)
@@ -284,11 +286,11 @@ export function createRoom(needs: Needs): MatchRoom {
       else if (room.you === room.host && !isOwn)
         choose({ seed: Math.floor(Math.random() * 2 ** 31), next: newCode() })
       load()
-      if (before) {
-        const { seat } = before
+      const place = before?.places.find(seat => !room.seats[seat])
+      if (room.playing || place === undefined || before!.places.includes(room.you))
         before = undefined
-        if (!room.playing && seat >= 0 && !room.seats[seat]) line!.say({ seat })
-      }
+      // Again if another one was faster
+      else line!.say({ seat: place })
       if (!room.playing) state = 'waits'
       else if (state === 'ended') {
         // The line was gone when he left
@@ -303,7 +305,7 @@ export function createRoom(needs: Needs): MatchRoom {
       change()
     },
     chat(from, text) {
-      goesOn ||= text === ONCE_MORE
+      if (text === ONCE_MORE) going.push(from)
       tell(text, from)
       change()
     },
@@ -585,7 +587,7 @@ export function createRoom(needs: Needs): MatchRoom {
       if (watches && !winners) return enter(code)
       if (!options.next || missingForNext()) return
       const { you } = told!
-      before = { seat: you < 0 ? freePlaces()[0]! : you, options }
+      before = { places: you < 0 ? freePlaces() : [you], options }
       // The others see that he goes, and may wonder where to
       line?.say({ chat: ONCE_MORE })
       enter(options.next, true)

@@ -445,6 +445,10 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   assert.equal(codeNow(), code)
   back.line.say({ chat: 'Play again!' })
   await play(100)
+  // He has only said it
+  assert.match(room.missing!, /players go first/)
+  back.line.close()
+  await play(100)
   assert.equal(room.missing, undefined)
   const { options } = room
   const host = guest(next, 'cat', true)
@@ -452,10 +456,16 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   host.line.say({ options: { ...options, next: 'abcdefghjkmn' } })
   host.line.say({ seat: 2 })
   await play(100)
+  // Another one who has watched has seat 0, and takes seat 3 in the moment in which Ann wants it
+  const eve = guest(next, 'eve', true)
+  await play(100)
   room.again()
+  pass(15)
+  eve.line.say({ seat: 3 })
   await play(300)
-  // The seats of the players stay free
   assert.deepEqual([codeNow(), room.state, room.watches, room.you], [next, 'waits', false, 0])
+  // The seat of bob stays free
+  assert.equal(room.seats[1], null)
   assert.equal(room.host, 2)
   assert.deepEqual(errors, [])
 })

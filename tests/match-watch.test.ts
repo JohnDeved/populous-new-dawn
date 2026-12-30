@@ -21,8 +21,8 @@ const [GONE, PAUSE] = [0x1c, 0x1d]
 const [SEEN_THROUGH, HIDDEN, CAMERA_PLACES, STORES_PLACE] = [0x4000, 0x10, 0x3c, 0x1e]
 /** Cues of the Shaman as she casts: the first that is not her voice for her own player, and the last of all. */
 const [VOICE, FOR_ENEMIES, LAST_VOICE] = [0x76, 0x8a, 0x9f]
-/** Bit of `input_lock_owners`: an Armageddon has locked it. */
-const ARMAGEDDON_LOCK = 0x20
+/** Bit of `game_flags`: an Armageddon is on. Of `input_lock_owners`: it has locked the input. */
+const [ARMAGEDDON, ITS_LOCK] = [2, 0x20]
 /** Half of the world, and a cell. */
 const [HALF, CELL] = [0x8000, 512]
 /** Turns until a player of the plan has won for sure: the engine looks each 16. */
@@ -186,6 +186,11 @@ async function watch(t: TestContext, line: Line, busy = true) {
       voices[isOwn ? 'own' : 'others']++
     })
   )
+  /** How often the camera was taken to the Armageddon in the middle of it. */
+  let taken = 0
+  game.mod('test').hook('restore_armageddon_view', {
+    before: () => void (game.state.game_flags & ARMAGEDDON && taken++),
+  })
   const certain = match['playCertain'].bind(match)
   match['playCertain'] = () => {
     certain()
@@ -249,7 +254,7 @@ async function watch(t: TestContext, line: Line, busy = true) {
       assert.equal(game.globals.session_flags & (WON | LOST), 0)
       assert.equal(sumOf(game.engine), sums[match.turn], `shown turn ${match.turn}`)
       assert.ok(match.turn >= before && match.turn <= match.closed)
-      if (game.globals.input_lock_owners & ARMAGEDDON_LOCK) locked++
+      if (game.globals.input_lock_owners & ITS_LOCK) locked++
       // The camera and the water run with the clock
       if (match.turn === match.closed) assert.ok(match['pace'] <= 1)
       if (match.turn) begins ??= fromHome(game, 0)
@@ -269,7 +274,17 @@ async function watch(t: TestContext, line: Line, busy = true) {
   assert.deepEqual(heard, ['out 0', 'out 1', 'out 2', 'won 3'])
   assert.deepEqual([match.result, match.winners, match.eyes], [undefined, [3], 3])
   if (busy) assert.ok(hands.changes > 5)
-  return { sums: told.length - heard.length, seen, behind, stood, jumps, last, voices, begins }
+  return {
+    sums: told.length - heard.length,
+    seen,
+    behind,
+    stood,
+    jumps,
+    last,
+    voices,
+    begins,
+    taken,
+  }
 }
 
 test('who watches from the first turn sees each of them once', { skip }, async t => {
@@ -292,14 +307,15 @@ test('who comes late begins a little behind the server', { skip }, async t => {
 
 test('an uneven line does not show, and a broken one takes nothing back', { skip }, async t => {
   assert.equal((await watch(t, { from: 0, jitter: 60 }, false)).stood, 0)
-  // Only after the long hole the picture jumps
+  // Only after the long holes the picture jumps. In the first one the Armageddon begins, and the camera goes there
   const gone: Line['gone'] = [
     [8, 9.5],
     [20, 27],
     [36, 36.4],
+    [40, 44],
   ]
-  const { jumps, behind } = await watch(t, { from: 0, jitter: 90, gone })
-  assert.equal(jumps, 1)
+  const { jumps, behind, taken } = await watch(t, { from: 0, jitter: 90, gone })
+  assert.deepEqual([jumps, taken], [2, 1])
   assert.ok(behind[9]! > 12 && behind[13]! < 10, `${behind}`)
 })
 

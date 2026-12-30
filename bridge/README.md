@@ -128,7 +128,7 @@ A plan with `seat: -1` is for somebody without a seat. All else of the plan is t
 - `result`, `ended`, `WON` and `LOST` stay empty: they are for a player.
 - Who comes late plays all turns from the start, without their sounds and messages. Call `match.work(20)` in each frame until `behind` is no longer above `GAP`. Half an hour of a match (21,600 turns) takes 1 to 3 seconds in Node on an M5, by the number of people. That is the work of the engine itself. A sum takes about as long as a turn, so while he catches up he makes only those that he sends.
 - `waits` says that nothing has come for 26 turns.
-- In an Armageddon the camera goes there and the panel closes, as for a player. But he can still move the camera.
+- In an Armageddon the camera goes there and the panel closes, as for a player. But he can still move the camera, and it is not taken there again.
 - He can look at the buildings and people of all, but the engine selects nobody for him.
 
 ## A mod
