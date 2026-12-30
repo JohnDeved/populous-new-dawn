@@ -4,6 +4,8 @@ import type { Complain, Windows } from '../../parts.ts'
 
 /** Where the browser keeps that he has read it. */
 const PLACE = 'browser note'
+/** Milliseconds that the start of the game waits for the window at most. */
+const LASTS = 5000
 
 export interface Browser {
   name: string
@@ -40,25 +42,23 @@ export function tellBrowser(
     (forced ? { name: 'this browser', free: true } : undefined)
   if (!browser || (!forced && wasTold())) return undefined
   const files = Promise.all([windows.react(), late(() => import('./note.tsx'))()])
-  // Heard of below
-  files.catch(() => {})
-  return async () => {
-    try {
-      const [{ createElement }, { Note }] = await files
-      await new Promise<void>((onThere, onError) => {
-        const given = { ...browser, onThere, onClose }
-        const close = windows.add('browser', () => createElement(Note, given), onError)
+  const failed = (error: unknown) => complain(error, 'browser')
+  files.catch(failed)
+  return () =>
+    new Promise<void>(goOn => {
+      // The game does not hang on this window. If it comes later, it is there in the next main menu
+      setTimeout(goOn, LASTS)
+      files.then(([{ createElement }, { Note }]) => {
+        const given = { ...browser, onThere: goOn, onClose }
+        const close = windows.add('browser', () => createElement(Note, given), failed)
         function onClose() {
           close()
           try {
             localStorage.setItem(PLACE, 'read')
           } catch {}
         }
-      })
-    } catch (error) {
-      complain(error, 'browser')
-    }
-  }
+      }, goOn)
+    })
 }
 
 function wasTold(): boolean {
