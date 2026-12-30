@@ -28,8 +28,9 @@ HOOKABLE void add_velocity(i16 *velocity, i32 speed, u32 angle) {
 // 004e93f0
 HOOKABLE void ground_velocity(i16 *velocity, const Position *place, i32 speed, u32 heading) {
   if (speed == 0) return;
-  const MapPoint here = place->point(), ahead = moved_toward(here, heading, 32);
+  const MapPoint here = place->point();
   const i32 ground = calc_point_height(here.x, here.y);
+  const MapPoint ahead = moved_toward(here, heading, 32);
   const i32 drop = ground - calc_point_height(ahead.x, ahead.y);
   // Up to twice as fast. Level ground counts like the gentlest way down
   const i32 change = limited(absolute(drop), 1, 16) * 16 * speed >> 8;

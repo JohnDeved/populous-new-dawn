@@ -8,8 +8,9 @@ ours   every recorded game and demo that the original has confirmed. Ours alone 
 new    recordings that are not confirmed yet. The original plays each once from start to end (replay.py), and
        demos too (demo.py). Copies with its sums go to work/confirmed/, to take their place in
        tests/player/recordings/. --again plays all of them in the original
-calls  single calls of the functions in files that have changed since COMMIT, or of all, from six missions
-       (calls.py) and in invented states (invented.py). Demo 4 too: the game's own list leaves it out, so its
+calls  the proof of clean C++ whose machine code is new since COMMIT (prove.py), and single calls of the functions
+       in files that have changed since then, or of all, from six missions (calls.py) and in invented states
+       (invented.py). Demo 4 too: the game's own list leaves it out, so its
        files are not in the packs. A type that changed in converted/original.h or names.json alone does not count
 
 Without a name it does all. --share 1/10 takes a tenth, for ten machines that share the work. --machines only
@@ -29,6 +30,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from itertools import chain
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -40,6 +42,7 @@ FROM_GAMES = (1, 5, 9, 14, 20, 24)  # missions whose calls are compared: other t
 DEMOS, UNLISTED = (1, 2, 3, 5, 6), 4
 # Those of invented.py, which cannot be asked without the emulator
 TOPICS = 'boats wood counts ground moving vehicles tribes scenery objects triggers guards schools menus'.split()
+PROOFS = r'engine/(?!.*\.md$|out/)|engine/README\.md|tests/original/(prove|swap|names)\.py'  # what a proof depends on
 LAST = 25  # lines of a run that differs
 MINUTE, STUCK = 60, 300  # seconds from one word about a run to the next, and until it is stopped if it says nothing
 MACHINE, MOST = 1200, 20  # seconds of work for one machine, and machines
@@ -70,6 +73,8 @@ def new(options):
 
 def calls(options):
     names = changed(options.since) if options.since else []
+    if options.since and any(re.match(PROOFS, name) for name in told_by_git(options.since, ROOT)):
+        yield 300, 'prove.py', '--since', options.since, '--workers', options.at_once
     if options.since and not names:
         return
     for number in FROM_GAMES:
@@ -79,10 +84,14 @@ def calls(options):
     yield 200, 'demo.py', '--list', UNLISTED, '--show'
 
 
+def told_by_git(since, folder):
+    return subprocess.run(['git', 'diff', '--name-only', '--relative', since, '--', '.'], cwd=folder, text=True,
+                          stdout=subprocess.PIPE, check=True).stdout.split()
+
+
 def changed(since):
     """The functions of the engine in files that differ from this commit, also by a header of their own."""
-    told = subprocess.run(['git', 'diff', '--name-only', '--relative', since, '--', '.'], cwd=ENGINE, text=True,
-                          stdout=subprocess.PIPE, check=True).stdout.split()
+    told = told_by_git(since, ENGINE)
     if {'build.py', 'wasm.py'} & {*told}:
         told = [str(file.relative_to(ENGINE)) for file in sources()]
     headers = {Path(name).name for name in told if name.endswith('.h')} - {'original.h'}
@@ -162,18 +171,22 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     different = stuck = 0
     called = set()
+    # The prover takes all cores itself. Beside it others would be too slow, and some calls have only seconds
+    alone = [run for run in runs if run[1] == 'prove.py']
     with ThreadPoolExecutor(options.at_once) as pool:
-        for done in as_completed([pool.submit(play, options.game, run) for run in runs]):
+        others = [pool.submit(play, options.game, run) for run in runs if run not in alone]
+        for done in chain(as_completed(others), (pool.submit(play, options.game, run) for run in alone)):
             name, seconds, ended, said = done.result()
             different += ended == 'DIFFERS'
             stuck += ended == 'STUCK'
             called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): [1-9]\d* calls the same$', line))}
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
-            if ended != 'same':
-                # replay.ts plays many games. Those that differ count, each with the line behind it
+            if ended != 'same' or 'prove.py' in name:
+                # replay.ts plays many games. Those that differ count, each with the line behind it. Of a proof all counts
                 bad = [line for before, line in zip(['', *said], said) if 'BAD ' in (before[:4], line[:4])]
-                print(*(f'    {line.rstrip()[:300]}' for line in (bad or said)[-LAST if ended == 'DIFFERS' else -1:]),
-                      sep='\n', flush=True)
+                last = len(said) if 'prove.py' in name else LAST if ended == 'DIFFERS' else 1
+                left = [line for line in said if not line.endswith(' calls the same\n')]
+                print(*(f'    {line.rstrip()[:300]}' for line in (bad or left)[-last:]), sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
     asked = {name for run in runs if run[1] == 'calls.py' for name in run[2:run.index('--mission')]}
     if asked - called:

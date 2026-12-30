@@ -88,13 +88,13 @@ extern "C" {
   // What follows from a change of the ground, terrain_updates.cpp
 
   /** Mark the cells around this PackedCell. When too many wait, all are worked off at once. */
-  void queue_terrain_update(u32 cell, u32 radius, u32 redraws);
+  void queue_terrain_update(u16 cell, u32 radius, u32 redraws);
   void queue_whole_map_update();
   /** Work off all marked cells: split lines, flags, coasts and pictures. */
   void process_terrain_updates();
   void clear_terrain_queue();
   /** Tell objects around this PackedCell of a TerrainChange. The attacker is the tribe that made it, or -1. */
-  void notify_terrain_objects(u8 changes, u32 cell, u32 radius, i8 attacker);
+  void notify_terrain_objects(u8 changes, u16 cell, u32 radius, i8 attacker);
   /** Set the cell flags that tell what scenery stands in this PackedCell. */
   void refresh_scenery_flags(u32 cell);
   void clear_cell_categories();
