@@ -34,34 +34,78 @@
   font-family: 'Populous Small', 'Small Others', sans-serif;
 }
 
+/* The maps and the chat, and below them the teams */
 .pop-over:has(.pop-room) {
-  --width: calc(600 * var(--u));
+  --width: calc(760 * var(--u));
+  /* A small picture with its name, and the letters of the names of the players */
+  --large: calc(150 * var(--u));
+  --picture: calc(40 * var(--u));
+  --small: calc(58 * var(--u));
+  --name: calc(13 * var(--u));
 }
 .pop-room {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 222fr) minmax(0, 200fr) minmax(0, 132fr);
-  gap: calc(12 * var(--u));
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  gap: calc(6 * var(--u)) calc(14 * var(--u));
 
   section {
     display: flex;
     flex-direction: column;
     min-height: 0;
   }
+  section:last-child {
+    grid-column: 1 / -1;
+  }
   .pop-heading {
     margin-top: 0;
   }
-  b {
+  b,
+  strong {
     font-weight: inherit;
   }
-  nav {
+  header {
     display: flex;
-    gap: calc(2 * var(--u));
+    align-items: center;
+    gap: calc(12 * var(--u));
+    margin-bottom: calc(3 * var(--u));
+  }
+  header .pop-heading {
+    margin: 0;
+  }
+  header strong {
+    font:
+      calc(16 * var(--u)) / 1.375 'Populous Large',
+      sans-serif;
+    white-space: nowrap;
+  }
+}
+/* What is said is no reason for more height */
+.pop-room:not(.pop-narrow) section:has(> .pop-chat) {
+  contain: size;
+}
+@media (max-aspect-ratio: 3/2) {
+  .pop-over:has(.pop-room) {
+    --large: calc(130 * var(--u));
+    --small: calc(57 * var(--u));
+    --name: calc(11.5 * var(--u));
+  }
+}
+.pop-narrow {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+/* It needs the height, and lies over the title of the menus */
+@media (min-aspect-ratio: 1), (max-width: 480px) {
+  .pop-over:has(.pop-room) {
+    --frame: var(--glass-options);
+    .pop-window {
+      height: 100%;
+    }
   }
 }
 /* Between small letters, buttons are as small */
-.pop-room nav,
+.pop-card,
 .pop-talk :is(nav, table) {
   font:
     calc(16 * var(--u)) / 0.6875 'Populous Small',
@@ -74,34 +118,14 @@
   }
 }
 @media (pointer: coarse) {
-  :is(.pop-room nav, .pop-talk table) .pop-button {
+  :is(.pop-card, .pop-talk table) .pop-button {
     min-width: 48px;
     min-height: 32px;
   }
 }
-@media (max-width: 480px) {
-  .pop-room {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pop-room .pop-picture {
-    align-self: center;
-    width: min(100%, 170 * var(--u));
-  }
-}
-/* On one that lies on its side everything needs the whole window */
-@media (pointer: coarse) and (max-height: 480px) {
-  .pop-over:has(.pop-room) {
-    --width: calc(800 * var(--u));
-    /* It lies over the title of the menus */
-    --frame: var(--glass-options);
-    .pop-window {
-      height: 100%;
-    }
-  }
-}
 /* On an upright phone the keyboard on the glass covers the lower part */
 @media (pointer: coarse) and (max-aspect-ratio: 1) {
-  .pop-over:has(:is(.pop-room, .pop-join) input:focus) {
+  .pop-over:has(:is(.pop-chat, .pop-card, .pop-join) input:focus) {
     align-items: flex-start;
     .pop-window {
       height: 58%;
@@ -112,48 +136,185 @@
   }
 }
 
-.pop-seat {
+/* All in it is small but for the names of the players */
+.pop-teams {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+}
+.pop-boxes {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 calc(4 * var(--u));
-  padding-bottom: calc(7 * var(--u));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr) calc(18 * var(--u));
 
   > b {
+    place-self: center;
+    font:
+      calc(14 * var(--u)) / 1 Populous,
+      sans-serif;
+  }
+}
+.pop-box {
+  --edge: rgb(0 0 0 / 0.45);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+  padding: calc(4 * var(--u));
+  background: rgb(0 0 0 / 0.28);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--edge);
+
+  > small {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: calc(6 * var(--u));
+    min-height: calc(12 * var(--u));
+    opacity: 0.85;
+  }
+  > small button {
+    border: 0;
+    background: none;
+    outline: none;
+    font-palette: --gold;
+  }
+  &.pop-goes:hover,
+  &:has(> small button:focus-visible),
+  &.pop-new:is(:hover, :focus-visible),
+  &.pop-lit {
+    --edge: var(--lit);
+    background: rgb(255 200 90 / 0.14);
+  }
+}
+.pop-box,
+.pop-land {
+  --lit: #ffd878;
+  font:
+    calc(16 * var(--u)) / 0.6875 'Populous Small',
+    'Small Others',
+    sans-serif;
+}
+#windows .pop-new {
+  font:
+    calc(16 * var(--u)) / 0.6875 'Populous Small',
+    sans-serif;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 0;
+  outline: none;
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+/* Beside those who watch there is always room for two rows of them */
+.pop-teams > .pop-box {
+  height: calc(54 * var(--u));
+}
+.pop-watchers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--u));
+}
+
+.pop-card {
+  --colour: calc(18 * var(--u));
+  --line: calc(15 * var(--u));
+  position: relative;
+  display: grid;
+  grid-template: var(--line) minmax(calc(12 * var(--u)), auto) / var(--colour) minmax(0, 1fr);
+  background: rgb(255 214 130 / 0.16);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgb(255 214 130 / 0.2);
+  &[data-own='true'] {
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--lit);
+  }
+  i {
+    grid-area: 1 / 1 / -1 / 2;
+    place-self: center;
+    width: calc(11 * var(--u));
+    height: calc(11 * var(--u));
+    border: calc(1 * var(--u)) solid rgb(0 0 0 / 0.6);
+    background: var(--cream);
+  }
+  .pop-button {
+    min-height: calc(13 * var(--u));
+  }
+  > .pop-choices > button {
+    display: grid;
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: none;
+    outline: none;
+    text-align: left;
+  }
+  > .pop-choices:has(i) {
+    grid-area: 1 / 1 / -1 / 2;
+    > button {
+      align-content: center;
+    }
+  }
+  /* The choice lies under the second line too */
+  > .pop-choices:has(b) {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+  b {
+    display: block;
     overflow: hidden;
     white-space: nowrap;
-    line-height: calc(22 * var(--u));
+  }
+  &:not(.pop-watcher) b,
+  .pop-field {
+    font:
+      var(--name) / var(--line) Populous,
+      sans-serif;
   }
   .pop-field {
     width: 100%;
-    min-height: calc(22 * var(--u));
+    min-height: var(--line);
+    border-width: calc(1 * var(--u)) calc(3 * var(--u));
   }
-  small {
+  > small {
+    grid-area: 2 / 2;
+    z-index: 1;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 calc(4 * var(--u));
-    font:
-      calc(16 * var(--u)) / 0.6875 'Populous Small',
-      sans-serif;
-  }
-  small > :nth-child(n + 2)::before {
-    content: '\B7  ';
-    font-palette: normal;
-  }
-  small:nth-child(2) {
-    justify-self: end;
+    gap: calc(4 * var(--u));
+    white-space: nowrap;
+    overflow: hidden;
+    pointer-events: none;
+    button {
+      pointer-events: auto;
+    }
   }
 }
-.pop-free > button {
-  justify-self: start;
-  min-height: calc(22 * var(--u));
-  border: 0;
-  background: none;
-  outline: none;
-  font-palette: inherit;
-  &:not(:hover, :focus-visible) {
-    opacity: 0.5;
+.pop-card:has(button:is(:hover, :focus-visible)) {
+  background: rgb(255 214 130 / 0.3);
+}
+.pop-watcher {
+  display: block;
+  span + span {
+    margin-left: calc(5 * var(--u));
   }
+  b,
+  #windows & > .pop-choices > button {
+    display: block;
+    padding: calc(2 * var(--u)) calc(5 * var(--u));
+  }
+}
+.pop-away {
+  opacity: 0.35;
+}
+.pop-held {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  background: #6a4210;
+  pointer-events: none;
 }
 
 .pop-chat {
@@ -179,16 +340,13 @@
 
 .pop-land {
   display: flex;
-  flex-direction: column;
-  gap: calc(4 * var(--u));
-  text-align: center;
+  gap: calc(10 * var(--u));
 
-  .pop-dropdown {
-    width: 100%;
-  }
-  .pop-text {
+  p,
+  small {
+    display: block;
     margin: 0;
-    text-wrap: balance;
+    text-align: center;
   }
 }
 .pop-picture {
@@ -197,7 +355,85 @@
   canvas {
     display: block;
     width: 100%;
+  }
+}
+.pop-large {
+  position: relative;
+  width: var(--large);
+
+  canvas {
     image-rendering: pixelated;
+  }
+  p {
+    font:
+      calc(16 * var(--u)) / 1.1875 Populous,
+      sans-serif;
+  }
+  > div:nth-child(2) {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 1;
+  }
+  /* Where somebody begins, in his colour. A free one is only a ring */
+  button {
+    position: absolute;
+    translate: -50% -50%;
+    display: grid;
+    place-content: center;
+    width: calc(14 * var(--u));
+    height: calc(14 * var(--u));
+    border: calc(2 * var(--u)) solid var(--cream);
+    background: rgb(0 0 0 / 0.35);
+    outline: calc(1 * var(--u)) solid rgb(0 0 0 / 0.7);
+    font-palette: normal;
+  }
+  .pop-taken {
+    background: color-mix(in srgb, var(--cream) 60%, black);
+  }
+  [aria-pressed='true'],
+  button:is(:hover, :focus-visible) {
+    outline-color: var(--lit);
+  }
+}
+.pop-maps {
+  display: grid;
+  align-content: start;
+  gap: calc(5 * var(--u));
+
+  > div {
+    display: grid;
+    grid-template-columns: calc(14 * var(--u)) repeat(5, var(--small));
+    gap: calc(4 * var(--u));
+  }
+  b {
+    align-self: center;
+    font:
+      calc(16 * var(--u)) / 1 Populous,
+      sans-serif;
+  }
+  button {
+    border: 0;
+    background: none;
+    outline: none;
+    text-align: center;
+    align-self: start;
+  }
+  .pop-picture {
+    width: var(--picture);
+    margin: 0 auto calc(2 * var(--u));
+    box-shadow: 0 0 0 calc(1 * var(--u)) rgb(0 0 0 / 0.6);
+  }
+  button:is(:hover, :focus-visible) .pop-picture {
+    box-shadow: 0 0 0 calc(1 * var(--u)) var(--lit);
+  }
+  [aria-pressed='true'] {
+    font-palette: --gold;
+    .pop-picture {
+      box-shadow: 0 0 0 calc(2 * var(--u)) var(--lit);
+    }
+  }
+  .pop-few {
+    opacity: 0.45;
   }
 }
 
@@ -206,10 +442,98 @@
   display: flex;
   gap: calc(6 * var(--u));
 }
-.pop-link .pop-field {
+.pop-link {
   flex: 1;
-  width: 0;
+  min-width: 0;
+  justify-content: flex-end;
+  .pop-field {
+    flex: 0 1 calc(260 * var(--u));
+    min-width: 0;
+  }
 }
+/* Fingers need more room */
+@media (pointer: coarse) {
+  .pop-card {
+    --colour: max(18 * var(--u), 28px);
+    --line: max(15 * var(--u), 22px);
+    padding-bottom: 4px;
+  }
+  .pop-watcher {
+    padding: 0;
+    #windows & > * {
+      min-height: 32px;
+      align-content: center;
+    }
+  }
+  .pop-teams > .pop-box {
+    height: calc(22 * var(--u) + 72px);
+  }
+  .pop-large button {
+    width: max(14 * var(--u), 26px);
+    height: max(14 * var(--u), 26px);
+  }
+}
+/* A phone that lies on its side */
+@media (pointer: coarse) and (max-height: 480px) {
+  .pop-over:has(.pop-narrow) {
+    --large: calc(240 * var(--u));
+    --picture: calc(62 * var(--u));
+    --small: calc(88 * var(--u));
+  }
+}
+/* An upright phone: one below the other */
+@media (max-width: 480px) {
+  .pop-over:has(.pop-room) {
+    --name: calc(16 * var(--u));
+    --large: calc(180 * var(--u));
+    --picture: 100%;
+    --small: minmax(0, 1fr);
+  }
+  .pop-room header {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .pop-link {
+    flex: 1 0 100%;
+    .pop-field {
+      flex: 1;
+    }
+  }
+  .pop-teams,
+  .pop-land {
+    overflow: hidden auto;
+    touch-action: pan-y;
+  }
+  .pop-boxes {
+    flex: none;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: calc(5 * var(--u));
+    > :empty {
+      display: none;
+    }
+  }
+  .pop-new {
+    min-height: 44px;
+  }
+  .pop-teams > .pop-box {
+    height: auto;
+    min-height: 60px;
+  }
+  .pop-land {
+    flex-direction: column;
+    align-items: center;
+    /* For the frame of the chosen one */
+    padding: 0 calc(2 * var(--u));
+  }
+  .pop-maps {
+    width: 100%;
+    > div {
+      gap: calc(5 * var(--u));
+    }
+  }
+}
+
 .pop-window .pop-result {
   font-palette: --gold;
 }

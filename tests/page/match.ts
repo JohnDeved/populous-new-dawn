@@ -1,12 +1,12 @@
 /**
  * A whole match in real pages: one browser window for each player, and between them the real server without
  * a network. The host comes through the main menu, the others by his link. Clicks through the room as players
- * do, and then lets each of them play as tests/match-bot.ts does.
+ * do, lets each of them play as tests/match-bot.ts does, and leads all of them into the next match.
  *
- *     node tests/page/match.ts [--players 2] [--map 80] [--delay 60] [--minutes 3] [--trouble reload|cut|hide]
- *                              [--seconds 10] [--watch 1] [--software]
+ *     node tests/page/match.ts [--teams 1,1] [--map 80] [--delay 60] [--minutes 3] [--trouble reload|cut|hide]
+ *                              [--seconds 10] [--lobby 1] [--watch 1] [--software]
  *
- * --delay is the way to the server and back in milliseconds. --trouble happens to the last player in the
+ * --teams is how many play in each team, such as 1,3. --lobby: so many watch from the room on. --delay is the way to the server and back in milliseconds. --trouble happens to the last player in the
  * middle of the match, and lasts --seconds. The graphics card draws, or the times would say nothing; with
  * --software the processor does. --watch: so many come in the middle without a seat, click and press what they can,
  * and see the match to its end. Starts its own page. A picture of each player goes to work/match/.
@@ -61,20 +61,23 @@ interface Probe {
 
 const { values } = parseArgs({
   options: {
-    players: { type: 'string', default: '2' },
-    map: { type: 'string', default: '80' },
+    teams: { type: 'string', default: '1,1' },
+    map: { type: 'string' },
     delay: { type: 'string', default: '60' },
     minutes: { type: 'string', default: '3' },
     trouble: { type: 'string' },
     seconds: { type: 'string', default: '10' },
+    lobby: { type: 'string', default: '1' },
     watch: { type: 'string', default: '0' },
     software: { type: 'boolean', default: false },
   },
 })
-const players = Number(values.players)
-const map = Number(values.map)
+/** So many play in each team. */
+const teams = values.teams.split(',').map(Number)
+const players = teams.reduce((a, b) => a + b, 0)
+const map = Number(values.map ?? { 2: 80, 3: 109 }[players] ?? 120)
 const seconds = Number(values.seconds)
-const watching = Number(values.watch)
+const [fromLobby, watching] = [Number(values.lobby), Number(values.watch)]
 const { trouble } = values
 /** Bytes of a sum, and of an order. */
 const [SUM, ORDER] = [8, 15]
@@ -169,7 +172,7 @@ class Net {
         if (player!.socket.readyState !== WebSocket.OPEN) return
         const answer = typeof data === 'string' && answers.get(data)
         if (answer) return down(() => route.send(answer))
-        if (this.name.startsWith('watcher') && data.length !== SUM) spoken.push(data)
+        if (!this.name.startsWith('player') && data.length !== SUM) spoken.push(data)
         if (typeof data === 'string') return player!.say(data)
         const bytes = new Uint8Array(data).buffer
         if (bytes.byteLength === ORDER) seen.orders++
@@ -286,9 +289,9 @@ interface Seat {
   page: Page
 }
 /** A window with its own storage, so nobody shares his secret id. Without a link he makes the room. */
-async function open(who: number, link?: string, watches = false): Promise<Seat> {
+async function open(who: number, link?: string, role = 'player'): Promise<Seat> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } })
-  const net = new Net(`${watches ? 'watcher' : 'player'} ${who}`)
+  const net = new Net(`${role} ${who}`)
   await context.routeWebSocket(/match\.stonehead\.app/, route => net.join(route))
   await context.addInitScript(prepare)
   const page = await context.newPage()
@@ -306,7 +309,8 @@ async function open(who: number, link?: string, watches = false): Promise<Seat> 
     await press(page, /^create/i)
   }
   await until(page, () => room.state !== 'none')
-  if (watches) return { net, context, page }
+  // The match runs already
+  if (role === 'watcher') return { net, context, page }
   await until(page, () => room.state === 'waits')
   await page.evaluate(
     ([name, taste]) => {
@@ -323,8 +327,12 @@ const until = (page: Page, what: () => boolean, timeout = 60_000) =>
     undefined,
     { timeout, polling: 50 }
   )
+const leave = (page: Page) => page.evaluate(() => room.leave())
 const press = (page: Page, name: RegExp) => page.getByRole('button', { name }).click()
 const plays = () => room.state === 'plays' && Boolean(room.match) && room.match!.behind === 0
+/** He stays a little behind the server. */
+const watchesNow = () =>
+  room.state === 'plays' && room.watches && room.match!.closed > 0 && room.match!.behind < 12
 /** Milliseconds from now until it is so. */
 async function took(page: Page, what: () => boolean) {
   const at = performance.now()
@@ -339,20 +347,55 @@ const most = (all: number[]) =>
 const seats = [await open(0)]
 const host = seats[0]!.page
 await until(host, () => room.options.map > 0)
-const link = await host.evaluate(number => {
-  room.choose({ map: number })
-  return room.link
-}, map)
-while (seats.length < players) seats.push(await open(seats.length, link))
-for (const { page } of seats) {
-  await until(page, () => room.loaded)
-  await press(page, /^ready/i)
+const link = await host.evaluate(() => room.link)
+const nth = await host.evaluate(number => room.maps.findIndex(one => one.map === number), map)
+await host.locator('.pop-maps button').nth(nth).click()
+await host.waitForFunction(`room.options.map === ${map}`)
+const lobby: Seat[] = []
+while (lobby.length < fromLobby) {
+  const one = await open(lobby.length, link, 'guest')
+  lobby.push(one)
+  // He has got a place, but only wants to watch
+  await press(one.page, /^watch$/i)
+  await until(one.page, () => room.you > 3)
 }
-await until(host, () => !room.missing)
-await host.screenshot({ path: `${FOLDER}/room.png` })
-await press(host, /^start/i)
-const starts = await Promise.all(seats.map(({ page }) => took(page, plays)))
-report(true, 'milliseconds from Start to the match', starts)
+while (seats.length < players) seats.push(await open(seats.length, link))
+/** Each goes into the box of his team, but the host drags the third one there. */
+let next = 0
+for (const [team, size] of teams.entries())
+  for (let i = 0; i < size; i++) {
+    const { page, net } = seats[next++]!
+    const box = (one: Page) => one.locator('.pop-boxes .pop-box').nth(team)
+    if (i === 1) await box(page).getByText('Join').click()
+    if (i === 2) await host.getByRole('button', { name: net.name }).dragTo(box(host))
+    if (i) await host.locator('.pop-boxes .pop-box', { hasText: net.name }).nth(0).waitFor()
+  }
+/** All see the same teams and the same people who watch. */
+const placed = `JSON.stringify(room.teams.map(all => all.length)) === '${JSON.stringify(teams)}' &&
+  room.watchers.length === ${fromLobby}`
+/** All are ready, and one of them starts. */
+async function start(name: string) {
+  for (const { page } of [...seats, ...lobby]) await page.waitForFunction(placed)
+  for (const { page } of seats) {
+    await until(page, () => room.loaded)
+    await press(page, /^ready/i)
+  }
+  const hosts = await Promise.all(
+    seats.map(({ page }) => page.evaluate(() => room.you === room.host))
+  )
+  const { page } = seats[hosts.indexOf(true)]!
+  await until(page, () => !room.missing)
+  await page.screenshot({ path: `${FOLDER}/${name}.png` })
+  await lobby[0]?.page.screenshot({ path: `${FOLDER}/${name}-guest.png` })
+  await press(page, /^start/i)
+  const starts = await Promise.all([
+    ...seats.map(({ page: one }) => took(one, plays)),
+    ...lobby.map(({ page: one }) => took(one, watchesNow)),
+  ])
+  report(true, 'milliseconds from Start to the match', starts)
+}
+await start('room')
+spoken.length = 0
 
 // Real clicks, one player after the other, and not while the camera flies to the Shaman
 await until(host, () => room.match!.turn > 36)
@@ -469,11 +512,7 @@ if (trouble) {
 }
 /** Real hands of somebody who watches: everywhere, with every key but those that lead out of the match. */
 async function meddle({ net, page }: Seat) {
-  // He stays a little behind the server
-  await until(
-    page,
-    () => room.state === 'plays' && room.match!.closed > 0 && room.match!.behind < 12
-  )
+  await until(page, watchesNow)
   const after = await page.evaluate(() => Math.round(performance.now()))
   report(true, `${net.name}: milliseconds from the link until he watches`, after)
   const eyes = () => page.evaluate(() => [room.eyes, game.globals.player_tribe])
@@ -498,7 +537,7 @@ async function meddle({ net, page }: Seat) {
 const watchers: Seat[] = []
 if (watching) {
   if (!trouble) await wait((end - Date.now()) / 2)
-  while (watchers.length < watching) watchers.push(await open(watchers.length, link, true))
+  while (watchers.length < watching) watchers.push(await open(watchers.length, link, 'watcher'))
   for (const one of watchers) await meddle(one)
   await until(host, () => room.talk.some(({ text }) => text.endsWith('is watching')), 5000)
   report(true, 'the players read of it')
@@ -522,7 +561,7 @@ for (const { net, page } of seats) {
     Math.round(gaps.reduce((a, b) => Math.max(a, b), 0)),
   ])
 }
-const whole = [...sums.values()].filter(all => all.size === players + watching)
+const whole = [...sums.values()].filter(all => all.size === players + fromLobby + watching)
 const unequal = [...sums].filter(([, all]) => new Set(all.values()).size > 1).map(([turn]) => turn)
 report(
   whole.length > 0 && !unequal.length,
@@ -531,7 +570,7 @@ report(
 )
 report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
 
-if (watching) report(!spoken.length, 'those who watch have only sent sums', spoken)
+if (watching + fromLobby) report(!spoken.length, 'those who watch have only sent sums', spoken)
 
 // The report of a player has the whole match in it
 {
@@ -552,18 +591,34 @@ if (watching) report(!spoken.length, 'those who watch have only sent sums', spok
   await page.keyboard.press('Escape')
 }
 
-// Who has watched reads who has won, and watches again in the next room
-if (watching && players === 2) {
-  await host.evaluate(() => room.leave())
-  for (const { net, page } of watchers) {
-    await page.getByText('player 1 has won').waitFor({ timeout: 5000 })
-    await until(page, () => room.state === 'ended')
+// One team gives up. All read who has won, and play again in the same teams, or watch again
+{
+  const [losers, winners] = [seats.slice(0, teams[0]), seats.slice(teams[0])]
+  if (teams.length > 2) for (const { page } of winners.splice(teams[1]!)) await leave(page)
+  for (const { page } of losers) await leave(page)
+  for (const { net, page } of winners) {
+    await until(page, () => room.result === 'won')
+    await leave(page)
+    await page.getByText('You have won').waitFor({ timeout: 5000 })
     await page.screenshot({ path: `${FOLDER}/${net.name.replace(' ', '-')}-end.png` })
+  }
+  const names = winners.map(({ net }) => net.name)
+  const words = names.length > 1 ? 'have won' : 'has won'
+  const all = [...lobby, ...watchers]
+  for (const { net, page } of all) {
+    await until(page, () => room.state === 'ended')
+    const text = await page.locator('.pop-result').textContent()
+    report(names.every(name => text!.includes(name)) && text!.endsWith(words), net.name, text)
+    await page.screenshot({ path: `${FOLDER}/${net.name.replace(' ', '-')}-end.png` })
+  }
+  // Whoever has come in the middle goes, and the others are as before
+  for (const { context } of watchers) await context.close()
+  for (const { page } of [...seats, ...lobby]) {
     await press(page, /^play again/i)
     await until(page, () => room.state === 'waits')
-    const place = await page.evaluate(() => [room.you, room.host])
-    report(place[0]! >= 4 && place[1] === -1, `${net.name} watches in the next room`, place)
   }
+  await start('room-again')
+  report(true, 'all are in the next match, in the same teams')
 }
 
 // Whoever leaves is in the main menu, and has his own game again

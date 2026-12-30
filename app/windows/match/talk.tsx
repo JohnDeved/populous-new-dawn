@@ -2,7 +2,8 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Button, Field } from '../parts/parts.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
-import { Ping, tribeOf, usePeople, wonBy } from './room.tsx'
+import { usePeople, wonBy } from './room.tsx'
+import { Ping, tribeOf } from './teams.tsx'
 
 /** What the key for the chat does, see `process_cmd`. */
 const CHAT = 0x5f

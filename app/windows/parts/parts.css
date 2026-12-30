@@ -30,7 +30,7 @@
 }
 
 @font-palette-values --gold {
-  font-family: Populous, 'Populous Large';
+  font-family: Populous, 'Populous Small', 'Populous Large';
   base-palette: 1;
 }
 /* The tribes */

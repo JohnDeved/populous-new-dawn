@@ -230,8 +230,17 @@ export function Choice<T>({ value, choices, onChange, disabled }: Choices<T>) {
   )
 }
 
-/** Pick from the whole list, or step through it with left and right while it is shut. */
-export function Dropdown<T>({ value, choices, onChange, disabled }: Choices<T>) {
+/**
+ * Pick from the whole list, or step through it with left and right while it is shut. With `children` they are
+ * the button, for a small choice of what can be done with them.
+ */
+export function Dropdown<T>({
+  value,
+  choices,
+  onChange,
+  disabled,
+  children,
+}: Choices<T> & { children?: ReactNode }) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const mouse = useRef<{ x: number; y: number; keys?: boolean }>(undefined)
@@ -241,8 +250,11 @@ export function Dropdown<T>({ value, choices, onChange, disabled }: Choices<T>) 
   if (open && (disabled || open.count !== choices.length)) setOpen(undefined)
   const at = open?.at
   const position = at && {
-    right: `calc(${innerWidth - at.right}px - 4 * var(--u))`,
-    minWidth: `calc(${at.width}px + 8 * var(--u))`,
+    // What is small, on the left side, has more room on its right
+    ...(children && at.left + at.right < innerWidth
+      ? { left: `${at.left}px` }
+      : { right: `calc(${innerWidth - at.right}px - 4 * var(--u))` }),
+    minWidth: `calc(${children ? 0 : at.width}px + 8 * var(--u))`,
     '--room': `${Math.max(at.top, innerHeight - at.bottom)}px`,
   }
 
@@ -312,7 +324,7 @@ export function Dropdown<T>({ value, choices, onChange, disabled }: Choices<T>) 
   function onKeyDown(event: KeyboardEvent) {
     const { key } = event
     if (!at) {
-      if (key !== 'ArrowLeft' && key !== 'ArrowRight') return
+      if (children || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return
       event.preventDefault()
       const step = key === 'ArrowLeft' ? -1 : 1
       onChange(choices[(now + step + choices.length) % choices.length]![0])
@@ -341,7 +353,7 @@ export function Dropdown<T>({ value, choices, onChange, disabled }: Choices<T>) 
   }
 
   return (
-    <div className="pop-dropdown" onKeyDown={onKeyDown}>
+    <div className={children ? 'pop-choices' : 'pop-dropdown'} onKeyDown={onKeyDown}>
       <button
         type="button"
         ref={button}
@@ -351,8 +363,12 @@ export function Dropdown<T>({ value, choices, onChange, disabled }: Choices<T>) 
         }}
         disabled={disabled || !choices.length}
       >
-        <span>{choices[now]?.[1]}</span>
-        <i />
+        {children ?? (
+          <>
+            <span>{choices[now]?.[1]}</span>
+            <i />
+          </>
+        )}
       </button>
       {position && (
         <div

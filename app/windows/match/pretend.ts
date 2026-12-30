@@ -1,13 +1,20 @@
 /** A room without a server, in every state that the windows have to show. For app/windows/parts/viewer.tsx. */
 import type { MapPicture, NetworkMap, Room, RoomSeat, Talk, Watcher } from '../../parts.ts'
 
-const MAPS: NetworkMap[] = [
-  { map: 82, name: 'Eye of the Storm', players: 2 },
-  { map: 94, name: 'All Around The World', players: 2 },
-  { map: 109, name: 'Skirmish 3', players: 3 },
-  { map: 128, name: 'Dead Sea', players: 4 },
-  { map: 133, name: 'Pressure Point', players: 4 },
-]
+const NAMES: Record<NetworkMap['players'], Record<number, string>> = {
+  2: {
+    80: 'Hills Divide Us',
+    82: 'Eye of the Storm',
+    83: 'Two Crabs',
+    84: 'Skirmish',
+    94: 'All Around The World',
+  },
+  3: { 100: 'Linked Isles', 109: 'Skirmish', 111: 'Avenging Angels', 112: 'Sandy Castles' },
+  4: { 120: 'Two On Two', 127: 'Craters', 128: 'Dead Sea', 131: 'Face Off', 133: 'Pressure Point' },
+}
+const MAPS: NetworkMap[] = ([2, 3, 4] as const).flatMap(players =>
+  Object.entries(NAMES[players]).map(([map, name]) => ({ map: Number(map), name, players }))
+)
 const SIZE = 128
 
 function picture(map: number): MapPicture {
@@ -40,6 +47,18 @@ const LONG = [
 ]
 const watching = (...names: string[]): Watcher[] =>
   names.map((name, i) => ({ who: 4 + i, name, trip: 30 + 40 * i }))
+const MANY = watching(
+  'Cat',
+  'Maximilian Moor',
+  'Дмитрий Петров!',
+  'Eve',
+  'WWWWWWWWWWWWWWW',
+  'Fritz',
+  'Zoë of Çatalhö',
+  'Gus',
+  'Hannah',
+  'Ida'
+)
 const words = (count: number): Talk[] =>
   Array.from({ length: count }, (_, i) => ({
     at: performance.now(),
@@ -64,27 +83,98 @@ export const STATES: Record<string, Shown> = {
       'Not all have the same version of the game. Load the page again, all of you, and create a new game.',
   },
   Connects: { state: 'enters' },
-  'Host alone': { seats: [ANN, null, null, null], missing: 'Nobody else is here.' },
-  Host: { seats: [ANN, BOB, null, null], talk: words(3), missing: 'Ann is not ready.' },
-  Loads: { seats: [ANN, BOB, null, null], loaded: false, picture: () => undefined },
+  'Host alone': { seats: [ANN, null, null, null], missing: 'Only one plays' },
+  Host: { seats: [ANN, BOB, null, null], talk: words(3), missing: 'Not all are ready' },
+  'Host, 1 vs 1 and one watches': {
+    seats: [ANN, BOB, null, null],
+    options: four,
+    watchers: watching('Cat'),
+    talk: words(5),
+    missing: 'Not all are ready',
+  },
+  'Host, 1 vs 3': {
+    seats: [ANN, BOB, seat('Cat', { team: 1, trip: 66 }), seat('Dan', { team: 1, trip: 98 })],
+    options: four,
+    talk: words(5),
+    missing: 'Not all are ready',
+  },
+  'One team': {
+    seats: [ANN, { ...BOB, team: 0 }, null, null],
+    options: four,
+    missing: 'All are in one team',
+  },
+  'Wants a colour': {
+    seats: [ANN, { ...BOB, wants: 2 }, seat('Cat', { team: 2, wants: 0 }), null],
+    options: four,
+    host: 1,
+    missing: 'Not all are ready',
+  },
+  Watching: {
+    seats: [ANN, BOB, null, null],
+    options: four,
+    you: 5,
+    watchers: watching('Cat', 'Dan'),
+    missing: 'Not all are ready',
+  },
+  'Host, watches': {
+    seats: [null, BOB, seat('Cat', { team: 2 }), null],
+    options: four,
+    you: 4,
+    host: 4,
+    watchers: watching('Ann'),
+    missing: 'Not all are ready',
+  },
+  'Watching, full': {
+    seats: LONG,
+    options: four,
+    you: 5,
+    watchers: watching('Cat', 'Dan'),
+    missing: 'Not all are ready',
+  },
+  Loads: {
+    seats: [ANN, BOB, null, null],
+    loaded: false,
+    picture: () => undefined,
+    missing: 'Loading',
+  },
   'No file': {
     seats: [ANN, BOB, null, null],
     loaded: false,
     notice: 'A file of this map is missing. Load the page again.',
   },
-  Guest: { seats: [ANN, BOB, null, null], you: 1, talk: words(3), missing: 'Ann is not ready.' },
-  Four: { seats: LONG, options: four, talk: words(50) },
-  'Four, guest': { seats: LONG, options: four, you: 2, talk: words(50) },
-  'No place': {
-    seats: [ANN, null, null, BOB],
-    missing: 'The map has no place for Bob.',
-    talk: words(2),
+  Guest: { seats: [ANN, BOB, null, null], you: 1, talk: words(3), missing: 'Not all are ready' },
+  Full: {
+    seats: LONG,
+    options: four,
+    watchers: MANY,
+    talk: words(50),
+    missing: 'Not all are ready',
+  },
+  'Full, guest': {
+    seats: LONG,
+    options: four,
+    watchers: MANY,
+    you: 2,
+    talk: words(50),
+    missing: 'Not all are ready',
+  },
+  'All against all': {
+    seats: LONG.map((one, team) => ({ ...one, ready: true, team })),
+    options: four,
+    talk: words(50),
   },
   'Line gone': {
     seats: [ANN, { ...BOB, here: false }, null, null],
     notice: 'Connection lost. Trying again...',
   },
-  Won: { state: 'ended', result: 'won', seats: LONG, options: four, talk: words(12) },
+  Won: {
+    state: 'ended',
+    result: 'won',
+    seats: LONG,
+    options: four,
+    watchers: MANY,
+    talk: words(12),
+  },
   Lost: { state: 'ended', result: 'lost', seats: [ANN, { ...BOB, out: true }, null, null] },
   'In a match': { state: 'plays', seats: LONG, options: four, talk: words(9) },
   'Match, trouble': {

@@ -29,17 +29,6 @@ Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room, also while he watches. If he is not there before the match, it is the first player who is. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
 
-## The waiting room
-
-There are four seats, one for each tribe, and each player has a team, 0 to 3. Those with the same number are allies. All others in the room watch. Everybody has a number, `who`: a player that of his seat, a spectator one from 4 on.
-
-- Who comes gets the first free seat and a team of his own. If the map has none, he watches. Only the thirteenth is refused.
-- `{team: 2}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.
-- On a seat that is taken the wish stands at the player as `wants`. When the other one names his seat too, the two change. His own seat takes the wish back, and so does every change of the room.
-- With `who` the host moves somebody else: `{who: 4, team: 0}`. His word changes two seats at once.
-- If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself.
-- Who loses his line loses his place, but his page asks for it again.
-
 The text `here` says that the page still listens, once a second. The text `ping` comes back as `pong`, so a page can measure its way.
 
 Bytes, all numbers little-endian:
@@ -76,6 +65,17 @@ A turn comes every 83 ms. A page that has heard none for some seconds in a match
 The server does not know who has won. When the match is over for a page, it says `{leave}` and closes its line. Otherwise a forgotten tab keeps the clock running for up to 4 hours, and seven of them use up the free day.
 
 `differs` does not say whose game is wrong: that cannot be known. It comes at most once in 10 seconds, then in 20, then in 40, and so on.
+
+## The waiting room
+
+There are four seats, one for each tribe, and each player has a team, 0 to 3. Those with the same number are allies. All others in the room watch. Everybody has a number, `who`: a player that of his seat, a spectator one from 4 on.
+
+- Who comes gets the first free seat and a team of his own. If the map has none, he watches. Only the thirteenth is refused.
+- `{team: 2}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.
+- On a seat that is taken the wish stands at the player as `wants`. When the other one names his seat too, the two change. His own seat takes the wish back, and so does every change of the room.
+- With `who` the host moves somebody else: `{who: 4, team: 0}`. His word changes two seats at once.
+- If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself.
+- Who loses his line loses his place, but his page asks for it again.
 
 ## Spectators
 
