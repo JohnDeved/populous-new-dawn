@@ -80,6 +80,8 @@ export function startMap(game: Game, plan: MatchPlan): void {
     engine.bytes.copyWithin(BUILDINGS, at + 4, at + 8)
     engine.bytes[LIVES] = engine.bytes[FLAGS] = 0
     engine.bytes.set(teams, TEAMS)
+    // The start of a level leaves some of the last one there, also in those that this map does not have
+    engine.bytes.set(game.unusedTribes, game.tribe(0).address)
     const tribes = engine.bytes[at + 0x58]!
     state.tribe_count = tribes
     state.tribes_in_level = tribes
