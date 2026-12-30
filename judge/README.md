@@ -26,7 +26,7 @@ Runs the original program in a CPU emulator and compares it with ours. [PLAN.md]
 | Are the sounds the same? | `python judge/sound.py GAME --mission N` |
 | Can the original judge at all? | `python judge/trial.py GAME rules`, or `missions` |
 
-`replay.ts` plays a long game in one go the first time, and keeps its memory at some places in `work/cuts/`. From then on it plays the pieces between them at once, also after a change of the rules. Each piece has to reach the sums of the original and end with exactly the memory that the next one begins with. If one does not, the game is played in one go, and only that counts. `--whole` always does so.
+`replay.ts` plays a long game in one go the first time, and keeps its memory at some places in `work/cuts/`. From then on it plays the pieces between them at once, also after a change of the rules. Each piece has to reach the sums of the original and end with exactly the memory that the next one begins with. If one does not, the game is played in one go, and only that counts. Pieces are for quick answers: what `game/` keeps in JavaScript is not carried over or compared. `--whole` plays all in one go, and so does `judge/all.py`. Reports of players are never cut.
 
 ## Does it look like the original?
 

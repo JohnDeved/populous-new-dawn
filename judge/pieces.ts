@@ -3,8 +3,10 @@
  *
  * A piece begins from the memory that the game had there when it was last played in one go. Each piece has
  * to reach all sums of the original on its way, and at its end exactly the memory from which the next one
- * begins. So if all pieces are right, the whole game is. If one is not, nothing is said yet: the caller
- * plays the game in one go, and that counts.
+ * begins. If one does not, nothing is said yet: the caller plays the game in one go, and that counts.
+ *
+ * This is for quick answers. Only the memory of the rules is carried over and compared, but not what game/
+ * keeps in JavaScript, because each piece begins with a new `Game`. So judge/all.py plays all in one go.
  *
  * The pieces lie in work/cuts/ and can be deleted at any time. They stay good when the rules are built
  * anew, because only the memory at the ends decides.
