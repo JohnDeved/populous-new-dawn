@@ -326,7 +326,7 @@ export class Match {
    * more than once in a turn if there is more.
    */
   give(): void {
-    this.game.endBox()
+    this.game.stepBox()
     this.giveWaiting()
   }
   private giveWaiting(): void {

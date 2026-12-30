@@ -329,6 +329,7 @@ export function createFlow(needs: Needs): Flow {
       // Somebody can also have asked for something else on the way
       if (!ready) return
     }
+    if (globals.interface_state === PLAYING) controls.hear?.()
   }
 
   return {
