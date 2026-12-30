@@ -925,7 +925,7 @@ export interface Room extends Part {
   watch(seat: number): void
   /** The names of all who watch. */
   readonly watchers: readonly string[]
-  /** Why Start does nothing, or nothing if it can start. */
+  /** Why Start does nothing, or after a match why somebody who has watched cannot play the next one yet. */
   readonly missing: string | undefined
   picture(map: number): Drawn | undefined
 

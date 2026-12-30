@@ -52,7 +52,7 @@ Who opens the link of a match that runs, and has no seat in it or has lost his, 
 - **At the top, in the sky,** stands whom he watches, and the names of the others to click. Tab goes to the next one, Shift+Tab back. The panel, messages, chat, "Paused" and the time that is left are at the edges, so nothing is hidden. On a phone it is below the two buttons.
 - He reads the chat and the news. M opens no field for him.
 - **The players** read "Anna is watching", and "Anna has stopped watching" 15 seconds after her line is gone. A reload or a short break is no news. The chat with M has the names of all who watch.
-- **The end:** he reads who has won, and 15 seconds later comes the room with "Play again". That asks for a seat that no player had, so all of them can have theirs back. When all players have left before anybody has won, no turn comes any more, and he reads that.
+- **The end:** he reads who has won, and 15 seconds later comes the room with "Play again". That asks for a seat that no player had, so all of them can have theirs back. The first one in the next room is its host, so the button waits until a player has gone there, or all if there are more spectators than places. If no place was free, he reads that he can watch the next game with its link. When all players have left before anybody has won, no turn comes any more, and he reads that.
 - If he leaves before the end, his line closes, and the button is "Watch again".
 
 ## Tests

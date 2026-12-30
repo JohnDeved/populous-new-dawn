@@ -106,6 +106,8 @@ export const STATES: Record<string, Shown> = {
     you: -1,
     watches: true,
     winners: [1, 2],
+    missing:
+      'The next game has no free place. Ask a player for its link, and watch it once it has begun.',
     talk: words(12),
   },
 }

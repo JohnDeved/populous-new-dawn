@@ -47,6 +47,13 @@ const AWAY = 'You were away for too long.'
 const OUT = 'You are out of this game.'
 const OTHER =
   'Not all have the same version of the game. Load the page again, all of you, and create a new game.'
+/** What a player says as he goes to the next room. */
+const ONCE_MORE = 'Play again!'
+/** Why somebody who has watched a match does not get into the next room. */
+const [NOT_YET, NO_PLACE] = [
+  'The players go first. Wait until they are in the next game.',
+  'The next game has no free place. Ask a player for its link, and watch it once it has begun.',
+]
 const UNEVEN = 'This match cannot begin. It needs two sides, and a place for each player.'
 const [NO_FILE, NO_LINE] = [
   'A file of this map is missing. Load the page again.',
@@ -56,7 +63,7 @@ const SILENT = 'The server does not answer.'
 const WORDS: Record<Refused | 'silent', string> = {
   version: OTHER,
   over: 'This game is over.',
-  full: 'This game is full. Once it has begun, up to eight others can watch it.',
+  full: 'This game is full. Four can play, and eight others can watch once it has begun.',
   again: 'This game is open in another tab.',
   kicked: 'The host has taken you out of the game.',
   gone: 'This game does not exist any more.',
@@ -133,6 +140,8 @@ export function createRoom(needs: Needs): MatchRoom {
   let reason: string | undefined
   /** The way out of the match leads to the main menu, but the room is in the menu Multiplayer. */
   let returns = false
+  /** A player has gone to the next room. */
+  let goesOn = false
   /** For the room of the next match: what was in the one before. */
   let before: { seat: number; options: RoomOptions } | undefined
 
@@ -154,6 +163,23 @@ export function createRoom(needs: Needs): MatchRoom {
     if (state === 'waits' && fails?.map === options.map) return fails.words
     if (!match || match.behind <= GAP) return undefined
     return watches ? `${BEHIND} ${Math.floor(100 * match.progress)}%` : BEHIND
+  }
+  /** The places that were free in this match. */
+  const freePlaces = () => {
+    const count = mapOf()?.players ?? 0
+    return told!.seats.flatMap((one, seat) => (one || seat >= count ? [] : [seat]))
+  }
+  /**
+   * For somebody who had no seat. Who comes into a room first is its host, and the first four get the seats. So
+   * the players go first: one of them if there are places for all who watch, or else all.
+   */
+  function missingForNext() {
+    if (!watches || !winners || told!.you >= 0) return undefined
+    const { seats, watchers: names = [] } = told!
+    const count = freePlaces().length
+    if (!count) return NO_PLACE
+    const allGone = !line?.open || !seats.some(one => one?.here)
+    return allGone || (goesOn && names.length <= count) ? undefined : NOT_YET
   }
   const allMaps = () => (maps ??= listMaps(game))
   const mapOf = () => allMaps().find(({ map }) => map === options.map)
@@ -181,7 +207,7 @@ export function createRoom(needs: Needs): MatchRoom {
       undefined,
     ]
     code = next
-    isOwn = watches = false
+    isOwn = watches = goesOn = false
     winners = undefined
     state = 'enters'
     goTo(code)
@@ -215,8 +241,8 @@ export function createRoom(needs: Needs): MatchRoom {
     change()
   }
 
-  /** What is new about the others. */
-  function compare(old: Told | undefined, { seats, playing, you, watchers: names }: Told) {
+  /** What is new about the others. A server that is older than the page does not name those who watch. */
+  function compare(old: Told | undefined, { seats, playing, you, watchers: names = [] }: Told) {
     // Who comes finds them there
     if (!old) watchers = names.map(name => ({ name }))
     if (!old || old.playing !== playing) return
@@ -277,6 +303,7 @@ export function createRoom(needs: Needs): MatchRoom {
       change()
     },
     chat(from, text) {
+      goesOn ||= text === ONCE_MORE
       tell(text, from)
       change()
     },
@@ -517,6 +544,7 @@ export function createRoom(needs: Needs): MatchRoom {
       return watchers.map(({ name }) => name)
     },
     get missing() {
+      if (state === 'ended') return missingForNext()
       const map = mapOf()
       return told && map ? missingOf(told, options, map) : 'Loading'
     },
@@ -555,12 +583,11 @@ export function createRoom(needs: Needs): MatchRoom {
     again() {
       if (state !== 'ended') return
       if (watches && !winners) return enter(code)
-      if (!options.next) return
-      const { you, seats } = told!
-      // Who has watched leaves the players theirs
-      before = { seat: you < 0 ? seats.indexOf(null) : you, options }
+      if (!options.next || missingForNext()) return
+      const { you } = told!
+      before = { seat: you < 0 ? freePlaces()[0]! : you, options }
       // The others see that he goes, and may wonder where to
-      line?.say({ chat: 'Play again!' })
+      line?.say({ chat: ONCE_MORE })
       enter(options.next, true)
     },
     name(name) {
@@ -619,7 +646,10 @@ export function createRoom(needs: Needs): MatchRoom {
         globals.session_flags &= ~LEAVES
         if (isDecided(match)) {
           decided ||= ticked
-          if (watches) winners ??= []
+          if (watches && !winners) {
+            winners = []
+            change()
+          }
         }
         if (leaves || (decided && ticked - decided > (watches ? LOOKS_ON : DECIDED)))
           return finish()

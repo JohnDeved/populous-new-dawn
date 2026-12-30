@@ -224,9 +224,9 @@ function InRoom({ game, room, people }: Given) {
       )}
       <footer className="pop-ends">
         <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
-        <Text small>{room.notice ?? (ended ? '' : hintOf(room))}</Text>
+        <Text small>{room.notice ?? (ended ? (room.missing ?? '') : hintOf(room))}</Text>
         {ended ? (
-          <Button onClick={room.again}>
+          <Button onClick={room.again} disabled={room.missing !== undefined}>
             {room.watches && !room.winners ? 'Watch again' : 'Play again'}
           </Button>
         ) : (

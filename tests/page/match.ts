@@ -531,15 +531,16 @@ if (watching) report(!spoken.length, 'those who watch have only sent sums', spok
   await page.keyboard.press('Escape')
 }
 
-// Who has watched reads who has won, and may play the next one
+// Who has watched reads who has won, and does not go to the next room before the players
 if (watching && players === 2) {
   await host.evaluate(() => room.leave())
   for (const { net, page } of watchers) {
     await page.getByText('player 1 has won').waitFor({ timeout: 5000 })
     await until(page, () => room.state === 'ended')
-    await press(page, /^play again/i)
-    await until(page, () => room.state === 'waits' && !room.watches)
-    report(true, `${net.name} is in the next room`)
+    await page.getByText(/no free place|players go first/).waitFor({ timeout: 5000 })
+    await page.screenshot({ path: `${FOLDER}/${net.name.replace(' ', '-')}-end.png` })
+    const next = page.getByRole('button', { name: /^play again/i })
+    report(await next.isDisabled(), `${net.name} leaves the next room to the players`)
   }
 }
 
