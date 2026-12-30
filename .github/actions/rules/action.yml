@@ -1,0 +1,19 @@
+name: Rules
+description: The rules as WebAssembly, in original/out/wasm. Built only if original/ has changed
+runs:
+  using: composite
+  steps:
+    # Starts with what the last build has made. original/wasm.py compiles only what has changed
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: rules
+      with:
+        path: original/out/wasm
+        key: rules-${{ hashFiles('original/**') }}
+        restore-keys: rules-
+    # With an older cache `cache-hit` is the text 'false', and `!` takes any text for true. So compare it
+    - uses: ./.github/actions/clang
+      if: steps.rules.outputs.cache-hit != 'true'
+    - name: Build
+      if: steps.rules.outputs.cache-hit != 'true'
+      shell: bash
+      run: python3 original/build.py wasm

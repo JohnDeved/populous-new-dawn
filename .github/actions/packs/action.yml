@@ -1,0 +1,19 @@
+name: Packs
+description: The files of the game for the page, in packs/. Made only if their tools have changed
+runs:
+  using: composite
+  steps:
+    # The key names all that tools/pack.ts is made of. A file that it newly imports belongs here too
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: packs
+      with:
+        path: packs
+        key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
+    - uses: ./.github/actions/game
+      if: steps.packs.outputs.cache-hit != 'true'
+    - uses: ./.github/actions/node
+      if: steps.packs.outputs.cache-hit != 'true'
+    - name: Make
+      if: steps.packs.outputs.cache-hit != 'true'
+      shell: bash
+      run: node tools/pack.ts
