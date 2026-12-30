@@ -77,7 +77,7 @@ const [HEIGHTS, TILES] = [16, 160] as const
 /** Water and sky are no things, and neither are the pixels at their edges. `second`: from `Film`. */
 export const isThing = (second: Node<'vec2'>): Node<'bool'> =>
   second.y.greaterThan(-0.1).and(second.x.greaterThan(0.01))
-export const isWater = (second: Node<'vec2'>): Node<'bool'> => second.y.lessThan(-MIRRORS)
+const isWater = (second: Node<'vec2'>): Node<'bool'> => second.y.lessThan(-MIRRORS)
 
 /** Gives the colour of what is mirrored, from a place in the picture. */
 export type Found = (place: Node<'vec2'>) => Node<'vec3'>
@@ -155,49 +155,46 @@ export class Mirror {
   }
 
   /**
-   * For a small picture with a texel for each tile: 1 if the water there can mirror a thing, 0 if surely only the sky.
-   * `at`: the middle of the tile. `kinds`: more than 0 where a tile has water, and where it has things. `tile`: its size.
+   * For a small picture with a texel for each tile: 0 if its water surely mirrors only the sky. It is 1 if that can
+   * be a thing, and without water. `at`: the middle of the tile. `tile`: its size. `things`: more than 0 where some are.
    */
   meets(
     at: Node<'vec2'>,
     tile: Node<'vec2'>,
-    kinds: (place: Node<'vec2'>) => Node<'vec2'>
+    things: (place: Node<'vec2'>) => Node<'float'>
   ): Node<'float'> {
     return Fn(() => {
       const found = float(0).toVar()
-      const own = kinds(at).toVar()
-      If(own.x.greaterThan(0), () => {
-        // The nearest water has the longest way in the picture
-        const near = float(1e5).toVar()
-        for (const [x, y] of [
-          [0, 0],
-          [-0.4, -0.4],
-          [0.4, -0.4],
-          [-0.4, 0.4],
-          [0.4, 0.4],
-        ] as const) {
-          const second = this.second(at.add(vec2(x, y).mul(tile))).toVar()
-          near.assign(near.min(select(isWater(second.xy), second.x, 1e5)))
-        }
-        found.assign(select(near.greaterThan(1e4).or(own.y.greaterThan(0)), 1, 0))
-        If(found.equal(0), () => {
-          const { look, up, seenAt } = this.leaves(at, near)
-          const steep = dot(look, up).negate().sub(TURNS).max(0.05)
-          const most = float(HIGHEST).div(steep).min(LONG).toVar()
-          // The world is a ball. So at a flat angle the way goes up in the picture and comes down again
-          const end = at.toVar()
-          Loop({ start: int(1), end: int(HEIGHTS), type: 'int', condition: '<=' }, ({ i }) => {
-            const { place } = seenAt(most.mul(float(i).div(HEIGHTS)))
-            end.assign(select(place.y.lessThan(end.y), place, end))
-          })
-          const way = end.sub(vec2(0, ABOVE)).sub(at).toVar()
-          const long = way.div(tile).length().max(1).toVar()
-          Loop({ start: int(1), end: int(TILES), type: 'int' }, ({ i }) => {
-            const place = at.add(way.mul(float(i).div(long).min(1))).toVar()
-            for (const aside of ASIDE) found.addAssign(kinds(place.add(vec2(aside, 0))).y)
-            // On over the edge of the picture: `over` takes what stands there
-            If(found.greaterThan(0).or(float(i).greaterThan(long)), () => Break())
-          })
+      // The nearest water has the longest way in the picture
+      const near = float(1e5).toVar()
+      for (const [x, y] of [
+        [0, 0],
+        [-0.4, -0.4],
+        [0.4, -0.4],
+        [-0.4, 0.4],
+        [0.4, 0.4],
+      ] as const) {
+        const second = this.second(at.add(vec2(x, y).mul(tile))).toVar()
+        near.assign(near.min(select(isWater(second.xy), second.x, 1e5)))
+      }
+      found.assign(select(near.greaterThan(1e4).or(things(at).greaterThan(0)), 1, 0))
+      If(found.equal(0), () => {
+        const { look, up, seenAt } = this.leaves(at, near)
+        const steep = dot(look, up).negate().sub(TURNS).max(0.05)
+        const most = float(HIGHEST).div(steep).min(LONG).toVar()
+        // The world is a ball. So at a flat angle the way goes up in the picture and comes down again
+        const end = at.toVar()
+        Loop({ start: int(1), end: int(HEIGHTS), type: 'int', condition: '<=' }, ({ i }) => {
+          const { place } = seenAt(most.mul(float(i).div(HEIGHTS)))
+          end.assign(select(place.y.lessThan(end.y), place, end))
+        })
+        const way = end.sub(vec2(0, ABOVE)).sub(at).toVar()
+        const long = way.div(tile).length().max(1).toVar()
+        Loop({ start: int(1), end: int(TILES), type: 'int' }, ({ i }) => {
+          const place = at.add(way.mul(float(i).div(long).min(1))).toVar()
+          for (const aside of ASIDE) found.addAssign(things(place.add(vec2(aside, 0))))
+          // On over the edge of the picture: `over` takes what stands there
+          If(found.greaterThan(0).or(float(i).greaterThan(long)), () => Break())
         })
       })
       return select(found.greaterThan(0), 1, 0)

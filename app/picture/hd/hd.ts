@@ -492,7 +492,7 @@ export class Hd {
     const mirrors = this.water.mirrors.value > 0
     this.flock?.draw(camera, left, mirrors, this.turn)
     if (this.still < 2 || !this.hasShadows) this.rays?.draw(camera, left)
-    this.film!.draw(camera, mirrors)
+    this.film!.draw(camera)
   }
 
   /** From the eye to a flat place, see `View.toward`. */
