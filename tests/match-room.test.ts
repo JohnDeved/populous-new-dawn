@@ -46,11 +46,13 @@ afterEach(() => lines.splice(0).forEach(line => line.close()))
 /** The page of Ann, who has the real game. */
 async function page() {
   const packed = packedFiles()
-  const maps = { load: Promise.resolve() }
+  const maps = { load: Promise.resolve(), missing: 0 }
   const files: Files = {
     ...packed,
     async load(...names) {
-      if (names.includes('mission 80')) await maps.load
+      if (names.includes('mission 82')) await maps.load
+      if (names.includes(`mission ${maps.missing}`))
+        throw Object.assign(new Error('gone'), { missing: true })
       await packed.load(...names)
     },
     keep: async () => {},
@@ -171,11 +173,11 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   assert.equal(room.seats[0]!.name, 'Ann with a very')
   // The second choice comes before the answer to the first
   const first = room.options
+  room.choose({ map: 84 })
+  room.choose({ seed: 7 })
   room.choose({ map: 82 })
-  room.choose({ teams: [1, 2, 1, 1] })
-  room.choose({ map: 80 })
   await play(100)
-  assert.deepEqual(room.options, { ...first, teams: [1, 2, 1, 1] })
+  assert.deepEqual(room.options, { ...first, map: 82, seed: 7 })
   assert.deepEqual(bob.heard.room!.options, room.options)
   bob.line.say({ ready: bob.heard.room!.choice })
   room.ready(true)
@@ -229,12 +231,61 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   await play(200)
   assert.equal(codeNow(), next)
   assert.equal(room.state, 'waits')
-  assert.deepEqual([room.options.map, room.options.teams], [80, [1, 2, 1, 1]])
+  assert.equal(room.options.map, 82)
   assert.notEqual(room.options.next, next)
 
   room.leave()
   assert.equal(room.state, 'none')
   assert.equal(location.search, '')
+  assert.deepEqual(errors, [])
+})
+
+test('what keeps a match from beginning is said', { skip }, async () => {
+  const { room, flow, errors, maps, play } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const code = codeNow()
+  const bob = guest(code)
+  await play(200)
+  // A new version of the page has other files
+  maps.missing = 84
+  room.choose({ map: 84 })
+  pass(100)
+  await new Promise(done => setImmediate(done))
+  assert.ok(!room.loaded)
+  assert.match(room.notice!, /missing.*Load the page again/)
+  room.choose({ map: 82 })
+  await play(100)
+  assert.equal(room.notice, undefined)
+
+  // The third one on a map for two
+  room.leave()
+  await play(200)
+  guest(code, 'cat')
+  bob.line.say({ options: { map: 80, teams: [1, 1, 1, 1], seed: 1, next: 'abcdefghjkmn' } })
+  await play(200)
+  room.enter(code)
+  await play(200)
+  assert.deepEqual([room.state, room.you], ['waits', 2])
+  room.ready(true)
+  await play(100)
+  assert.ok(!room.seats[2]!.ready)
+  room.leave()
+
+  // The other one goes in the moment of the start
+  room.create()
+  await play(200)
+  const last = guest(codeNow())
+  await play(200)
+  last.line.say({ ready: last.heard.room!.choice })
+  room.ready(true)
+  await play(100)
+  last.line.close()
+  room.start()
+  await play(200)
+  assert.deepEqual([room.state, room.link], ['none', ''])
+  assert.match(room.notice!, /needs two sides/)
   assert.deepEqual(errors, [])
 })
 
@@ -250,8 +301,12 @@ test('the end of a match, and a line that is gone', { skip }, async () => {
   room.ready(true)
   await play(100)
   room.start()
+  // The server begins with what was chosen before
+  room.choose({ map: 82 })
   await play(2000)
   assert.equal(room.state, 'plays')
+  assert.equal(room.options.map, 80)
+  assert.equal(room.match!.plan.map, 80)
 
   bob.line.say({ leave: true })
   await play(3000)

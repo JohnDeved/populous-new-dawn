@@ -7,7 +7,7 @@ const maps: NetworkMap[] = [
   { map: 80, name: 'two', players: 2 },
   { map: 133, name: 'four', players: 4 },
 ]
-const good = { map: 133, teams: [1, 2, 2, 1], seed: 7, next: 'abcdefghjkmn' }
+const good = { map: 133, teams: [2, 3, 3, 2], seed: 7, next: 'abcdefghjkmn' }
 const sits = (name: string, ready = true): RoomSeat => ({ name, ready, out: false, here: true })
 const told = (...seats: (RoomSeat | null)[]) => ({
   seats: [...seats, null, null, null, null].slice(0, 4),
@@ -37,7 +37,11 @@ test('options that another page would understand in another way are none', () =>
     { map: '133' },
     { teams: [1, 1, 1] },
     { teams: [1, 1, 1, 5] },
-    { teams: [1, 1, 1, 1.5] },
+    { teams: ['1', 1, 1, 1] },
+    // Everybody would have won at once
+    { teams: [2, 2, 2, 2] },
+    // A team of two on a map for two
+    { map: 80 },
     { teams: '1111' },
     { seed: -1 },
     { seed: 0.5 },
@@ -64,9 +68,13 @@ test('a match begins with two sides, all of them ready, and each on a place of t
   assert.equal(missing([ann, bob]), undefined)
   assert.match(missing([ann])!, /Nobody/)
   assert.match(missing([ann, sits('bob', false)])!, /ready/)
-  // Both in team 2
+  // Both in team 3
   assert.match(missing([null, ann, bob])!, /team/)
-  assert.equal(missing([ann, null, null, bob]), undefined)
+  assert.match(missing([ann, null, null, bob])!, /team/)
+  // The server starts without him
+  const gone = { ...sits('cat', false), here: false }
+  assert.equal(missing([ann, bob, gone]), undefined)
+  assert.match(missing([ann, gone])!, /Nobody/)
   assert.match(missing([ann, null, bob], two)!, /2 places/)
   assert.match(missing([ann, bob], four, { you: 1 })!, /host/)
 })

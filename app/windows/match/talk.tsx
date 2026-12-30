@@ -4,8 +4,8 @@ import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
 import { Ping, tribeOf, usePeople } from './room.tsx'
 
-/** `purpose` of a line that the original wants to be typed: the key for the chat, see `open_text_prompt`. */
-const CHAT = 0
+/** What the key for the chat does, see `process_cmd`. */
+const CHAT = 0x5f
 /** So long a line of the chat stays, and news of ours, in milliseconds. */
 const [STAYS, NEWS] = [8000, 6000]
 /** So many lines at most, and while somebody types. */
@@ -40,10 +40,14 @@ export function TalkLayer({ game, room, people }: Given) {
     const timer = setTimeout(look, next - performance.now() + 1)
     return () => clearTimeout(timer)
   }, [next])
-  useEffect(
-    () => game.events.on('open_text_prompt', (_, purpose) => purpose === CHAT && setTypes(true)),
-    [game]
-  )
+  useEffect(() => {
+    const mod = game.mod('chat')
+    // Before the engine looks: while the game is paused it opens no line. Then there is most to say
+    mod.hook('process_cmd', {
+      before: ({ args: [what] }) => void (what === CHAT && setTypes(true)),
+    })
+    return () => mod.remove()
+  }, [game])
   useEffect(() => {
     if (types) box.current!.querySelector('input')!.focus()
   }, [types])

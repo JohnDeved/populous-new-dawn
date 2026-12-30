@@ -52,15 +52,21 @@ const four = { map: 133, teams: [2, 3, 3, 2], seed: 1, next: '' }
 /** By the name of the button that shows it. */
 export const STATES: Record<string, Shown> = {
   Enter: { state: 'none' },
-  'Not found': { state: 'none', notice: 'This game does not exist any more.' },
-  Connects: { state: 'enters' },
-  Refused: {
-    state: 'enters',
-    notice: 'Another version of the game plays here. Load the page again.',
+  'Not found': { state: 'none', notice: 'This game does not exist any more.', link: '' },
+  'Another version': {
+    state: 'none',
+    notice:
+      'Not all have the same version of the game. Load the page again, all of you, and create a new game.',
   },
+  Connects: { state: 'enters' },
   'Host alone': { seats: [ANN, null, null, null], missing: 'Nobody else is here.' },
   Host: { seats: [ANN, BOB, null, null], talk: words(3), missing: 'Ann is not ready.' },
   Loads: { seats: [ANN, BOB, null, null], loaded: false, picture: () => undefined },
+  'No file': {
+    seats: [ANN, BOB, null, null],
+    loaded: false,
+    notice: 'A file of this map is missing. Load the page again.',
+  },
   Guest: { seats: [ANN, BOB, null, null], you: 1, talk: words(3), missing: 'Ann is not ready.' },
   Four: { seats: LONG, options: four, talk: words(50) },
   'Four, guest': { seats: LONG, options: four, you: 2, talk: words(50) },

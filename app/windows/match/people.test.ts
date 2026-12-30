@@ -61,3 +61,15 @@ test('who is muted stays so with another seat, another name, and when he comes b
   people.mute(people.at(2)!, false)
   assert.equal(shown().at(-1), 'Rob: six')
 })
+
+test('two of the same name are two, from the first look on', () => {
+  const { people, change, say, shown } = room()
+  change({ seats: [seat('Guest'), seat('Guest'), null, null] })
+  change({ seats: [seat('Ann'), seat('Guest'), null, null] })
+  change({ seats: [seat('Ann'), seat('Bob'), null, null] })
+  say(0, 'hi')
+  say(1, 'hello')
+  assert.deepEqual(shown(), ['Ann: hi', 'Bob: hello'])
+  people.mute(people.at(0)!, true)
+  assert.deepEqual(shown(), ['Bob: hello'])
+})

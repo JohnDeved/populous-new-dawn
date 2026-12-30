@@ -18,7 +18,7 @@ import type {
 } from '../parts.ts'
 import { type Line, type LineTells, newCode, openLine, type Refused, type Told } from './line.ts'
 import { drawMap, listMaps } from './maps.ts'
-import { ALONE, codeOf, missingOf, optionsOf, planOf, sidesOf } from './plan.ts'
+import { ALONE, codeOf, faultOf, missingOf, optionsOf, planOf, sidesOf } from './plan.ts'
 
 /** Name of the setting with the name of the player, and how many letters the engine has room for. */
 const [NAME, LETTERS] = ['player name', 15]
@@ -40,7 +40,13 @@ const BEHIND = 'Catching up...'
 const AWAY = 'You were away for too long.'
 /** Who has left, or was away before the page was loaded. */
 const OUT = 'You are out of this game.'
-const OTHER = 'Another version of the game plays here. Load the page again.'
+const OTHER =
+  'Not all have the same version of the game. Load the page again, all of you, and create a new game.'
+const UNEVEN = 'This match cannot begin. It needs two sides, and a place for each player.'
+const [NO_FILE, NO_LINE] = [
+  'A file of this map is missing. Load the page again.',
+  'The map does not come. Trying again...',
+]
 const SILENT = 'The server does not answer.'
 const WORDS: Record<Refused | 'silent', string> = {
   version: OTHER,
@@ -94,6 +100,8 @@ export function createRoom(needs: Needs): MatchRoom {
   let maps: readonly NetworkMap[] | undefined
   /** The last map whose files were wanted, and whose are here. */
   let [wants, has] = [0, 0]
+  /** The map whose files did not come, and what the player reads then. */
+  let fails: { map: number; words: string } | undefined
   /** The last one that was drawn. */
   let picture: { map: number; drawn: Drawn | undefined } | undefined
   let trip: number | undefined
@@ -127,6 +135,7 @@ export function createRoom(needs: Needs): MatchRoom {
   function noticeOf() {
     if (reason) return reason
     if (match?.waits || (lost !== undefined && now() - lost > SHORT)) return LOST
+    if (state === 'waits' && fails?.map === options.map) return fails.words
     return match && match.behind > GAP ? BEHIND : undefined
   }
   const allMaps = () => (maps ??= listMaps(game))
@@ -194,8 +203,9 @@ export function createRoom(needs: Needs): MatchRoom {
       lost = undefined
       const me = room.seats[room.you]
       const found = optionsOf(room.options, allMaps())
-      // Another choice could come before the answer to the last one, and must not begin from an old state
-      if (room.you !== room.host || isSame(found, options)) isOwn = false
+      // Another choice could come before the answer to the last one, and must not begin from an old state.
+      // The server takes none once the match has begun
+      if (room.playing || room.you !== room.host || isSame(found, options)) isOwn = false
       if (found) options = isOwn ? options : found
       // A room begins without
       else if (Object.keys(room.options ?? {}).length || room.playing) return refuse(OTHER)
@@ -287,17 +297,25 @@ export function createRoom(needs: Needs): MatchRoom {
         // Meanwhile it can be another one
         if (wants !== map) return
         has = map
+        fails = undefined
         change()
       },
-      () => {
+      (error: { missing?: boolean }) => {
         if (wants !== map) return
         wants = 0
+        fails = { map, words: error.missing ? NO_FILE : NO_LINE }
         setTimeout(load, AGAIN)
+        change()
       }
     )
   }
 
   function begin() {
+    // The page of the host can start anything, and a line can go in the last moment. All pages see the same
+    if (faultOf(told!.seats, options, mapOf()!)) {
+      goTo((code = ''))
+      return refuse(UNEVEN)
+    }
     state = 'loads'
     early = []
     wake('Your match begins', BEGINS)
@@ -448,7 +466,10 @@ export function createRoom(needs: Needs): MatchRoom {
       if (short) line?.say({ name: short })
     },
     sit: seat => line?.say({ seat }),
-    ready: on => line?.say({ ready: on && has === options.map ? told?.choice : 0 }),
+    ready(on) {
+      const hasPlace = told && told.you < (mapOf()?.players ?? 0)
+      line?.say({ ready: on && hasPlace && has === options.map ? told!.choice : 0 })
+    },
     choose,
     kick: seat => line?.say({ kick: seat }),
     start: () => line?.say({ start: true }),

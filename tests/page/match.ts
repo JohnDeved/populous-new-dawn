@@ -22,7 +22,7 @@ import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
 import type { MatchFile } from '../../bridge/match-file.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PLAYING, RUNS } from '../../bridge/situation.ts'
+import { IMPROVED, NETWORK, NO_PLACE, PAUSED, PLAYING, RUNS } from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
 import { again, booted } from '../match-play.ts'
 
@@ -385,6 +385,27 @@ for (const { net, page } of seats) {
   }
 }
 
+// Whoever stops the game for all can say why
+{
+  const isPaused = () =>
+    host.waitForFunction(bit => game.globals.session_flags & bit, PAUSED, { timeout: 5000 })
+  await host.keyboard.press('p')
+  await isPaused()
+  await host.keyboard.press('m')
+  const field = host.locator('.pop-talk input:focus')
+  const opens = await field.waitFor({ timeout: 2000 }).then(
+    () => true,
+    () => false
+  )
+  report(opens, 'the chat opens while the game is paused')
+  await host.keyboard.type('back in a minute')
+  await host.keyboard.press('Enter')
+  const { page } = seats.at(-1)!
+  await page.getByText('back in a minute').waitFor({ timeout: 5000 })
+  await host.keyboard.press('p')
+  await host.waitForFunction(bit => !(game.globals.session_flags & bit), PAUSED, { timeout: 5000 })
+}
+
 for (const [who, { page }] of seats.entries())
   await page.evaluate(seed => probe.play(seed), 5 + 17 * who)
 const end = Date.now() + Number(values.minutes) * 60_000
@@ -489,6 +510,20 @@ for (const { net, page } of seats) {
   )
   const right = !(flags & NETWORK) && Boolean(improved & IMPROVED) === own && saves
   report(right, `${net.name} plays mission 1, improved ${own}, saves ${saves}`)
+}
+// There is no such room, and the window says so
+{
+  const { page } = seats.at(-1)!
+  await page.goto(`${root}?match=abcdefghjkmn`)
+  await until(page, () => Boolean(room.notice))
+  const says = await page
+    .getByText('This game does not exist any more.')
+    .waitFor({ timeout: 5000 })
+    .then(
+      () => true,
+      () => false
+    )
+  report(says, 'a link to a room that is gone says so')
 }
 await browser.close()
 await vite.close()

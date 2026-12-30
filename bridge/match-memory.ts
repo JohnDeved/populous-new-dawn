@@ -49,7 +49,9 @@ const SCREEN = [
   [0x89d160, 0x89d161],
   [0x89d163, 0x89d16e], // mood of the music, groups
   [0x89d171, 0x89d173],
+  [0x984591, 0x984691], // keys that are down
   [0x985b48, 0x98c62c], // rewards on their way to the control panel
+  [0x98e928, 0x98ea28], // keys that are held
   [0x98f74c, 0x98f74d],
   [0x9fcfe0, 0x9fcfff], // spells of the control panel
   [STATE + 0xc356e, STATE + 0xc3586], // places of the camera

@@ -38,14 +38,19 @@ export function createPeople(room: Pick<Room, 'seats' | 'talk' | 'on'>) {
     for (const one of tellers) one()
   }
 
-  function sit(name: string, seat: number): Person {
-    const sits = (one: Person) => seats[one.seat] === one && room.seats[one.seat]
+  /** `next`: who has a seat already. Several can have one name. */
+  function sit(name: string, seat: number, next: readonly unknown[]): Person {
+    const sits = (one: Person) =>
+      next.includes(one) || (seats[one.seat] === one && room.seats[one.seat])
     let person = seats[seat] ?? known.find(one => one.name === name && !sits(one))
     if (!person) known.push((person = { name, seat, muted: false }))
     return Object.assign(person, { name, seat })
   }
   function read() {
-    seats = room.seats.map((one, seat) => (one ? sit(one.name.slice(0, NAME), seat) : undefined))
+    const next: (Person | undefined)[] = []
+    for (const [seat, one] of room.seats.entries())
+      next.push(one ? sit(one.name.slice(0, NAME), seat, next) : undefined)
+    seats = next
     const whose = ({ from }: Talk) =>
       from === undefined ? undefined : (seats[from] ?? known.findLast(one => one.seat === from))
     lines = new Map(

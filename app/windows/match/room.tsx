@@ -54,7 +54,7 @@ export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: num
   const trip = seat === room.you ? room.trip : one.trip
   // After a match all have left it, but some are still in the room
   if (one.out && (room.state !== 'ended' || !one.here)) return <span>Has left</span>
-  if (!one.here) return <span className="pop-red">Line lost</span>
+  if (!one.here) return <span className="pop-red">Connection lost</span>
   if (trip === undefined) return null
   const colour = trip < FELT ? 'pop-green' : trip < BAD ? 'pop-yellow' : 'pop-red'
   return <span className={colour}>{Math.round(trip)} ms</span>
@@ -79,10 +79,11 @@ function Enter({ game, room, settings, onBack }: Given) {
   return (
     <Window title={game.text(MULTIPLAYER)} onClose={onBack}>
       <List>
-        {room.notice && (
+        {room.notice && !room.link && <Text>{room.notice}</Text>}
+        {room.notice && room.link && (
           <Row label={room.notice}>
             {/* The address still leads into the room. It can also need the newest page */}
-            {room.link && <Button onClick={() => location.reload()}>Try again</Button>}
+            <Button onClick={() => location.reload()}>Try again</Button>
           </Row>
         )}
         <Row label={game.text(PLAYER_NAME)}>
@@ -154,6 +155,7 @@ function InRoom({ game, room, people }: Given) {
   const { you, seats, state } = room
   const ended = state === 'ended'
   const me = seats[you]
+  const hasPlace = you < (placesOf(room) ?? seats.length)
   const leave = () => (asks || ended ? room.leave() : setAsks(true))
 
   const last = people.lines.at(-1)?.id ?? -1
@@ -218,7 +220,7 @@ function InRoom({ game, room, people }: Given) {
         ) : (
           <>
             <span className={me?.ready ? 'pop-chosen' : ''}>
-              <Button onClick={() => room.ready(!me?.ready)} disabled={!room.loaded}>
+              <Button onClick={() => room.ready(!me?.ready)} disabled={!room.loaded || !hasPlace}>
                 {room.loaded ? (me?.ready ? 'Ready' : game.text(READY)) : game.text(LOADING)}
               </Button>
             </span>
@@ -234,15 +236,18 @@ function InRoom({ game, room, people }: Given) {
   )
 }
 
+/** So many players the map is for. */
+const placesOf = ({ maps, options }: Room) => maps.find(({ map }) => map === options.map)?.players
+
 /** What the player waits for. */
 function hintOf({ seats, missing, you, host }: Room): string {
-  if (seats.filter(Boolean).length < 2) return 'Send the link to those who shall play with you.'
+  if (seats.filter(Boolean).length < 2) return 'Send the link to your friends.'
   return missing ?? (you === host ? 'All are ready.' : 'All are ready. The host can start.')
 }
 
 function Seats({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
-  const { seats, options, maps, state, you } = room
-  const count = maps.find(({ map }) => map === options.map)?.players ?? seats.length
+  const { seats, state, you } = room
+  const count = placesOf(room) ?? seats.length
   return (
     <List>
       {seats.map((one, seat) => {

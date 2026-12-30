@@ -3,8 +3,14 @@ import type { MatchPlan } from '../../bridge/match-start.ts'
 import type { NetworkMap, RoomOptions } from '../parts.ts'
 import type { Told } from './line.ts'
 
-/** Everybody alone. */
-export const ALONE: readonly number[] = [1, 1, 1, 1]
+/** Everybody alone, and two against two. */
+const TEAMS: readonly (readonly number[])[] = [
+  [1, 1, 1, 1],
+  [2, 2, 3, 3],
+  [2, 3, 2, 3],
+  [2, 3, 3, 2],
+]
+export const ALONE = TEAMS[0]!
 const CODE = /^[a-z0-9]{10,20}$/
 
 /** The code in what somebody has typed or pasted: a whole link, or the code alone. */
@@ -22,29 +28,41 @@ const isWhole = (value: unknown, from: number, to: number): value is number =>
  * another page would understand in another way.
  */
 export function optionsOf(said: unknown, maps: readonly NetworkMap[]): RoomOptions | undefined {
-  const { map, teams, seed, next } = (said ?? {}) as Partial<RoomOptions>
-  if (!maps.some(one => one.map === map) || !isWhole(seed, 0, 2 ** 31)) return undefined
-  if (!Array.isArray(teams) || teams.length !== 4 || !teams.every(team => isWhole(team, 1, 4)))
-    return undefined
+  const { map, seed, next, ...rest } = (said ?? {}) as Partial<RoomOptions>
+  const players = maps.find(one => one.map === map)?.players
+  const teams = TEAMS.find(one => JSON.stringify(one) === JSON.stringify(rest.teams))
+  if (!players || !teams || !isWhole(seed, 0, 2 ** 31)) return undefined
+  if (players < 4 && teams !== ALONE) return undefined
   if (typeof next !== 'string' || !CODE.test(next)) return undefined
-  return { map: map!, teams: [...teams], seed, next }
+  return { map: map!, teams, seed, next }
 }
 
 /** How many sides these seats are. Who is in team 1 is one for himself. */
 export const sidesOf = (seats: readonly number[], teams: readonly number[]): number =>
   new Set(seats.map(seat => (teams[seat] === 1 ? `alone ${seat}` : teams[seat]))).size
 
-/** Why the match cannot begin yet. */
-export function missingOf(
-  { seats, you, host }: Told,
+/** Why these players cannot fight each other on this map. */
+export function faultOf(
+  seats: Told['seats'],
   { teams }: RoomOptions,
   { players }: NetworkMap
 ): string | undefined {
   const taken = seats.flatMap((one, seat) => (one ? [seat] : []))
   if (taken.length < 2) return 'Nobody else is here yet'
   if (taken.at(-1)! >= players) return `This map has only ${players} places`
-  if (sidesOf(taken, teams) < 2) return 'All are in one team'
-  if (seats.some(one => one && !one.ready)) return 'Not all are ready'
+  return sidesOf(taken, teams) < 2 ? 'All are in one team' : undefined
+}
+
+/** Why the match cannot begin yet. Without a line nobody is waited for, because the server leaves him out. */
+export function missingOf(
+  { seats, you, host }: Told,
+  options: RoomOptions,
+  map: NetworkMap
+): string | undefined {
+  const here = seats.map(one => (one?.here ? one : null))
+  const fault = faultOf(here, options, map)
+  if (fault) return fault
+  if (here.some(one => one && !one.ready)) return 'Not all are ready'
   return you === host ? undefined : 'The host starts the match'
 }
 

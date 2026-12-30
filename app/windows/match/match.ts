@@ -10,7 +10,7 @@ import type { Part, Room, Settings, Windows } from '../../parts.ts'
 import { createPeople, type People } from './people.ts'
 
 const NO_PAGE =
-  'The page for matches does not come. There may be a new version, so please load the page again, or look at the connection'
+  'The page for matches could not be loaded. There may be a new version, so please load the page again, or look at the connection'
 
 export interface Needs {
   game: Game

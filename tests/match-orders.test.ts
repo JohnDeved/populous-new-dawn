@@ -38,6 +38,8 @@ const REMOVES_POST = 0x7a
 const [CONTENT, OBJECT] = [0x26, 179]
 /** Class of a spell that has been cast, and the model of the last one. */
 const [SPELL, ARMAGEDDON] = [11, 18]
+/** An arrow key. */
+const UP = 0xc8
 /** Goes to a place on the ground. */
 const WALK = 3
 type Order = readonly [seat: number, command: number, first: number, second: number]
@@ -337,6 +339,33 @@ test('the building in hand stays in hand while the match goes back', { skip }, a
   assert.equal(plans(1), 1)
   assert.equal(globals.pointer_tool, BUILDING_IN_HAND)
   assert.equal(globals.preview_menu_entry, 0)
+})
+
+test('a key that is held stays down while the match goes back', { skip }, async t => {
+  const it = await table(t)
+  const { game, goBack, match, other, server, turn } = it
+  const { bytes, description } = game.engine
+  const isDown = () =>
+    ['keys_held', 'keys_down'].map(name => bytes[description.globals[name]![0] + UP] !== 0)
+  // The opening camera locks the input
+  play(it, 50)
+  game.key(UP, true)
+  turn()
+  assert.deepEqual(isDown(), [true, true])
+  // Another player gives an order that nobody foresaw
+  server(
+    match.turn - 2,
+    other(match.turn - 1, 1, PAUSE, 0, 0),
+    other(match.turn - 1, 1, PAUSE, 0, 0)
+  )
+  play(it, 2)
+  assert.deepEqual(isDown(), [true, true])
+  goBack()
+  assert.deepEqual(isDown(), [true, true])
+  game.key(UP, false)
+  turn()
+  goBack()
+  assert.deepEqual(isDown(), [false, false])
 })
 
 test('to go back changes nothing that the player sees', { skip }, async t => {

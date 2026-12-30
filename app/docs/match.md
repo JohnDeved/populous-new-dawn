@@ -14,16 +14,16 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 ## The room
 
 - **The secret id** gives a player his seat back. The browser keeps it for the last four rooms. It is in no report, not in the console, and not in the address of the page.
-- **The host's options** come through the server as they are, so every page checks them. One with an option that it does not know leaves the room. The page of the host shows a choice at once, and the next one builds on it.
-- **The files of the map** load as soon as it is chosen, and Ready only works once they are there. So nobody waits after Start.
+- **The host's options** come through the server as they are, so every page checks them. One with an option that it does not know leaves the room. The page of the host shows a choice at once, and the next one builds on it. Once the match has begun only what the server says counts: it drops a choice that comes after Start. A match with less than two sides, or with a player without a place on the map, begins on no page.
+- **The files of the map** load as soon as it is chosen, and Ready only works once they are there. So nobody waits after Start. If one is missing the page says so: a new version of the page takes the old files off the server.
 - **The next room** is known to all from the beginning (`next`). "Play again" needs no message: everybody goes there, the first one is the host, and each asks for his old seat.
 - **The way** to the server and back is the middle of the last five pings. The page says it when it has changed, at most every 10 seconds.
-- Mods are off, and the options have no page for them. They would make the games differ.
+- Mods are off, the options have no page for them, and one that is dropped on the page is refused. They would make the games differ. That stays so until the page is loaded without `?match`, also after the player has left the room.
 
 ## The line
 
 - In a match something comes all the time. After 4 seconds without it the page closes the line itself, because a browser can take a minute. It tries again at once, then less and less often, and at once when the network is back or somebody looks at the page.
-- A refusal ends it, only not `flood`. After `again` it must not come back by itself, or two tabs fight for one seat. The page says why, and "Try again" loads it once more. After `gone`, `over`, `playing` and `kicked` that is of no use, so the address forgets the room.
+- A refusal ends it, only not `flood`. After `again` it must not come back by itself, or two tabs fight for one seat. The page says why, and "Try again" loads it once more. After `gone`, `over`, `playing` and `kicked` that is of no use, so the address forgets the room. After `version` it often is the host who has the old page, so all have to load it again. Whoever loads a page with a new engine during a match does not come back into it.
 - Nothing hangs on timers or pictures, which a hidden page hardly has. What comes from the server is answered with `here`, and makes the match work if there was no tick for 100 ms.
 
 ## In and out
@@ -39,6 +39,8 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 | An error of the engine | "Join again" loads the page once more |
 
 A player who is beaten before the end may watch the others.
+
+The key M opens the chat also while the game is paused. The original opens none then, but there is most to say.
 
 `call` in `app/front.ts` calls somebody back who looks at another window: a title, and a sound that is heard for 4 seconds. A browser that does not wake the sound of a hidden page still shows the title.
 

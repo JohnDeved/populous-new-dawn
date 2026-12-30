@@ -510,7 +510,7 @@ async function start() {
     room,
   }
   Object.assign(globalThis, forConsole)
-  dropMods(mods, notes.fail)
+  dropMods(wantsMatch === null ? mods : undefined, notes.fail)
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))

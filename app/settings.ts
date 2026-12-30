@@ -10,10 +10,14 @@ const PLACE = 'settings'
 type Value = number | string | boolean
 type Kept = Record<string, unknown>
 
-/** This browser has kept no setting yet. If it refuses to keep any we do not know, and nobody is asked each time. */
+/** Who comes by the link of a match types it before he is asked anything else. */
+const PLAYER = 'player name'
+
+/** This browser has kept no choice yet. If it refuses to keep any we do not know, and nobody is asked each time. */
 export function isNewPlayer(): boolean {
   try {
-    return localStorage.getItem(PLACE) === null
+    const names = Object.keys(JSON.parse(localStorage.getItem(PLACE) ?? '{}') as Kept)
+    return names.every(name => name === PLAYER)
   } catch {
     return false
   }
