@@ -117,7 +117,7 @@ def play(game, run):
     """Return (name, seconds, how it ended, what it said). Tells once a minute how far it is."""
     _, judge, *options = run
     name = ' '.join([judge, *(o.name if isinstance(o, Path) else str(o) for o in options)])
-    short = name if len(name) < 100 else f'{name[:100]} ...'
+    short = name if len(name) < 100 else f'{name[:40]} ... {name[-50:]}'  # the mission stands at the end
     start = ['node', HERE / judge] if judge.endswith('.ts') else [sys.executable, '-u', HERE / judge, game]
     options = [os.path.relpath(o) if isinstance(o, Path) else str(o) for o in options]
     begin = told = heard = time.time()
@@ -139,7 +139,7 @@ def play(game, run):
             print(f'...  {now - begin:4.0f} s  {short}: {said[-1].strip() if said else "says nothing yet"}', flush=True)
     code = run.wait()
     ended = ended or ('DIFFERS' if code else 'same')
-    (OUT / f'{name.replace(" ", "_").replace("--", "")[:100]}.txt').write_text(''.join(said))
+    (OUT / f'{short.replace(" ", "_").replace("--", "")}.txt').write_text(''.join(said))
     return short, time.time() - begin, ended, said
 
 
