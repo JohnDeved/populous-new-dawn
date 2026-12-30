@@ -19,11 +19,12 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=`.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
 - `have=` is the last closed turn that the page has. It gets all orders after it.
 
-Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{chat}`, `{leave}`, and from the host `{options}`, `{kick: seat}` and `{start}`.
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options}`, `{kick: seat}` and `{start}`.
 
 - `{ready: choice}` names the options and seats that the player has seen: the number `choice` of the room, which grows when the options change or somebody takes another seat. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
 - `{kick: seat}` works only in the waiting room.
 - `{chat}` comes to everybody, also from a player who is out. A page should show only the last lines, and let a player mute another.
+- `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room. If he is not there before the match, it is the first player who is.
 
 The text `here` says that the page still listens, once a second. The text `ping` comes back as `pong`, so a page can measure its way.

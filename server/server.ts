@@ -43,6 +43,8 @@ const LONGEST = 4 * 60 * 60 * SECOND
  * line of chat, counts as one for each `PIECE` bytes.
  */
 const [RATE, BURST, PIECE] = [30, 1000, 20]
+/** Milliseconds in which new ways of several players come together, so that they make one message. */
+const TOGETHER = 1000
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
 const [LARGEST, LINES] = [2000, 16]
 const OURS =
@@ -57,6 +59,11 @@ interface Player {
   out: boolean
   heard: number // the turn of his last message
 }
+/** What a line keeps while we sleep. The way of its player there and back is never written down. */
+interface Whose {
+  id: string
+  trip?: number
+}
 interface Room {
   version: string
   host: string
@@ -67,7 +74,8 @@ interface Room {
 }
 /** What a page reads of the room. */
 export interface Told {
-  seats: (null | { name: string; ready: boolean; out: boolean; here: boolean })[]
+  /** `trip`: the way to us and back in milliseconds, as his page has measured it. */
+  seats: (null | { name: string; ready: boolean; out: boolean; here: boolean; trip?: number })[]
   you: number
   host: number
   playing: boolean
@@ -109,6 +117,8 @@ export class Match extends DurableObject<unknown> {
   private pause = 10 * SECOND
   private began = 0
   private timer: ReturnType<typeof setTimeout> | undefined
+  /** Somebody has a new way, and nobody knows it yet. */
+  private trips: ReturnType<typeof setTimeout> | undefined
   /** How many messages each player may still send, and when that was so. */
   private readonly left = new Map<unknown, { many: number; at: number }>()
 
@@ -143,7 +153,7 @@ export class Match extends DurableObject<unknown> {
     if (refused) refuse(ours, refused)
     else {
       for (const old of this.lines(id)) refuse(old, 'again')
-      ours.serializeAttachment(id)
+      ours.serializeAttachment({ id } satisfies Whose)
       this.tell()
       if (this.room!.playing) {
         ours.send(this.news(Number(ask.have) || 0))
@@ -179,7 +189,7 @@ export class Match extends DurableObject<unknown> {
   }
 
   webSocketMessage(line: Line, message: string | ArrayBuffer) {
-    const id = line.deserializeAttachment()
+    const id = whoseIs(line)?.id
     // A line that we have closed can still bring something. What counts there is what the new line says
     if (!id) return
     const size = typeof message === 'string' ? message.length : message.byteLength
@@ -194,7 +204,8 @@ export class Match extends DurableObject<unknown> {
     if (message === 'here') return
     if (typeof message === 'string') {
       const said = parsed(message)
-      if (said) this.say(seat, player, said)
+      if (typeof said?.trip === 'number') this.measured(line, id, said.trip)
+      else if (said) this.say(seat, player, said)
     } else if (size === ORDER) {
       const packet = new Uint8Array(message)
       if (!player.out && ALLOWED.has(packet[12]!)) this.order(seat, packet)
@@ -212,6 +223,17 @@ export class Match extends DurableObject<unknown> {
       }
       if (this.sums.size > 64) this.sums.delete(this.sums.keys().next().value!)
     }
+  }
+
+  /** Everybody hears of it with the room, but not if it is about the same as before. */
+  private measured(line: Line, id: string, trip: number) {
+    const rounded = Math.min(Math.max(Math.round(trip / 5) * 5, 0), 9995)
+    if (whoseIs(line)?.trip === rounded) return
+    line.serializeAttachment({ id, trip: rounded } satisfies Whose)
+    this.trips ??= setTimeout(() => {
+      this.trips = undefined
+      if (this.room) this.show()
+    }, TOGETHER)
   }
 
   private may(id: unknown, count: number) {
@@ -294,12 +316,12 @@ export class Match extends DurableObject<unknown> {
   }
 
   webSocketClose(line: Line) {
-    const id = line.deserializeAttachment()
+    const id = whoseIs(line)?.id
     line.close(1000)
     const others = this.lines().filter(one => one !== line)
     // A room that does not exist needs none, and each alarm is a write
     if (!others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
-    if (id && !others.some(one => one.deserializeAttachment() === id)) this.lost(id)
+    if (id && !others.some(one => whoseIs(one)?.id === id)) this.lost(id)
   }
   /** Then no close follows. */
   webSocketError(line: Line) {
@@ -368,24 +390,25 @@ export class Match extends DurableObject<unknown> {
   /** Everybody hears how the room is, and it is written down. */
   private tell() {
     const room = this.room!
-    const { seats, playing, options, choice } = room
+    const { seats, playing } = room
     const here = seats.filter(one => one && this.lines(one.id).length)
     // A host who is not here cannot start the match
     if (!playing && here[0] && !here.some(one => one?.id === room.host)) room.host = here[0].id
     this.store.put('room', room)
-    const shown = seats.map(
-      one =>
-        one && {
-          name: one.name,
-          ready: one.ready,
-          out: one.out,
-          here: here.includes(one),
-        }
-    )
+    this.show()
+  }
+  private show() {
+    const { seats, host, playing, options, choice } = this.room!
+    const shown = seats.map(one => {
+      if (!one) return null
+      const [line] = this.lines(one.id)
+      const { name, ready, out } = one
+      return { name, ready, out, here: Boolean(line), trip: line && whoseIs(line)?.trip }
+    })
     const seatOf = (id: unknown) => seats.findIndex(one => one?.id === id)
     for (const line of this.lines()) {
-      const you = seatOf(line.deserializeAttachment())
-      const told: Told = { seats: shown, you, host: seatOf(room.host), playing, options, choice }
+      const you = seatOf(whoseIs(line)?.id)
+      const told: Told = { seats: shown, you, host: seatOf(host), playing, options, choice }
       line.send(JSON.stringify(told))
     }
   }
@@ -396,11 +419,13 @@ export class Match extends DurableObject<unknown> {
   /** Open lines of players, or of one. Those that we refuse have no id. */
   private lines(id?: string) {
     return this.ctx.getWebSockets().filter(line => {
-      const whose = line.deserializeAttachment()
+      const whose = whoseIs(line)?.id
       return line.readyState === WebSocket.OPEN && whose && (!id || whose === id)
     })
   }
 }
+
+const whoseIs = (line: Line) => line.deserializeAttachment() as Whose | null
 
 /** The message, because the event of the close comes late or never. */
 function refuse(line: Line, refused: string) {
