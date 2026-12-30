@@ -66,7 +66,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 ## 3. Parts for windows
 
-New windows are made with React, which is loaded with the first one. The parts look like the original and work with the mouse, the wheel, fingers and the keys. `&parts` in the address shows all of them, for example `?scene=m1&parts`.
+New windows are made with React. The parts look like the original and work with the mouse, the wheel, fingers and the keys. `&parts` in the address shows all of them, for example `?scene=m1&parts`.
 
 | Part | Is |
 | --- | --- |
@@ -137,7 +137,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 
 ## 6. The windows of a match
 
-`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. The menu Multiplayer, number 4, belongs to it, as 13 does to the settings. It loads its pages and the room when the pointer or the keys come to the row.
+`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. The menu Multiplayer, number 4, belongs to it, as 13 does to the settings.
 
 | When | Shows |
 | --- | --- |

@@ -14,7 +14,7 @@ import type { Reports } from '../../app/developer/report.ts'
 import { unpackMemory } from '../../app/developer/recording.ts'
 import { unzip } from '../../app/zip.ts'
 import type { Flow } from '../../app/flow.ts'
-import type { Interface, Saves, Settings } from '../../app/parts.ts'
+import type { Interface, Saves, Settings, Windows } from '../../app/parts.ts'
 import type { Game } from '../../bridge/game.ts'
 import { describe, filesOf as savedFiles, readSave } from '../../bridge/save.ts'
 import { MAIN_MENU, MENU_OPEN, MENUS, OPTIONS } from '../../bridge/situation.ts'
@@ -31,6 +31,7 @@ declare const camera: CameraMan
 declare const reports: Reports
 declare const settings: Settings
 declare const interfaces: Interface
+declare const windows: Windows
 
 const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
 const FOLDER = 'work/report'
@@ -385,11 +386,14 @@ if (runs('mods')) {
 if (runs('slow')) {
   // The window takes a while, and nothing under it hears of the keys and clicks meanwhile
   const page = await open('?mission=5')
-  await page.route(/windows\/report\/page/, async route => {
-    await new Promise(done => setTimeout(done, 3000))
-    await route.continue()
-  })
   await play(page, 300, 3)
+  await page.evaluate(() => {
+    const { add } = windows
+    windows.add = (...given) => {
+      setTimeout(() => add(...given), 3000)
+      return () => {}
+    }
+  })
   await openMenu(page)
   await page.mouse.move(ROW.x, ROW.y)
   await page.waitForTimeout(300)
@@ -411,9 +415,9 @@ if (runs('slow')) {
 
 if (runs('plain')) {
   const page = await open('?mission=5')
-  // The window does not come
-  await page.route(/windows\/(report|place|parts)/, route => route.abort())
   await play(page, 300, 2)
+  // The window does not come
+  await page.evaluate(() => void (windows.add = () => () => {}))
   await breakStart(page)
   await page.waitForSelector('text=The game has stopped', { timeout: 30_000 })
   await page.keyboard.press('Escape')

@@ -36,9 +36,8 @@ import { createInterface } from './interface/interface.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
-import { late, reach } from './late.ts'
-import { goTo } from './match/address.ts'
-import type { MatchRoom } from './match/room.ts'
+import { reach } from './late.ts'
+import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
 import { Strain } from './picture/strain.ts'
@@ -57,7 +56,7 @@ import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
 import { createMatchWindow } from './windows/match/match.ts'
-import { createWindows } from './windows/windows.ts'
+import { createWindows } from './windows/place.tsx'
 
 /** Cue of a button. */
 const CLICK = 0x6a
@@ -252,7 +251,7 @@ async function start() {
       return picture.inside()?.renderer.domElement
     },
     machine: () => watch.machine,
-    match: () => room?.match,
+    match: () => room.match,
     lines,
     mods,
     show: (...given) => showReport(windows, ...given),
@@ -270,42 +269,18 @@ async function start() {
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
-  /** Only who comes for a match has one, and needs its files. */
-  let room: MatchRoom | undefined
-  const openRoom = late(async () => {
-    const { createRoom } = await import('./match/room.ts')
-    // A new version of the page takes the old files off the server, and a match is long
-    void import('./windows/report/page.tsx').catch(() => {})
-    room = createRoom({
-      game,
-      files,
-      settings,
-      sound,
-      play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
-      menu: () => void flow.title(MULTIPLAYER),
-      rest: () => mods.rest(true),
-      reach,
-    })
-    add('room', room)
-    Object.assign(globalThis, { room })
-    return room
-  })
-  const matches = createMatchWindow({
+  const room = createRoom({
     game,
-    windows,
-    openRoom,
-    link,
+    files,
     settings,
-    mods,
-    leave() {
-      if (room) room.leave()
-      // Its files are not there yet
-      else goTo('')
-      mods.rest(false)
-    },
-    tell: notes.fail,
+    sound,
+    play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
+    menu: () => void flow.title(MULTIPLAYER),
+    rest: () => mods.rest(true),
+    reach,
   })
-  add('match window', matches)
+  add('room', room)
+  add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))
@@ -319,7 +294,7 @@ async function start() {
   const menu = [
     'Menu',
     () => {
-      const isOn = room?.state === 'loads' || room?.state === 'plays'
+      const isOn = room.state === 'loads' || room.state === 'plays'
       void flow.title(isOn ? MULTIPLAYER : undefined)
     },
   ] as const
@@ -329,7 +304,7 @@ async function start() {
     parts,
     controls,
     camera,
-    leaves: () => room?.stop(),
+    leaves: room.stop,
     prepare,
     around: mods.around,
     fail(error, key) {
@@ -341,7 +316,7 @@ async function start() {
       reports.stop(error, [['Try again', flow.retry], menu])
     },
     rescue(error) {
-      if (room?.match) {
+      if (room.match) {
         // The seat is his for a minute
         reports.stop(error, [['Join again', reload], menu])
         return reload
@@ -438,7 +413,7 @@ async function start() {
     time += dt * 1000
     if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
-      flow.run(room?.time(time) ?? time)
+      flow.run(room.time(time))
     }
     if (!flow.ready && !flow.loads) return
     const window = {
@@ -488,7 +463,7 @@ async function start() {
     }
     work = performance.now() - begun
   }
-  notes.waits = () => (show.playing ? show.waits : flow.loads || matches.loads)
+  notes.waits = () => (show.playing ? show.waits : flow.loads)
 
   /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
   async function welcome() {
@@ -517,6 +492,7 @@ async function start() {
     windows,
     films: show,
     settings,
+    room,
     flow,
     play,
     restart,

@@ -111,7 +111,7 @@ The shader doubles the pixels of a sheet hard to the next whole scale above ours
 
 ## New windows
 
-A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. A text field keeps the keys until a click somewhere else, in the window or beside it. A list keeps them until another entry is chosen. After a click on a button, box or slider they are the game's again. An error takes only this window away. React is loaded with the first window, so import the file only when it is wanted:
+A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. A text field keeps the keys until a click somewhere else, in the window or beside it. A list keeps them until another entry is chosen. After a click on a button, box or slider they are the game's again. An error takes only this window away:
 
 ```tsx
 // app/windows/followers.tsx
@@ -134,7 +134,8 @@ export function Followers() {
 }
 
 // Where it is wanted, for example in main.tsx
-const { Followers } = await import('./windows/followers.tsx')
+import { Followers } from './windows/followers.tsx'
+
 const remove = windows.add('followers', Followers)
 ```
 

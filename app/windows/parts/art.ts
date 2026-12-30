@@ -29,6 +29,10 @@ function backed(glass: Drawn, strength: number): Drawn {
   return { ...glass, pixels }
 }
 
+/** The program brings the style of these windows. A file of its own would hold back the first picture. */
+export const wear = (style: string): void =>
+  document.head.append(Object.assign(document.createElement('style'), { textContent: style }))
+
 const unitNow = () => {
   const unit = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
   return unit < LOW ? READABLE : unit

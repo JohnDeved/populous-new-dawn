@@ -4,7 +4,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 
 **The way in** is Multiplayer in the main menu, or the link of a friend: `?match=CODE`. Who creates or joins a room has it in his address from then on, so a reload leads back into the room and its match. If the match runs already, the link leads to [watching](#watching). Until the server has made a new room the address is `?match=new`, so a reload tries it once more. Leaving clears it. The history of the browser gets no new entry.
 
-**Who never comes near it pays nothing.** The files below, and those of its windows, load when the pointer or the keys are on the row, or when the menu opens. Until then the page has only `app/windows/match/match.ts`. The first line to the server is made when somebody creates or joins. If the files do not come in 15 seconds, the page says so and shows the main menu. A link stays in the address then, for another try.
+**All of it is in the main program,** with its windows, their style and React. After a release a file that loads later can be gone, or not there yet for a minute, and the link to a match must always open. The first line to the server is made when somebody creates or joins.
 
 | File | Its one job |
 | --- | --- |

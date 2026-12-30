@@ -16,8 +16,10 @@ import {
   useState,
 } from 'react'
 import { toggleFull } from '../../full-screen.ts'
-// oxlint-disable-next-line import/no-unassigned-import -- Vite puts it into the page
-import './parts.css'
+import { wear } from './art.ts'
+import css from './parts.css?inline'
+
+wear(css)
 
 /** What the keys can choose. The small buttons of a choice belong to it. */
 const CHOSEN =

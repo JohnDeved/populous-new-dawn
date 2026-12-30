@@ -145,7 +145,7 @@ export default defineConfig({
   // The build runs from any folder of a host
   base: './',
   // Three.js is large, and all of it is needed at once
-  build: { chunkSizeWarningLimit: 1500 },
+  build: { chunkSizeWarningLimit: 2000 },
   // Thousands of files that are no part of the page
   server: {
     watch: { ignored: UNWATCHED.map(folder => join(import.meta.dirname, folder, '**')) },

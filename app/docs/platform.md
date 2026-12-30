@@ -431,7 +431,7 @@ Every mission is recorded while it is played, and a row of the menu over a game,
 | `app/developer/record.ts`, `recording.ts` | the recorder, and the form of a recording |
 | `app/developer/report.ts` | when the window opens, and what is in the file |
 | `app/zip.ts`, `app/developer/console.ts` | the zip file, the last lines of the console |
-| `app/windows/report/`, `app/developer/plain.ts` | the window, and one with nothing but the browser if React does not come within 5 seconds or breaks |
+| `app/windows/report/`, `app/developer/plain.ts` | the window, and one with nothing but the browser if the window does not come within 5 seconds or breaks |
 | `bridge/copy.ts` | a copy of the mission in memory |
 
 **In the zip:** `report.json` (kind, whether it can be seen, words, time, version, mission, turn, tick, settings that are not the standard, computer and browser, last lines of the console, the error), `recording.gz`, `picture.png`, `save.gz`. Names of saves are taken out of save and recording, but a name typed while the mission was recorded is still there as key presses, because the game needs them to play again. After a match there is `match.json.gz` in place of `recording.gz` and `save.gz`: all orders, the plan with the names of the players, and the version. What mods keep stays out of the save, and of addresses in the lines of the console only the name of the file stays.
@@ -444,7 +444,7 @@ Every mission is recorded while it is played, and a row of the menu over a game,
 - **After an error** the recording ends with the tick that has failed. The memory goes back to the last whole turn, and picture and save are made of that. The ways on are the last save of this page and the menu.
 - Our menu row, the window and what is typed there never reach the engine.
 
-**Test:** `node tests/page/report.ts` plays, reports, takes the file and plays it again in Node, in the page, after loading a save, after two kinds of errors, and without React.
+**Test:** `node tests/page/report.ts` plays, reports, takes the file and plays it again in Node, in the page, after loading a save, after two kinds of errors, and without our window.
 
 ### Campaign record, 0x1398 bytes at 0089a3a9
 

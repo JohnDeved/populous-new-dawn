@@ -1,11 +1,13 @@
+/**
+ * New windows over the game, made with React. What the original has is painted instead, see
+ * app/interface.
+ */
 import * as React from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import type { Game } from '../../bridge/game.ts'
-import type { Art, Complain } from '../parts.ts'
+import type { Art, Complain, Windows } from '../parts.ts'
 import { type Dress, dress } from './parts/art.ts'
-
-export { React }
-export * as parts from './parts/parts.tsx'
+import * as parts from './parts/parts.tsx'
 
 /** In a window these are not for the game. It may hear that a key comes up, which it saw go down. */
 const OWN =
@@ -35,7 +37,7 @@ const leave = () => document.documentElement.dispatchEvent(new PointerEvent('poi
  * Puts the place for all windows over the canvas. Beside them every click is the game's. `click`: the
  * sound of a button.
  */
-export function open(given: Game, art: Art, click: () => void): void {
+export function createWindows(given: Game, art: Art, click: () => void): Windows {
   game = given
   const place = document.createElement('div')
   place.id = 'windows'
@@ -60,15 +62,19 @@ export function open(given: Game, art: Art, click: () => void): void {
   look = dress(place, art)
   game.events.on('mission', () => shown.size && look.renew())
   root = createRoot(place)
+  return {
+    react: async () => ({ ...React, useGame, parts }),
+    add(name, Content, complain = game.complain) {
+      // Makes the letters and the pictures for the first one
+      look.renew()
+      shown.set(name, { Content, complain })
+      draw()
+      return () => remove(name, Content)
+    },
+  }
 }
 
-export function put(name: string, Content: React.ComponentType, complain: Complain): void {
-  look.renew()
-  shown.set(name, { Content, complain })
-  draw()
-}
-
-export function remove(name: string, Content: React.ComponentType): void {
+function remove(name: string, Content: React.ComponentType): void {
   if (shown.get(name)?.Content === Content && shown.delete(name)) draw()
 }
 

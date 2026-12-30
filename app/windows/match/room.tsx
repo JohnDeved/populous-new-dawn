@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Room } from '../../parts.ts'
+import { wear } from '../parts/art.ts'
 import { Button, Field, List, Row, Text, Window } from '../parts/parts.tsx'
 import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
 import { NAME, type People, WORDS } from './people.ts'
 import { gameOf, Teams, TRIBES, tribeOf } from './teams.tsx'
-// oxlint-disable-next-line import/no-unassigned-import -- Vite puts it into the page
-import './match.css'
+import css from './match.css?inline'
+
+wear(css)
 
 /** Numbers of texts of the original. Of what is new it has none. */
 const [START, BACK, MULTIPLAYER] = [318, 328, 307]

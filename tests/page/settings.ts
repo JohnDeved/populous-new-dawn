@@ -614,7 +614,7 @@ if (runs('slow')) {
   // There is no line at first, and then a slow one. The browser would never ask again for a program file
   // that did not come
   let [works, asked, early] = [false, 0, 0]
-  await page.route(/(?:page|place)\.tsx|manifest/, async route => {
+  await page.route(/settings\/page\.tsx|manifest/, async route => {
     const isProgram = route.request().url().includes('.tsx')
     if (isProgram && !works) early++
     if (!works) return route.abort()
@@ -642,7 +642,7 @@ if (runs('slow')) {
   const shown = await page.locator('.pop-window').count()
   say(!shown && String(await flags()) === before, 'until the page is there the keys change nothing')
   await page.waitForSelector('.pop-window', { timeout: 30_000 })
-  say(asked >= 2, 'and with the line it comes', asked)
+  say(asked === 1, 'and with the line it comes', asked)
   await page.context().close()
 }
 
