@@ -27,6 +27,11 @@ export interface Pointed {
    * a little beside the cell that it has found.
    */
   ground?: { x: number; y: number; cell?: number }
+  /**
+   * A click on the world. The engine asks for its order before it looks for the control panel, and still
+   * has the answer of the last tick there: the button that was pressed then. So the order would be refused.
+   */
+  onWorld?: boolean
   /** Id of the person under the pointer. */
   person?: number
   /** Id of the building, tree, vehicle or other thing under the pointer. */
@@ -123,6 +128,11 @@ export class Input {
   /** The same for the message box, counted from 0. */
   private boxButton: number | undefined
 
+  /** The game itself hears keys and clicks now, and none are lost until the next tick. */
+  get hears(): boolean {
+    return !this.dropped && this.handlers === this.engine.address('input_handlers')
+  }
+
   /** A tick begins. */
   open(): void {
     this.dropped = false
@@ -168,6 +178,7 @@ export class Input {
       globals.pointer_cell_x = cell & 255
       globals.pointer_cell_y = cell >> 8
     }
+    if (pointed.onWorld) globals.pointer_on_panel = 0
     globals.hovered_person = pointed.person ?? 0
     globals.hovered_model = pointed.thing ?? 0
     data.setInt32(globals.mouse_pointer, screen.x, true)

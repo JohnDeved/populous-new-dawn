@@ -122,6 +122,7 @@ function play(game: Game, course: Course, at?: number, then = (_page: Page) => {
       page.fire('mouseup', { button: 0 })
       then(page)
     }
+    controls.hear?.()
     controls.move(0.025)
     controls.aim()
     course.tick(i % TICKS === 0, () => {

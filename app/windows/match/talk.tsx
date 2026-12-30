@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Button, Field } from '../parts/parts.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
-import { Ping, tribeOf, usePeople } from './room.tsx'
+import { Ping, tribeOf, usePeople, wonBy } from './room.tsx'
 
 /** What the key for the chat does, see `process_cmd`. */
 const CHAT = 0x5f
@@ -17,6 +17,40 @@ const Said = ({ line: { text, who } }: { line: Line }) => (
     {text}
   </p>
 )
+
+/** Whom somebody without a seat watches, and the others whom he can watch. */
+function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
+  const { living, eyes, watch } = room
+  useEffect(() => {
+    function next(event: KeyboardEvent) {
+      // In a window it goes from field to field
+      if (event.key !== 'Tab' || (event.target as Element).closest?.('#windows')) return
+      const all = room.living
+      const way = event.shiftKey ? all.length - 1 : 1
+      const to = all[(all.indexOf(room.eyes!) + way) % all.length]
+      if (to !== undefined) watch(to)
+    }
+    addEventListener('keydown', next)
+    return () => removeEventListener('keydown', next)
+  }, [room, watch])
+  return (
+    // The keys stay with the game
+    <nav title="Tab: the next one" onMouseDown={event => event.preventDefault()}>
+      <span>You watch</span>
+      {living.map(seat => (
+        <button
+          key={seat}
+          type="button"
+          className={tribeOf(seat)}
+          aria-pressed={seat === eyes}
+          onClick={() => watch(seat)}
+        >
+          {people.at(seat)!.name}
+        </button>
+      ))}
+    </nav>
+  )
+}
 
 /** Over a running match: news, the chat, and who has lost his line. Every click goes through to the game. */
 export function TalkLayer({ game, room, people }: Given) {
@@ -41,13 +75,15 @@ export function TalkLayer({ game, room, people }: Given) {
     return () => clearTimeout(timer)
   }, [next])
   useEffect(() => {
+    // Who watches only reads
+    if (room.watches) return
     const mod = game.mod('chat')
     // Before the engine looks: while the game is paused it opens no line. Then there is most to say
     mod.hook('process_cmd', {
       before: ({ args: [what] }) => void (what === CHAT && setTypes(true)),
     })
     return () => mod.remove()
-  }, [game])
+  }, [game, room])
   useEffect(() => {
     if (types) box.current!.querySelector('input')!.focus()
   }, [types])
@@ -64,6 +100,8 @@ export function TalkLayer({ game, room, people }: Given) {
   return (
     <div className="pop-talk">
       <div className="pop-news">
+        {room.watches && <Eyes {...{ room, people }} />}
+        {room.winners && <p className="pop-heading">{wonBy(room)}</p>}
         {room.notice && <p className="pop-heading">{room.notice}</p>}
         {seats.map(
           ({ one, seat, who }) =>
@@ -116,6 +154,11 @@ export function TalkLayer({ game, room, people }: Given) {
               ))}
             </tbody>
           </table>
+        )}
+        {types && room.watchers.length > 0 && (
+          <p className="pop-text pop-small">
+            {room.watchers.length} watching: {room.watchers.join(', ')}
+          </p>
         )}
         {said
           .filter(({ who }) => who)

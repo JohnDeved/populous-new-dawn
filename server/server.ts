@@ -15,6 +15,9 @@
  *
  * A page that hears of a turn answers once a second, with `here` if it has nothing else to say. It does so
  * even while it is hidden or catches up. Who says nothing for a minute is out, and pings do not count.
+ *
+ * Who comes while the match runs and does not play in it is a spectator. He gets all that the players get.
+ * Of what he says only his sums are read, and the answer is for him alone.
  */
 import {
   DurableObject,
@@ -37,8 +40,11 @@ const [PATIENCE, KEEP] = [60 * SECOND, 60 * 60_000]
 /** Turns between two marks of the clock. More of them cost more of the free writes. */
 const MARK = 10 * SECOND
 const LONGEST = 4 * 60 * 60 * SECOND
+/** Turns after a difference until the next one counts. */
+const PAUSE = 10 * SECOND
 /**
- * Messages of a player in a second, and at once. The fastest has 12 orders, a sum and a word in a second.
+ * Messages of a player in a second, and at once. A hand that clicks 20 times
+ * in a second sends about 18 orders, a sum and a word in it. Only a program that clicks reaches the limit.
  * After a hole in his line all of them come together, and after a minute he is out. A longer one, such as a
  * line of chat, counts as one for each `PIECE` bytes.
  */
@@ -47,6 +53,8 @@ const [RATE, BURST, PIECE] = [30, 1000, 20]
 const TOGETHER = 1000
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
 const [LARGEST, LINES] = [2000, 16]
+/** Spectators at once. With four players there is still room for lines that are being closed. */
+const WATCHERS = 8
 const OURS =
   /^https:\/\/(stonehead\.app|([a-z0-9-]+-)?stonehead\.webtorrent\.workers\.dev)$|^http:\/\/localhost(:\d+)?$/
 /** Where an object can be: developers.cloudflare.com/durable-objects/reference/data-location */
@@ -63,6 +71,13 @@ interface Player {
 interface Whose {
   id: string
   trip?: number
+  watches?: string // the name of a spectator. A player has none
+}
+/** Until this turn sums are not compared, because a page begins anew from the log after a difference. */
+interface Heals {
+  until: number
+  /** Turns until then. Each time twice as many, or one page with wrong sums keeps all others busy. */
+  pause: number
 }
 interface Room {
   version: string
@@ -81,6 +96,8 @@ export interface Told {
   playing: boolean
   options: unknown
   choice: number
+  /** The names of the spectators. */
+  watchers: string[]
 }
 
 export default {
@@ -111,10 +128,9 @@ export class Match extends DurableObject<unknown> {
   /** The turn of each player's last order, and how many he has in it. */
   private readonly last = [0, 1, 2, 3].map(() => ({ turn: 0, many: 0 }))
   private readonly sums = new Map<number, number>()
-  /** Sums of this turn and before are not compared: everybody begins anew from the log after a difference. */
-  private healed = 0
-  /** Turns until then. Each time twice as many, or one page with wrong sums keeps all others busy. */
-  private pause = 10 * SECOND
+  /** All together after a difference between players, and each spectator after one of his own. */
+  private readonly heals: Heals = { until: 0, pause: PAUSE }
+  private readonly healing = new Map<string, Heals>()
   private began = 0
   private timer: ReturnType<typeof setTimeout> | undefined
   /** Somebody has a new way, and nobody knows it yet. */
@@ -140,7 +156,10 @@ export class Match extends DurableObject<unknown> {
     return turn + Math.min(Math.ceil((Date.now() - at) / LENGTH), MARK) + SECOND + AHEAD
   }
 
-  /** Somebody comes, or comes back: ?id=&name=&version=&have=turns that he has already, &new=1 makes the room. */
+  /**
+   * Somebody comes, or comes back: ?id=&name=&version=&have=turns that he has already. &new=1 makes the room.
+   * &played=1 says that this page has played here, so it goes on as it was, also if its player is out by now.
+   */
   fetch(request: Request): Response {
     const ask = Object.fromEntries(new URL(request.url).searchParams)
     const id = (ask.id ?? '').slice(0, 40)
@@ -149,21 +168,25 @@ export class Match extends DurableObject<unknown> {
     if (!known && this.ctx.getWebSockets().length >= LINES) return new Response('', { status: 503 })
     const { 0: theirs, 1: ours } = new WebSocketPair()
     this.ctx.acceptWebSocket(ours)
-    const refused = this.enter(id, ask)
-    if (refused) refuse(ours, refused)
+    const whose = this.enter(id, ask)
+    if (typeof whose === 'string') refuse(ours, whose)
     else {
       for (const old of this.lines(id)) refuse(old, 'again')
-      ours.serializeAttachment({ id } satisfies Whose)
-      this.tell()
+      ours.serializeAttachment(whose)
+      if (whose.watches) this.show()
+      else this.tell()
       if (this.room!.playing) {
         ours.send(this.news(Number(ask.have) || 0))
-        this.run()
+        if (!whose.watches) this.run()
       }
     }
     return new Response(null, { status: 101, webSocket: theirs } as ResponseInit)
   }
 
-  private enter(id: string, { name = '', version = '', new: fresh }: Record<string, string>) {
+  /** What his line keeps, or why he does not get in. */
+  private enter(id: string, ask: Record<string, string>): Whose | string {
+    const { version = '', new: fresh, played } = ask
+    const name = clean(ask.name ?? '', 24) || 'Guest'
     if (id.length < 16) return 'id'
     // A match that has just been cleared is still in our memory
     if (!this.room && (!fresh || this.turn)) return 'gone'
@@ -179,23 +202,36 @@ export class Match extends DurableObject<unknown> {
     const { seats, playing } = this.room
     if (!seats.some(Boolean)) this.room.version = version
     if (version !== this.room.version) return 'version'
+    const runs = playing && seats.some(player => player && !player.out)
     const back = seats.find(player => player?.id === id)
-    if (back) return void (back.heard = this.turn)
-    const free = seats.indexOf(null)
+    if (back && !(runs && back.out && !played)) {
+      back.heard = this.turn
+      return { id }
+    }
     // A match is played once. After it the pages go on to another room
-    if (playing) return seats.some(player => player && !player.out) ? 'playing' : 'over'
+    if (playing && !runs) return 'over'
+    if (playing) {
+      const others = this.watchers().filter(one => one.id !== id)
+      return others.length < WATCHERS ? { id, watches: name } : 'full'
+    }
+    const free = seats.indexOf(null)
     if (free < 0) return 'full'
-    seats[free] = { id, name: clean(name, 24) || 'Guest', ready: false, out: false, heard: 0 }
+    seats[free] = { id, name, ready: false, out: false, heard: 0 }
+    return { id }
   }
 
   webSocketMessage(line: Line, message: string | ArrayBuffer) {
-    const id = whoseIs(line)?.id
+    const { id, watches } = whoseIs(line) ?? {}
     // A line that we have closed can still bring something. What counts there is what the new line says
     if (!id) return
     const size = typeof message === 'string' ? message.length : message.byteLength
     if (size > LARGEST || !this.may(id, Math.ceil((size + 1) / PIECE))) {
       refuse(line, 'flood')
-      return this.lost(id)
+      return watches ? this.show() : this.lost(id)
+    }
+    if (watches) {
+      if (typeof message !== 'string' && size === SUM) this.compare(message, line, id)
+      return
     }
     const seat = this.room?.seats.findIndex(player => player?.id === id) ?? -1
     if (seat < 0) return
@@ -210,19 +246,29 @@ export class Match extends DurableObject<unknown> {
       const packet = new Uint8Array(message)
       if (!player.out && ALLOWED.has(packet[12]!)) this.order(seat, packet)
     } else if (size === SUM) {
-      const [turn, sum] = new Uint32Array(message) as unknown as [number, number]
       // The world of somebody who is out goes its own way
-      if (player.out) return
-      if (turn > this.turn || turn < this.turn - PATIENCE || turn <= this.healed) return
-      const first = this.sums.get(turn) ?? sum
-      this.sums.set(turn, first)
-      if (first !== sum) {
-        this.healed = this.turn + this.pause
-        this.pause *= 2
-        this.send(JSON.stringify({ differs: turn }))
-      }
-      if (this.sums.size > 64) this.sums.delete(this.sums.keys().next().value!)
+      if (!player.out) this.compare(message)
     }
+  }
+
+  /** The first player says what the sum of a turn is. If a spectator has another one, only he hears of it. */
+  private compare(message: ArrayBuffer, watcher?: Line, id = '') {
+    const [turn, sum] = new Uint32Array(message) as unknown as [number, number]
+    if (turn > this.turn || turn < this.turn - PATIENCE || turn <= this.heals.until) return
+    const first = this.sums.get(turn) ?? sum
+    const heals = watcher ? (this.healing.get(id) ?? { until: 0, pause: PAUSE }) : this.heals
+    if (!watcher) this.sums.set(turn, first)
+    if (first !== sum && turn > heals.until) {
+      heals.until = this.turn + heals.pause
+      heals.pause *= 2
+      const differs = JSON.stringify({ differs: turn })
+      if (!watcher) this.send(differs)
+      else {
+        this.healing.set(id, heals)
+        watcher.send(differs)
+      }
+    }
+    if (this.sums.size > 64) this.sums.delete(this.sums.keys().next().value!)
   }
 
   /** Everybody hears of it with the room, but not if it is about the same as before. */
@@ -294,7 +340,7 @@ export class Match extends DurableObject<unknown> {
     }
     if (player.id === host && said.start) {
       // A restart in the waiting room loses all lines. Who did not come back does not hold up the others
-      const here = seats.map(one => (one && this.lines(one.id).length ? one : null))
+      const here = seats.map(one => (one && this.players(one.id).length ? one : null))
       if (here.every(one => !one || one.ready)) {
         room.seats = here
         room.playing = true
@@ -316,11 +362,12 @@ export class Match extends DurableObject<unknown> {
   }
 
   webSocketClose(line: Line) {
-    const id = whoseIs(line)?.id
+    const { id, watches } = whoseIs(line) ?? {}
     line.close(1000)
-    const others = this.lines().filter(one => one !== line)
-    // A room that does not exist needs none, and each alarm is a write
-    if (!others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
+    if (watches) return this.show()
+    const others = this.players().filter(one => one !== line)
+    // A line that was refused can be that of a spectator. Each alarm is a write
+    if (id && !others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
     if (id && !others.some(one => whoseIs(one)?.id === id)) this.lost(id)
   }
   /** Then no close follows. */
@@ -338,8 +385,10 @@ export class Match extends DurableObject<unknown> {
   /** Nobody has been here for a while. A restart can also leave the room empty, for a moment. */
   async alarm() {
     const { at } = this.store.get<{ at: number }>('clock') ?? { at: 0 }
-    const next = (this.lines().length ? Date.now() : at) + KEEP
+    const next = (this.players().length ? Date.now() : at) + KEEP
     if (next > Date.now()) return this.ctx.storage.setAlarm(next)
+    // Only spectators can still be here
+    for (const line of this.lines()) refuse(line, 'gone')
     this.room = undefined
     await this.ctx.storage.deleteAll()
   }
@@ -362,7 +411,7 @@ export class Match extends DurableObject<unknown> {
   private close() {
     this.timer = undefined
     const { seats } = this.room!
-    if (!this.lines().length || !seats.some(one => one && !one.out) || this.turn >= LONGEST)
+    if (!this.players().length || !seats.some(one => one && !one.out) || this.turn >= LONGEST)
       return this.mark()
     const late = Date.now() - this.began - (this.turn + 1) * LENGTH
     if (late > 1000) this.began += late
@@ -391,7 +440,7 @@ export class Match extends DurableObject<unknown> {
   private tell() {
     const room = this.room!
     const { seats, playing } = room
-    const here = seats.filter(one => one && this.lines(one.id).length)
+    const here = seats.filter(one => one && this.players(one.id).length)
     // A host who is not here cannot start the match
     if (!playing && here[0] && !here.some(one => one?.id === room.host)) room.host = here[0].id
     this.store.put('room', room)
@@ -401,27 +450,37 @@ export class Match extends DurableObject<unknown> {
     const { seats, host, playing, options, choice } = this.room!
     const shown = seats.map(one => {
       if (!one) return null
-      const [line] = this.lines(one.id)
+      const [line] = this.players(one.id)
       const { name, ready, out } = one
       return { name, ready, out, here: Boolean(line), trip: line && whoseIs(line)?.trip }
     })
+    const watchers = this.watchers().map(one => one.watches!)
     const seatOf = (id: unknown) => seats.findIndex(one => one?.id === id)
     for (const line of this.lines()) {
       const you = seatOf(whoseIs(line)?.id)
-      const told: Told = { seats: shown, you, host: seatOf(host), playing, options, choice }
-      line.send(JSON.stringify(told))
+      const told = { seats: shown, you, host: seatOf(host), playing, options, choice, watchers }
+      line.send(JSON.stringify(told satisfies Told))
     }
   }
 
   private send(message: string | Uint8Array) {
     for (const line of this.lines()) line.send(message)
   }
-  /** Open lines of players, or of one. Those that we refuse have no id. */
+  /** Open lines, or that of one. Those that we refuse have no id. */
   private lines(id?: string) {
     return this.ctx.getWebSockets().filter(line => {
       const whose = whoseIs(line)?.id
       return line.readyState === WebSocket.OPEN && whose && (!id || whose === id)
     })
+  }
+  /** Without the spectators, who keep nothing running. */
+  private players(id?: string) {
+    return this.lines(id).filter(line => !whoseIs(line)!.watches)
+  }
+  private watchers() {
+    return this.lines()
+      .map(line => whoseIs(line)!)
+      .filter(whose => whose.watches)
   }
 }
 

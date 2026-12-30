@@ -500,6 +500,8 @@ export interface Controls extends Part {
   deliver(): void
   /** Something waits that should not wait for the time of the next tick, see bridge/clock.ts. */
   readonly hurries?: boolean
+  /** Once per picture in a mission, after its ticks: clicks on the world that still wait, and need no tick. */
+  hear?(): void
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }
@@ -915,7 +917,17 @@ export interface Room extends Part {
   /** The files of the chosen map are here. */
   readonly loaded: boolean
   readonly result: 'won' | 'lost' | undefined
-  /** Why Start does nothing, or nothing if it can start. */
+  /** This page has no seat in the match and only watches it. Then `you` is -1. */
+  readonly watches: boolean
+  /** In place of `result` for somebody who watches: these seats have won, or nobody because all have left. */
+  readonly winners: readonly number[] | undefined
+  /** Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one. */
+  readonly living: readonly number[]
+  readonly eyes: number | undefined
+  watch(seat: number): void
+  /** The names of all who watch. */
+  readonly watchers: readonly string[]
+  /** Why Start does nothing, or after a match why somebody who has watched cannot play the next one yet. */
   readonly missing: string | undefined
   picture(map: number): Drawn | undefined
 
@@ -923,7 +935,7 @@ export interface Room extends Part {
   /** A code, or a link with one. False: that is none. */
   enter(link: string): boolean
   leave(): void
-  /** The next room, with the same map and teams. */
+  /** The next room, with the same map and teams. Who has stopped watching before the end watches again. */
   again(): void
   name(name: string): void
   sit(seat: number): void

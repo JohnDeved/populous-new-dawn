@@ -108,6 +108,18 @@ function play(game: Game, plan: MatchPlan, turns: number): [sum: number, file: M
   return [sum, fileOf(match, 'test')]
 }
 
+test('nothing of one match gets into the next one', { skip }, async () => {
+  const [fresh, used] = [await booted(80), await booted(80)]
+  const plan = { map: 80, seat: 0, empty: [1] }
+  const [sum, file] = play(fresh, plan, 900)
+  assert.equal(again(used, file), sum)
+  assert.equal(again(used, file), sum)
+  // Two of these four tribes are not on the smaller map
+  await files.load('mission 133')
+  again(used, { ...file, plan: { map: 133, seat: -1 } })
+  assert.equal(again(used, { ...file, plan: { ...plan, seat: -1 } }), sum)
+})
+
 test('a match goes the same from its file, whatever was played before', { skip }, async () => {
   const [fresh, used] = [await booted(94), await booted(94)]
   const [sum, file] = play(fresh, { map: 94, seat: 1, seed: 7, names: ['Ann', 'Bob'] }, 400)

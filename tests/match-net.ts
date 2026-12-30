@@ -39,7 +39,8 @@ class PageSocket extends EventTarget {
     later(() => {
       if (this.readyState) return
       const { place } = this
-      place.match.fetch(new Request(`http://x/${search}`))
+      const { status } = place.match.fetch(new Request(`http://x/${search}`))
+      if (status === 503) return this.close(true)
       const end = (this.end = place.sockets.at(-1)!)
       const isRefused = end.readyState !== WebSocket.OPEN
       const bring = (data: unknown) => later(() => this.tell('message', data))

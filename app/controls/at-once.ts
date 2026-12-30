@@ -10,7 +10,8 @@
  *
  * In a match `hurryOrder` also sends the order to the others, see `Match.give`.
  *
- * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`.
+ * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`. And a click on the
+ * world needs no tick of its own: see `Controls.hear`.
  */
 import { comesSoon } from '../../bridge/ahead.ts'
 import type { Game } from '../../bridge/game.ts'
@@ -65,7 +66,7 @@ export function isAtOnce(game: Game): boolean {
 export function carryOut(game: Game): void {
   const atOnce = isAtOnce(game)
   if (atOnce) {
-    game.endBox()
+    game.stepBox()
     const { command, arg1, arg2 } = game.waitingOrder
     if (command === CAST && isThrownSoon(game)) {
       held.set(game, { turn: game.state.order_turn, ticks: 0, cast: [command, arg1, arg2] })

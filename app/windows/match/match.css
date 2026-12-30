@@ -62,7 +62,7 @@
 }
 /* Between small letters, buttons are as small */
 .pop-room nav,
-.pop-talk table {
+.pop-talk :is(nav, table) {
   font:
     calc(16 * var(--u)) / 0.6875 'Populous Small',
     'Small Others',
@@ -258,13 +258,59 @@
   b {
     font-weight: inherit;
   }
+  /* In the sky, over the news. The panel, messages, chat, notes and the time that is left are at the edges */
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 calc(8 * var(--u));
+    width: fit-content;
+    max-width: calc(100% - 100 * var(--u));
+    margin: 0 auto calc(8 * var(--u));
+    border: calc(5 * var(--u)) solid transparent;
+    border-width: calc(3 * var(--u)) calc(8 * var(--u));
+    border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
+    pointer-events: auto;
+
+    :is(span, button) {
+      min-height: calc(18 * var(--u));
+      align-content: center;
+    }
+    button {
+      border: 0;
+      background: none;
+      outline: none;
+      #windows & {
+        color: var(--cream);
+      }
+      &:not([aria-pressed='true'], :hover, :focus-visible) {
+        opacity: 0.6;
+      }
+      &[aria-pressed='true'] {
+        box-shadow: 0 calc(-1 * var(--u)) var(--cream) inset;
+      }
+    }
+    @media (pointer: coarse) {
+      max-width: calc(100% - 16px);
+      button {
+        min-width: 48px;
+        min-height: 36px;
+      }
+    }
+  }
   .pop-news {
     position: absolute;
     inset: calc(24 * var(--u)) 0 auto;
     text-align: center;
+    &:has(nav) {
+      top: calc(6 * var(--u));
+    }
     /* Below the buttons for fingers */
     @media (pointer: coarse) {
-      top: calc(56px + env(safe-area-inset-top));
+      &,
+      &:has(nav) {
+        top: calc(56px + env(safe-area-inset-top));
+      }
     }
   }
   .pop-small {
