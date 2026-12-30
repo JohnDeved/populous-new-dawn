@@ -10,6 +10,7 @@ import {
   List,
   Row,
   Slider,
+  Sure,
   Switch,
   Tabs,
   Window,
@@ -28,7 +29,8 @@ interface Given {
   /** The looks of the page Graphics. */
   presets: Presets
   ownKeys: OwnKeys
-  mods: Mods
+  /** Nothing: no page for them. */
+  mods: Mods | undefined
   /** A mission runs: the window leaves the world free. */
   beside: boolean
   onClose(): void
@@ -57,7 +59,8 @@ export function SettingsPage(given: Given) {
     () => settings.all
   )
   const shown = all.filter(({ shown: isShown }) => !isShown || isShown(settings.get))
-  const pages = [...new Set([...PAGES, ...shown.map(({ page }) => page)])]
+  const ours = PAGES.filter(name => mods || name !== MODS)
+  const pages = [...new Set([...ours, ...shown.map(({ page }) => page)])]
   const page = pages.includes(chosen) ? chosen : pages[0]!
   const groups = Map.groupBy(
     shown.filter(one => one.page === page),
@@ -78,7 +81,7 @@ export function SettingsPage(given: Given) {
       <Tabs pages={pages} open={page} onOpen={open} />
       <List key={page}>
         {page === GRAPHICS && <Look {...{ settings, presets }} />}
-        {page === MODS && <ModList {...{ mods }} />}
+        {page === MODS && mods && <ModList {...{ mods }} />}
         {[...groups].map(([group, members]) => (
           <section key={group ?? ''}>
             {group && <Heading>{group}</Heading>}
@@ -114,23 +117,6 @@ export function SettingsPage(given: Given) {
         <Button onClick={onClose}>Back</Button>
       </footer>
     </Window>
-  )
-}
-
-/** Asks once more. */
-function Sure({ children, onClick }: { children: string; onClick(): void }) {
-  const [asks, setAsks] = useState(false)
-  return (
-    <span onBlur={() => setAsks(false)}>
-      <Button
-        onClick={() => {
-          if (asks) onClick()
-          setAsks(!asks)
-        }}
-      >
-        {asks ? 'Sure?' : children}
-      </Button>
-    </span>
   )
 }
 

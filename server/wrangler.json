@@ -1,0 +1,17 @@
+{
+  "name": "stonehead-match",
+  "main": "server.ts",
+  "compatibility_date": "2026-09-17",
+  "routes": [{ "pattern": "match.stonehead.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false, "redact_query_string": true },
+  "exports": { "Match": { "type": "durable-object", "storage": "sqlite" } },
+  "durable_objects": {
+    "bindings": [],
+    "code_update_strategy": { "mode": "deferred", "max_delay": 86400 }
+  },
+  "ratelimits": [
+    { "name": "JOINS", "namespace_id": "480012", "simple": { "limit": 60, "period": 60 } }
+  ]
+}

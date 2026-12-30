@@ -13,6 +13,8 @@ import type { Files } from './source.ts'
 const PLACE = 'mods'
 /** There while mods start. A loop that never ends leaves it behind. The tab holds a lock of this name. */
 const STARTS = 'mods start'
+const NONE =
+  'A page that was opened for a match takes no mods. Open the game without the link for them'
 /** Seconds that the program of a mod has until it is ready. Nothing else goes on until then. */
 const LIMIT = 20
 
@@ -364,8 +366,8 @@ export function createMods(needs: More): AllMods {
   }
 }
 
-/** A zip file or a folder that is dropped on the page is a mod. */
-export function dropMods(mods: Mods, tell: (error: unknown) => void): void {
+/** A zip file or a folder that is dropped on the page is a mod. Without `mods` there can be none. */
+export function dropMods(mods: Mods | undefined, tell: (error: unknown) => void): void {
   // Or the browser would leave the page and show the file
   addEventListener('dragover', event => event.preventDefault())
   addEventListener('drop', event => {
@@ -376,6 +378,7 @@ export function dropMods(mods: Mods, tell: (error: unknown) => void): void {
       item => item.webkitGetAsEntry() ?? item.getAsFile() ?? []
     )
     if (!found.length) return
+    if (!mods) return tell(new Error(NONE))
     void import('./source.ts')
       .then(({ filesIn }) => filesIn(found))
       .then(files => mods.add(files))

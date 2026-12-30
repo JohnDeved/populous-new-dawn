@@ -24,6 +24,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Keys | W, A, S and D move the camera from the start. Statistics (S) and scatter (D) get other keys. A switch in the options brings back the original keys. |
 | Names of folders | `engine/` holds the engine, that is the rules of the original program, `engine/converted/` what is still converted C, `docs/original/` the documents about the original, `bridge/` the connection to the engine, and `tests/` the comparisons with the parts `original`, `player` and `page`. The class is called `Game`. `game.rules` stays as a second name of `game.engine`, for mods that exist. |
 | Preview | A separate address on the owner's Cloudflare account shows the newest state. The owner sees its GitHub workflow before it goes in. It builds only what has changed, which takes about 20 seconds instead of two minutes. |
+| Multiplayer | Matches of two to four players over a link, as the players know them from Populous Matchmaker: room, chat, map, tribe, play. No work with the people of the Matchmaker for now. Quick reaction comes first, for competitive players: one's own click shows at once at every ping. Improved gameplay is on for all in a match. The server is a small one on the owner's Cloudflare account, `match.stonehead.app`. |
 | Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
 | Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
@@ -144,6 +145,17 @@ Runs on the side from now on, whenever it does not hold up phases 3 and 4. The g
 - Delete leftovers, final size count.
 
 **Done when** the speed goal is met on real hardware and the owner approves the switch.
+
+### 7. Multiplayer
+
+Runs on the side, like the clean C++. Single player and original gameplay stay as they are after every step.
+
+- **The match:** every browser plays the whole game. The server only gives each order its turn. The page runs ahead and goes back when somebody else has done something that it did not foresee ([bridge](bridge/README.md), [server](server/README.md)).
+- **The room:** a link to invite, names, tribes, teams, map, the ping of all, chat, and playing again.
+- **Duels of Shamans** are measured with simulated players at good and bad lines. No Shaman is shown dead who then lives.
+- **The way in** through the main menu comes last, by the owner's word. Until then only a link opens it.
+
+**Done when** testers have played whole matches over the real internet, no game of theirs has come apart, and the owner opens the way in.
 
 ## Later
 
