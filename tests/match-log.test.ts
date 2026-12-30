@@ -94,10 +94,12 @@ function look(match: Match) {
   }
   let before = pictureOf(match)
   // The better guess is on the screen, and the orders after it have not changed it
-  const { choice } = match as unknown as { choice: { replaced(): void } }
+  const { choice } = match as unknown as {
+    choice: { replaced(old: Uint8Array, waits: boolean): void }
+  }
   const replaced = choice.replaced.bind(choice)
-  choice.replaced = () => {
-    replaced()
+  choice.replaced = (seenBefore, waits) => {
+    replaced(seenBefore, waits)
     const after = pictureOf(match)
     const step = STEP * (1 + Math.abs(after.turn - before.turn))
     /** From where he was drawn. Who only glides on has not moved again. */

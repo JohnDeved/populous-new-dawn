@@ -89,7 +89,7 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 What a player can rely on, above all in a duel of Shamans:
 
-- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same. With a cast that waits the Shaman calls out at the click, and there is a shot less on the button (`announceCast`).
+- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same, also when the server gives the order a later turn. When its turn comes, it leaves his hand alone: the press, the box, the tool and the people that he has now. With a cast that waits the Shaman calls out at the click, and there is a shot less on the button (`announceCast`).
 - **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
 - **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain: 85 ms later at a ping of 30, 165 at 60, 250 at 150 and 335 at 250.
 - **Nobody jumps after a correction.** They are drawn where they were seen, and glide to their place in a few turns. A click takes whoever is seen there. Only somebody who is about five cells off or more, as after a wrong flight on a very bad line, is put there at once.

@@ -71,6 +71,15 @@ With the real mouse, keys and fingers in Chromium: `node tests/page/FILE`.
 | `report.ts` | reports of players: the window, the file, and the replay of it |
 | `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page, and what the report of a player says of it |
 
+## Does an order of the enemy disturb the player?
+
+When an order of the enemy arrives, the match goes back and plays the last turns again. `match-clicks.test.ts` asks whether the player notices: a hand does every kind of click and key, and the most common gestures with fingers, once with an enemy who stands still, and once with one who orders all the time. Orders, screen and memory have to be the same, and the engine has to get each order.
+
+- `match-acts.ts` is the table of what the hand does. A line is `name: [what he does, orders, what changes on the screen]`. The words come from the test, so write a new line with empty ones and it tells them. Then compare them with what the original does.
+- `match-hand.ts` is the hand, and the scene with everything one can click.
+- `match-waits.test.ts` does the same acts while his own orders wait two turns and more, or while the server lets them count later. He goes on at once: a quick click on somebody else and one on the ground, and after some acts also a box, a spell, a hut or a row of orders. The right people have to go, no click may be lost, and none may become a box. A building or a guard post in his hand has to stay under the pointer.
+- The last part of `match-clicks.test.ts` fails when a kind of order, tool, spell, key or button of the panel has no line. What cannot have one stands in a short list with the reason. It does not ask for W, A, S, D, Q and E, nor for the gestures of fingers. And no line tries the free zoom of 2D-HD.
+
 ## The report of a player
 
 The page makes a zip file with a recording of the game, see "Reports of players" in `app/docs/platform.md`. All of these take it as it is:
