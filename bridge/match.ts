@@ -213,7 +213,8 @@ export class Match {
   /** Nothing has come for so long that the game stands still. */
   get waits(): boolean {
     if (!this.watches) return this.turn >= this.closed + MOST_AHEAD
-    return (this.now() - this.origin) / TURN > this.closed + MOST_AHEAD
+    // Not by `origin`: the server stands still while no player is there
+    return (this.now() - this.starts.at(-1)!) / TURN > this.closed + MOST_AHEAD + WATCHES_BEHIND
   }
   /** How much of the closed turns has been played, 0 to 1. While somebody catches up. */
   get progress(): number {

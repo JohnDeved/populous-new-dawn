@@ -126,7 +126,7 @@ function guest(code: string, browser = 'bob') {
   kept.set('match', kept.get(browser) ?? '{}')
   const heard = { room: undefined as Told | undefined, orders: 0 }
   const line = openLine(
-    { code, name: 'bob', fresh: false, have: () => 0 },
+    { code, name: browser, fresh: false, have: () => 0 },
     {
       told: room => void (heard.room = room),
       bytes: ({ length }) => void (heard.orders += (length - 4) / 20),
@@ -362,5 +362,125 @@ test('the end of a match, and a line that is gone', { skip }, async () => {
   await play(200)
   assert.equal(room.state, 'ended')
   assert.equal(room.notice, 'You are out of this game.')
+  assert.deepEqual(errors, [])
+})
+
+test('who has no seat watches a match, and plays the next one', { skip }, async () => {
+  const { game, room, flow, errors, play, played } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const code = codeNow()
+  const [bob, cat] = [guest(code), guest(code, 'cat')]
+  await play(200)
+  room.choose({ map: 133 })
+  await play(200)
+  // The room of the others. She has only made it
+  const { map, next } = room.options
+  room.leave()
+  await play(200)
+  for (const { line, heard } of [bob, cat]) line.say({ ready: heard.room!.choice })
+  await play(100)
+  bob.line.say({ start: true })
+  cat.line.say({ start: true })
+  await play(8000)
+  assert.ok(bob.heard.room!.playing)
+
+  const news = () => room.talk.map(({ text }) => text)
+  const notices = new Set<string | undefined>()
+  room.on(() => void notices.add(room.notice))
+  room.enter(code)
+  await play(3000)
+  assert.deepEqual([room.watches, room.you, room.match!.plan.seat], [true, -1, -1])
+  assert.ok([...notices].some(notice => /^Catching up\.\.\. \d+%$/.test(notice ?? '')))
+  assert.deepEqual(
+    [room.state, room.notice, room.living, room.eyes],
+    ['plays', undefined, [1, 2], 1]
+  )
+  assert.ok(room.match!.behind > 0 && room.match!.behind < 12)
+  assert.deepEqual([news(), played], [[], []])
+  room.watch(2)
+  await play(100)
+  assert.equal(game.globals.player_tribe, 2)
+  // Loading the page again asks nothing
+  const event = new Event('beforeunload', { cancelable: true })
+  listeners.get('beforeunload')!(event)
+  assert.ok(!event.defaultPrevented)
+
+  // All players are away: the match stands, and nothing is wrong with the line
+  bob.line.close()
+  cat.line.close()
+  await play(5000)
+  assert.match(room.notice!, /No player is here/)
+  const back = guest(code, 'cat')
+  await play(2000)
+  assert.equal(room.notice, undefined)
+
+  // He goes before the end, and comes back
+  flow.title()
+  while (!flow.ready) await new Promise(done => setImmediate(done))
+  await play(300)
+  assert.deepEqual([room.state, room.winners, room.watchers.length], ['ended', undefined, 1])
+  assert.deepEqual(back.heard.room!.watchers, [])
+  room.again()
+  await play(3000)
+  assert.deepEqual([room.state, codeNow()], ['plays', code])
+  assert.equal(back.heard.room!.watchers.length, 1)
+
+  const last = guest(code)
+  await play(200)
+  last.line.say({ leave: true })
+  await play(3000)
+  assert.deepEqual([room.winners, room.result, room.eyes], [[2], undefined, 2])
+  assert.equal(news().at(-1), 'bob has left the game')
+  assert.equal(room.state, 'plays')
+  await play(15_000)
+  assert.deepEqual([room.state, room.you, game.globals.menu], ['ended', -1, MULTIPLAYER])
+  assert.ok(!back.heard.room!.seats[2]!.out)
+  room.again()
+  await play(300)
+  // The seats of the players stay free
+  assert.deepEqual([codeNow(), room.state, room.watches, room.you], [next, 'waits', false, 0])
+  assert.equal(room.options.map, map)
+  assert.deepEqual(errors, [])
+})
+
+test('a player reads who watches, but not of each break of a line', { skip }, async () => {
+  const { room, flow, errors, play } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const code = codeNow()
+  const bob = guest(code)
+  await play(200)
+  bob.line.say({ ready: bob.heard.room!.choice })
+  room.ready(true)
+  await play(100)
+  room.start()
+  await play(1000)
+  const since = room.talk.length
+  const news = () => room.talk.slice(since).map(({ text }) => text)
+  const dan = guest(code, 'dan')
+  await play(1000)
+  dan.line.close()
+  await play(5000)
+  const again = guest(code, 'dan')
+  await play(20_000)
+  assert.deepEqual([news(), room.watchers], [['dan is watching'], ['dan']])
+  again.line.close()
+  await play(16_000)
+  assert.deepEqual([news()[1], room.watchers], ['dan has stopped watching', []])
+
+  // Who has left and opens the link again watches. For the server his seat stays out
+  room.leave()
+  await play(200)
+  room.leave()
+  room.enter(code)
+  await play(3000)
+  assert.deepEqual([room.state, room.watches, room.you, room.eyes], ['plays', true, -1, 1])
+  assert.ok(room.seats[0]!.out && !room.seats[0]!.here)
+  room.leave()
+  await play(200)
+  assert.deepEqual([room.state, room.winners], ['ended', [1]])
   assert.deepEqual(errors, [])
 })

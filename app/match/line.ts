@@ -46,16 +46,7 @@ export interface Told {
   /** The names of the spectators. */
   watchers: string[]
 }
-export type Refused =
-  | 'version'
-  | 'playing'
-  | 'over'
-  | 'full'
-  | 'again'
-  | 'kicked'
-  | 'gone'
-  | 'id'
-  | 'flood'
+export type Refused = 'version' | 'over' | 'full' | 'again' | 'kicked' | 'gone' | 'id' | 'flood'
 
 export interface LineTells {
   told(room: Told): void

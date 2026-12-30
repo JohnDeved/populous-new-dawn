@@ -30,13 +30,18 @@ const LEAVES = 0x20
 const [BEGINS, COMES] = [0x30, 0xe3]
 /** So long without a tick, in milliseconds, and the page is hidden or loads. Then the match works by itself. */
 const [STANDS, WORK] = [100, 20]
+/** Milliseconds of work in a picture while somebody who watches catches up. He has nothing else to look at. */
+const WORK_WATCHING = 40
 /** Nobody has looked for so long, or it was decided so long ago. Then the server need not wait for this page. */
 const [FORGOTTEN, DECIDED] = [10 * 60_000, 3 * 60_000]
+/** So long somebody who watches looks on after the end. And the line of one can be gone before it is news. */
+const [LOOKS_ON, BREAKS] = [15_000, 15_000]
 /** So long a line may be gone before the player hears of it, and until a file is wanted once more. */
 const [SHORT, AGAIN] = [1500, 5000]
 
 const LOST = 'Connection lost. Trying again...'
 const BEHIND = 'Catching up...'
+const ALONE_HERE = 'No player is here. Waiting for them...'
 const AWAY = 'You were away for too long.'
 /** Who has left, or was away before the page was loaded. */
 const OUT = 'You are out of this game.'
@@ -50,9 +55,8 @@ const [NO_FILE, NO_LINE] = [
 const SILENT = 'The server does not answer.'
 const WORDS: Record<Refused | 'silent', string> = {
   version: OTHER,
-  playing: 'This game has begun already.',
   over: 'This game is over.',
-  full: 'This game is full.',
+  full: 'This game is full. Once it has begun, up to eight others can watch it.',
   again: 'This game is open in another tab.',
   kicked: 'The host has taken you out of the game.',
   gone: 'This game does not exist any more.',
@@ -61,7 +65,7 @@ const WORDS: Record<Refused | 'silent', string> = {
   silent: SILENT,
 }
 /** Another try would end the same way. */
-const NEVER = new Set<string>(['playing', 'over', 'kicked', 'gone'])
+const NEVER = new Set<string>(['over', 'kicked', 'gone'])
 const NOTHING: RoomOptions = { map: 0, teams: ALONE, seed: 0, next: '' }
 
 interface Needs {
@@ -112,6 +116,13 @@ export function createRoom(needs: Needs): MatchRoom {
   /** We start the match now, so nobody leaves it. */
   let starts = false
   let result: Match['result']
+  /** This page has no part in the match, and only watches it. */
+  let watches = false
+  let winners: Match['winners']
+  /** The tribe that he watches, as the page shows it. */
+  let eyes: number | undefined
+  /** Who else watches, as the player has read it, and since when the line of one is gone. */
+  let watchers: { name: string; gone?: number }[] = []
   /** When it was decided for all, when the last tick was, and since when the line is gone. */
   let [decided, ticked] = [0, 0]
   /** An error has stopped the match. The player hears of it from the page. */
@@ -135,9 +146,14 @@ export function createRoom(needs: Needs): MatchRoom {
   }
   function noticeOf() {
     if (reason) return reason
-    if (match?.waits || (lost !== undefined && now() - lost > SHORT)) return LOST
+    // Then nothing comes any more, and nothing is wrong
+    if (winners) return undefined
+    if (lost !== undefined && now() - lost > SHORT) return LOST
+    if (match?.waits)
+      return watches && line?.open && !told!.seats.some(one => one?.here) ? ALONE_HERE : LOST
     if (state === 'waits' && fails?.map === options.map) return fails.words
-    return match && match.behind > GAP ? BEHIND : undefined
+    if (!match || match.behind <= GAP) return undefined
+    return watches ? `${BEHIND} ${Math.floor(100 * match.progress)}%` : BEHIND
   }
   const allMaps = () => (maps ??= listMaps(game))
   const mapOf = () => allMaps().find(({ map }) => map === options.map)
@@ -165,7 +181,8 @@ export function createRoom(needs: Needs): MatchRoom {
       undefined,
     ]
     code = next
-    isOwn = false
+    isOwn = watches = false
+    winners = undefined
     state = 'enters'
     goTo(code)
     const name = settings.get(NAME) ?? ''
@@ -173,10 +190,38 @@ export function createRoom(needs: Needs): MatchRoom {
     change()
   }
 
+  /** A short break of a line is no news. */
+  function countWatchers(names: readonly string[]) {
+    const more = [...names]
+    for (const one of watchers) {
+      const at = more.indexOf(one.name)
+      if (at < 0) one.gone ??= now()
+      else {
+        more.splice(at, 1)
+        delete one.gone
+      }
+    }
+    for (const name of more) {
+      watchers.push({ name })
+      tell(`${name} is watching`)
+    }
+  }
+  function forgetWatchers() {
+    const left = watchers.filter(({ gone }) => gone !== undefined && now() - gone > BREAKS)
+    if (!left.length) return
+    watchers = watchers.filter(one => !left.includes(one))
+    // At the end everybody goes
+    if (!decided) for (const { name } of left) tell(`${name} has stopped watching`)
+    change()
+  }
+
   /** What is new about the others. */
-  function compare(old: Told | undefined, { seats, playing, you }: Told) {
+  function compare(old: Told | undefined, { seats, playing, you, watchers: names }: Told) {
+    // Who comes finds them there
+    if (!old) watchers = names.map(name => ({ name }))
     if (!old || old.playing !== playing) return
     if (playing) {
+      if (state !== 'ended') countWatchers(names)
       for (const [seat, one] of seats.entries()) {
         const last = old.seats[seat]
         if (!one || !last || last.out || seat === you) continue
@@ -216,14 +261,19 @@ export function createRoom(needs: Needs): MatchRoom {
       if (before) {
         const { seat } = before
         before = undefined
-        if (!room.playing && !room.seats[seat]) line!.say({ seat })
+        if (!room.playing && seat >= 0 && !room.seats[seat]) line!.say({ seat })
       }
       if (!room.playing) state = 'waits'
       else if (state === 'ended') {
         // The line was gone when he left
-        if (!me?.out) line!.say({ leave: true })
-      } else if (me?.out) return finish(isOn() ? AWAY : OUT)
-      else if (!isOn()) begin()
+        if (me && !me.out) line!.say({ leave: true })
+      } else if (isOn()) {
+        if (me?.out && !watches) return finish(AWAY)
+      } else {
+        if (me?.out && isEmpty(room)) return finish(OUT)
+        watches = !me || me.out
+        begin()
+      }
       change()
     },
     chat(from, text) {
@@ -323,8 +373,9 @@ export function createRoom(needs: Needs): MatchRoom {
     }
     state = 'loads'
     early = []
-    wake('Your match begins', BEGINS)
-    const plan = planOf(told!, options, mapOf()!.players)
+    if (!watches) wake('Your match begins', BEGINS)
+    const you = watches ? -1 : told!.you
+    const plan = planOf({ ...told!, you }, options, mapOf()!.players)
     ;[isBroken, decided] = [false, 0]
     starts = true
     play(async () => {
@@ -339,9 +390,15 @@ export function createRoom(needs: Needs): MatchRoom {
           result = end
           change()
         },
+        over(seats) {
+          winners = seats
+          change()
+        },
         out(seat) {
           const player = told?.seats[seat]
           if (!player || player.out || seat === plan.seat) return
+          // Old news for somebody who has just come
+          if (watches && match!.behind > GAP) return
           tell(`${player.name} is beaten`)
           change()
         },
@@ -353,11 +410,18 @@ export function createRoom(needs: Needs): MatchRoom {
     starts = false
   }
 
+  /** The match goes on to another player by itself when one is out. */
+  function look() {
+    if (!watches || eyes === match?.eyes) return
+    eyes = match?.eyes
+    change()
+  }
+
   /** While nothing else drives the match. */
   function work() {
     if (isBroken) return
     try {
-      match!.work(WORK)
+      match!.work(watches ? WORK_WATCHING : WORK)
     } catch (error) {
       isBroken = true
       game.complain(error, 'match')
@@ -365,24 +429,35 @@ export function createRoom(needs: Needs): MatchRoom {
   }
 
   /** Nobody is left to fight. Who is beaten before that may watch the others. */
-  function isDecided({ out, result: end }: Match): boolean {
-    const living = told!.seats.flatMap((one, seat) => (one && !out[seat] ? [seat] : []))
-    return end !== undefined && sidesOf(living, options.teams) < 2
+  function isDecided({ result: end, behind }: Match): boolean {
+    // Once all have left no turn comes any more, also not that in which the last one leaves
+    if (watches) return winners !== undefined || (isEmpty(told!) && !behind)
+    return end !== undefined && sidesOf(living(), options.teams) < 2
+  }
+  const living = () =>
+    (told?.seats ?? NOBODY).flatMap((one, seat) => (one && !match?.out[seat] ? [seat] : []))
+
+  /** The page has left the match. The line stays for the chat, but not if the others are still playing. */
+  function part() {
+    line?.say({ leave: true })
+    if (!watches || decided) return
+    line?.close()
+    line = undefined
   }
 
-  /** The match is over for this page. The line stays, for the chat. */
+  /** The match is over for this page. */
   function finish(words?: string) {
     const goes = isOn()
     state = 'ended'
     reason = words
-    line?.say({ leave: true })
+    part()
     change()
     if (goes) menu()
   }
 
   addEventListener('beforeunload', event => {
     // The keys for groups are beside Ctrl+W. Without ticks there is nothing to lose
-    if (state === 'plays' && !result && now() - ticked < 1000) event.preventDefault()
+    if (state === 'plays' && !result && !watches && now() - ticked < 1000) event.preventDefault()
   })
 
   return {
@@ -393,7 +468,7 @@ export function createRoom(needs: Needs): MatchRoom {
       return told?.seats ?? NOBODY
     },
     get you() {
-      return told?.you ?? -1
+      return watches ? -1 : (told?.you ?? -1)
     },
     get host() {
       return told?.host ?? -1
@@ -421,6 +496,25 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     get result() {
       return result
+    },
+    get watches() {
+      return watches
+    },
+    get winners() {
+      return winners
+    },
+    get living() {
+      return living()
+    },
+    get eyes() {
+      return eyes
+    },
+    watch(seat) {
+      if (match) match.eyes = seat
+      look()
+    },
+    get watchers() {
+      return watchers.map(({ name }) => name)
     },
     get missing() {
       const map = mapOf()
@@ -459,8 +553,12 @@ export function createRoom(needs: Needs): MatchRoom {
       change()
     },
     again() {
-      if (state !== 'ended' || !options.next) return
-      before = { seat: told!.you, options }
+      if (state !== 'ended') return
+      if (watches && !winners) return enter(code)
+      if (!options.next) return
+      const { you, seats } = told!
+      // Who has watched leaves the players theirs
+      before = { seat: you < 0 ? seats.indexOf(null) : you, options }
       // The others see that he goes, and may wonder where to
       line?.say({ chat: 'Play again!' })
       enter(options.next, true)
@@ -498,7 +596,7 @@ export function createRoom(needs: Needs): MatchRoom {
       if (starts || !isOn()) return
       state = 'ended'
       returns = true
-      line?.say({ leave: true })
+      part()
       change()
     },
     mission() {
@@ -507,6 +605,7 @@ export function createRoom(needs: Needs): MatchRoom {
       if (!match) return void ([wants, has] = [0, 0])
       state = 'plays'
       ticked = now()
+      eyes = watches ? match.eyes : undefined
       change()
     },
     tick() {
@@ -518,8 +617,14 @@ export function createRoom(needs: Needs): MatchRoom {
       if (match) {
         const leaves = globals.session_flags & LEAVES
         globals.session_flags &= ~LEAVES
-        if (isDecided(match)) decided ||= ticked
-        if (leaves || (decided && ticked - decided > DECIDED)) return finish()
+        if (isDecided(match)) {
+          decided ||= ticked
+          if (watches) winners ??= []
+        }
+        if (leaves || (decided && ticked - decided > (watches ? LOOKS_ON : DECIDED)))
+          return finish()
+        forgetWatchers()
+        look()
       }
       if (noticeOf() !== notice) change()
     },
@@ -532,6 +637,8 @@ export function createRoom(needs: Needs): MatchRoom {
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const NOBODY: Room['seats'] = [null, null, null, null]
+/** Nobody plays any more. */
+const isEmpty = ({ seats }: Told) => seats.every(one => !one || one.out)
 const namesOf = (seats: Room['seats']) => seats.flatMap(one => (one ? [one.name] : []))
 /** The address of the page leads to the room, also after a reload. */
 function goTo(code: string) {

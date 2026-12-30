@@ -3,11 +3,12 @@
  * a network. Clicks through the room as players do, and then lets each of them play as tests/match-bot.ts does.
  *
  *     node tests/page/match.ts [--players 2] [--map 80] [--delay 60] [--minutes 3] [--trouble reload|cut|hide]
- *                              [--seconds 10] [--software]
+ *                              [--seconds 10] [--watch 1] [--software]
  *
  * --delay is the way to the server and back in milliseconds. --trouble happens to the last player in the
  * middle of the match, and lasts --seconds. The graphics card draws, or the times would say nothing; with
- * --software the processor does. Starts its own page. A picture of each player goes to work/match/.
+ * --software the processor does. --watch: so many come in the middle without a seat, click and press what they can,
+ * and see the match to its end. Starts its own page. A picture of each player goes to work/match/.
  */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { mock } from 'node:test'
@@ -55,12 +56,14 @@ const { values } = parseArgs({
     minutes: { type: 'string', default: '3' },
     trouble: { type: 'string' },
     seconds: { type: 'string', default: '10' },
+    watch: { type: 'string', default: '0' },
     software: { type: 'boolean', default: false },
   },
 })
 const players = Number(values.players)
 const map = Number(values.map)
 const seconds = Number(values.seconds)
+const watching = Number(values.watch)
 const { trouble } = values
 /** Bytes of a sum, and of an order. */
 const [SUM, ORDER] = [8, 15]
@@ -96,6 +99,8 @@ const places = new Map<string, InstanceType<typeof Place>>()
 /** Of each turn the sums that the players have sent, by name. */
 const sums = new Map<number, Map<string, number>>()
 const seen = { orders: 0, differs: 0, refused: [] as string[] }
+/** What those who watch have said besides sums. */
+const spoken: unknown[] = []
 
 /** The lines of one player. They take their time, but nothing overtakes anything. */
 class Net {
@@ -151,6 +156,7 @@ class Net {
         if (player!.socket.readyState !== WebSocket.OPEN) return
         const answer = typeof data === 'string' && answers.get(data)
         if (answer) return down(() => route.send(answer))
+        if (this.name.startsWith('watcher') && data.length !== SUM) spoken.push(data)
         if (typeof data === 'string') return player!.say(data)
         const bytes = new Uint8Array(data).buffer
         if (bytes.byteLength === ORDER) seen.orders++
@@ -267,9 +273,9 @@ interface Seat {
   page: Page
 }
 /** A window with its own storage, so nobody shares his secret id. */
-async function open(who: number, address: string): Promise<Seat> {
+async function open(who: number, address: string, watches = false): Promise<Seat> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } })
-  const net = new Net(`player ${who}`)
+  const net = new Net(`${watches ? 'watcher' : 'player'} ${who}`)
   await context.routeWebSocket(/match\.stonehead\.app/, route => net.join(route))
   await context.addInitScript(prepare)
   const page = await context.newPage()
@@ -278,6 +284,8 @@ async function open(who: number, address: string): Promise<Seat> {
     if (message.type() === 'error') report(false, `${net.name}: ${message.text()}`)
   })
   await page.goto(address)
+  await until(page, () => room.state !== 'none')
+  if (watches) return { net, context, page }
   await until(page, () => room.state === 'waits')
   await page.evaluate(
     ([name, taste]) => {
@@ -438,6 +446,42 @@ if (trouble) {
     report(milliseconds < 8000, 'milliseconds until all is as before', milliseconds)
   }
 }
+/** Real hands of somebody who watches: everywhere, with every key but those that lead out of the match. */
+async function meddle({ net, page }: Seat) {
+  // He stays a little behind the server
+  await until(
+    page,
+    () => room.state === 'plays' && room.match!.closed > 0 && room.match!.behind < 12
+  )
+  const after = await page.evaluate(() => Math.round(performance.now()))
+  report(true, `${net.name}: milliseconds from the link until he watches`, after)
+  const eyes = () => page.evaluate(() => [room.eyes, game.globals.player_tribe])
+  const [before] = await eyes()
+  const sees = `game.globals.player_tribe !== ${before} && room.eyes === game.globals.player_tribe`
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(sees, undefined, { timeout: 5000 })
+  await press(page, new RegExp(`^player ${before}$`, 'i'))
+  await page.waitForFunction(`!(${sees})`, undefined, { timeout: 5000 })
+  for (let i = 0; i < 60; i++) {
+    await page.mouse.move(5 + ((i * 97) % 630), 30 + ((i * 61) % 445))
+    const button = i % 5 === 4 ? 'right' : 'left'
+    await page.mouse.down({ button })
+    if (i % 3 === 0) await page.mouse.move(320, 300)
+    await page.mouse.up({ button })
+    // P would pause, M write, and the digits take spells
+    await page.keyboard.press('pmbngchl1234567890'[i % 18]!)
+    if (i % 10 === 0) await page.keyboard.press('Tab')
+  }
+  report(!(await page.locator('.pop-talk input').count()), '  he has no field for the chat')
+}
+const watchers: Seat[] = []
+if (watching) {
+  if (!trouble) await wait((end - Date.now()) / 2)
+  while (watchers.length < watching) watchers.push(await open(watchers.length, link, true))
+  for (const one of watchers) await meddle(one)
+  await until(host, () => room.talk.some(({ text }) => text.endsWith('is watching')), 5000)
+  report(true, 'the players read of it')
+}
 await wait(end - Date.now())
 
 for (const { net, page } of seats) {
@@ -457,7 +501,7 @@ for (const { net, page } of seats) {
     Math.round(gaps.reduce((a, b) => Math.max(a, b), 0)),
   ])
 }
-const whole = [...sums.values()].filter(all => all.size === players)
+const whole = [...sums.values()].filter(all => all.size === players + watching)
 const unequal = [...sums].filter(([, all]) => new Set(all.values()).size > 1).map(([turn]) => turn)
 report(
   whole.length > 0 && !unequal.length,
@@ -465,6 +509,8 @@ report(
   unequal
 )
 report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
+
+if (watching) report(!spoken.length, 'those who watch have only sent sums', spoken)
 
 // The report of a player has the whole match in it
 {
@@ -485,9 +531,21 @@ report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
   await page.keyboard.press('Escape')
 }
 
+// Who has watched reads who has won, and may play the next one
+if (watching && players === 2) {
+  await host.evaluate(() => room.leave())
+  for (const { net, page } of watchers) {
+    await page.getByText('player 1 has won').waitFor({ timeout: 5000 })
+    await until(page, () => room.state === 'ended')
+    await press(page, /^play again/i)
+    await until(page, () => room.state === 'waits' && !room.watches)
+    report(true, `${net.name} is in the next room`)
+  }
+}
+
 // Whoever leaves has his own game again
 for (const { net, page } of seats) {
-  await page.evaluate(() => room.leave())
+  await page.evaluate(() => room.state === 'plays' && room.leave())
   await until(page, () => room.state === 'ended')
   await page.evaluate(() => room.leave())
   const [flags, improved, own, saves] = await page.evaluate(
