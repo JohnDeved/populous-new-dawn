@@ -37,7 +37,8 @@ def mix_menu(s, number):
             count, shown = s.below(9), 1 + s.below(5)
             first = s.below(max(count - shown, 0) + 2)
             chosen = s.one((0, 1, count - 1, count, first - 1, first, first + 1, first + shown - 1, first + shown))
-            put_fields(s, 'menu_list', item, count=count, shown=shown, chosen=chosen, first=first, pick=0)
+            put_fields(s, 'menu_list', item, count=count, shown=shown, chosen=chosen, first=first,
+                       pick=s.one((0, FUNCTION['pick_game_to_load'])))  # it loads only after a double click
     at = menu_at(number)
     lists = s.get('menu', 'list_count', at)
     # Escape calls `back`. The usual ones make lists anew, and those lie in another place each time
@@ -65,6 +66,7 @@ def menus(s):
     words = s.one((b'', b'1', b'abc', b'x' * 7, b'x' * 8))
     s.o.write(s.scratch, b''.join(bytes((letter, 0)) for letter in words) + bytes(8))
     put_global(s, 'typed_text', s.scratch)
+    put_global(s, 'typed_text_before', s.scratch + 0x40)
     put_global(s, 'typed_text_room', 8)
     put_global(s, 'typed_text_flags', s.one((0, ONLY_DIGITS)))
     for _ in range(4):

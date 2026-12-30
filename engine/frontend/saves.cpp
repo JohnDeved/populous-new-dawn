@@ -9,7 +9,7 @@ constexpr i32 own_places = 8, quick_save = 9;
  * Ours: the tabs of the browser share four quick saves, each with two automatic ones behind it, see
  * app/saves/saves.ts. The original only has the first quick save.
  */
-constexpr i32 first_own = 10, last_own = 20, places_of_a_tab = 3;
+constexpr i32 first_shared = 10, last_shared = 20, places_of_a_tab = 3;
 /** Row of the list in both menus. In the menu to load the next row is the button Load. */
 constexpr i32 list_row = 1, load_row = 2, ok_row = 2, cancel_row = 3;
 /** Numbers of texts. */
@@ -41,6 +41,8 @@ static bool read_record(u8 *record, i32 slot) {
   return length == record_size;
 }
 
+/** The original takes a letter for a number with a sign, so one above 127, such as an e with an accent, gets 0xff in
+ * front and another shape in the list. */
 static void copy_name(wchar_t *to, const u8 *record) {
   i32 i = 0;
   do to[i] = i8(record[record_name + i]);
@@ -79,8 +81,8 @@ static void fit_list(MenuList &list) {
 HOOKABLE void list_saves(MenuList *list, i32 to_load) {
   u8 record[record_size];
   bool has_ours = false;
-  for (i32 slot = first_own; to_load && slot <= last_own; slot++) has_ours |= read_record(record, slot);
-  const i32 places = has_ours ? last_own : to_load ? quick_save : own_places;
+  for (i32 slot = first_shared; to_load && slot <= last_shared; slot++) has_ours |= read_record(record, slot);
+  const i32 places = has_ours ? last_shared : to_load ? quick_save : own_places;
   if (list->entries) free_1(list->entries);
   list->entries = static_cast<MenuEntry *>(malloc_1(places * sizeof(MenuEntry)));
   list->count = 0;
@@ -179,7 +181,7 @@ static MenuId menu_before() {
 }
 
 // 004c44b0
-/** With a name the game is saved. */
+/** With a name the game is saved. The original first asks whether another text is typed now, which cannot be. */
 HOOKABLE void name_typed(i32 given_up) {
   if (!given_up) {
     const MenuList &list = list_of(MenuId::save);

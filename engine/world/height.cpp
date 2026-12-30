@@ -86,7 +86,7 @@ HOOKABLE u8 step_terrain_height(Cell *corner, i16 goal, i16 most, i8 updates_map
   if (arrives) corner->height = goal;
   else corner->height += left > 0 ? most : -most;
   if (updates_map) {
-    const i32 row = corner - game_state.cells;
+    const u32 row = corner - game_state.cells;
     const PackedCell place = HalfCell{u8(row % map_cells * 2), u8(row / map_cells * 2)}.packed();
     queue_terrain_update(u16(place), 2, true);
     process_terrain_updates();

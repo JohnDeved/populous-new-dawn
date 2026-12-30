@@ -24,6 +24,7 @@ HOOKABLE void step_star_map() {
     set_interface_state_2_3(i8(Screen::mission));
     clear(StarMapFlag::starts_level);
   }
+  // The original also gives the palette to Windows and looks for its black. The page draws, so it needs neither
   if (has(StarMapFlag::new_palette)) {
     find_basic_colors(pal0_mem, &global_palette_indexes);
     clear(StarMapFlag::new_palette);

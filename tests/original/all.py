@@ -8,8 +8,9 @@ ours   every recorded game and demo that the original has confirmed. Ours alone 
 new    recordings that are not confirmed yet. The original plays each once from start to end (replay.py), and
        demos too (demo.py). Copies with its sums go to work/confirmed/, to take their place in
        tests/player/recordings/. --again plays all of them in the original
-calls  single calls of the functions in files that have changed since COMMIT, or of all, from six missions
-       (calls.py) and in invented states (invented.py). Demo 4 too: the game's own list leaves it out, so its
+calls  the proof of clean C++ whose machine code is new since COMMIT (prove.py), and single calls of the functions
+       in files that have changed since then, or of all, from six missions (calls.py) and in invented states
+       (invented.py). Demo 4 too: the game's own list leaves it out, so its
        files are not in the packs. A type that changed in converted/original.h or names.json alone does not count
 
 Without a name it does all. --share 1/10 takes a tenth, for ten machines that share the work. --machines only
@@ -72,6 +73,8 @@ def calls(options):
     names = changed(options.since) if options.since else []
     if options.since and not names:
         return
+    if options.since:
+        yield 300, 'prove.py', '--since', options.since, '--workers', options.at_once
     for number in FROM_GAMES:
         yield 95, 'calls.py', *names, '--mission', number, '--turns', 300, '--workers', 1, '--seconds', 200
     for topic in TOPICS:
@@ -169,6 +172,8 @@ def main():
             stuck += ended == 'STUCK'
             called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): [1-9]\d* calls the same$', line))}
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
+            if ended == 'same' and 'prove.py' in name:
+                print(*(f'    {line.rstrip()}' for line in said), sep='\n', flush=True)
             if ended != 'same':
                 # replay.ts plays many games. Those that differ count, each with the line behind it
                 bad = [line for before, line in zip(['', *said], said) if 'BAD ' in (before[:4], line[:4])]

@@ -7,13 +7,14 @@
 // 00421f30
 HOOKABLE void initialize_path_line(const PathNode *from, const PathNode *to) {
   PathLine &line = path_line;
-  line.x_distance = distance(from->x, to->x);
-  line.y_distance = distance(from->y, to->y);
+  const i32 x = to->x - from->x, y = to->y - from->y;
+  line.x_distance = absolute(x);
+  line.y_distance = absolute(y);
   line.is_flat = line.y_distance < line.x_distance;
-  line.x_direction = to->x > from->x ? Direction::plus_x : Direction::minus_x;
-  line.y_direction = to->y > from->y ? Direction::plus_y : Direction::minus_y;
-  if (from->x == to->x) line.x_direction = line.y_direction;
-  if (from->y == to->y) line.y_direction = line.x_direction;
+  line.x_direction = x > 0 ? Direction::plus_x : Direction::minus_x;
+  line.y_direction = y > 0 ? Direction::plus_y : Direction::minus_y;
+  if (x == 0) line.x_direction = line.y_direction;
+  if (y == 0) line.y_direction = line.x_direction;
   line.error = line.y_distance / 2 + line.x_distance / 2;
 }
 

@@ -1,6 +1,7 @@
 """Proves for all inputs and all memory that our function does what the original's machine code does.
 
-python tests/original/prove.py GAME_FOLDER FUNCTION_OR_FOLDER... [--seconds 20] [--workers 2]
+python tests/original/prove.py GAME_FOLDER FUNCTION_OR_FOLDER... [--seconds 30] [--workers 2]
+python tests/original/prove.py GAME_FOLDER --since COMMIT
 
 FUNCTION_OR_FOLDER is a function of the game, or a folder such as objects: its functions in C++ and in converted/.
 Nothing plays and nothing is sampled. Both machine codes run with symbols instead of numbers, on every way
@@ -8,10 +9,16 @@ through the function, and a solver looks for an input where they end with anothe
 Build first with engine/build.py. One line per function:
 
 proven    there is no such input. calls.py, invented.py and mutate.py have nothing to add
-DIFFERS   the solver has found one. It may ask for memory that the game never has, mostly two records that
-          overlap, or a point inside a table. So read both machine codes at that place
+          Some proofs name a condition. "If no two records lie across each other" is the usual one: a record is
+          never inside a table, and two records are the same or do not touch
+DIFFERS   the solver has found one, and nobody has explained it yet. engine/STYLE.md says what to do then
+explained the same, but the table "Where the two may differ" in engine/README.md has the function and the reason
 open      no answer, with the reason. Then calls.py, invented.py and mutate.py are the way: "loop",
           "address of a local given" to another function, "float", "time" and so on
+
+--since proves the clean C++ that is new since a commit. That version is built too, beside this one. A file that
+gives the same machine code in both has nothing new, whatever its text looks like. If this file has changed, or the
+type of a function that a file uses, its functions are proven again. Ends with an error if one DIFFERS.
 
 What the proof takes for granted: a call of another function does the same on both sides when it gets the
 same numbers and the same memory, so also the order of calls is proven. Pointers that come in do not point
@@ -20,20 +27,23 @@ has nothing useful above them; where that is needed, or that a call changes noth
 about the x86 code only, browser.py is there for WebAssembly. Needs pyvex and z3-solver, see requirements.txt.
 """
 import argparse
+import hashlib
 import json
 import multiprocessing
 import re
 import signal
 import struct
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import archinfo
 import pyvex
 from z3 import (ULE, ULT, ArraySort, BitVec, BitVecSort, BitVecVal, BoolVal, Concat, Const, Extract, FreshConst, Function,
-                If, LShR, Not, Or, Select, SignExt, Solver, SRem, Store, UDiv, URem, Z3_OP_BADD, Z3_OP_BOR, ZeroExt,
-                is_bv_value, is_false, is_true, sat, set_param, simplify, unsat)
+                If, LShR, Not, Or, Select, SignExt, Solver, SRem, Store, UDiv, URem, Z3_OP_BADD, Z3_OP_BOR,
+                Z3_OP_CONCAT, Z3_OP_SELECT, Z3_OP_STORE, Z3_OP_UNINTERPRETED, ZeroExt, is_bv_value, is_false, is_true, sat, set_param, simplify, unsat)
 
 from swap import FAILED_ROUTES, PATH_WRAPS, ROUTE, ROUTE_COUNT, ROUTES, SEARCH_ROUTE
 
@@ -41,6 +51,7 @@ ENGINE = Path(__file__).parents[2] / 'engine'
 BUILD = ENGINE / 'out/x86'
 STATE = 0x0089D178  # game_state
 CODE = 0x04000000  # where our functions lie, see engine/build.py
+NAMED = 0x580000, 0xD0D000  # where the program has its data
 X86 = archinfo.ArchX86()
 REGISTER = {name: X86.registers[name][0] for name in 'eax ecx edx ebx esp ebp esi edi'.split()}
 UPWARD = X86.registers['d'][0]
@@ -50,6 +61,8 @@ STACK = 0x7FF00000  # the stack pointer at the start. No pointer that comes in l
 LOW, HIGH = STACK - 0x100000, STACK + 0x1000
 END, STOPS = 0xDEAD0000, 0xDEAD0004  # where a function returns to, and where a division by 0 leads
 MOST_WAYS, MOST_ROUNDS = 400, 64
+GIVES_UP = 'the solver gives up'
+MORE = 8  # times as long to find out whether a difference can happen
 SMALL = ((8, r'\b(byte|char|sbyte|bool|undefined1|u?int8_t|undefined)\b'), (16, r'\b(short|ushort|undefined2|u?int16_t)\b'))
 
 
@@ -173,6 +186,14 @@ def binary(op, a, b):
     raise Open('float' if 'F' in op else op)
 
 
+def product(a, b):
+    """Hard for the solver. So it only knows that the same factors give the same product, and 0 gives 0."""
+    if is_bv_value(a) or is_bv_value(b):
+        return a * b
+    a, b = sorted((a, b), key=lambda x: x.sexpr())
+    return If(Or(a == 0, b == 0), number(0, a.size()), Function(f'product {a.size()}', a.sort(), b.sort(), a.sort())(a, b))
+
+
 def unary(op, a):
     if m := re.fullmatch(r'Iop_(\d+)(U|S|HI|)to(\d+)', op):
         old, new = int(m[1]), int(m[3])
@@ -194,6 +215,38 @@ def constants(a):
         elif x.decl().kind() in (Z3_OP_BADD, Z3_OP_BOR):
             todo += x.children()
     return found
+
+
+def parts(at):
+    """An address as (what is not fixed, the fixed rest)."""
+    todo, found, fixed = [at], [], 0
+    while todo:
+        x = todo.pop()
+        if is_bv_value(x):
+            fixed += x.as_long()
+        elif x.decl().kind() == Z3_OP_BADD:
+            todo += x.children()
+        else:
+            found.append(x)
+    return found, fixed & 0xFFFFFFFF
+
+
+def is_pointer(x):
+    """Whether these are four bytes as they came in or lie in memory, and not a sum or a choice."""
+    return x.size() == 32 and all(b.decl().kind() in (Z3_OP_UNINTERPRETED, Z3_OP_SELECT) for b in flat(x))
+
+
+def flat(x):
+    """The parts of parts that are put side by side."""
+    return [b for part in x.children() for b in flat(part)] if x.decl().kind() == Z3_OP_CONCAT else [x]
+
+
+def kind_of(at):
+    """'named' for a place that the program knows by its number, also inside a table there. 'record': by a pointer."""
+    loose, fixed = parts(at)
+    if NAMED[0] <= fixed < NAMED[1]:
+        return 'named'
+    return 'record' if len(loose) == 1 and is_pointer(loose[0]) and not is_local(at) else 'other'
 
 
 def is_local(at):
@@ -243,18 +296,21 @@ class Run:
     """All ways through one function."""
     has_loop = False  # of any function in this process, for the reason when the time is over
 
-    def __init__(self, program, clean, quiet):
-        # clean: a small answer of a call has 0 above it. quiet: calls change nothing that this function uses
-        self.program, self.clean, self.quiet = program, clean, quiet
+    def __init__(self, program, clean, quiet, separate=False):
+        # clean: a small answer of a call has 0 above it. quiet: calls change nothing that this function uses.
+        # separate: see `apart`
+        self.program, self.clean, self.quiet, self.separate = program, clean, quiet, separate
         self.solver = Solver()
         self.solver.set('timeout', 2000)
         self.small_answers, self.called = set(), set()
+        self.used = {}  # all memory that the ways read or write: the text of an address and a size -> the address
 
     def possible(self, conditions): return self.solver.check(*conditions) != unsat
 
     # Memory
     def load(self, way, at, bits):
         at, size = simplify(at), bits // 8
+        self.used[at.sexpr(), size] = at
         if is_bv_value(at):
             start = at.as_long()
             if LOW <= start < HIGH:
@@ -262,13 +318,21 @@ class Run:
             elif len(fixed := self.program.read(start, size)) == size:
                 found = [number(b, 8) for b in fixed]
             else:
-                found = [Select(way.memory, number(start + i)) for i in range(size)]
+                found = [self.byte(way, number(start + i)) for i in range(size)]
         else:
             for start in constants(at):
                 if self.program.read(start, 1):
                     return self.table(at, start, size)
-            found = [self.local(way, at + i) if is_local(at) else Select(way.memory, at + i) for i in range(size)]
+            found = [self.local(way, at + i) if is_local(at) else self.byte(way, at + i) for i in range(size)]
         return found[0] if size == 1 else Concat(*reversed(found))
+
+    def byte(self, way, at):
+        memory = way.memory
+        if self.separate:
+            at = simplify(at)
+            while memory.decl().kind() == Z3_OP_STORE and {kind_of(at), kind_of(memory.arg(1))} == {'named', 'record'}:
+                memory = memory.arg(0)  # what was written there is somewhere else
+        return Select(memory, at)
 
     @staticmethod
     def local(way, at):
@@ -286,9 +350,9 @@ class Run:
             answer = If(at == start + i * size, number(int.from_bytes(rows[i * size:][:size], 'little'), 8 * size), answer)
         return answer
 
-    @staticmethod
-    def store(way, at, value):
+    def store(self, way, at, value):
         at = simplify(at)
+        self.used[at.sexpr(), value.size() // 8] = at
         if not is_bv_value(at) and is_local(at):
             raise Open('array of its own')
         known = is_bv_value(at) and LOW <= at.as_long() < HIGH
@@ -318,7 +382,10 @@ class Run:
         if kind == 'Iex_Load':
             return self.load(way, of(e.addr), int(e.ty[5:]))
         if kind == 'Iex_Binop':
-            return binary(e.op, *map(of, e.args))
+            a, b = map(of, e.args)
+            if self.separate and re.fullmatch(r'Iop_Mul\d+', e.op):
+                return product(simplify(a), simplify(b))
+            return binary(e.op, a, b)
         if kind == 'Iex_Unop':
             return unary(e.op, of(e.args[0]))
         if kind == 'Iex_ITE':
@@ -442,6 +509,28 @@ class Run:
         return done
 
 
+def apart(run):
+    """No two records lie across each other: what a pointer leads to is no memory that the function uses by its
+    name, such as a table, and two pointers lead to the same record or to two that do not touch."""
+    named, records = [], {}
+    for (_, size), at in run.used.items():
+        loose, fixed = parts(at)
+        if (kind := kind_of(at)) == 'named':
+            named.append((at, size))
+        elif kind == 'record':
+            offset = fixed - (fixed >> 31 << 32)
+            base, low, high = records.get(loose[0].sexpr(), (loose[0], offset, offset + size))
+            records[loose[0].sexpr()] = base, min(low, offset), max(high, offset + size)
+    records = list(records.values())
+
+    def before(a, high, b, low):  # with more bits, so that nothing goes past the end of memory
+        return ZeroExt(2, a) + high <= ZeroExt(2, b) + low
+    rules = [Or(before(base, high, at, 0), before(at, size, base, low)) for base, low, high in records for at, size in named]
+    rules += [ULT(base, 0x7F000000) for base, *_ in records]
+    return rules + [Or(a == b, before(a, a_high, b, b_low), before(b, b_high, a, a_low))
+                    for i, (a, a_low, a_high) in enumerate(records) for b, b_low, b_high in records[:i]]
+
+
 def is_filler(place):
     """Bytes that the original copies from scratch memory and never reads. swap.py leaves them out too."""
     blocks = ((ROUTES, ROUTE_COUNT, ROUTE, (7, 11)), (SEARCH_ROUTE, 1, ROUTE, (7, 11)), (PATH_WRAPS, 8, 10, (8, 9)),
@@ -450,12 +539,39 @@ def is_filler(place):
                for start, rows, size, unused in blocks for row in range(rows) for i in unused])
 
 
-def compare(program, name, clean, quiet):
+def written(memory):
+    """(the memory before, the places that were written)."""
+    places = {}
+    while memory.decl().kind() == Z3_OP_STORE:
+        places[memory.arg(1).sexpr()] = memory.arg(1)
+        memory = memory.arg(0)
+    return memory, places
+
+
+def places_to_ask(a, b):
+    """Two memories that began the same can only differ where one was written. That is often easier to solve."""
+    (before_a, some), (before_b, more) = written(a), written(b)
+    return [*{**some, **more}.values()] if before_a.eq(before_b) else []
+
+
+def differs_at(solver, conditions, a, b, at):
+    """An address where two memories differ, 'same' if they never do at this place, or 'no answer'."""
+    found = solver.check(*conditions, Select(a, at) != Select(b, at))
+    if found == sat:
+        found = solver.check(*conditions, Select(a, at) != Select(b, at), Not(is_filler(at)))
+    return solver.model().eval(at, True).as_long() if found == sat else 'same' if found == unsat else 'no answer'
+
+
+def compare(program, name, clean, quiet, separate=False):
     """Return (None or what differs, the run, a note)."""
     old, new = program.functions[name]
-    run = Run(program, clean, quiet)
+    run = Run(program, clean, quiet, separate)
     first, second = run.ways(old), run.ways(new)
     bits, solver, place = width(program.types[name][0]), Solver(), BitVec('any place', 32)
+    if separate:
+        solver.add(*apart(run))
+        if solver.check() != sat:
+            raise Open(GIVES_UP)
     for a in first:
         for b in second:
             if a.at == STOPS or not run.possible([*a.conditions, *b.conditions]):
@@ -465,42 +581,62 @@ def compare(program, name, clean, quiet):
             pairs = [(a.calls, b.calls, 'the calls, or what they are given')]
             if bits:
                 pairs.append((*(simplify(Extract(bits - 1, 0, way.register(REGISTER['eax']))) for way in (a, b)), 'the answer'))
-            differs = [(x != y, what) for x, y, what in pairs if not x.eq(y)]
-            if not a.memory.eq(b.memory):
-                differs.append((Select(a.memory, place) != Select(b.memory, place), 'memory'))
-            for condition, what in differs:
-                found = solver.check(*a.conditions, *b.conditions, condition)
-                if found == sat and what == 'memory':
-                    found = solver.check(*a.conditions, *b.conditions, condition, Not(is_filler(place)))
-                if found == sat:
-                    where = solver.model()[place]
-                    return what if where is None else f'{what}, for example at {where.as_long():08x}', run, ''
-                if found != unsat:
-                    raise Open('the solver gives up')
+            both = [*a.conditions, *b.conditions]
+            for x, y, what in pairs:
+                if not x.eq(y) and (found := solver.check(*both, x != y)) != unsat:
+                    if found == sat:
+                        return what, run, ''
+                    raise Open(GIVES_UP)
+            if a.memory.eq(b.memory):
+                continue
+            for places, patience in (([place], 5), (places_to_ask(a.memory, b.memory), 5), ([place], 20 if separate else 0)):
+                solver.set('timeout', 1000 * patience or 1)  # the last question is the first one again
+                found = [differs_at(solver, both, a.memory, b.memory, at) for at in places]
+                if (where := next((f for f in found if isinstance(f, int)), None)) is not None:
+                    return f'memory, for example at {where:08x}', run, ''
+                if found and 'no answer' not in found:
+                    break
+            else:
+                raise Open(GIVES_UP)
     return None, run, f'{len(first)} and {len(second)} ways'
 
 
-def prove(program, name):
-    """Return (True or False, a note)."""
+def prove(program, name, tell):
+    """Return (True or False, a note). `tell` hears of a difference as soon as there is one."""
     if name not in program.types:
         raise Open('not in original.h')
-    problem, run, note = compare(program, name, False, False)
+    apart_only = 'if no two records lie across each other'
+    try:
+        problem, run, note = compare(program, name, False, False)
+    except Open as reason:
+        if str(reason) == GIVES_UP and not compare(program, name, True, False, True)[0]:
+            return True, apart_only
+        raise
     if not problem:
         return True, note
+    tell(problem)
     if run.small_answers and not compare(program, name, True, False)[0]:
         return True, f'if the answer of {" and ".join(sorted(run.small_answers))} has 0 above it'
     if run.called and not compare(program, name, True, True)[0]:
         return True, f'if {" and ".join(sorted(run.called))} changes nothing that is used here'
+    try:
+        if not compare(program, name, True, False, True)[0]:
+            return True, apart_only
+    except Open as reason:  # what was found stands
+        problem = f'{problem}. Without records that lie across each other {reason}'
     return False, problem
 
 
 def child(program, name, seconds, answers):
     def late(*_): raise Open('loop' if Run.has_loop else 'time')
+    def tell(problem):
+        answers.put((name, 'so far', problem))
+        signal.alarm(MORE * seconds)
     signal.signal(signal.SIGALRM, late)
     signal.alarm(seconds)
-    set_param('timeout', 5000)
+    set_param('timeout', 10000)
     try:
-        proof, note = prove(program, name)
+        proof, note = prove(program, name, tell)
         answers.put((name, 'proven' if proof else 'DIFFERS', note))
     except Open as reason:
         answers.put((name, 'open', str(reason)))
@@ -513,7 +649,7 @@ def child(program, name, seconds, answers):
 def prove_all(program, names, seconds, workers):
     """Each function in a process of its own, because the solver does not always stop in time."""
     context = multiprocessing.get_context('fork')
-    answers, running, todo = context.Queue(), {}, list(names)
+    answers, running, todo, problems = context.Queue(), {}, list(names), {}
     while todo or running:
         while todo and len(running) < workers:
             name = todo.pop(0)
@@ -523,14 +659,16 @@ def prove_all(program, names, seconds, workers):
         time.sleep(0.02)
         while not answers.empty():
             name, *answer = answers.get()
-            if name in running:
+            if answer[0] == 'so far':
+                problems[name] = answer[1]
+            elif name in running:
                 running.pop(name)[0].kill()  # it may still tidy up for minutes
                 yield name, *answer
         for name, (process, start) in list(running.items()):
-            if time.time() - start > seconds + 5:
+            if time.time() - start > (MORE + 1 if name in problems else 1) * seconds + 5:
                 process.kill()
                 running.pop(name)
-                yield name, 'open', 'time'
+                yield (name, 'DIFFERS', problems[name]) if name in problems else (name, 'open', 'time')
 
 
 def functions_in(folder):
@@ -540,21 +678,73 @@ def functions_in(folder):
     return sorted(found)
 
 
+def explained():
+    """The functions in the table of places where the two may differ."""
+    text = (ENGINE / 'README.md').read_text().split('## Where the two may differ')[1].split('\n## ')[0]
+    return {name for row in re.findall(r'^\| (`.*?) \|', text, re.M) for name in re.findall(r'`(\w+)`', row)}
+
+
+def types_in(engine):
+    """The line of each function in original.h."""
+    text = (engine / 'converted/original.h').read_text()
+    return {name: line for line, name in re.findall(r'^([^\n;{}()]*?\b(\w+)\([^;{}]*?\);)', text, re.M)}
+
+
+def machine_code(engine):
+    """A sum for each clean source file of an engine that is built. Names of files are left out."""
+    found = {}
+    with tempfile.NamedTemporaryFile() as bare:
+        for source in sorted(engine.glob('*/*.cpp')):
+            built = engine / 'out/x86' / source.relative_to(engine).with_suffix('.o')
+            subprocess.run(['objcopy', '--strip-unneeded', built, bare.name], check=True)
+            found[source] = hashlib.sha256(Path(bare.name).read_bytes()).hexdigest()
+    return found
+
+
+def new_since(commit):
+    """The functions of clean C++ files whose proof may not hold any more."""
+    root = ENGINE.parent
+    with tempfile.TemporaryDirectory() as folder:
+        packed = subprocess.run(['git', 'archive', commit, 'engine', str(Path(__file__).relative_to(root))], cwd=root,
+                                capture_output=True)
+        if packed.returncode:
+            raise SystemExit(packed.stderr.decode())
+        subprocess.run(['tar', '-x', '-C', folder], input=packed.stdout, check=True)
+        before = Path(folder) / 'engine'
+        built = subprocess.run([sys.executable, before / 'build.py'], cwd=folder, capture_output=True, text=True)
+        if built.returncode:
+            raise SystemExit(built.stdout + built.stderr)
+        known, old, new = set(machine_code(before).values()), types_in(before), types_in(ENGINE)
+        other_prover = (Path(folder) / Path(__file__).relative_to(root)).read_bytes() != Path(__file__).read_bytes()
+    changed = {name for name, line in new.items() if old.get(name) != line}
+    found = set()
+    for source, code in machine_code(ENGINE).items():
+        text = source.read_text()
+        if other_prover or code not in known or changed & set(re.findall(r'\w+', text)):
+            found |= set(re.findall(r'^HOOKABLE .*?(\w+)\(', text, re.M))
+    return sorted(found)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', type=Path)
-    parser.add_argument('what', nargs='+', metavar='FUNCTION_OR_FOLDER')
-    parser.add_argument('--seconds', type=int, default=20, help='for each function')
+    parser.add_argument('what', nargs='*', metavar='FUNCTION_OR_FOLDER')
+    parser.add_argument('--since', metavar='COMMIT')
+    parser.add_argument('--seconds', type=int, default=30, help='for each function')
     parser.add_argument('--workers', type=int, default=2)
     options = parser.parse_args()
     program = Program(options.game)
     names = [n for what in options.what for n in ([what] if what in program.functions else functions_in(what))]
-    if not names:
+    if options.since:
+        names = [name for name in new_since(options.since) if name in program.functions]
+        print(f'{len(names)} functions of clean C++ are new or have new machine code since {options.since}', flush=True)
+    elif not names:
         parser.error('not built, or no such folder')
-    counts = dict(proven=0, DIFFERS=0, open=0)
+    counts, reasons = dict(proven=0, explained=0, DIFFERS=0, open=0), explained()
     for name, result, note in prove_all(program, names, options.seconds, options.workers):
+        result = 'explained' if result == 'DIFFERS' and name in reasons else result
         counts[result] += 1
-        print(f'{result:8} {name}: {note}', flush=True)
+        print(f'{result:9} {name}: {note}', flush=True)
     print(', '.join(f'{count} {result}' for result, count in counts.items()))
     sys.exit(bool(counts['DIFFERS']))
 

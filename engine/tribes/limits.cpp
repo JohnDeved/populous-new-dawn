@@ -34,7 +34,8 @@ HOOKABLE u8 birth_allowed(TribeId tribe, i8 ignores_huts) {
 
 // 0041b3f0
 HOOKABLE i32 birth_work_needed(TribeId tribe, i8 hut_model) {
-  const i32 band = limited((population(tribe_of(tribe)) + 1) / 10, 0, 19);
+  constexpr i32 bands = 20, most_people = 200;
+  const i32 band = limited((population(tribe_of(tribe)) + 1) * bands / most_people, 0, bands - 1);
   return share_of_256(birth_work_bands[band], i16(building_types[hut_model].birth_work));
 }
 
