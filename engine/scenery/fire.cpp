@@ -29,7 +29,7 @@ HOOKABLE void create_scenery_fire(Object *flame) {
     flame->position.y = place.y;
   }
   insert_object_in_cell(flame, &place);
-  refresh_scenery_flags(u32(place.half_cell().corner().packed()));
+  refresh_scenery_flags(place.half_cell().corner().packed());
   const SceneryType &type = type_of_scenery(*flame);
   set_scenery_model(flame, type.draw_type, type.model);
   if (has_light) add_terrain_light(flame, 3, 4, 0);

@@ -114,7 +114,7 @@ HOOKABLE u8 board_vehicle(Object *person, Object *vehicle) {
   person->set(Flag4::above_ground);
   person->as_person.vehicle = vehicle->id;
   person_vehicle_event(person, false);
-  if (type.flies()) person->set(Flag4::boarding);
+  if (type_of_vehicle(*vehicle).flies()) person->set(Flag4::boarding);
   else person->clear(Flag4::boarding);
 
   part.seats[seat] = person->id;

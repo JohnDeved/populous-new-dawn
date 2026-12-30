@@ -12,8 +12,7 @@ constexpr u16 portal_model = 26;
 constexpr i32 start_area = 7 * cell_size;
 constexpr i32 longest_life_of_log = 10800;  // turns
 
-static void show_own_model(Object &scenery) {
-  const SceneryType &type = type_of_scenery(scenery);
+static void show_model_of(Object &scenery, const SceneryType &type) {
   set_scenery_model(&scenery, type.draw_type, type.model);
 }
 
@@ -63,16 +62,17 @@ static void init_bridge(Object &bridge) {
   enter_state(bridge, type.first_state);
   insert_in_own_cell(bridge);
   bridge.physics = type.physics;
-  show_own_model(bridge);
+  show_model_of(bridge, type);
 }
 
 /** Nobody sees it. It waits until a tree may stand here again. */
 static void init_regrowing_tree(Object &mark) {
   mark.set(RenderFlag::hidden);
-  const CreationArgs *const args = take_creation_args(mark);
-  mark.as_regrowing_tree.kind = args ? args->values[0] : 0;
-  mark.as_regrowing_tree.model = args ? args->values[1] : 0;
-  mark.as_regrowing_tree.turns_left = args ? args->values[2] : 0;
+  const CreationArgs *const given = take_creation_args(mark);
+  const CreationArgs args = given ? *given : CreationArgs{};
+  mark.as_regrowing_tree.kind = args.values[0];
+  mark.as_regrowing_tree.model = args.values[1];
+  mark.as_regrowing_tree.turns_left = args.values[2];
   enter_state(mark, SceneryState::regrows);
 }
 
@@ -112,7 +112,7 @@ HOOKABLE void init_scenery_state(Object *scenery) {
   switch (scenery->scenery_state) {
     case SceneryState::stands:
     case SceneryState::reincarnation_stone:
-      show_own_model(*scenery);
+      show_model_of(*scenery, type_of_scenery(*scenery));
       place_on_ground(*scenery);
       return;
     case SceneryState::sinks:
@@ -131,7 +131,7 @@ HOOKABLE void init_scenery_state(Object *scenery) {
       return;
     case SceneryState::rolls: scenery->speed = next_random(game_state.random) % 128 + 128; return;
     case SceneryState::at_sea_level:
-      show_own_model(*scenery);
+      show_model_of(*scenery, type_of_scenery(*scenery));
       scenery->position.height = 0;
       return;
     case SceneryState::regrows: return;
@@ -159,8 +159,8 @@ HOOKABLE void init_standing_scenery(Object *scenery) {
   scenery->position.y = place.y;
   insert_object_in_cell(scenery, &place);
   scenery->physics = type.physics;
-  show_own_model(*scenery);
-  refresh_scenery_flags(u32(cell_number_of(*scenery)));
+  show_model_of(*scenery, type);
+  refresh_scenery_flags(cell_number_of(*scenery));
   if (type.has_size()) {
     scenery->as_scenery.growth = type.growth;
     take_wood(scenery, type.wood, -1);
@@ -313,7 +313,7 @@ HOOKABLE void remove_scenery(Object *scenery) {
     return enter_state(*scenery, SceneryState::sinks_away);
   }
   remove_object(scenery);
-  refresh_scenery_flags(u32(cell_number_of(*scenery)));
+  refresh_scenery_flags(cell_number_of(*scenery));
   if (type_of_scenery(*scenery).has(SceneryTypeFlag::has_shadow)) refresh_scenery_shadow(scenery);
 }
 

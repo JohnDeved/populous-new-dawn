@@ -107,7 +107,7 @@ static void suspend(Object &object) {
     begin_state(object);
   }
   if (object.kind == Kind::building) release_building(&object);
-  refresh_scenery_flags(u32(object.position.point().half_cell().corner().packed()));
+  refresh_scenery_flags(object.position.point().half_cell().corner().packed());
 }
 
 // 004edf50

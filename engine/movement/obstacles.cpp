@@ -137,12 +137,12 @@ static Position walk_step(const Position &from, i32 speed, u32 heading) {
 HOOKABLE u8 steer_around_obstacle(Object *object, Position *place) {
   constexpr i32 angle_step = 170;
   // How often he met an obstacle. It decides which side comes first
-  constexpr u8 undisturbed = 65, most_meetings = 48;
+  constexpr i8 undisturbed = 65, most_meetings = 48;
   object->set(Flag2::steers);
-  if (object->recovery_counter >= undisturbed) {
+  if (i8(object->recovery_counter) >= undisturbed) {
     object->motion_mode = 0;
     object->set(Flag2::needs_route);
-  } else if (object->motion_mode < most_meetings) {
+  } else if (i8(object->motion_mode) < most_meetings) {
     object->motion_mode++;
   }
   *place = object->position;
@@ -152,34 +152,37 @@ HOOKABLE u8 steer_around_obstacle(Object *object, Position *place) {
     return true;
   }
 
-  for (i32 speed = 1; speed <= 2; speed++) {
+  i32 speed = object->speed;
+  for (i32 round = 0; round < 2; round++) {
+    const i32 ahead = object->heading;
     i32 side = object->motion_mode % 2 ? 1 : -1;
     for (i32 number = 0; number < 11; number++) {
       const i32 wider = number / 2 + 1;
-      const u32 heading = (object->heading + side * wider * angle_step) & 2047;
-      const Position to = walk_step(*place, speed * object->speed, heading);
+      const u32 heading = (ahead + side * wider * angle_step) & 2047;
+      const Position to = walk_step(*place, speed, heading);
       if (!person_step_collision(object, &to)) {
-        if (object->motion_timer < 1) object->motion_timer = i16((object->motion_mode + 1) * wider) >> 1;
+        if (object->motion_timer < 1) object->motion_timer = i16((i8(object->motion_mode) + 1) * wider) >> 1;
         object->heading = heading;
         *place = to;
         return true;
       }
       side = -side;
     }
+    speed += object->speed;
   }
   return false;
 }
 
 /** Walk to the line through the door of a building, and then out. Returns whether he is out. */
 static bool walk_out(Object &object) {
-  const MapPoint here = object.position.point();
+  const MapPoint &here = *object.position.own_point();
   const Cell &cell = cell_at(here.half_cell());
   if (!cell.has(CellFlag::building)) return true;
   if (object.has(Flag4::may_enter_building) && !building_blocks_person(&object, &cell)) return true;
   // 0: to the line, 1: along it to the outside
   if (object.motion_timer >= 2) return false;
   const Object *const building = find(cell.building_id());
-  MapPoint goal{};
+  MapPoint goal{u16(here.half_cell().packed()), 0};  // so in the original, for a timer below 0. There is none
   if (object.motion_timer == 0) {
     building_approach_point(building, &object.position, &goal);
     const bool is_there = distance(i16(goal.x), i16(here.x)) < 112 && distance(i16(goal.y), i16(here.y)) < 112;
@@ -196,7 +199,7 @@ static bool walk_out(Object &object) {
 // 004e9950
 HOOKABLE void step_obstacle_steering(Object *object) {
   if (!object->has(Flag2::steers)) {
-    if (object->recovery_counter < 100) object->recovery_counter++;
+    if (i8(object->recovery_counter) < 100) object->recovery_counter++;
     return;
   }
   const bool is_done = object->has(Flag2::leaves_building) ? walk_out(*object) : --object->motion_timer <= 0;

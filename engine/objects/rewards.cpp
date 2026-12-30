@@ -16,18 +16,22 @@ constexpr i8 vault_picture_socket = 1;
 /** At the socket of a Vault, before the door of other buildings, else where the object is. */
 static i16 display_point(const Object &object, MapPoint *point) {
   const Cell &cell = cell_of(object);
-  *point = object.position.point();
-  if (cell.building_id() == ObjectId::none) return height_over_site;
-  const Object *const building = find(cell.building_id());
-  if (cell.has(CellFlag::building) && building->building_model == BuildingModel::vault) {
-    Position socket;
-    const i32 height = building_socket_point(building, vault_picture_socket, &socket);
-    *point = socket.point();
-    return height;
+  MapPoint place = object.position.point();
+  i32 height = height_over_site;
+  if (cell.building_id() != ObjectId::none) {
+    const Object *const building = find(cell.building_id());
+    if (cell.has(CellFlag::building) && building->building_model == BuildingModel::vault) {
+      Position socket;
+      height = building_socket_point(building, vault_picture_socket, &socket);
+      place = socket.point();
+    } else if (building->kind == Kind::plan) {
+      building_plan_outside_point(building, &place);
+    } else {
+      building_outside_point(building, &place);
+    }
   }
-  if (building->kind == Kind::plan) building_plan_outside_point(building, point);
-  else building_outside_point(building, point);
-  return height_over_site;
+  *point = place;
+  return height;
 }
 
 // 004fc790

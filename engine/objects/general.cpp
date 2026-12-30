@@ -131,6 +131,7 @@ static void init_light(Object &light) {
 }
 
 static void begin_workpiece(Object &workpiece) {
+  workpiece.tribe = TribeId::nobody;
   const CreationArgs *const given = take_creation_args(workpiece);
   const i32 vehicle = given ? given->values[0] : i32(VehicleModel::boat);
   begin_neutral(workpiece, GeneralState::workpiece);
