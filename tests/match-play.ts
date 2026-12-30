@@ -55,7 +55,7 @@ export function again(game: Game, { plan, turns, orders }: MatchFile): number {
  * In turn 40 everybody gets an army, and spells again and again, so that something happens. `storm`: spells fall
  * from the sky too, every kind of them, and burnt ground cools in seconds and not in minutes.
  */
-function stage(game: Game, { people = 30, storm = false, armageddon }: Plan): void {
+export function stage(game: Game, { people = 30, storm = false, armageddon }: Plan): void {
   const { engine, state } = game
   const create = (kind: number, model: number, seat: number, x: number, y: number) =>
     engine.borrow(8, at => {

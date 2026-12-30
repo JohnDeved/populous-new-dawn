@@ -40,6 +40,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-start.ts` | How a match begins: map, seats, teams |
 | `match-orders.ts` | Which orders count in a match, for the pages and the server |
 | `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
+| `match-watch.ts` | Somebody without a seat: his hands do nothing, and he sees through the eyes of a player |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
 | `match-sum.ts` | The number that must be the same for all players after a turn |
 | `match-file.ts` | What it takes to play a match again: its plan and its orders, for reports |
@@ -111,6 +112,22 @@ To read: `turn` is the one on the screen, `closed` the last one of the server, `
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
 - A mod that changes the engine must be the same for all, or the games differ.
 - `tests/match-memory.test.ts` finds by itself what a match leaves behind when it goes back. What a page adds to the memory of the engine belongs to `SCREEN` in `match-memory.ts`, or to the match for all.
+
+### Who only watches
+
+A plan with `seat: -1` is for somebody without a seat. All else of the plan is the same as for the players, and so are the calls above. He sees only closed turns, 6 behind the server, so nothing that he sees is taken back. After a short hole in the line his game runs up to twice as fast, after a long one it jumps. He sends sums and no orders, and a click in the world does nothing.
+
+| To read or set | |
+| --- | --- |
+| `watches` | He has no seat |
+| `eyes` | The tribe whose panel, colours, messages and voice he has. At first it is the first one with a player. Set another one at any time: it counts from the next tick, and the camera stays where it is. A tribe that is out or empty is not taken. When his own is out he gets the next one |
+| `progress` | 0 to 1, how much of the closed turns has been played. For a notice while `behind` is above `GAP` |
+| `winners` | The seats that have won, allies together, or `[]` when all have left. `undefined` until then. The call `over(winners)` tells it once |
+
+- `result`, `ended`, `WON` and `LOST` stay empty: they are for a player.
+- Who comes late plays all turns from the start, without their sounds and messages. Call `match.work(20)` in each frame until `behind` is no longer above `GAP`. Half an hour of a match (21,600 turns) takes 1 to 3 seconds in Node on an M5, by the number of people. That is the work of the engine itself. A sum takes about as long as a turn, so while he catches up he makes only those that he sends.
+- `waits` says that nothing has come for 26 turns.
+- He can look at the buildings and people of all, but the engine selects nobody for him.
 
 ## A mod
 

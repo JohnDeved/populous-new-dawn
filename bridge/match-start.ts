@@ -5,7 +5,7 @@ import { CHEATS_ON, NETWORK, PLAYING } from './situation.ts'
 export interface MatchPlan {
   /** 80 and more, see `levels/levl2*.hdr`. */
   map: number
-  /** The tribe of this player. */
+  /** The tribe of this player. -1: he has none, and only watches. */
   seat: number
   /** Seats without a player. Their people die at once. */
   empty?: readonly number[]
@@ -71,7 +71,7 @@ export function startMap(game: Game, plan: MatchPlan): void {
     run('set_interface_state_2_3', PLAYING)
     globals.session_flags = (globals.session_flags & ~CHEATS_ON) | NETWORK
     globals.level_number = map
-    globals.player_tribe = seat
+    globals.player_tribe = seat < 0 ? [0, 1, 2, 3].find(one => !empty.includes(one))! : seat
     globals.extra_turns = 0
     run('load_network_level_header', map)
     const at = engine.address('level_header')
