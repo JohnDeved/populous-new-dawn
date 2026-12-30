@@ -287,6 +287,8 @@ class Replay(Pair):
         o, self.under, link = self.o, point, point.get('link')
         o.set_u16(address('window_button'), point.get('button', -1))
         o.set_u8(address('info_panel_pointed'), 2 if point.get('panel') else 0)
+        if point.get('onWorld'):
+            o.set_u32(address('pointer_on_panel'), 0)
         for number in point.get('stays', ()):
             panel = address('info_panels') + size('info_panel') * number
             if o.u8(panel + offset('info_panel', 'phase')) == 1:

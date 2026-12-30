@@ -297,7 +297,7 @@ export function createControls(
     asPressed = from !== undefined && isClick(from, at ?? pointer)
     const now = from && asPressed ? from.pointed : (at?.pointed ?? look())
     told = now.screen
-    return now
+    return at && !at.covered && isAtOnce(game) ? { ...now, onWorld: true } : now
   }
   /** It went down for an order, or on a person, and is no box yet. */
   function isClick(from: Press, { x, y }: { x: number; y: number }): boolean {

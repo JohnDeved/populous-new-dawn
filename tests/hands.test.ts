@@ -512,6 +512,28 @@ test('every click counts at once and at its place, however many come', { skip },
   assert.deepEqual(played('none', 'hear'), wanted)
 })
 
+test('an order right after the key of a tab counts too', { skip }, async () => {
+  const image = [{ address: 0, content: (await begin()).engine.bytes.slice() }]
+  for (const ticks of [0, 1, 2])
+    for (const last of ['tick', 'hear'])
+      for (const held of [true, false]) {
+        const game = new Game(readProgram())
+        game.restore(image)
+        const { page, controls, tick, tap, select, beside, orders } = clicks(game, true)
+        select()
+        page.fire('keydown', { code: 'Home', key: 'Home' })
+        if (!held) page.fire('keyup', { code: 'Home', key: 'Home' })
+        for (let i = 0; i < ticks; i++) tick()
+        tap(beside(2000))
+        if (last === 'hear') controls.hear!()
+        // The key takes a tick, and its release too
+        tick()
+        tick()
+        const name = `${ticks} ticks after the key, then ${last}, ${held ? 'held' : 'tapped'}`
+        assert.equal(orders().length, 1, name)
+      }
+})
+
 test('a recording holds that an order was carried out at once', { skip }, async () => {
   const game = await begin()
   const start = game.engine.bytes.slice()
