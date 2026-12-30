@@ -667,8 +667,18 @@ test('spectators do not keep a room', async () => {
   const cat = place.join('cat')
   a.gone()
   b.gone()
-  assert.equal(place.alarm, Date.now() + 3_600_000)
+  const { alarm } = place
+  assert.equal(alarm, Date.now() + 3_600_000)
   pass(200)
+  const { writes } = place
+  // He comes back, and his old line closes only now. Then he is too much for the server
+  const loud = place.join('cat')
+  place.match.webSocketClose(cat.socket)
+  for (let i = 0; i < 1001; i++) loud.say('here')
+  assert.equal(loud.said.at(-1)!.refused, 'flood')
+  place.match.webSocketClose(loud.socket)
+  assert.deepEqual([place.alarm, place.writes], [alarm, writes])
+  const last = place.join('cat')
   mock.timers.setTime(place.alarm)
   // The last turn has ended a moment after the last line
   await place.match.alarm()
@@ -676,7 +686,7 @@ test('spectators do not keep a room', async () => {
   mock.timers.setTime(place.alarm)
   await place.match.alarm()
   assert.equal(place.kept.size, 0)
-  assert.equal(cat.said.at(-1)!.refused, 'gone')
+  assert.equal(last.said.at(-1)!.refused, 'gone')
   assert.deepEqual(place.join('cat').socket.got, [{ refused: 'gone' }])
 })
 

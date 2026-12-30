@@ -365,8 +365,8 @@ export class Match extends DurableObject<unknown> {
     line.close(1000)
     if (watches) return this.show()
     const others = this.players().filter(one => one !== line)
-    // A room that does not exist needs none, and each alarm is a write
-    if (!others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
+    // A line that was refused can be that of a spectator. Each alarm is a write
+    if (id && !others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
     if (id && !others.some(one => whoseIs(one)?.id === id)) this.lost(id)
   }
   /** Then no close follows. */
