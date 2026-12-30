@@ -532,6 +532,8 @@ export interface Sound extends Part {
   readonly cues: Places<Cue>
   /** It is also heard while another window is in front. */
   behind: boolean
+  /** Also needed once where there are no pictures, or nothing new is heard. */
+  draw(moment?: Moment): void
 }
 
 export interface Files {

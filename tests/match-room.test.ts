@@ -1,0 +1,280 @@
+/**
+ * The room of a page, with the real server, the real game and the flow of the page: from the menu into a match,
+ * out of it, and into the next one. Needs the built engine, the packs and the original's files.
+ */
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { afterEach, test } from 'node:test'
+import { carryOut } from '../app/controls/at-once.ts'
+import { createFlow } from '../app/flow.ts'
+import { type Line, openLine, type Told } from '../app/match/line.ts'
+import { createRoom } from '../app/match/room.ts'
+import { onFront } from '../app/front.ts'
+import type { Controls, Files, Sound } from '../app/parts.ts'
+import { createSettings } from '../app/settings.ts'
+import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { Game } from '../bridge/game.ts'
+import { IMPROVED, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
+import { own, pass } from './match-net.ts'
+import { packedFiles } from './packs.ts'
+
+const skip = !isBuilt() || !isPacked() || !existsSync('.tools/game')
+/** An order that the server passes on. */
+const ORDER = 0x55
+const [ESCAPE, ENTER, DOWN] = [1, 0x1c, 0xd0]
+/** Bits of `session_flags`: a network game, and the player has closed the statistics after it. */
+const [NETWORK, LEAVES] = [8, 0x20]
+
+const kept = new Map<string, string>()
+const listeners = new Map<string, (event: Event) => void>()
+Object.assign(globalThis, {
+  location: new URL('https://stonehead.app/?match=new'),
+  history: { replaceState: (_: null, __: '', to: URL) => (location.href = to.href) },
+  document: { title: 'Stonehead', hidden: false },
+  addEventListener: (name: string, hear: (event: Event) => void) => listeners.set(name, hear),
+})
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: (name: string) => kept.get(name) ?? null,
+    setItem: (name: string, value: string) => kept.set(name, value),
+    removeItem: (name: string) => kept.delete(name),
+  },
+})
+
+const lines: Line[] = []
+afterEach(() => lines.splice(0).forEach(line => line.close()))
+
+/** The page of Ann, who has the real game. */
+async function page() {
+  const { readGameFile } = await import('./files.ts')
+  const packed = packedFiles()
+  const maps = { load: Promise.resolve() }
+  const files: Files = {
+    ...packed,
+    // Some maps are not in the packs
+    async load(...names) {
+      const map = names.includes('mission 80')
+      if (map) await maps.load
+      await packed.load(...names.filter(name => name !== 'mission 80'))
+    },
+    keep: async () => {},
+    read: path => packed.read(path) ?? readGameFile(path),
+  }
+  const errors: unknown[] = []
+  const game = new Game(readProgram(), {
+    readFile: files.read,
+    complain: error => void errors.push(error),
+  })
+  let keys: number[] = []
+  let order = 0
+  const controls = {
+    aim: () => game.point({ screen: { x: 0, y: 0 } }),
+    deliver() {
+      for (const down of [true, false]) for (const key of keys) game.key(key, down)
+      if (order) game.order(order)
+      carryOut(game)
+      ;[keys, order] = [[], 0]
+    },
+  } as unknown as Controls
+  const played: unknown[] = []
+  const room = createRoom({
+    game,
+    files,
+    settings: createSettings(),
+    sound: { play: cue => void played.push(cue), draw() {} } as Partial<Sound> as Sound,
+    line(where, tells) {
+      const line = openLine(where, tells, own)
+      lines.push(line)
+      return line
+    },
+    now: own.now,
+    play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
+    menu: () => void flow.title(MULTIPLAYER),
+  })
+  const flow = createFlow({
+    game,
+    files,
+    parts: [room],
+    controls,
+    camera: { before() {}, after() {} },
+    leaves: room.stop,
+    fail: error => void (error && errors.push(error)),
+    rescue(error) {
+      throw error
+    },
+  })
+  let time = 0
+  async function settled() {
+    while (flow.loads) await new Promise(resolve => setImmediate(resolve))
+  }
+  /** A picture every 25 ms for so long. */
+  async function play(length: number, ...pressed: number[]) {
+    keys = pressed
+    for (const end = time + length; time < end;) {
+      pass(25)
+      flow.run(room.time((time += 25)))
+      await settled()
+    }
+  }
+  const give = (command: number) => void (order = command)
+  return { game, room, flow, errors, maps, play, give, played }
+}
+/** Bob has only a line, and a browser of his own. Without that he is Ann in another tab. */
+function guest(code: string, browser = 'bob') {
+  const ann = kept.get('match')!
+  kept.set('match', kept.get(browser) ?? '{}')
+  const heard = { room: undefined as Told | undefined, orders: 0 }
+  const line = openLine(
+    { code, name: 'bob', fresh: false, have: () => 0 },
+    {
+      told: room => void (heard.room = room),
+      bytes: ({ length }) => void (heard.orders += (length - 4) / 20),
+      chat() {},
+      differs() {},
+      trip() {},
+      broken() {},
+      over() {},
+    },
+    own
+  )
+  kept.set(browser, kept.get('match')!)
+  kept.set('match', ann)
+  lines.push(line)
+  return { line, heard }
+}
+const codeNow = () => location.search.match(/match=(\w+)/)![1]!
+
+test('from the menu into a match, out of it, and into the next one', { skip }, async () => {
+  const { game, room, flow, errors, maps, play, give, played } = await page()
+  const { globals } = game
+  await flow.title(MULTIPLAYER)
+  assert.equal(globals.menu, MULTIPLAYER)
+  const mine = globals.session_flags_2 & IMPROVED
+  room.name('  Ann with a very long name ')
+  room.create()
+  assert.equal(room.state, 'enters')
+  await play(200)
+  assert.equal(room.state, 'waits')
+  assert.deepEqual([room.you, room.host, room.options.map], [0, 0, 80])
+  assert.match(room.missing!, /Nobody/)
+
+  // The page is behind another window when somebody comes
+  onFront(() => {})
+  listeners.get('blur')!(new Event('blur'))
+  const bob = guest(codeNow())
+  await play(200)
+  assert.deepEqual(
+    room.talk.map(({ text }) => text),
+    ['bob joined']
+  )
+  assert.equal(document.title, 'bob joined')
+  assert.deepEqual(played, [0xe3])
+  listeners.get('focus')!(new Event('focus'))
+  assert.equal(document.title, 'Stonehead')
+  assert.equal(room.seats[0]!.name, 'Ann with a very')
+  room.choose({ teams: [1, 2, 1, 1] })
+  await play(100)
+  assert.deepEqual(room.options.teams, [1, 2, 1, 1])
+  bob.line.say({ ready: bob.heard.room!.choice })
+  room.ready(true)
+  await play(100)
+  assert.equal(room.missing, undefined)
+
+  // The first turns come before the files
+  const { promise, resolve } = Promise.withResolvers<void>()
+  maps.load = promise
+  room.start()
+  pass(1000)
+  assert.equal(room.state, 'loads')
+  resolve()
+  while (!flow.ready) await new Promise(done => setImmediate(done))
+  assert.equal(room.state, 'plays')
+  assert.ok(room.match!.closed > 5)
+  await play(3000)
+  assert.equal(globals.interface_state, PLAYING)
+  assert.ok(room.match!.turn >= room.match!.closed)
+  const sends = game.hurryOrder
+  give(ORDER)
+  await play(300)
+  assert.ok(bob.heard.orders > 0)
+
+  // Hidden: no ticks, only the line
+  const before = room.match!.certainTurn
+  pass(5000)
+  assert.ok(room.match!.certainTurn > before + 50)
+  assert.ok(room.match!.closed - room.match!.certainTurn < 3)
+  await play(1500)
+  assert.equal(room.notice, undefined)
+
+  // The menu, Quit Game, Yes
+  await play(100, ESCAPE)
+  for (const key of [DOWN, DOWN, ENTER, ENTER]) await play(100, key)
+  await play(300)
+  assert.deepEqual([globals.interface_state, globals.menu], [MENUS, MULTIPLAYER])
+  assert.equal(room.state, 'ended')
+  assert.equal(room.match, undefined)
+  assert.ok(bob.heard.room!.seats[0]!.out)
+  assert.ok(!(globals.session_flags & NETWORK))
+  assert.equal(globals.session_flags_2 & IMPROVED, mine)
+  assert.notEqual(game.hurryOrder, sends)
+  room.say('good game')
+  await play(100)
+  assert.equal(room.talk.at(-1)!.text, 'good game')
+
+  const { next } = room.options
+  bob.line.close()
+  room.again()
+  await play(200)
+  assert.equal(codeNow(), next)
+  assert.equal(room.state, 'waits')
+  assert.deepEqual([room.options.map, room.options.teams], [80, [1, 2, 1, 1]])
+  assert.notEqual(room.options.next, next)
+
+  room.leave()
+  assert.equal(room.state, 'none')
+  assert.equal(location.search, '')
+  assert.deepEqual(errors, [])
+})
+
+test('the end of a match, and a line that is gone', { skip }, async () => {
+  const { game, room, flow, errors, play } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const code = codeNow()
+  const bob = guest(code)
+  await play(200)
+  bob.line.say({ ready: bob.heard.room!.choice })
+  room.ready(true)
+  await play(100)
+  room.start()
+  await play(2000)
+  assert.equal(room.state, 'plays')
+
+  bob.line.say({ leave: true })
+  await play(3000)
+  assert.deepEqual(
+    room.talk.slice(-1).map(({ text }) => text),
+    ['bob has left the game']
+  )
+  assert.equal(room.result, 'won')
+  assert.equal(room.state, 'plays')
+  // Space on the statistics
+  game.globals.session_flags |= LEAVES
+  await play(200)
+  assert.equal(room.state, 'ended')
+  assert.equal(game.globals.menu, MULTIPLAYER)
+
+  // The same tab once more takes the line away for good
+  guest(code, 'match')
+  await play(200)
+  assert.equal(room.notice, 'This game is open in another tab.')
+  assert.equal(room.state, 'ended')
+  // And that tab, for which the match is over
+  room.leave()
+  assert.ok(room.enter(`https://stonehead.app/?match=${code}`))
+  await play(200)
+  assert.equal(room.state, 'ended')
+  assert.equal(room.notice, 'You are out of this game.')
+  assert.deepEqual(errors, [])
+})

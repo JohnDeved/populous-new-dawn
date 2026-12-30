@@ -349,7 +349,12 @@ export class Match {
         if (this.plays === 'shown') tell.call(events, name, ...given)
       } else if (this.isNew(this.nameOf(name, given))) tell.call(events, name, ...given)
     }
-    return () => (events.tell = tell)
+    const { hurryOrder } = this.game
+    this.game.hurryOrder = () => this.give()
+    return () => {
+      events.tell = tell
+      this.game.hurryOrder = hurryOrder
+    }
   }
 
   /** The same sound of the same object is the same, even if it comes a turn later. */
