@@ -2,7 +2,7 @@
 
 python tests/original/sequence.py GAME_FOLDER [NAME ...]     the sequences of SEQUENCES below, or some of them
 
-The original and our engine gets the same input in the same tick, as in input.py. After each tick
+The original and our engine get the same input in the same tick, as in input.py. After each tick
 our lists (tests/original/lists.ts) must hold what the original drew in it; sequence.ts compares them. The words of a sequence are
 those of picture.py: point, press, release, frames, call and set.
 """
@@ -56,7 +56,7 @@ SEQUENCES = {
 
 
 class Lists:
-    """Our engine, which also compare the lists of what was drawn in each tick."""
+    """Our engine, which also compares the lists of what was drawn in each tick."""
 
     def __init__(self, browser): self.browser, self.drawn, self.found = browser, [], []
 

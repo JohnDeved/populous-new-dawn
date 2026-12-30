@@ -14,7 +14,7 @@ the picture in which all sounds begin to fade. tests/original/sound.ts is the ot
 
 Five things are changed in the original. Only the last can be heard, as a start one picture later:
 - Its sounds take their random numbers from a stream of their own, as ours do.
-- The mark "one of its sounds is playing" of an object is hidden from the engine. They ask for a lasting
+- The mark "one of its sounds is playing" of an object is hidden from the engine. It asks for a lasting
   sound again in each turn then, and such a request is dropped while the object has any voice.
 - It draws no numbers for a change of pitch, which it never uses, and for samples it chooses again later.
 - A new voice knows its cue at once. The program looks at it before it has written it, and finds that of an

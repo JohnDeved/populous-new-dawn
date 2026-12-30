@@ -91,7 +91,7 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
     {
       name: 'improved',
       page: 'Game',
-      group: 'Engine',
+      group: 'Rules',
       label: 'Gameplay',
       hint: 'Original has all bugs of 1998. Improved has bug fixes and gameplay system improvements.',
       choices: [
@@ -224,7 +224,7 @@ export interface Wishes {
   measure(on: boolean): void
   /**
    * The speed test and recorded games are the same for everybody. So the speed of the game stays, and
-   * what changes the engine.
+   * what changes the game.
    */
   steady?: boolean
 }

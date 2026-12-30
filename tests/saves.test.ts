@@ -143,7 +143,7 @@ test('damaged and old saves are refused', { skip }, async t => {
 })
 
 test(
-  'the engine saves, load and delete, and a new campaign forgets the last',
+  'the engine saves, loads and deletes, and a new campaign forgets the last',
   { skip },
   async () => {
     const { game, saves, kept, folder, start, settled } = await begin()

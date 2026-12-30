@@ -71,7 +71,7 @@ api.hook('shield_applies', {
   replace: (original, tribe, person) => (tribe === 3 ? 0 : original(tribe, person)),
   priority: 10,
 })
-// Events: all that the engine shows or play, and `mission` and `tick`
+// Events: all that the engine shows or plays, and `mission` and `tick`
 api.on('mission', () => console.log(api.game.state.landscape_bank))
 // A number in a table, until the mod goes
 const spells = api.game.list('spell_table', 'spell_type')

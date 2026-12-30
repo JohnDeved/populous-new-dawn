@@ -5,7 +5,7 @@
  *     node tests/original/camera.ts work/camera --write
  *
  * tests/original/camera.py makes the recordings. Each starts from the same memory and gets the same
- * calls. First the engine alone, which have to agree everywhere. Then with our own movement
+ * calls. First the engine alone, which has to agree everywhere. Then with our own movement
  * by the player's hands (app/controls/), at different speeds of the display: `apart` is the
  * largest distance to the original when both show the same moment, and at the end.
  *

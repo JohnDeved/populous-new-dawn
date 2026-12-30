@@ -16,7 +16,7 @@ A C++ file holds several game functions. A call between two of them goes through
 slot too. As long as no mod has changed the slot, it runs a copy that the compiler may
 build into the caller. So hooks see every call, and the usual case costs almost nothing.
 
-Functions outside the engine stays imports: the browser part answers them.
+Functions outside the engine stay imports: the browser part answers them.
 Next to engine.wasm, engine.json lists every function with its types, and the
 records and globals of names.json, for bridge/.
 """

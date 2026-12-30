@@ -84,7 +84,7 @@ const sizeOf = (picture: number) => {
   return [width, height] as const
 }
 
-/** Pointer of the engine, which know a screen of 640 x 480. */
+/** Pointer of the engine, which knows a screen of 640 x 480. */
 function pointerOf({ engine, globals }: Game) {
   const at = globals.mouse_pointer
   return [engine.data.getInt32(at, true), engine.data.getInt32(at + 4, true)] as const

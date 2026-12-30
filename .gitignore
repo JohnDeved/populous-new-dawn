@@ -13,3 +13,6 @@ __pycache__/
 /packs/
 /engine/out/
 /bridge/names.ts
+# The same before 30 December 2026, in copies that still have them
+/original/out/
+/game/names.ts

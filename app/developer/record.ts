@@ -287,7 +287,7 @@ export class Recorder {
    */
   get result(): Recording | undefined {
     const { part, game, inTick, over, always, before } = this
-    // In the middle of a tick, for example when a won mission makes the engine starts a level, there is no sum
+    // In the middle of a tick, for example when a won mission makes the engine start a level, there is no sum
     if (!part || over || always || inTick || before.some(step => !isPoint(step)))
       return part?.recording
     const { recording } = part

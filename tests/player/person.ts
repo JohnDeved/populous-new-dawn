@@ -166,7 +166,7 @@ export class Person {
     return this.things(kind, model, this.me)
   }
 
-  /** Where a place of the map is in the picture, roughly: enough for the engine, which do not measure. */
+  /** Where a place of the map is in the picture, roughly: enough for the engine, which does not measure. */
   private spot({ x, y }: Place): Place {
     const { camera_x, camera_y, camera_angle } = this.game.player
     const [right, away] = turned(near(x - camera_x), near(y - camera_y), camera_angle)

@@ -7,7 +7,7 @@ Build first with engine/build.py wasm; needs node 24. The browser part starts fr
 of the original's memory after the mission is loaded. With --start it knows nothing of the
 original: it starts the program and the mission itself, from the packs of tools/pack.ts, by the
 menu for single missions or by the star map of a new campaign. Then all globals that the engine
-use must agree too, with the texts, models, shapes and animations they point to. --after plays 50
+uses must agree too, with the texts, models, shapes and animations they point to. --after plays 50
 turns of another mission first, --again 50 turns of the same one and then Restart Level. Both get
 the same random orders if there is a seed, and must agree after every turn. --vehicles puts boats
 and balloons on the map, and the player uses them. tests/original/play.ts is the

@@ -206,6 +206,8 @@ export function createApi(needs: Needs, own: Own): Api {
       add(setting) {
         const { page = PAGE, group = page === PAGE ? info.name : undefined, set } = setting
         const whole: Setting = { ...setting, page, name: nameOf(setting.name) }
+        // The old name of `engine`. Mods that exist use it
+        if ((setting as { rules?: boolean }).rules) whole.engine = true
         if (group) whole.group = group
         whole.set = value => {
           try {

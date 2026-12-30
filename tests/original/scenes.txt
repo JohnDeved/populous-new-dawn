@@ -1,5 +1,5 @@
 # name | starts from | steps | what it shows. Without the last it is only a start for others.
-# The steps are explained in judge/picture.py.
+# The steps are explained in tests/original/picture.py.
 title | | frames 4 | Title page with the legal text, before the main menu
 menu | | menu |
 main-menu | menu | point 320 212; frames 3 | Main menu, pointer on Load Game

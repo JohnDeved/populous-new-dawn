@@ -104,7 +104,7 @@ There is no general compression. Every table below was read from the real files,
 
 ### How the level gets loaded
 
-`start_campaign_level` 004858f0 and all it needs are in `engine/converted`. Built with 35 small entries for functions called through pointers, they loaded missions 5, 12 and 20 in Node in 21, 19 and 83 ms [T]. The result was compared with the original's memory: equal but for the light value of the cells (`darkness`, a drawing matter: `update_cell_shading` was not connected), part of Blue's camera, and about 25 bytes. So the engine loads their level themselves, and no second level reader is written.
+`start_campaign_level` 004858f0 and all it needs are in `engine/converted`. Built with 35 small entries for functions called through pointers, they loaded missions 5, 12 and 20 in Node in 21, 19 and 83 ms [T]. The result was compared with the original's memory: equal but for the light value of the cells (`darkness`, a drawing matter: `update_cell_shading` was not connected), part of Blue's camera, and about 25 bytes. So the engine loads its level itself, and no second level reader is written.
 
 Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers), `pal0-X` (only to see whether the bank exists), `.dat`, `.ver`. The engine needs these imports and nothing else for files: `open_file`, `read_file`, `close_handle`, `read_file_to_mem`, `get_file_attrs`, `get_global_file_path`, `file_name_validation`, `memcpy_1`, `_sprintf`. They must answer **at once**. So all files of a mission are in memory before the call.
 
@@ -331,7 +331,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 
 | File in `app/sound/` | Holds |
 | --- | --- |
-| `voices.ts` | the engine of the voices |
+| `voices.ts` | the rules of the voices |
 | `desk.ts` | the events, the ambience, weak people |
 | `music.ts` | which drone and which drums |
 | `mixer.ts`, `room.ts` | voices in Web Audio, the filters |
@@ -370,7 +370,7 @@ The engine saves and loads with the original's converted functions: `save_game`,
 
 | What | The original | Here |
 | --- | --- | --- |
-| Order of the object lists | by number, highest first. So the random numbers of the engine differs soon | as it was |
+| Order of the object lists | by number, highest first. So the random numbers of the engine differ soon | as it was |
 | Mana | paid a second time if the saved turn divides by 4 | as it was |
 | Messages, message box | gone | as they were |
 | Orders that wait for the next turn, searches for paths, marked cells | gone or left from the game before | as they were |
@@ -401,7 +401,7 @@ So after the state and the record come about 100 KB of other places, listed in `
   - **A newer version** that an older page would not understand raises `FORM` in `store.ts`. Pages that are still open then save once more, let go of the base, and ask to be loaded again. Older ones cannot open it any more.
 - The box of the original's list has room for its 9 places. If there are automatic saves or those of other tabs, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on and the time when it was made, also the day if that is not today. So have the quick saves of other tabs.
 - The original's list shows only names. We know the date too, for the list with `?saves`.
-- The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the engine saves or load. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
+- The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the engine saves or loads. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
 - Safari deletes the storage of a page not visited for seven days, unless it was added to the home screen. With the first save of the player the page asks for `navigator.storage.persist()`. `?saves` and `?missions` in the address show all saves, with buttons to keep them as files and to open such files.
 - The Save button of a message box writes a file in the original that it never reads, `write_gam0_dat_ver`. Here it is a quick save. The tutorial cannot be saved, as in the original.
 - Settings go into `localStorage` as one JSON object, see `settings.md`.
@@ -438,7 +438,7 @@ Every mission is recorded while it is played, and a row of the menu over a game,
 - **The recording** begins with each mission, save and Restart Level, also in the campaign and the tutorial, but not in the Rolling Demo, recorded games and the speed test. It begins with a copy of the memory (974 KB, the parts of a save), so it does not matter what was before. Then comes what reaches the engine, tick by tick, and a checksum every 120 turns.
 - **What it costs.** A copy of the memory after each turn takes 0.03 ms and a checksum 0.5 ms. All of it together is 0.03 to 0.07 ms per tick, 2 to 3 ms in a second. 400 moments at a time are packed, every ten seconds while the pointer moves. An hour takes 0.6 MB if the pointer rests and 2.3 MB if it moves in every tick. Nothing is written to the disk.
 - **After two hours** a new recording begins, and the one before it stays until the next one is as long. So a report has the last two to four hours, in two files.
-- **What changes the engine** besides the player stands in the recording as `changed`: settings with `engine: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
+- **What changes the game** besides the player stands in the recording as `changed`: settings with `engine: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
 - **The picture** is made before the menu opens, because the menu hides the control panel: the last one is drawn once more and kept until the menu closes. The whole file stays below 9.5 MB, because Discord takes 10: the picture gets what the others leave, and is halved until it fits. An earlier recording stays out if it leaves less than 2 MB for it.
 - **After an error** the recording ends with the tick that has failed. The memory goes back to the last whole turn, and picture and save are made of that. The ways on are the last save of this page and the menu.
 - Our menu row, the window and what is typed there never reach the engine.

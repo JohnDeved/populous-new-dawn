@@ -643,7 +643,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 
 **Report a Bug** is a row of our own, 30 below Quit Game (`game-menu/own-row.ts`). The engine does not know it: a click on it, and the keys that lead to it and away from it, end before them. So a recorded game plays the same without it, and it is not there in a scene, a recorded game or the judge. While its window is open nothing of the menu is drawn.
 
-**The options** are not drawn, neither here nor before a game: a page of our own lies there, see `settings.md`. For the engine menu 13 is open, so all of the above holds for it too. The tables of the original's pages in 8.3 and the sliders are only here for reading its lists and pictures.
+**The options** are not drawn, neither here nor before a game: a page of our own lies there, see `settings.md`. For the engine, menu 13 is open, so all of the above holds for it too. The tables of the original's pages in 8.3 and the sliders are only here for reading its lists and pictures.
 
 ## 10. Star map
 

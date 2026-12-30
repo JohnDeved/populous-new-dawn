@@ -143,7 +143,7 @@ test(
     wheel(-100, 6)
     run(2)
     assert.deepEqual(known(), [3, 0, -1])
-    // One notch is less than a view, so the engine keeps theirs for a while
+    // One notch is less than a view, so the engine keeps its own for a while
     wheel(100)
     run(2)
     assert.deepEqual(known().slice(0, 2), [3, 0])

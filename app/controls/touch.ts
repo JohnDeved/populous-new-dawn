@@ -1,6 +1,6 @@
 /**
  * Fingers. They end in the same clicks, keys and movements as mouse and keyboard, so the engine never
- * hear the difference. app/docs/controls.md, chapter 8, says what each gesture does.
+ * hears the difference. app/docs/controls.md, chapter 8, says what each gesture does.
  */
 import type { Game } from '../../bridge/game.ts'
 import {

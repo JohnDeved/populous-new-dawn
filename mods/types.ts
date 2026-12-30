@@ -10,5 +10,6 @@ export type {
   Records,
 } from '../bridge/names.ts'
 export type { EventName, Listener } from '../bridge/events.ts'
-export type { EngineHook } from '../bridge/hooks.ts'
+/** `RuleHook` is its old name. */
+export type { EngineHook, EngineHook as RuleHook } from '../bridge/hooks.ts'
 export type { Item } from '../app/interface/items.ts'

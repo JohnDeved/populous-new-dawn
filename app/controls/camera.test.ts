@@ -57,7 +57,7 @@ function pretend() {
     }),
   }
   const camera = new CameraMan(game as unknown as Game)
-  /** One tick: the hands' movement goes in, then the engine does theirs. */
+  /** One tick: the hands' movement goes in, then the engine does its own. */
   const tick = (engine: () => void) => {
     camera.before()
     hooks.step_camera_input!.before()

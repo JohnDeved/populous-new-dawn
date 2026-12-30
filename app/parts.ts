@@ -380,7 +380,7 @@ export interface Setting<T extends number | string | boolean = any> {
   set(value: T): void
   /** Not here, for example on this device: then it is grey, with this reason. */
   missing?(): string | undefined
-  /** It changes the engine, so a recorded game says when it is not the standard. */
+  /** It changes how the game goes, so a recorded game says when it is not the standard. */
   engine?: boolean
   /** Only of use while this holds, such as the strength of a filter that is on. */
   shown?(value: (name: string) => unknown): boolean

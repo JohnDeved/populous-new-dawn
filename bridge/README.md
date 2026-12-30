@@ -2,21 +2,21 @@
 
 This folder runs the converted engine (`engine/converted/`) as WebAssembly. It is the one connection between the engine and everything else. The interface, the picture, the sound, the controls and mods all use the class `Game`.
 
-    python engine/build.py wasm                                        builds engine/out/wasm/
-    node tools/pack.ts                                                   packs the game's files into packs/
-    node --test                                                          tests of this folder
-    python tests/original/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
-    python tests/original/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
-    python tests/original/menus.py .tools/game --seed 1                           the menus before a game, from the start of the program
-    python tests/original/demo.py .tools/game                                     the Rolling Demo, every turn of all recorded games
-    node tests/page/rolling.ts                                                Rolling Demo and Coming Soon in the page, with real mouse and keys
-    node tests/page/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
-    pnpm exec vite build --mode game                                     dist/: the page with engine and packs, for any folder of a static host
-    node tests/player/games.ts                                                  plays whole games as a player would, and writes them to tests/player/recordings/
-    python tests/original/saves.py .tools/game --mission 5                        saves and loads in the original and with the engine, and compares files, memory and turns
-    node tests/saves.ts                                                  a loaded game goes on exactly like the saved one, in all missions; --page in Chromium
-    node tests/original/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
-    python tests/original/replay.py .tools/game tests/player/recordings/mission-2.gz     the same game in the original, every tick compared
+    python engine/build.py wasm                                                             builds engine/out/wasm/
+    node tools/pack.ts                                                                      packs the game's files into packs/
+    node --test                                                                             tests of this folder
+    python tests/original/browser.py .tools/game --mission 5 --turns 300 --seed 1           compares every turn with the original
+    python tests/original/input.py .tools/game --mission 5 --ticks 300 --seed 1             the same with keys, clicks and the control panel
+    python tests/original/menus.py .tools/game --seed 1                                     the menus before a game, from the start of the program
+    python tests/original/demo.py .tools/game                                               the Rolling Demo, every turn of all recorded games
+    node tests/page/rolling.ts                                                              Rolling Demo and Coming Soon in the page, with real mouse and keys
+    node tests/page/page.ts                                                                 plays missions in Chromium and in Node, and compares the memory
+    pnpm exec vite build --mode game                                                        dist/: the page with engine and packs, for any folder of a static host
+    node tests/player/games.ts                                                              plays whole games as a player would, and writes them to tests/player/recordings/
+    python tests/original/saves.py .tools/game --mission 5                                  saves and loads in the original and with the engine, and compares files, memory and turns
+    node tests/saves.ts                                                                     a loaded game goes on exactly like the saved one, in all missions; --page in Chromium
+    node tests/original/replay.ts                                                           plays recorded games again, and compares the state with what was recorded
+    python tests/original/replay.py .tools/game tests/player/recordings/mission-2.gz        the same game in the original, every tick compared
 
 The page records every mission while it is played. A recording holds what reached the engine and checksums of the state. One that begins with a save, in a campaign or after another mission also holds the memory of the mission at that moment, as a save does; no other part of the original. The reports of players have one in them, see [tests/README.md](../tests/README.md).
 

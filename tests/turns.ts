@@ -6,7 +6,7 @@
  *
  * It plays a mission with random orders several times from the same memory, so every round has the
  * same turns. Of each turn the shortest time counts: other programs can only make a turn longer.
- * Several folders with a engine.wasm and engine.json take turns in every round, so that all of them
+ * Several folders with an engine.wasm and engine.json take turns in every round, so that all of them
  * have the same luck. The first is engine/out/wasm/. Give a folder twice to see how far two
  * equal numbers lie apart. A difference in the state is reported too.
  *

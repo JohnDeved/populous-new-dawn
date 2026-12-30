@@ -29,7 +29,7 @@ What the player can set stands on one page of our own. The original's options ar
 
 - **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test and the Rolling Demo always play at 1.
 - **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show. The start of the tutorial sets it, so we read it before we write the others.
-- **Recordings** hold the settings among the bits of `level_flags`, `level_flags_2` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the engine changes there itself is not told, so a comparison finds it. A setting with `engine: true` changes the engine, so the recording names it when it is not the standard.
+- **Recordings** hold the settings among the bits of `level_flags`, `level_flags_2` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the engine changes there itself is not told, so a comparison finds it. A setting with `engine: true` changes the game, so the recording names it when it is not the standard.
 
 ## 2. The page
 

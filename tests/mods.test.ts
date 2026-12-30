@@ -343,6 +343,7 @@ test('two mods cannot have the same key', () => {
 test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
   const { game, folder, start } = await begin()
   const { api, own } = start()
+  assert.equal(game.rules, game.engine, 'the old name still works')
   api.level({
     number: 200,
     name: 'Mine',

@@ -1,6 +1,6 @@
 # Tactics: tricks that win missions
 
-What a good player does with the rules. Found with scripts that play the converted rules, and written down so that the next script, or a person, need not find it again. How each mission is won stands in [missions](missions.md).
+What a good player does with the rules. Found with scripts that play the converted engine, and written down so that the next script, or a person, need not find it again. How each mission is won stands in [missions](missions.md).
 
 **How sure:** [O] a recorded game with it played the same in the original program. [R] seen in our copy of the rules only. [M] seen in one mission only, so numbers can differ elsewhere.
 
@@ -18,9 +18,9 @@ Check both parts of the mana cost. [Idle followers](state.md#mana) earn less bef
 
 ## Recorded wins
 
-Run `node tests/player/wins.ts --show` to play and save all the routes, or give it a mission number. `node tests/original/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+Run `node tests/player/wins.ts --show` to play and save all the routes, or give it a mission number. `node tests/original/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built engine and the mission packs.
 
-Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Missions 1–7 omit the effects of drawing the land. The later missions record them as Watch does. `node tests/player/playthrough.ts` plays all 25 as one campaign, where each win opens the next missions. [R]
+Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted engine. Missions 1–7 omit the effects of drawing the land. The later missions record them as Watch does. `node tests/player/playthrough.ts` plays all 25 as one campaign, where each win opens the next missions. [R]
 
 | Mission | Watch | Starting seed | Win turn | Game seconds | Wins on two sets of six starts |
 | ---: | --- | ---: | ---: | ---: | ---: |
