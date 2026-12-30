@@ -109,14 +109,18 @@ export class Look implements Heard {
     if (this.hasChanged()) this.game.rules.borrow(6, this.lookWith)
   }
 
-  /** The turn and the camera of the last look. */
-  private readonly last = new Int32Array(CAMERA.length + 1)
+  /** The camera of the last look, then the turn and the width of the view. */
+  private readonly last = new Int32Array(CAMERA.length + 2)
 
   private hasChanged(): boolean {
     const { last } = this
     const { state, player } = this.game
-    let changed = last[CAMERA.length] !== state.turn
-    last[CAMERA.length] = state.turn
+    // It becomes wider without the control panel, for example when the menu opens. No turn runs then
+    const { view_width: width } = this.game.view('view_settings', this.preset)
+    const [turnAt, widthAt] = [CAMERA.length, CAMERA.length + 1]
+    let changed = last[turnAt] !== state.turn || last[widthAt] !== width
+    last[turnAt] = state.turn
+    last[widthAt] = width
     for (let i = 0; i < CAMERA.length; i++) {
       const now = player[CAMERA[i]!]
       if (last[i] !== now) changed = true
