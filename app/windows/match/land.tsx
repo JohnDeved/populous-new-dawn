@@ -43,14 +43,7 @@ export function Maps({ room, onBack }: { room: Room; onBack(): void }) {
         <List>
           {COUNTS.map(count => (
             <section key={count} className={count < players ? 'pop-few' : ''}>
-              <h2>
-                {NUMBERS[count]} players
-                {count < players && (
-                  <small>
-                    Too small for {NUMBERS[players]}: {NUMBERS[players - count]} would watch
-                  </small>
-                )}
-              </h2>
+              <h2>{NUMBERS[count]} players</h2>
               <div>
                 {maps
                   .filter(map => map.players === count)

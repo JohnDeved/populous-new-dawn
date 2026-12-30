@@ -106,6 +106,13 @@ export const STATES: Record<string, Shown> = {
     watchers: watching('Cat'),
     talk: words(5, 5),
   },
+  'Host, 1 vs 2': {
+    seats: [ANN, { ...BOB, trip: 38 }, seat('Cat', { ready: true, team: 1, trip: 66 }), null],
+    options: four,
+    watchers: watching('Eve', 'Finn'),
+    talk: words(3),
+    missing: undefined,
+  },
   'Host, 1 vs 3': {
     seats: [
       ANN,
@@ -195,6 +202,21 @@ export const STATES: Record<string, Shown> = {
     options: four,
     watchers: EIGHT,
     talk: words(50, 5),
+    missing: 'Waiting for Zoe',
+  },
+  'Three alone': {
+    seats: [ANN, { ...BOB, ready: false }, seat('Cat', { ready: true, team: 2 }), null],
+    options: four,
+    you: 1,
+    watchers: watching('Eve', 'Finn'),
+    talk: words(3),
+    missing: 'Waiting for you',
+  },
+  '2 vs 1 vs 1': {
+    seats: FOUR.map((one, i) => ({ ...one, team: Math.max(0, i - 1) })),
+    options: four,
+    watchers: watching('Dora'),
+    talk: words(3),
     missing: 'Waiting for Zoe',
   },
   'Line gone': {

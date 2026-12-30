@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { Room } from '../../parts.ts'
 import { wear } from '../parts/art.ts'
 import { Button, Field, List, Row, Text, Window } from '../parts/parts.tsx'
+import { Calm } from './calm.tsx'
 import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
 import { NAME, type People, WORDS } from './people.ts'
@@ -161,13 +162,13 @@ function InRoom({ game, room, people }: Given) {
           <h1 className={ended ? 'pop-gold' : ''}>{ended ? resultOf(room) : gameOf(room)}</h1>
           {!ended && <Invite link={room.link} />}
         </header>
-        <div className="pop-room">
+        <Calm {...{ room }}>
           <Teams {...{ room, people }} />
           <aside>
             <Land {...{ room }} onChange={isHost && !ended ? () => setPicks(true) : undefined} />
             <Chat {...{ game, room, people, text }} />
           </aside>
-        </div>
+        </Calm>
         <footer>
           <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
           <p>

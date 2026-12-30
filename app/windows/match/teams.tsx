@@ -1,8 +1,9 @@
 /**
- * Who plays with whom, and who watches: one list, a row for each player. A click on Join leads there, and a mouse
- * can drag a row too. The host moves everybody. What comes of it, the server says.
+ * Who plays with whom, and who watches: a box for each team, a row for each player. A click on a free place leads
+ * there, and a mouse can drag a row too. The host moves everybody. What comes of it, the server says.
  */
 import {
+  Fragment,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -63,102 +64,98 @@ export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: num
   return <span className={colour}>{Math.round(trip)} ms</span>
 }
 
+const [NEW, WATCH]: RoomPlace[] = [{ team: -1 }, { watch: true }]
+
+/** Two boxes at least, so whoever is alone sees where the others will be. */
 export function Teams({ room, people }: Seen) {
   const { seats, teams, watchers, state, you, host } = room
   const waits = state === 'waits'
   const drag = useDrag(room)
   const draft = useState<Draft>()
+  const hasRoom = playing(room) < placesOf(room)
+  const isPair = teams.length < 3
+  const areAlone = !isPair && teams.every(team => team.length === 1)
   /** Those whom he can move. */
   const movable = you === host ? [...teams.flat(), ...watchers.map(({ who }) => who)] : [you]
+  const leads = movable.some(who => canGo(room, who, NEW))
   return (
     <div className="pop-teams" {...drag}>
       <List>
-        {teams.map((team, i) => {
-          const number = seats[team[0]!]!.team
-          return (
-            <Group
-              key={number}
-              {...{ room }}
-              name={`Team ${NUMBERS[i + 1]}`}
-              place={{ team: number }}
-            >
-              {team.map(seat => (
-                <Player
-                  // An open choice stays with him when he changes his seat
-                  key={seats[seat]!.number ?? seat}
-                  {...{ room, people, seat, draft }}
-                  one={seats[seat]!}
-                />
-              ))}
-            </Group>
-          )
-        })}
-        {waits && movable.some(who => canGo(room, who, { team: -1 })) && <NewTeam {...{ room }} />}
+        <div className={isPair ? 'pop-boxes pop-pair' : 'pop-boxes'}>
+          {Array.from({ length: Math.max(teams.length, 2) }, (_, i) => {
+            const team = teams[i]
+            const place = team ? { team: seats[team[0]!]!.team } : NEW
+            return (
+              <Fragment key={team ? place.team : `new ${i}`}>
+                {isPair && i === 1 && <span className="pop-gold">vs</span>}
+                <section className="pop-box" data-to={JSON.stringify(place)}>
+                  {!areAlone && <h2>Team {NUMBERS[i + 1]}</h2>}
+                  {team?.map(seat => (
+                    <Player
+                      // An open choice stays with him when he changes his seat
+                      key={seats[seat]!.number ?? seat}
+                      {...{ room, people, seat, draft }}
+                      one={seats[seat]!}
+                    />
+                  ))}
+                  {waits && (hasRoom || !team) && <Free {...{ room, place }} />}
+                </section>
+              </Fragment>
+            )
+          })}
+          {waits && teams.length > 1 && (leads || (hasRoom && !isPair)) && (
+            <section className="pop-new" data-to={JSON.stringify(NEW)}>
+              <Free {...{ room }} place={NEW} words="+ New team" isWanted={leads} />
+            </section>
+          )}
+        </div>
         {(waits || watchers.length > 0) && (
-          <Group {...{ room }} name="Watching" place={{ watch: true }}>
-            <div className="pop-watchers">
+          <section className="pop-watching" data-to={JSON.stringify(WATCH)}>
+            <h2>
+              Watching
+              {/* Why he only watches */}
+              {waits && you > 3 && !hasRoom && <small>All places are taken</small>}
+            </h2>
+            <div>
               {watchers.map(one => (
                 <Spectator key={one.who} {...{ room, people, one, draft }} />
               ))}
-              {!watchers.length && <small>Nobody</small>}
+              {waits && canGo(room, you, WATCH) && (
+                <button type="button" className="pop-free" onClick={() => room.move(WATCH)}>
+                  <svg viewBox="0 0 11 7" shapeRendering="crispEdges">
+                    <path
+                      fill="currentColor"
+                      d="M3 0h5v1H3zM1 1h2v1H1zM8 1h2v1H8zM0 2h1v3H0zM10 2h1v3h-1zM1 5h2v1H1zM8 5h2v1H8zM3 6h5v1H3zM4 2h3v3H4z"
+                    />
+                  </svg>
+                  Watch
+                </button>
+              )}
             </div>
-          </Group>
+          </section>
         )}
       </List>
     </div>
   )
 }
 
-/** A click on the heading does what its button says. */
-function Group({
+/** Room for one more. `isWanted`: he cannot go there himself, but can bring somebody. */
+function Free({
   room,
-  name,
   place,
-  children,
+  words = '+ Play here',
+  isWanted,
 }: {
   room: Room
-  name: string
   place: RoomPlace
-  children: ReactNode
+  words?: string
+  isWanted?: boolean
 }) {
-  const { you, state } = room
-  const waits = state === 'waits'
-  const goes = waits && canGo(room, you, place)
-  /** Why he only watches. */
-  const isFull = waits && place.watch && you > 3 && playing(room) >= placesOf(room)
+  if (!canGo(room, room.you, place))
+    return <div className="pop-free">{isWanted ? words : 'Free'}</div>
   return (
-    <section
-      className={goes ? 'pop-group pop-goes' : 'pop-group'}
-      data-to={JSON.stringify(place)}
-      onClick={({ target }) => {
-        if (goes && !(target as Element).closest('.pop-card')) room.move(place)
-      }}
-    >
-      <h2>
-        {name}
-        {goes && (
-          <button type="button" className="pop-light">
-            Join
-          </button>
-        )}
-        {isFull && <small>All places are taken</small>}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
-function NewTeam({ room }: { room: Room }) {
-  const place = { team: -1 }
-  return (
-    <button
-      type="button"
-      className="pop-new"
-      data-to={JSON.stringify(place)}
-      onClick={() => room.move(place)}
-      disabled={!canGo(room, room.you, place)}
-    >
-      + New team
+    <button type="button" className="pop-free" onClick={() => room.move(place)}>
+      {words}
     </button>
   )
 }
@@ -179,8 +176,8 @@ function deedsFor({ room, people }: Seen, who: number): Deed[] {
   }
   const ways: [RoomPlace, string][] = [
     ...teams.map((_, i): [RoomPlace, string] => [place(i), `To team ${NUMBERS[i + 1]}`]),
-    [{ team: -1 }, 'To a new team'],
-    [{ watch: true }, 'To Watching'],
+    [NEW, 'To a new team'],
+    [WATCH, 'To Watching'],
   ]
   return [
     ...ways
@@ -226,27 +223,34 @@ function Player({
       ) : (
         <Deeds given={{ room, people }} who={seat}>
           <b className={tribe}>{name}</b>
-          {muted && <small>Muted</small>}
+          {muted && (
+            <>
+              {' '}
+              <small>Muted</small>
+            </>
+          )}
         </Deeds>
       )}
-      {waits &&
-        one.here &&
-        (wants !== undefined && wants === you ? (
-          <button type="button" className="pop-light" onClick={() => room.move({ seat })}>
-            Swap colours?
-          </button>
-        ) : wants !== undefined && seats[wants] ? (
-          <small className={tribeOf(wants)}>Wants {TRIBES[wants]!.toLowerCase()}</small>
-        ) : seat === host ? (
-          <small className="pop-gold">Host</small>
-        ) : one.ready ? (
-          <small className="pop-green">Ready</small>
-        ) : (
-          <small className="pop-dim">Not ready</small>
-        ))}
-      <small className="pop-dim">
-        <Ping {...{ room, one, seat }} />
-      </small>
+      <div className="pop-says">
+        {waits &&
+          one.here &&
+          (wants !== undefined && wants === you ? (
+            <button type="button" className="pop-light" onClick={() => room.move({ seat })}>
+              Swap colours?
+            </button>
+          ) : wants !== undefined && seats[wants] ? (
+            <small className={tribeOf(wants)}>Wants {TRIBES[wants]!.toLowerCase()}</small>
+          ) : seat === host ? (
+            <small className="pop-gold">Host</small>
+          ) : one.ready ? (
+            <small className="pop-green">Ready</small>
+          ) : (
+            <small className="pop-dim">Not ready</small>
+          ))}
+        <small className="pop-dim">
+          <Ping {...{ room, one, seat }} />
+        </small>
+      </div>
     </div>
   )
 }
@@ -275,7 +279,12 @@ function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher;
   const { you, host, state } = room
   const { name, muted } = people.at(who)!
   const waits = state === 'waits'
-  const isHost = who === host && waits && <small className="pop-gold">Host</small>
+  const isHost = who === host && waits && (
+    <>
+      {' '}
+      <small className="pop-gold">Host</small>
+    </>
+  )
   return (
     <div className="pop-card pop-watcher" data-who={who} data-own={who === you}>
       {who === you ? (
@@ -287,7 +296,12 @@ function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher;
         <Deeds given={{ room, people }} {...{ who }}>
           <b>{name}</b>
           {isHost}
-          {muted && <small>Muted</small>}
+          {muted && (
+            <>
+              {' '}
+              <small>Muted</small>
+            </>
+          )}
         </Deeds>
       )}
     </div>
@@ -334,8 +348,7 @@ function OwnName({
   if (!waits)
     return (
       <>
-        <b className={tribe}>{name}</b>
-        {you}
+        <b className={tribe}>{name}</b> {you}
       </>
     )
   const type = (text: string) => setDraft({ text: text.slice(0, NAME), types: true, old: name })
@@ -358,16 +371,16 @@ function OwnName({
         />
       ) : (
         <button type="button" title="Change your name" onClick={() => type(value)}>
-          <b>{value}</b>
-          {/* The pen goes into the next line only with the end of the name */}
-          {'\u00a0'}
-          <svg viewBox="0 0 9 9" shapeRendering="crispEdges">
-            <path
-              fill="currentColor"
-              d="M6 0h1v1h1v1h1v1H8v1H7V3H6V2H5V1h1zM4 2h1v1h1v1h1v1H6v1H5v1H4v1H3v1H0V6h1V5h1V4h1V3h1z"
-            />
-          </svg>
-          {you}
+          <b>{value}</b> {/* The two go into the next line together */}
+          <span>
+            <svg viewBox="0 0 9 9" shapeRendering="crispEdges">
+              <path
+                fill="currentColor"
+                d="M6 0h1v1h1v1h1v1H8v1H7V3H6V2H5V1h1zM4 2h1v1h1v1h1v1H6v1H5v1H4v1H3v1H0V6h1V5h1V4h1V3h1z"
+              />
+            </svg>
+            {you}
+          </span>
         </button>
       )}
     </span>
@@ -414,7 +427,9 @@ function useDrag(room: Room) {
   useLayoutEffect(() => drop, [])
 
   return {
-    onClickCapture: (event: MouseEvent) => skips.current && event.stopPropagation(),
+    onClickCapture: (event: MouseEvent) =>
+      // A click of the keys has no number
+      skips.current && event.detail && event.stopPropagation(),
     onPointerDown({ target, clientX: x, clientY: y, button, pointerType }: PointerEvent) {
       skips.current = false
       const card = (target as Element).closest<HTMLElement>('[data-who]')

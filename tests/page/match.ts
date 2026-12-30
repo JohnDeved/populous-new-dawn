@@ -368,26 +368,39 @@ for (const size of sizes) {
   })
   report(Math.abs(hidden) < 2, `pixels below the chat at ${size.width} by ${size.height}:`, hidden)
 }
-/** One of the teams, or at the end those who watch. */
-const group = (page: Page, which: number) => page.locator('.pop-group').nth(which)
+/** A button that has just come to another place takes no click, see app/windows/match/calm.tsx. */
+const CALM = 500
+const box = (page: Page, team: number) => page.locator('.pop-box').nth(team)
 const rowOf = (name: string) => host.locator('.pop-card', { hasText: name })
-const joinIt = (page: Page, which: number) => group(page, which).getByText('Join').click()
+/** By the free place in the box, or on a full map by the menu at somebody's name. */
+async function join(page: Page, team: number) {
+  await wait(CALM)
+  const hasRoom = await page.evaluate(
+    number => room.seats.filter(Boolean).length < number,
+    { 80: 2, 109: 3 }[map] ?? 4
+  )
+  if (hasRoom) return box(page, team).getByText('+ Play here').click()
+  await box(page, team).locator('.pop-choices > button').first().click()
+  await page.getByText(/^join team/i).click()
+}
 const lobby: Seat[] = []
 while (lobby.length < fromLobby) {
   const one = await open(lobby.length, link, 'guest')
   lobby.push(one)
   const { page, net } = one
   // He has got a place, but only wants to watch
-  await joinIt(page, -1)
+  await wait(CALM)
+  await press(page, /^watch$/i)
   await until(page, () => room.you > 3)
   // While he types his name, the host, who is alone in his team, drags him into a new one and back
   const card = rowOf(net.name)
+  await wait(CALM)
   await page.locator('.pop-watcher .pop-name button').click()
   await page.keyboard.type('Sir ')
-  await card.dragTo(host.locator('.pop-new'))
+  await card.dragTo(box(host, 1))
   await until(page, () => room.you < 4)
   await page.keyboard.type(`${net.name} `)
-  await card.dragTo(group(host, -1))
+  await card.dragTo(host.locator('.pop-watching'))
   await until(page, () => room.you > 3)
   await page.keyboard.type('the')
   await page.keyboard.press('Enter')
@@ -396,15 +409,14 @@ while (lobby.length < fromLobby) {
   await page.reload()
   await until(page, () => room.state === 'waits' && room.you > 3)
 }
-while (seats.length < players) seats.push(await open(seats.length, link))
 /** Each goes into his team, but the host drags the third one there. */
-let next = 0
 for (const [team, size] of teams.entries())
   for (let i = 0; i < size; i++) {
-    const { page, net } = seats[next++]!
-    if (i === 1) await joinIt(page, team)
-    if (i === 2) await rowOf(net.name).dragTo(group(host, team))
-    if (i) await group(host, team).getByText(net.name).waitFor()
+    if (team || i) seats.push(await open(seats.length, link))
+    const { page, net } = seats.at(-1)!
+    if (i === 1) await join(page, team)
+    if (i === 2) await rowOf(net.name).dragTo(box(host, team))
+    if (i) await box(host, team).getByText(net.name).waitFor()
   }
 /** All see the same teams and the same people who watch. */
 const placed = `JSON.stringify(room.teams.map(all => all.length)) === '${JSON.stringify(teams)}' &&
