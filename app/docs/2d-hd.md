@@ -273,8 +273,8 @@ What each effect does for that, counted in the source:
 | Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for four pixels of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
 | Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4. On a cliff 9 to 14 more, most of them single texels of tables. 200 to 300 steps of arithmetic, on a cliff more | 22 MB |
 | Grass | 0 more | full | held near 270,000 triangles in a meadow without end. 1 read for a corner of a blade that has no plants below it, 8 where none stands, else 12 to 20. None for a pixel. The map of trails fades each picture: 1 million texels | 4.5 MB |
-| Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB, on High 4.1 MB, because it also notes where water and things are |
-| Last step | 0 more, it is drawn with the interface | full | 6 where it is sharp, 7 where it is soft, 3 to 9 more in the sky, and 1 more while there are rays. None under the control panel | |
+| Glow | 7 | quarter down to a 32nd | 8, then 5 each: 1 for each pixel of the screen | 2.3 MB, on High 4.7 MB, because it also says where things are and what the water can mirror |
+| Last step | 0 more, it is drawn with the interface | full | 6 where it is sharp, 7 where it is soft, 3 to 9 more in the sky, 1 more while there are rays, and on water that mirrors 1 more to know whether it can meet a thing. None under the control panel | |
 
 The reads of the clouds are the mean of all pixels, counted on the card in a small window at midday. Up to 260 are needed at the edge of a cloud. A large window needs a third less, because its blocks are narrower.
 
