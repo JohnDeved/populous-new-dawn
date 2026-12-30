@@ -112,7 +112,8 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
   useEffect(() => {
     const film = openFilm()
     const start = performance.now()
-    let [split, last, before, wasPointer] = [0.5, start, 0.5, false]
+    /** `away`: what is left of its way to the goal. */
+    let [split, away, last, wasPointer] = [0.5, 0, start, false]
     const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
     function raise(passed: number) {
       const state = risen.current
@@ -129,11 +130,11 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
         at: 0.5 - SWAY * Math.sin((now - start) / SWAYS),
         isPointer: false,
       }
-      if (isPointer && wasPointer) split += goal - before
-      ;[before, wasPointer] = [goal, isPointer]
-      const part = 1 - Math.exp((last - now) / 1000 / (wanted.current === undefined ? CALM : QUICK))
-      split += (goal - split) * Math.min(Math.max(part, 0), 1)
       const passed = (now - last) / 1000
+      if (!isPointer || !wasPointer) away = split - goal
+      wasPointer = isPointer
+      away *= Math.min(Math.exp(-passed / (wanted.current ? QUICK : CALM)), 1)
+      split = Math.min(Math.max(goal + away, 0), 1)
       last = now
       if (world.current) film.paint(world.current, split)
       if (cut.current) cut.current.style.left = `${split * 100}%`
