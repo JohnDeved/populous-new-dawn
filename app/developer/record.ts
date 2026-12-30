@@ -35,6 +35,8 @@ const LONGEST = 2 * 60 * 60 * 40
 /** Bit of `session_flags`: the original's cheats are on. */
 const CHEATS = 0x8000
 const NOTHING: readonly Step[] = []
+/** They change nothing, and `Controls` calls them for each click. */
+const ASKS = new Set<string>(['window_is_open'])
 
 /** One recording as it grows. */
 interface Part {
@@ -89,7 +91,7 @@ export class Recorder {
   private readonly bits: number[] = []
   private sinceTurn = 0
   private untilSum = SUM_EVERY
-  /** Inside of a call that is written down. */
+  /** Inside of a call that is written down, or nothing is written down. */
   private busy = false
   private cheats = false
   /** The next tick gets a checksum. */
@@ -126,7 +128,7 @@ export class Recorder {
     game.pressButton = id => this.note(['button', id], () => pressButton.call(game, id))
     game.hurryOrder = () => this.note(['hurry'], () => hurryOrder.call(game))
     const noted: typeof call = (name, ...given) =>
-      this.busy
+      this.busy || ASKS.has(name)
         ? call.call(engine, name, ...given)
         : this.note(['call', name, ...given], () => call.call(engine, name, ...given))
     /** The engine reads its input: what is called now comes from the player. */
@@ -147,6 +149,7 @@ export class Recorder {
     let controls: (() => void) | undefined
     const asked = () => void (controls && reading(controls))
     game.tick = (given = {}) => {
+      if (this.busy) return tick.call(game, given)
       // The menus and the star map are no part of a mission
       if (this.part && !inMission(game)) this.over = true
       this.readTold()
@@ -157,6 +160,7 @@ export class Recorder {
       this.finish()
     }
     game.hear = given => {
+      if (this.busy) return hear.call(game, given)
       this.readTold()
       hear.call(game, () => reading(given))
       this.readBits()
@@ -208,7 +212,14 @@ export class Recorder {
   /** A mission stands in memory. */
   start(): void {
     this.earlier = undefined
+    this.busy = false
     this.begin()
+  }
+
+  /** A match begins, which has a file of its own. Nothing is written down until the next `start`. */
+  rest(): void {
+    this.part = this.earlier = undefined
+    this.busy = true
   }
 
   private begin(): void {

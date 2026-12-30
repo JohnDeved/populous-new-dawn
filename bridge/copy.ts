@@ -2,11 +2,19 @@ import type { Game, Image } from './game.ts'
 import { PARTS } from './save.ts'
 
 /**
- * Besides what a save keeps: keys that are down, flags of the level such as the tutorial, and the speed of
- * the game.
+ * Besides what a save keeps: keys that are down, flags of the level such as the tutorial, options and that
+ * people do not fight by themselves in an Armageddon, the speed of the game, and which cells wait for a change
+ * of the land.
  */
-const MORE = ['keys_held', 'keys_down', 'load_level_flags', 'extra_turns'] as const
-const SIZES: Record<string, number> = { 'u8[256]': 256, u32: 4, i8: 1 }
+const MORE = [
+  'keys_held',
+  'keys_down',
+  'load_level_flags',
+  'level_flags_2',
+  'extra_turns',
+  'is_cell_marked',
+] as const
+const SIZES: Record<string, number> = { 'u8[256]': 256, u32: 4, i8: 1, 'u8[16384]': 16384 }
 
 /**
  * A copy of all that belongs to the mission, as it stands in memory. Put back where the same mission

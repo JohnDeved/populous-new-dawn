@@ -9,19 +9,21 @@ export const [PLAYING, MENUS, STAR_MAP, CREDITS] = [2, 7, 10, 12]
 /** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
 export const [SET_UP, RUNS, LEFT] = [1, 3, 5]
 /**
- * `menu`: the main one, the question about the tutorial, saved games, options, saving, the one over a
- * game, Quit Game, the title page.
+ * `menu`: the main one, the question about the tutorial, saved games, Multiplayer, options, saving, the
+ * single levels, which no row opens, the one over a game, Quit Game, the title page.
  */
 export const [
   MAIN_MENU,
   FIRST_TIME,
   LOAD_MENU,
+  MULTIPLAYER,
   OPTIONS,
   SAVE_MENU,
+  LEVELS,
   GAME_MENU,
   QUIT_GAME,
   TITLE_PAGE,
-] = [0, 2, 3, 13, 14, 16, 19, 20]
+] = [0, 2, 3, 4, 13, 14, 15, 16, 19, 20]
 /** Bit of `menu_flags`: the pointer counts in menus. A key switches to the keys, a move back to it. */
 export const MOUSE_MODE = 0x20
 /** Missions of the campaign. */
@@ -42,6 +44,8 @@ export const [STATISTICS_OPEN, LOCKED, MENU_OPEN] = [0x20, 0x10000000, 0x8000000
  * of a level, the mission is won or lost, and a question waits for yes or no.
  */
 export const [PAUSED, NO_PANEL, WON, LOST, QUESTION] = [2, 4, 0x2000000, 0x4000000, 0x80000000]
+/** Another one: a game with others, see match.ts. The start of a mission does not clear it. */
+export const NETWORK = 8
 /** Another one: the building in hand does not fit here. */
 export const NO_PLACE = 0x200000
 /** Bits of `tribe.flags`: a script says that the tribe has won or lost. */

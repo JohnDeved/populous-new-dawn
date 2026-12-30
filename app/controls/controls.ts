@@ -14,6 +14,7 @@ import {
   LOCKED,
   MENUS,
   MOUSE_MODE,
+  NETWORK,
   showsOptions,
   STATISTICS_OPEN,
   TITLE_PAGE,
@@ -68,8 +69,6 @@ const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
 /** The shorter side of a phone is less than this, in CSS pixels. */
 const PHONE = 600
-/** Bit of `session_flags`: other people play too, so the game never waits. */
-const NETWORK = 8
 
 /**
  * With improved gameplay a click counts where it began while the pointer stays within `DRAG_STARTS`, for so many
@@ -709,6 +708,7 @@ export function createControls(
       return touch.page
     },
     get away() {
+      // Others play on
       return !isInFront() && !(globals.session_flags & NETWORK)
     },
 
