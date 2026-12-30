@@ -980,8 +980,8 @@ function faceOf(cells: Node<'vec2'>, height: Node<'float'>, up: Node<'vec3'>) {
 }
 
 /**
- * How much of the ground is lava. It is all rock and all water. A sum stays right between two texels, where a
- * product would paint lava at the edge of a swamp on rock.
+ * How much of the ground is lava. It is all rock and all water, and rock is nearly always beside it. Between two
+ * texels a sum paints none at the edge of a swamp on rock, where a product would leave a red trace.
  */
 const lavaOf = (rock: Node<'float'>, wet: Node<'float'>) => rock.add(wet).sub(1).clamp(0, 1)
 
