@@ -60,9 +60,11 @@ export function createPool<Task, Answer>(file: string, size: number, program: Pr
       next()
     })
     // A worker that breaks takes everything down, so that nobody waits for ever
-    worker.on('error', error => {
+    const broken = (error: unknown) => {
       for (const { fail } of [...busy.values(), ...waiting.splice(0)]) fail(error)
-    })
+    }
+    worker.on('error', broken)
+    worker.on('exit', () => broken(new Error('A worker has ended')))
     free.push(worker)
     return worker
   })

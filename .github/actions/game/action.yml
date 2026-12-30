@@ -12,5 +12,7 @@ runs:
       if: steps.game.outputs.cache-hit != 'true'
       shell: bash
       run: |
+        # A cache is written when the job ends. An earlier step of this one can have fetched it
+        [ ! -e .tools/game ] || exit 0
         python3 -m venv "$RUNNER_TEMP/fetch" && "$RUNNER_TEMP/fetch/bin/pip" install -q binary-refinery==0.10.11
         "$RUNNER_TEMP/fetch/bin/python" judge/get_game.py
