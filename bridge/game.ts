@@ -131,6 +131,8 @@ export class Game {
   readonly state: Records['game_state']
   readonly complain: (error: unknown, name: string) => void
   private readonly readFile: ReadFile
+  /** The records of the tribes before the first level. Each level leaves something in them. */
+  unusedTribes = new Uint8Array()
   /** What is being loaded now, such as a mission. */
   private starting: string | undefined
   private readonly input: Input
@@ -214,6 +216,8 @@ export class Game {
   /** Set the memory up as the original does when it starts, from its files. */
   boot(): void {
     boot(this, this.readFile)
+    const { address } = this.tribe(0)
+    this.unusedTribes = this.engine.bytes.slice(address, address + 4 * this.sizeOf('tribe'))
   }
 
   /**

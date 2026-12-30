@@ -37,22 +37,16 @@ const EVENTS = ['online', 'visibilitychange'] as const
 /** What the server says of a room. */
 export interface Told {
   seats: (RoomSeat | null)[]
+  /** -1 without a seat: a spectator. One whose seat is out can be a spectator too. */
   you: number
   host: number
   playing: boolean
   options: unknown
   choice: number
+  /** The names of the spectators. */
+  watchers: string[]
 }
-export type Refused =
-  | 'version'
-  | 'playing'
-  | 'over'
-  | 'full'
-  | 'again'
-  | 'kicked'
-  | 'gone'
-  | 'id'
-  | 'flood'
+export type Refused = 'version' | 'over' | 'full' | 'again' | 'kicked' | 'gone' | 'id' | 'flood'
 
 export interface LineTells {
   told(room: Told): void
@@ -122,8 +116,12 @@ export function openLine(
   let socket: WebSocket | undefined
   let again: ReturnType<typeof setTimeout> | undefined
   let over = false
-  /** The match runs, and we play in it. So there is something to hear all the time. */
+  /** The match runs, and we play in it or watch. So there is something to hear all the time. */
   let plays = false
+  /** The server wants no word from a spectator. */
+  let watches = false
+  /** This page has had a seat in the room. If its player is out later, the page goes on as it was. */
+  let played = false
   let tries = 0
   /** Since when there is no good line. */
   let lost: number | undefined
@@ -141,6 +139,7 @@ export function openLine(
     const about = new URLSearchParams({ id, name, version: import.meta.env?.VITE_MATCH ?? '' })
     if (fresh) about.set('new', '1')
     if (have()) about.set('have', String(have()))
+    if (played) about.set('played', '1')
     const own = (socket = new Socket(`${SERVER}${code}?${about}`))
     own.binaryType = 'arraybuffer'
     // What an old one still brings is nothing to us
@@ -193,7 +192,7 @@ export function openLine(
     doubts = 0
     if (heard - began > LASTS) [tries, lost] = [0, undefined]
     if (typeof data !== 'string') {
-      if (heard - spoke >= 1000) give('here')
+      if (heard - spoke >= 1000 && !watches) give('here')
       return tells.bytes(new Uint8Array(data))
     }
     if (data === 'pong') return measured(heard - pinged)
@@ -205,7 +204,12 @@ export function openLine(
     else if (said.seats) {
       const room: Told = said
       fresh = false
-      plays = room.playing && !room.seats[room.you]?.out
+      const me = room.seats[room.you]
+      const isIn = Boolean(me && !me.out)
+      played ||= isIn
+      const runs = room.playing && room.seats.some(one => one && !one.out)
+      watches = runs && !isIn && !(me && played)
+      plays = runs && (isIn || watches)
       tells.told(room)
     }
   }
@@ -221,7 +225,7 @@ export function openLine(
     const isNew = told
       ? Math.abs(usual - told.trip) > LEAST + CHANGED * told.trip
       : ways.length > WAYS / 2
-    if (isNew && heard - (told?.at ?? -TELLS) >= TELLS) {
+    if (isNew && !watches && heard - (told?.at ?? -TELLS) >= TELLS) {
       told = { trip: usual, at: heard }
       line.say({ trip: Math.round(usual) })
     }

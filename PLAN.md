@@ -151,7 +151,7 @@ Runs on the side from now on, whenever it does not hold up phases 3 and 4. The g
 Runs on the side, like the clean C++. Single player and original gameplay stay as they are after every step.
 
 - **The match:** every browser plays the whole game. The server only gives each order its turn. The page runs ahead and goes back when somebody else has done something that it did not foresee ([bridge](bridge/README.md), [server](server/README.md)).
-- **The room:** a link to invite, names, tribes, teams, map, the ping of all, chat, and playing again.
+- **The room:** a link to invite, names, tribes, teams, map, the ping of all, chat, and playing again. Who opens the link while the match runs can watch it.
 - **Duels of Shamans** are measured with simulated players at good and bad lines. No Shaman is shown dead who then lives.
 - **The way in** through the main menu comes last, by the owner's word. Until then only a link opens it.
 
