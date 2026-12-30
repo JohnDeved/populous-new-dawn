@@ -3,6 +3,8 @@ name: Preview publish
 # Uploads the page that "Preview" has built. A pull request shows its address, main goes on to prod.
 # GitHub builds, Cloudflare only gets the finished files. This runs from main, the only branch
 # that may use the token. Nothing from the pull request runs here, its page is only copied.
+# On main the files of the last releases stay on the site, for pages that are still open. Without that a release
+# still goes out.
 # "versions upload" never moves visitors. Only the job "prod" does, and only for the newest commit on main.
 on:
   workflow_run:
@@ -31,6 +33,7 @@ jobs:
     environment: cloudflare-worker
     permissions:
       actions: read
+      contents: read
     outputs:
       output: ${{ steps.upload.outputs.command-output }}
       version: ${{ steps.version.outputs.version }}
@@ -57,6 +60,27 @@ jobs:
           # A name that fits into an address, and stays the same for the branch
           name=$(tr '[:upper:]' '[:lower:]' <<< "$BRANCH" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-25 | sed 's/-*$//')
           echo "alias=b-$name-$(printf %s "$BRANCH" | sha256sum | cut -c1-8)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event.workflow_run.event == 'push'
+        continue-on-error: true
+        with:
+          ref: ${{ github.sha }} # main
+          path: main
+          sparse-checkout: tools
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: github.event.workflow_run.event == 'push'
+        continue-on-error: true
+        with:
+          node-version: 24
+      - name: Files of the last releases
+        if: github.event.workflow_run.event == 'push'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          # The last upload of main, which has all of them
+          LAST: https://${{ steps.settings.outputs.alias }}-stonehead.webtorrent.workers.dev
+        run: node main/tools/keep.ts page "$LAST"
       - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         id: upload
         with:
