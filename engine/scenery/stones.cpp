@@ -50,10 +50,8 @@ HOOKABLE void step_head_motion(Object *head) {
     part.burn_timer = 0;
     return;
   }
-  if (head->counter % 32 == 0) {
-    play_sound(head, rumble_sound, 0);
-    hit_around_head(head, true);
-  }
+  if (head->counter % 32 == 0) play_sound(head, rumble_sound, 0);
+  if (head->counter % 32 == 0) hit_around_head(head, true);
   part.head_offset += part.growth;
   if (rises && part.head_offset >= 0) {
     part.head_offset = 0;
