@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { startCampaign } from '../bridge/campaign.ts'
 import { Game } from '../bridge/game.ts'
 import {
   isBookOpen,
@@ -275,6 +276,23 @@ test('a game goes on after it was saved over the encyclopaedia', { skip }, async
   assert.deepEqual(seen(), open)
   toggle()
   assert.deepEqual(seen(), closed)
+})
+
+test('missions that only count as won do not cost a real campaign', { skip }, async () => {
+  const { game, saves, start, settled } = await begin()
+  start()
+  win(game, 1)
+  await saves.auto()
+  await files.load('star map')
+  // The page begins there again and again, and there are only 8 places
+  for (let i = 0; i < 10; i++) {
+    startCampaign(game, 20)
+    await saves.auto()
+  }
+  assert.equal(slots(saves).length, 8)
+  saves.load(AUTOMATIC)
+  await settled()
+  assert.deepEqual(won(game).map(Boolean), [true, false])
 })
 
 /** How many missions are won in each save that is kept. */
