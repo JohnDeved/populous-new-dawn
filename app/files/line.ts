@@ -1,4 +1,7 @@
 /** Fetches files over a line that can be slow, or break and come back. */
+import { absent, ARRIVES, NotLoaded } from '../late.ts'
+
+export { NotLoaded }
 
 /** What somebody wants of a file. It can change while the file comes. */
 export interface Wish {
@@ -9,23 +12,13 @@ export interface Wish {
 export interface Line {
   /**
    * A file by its path. Its content goes on after a break where it ended. It fails if there is no
-   * such file, or if nothing came for a while and somebody waits for it.
+   * such file, also not after a while, or if nothing came for a while and somebody waits for it.
    */
   fetched(path: string, wish?: Wish): Promise<Response>
   /** Somebody waits for a file, and nothing comes. */
   readonly broken: boolean
   /** Bytes in a second so far, while there was something to fetch. */
   readonly speed: number
-}
-
-/** A file did not come. `missing`: the server does not have it, so nobody needs to try again. */
-export class NotLoaded extends Error {
-  readonly missing: boolean
-
-  constructor(path: string, missing: boolean, cause: unknown) {
-    super(`${path} could not be loaded: ${cause}`, { cause })
-    this.missing = missing
-  }
 }
 
 /** A line that gives nothing for so long is broken. All times are in milliseconds. */
@@ -66,8 +59,16 @@ export async function readAll({ body }: Response): Promise<Uint8Array<ArrayBuffe
 export const readJson = async (file: Response) =>
   JSON.parse(new TextDecoder().decode(await readAll(file)))
 
-/** `busy`: something else needs the line, such as a film. */
-export function createLine(base: string, busy: () => boolean, load: typeof fetch = fetch): Line {
+/**
+ * `busy`: something else needs the line, such as a film. `names`: files that have another name here than the
+ * program knows, because it holds their content, see vite.config.ts.
+ */
+export function createLine(
+  base: string,
+  busy: () => boolean,
+  names: Record<string, string> = {},
+  load: typeof fetch = fetch
+): Line {
   /** All that come now, in the order they were wanted, and those of them that get nothing. */
   const [coming, stuck] = [new Set<Wish>(), new Set<Wish>()]
   let [bytes, spent, since] = [0, 0, 0]
@@ -84,13 +85,12 @@ export function createLine(base: string, busy: () => boolean, load: typeof fetch
   }
   function end(wish: Wish) {
     if (!coming.delete(wish)) return
-    stuck.delete(wish)
     if (!coming.size) spent += performance.now() - since
   }
 
   async function fetched(path: string, wish: Wish = { later: false }): Promise<Response> {
     // Only names with a hash stay the same for good
-    const lasts = path.endsWith('.pack')
+    const lasts = path.endsWith('.pack') || path in names
     /** The server can begin in the middle. */
     let parts = lasts
     /** Bytes that have come, and those of the answer that we have already. */
@@ -100,7 +100,7 @@ export function createLine(base: string, busy: () => boolean, load: typeof fetch
 
     async function open() {
       control = new AbortController()
-      const { status, ok, body, headers } = await load(`${base}${path}`, {
+      const { status, ok, body, headers } = await load(`${base}${names[path] ?? path}`, {
         cache: lasts ? 'default' : 'no-cache',
         priority: wish.later ? 'low' : 'auto',
         signal: control.signal,
@@ -130,30 +130,46 @@ export function createLine(base: string, busy: () => boolean, load: typeof fetch
 
     /** As `read`, as long as it takes. */
     async function next(): Promise<Uint8Array<ArrayBuffer> | undefined> {
-      let lost = 0
+      /** So long somebody has waited, and so long it was missing. */
+      let [lost, gone] = [0, 0]
       for (let wait = FIRST; ; wait = Math.min(2 * wait, wish.later ? RARE : LONGEST)) {
         while (!isTurn(wish)) await pause(LOOK)
         const before = performance.now()
+        let missing = false
         const timer = setTimeout(() => control.abort(new Error('nothing comes')), STALL)
         try {
           const piece = await read()
-          stuck.delete(wish)
+          forget()
           got += piece?.length ?? 0
           bytes += piece?.length ?? 0
           return piece
         } catch (error) {
           reader = undefined
-          stuck.add(wish)
-          if (error instanceof NotLoaded && error.missing) throw error
-          if (!wish.later && lost > PATIENCE)
+          forget()
+          missing = error instanceof NotLoaded && error.missing
+          if (!missing) stuck.add(wish)
+          else if (!wish.later) absent.add(path)
+          if (missing ? gone > ARRIVES : !wish.later && lost > PATIENCE)
             throw error instanceof NotLoaded ? error : new NotLoaded(path, false, error)
         } finally {
           clearTimeout(timer)
         }
         const { later } = wish
         await untilOnline(wait, () => later && !wish.later)
-        if (!wish.later) lost += performance.now() - before
+        const passed = performance.now() - before
+        if (!wish.later) lost += passed
+        // Whoever begins to wait has all of the time
+        gone = missing && later === wish.later ? gone + passed : 0
       }
+    }
+
+    const forget = () => {
+      stuck.delete(wish)
+      absent.delete(path)
+    }
+    const finish = () => {
+      forget()
+      end(wish)
     }
 
     begin(wish)
@@ -161,7 +177,7 @@ export function createLine(base: string, busy: () => boolean, load: typeof fetch
     try {
       first = await next()
     } catch (error) {
-      end(wish)
+      finish()
       throw error
     }
     const content = new ReadableStream<Uint8Array<ArrayBuffer>>(
@@ -171,15 +187,15 @@ export function createLine(base: string, busy: () => boolean, load: typeof fetch
             const piece = first ?? (await next())
             first = undefined
             if (piece) return to.enqueue(piece)
-            end(wish)
+            finish()
             to.close()
           } catch (error) {
-            end(wish)
+            finish()
             to.error(error)
           }
         },
         cancel(reason) {
-          end(wish)
+          finish()
           control.abort(reason)
         },
       },

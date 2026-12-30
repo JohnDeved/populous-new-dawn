@@ -78,7 +78,11 @@ const lines = listen()
 const complain = complainer()
 /** Set while a film loads, which needs the line more than what comes later. */
 let films: Films | undefined
-const line = createLine(import.meta.env.BASE_URL, () => films?.loads ?? false)
+const line = createLine(
+  import.meta.env.BASE_URL,
+  () => films?.loads ?? false,
+  import.meta.env.VITE_NAMES
+)
 const notes = createNotes(line, complain)
 
 async function loadProgram(): Promise<Program> {
@@ -293,8 +297,6 @@ async function start() {
         tell: notes.fail,
       })
     )
-    // A new version of the page takes the old files off the server, and a match is long
-    void import('./windows/report/page.tsx').catch(() => {})
     return made
   }
   // For trying the sky of 2D-HD and the cheats of the original
@@ -472,7 +474,7 @@ async function start() {
     }
     work = performance.now() - begun
   }
-  notes.waits = () => (show.playing ? show.waits : flow.loads)
+  notes.waits = () => (show.playing ? show.waits : flow.loads || picture.dresses)
 
   /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
   async function welcome() {

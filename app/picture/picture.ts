@@ -547,12 +547,17 @@ export async function createPicture(
       Object.assign(looks, given)
       const before = smooth
       smooth = smoothNow()
-      // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
-      // that it does not need
-      if ((isPlain() || looks.hd !== 'off') && built !== wanted()) return renew()
-      next(() => redress(smooth !== before)).catch((error: unknown) =>
-        game.complain(error, 'picture')
-      )
+      next(async () => {
+        // Until it comes the game goes on as it was
+        if (looks.hd !== 'off') await hdFile().catch(() => {})
+        // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
+        // that it does not need
+        if ((isPlain() || looks.hd !== 'off') && built !== wanted()) {
+          stale = true
+          return rebuild()
+        }
+        return redress(smooth !== before)
+      }).catch((error: unknown) => game.complain(error, 'picture'))
     },
     own: mods,
     through(x, y, width, height) {

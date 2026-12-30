@@ -1,11 +1,13 @@
 /** What the page says and shows by itself: that something loads, and what does not work. */
-import { type Line, NotLoaded } from './files/line.ts'
+import type { Line } from './files/line.ts'
+import { absent, NotLoaded } from './late.ts'
 
 /** What a key or a click does after an error. */
 export const [TRIES, RESTARTS] = ['tries again', 'loads the page again'] as const
 export type Key = typeof TRIES | typeof RESTARTS
 
 const NO_LINE = 'The connection is gone. The game tries again by itself.'
+const ARRIVES = 'A new version is just arriving. The game goes on by itself, in a minute at most.'
 const MISSING =
   'A file of the game is missing. There may be a new version, so please load the page again'
 const NOTHING_COMES = 'The files of the game do not come. Please look at the connection'
@@ -89,7 +91,7 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     if (fresh) loader.classList.toggle('still', !waits)
     else loader.hidden = !waits || performance.now() - start! < LATE
     if (told) return
-    const text = waits && line.broken ? NO_LINE : ''
+    const text = !waits ? '' : absent.size ? ARRIVES : line.broken ? NO_LINE : ''
     if (message.textContent !== text) message.textContent = text
   }, LOOK)
 

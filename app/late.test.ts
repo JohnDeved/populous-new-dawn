@@ -1,24 +1,72 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { late } from './late.ts'
+import { mock, test } from 'node:test'
+import { absent, ARRIVES, arrived, bring, late, type NotLoaded } from './late.ts'
 
-test('a program file that did not come is asked for again, and only over a line that works', async () => {
-  let [works, asked, tries] = [false, 0, 0]
-  const file = late(
-    async () => {
-      if (++tries === 1) throw new TypeError('it did not come')
-      return 'file'
-    },
-    async () => {
-      asked++
-      if (!works) throw new TypeError('no line')
-    }
+/** Time runs so many times faster here. */
+const FAST = 500
+const [now, wait] = [performance.now.bind(performance), globalThis.setTimeout]
+mock.method(performance, 'now', () => now() * FAST)
+mock.method(globalThis, 'setTimeout', (then: () => void, time = 0) => wait(then, time / FAST))
+
+/** A server that has all files or none. */
+function serve(isThere: boolean) {
+  const server = { isThere, asked: [] as string[] }
+  mock.method(globalThis, 'fetch', async (file: string, { cache }: RequestInit) => {
+    server.asked.push(`${file} ${cache}`)
+    return new Response('file', { status: server.isThere ? 200 : 404 })
+  })
+  return server
+}
+
+test('a missing file is not there yet, and import() begins only when all have come', async () => {
+  const server = serve(false)
+  const from = 'http://host/assets/index.js'
+  let begun = false
+  const load = async () => (begun = true)
+  const program = bring(load, ['./page.js', './react.js'], from)
+  while (server.asked.length < 6) await new Promise(done => wait(done))
+  assert.deepEqual(
+    [...absent],
+    ['page', 'react'].map(name => `http://host/assets/${name}.js`)
   )
-  await assert.rejects(file(), /no line/)
-  assert.deepEqual([tries, asked], [0, 1], 'nobody asks for it: the browser would remember it')
-  works = true
+  assert.ok(!begun)
+  server.isThere = true
+  assert.ok(await program)
+  assert.equal(absent.size, 0)
+  assert.equal(server.asked[0], 'http://host/assets/page.js default')
+  assert.ok(server.asked.slice(2).every(one => one.endsWith(' reload')))
+  const before = server.asked.length
+  await bring(load, ['./page.js'], from)
+  assert.equal(server.asked.length, before, 'once it is there nobody asks for it')
+})
+
+test('a file that never comes is an error in the end, and the next call asks again', async () => {
+  const server = serve(false)
+  const start = performance.now()
+  await assert.rejects(arrived('gone.js'), (error: NotLoaded) => error.missing)
+  assert.ok(performance.now() - start > ARRIVES)
+  assert.equal(absent.size, 0)
+  server.asked = []
+  await assert.rejects(arrived('gone.js'))
+  assert.deepEqual(server.asked, ['gone.js reload'], 'it has had its time')
+  server.isThere = true
+  await arrived('gone.js')
+})
+
+test('without a line it is an error at once', async () => {
+  mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('no line')
+  })
+  await assert.rejects(arrived('line.js'), (error: NotLoaded) => !error.missing)
+})
+
+test('what comes late is made once, but anew after an error', async () => {
+  let tries = 0
+  const file = late(async () => {
+    if (++tries === 1) throw new Error('it did not come')
+    return 'file'
+  })
   await assert.rejects(file(), /did not come/)
   assert.deepEqual(await Promise.all([file(), file()]), ['file', 'file'])
-  assert.equal(await file(), 'file')
-  assert.deepEqual([tries, asked], [2, 3], 'once it is there nothing is asked for')
+  assert.equal(tries, 2)
 })

@@ -2,6 +2,8 @@
  * The same seconds of mission 1 in both looks, from tools/looks.ts. They lie above each other in one film, so
  * they can never drift apart. The still picture is its beginning, until the film comes.
  */
+import { arrived } from '../../late.ts'
+
 const LARGE = new URL('./looks-large.mp4', import.meta.url).href
 const SMALL = new URL('./looks.mp4', import.meta.url).href
 const STILL = new URL('./looks.jpg', import.meta.url).href
@@ -39,7 +41,7 @@ async function choose(): Promise<string> {
 
 export function openFilm(): Film {
   const still = new Image()
-  still.src = STILL
+  arrived(STILL).then(() => (still.src = STILL), console.error)
   const film = document.createElement('video')
   Object.assign(film, { muted: true, loop: true, playsInline: true })
   let over = false
