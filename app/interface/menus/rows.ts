@@ -125,10 +125,12 @@ function below({ engine }: Game, placed: number): number[] {
   return placed === engine.address('place_question_rows') ? [0, 30] : []
 }
 
+/** Menus that nobody draws: a window of ours lies there, see app/windows/settings and app/windows/match. */
+export const ownMenus = new Set([OPTIONS])
+
 /** All that a menu shows, from back to front. The pointer lights up what it is on. */
 export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<Part> {
-  // A window of ours lies there, see app/windows/settings
-  if (number === OPTIONS) return
+  if (ownMenus.has(number)) return
   const { globals, engine } = game
   const { data } = engine
   const { rows, row_count: count, chosen, list: tab } = game.list('menus', 'menu')[number]!
