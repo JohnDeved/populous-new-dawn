@@ -37,7 +37,7 @@ const scrollPage = (pane: Element | null, way: number) =>
 
 /** A field for one line has the keys. */
 const isTyped = () => document.activeElement?.matches('.pop-field') ?? false
-const isButton = (target: EventTarget) => (target as Element).closest('button') !== null
+const buttonOf = (target: EventTarget) => (target as Element).closest('button')
 
 /** Beside a window a click does nothing, and the keys stay in it. */
 const keep = (event: { target: unknown; currentTarget: unknown; preventDefault(): void }) => {
@@ -108,8 +108,8 @@ export function Window({
         onPointerDown={({ target }) => void (pressed.current = target as Element)}
         // A field gives the keys away only with the click. The window can move then, see match.css, and
         // the click would miss the button
-        onMouseDown={event => isTyped() && isButton(event.target) && event.preventDefault()}
-        onClickCapture={({ target }) => isTyped() && isButton(target) && frame.current!.focus()}
+        onMouseDown={event => isTyped() && buttonOf(event.target) && event.preventDefault()}
+        onClickCapture={({ target }) => isTyped() && buttonOf(target)?.focus()}
         {...{ onKeyDown }}
       >
         {title && <h1>{title}</h1>}
@@ -139,11 +139,16 @@ export function Button({
   )
 }
 
-/** A button that asks once more. */
+/** A button that asks once more. It forgets that as soon as it loses the keys. */
 export function Sure({ children, onClick }: { children: string; onClick(): void }) {
   const [asks, setAsks] = useState(false)
   return (
-    <span onBlur={() => setAsks(false)}>
+    <span
+      onBlur={() => setAsks(false)}
+      // In Safari a click gives a button no keys, and even takes them away
+      onMouseDown={event => event.preventDefault()}
+      onClick={({ target }) => (target as HTMLElement).focus()}
+    >
       <Button
         onClick={() => {
           if (asks) onClick()
