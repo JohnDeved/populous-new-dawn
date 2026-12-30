@@ -44,7 +44,7 @@ Then open `http://localhost:5173/`. `?mission=5` begins with a mission; [plan.md
 
 `pnpm run check` is the one check before a change goes in. Without the game's files and the built rules it leaves out the tests that need them. `pnpm run judge 5` compares mission 5 with the original.
 
-The complete previous version is at commit `77228bbf`.
+The complete previous version is in the private repo `populous-new-dawn-history`, at commit `77228bbf`.
 
 ## Credits
 

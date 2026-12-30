@@ -78,4 +78,4 @@ There is no random number function: the program repeats `r = r * 0x24A1 + 0x24DF
 - [Pop World Editor by PopRe](https://github.com/PopRe/Pop-World-Editor): compiler and decompiler for the level scripts.
 - [Rendering notes](https://github.com/peterderivaz/populous) by peterderivaz.
 - `manual.pdf` and `quick reference card.pdf` in the game folder.
-- Our old research by topic: `git ls-tree --name-only 77228bbf decomp/research/`. Parts of it are wrong. The documents here win.
+- Our old research by topic: `git ls-tree --name-only 77228bbf decomp/research/` in the private repo `populous-new-dawn-history`. Parts of it are wrong. The documents here win.
