@@ -74,7 +74,7 @@ const CAMERA_PLACES = 0x3c
 
 /** The part of the player. It is taken before the match goes back, and put again afterwards. */
 export class Screen {
-  private readonly parts: { at: number; content: Uint8Array }[]
+  private readonly parts: { at: number; readonly content: Uint8Array }[]
   private readonly game: Game
   private session = 0
   private options = 0
@@ -139,9 +139,24 @@ export class Screen {
     }
   }
 
-  put(): void {
+  /** The part of this tribe is the player's now, as it was in the old one. For somebody who watches. */
+  moveTo(seat: number): void {
     const { globals, player, engine } = this.game
+    const way = (seat - globals.player_tribe) * TRIBE
+    for (const part of this.parts.slice(-OWN.length)) {
+      engine.bytes.copyWithin(part.at + way, part.at, part.at + part.content.length)
+      part.at += way
+    }
+    const places = player.flags2 & CAMERA_PLACES
+    globals.player_tribe = seat
+    const next = this.game.player
+    next.flags2 = (next.flags2 & ~CAMERA_PLACES) | places
+  }
+
+  put(): void {
+    const { globals, engine } = this.game
     for (const { at, content } of this.parts) engine.bytes.set(content, at)
+    const { player } = this.game
     globals.session_flags = (this.session & ~DECIDED) | (globals.session_flags & DECIDED)
     globals.level_flags_2 = (this.options & ~ARMAGEDDON) | (globals.level_flags_2 & ARMAGEDDON)
     player.flags2 = (player.flags2 & ~CAMERA_PLACES) | this.places
