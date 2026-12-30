@@ -14,7 +14,7 @@ import { createSettings } from '../app/settings.ts'
 import { gameVersion, isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
 import { fileOf } from '../bridge/match-file.ts'
-import { IMPROVED, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
+import { IMPROVED, MENU_OPEN, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
 import { net, own, pass } from './match-net.ts'
 import { tellMatch } from './original/match-report.ts'
 import { packedFiles } from './packs.ts'
@@ -568,11 +568,15 @@ test(
     room.ready(true)
     await play(100)
     const { next } = room.options
+    const hear = (name: string, event = {}) =>
+      listeners.get(name)?.({ timeStamp: 1e6, target: null, ...event } as Event)
     room.start()
+    await play(500)
+    // The match began behind another window
+    pass(6000)
+    hear('visibilitychange')
     await play(4000)
     const { match } = room
-    const hear = (name: string, event: object) =>
-      listeners.get(name)?.({ timeStamp: 1e6, target: null, ...event } as Event)
     const click = async (x: number, order = 0) => {
       hear('mousedown', { button: 0, clientX: x, clientY: 200 })
       game.point({ screen: { x: 300, y: 200 }, ground: { x: 5000, y: 6000 }, onWorld: true })
@@ -584,48 +588,69 @@ test(
     }
     await click(310, ORDER)
     await click(320)
+    // A click that does nothing, and at once a key with an order of its own
+    await click(330)
+    hear('keydown', { code: 'KeyG' })
+    give(ORDER)
+    await play(100)
     hear('keydown', { code: 'KeyM' })
+    // He is faster than the page
+    hear('keydown', { code: 'KeyJ' })
     // The chat is open now
     Object.assign(document, { activeElement: {} })
-    for (const typed of ['KeyQ', 'KeyZ']) hear('keydown', { code: typed })
+    for (const typed of ['KeyQ', 'KeyZ', 'Enter']) hear('keydown', { code: typed })
     room.say('a secret plan')
     Object.assign(document, { activeElement: undefined })
+    hear('keydown', { code: 'KeyH' })
+    // In the menu no chat opens
+    game.globals.level_flags_1 |= MENU_OPEN
+    for (const typed of ['KeyM', 'KeyU', 'KeyV']) hear('keydown', { code: typed })
+    hear('mousedown', { button: 0, clientX: 340, clientY: 200 })
+    hear('mouseup', { button: 0, clientX: 340, clientY: 200 })
+    game.globals.level_flags_1 &= ~MENU_OPEN
     for (const deltaY of [100, 50]) hear('wheel', { deltaY, clientX: 1, clientY: 2 })
 
     net.isCut = true
     await play(1000)
     give(ORDER)
     while (!match!.waits) await play(100)
-    await play(3000)
+    await play(4000)
     net.isCut = false
     let stood = 0
     for (; match!.waits; stood += 100) await play(100)
-    await play(2000)
+    await play(6000)
     // The match is over, and its file is still there
     room.leave()
     await play(200)
     await flow.title(MULTIPLAYER)
     hear('keydown', { code: 'KeyX' })
     const text = JSON.stringify(fileOf(match!, 'x'))
-    const { presses, troubles, lost, sums } = (JSON.parse(text) as ReturnType<typeof fileOf>).seen!
-    const [first, second, key, wheel] = presses
-    assert.equal(presses.length, 4, text)
+    const { from, presses, troubles, lost, sums } = (JSON.parse(text) as ReturnType<typeof fileOf>)
+      .seen!
+    const hidden = troubles.find(({ what }) => what === 'hidden')!
+    assert.ok(from === 0 && hidden.turn < 12 && Math.abs(hidden.ms! - 6000) < 100)
+    const [first, second, third, hotkey, chat, key, menu, wheel] = presses
+    assert.equal(presses.length, 8, text)
     assert.deepEqual(
       [first!.what, first!.place, first!.to, first!.ground, first!.heard, first!.onWorld],
       ['left', [310, 200], [311, 200], [5000, 6000], true, true]
     )
     assert.deepEqual([first!.orders!.length, first!.orders![0]![1]], [1, ORDER])
     assert.deepEqual([second!.heard, second!.orders], [true, undefined])
-    assert.deepEqual([key!.what, wheel!.what, wheel!.way], ['KeyM', 'wheel', 150])
+    assert.deepEqual([third!.heard, third!.orders], [true, undefined])
+    assert.deepEqual([hotkey!.what, hotkey!.orders?.length], ['KeyG', 1])
+    assert.deepEqual([chat!.what, key!.what], ['KeyM', 'KeyH'])
+    assert.deepEqual([menu!.place, menu!.onPage], [[340, 200], true])
+    assert.deepEqual([wheel!.what, wheel!.way], ['wheel', 150])
     const secret = Object.values(JSON.parse(kept.get('match')!) as Record<string, string>)
     assert.ok(secret.length > 0)
-    for (const one of [code, next, ...secret, 'secret plan', 'KeyQ', 'KeyZ', 'KeyX'])
-      assert.ok(!text.includes(one), one)
+    for (const one of [code, next, ...secret, 'secret plan', ...'JQZUVX'])
+      assert.ok(!text.includes(one.length > 1 ? one : `Key${one}`), one)
 
-    // The page finds out after three seconds, but nothing comes from the first moment on
+    // The page finds out after three to five seconds, but the line is gone from the first moment on
     const [waits, line] = ['waits', 'line'].map(name => troubles.find(({ what }) => what === name))
-    assert.ok(Math.abs(waits!.ms! - 3000 - stood) <= 200, `${waits!.ms} ${stood}`)
-    assert.ok(line!.at > waits!.at && line!.ms! < waits!.ms!, `${line!.ms}`)
+    assert.ok(Math.abs(waits!.ms! - 4000 - stood) <= 200, `${waits!.ms} ${stood}`)
+    assert.ok(line!.at < waits!.at && line!.ms! > waits!.ms!, `${line!.ms}`)
     assert.deepEqual(
       lost.map(({ sent, packet }) => [sent, packet[12]]),
       [[true, ORDER]]

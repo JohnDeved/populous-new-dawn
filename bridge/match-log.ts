@@ -6,17 +6,19 @@
 import type { Game } from './game.ts'
 import type { Match } from './match.ts'
 
+/** Milliseconds since the page has the match, and the turn on the screen. */
+interface Moment {
+  at: number
+  turn: number
+}
 /** Something that kept him from playing. */
-export interface Trouble {
+export interface Trouble extends Moment {
   /**
    * `line`: the line to the server is gone. `waits`: nothing comes from it, and the picture stands still. `behind`:
    * the picture stands still until the match has caught up. `hidden` and `stood`: the page has no ticks, because
    * nobody sees it, or the computer does something else.
    */
   what: 'line' | 'waits' | 'behind' | 'hidden' | 'stood'
-  /** The turn on the screen, and milliseconds since the page has the match. */
-  turn: number
-  at: number
   /** How long. Without it: until the file was made. */
   ms?: number
 }
@@ -33,25 +35,22 @@ export interface Correction {
   /** People who were elsewhere, and those who were in only one of the two pictures. */
   moved: number
   changed: number
-  /** Who has jumped the farthest. */
+  /** Who has jumped the farthest. No Wildman: a better guess has them born in another place. */
   most?: Jump & { id: number; model: number }
   /** Those Shamans that were different: where, and her life before and after. 0: she was not there. */
   shamans?: (Jump & { life: [before: number, after: number] })[]
 }
 /** A key, a button of the mouse, a finger or the wheel. */
-export interface Press {
-  /** The turn on the screen, and milliseconds since the page has the match. */
-  turn: number
-  at: number
+export interface Press extends Moment {
   /** `left`, `middle`, `right`, `touch`, `wheel`, or the place of the key, such as `KeyP`. */
   what: string
   /** In pixels of the window: where it went down, and where it came up. */
   place?: [x: number, y: number]
   to?: [x: number, y: number]
-  /** How long it was down, and how far the wheel has turned. */
+  /** How long it was down, 0 for a key, and how far the wheel has turned. */
   ms?: number
   way?: number
-  /** It was for a button or window of the page, not for the game. */
+  /** It was for a button or window of the page or for the menu, not for the match. */
   onPage?: boolean
   /** `pointer_tool` and how many were selected before it, and that the game took no input. */
   hand?: number
@@ -66,12 +65,14 @@ export interface Press {
   orders?: [turn: number, command: number][]
 }
 export interface Seen {
-  /** The first turn on his screen. More than 0 if the page was loaded again, or he came later. */
+  /** How old the match was when his page came to it. More than 0 if it was loaded again, or he came later. */
   from: number
-  /** The way to the server and back in milliseconds: the longest in each second of the match. */
+  /** The way to the server and back in milliseconds: the one in the middle for each second of the match. */
   ways: (number | null)[]
   troubles: Trouble[]
+  /** The largest ones, and how many there were. */
   corrections: Correction[]
+  corrected: number
   /** His orders that never counted: when he saw them, and whether they were sent at all. */
   lost: { turn: number; sent: boolean; packet: number[] }[]
   /** The sums that the page has sent, and the turns of which the server has said that the games differ. */
@@ -96,6 +97,8 @@ const [TRIBES, TRIBE, SHAMAN] = [80, 3173, 0x89d]
 const [OBJECTS, OBJECT, PEOPLE_END] = [0x432b0, 179, 1840]
 const [KIND, OWNER, PLACE, LIFE] = [0x2a, 0x2f, 0x3d, 0x6e]
 const PERSON = 1
+/** Class and model of a Wildman. */
+const WILDMAN = 0x101
 
 export class MatchLog {
   readonly seen: Seen = {
@@ -103,6 +106,7 @@ export class MatchLog {
     ways: [],
     troubles: [],
     corrections: [],
+    corrected: 0,
     lost: [],
     sums: [],
     differs: [],
@@ -114,11 +118,17 @@ export class MatchLog {
   private readonly began: number
   /** Those that have not ended. */
   private readonly open = new Map<Trouble['what'], Trouble>()
-  /** The last tick: when, its turn, and whether the page was hidden since. */
-  private last: { at: number; turn: number } | undefined
+  /** The last tick, and whether the page was hidden since. */
+  private last: Moment = { at: 0, turn: 0 }
   private wasHidden = false
-  /** Those that are down, and the last one of all. */
+  /** When something has come from the server. */
+  private came: Moment | undefined
+  /** All ways of a second. */
+  private trips: { second: number; all: number[] } | undefined
+  /** Those that are down, the last one with a place, the last key, and the one that orders come of now. */
   private readonly down = new Map<string, Press>()
+  private pointer: Press | undefined
+  private key: Press | undefined
   private press: Press | undefined
 
   constructor(game: Game, match: Match, now: () => number) {
@@ -133,19 +143,33 @@ export class MatchLog {
 
   /** The page has measured the way to the server and back. */
   way(trip: number): void {
-    const { ways } = this.seen
     const second = Math.floor(this.match.closed / 12)
-    ways[second] = Math.max(ways[second] ?? 0, Math.round(trip))
+    if (this.trips?.second !== second) this.trips = { second, all: [] }
+    const { all } = this.trips
+    all.push(Math.round(trip))
+    this.seen.ways[second] = all.toSorted((a, b) => a - b)[(all.length - 1) >> 1]!
   }
 
+  /** Something has come from the server. */
+  hears(): void {
+    const { closed, turn } = this.match
+    // The first message has all that was before
+    if (!this.came && closed > GAP) this.seen.from = closed
+    this.is('line', false)
+    this.came = { at: this.at, turn }
+  }
+  /** The page finds out that the line is gone. That can take seconds. */
+  breaks(): void {
+    this.is('line', true, this.came)
+  }
   /** It is so from now on, or no longer. */
-  is(what: Trouble['what'], on: boolean): void {
+  private is(what: Trouble['what'], on: boolean, since = this.last): void {
     const one = this.open.get(what)
     if (on === Boolean(one)) return
     if (one) {
       one.ms = this.at - one.at
       this.open.delete(what)
-    } else this.open.set(what, this.trouble({ what, turn: this.match.turn, at: this.at }))
+    } else this.open.set(what, this.trouble({ what, ...since }))
   }
   private trouble(one: Trouble): Trouble {
     keep(this.seen.troubles, one)
@@ -155,13 +179,11 @@ export class MatchLog {
     this.wasHidden = true
   }
   tick(): void {
-    const { at, last, match, seen } = this
+    const { at, last, match } = this
     const { turn } = match
-    if (last && at - last.at > STANDS)
+    if (at - last.at > STANDS)
       this.trouble({ ...last, what: this.wasHidden ? 'hidden' : 'stood', ms: at - last.at })
     this.wasHidden = false
-    // All that was before comes at once
-    if ((last?.turn ?? 0) < GAP && turn > GAP + (last?.turn ?? 0)) seen.from = turn
     this.last = { at, turn }
     this.is('waits', match.waits)
     this.is('behind', match.behind > GAP)
@@ -194,7 +216,7 @@ export class MatchLog {
       const way = far(at)
       if (way <= step) continue
       moved++
-      if (way > most) [most, who] = [way, at]
+      if (way > most && now !== WILDMAN) [most, who] = [way, at]
     }
     const shamans: Correction['shamans'] = []
     for (let seat = 0; seat < 4; seat++) {
@@ -214,6 +236,7 @@ export class MatchLog {
     if (!moved && !changed && !shamans.length) return
     const id = (who - OBJECTS) / OBJECT
     const [seat, model] = [is.getUint8(who + OWNER), is.getUint8(who + KIND + 1)]
+    this.seen.corrected++
     const all = this.seen.corrections
     all.push({
       turn,
@@ -255,19 +278,23 @@ export class MatchLog {
     }
     const one: Press = { turn: this.match.turn, at, what, ...more }
     keep(this.seen.presses, one, PRESSES)
-    if (what !== 'wheel' && one.place) this.down.set(what, (this.press = one))
+    if (what === 'wheel') return
+    this.press = one
+    if (one.place) this.down.set(what, (this.pointer = one))
+    else this.key = one
   }
   /** It comes up again. */
   released(what: string, to: [x: number, y: number]): void {
     const press = this.down.get(what)
     if (!press) return
     this.down.delete(what)
-    this.press = press
+    this.press = this.pointer = press
     press.to = to
     press.ms = this.at - press.at
   }
-  /** The game gets it. */
-  heard(more: Partial<Press>): void {
+  /** The game gets the last one of these, maybe after others have come. */
+  heard(which: 'pointer' | 'key', more: Partial<Press> = {}): void {
+    this.press = this[which]
     const press = this.belongs()
     if (press) Object.assign(press, more, { heard: true })
   }

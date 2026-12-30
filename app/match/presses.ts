@@ -2,7 +2,8 @@
  * What the player does with keys, mouse, wheel and fingers in a match, for its log. The recorder of missions
  * rests in a match, because the match goes back, see app/developer/record.ts.
  *
- * What he types stays with him: a key counts only while nothing of the page has the focus.
+ * What he types stays with him: a key counts only while nothing of the page has the focus, no menu is open, and
+ * nothing is about to take a text.
  */
 import type { Game, Pointed } from '../../bridge/game.ts'
 import type { MatchLog } from '../../bridge/match-log.ts'
@@ -13,6 +14,8 @@ const BUTTONS = ['left', 'middle', 'right']
 const TYPES = 4
 /** After a tap browsers also tell of a click with the mouse, in so many milliseconds. */
 const SAME = 1000
+/** Milliseconds without a key after which nobody goes on with a text. */
+const STOPS = 2000
 
 const placeOf = ({ clientX, clientY }: MouseEvent): [x: number, y: number] => [
   Math.round(clientX),
@@ -25,7 +28,7 @@ const isOnPage = ({ target }: Event) => target instanceof Element && target.node
 /** From now on. The result ends it. */
 export function notePresses(game: Game, log: MatchLog): () => void {
   const { globals } = game
-  const { point, mouse } = game
+  const { point, mouse, key } = game
   const ends = new AbortController()
   // Before the others: they change what is in hand, and some keep an event for themselves
   const first = { capture: true, passive: true, signal: ends.signal }
@@ -36,19 +39,30 @@ export function notePresses(game: Game, log: MatchLog): () => void {
   const situation = () => ({
     hand: globals.pointer_tool,
     selected: game.player.selected_count,
-    ...((globals.level_flags_1 & LOCKED || isMenuOpen(game)) && { locked: true }),
+    ...(globals.level_flags_1 & LOCKED && { locked: true }),
   })
-  let touched = -Infinity
+  let [touched, typed] = [-Infinity, -Infinity]
   function down(what: string, event: MouseEvent) {
     const place = placeOf(event)
-    log.pressed(what, { place, ...(isOnPage(event) ? { onPage: true } : situation()) })
+    const forMatch = !isOnPage(event) && !isMenuOpen(game)
+    log.pressed(what, { place, ...(forMatch ? situation() : { onPage: true }) })
   }
 
   on('keydown', event => {
-    const { code, repeat } = event
-    if (repeat || (document.activeElement ?? document.body) !== document.body) return
+    const { code, key: letter, repeat } = event
+    if (repeat) return
+    const now = performance.now()
+    const inField = (document.activeElement ?? document.body) !== document.body
+    if (inField || now - typed < STOPS) {
+      const isDone = inField && (code === 'Enter' || code === 'Escape')
+      typed = isDone ? -Infinity : now
+      return
+    }
+    // It opens the chat, but only after the next tick, and in a menu not at all. He types on all the same
+    if (code === 'KeyM' || letter === 'm') typed = now
     // The game has a line to type into, too
-    if (!globals.typed_text && globals.pointer_tool !== TYPES) log.pressed(code, situation())
+    if (globals.typed_text || globals.pointer_tool === TYPES || isMenuOpen(game)) return
+    log.pressed(code, { ms: 0, ...situation() })
   })
   on('pointerdown', event => {
     if (event.pointerType !== 'touch') return
@@ -66,7 +80,8 @@ export function notePresses(game: Game, log: MatchLog): () => void {
   })
   on('mouseup', event => log.released(BUTTONS[event.button] ?? 'button', placeOf(event)))
   on('wheel', event => log.pressed('wheel', { place: placeOf(event), way: event.deltaY, ms: 0 }))
-  addEventListener('visibilitychange', () => void (document.hidden && log.hidden()), first)
+  // Also when it is seen again: the match can begin behind another window
+  addEventListener('visibilitychange', () => log.hidden(), first)
 
   let pointed: Pointed | undefined
   game.point = given => {
@@ -75,15 +90,19 @@ export function notePresses(game: Game, log: MatchLog): () => void {
   }
   game.mouse = (button, isDown) => {
     const { ground, person, onWorld } = pointed ?? {}
-    log.heard({
+    log.heard('pointer', {
       ...(onWorld && { onWorld }),
       ...(ground && { ground: [ground.x, ground.y] }),
       ...(person && { person }),
     })
     mouse.call(game, button, isDown)
   }
+  game.key = (code, isDown, letter) => {
+    if (isDown) log.heard('key')
+    key.call(game, code, isDown, letter)
+  }
   return () => {
     ends.abort()
-    Object.assign(game, { point, mouse })
+    Object.assign(game, { point, mouse, key })
   }
 }

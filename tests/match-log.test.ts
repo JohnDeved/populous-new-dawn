@@ -15,7 +15,7 @@ import { tellMatch } from './original/match-report.ts'
 const STEP = 112
 /** In the state: the place and the life of an object. */
 const [STATE, PLACE, LIFE] = [0x89d178, 0x3d, 0x6e]
-const SHAMAN = 7
+const [WILDMAN, SHAMAN] = [1, 7]
 const PLAN: Plan = {
   name: 'log',
   map: 80,
@@ -71,7 +71,8 @@ function look(match: Match) {
       else {
         const way = wayOf({ x, y }, old)
         if (way > step) moved++
-        far = Math.max(far, way > step ? way : 0)
+        // They are born elsewhere in a better guess, and that is no jump
+        if (way > step && (who & 15) !== WILDMAN) far = Math.max(far, way)
       }
     }
     for (const id of before.people.keys()) if (!after.has(id)) changed++
@@ -97,6 +98,7 @@ function look(match: Match) {
 test('the log of a match says what a bad line did to the picture', { skip }, async () => {
   const matches: { match: Match; seen: ReturnType<typeof look> }[] = []
   const troubles: Plan['troubles'] = [
+    { at: 0, who: 2, what: 'hide', seconds: 5 },
     { at: 6, who: 1, what: 'cut' },
     { at: 11, who: 1, what: 'stall', seconds: 4 },
     { at: 18, who: 0, what: 'reload' },
@@ -107,6 +109,10 @@ test('the log of a match says what a bad line did to the picture', { skip }, asy
   const [ann, bob, again] = [0, 1, 0].map((seat, i) =>
     matches.filter(one => one.match.plan.seat === seat).at(i === 2 ? -1 : 0)
   )
+  const late = matches.find(({ match }) => match.plan.seat === 2)!.match.log.seen
+  // His page has played nothing for so long, but it was there
+  assert.equal(late.from, 0)
+  assert.ok(late.troubles[0]!.turn === 0 && late.troubles[0]!.ms! > 4000)
   let lost = 0
   const corrections: number[] = []
   for (const { match, seen } of [ann!, bob!, again!]) {
@@ -121,6 +127,7 @@ test('the log of a match says what a bad line did to the picture', { skip }, asy
       seen.corrections
     )
     corrections.push(log.corrections.length)
+    assert.equal(log.corrected, seen.corrections.length)
     assert.deepEqual(log.sums, seen.sums)
 
     // The orders that went out and that no turn has. The last ones are still on their way
@@ -167,7 +174,7 @@ test('a report says when the game of a player went another way', { skip }, async
   // Two clicks for an order, and only one gave it
   for (const isLost of [false, true]) {
     ann!.log.pressed('left', { place: [1, 2], hand: SELECTED, selected: isLost ? 3 : 4 })
-    ann!.log.heard({ onWorld: true })
+    ann!.log.heard('pointer', { onWorld: true })
     if (!isLost) ann!.log.given(ann!.turn, 0x57)
     ann!.log.released('left', [1, 2])
   }
@@ -179,9 +186,14 @@ test('a report says when the game of a player went another way', { skip }, async
   const { life } = ann!['game'].view('person', own! + STATE)
   was.setInt16(own! + LIFE, 0, true)
   was.setUint16(enemy! + PLACE, was.getUint16(enemy! + PLACE, true) + 3000, true)
+  // Two Wildmen are born in the other's place
+  const wild: number[] = []
+  ann!['game'].each(({ id, model }) => void (model === WILDMAN && wild.push(id)), 1)
+  const placeOf = (id: number) => ann!['game'].object(id)!.address - STATE + PLACE
+  was.setUint16(placeOf(wild[0]!), was.getUint16(placeOf(wild[0]!), true) + 0x7000, true)
   ann!.log.corrected(screen, ann!.turn)
   const { most, shamans, moved, changed } = ann!.log.seen.corrections.at(-1)!
-  assert.deepEqual([moved, changed, most!.seat, most!.far, most!.model], [1, 0, 1, 3000, SHAMAN])
+  assert.deepEqual([moved, changed, most!.seat, most!.far, most!.model], [2, 0, 1, 3000, SHAMAN])
   assert.deepEqual(
     shamans!.slice(0, 2).map(({ seat, far }) => [seat, far]),
     [
@@ -193,16 +205,28 @@ test('a report says when the game of a player went another way', { skip }, async
   const [hers, his] = [await tell(ann!), await tell(bob!)]
   assert.ok(!hers.different && !hers.text.includes('BAD'), hers.text)
   assert.match(hers.text, /the same game, at all \d+ sums/)
-  assert.match(hers.text, /1 of his last 2 clicks.*:\n.* 3 selected: the game has heard it/)
+  assert.match(
+    hers.text,
+    /1 of his last 2 clicks.*:\n.* 3 people selected: the game got the click, but no order/
+  )
   assert.ok(his.different)
   // A sum every five seconds, and the server tells him to play it again
   assert.match(his.text, /BAD .* between 0:(15|20) and 0:(20|25) .* right again at 0:/)
   assert.match(his.text, /The server said that games differ: 0:2/)
 
-  // A file from before the log, and one of another version
+  // More than the log keeps
+  for (let i = 0; i < 4000; i++) ann!.log.corrected(screen, ann!.turn)
+  const { corrected, corrections } = ann!.log.seen
+  assert.ok(corrected > 4000 && corrections.length < 4000)
+  const words = `guessed wrong ${corrected} times. The ${corrections.length} largest are in the file`
+  assert.ok((await tell(ann!)).text.includes(words))
+
+  // A file from before the log, and one of another version, where a difference says nothing
   const old = fileOf(ann!, gameVersion())
   delete old.seen
   const { lines, different } = await tellMatch(old, {})
   assert.ok(!different && lines.some(line => line.includes('older file')))
-  assert.match((await tell(ann!, '0123')).text, /ANOTHER VERSION/)
+  const other = await tell(bob!, '0123')
+  assert.match(other.text, /ANOTHER VERSION[^]*another game: his went[^]*That says nothing/)
+  assert.ok(!other.different && !other.text.includes('BAD'))
 })

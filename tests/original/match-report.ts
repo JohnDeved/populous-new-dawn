@@ -25,7 +25,7 @@ const TROUBLES: Record<Trouble['what'], string> = {
   waits: 'the picture stood still, because nothing came from the server',
   behind: 'the picture stood still until the match had caught up',
   hidden: 'the page was hidden',
-  stood: 'the page stood still, because the computer did something else',
+  stood: 'the page stood still, because it or the computer was busy',
 }
 /** With one of these in hand a click on the world is an order. */
 const WANTS_ORDER = new Set([BUILDING_IN_HAND, HOLDS_ORDER, HOLDS_PERSON, SELECTED, SPELL_IN_HAND])
@@ -87,10 +87,11 @@ export async function tellMatch(
   if (more.error) lines.push(`The page has stopped with: ${more.error}`)
   const own = gameVersion()
   const isOther = file.version !== own
+  const bad = isOther ? '' : 'BAD '
   if (isOther)
     lines.push(
       `ANOTHER VERSION of the game made this file: ${file.version}, and here is ${own}.`,
-      `    So it can go another way here, and nothing is wrong. Trust only the commit ${more.version ?? 'of that time'}`
+      `    To be sure of what is below, check out commit ${more.version ?? 'of that day'} and run this again`
     )
 
   // Once more, with a look at what the page could not know
@@ -128,7 +129,7 @@ export async function tellMatch(
     const before = seen!.sums.findLast(([turn]) => turn < first)?.[0] ?? 0
     const right = seen!.sums.find(([turn]) => turn > first && !wrong.has(turn))?.[0]
     lines.push(
-      `BAD Played again it is another game: his went another way between ${clock(before)} and ${clock(first)}` +
+      `${bad}Played again it is another game: his went another way between ${clock(before)} and ${clock(first)}` +
         ` (turns ${before} to ${first})` +
         (right ? `, and was right again at ${clock(right)}` : ', and stayed so')
     )
@@ -139,8 +140,11 @@ export async function tellMatch(
         : 'Played again. The file has no sums, so nothing says whether his game was the same'
     )
   if (!isSameEnd)
-    lines.push(`BAD Played again he has not ${file.result}: ${played!.result ?? 'open'}`)
-  const different = first !== undefined || !isSameEnd
+    lines.push(`${bad}Played again he has not ${file.result}: ${played!.result ?? 'open'}`)
+  const isAnother = first !== undefined || !isSameEnd
+  if (isOther && isAnother)
+    lines.push('    That says nothing, because the versions are not the same')
+  const different = isAnother && !isOther
   if (!seen) {
     lines.push('It is an older file. It has only the orders, and not what he saw')
     return { lines, different }
@@ -150,9 +154,11 @@ export async function tellMatch(
     lines.push(`The server said that games differ: ${seen.differs.map(clock).join(', ')}`)
   if (seen.from)
     lines.push(
-      `What he saw is known only from ${clock(seen.from)} on: he loaded the page again, or came then`
+      `What he saw is known only from ${clock(seen.from)} on: his page came to the match then, or was loaded again`
     )
-  const ways = seen.ways.flatMap((way, second) => (way === null ? [] : { way, second }))
+  const ways = seen.ways.flatMap((way, second) =>
+    way === null || 12 * second < seen.from ? [] : { way, second }
+  )
   if (ways.length) {
     ways.sort((a, b) => a.way - b.way)
     const [usual, slow, worst] = [0.5, 0.95, 1].map(
@@ -163,7 +169,9 @@ export async function tellMatch(
     )
   }
   // Not before he saw anything, nor the moment in which a page finds that it is late
-  const breaks = seen.troubles.filter(({ turn, ms = SHORT }) => turn >= seen.from && ms >= SHORT)
+  const breaks = seen.troubles
+    .filter(({ turn, ms = SHORT }) => turn >= seen.from && ms >= SHORT)
+    .toSorted((a, b) => a.at - b.at)
   list(
     `${some(breaks.length, 'break')} of the line or the picture`,
     breaks.map(
@@ -173,8 +181,12 @@ export async function tellMatch(
     2 * SHOWN
   )
 
-  const { corrections } = seen
-  lines.push(`The picture had guessed wrong ${some(corrections.length, 'time')}`)
+  const { corrections, corrected } = seen
+  const fewer = corrected > corrections.length
+  lines.push(
+    `The picture had guessed wrong ${some(corrected, 'time')}${fewer ? `. The ${corrections.length} largest are in the file` : ''}`,
+    '    It runs some turns ahead of the server, 12 in a second. If an order of the others comes then, people jump'
+  )
   function largest(
     about: string,
     all: Correction[],
@@ -228,7 +240,7 @@ export async function tellMatch(
     })
   const late = given.filter(one => one.late > 0).toSorted((a, b) => b.late - a.late)
   list(
-    `${late.length} of his ${some(given.length, 'order')} counted later than he saw them, the latest`,
+    `${late.length} of his ${some(given.length, 'order')} counted later than he saw them${late.length ? ', the latest' : ''}`,
     late.map(
       ({ saw, packet, late: by }) =>
         `${clock(saw)}  ${nameOf(packet)}, ${some(by, 'turn')} later (${inSeconds((by * 1000) / 12)})`
@@ -259,7 +271,9 @@ export async function tellMatch(
       (!press.heard || press.onWorld) &&
       (WANTS_ORDER.has(press.hand!) || onOwn.has(press))
   )
-  const clicks = seen.presses.filter(({ what }) => what === 'left' || what === 'touch')
+  const clicks = seen.presses.filter(
+    ({ what, onPage }) => !onPage && (what === 'left' || what === 'touch')
+  )
   list(
     `${silent.length} of his last ${some(clicks.length, 'click')}, since ${clock(seen.presses[0]?.turn ?? turns)}, with something in hand but no order`,
     silent
@@ -274,15 +288,15 @@ export async function tellMatch(
             : hand === BUILDING_IN_HAND
               ? 'a building in hand'
               : onOwn.has(press)
-                ? 'on one of his people'
-                : `${selected} selected${person ? ', on somebody' : ''}`
+                ? 'nothing in hand, on one of his people'
+                : `${selected} ${selected === 1 ? 'person' : 'people'} selected${person ? ', on somebody' : ''}`
         const why = stands
           ? TROUBLES[stands.what]
           : locked
             ? 'the game took no input'
             : heard
-              ? 'the game has heard it'
-              : 'the page has not given it to the game'
+              ? 'the game got the click, but no order came of it'
+              : 'the page has not given the click to the game'
         return `${clock(turn)}  ${what}: ${why}`
       })
       .toReversed()

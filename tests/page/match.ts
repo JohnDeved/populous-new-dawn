@@ -18,12 +18,21 @@ import type { BrowserContext, Page, WebSocketRoute } from 'playwright-core'
 import { createServer } from 'vite'
 import type { Reports } from '../../app/developer/report.ts'
 import type { Flow } from '../../app/flow.ts'
+import type { OwnMenuRow } from '../../app/interface/game-menu/own-row.ts'
 import type { Picture, Room, Settings } from '../../app/parts.ts'
 import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
 import type { MatchFile } from '../../bridge/match-file.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PAUSED, PLAYING, RUNS } from '../../bridge/situation.ts'
+import {
+  IMPROVED,
+  MENU_OPEN,
+  NETWORK,
+  NO_PLACE,
+  PAUSED,
+  PLAYING,
+  RUNS,
+} from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
 import { tellMatch } from '../original/match-report.ts'
 
@@ -32,6 +41,7 @@ declare const game: Game
 declare const picture: Picture
 declare const settings: Settings
 declare const flow: Flow
+declare const interfaces: { readonly ownRow: OwnMenuRow }
 declare const reports: Reports
 declare const room: Room & { readonly match: Match | undefined }
 /** What `prepare` puts there. */
@@ -512,9 +522,45 @@ report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
 
 if (watching) report(!spoken.length, 'those who watch have only sent sums', spoken)
 
+/** With the mouse, on our row in the menu over the game. */
+async function openByMouse(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(bit => (game.globals.level_flags_1 & bit) !== 0, MENU_OPEN)
+  const place = await page.waitForFunction(() => {
+    for (let y = 0; y < 480; y++) if (interfaces.ownRow.holds(320, y)) return y + 5
+    return undefined
+  })
+  await page.mouse.move(320, (await place.jsonValue())!)
+  await wait(150)
+  await page.mouse.down()
+  await page.mouse.up()
+}
+/** While the page stands still, as from a quick hand: it gets all of them at once. */
+async function typeAhead(page: Page, letters: string) {
+  const line = await page.context().newCDPSession(page)
+  const stands = page.evaluate(() => {
+    for (const at = performance.now(); performance.now() < at + 800;);
+  })
+  await wait(100)
+  await Promise.all(
+    [...letters].flatMap(key =>
+      (['keyDown', 'keyUp'] as const).map(type =>
+        line.send('Input.dispatchKeyEvent', {
+          type,
+          key,
+          code: `Key${key.toUpperCase()}`,
+          windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+        })
+      )
+    )
+  )
+  await stands
+}
+
 /** Opens the window for a report and takes the file. */
 async function reportOf({ net, page }: Seat, words = '') {
-  await page.evaluate(() => reports.open())
+  if (await page.evaluate(() => room.state === 'plays')) await openByMouse(page)
+  else await page.evaluate(() => reports.open())
   await page.waitForSelector('.pop-window textarea')
   await page.click('.pop-window textarea')
   await page.keyboard.type(words)
@@ -536,7 +582,7 @@ async function reportOf({ net, page }: Seat, words = '') {
 {
   const seat = seats.at(-1)!
   const { net, page } = seat
-  await page.keyboard.press('m')
+  await typeAhead(page, 'mzebra')
   await page.locator('.pop-talk input:focus').waitFor({ timeout: 2000 })
   await page.keyboard.type('zebra')
   await page.keyboard.press('Enter')
@@ -571,6 +617,10 @@ async function reportOf({ net, page }: Seat, words = '') {
     ])
     report(ways.length > 30, 'seconds with the way to the server', ways.length)
   }
+  report(
+    presses.findLast(({ what }) => what === 'left')?.onPage === true,
+    'the click on our row is none in the match'
+  )
   // What he has typed and what is secret stays with him
   const secret = await page.evaluate(() => [
     room.options.next,

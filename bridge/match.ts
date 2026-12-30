@@ -269,7 +269,7 @@ export class Match {
     }
     // A new line begins with all that the server knows. What is not in it never came there
     this.forget(({ old }) => old)
-    this.log.is('line', false)
+    this.log.hears()
   }
 
   /** These orders do not come back any more. */
@@ -303,7 +303,7 @@ export class Match {
   reconnected(): void {
     for (const turn of this.orders.keys()) if (turn > this.closed) this.orders.delete(turn)
     for (const one of this.given) one.old = true
-    this.log.is('line', true)
+    this.log.breaks()
   }
 
   /**
