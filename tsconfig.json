@@ -17,5 +17,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["app", "bridge", "tests", "mods", "tools", "vite.config.ts"]
+  "include": ["app", "bridge", "tests", "mods", "server", "tools", "vite.config.ts"]
 }

@@ -1,0 +1,225 @@
+/** A place for the match server without a network: lines, storage and time are stand-ins. For tests. */
+import { registerHooks } from 'node:module'
+import { mock } from 'node:test'
+import type { Line, Namespace, State } from 'cloudflare:workers'
+import type { Told } from './server.ts'
+
+/** What a line has brought to a page. */
+type News = Partial<Told> & { refused?: string; differs?: number; chat?: string; from?: number }
+
+export class Socket implements Line {
+  readyState: number = WebSocket.OPEN
+  got: (News | Uint8Array)[] = []
+  /** The page at the other end. Without one everything stays in `got`. */
+  heard?: (data: string | Uint8Array) => void
+  closed?: () => void
+  /** Holds back what is sent while a write is not safe, as the platform does. */
+  gate = (send: () => void) => send()
+  private note: unknown = null
+  send(data: string | Uint8Array) {
+    if (this.readyState !== WebSocket.OPEN) throw new TypeError('closed')
+    const sent = typeof data === 'string' ? data : data.slice()
+    this.gate(() => {
+      if (this.heard) this.heard(sent)
+      else this.got.push(typeof sent === 'string' ? (JSON.parse(sent) as News) : sent)
+    })
+  }
+  close() {
+    if (this.readyState === WebSocket.CLOSED) return
+    this.readyState = WebSocket.CLOSED
+    this.closed?.()
+  }
+  serializeAttachment(note: unknown) {
+    this.note = note
+  }
+  deserializeAttachment() {
+    return this.note
+  }
+}
+
+/** What the platform was told to answer by itself. */
+export const answers = new Map<string, string>()
+Object.assign(globalThis, {
+  WebSocketPair: class {
+    0 = new Socket()
+    1 = new Socket()
+  },
+  WebSocketRequestResponsePair: function (request: string, response: string) {
+    answers.set(request, response)
+  },
+  Response: class extends Response {
+    constructor(body?: BodyInit | null, how: ResponseInit = {}) {
+      // Node knows no 101
+      super(body, how.status === 101 ? {} : how)
+    }
+  },
+})
+const base =
+  'data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env } }'
+registerHooks({
+  resolve: (name, context, next) =>
+    name === 'cloudflare:workers' ? { url: base, shortCircuit: true } : next(name, context),
+})
+const { default: worker, Match } = await import('./server.ts')
+
+/** Asks the Worker for a line, and gives its status and where the object should be. */
+export async function ask(path: string, headers: Record<string, string> = {}, success = true) {
+  let near: string | undefined
+  const matches: Namespace = {
+    getByName(_, { locationHint }) {
+      near = locationHint
+      return { fetch: async () => new Response('in') }
+    },
+  }
+  const request = {
+    url: `https://x/match/${path}`,
+    // `Request` drops these headers
+    headers: new Headers({ Upgrade: 'websocket', ...headers }),
+  }
+  const env = { JOINS: { limit: async () => ({ success }) } }
+  const { status } = await worker.fetch(request as Request, env, { exports: { Match: matches } })
+  return { status, near }
+}
+
+/** One place in the cloud. `restart` ends the object and its lines, and keeps what is safe. */
+export class Place {
+  sockets: Socket[] = []
+  kept = new Map<string, unknown>()
+  alarm = 0
+  /** Milliseconds until a write is safe. */
+  slow = 0
+  match = new Match(this.state(), {})
+
+  restart() {
+    for (const socket of this.sockets.splice(0)) socket.close()
+    this.match = new Match(this.state(), {})
+  }
+
+  /** What one object has. Once the next one is there it does nothing any more. */
+  private state(): State {
+    const sockets: Socket[] = []
+    this.sockets = sockets
+    const lives = () => this.sockets === sockets
+    let writes = 0
+    let gates = 0
+    const held: (() => void)[] = []
+    const write = (what: () => void, gate: number) => {
+      const safe = () => {
+        if (!lives()) return
+        what()
+        writes--
+        gates -= gate
+        if (!gates) for (const send of held.splice(0)) send()
+      }
+      writes++
+      gates += gate
+      if (this.slow) setTimeout(safe, this.slow)
+      else safe()
+    }
+    const put = (key: string, value: unknown, gate: number) => {
+      const copy: unknown = structuredClone(value)
+      write(() => this.kept.set(key, copy), gate)
+    }
+    return {
+      setWebSocketAutoResponse() {},
+      acceptWebSocket(line) {
+        const socket = line as Socket
+        socket.gate = send => void (gates ? held.push(send) : send())
+        sockets.push(socket)
+      },
+      getWebSockets: () => sockets.filter(one => one.readyState === WebSocket.OPEN),
+      storage: {
+        kv: {
+          get: <T>(key: string) => structuredClone(this.kept.get(key)) as T | undefined,
+          put: (key, value) => put(key, value, 1),
+          list: <T>({ prefix }: { prefix: string }) =>
+            [...this.kept].filter(([key]) => key.startsWith(prefix)).toSorted() as [string, T][],
+        },
+        put: async (key, value, { allowUnconfirmed }) => put(key, value, allowUnconfirmed ? 0 : 1),
+        sync: () => ({
+          // At once if nothing waits, so that a test needs no turns of the event loop
+          // oxlint-disable-next-line unicorn/no-thenable
+          then: (done: () => void) =>
+            writes ? setTimeout(() => lives() && done(), this.slow) : done(),
+        }),
+        setAlarm: async time => void (this.alarm = time),
+        deleteAll: async () => write(() => this.kept.clear(), 1),
+      },
+    }
+  }
+
+  join(name: string, more: Record<string, string> = {}) {
+    const about = { id: name.padEnd(20, '-'), name, version: '1', ...more }
+    this.match.fetch(new Request(`http://x/?${new URLSearchParams(about)}`))
+    return new Page(this, this.sockets.at(-1)!)
+  }
+}
+
+/** A page with one line. */
+export class Page {
+  private readonly place: Place
+  readonly socket: Socket
+  constructor(place: Place, socket: Socket) {
+    this.place = place
+    this.socket = socket
+  }
+  bytes(message: ArrayBuffer) {
+    this.place.match.webSocketMessage(this.socket, message)
+  }
+  say(what: object | string) {
+    const text = typeof what === 'string' ? what : JSON.stringify(what)
+    this.place.match.webSocketMessage(this.socket, text)
+  }
+  order(command: number, wanted = 0) {
+    const packet = new DataView(new ArrayBuffer(15))
+    packet.setUint32(0, wanted, true)
+    packet.setUint8(12, command)
+    this.bytes(packet.buffer)
+  }
+  sum(turn: number, sum: number) {
+    this.bytes(Uint32Array.of(turn, sum).buffer)
+  }
+  gone() {
+    this.socket.close()
+    this.place.match.webSocketClose(this.socket)
+  }
+
+  get said() {
+    return this.socket.got.filter(news => !(news instanceof Uint8Array)) as News[]
+  }
+  room() {
+    return this.said.findLast(news => news.seats) as Told
+  }
+  private get news() {
+    return this.socket.got
+      .filter(news => news instanceof Uint8Array)
+      .map(news => new DataView(news.buffer))
+  }
+  /** Turn, seat and command of all orders. */
+  orders() {
+    return this.news.flatMap(news =>
+      Array.from({ length: (news.byteLength - 4) / 20 }, (_, i): [number, number, number] => [
+        news.getUint32(4 + 20 * i, true),
+        news.getUint8(8 + 20 * i),
+        news.getUint8(21 + 20 * i),
+      ])
+    )
+  }
+  /** Closed turns. */
+  turn() {
+    return this.news.at(-1)?.getUint32(0, true) ?? 0
+  }
+}
+
+export function playing() {
+  const place = new Place()
+  const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+  a.say({ ready: true })
+  b.say({ ready: true })
+  a.say({ start: true })
+  return { place, a, b }
+}
+export function pass(ms: number) {
+  for (let i = 0; i < ms; i += 5) mock.timers.tick(5)
+}
+mock.timers.enable({ apis: ['setTimeout', 'Date'] })

@@ -1,0 +1,407 @@
+/**
+ * Whole matches without a browser: the real server, a real game with `Match` for every player, bad lines
+ * between them, and a clock that runs as fast as the games. match.test.ts says which ones.
+ */
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { Clock, SHOW_TURN } from '../bridge/clock.ts'
+import { Game } from '../bridge/game.ts'
+import { Match } from '../bridge/match.ts'
+import type { MatchPlan } from '../bridge/match-start.ts'
+import { sumOf } from '../bridge/match-sum.ts'
+import { Bot, dice, SPELLS } from './match-bot.ts'
+import { packedFiles } from './packs.ts'
+import { sharedProgram } from './pool.ts'
+
+const [TICK, REJOINS] = [25, 700]
+/** Classes of objects. */
+const [PERSON, SPELL] = [1, 11]
+
+/** The maps are not in the packs. */
+export const skip = !isBuilt() || !isPacked() || !existsSync('.tools/game')
+
+const files = packedFiles()
+let program = sharedProgram
+/** A game before its main menu. */
+export async function booted(): Promise<Game> {
+  await files.load('core')
+  const { readGameFile } = await import('./files.ts')
+  const game = new Game((program ??= readProgram()), {
+    readFile: path => files.read(path) ?? readGameFile(path),
+    complain(error) {
+      throw error
+    },
+  })
+  game.boot()
+  return game
+}
+
+/**
+ * In turn 40 everybody gets an army, and spells again and again, so that something happens. `storm`: spells fall
+ * from the sky too, every kind of them, and burnt ground cools in seconds and not in minutes.
+ */
+function stage(game: Game, { people = 30, storm = false }: Plan): void {
+  const { engine, state } = game
+  const create = (kind: number, model: number, seat: number, x: number, y: number) =>
+    engine.borrow(8, at => {
+      ;[x, y, engine.call('calc_point_height', x, y)].forEach((value, i) =>
+        engine.data.setUint16(at + 2 * i, value, true)
+      )
+      engine.call('create_object', kind, model, seat, at)
+    })
+  if (storm) game.globals.dme_restore_time = 32
+  game.mod('stage').hook('process_tribes', {
+    before() {
+      const [turn, tribes] = [state.order_turn - 1, state.tribe_count]
+      if (turn === 40)
+        for (let i = 0; i < people * tribes; i++) {
+          const [seat, k] = [i % tribes, Math.floor(i / tribes)]
+          const { start_x, start_y } = game.tribe(seat)
+          const x = (start_x + ((k % 8) - 4) * 220) & 0xffff
+          const y = (start_y + ((k >> 3) - 3) * 220) & 0xffff
+          create(PERSON, k % 5 === 4 ? 3 + (k % 4) : 2, seat, x, y)
+        }
+      if (storm && turn > 50 && turn % 4 === 0) {
+        const random = dice(turn)
+        const [seat, spell] = [random(tribes), SPELLS[random(SPELLS.length)]!]
+        const { start_x, start_y } = game.tribe(random(tribes))
+        const place = [start_x, start_y].map(at => (at + random(12000) - 6000) & 0xffff)
+        create(SPELL, spell, seat, place[0]!, place[1]!)
+      }
+      if (turn % 100 === 0)
+        for (let seat = 0; seat < tribes; seat++)
+          for (const spell of SPELLS) engine.call('set_spell_stock', seat, spell, 2)
+    },
+  })
+}
+
+/** A game that never goes back: it gets closed turns, one after the other. */
+function plainly(game: Game, plan: MatchPlan) {
+  const match = new Match(game, plan, { send() {}, now: () => 0 })
+  return (turn: number, orders: Match['orders']) => {
+    match['orders'].set(turn, orders.get(turn) ?? [])
+    match.closed = turn
+    match['playCertain']()
+    return sumOf(game.engine)
+  }
+}
+
+export type Trouble =
+  | { at: number; what: 'restart' }
+  | { at: number; who: number; what: 'cut' | 'reload' | 'leave' | 'break' }
+  | { at: number; who: number; what: 'stall' | 'hide'; seconds: number }
+export interface Plan {
+  name: string
+  map: number
+  players: number
+  seconds: number
+  /** Milliseconds one way for each player, and how much more it often is. */
+  delay: number[]
+  jitter: number
+  people?: number
+  storm?: boolean
+  troubles?: Trouble[]
+}
+export interface Result {
+  turns: number
+  /** How often the state of a player after a turn was the same as in the plain game. */
+  same: number
+  /** The first one that was not. */
+  differs: string
+  /** Messages of the server that two games are not equal. */
+  told: number
+  /** Whether all are the same at the end. */
+  healed: boolean
+  /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
+  sounds: number[]
+  /** Tribes that are out, and what each player was told at the end. */
+  out: boolean[]
+  ends: Match['result'][]
+  orders: number
+  /** Orders that did not count in the turn in which their player saw them. */
+  moved: number
+  /** Turns that a player saw twice or never, and ticks in which the picture stood still. */
+  jumps: number
+  stood: number
+  /** Milliseconds of each tick: in the middle, 99 of 100, and the longest three. */
+  ticks: [middle: number, most: number, ...longest: number[]]
+  people: number
+  did: Bot['did']
+  seconds: number
+}
+
+/** `watch` gets each match as it begins. */
+export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Promise<Result> {
+  const { map, players, seconds, delay, jitter, troubles = [] } = plan
+  const random = dice(map * 7919 + players)
+  const chance = () => random(1 << 20) / (1 << 20)
+  const spare: Game[] = []
+  const reloads = troubles.filter(({ what }) => what === 'reload').length
+  for (let i = 0; i < players + reloads + 1; i++) spare.push(await booted())
+  // Last: it puts stand-ins in place of what the files need, also of the time
+  const { pass, Place } = await import('../server/place.ts')
+  const place = new Place()
+  const sums = new Map<number, number>()
+  const result = {
+    same: 0,
+    differs: '',
+    told: 0,
+    orders: 0,
+    moved: 0,
+    jumps: 0,
+    stood: 0,
+    people: 0,
+  }
+  const did = { boxes: 0, clicks: 0, places: 0, prayers: 0 }
+  const ticks: number[] = []
+  const matchPlan = {
+    map,
+    empty: [0, 1, 2, 3].filter(seat => seat >= players),
+  }
+
+  // The game that never goes back. It gets each turn as soon as the first player has it
+  const plain = spare.pop()!
+  const truth = plainly(plain, { ...matchPlan, seat: 0 })
+  stage(plain, plan)
+  const sounds = new Map<number, number>()
+  plain.events.on('play_sound', (object, sound) => {
+    if (object) sounds.set(sound, (sounds.get(sound) ?? 0) + 1)
+  })
+  const equal: boolean[] = []
+  function compare(match: Match, sum: number, who: number) {
+    const { certainTurn: turn } = match
+    for (let next = sums.size + 1; next <= turn; next++)
+      sums.set(next, truth(next, match['orders']))
+    equal[who] = sums.get(turn) === sum
+    if (equal[who]) result.same++
+    else result.differs ||= `player ${who} in turn ${turn}`
+  }
+
+  class Page {
+    readonly seat: number
+    game = spare.pop()!
+    match: Match | undefined
+    link:
+      | { socket: object; say(what: object | string): void; bytes(what: Uint8Array): void }
+      | undefined
+    gone = false
+    /** It plays nothing until then, and hears nothing. */
+    asleep = 0
+    deaf = 0
+    readonly heard = new Map<number, number>()
+    private spoke = 0
+
+    constructor(seat: number) {
+      this.seat = seat
+    }
+    /** Later, but never in another order. */
+    private line() {
+      let last = 0
+      return (what: () => void) => {
+        const slow = chance() < 0.02 ? 300 : jitter * -Math.log(1 - chance())
+        last = Math.max(last, Date.now() + delay[this.seat]! + slow, this.deaf)
+        setTimeout(what, last - Date.now())
+      }
+    }
+    join(fresh = false) {
+      const { match, seat } = this
+      match?.reconnected()
+      const [up, down] = [this.line(), this.line()]
+      const have = String(match?.closed ?? 0)
+      const page = place.join(`player${seat}`, { have, ...(fresh && { new: '1' }) })
+      const { socket } = page
+      const isOpen = () => socket.readyState === WebSocket.OPEN
+      const link = {
+        socket,
+        say: (what: object | string) => up(() => isOpen() && page.say(what)),
+        bytes: (what: Uint8Array) => up(() => isOpen() && page.bytes(what.slice().buffer)),
+      }
+      this.link = link
+      socket.heard = data => down(() => this.link === link && this.hear(data))
+      socket.closed = () => {
+        if (this.link === link)
+          setTimeout(() => this.gone || this.link !== link || this.join(), REJOINS)
+      }
+      for (const news of socket.got.splice(0))
+        socket.heard(news instanceof Uint8Array ? news : JSON.stringify(news))
+    }
+    private hear(data: string | Uint8Array) {
+      const { link, match, seat } = this
+      if (typeof data === 'string') {
+        const said = JSON.parse(data)
+        assert.ok(!said.refused, `refused: ${said.refused}`)
+        if (said.differs !== undefined) {
+          result.told++
+          match?.again()
+        }
+        if (!said.seats) return
+        const ready = said.seats.filter((one: { ready: boolean } | null) => one?.ready).length
+        if (said.playing) this.begin()
+        else if (!said.seats[said.you].ready) link!.say({ ready: true })
+        else if (said.you === said.host && ready === players) link!.say({ start: true })
+        return
+      }
+      match!.hear(data)
+      // Own orders: the turn that they got, and the one that they asked for
+      const view = new DataView(data.buffer, data.byteOffset)
+      for (let at = 4; at < data.length; at += 20)
+        if (data[at + 4] === seat && view.getUint32(at, true) !== view.getUint32(at + 5, true))
+          result.moved++
+      if (Date.now() - this.spoke < 1000) return
+      this.spoke = Date.now()
+      link!.say('here')
+    }
+    private begin() {
+      const { game, heard, seat } = this
+      if (this.match) return
+      const match = (this.match = new Match(
+        game,
+        { ...matchPlan, seat },
+        {
+          send: bytes => {
+            if (bytes.length === 15) result.orders++
+            this.link?.bytes(bytes)
+          },
+          now: Date.now,
+        }
+      ))
+      stage(game, plan)
+      game.events.on('play_sound', (object, sound) => {
+        if (object) heard.set(sound, (heard.get(sound) ?? 0) + 1)
+      })
+      match.measured(2 * delay[seat]!)
+      watch(match)
+      const play = match['playCertain'].bind(match)
+      match['playCertain'] = () => {
+        play()
+        compare(match, sumOf(game.engine), seat)
+      }
+      const [bot, clock] = [new Bot(game, 5 + 17 * seat + map), new Clock()]
+      const tick = () => {
+        if (this.gone || this.match !== match) return void Object.assign(did, add(did, bot.did))
+        setTimeout(tick, TICK)
+        if (Date.now() < this.asleep) return
+        for (const due of clock.advance(match.time(Date.now()), () => game.tickLength)) {
+          if (due === SHOW_TURN) continue
+          const before = match.turn
+          const isLive = !match.out[seat] && !match.behind
+          bot.point()
+          const began = performance.now()
+          let own = 0
+          game.tick({
+            ...due,
+            controls() {
+              const thinks = performance.now()
+              if (isLive) {
+                bot.use()
+                // A quick hand gives more than one order in a turn
+                for (let i = due.turn ? random(4) : 0; i > 0; i--) {
+                  bot.think()
+                  match.give()
+                }
+              }
+              own = performance.now() - thinks
+              match.give()
+            },
+          })
+          if (match.turn > 100) ticks.push(performance.now() - began - own)
+          if (!due.turn) continue
+          if (match.turn === before) result.stood++
+          else if (match.turn !== before + 1) result.jumps++
+        }
+      }
+      setTimeout(tick, random(83))
+    }
+    meets(trouble: Trouble) {
+      const now = Date.now()
+      const { socket } = this.link as { socket: { close(): void } }
+      if (trouble.what === 'cut') socket.close()
+      if (trouble.what === 'hide') this.asleep = now + trouble.seconds * 1000
+      if (trouble.what === 'stall') this.asleep = this.deaf = now + trouble.seconds * 1000
+      if (trouble.what === 'break') this.match!['copies'].certain.image[0]!.content[0]! ^= 0x55
+      if (trouble.what === 'leave') {
+        this.link!.say({ leave: true })
+        this.gone = true
+      }
+      if (trouble.what === 'reload') {
+        this.link = this.match = undefined
+        socket.close()
+        this.game = spare.pop()!
+        setTimeout(() => this.join(), 3000)
+      }
+    }
+  }
+
+  const pages = Array.from({ length: players }, (_, seat) => new Page(seat))
+  const began = performance.now()
+  pages.forEach((page, seat) => page.join(!seat))
+  const rest = troubles.toSorted((a, b) => a.at - b.at)
+  for (let second = 0; second < seconds; second++) {
+    for (; rest[0] && rest[0].at <= second; rest.shift()) {
+      const [trouble] = rest
+      if (trouble!.what === 'restart') place.restart()
+      else pages[trouble!.who]!.meets(trouble!)
+    }
+    pass(1000)
+    for (const { game } of pages) checkObjects(game)
+    let living = 0
+    plain.each(() => living++, PERSON)
+    result.people = Math.max(result.people, living)
+  }
+  const left = pages.filter(page => !page.gone)
+  const turns = left.map(({ match }) => match!.certainTurn)
+  assert.ok(Math.max(...turns) - Math.min(...turns) < 12, `turns ${turns}`)
+  // Or this match goes on beside the next one of this worker
+  for (const page of pages) page.gone = true
+  place.restart()
+  pass(1000)
+  ticks.sort((a, b) => a - b)
+  const at = (part: number) => ticks[Math.floor(ticks.length * part)] ?? 0
+  return {
+    ...result,
+    turns: Math.min(...turns),
+    ends: left.map(({ match }) => match!.result),
+    out: left[0]!.match!.out.slice(0, players),
+    healed: left.every(({ seat }) => equal[seat]),
+    sounds: pages
+      .filter(({ seat }) => !troubles.some(trouble => 'who' in trouble && trouble.who === seat))
+      .map(({ heard }) => {
+        // Some belong to the ticks. The plain game has none
+        const both = [...sounds.keys()]
+        return sum(both.map(sound => heard.get(sound) ?? 0)) / sum([...sounds.values()])
+      }),
+    ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
+    did,
+    seconds: (performance.now() - began) / 1000,
+  }
+}
+
+/**
+ * The objects in each cell hang together, and all of them live. An object that the player's screen has kept
+ * from another state would make a ring of them, and the page would stand still for ever.
+ */
+function checkObjects(game: Game) {
+  const { data } = game.engine
+  const { cells, objects } = game.state
+  for (const { used, panel_object: id } of game.list('info_panels', 'info_panel'))
+    assert.ok(!used || data.getUint16(objects + 179 * id + 0x2a, true) === 0x030a, `panel ${id}`)
+  for (let cell = 0; cell < 16384; cell++) {
+    let count = 0
+    for (let id = data.getUint16(cells + 16 * cell + 6, true); id; count++) {
+      assert.ok(
+        count < 2000 && data.getUint8(objects + 179 * id + 0x2a),
+        `cell ${cell}, object ${id}`
+      )
+      id = data.getUint16(objects + 179 * id + 0x20, true)
+    }
+  }
+}
+
+const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
+const add = (a: Bot['did'], b: Bot['did']): Bot['did'] => ({
+  boxes: a.boxes + b.boxes,
+  clicks: a.clicks + b.clicks,
+  places: a.places + b.places,
+  prayers: a.prayers + b.prayers,
+})

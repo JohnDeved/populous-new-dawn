@@ -1,0 +1,142 @@
+/**
+ * What of the memory belongs to the player and his screen, and what to the match. A match goes back to a turn
+ * that is certain, again and again. Then the screen stays as it is, and only the match goes back.
+ */
+import type { Game } from './game.ts'
+import { LOST, PAUSED, WON } from './situation.ts'
+
+/** The state, and in it the tribes. */
+const [STATE, TRIBES, TRIBE] = [0x89d178, 0x89d178 + 80, 3173]
+const [OBJECTS, OBJECT, SHORT_LIVED, END] = [0x432b0, 179, 1840, 2000]
+/** Class and model of objects that stand in the world of one player only: the light where he has clicked, and a figure in an info panel. */
+const [LIGHT, FIGURE] = [0x3d07, 0x030a]
+/** From, to in the record of an object: without its places in lists, and its number. */
+const LOOKS = [
+  [0x10, 0x20],
+  [0x26, OBJECT],
+] as const
+const MESSAGES = [0x683b70, 0x684200] as const
+/** From, to. tests/match-memory.test.ts tells when something is missing here. */
+const SCREEN = [
+  [0x59bbcc, 0x59bc14], // flight of the camera to a place
+  [0x59cd3c, 0x59cd40], // speed of a tour
+  [0x59d130, 0x59d138], // before the menu opened
+  [0x5a2180, 0x5a2342], // open windows
+  [0x5a9f20, 0x5aa114], // moving tiles of the land
+  [0x5cae90, 0x5cae99], // tooltips of huts
+  [0x5d4678, 0x5d4680], // special spell
+  [0x5fe250, 0x5fe43c], // world view
+  [0x684200, 0x68c6d0], // panels, buttons, tooltip
+  [0x749e08, 0x749e0c], // page of the encyclopaedia
+  [0x749e48, 0x749e4a], // spell and tool in hand before it opened
+  [0x760d10, 0x761088], // land in view
+  [0x87ca1c, 0x87ca20], // whether that is out of date
+  [0x88f004, 0x88f0c0], // view
+  [0x8922d8, 0x8922dc], // guard post that is being placed
+  [0x895dd4, 0x895ec0], // building that is being placed, click
+  [0x895fad, 0x897379], // info panels
+  [0x897381, 0x8979d2], // pictures counted, blinking, the order that waits
+  [0x89b9a9, 0x89bc62], // message box, flights of the camera
+  [0x89bc72, 0x89bc76], // second random number
+  [0x89c669, 0x89c671], // flags of the interface and options
+  [0x89c6b1, 0x89c6b9], // locked input
+  [0x89c6c1, 0x89c6cf], // world view, size of the view
+  [0x89c6d9, 0x89c6f4], // pointer tool, number of the view
+  [0x89ce32, 0x89ce33], // colour behind the land
+  [0x89ce34, 0x89ce37], // change of the view
+  [0x89ce3f, 0x89ce71],
+  [0x89ce7e, 0x89ce9c], // chosen spell, earthquake
+  [0x89d160, 0x89d161],
+  [0x89d163, 0x89d16e], // mood of the music, groups
+  [0x89d171, 0x89d173],
+  [0x985b48, 0x98c62c], // rewards on their way to the control panel
+  [0x98f74c, 0x98f74d],
+  [0x9fcfe0, 0x9fcfff], // spells of the control panel
+  [STATE + 0xc356e, STATE + 0xc3586], // places of the camera
+  [STATE + 0xccd12, STATE + 0xccd14], // portrait in the panel
+  [STATE + 0xccd1c, STATE + 0xccd20], // camera that follows somebody
+] as const
+/** The same in the record of his tribe: camera, box around people, orders that are being given. */
+const OWN = [
+  [0, 0x36],
+  [0x8b1, 0x911],
+] as const
+
+/** Bits of `session_flags` that a turn decides. The others are the player's. */
+export const RESULT = WON | LOST
+const DECIDED = RESULT | PAUSED
+/** Bits of `tribe.flags2`: there is a place of the camera. */
+const CAMERA_PLACES = 0x3c
+
+/** The part of the player. It is taken before the match goes back, and put again afterwards. */
+export class Screen {
+  private readonly parts: { at: number; content: Uint8Array }[]
+  private readonly game: Game
+  private session = 0
+  private places = 0
+
+  constructor(game: Game) {
+    this.game = game
+    const own = TRIBES + game.globals.player_tribe * TRIBE
+    this.parts = [
+      MESSAGES,
+      ...SCREEN,
+      ...OWN.map(([from, to]) => [own + from, own + to] as const),
+    ].map(([from, to]) => ({ at: from, content: new Uint8Array(to - from) }))
+  }
+
+  take(): void {
+    const { globals, player, engine } = this.game
+    for (const { at, content } of this.parts)
+      content.set(engine.bytes.subarray(at, at + content.length))
+    this.session = globals.session_flags
+    this.places = player.flags2 & CAMERA_PLACES
+  }
+
+  /** Those of the turns that have just become certain. */
+  takeMessages(): void {
+    const { at, content } = this.parts[0]!
+    content.set(this.game.engine.bytes.subarray(at, at + content.length))
+  }
+
+  /** Another state of the match is in memory, and `old` is the one that the player has seen. His own objects go with him. */
+  bringAlong(old: Uint8Array): void {
+    const { game } = this
+    const { globals, engine } = game
+    // By the numbers of before: a new object can have the number of an old one
+    const panels = new Map(
+      game
+        .list('info_panels', 'info_panel')
+        .filter(({ used }) => used)
+        .map(panel => [panel.panel_object, panel])
+    )
+    const before = new DataView(old.buffer, old.byteOffset)
+    for (let id = SHORT_LIVED; id < END; id++) {
+      const at = OBJECTS + id * OBJECT
+      const kind = before.getUint16(at + 0x2a, true)
+      if (kind !== LIGHT && kind !== FIGURE) continue
+      const made = engine.borrow(8, place => {
+        engine.bytes.set(old.subarray(at + 0x3d, at + 0x43), place)
+        const seat = globals.player_tribe
+        return engine.call('create_secondary_object', kind & 255, kind >> 8, seat, place)
+      })
+      if (made)
+        for (const [from, to] of LOOKS)
+          engine.bytes.set(old.subarray(at + from, at + to), made + from)
+      const panel = panels.get(id)
+      if (!panel) continue
+      if (made) panel.panel_object = game.view('object', made).id
+      else {
+        panel.used = 0
+        globals.info_panel_count--
+      }
+    }
+  }
+
+  put(): void {
+    const { globals, player, engine } = this.game
+    for (const { at, content } of this.parts) engine.bytes.set(content, at)
+    globals.session_flags = (this.session & ~DECIDED) | (globals.session_flags & DECIDED)
+    player.flags2 = (player.flags2 & ~CAMERA_PLACES) | this.places
+  }
+}

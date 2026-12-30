@@ -1,0 +1,81 @@
+# The match server
+
+A Cloudflare Worker at `match.stonehead.app`, with one Durable Object for each match. It is a waiting room first, then the clock of the turns: it gives every order its turn and sends it to all players. It knows nothing of the engine. Every browser plays the whole game.
+
+| File | Holds |
+| --- | --- |
+| `server.ts` | The whole server |
+| `cloudflare.d.ts` | The few parts of Cloudflare's runtime that it uses |
+| `place.ts` | Stand-ins for the network, the storage and the time, for tests |
+| `probe.ts` | Asks the real server, and measures it |
+
+## What a page says
+
+It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=`.
+
+- `CODE` is 10 to 20 of `a-z0-9`. Who knows it can come in, so it has to come from `crypto.getRandomValues`.
+- `id` is 16 to 40 letters, random too, and secret. With it a player gets his seat back. The server never tells it to others.
+- `new=1` makes the room. `near=` with it says where: `wnam enam sam weur eeur apac apac-ne apac-se oc afr me`. Without it the room is near the player who makes it. A room never moves.
+- `have=` is the last closed turn that the page has. It gets all orders after it.
+
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{chat}`, `{leave}`, and from the host `{options}` and `{start}`. The text `here` says that the page still listens, once a second. The text `ping` comes back as `pong`, so a page can measure its way.
+
+Bytes, all numbers little-endian:
+
+| Size | From a page |
+| --- | --- |
+| 15 | An order. Its first u32 is the turn it wants, or 0. The rest is the packet of the original |
+| 8 | u32 turn, u32 sum of the game after it |
+
+| Size | To a page |
+| --- | --- |
+| 4 | u32 number of closed turns |
+| + 20 for each order | u32 turn, u8 seat, and the 15 bytes as they came |
+
+The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed: `id`, `gone`, `version`, `playing`, `over`, `full`, `again`, `flood`.
+
+**Only a closed turn counts.** An order is sent at once and written at the same time. The end of its turn is only told when it is safe. If the object ends suddenly, an order can be lost, but only one that counted for nobody. So a page that loses its line has to forget the orders of open turns before it comes back.
+
+A turn comes every 83 ms. A page that has heard none for some seconds in a match should open a new line, also when the old one looks open.
+
+The server does not know who has won. When the match is over for a page, it says `{leave}` and closes its line. Otherwise a forgotten tab keeps the clock running for up to 4 hours, and seven of them use up the free day.
+
+`differs` does not say whose game is wrong: that cannot be known. It comes at most once in 10 seconds, then in 20, then in 40, and so on.
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| New lines | 60 a minute from one address. Cloudflare [counts roughly, and in each of its places alone](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy) |
+| Lines of a room | 16. Who has a seat always gets in |
+| Messages of a player | 30 a second, and 1000 at once after a hole in the line |
+| Size of a message | 2000 |
+| Orders | 8 of a player in a turn, 24 turns ahead |
+| Length of a match | 4 hours |
+
+The free plan has [100,000 requests, 13,000 GB-s and 100,000 written rows a day](https://developers.cloudflare.com/durable-objects/platform/pricing/), for all matches together. Two players with one order a second each need in an hour:
+
+| What | In an hour | Free for |
+| --- | --- | --- |
+| Rows: one for an order, one for a mark each 10 seconds | 7,600 | 13 hours a day |
+| Time of the object, at 128 MB | 460 GB-s | 28 hours a day |
+| Requests: 20 messages are one | 800 | 125 hours a day |
+
+- If one of them is used up, matches fail until 00:00 UTC. Nothing is billed.
+- The pricing page says "20 messages are one" for bills, and does not say it for the free limit. If each message counts there, it is 6 hours a day.
+- The fastest player writes 43,000 rows an hour. The limits above keep a match working, but somebody who wants to can use up the free day.
+- [Pings](https://developers.cloudflare.com/durable-objects/platform/pricing/) are not charged and do not wake the object. For [a place near the players](https://developers.cloudflare.com/durable-objects/reference/data-location/#provide-a-location-hint) and for the count of new lines the docs name no price. A place is a wish, not a promise: `sam`, `afr` and `me` get the nearest place that has objects.
+- An empty room is deleted after an hour.
+
+## Test
+
+    node --test server/server.test.ts      the server alone, with stand-ins
+    node server/probe.ts                   the real server, for half a minute
+
+## Deploy
+
+    cd server
+    npx wrangler@4.177.0 deploy --dry-run  only checks
+    npx wrangler@4.177.0 deploy
+
+It needs `wrangler login` once. Matches that run keep the old code until they end, for a day at most. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.

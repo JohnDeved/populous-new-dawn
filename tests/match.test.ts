@@ -1,0 +1,109 @@
+/**
+ * Matches of several players: the real server, bad lines, and players who fight, drag boxes and hold buildings.
+ * Every certain turn of every player must be the same as in a game that never goes back.
+ *
+ *     node --test tests/match.test.ts                          the short ones
+ *     MATCHES=long CORES=3 node --test tests/match.test.ts     14 maps for ten minutes each, and one where all goes wrong
+ *     MATCHES=long ONLY='map 133' node --test ...              one of them
+ */
+import assert from 'node:assert/strict'
+import { availableParallelism } from 'node:os'
+import { test } from 'node:test'
+import { readProgram } from '../bridge/built.ts'
+import { type Plan, playMatch, type Result, skip } from './match-play.ts'
+import { createPool, serve } from './pool.ts'
+
+const far = [25, 60, 100, 150]
+const LONG: Plan[] = [
+  ...[80, 82, 83, 84, 94, 100, 109, 111, 112, 120, 127, 128, 131, 133].map(map => ({
+    name: `map ${map}`,
+    map,
+    players: map < 100 ? 2 : map < 120 ? 3 : 4,
+    seconds: 600,
+    delay: far,
+    jitter: 15,
+  })),
+  {
+    name: 'everything goes wrong',
+    map: 133,
+    players: 4,
+    seconds: 420,
+    delay: far,
+    jitter: 40,
+    storm: true,
+    troubles: [
+      { at: 5, who: 2, what: 'cut' },
+      { at: 10, who: 1, what: 'stall', seconds: 12 },
+      { at: 30, who: 0, what: 'reload' },
+      { at: 45, what: 'restart' },
+      { at: 60, who: 3, what: 'hide', seconds: 150 },
+      { at: 150, what: 'restart' },
+      { at: 230, who: 1, what: 'reload' },
+      { at: 260, what: 'restart' },
+      { at: 280, who: 3, what: 'leave' },
+    ],
+  },
+]
+const SHORT: Plan[] = [
+  {
+    name: 'a minute with cuts, a stall, a reload, a restart and a hidden page',
+    map: 133,
+    players: 4,
+    seconds: 60,
+    delay: far,
+    jitter: 25,
+    troubles: [
+      { at: 5, who: 2, what: 'cut' },
+      { at: 10, who: 1, what: 'stall', seconds: 4 },
+      { at: 22, who: 2, what: 'reload' },
+      { at: 30, what: 'restart' },
+      { at: 34, who: 3, what: 'hide', seconds: 9 },
+      { at: 48, who: 3, what: 'leave' },
+    ],
+  },
+  {
+    name: 'a broken game is found, and healed',
+    map: 80,
+    players: 2,
+    seconds: 45,
+    delay: far,
+    jitter: 15,
+    troubles: [{ at: 20, who: 1, what: 'break' }],
+  },
+]
+
+if (!serve(import.meta.url, playMatch)) {
+  const plans = process.env.MATCHES === 'long' ? LONG : SHORT
+  const only = plans.filter(({ name }) => name.includes(process.env.ONLY ?? ''))
+  test('matches', { skip, concurrency: true }, async t => {
+    const cores = Number(process.env.CORES) || Math.min(3, availableParallelism())
+    const pool = createPool<Plan, Result>(
+      import.meta.url,
+      Math.min(cores, only.length),
+      readProgram()
+    )
+    await Promise.all(
+      only.map(plan =>
+        t.test(plan.name, async () => {
+          const result = await pool.ask(plan)
+          if (process.env.MATCHES) console.log(plan.name, JSON.stringify(result))
+          const troubles = plan.troubles ?? []
+          const left = troubles.flatMap(one => (one.what === 'leave' ? [one.who] : []))
+          assert.ok(result.healed)
+          assert.ok(result.turns > plan.seconds * 11, `only ${result.turns} turns`)
+          assert.ok(result.orders > 50)
+          for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.1, `sounds ${part}`)
+          for (const seat of left) assert.ok(result.out[seat])
+          // Who has won can still lose his people afterwards
+          const isOver = result.out.filter(out => !out).length < 2
+          assert.equal(result.ends.filter(end => end === 'won').length, isOver ? 1 : 0)
+          const isBroken = troubles.some(({ what }) => what === 'break')
+          assert.equal(result.differs !== '', isBroken)
+          assert.equal(result.told, isBroken ? plan.players : 0)
+          if (!troubles.length) assert.equal(result.stood, 0)
+        })
+      )
+    )
+    await pool.end()
+  })
+}

@@ -2,6 +2,7 @@ node_modules/
 dist/
 __pycache__/
 .env*
+.wrangler/
 .DS_Store
 
 # Scratch space, and the original game with other local tools. Never commit these.

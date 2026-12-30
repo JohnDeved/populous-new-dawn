@@ -1,0 +1,420 @@
+/**
+ * The match server. One Durable Object is one match: a room first, then the clock of its turns.
+ * It knows nothing of the engine. Every browser plays the whole game and gets the same orders here.
+ *
+ * Bytes to the players:  u32 number of closed turns, then 20 bytes for each order: u32 turn, u8 seat, packet.
+ * An order goes to everybody the moment it comes, with the turn that it will be in. A page may show it before
+ * that turn is closed, but only then it counts. Orders of one turn are carried out as they came, also
+ * several of one player. A page that lost its line forgets the orders of turns that are not closed: it gets
+ * them again, or they are gone for everybody.
+ * Bytes from a player:   15 = an order. Its first u32 is the turn in which his own screen has shown it, 0 is as
+ *                        soon as possible. It comes back as it was, so he knows it again.
+ *                        8 = u32 turn and u32 sum of his game after it, each 5 seconds.
+ * The text `ping` is answered with `pong` by the platform, without us. Every other text is JSON, see `say`
+ * and `fetch`.
+ *
+ * A page that hears of a turn answers once a second, with `here` if it has nothing else to say. It does so
+ * even while it is hidden or catches up. Who says nothing for a minute is out, and pings do not count.
+ */
+import {
+  DurableObject,
+  type Line,
+  type Namespace,
+  type RateLimit,
+  type State,
+} from 'cloudflare:workers'
+
+const SECOND = 12 // turns
+const LENGTH = 1000 / SECOND // milliseconds of a turn
+const [ORDER, RECORD, SUM] = [15, 20, 8] // bytes
+/**
+ * Orders that no player gives in a match: speed, options, start of a level, leaving, alliances, cheats and
+ * the shaping of land, which no map of the game begins with. Every page carries out what gets through here.
+ */
+const REFUSED = new Set([
+  0x0c, 0x14, 0x15, 0x17, 0x1b, 0x1c, 0x28, 0x29, 0x2c, 0x31, 0x41, 0x44, 0x45, 0x49, 0x4a, 0x70,
+  0x76, 0x83, 0x84, 0x85, 0x86,
+])
+/** What the original sends for a player who is gone. His people die. */
+const GONE = Uint8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0x1c, 0, 0)
+/** How many turns ahead a player may order, and orders of one player in a turn. */
+const [AHEAD, MOST] = [2 * SECOND, 8]
+/** Turns without a word until a player is out. Milliseconds that an empty room stays. */
+const [PATIENCE, KEEP] = [60 * SECOND, 60 * 60_000]
+/** Turns between two marks of the clock. More of them cost more of the free writes. */
+const MARK = 10 * SECOND
+const LONGEST = 4 * 60 * 60 * SECOND
+/**
+ * Messages of a player in a second, and at once. The fastest has 12 orders, a sum and a word in a second.
+ * After a hole in his line all of them come together, and after a minute he is out.
+ */
+const [RATE, BURST] = [30, 1000]
+/** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
+const [LARGEST, LINES] = [2000, 16]
+const OURS =
+  /^https:\/\/(stonehead\.app|([a-z0-9-]+-)?stonehead\.webtorrent\.workers\.dev)$|^http:\/\/localhost(:\d+)?$/
+/** Where an object can be: developers.cloudflare.com/durable-objects/reference/data-location */
+const PLACES = 'wnam enam sam weur eeur apac apac-ne apac-se oc afr me'.split(' ')
+
+interface Player {
+  id: string // only he and we know it. With it he gets his seat back
+  name: string
+  ready: boolean
+  out: boolean
+  heard: number // the turn of his last message
+}
+interface Room {
+  version: string
+  host: string
+  playing: boolean
+  options: unknown
+  seats: (Player | null)[]
+}
+/** What a page reads of the room. */
+export interface Told {
+  seats: (null | { name: string; ready: boolean; out: boolean; here: boolean })[]
+  you: number
+  host: number
+  playing: boolean
+  options: unknown
+}
+
+export default {
+  /** /match/CODE?near=PLACE and what `Match.fetch` takes. Who knows the code can come in, so it is a long one. */
+  async fetch(request: Request, env: { JOINS: RateLimit }, ctx: { exports: { Match: Namespace } }) {
+    const { pathname, searchParams } = new URL(request.url)
+    const code = pathname.match(/^\/match\/([a-z0-9]{10,20})$/)?.[1]
+    const origin = request.headers.get('Origin')
+    if (!code || request.headers.get('Upgrade') !== 'websocket')
+      return new Response('Stonehead match server', { status: code ? 426 : 404 })
+    if (origin && !OURS.test(origin)) return new Response('', { status: 403 })
+    const from = request.headers.get('CF-Connecting-IP') ?? ''
+    if (!(await env.JOINS.limit({ key: from })).success) return new Response('', { status: 429 })
+    // Only the first call for a room has a say in it. Without a hint the room is near who makes it
+    const locationHint = PLACES.find(place => place === searchParams.get('near'))
+    return ctx.exports.Match.getByName(code, { locationHint }).fetch(request)
+  },
+}
+
+export class Match extends DurableObject<unknown> {
+  private readonly store = this.ctx.storage.kv
+  private room = this.store.get<Room>('room')
+  /** Closed turns, and those that the players know of. */
+  private turn = this.room?.playing ? this.resumed() : 0
+  private told = this.turn
+  /** All orders as they go to the players, in the order in which they came. */
+  private readonly log = Array.from(this.store.list<Uint8Array>({ prefix: 'log' }), one => one[1])
+  /** The turn of each player's last order, and how many he has in it. */
+  private readonly last = [0, 1, 2, 3].map(() => ({ turn: 0, many: 0 }))
+  private readonly sums = new Map<number, number>()
+  /** Sums of this turn and before are not compared: everybody begins anew from the log after a difference. */
+  private healed = 0
+  /** Turns until then. Each time twice as many, or one page with wrong sums keeps all others busy. */
+  private pause = 10 * SECOND
+  private began = 0
+  private timer: ReturnType<typeof setTimeout> | undefined
+  /** How many messages each player may still send, and when that was so. */
+  private readonly left = new Map<unknown, { many: number; at: number }>()
+
+  constructor(ctx: State, env: unknown) {
+    super(ctx, env)
+    // Keeps the line of somebody who waits in a room, and tells a page how long its way is, without waking us
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
+    // After a restart everybody has his whole minute to come back
+    for (const player of this.room?.seats ?? []) if (player) player.heard = this.turn
+  }
+
+  /**
+   * The turn after a restart: where the match would be by now, but not further than one mark. The clock may
+   * have been late by a second, and orders were announced for turns ahead. All of that has to be over, so no
+   * turn gets orders twice, and nobody overtakes what he has ordered before.
+   */
+  private resumed() {
+    const { turn, at } = this.store.get<{ turn: number; at: number }>('clock')!
+    return turn + Math.min(Math.ceil((Date.now() - at) / LENGTH), MARK) + SECOND + AHEAD
+  }
+
+  /** Somebody comes, or comes back: ?id=&name=&version=&have=turns that he has already, &new=1 makes the room. */
+  fetch(request: Request): Response {
+    const ask = Object.fromEntries(new URL(request.url).searchParams)
+    const id = (ask.id ?? '').slice(0, 40)
+    // Closed lines can count for a while, so they must not keep a player from his seat
+    const known = this.room?.seats.some(player => player?.id === id)
+    if (!known && this.ctx.getWebSockets().length >= LINES) return new Response('', { status: 503 })
+    const { 0: theirs, 1: ours } = new WebSocketPair()
+    this.ctx.acceptWebSocket(ours)
+    const refused = this.enter(id, ask)
+    if (refused) refuse(ours, refused)
+    else {
+      for (const old of this.lines(id)) refuse(old, 'again')
+      ours.serializeAttachment(id)
+      this.tell()
+      if (this.room!.playing) {
+        ours.send(this.news(Number(ask.have) || 0))
+        this.run()
+      }
+    }
+    return new Response(null, { status: 101, webSocket: theirs } as ResponseInit)
+  }
+
+  private enter(id: string, { name = '', version = '', new: fresh }: Record<string, string>) {
+    if (id.length < 16) return 'id'
+    // A match that has just been cleared is still in our memory
+    if (!this.room && (!fresh || this.turn)) return 'gone'
+    if (!this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
+    this.room ??= {
+      version,
+      host: id,
+      playing: false,
+      options: {},
+      seats: [null, null, null, null],
+    }
+    const { seats, playing } = this.room
+    if (!seats.some(Boolean)) this.room.version = version
+    if (version !== this.room.version) return 'version'
+    const back = seats.find(player => player?.id === id)
+    if (back) return void (back.heard = this.turn)
+    const free = seats.indexOf(null)
+    // A match is played once. After it the pages go on to another room
+    if (playing) return seats.some(player => player && !player.out) ? 'playing' : 'over'
+    if (free < 0) return 'full'
+    if (!seats.some(Boolean)) this.room.host = id
+    seats[free] = { id, name: clean(name, 24) || 'Guest', ready: false, out: false, heard: 0 }
+  }
+
+  webSocketMessage(line: Line, message: string | ArrayBuffer) {
+    const id = line.deserializeAttachment()
+    // A line that we have closed can still bring something. What counts there is what the new line says
+    if (!id) return
+    const size = typeof message === 'string' ? message.length : message.byteLength
+    if (size > LARGEST || !this.may(id)) {
+      refuse(line, 'flood')
+      return this.lost(id)
+    }
+    const seat = this.room?.seats.findIndex(player => player?.id === id) ?? -1
+    if (seat < 0) return
+    const player = this.room!.seats[seat]!
+    player.heard = this.turn
+    if (message === 'here') return
+    if (typeof message === 'string') {
+      const said = parsed(message)
+      if (said) this.say(seat, player, said)
+    } else if (size === ORDER) {
+      const packet = new Uint8Array(message)
+      if (!player.out && !REFUSED.has(packet[12]!)) this.order(seat, packet)
+    } else if (size === SUM) {
+      const [turn, sum] = new Uint32Array(message) as unknown as [number, number]
+      // The world of somebody who is out goes its own way
+      if (player.out) return
+      if (turn > this.turn || turn < this.turn - PATIENCE || turn <= this.healed) return
+      const first = this.sums.get(turn) ?? sum
+      this.sums.set(turn, first)
+      if (first !== sum) {
+        this.healed = this.turn + this.pause
+        this.pause *= 2
+        this.send(JSON.stringify({ differs: turn }))
+      }
+      if (this.sums.size > 64) this.sums.delete(this.sums.keys().next().value!)
+    }
+  }
+
+  private may(id: unknown) {
+    const now = Date.now()
+    const { many, at } = this.left.get(id) ?? { many: BURST, at: now }
+    const left = Math.min(BURST, many + ((now - at) / 1000) * RATE)
+    this.left.set(id, { many: Math.max(0, left - 1), at: now })
+    return left >= 1
+  }
+
+  /** Gives an order its turn: the one that it asks for, but never before the player's last one or far ahead. */
+  private order(seat: number, packet: Uint8Array) {
+    const last = this.last[seat]!
+    const latest = this.turn + AHEAD
+    let turn = Math.max(this.turn + 1, last.turn, Math.min(turnOf(packet), latest))
+    if (turn === last.turn && last.many === MOST) turn++
+    if (!this.room!.playing || (turn > latest && packet !== GONE)) return
+    this.last[seat] = { turn, many: turn === last.turn ? last.many + 1 : 1 }
+    const record = new Uint8Array(RECORD)
+    new DataView(record.buffer).setUint32(0, turn, true)
+    record[4] = seat
+    record.set(packet, 5)
+    this.send(joined([this.closed(), record]))
+    this.keep(`log${String(this.log.push(record)).padStart(7, '0')}`, record)
+  }
+  /** Writes at once, but without holding back what we send until it is safe, as `store.put` does. */
+  private keep(key: string, value: unknown) {
+    void this.ctx.storage.put(key, value, { allowUnconfirmed: true })
+  }
+
+  /** What a player says that is not an order. */
+  private say(seat: number, player: Player, said: Record<string, unknown>) {
+    const { host, playing, seats } = this.room!
+    if (typeof said.chat === 'string')
+      this.send(JSON.stringify({ chat: clean(said.chat, 200), from: seat }))
+    if (said.leave) return this.leave(seat)
+    if (playing) return
+    if (typeof said.name === 'string') player.name = clean(said.name, 24) || player.name
+    if ('ready' in said) player.ready = !!said.ready
+    if (typeof said.seat === 'number' && seats[said.seat] === null) {
+      seats[said.seat] = player
+      seats[seat] = null
+    }
+    if (player.id === host && said.options) {
+      this.room!.options = said.options
+      for (const one of seats) if (one) one.ready = false
+    }
+    if (player.id === host && said.start) {
+      // A restart in the waiting room loses all lines. Who did not come back does not hold up the others
+      const here = seats.map(one => (one && this.lines(one.id).length ? one : null))
+      if (here.every(one => !one || one.ready)) {
+        this.room!.seats = here
+        this.room!.playing = true
+        this.tell()
+        return this.run()
+      }
+    }
+    this.tell()
+  }
+
+  private leave(seat: number) {
+    const { room } = this
+    if (room!.playing) {
+      if (room!.seats[seat]!.out) return
+      this.order(seat, GONE)
+      room!.seats[seat]!.out = true
+    } else {
+      room!.seats[seat] = null
+      room!.host = room!.seats.find(Boolean)?.id ?? ''
+    }
+    this.tell()
+  }
+
+  webSocketClose(line: Line) {
+    const id = line.deserializeAttachment()
+    line.close(1000)
+    const others = this.lines().filter(one => one !== line)
+    if (!others.length) void this.ctx.storage.setAlarm(Date.now() + KEEP)
+    if (id && !others.some(one => one.deserializeAttachment() === id)) this.lost(id)
+  }
+  /** Then no close follows. */
+  webSocketError(line: Line) {
+    this.webSocketClose(line)
+  }
+  /** A player without a line keeps his seat in a match, but not in the waiting room. */
+  private lost(id: unknown) {
+    if (!this.room) return
+    const seat = this.room.seats.findIndex(player => player?.id === id)
+    if (seat >= 0 && !this.room.playing) this.leave(seat)
+    else this.tell()
+  }
+
+  /** Nobody has been here for a while. A restart can also leave the room empty, for a moment. */
+  async alarm() {
+    const { at } = this.store.get<{ at: number }>('clock') ?? { at: 0 }
+    const next = (this.lines().length ? Date.now() : at) + KEEP
+    if (next > Date.now()) return this.ctx.storage.setAlarm(next)
+    this.room = undefined
+    await this.ctx.storage.deleteAll()
+  }
+
+  private run() {
+    if (this.timer) return
+    this.began = Date.now() - this.turn * LENGTH
+    this.mark()
+    this.wait()
+  }
+  private mark() {
+    this.keep('clock', { turn: this.turn, at: Date.now() })
+  }
+  /** Each turn has its time since the beginning, so a late one does not move the next. */
+  private wait() {
+    this.timer = setTimeout(() => this.close(), this.began + (this.turn + 1) * LENGTH - Date.now())
+  }
+
+  /** The end of a turn. We never wait for anybody: who is late has his order in a later turn. */
+  private close() {
+    this.timer = undefined
+    const { seats } = this.room!
+    if (!this.lines().length || !seats.some(one => one && !one.out) || this.turn >= LONGEST)
+      return this.mark()
+    const late = Date.now() - this.began - (this.turn + 1) * LENGTH
+    if (late > 1000) this.began += late
+    const turn = ++this.turn
+    if (turn % MARK === 0) this.mark()
+    // A turn counts for the players, so its orders have to be safe from a sudden end of this object
+    void this.ctx.storage.sync().then(() => {
+      this.told = turn
+      this.send(this.closed())
+    })
+    seats.forEach((player, seat) => {
+      if (player && turn - player.heard > PATIENCE) this.leave(seat)
+    })
+    this.wait()
+  }
+
+  private closed() {
+    return new Uint8Array(Uint32Array.of(this.told).buffer)
+  }
+  /** The orders of all turns after the turn `have`, also of those that are not closed yet. */
+  private news(have: number) {
+    return joined([this.closed(), ...this.log.filter(record => turnOf(record) > have)])
+  }
+
+  /** Everybody hears how the room is, and it is written down. */
+  private tell() {
+    const { seats, host, playing, options } = this.room!
+    this.store.put('room', this.room)
+    const shown = seats.map(
+      one =>
+        one && {
+          name: one.name,
+          ready: one.ready,
+          out: one.out,
+          here: this.lines(one.id).length > 0,
+        }
+    )
+    const seatOf = (id: unknown) => seats.findIndex(one => one?.id === id)
+    for (const line of this.lines()) {
+      const you = seatOf(line.deserializeAttachment())
+      const told: Told = { seats: shown, you, host: seatOf(host), playing, options }
+      line.send(JSON.stringify(told))
+    }
+  }
+
+  private send(message: string | Uint8Array) {
+    for (const line of this.lines()) line.send(message)
+  }
+  /** Open lines of players, or of one. Those that we refuse have no id. */
+  private lines(id?: string) {
+    return this.ctx.getWebSockets().filter(line => {
+      const whose = line.deserializeAttachment()
+      return line.readyState === WebSocket.OPEN && whose && (!id || whose === id)
+    })
+  }
+}
+
+/** The message, because the event of the close comes late or never. */
+function refuse(line: Line, refused: string) {
+  line.serializeAttachment(null)
+  line.send(JSON.stringify({ refused }))
+  line.close(4000, refused)
+}
+function parsed(text: string): Record<string, unknown> | undefined {
+  try {
+    const said: unknown = JSON.parse(text)
+    if (said && typeof said === 'object') return said as Record<string, unknown>
+  } catch {} // not ours
+}
+const clean = (text: string, most: number) => text.replace(/\p{C}/gu, '').trim().slice(0, most)
+/** The turn stands first, in an order as in a record. */
+const turnOf = (bytes: Uint8Array) =>
+  new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)
+function joined(parts: Uint8Array[]) {
+  const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of parts) {
+    all.set(part, at)
+    at += part.length
+  }
+  return all
+}
