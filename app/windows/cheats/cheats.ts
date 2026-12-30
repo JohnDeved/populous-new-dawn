@@ -6,6 +6,7 @@
 import { showsDemo } from '../../../bridge/demo.ts'
 import type { Game } from '../../../bridge/game.ts'
 import { inMission, isMenuOpen } from '../../../bridge/situation.ts'
+import { late } from '../../late.ts'
 import type { CheatWindow, Part, Picture, Settings, Windows } from '../../parts.ts'
 
 /** Bit of `session_flags`: a game with others. */
@@ -36,7 +37,8 @@ export function pressCheat(digit: number): void {
 export function createCheats(needs: Needs): Part {
   const { game, windows } = needs
   let close: (() => void) | undefined
-  const load = () => Promise.all([windows.react(), import('./page.tsx')])
+  const page = late(() => import('./page.tsx'))
+  const load = () => Promise.all([windows.react(), page()])
 
   const belongs = () =>
     inMission(game) &&

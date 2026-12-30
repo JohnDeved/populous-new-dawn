@@ -149,7 +149,8 @@ static void remove_trainees(Object &school, PersonModel product) {
   }
 }
 
-// 00405b80. The original also asks whether this is a plan, but only finished buildings come here
+// 00405b80
+// The original also asks whether this is a plan, but only finished buildings come here
 HOOKABLE void step_training_conversion(Object *school) {
   BuildingPart &part = school->as_building;
   const auto product = PersonModel(type_of_building(*school).product);

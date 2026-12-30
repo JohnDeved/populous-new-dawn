@@ -9,6 +9,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../bridge/game.ts'
 import { PLAYING, STAR_MAP } from '../../bridge/situation.ts'
+import { late } from '../late.ts'
 import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
@@ -97,6 +98,12 @@ const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 /** The layers over another screen, and over the world without and with the control panel. */
 const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON_PANEL, OVER]]
 
+/** The file of 2D-HD, once it was needed. */
+const hdFile = late(() => import('./hd/hd.ts'))
+
+/** So long WebGPU has to begin, in milliseconds. */
+const BEGINS = 10_000
+
 /** Everything drawn with Three.js. */
 export async function createPicture(
   game: Game,
@@ -165,17 +172,13 @@ export async function createPicture(
   /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
   let halfDressed = false
 
-  async function build() {
-    built = wanted()
-    halfDressed = false
-    prepared.clear()
-    style = `${styleOf(STANDARD)} ${mods.edition} false`
+  function make(forceWebGL: boolean) {
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
       // Nothing of the page shows through, so the browser need not blend it
       alpha: false,
-      forceWebGL: webgl,
+      forceWebGL,
       // Or a laptop with two cards takes the slow one
       powerPreference: 'high-performance',
     })
@@ -184,14 +187,33 @@ export async function createPicture(
     renderer.toneMapping = NoToneMapping
     renderer.setPixelRatio(1)
     renderer.onDeviceLost = renew
-    await renderer.init()
+    return renderer
+  }
+
+  async function build() {
+    built = wanted()
+    halfDressed = false
+    prepared.clear()
+    style = `${styleOf(STANDARD)} ${mods.edition} false`
+    let renderer = make(webgl)
+    // A browser can leave the question for a card without any answer. Then the player would wait for ever
+    const begins = renderer.init().then(() => true)
+    const waited = new Promise<false>(done => setTimeout(() => done(false), BEGINS))
+    if (!(await (webgl ? begins : Promise.race([begins, waited])))) {
+      begins.catch(() => {})
+      renderer.onDeviceLost = () => {}
+      // Nor is it asked again, each time that all is built anew
+      webgl = true
+      renderer = make(webgl)
+      await renderer.init()
+    }
     // Nobody has to work out matrices for each picture
     const scene = new Scene()
     scene.matrixWorldAutoUpdate = false
     final = new Final(game, renderer, scene, camera, looks, mods)
     await final.restyle(smooth)
     // If it does not come, `dressHd` says so
-    if (looks.hd !== 'off') hdFile ??= await import('./hd/hd.ts').catch(() => undefined)
+    if (looks.hd !== 'off') await hdFile().catch(() => {})
     // From here on without a pause, or a picture is drawn before anything is loaded
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact, mods.tiles)
@@ -333,9 +355,6 @@ export async function createPicture(
     if (newTiles) over?.restyle()
   }
 
-  /** The file of 2D-HD, once it was needed. */
-  let hdFile: typeof import('./hd/hd.ts') | undefined
-
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
   async function dressHd(on: Stage) {
     const level = exact ? 'off' : looks.hd
@@ -346,9 +365,9 @@ export async function createPicture(
     on.view.isRound = false
     if (level !== 'off') {
       try {
-        hdFile ??= await import('./hd/hd.ts')
+        const { Hd } = await hdFile()
         on.view.isRound = true
-        on.hd = new hdFile.Hd(on, level)
+        on.hd = new Hd(on, level)
         if (on.colours.bank) await on.hd.mission(Boolean(before))
         on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)
