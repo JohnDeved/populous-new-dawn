@@ -3,9 +3,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../game/built.ts'
 import { Game } from '../../game/game.ts'
-import type { Banks } from './banks.ts'
+import { screenOf } from '../screen.ts'
+import { type Banks, BRIGHT, BURNING, SOFT } from './banks.ts'
+import type { Lamps } from './hd/lamps.ts'
+import { HANGING, Wind } from './hd/wind.ts'
 import { MODEL, Things } from './objects.ts'
-import { Records } from './records.ts'
+import { Records, STRIDE, Triangles } from './records.ts'
+import { SHINES, Sorted } from './sorted.ts'
+import { View } from './view.ts'
 
 const skip = !isBuilt()
 const AT = 0xd20000
@@ -13,6 +18,99 @@ const AT = 0xd20000
 const COUNTED = 1
 /** A column for all models. */
 const all = <T>(value: T) => Array.from({ length: 80 }, () => value)
+
+/** Look straight down on a model, with one screen unit per map unit. */
+function topView(points: number[], triangles: Float32Array) {
+  const game = { state: { cells: 0 } } as Game
+  const view = new View(false)
+  view.locateAt = ([x, y, height]) => {
+    view.found.set(x, y, height, 1)
+    return true
+  }
+  const banks = {
+    models: { points, triangles },
+    shownTiles: { image: { data: new Float32Array(256) } },
+  } as unknown as Banks
+  const faces = new Triangles({ game, banks, view, exact: false })
+  const data = new Float32Array(STRIDE)
+  data[10] = 1
+  data[13] = triangles.length / 16
+  data[18] = -1
+  return { faces, data, banks }
+}
+
+test('a point shared by bark and hanging leaves moves with each leaf and each tree', () => {
+  const points = [160, 460, 100, 0, 360, 460, 100, 0, 160, 460, 300, 0]
+  const triangles = new Float32Array(3 * 16)
+  // The left half of this tile is bark. On the right, the bottom of a leaf moves more.
+  for (const [i, u, v] of [
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 1, 1],
+  ]) {
+    triangles.set([0, 1, 2, SOFT | HANGING, u, v, 1, 0, 1, 1], 16 * i)
+  }
+  const { faces, data } = topView(points, triangles)
+  faces.wind = new Wind()
+  data[27] = 1
+  const across = (face: number) => {
+    assert.ok(faces.take(face))
+    return faces.screen[0]
+  }
+  faces.of(data, 0, 1)
+  const bark = across(0)
+  const top = across(1)
+  assert.notEqual(top, bark)
+  assert.notEqual(across(2), top)
+  assert.equal(across(0), bark)
+  data[0] = 512
+  faces.of(data, 0, 1)
+  assert.equal(across(0), bark + 512)
+})
+
+test('a face outside the picture can light a face across its edge', () => {
+  const points = [-100, 0, 50, 0, -50, 0, 50, 0, -100, 0, 100, 0, 10, 0, 50, 0]
+  const triangles = new Float32Array(3 * 16)
+  triangles.set([0, 1, 2, SOFT])
+  triangles.set([0, 1, 2, SOFT | BRIGHT | BURNING[0]], 16)
+  triangles.set([0, 3, 2, SOFT], 32)
+  const { faces, data, banks } = topView(points, triangles)
+  const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+  const list = new Sorted(banks)
+  list.lit = true
+  const lights: number[] = []
+  const lamps = { add: (x: number) => lights.push(x) } as unknown as Lamps
+  faces.of(data, 0, 1)
+  faces.addTo(list, false, lamps, 0, screen)
+  list.finish()
+  assert.equal(list.buffer.count, 2)
+  assert.ok(list.buffer.data.includes(20))
+  assert.deepEqual(lights, [-500 / 3])
+})
+
+test('lightning keeps the depths of the last face outside the picture, even on a switch to HD', () => {
+  const points = [-100, 2, 50, 0, -50, 3, 50, 0, -100, 7, 100, 0]
+  const triangles = new Float32Array(16)
+  triangles.set([0, 1, 2, SOFT])
+  const { faces, data, banks } = topView(points, triangles)
+  const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+  for (const lit of [true, false]) {
+    const list = new Sorted(banks)
+    list.lit = lit
+    faces.of(data, 0, 1)
+    faces.addTo(list, false, undefined, 0, screen)
+    if (!lit) {
+      list.clear()
+      list.lit = true
+    }
+    list.begin(1, 0, 0)
+    list.kind = SHINES + 6
+    list.strip(150, 100, 160, 200, 1, 1)
+    list.finish()
+    assert.equal(list.buffer.count, 1)
+    assert.deepEqual([...list.buffer.spots!.subarray(0, 3)], [2, 3, 7])
+  }
+})
 
 test(
   'a blast shakes models for three pictures, but not beside the window of the rules',
