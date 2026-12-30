@@ -140,5 +140,6 @@ HOOKABLE void step_landing_reservations() {
 
 // 004ec630
 HOOKABLE void move_point_to_water(MapPoint *point, i16 distance) {
-  *point = moved_toward(*point, shore_direction(point) * 256, distance);
+  const u16 way = shore_direction(point) * 256;
+  *point = moved_toward(*point, way, distance);
 }

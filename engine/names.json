@@ -3207,7 +3207,7 @@
   "0089c6ee": {"name": "vconfig_index", "confidence": "hint"},
   "0089c6f0": {"name": "player_tribe", "hint": "player_tribe_num", "type": "i8", "confidence": "confirmed", "purpose": "Tribe of the local player"},
   "0089c6f2": {"name": "exit_requested", "type": "u8", "confidence": "confirmed", "purpose": "1: the program ends"},
-  "0089c6f4": {"name": "global_palette_indexes", "type": "u8", "confidence": "hint"},
+  "0089c6f4": {"name": "global_palette_indexes", "type": "u8", "confidence": "confirmed", "purpose": "The first of 14 palette indices that find_basic_colors writes"},
   "0089c6fd": {"name": "default_icon_offset", "confidence": "hint"},
   "0089cc14": {"name": "drive_name", "confidence": "hint"},
   "0089cc15": {"name": "dir_location", "confidence": "hint"},

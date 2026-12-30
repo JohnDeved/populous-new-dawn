@@ -9,7 +9,7 @@
 constexpr u8 strong_fire = 171;  // in `cliff`
 
 // 0044ddf0
-HOOKABLE void queue_terrain_update(u32 cell, u32 radius, u32 redraws) {
+HOOKABLE void queue_terrain_update(u16 cell, u32 radius, u32 redraws) {
   const i32 cells = i16(radius);
   const HalfCell first = unpacked(PackedCell(cell)).moved(-2 * cells, -2 * cells);
   const i32 side = 2 * cells + 1;
@@ -187,7 +187,7 @@ static void notify_sites(HalfCell place, i32 radius) {
 }
 
 // 0044f2f0
-HOOKABLE void notify_terrain_objects(u8 changes, u32 cell, u32 radius, i8 attacker) {
+HOOKABLE void notify_terrain_objects(u8 changes, u16 cell, u32 radius, i8 attacker) {
   if (changes & new_height) request_minimap_land_repaint();
   const i32 cells = i16(radius);
   const HalfCell centre = unpacked(PackedCell(cell)), first = centre.moved(-2 * cells, -2 * cells);
