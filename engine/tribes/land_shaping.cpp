@@ -13,8 +13,7 @@ constexpr i32 usual_turns_per_second = 12;
 
 /** The place of the Shaman becomes the new site. She goes, and so do the old stones. */
 static void clear_site(Tribe &tribe) {
-  const MapPoint old_site = tribe.start.point();
-  mark_reincarnation_site(&old_site, TribeId::nobody, false);
+  mark_reincarnation_site(tribe.start.own_point(), TribeId::nobody, false);
   Position site = tribe.start;
   if (tribe.shaman) {
     site = tribe.shaman->position;
@@ -107,12 +106,12 @@ static void restore_spells(const Tribe &tribe, i32 number) {
   }
 }
 
-static bool glides_to(MapPoint place) {
+static bool glides_to(const MapPoint &place) {
   return camera_glides && place.x == camera_goal_x && place.y == camera_goal_y && camera_goal_angle == -1;
 }
 
 /** The camera goes to the player's Shaman, whatever else moved it. */
-static void show_shaman(MapPoint place) {
+static void show_shaman(const MapPoint &place) {
   if (!glides_to(place)) {
     camera_glides = 0;
     plan_camera_motion(&place, 0xffff);
@@ -134,9 +133,9 @@ HOOKABLE void end_land_shaping() {
     restore_spells(tribe, number);
   }
   game_state.clear(GameFlag::land_shaping);
-  Tribe &player = tribe_of(player_tribe);
-  set_pointer_tool(0, &player);
-  if (player.shaman) show_shaman(player.shaman->position.point());
+  set_pointer_tool(0, &tribe_of(player_tribe));
+  const Object *const shaman = tribe_of(player_tribe).shaman;
+  if (shaman) show_shaman(*shaman->position.own_point());
   close_panel(fixed_panel);
   choose_spells_panel(false);
   show_spells_tab();

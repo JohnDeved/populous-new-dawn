@@ -157,7 +157,8 @@ HOOKABLE WoodAnswer query_wood_search(i32 number, Object **wood, const Object *p
   search.turns_since_query = 0;
 
   // First without the wood that other buildings need, then with it
-  for (int tries = 0; tries < 2 && search.candidate_count != 0; tries++) {
+  if (search.candidate_count == 0) return WoodAnswer::none;
+  for (int tries = 0; tries < 2; tries++) {
     const bool skip_needed = tries == 0;
     for (WoodCandidate *candidate = search.first; candidate; candidate = candidate->next) {
       if (candidate->has(CandidateFlag::no_route)) continue;

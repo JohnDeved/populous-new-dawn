@@ -81,17 +81,16 @@ HOOKABLE void end_cell_search(u8 search) { cell_searches[search].is_used = false
 
 // 0049c7a0
 HOOKABLE void list_cells_around(const MapPoint *point, FoundCell *cells, i32 *count) {
-  *count = 0;
-  const u8 search = start_cell_search(SearchType::rings, 0, 0, 3);
-  if (search == 0) return;
-  const HalfCell centre = point->half_cell().corner();
   i32 found = 0;
-  for (i32 x, y; next_search_cell(search, &x, &y); found++) {
-    const HalfCell place = centre.moved(2 * x, 2 * y);
-    cells[found].cell = &cell_at(place);
-    cells[found].place = place.packed();
+  if (const u8 search = start_cell_search(SearchType::rings, 0, 0, 3)) {
+    const HalfCell centre = point->half_cell().corner();
+    for (i32 x, y; next_search_cell(search, &x, &y); found++) {
+      const HalfCell place = centre.moved(2 * x, 2 * y);
+      cells[found].place = place.packed();
+      cells[found].cell = &cell_at(place);
+    }
+    cell_searches[search].is_used = false;
   }
-  cell_searches[search].is_used = false;
   *count = found;
 }
 

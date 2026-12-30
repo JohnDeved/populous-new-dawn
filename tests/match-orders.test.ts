@@ -473,6 +473,10 @@ test('only an order stops the game, and one lets it go on', { skip }, async t =>
   turn()
   assert.ok(!match['shown'].wrong)
   assert.deepEqual(isPaused(), [false, false])
+  // And when another player stops it, which nobody foresaw
+  server(match.turn - 1, it.other(match.turn, 1, PAUSE, 0, 0))
+  goBack()
+  assert.deepEqual(isPaused(), [true, true])
 })
 
 test(

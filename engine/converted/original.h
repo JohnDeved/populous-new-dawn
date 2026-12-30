@@ -7826,7 +7826,7 @@ int calc_squared_distance_toroidal(T_position *param_1,T_position *param_2);
 void load_ring_search_table(void);
 undefined1 step_terrain_height(int param_1,short param_2,short param_3,char param_4);
 int half_cell_distance_squared(undefined2 param_1,undefined2 param_2);
-void refresh_scenery_flags(uint param_1);
+void refresh_scenery_flags(ushort param_1);
 uint32_t cell_distance(undefined2 param_1,undefined2 param_2);
 int count_connected_water(ushort param_1,int param_2);
 int terrain_cell_height_range(ushort param_1);

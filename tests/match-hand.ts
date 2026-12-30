@@ -270,11 +270,14 @@ export async function createHand() {
   function certify(turn = match.turn) {
     match.certainTurn = match.closed = turn
     match.orders.clear()
-    match['shown'] = { turn, done: new Map(), sums: new Map(), wrong: false }
+    match['shown'] = { turn, done: new Map(), sums: new Map(), wrong: false, struck: 0 }
     match['redone'] = undefined
     match['given'] = []
     match['later'] = []
-    match['vain'] = match['paused'] = match['over'] = 0
+    match['vain'] = match['paused'] = match['over'] = match['lastTurn'] = match['castTurn'] = 0
+    match['lateSince'] = Infinity
+    match['choice']['until'] = 0
+    match['glide']['asides'].clear()
     for (const list of ['freed', 'starts', 'trips'] as const) match[list].length = 0
     match['heard'].clean(Infinity)
     match['ticks'].clear()

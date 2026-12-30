@@ -99,6 +99,15 @@
   justify-content: space-between;
   margin-top: calc(12 * var(--u));
 }
+.pop-short {
+  --width: calc(340 * var(--u));
+  --frame: var(--glass-options);
+  align-items: center;
+
+  .pop-window {
+    height: auto;
+  }
+}
 /* Over the world: at the side, so that one sees at once what a setting does */
 .pop-left {
   --width: clamp(346 * var(--u), 40%, 400 * var(--u));

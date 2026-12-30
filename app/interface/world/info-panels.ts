@@ -4,7 +4,7 @@
  * hangs on: the middle of its lower end, smoke included.
  */
 import { cellOf, isOnGlobe, panelsOf } from '../../../bridge/drawn-land.ts'
-import type { Game, Pointed } from '../../../bridge/game.ts'
+import type { Aside, Game, Pointed } from '../../../bridge/game.ts'
 import type { Records } from '../../../bridge/names.ts'
 import { GLOBE } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
@@ -386,7 +386,7 @@ function shown(game: Game) {
       panel,
       object,
       helper: game.view('panel_helper', helper.address),
-      at: hangsOn(object, helper),
+      at: hangsOn(object, helper, game.asides?.get(object.id)),
       depth,
     })
   }
@@ -394,9 +394,9 @@ function shown(game: Game) {
 }
 
 /** People and vehicles take their panel along, on their own way between two turns. */
-function hangsOn(object: Thing, helper: Thing): Spot {
+function hangsOn(object: Thing, helper: Thing, aside?: Aside): Spot {
   if (object.class === PERSON || object.class === VEHICLE)
-    return { ...above(object, helper.height - object.height), behindLand: true }
+    return { ...above(object, helper.height - object.height, aside), behindLand: true }
   const { id, x, y, height } = helper
   return { name: `panel ${id}`, x, y, height, behindLand: true }
 }

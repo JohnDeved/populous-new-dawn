@@ -71,7 +71,7 @@ static void clear_cell(const Cell &cell) {
   for (Object *object = first_in(cell); object; object = next_in_cell(*object)) {
     if (object->kind != Kind::scenery || object->scenery_model == SceneryModel::log) continue;
     if (object->as_scenery.has(SceneryFlag::burning)) continue;
-    if (type_of_scenery(*object).has(SceneryTypeFlag::burns)) ignite_scenery(object, false, 0);
+    if (type_of_scenery(*object).has(SceneryTypeFlag::burns)) ignite(*object, false, 0);
   }
 }
 
@@ -140,16 +140,15 @@ HOOKABLE void worship_approach_point(const Object *head, Position *point) {
 
 // 004a7d80
 HOOKABLE void init_reincarnation_stone(Object *stone) {
-  const MapPoint start = tribe_of(stone->tribe).start.point();
+  const Tribe &tribe = tribe_of(stone->tribe);
   enter_state(*stone, SceneryState::reincarnation_stone);
-  MapPoint place = stone->position.point();
-  insert_object_in_cell(stone, &place);
-  place = centre_of_cell(place.half_cell());
+  insert_in_own_cell(*stone);
+  const MapPoint place = centre_of_cell(stone->position.point().half_cell());
   stone->position.x = place.x;
   stone->position.y = place.y;
   const SceneryType &type = type_of_scenery(*stone);
   set_scenery_model(stone, type.draw_type, type.model);
-  stone->angle = direction_to(start, place);
+  stone->angle = direction_to(tribe.start.point(), stone->position.point());
   stone->set(Flag2::has_shadow);
   refresh_scenery_shadow(stone);
   stone->stone_substate = StoneStep::rises;

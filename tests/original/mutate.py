@@ -1,12 +1,14 @@
 """Puts small mistakes into our C++ and says which of them the comparisons notice.
 
 python tests/original/mutate.py GAME_FOLDER FUNCTION_OR_FILE [--count 10] [--seed 1]
-                       [--calls 5,12] [--turns 200] [--topic boats [--mission 15]] [--play 5]
+                       [--calls 5,12] [--turns 200] [--topic boats [--mission 15]] [--play 5] [--prove]
 
 A mistake is a wrong sign, a limit off by one, another flag, an exchanged x and y, two exchanged
 statements, a missing wrap and the like. FUNCTION_OR_FILE is a function of the game, with the helpers
-it uses, or a file such as paths/routes.cpp. Three kinds of comparison look for the mistakes:
+it uses, or a file such as paths/routes.cpp. Four kinds of comparison look for the mistakes:
 
+--prove   prove.py, for the functions that it can prove. Whoever changes the prover runs this: a mistake that
+          it still calls proven makes no difference, or the prover is wrong
 --calls   real calls from these missions, like calls.py (missions 1 and 5 if nothing is chosen)
 --topic   invented states, like invented.py
 --play    games in these missions with random orders, like swap.py. Only for what the others missed
@@ -35,6 +37,7 @@ import wasm  # noqa: E402
 import calls  # noqa: E402
 import host  # noqa: E402
 import invented  # noqa: E402
+import prove  # noqa: E402
 from player import Player, launch_vehicles  # noqa: E402
 from swap import CODE, load, play, swap  # noqa: E402
 
@@ -216,6 +219,23 @@ class Games:
         return found
 
 
+class Proofs:
+    """prove.py, for the functions that it can prove without a mistake."""
+    name = 'prove.py'
+
+    def __init__(self, options, names):
+        self.program, self.tests = prove.Program(options.game), names
+        self.tests = {name for name, result, _ in self.results() if result == 'proven'}
+        print(f'{self.name} proves: {", ".join(sorted(self.tests)) or "nothing"}', flush=True)
+
+    def results(self): return prove.prove_all(self.program, sorted(self.tests), 40, 2)
+
+    def notice(self, code, functions):
+        self.program.use(code, functions)
+        return next((f'{name} {result}: {note}'[:90] for name, result, note in self.results() if result != 'proven'),
+                    None)
+
+
 def numbers(text): return [int(n) for n in text.split(',') if n]
 
 
@@ -230,9 +250,10 @@ def main():
     parser.add_argument('--topic', choices=invented.TOPICS)
     parser.add_argument('--mission', type=int, help='for the topic')
     parser.add_argument('--play', type=numbers, default=[], metavar='MISSIONS')
+    parser.add_argument('--prove', action='store_true')
     options = parser.parse_args()
     if options.calls is None:
-        options.calls = [] if options.topic or options.play else [1, 5]
+        options.calls = [] if options.topic or options.play or options.prove else [1, 5]
     path, places, names = chosen(options.what)
     text = path.read_text()
     with tempfile.TemporaryDirectory() as folder:
@@ -247,7 +268,8 @@ def main():
                 made.append((f'{path.relative_to(ENGINE)}:{line}: {kind}: {shown[:100]}', *code))
             if len(made) == options.count:
                 break
-    kinds = [lambda m=m: Calls(options, names, mission=m) for m in options.calls]
+    kinds = [lambda: Proofs(options, names)] * options.prove
+    kinds += [lambda m=m: Calls(options, names, mission=m) for m in options.calls]
     if options.topic:
         mission = options.mission or MISSIONS.get(options.topic, 5)
         kinds.append(lambda: Calls(options, names, mission=mission, topic=options.topic))

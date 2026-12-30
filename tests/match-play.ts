@@ -379,7 +379,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   return {
     ...result,
     turns: Math.min(...turns),
-    ends: left.map(({ match }) => match!.result),
+    // Also of those who have left: they can have won before that
+    ends: pages.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
     sounds: pages
