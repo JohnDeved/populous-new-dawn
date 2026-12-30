@@ -30,5 +30,5 @@ The page Controls of the settings changes the original's keys. `?cheats` in the 
 - `Response.arrayBuffer()` and `json()` throw an error of their own when the stream inside fails. Read it piece by piece to know why (`readAll` in `files/line.ts`).
 - Safari has no `for await` for streams.
 - On Android with WebGPU Three.js compares depths itself (`hasCompatibility`), because many cards there do it wrongly. A shader that asks the card all the same does not compile, and its mesh is missing with nothing but an error in the console. Any browser that names itself Android gets the same shaders.
-- Firefox cannot work out `mix` and the like when all its numbers are fixed. The shader does not compile, and its mesh is missing with nothing but an error in the console. So choose between fixed numbers in TypeScript, not in a node. `naga`, the tool that Firefox uses, says so for a shader in a file.
+- Firefox cannot work out `mix` or `smoothstep` when all its numbers are fixed. The shader does not compile, and its mesh is missing with nothing but an error in the console. So choose between fixed numbers in TypeScript, not in a node. `naga`, the tool that Firefox uses, says so for a shader in a file.
 - A page on its way out often runs no more callbacks. So the save at that moment writes without reading first.
