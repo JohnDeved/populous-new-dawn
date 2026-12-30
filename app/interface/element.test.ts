@@ -39,6 +39,16 @@ test('sheets that stand still meet at a whole pixel, and a moving one keeps its 
   assert.equal(seen(element, 0.5)[1]!.width, 23)
 })
 
+test('what glides goes on evenly when a tick comes early', () => {
+  const element = new Element('test', complain)
+  for (const x of [0, 10, 20]) show(element, [red(x, 10, { glide: 'one' })])
+  const places = [-1, -0.5, 0, 0.5, 1].map(part => seen(element, part)[0]!.x)
+  assert.deepEqual(
+    places,
+    [0, 5, 10, 15, 20].map(x => Math.round(x * 2.25))
+  )
+})
+
 test('only what looks different is painted again', () => {
   const element = new Element('test', complain)
   const two = (right: string) => [red(0, 10), area(right, box(10, 0, 5, 9))]

@@ -9,13 +9,15 @@ import { type DrawTriangle, eachTriangle } from './panel/model.ts'
 
 export class Flight {
   private items: readonly Item[] = []
-  /** The things of the last tick by their numbers. */
-  private readonly before = new Map<number, Item>()
+  /** The things of the last tick by their numbers, and of the one before. */
+  private before = new Map<number, Item>()
+  private older = new Map<number, Item>()
   /** The items belong to a turn that is not shown yet, see bridge/clock.ts. */
   private early = false
 
   show(items: readonly Item[], early: boolean): void {
     this.early = early
+    ;[this.before, this.older] = [this.older, this.before]
     this.before.clear()
     for (const item of this.items) if (item.flies) this.before.set(Math.abs(item.flies), item)
     for (const item of items)
@@ -31,12 +33,18 @@ export class Flight {
   draw({ game, moment: { tickPart, turnPart } }: View, card: Card): void {
     const triangle: DrawTriangle = (corners, { tile, opacity }, light) =>
       card.triangle(corners, tile, light, opacity)
-    for (const now of this.items) {
-      const before = this.before.get(now.flies!) ?? now
-      if (now.kind === 'model') {
-        const part = now.spin ? turnPart - Number(this.early) : tickPart
-        eachTriangle(game, before as ModelItem, now, part, triangle)
-      } else if (now.kind === 'sprite') drawSprite(card, before as SpriteItem, now, tickPart)
+    for (let now of this.items) {
+      let before = this.before.get(now.flies!) ?? now
+      let part = tickPart
+      if (now.kind === 'model' && now.spin) part = turnPart - Number(this.early)
+      else if (part < 0) {
+        // An early tick has come while it was still on the way before
+        now = before
+        before = this.older.get(now.flies!) ?? now
+        part++
+      }
+      if (now.kind === 'model') eachTriangle(game, before as ModelItem, now, part, triangle)
+      else if (now.kind === 'sprite') drawSprite(card, before as SpriteItem, now, part)
     }
   }
 }

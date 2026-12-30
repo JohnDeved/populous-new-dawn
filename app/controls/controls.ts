@@ -710,9 +710,7 @@ export function createControls(
     },
 
     get hurries() {
-      if (!isAtOnce(game)) return false
-      // The book tells the engine how long its page is, once it was shown
-      return waiting.length > 0 && !isBookOpen(game) && !camera.due
+      return waiting.length > 0 && isAtOnce(game)
     },
 
     deliver() {

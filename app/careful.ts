@@ -43,7 +43,6 @@ export function careful(part: Part, name: string, complain: Complain, needed = f
     mission: enter('mission'),
     screen: enter('screen'),
     tick: guard(tick => part.tick?.(tick)),
-    input: guard(() => part.input?.()),
     turn: guard(() => part.turn?.()),
     draw: guard(moment => part.draw?.(moment)),
   }
