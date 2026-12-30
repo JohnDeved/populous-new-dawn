@@ -23,8 +23,6 @@ const TUTORIAL = 0x4000000
 /** The choice of the lobby: spells, buildings, lives of the Shaman, flags such as fog. */
 const [SPELLS, BUILDINGS, LIVES, FLAGS] = [0x89bc2a, 0x89bc2e, 0x89bc60, 0x89bc61]
 const TEAMS = 0x8956b7
-/** Place of the player of each tribe, for the names in what the engine tells. In our matches it is the seat. */
-const PLAYERS = 0x8956ab
 /** Bit of `tribe.flags`: its Shaman does not come back. The class and model of one who is on her way. */
 const [NO_RETURN, EFFECT, RETURNS] = [0x10000, 10, 12]
 /** Bytes from one name to the next where the original keeps those of the players, and in the state. */
@@ -67,7 +65,6 @@ export function startMap(game: Game, plan: MatchPlan): void {
       // The tooltips read the first, the status line the second
       engine.writeText(name, wanted)
       engine.writeText(engine.address('player_names') + tribe * PLAYER_NAME, wanted)
-      engine.bytes[PLAYERS + tribe] = tribe
     }
     state.game_flags |= SINGLE
     globals.load_level_flags &= ~TUTORIAL

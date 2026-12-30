@@ -60,8 +60,8 @@ const NO_SCRIPTS = 0x800000
 const FLASHES = 20
 /** Bit of `game_flags`: an Armageddon is on. Of `input_lock_owners`: it has locked the input. */
 const [ARMAGEDDON, ITS_LOCK] = [2, 0x20]
-/** `change_display_setting`: the control panel, shown with -1. */
-const PANEL = 8
+/** `change_display_setting`: somebody pauses or goes on, and the control panel, shown with -1. */
+const [PAUSES, PANEL] = [5, 8]
 /** Class and model of a guard post. */
 const [HELPER, GUARD_POST] = [10, 16]
 /** Turns whose ticks are remembered. */
@@ -157,6 +157,8 @@ export class Match {
   /** Bits of `session_flags` as the shown turns have left them, and as the certain ones. */
   private paused = 0
   private over = 0
+  /** Milliseconds until the player had won or lost. */
+  private took: number | undefined
 
   /** When turn 0 would have come from the server, by each of the last messages. */
   private readonly starts: number[] = []
@@ -312,6 +314,14 @@ export class Match {
       })
     // That somebody has left. The page says it, and not while it catches up
     mod.hook('show_status_text', { before: call => void (call.skip ||= Boolean(this.plays)) })
+    // Whose name stands before "Paused": the engine takes a wrong one
+    mod.hook('change_display_setting', {
+      after: ({ args: [what, seat] }) => {
+        const { pause_line } = this.game.globals
+        if (what === PAUSES && seat !== this.seat)
+          this.game.view('status_line', pause_line).tribe = seat!
+      },
+    })
     // They step in the turns, but stand only in the shown game
     for (const name of ['open_activity_panel', 'validate_info_panels'] as const)
       mod.hook(name, {
@@ -462,6 +472,8 @@ export class Match {
     const { globals, engine } = game
     const real = this.now()
     this.given = this.given.filter(({ at }) => real - at < LOST_AFTER)
+    // For the statistics. In a game on one computer a pause stops the clock of the engine at the end
+    if (this.took !== undefined) game.state.level_clock = this.took
     const jumps = this.jumps(real)
     if (this.certainTurn === this.closed && !jumps && this.fits(this.shown)) {
       this.redone = undefined
@@ -613,6 +625,7 @@ export class Match {
     this.over = game.globals.session_flags & RESULT
     if (this.over && !result) {
       const won = (this.result = this.over & WON ? 'won' : 'lost')
+      this.took = turn * COUNTED - game.state.level_clock
       this.later.push(() => this.tells.ended?.(won))
     }
     for (let seat = 0; seat < game.state.tribe_count; seat++) {

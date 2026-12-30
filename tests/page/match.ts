@@ -351,8 +351,8 @@ for (const { net, page } of seats) {
       }, 1)
       return found
     }, SHAMAN)
-  /** Where the building in hand can stand. */
-  async function free(): Promise<[number, number]> {
+  /** Where the building in hand can stand. Some start places have only slopes in view. */
+  async function free(): Promise<[number, number] | undefined> {
     for (let y = 440; y > 130; y -= 35)
       for (let x = 120; x < 630; x += 50) {
         await page.mouse.move(x, y)
@@ -364,7 +364,7 @@ for (const { net, page } of seats) {
         )
         if (fits) return [x, y]
       }
-    return [0, 0]
+    return undefined
   }
   const given: Record<string, [number, number][][]> = { select: [], send: [], build: [], cast: [] }
   for (let i = 0; i < CLICKS; i++) {
@@ -373,7 +373,8 @@ for (const { net, page } of seats) {
   }
   await click(HUTS)
   await click(HUT)
-  given.build!.push(await click(await free()))
+  const place = await free()
+  if (place) given.build!.push(await click(place))
   await click(SPELLS)
   await click(BLAST)
   given.cast!.push(await click([420, 380]))

@@ -479,7 +479,7 @@ test('an Armageddon locks the input as long as it is on, whoever foresaw it', { 
 
 test('only an order stops the game, and one lets it go on', { skip }, async t => {
   const it = await table(t)
-  const { game, goBack, match, order, orders, server, turn } = it
+  const { game, goBack, match, order, orders, other, server, turn } = it
   const moves = (turns = 4) => {
     const before = sumOf(game.engine)
     play(it, turns)
@@ -510,6 +510,11 @@ test('only an order stops the game, and one lets it go on', { skip }, async t =>
   match.work()
   assert.equal(match.certainTurn, match.turn - 1)
   assert.deepEqual(isPaused(), [false, false])
+  // The line has the name of who has stopped it
+  server(match.turn - 1, other(match.turn + 1, 1, PAUSE, 0, 0))
+  play(it, 2)
+  assert.deepEqual(isPaused(), [true, true])
+  assert.equal(game.view('status_line', game.globals.pause_line).tribe, 1)
 })
 
 test(
@@ -592,9 +597,13 @@ test('the last one who is left has won, as soon as it is certain', { skip }, asy
   assert.ok(match.out[1] && !match.out[0])
   assert.equal(told.filter(what => what === 'won').length, 1)
   assert.equal(told.filter(what => what === 'out 1').length, 1)
+  const end = match.turn
   // His Shaman does not come back
   play(it, 600)
   assert.deepEqual([game.tribe(1).people_count, game.tribe(1).shaman], [0, 0])
+  // The clock of the statistics has stopped
+  const took = game.state.level_clock / 84
+  assert.ok(took > gone && took <= end, `${took} turns`)
 })
 
 test('played again from the start it is the same game', { skip }, async t => {
