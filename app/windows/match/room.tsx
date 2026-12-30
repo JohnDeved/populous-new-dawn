@@ -50,6 +50,14 @@ const ASKS = 4000
 /** Draws the component anew after each change of the room, and when somebody is muted. */
 export const usePeople = (people: People) => useSyncExternalStore(people.on, () => people.count)
 
+/** For somebody who has watched the match. */
+export function wonBy({ winners, seats }: Room): string {
+  if (!winners) return 'You have stopped watching'
+  const names = winners.map(seat => seats[seat]?.name ?? TRIBES[seat]!)
+  if (!names.length) return 'All have left the game'
+  return names.length > 1 ? `${names.join(' and ')} have won` : `${names[0]} has won`
+}
+
 export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: number }) {
   const trip = seat === room.you ? room.trip : one.trip
   // After a match all have left it, but some are still in the room
@@ -208,20 +216,24 @@ function InRoom({ game, room, people }: Given) {
       </div>
       {ended ? (
         <h1 className="pop-result">
-          {room.result === 'won'
-            ? 'You have won'
-            : room.result
-              ? 'You have lost'
-              : 'You have left the game'}
+          {room.watches
+            ? wonBy(room)
+            : room.result === 'won'
+              ? 'You have won'
+              : room.result
+                ? 'You have lost'
+                : 'You have left the game'}
         </h1>
       ) : (
         <Link link={room.link} />
       )}
       <footer className="pop-ends">
         <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
-        <Text small>{room.notice ?? (ended ? '' : hintOf(room))}</Text>
+        <Text small>{room.notice ?? (ended ? (room.missing ?? '') : hintOf(room))}</Text>
         {ended ? (
-          <Button onClick={room.again}>Play again</Button>
+          <Button onClick={room.again} disabled={room.missing !== undefined}>
+            {room.watches && !room.winners ? 'Watch again' : 'Play again'}
+          </Button>
         ) : (
           <>
             <span className={me?.ready ? 'pop-chosen' : ''}>
@@ -374,12 +386,14 @@ function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
           </Text>
         ))}
       </List>
-      <Field
-        value={text}
-        placeholder={game.text(MESSAGE)}
-        onChange={value => setText(value.slice(0, WORDS))}
-        onEnter={send}
-      />
+      {!room.watches && (
+        <Field
+          value={text}
+          placeholder={game.text(MESSAGE)}
+          onChange={value => setText(value.slice(0, WORDS))}
+          onEnter={send}
+        />
+      )}
     </div>
   )
 }

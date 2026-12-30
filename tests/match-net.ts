@@ -40,13 +40,16 @@ class PageSocket extends EventTarget {
       if (this.readyState) return
       const { place } = this
       const bring = (data: unknown) => later(() => this.tell('message', data))
+      const { status } = place.full
+        ? { status: 101 }
+        : place.match.fetch(new Request(`http://x/${search}`))
+      if (status === 503) return this.close(true)
       later(() => {
         this.readyState = 1
         this.tell('open')
       })
       // Then no object starts, and the Worker says so
       if (place.full) return bring(JSON.stringify({ refused: 'limit' }))
-      place.match.fetch(new Request(`http://x/${search}`))
       const end = (this.end = place.sockets.at(-1)!)
       const isRefused = end.readyState !== WebSocket.OPEN
       // What came before anybody listened
