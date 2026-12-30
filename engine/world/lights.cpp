@@ -165,17 +165,22 @@ static bool is_near_camera(const TerrainLight &light) {
 
 // 00401350
 HOOKABLE void update_terrain_lights() {
-  if (has(LevelFlag2::sun_turns) && game_state.turn % 8 == 7) turn_sun(game_state.sun_angle + 1);
-  if (has(SessionFlag::paused) || !has(LevelFlag2::local_lights) || game_state.light_count == 0) return;
-  clear_all_terrain_lights();
   // A copy, so the flicker does not change the game
   u32 random = game_state.random;
+  if (has(LevelFlag2::sun_turns) && game_state.turn % 8 == 7) turn_sun(game_state.sun_angle + 1);
+  if (has(SessionFlag::paused) || !has(LevelFlag2::local_lights)) return;
+  const i32 count = i16(game_state.light_count);
+  if (count == 0) return;
+  clear_all_terrain_lights();
+  i32 shown = 0;
   for (TerrainLight &light : game_state.lights) {
+    if (shown >= count) return;
     if (!light.is_used) continue;
     const Position &place = game_state.objects[u16(light.object)].position;
     light.x = place.x;
     light.y = place.y;
     if (!is_near_camera(light)) continue;
+    shown++;
     light.height = place.height;
     const i32 change = next_random(random) % light.flicker - light.flicker / 2;
     const HalfCell first = first_corner_of(light);
@@ -207,8 +212,8 @@ HOOKABLE void reset_animated_tiles() {
 HOOKABLE void step_animated_tiles() {
   for (TileAnimation *tile = tile_animations; !(tile->flags & list_end); tile++) {
     if (tile->frame_count == 0) continue;
-    if (++tile->counter >= tile->frame_count) tile->counter = 0;
-    const u8 shown = tile->frames[tile->counter];
+    if (i8(++tile->counter) >= tile->frame_count) tile->counter = 0;
+    const u8 shown = tile->frames[i8(tile->counter)];
     // Its own picture is not in the list any more
     const u32 picture =
         shown == tile->tile ? reinterpret_cast<u32>(tile->bl320_sprite_ptr) : bl320_sprite_pointers[shown];

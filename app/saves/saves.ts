@@ -19,6 +19,7 @@ import {
   type SavedGame,
   saveQuietly,
   statePath,
+  winsOf,
   wonMissions,
 } from '../../bridge/save.ts'
 import {
@@ -412,13 +413,13 @@ export function createSaves(needs: Needs): Saves {
         // One that this version cannot read goes last of those
         if (!place) return { slot, won: 0, rank: kept.has(slot) ? 2 : 0, date: Infinity }
         const { record, date } = place
-        return { slot, won: wonMissions(record).length, rank: isSingle(record) ? 1 : 2, date }
+        return { slot, won: winsOf(record), rank: isSingle(record) ? 1 : 2, date }
       })
       .toSorted((a, b) => a.won - b.won || a.rank - b.rank || a.date - b.date || a.slot - b.slot)
     const [first] = all
     if (!first || (!first.won && !first.rank)) return first?.slot
     const older = all.find(({ slot }) => goesOn(places.get(slot)))
-    const isBehind = !first.won || first.won < wonMissions(recordOf(game)).length
+    const isBehind = !first.won || first.won < winsOf(recordOf(game))
     return older?.slot ?? (isBehind ? first.slot : undefined)
   }
 

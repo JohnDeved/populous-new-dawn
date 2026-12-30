@@ -96,3 +96,17 @@ inline i32 depth_of(const Object &scenery) {
     default: return -550;
   }
 }
+
+/** Only `ignite_scenery` and the two places where the original has it built in use this. */
+inline void ignite(Object &scenery, bool keep, i16 turns) {
+  if (scenery.kind != Kind::scenery) return;
+  SceneryPart &part = scenery.as_scenery;
+  if (scenery.scenery_model == SceneryModel::flame) {
+    part.set(SceneryFlag::burning);
+    part.burn_timer = turns;
+    return;
+  }
+  if (!part.has(SceneryFlag::burning)) enter_state(scenery, SceneryState::burns);
+  if (turns > 0) part.burn_timer = turns;
+  if (keep) part.set(SceneryFlag::stays_after_fire);
+}

@@ -42,7 +42,7 @@ const keep = (event: { target: unknown; currentTarget: unknown; preventDefault()
 
 /**
  * A window over everything. The game gets no key and no click while it is open. `place`: in the middle, or
- * on the left side, so that the world beside it can be seen.
+ * on the left side, so that the world beside it can be seen, or `short`, only as high as what is in it.
  */
 export function Window({
   place = 'middle',
@@ -50,7 +50,7 @@ export function Window({
   onClose,
   children,
 }: {
-  place?: 'middle' | 'left'
+  place?: 'middle' | 'left' | 'short'
   title?: string
   onClose(): void
   children?: ReactNode

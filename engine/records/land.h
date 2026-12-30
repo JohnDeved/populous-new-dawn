@@ -66,6 +66,9 @@ struct Position {
   i16 height;
 
   constexpr MapPoint point() const { return {x, y}; }
+  /** Its point itself and no copy, for a function that moves it, or that looks at it again after other changes. */
+  MapPoint *own_point() { return reinterpret_cast<MapPoint *>(this); }
+  const MapPoint *own_point() const { return reinterpret_cast<const MapPoint *>(this); }
 };
 static_assert(sizeof(Position) == 6);
 

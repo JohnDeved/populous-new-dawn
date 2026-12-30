@@ -33,6 +33,8 @@ const WANTS_ORDER = new Set([BUILDING_IN_HAND, HOLDS_ORDER, HOLDS_PERSON, SELECT
 const [TAP, NEAR] = [300, 12]
 /** Milliseconds that nobody sees. */
 const SHORT = 100
+/** Place of the command in an order. */
+const COMMAND = 12
 /** Places on the map in a cell, and so many entries of a list are shown. */
 const [CELL, SHOWN] = [512, 6]
 
@@ -46,10 +48,10 @@ const cells = (far: number) => `${(far / CELL).toFixed(1)} cells`
 const some = (count: number, what: string) => `${count} ${what}${count === 1 ? '' : 's'}`
 
 /** What an order is, by its 15 bytes. */
-function nameOf(packet: readonly number[]): string {
-  const command = packet[12]!
-  if (command === 0x51) return `cast ${SPELLS[(packet[7]! >> 3) - 1]}`
-  if (command === 0x6e) return `walk and cast ${SPELLS[(packet[4]! & 0x7f) - 1]}`
+function nameOf(packet: Readonly<Record<number, number>>): string {
+  const command = packet[COMMAND]!
+  if (command === 0x51) return `cast ${SPELLS[(packet[7]! >> 3) - 1] ?? 'a spell'}`
+  if (command === 0x6e) return `walk and cast ${SPELLS[(packet[4]! & 0x7f) - 1] ?? 'a spell'}`
   if (command === 0x0e) return 'place a building'
   if (command === 0x62) return 'place a guard post'
   if ((command >= 0x37 && command <= 0x3e) || (command >= 0x57 && command <= 0x5e))
@@ -185,7 +187,8 @@ export async function tellMatch(
   const fewer = corrected > corrections.length
   lines.push(
     `The picture had guessed wrong ${some(corrected, 'time')}${fewer ? `. The ${corrections.length} largest are in the file` : ''}`,
-    '    It runs some turns ahead of the server, 12 in a second. If an order of the others comes then, people jump'
+    '    It runs some turns ahead of the server, 12 in a second. If an order of the others comes then, people have to be',
+    '    somewhere else. They glide there from where he saw them. From about 5 cells on they jump'
   )
   function largest(
     about: string,
@@ -208,15 +211,15 @@ export async function tellMatch(
   }
   largest(
     'a Shaman',
-    // By how far she jumped, and not the people around her
+    // By how far she went, and not the people around her
     corrections.flatMap(({ turn, ahead, shamans }) =>
-      shamans ? [{ turn, ahead, shamans, moved: 0, changed: 0 }] : []
+      shamans ? [{ turn, ahead, shamans, moved: 0, jumped: 0, changed: 0 }] : []
     ),
     ({ shamans }) =>
-      shamans!.map(({ seat: of, far, life: [before, after] }) => {
+      shamans!.map(({ seat: of, far, jumps, life: [before, after] }) => {
         if (!after) return `${whose(of)} Shaman lived on his screen, and was dead`
         if (!before) return `${whose(of)} Shaman was dead on his screen, and lived`
-        if (far) return `${whose(of)} Shaman jumped ${cells(far)}`
+        if (far) return `${whose(of)} Shaman ${jumps ? 'jumped' : 'glided'} ${cells(far)}`
         return `${whose(of)} Shaman had ${after} life and not ${before}`
       }),
     2 * SHOWN
@@ -224,8 +227,8 @@ export async function tellMatch(
   largest(
     'people',
     corrections.filter(({ most }) => most),
-    ({ moved, changed, most }) => [
-      `${moved} moved, the farthest ${whose(most!.seat)} ${PEOPLE[most!.model]} by ${cells(most!.far)}`,
+    ({ moved, jumped, changed, most }) => [
+      `${moved} had to be elsewhere${jumped ? ` and ${jumped} of them jumped` : ''}, the farthest ${whose(most!.seat)} ${PEOPLE[most!.model]} by ${cells(most!.far)}`,
       ...(changed ? [`${changed} came or went`] : []),
     ],
     SHOWN
@@ -246,11 +249,22 @@ export async function tellMatch(
         `${clock(saw)}  ${nameOf(packet)}, ${some(by, 'turn')} later (${inSeconds((by * 1000) / 12)})`
     )
   )
+  const waited = seen.presses
+    .flatMap(({ orders: all = [] }) => all)
+    .flatMap(([saw, command, by]) => (by ? [{ saw, command, by }] : []))
+    .toSorted((a, b) => b.by - a.by)
+  list(
+    `${some(waited.length, 'order')} of his last presses had to wait for a later turn, or the server would have got ${waited.length === 1 ? 'it' : 'them'} too late${waited.length ? '. The longest' : ''}`,
+    waited.map(({ saw, command, by }) => {
+      const order = given.find(one => one.saw === saw && one.packet[COMMAND] === command)
+      return `${clock(saw)}  ${nameOf(order?.packet ?? { [COMMAND]: command })}, ${some(by, 'turn')} (${inSeconds((by * 1000) / 12)})`
+    })
+  )
   list(
     `${some(seen.lost.length, 'order')} lost`,
     seen.lost.map(
       ({ turn, sent, packet }) =>
-        `${clock(turn)}  ${nameOf(packet)}, ${sent ? 'never came back from the server' : ALLOWED.has(packet[12]!) ? 'not sent, because the picture stood still' : 'not sent, because no match has it'}`
+        `${clock(turn)}  ${nameOf(packet)}, ${sent ? 'never came back from the server' : ALLOWED.has(packet[COMMAND]!) ? 'not sent, because the picture stood still' : 'not sent, because no match has it'}`
     )
   )
   if (refused.length)

@@ -210,8 +210,8 @@ HOOKABLE void notify_terrain_objects(u8 changes, u16 cell, u32 radius, i8 attack
 }
 
 // 0044fad0
-HOOKABLE void refresh_scenery_flags(u32 cell_number) {
-  Cell &cell = cell_at(PackedCell(cell_number));
+HOOKABLE void refresh_scenery_flags(PackedCell place) {
+  Cell &cell = cell_at(place);
   const bool blocked_before = cell.has(CellFlag::scenery_blocks_walking);
   bool marks = false, blocks = false;
   // It stops at the first scenery that marks the cell. What lies behind it blocks nobody
@@ -224,7 +224,7 @@ HOOKABLE void refresh_scenery_flags(u32 cell_number) {
   }
   set_to(cell, CellFlag::scenery, marks);
   set_to(cell, CellFlag::scenery_blocks_walking, blocks);
-  if (blocks != blocked_before) update_walk_masks(PackedCell(cell_number), 1);
+  if (blocks != blocked_before) update_walk_masks(place, 1);
 }
 
 // 0042c130

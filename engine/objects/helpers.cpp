@@ -1,6 +1,7 @@
 // Helpers: things that nobody sees as an object, such as formations and bodies.
 #include "buildings/buildings.h"
 #include "combat/fights.h"
+#include "movement/movement.h"
 #include "objects/lists.h"
 #include "objects/objects.h"
 #include "orders/orders.h"
@@ -120,10 +121,12 @@ static void step_wood_deliveries(Object &helper) {
 // 00500ec0
 HOOKABLE void step_internal_object(Object *helper) {
   switch (helper->helper_state) {
-    case HelperState::menu_figure:
-      helper->angle_change = 312;
-      helper->angle = (helper->angle + helper->angle_change) & 2047;
+    case HelperState::menu_figure: {
+      const i16 before = helper->angle;
+      helper->angle = (before + 312) & 2047;
+      helper->angle_change = turn_between(before, helper->angle);
       return place_on_ground(*helper);
+    }
     case HelperState::debris: return step_building_debris(helper);
     case HelperState::body: return step_body(helper);
     case HelperState::guard_post: return step_guard_post(helper);

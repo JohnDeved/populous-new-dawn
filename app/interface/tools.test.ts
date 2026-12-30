@@ -113,6 +113,10 @@ test('a sheet keeps its name while its object walks', () => {
   })
   assert.equal(keys[0], keys[1])
   assert.equal(above({ ...person, x: 100, flags3: 0 }).x, 91)
+  // Beside his place, on his way there
+  const aside = { x: -45, y: 0, height: 2, way: { x: 15, y: 0, height: 0 } }
+  const { x, height, way } = above({ ...person, x: 100, flags3: 0x100 }, 5, aside)
+  assert.deepEqual([x, height, way!.x], [55, 7, 24])
   const [low, high] = [0, 100].map(distance =>
     area('red', box, { at: above({ ...person, x: 100, flags3: 0 }, distance) })
   )

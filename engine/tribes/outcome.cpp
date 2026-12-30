@@ -178,8 +178,7 @@ HOOKABLE void defeat_tribe(u8 tribe) {
     const Position nowhere{0, 0, 0};
     give_creation_args(i32(number));
     create_object(Kind::effect, u8(EffectModel::sink_stones), tribe, &nowhere);
-    const MapPoint site = tribe_of(number).start.point();
-    mark_reincarnation_site(&site, TribeId::nobody, false);
+    mark_reincarnation_site(tribe_of(number).start.own_point(), TribeId::nobody, false);
   }
   Object *next;
   for (Object *object = objects_active; object; object = next) {

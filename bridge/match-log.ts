@@ -3,8 +3,9 @@
  * match-file.ts. This says why it looked different to him: his line, what jumped when the match went back, and
  * what came of his clicks. It changes nothing. Of each kind it keeps so many that a match of any length fits.
  */
-import type { Game } from './game.ts'
+import type { Aside, Game } from './game.ts'
 import type { Match } from './match.ts'
+import { looksDead } from './match-deaths.ts'
 
 /** Milliseconds since the page has the match, and the turn on the screen. */
 interface Moment {
@@ -22,23 +23,37 @@ export interface Trouble extends Moment {
   /** How long. Without it: until the file was made. */
   ms?: number
 }
-/** A person or Shaman who stood somewhere else. `far` counts as places on the map do, 512 to a cell. */
-interface Jump {
+/** A picture that the player has seen: its turn, who was drawn beside his place, and whose death was held back. */
+export interface Drawn {
+  turn: number
+  asides: ReadonlyMap<number, Aside>
+  held: ReadonlySet<number>
+}
+/**
+ * A person or Shaman who had to be somewhere else than he was drawn. `far` counts as places on the map do, 512 to a
+ * cell. He glides there, see match-glide.ts, or it was too far for that and he `jumps`.
+ */
+interface Way {
   seat: number
   far: number
+  jumps?: boolean
 }
-/** A better guess has taken the place of the picture, and somebody was elsewhere in it, or dead. */
+/**
+ * A better guess has taken the place of the picture, and somebody was elsewhere in it, or had another life. A Shaman
+ * whose death was held back is dead in it, and that is no mistake.
+ */
 export interface Correction {
   /** The turn on the screen, and how far that was ahead of the server. */
   turn: number
   ahead: number
-  /** People who were elsewhere, and those who were in only one of the two pictures. */
+  /** People who were elsewhere, those of them who jump, and those who were in only one of the two pictures. */
   moved: number
+  jumped: number
   changed: number
-  /** Who has jumped the farthest. No Wildman: a better guess has them born in another place. */
-  most?: Jump & { id: number; model: number }
-  /** Those Shamans that were different: where, and her life before and after. 0: she was not there. */
-  shamans?: (Jump & { life: [before: number, after: number] })[]
+  /** Who had to go the farthest. No Wildman: a better guess has them born in another place. */
+  most?: Way & { id: number; model: number }
+  /** Those Shamans that were different: where, and her life before and after. 0: dead, or not there. */
+  shamans?: (Way & { life: [before: number, after: number] })[]
 }
 /** A key, a button of the mouse, a finger or the wheel. */
 export interface Press extends Moment {
@@ -61,8 +76,8 @@ export interface Press extends Moment {
   onWorld?: boolean
   ground?: [x: number, y: number]
   person?: number
-  /** The orders that came of it: the turn in which he saw each, and its command. */
-  orders?: [turn: number, command: number][]
+  /** The orders that came of it: the turn in which he saw each, its command, and so many turns it had to wait. */
+  orders?: [turn: number, command: number, waited?: number][]
 }
 export interface Seen {
   /** How old the match was when his page came to it. More than 0 if it was loaded again, or he came later. */
@@ -93,11 +108,11 @@ const WAITS = 6
 /** Milliseconds without a tick, after the end of a press for its orders, and between two events of a wheel. */
 const [STANDS, BELONGS, TURNS_ON] = [400, 500, 300]
 
-/** In the state: the tribes with the Shaman, and the objects with class and model, tribe, place and life. */
+/** In the state: the tribes with the Shaman, and the objects with class and model, `state`, tribe, place and life. */
 const STATE = 0x89d178
 const [TRIBES, TRIBE, SHAMAN] = [80, 3173, 0x89d]
 const [OBJECTS, OBJECT, PEOPLE_END] = [0x432b0, 179, 1840]
-const [KIND, OWNER, PLACE, LIFE] = [0x2a, 0x2f, 0x3d, 0x6e]
+const [KIND, DOES, OWNER, PLACE, LIFE] = [0x2a, 0x2c, 0x2f, 0x3d, 0x6e]
 const PERSON = 1
 /** Class and model of a Wildman. */
 const WILDMAN = 0x101
@@ -146,11 +161,12 @@ export class MatchLog {
     return Math.round(this.now() - this.began)
   }
 
-  /** The page has measured the way to the server and back. */
-  way(trip: number): void {
+  /** The page has measured the way to the server and back. `isBetter`: the last one was none, see `measured`. */
+  way(trip: number, isBetter: boolean): void {
     const second = Math.floor(this.match.closed / 12)
     if (this.trips?.second !== second) this.trips = { second, all: [] }
     const { all } = this.trips
+    if (isBetter) all.pop()
     all.push(Math.round(trip))
     this.seen.ways[second] = all.toSorted((a, b) => a - b)[(all.length - 1) >> 1]!
   }
@@ -197,33 +213,46 @@ export class MatchLog {
       else this.waiting.delete(press)
   }
 
-  /** `old` is the state that the player has seen, of the turn `before`. Now the one in memory is on the screen. */
-  corrected(old: Uint8Array, before: number): void {
+  /** `old` is the state of the picture `before`. Now the one in memory is on the screen. */
+  corrected(old: Uint8Array, before: Drawn): void {
+    const { game } = this
     const { turn, closed, plan } = this.match
-    const turns = Math.abs(turn - before)
+    const turns = Math.abs(turn - before.turn)
     if (turns > GAP) return
-    const { data } = this.game.engine
+    const { data } = game.engine
     const was = new DataView(old.buffer, old.byteOffset)
     const is = new DataView(data.buffer, STATE)
     const step = STEP * (1 + turns)
+    const idOf = (at: number) => (at - OBJECTS) / OBJECT
+    /** From where he was drawn, and 0 if he only walks, or still glides because of the last guess. */
     const far = (from: number, to = from) => {
       const x = was.getUint16(from + PLACE, true) - is.getUint16(to + PLACE, true)
       const y = was.getUint16(from + PLACE + 2, true) - is.getUint16(to + PLACE + 2, true)
-      return x || y ? Math.round(Math.hypot((x << 16) >> 16, (y << 16) >> 16)) : 0
+      if ((!x && !y) || lengthOf(x, y) <= step) return 0
+      const aside = before.asides.get(idOf(from))
+      const way = aside ? lengthOf(x + aside.x, y + aside.y) : lengthOf(x, y)
+      return way > step ? Math.round(way) : 0
     }
-    let [moved, changed, most, who] = [0, 0, 0, 0]
+    const jumps = (at: number) => !game.asides?.has(idOf(at))
+    const lifeOf = (state: DataView, at: number) =>
+      !at || looksDead(state.getUint8(at + DOES), state.getUint8(at + DOES + 1))
+        ? 0
+        : Math.max(state.getInt16(at + LIFE, true), 1)
+    let [moved, jumped, changed, most, who] = [0, 0, 0, 0, 0]
     for (let id = 1; id < PEOPLE_END; id++) {
       const at = OBJECTS + id * OBJECT
       const kind = was.getUint16(at + KIND, true)
       const now = is.getUint16(at + KIND, true)
       const isSame = kind === now && was.getUint8(at + OWNER) === is.getUint8(at + OWNER)
+      if (before.held.has(id) && !(isSame && lifeOf(is, at))) continue
       if ((kind & 255) !== PERSON || !isSame) {
         if ((kind & 255) === PERSON || (now & 255) === PERSON) changed++
         continue
       }
       const way = far(at)
-      if (way <= step) continue
+      if (!way) continue
       moved++
+      if (jumps(at)) jumped++
       if (way > most && now !== WILDMAN) [most, who] = [way, at]
     }
     const shamans: Correction['shamans'] = []
@@ -234,15 +263,13 @@ export class MatchLog {
         // 0, or anything after an error
         return at > OBJECTS && at < OBJECTS + PEOPLE_END * OBJECT ? at : 0
       }) as [number, number]
-      const life: [number, number] = [
-        first && Math.max(was.getInt16(first + LIFE, true), 0),
-        second && Math.max(is.getInt16(second + LIFE, true), 0),
-      ]
+      const life: [number, number] = [lifeOf(was, first), lifeOf(is, second)]
+      if (!life[1] && before.held.has(idOf(first))) continue
       const way = first && second && far(first, second)
-      if (way > step || life[0] !== life[1]) shamans.push({ seat, far: way, life })
+      if (!way && life[0] === life[1]) continue
+      shamans.push({ seat, far: way, life, ...(way && jumps(second) && { jumps: true }) })
     }
     if (!moved && !changed && !shamans.length) return
-    const id = (who - OBJECTS) / OBJECT
     const [seat, model] = [is.getUint8(who + OWNER), is.getUint8(who + KIND + 1)]
     this.seen.corrected++
     const all = this.seen.corrections
@@ -250,8 +277,11 @@ export class MatchLog {
       turn,
       ahead: turn - closed,
       moved,
+      jumped,
       changed,
-      ...(who && { most: { seat, far: most, id, model } }),
+      ...(who && {
+        most: { seat, far: most, id: idOf(who), model, ...(jumps(who) && { jumps: true }) },
+      }),
       ...(shamans.length && { shamans }),
     })
     if (all.length < MOST) return
@@ -260,10 +290,10 @@ export class MatchLog {
     all.push(...large.slice(0, MOST / 2).toSorted((a, b) => a.turn - b.turn))
   }
 
-  /** An order of the player goes out. */
-  given(turn: number, command: number): void {
+  /** An order of the player goes out for this turn, and has to wait so many for it. */
+  given(turn: number, command: number, waits = 0): void {
     const press = this.belongs()
-    if (press) (press.orders ??= []).push([turn, command])
+    if (press) (press.orders ??= []).push(waits ? [turn, command, waits] : [turn, command])
   }
   lost(turn: number, packet: Uint8Array, sent = true): void {
     keep(this.seen.lost, { turn, sent, packet: [...packet] })
@@ -332,6 +362,9 @@ export class MatchLog {
     return press.ms === undefined || this.at - press.at - press.ms < BELONGS ? press : undefined
   }
 }
+
+/** The short way around the world. */
+const lengthOf = (x: number, y: number) => Math.hypot((x << 16) >> 16, (y << 16) >> 16)
 
 /** The oldest one goes. */
 function keep<One>(all: One[], one: One, most = MOST): void {

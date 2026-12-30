@@ -176,10 +176,7 @@ inline void place_on_ground(Object &object) {
   object.clear(Flag4::above_ground);
 }
 
-inline void insert_in_own_cell(Object &object) {
-  const MapPoint place = object.position.point();
-  insert_object_in_cell(&object, &place);
-}
+inline void insert_in_own_cell(Object &object) { insert_object_in_cell(&object, object.position.own_point()); }
 
 /** Set picture and draw type. The time goes on if it fits the new draw type. */
 inline void set_picture(Object &object, u8 draw_type, u16 sprite) {

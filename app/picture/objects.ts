@@ -287,6 +287,8 @@ export class Things {
       ;[x, y, height, angle] = [x - dx, y - dy, height - dheight, angle - dangle]
       dx = dy = dheight = dangle = 0
     }
+    const aside = this.game.asides?.get(id)
+    if (aside) [x, y, height] = [x + aside.x, y + aside.y, height + aside.height]
     if (!isNew && (several || atPlace || !this.isDrawn)) {
       dx = shortest(x - this.x[id]!)
       dy = shortest(y - this.y[id]!)

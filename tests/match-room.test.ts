@@ -621,9 +621,9 @@ test(
     hear('keydown', { code: 'KeyM' })
     // He is faster than the page, which stands still
     pass(100)
-    const early = { code: 'KeyJ', timeStamp: own.now() }
+    const quick = { code: 'KeyJ', timeStamp: own.now() }
     pass(2600)
-    hear('keydown', early)
+    hear('keydown', quick)
     // And he waits for it before he writes
     hear('keydown', { code: 'KeyK' })
     // The chat is open now
@@ -659,7 +659,7 @@ test(
       .seen!
     const hidden = troubles.find(({ what }) => what === 'hidden')!
     assert.ok(from === 0 && hidden.turn < 40 && Math.abs(hidden.ms! - 6000) < 100)
-    const [first, second, third, hotkey, one, two, three, chat, key, menu, wheel] = presses
+    const [first, second, third, hotkey, left, idle, right, chat, key, menu, wheel] = presses
     assert.equal(presses.length, 11, text)
     assert.deepEqual(
       [first!.what, first!.place, first!.to, first!.ground, first!.heard, first!.onWorld],
@@ -670,7 +670,7 @@ test(
     assert.deepEqual([third!.heard, third!.orders], [true, undefined])
     assert.deepEqual([hotkey!.what, hotkey!.orders?.length], ['KeyG', 1])
     assert.deepEqual(
-      [one, two, three].map(press => [press!.what, press!.heard, press!.orders?.length]),
+      [left, idle, right].map(press => [press!.what, press!.heard, press!.orders?.length]),
       [
         ['left', true, 1],
         ['left', true, undefined],

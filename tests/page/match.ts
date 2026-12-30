@@ -321,6 +321,15 @@ async function took(page: Page, what: () => boolean) {
   return Math.round(performance.now() - at)
 }
 const wait = (milliseconds: number) => new Promise(done => setTimeout(done, milliseconds))
+/** The page stands still for so long, and gets all that is done meanwhile at once. */
+async function whileItStands(page: Page, milliseconds: number, act: () => Promise<unknown>) {
+  const stands = page.evaluate(length => {
+    for (const at = performance.now(); performance.now() < at + length;);
+  }, milliseconds)
+  await wait(100)
+  await act()
+  await stands
+}
 /** Of a hundred numbers the one that only one is above. */
 const most = (all: number[]) =>
   Math.round(all.toSorted((a, b) => a - b)[~~(all.length * 0.99)] ?? 0)
@@ -339,9 +348,16 @@ for (const { page } of seats) {
 }
 await until(host, () => !room.missing)
 await host.screenshot({ path: `${FOLDER}/room.png` })
+// He is still writing when the match begins. None of these keys does anything there, and the report must not have them
+const { page: writer } = seats.at(-1)!
+await writer.getByText(/^chat$/i).click()
+await writer.click('.pop-chat input')
+const writes = writer.keyboard.type('kookkookkookkook', { delay: 150 })
 await press(host, /^start/i)
 const starts = await Promise.all(seats.map(({ page }) => took(page, plays)))
 report(true, 'milliseconds from Start to the match', starts)
+
+await writes
 
 // Real clicks, one player after the other, and not while the camera flies to the Shaman
 await until(host, () => room.match!.turn > 36)
@@ -388,6 +404,13 @@ for (const { net, page } of seats) {
   for (let i = 0; i < CLICKS; i++) {
     given.select!.push(await click(await shaman()))
     given.send!.push(await click([300 + 40 * i, 400]))
+  }
+  // Two clicks before the page gets round to them, and his people stay selected
+  if (await page.evaluate(() => settings.get('stay selected'))) {
+    await click(await shaman())
+    const { mouse } = page
+    const hand = () => [300, 420].flatMap(x => [mouse.move(x, 400), mouse.down(), mouse.up()])
+    await whileItStands(page, 700, () => Promise.all(hand()))
   }
   await click(HUTS)
   await click(HUT)
@@ -535,14 +558,10 @@ async function openByMouse(page: Page) {
   await page.mouse.down()
   await page.mouse.up()
 }
-/** While the page stands still, as from a quick hand: it gets all of them at once. */
+/** As from a quick hand, before the page has done anything. */
 async function typeAhead(page: Page, letters: string) {
   const line = await page.context().newCDPSession(page)
-  const stands = page.evaluate(() => {
-    for (const at = performance.now(); performance.now() < at + 800;);
-  })
-  await wait(100)
-  await Promise.all(
+  const keys = () =>
     [...letters].flatMap(key =>
       (['keyDown', 'keyUp'] as const).map(type =>
         line.send('Input.dispatchKeyEvent', {
@@ -553,8 +572,7 @@ async function typeAhead(page: Page, letters: string) {
         })
       )
     )
-  )
-  await stands
+  await whileItStands(page, 2700, () => Promise.all(keys()))
 }
 
 /** Opens the window for a report and takes the file. */
@@ -609,7 +627,9 @@ async function reportOf({ net, page }: Seat, words = '') {
   if (trouble === 'reload')
     report(from > 0, 'after the reload it knows what he saw from turn', from)
   else {
-    const clicks = presses.filter(({ onWorld, hand }) => onWorld && hand)
+    const clicks = presses.filter(
+      ({ place, onPage, onWorld, heard, hand }) => place && !onPage && hand && (onWorld || !heard)
+    )
     const answered = clicks.filter(({ orders }) => orders)
     report(clicks.length > CLICKS && answered.length === clicks.length, 'clicks with an order', [
       answered.length,
