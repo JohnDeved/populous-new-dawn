@@ -1,6 +1,6 @@
 # The match server
 
-A Cloudflare Worker at `match.stonehead.app`, with one Durable Object for each match. It is a waiting room first, then the clock of the turns: it gives every order its turn and sends it to all players. It knows nothing of the engine. Every browser plays the whole game. Which orders it passes on is in [bridge/match-orders.ts](../bridge/match-orders.ts), for the pages and the server alike.
+A Cloudflare Worker at `match.stonehead.app`, with one Durable Object for each match. It is a waiting room first, then the clock of the turns: it gives every order its turn and sends it to all who play or watch. It knows nothing of the engine. Every browser plays the whole game. Which orders it passes on is in [bridge/match-orders.ts](../bridge/match-orders.ts), for the pages and the server alike.
 
 | File | Holds |
 | --- | --- |
@@ -18,6 +18,7 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=`.
 - `new=1` makes the room. `near=` with it says where: `wnam enam sam weur eeur apac apac-ne apac-se oc afr me`. Without it the room is near the player who makes it. A room never moves.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
 - `have=` is the last closed turn that the page has. It gets all orders after it.
+- `played=1` says that this page had a seat in the room before its line broke, see [Spectators](#spectators).
 
 Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options}`, `{kick: seat}` and `{start}`.
 
@@ -46,7 +47,8 @@ The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differ
 | Refused | Why | What the page does |
 | --- | --- | --- |
 | `version` | Another version of the game | Stops and says why |
-| `playing`, `over`, `full` | The match runs, is over, or has four players | Stops and says why |
+| `over` | The match is over | Stops and says why |
+| `full` | The waiting room has four players, or the match eight spectators | Stops and says why. After Start one can watch |
 | `again` | The player has come with another line, for example in a second tab. Two that both come back would take turns for ever | Stops and says why |
 | `kicked` | The host does not want him | Stops and says why |
 | `gone` | There is no such room | Stops and does not try again |
@@ -62,13 +64,24 @@ The server does not know who has won. When the match is over for a page, it says
 
 `differs` does not say whose game is wrong: that cannot be known. It comes at most once in 10 seconds, then in 20, then in 40, and so on.
 
+## Spectators
+
+Who opens the link of a match that runs and has no seat in it watches. So does a player who is out: his seat stays out, and he never plays again. Only a page that has played and comes back after a hole in its line stays what it was, with `played=1`.
+
+- A spectator gets the same room, orders, turns and chat as the players, with `you: -1` if he has no seat. `watchers` in the room has the names of all who watch now. If a player who is out watches, his seat has `here: false`.
+- Of what he says only the sums are read. One that is not that of the players gets him `differs`, him alone, as rarely as the players get theirs. One that comes before the players have said theirs is not looked at.
+- He keeps nothing running. Without a line of a player the clock stands. He still hears `pong`, and the match goes on when a player is back. An hour later the room is deleted, and he hears `gone`.
+- He costs no write, when he comes, says something or goes.
+- When the match ends his line stays open, but nobody can come to watch any more.
+
 ## Limits
 
 | What | Limit |
 | --- | --- |
 | New lines | 60 a minute from one address. Cloudflare [counts roughly, and in each of its places alone](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy) |
 | Lines of a room | 16. Who has a seat always gets in |
-| Messages of a player | 30 a second, and 1000 at once after a hole in the line. A long one counts as one for each 20 bytes. A line that was refused is not counted |
+| Spectators | 8 at once |
+| Messages of a player or a spectator | 30 a second, and 1000 at once after a hole in the line. A long one counts as one for each 20 bytes. A line that was refused is not counted |
 | Size of a message | 2000 |
 | Orders | 8 of a player in a turn, 24 turns ahead. What is more than 192 at once is dropped without a word |
 | Length of a match | 4 hours |

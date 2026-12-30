@@ -16,6 +16,7 @@ const told = (...seats: (RoomSeat | null)[]) => ({
   playing: false,
   options: good,
   choice: 1,
+  watchers: [],
 })
 
 test('a code comes alone or in a link, and nothing else is one', () => {
