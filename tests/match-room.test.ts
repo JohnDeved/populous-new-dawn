@@ -14,7 +14,7 @@ import { createSettings } from '../app/settings.ts'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
 import { IMPROVED, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
-import { own, pass } from './match-net.ts'
+import { net, own, pass } from './match-net.ts'
 import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
@@ -46,13 +46,15 @@ afterEach(() => lines.splice(0).forEach(line => line.close()))
 /** The page of Ann, who has the real game. */
 async function page() {
   const packed = packedFiles()
-  const maps = { load: Promise.resolve(), missing: 0 }
+  const maps = { load: Promise.resolve(), missing: 0, tries: 0 }
   const files: Files = {
     ...packed,
     async load(...names) {
       if (names.includes('mission 82')) await maps.load
-      if (names.includes(`mission ${maps.missing}`))
+      if (names.includes(`mission ${maps.missing}`)) {
+        maps.tries++
         throw Object.assign(new Error('gone'), { missing: true })
+      }
       await packed.load(...names)
     },
     keep: async () => {},
@@ -202,6 +204,16 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   await play(300)
   assert.ok(bob.heard.orders > 0)
 
+  // Nothing comes any more, though the line itself does not know it yet
+  net.isCut = true
+  await play(2000)
+  assert.ok(lines[0]!.open)
+  assert.match(room.notice!, /Connection lost/)
+  assert.equal(room.say('hello?'), false)
+  net.isCut = false
+  await play(5000)
+  assert.equal(room.notice, undefined)
+
   // Hidden: no ticks, only the line
   const before = room.match!.certainTurn
   pass(5000)
@@ -221,7 +233,7 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   assert.ok(!(globals.session_flags & NETWORK))
   assert.equal(globals.session_flags_2 & IMPROVED, mine)
   assert.notEqual(game.hurryOrder, sends)
-  room.say('good game')
+  assert.ok(room.say('good game'))
   await play(100)
   assert.equal(room.talk.at(-1)!.text, 'good game')
 
@@ -255,6 +267,21 @@ test('what keeps a match from beginning is said', { skip }, async () => {
   await new Promise(done => setImmediate(done))
   assert.ok(!room.loaded)
   assert.match(room.notice!, /missing.*Load the page again/)
+  // One more try every five seconds, however often the server says something of the room
+  for (let second = 0; second < 12; second++) {
+    bob.line.say({ trip: 20 + second })
+    pass(1000)
+    await new Promise(done => setImmediate(done))
+  }
+  assert.equal(maps.tries, 3)
+  // Also after he has looked at another map
+  room.choose({ map: 80 })
+  room.choose({ map: 84 })
+  for (let i = 0; i < 12; i++) {
+    pass(1000)
+    await new Promise(done => setImmediate(done))
+  }
+  assert.equal(maps.tries, 6)
   room.choose({ map: 82 })
   await play(100)
   assert.equal(room.notice, undefined)
@@ -327,6 +354,8 @@ test('the end of a match, and a line that is gone', { skip }, async () => {
   await play(200)
   assert.equal(room.notice, 'This game is open in another tab.')
   assert.equal(room.state, 'ended')
+  // Then the text stays in the field
+  assert.equal(room.say('hello?'), false)
   // And that tab, for which the match is over
   room.leave()
   assert.ok(room.enter(`https://stonehead.app/?match=${code}`))

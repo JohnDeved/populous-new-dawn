@@ -520,6 +520,8 @@ async function start() {
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()
   else if (room) {
+    // Now he wants to play. The questions come at the next visit
+    if (asks) settings.set('welcomed', false)
     await flow.title(MULTIPLAYER)
     if (wantsMatch === 'new') room.create()
     else room.enter(wantsMatch!)

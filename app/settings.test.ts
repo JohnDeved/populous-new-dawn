@@ -115,8 +115,9 @@ test('without a store a choice lasts until the page closes', () => {
   assert.deepEqual(later.told, [true])
 })
 
-test('who has only typed a name is still asked how he wants to play', () => {
+test('who has come by the link of a match is still asked how he wants to play', () => {
   assert.ok(isNewPlayer())
+  createSettings().set('welcomed', false)
   createSettings().set('player name', 'Ann')
   assert.ok(isNewPlayer())
   createSettings().set('welcomed', true)

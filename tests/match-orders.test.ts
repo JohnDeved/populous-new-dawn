@@ -28,8 +28,8 @@ const [PERSON, BUILDING, VEHICLE, PLAN, HELPER, BRAVE, SPY, POST] = [1, 2, 4, 9,
 const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST, CAST] = [
   0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62, 0x51,
 ]
-/** Choose those in a box. */
-const BOX = 0x6d
+/** Choose those in a box, and nobody. */
+const [BOX, LET_GO] = [0x6d, 0x1e]
 /** The guard post among the buildings of the panel. */
 const POST_ENTRY = 16
 /** Shift and a click on a guard post. */
@@ -368,6 +368,31 @@ test('a key that is held stays down while the match goes back', { skip }, async 
   assert.deepEqual(isDown(), [false, false])
 })
 
+test('a click that begins right after an order is not lost', { skip }, async t => {
+  const it = await table(t)
+  const { braves, game, match, order, orders, other, server, turn, wait } = it
+  play(it, 120)
+  const [first, second] = braves().toReversed() as [Records['object'], Records['object']]
+  const tick = (reads: () => void) => {
+    const { id, x, y } = second
+    game.point({ screen: { x: 300, y: 200 }, ground: { x, y }, person: id })
+    game.tick({ controls: () => (reads(), match.give()) })
+    wait(25)
+  }
+  turn(() => order(PICK, 0, first.id))
+  // He lets go, and presses on somebody else. Then comes something that nobody foresaw
+  tick(() => [true, false].forEach(down => game.mouse(MOUSE.right, down)))
+  assert.equal(orders().at(-1)![12], LET_GO)
+  tick(() => game.mouse(MOUSE.left, true))
+  const { shown } = match as unknown as { shown: object }
+  server(match.turn - 2, ...[0, 1].map(() => other(match.turn - 1, 1, PAUSE, 0, 0)))
+  turn()
+  assert.notEqual(match['shown'], shown)
+  tick(() => game.mouse(MOUSE.left, false))
+  assert.equal(game.player.selected_count, 1)
+  assert.deepEqual([orders().at(-1)![12], orders().at(-1)![8]], [PICK, second.id & 255])
+})
+
 test('to go back changes nothing that the player sees', { skip }, async t => {
   const { braves, game, goBack, match, posts, server, turn } = await table(t)
   const { globals, player, engine } = game
@@ -544,6 +569,12 @@ test('only an order stops the game, and one lets it go on', { skip }, async t =>
   play(it, 2)
   assert.deepEqual(isPaused(), [true, true])
   assert.equal(game.view('status_line', game.globals.pause_line).tribe, 1)
+  // The own one still counts when a better guess comes in the same turn
+  game.tick({ controls: () => order(PAUSE, 0, 0) })
+  match['shown'].wrong = true
+  turn()
+  assert.ok(!match['shown'].wrong)
+  assert.deepEqual(isPaused(), [false, false])
 })
 
 test(

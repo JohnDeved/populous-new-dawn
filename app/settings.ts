@@ -10,14 +10,12 @@ const PLACE = 'settings'
 type Value = number | string | boolean
 type Kept = Record<string, unknown>
 
-/** Who comes by the link of a match types it before he is asked anything else. */
-const PLAYER = 'player name'
-
 /** This browser has kept no choice yet. If it refuses to keep any we do not know, and nobody is asked each time. */
 export function isNewPlayer(): boolean {
   try {
-    const names = Object.keys(JSON.parse(localStorage.getItem(PLACE) ?? '{}') as Kept)
-    return names.every(name => name === PLAYER)
+    const kept = JSON.parse(localStorage.getItem(PLACE) ?? '{}') as Kept
+    // Who came by the link of a match may have set something before anybody asked him
+    return kept.welcomed === false || !Object.keys(kept).length
   } catch {
     return false
   }

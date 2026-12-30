@@ -348,7 +348,7 @@ function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
     if (atEnd.current) pane().scrollTop = pane().scrollHeight
   })
   function send() {
-    if (text.trim()) room.say(text)
+    if (!room.say(text)) return
     setText('')
     atEnd.current = true
   }

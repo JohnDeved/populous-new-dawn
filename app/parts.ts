@@ -932,7 +932,8 @@ export interface Room extends Part {
   /** Of the host, before the match. */
   kick(seat: number): void
   start(): void
-  say(text: string): void
+  /** False: there is no line now, and nobody has got it. */
+  say(text: string): boolean
   /** Time for the clock of the page. Without a match it stays as it is. */
   time(milliseconds: number): number
   /** After each change of what stands above. The result ends that. */

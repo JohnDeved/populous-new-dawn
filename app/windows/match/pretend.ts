@@ -136,8 +136,11 @@ export function pretendRoom(shown: Shown): Room {
     choose: options => change({ options: { ...room.options, ...options } }),
     kick: whom => change({ seats: room.seats.map((one, i) => (i === whom ? null : one)) }),
     start: () => change({ state: 'plays' }),
-    say: text =>
-      change({ talk: [...room.talk, { text, from: room.you, at: performance.now() }].slice(-50) }),
+    say(text) {
+      if (text.trim())
+        change({ talk: [...room.talk, { text, from: room.you, at: performance.now() }].slice(-50) })
+      return true
+    },
     time: milliseconds => milliseconds,
     on(given) {
       tellers.add(given)

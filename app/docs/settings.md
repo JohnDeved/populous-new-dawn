@@ -56,7 +56,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 **Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
-**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
+**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Who comes by the link of a match is asked at his next visit, and `welcomed` is `false` until then. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
 
 - The film shows the same seconds of a recorded game of mission 1 in both looks, one above the other, so they cannot drift apart. `node tools/looks.ts` makes it anew. **Do that after the look of 2D-HD has clearly changed.** The rewards over the Stone Heads are left out.
 - There are two sizes. Windows with more than 1920 pixels in a row get 2560 x 1440 in AV1, if the device plays that smoothly. All others get 1920 x 1080 in H.264.
@@ -145,7 +145,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 | A match runs | `TalkLayer`: news, the last lines of the chat, and who has lost his line. Clicks go through it |
 | The match loads | nothing, because the game has its own picture for that |
 
-- **The chat in a match** opens with the original's key, M. The engine calls `open_text_prompt` for it, only in a network game. While it is open, the players show with their ping. Enter sends, Esc closes it.
+- **The chat in a match** opens with the original's key, M. The page hears the command of that key in `process_cmd`, so it opens also while the game is paused. While it is open, the players show with their ping. Enter sends, Esc closes it. Without a line the text stays in the field.
 - **Muting** is only for this page. `people.ts` keeps it, and the lines, with the player: also when he changes his seat or his name, and when he comes back.
 - **Esc in the room** asks before it leaves. In a field it only leads out of the field.
 - On a phone one part of the room shows at a time, as pages.

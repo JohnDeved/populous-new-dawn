@@ -102,6 +102,7 @@ export function createRoom(needs: Needs): MatchRoom {
   let [wants, has] = [0, 0]
   /** The map whose files did not come, and what the player reads then. */
   let fails: { map: number; words: string } | undefined
+  let retry: ReturnType<typeof setTimeout> | undefined
   /** The last one that was drawn. */
   let picture: { map: number; drawn: Drawn | undefined } | undefined
   let trip: number | undefined
@@ -291,6 +292,7 @@ export function createRoom(needs: Needs): MatchRoom {
   function load() {
     const { map } = options
     if (!map || wants === map) return
+    clearTimeout(retry)
     wants = map
     files.load(`mission ${map}`).then(
       () => {
@@ -302,9 +304,12 @@ export function createRoom(needs: Needs): MatchRoom {
       },
       (error: { missing?: boolean }) => {
         if (wants !== map) return
-        wants = 0
         fails = { map, words: error.missing ? NO_FILE : NO_LINE }
-        setTimeout(load, AGAIN)
+        // Until then nothing asks for it
+        retry = setTimeout(() => {
+          wants = 0
+          load()
+        }, AGAIN)
         change()
       }
     )
@@ -474,7 +479,11 @@ export function createRoom(needs: Needs): MatchRoom {
     kick: seat => line?.say({ kick: seat }),
     start: () => line?.say({ start: true }),
     say(text) {
-      if (text.trim()) line?.say({ chat: text })
+      if (!text.trim()) return true
+      // A line can be dead for seconds before it is known
+      if (!line?.open || notice === LOST) return false
+      line.say({ chat: text })
+      return true
     },
 
     time: milliseconds => match?.time(milliseconds) ?? milliseconds,

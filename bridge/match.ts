@@ -537,9 +537,11 @@ export class Match {
       change(replaced ? 'redone' : 'shown')
     })
     this.away = false
-    if (replaced) this.paused = globals.session_flags & PAUSED
     this.screen.put()
-    if (replaced) this.replace()
+    if (replaced) {
+      this.replace()
+      this.paused = globals.session_flags & PAUSED
+    }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
     this.lockInput()
@@ -577,7 +579,10 @@ export class Match {
     const own = this.due(turn + 1).filter(one => one.seat === this.seat)
     if (!own.length) return
     shown.done.set(turn + 1, own)
+    // His screen has them already, and he may have pressed a button since
+    this.screen.take()
     this.run('redone', turn + 1, () => own.forEach(one => this.carryOut(one)))
+    this.screen.put()
   }
 
   /** The next closed turn, in the game that is certain. */

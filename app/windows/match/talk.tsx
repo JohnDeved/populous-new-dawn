@@ -53,7 +53,8 @@ export function TalkLayer({ game, room, people }: Given) {
   }, [types])
 
   function send() {
-    if (text.trim()) room.say(text)
+    // The line may be back in a moment
+    if (!room.say(text)) return
     setText('')
     setTypes(false)
   }
