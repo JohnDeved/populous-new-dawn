@@ -31,17 +31,9 @@ const [READY, CREATE, JOIN, CONNECTING, PLAYER_NAME, MESSAGE, LOADING] = [
 ]
 /** By seat, as in the original. */
 const TRIBES = ['Blue', 'Red', 'Yellow', 'Green']
-/** Class with the colour of a tribe. */
-export const tribeOf = (seat: number) => `pop-${TRIBES[seat]!.toLowerCase()}`
+/** Class with the colour of a tribe. Who watches has a number of his own, and none. */
+export const tribeOf = (who: number) => `pop-${TRIBES[who]?.toLowerCase() ?? 'watcher'}`
 
-const ALONE = [1, 1, 1, 1]
-/** Teams with four seats. */
-const PAIRS = [
-  [ALONE, 'No allies'],
-  [[2, 2, 3, 3], 'Blue + Red'],
-  [[2, 3, 2, 3], 'Blue + Yellow'],
-  [[2, 3, 3, 2], 'Blue + Green'],
-] as const
 /** A way to the server and back in milliseconds: from here on it is felt, and from here on it disturbs. */
 const [FELT, BAD] = [120, 250]
 /** How long the question stays whether the player wants to leave, in milliseconds. */
@@ -55,7 +47,8 @@ export function wonBy({ winners, seats }: Room): string {
   if (!winners) return 'You have stopped watching'
   const names = winners.map(seat => seats[seat]?.name ?? TRIBES[seat]!)
   if (!names.length) return 'All have left the game'
-  return names.length > 1 ? `${names.join(' and ')} have won` : `${names[0]} has won`
+  const last = names.pop()
+  return names.length ? `${names.join(', ')} and ${last} have won` : `${last} has won`
 }
 
 export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: number }) {
@@ -274,7 +267,7 @@ function Seats({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) 
         if (seat >= count || state === 'ended') return null
         return (
           <div key={seat} className={`pop-seat pop-free ${tribeOf(seat)}`}>
-            <button type="button" onClick={() => room.sit(seat)} disabled={seats[you]?.ready}>
+            <button type="button" onClick={() => room.move({ seat })} disabled={seats[you]?.ready}>
               {game.text(EMPTY)}
             </button>
             <small>{TRIBES[seat]}</small>
@@ -301,9 +294,8 @@ function Seat({
   /** The map has a place for him. */
   fits: boolean
 }) {
-  const { you, host, state, options } = room
-  const { teams } = options
-  const ally = teams.findIndex((team, other) => team > 1 && team === teams[seat] && other !== seat)
+  const { you, host, state, teams } = room
+  const allies = teams.find(team => team.includes(seat))!.filter(other => other !== seat)
   return (
     <div className="pop-seat">
       {seat === you && state === 'waits' ? (
@@ -315,7 +307,7 @@ function Seat({
       <small>
         <span className={tribeOf(seat)}>{TRIBES[seat]}</span>
         {seat === host && state !== 'ended' && <span className="pop-gold">Host</span>}
-        {ally >= 0 && <span>with {TRIBES[ally]}</span>}
+        {allies.length > 0 && <span>with {allies.map(ally => TRIBES[ally]).join(', ')}</span>}
         {!fits && <span className="pop-red">No place</span>}
         <Ping {...{ room, one, seat }} />
       </small>
@@ -400,11 +392,9 @@ function Chat({ game, room, people }: Pick<Given, 'game' | 'room' | 'people'>) {
 
 function Land({ room }: { room: Room }) {
   const { maps, options, you, host, state } = room
-  const { map, teams } = options
+  const { map } = options
   const chosen = maps.find(one => one.map === map)
-  const four = chosen?.players === 4
   const chooses = you === host && state === 'waits'
-  const pair = PAIRS.find(([one]) => String(one) === String(teams)) ?? PAIRS[0]
   return (
     <div className="pop-land">
       <Picture drawn={room.picture(map)} />
@@ -412,23 +402,11 @@ function Land({ room }: { room: Room }) {
         <Dropdown
           value={map}
           choices={maps.map(one => [one.map, `${one.name} (${one.players})`] as const)}
-          onChange={wanted => {
-            const next = maps.find(one => one.map === wanted)!
-            room.choose({ map: wanted, ...(next.players < 4 && { teams: ALONE }) })
-          }}
+          onChange={wanted => room.choose({ map: wanted })}
         />
       ) : (
         <Text>{chosen?.name}</Text>
       )}
-      {four && chooses && (
-        <Dropdown
-          value={pair[0]}
-          choices={PAIRS}
-          onChange={wanted => room.choose({ teams: wanted })}
-        />
-      )}
-      {four && !chooses && <Text>{pair[1]}</Text>}
-      {!four && chosen && <Text small>{chosen.players} players, no allies</Text>}
     </div>
   )
 }

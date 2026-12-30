@@ -24,15 +24,21 @@ test('each map has its name, its seats and a picture', { skip }, async () => {
   const maps = listMaps(game)
   assert.equal(new Set(maps.map(({ name, players }) => `${name} ${players}`)).size, 14)
   assert.equal(maps.find(({ map }) => map === 133)!.name, 'Pressure Point')
-  assert.equal(drawMap(game, files, 133), undefined)
+  assert.equal(drawMap(game, { read: () => undefined }, 133), undefined)
+  // Nothing else, or the page would load ten lands for its small pictures
+  await files.load('maps')
   for (const { map, players } of maps) {
-    await files.load(`mission ${map}`)
     const path = `levels/levl2${String(map).padStart(3, '0')}.hdr`
     assert.equal(files.read(path)![PLAYERS], players)
-    const { pixels } = drawMap(game, files, map)!
+    const { pixels, starts, width } = drawMap(game, files, map)!
     // Nothing else is black
     const black = new Uint32Array(pixels.buffer).filter(pixel => pixel === 0xff000000).length
     assert.equal(black, 16 * players, `map ${map}`)
+    // Each has its own colour
+    const at = starts.map(
+      ({ x, y }) => new Uint32Array(pixels.buffer)[Math.floor(y) * width + Math.floor(x)]
+    )
+    assert.equal(new Set(at).size, players)
   }
 })
 

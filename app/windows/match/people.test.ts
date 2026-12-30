@@ -1,15 +1,22 @@
 // Lines and who is muted stay with a player when he changes his seat or his name.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { RoomSeat, Talk } from '../../parts.ts'
+import type { RoomSeat, Talk, Watcher } from '../../parts.ts'
 import { createPeople } from './people.ts'
 
-const seat = (name: string): RoomSeat => ({ name, ready: false, out: false, here: true })
+const seat = (name: string): RoomSeat => ({
+  name,
+  ready: false,
+  out: false,
+  here: true,
+  team: 0,
+})
 
 function room() {
   let tell: () => void
   const made = {
     seats: [null, null, null, null] as (RoomSeat | null)[],
+    watchers: [] as Watcher[],
     talk: [] as Talk[],
     on(change: () => void) {
       tell = change
@@ -17,7 +24,7 @@ function room() {
     },
   }
   const people = createPeople(made)
-  const change = (what: Partial<Pick<typeof made, 'seats' | 'talk'>>) => {
+  const change = (what: Partial<Pick<typeof made, 'seats' | 'watchers' | 'talk'>>) => {
     Object.assign(made, what)
     tell()
   }
@@ -60,6 +67,20 @@ test('who is muted stays so with another seat, another name, and when he comes b
   assert.deepEqual(shown(), ['Cat: five'])
   people.mute(people.at(2)!, false)
   assert.equal(shown().at(-1), 'Rob: six')
+})
+
+test('two who change their seats at once stay themselves, and one who watches has his own lines', () => {
+  const { people, change, say, shown } = room()
+  change({ seats: [seat('Ann'), seat('Bob'), null, null], watchers: [{ who: 4, name: 'Cat' }] })
+  people.mute(people.at(1)!, true)
+  say(4, 'hi')
+  change({ seats: [seat('Bob'), seat('Ann'), null, null] })
+  say(0, 'one')
+  say(1, 'two')
+  change({ seats: [seat('Bob'), null, seat('Cat'), null], watchers: [{ who: 4, name: 'Ann' }] })
+  say(2, 'three')
+  say(4, 'four')
+  assert.deepEqual(shown(), ['Cat: hi', 'Ann: two', 'Cat: three', 'Ann: four'])
 })
 
 test('two of the same name are two, from the first look on', () => {

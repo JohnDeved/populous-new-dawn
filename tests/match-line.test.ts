@@ -5,7 +5,7 @@ import { type Line, newCode, openLine, type Told } from '../app/match/line.ts'
 import { net, own, pass, placeOf } from './match-net.ts'
 
 /** A page with a line, and what it has heard. */
-function page(code: string, name: string, fresh = false) {
+function page(code: string, name: string, fresh = false, place = {}) {
   const heard = {
     turn: 0,
     broken: 0,
@@ -15,7 +15,7 @@ function page(code: string, name: string, fresh = false) {
     room: undefined as Told | undefined,
   }
   const line = openLine(
-    { code, name, fresh, have: () => heard.turn },
+    { code, name, fresh, place, have: () => heard.turn },
     {
       told: room => void (heard.room = room),
       chat: (from, text) => void heard.chat.push(`${from} ${text}`),
@@ -121,6 +121,58 @@ test('a page that is loaded again has the same seat', () => {
   assert.equal(net.asked.length, 3)
 })
 
+test('a line that comes back in the room has its place there again', () => {
+  const { code, ann, bob } = together()
+  browser.clear()
+  const cat = page(code, 'cat')
+  browser.clear()
+  const dan = page(code, 'dan', false, { watch: true })
+  pass(100)
+  cat.line.say({ seat: 3 })
+  cat.line.say({ team: 1 })
+  bob.line.say({ watch: true })
+  pass(100)
+  const read = () => {
+    const { seats, watching } = ann.heard.room!
+    return [
+      ...seats.map(one => one && `${one.name} ${one.team}`),
+      ...watching.map(({ name }) => name).toSorted(),
+    ]
+  }
+  const before = read()
+  assert.deepEqual(before, ['ann 0', null, null, 'cat 1', 'bob', 'dan'])
+  net.isCut = true
+  pass(40_000)
+  net.isCut = false
+  pass(6500)
+  assert.ok([bob, cat, dan].every(({ heard }) => heard.broken))
+  assert.deepEqual(read(), before)
+})
+
+test('an older server, and a room of an older page', () => {
+  const { ann, bob } = together()
+  bob.line.say({ seat: 2 })
+  net.isOld = true
+  bob.line.say({ name: 'Bob' })
+  pass(100)
+  const teams = () => ann.heard.room!.seats.map(one => one?.team)
+  assert.deepEqual([teams(), ann.heard.room!.watching], [[0, undefined, 2, undefined], []])
+  net.isOld = false
+  // There the teams are for the seats, so all pages have to read them there
+  const options = { map: 133, teams: [2, 3, 2, 3], seed: 1, next: 'abcdefghjkmn' }
+  ann.line.say({ options })
+  bob.line.say({ team: 0 })
+  pass(100)
+  const [one, , other] = teams()
+  assert.ok(one === other && one! >= 4)
+  ann.line.say({ options: { ...options, teams: [1, 1, 1, 1] } })
+  pass(100)
+  assert.deepEqual(teams(), [0, undefined, 2, undefined])
+})
+
+/** The names of who watches, as this page reads them. */
+const names = ({ heard }: Pick<ReturnType<typeof page>, 'heard'>) =>
+  heard.room!.watching.map(({ name }) => name)
 /** Somebody without a seat, in a browser of his own. */
 function watcher(code: string, name: string) {
   browser.clear()
@@ -132,8 +184,8 @@ test('a spectator says nothing, and comes back after a hole in the line', () => 
   const { heard } = watcher(code, 'cat')
   const said = net.said.length
   pass(20_000)
-  assert.equal(heard.room!.you, -1)
-  assert.deepEqual(ann.heard.room!.watchers, ['cat'])
+  assert.equal(heard.room!.you, 4)
+  assert.deepEqual(names(ann), ['cat'])
   // One word a second of each player, and no more
   assert.ok(net.said.slice(said).filter(text => text === 'here').length <= 40)
   const { turn } = heard
@@ -144,7 +196,7 @@ test('a spectator says nothing, and comes back after a hole in the line', () => 
   pass(6500)
   assert.ok(Number(askedBy('cat').get('have')) >= turn)
   assert.ok(Math.abs(heard.turn - placeOf(code).match['turn']) < 3)
-  assert.deepEqual(ann.heard.room!.watchers, ['cat'])
+  assert.deepEqual(names(ann), ['cat'])
   assert.equal(heard.over, '')
 })
 
@@ -168,15 +220,15 @@ test('while no player is there a spectator keeps his line, until the room is gon
   assert.equal(heard.over, 'gone')
 })
 
-test('the ninth spectator hears that it is full, and does not try again', () => {
+test('the thirteenth in a match hears that it is full, and does not try again', () => {
   const { code } = together(true)
-  const some = Array.from({ length: 9 }, (_, i) => watcher(code, `cat${i}`))
+  const some = Array.from({ length: 11 }, (_, i) => watcher(code, `cat${i}`))
   pass(100)
   const tries = net.asked.length
   pass(30_000)
   assert.deepEqual(
     some.map(({ heard }) => heard.over),
-    [...Array<string>(8).fill(''), 'full']
+    [...Array<string>(10).fill(''), 'full']
   )
   assert.equal(net.asked.length, tries)
 })
@@ -194,7 +246,7 @@ test('a spectator who finds no free line tries again, and gets in', () => {
   assert.equal(heard.over, '')
   for (const one of closing) one.close()
   pass(3000)
-  assert.equal(heard.room!.you, -1)
+  assert.equal(heard.room!.you, 4)
 })
 
 test('a page whose player is out goes on after a hole, and a new page of his watches', () => {
@@ -210,12 +262,12 @@ test('a page whose player is out goes on after a hole, and a new page of his wat
   bob.line.say({ chat: 'hi' })
   pass(100)
   assert.deepEqual(ann.heard.chat, ['1 hi'])
-  assert.deepEqual(ann.heard.room!.watchers, [])
+  assert.deepEqual(names(ann), [])
   for (const [name, value] of saved) browser.set(name, value)
   const { heard } = page(code, 'bob')
   pass(100)
   assert.equal(bob.heard.over, 'again')
-  assert.deepEqual([heard.room!.you, heard.room!.watchers], [1, ['bob']])
+  assert.deepEqual([heard.room!.you, names({ heard })], [1, ['bob']])
   // He is still a spectator when his line comes back
   const tries = net.asked.length
   net.isCut = true
@@ -224,7 +276,7 @@ test('a page whose player is out goes on after a hole, and a new page of his wat
   pass(6500)
   assert.ok(net.asked.length > tries)
   assert.equal(askedBy('bob').get('played'), null)
-  assert.deepEqual(ann.heard.room!.watchers, ['bob'])
+  assert.deepEqual(names(ann), ['bob'])
 })
 
 test('who cannot come in hears why, and does not try again', () => {

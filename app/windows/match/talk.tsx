@@ -157,7 +157,7 @@ export function TalkLayer({ game, room, people }: Given) {
         )}
         {types && room.watchers.length > 0 && (
           <p className="pop-text pop-small">
-            {room.watchers.length} watching: {room.watchers.join(', ')}
+            {room.watchers.length} watching: {room.watchers.map(({ name }) => name).join(', ')}
           </p>
         )}
         {said

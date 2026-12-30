@@ -16,8 +16,8 @@
  * A page that hears of a turn answers once a second, with `here` if it has nothing else to say. It does so
  * even while it is hidden or catches up. Who says nothing for a minute is out, and pings do not count.
  *
- * Who comes while the match runs and does not play in it is a spectator. He gets all that the players get.
- * Of what he says only his sums are read, and the answer is for him alone.
+ * Who does not play is a spectator, from the room on or from when he comes. He gets all that the players get.
+ * In a match only his sums are read of what he says, and the answer is for him alone.
  */
 import {
   DurableObject,
@@ -52,8 +52,10 @@ const [RATE, BURST, PIECE] = [30, 1000, 20]
 const TOGETHER = 1000
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
 const [LARGEST, LINES] = [2000, 16]
-/** Spectators at once. With four players there is still room for lines that are being closed. */
-const WATCHERS = 8
+/** People of a room, those who play and those who watch. There is still room for lines that are being closed. */
+const PEOPLE = 12
+/** Seats, one for each tribe. The numbers of the spectators begin after them. */
+const SEATS = 4
 const OURS =
   /^https:\/\/(stonehead\.app|([a-z0-9-]+-)?stonehead\.webtorrent\.workers\.dev)$|^http:\/\/localhost(:\d+)?$/
 /** What an error says when the free day is used up. Then no object starts, and those that run cannot write. */
@@ -67,12 +69,15 @@ interface Player {
   ready: boolean
   out: boolean
   heard: number // the turn of his last message
+  team: number // those with the same number are allies
+  wants?: number // the seat that he would like to change with
 }
 /** What a line keeps while we sleep. The way of its player there and back is never written down. */
 interface Whose {
   id: string
   trip?: number
   watches?: string // the name of a spectator. A player has none
+  who?: number // and his number, from `SEATS` on
 }
 /** Until this turn sums are not compared, because a page begins anew from the log after a difference. */
 interface Heals {
@@ -85,19 +90,24 @@ interface Room {
   host: string
   playing: boolean
   options: unknown
-  choice: number // one more with each change of the options or of a seat
+  places: number // the map has so many of the seats
+  choice: number // one more with each change of the options, or of who plays where and with whom
   seats: (Player | null)[]
 }
-/** What a page reads of the room. */
+/** What a page reads of the room. A number of somebody is his seat, or that of a spectator, or -1. */
 export interface Told {
   /** `trip`: the way to us and back in milliseconds, as his page has measured it. */
-  seats: (null | { name: string; ready: boolean; out: boolean; here: boolean; trip?: number })[]
+  seats: (
+    | null
+    | (Pick<Player, 'name' | 'ready' | 'out' | 'team' | 'wants'> & { here: boolean; trip?: number })
+  )[]
   you: number
   host: number
   playing: boolean
   options: unknown
   choice: number
-  /** The names of the spectators. */
+  watching: { who: number; name: string; trip?: number }[]
+  /** Their names alone, for pages that do not know `watching`. */
   watchers: string[]
 }
 
@@ -153,8 +163,15 @@ export class Match extends DurableObject<unknown> {
     super(ctx, env)
     // Keeps the line of somebody who waits in a room, and tells a page how long its way is, without waking us
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
-    // After a restart everybody has his whole minute to come back
-    for (const player of this.room?.seats ?? []) if (player) player.heard = this.turn
+    if (!this.room) return
+    // A room that was stored before there were teams
+    this.room.places ??= SEATS
+    for (const [seat, player] of this.room.seats.entries()) {
+      if (!player) continue
+      // After a restart everybody has his whole minute to come back
+      player.heard = this.turn
+      player.team ??= seat
+    }
   }
 
   /**
@@ -170,6 +187,7 @@ export class Match extends DurableObject<unknown> {
   /**
    * Somebody comes, or comes back: ?id=&name=&version=&have=turns that he has already. &new=1 makes the room.
    * &played=1 says that this page has played here, so it goes on as it was, also if its player is out by now.
+   * In the room &seat= and &team= say where he would like to be, and &watch=1 that he does not want to play.
    */
   fetch(request: Request): Response {
     const ask = Object.fromEntries(new URL(request.url).searchParams)
@@ -184,9 +202,10 @@ export class Match extends DurableObject<unknown> {
     else {
       for (const old of this.lines(id)) refuse(old, 'again')
       ours.serializeAttachment(whose)
-      if (whose.watches) this.show()
+      const { playing } = this.room!
+      if (whose.watches && playing) this.show()
       else this.tell()
-      if (this.room!.playing) {
+      if (playing) {
         ours.send(this.news(Number(ask.have) || 0))
         if (!whose.watches) this.run()
       }
@@ -196,7 +215,7 @@ export class Match extends DurableObject<unknown> {
 
   /** What his line keeps, or why he does not get in. */
   private enter(id: string, ask: Record<string, string>): Whose | string {
-    const { version = '', new: fresh, played } = ask
+    const { version = '', new: fresh, played, watch } = ask
     const name = clean(ask.name ?? '', 24) || 'Guest'
     if (id.length < 16) return 'id'
     // A match that has just been cleared is still in our memory
@@ -204,14 +223,16 @@ export class Match extends DurableObject<unknown> {
     if (!this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
     this.room ??= {
       version,
-      host: id,
+      // Who has watched the last match can be the first here. Then the first player is the host
+      host: watch ? '' : id,
       playing: false,
       options: {},
+      places: SEATS,
       choice: 1,
-      seats: [null, null, null, null],
+      seats: Array(SEATS).fill(null),
     }
     const { seats, playing } = this.room
-    if (!seats.some(Boolean)) this.room.version = version
+    if (!seats.some(Boolean) && !this.lines().length) this.room.version = version
     if (version !== this.room.version) return 'version'
     const runs = playing && seats.some(player => player && !player.out)
     const back = seats.find(player => player?.id === id)
@@ -221,39 +242,40 @@ export class Match extends DurableObject<unknown> {
     }
     // A match is played once. After it the pages go on to another room
     if (playing && !runs) return 'over'
-    if (playing) {
-      const others = this.watchers().filter(one => one.id !== id)
-      return others.length < WATCHERS ? { id, watches: name } : 'full'
+    const others = this.watchers().filter(one => one.id !== id)
+    if (seats.filter(Boolean).length + others.length >= PEOPLE) return 'full'
+    if (!playing && !watch && this.sit(id, name, Number(ask.seat), Number(ask.team))) {
+      this.changed()
+      return { id }
     }
-    const free = seats.indexOf(null)
-    if (free < 0) return 'full'
-    seats[free] = { id, name, ready: false, out: false, heard: 0 }
-    return { id }
+    return { id, watches: name, who: this.freeNumber(id) }
   }
 
   webSocketMessage(line: Line, message: string | ArrayBuffer) {
     const { id, watches } = whoseIs(line) ?? {}
     // A line that we have closed can still bring something. What counts there is what the new line says
     if (!id) return
+    const onlyWatches = watches && this.room?.playing
     const size = typeof message === 'string' ? message.length : message.byteLength
     if (size > LARGEST || !this.may(id, Math.ceil((size + 1) / PIECE))) {
       refuse(line, 'flood')
-      return watches ? this.show() : this.lost(id)
+      return onlyWatches ? this.show() : this.lost(id)
     }
-    if (watches) {
+    if (onlyWatches) {
       if (typeof message !== 'string' && size === SUM) this.compare(message, line, id)
       return
     }
-    const seat = this.room?.seats.findIndex(player => player?.id === id) ?? -1
-    if (seat < 0) return
-    const player = this.room!.seats[seat]!
-    player.heard = this.turn
+    const seat = this.seatOf(id)
+    const player = this.room?.seats[seat]
+    if (!player && !watches) return
+    if (player) player.heard = this.turn
     if (message === 'here') return
     if (typeof message === 'string') {
       const said = parsed(message)
-      if (typeof said?.trip === 'number') this.measured(line, id, said.trip)
-      else if (said) this.say(seat, player, said)
-    } else if (size === ORDER) {
+      if (typeof said?.trip === 'number') this.measured(line, said.trip)
+      else if (said) this.say(id, said)
+    } else if (!player) return
+    else if (size === ORDER) {
       const packet = new Uint8Array(message)
       if (!player.out && ALLOWED.has(packet[12]!)) this.order(seat, packet)
     } else if (size === SUM) {
@@ -283,10 +305,11 @@ export class Match extends DurableObject<unknown> {
   }
 
   /** Everybody hears of it with the room, but not if it is about the same as before. */
-  private measured(line: Line, id: string, trip: number) {
+  private measured(line: Line, trip: number) {
+    const whose = whoseIs(line)!
     const rounded = Math.min(Math.max(Math.round(trip / 5) * 5, 0), 9995)
-    if (whoseIs(line)?.trip === rounded) return
-    line.serializeAttachment({ id, trip: rounded } satisfies Whose)
+    if (whose.trip === rounded) return
+    line.serializeAttachment({ ...whose, trip: rounded } satisfies Whose)
     this.trips ??= setTimeout(() => {
       this.trips = undefined
       if (this.room) this.show()
@@ -321,38 +344,40 @@ export class Match extends DurableObject<unknown> {
     void this.ctx.storage.put(key, value, { allowUnconfirmed: true })
   }
 
-  /** What a player says that is not an order. */
-  private say(seat: number, player: Player, said: Record<string, unknown>) {
+  /** What somebody says that is not an order. In a match that is only a player. */
+  private say(id: string, said: Record<string, unknown>) {
     const room = this.room!
-    const { host, playing, seats } = room
+    const { playing, seats } = room
+    const isHost = id === room.host
+    const seat = this.seatOf(id)
+    const player = seats[seat]
     if (typeof said.chat === 'string')
-      this.send(JSON.stringify({ chat: clean(said.chat, 200), from: seat }))
-    if (said.leave) return this.leave(seat)
+      this.send(JSON.stringify({ chat: clean(said.chat, 200), from: this.numberOf(id) }))
+    if (said.leave) return seat < 0 ? undefined : this.leave(seat)
     if (playing) return
-    if (typeof said.name === 'string') player.name = clean(said.name, 24) || player.name
+    if (typeof said.name === 'string') this.rename(id, clean(said.name, 24))
     // Of what has changed meanwhile he knows nothing
-    if ('ready' in said) player.ready = said.ready === room.choice
-    const moves = typeof said.seat === 'number' && seats[said.seat] === null
-    if (moves) {
-      seats[said.seat as number] = player
-      seats[seat] = null
+    if (player && 'ready' in said) player.ready = said.ready === room.choice
+    // Everybody moves himself, and the host all
+    const whom = said.who === undefined ? id : isHost ? this.idOf(said.who) : undefined
+    let changes = whom !== undefined && this.move(whom, said, isHost)
+    if (isHost && said.options) {
+      room.options = said.options
+      this.fit(said.places)
+      changes = true
     }
-    const chooses = player.id === host && said.options
-    if (chooses) room.options = said.options
-    // The teams can go by seat
-    if (moves || chooses) {
-      room.choice++
-      for (const one of seats) if (one) one.ready = false
+    if (changes) this.changed()
+    const guest = isHost ? this.idOf(said.kick) : undefined
+    if (guest && guest !== id) {
+      const from = this.seatOf(guest)
+      for (const line of this.lines(guest)) refuse(line, 'kicked')
+      if (from >= 0) return this.leave(from)
     }
-    const guest = typeof said.kick === 'number' && player.id === host && seats[said.kick]
-    if (guest && guest !== player) {
-      for (const line of this.lines(guest.id)) refuse(line, 'kicked')
-      return this.leave(seats.indexOf(guest))
-    }
-    if (player.id === host && said.start) {
+    if (isHost && said.start) {
       // A restart in the waiting room loses all lines. Who did not come back does not hold up the others
       const here = seats.map(one => (one && this.players(one.id).length ? one : null))
-      if (here.every(one => !one || one.ready)) {
+      const all = here.flatMap(one => one ?? [])
+      if (new Set(all.map(({ team }) => team)).size > 1 && all.every(({ ready }) => ready)) {
         room.seats = here
         room.playing = true
         this.tell()
@@ -362,21 +387,109 @@ export class Match extends DurableObject<unknown> {
     this.tell()
   }
 
+  /** Who plays, where or with whom is not what they have seen, so nobody is ready for it. */
+  private changed() {
+    this.room!.choice++
+    for (const one of this.room!.seats) {
+      if (!one) continue
+      one.ready = false
+      delete one.wants
+    }
+  }
+
+  /**
+   * Another place in the waiting room: `{watch}`, `{seat}`, `{team}`, any other number of a team for a new one.
+   * Two change their seats when both want that, or by the host at once. False: nothing has changed.
+   */
+  private move(id: string, { watch, seat, team }: Record<string, unknown>, byHost: boolean) {
+    const { seats, places } = this.room!
+    const from = this.seatOf(id)
+    const player = seats[from]
+    const [to, side] = [Number(seat ?? NaN), Number(team ?? NaN)]
+    if (watch) return player ? this.stand(player) : false
+    if (Number.isNaN(to) && Number.isNaN(side)) return false
+    if (!player) {
+      const [line] = this.lines(id) as [Line]
+      const { watches, trip } = whoseIs(line)!
+      if (!watches || !this.sit(id, watches, to, side)) return false
+      line.serializeAttachment({ id, trip } satisfies Whose)
+      return true
+    }
+    delete player.wants
+    let changes = false
+    if (!Number.isNaN(side) && side !== player.team) {
+      const isAlone = seats.every(one => one === player || one?.team !== player.team)
+      changes = isTeam(side) || !isAlone
+      if (changes) player.team = isTeam(side) ? side : this.freeTeam()
+    }
+    const other = to < places ? seats[to] : undefined
+    if (other === undefined || other === player) return changes
+    if (other && !byHost && other.wants !== from) {
+      player.wants = to
+      return changes
+    }
+    seats[to] = player
+    seats[from] = other
+    return true
+  }
+  /** A seat for somebody who has none: this one, or the first that is free. */
+  private sit(id: string, name: string, wish: number, side: number) {
+    const { seats, places } = this.room!
+    const seat = wish < places && seats[wish] === null ? wish : seats.indexOf(null)
+    if (seat < 0 || seat >= places) return false
+    const team = isTeam(side) ? side : this.freeTeam()
+    seats[seat] = { id, name, ready: false, out: false, heard: this.turn, team }
+    return true
+  }
+  /** From now on he watches. */
+  private stand({ id, name }: Player) {
+    const { seats } = this.room!
+    seats[this.seatOf(id)] = null
+    for (const line of this.lines(id)) {
+      const whose = { ...whoseIs(line)!, watches: name, who: this.freeNumber(id) }
+      line.serializeAttachment(whose satisfies Whose)
+    }
+    return true
+  }
+  /** Another map. Whose seat it does not have gets another one, or he watches. An older page does not say `places`. */
+  private fit(places: unknown) {
+    const { seats } = this.room!
+    const count = [2, 3, 4].find(one => one === places) ?? SEATS
+    this.room!.places = count
+    for (const [seat, player] of seats.entries()) {
+      if (!player || seat < count) continue
+      const free = seats.indexOf(null)
+      if (free < 0 || free >= count) this.stand(player)
+      else [seats[free], seats[seat]] = [player, null]
+    }
+  }
+  private rename(id: string, name: string) {
+    const player = this.room!.seats[this.seatOf(id)]
+    if (!name) return
+    if (player) player.name = name
+    else
+      for (const line of this.lines(id))
+        line.serializeAttachment({ ...whoseIs(line)!, watches: name } satisfies Whose)
+  }
+
   private leave(seat: number) {
     const { room } = this
     if (room!.playing) {
       if (room!.seats[seat]!.out) return
       this.order(seat, GONE)
       room!.seats[seat]!.out = true
-    } else room!.seats[seat] = null
+    } else {
+      room!.seats[seat] = null
+      this.changed()
+    }
     this.tell()
   }
 
   webSocketClose(line: Line) {
     const { id, watches } = whoseIs(line) ?? {}
     line.close(1000)
-    if (watches) return this.show()
-    const others = this.players().filter(one => one !== line)
+    if (watches && this.room?.playing) return this.show()
+    const others = this.keepers().filter(one => one !== line)
     // A line that was refused can be that of a spectator. Each alarm is a write
     if (id && !others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
     if (id && !others.some(one => whoseIs(one)?.id === id)) this.lost(id)
@@ -388,7 +501,7 @@ export class Match extends DurableObject<unknown> {
   /** A player without a line keeps his seat in a match, but not in the waiting room. */
   private lost(id: unknown) {
     if (!this.room) return
-    const seat = this.room.seats.findIndex(player => player?.id === id)
+    const seat = this.seatOf(id)
     if (seat >= 0 && !this.room.playing) this.leave(seat)
     else this.tell()
   }
@@ -396,7 +509,7 @@ export class Match extends DurableObject<unknown> {
   /** Nobody has been here for a while. A restart can also leave the room empty, for a moment. */
   async alarm() {
     const { at } = this.store.get<{ at: number }>('clock') ?? { at: 0 }
-    const next = (this.players().length ? Date.now() : at) + KEEP
+    const next = (this.keepers().length ? Date.now() : at) + KEEP
     if (next > Date.now()) return this.ctx.storage.setAlarm(next)
     // Only spectators can still be here
     for (const line of this.lines()) refuse(line, 'gone')
@@ -452,8 +565,9 @@ export class Match extends DurableObject<unknown> {
     const room = this.room!
     const { seats, playing } = room
     const here = seats.filter(one => one && this.players(one.id).length)
-    // A host who is not here cannot start the match
-    if (!playing && here[0] && !here.some(one => one?.id === room.host)) room.host = here[0].id
+    // A host who is not here cannot start the match. One who watches can
+    const isHere = [...here, ...this.watchers()].some(one => one?.id === room.host)
+    if (!playing && here[0] && !isHere) room.host = here[0].id
     this.store.put('room', room)
     this.show()
   }
@@ -462,16 +576,51 @@ export class Match extends DurableObject<unknown> {
     const shown = seats.map(one => {
       if (!one) return null
       const [line] = this.players(one.id)
-      const { name, ready, out } = one
-      return { name, ready, out, here: Boolean(line), trip: line && whoseIs(line)?.trip }
+      const { name, ready, out, team, wants } = one
+      const trip = line && whoseIs(line)?.trip
+      return { name, ready, out, team, wants, here: Boolean(line), trip }
     })
-    const watchers = this.watchers().map(one => one.watches!)
-    const seatOf = (id: unknown) => seats.findIndex(one => one?.id === id)
-    for (const line of this.lines()) {
-      const you = seatOf(whoseIs(line)?.id)
-      const told = { seats: shown, you, host: seatOf(host), playing, options, choice, watchers }
-      line.send(JSON.stringify(told satisfies Told))
+    const watching = this.watchers().map(one => ({
+      who: one.who!,
+      name: one.watches!,
+      trip: one.trip,
+    }))
+    const told = {
+      seats: shown,
+      host: this.numberOf(host),
+      playing,
+      options,
+      choice,
+      watching,
+      watchers: watching.map(({ name }) => name),
     }
+    for (const line of this.lines()) {
+      const you = this.numberOf(whoseIs(line)!.id)
+      line.send(JSON.stringify({ ...told, you } satisfies Told))
+    }
+  }
+
+  private seatOf(id: unknown) {
+    return this.room?.seats.findIndex(player => player?.id === id) ?? -1
+  }
+  /** What the others call him by, and back. */
+  private numberOf(id: string) {
+    const seat = this.seatOf(id)
+    return seat < 0 ? (this.watchers().find(one => one.id === id)?.who ?? -1) : seat
+  }
+  private idOf(who: unknown) {
+    if (typeof who !== 'number') return undefined
+    return this.room!.seats[who]?.id ?? this.watchers().find(one => one.who === who)?.id
+  }
+  private freeNumber(id: string) {
+    const others = this.watchers().filter(one => one.id !== id)
+    return firstFree(
+      others.map(({ who }) => who),
+      SEATS
+    )
+  }
+  private freeTeam() {
+    return firstFree(this.room!.seats.map(one => one?.team))
   }
 
   private send(message: string | Uint8Array) {
@@ -488,11 +637,23 @@ export class Match extends DurableObject<unknown> {
   private players(id?: string) {
     return this.lines(id).filter(line => !whoseIs(line)!.watches)
   }
+  /** While they have a line the room stays. */
+  private keepers() {
+    return this.room?.playing ? this.players() : this.lines()
+  }
   private watchers() {
     return this.lines()
       .map(line => whoseIs(line)!)
       .filter(whose => whose.watches)
   }
+}
+
+const isTeam = (team: number) => Number.isInteger(team) && team >= 0 && team < SEATS
+/** The first number that none of them has. */
+function firstFree(taken: unknown[], from = 0) {
+  let number = from
+  while (taken.includes(number)) number++
+  return number
 }
 
 const whoseIs = (line: Line) => line.deserializeAttachment() as Whose | null

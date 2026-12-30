@@ -207,6 +207,10 @@ export class Page {
     const text = typeof what === 'string' ? what : JSON.stringify(what)
     this.place.match.webSocketMessage(this.socket, text)
   }
+  /** Of the room as he has seen it. */
+  ready() {
+    this.say({ ready: this.room().choice })
+  }
   order(command: number, wanted = 0) {
     const packet = new DataView(new ArrayBuffer(15))
     packet.setUint32(0, wanted, true)
@@ -251,8 +255,7 @@ export class Page {
 export function playing() {
   const place = new Place()
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
-  a.say({ ready: 1 })
-  b.say({ ready: 1 })
+  for (const one of [a, b]) one.ready()
   a.say({ start: true })
   return { place, a, b }
 }

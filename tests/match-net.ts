@@ -17,6 +17,8 @@ export function placeOf(code: string): Place {
 export const net = {
   /** Nothing comes through, and no line says so. */
   isCut: false,
+  /** The server is one that knows of no teams, and does not name who watches. */
+  isOld: false,
   /** Milliseconds one way. */
   delay: 10,
   /** The addresses that the pages have asked for. */
@@ -24,6 +26,11 @@ export const net = {
   /** What the pages have sent as text. */
   said: [] as string[],
 }
+/** Its words, without what is new. */
+const older = (text: string) =>
+  JSON.stringify(JSON.parse(text), (name, value) =>
+    ['team', 'wants', 'watching', 'watchers'].includes(name) ? undefined : value
+  )
 const later = (what: () => void) => void setTimeout(() => net.isCut || what(), net.delay)
 
 class PageSocket extends EventTarget {
@@ -39,7 +46,10 @@ class PageSocket extends EventTarget {
     later(() => {
       if (this.readyState) return
       const { place } = this
-      const bring = (data: unknown) => later(() => this.tell('message', data))
+      const bring = (data: unknown) =>
+        later(() =>
+          this.tell('message', net.isOld && typeof data === 'string' ? older(data) : data)
+        )
       const { status } = place.full
         ? { status: 101 }
         : place.match.fetch(new Request(`http://x/${search}`))

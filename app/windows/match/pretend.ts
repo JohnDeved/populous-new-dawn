@@ -1,5 +1,5 @@
 /** A room without a server, in every state that the windows have to show. For app/windows/parts/viewer.tsx. */
-import type { Drawn, NetworkMap, Room, RoomSeat, Talk } from '../../parts.ts'
+import type { MapPicture, NetworkMap, Room, RoomSeat, Talk, Watcher } from '../../parts.ts'
 
 const MAPS: NetworkMap[] = [
   { map: 82, name: 'Eye of the Storm', players: 2 },
@@ -10,14 +10,16 @@ const MAPS: NetworkMap[] = [
 ]
 const SIZE = 128
 
-function picture(map: number): Drawn {
+function picture(map: number): MapPicture {
   const pixels = new Uint8ClampedArray(4 * SIZE * SIZE)
   for (let i = 0; i < SIZE * SIZE; i++) {
     const [x, y] = [i % SIZE, Math.floor(i / SIZE)]
     const high = Math.sin(x / 9 + map) + Math.cos(y / 11 + map) + Math.sin((x + y) / 17)
     pixels.set(high > 0 ? [90 + 40 * high, 120, 50, 255] : [30, 60, 110, 255], 4 * i)
   }
-  return { width: SIZE, height: SIZE, pixels }
+  const { players } = MAPS.find(one => one.map === map)!
+  const starts = [20, 100, 24, 96].map((x, seat) => ({ x, y: seat % 3 ? 100 : 24 }))
+  return { width: SIZE, height: SIZE, pixels, starts: starts.slice(0, players) }
 }
 
 const seat = (name: string, more: Partial<RoomSeat> = {}): RoomSeat => ({
@@ -25,16 +27,19 @@ const seat = (name: string, more: Partial<RoomSeat> = {}): RoomSeat => ({
   ready: false,
   out: false,
   here: true,
+  team: 0,
   trip: 42,
   ...more,
 })
-const [ANN, BOB] = [seat('Ann'), seat('Bob', { ready: true, trip: 168 })]
+const [ANN, BOB] = [seat('Ann'), seat('Bob', { ready: true, team: 1, trip: 168 })]
 const LONG = [
   seat('WWWWWWWWWWWWWWW', { ready: true }),
-  seat('Maximilian Moor', { trip: 1312 }),
-  seat('Zoë of Çatalhöy', { ready: true, trip: 180 }),
+  seat('Maximilian Moor', { team: 1, trip: 1312 }),
+  seat('Zoë of Çatalhöy', { ready: true, team: 1, trip: 180 }),
   seat('Дмитрий Петров!', { ready: true }),
 ]
+const watching = (...names: string[]): Watcher[] =>
+  names.map((name, i) => ({ who: 4 + i, name, trip: 30 + 40 * i }))
 const words = (count: number): Talk[] =>
   Array.from({ length: count }, (_, i) => ({
     at: performance.now(),
@@ -48,7 +53,7 @@ const words = (count: number): Talk[] =>
   }))
 
 type Shown = Partial<Omit<Room, 'on'>>
-const four = { map: 133, teams: [2, 3, 3, 2], seed: 1, next: '' }
+const four = { map: 133, seed: 1, next: '' }
 /** By the name of the button that shows it. */
 export const STATES: Record<string, Shown> = {
   Enter: { state: 'none' },
@@ -84,9 +89,9 @@ export const STATES: Record<string, Shown> = {
   'In a match': { state: 'plays', seats: LONG, options: four, talk: words(9) },
   'Match, trouble': {
     state: 'plays',
-    seats: [ANN, { ...BOB, here: false }, seat('Cat', { out: true }), null],
+    seats: [ANN, { ...BOB, here: false }, seat('Cat', { out: true, team: 2 }), null],
     notice: 'Catching up...',
-    watchers: ['Cat', 'Дмитрий Петров!'],
+    watchers: watching('Cat', 'Дмитрий Петров!'),
     talk: words(9),
   },
   Watches: {
@@ -106,8 +111,6 @@ export const STATES: Record<string, Shown> = {
     you: -1,
     watches: true,
     winners: [1, 2],
-    missing:
-      'The next game has no free place. Ask a player for its link, and watch it once it has begun.',
     talk: words(12),
   },
 }
@@ -127,9 +130,13 @@ export function pretendRoom(shown: Shown): Room {
   const room: Room = {
     state: 'waits',
     seats: [null, null, null, null],
+    get teams() {
+      const seats = room.seats.flatMap((one, i) => (one ? [{ team: one.team, i }] : []))
+      return [...Map.groupBy(seats, ({ team }) => team).values()].map(all => all.map(({ i }) => i))
+    },
     you: 0,
     host: 0,
-    options: { map: 82, teams: [1, 1, 1, 1], seed: 1, next: '' },
+    options: { map: 82, seed: 1, next: '' },
     maps: MAPS,
     link: 'https://stonehead.app/?match=abcdefghjkmn',
     talk: [],
@@ -154,15 +161,30 @@ export function pretendRoom(shown: Shown): Room {
     leave: () => change({ state: 'none' }),
     again: () => change({ state: 'waits' }),
     name: name => mine({ name }),
-    sit(to) {
-      const seats = room.seats.map((_, i) =>
-        i === to ? room.seats[room.you]! : i === room.you ? null : room.seats[i]!
-      )
-      change({ seats, you: to, host: room.host === room.you ? to : room.host })
+    move({ seat: to, team, watch }, who = room.you) {
+      const all = [...room.seats]
+      const free = room.watchers.find(one => one.who === who)
+      const one = all[who] ?? (free && seat(free.name, { team: 4 }))
+      if (!one) return
+      const others = room.watchers.filter(other => other.who !== who)
+      if (all[who]) all[who] = null
+      const at = watch ? 4 + others.length : (to ?? (free ? all.indexOf(null) : who))
+      if (watch) others.push({ who: at, name: one.name })
+      else {
+        if (all[at]) all[who] = all[at]!
+        all[at] = { ...one, team: team ?? one.team }
+      }
+      const now = (number: number) => (number === who ? at : number === at ? who : number)
+      const [you, host] = [now(room.you), now(room.host)]
+      change({ seats: all, watchers: others, you, host })
     },
     ready: ready => mine({ ready }),
     choose: options => change({ options: { ...room.options, ...options } }),
-    kick: whom => change({ seats: room.seats.map((one, i) => (i === whom ? null : one)) }),
+    kick: whom =>
+      change({
+        seats: room.seats.map((one, i) => (i === whom ? null : one)),
+        watchers: room.watchers.filter(({ who }) => who !== whom),
+      }),
     start: () => change({ state: 'plays' }),
     say(text) {
       if (text.trim())

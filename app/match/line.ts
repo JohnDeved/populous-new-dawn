@@ -5,7 +5,7 @@
  * What has to happen while the page is hidden hangs on what the server sends, and not on timers: browsers
  * let those of a hidden page run once a minute.
  */
-import type { RoomSeat } from '../parts.ts'
+import type { RoomPlace, RoomSeat, Watcher } from '../parts.ts'
 
 const SERVER = 'wss://match.stonehead.app/match/'
 /** Where the browser keeps the secret ids: with it a player gets his seat back. So many rooms, the newest. */
@@ -32,19 +32,38 @@ const [TELLS, CHANGED, LEAST] = [10_000, 0.1, 5]
 /** So many of the last ways are looked at. A new line measures them at once, because a page that loads is late. */
 const WAYS = 5
 
+/** The numbers of the spectators begin after the seats. */
+export const SEATS = 4
+
 const EVENTS = ['online', 'visibilitychange'] as const
 
 /** What the server says of a room. */
 export interface Told {
   seats: (RoomSeat | null)[]
-  /** -1 without a seat: a spectator. One whose seat is out can be a spectator too. */
+  /** From 4 on he is a spectator. One whose seat is out can be a spectator too. */
   you: number
   host: number
   playing: boolean
   options: unknown
   choice: number
-  /** The names of the spectators. */
-  watchers: string[]
+  watching: Watcher[]
+}
+/**
+ * The same from a server that knows no teams, and of the spectators only the names. And a page that was loaded before
+ * there were teams in the seats has them in the options of its room: 1 is alone.
+ */
+function read({ seats, watching, watchers = [], ...rest }: Told & { watchers?: string[] }): Told {
+  const { teams } = (rest.options ?? {}) as { teams?: number[] }
+  return {
+    ...rest,
+    seats: seats.map((one, seat) => {
+      const team = teams?.[seat]
+      return (
+        one && { ...one, team: teams ? (team! > 1 ? SEATS + team! : seat) : (one.team ?? seat) }
+      )
+    }),
+    watching: watching ?? watchers.map((name, i) => ({ who: SEATS + i, name })),
+  }
 }
 export type Refused =
   | 'version'
@@ -112,16 +131,18 @@ function idOf(code: string): string {
 
 /**
  * `fresh`: the room is made if there is none. `have` is asked before each try: the last closed turn that the
- * page has. `own` is for tests.
+ * page has. `place`: where he would like to be in the room. `own` is for tests.
  */
 export function openLine(
-  where: { code: string; name: string; fresh: boolean; have(): number },
+  where: { code: string; name: string; fresh: boolean; have(): number; place?: RoomPlace },
   tells: LineTells,
   { Socket = WebSocket, now = () => performance.now() } = {}
 ): Line {
   const { code, name, have } = where
   const id = idOf(code)
   let { fresh } = where
+  /** Before the match a seat is lost with the line. So a new line asks for the last place. */
+  let place = where.place ?? {}
   let socket: WebSocket | undefined
   let again: ReturnType<typeof setTimeout> | undefined
   let over = false
@@ -149,6 +170,7 @@ export function openLine(
     if (fresh) about.set('new', '1')
     if (have()) about.set('have', String(have()))
     if (played) about.set('played', '1')
+    for (const [what, value] of Object.entries(place)) about.set(what, String(Number(value)))
     const own = (socket = new Socket(`${SERVER}${code}?${about}`))
     own.binaryType = 'arraybuffer'
     // What an old one still brings is nothing to us
@@ -218,9 +240,10 @@ export function openLine(
     else if (said.differs !== undefined) tells.differs()
     else if (said.chat !== undefined) tells.chat(said.from, said.chat)
     else if (said.seats) {
-      const room: Told = said
+      const room = read(said)
       fresh = false
       const me = room.seats[room.you]
+      if (!room.playing) place = me ? { seat: room.you, team: me.team } : { watch: true }
       const isIn = Boolean(me && !me.out)
       played ||= isIn
       const runs = room.playing && room.seats.some(one => one && !one.out)

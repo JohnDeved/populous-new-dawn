@@ -1,6 +1,6 @@
 /**
- * Who sits in the room and what everybody has said. The room only knows numbers of seats, and people
- * change them. Here a line stays with its player, and who is muted stays muted. That is only so on this
+ * Who is in the room and what everybody has said. The room only knows their numbers, and people change
+ * them with their places. Here a line stays with its player, and who is muted stays muted. That is only so on this
  * page: nobody else hears of it.
  */
 import type { Room, Talk } from '../../parts.ts'
@@ -10,7 +10,7 @@ export const [NAME, WORDS] = [15, 200]
 
 export interface Person {
   name: string
-  /** The last one that he had. */
+  /** His last number: a seat, or from 4 on he watches. */
   seat: number
   muted: boolean
 }
@@ -26,10 +26,10 @@ export interface Line {
 
 export type People = ReturnType<typeof createPeople>
 
-export function createPeople(room: Pick<Room, 'seats' | 'talk' | 'on'>) {
+export function createPeople(room: Pick<Room, 'seats' | 'watchers' | 'talk' | 'on'>) {
   /** Everybody who has been here. Who comes back is still muted. */
   const known: Person[] = []
-  let seats: readonly (Person | undefined)[] = []
+  let here = new Map<number, Person>()
   let lines = new Map<Talk, Line>()
   let [count, ids] = [0, 0]
   const tellers = new Set<() => void>()
@@ -38,21 +38,32 @@ export function createPeople(room: Pick<Room, 'seats' | 'talk' | 'on'>) {
     for (const one of tellers) one()
   }
 
-  /** `next`: who has a seat already. Several can have one name. */
-  function sit(name: string, seat: number, next: readonly unknown[]): Person {
-    const sits = (one: Person) =>
-      next.includes(one) || (seats[one.seat] === one && room.seats[one.seat])
-    let person = seats[seat] ?? known.find(one => one.name === name && !sits(one))
-    if (!person) known.push((person = { name, seat, muted: false }))
-    return Object.assign(person, { name, seat })
+  /** Several can have one name, two can change their places at once, and one can take another name. */
+  function meet() {
+    const names = new Map<number, string>()
+    for (const [seat, one] of room.seats.entries()) if (one) names.set(seat, one.name)
+    for (const { who, name } of room.watchers) names.set(who, name)
+    const next = new Map<number, Person>()
+    const isFree = (one: Person) => ![...next.values()].includes(one)
+    const ways: ((who: number, name: string) => Person | undefined)[] = [
+      (who, name) => known.find(one => one === here.get(who) && one.name === name),
+      (_, name) => known.find(one => one.name === name && isFree(one)),
+      who => here.get(who),
+      (seat, name) => known[known.push({ name, seat, muted: false }) - 1],
+    ]
+    for (const way of ways)
+      for (const [who, whole] of names) {
+        if (next.has(who)) continue
+        const name = whole.slice(0, NAME)
+        const one = way(who, name)
+        if (one && isFree(one)) next.set(who, Object.assign(one, { name, seat: who }))
+      }
+    here = next
   }
   function read() {
-    const next: (Person | undefined)[] = []
-    for (const [seat, one] of room.seats.entries())
-      next.push(one ? sit(one.name.slice(0, NAME), seat, next) : undefined)
-    seats = next
+    meet()
     const whose = ({ from }: Talk) =>
-      from === undefined ? undefined : (seats[from] ?? known.findLast(one => one.seat === from))
+      from === undefined ? undefined : (here.get(from) ?? known.findLast(one => one.seat === from))
     lines = new Map(
       room.talk.map(one => {
         const { text, at } = one
@@ -73,7 +84,7 @@ export function createPeople(room: Pick<Room, 'seats' | 'talk' | 'on'>) {
     get lines(): readonly Line[] {
       return [...lines.values()].filter(({ who }) => !who?.muted)
     },
-    at: (seat: number): Person | undefined => seats[seat],
+    at: (who: number): Person | undefined => here.get(who),
     mute(person: Person, muted: boolean) {
       person.muted = muted
       tell()

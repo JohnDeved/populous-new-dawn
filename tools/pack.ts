@@ -50,8 +50,13 @@ const AMBIENCE: Record<string, number[]> = {
   'ambience u': [0xc6, 0xc7, 0xc8, 0xc9, 0xca],
 }
 
-/** The levels of the original for several players. All others are in `levels`. */
+/** The levels of the original for several players, and what their pictures need. All others are in `levels`. */
 const MAPS = 'maps'
+/**
+ * A land for the small pictures of the maps: its palette, and the colour of flat ground at each height. That is one
+ * column of `bigf0`, which has 256 in a row. The whole land would be a hundred times as large.
+ */
+const [ROW, PLAIN] = [256, 64]
 /** The second bank of models. The other one is in `core`. */
 const OWN_MODELS = 6
 
@@ -162,6 +167,15 @@ function main(folder = '.tools/game', target = 'packs') {
       } else if (pack === 'films') films.set(name.match(/(\w+)\.tgq$/)![1]!, cutFilm(content))
       else add(pack, [name, content])
     }
+  }
+  const all = new Map([...packs.values()].flat())
+  for (const [name, palette] of all) {
+    const land = name.match(/^data\/pal0-(\w)\.dat$/)?.[1]
+    const heights = all.get(`data/bigf0-${land}.dat`)
+    // Not that of the world view
+    if (!heights) continue
+    const plain = heights.filter((_, i) => i % ROW === PLAIN)
+    add(MAPS, [`ground ${land}`, Buffer.concat([palette, plain])])
   }
   add('core', [TABLES, Buffer.from(tables(program))])
 

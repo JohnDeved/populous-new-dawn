@@ -19,14 +19,26 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=`.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
 - `have=` is the last closed turn that the page has. It gets all orders after it.
 - `played=1` says that this page had a seat in the room before its line broke, see [Spectators](#spectators).
+- `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, and on the way from one match to the next.
 
-Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options}`, `{kick: seat}` and `{start}`.
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options, places}`, `{kick: who}` and `{start}`.
 
-- `{ready: choice}` names the options and seats that the player has seen: the number `choice` of the room, which grows when the options change or somebody takes another seat. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
-- `{kick: seat}` works only in the waiting room.
+- `{ready: choice}` names what the player has seen: the number `choice` of the room, which grows when the options change, or who plays, where or with whom. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
+- `{options, places}`: the map has so many places. `{start}` works when all who play are ready and there are two teams.
 - `{chat}` comes to everybody, also from a player who is out. A page should show only the last lines, and let a player mute another.
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
-- The host is who has made the room. If he is not there before the match, it is the first player who is.
+- The host is who has made the room, also while he watches. If he is not there before the match, it is the first player who is. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
+
+## The waiting room
+
+There are four seats, one for each tribe, and each player has a team, 0 to 3. Those with the same number are allies. All others in the room watch. Everybody has a number, `who`: a player that of his seat, a spectator one from 4 on.
+
+- Who comes gets the first free seat and a team of his own. If the map has none, he watches. Only the thirteenth is refused.
+- `{team: 2}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.
+- On a seat that is taken the wish stands at the player as `wants`. When the other one names his seat too, the two change. His own seat takes the wish back, and so does every change of the room.
+- With `who` the host moves somebody else: `{who: 4, team: 0}`. His word changes two seats at once.
+- If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself.
+- Who loses his line loses his place, but his page asks for it again.
 
 The text `here` says that the page still listens, once a second. The text `ping` comes back as `pong`, so a page can measure its way.
 
@@ -48,7 +60,7 @@ The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differ
 | --- | --- | --- |
 | `version` | Another version of the game | Stops and says why |
 | `over` | The match is over | Stops and says why |
-| `full` | The waiting room has four players, or the match eight spectators | Stops and says why. After Start one can watch |
+| `full` | There are twelve already, those who play and those who watch | Stops and says why |
 | `again` | The player has come with another line, for example in a second tab. Two that both come back would take turns for ever | Stops and says why |
 | `kicked` | The host does not want him | Stops and says why |
 | `gone` | There is no such room | Stops and does not try again |
@@ -67,10 +79,10 @@ The server does not know who has won. When the match is over for a page, it says
 
 ## Spectators
 
-Who opens the link of a match that runs and has no seat in it watches. So does a player who is out: his seat stays out, and he never plays again. Only a page that has played and comes back after a hole in its line stays what it was, with `played=1`.
+Who has watched in the waiting room does so from the first turn on. Who opens the link of a match that runs and has no seat in it watches too. So does a player who is out: his seat stays out, and he never plays again. Only a page that has played and comes back after a hole in its line stays what it was, with `played=1`.
 
-- A spectator gets the same room, orders, turns and chat as the players, with `you: -1` if he has no seat. `watchers` in the room has the names of all who watch now. If a player who is out watches, his seat has `here: false`.
-- Of what he says only the sums are read. One that is not that of the players gets him `differs`, him alone, as rarely as the players get theirs. One that comes before the players have said theirs is not looked at.
+- A spectator gets the same room, orders, turns and chat as the players. `watching` in the room has the number, name and way of all who watch now, and `watchers` only the names, for pages that were loaded before there was more. If a player who is out watches, his seat has `here: false`.
+- During a match only the sums are read of what he says, so he cannot help anybody. One that is not that of the players gets him `differs`, him alone, as rarely as the players get theirs. One that comes before the players have said theirs is not looked at.
 - He keeps nothing running. Without a line of a player the clock stands. He still hears `pong`, and the match goes on when a player is back. An hour later the room is deleted, and he hears `gone`.
 - He costs no write, when he comes, says something or goes.
 - When the match ends his line stays open, but nobody can come to watch any more.
@@ -81,7 +93,7 @@ Who opens the link of a match that runs and has no seat in it watches. So does a
 | --- | --- |
 | New lines | 60 a minute from one address. Cloudflare [counts roughly, and in each of its places alone](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy) |
 | Lines of a room | 16. Who has a seat always gets in |
-| Spectators | 8 at once |
+| People of a room | 12: up to 4 play, the others watch |
 | Messages of a player or a spectator | 30 a second, and 1000 at once after a hole in the line. A long one counts as one for each 20 bytes. A line that was refused is not counted |
 | Size of a message | 2000 |
 | Orders | 8 of a player in a turn, 24 turns ahead. What is more than 192 at once is dropped without a word |

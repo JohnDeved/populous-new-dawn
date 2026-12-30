@@ -870,8 +870,6 @@ export interface Level {
 /** What the host of a match has chosen. The server only passes it on, so every page checks it. */
 export interface RoomOptions {
   map: number
-  /** Team of each seat, 1 to 4: 1 is alone, two with the same other number are allies. */
-  teams: readonly number[]
   seed: number
   /** Code of the room for the next match. */
   next: string
@@ -883,17 +881,37 @@ export interface RoomSeat {
   out: boolean
   /** Has a line now. */
   here: boolean
+  /** Those with the same number are allies. */
+  team: number
+  /** The seat of another player with whom he would like to change. */
+  wants?: number
   /** Way to the server and back in ms, as his page has measured it. */
   trip?: number
+}
+/** Somebody who only watches. `who` is his number, from 4 on. That of a player is his seat. */
+export interface Watcher {
+  who: number
+  name: string
+  trip?: number
+}
+/** Another place in a room. A team without anybody, such as -1, is a new one. */
+export interface RoomPlace {
+  seat?: number
+  team?: number
+  watch?: true
 }
 export interface NetworkMap {
   map: number
   name: string
   players: 2 | 3 | 4
 }
+/** A map from above. `starts`: where each seat begins, in pixels from the top left corner. */
+export interface MapPicture extends Drawn {
+  starts: readonly { x: number; y: number }[]
+}
 export interface Talk {
   text: string
-  /** Seat of who has said it. Nobody: news of ours. */
+  /** Number of who has said it. Nobody: news of ours. */
   from?: number
   /** `performance.now()` */
   at: number
@@ -903,7 +921,13 @@ export interface Talk {
 export interface Room extends Part {
   /** `enters`: no answer yet. `loads`: the match comes. `ended`: the room page after a match. */
   readonly state: 'none' | 'enters' | 'waits' | 'loads' | 'plays' | 'ended'
+  /** The seat is the tribe, and its start on the map. */
   readonly seats: readonly (RoomSeat | null)[]
+  /** The teams that have somebody, each as a list of its seats. */
+  readonly teams: readonly (readonly number[])[]
+  /** Who watches. In a match a short break of a line is none here. */
+  readonly watchers: readonly Watcher[]
+  /** Your number: a seat, or from 4 on you watch. The host can watch too. -1: none. */
   readonly you: number
   readonly host: number
   readonly options: RoomOptions
@@ -917,7 +941,7 @@ export interface Room extends Part {
   /** The files of the chosen map are here. */
   readonly loaded: boolean
   readonly result: 'won' | 'lost' | undefined
-  /** This page has no seat in the match and only watches it. Then `you` is -1. */
+  /** This page has no part in the match, and only watches it. Not in the room before it. */
   readonly watches: boolean
   /** In place of `result` for somebody who watches: these seats have won, or nobody because all have left. */
   readonly winners: readonly number[] | undefined
@@ -925,24 +949,28 @@ export interface Room extends Part {
   readonly living: readonly number[]
   readonly eyes: number | undefined
   watch(seat: number): void
-  /** The names of all who watch. */
-  readonly watchers: readonly string[]
-  /** Why Start does nothing, or after a match why somebody who has watched cannot play the next one yet. */
+  /** Why Start does nothing. */
   readonly missing: string | undefined
-  picture(map: number): Drawn | undefined
+  /** It is made once. The first question brings its file, and `on` tells when it is there. */
+  picture(map: number): MapPicture | undefined
 
   create(): void
   /** A code, or a link with one. False: that is none. */
   enter(link: string): boolean
   leave(): void
-  /** The next room, with the same map and teams. Who has stopped watching before the end watches again. */
+  /** The next room, with the same map and places. Who has stopped watching before the end watches again. */
   again(): void
   name(name: string): void
-  sit(seat: number): void
+  /**
+   * Before the match, for you, or of the host for `who`. A seat that is taken: the two change when the other one
+   * wants yours too, or at once if you are the host. Your own seat takes the wish back. What does not work, such as
+   * a place where none is free, does nothing.
+   */
+  move(to: RoomPlace, who?: number): void
   ready(on: boolean): void
   choose(options: Partial<RoomOptions>): void
   /** Of the host, before the match. */
-  kick(seat: number): void
+  kick(who: number): void
   start(): void
   /** False: there is no line now, and nobody has got it. */
   say(text: string): boolean
