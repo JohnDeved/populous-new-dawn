@@ -35,6 +35,14 @@ type Place = () => Omit<Pointed, 'screen'>
 type Target = string | Spot | Place
 type Spot = readonly [x: number, y: number]
 
+/** With 100 ms to the server and back his orders come in time. */
+export interface Line {
+  /** What the page takes for the way to the server and back. A longer one, and his orders wait. */
+  trip?: number
+  /** So many turns after the one that he has seen the server lets an order count. */
+  later?: number
+}
+
 /** Where the data of the program begins. Below lies the stack of the engine. */
 export const DATA = 0x580000
 /** Cells are this wide. */
@@ -105,7 +113,7 @@ export async function createHand() {
   // A finger that rests is one for a timer of the browser
   mock.timers.enable({ apis: ['setTimeout'] })
   let clock = new Clock()
-  let isBusy = false
+  let [isBusy, later] = [false, 0]
   /** Since the act has begun: the time, orders that the server has told, and how often the match has gone back. */
   let [now, told, back] = [0, 0, 0]
   /** How often it has gone back while a button or a key was down, for each time. */
@@ -120,7 +128,7 @@ export async function createHand() {
     for (let one; (one = orders()[told]); told++) {
       const turn = new DataView(one.buffer).getUint32(0, true)
       if (turn > closed + 1) break
-      own.push(record(turn, 0, one))
+      own.push(record(turn + later, 0, one))
     }
     server(closed, ...own, ...(isBusy ? [other(closed, 1, LET_GO, 0, 0)] : []))
   }
@@ -276,7 +284,7 @@ export async function createHand() {
     match['later'] = []
     match['vain'] = match['paused'] = match['over'] = match['lastTurn'] = match['castTurn'] = 0
     match['lateSince'] = Infinity
-    match['choice']['until'] = 0
+    match['choice'].isEarly = false
     match['glide']['asides'].clear()
     for (const list of ['freed', 'starts', 'trips'] as const) match[list].length = 0
     match['heard'].clean(Infinity)
@@ -389,9 +397,11 @@ export async function createHand() {
   certify()
   const [saved, first] = [engine.bytes.slice(DATA, HEAP), match.turn]
   /** The world is as at first, and an act begins. */
-  function begin(busy: boolean) {
+  function begin(busy: boolean, line: Line = {}) {
     engine.bytes.set(saved, DATA)
     certify(first)
+    match.trip = line.trip ?? 100
+    later = line.later ?? 0
     controls.mission!()
     point(nowhere)
     clock = new Clock()

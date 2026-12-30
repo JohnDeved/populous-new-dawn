@@ -171,6 +171,8 @@ export class Match {
   readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
+  /** The one that he has just given, if it happens now. */
+  private fresh: Order | undefined
   /** The turn that the server has given to the last one that it has announced. */
   private lastTurn = 0
   private readonly choice: Choice
@@ -382,17 +384,28 @@ export class Match {
     if (!ALLOWED.has(command) || this.behind > GAP || this.watches) return
     const at = this.now()
     const inTime = this.starts.length ? Math.ceil((at - this.latest) / TURN) : 0
-    // No order comes before an older one. Without news nobody knows how far the server is
-    const last = Math.max(this.lastTurn, this.given.at(-1)?.turn ?? 0)
+    // Without news nobody knows how far the server is. And no order comes before an older one
     const most = this.closed + MOST_AHEAD + 1
-    const turn = Math.max(shown.turn + 1, this.closed + 1, Math.min(inTime, most), last)
+    const turn = Math.max(shown.turn + 1, this.closed + 1, Math.min(inTime, most), this.lastOwn)
     new DataView(packet.buffer).setUint32(0, turn, true)
     this.tells.send(packet)
     const waits = turn > shown.turn + 1
-    this.given.push({ seat, packet, turn, at })
+    const order = { seat, packet, turn, at }
+    this.given.push(order)
     if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
     if (waits || this.choice.isEarly) this.showChoice(turn, packet)
+    else this.fresh = order
     this.giveOwn()
+    this.fresh = undefined
+  }
+  /** The turn of the last own order, as far as anybody knows. */
+  private get lastOwn(): number {
+    const last = this.given.at(-1)
+    return last ? this.turnOf(last) : this.lastTurn
+  }
+  /** Never closed already, and never before an older one, to which the server may have given a later turn. */
+  private turnOf({ turn }: Given): number {
+    return Math.max(turn, this.closed + 1, this.lastTurn)
   }
 
   /**
@@ -414,8 +427,8 @@ export class Match {
     const { choice, game, seat } = this
     const chooses = choiceOf(packet)
     if (chooses === 'stays') game.engine.call('clear_staged_orders', game.tribe(seat).address)
-    else if (chooses)
-      this.early(turn, () => choice.early(turn, () => this.carryOut({ seat, packet: chooses })))
+    else if (chooses && chooses !== 'goes on')
+      this.early(turn, () => choice.early(() => this.carryOut({ seat, packet: chooses })))
   }
   /** What the picture shows before its turn. */
   private early(turn: number, shows: () => void): void {
@@ -626,7 +639,7 @@ export class Match {
   private due(turn: number): Order[] {
     const orders = this.orders.get(turn) ?? []
     if (turn <= this.closed || !this.given.length) return orders
-    const own = this.given.filter(one => Math.max(one.turn, this.closed + 1) === turn)
+    const own = this.given.filter(one => this.turnOf(one) === turn)
     return own.length ? [...orders, ...own] : orders
   }
 
@@ -769,11 +782,8 @@ export class Match {
     this.screen.bringAlong(old)
     if (this.watches) showOwn(this.game)
     this.glide.correct(old)
-    this.choice.replaced()
-    // His screen has them already, and he may have pressed a button since
-    this.screen.take()
+    this.choice.replaced(old, this.lastOwn > this.turn)
     this.giveOwn()
-    this.screen.put()
   }
 
   /** The next closed turn, in the game that is certain. */
@@ -881,7 +891,7 @@ export class Match {
     }
     work()
     if (which === 'shown') {
-      this.choice.after(turn)
+      this.choice.after(this.lastOwn > turn)
       this.paused = globals.session_flags & PAUSED
     }
     // A guess may see a victory that never comes, and it is never that of somebody who watches
@@ -890,8 +900,9 @@ export class Match {
     this.plays = undefined
   }
 
-  private carryOut({ seat, packet }: Order): void {
-    const { choice, game, screen } = this
+  private carryOut(order: Order): void {
+    const { seat, packet } = order
+    const { game, screen } = this
     const { engine } = game
     const tribe = game.tribe(seat)
     if (this.plays === 'shown' && seat === this.seat && packet[COMMAND] === CAST)
@@ -902,9 +913,9 @@ export class Match {
     // voice of the Shaman, and the others get a message
     const { player_tribe } = game.globals
     if (this.watches && packet[COMMAND] !== CAST) game.globals.player_tribe = seat ^ 1
-    // What it does to the interface was there before, see `showChoice`, and the player has gone on since
-    const isShown = this.plays === 'shown' && seat === this.seat && choice.isEarly && !this.isEarly
-    const keeps = isShown && choiceOf(packet) !== undefined
+    // What it does to the interface was there when the player gave it, see `showChoice`, and he has gone on since
+    const isOld = seat === this.seat && order !== this.fresh && !this.isEarly
+    const keeps = this.plays === 'shown' && isOld && choiceOf(packet) !== undefined
     if (keeps) screen.take()
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there

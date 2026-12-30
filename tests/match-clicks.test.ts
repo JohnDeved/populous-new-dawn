@@ -26,6 +26,7 @@ const MAY_DIFFER: Record<string, string> = {
   free_secondary_objects: 'the same',
   secondary_object_count: 'the same',
   creation_args: 'written anew before it is read',
+  reward_sparkles: 'a gift that flies sways by the random number of the picture',
   mesh_render_bounds_related_array: 'the last picture',
 }
 /** Bits of `tribe.flags` of the first tribe: he has opened this and clicked on that. Only a lesson asks. */
@@ -280,6 +281,8 @@ function carryOut(hand: Hand, act: () => void, busy: boolean): Result {
   const given = hand.orders()
   const packets = given.map(one => one.subarray(4).join(' '))
   const screen = changesOf(before, look(hand))
+  // Until his last order is certain
+  hand.run(400)
   forget(hand)
   const people: string[] = []
   game.each(({ id, address }) => {
