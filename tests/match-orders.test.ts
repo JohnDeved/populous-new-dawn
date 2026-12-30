@@ -566,7 +566,10 @@ test('to go back to the same turns changes nothing in memory', { skip }, async t
   // A right click on the braves in the panel, and the camera follows one who stands
   engine.call('focus_next_person', BRAVE, 0, 0)
   state.portrait_person = braves()[0]!.id
-  state.camera_follows = 1
+  // As its key does, in the view that can turn
+  engine.call('change_display_setting', 12, 0, 1)
+  engine.call('set_follow_camera_mode', 3, 0, 0)
+  engine.call('start_portrait_follow', 0)
   engine.call('step_follow_camera')
   const before = engine.bytes.slice(DATA, HEAP)
   goBack()
