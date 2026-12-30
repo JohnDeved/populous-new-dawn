@@ -60,6 +60,28 @@ test('without a line it is an error at once', async () => {
   await assert.rejects(arrived('line.js'), (error: NotLoaded) => !error.missing)
 })
 
+test('a page in place of a file is not the file, and the next call asks a server', async () => {
+  const asked: string[] = []
+  let type = 'text/html; charset=utf-8'
+  mock.method(globalThis, 'fetch', async (_: string, { cache }: RequestInit) => {
+    asked.push(String(cache))
+    return new Response('file', { headers: { 'Content-Type': type } })
+  })
+  await assert.rejects(arrived('hotel.js'), (error: NotLoaded) => !error.missing)
+  type = 'text/javascript'
+  await arrived('hotel.js')
+  assert.deepEqual(asked, ['default', 'reload'])
+})
+
+test('an import() that fails all the same needs a new page', async () => {
+  serve(true)
+  const fails = Promise.reject(new TypeError('Importing a module script failed.'))
+  await assert.rejects(
+    bring(() => fails, ['./forgets.js'], 'http://host/assets/index.js'),
+    (error: NotLoaded) => error.missing && error.forGood
+  )
+})
+
 test('what comes late is made once, but anew after an error', async () => {
   let tries = 0
   const file = late(async () => {

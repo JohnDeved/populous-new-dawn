@@ -17,7 +17,7 @@ function siteOf(...files: string[]) {
   const has = (name: string, time: number, page: string) =>
     site.files
       .set('release.json', JSON.stringify({ name, time, files: ['same.js', `${name}.js`] }))
-      .set('', `<script src="${page}">`)
+      .set('', `<script src="assets/index-${page}">`)
   const looker = createSite({ name: 'old', time: 1 }, load as typeof fetch)
   return { site, has, looker }
 }
@@ -40,10 +40,17 @@ test('a new version counts once all of it was there three times', async () => {
   await looker.look()
   assert.ok(looker.isReady)
   assert.ok(!site.asked.includes('HEAD same.js'), 'we have that one already')
+  site.asked = []
+  await looker.look()
+  assert.ok(looker.isReady)
+  assert.deepEqual(site.asked, ['GET release.json', 'GET '], 'its files are there by now')
   // A server that lags behind, right before the page is loaded
   has('new', 2, 'site.ts')
   assert.equal(await looker.isOther(), false)
   assert.ok(!looker.isReady)
+  // The login of a hotel
+  site.files.set('', '<h1>Hotel</h1>')
+  await assert.rejects(looker.isOther(), /not the game/)
 })
 
 test('an older version is no news, nor is a server without one', async () => {

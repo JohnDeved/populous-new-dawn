@@ -60,6 +60,7 @@ export function createNotes(
     }
     complain(error, 'page')
     if (error instanceof NotLoaded && error.missing) {
+      if (does && error.forGood) key = RESTARTS
       tell()
       return update.fail(does && press)
     }

@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import type { BrowserContext, Page } from 'playwright-core'
 import type { Flow } from '../../app/flow.ts'
-import type { Saves, Settings } from '../../app/parts.ts'
+import type { Interface, Saves, Settings } from '../../app/parts.ts'
 import type { Game } from '../../bridge/game.ts'
 import {
   LOAD_MENU,
@@ -20,12 +20,14 @@ import {
   MENU_OPEN,
   OPTIONS,
   STAR_MAP,
+  STAR_MAP_MENU,
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
-import { builds, host, open, type Site } from './releases.ts'
+import { builds, host, HOTEL, open, type Site } from './releases.ts'
 
 declare const [game, settings]: [Game, Settings]
 declare const [flow, saves]: [Flow, Saves]
+declare const interfaces: Interface
 declare const mods: { running: string[] }
 declare const reports: { open(): void }
 
@@ -90,6 +92,16 @@ class Tab {
     await this.page.evaluate(one => flow.title(one), menu)
     await this.begins()
   }
+  /** A finger touches a place, and nothing of the card lies there. */
+  async tap(x: number, y: number, what: string) {
+    const free = await this.page.evaluate(
+      ([left, top]) => !document.elementFromPoint(left!, top!)?.closest('#card'),
+      [x, y]
+    )
+    this.check(free, `the card leaves ${what} free`)
+    await this.page.touchscreen.tap(x, y)
+    await this.page.waitForTimeout(500)
+  }
   async pause() {
     await this.page.evaluate(() => void game.engine.call('open_pause_menu'))
     await this.page.waitForTimeout(500)
@@ -149,11 +161,16 @@ async function old(name: string, address = '', context?: BrowserContext) {
   await one.go(address)
   return { site, one, page: one.page }
 }
-const inMission = async (name: string, address = '?mission=2') => {
-  const all = await old(name, address)
+const inMission = async (name: string, address = '?mission=2', context?: BrowserContext) => {
+  const all = await old(name, address, context)
   await all.page.waitForFunction(() => game.state.turn > 12)
   return all
 }
+
+const byFinger = (width: number, height: number) =>
+  browser.newContext({ viewport: { width, height }, hasTouch: true })
+/** The middle of a button for fingers in a corner, from both sides. */
+const CORNER = 28
 
 const runs: Record<string, () => Promise<void>> = {
   async menu() {
@@ -231,6 +248,65 @@ const runs: Record<string, () => Promise<void>> = {
     one.check(turn < 20, 'loaded once more the address counts again')
   },
 
+  /** He asks for the update, and plays on before it comes. */
+  async back() {
+    const { site, one, page } = await inMission('back to the game')
+    site.pick = () => both
+    await one.pause()
+    await one.card(NEW)
+    await page.evaluate(() => void (document.body.dataset.old = 'yes'))
+    const plays = async (what: string) => {
+      await page.keyboard.press('Escape', { delay: 80 })
+      await page.waitForFunction(bit => !(game.globals.level_flags_1 & bit), MENU_OPEN)
+      await page.waitForTimeout(500)
+      one.check(!(await one.words()), `${what}: no card while he plays`)
+      await page.waitForTimeout(6000)
+      const stays = (await page.$('[data-old]')) && !(await isPaused(page))
+      one.check(Boolean(stays) && !(await one.words()), `${what}: the page and the game go on`)
+      await one.pause()
+      await one.card(NEW)
+    }
+    // The question whether there is a new page takes long
+    site.wait = path => (path === 'index.html' ? 4000 : 0)
+    await one.press('Update')
+    await one.card(/It takes a few seconds/)
+    await plays('a slow answer')
+    one.check(one.loads === 1, `${one.loads} loads`)
+    // The page itself does. In WebKit all stands still meanwhile, so nobody can play on
+    if (values.browser !== 'webkit') {
+      site.wait = (_, loads) => (loads ? 4000 : 0)
+      await one.press('Update')
+      while (one.loads < 2) await page.waitForTimeout(50)
+      await plays('a slow page')
+    }
+    site.wait = () => 0
+    const before = await place(page)
+    await one.press('Update')
+    await page.waitForFunction('performance.now() < 5000 && globalThis.drawn && flow.ready')
+    one.check(before === (await place(page)) && (await isSecond(page)), 'and then he wants it')
+  },
+
+  async full() {
+    const { site, one, page } = await inMission('full screen')
+    const isFull = () => page.evaluate(() => Boolean(document.fullscreenElement))
+    await page.keyboard.press('f', { delay: 80 })
+    await page.waitForTimeout(1000)
+    if (!(await isFull())) return console.log('     no full screen in this browser')
+    site.pick = () => both
+    await one.pause()
+    await one.card(NEW)
+    await one.press('Update')
+    await page.waitForFunction('performance.now() < 5000 && globalThis.drawn && flow.ready')
+    await page.mouse.click(900, 60, { delay: 80 })
+    await page.waitForTimeout(1000)
+    one.check(await isFull(), 'the first click brings it back')
+    await page.keyboard.press('f', { delay: 80 })
+    await page.waitForTimeout(1000)
+    await page.mouse.click(900, 60, { delay: 80 })
+    await page.waitForTimeout(1000)
+    one.check(!(await isFull()), 'and he can leave it as always')
+  },
+
   async map() {
     const { site, one, page } = await old('star map', '?mission=3&campaign')
     site.pick = () => both
@@ -243,6 +319,165 @@ const runs: Record<string, () => Promise<void>> = {
       saves.newest()?.mission,
     ])
     one.check(screen === STAR_MAP && won === 0 && (await isSecond(page)), 'the star map again')
+  },
+
+  async fingers() {
+    for (const [width, height] of [
+      [844, 390],
+      [390, 844],
+    ] as const) {
+      const context = await byFinger(width, height)
+      const name = `star map ${width}x${height}`
+      const { site, one, page } = await old(name, '?mission=3&campaign', context)
+      site.pick = () => both
+      await one.card(NEW)
+      await page.touchscreen.tap(5, height / 2)
+      await page.waitForTimeout(500)
+      if (pictures) await page.screenshot({ path: join(pictures, `15-map-fingers-${width}.png`) })
+      for (const what of ['the card', 'the tag']) {
+        await one.tap(width - CORNER, CORNER, `${what} and the button Menu`)
+        const flags = await page.evaluate(() => game.globals.star_map_flags)
+        one.check((flags & STAR_MAP_MENU) !== 0, 'its menu opens')
+        if (flags & STAR_MAP_MENU) await page.keyboard.press('Escape', { delay: 80 })
+        if (what === 'the card') await one.press('Later')
+        await page.waitForTimeout(500)
+      }
+    }
+    // Here a menu is larger than the window, and has an arrow for the rest
+    for (const [width, height] of [
+      [667, 331],
+      [568, 320],
+    ] as const) {
+      const context = await byFinger(width, height)
+      const { site, one, page } = await inMission(`low ${width}x${height}`, '?mission=2', context)
+      await page.touchscreen.tap(width / 2, height / 2)
+      const [x, y] = [width - CORNER, height - CORNER]
+      const arrow = () =>
+        page.evaluate(
+          ([left, top, unit]) => interfaces.at(left! / unit!, top! / unit!) === 'touch.down',
+          [x, y, Math.min(width / 640, height / 480)]
+        )
+      site.pick = () => both
+      await one.pause()
+      await one.card(NEW)
+      for (const what of ['the card', 'the tag']) {
+        if (pictures)
+          await page.screenshot({ path: join(pictures, `16-low-${width}-${what.slice(4)}.png`) })
+        // It is gone once the rest is there
+        const isThere = await arrow()
+        for (let taps = 0; taps < 4 && (await arrow()); taps++)
+          await one.tap(x, y, `${what} and the arrow`)
+        one.check(isThere && !(await arrow()), 'the arrow leads to the end of the menu')
+        await page.evaluate(() => interfaces.movePage(-1000))
+        if (what === 'the card') await one.press('Later')
+        await page.waitForTimeout(500)
+      }
+      one.check(one.loads === 1, `${one.loads} loads`)
+    }
+  },
+
+  /** On a phone there is no Esc. */
+  async options() {
+    const site = await host(path => (path.startsWith('assets/page-') ? 'nowhere' : first))
+    const one = await tab(site, 'options', await byFinger(390, 844))
+    const { page } = one
+    await one.go('?mission=2')
+    await page.touchscreen.tap(195, 500)
+    await one.pause()
+    for (const words of [ARRIVES, OLD]) {
+      if (words === OLD) {
+        site.pick = () => second
+        await one.card(NEW)
+      }
+      await page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
+      await one.card(words)
+      if (pictures)
+        await page.screenshot({
+          path: join(pictures, `17-options-${words.source.slice(0, 3)}.png`),
+        })
+      await one.press('Back')
+      await page.waitForTimeout(500)
+      const menu = await page.evaluate(() => game.globals.menu)
+      const isBack = menu !== OPTIONS && (await isPaused(page))
+      one.check(isBack && !words.test(await one.words()), `Back leads to menu ${menu}`)
+    }
+  },
+
+  /** The next question comes to a server that has the file. */
+  async blink() {
+    const site = await host(() => first)
+    const one = await tab(site, 'one server lags behind')
+    const { page } = one
+    let misses = 1
+    site.pick = path => (path.startsWith('assets/page-') && misses-- > 0 ? 'nowhere' : first)
+    await one.go()
+    await page.evaluate(() => {
+      new MutationObserver(() => {
+        if (document.getElementById('card')) document.body.dataset.seen = 'yes'
+      }).observe(document.body, { childList: true })
+    })
+    await one.menu(OPTIONS)
+    await page.waitForSelector('.pop-window')
+    one.check(!(await page.$('[data-seen]')) && misses < 0, 'no card for a moment')
+  },
+
+  /** A page that is not ours, in place of the game and of the settings. */
+  async hotel() {
+    const { site, one } = await inMission('hotel')
+    site.pick = () => both
+    await one.pause()
+    await one.card(NEW)
+    site.pick = () => HOTEL
+    await one.press('Update')
+    await one.card(/^No connection/)
+    await one.stays(1, 'it is not taken for the game')
+    const other = await tab(await host(() => first), 'hotel, settings')
+    other.site.pick = path => (path.startsWith('assets/page-') ? HOTEL : first)
+    await other.go()
+    await other.menu(OPTIONS)
+    await other.page.waitForFunction(() =>
+      document.getElementById('message')!.textContent!.startsWith('The settings do not come')
+    )
+    other.site.pick = () => first
+    await other.menu(OPTIONS)
+    await other.page.waitForSelector('.pop-window', { timeout: 20_000 })
+    other.check(true, 'later they come')
+  },
+
+  /** A browser that keeps no files asks for them once more, and remembers for good that one was missing then. */
+  async forgets() {
+    const { site, one, page } = await inMission('a server in turn')
+    const asked = new Map<string, number>()
+    site.pick = path => {
+      const times = (asked.get(path) ?? 0) + 1
+      asked.set(path, times)
+      return path.startsWith('assets/') && times % 2 ? 'nowhere' : first
+    }
+    // A style may come as late as it likes
+    const styles = await old('a style in turn', '?mission=2')
+    let times = 0
+    styles.site.pick = path => (path.endsWith('.css') && times++ % 2 === 0 ? 'nowhere' : first)
+    await styles.one.pause()
+    await styles.page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
+    await styles.page.waitForSelector('.pop-window')
+    styles.one.check(times > 1, `the settings are there, after ${times} questions`)
+
+    await one.pause()
+    await page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
+    await page.waitForFunction(
+      () => document.querySelector('.pop-window') || document.querySelector('#card button')
+    )
+    if (await page.$('.pop-window')) return one.check(true, 'the settings are there')
+    const before = await place(page)
+    one.check(true, await one.words())
+    site.pick = () => first
+    await one.press('Try again')
+    await page.waitForFunction('performance.now() < 5000 && globalThis.drawn && flow.ready')
+    await page.waitForFunction(bit => game.globals.level_flags_1 & bit, MENU_OPEN)
+    one.check(before === (await place(page)), 'the page has loaded, and the game goes on')
+    await page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
+    await page.waitForSelector('.pop-window')
+    one.check(true, 'and the settings are there')
   },
 
   async tutorial() {

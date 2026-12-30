@@ -10,14 +10,16 @@
   --unit: var(--u, max(1px, min(100vw / 640, 100vh / 480)));
   --right: calc(10 * var(--unit) + env(safe-area-inset-right, 0px));
   --bottom: calc(10 * var(--unit) + env(safe-area-inset-bottom, 0px));
+  /* Of a button for fingers, see app/interface/touch/touch.ts */
+  --side: calc(4 * var(--unit) + max(32 * var(--unit), 44px * var(--finger, 1)));
   position: fixed;
   /* Below a film. */
   z-index: 99;
   right: var(--right);
   bottom: var(--bottom);
   box-sizing: border-box;
-  /* In a narrow window the rows of the menus end just before it */
-  width: min(268 * var(--unit), 50vw - 110 * var(--unit));
+  /* In a narrow window the rows of the menus end just before it, as long as its buttons have room */
+  width: max(180 * var(--unit), min(268 * var(--unit), 50vw - 110 * var(--unit)));
   padding: calc(5 * var(--unit)) calc(8 * var(--unit));
   border: calc(8 * var(--unit)) solid transparent;
   border-image: var(--glass-options) 18.75% fill / calc(12 * var(--unit)) / 0 round;
@@ -105,9 +107,11 @@
   &.above {
     --bottom: calc(26 * var(--unit) + env(safe-area-inset-bottom, 0px));
   }
-  /* The planets of the star map are at the bottom */
+  /* The star map has its planets at the bottom, and buttons for fingers at the upper right */
   &.top {
     top: calc(10 * var(--unit) + env(safe-area-inset-top, 0px));
+    left: calc(10 * var(--unit) + env(safe-area-inset-left, 0px));
+    right: auto;
     bottom: auto;
   }
   &.tag {
@@ -149,6 +153,15 @@
     left: calc(8 * var(--unit) + env(safe-area-inset-left, 0px));
     right: calc(8 * var(--unit) + env(safe-area-inset-right, 0px));
     width: auto;
+  }
+  #card.top:not(.tag) {
+    top: calc(10 * var(--unit) + var(--side) + env(safe-area-inset-top, 0px));
+  }
+}
+/* Below 0.7 pixels for a unit a menu is larger than the window. For fingers it has arrows at the lower right then */
+@media (max-height: 335px) {
+  #card {
+    --right: calc(4 * var(--unit) + var(--side) + env(safe-area-inset-right, 0px));
   }
 }
 @media (pointer: coarse) {

@@ -20,6 +20,8 @@ const [ENOUGH, ROUND] = [3, 30_000]
 const [EVERY, SOON] = [5 * 60_000, 60_000]
 /** So long an answer may take. */
 const PATIENCE = 10_000
+/** In each page of the game: its main program. */
+const OURS = /assets\/index-/
 
 /** `own`: the release of this page. */
 export function createSite(own: Omit<Release, 'files'>, load: typeof fetch = fetch) {
@@ -39,17 +41,23 @@ export function createSite(own: Omit<Release, 'files'>, load: typeof fetch = fet
       cache: 'no-store',
       signal: AbortSignal.timeout(PATIENCE),
     })
-  /** Whether the server gives another page than this one now. If not, all is counted anew. An error if none comes. */
+  /**
+   * Whether the server gives another page of the game than this one now. If not, all is counted anew. An error if none
+   * comes, or that of somebody else, such as the login of a hotel.
+   */
   async function isOther(): Promise<boolean> {
     const page = await ask('./')
     if (!page.ok) throw new Error(`the server says ${page.status}`)
-    const isThere = !(await page.text()).includes(main)
+    const text = await page.text()
+    if (!OURS.test(text)) throw new Error('it is not the game')
+    const isThere = !text.includes(main)
     if (!isThere) good = 0
     return isThere
   }
   async function isWhole({ files }: Release): Promise<boolean> {
     // One after the other, because somebody may play
-    for (const file of files) if (!known.has(file) && !(await ask(file, 'HEAD')).ok) return false
+    if (good < ENOUGH)
+      for (const file of files) if (!known.has(file) && !(await ask(file, 'HEAD')).ok) return false
     return isOther()
   }
 

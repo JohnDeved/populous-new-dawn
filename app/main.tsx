@@ -250,7 +250,10 @@ async function start() {
       controls,
       sound,
       measure,
-      size: of => void (finger = of),
+      size(of) {
+        finger = of
+        document.documentElement.style.setProperty('--finger', String(of))
+      },
       steady: Boolean(test ?? player),
     })
   )

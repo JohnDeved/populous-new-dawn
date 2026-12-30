@@ -9,9 +9,11 @@ import {
   inMission,
   isMenuOpen,
   MENUS,
+  showsOptions,
   STAR_MAP,
   TITLE_PAGE,
 } from '../../../bridge/situation.ts'
+import { isFull, setFull } from '../../full-screen.ts'
 import type { Art, KeptGame, Saves } from '../../parts.ts'
 import { dress } from '../parts/art.ts'
 import { createCard, type Words } from './card.ts'
@@ -36,13 +38,15 @@ interface Left {
   kept?: KeptGame | undefined
   /** The player was in the menus or in a game. Else the page begins as its address says. */
   begun: boolean
+  /** The page filled the screen. */
+  full: boolean
 }
 /** Its name there. */
 const PLACE = 'update'
 
 const TITLE = 'New version'
 const STAY = 'Your saved games stay.'
-const [UPDATE, LATER, AGAIN] = ['Update', 'Later', 'Try again']
+const [UPDATE, LATER, AGAIN, BACK] = ['Update', 'Later', 'Try again', 'Back']
 const ARRIVES: Words = {
   title: TITLE,
   text: 'It is just arriving. The game goes on by itself, in a minute at most.',
@@ -63,7 +67,9 @@ export function createUpdate(own: { name: string; time: number }) {
   /** The player has asked for the new version, and this is still the old one. */
   const isStill = left?.isNew && left.from === own.name
   let needs: Needs | undefined
-  let [arrives, isLater, isBusy, wasMenu] = [false, false, false, false]
+  let [arrives, isLater, wasMenu] = [false, false, false]
+  /** The player has asked for another page. `loads`: it is on its way. */
+  let asked: { loads: boolean } | undefined
   /** A file did not come. `again`: nothing goes on without it, and this tries it once more. */
   let gone: { again: (() => void) | undefined } | undefined
   /** What came of the last click. */
@@ -93,8 +99,8 @@ export function createUpdate(own: { name: string; time: number }) {
   function words(isOpen: boolean): Words | undefined {
     const { isOld, isReady } = site
     const waits = Boolean(gone?.again)
-    if (isBusy) return { title: TITLE, text: 'It takes a few seconds.', moves: true, over: waits }
-    if (!isOpen && !waits) note = undefined
+    if (!isOpen && !waits && !arrives) takeBack()
+    if (asked) return { title: TITLE, text: 'It takes a few seconds.', moves: true, over: waits }
     if (note && !(note === STILL && isReady)) return { ...note, over: waits }
     const old = {
       title: TITLE,
@@ -106,12 +112,15 @@ export function createUpdate(own: { name: string; time: number }) {
       const { again } = gone
       return {
         title: 'A file is missing',
-        text: `It did not come. ${STAY}`,
+        text: `It did not come. ${!again && runs() ? 'The page loads again, and your game goes on.' : STAY}`,
         buttons: again ? [[AGAIN, again]] : [later, updates(AGAIN)],
         over: true,
       }
     }
-    if (arrives) return isReady ? { ...old, buttons: [updates()] } : ARRIVES
+    // A phone has no Esc
+    const back = needs && showsOptions(needs.game) ? [[BACK, leaveOptions] as const] : []
+    if (arrives)
+      return isReady ? { ...old, buttons: [...back, updates()] } : { ...ARRIVES, buttons: back }
     if (!isOpen || !(isReady || isStill) || document.querySelector('.pop-over')) return undefined
     if (isLater) return { title: TITLE, buttons: [[TITLE, () => void (isLater = false)]] }
     if (!isReady) return STILL
@@ -119,6 +128,16 @@ export function createUpdate(own: { name: string; time: number }) {
       ? 'Your game is saved, and goes on right here after the update.'
       : `It takes a few seconds. ${STAY}`
     return { title: TITLE, text, buttons: [later, updates()] }
+  }
+  const leaveOptions = () => void needs!.game.engine.call('menu_back_to_root')
+  /** Whoever has left the menu plays. So nothing covers the game, and the page stays. */
+  function takeBack() {
+    note = undefined
+    if (asked?.loads) {
+      stop()
+      leave()
+    }
+    asked = undefined
   }
   const STILL: Words = {
     title: TITLE,
@@ -141,21 +160,30 @@ export function createUpdate(own: { name: string; time: number }) {
 
   /** Keeps the game that runs, and loads the page. `evenSo`: also if the game cannot be kept. */
   async function update(evenSo: boolean) {
-    if (isBusy) return
-    isBusy = true
-    note = await prepare(evenSo).catch(() => ({
+    if (asked) return
+    const click = { loads: false }
+    asked = click
+    const said = await prepare(evenSo).catch(() => ({
       title: 'No connection',
       text: 'The new version does not come now. Nothing is lost.',
       buttons: [later, updates(AGAIN)],
     }))
-    if (!note) {
+    // He may have left the menu just now
+    show()
+    if (click !== asked) return
+    if ('from' in said) {
+      leave(said)
+      click.loads = true
       location.reload()
       await pause(LOADS)
+      if (click === asked) takeBack()
+      return
     }
-    isBusy = false
+    note = said
+    asked = undefined
   }
-  /** The answer says why not. */
-  async function prepare(evenSo: boolean): Promise<Words | undefined> {
+  /** What to leave for the new page, or why it does not come. */
+  async function prepare(evenSo: boolean): Promise<Left | Words> {
     // Without a new version it is enough for a missing file that a page comes at all
     const isNew = site.isOld || !gone
     if (!(await site.isOther()) && isNew) return STILL
@@ -169,13 +197,13 @@ export function createUpdate(own: { name: string; time: number }) {
         text: 'This browser cannot keep your game, so it would be lost.',
         buttons: [later, updates('Update anyway', true)],
       }
-    leave({ from: own.name, isNew, kept, begun: needs !== undefined })
-    return undefined
+    return { from: own.name, isNew, kept, begun: needs !== undefined, full: isFull() }
   }
   function leave(what?: Left) {
     history.replaceState({ ...(history.state as object | null), [PLACE]: what }, '')
   }
   if (left && !left.begun) leave()
+  if (left?.full) fillAgain()
 
   return {
     /** The player waits for a file that is not there yet. */
@@ -218,4 +246,14 @@ export function createUpdate(own: { name: string; time: number }) {
   }
 }
 
+/** Browsers give the full screen only in the moment of a click or a key. */
+function fillAgain() {
+  const events = ['pointerup', 'keyup']
+  const fill = async () => {
+    if (!isFull()) await setFull(true)
+    if (!isFull()) return
+    for (const event of events) removeEventListener(event, fill, true)
+  }
+  for (const event of events) addEventListener(event, fill, true)
+}
 const pause = (time: number) => new Promise<void>(done => setTimeout(done, time))

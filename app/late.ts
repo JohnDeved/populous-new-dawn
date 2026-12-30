@@ -5,19 +5,26 @@
 
 /** So long a missing file may still come, in milliseconds. */
 export const ARRIVES = 90_000
-/** From one try to the next, and so long nothing more may come of an answer. */
-const [AGAIN, STALLS] = [3000, 10_000]
+/** From one try to the next, twice as long each time. The third one comes before the player hears of it. */
+const [FIRST, LONGEST] = [400, 3000]
+/** So long nothing more may come of an answer. */
+const STALLS = 10_000
 
 /** What somebody waits for and is not there yet, for whoever tells the player. */
 export const absent = new Set<string>()
 
-/** A file did not come. `missing`: the server does not have it, also not after a while. */
+/**
+ * A file did not come. `missing`: the server does not have it, also not after a while. `forGood`: this page cannot
+ * get it any more, only one that is loaded anew.
+ */
 export class NotLoaded extends Error {
   readonly missing: boolean
+  readonly forGood: boolean
 
-  constructor(path: string, missing: boolean, cause: unknown) {
+  constructor(path: string, missing: boolean, cause: unknown, forGood = false) {
     super(`${path} could not be loaded: ${cause}`, { cause })
     this.missing = missing
+    this.forGood = forGood
   }
 }
 
@@ -31,7 +38,10 @@ async function read(file: string, cache: RequestCache): Promise<number> {
   }
   wait()
   try {
-    const { status, body } = await fetch(file, { cache, signal: control.signal })
+    const { status, body, headers } = await fetch(file, { cache, signal: control.signal })
+    // Such as the login of a hotel
+    if (headers.get('Content-Type')?.startsWith('text/html') && status < 400)
+      throw new Error('a page came in its place')
     if (body) for (const reader = body.getReader(); !(await reader.read()).done;) wait()
     return status
   } catch (error) {
@@ -41,21 +51,24 @@ async function read(file: string, cache: RequestCache): Promise<number> {
   }
 }
 
+/** Asked for before, so what the browser keeps may be wrong: also the answer that it is missing. */
+const asked = new Set<string>()
 /** These did not come after all of that time. From then on one look is enough. */
 const gone = new Set<string>()
 
 async function get(file: string): Promise<void> {
   const start = performance.now()
   try {
-    // The browser may keep the answer that it is missing
-    for (let cache: RequestCache = gone.has(file) ? 'reload' : 'default'; ; cache = 'reload') {
+    for (let wait = FIRST; ; wait = Math.min(2 * wait, LONGEST)) {
+      const cache = asked.has(file) ? 'reload' : 'default'
+      asked.add(file)
       const status = await read(file, cache)
       if (status < 400) return
       const missing = status < 500
       if (missing && performance.now() - start > ARRIVES) gone.add(file)
       if (!missing || gone.has(file)) throw new NotLoaded(file, missing, status)
       absent.add(file)
-      await new Promise(done => setTimeout(done, AGAIN))
+      await pause(wait)
     }
   } finally {
     absent.delete(file)
@@ -78,29 +91,39 @@ function once(work: (file: string) => Promise<void>, known?: string) {
 /** Over when a file of the program is in the browser's store, by its whole address. This one is there. */
 export const arrived = once(get, import.meta.url)
 
-const dress = once(
-  href =>
-    new Promise((done, fail) => {
-      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href })
-      link.addEventListener('load', () => done())
-      link.addEventListener('error', () => {
-        link.remove()
-        fail(new NotLoaded(href, false, 'no style'))
-      })
-      document.head.append(link)
+const dress = once(async href => {
+  for (let wait = FIRST; !(await link(href)); wait *= 2) {
+    // It was there a moment ago, but see `bring`
+    if (wait > LONGEST) throw new NotLoaded(href, true, 'no style')
+    await pause(wait)
+  }
+})
+/** Whether the style is there. */
+const link = (href: string) =>
+  new Promise<boolean>(done => {
+    const element = Object.assign(document.createElement('link'), { rel: 'stylesheet', href })
+    element.addEventListener('load', () => done(true))
+    element.addEventListener('error', () => {
+      element.remove()
+      done(false)
     })
-)
+    document.head.append(element)
+  })
+const pause = (time: number) => new Promise<void>(done => setTimeout(done, time))
 
 /**
  * The build puts this around every import(), see vite.config.ts. A browser remembers a file that did not come,
  * and does not ask for it again before the page is loaded anew. So all come before: `names` has the file, those
- * that it imports in turn and their styles, as seen from the file `from`.
+ * that it imports in turn and their styles, as seen from the file `from`. A browser that keeps no files, such as
+ * Safari in a private window, asks once more all the same. Then it can still fail. Only for a style we can ask again.
  */
 export async function bring<T>(load: () => Promise<T>, names: string[], from: string): Promise<T> {
   const files = names.map(name => new URL(name, from).href)
   await Promise.all(files.map(arrived))
   await Promise.all(files.filter(file => file.endsWith('.css')).map(dress))
-  return load()
+  return load().catch((error: unknown) => {
+    throw new NotLoaded(names[0]!, true, error, true)
+  })
 }
 
 /** Gets something once, when it is needed: `late(() => import('./page.tsx'))`. After an error the next call tries again. */
