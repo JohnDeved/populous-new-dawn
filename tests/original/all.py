@@ -161,11 +161,13 @@ def main():
     runs = share(runs, *map(int, options.share.split('/')))
     OUT.mkdir(parents=True, exist_ok=True)
     different = stuck = 0
+    called = set()
     with ThreadPoolExecutor(options.at_once) as pool:
         for done in as_completed([pool.submit(play, options.game, run) for run in runs]):
             name, seconds, ended, said = done.result()
             different += ended == 'DIFFERS'
             stuck += ended == 'STUCK'
+            called |= {found[1] for line in said if (found := re.match(r' *\d+% (\w+): \d+ calls the same$', line))}
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
             if ended != 'same':
                 # replay.ts plays many games. Those that differ count, each with the line behind it
@@ -173,6 +175,9 @@ def main():
                 print(*(f'    {line.rstrip()[:300]}' for line in (bad or said)[-LAST if ended == 'DIFFERS' else -1:]),
                       sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
+    asked = {name for run in runs if run[1] == 'calls.py' for name in run[2:run.index('--mission')]}
+    if asked - called:
+        print(f'Not one call the same in these missions, of {len(asked)} functions:', *sorted(asked - called))
     sys.exit(bool(different + stuck))
 
 
