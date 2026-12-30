@@ -17,6 +17,7 @@
  */
 import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
+import { startCampaign } from '../bridge/campaign.ts'
 import type { Game } from '../bridge/game.ts'
 import { CREDITS, landOf, LEVELS, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
@@ -52,6 +53,8 @@ export interface Flow {
   /** The start of the program. With the number of a menu that one, without the film and the title page. */
   title(menu?: number): Promise<void>
   play(mission: number, how?: How): Promise<void>
+  /** A campaign that goes on with this mission, on the star map. All before it count as won. */
+  campaign(mission: number): Promise<void>
   /** Restart Level, for the mission that runs. */
   restart(): Promise<void>
   /**
@@ -257,6 +260,13 @@ export function createFlow(needs: Needs): Flow {
       }
     })
 
+  const campaign = (mission: number) =>
+    change(async () => {
+      await boot()
+      await files.load(...PACKS[STAR_MAP]!)
+      startCampaign(game, mission)
+    })
+
   const demo = () =>
     change(async () => {
       await boot()
@@ -353,6 +363,7 @@ export function createFlow(needs: Needs): Flow {
 
     title,
     play,
+    campaign,
     restart,
     change,
     boot,

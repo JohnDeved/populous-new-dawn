@@ -85,6 +85,19 @@ test('who is put somewhere else jumps, who is new stands', { skip }, () => {
   assert.equal(shown(things, 0.3), 30 * 512)
 })
 
+test('who is corrected in a match comes from where he was seen', { skip }, () => {
+  const { game, things, person, step } = walker()
+  step()
+  things.turn()
+  const seen = shown(things, 1)
+  // The match goes back and finds him 600 units ahead, and in this turn he glides a quarter of the way
+  person.x += 600
+  step()
+  game.asides = new Map([[ID, { x: -450, y: 0, height: 0, way: { x: 150, y: 0, height: 0 } }]])
+  things.turn()
+  assert.deepEqual([round(shown(things, 0) - seen), things.dx[ID]], [0, EAST + 150])
+})
+
 test('in a pause everybody stands still at the end of the way', { skip }, () => {
   const { things, step } = walker()
   const clock = new Clock()

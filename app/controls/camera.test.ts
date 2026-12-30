@@ -45,7 +45,9 @@ function pretend() {
     tex_struct_1: { x: 0, y: 0 },
   }
   const view = records.view_settings as { curvature: number; pitch: number }
+  const asides = new Map<number, { x: number; y: number }>()
   const game = {
+    asides,
     player,
     globals,
     state,
@@ -68,7 +70,7 @@ function pretend() {
     player.camera_angle &= 2047
     camera.after(left)
   }
-  return { camera, tick, player, globals, state, person, view }
+  return { asides, camera, tick, player, globals, state, person, view }
 }
 type Pretended = ReturnType<typeof pretend>
 
@@ -248,6 +250,23 @@ for (const lengths of RATES) {
     }
   })
 }
+
+test('a followed person who glides after a correction of a match takes the camera along', () => {
+  const world = pretend()
+  const { asides, person, state } = world
+  state.camera_follows = 1
+  const walk = follow(world, 1)
+  let left = 0
+  const shown = show(world, [1000 / 144], (tick, turn) => {
+    if (turn && tick > 40 && !left) person.x += left = 400
+    if (turn && left) asides.set(7, { x: (left *= -0.75), y: 0 })
+    if (turn) left = Math.abs(left)
+    walk(tick, turn)
+  })
+  // A quarter of the mistake in the first turn, and never a jump
+  for (const { speed } of speeds(shown, ({ x }) => x))
+    assert.ok(speed > 0 && speed < (83 + 101) / 83, `${speed}`)
+})
 
 /** About every third picture brings a click, and its tick comes early. */
 const often = (now: number) => (now * 0.6180339887) % 1 < 0.3

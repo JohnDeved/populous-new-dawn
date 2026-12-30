@@ -53,6 +53,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 | --- | --- |
 | nothing | the title page, as in the original. Before it a new player chooses graphics and gameplay, with `?welcome` everybody |
 | `?mission=5` | a mission |
+| `?mission=5&campaign` | the star map of a campaign in which all missions before this one count as won. The campaign goes on from there |
 | `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |

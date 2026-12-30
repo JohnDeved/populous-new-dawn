@@ -123,7 +123,7 @@ The free plan has [100,000 requests, 13,000 GB-s and 100,000 written rows a day]
 
 ## Deploy
 
-A page goes out with each merge, and the server only by hand. So each has to get on with the last one of the other. A page that needs something new of the server comes after it.
+A page goes out with each merge, and the server only by hand. So each has to get on with the last one of the other. A page that needs something new of the server comes after it. The way back is the other way round: first the page, then the server. An older server does not tell a newer page the teams, so a match in teams falls apart when somebody loads the page again.
 
     cd server
     npx wrangler@4.177.0 deploy --dry-run  only checks

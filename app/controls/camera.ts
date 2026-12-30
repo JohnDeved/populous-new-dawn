@@ -288,7 +288,7 @@ export class CameraMan {
   turn(): void {
     const { person } = this
     const { portrait_person: id } = this.state
-    const object = this.game.object(id)
+    const object = this.placeOf(id)
     person.known = Boolean(object) && person.id === id && this.walked(object!)
     this.follows &&= person.known
     person.id = id
@@ -297,6 +297,13 @@ export class CameraMan {
     person.wayY = near(object.y - person.y, WORLD)
     person.x = object.x
     person.y = object.y
+  }
+
+  /** Where somebody is drawn at the end of the turn, see `Game.asides`. */
+  private placeOf(id: number): { x: number; y: number } | undefined {
+    const object = this.game.object(id)
+    const aside = this.game.asides?.get(id)
+    return object && aside ? { x: object.x + aside.x, y: object.y + aside.y } : object
   }
 
   /** Whether he can have walked from his shown place. Else something has moved him. */
@@ -317,9 +324,11 @@ export class CameraMan {
     if (!camera_follows || !person.known || person.id !== id) return false
     const object = game.object(id)
     if (!object || object.flags2 & INSIDE || game.globals.draw_mode === GLOBE) return false
-    if (!this.walked(object)) return false
+    if (!this.walked(this.placeOf(id)!)) return false
     const away = Math.hypot(near(object.x - now.x, WORLD), near(object.y - now.y, WORLD))
-    return away < Math.hypot(object.velocity_x, object.velocity_y) + ROUNDING
+    // The camera of the engine goes to his place in the game, wherever he is drawn
+    const { x, y } = game.asides?.get(id) ?? { x: 0, y: 0 }
+    return away < Math.hypot(object.velocity_x, object.velocity_y) + Math.hypot(x, y) + ROUNDING
   }
 
   /** The camera of this picture. The result is only good until the next call. */
