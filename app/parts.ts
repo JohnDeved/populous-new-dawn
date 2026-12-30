@@ -862,3 +862,77 @@ export interface Level {
   height(x: number, y: number): number
   objects: Placed[]
 }
+
+/** What the host of a match has chosen. The server only passes it on, so every page checks it. */
+export interface RoomOptions {
+  map: number
+  /** Team of each seat, 1 to 4: 1 is alone, two with the same other number are allies. */
+  teams: readonly number[]
+  seed: number
+  /** Code of the room for the next match. */
+  next: string
+}
+export interface RoomSeat {
+  name: string
+  ready: boolean
+  /** Has left, or was away for too long. */
+  out: boolean
+  /** Has a line now. */
+  here: boolean
+  /** Way to the server and back in ms, as his page has measured it. */
+  trip?: number
+}
+export interface NetworkMap {
+  map: number
+  name: string
+  players: 2 | 3 | 4
+}
+export interface Talk {
+  text: string
+  /** Seat of who has said it. Nobody: news of ours. */
+  from?: number
+  /** `performance.now()` */
+  at: number
+}
+
+/** The room of a match: before it, during it and after it. */
+export interface Room extends Part {
+  /** `enters`: no answer yet. `loads`: the match comes. `ended`: the room page after a match. */
+  readonly state: 'none' | 'enters' | 'waits' | 'loads' | 'plays' | 'ended'
+  readonly seats: readonly (RoomSeat | null)[]
+  readonly you: number
+  readonly host: number
+  readonly options: RoomOptions
+  readonly maps: readonly NetworkMap[]
+  readonly link: string
+  readonly talk: readonly Talk[]
+  /** Stands until it is over: a bad line, catching up, why a room cannot be entered. */
+  readonly notice: string | undefined
+  /** Way to the server and back in ms. */
+  readonly trip: number | undefined
+  /** The files of the chosen map are here. */
+  readonly loaded: boolean
+  readonly result: 'won' | 'lost' | undefined
+  /** Why Start does nothing, or nothing if it can start. */
+  readonly missing: string | undefined
+  picture(map: number): Drawn | undefined
+
+  create(): void
+  /** A code, or a link with one. False: that is none. */
+  enter(link: string): boolean
+  leave(): void
+  /** The next room, with the same map and teams. */
+  again(): void
+  name(name: string): void
+  sit(seat: number): void
+  ready(on: boolean): void
+  choose(options: Partial<RoomOptions>): void
+  /** Of the host, before the match. */
+  kick(seat: number): void
+  start(): void
+  say(text: string): void
+  /** Time for the clock of the page. Without a match it stays as it is. */
+  time(milliseconds: number): number
+  /** After each change of what stands above. The result ends that. */
+  on(change: () => void): () => void
+}
