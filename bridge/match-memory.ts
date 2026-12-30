@@ -36,6 +36,7 @@ const SCREEN = [
   [0x895dd4, 0x895ec0], // building that is being placed, click
   [0x895fad, 0x897379], // info panels
   [0x897381, 0x8979d2], // pictures counted, blinking, the order that waits
+  [0x899ed3, 0x899f8b], // whom a right click in the panel has shown last, of each kind
   [0x89b9a9, 0x89bc62], // message box, flights of the camera
   [0x89bc72, 0x89bc76], // second random number
   [0x89c669, 0x89c671], // flags of the interface and options
@@ -55,13 +56,14 @@ const SCREEN = [
   [0x98f74c, 0x98f74d],
   [0x9fcfe0, 0x9fcfff], // spells of the control panel
   [STATE + 0xc356e, STATE + 0xc3586], // places of the camera
-  [STATE + 0xccd12, STATE + 0xccd14], // portrait in the panel
-  [STATE + 0xccd1c, STATE + 0xccd20], // camera that follows somebody
+  [STATE + 0xccd0e, STATE + 0xccd25], // portrait in the panel, camera that follows somebody
+  [STATE + 0xcd6f0, STATE + 0xcd6f8], // where the camera looks at its places
 ] as const
-/** The same in the record of his tribe: camera, box around people, orders that are being given. */
+/** The same in the record of his tribe. */
 const OWN = [
-  [0, 0x36],
-  [0x8b1, 0x911],
+  [0, 0x36], // camera
+  [0x8b1, 0x911], // box around people, orders that are being given
+  [0xc23, 0xc24], // which kinds of people he has chosen
 ] as const
 
 /** Bits of `session_flags` that a turn decides. The others are the player's. */
@@ -70,13 +72,15 @@ const DECIDED = RESULT | PAUSED
 /** The same of `level_flags_2`: an Armageddon is on. */
 const ARMAGEDDON = 0x2500000
 /**
- * Bits of `load_level_flags` that are the player's: a person or a building was just chosen, so what is under the
- * pointer decides the order (0x20000), and the tool in his hand (0x10, 0x40000). Without them a click on an enemy
- * is a walk, see `choose_context_command`.
+ * Bits of `load_level_flags` that are the player's. What is under the pointer decides the order (0x20000): without it a
+ * click on an enemy is a walk, see `choose_context_command`. A click there is for a tribe (0x10), and he drags the
+ * size of an order (0x40000). The view shakes with the next picture (0x40), or did with the last one (0x20).
  */
-const HAND = 0x60010
+const CLICK_AND_SHAKE = 0x60070
 /** Bits of `tribe.flags2`: there is a place of the camera. */
 const CAMERA_PLACES = 0x3c
+/** Bits of `tribe.flags` for the click: only ghosts are chosen, and somebody chosen has or will board a boat or balloon. */
+const CHOSEN = 0x44
 
 /** The part of the player. It is taken before the match goes back, and put again afterwards. */
 export class Screen {
@@ -84,8 +88,9 @@ export class Screen {
   private readonly game: Game
   private session = 0
   private options = 0
-  private hand = 0
+  private click = 0
   private places = 0
+  private chosen = 0
 
   constructor(game: Game) {
     this.game = game
@@ -103,8 +108,9 @@ export class Screen {
       content.set(engine.bytes.subarray(at, at + content.length))
     this.session = globals.session_flags
     this.options = globals.level_flags_2
-    this.hand = globals.load_level_flags & HAND
+    this.click = globals.load_level_flags & CLICK_AND_SHAKE
     this.places = player.flags2 & CAMERA_PLACES
+    this.chosen = player.flags & CHOSEN
   }
 
   /** Those of the turns that have just become certain. */
@@ -167,7 +173,8 @@ export class Screen {
     const { player } = this.game
     globals.session_flags = (this.session & ~DECIDED) | (globals.session_flags & DECIDED)
     globals.level_flags_2 = (this.options & ~ARMAGEDDON) | (globals.level_flags_2 & ARMAGEDDON)
-    globals.load_level_flags = (globals.load_level_flags & ~HAND) | this.hand
+    globals.load_level_flags = (globals.load_level_flags & ~CLICK_AND_SHAKE) | this.click
     player.flags2 = (player.flags2 & ~CAMERA_PLACES) | this.places
+    player.flags = (player.flags & ~CHOSEN) | this.chosen
   }
 }

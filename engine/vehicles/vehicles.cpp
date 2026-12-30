@@ -56,19 +56,14 @@ HOOKABLE void init_vehicle(Object *vehicle) {
 HOOKABLE void place_new_vehicle(Object *vehicle) {
   VehiclePart &part = vehicle->as_vehicle;
   part.crew_tribe = vehicle->tribe;
-  MapPoint place = vehicle->position.point();
-  if (!part.has(NavigationFlag::keeps_first_place)) {
-    find_vehicle_landing(vehicle, &place, &place, nullptr);
-    vehicle->position.x = place.x;
-    vehicle->position.y = place.y;
-  }
-  insert_object_in_cell(vehicle, &place);
+  MapPoint *const place = vehicle->position.own_point();
+  if (!part.has(NavigationFlag::keeps_first_place)) find_vehicle_landing(vehicle, place, place, nullptr);
+  insert_object_in_cell(vehicle, place);
   place_on_ground(*vehicle);
-  vehicle->angle = heading_along_shore(place, 0);
-  const VehicleType &type = type_of_vehicle(*vehicle);
-  set_object_model(&vehicle->sprite, vehicle_draw_type, type.mesh);
+  vehicle->angle = heading_along_shore(*place, 0);
+  set_object_model(&vehicle->sprite, vehicle_draw_type, type_of_vehicle(*vehicle).mesh);
   part.set(NavigationFlag::is_new);
-  part.life = type.life;
+  part.life = type_of_vehicle(*vehicle).life;
   vehicle->set(RenderFlag::can_be_picked);
 }
 
@@ -239,8 +234,7 @@ HOOKABLE void step_vehicle(Object *vehicle) {
   vehicle->clear(Flag2::ground_changed);
   vehicle->clear(Flag2::is_pushed);
   if (vehicle->has(Flag3::measures_whole_turn)) return;
-  const i16 turned = vehicle->angle - angle;
-  vehicle->angle_change = turned > 1024 ? turned - 2048 : turned < -1024 ? turned + 2048 : turned;
+  vehicle->angle_change = turn_between(angle, vehicle->angle);
   vehicle->velocity_height = vehicle->position.height - height;
 }
 
@@ -338,10 +332,9 @@ HOOKABLE void step_moving_balloon(Object *balloon) {
 
 /** Choose a place to drift to, or 4096 units in any direction when there is none near. */
 static void begin_drift(Object &vehicle) {
-  const MapPoint from = vehicle.position.point();
-  const bool is_found = type_of_vehicle(vehicle).flies()
-                            ? find_balloon_landing(&vehicle, &from, &vehicle.goal)
-                            : find_vehicle_landing(&vehicle, &from, &vehicle.goal, nullptr);
+  const MapPoint *const from = vehicle.position.own_point();
+  const bool is_found = type_of_vehicle(vehicle).flies() ? find_balloon_landing(&vehicle, from, &vehicle.goal)
+                                                         : find_vehicle_landing(&vehicle, from, &vehicle.goal, nullptr);
   if (is_found) {
     vehicle.as_vehicle.hold_timer = 128;
   } else {
@@ -423,10 +416,11 @@ static bool is_given_up(const Object &vehicle) {
 HOOKABLE void age_vehicle(Object *vehicle) {
   VehiclePart &part = vehicle->as_vehicle;
   const VehicleType &type = type_of_vehicle(*vehicle);
+  const bool flies = type.flies();
   if (part.life == 0) return;
   if (--part.life < 1) {
     if (vehicle->vehicle_state == VehicleState::grounded) part.set(NavigationFlag::broke_on_land);
-    return enter_state(*vehicle, type.flies() ? VehicleState::rises_away : VehicleState::sinks);
+    return enter_state(*vehicle, flies ? VehicleState::rises_away : VehicleState::sinks);
   }
   if (vehicle->speed != 0 || part.passenger_count != 0) part.life = type.life;
   if (part.has(NavigationFlag::never_ages)) return;
@@ -435,7 +429,7 @@ HOOKABLE void age_vehicle(Object *vehicle) {
   if (part.has(NavigationFlag::checks_boarding) && !is_given_up(*vehicle) && part.passenger_count == 0 &&
       !vehicle_boardable(vehicle))
     enter_state(*vehicle, VehicleState::stranded);
-  if ((vehicle->counter % 16 == 0 || was_disturbed(*vehicle)) && !type.flies() &&
+  if ((vehicle->counter % 16 == 0 || was_disturbed(*vehicle)) && !flies &&
       vehicle->vehicle_state != VehicleState::grounded && terrain_of(cell_of(*vehicle)).is(Terrain::land))
     enter_state(*vehicle, VehicleState::grounded);
 }

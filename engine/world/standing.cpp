@@ -18,8 +18,8 @@ HOOKABLE u8 terrain_supports_person(const MapPoint *point) {
 HOOKABLE u8 has_non_land(PackedCell cell, i16 radius) {
   const HalfCell first = unpacked(cell).moved(-2 * radius, -2 * radius);
   const i32 side = 2 * radius + 1;
-  for (i32 y = 0; y < side; y++)
-    for (i32 x = 0; x < side; x++)
+  for (i32 y = 0; y != side; y++)
+    for (i32 x = 0; x != side; x++)
       if (!is(first.moved(2 * x, 2 * y), Terrain::land)) return true;
   return false;
 }

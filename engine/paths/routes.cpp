@@ -59,8 +59,9 @@ HOOKABLE void age_failed_routes() {
 HOOKABLE void clear_failed_route(i32 number) {
   if (number == 0) return;
   const Route &route = game_state.routes[number];
+  const HalfCell from = route.from.place(), to = route.to.place();
   for (FailedRoute &failed : game_state.failed_routes)
-    if (failed.is(route.from.place(), route.to.place())) failed.turns = 0;
+    if (failed.is(from, to)) failed.turns = 0;
 }
 
 static bool has_failed(HalfCell from, HalfCell to) {
