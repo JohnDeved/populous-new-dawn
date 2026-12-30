@@ -5,6 +5,7 @@ const [STATE, OBJECTS, OBJECT, SHORT_LIVED] = [0x89d178, 0x432b0, 179, 1840]
 const [KIND, TRIBE, PLACE] = [0x2a, 0x2f, 0x3d]
 /** Whoever is in a boat glides with it. */
 const [PERSON, VEHICLE] = [1, 4]
+const glides = (kind: number) => kind === PERSON || kind === VEHICLE
 /** This part of a mistake is left after a turn. A small one is over, and a larger one is no way to go. */
 const [LEFT, SMALL, LARGE] = [0.75, 8, 2500]
 /** Not so far above or below the ground is on it. */
@@ -25,7 +26,13 @@ export class Glide {
 
   /** One turn later. */
   turn(): void {
+    const { data } = this.game.engine
     for (const [id, old] of this.asides) {
+      // He is gone, and an effect can have his number already
+      if (!glides(data.getUint8(STATE + OBJECTS + id * OBJECT + KIND))) {
+        this.asides.delete(id)
+        continue
+      }
       const now = this.put(id, old.x * LEFT, old.y * LEFT, old.height * LEFT)
       if (now) now.way = { x: now.x - old.x, y: now.y - old.y, height: now.height - old.height }
     }
@@ -38,7 +45,7 @@ export class Glide {
     for (let id = 1; id < SHORT_LIVED; id++) {
       const at = OBJECTS + id * OBJECT
       const kind = before.getUint16(at + KIND, true)
-      if ((kind & 255) !== PERSON && (kind & 255) !== VEHICLE) continue
+      if (!glides(kind & 255)) continue
       const { x, y, height } = this.asides.get(id) ?? NOWHERE
       this.asides.delete(id)
       // A number can belong to somebody else now

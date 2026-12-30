@@ -437,6 +437,11 @@ test('real games', { skip }, async t => {
     both[1]!.tribe = 1
     glide.correct(old.image[0]!.content)
     assert.deepEqual([...asides.keys()], [both[0]!.id])
+    // He is gone in the next turn, and an effect gets his number
+    both[0]!.class = EFFECT
+    glide.turn()
+    assert.equal(asides.size, 0)
+    both[0]!.class = VEHICLE
     // Nobody glides across the land
     both[0]!.x += 4000
     glide.correct(old.image[0]!.content)
