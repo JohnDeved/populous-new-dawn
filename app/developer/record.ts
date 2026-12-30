@@ -89,7 +89,7 @@ export class Recorder {
   private readonly bits: number[] = []
   private sinceTurn = 0
   private untilSum = SUM_EVERY
-  /** Inside of a call that is written down. */
+  /** Inside of a call that is written down, or nothing is written down. */
   private busy = false
   private cheats = false
   /** The next tick gets a checksum. */
@@ -147,6 +147,7 @@ export class Recorder {
     let controls: (() => void) | undefined
     const asked = () => void (controls && reading(controls))
     game.tick = (given = {}) => {
+      if (this.busy) return tick.call(game, given)
       // The menus and the star map are no part of a mission
       if (this.part && !inMission(game)) this.over = true
       this.readTold()
@@ -203,7 +204,14 @@ export class Recorder {
   /** A mission stands in memory. */
   start(): void {
     this.earlier = undefined
+    this.busy = false
     this.begin()
+  }
+
+  /** A match begins, which has a file of its own. Nothing is written down until the next `start`. */
+  rest(): void {
+    this.part = this.earlier = undefined
+    this.busy = true
   }
 
   private begin(): void {

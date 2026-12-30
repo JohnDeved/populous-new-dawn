@@ -15,6 +15,7 @@ import {
   IMPROVED,
   inMission,
   LETS_GO,
+  NETWORK,
   NO_FOOTSTEPS,
   NO_HINTS,
   ROTATES,
@@ -211,6 +212,8 @@ const FROM_ORIGINAL: Record<'game' | 'controls' | 'graphics' | 'sound', Plain[]>
 /** Command of a tribe: so many turns more for each packet of orders. Its answer takes this many turns. */
 const [CHANGE_SPEED, ANSWERS] = [0x15, 3]
 const FASTEST = 5
+/** In a match. */
+const SAME_FOR_ALL = 'The same for all players in a match.'
 
 /** Settings that others carry out. */
 export interface Wishes {
@@ -238,6 +241,10 @@ export function addSettings(wishes: Wishes): Part {
   const own = steady
     ? heldNames.filter(name => !['level_flags', 'session_flags_2'].includes(HELD[name].at))
     : heldNames
+  const inMatch = () => (globals.session_flags & NETWORK) !== 0
+  const missing = () => (inMatch() ? SAME_FOR_ALL : undefined)
+  /** A match has switched it on for all, and gives it back at the end. */
+  const rests = (name: HeldName) => name === 'improved' && inMatch()
   /** What the memory had in the last tick. */
   const last = new Map<HeldName, Value>()
   /** What the speed of the game shall be, until it is. */
@@ -246,6 +253,7 @@ export function addSettings(wishes: Wishes): Part {
   let waits = 0
 
   function put(name: HeldName) {
+    if (rests(name)) return
     const { at, write } = HELD[name]
     globals[at] = write(globals[at], settings.get(name))
     last.set(name, read(name))
@@ -255,6 +263,7 @@ export function addSettings(wishes: Wishes): Part {
       const { name } = plain
       settings.add({
         ...plain,
+        ...(name === 'improved' && { missing }),
         set() {
           if (!started || read(name) === settings.get(name)) return
           put(name)
@@ -277,6 +286,7 @@ export function addSettings(wishes: Wishes): Part {
     engine: true,
     standard: 1,
     set: value => void (speed = value),
+    missing,
   })
 
   settings.add({
@@ -390,11 +400,11 @@ export function addSettings(wishes: Wishes): Part {
       if (!started) return
       for (const name of own) {
         const now = read(name)
-        if (now === last.get(name)) continue
+        if (now === last.get(name) || rests(name)) continue
         last.set(name, now)
         settings.set(name, now)
       }
-      if (turn && speed && !steady && inMission(game)) changeSpeed(speed)
+      if (turn && speed && !steady && !inMatch() && inMission(game)) changeSpeed(speed)
     },
   }
 }

@@ -1,0 +1,120 @@
+// How a match begins: the maps and names, what rests in it, and that nothing of the page is left in it.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { drawMap, listMaps } from '../app/match/maps.ts'
+import type { Game } from '../bridge/game.ts'
+import { Match } from '../bridge/match.ts'
+import { fileOf, type MatchFile } from '../bridge/match-file.ts'
+import { type MatchPlan, startMap } from '../bridge/match-start.ts'
+import { sumOf } from '../bridge/match-sum.ts'
+import { canSave } from '../bridge/save.ts'
+import { CHEATS_ON, NETWORK, QUESTION } from '../bridge/situation.ts'
+import { Bot } from './match-bot.ts'
+import { again, booted, files, skip } from './match-play.ts'
+
+/** Place of the number of players in a header. */
+const PLAYERS = 0x58
+/** Asks for the word that switches the cheats on. */
+const CHEAT_WORD = 0x51
+/** The keys for a quick save and for loading it. */
+const QUICK = [0x43, 0x42]
+
+test('each map has its name, its seats and a picture', { skip }, async () => {
+  const game = await booted(80)
+  const maps = listMaps(game)
+  assert.equal(new Set(maps.map(({ name, players }) => `${name} ${players}`)).size, 14)
+  assert.equal(maps.find(({ map }) => map === 133)!.name, 'Pressure Point')
+  assert.equal(drawMap(game, files, 133), undefined)
+  for (const { map, players } of maps) {
+    await files.load(`mission ${map}`)
+    const path = `levels/levl2${String(map).padStart(3, '0')}.hdr`
+    assert.equal(files.read(path)![PLAYERS], players)
+    const { pixels } = drawMap(game, files, map)!
+    // Nothing else is black
+    const black = new Uint32Array(pixels.buffer).filter(pixel => pixel === 0xff000000).length
+    assert.equal(black, 16 * players, `map ${map}`)
+  }
+})
+
+test('names stand where the original has them, and cheats and saves rest', { skip }, async () => {
+  const game = await booted(80)
+  const { state, engine, globals } = game
+  game.action(CHEAT_WORD)
+  assert.ok(globals.session_flags & CHEATS_ON)
+  startMap(game, { map: 80, seat: 0, names: ['Zoë Čapek', 'Борис, the 15th of his name'] })
+  const names = (at: number, size: number) => [0, 1, 2].map(tribe => game.words(at + tribe * size))
+  const wanted = ['Zoë Capek', '?????, the 15th', 'Chumara']
+  assert.deepEqual(names(state.tribe_names, 34), wanted)
+  assert.deepEqual(names(engine.address('player_names'), 32), wanted)
+  game.action(CHEAT_WORD)
+  assert.ok(!(globals.session_flags & CHEATS_ON))
+  assert.ok(!canSave(game))
+  globals.session_flags &= ~NETWORK
+  assert.ok(canSave(game))
+})
+
+test('the keys for a quick save ask nothing in a match, and send nothing', { skip }, async () => {
+  const game = await booted(80)
+  let sent = 0
+  const match = new Match(game, { map: 80, seat: 0 }, { now: () => 0, send: () => sent++ })
+  const asks = () => {
+    game.tick({ turn: true })
+    // The opening flight has locked it
+    game.engine.call('unlock_input', 0xff)
+    for (let i = 0; i < 2 * QUICK.length; i++)
+      game.tick({ controls: () => game.key(QUICK[i >> 1]!, i % 2 === 0) })
+    game.tick({ turn: true })
+    return game.globals.session_flags & QUESTION
+  }
+  assert.equal(asks(), 0)
+  match.end()
+  // The same keys in a mission
+  await files.load('mission 5')
+  game.start(5, 'single')
+  assert.notEqual(asks(), 0)
+  assert.equal(sent, 0)
+})
+
+/** A match by itself, with every order of a bot in the next turn. */
+function play(game: Game, plan: MatchPlan, turns: number): [sum: number, file: MatchFile] {
+  let now = 0
+  const news: number[] = []
+  const match = new Match(game, plan, {
+    now: () => now,
+    send: bytes => {
+      if (bytes.length === 15) news.push(...bytes.subarray(0, 4), plan.seat, ...bytes)
+    },
+  })
+  const bot = new Bot(game, 5)
+  while (match.certainTurn < turns) {
+    now += 1000 / 12
+    bot.point()
+    game.tick({
+      turn: true,
+      controls() {
+        bot.use()
+        bot.think()
+        match.give()
+      },
+    })
+    match.hear(Uint8Array.of(...new Uint8Array(Uint32Array.of(match.turn).buffer), ...news))
+    news.length = 0
+    match.work(1000)
+  }
+  const sum = sumOf(game.engine)
+  match.end()
+  return [sum, fileOf(match, 'test')]
+}
+
+test('a match goes the same from its file, whatever was played before', { skip }, async () => {
+  const [fresh, used] = [await booted(94), await booted(94)]
+  const [sum, file] = play(fresh, { map: 94, seat: 1, seed: 7, names: ['Ann', 'Bob'] }, 400)
+  assert.ok(file.orders.length > 20)
+  await files.load('mission 5')
+  used.start(5, 'single')
+  for (let i = 0; i < 300; i++) used.tick({ turn: i % 3 === 0 })
+  const text = JSON.parse(JSON.stringify(file)) as MatchFile
+  assert.equal(again(used, text), sum)
+  assert.equal(again(used, text), sum)
+  assert.notEqual(again(used, { ...text, orders: [] }), sum)
+})

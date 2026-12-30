@@ -5,12 +5,10 @@
  */
 import { showsDemo } from '../../../bridge/demo.ts'
 import type { Game } from '../../../bridge/game.ts'
-import { inMission, isMenuOpen } from '../../../bridge/situation.ts'
+import { inMission, isMenuOpen, NETWORK } from '../../../bridge/situation.ts'
 import { late } from '../../late.ts'
 import type { CheatWindow, Part, Picture, Settings, Windows } from '../../parts.ts'
 
-/** Bit of `session_flags`: a game with others. */
-const NETWORK = 8
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
 /** The key below Escape, by both of its names. */

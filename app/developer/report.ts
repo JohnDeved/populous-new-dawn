@@ -6,9 +6,11 @@
 import { Copy } from '../../bridge/copy.ts'
 import { showsDemo } from '../../bridge/demo.ts'
 import type { Game } from '../../bridge/game.ts'
+import type { Match } from '../../bridge/match.ts'
+import { fileOf } from '../../bridge/match-file.ts'
 import { type SavedMods, writeImage } from '../../bridge/image.ts'
 import { canSave, saveApart } from '../../bridge/save.ts'
-import { inMission, isMenuOpen } from '../../bridge/situation.ts'
+import { inMission, isMenuOpen, NETWORK } from '../../bridge/situation.ts'
 import type { Complaint, Mods, OwnRow, Part, Report, Settings } from '../parts.ts'
 import { zip } from '../zip.ts'
 import { wordsOf } from './console.ts'
@@ -66,6 +68,8 @@ interface Needs {
   machine(): Machine
   /** `save` is what a saved game has of them. */
   mods: Pick<Mods, 'all' | 'on'> & { save(): SavedMods | undefined }
+  /** The match that runs. */
+  match?(): Match | undefined
   /** The last lines of the console. */
   lines: readonly string[]
   /**
@@ -93,6 +97,8 @@ export function createReports(needs: Needs): Reports {
   const recorder = isGame ? new Recorder(game, undefined, { always: true }) : undefined
   /** The mission after its last whole turn. */
   let good: Copy | undefined
+  /** The last match, until a mission begins. */
+  let match: Match | undefined
   let complaint: Complaint = { kind: KINDS[0][0], visible: false, words: '' }
   /** What the player saw before the menu, or the window, or an error. */
   let seen: Promise<ImageBitmap> | undefined
@@ -164,6 +170,10 @@ export function createReports(needs: Needs): Reports {
       const saved = stopped ? kept : save()
       return saved && gzip(saved)
     })
+    await add(
+      'match.json.gz',
+      () => match && gzip(JSON.stringify(fileOf(match, import.meta.env.VITE_MATCH ?? 'unknown')))
+    )
     const [recording, earlier] = (await recordings) ?? []
     await add(IN_REPORT, () => recording && pack(recording))
     const left = () =>
@@ -211,6 +221,7 @@ export function createReports(needs: Needs): Reports {
     return [
       'In the file:',
       recorder?.result && `${which} as a recording,`,
+      match && 'all orders of the match with the names of its players,',
       (stopped ? kept : canSave(game)) && 'a save,',
       seen && 'a picture,',
       'your settings, what your computer is, and the last lines of the console.',
@@ -330,6 +341,12 @@ export function createReports(needs: Needs): Reports {
     },
     mission() {
       if (!recorder || showsDemo(game)) return
+      match = undefined
+      if (game.globals.session_flags & NETWORK) {
+        match = needs.match?.()
+        good = undefined
+        return recorder.rest()
+      }
       recorder.start()
       ran.clear()
       addMods()
