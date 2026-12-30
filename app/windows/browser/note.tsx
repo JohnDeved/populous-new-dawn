@@ -16,11 +16,11 @@ export function Note({ name, free, onClose }: Browser & { onClose(): void }) {
   )
   if (!isThere) return null
   return (
-    <Window place="short" title={free ? 'Best in Chrome' : 'Best on a computer'} onClose={stay}>
+    <Window place="short" title="Your browser" onClose={stay}>
       <Text>
         {free
-          ? `Stonehead is made for Chrome and Edge. In ${name} some things may look wrong or run slower.`
-          : 'Stonehead is made for Chrome. On an iPhone or iPad every browser is Safari inside, so some things may look wrong or run slower.'}
+          ? `It's recommended to play in a Chromium browser such as Chrome, Edge or Opera. In ${name} some things may look wrong or run slower.`
+          : "It's recommended to play on a computer, in a Chromium browser such as Chrome, Edge or Opera. On an iPhone or iPad some things may look wrong or run slower."}
       </Text>
       <footer>
         <Button onClick={onClose}>Play anyway</Button>
