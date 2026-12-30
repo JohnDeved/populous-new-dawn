@@ -14,7 +14,7 @@ void toggle_world_view(void)
   }
   if (pointer_tool == 9) {
     merge_camera_input(0x6c,(uint)((held_input_flags & 0x100) != 0),ground_cell);
-    step_box_drag(player_tribe * 0xc65 + 0x89d1c8,&rddata_chunk_data_0089798d);
+    step_box_drag(player_tribe * 0xc65 + 0x89d1c8,&camera_command);
   }
   else {
     if (pointer_tool != 7) goto LAB_0041891b;

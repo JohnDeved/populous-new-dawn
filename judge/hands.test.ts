@@ -215,6 +215,18 @@ function clicks(game: Game, improved: boolean, early = false) {
     person,
     tick,
     select: () => click(0, { person: id, ground: { x, y } }),
+    /** The left button is down for so many ticks, and what is under the pointer goes from one to the other. */
+    hold(from: Omit<Pointed, 'screen'>, to: Omit<Pointed, 'screen'>, ticks: number) {
+      under = from
+      page.fire('mousedown', { button: 0 })
+      tick()
+      under = to
+      for (let i = 1; i < ticks; i++) tick()
+      page.fire('mouseup', { button: 0 })
+      tick()
+    },
+    onHim: { person: id, ground: { x, y } },
+    beside: (far: number) => ({ ground: { x: x + far, y: y + far } }),
     go: (far: number, more = {}) => click(0, { ground: { x: x + far, y } }, more),
     dismiss: () => click(2, { ground: { x: x + 2000, y } }),
     /** The same while the mouse moves. */
@@ -325,6 +337,49 @@ test('a right click that moves lets the people go, and the view stays', { skip }
   assert.deepEqual(where(game), before)
 })
 
+test('a click counts where it began, though the world moves under it', { skip }, async () => {
+  const image = [{ address: 0, content: (await begin()).rules.bytes.slice() }]
+  /** How many a click on a person has selected, and the orders of a click beside him. */
+  function played(improved: boolean, ticks: number, moves: boolean) {
+    const game = new Game(readProgram())
+    game.restore(image)
+    const { tick, hold, onHim, beside, orders } = clicks(game, improved)
+    const rest = () => {
+      for (let i = 0; i < 3; i++) tick(true)
+    }
+    hold(onHim, moves ? beside(0) : onHim, ticks)
+    rest()
+    const selected = game.player.selected_count
+    hold(onHim, onHim, 2)
+    rest()
+    assert.equal(game.player.selected_count, 1)
+    hold(beside(2000), beside(moves ? 2600 : 2000), ticks)
+    rest()
+    return { selected, orders: orders() }
+  }
+  const wanted = played(false, 3, false)
+  assert.equal(wanted.selected, 1)
+  assert.equal(wanted.orders.length, 1)
+  assert.deepEqual(played(true, 3, true), wanted)
+  assert.deepEqual(played(true, 12, true), wanted)
+  // A button that is held for longer draws a box, as always in the original
+  assert.deepEqual(played(true, 20, true).orders, [])
+  assert.deepEqual(played(false, 3, true).orders, [])
+})
+
+test('a box takes the people as its button comes up', { skip }, async () => {
+  for (const improved of [true, false]) {
+    const game = await begin()
+    const { hold, beside, tick } = clicks(game, improved)
+    hold(beside(-1500), beside(1500), 4)
+    const taken = game.player.selected_count
+    assert.equal(taken > 0, improved)
+    for (let i = 0; i < 3; i++) tick(true)
+    if (improved) assert.equal(game.player.selected_count, taken)
+    else assert.ok(game.player.selected_count > 0)
+  }
+})
+
 test('orders are the same in both, also planned ones', { skip }, async () => {
   const found = []
   for (const improved of [false, true]) {
@@ -406,16 +461,17 @@ test(
 test('a recording holds that an order was carried out at once', { skip }, async () => {
   const game = await begin()
   const start = game.rules.bytes.slice()
-  const { tick, select, go, dismiss } = clicks(game, true)
+  const { tick, select, go, dismiss, hold, beside } = clicks(game, true)
   const recorder = new Recorder(game, false)
   recorder.start()
   select()
   go(2000)
   dismiss()
+  hold(beside(-1500), beside(1500), 4)
   for (let i = 0; i < 12; i++) tick(i % 3 === 0)
   const recording = recorder.result!
   const kinds = recording.moments.flatMap(({ during = [] }) => during.map(([kind]) => kind))
-  assert.equal(kinds.filter(kind => kind === 'hurry').length, 3)
+  assert.equal(kinds.filter(kind => kind === 'hurry').length, 4)
   const again = new Game(readProgram())
   again.restore([{ address: 0, content: start }])
   setUp(again, recording)

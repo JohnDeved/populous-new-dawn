@@ -261,6 +261,8 @@ Seen in the emulator: selecting, Ctrl adding, order to ground, hut, tree, planne
 
 **With improved gameplay** `deliver` calls `Game.hurryOrder` after each event of the mouse and the keys. It runs `process_tribe_cmd` and `clear_staged_packets`, and counts the selected people again: the rules count them once in a turn, and let go of all if there seem to be none. Orders still wait for the turns in games with others, in the Rolling Demo, under a menu or a message box, on the way out of a mission, and while land is shaped. A recording holds each of these calls as `hurry`, and `judge/replay.py` does the same in the original.
 
+Two more things differ there. **A click counts where it began:** the person or the ground at the press stays what the rules find, for 12 ticks (300 ms) at most and while the pointer stays within 6 units. In the original a click is lost when the camera moves on by more than 256 units of the map before the release, or when the person walks away, because it has become a box (tools 0xf and 0x10). **A box takes its people at the release:** the original only notes `camera_command` 0x6c there and gives the order at the end of the tick, behind the turn that the tick may have. `carryOut` calls `step_box_drag` at once.
+
 "Stay Selected" (option, on) adds bit 0x20000 to an order. Alt flips it for this click, also for "Autocast".
 
 **Before all this,** a button event is offered to: message box, control panel, message tabs, info panels. Exception: while a box is dragged or a person is pressed, the control panel does not take the release.

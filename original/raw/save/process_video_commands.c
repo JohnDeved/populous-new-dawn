@@ -4,6 +4,6 @@
 void process_video_commands(void)
 
 {
-  process_video_commands_inner(&rddata_chunk_data_0089798d);
+  process_video_commands_inner(&camera_command);
   return;
 }
