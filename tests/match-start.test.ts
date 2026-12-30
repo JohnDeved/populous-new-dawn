@@ -8,7 +8,7 @@ import { fileOf, type MatchFile } from '../bridge/match-file.ts'
 import { type MatchPlan, startMap } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import { canSave } from '../bridge/save.ts'
-import { CHEATS_ON, NETWORK, QUESTION } from '../bridge/situation.ts'
+import { CHEATS_ON, MENUS, NETWORK, QUESTION } from '../bridge/situation.ts'
 import { Bot } from './match-bot.ts'
 import { again, booted, files, skip } from './match-play.ts'
 
@@ -109,14 +109,34 @@ function play(game: Game, plan: MatchPlan, turns: number): [sum: number, file: M
 }
 
 test('a match goes the same from its file, whatever was played before', { skip }, async () => {
-  const [fresh, used] = [await booted(94), await booted(94)]
+  const fresh = await booted(94)
   const [sum, file] = play(fresh, { map: 94, seat: 1, seed: 7, names: ['Ann', 'Bob'] }, 400)
   assert.ok(file.orders.length > 20)
-  await files.load('mission 5')
-  used.start(5, 'single')
-  for (let i = 0; i < 300; i++) used.tick({ turn: i % 3 === 0 })
+  await files.load('mission 1', 'mission 5', 'demo 1', 'menu', 'star map', 'levels')
   const text = JSON.parse(JSON.stringify(file)) as MatchFile
-  assert.equal(again(used, text), sum)
-  assert.equal(again(used, text), sum)
-  assert.notEqual(again(used, { ...text, orders: [] }), sum)
+  const before: ((game: Game) => void)[] = [
+    game => game.start(5, 'single'),
+    game => game.demo(),
+    // The star map
+    game => void game.engine.call('start_campaign'),
+    game => (game.engine.call('start_campaign'), game.start(1, 'campaign')),
+  ]
+  for (const begin of before) {
+    const [used, other] = [await booted(94), await booted(94)]
+    const plays = (game: Game) => {
+      begin(game)
+      for (let i = 0; i < 300; i++) game.tick({ turn: i % 3 === 0 })
+      return sumOf(game.engine)
+    }
+    plays(used)
+    assert.equal(again(used, text), sum)
+    assert.equal(again(used, text), sum)
+    assert.notEqual(again(used, { ...text, orders: [] }), sum)
+    // Esc in the main menu goes back into a mission that was left, but not into a match
+    used.engine.call('set_interface_state_2_3', MENUS)
+    used.engine.call('leave_main_menu')
+    assert.equal(used.globals.interface_state_2, MENUS)
+    // And the match changes nothing of what comes after it. The star map has no sum
+    if (begin !== before[2]) assert.equal(plays(used), plays(other))
+  }
 })

@@ -20,7 +20,6 @@ import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { carryOut } from '../../app/controls/at-once.ts'
 import { CameraMan } from '../../app/controls/camera.ts'
-import { greyOut } from '../../app/flow.ts'
 import { placeButtons } from '../../app/interface/messages/box.ts'
 import { stepFade } from '../../app/interface/game-menu/game-menu.ts'
 import { runTooltip } from '../../app/interface/messages/tooltip.ts'
@@ -222,10 +221,7 @@ async function replay(
 ) {
   await files.load('core', `mission ${mission}`)
   if (booted) game.engine.call('open_pause_menu')
-  else {
-    game.boot()
-    greyOut(game)
-  }
+  else game.boot()
   booted = true
   if (how === 'again') game.restart()
   else game.start(mission, how)

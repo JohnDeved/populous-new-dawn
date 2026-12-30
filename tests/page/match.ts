@@ -1,6 +1,7 @@
 /**
  * A whole match in real pages: one browser window for each player, and between them the real server without
- * a network. Clicks through the room as players do, and then lets each of them play as tests/match-bot.ts does.
+ * a network. The host comes through the main menu, the others by his link. Clicks through the room as players
+ * do, and then lets each of them play as tests/match-bot.ts does.
  *
  *     node tests/page/match.ts [--players 2] [--map 80] [--delay 60] [--minutes 3] [--trouble reload|cut|hide]
  *                              [--seconds 10] [--software]
@@ -22,9 +23,19 @@ import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
 import type { MatchFile } from '../../bridge/match-file.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PAUSED, PLAYING, RUNS } from '../../bridge/situation.ts'
+import {
+  IMPROVED,
+  MAIN_MENU,
+  MENUS,
+  NETWORK,
+  NO_PLACE,
+  PAUSED,
+  PLAYING,
+  RUNS,
+} from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
 import { again, booted } from '../match-play.ts'
+import { shows } from './screens.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
@@ -73,6 +84,8 @@ const [HUTS, HUT, SPELLS, BLAST] = [
   [48, 447],
 ] as const
 const [SHAMAN, HOLDS_BUILDING] = [7, 7]
+/** Row Multiplayer of the main menu. */
+const MULTIPLAYER = [320, 239] as const
 const FOLDER = 'work/match'
 /** What each player may have as he likes. The games have to stay equal all the same. */
 const TASTES = [
@@ -266,8 +279,8 @@ interface Seat {
   context: BrowserContext
   page: Page
 }
-/** A window with its own storage, so nobody shares his secret id. */
-async function open(who: number, address: string): Promise<Seat> {
+/** A window with its own storage, so nobody shares his secret id. Without a link he makes the room. */
+async function open(who: number, link?: string): Promise<Seat> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } })
   const net = new Net(`player ${who}`)
   await context.routeWebSocket(/match\.stonehead\.app/, route => net.join(route))
@@ -277,7 +290,15 @@ async function open(who: number, address: string): Promise<Seat> {
   page.on('console', message => {
     if (message.type() === 'error') report(false, `${net.name}: ${message.text()}`)
   })
-  await page.goto(address)
+  await page.goto(link ?? root)
+  if (!link) {
+    // Any key ends the title page
+    await shows(page, MENUS)
+    await page.keyboard.press('Shift')
+    await shows(page, MENUS, MAIN_MENU)
+    await page.mouse.click(...MULTIPLAYER)
+    await press(page, /^create/i)
+  }
   await until(page, () => room.state === 'waits')
   await page.evaluate(
     ([name, taste]) => {
@@ -307,7 +328,7 @@ const wait = (milliseconds: number) => new Promise(done => setTimeout(done, mill
 const most = (all: number[]) =>
   Math.round(all.toSorted((a, b) => a - b)[~~(all.length * 0.99)] ?? 0)
 
-const seats = [await open(0, `${root}?match=new`)]
+const seats = [await open(0)]
 const host = seats[0]!.page
 await until(host, () => room.options.map > 0)
 const link = await host.evaluate(number => {
@@ -485,11 +506,14 @@ report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
   await page.keyboard.press('Escape')
 }
 
-// Whoever leaves has his own game again
+// Whoever leaves is in the main menu, and has his own game again
 for (const { net, page } of seats) {
   await page.evaluate(() => room.leave())
   await until(page, () => room.state === 'ended')
-  await page.evaluate(() => room.leave())
+  await press(page, /^leave/i)
+  await press(page, /^back/i)
+  await shows(page, MENUS, MAIN_MENU)
+  report(page.url() === root, `${net.name} is in the main menu, address`, page.url())
   const [flags, improved, own, saves] = await page.evaluate(
     async ([screen, runs]) => {
       await flow.play(1)

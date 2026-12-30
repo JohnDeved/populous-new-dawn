@@ -23,7 +23,7 @@ import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
 import { endReturn, type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
+import { HAS_QUIT, IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
@@ -262,6 +262,8 @@ export class Match {
   end(): void {
     const { globals } = this.game
     globals.session_flags &= ~(NETWORK | NO_PLACE)
+    // Esc in the main menu would lead back into it
+    globals.load_level_flags |= HAS_QUIT
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
     this.mod.remove()
     this.undo()

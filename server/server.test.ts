@@ -513,6 +513,17 @@ test('only our pages get in, with a long code, and nobody too often', async () =
   assert.equal((await ask(CODE, { Upgrade: 'h2c' })).status, 426)
 })
 
+test('a page hears that the free day is used up, but not of other errors', async () => {
+  const why = (error: string) => ask(CODE, {}, true, error)
+  for (const error of [
+    'Exceeded allowed rows written in Durable Objects free tier.',
+    'Your account has exceeded its daily row write limit.',
+  ])
+    assert.deepEqual((await why(error)).said, [{ refused: 'limit' }])
+  // Then another try helps
+  await assert.rejects(why('Durable Object reset because its code was updated.'), /its code/)
+})
+
 test('a page may say where the object should be, from the list only', async () => {
   const near = async (query: string) => (await ask(CODE + query)).near
   assert.equal(await near('?near=weur'), 'weur')

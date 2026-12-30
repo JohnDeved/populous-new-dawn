@@ -18,15 +18,7 @@
 import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
 import type { Game } from '../bridge/game.ts'
-import {
-  CREDITS,
-  landOf,
-  LEVELS,
-  MENUS,
-  MULTIPLAYER,
-  PLAYING,
-  STAR_MAP,
-} from '../bridge/situation.ts'
+import { CREDITS, landOf, LEVELS, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -39,10 +31,6 @@ const PACKS: Record<number, string[]> = {
 const ALWAYS = ['core', 'menu', 'star map', 'levels']
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
-/** Menu and row of a service that is gone. It has the original's colour for what is not available. */
-const GONE = [MULTIPLAYER, 4] as const
-/** Bit of `menu_item.flags`. */
-const GREY = 0x10
 const TUTORIAL_MISSION = 79
 /** Missions of mods have numbers from here on. */
 const OWN_MISSIONS = 100
@@ -99,14 +87,6 @@ interface Needs {
   fail(error?: unknown, key?: 'tries again'): void
   /** Says that the engine has broken. The answer is what a key does: something whole takes the place. */
   rescue(error: unknown): () => void
-}
-
-/** After the start of the program: the row of `GONE` cannot be chosen. */
-export function greyOut(game: Game): void {
-  const [menu, row] = GONE
-  const { rows } = game.list('menus', 'menu')[menu]!
-  const { item } = game.view('menu_row', rows + game.sizeOf('menu_row') * row)
-  game.view('menu_item', item).flags |= GREY
 }
 
 export function createFlow(needs: Needs): Flow {
@@ -190,7 +170,6 @@ export function createFlow(needs: Needs): Flow {
     if (booted) return
     await around?.files()
     game.boot()
-    greyOut(game)
     booted = true
     await around?.run()
   }

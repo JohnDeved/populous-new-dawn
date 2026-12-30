@@ -134,6 +134,19 @@ test('who cannot come in hears why, and does not try again', () => {
   assert.equal(late.heard.over, 'playing')
 })
 
+test('when the free day of the server is used up, a new player hears it, and those in a match', () => {
+  const { ann, bob, code } = together(true)
+  placeOf(code).full = true
+  // Pings are still answered
+  pass(12_000)
+  assert.deepEqual([ann.heard.over, bob.heard.over], ['limit', 'limit'])
+  const next = newCode()
+  placeOf(next).full = true
+  const { heard } = page(next, 'cat', true)
+  pass(100)
+  assert.equal(heard.over, 'limit')
+})
+
 test('without an answer it tries less and less often, and stops', () => {
   net.isCut = true
   net.asked = []

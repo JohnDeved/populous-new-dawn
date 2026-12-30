@@ -5,7 +5,7 @@
 import type { Game } from '../../../bridge/game.ts'
 import type { Pointed } from '../../../bridge/input.ts'
 import type { Records } from '../../../bridge/names.ts'
-import { MOUSE_MODE, OPTIONS } from '../../../bridge/situation.ts'
+import { MOUSE_MODE, MULTIPLAYER, OPTIONS } from '../../../bridge/situation.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { ENDS, widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
@@ -126,7 +126,7 @@ function below({ engine }: Game, placed: number): number[] {
 }
 
 /** Menus that nobody draws: a window of ours lies there, see app/windows/settings and app/windows/match. */
-export const ownMenus = new Set([OPTIONS])
+export const ownMenus = new Set([MULTIPLAYER, OPTIONS])
 
 /** All that a menu shows, from back to front. The pointer lights up what it is on. */
 export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<Part> {

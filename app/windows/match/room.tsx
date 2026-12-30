@@ -69,7 +69,7 @@ export function RoomPage(given: Given) {
   return <InRoom {...given} />
 }
 
-function Enter({ game, room, settings, onBack }: Given) {
+function Enter({ game, room, settings, hasMods, onBack }: Given) {
   const [name, setName] = useState(String(settings.get('player name') ?? ''))
   const [link, setLink] = useState('')
   const [wrong, setWrong] = useState(false)
@@ -85,6 +85,11 @@ function Enter({ game, room, settings, onBack }: Given) {
             {/* The address still leads into the room. It can also need the newest page */}
             <Button onClick={() => location.reload()}>Try again</Button>
           </Row>
+        )}
+        {hasMods() && (
+          <Text>
+            Mods rest in a match. The page loads again without them. Afterwards they come back.
+          </Text>
         )}
         <Row label={game.text(PLAYER_NAME)}>
           <Field

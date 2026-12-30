@@ -36,6 +36,8 @@ import { createInterface } from './interface/interface.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
+import { late } from './late.ts'
+import type { MatchRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
 import { Strain } from './picture/strain.ts'
@@ -53,6 +55,7 @@ import { showReport } from './windows/report/report.ts'
 import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
+import { createMatchWindow } from './windows/match/match.ts'
 import { createWindows } from './windows/windows.ts'
 
 /** Cue of a button. */
@@ -197,7 +200,7 @@ async function start() {
   const forMods = address.get('mods')
   const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
   /** Code of the room for a match, or `new` for a new one. */
-  const wantsMatch = address.get('match')
+  const link = address.get('match') ?? ''
   const mods = createMods({
     game,
     files,
@@ -208,9 +211,9 @@ async function start() {
     windows,
     settings,
     fetched: async path => readAll(await line.fetched(path)),
-    // What is compared or measured has none, unless the address asks for them. A match never has them: all
-    // players need the same game
-    only: wantsMatch !== null || (plain && forMods === null) ? [] : forMods?.split(','),
+    // What is compared or measured has none, unless the address asks for them
+    only: plain && forMods === null ? [] : forMods?.split(','),
+    rests: link !== '',
     play: mission => void flow.play(mission),
     ask: (...given) => askForMod(windows, ...given),
     tell: notes.fail,
@@ -260,43 +263,41 @@ async function start() {
     settings,
     presets: PRESETS,
     controls,
-    mods: wantsMatch === null ? mods : undefined,
+    mods,
     tell: notes.fail,
     onReport: reports.open,
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
-  const room = wantsMatch === null ? undefined : await openRoom()
-  /** Only who comes for a match needs its files. */
-  async function openRoom() {
-    const [{ createRoom }, { createMatchWindow }] = await Promise.all([
-      import('./match/room.ts'),
-      import('./windows/match/match.ts'),
-    ])
-    const made = createRoom({
+  /** Only who comes for a match has one, and needs its files. */
+  let room: MatchRoom | undefined
+  const openRoom = late(async () => {
+    const { createRoom } = await import('./match/room.ts')
+    // A new version of the page takes the old files off the server, and a match is long
+    void import('./windows/report/page.tsx').catch(() => {})
+    room = createRoom({
       game,
       files,
       settings,
       sound,
       play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
       menu: () => void flow.title(MULTIPLAYER),
+      rest: () => mods.rest(true),
     })
-    add('room', made)
-    add(
-      'match window',
-      createMatchWindow({
-        game,
-        windows,
-        room: made,
-        settings,
-        ownMenus: interfaces.ownMenus,
-        tell: notes.fail,
-      })
-    )
-    // A new version of the page takes the old files off the server, and a match is long
-    void import('./windows/report/page.tsx').catch(() => {})
-    return made
-  }
+    add('room', room)
+    Object.assign(globalThis, { room })
+    return room
+  })
+  const matches = createMatchWindow({
+    game,
+    windows,
+    openRoom,
+    link,
+    settings,
+    mods,
+    tell: notes.fail,
+  })
+  add('match window', matches)
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))
@@ -313,7 +314,7 @@ async function start() {
     parts,
     controls,
     camera,
-    leaves: room?.stop,
+    leaves: () => room?.stop(),
     prepare,
     around: mods.around,
     fail(error, key) {
@@ -472,7 +473,7 @@ async function start() {
     }
     work = performance.now() - begun
   }
-  notes.waits = () => (show.playing ? show.waits : flow.loads)
+  notes.waits = () => (show.playing ? show.waits : flow.loads || matches.loads)
 
   /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
   async function welcome() {
@@ -507,25 +508,22 @@ async function start() {
     saves,
     mods,
     reports,
-    room,
   }
   Object.assign(globalThis, forConsole)
-  dropMods(wantsMatch === null ? mods : undefined, notes.fail)
+  dropMods(mods, notes.fail)
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await showScene(scene)
   else if (test) await test.run()
-  else if (first) await play(first, recording && startOf(recording))
-  // With the row of missions the first click there starts something
-  else if (address.has('missions')) notes.begun()
-  else if (room) {
+  else if (link) {
     // Now he wants to play. The questions come at the next visit
     if (asks) settings.set('welcomed', false)
     await flow.title(MULTIPLAYER)
-    if (wantsMatch === 'new') room.create()
-    else room.enter(wantsMatch!)
-  } else {
+  } else if (first) await play(first, recording && startOf(recording))
+  // With the row of missions the first click there starts something
+  else if (address.has('missions')) notes.begun()
+  else {
     if (asks && !address.has('levels')) await welcome()
     await flow.title(address.has('levels') ? LEVELS : undefined)
   }

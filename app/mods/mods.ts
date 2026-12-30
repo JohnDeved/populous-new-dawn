@@ -13,8 +13,7 @@ import type { Files } from './source.ts'
 const PLACE = 'mods'
 /** There while mods start. A loop that never ends leaves it behind. The tab holds a lock of this name. */
 const STARTS = 'mods start'
-const NONE =
-  'A page that was opened for a match takes no mods. Open the game without the link for them'
+const NONE = 'There are no mods in a match. Leave it first, and go back to the main menu'
 /** Seconds that the program of a mod has until it is ready. Nothing else goes on until then. */
 const LIMIT = 20
 
@@ -32,6 +31,11 @@ export interface AllMods extends Mods {
   readonly running: readonly string[]
   /** Some shall run from the start on. */
   readonly wanted: boolean
+  /**
+   * All players of a match need the same game, so mods rest until `rest(false)`. False: one has run in this
+   * visit, and may have left something behind. Then the page has to be loaded again.
+   */
+  rest(on: boolean): boolean
   /** For a saved game. */
   save(): SavedMods | undefined
   /** Says which mods of a saved game do not run now, if any. */
@@ -44,6 +48,8 @@ interface More extends Needs {
   fetched(path: string): Promise<Uint8Array>
   /** Names of mods to run in this visit. Nothing: those that the player has switched on. */
   only: readonly string[] | undefined
+  /** The page was opened for a match. */
+  rests: boolean
   /** Whether the player wants this mod, which comes from somewhere else. */
   ask(info: ModInfo, from: string, hasCode: boolean): Promise<boolean>
   /** Shows the player an error, and writes it to the console. */
@@ -62,14 +68,18 @@ export function createMods(needs: More): AllMods {
   /** What each keeps with the game that runs, and what a loaded game has brought. */
   let saved: Record<string, Record<string, unknown>> = {}
   let brought: typeof saved | undefined
+  let { rests } = needs
+  /** One has run in this visit. */
+  let used = false
 
   const told = () => {
     // Another list, so that React sees it
     all = [...all]
     listeners.forEach(listener => listener())
   }
-  const wants = () => Object.entries(kept()).flatMap(([id, on]) => (on === true ? [id] : []))
-  let wanted = only ?? wants()
+  const wants = () =>
+    only ?? Object.entries(kept()).flatMap(([id, on]) => (on === true ? [id] : []))
+  let wanted = rests ? [] : wants()
 
   const look = () => (looked ??= find().catch(fail => ((looked = undefined), Promise.reject(fail))))
   async function find() {
@@ -148,6 +158,7 @@ export function createMods(needs: More): AllMods {
   /** The files of a mod take the places of those of the game, also of those that the program starts with. */
   async function prepare(one: One) {
     const { info } = one
+    used = true
     delete one.problem
     try {
       const own = await one.files()
@@ -238,9 +249,37 @@ export function createMods(needs: More): AllMods {
     return starts
   }
   addEventListener('pagehide', () => starts && mark(false))
+  /** Before the program starts, or before mods run again in it. */
+  async function prepareAll() {
+    if (!wanted.length) return
+    if (!only && !(await canStart())) {
+      wanted = []
+      return tell(
+        new Error('The last start with mods did not come to its end, so this one is without them')
+      )
+    }
+    try {
+      await look()
+      await settled()
+    } catch (error) {
+      tell(because('Mods', error))
+    }
+  }
   return {
     get all() {
       return all
+    },
+    get rests() {
+      return rests
+    },
+    rest(on) {
+      if (on && used) return false
+      if (rests && !on) {
+        wanted = wants()
+        void prepareAll()
+      }
+      rests = on
+      return true
     },
     on(change) {
       listeners.add(change)
@@ -265,7 +304,10 @@ export function createMods(needs: More): AllMods {
       const { info, files: own } = found
       const hasCode = own.has(info.main ?? MAIN)
       const place = isAddress ? new URL(from, document.baseURI).host : 'a file'
+      if (rests) throw new Error(NONE)
       if (!(await needs.ask(info, place, hasCode))) return
+      // The window stays while a match begins
+      if (rests) throw new Error(NONE)
       await look()
       const { put } = await import('./store.ts')
       // If the browser keeps nothing it lasts until the page closes
@@ -302,23 +344,7 @@ export function createMods(needs: More): AllMods {
     play: needs.play,
 
     around: {
-      async files() {
-        if (!wanted.length) return
-        if (!only && !(await canStart())) {
-          wanted = []
-          return tell(
-            new Error(
-              'The last start with mods did not come to its end, so this one is without them'
-            )
-          )
-        }
-        try {
-          await look()
-          await settled()
-        } catch (error) {
-          tell(because('Mods', error))
-        }
-      },
+      files: prepareAll,
       async run() {
         started = true
         if (all.some(({ on }) => on)) await settled()
@@ -366,8 +392,8 @@ export function createMods(needs: More): AllMods {
   }
 }
 
-/** A zip file or a folder that is dropped on the page is a mod. Without `mods` there can be none. */
-export function dropMods(mods: Mods | undefined, tell: (error: unknown) => void): void {
+/** A zip file or a folder that is dropped on the page is a mod. */
+export function dropMods(mods: Mods, tell: (error: unknown) => void): void {
   // Or the browser would leave the page and show the file
   addEventListener('dragover', event => event.preventDefault())
   addEventListener('drop', event => {
@@ -378,7 +404,6 @@ export function dropMods(mods: Mods | undefined, tell: (error: unknown) => void)
       item => item.webkitGetAsEntry() ?? item.getAsFile() ?? []
     )
     if (!found.length) return
-    if (!mods) return tell(new Error(NONE))
     void import('./source.ts')
       .then(({ filesIn }) => filesIn(found))
       .then(files => mods.add(files))

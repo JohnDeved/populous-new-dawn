@@ -49,6 +49,8 @@ const TOGETHER = 1000
 const [LARGEST, LINES] = [2000, 16]
 const OURS =
   /^https:\/\/(stonehead\.app|([a-z0-9-]+-)?stonehead\.webtorrent\.workers\.dev)$|^http:\/\/localhost(:\d+)?$/
+/** What an error says when the free day is used up. Then no object starts, and those that run cannot write. */
+const LIMIT = /free tier|daily/i
 /** Where an object can be: developers.cloudflare.com/durable-objects/reference/data-location */
 const PLACES = 'wnam enam sam weur eeur apac apac-ne apac-se oc afr me'.split(' ')
 
@@ -96,7 +98,17 @@ export default {
     if (!(await env.JOINS.limit({ key: from })).success) return new Response('', { status: 429 })
     // Only the first call for a room has a say in it. Without a hint the room is near who makes it
     const locationHint = PLACES.find(place => place === searchParams.get('near'))
-    return ctx.exports.Match.getByName(code, { locationHint }).fetch(request)
+    try {
+      return await ctx.exports.Match.getByName(code, { locationHint }).fetch(request)
+    } catch (error) {
+      if (!LIMIT.test(String(error))) throw error
+      // A browser tells a page nothing of an answer that is no line
+      const { 0: theirs, 1: ours } = new WebSocketPair()
+      ours.accept()
+      ours.send(JSON.stringify({ refused: 'limit' }))
+      ours.close(4000, 'limit')
+      return new Response(null, { status: 101, webSocket: theirs } as ResponseInit)
+    }
   },
 }
 

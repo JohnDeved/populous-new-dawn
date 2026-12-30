@@ -47,7 +47,16 @@ const [NO_FILE, NO_LINE] = [
   'A file of this map is missing. Load the page again.',
   'The map does not come. Trying again...',
 ]
-const SILENT = 'The server does not answer.'
+const SILENT = 'The match server does not answer. Look at your connection, or try again later.'
+/** The free day of the server begins at midnight UTC. */
+const opens = () =>
+  new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+const LIMIT = `The match server has reached its limit for today. Matches work again from ${opens()} on.`
+/** A browser does not say why a line was not made. */
+const NO_ANSWER = `The match server does not answer. Trying again... If your connection is good, the server may be at its limit for today. Then matches work again from ${opens()} on.`
 const WORDS: Record<Refused | 'silent', string> = {
   version: OTHER,
   playing: 'This game has begun already.',
@@ -56,12 +65,13 @@ const WORDS: Record<Refused | 'silent', string> = {
   again: 'This game is open in another tab.',
   kicked: 'The host has taken you out of the game.',
   gone: 'This game does not exist any more.',
+  limit: LIMIT,
   id: SILENT,
   flood: SILENT,
   silent: SILENT,
 }
 /** Another try would end the same way. */
-const NEVER = new Set<string>(['playing', 'over', 'kicked', 'gone'])
+const NEVER = new Set<string>(['playing', 'over', 'kicked', 'gone', 'limit'])
 const NOTHING: RoomOptions = { map: 0, teams: ALONE, seed: 0, next: '' }
 
 interface Needs {
@@ -76,6 +86,8 @@ interface Needs {
   play(setUp: () => Promise<void>): void
   /** The menu Multiplayer, in place of what is on. */
   menu(): void
+  /** Lets the mods rest. False: only a page that is loaded again has none. */
+  rest(): boolean
 }
 
 export interface MatchRoom extends Room {
@@ -85,7 +97,7 @@ export interface MatchRoom extends Room {
 }
 
 export function createRoom(needs: Needs): MatchRoom {
-  const { game, files, settings, sound, play, menu, line: open = openLine } = needs
+  const { game, files, settings, sound, play, menu, rest, line: open = openLine } = needs
   const { now = () => performance.now() } = needs
   const { globals } = game
   const listeners = new Set<() => void>()
@@ -135,7 +147,8 @@ export function createRoom(needs: Needs): MatchRoom {
   }
   function noticeOf() {
     if (reason) return reason
-    if (match?.waits || (lost !== undefined && now() - lost > SHORT)) return LOST
+    if (match?.waits || (lost !== undefined && now() - lost > SHORT))
+      return state === 'enters' ? NO_ANSWER : LOST
     if (state === 'waits' && fails?.map === options.map) return fails.words
     return match && match.behind > GAP ? BEHIND : undefined
   }
@@ -155,6 +168,7 @@ export function createRoom(needs: Needs): MatchRoom {
   }
 
   function enter(next: string, fresh = false) {
+    if (!rest()) return location.replace(addressOf(fresh ? 'new' : next))
     line?.close()
     ;[told, options, result, trip, lost, reason] = [
       undefined,
@@ -533,10 +547,12 @@ export function createRoom(needs: Needs): MatchRoom {
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const NOBODY: Room['seats'] = [null, null, null, null]
 const namesOf = (seats: Room['seats']) => seats.flatMap(one => (one ? [one.name] : []))
-/** The address of the page leads to the room, also after a reload. */
-function goTo(code: string) {
+/** The address of the page with this room, or without one. */
+function addressOf(code: string): URL {
   const address = new URL(location.href)
   if (code) address.searchParams.set('match', code)
   else address.searchParams.delete('match')
-  history.replaceState(null, '', address)
+  return address
 }
+/** From now on the page leads to the room, also after a reload. */
+const goTo = (code: string) => history.replaceState(null, '', addressOf(code))

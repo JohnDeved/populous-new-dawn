@@ -59,7 +59,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
 | `&state`, `&performance`, `?speedtest`, `?speedtest=HD day,HD night` | numbers. The speed test can play some of its scenes only |
 | `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |
-| `?match=CODE`, `?match=new` | the room of a match, see `match.md` |
+| `?match=CODE` | the room of a match, see `match.md` |
 | `?viewer` | the original's pictures of all scenes next to ours |
 
 ## 3. C or TypeScript?
@@ -183,7 +183,7 @@ The tutorial starts from the main menu; that it matches to its end belongs to ph
 - W, A, S, D move the camera from the start; a switch brings back the original keys.
 - No double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6.
 - The original's options are a page of our own, see `settings.md`.
-- Rolling Demo and Coming Soon play as in the original. The internet service of the menu Multiplayer is gone; its row stays, in the original's colour for what is not available. Quit asks as in the original and leads to the title page.
+- Rolling Demo and Coming Soon play as in the original. Multiplayer leads to a page of our own, see `match.md`, because the internet service of the original is gone. Quit asks as in the original and leads to the title page.
 
 **What we have now, until the owner says otherwise**
 

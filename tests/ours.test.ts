@@ -2,11 +2,10 @@
 // saves.test.ts. Needs the built engine and the packs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { greyOut } from '../app/flow.ts'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
 import { MOUSE } from '../bridge/input.ts'
-import { CLOSING_IN, MENUS, RUNS, STAR_MAP } from '../bridge/situation.ts'
+import { CLOSING_IN, RUNS, STAR_MAP } from '../bridge/situation.ts'
 import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
@@ -18,23 +17,6 @@ async function begin(...packs: string[]) {
   game.boot()
   return game
 }
-
-test('the cursor keys go past the grey row of a menu', { skip }, async () => {
-  const game = await begin('menu')
-  const { engine, globals } = game
-  const [MULTIPLAYER, MATCHUP, BACK] = [4, 4, 5]
-  const [DOWN, UP] = [0x50, 0x48]
-  engine.call('set_interface_state_2_3', MENUS)
-  engine.call('open_menu', MULTIPLAYER)
-  const press = (key: number) => {
-    engine.call('menu_key', key, 1)
-    return game.list('menus', 'menu')[globals.menu]!.chosen
-  }
-  game.list('menus', 'menu')[MULTIPLAYER]!.chosen = BACK
-  assert.equal(press(UP), MATCHUP, 'as in the original')
-  greyOut(game)
-  assert.deepEqual([press(DOWN), press(UP), press(DOWN)], [BACK, BACK, BACK])
-})
 
 test(
   'a click on the star map counts at once, also where the pointer has only just come',

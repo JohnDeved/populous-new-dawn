@@ -1,6 +1,10 @@
 # Matches
 
-Several players in one game. [server/README.md](../../server/README.md) has the server, [bridge/README.md](../../bridge/README.md) the match itself: turns, guesses and going back. Here is what the page does between the two. `?match=CODE` in the address opens a room, joins it, and comes back to it after a reload. `?match=new` makes one. Nothing else leads there yet, and without it the page loads none of these files.
+Several players in one game. [server/README.md](../../server/README.md) has the server, [bridge/README.md](../../bridge/README.md) the match itself: turns, guesses and going back. Here is what the page does between the two.
+
+**The way in** is Multiplayer in the main menu, or the link of a friend: `?match=CODE`. Who creates or joins a room has it in his address from then on, so a reload leads back into the room and its match. Leaving clears it. The history of the browser gets no new entry.
+
+**Who never comes near it pays nothing.** The files below, and those of its windows, load when the pointer or the keys are on the row, or when the menu opens. Until then the page has only `app/windows/match/match.ts`. The first line to the server is made when somebody creates or joins. If the files do not come, the page says so and shows the main menu.
 
 | File | Its one job |
 | --- | --- |
@@ -18,12 +22,14 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 - **The files of the map** load as soon as it is chosen, and Ready only works once they are there. So nobody waits after Start. If one is missing the page says so: a new version of the page takes the old files off the server.
 - **The next room** is known to all from the beginning (`next`). "Play again" needs no message: everybody goes there, the first one is the host, and each asks for his old seat.
 - **The way** to the server and back is the middle of the last five pings. The page says it when it has changed, at most every 10 seconds.
-- Mods are off, the options have no page for them, and one that is dropped on the page is refused. They would make the games differ. That stays so until the page is loaded without `?match`, also after the player has left the room.
+- **Mods rest,** because they would make the games differ: from Create or Join until the player goes back to the main menu. The options have no page for them, and one that is dropped on the page is refused. A mod can leave something behind in the game, so where one has run the page is loaded again without it. For a new room the address is `?match=new` meanwhile. The mods start again without another load.
+- Saves, speed, the recorder and the own gameplay rest while the match runs. A match begins the same after a mission, a demo or the star map, and what is played after it has nothing of it: `tests/match-start.test.ts`.
 
 ## The line
 
-- In a match something comes all the time. After 4 seconds without it the page closes the line itself, because a browser can take a minute. It tries again at once, then less and less often, and at once when the network is back or somebody looks at the page.
-- A refusal ends it, only not `flood`. After `again` it must not come back by itself, or two tabs fight for one seat. The page says why, and "Try again" loads it once more. After `gone`, `over`, `playing` and `kicked` that is of no use, so the address forgets the room. After `version` it often is the host who has the old page, so all have to load it again. Whoever loads a page with a new engine during a match does not come back into it.
+- In a match something comes all the time. A `pong` does not count, because the platform also answers for a match that stands still. After 4 seconds without anything the page closes the line itself, because a browser can take a minute. It tries again at once, then less and less often, and at once when the network is back or somebody looks at the page.
+- A refusal ends it, only not `flood`. After `again` it must not come back by itself, or two tabs fight for one seat. The page says why, and "Try again" loads it once more. After `gone`, `over`, `playing`, `kicked` and `limit` that is of no use, so the address forgets the room. After `version` it often is the host who has the old page, so all have to load it again. Whoever loads a page with a new engine during a match does not come back into it.
+- **The free day of the server can be used up.** Then the server says `limit`, and the page says until when, in the player's own time. If it cannot even say that, the browser only knows that there is no line. So who waits for a room reads after 1.5 seconds that the server does not answer and may be at its limit. The page goes on trying, and Back works.
 - Nothing hangs on timers or pictures, which a hidden page hardly has. What comes from the server is answered with `here`, and makes the match work if there was no tick for 100 ms.
 
 ## In and out
@@ -46,4 +52,4 @@ The key M opens the chat also while the game is paused. The original opens none 
 
 ## Tests
 
-`tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `node tests/page/match.ts` plays whole matches in real pages, with a long way, a cut line, a reload or a hidden page.
+`tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `node tests/page/match.ts` plays whole matches in real pages, from the main menu and back to it, with a long way, a cut line, a reload or a hidden page.

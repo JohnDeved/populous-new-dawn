@@ -89,6 +89,7 @@ async function page() {
     now: own.now,
     play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
     menu: () => void flow.title(MULTIPLAYER),
+    rest: () => true,
   })
   const flow = createFlow({
     game,

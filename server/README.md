@@ -50,6 +50,7 @@ The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differ
 | `again` | The player has come with another line, for example in a second tab. Two that both come back would take turns for ever | Stops and says why |
 | `kicked` | The host does not want him | Stops and says why |
 | `gone` | There is no such room | Stops and does not try again |
+| `limit` | The free day of the server is used up | Stops, and says until when |
 | `id`, `flood` | A mistake of the page | |
 
 In place of a line a page can also get 403, 429 or 503: a strange address, too many new lines, or a full room.
@@ -81,7 +82,8 @@ The free plan has [100,000 requests, 13,000 GB-s and 100,000 written rows a day]
 | Time of the object, at 128 MB | 460 GB-s | 28 hours a day |
 | Requests: 20 messages are one | 800 | 125 hours a day |
 
-- If one of them is used up, matches fail until 00:00 UTC. Nothing is billed.
+- If one of them is used up, matches fail until 00:00 UTC. Nothing is billed. The object [cannot start then](https://developers.cloudflare.com/durable-objects/platform/pricing/), and the Worker catches its error and says `limit`. It knows it by the words `free tier` or `daily`, because the docs name no code for it. If the requests of the Worker itself are used up, a page only sees that there is no line.
+- A match that runs can write no more, so its turns stop. Its pages find that out after 4 seconds, come again, and hear `limit`.
 - The pricing page says "20 messages are one" for bills, and does not say it for the free limit. If each message counts there, it is 6 hours a day.
 - The fastest player writes 43,000 rows an hour. The limits above keep a match working, but somebody who wants to can use up the free day.
 - [Pings](https://developers.cloudflare.com/durable-objects/platform/pricing/) are not charged and do not wake the object. For [a place near the players](https://developers.cloudflare.com/durable-objects/reference/data-location/#provide-a-location-hint) and for the count of new lines the docs name no price. A place is a wish, not a promise: `sam`, `afr` and `me` get the nearest place that has objects.
