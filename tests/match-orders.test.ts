@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import type { Game } from '../bridge/game.ts'
-import { MOUSE } from '../bridge/input.ts'
+import { MOUSE, type Pointed } from '../bridge/input.ts'
 import { GAP, Match } from '../bridge/match.ts'
 import { mayGive } from '../bridge/match-orders.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -24,6 +24,7 @@ import { booted, files, skip } from './match-play.ts'
 const TURN = 1000 / 12
 /** Classes of objects, two models of the first, and one of the last. */
 const [PERSON, BUILDING, VEHICLE, PLAN, HELPER, BRAVE, SPY, POST] = [1, 2, 4, 9, 10, 2, 5, 16]
+const [SCENERY, TREE, BOAT, BALLOON] = [5, 1, 1, 3]
 /** Commands: build, choose only this one, one more, send, leave (only the server), end of a level, pause, guard post. */
 const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST, CAST] = [
   0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62, 0x51,
@@ -42,6 +43,10 @@ const [SPELL, ARMAGEDDON] = [11, 18]
 const UP = 0xc8
 /** Goes to a place on the ground, and attacks somebody. */
 const [WALK, ATTACK] = [3, 0x1c]
+/** Goes into his building, attacks one, chops a tree, and boards a boat or balloon. */
+const [ENTER, RAID, CHOP, BOARD] = [8, 0x13, 7, 0x16]
+/** Bit of `load_level_flags`: what is under the pointer decides the order. */
+const HAS_CHOSEN = 0x20000
 type Order = readonly [seat: number, command: number, first: number, second: number]
 
 /** An order as the server sends it, with its turn and seat. */
@@ -57,6 +62,8 @@ let booting: Promise<Game> | undefined
 /** The player of tribe 0 in a match of two. One game does for all of these tests, one after the other. */
 async function table(t: TestContext) {
   const game = await (booting ??= booted(80))
+  // As on a new page. Whoever has chosen somebody once has it for good, also in the next match
+  game.globals.load_level_flags &= ~HAS_CHOSEN
   let now = 1000
   const sent: Uint8Array[] = []
   const told: string[] = []
@@ -415,6 +422,101 @@ test('a click on an enemy is still an attack after the match has gone back', { s
   click(foe)
   const [picked, sent] = orders()
   assert.deepEqual([picked![12], sent![12], sent![4]], [PICK, SEND, ATTACK])
+})
+
+/** What the player clicks. */
+type Place = Pick<Pointed, 'ground' | 'person' | 'thing'>
+const onPerson = ({ id, x, y }: Records['object']) => ({ person: id, ground: { x, y } })
+const onThing = ({ id, x, y }: Records['object']) => ({ thing: id, ground: { x, y } })
+/**
+ * He chooses people and clicks on things. Which orders does each row give? A busy enemy does something unforeseen
+ * in every turn, so the match goes back all the time.
+ */
+async function clicks(t: TestContext, busy: boolean) {
+  const it = await table(t)
+  const { braves, create, game, match, orders, other, server, turn } = it
+  const things: Record<'hut' | 'hisHut' | 'boat' | 'balloon', Records['object']>[] = []
+  const mod = game.mod('things')
+  t.after(() => mod.remove())
+  mod.hook('step_countdown', {
+    before() {
+      if (game.state.order_turn !== 100) return
+      things[0] = {
+        hut: create(BUILDING, 1, 0, 3000),
+        hisHut: create(BUILDING, 1, 1, 3000),
+        boat: create(VEHICLE, BOAT, 0, 1000),
+        balloon: create(VEHICLE, BALLOON, 0, 1500),
+      }
+    },
+  })
+  play(it, 125)
+  let [back, told] = [0, 0]
+  const replace = match['replace'].bind(match)
+  match['replace'] = () => (back++, replace())
+  const click = (place: Place) => {
+    // The pointer rests there before and after, while turns go by
+    for (const down of [undefined, undefined, true, false, undefined, undefined]) {
+      game.point({ screen: { x: 300, y: 200 }, ...place })
+      turn(() => {
+        if (down !== undefined) game.mouse(MOUSE.left, down)
+        match.give()
+      })
+      const own = orders().slice(told)
+      told += own.length
+      server(
+        match.turn - 1,
+        ...own.map(packet => record(new DataView(packet.buffer).getUint32(0, true), 0, packet)),
+        ...(busy ? [other(match.turn - 1, 1, LET_GO, 0, 0)] : [])
+      )
+    }
+  }
+  const { hut, hisHut, boat, balloon } = things[0]!
+  const trees: Records['object'][] = []
+  game.each(one => void (one.model === TREE && trees.push(one)), SCENERY)
+  const { start_x: x, start_y: y } = game.player
+  const [brave, sailor, pilot] = braves().map(onPerson) as [Place, Place, Place]
+  const water = { ground: { x: 0, y: 0 } }
+  const rows: Record<string, Place[]> = {
+    ground: [brave, { ground: { x: x + 1500, y } }],
+    water: [brave, water],
+    'enemy man': [brave, onPerson(braves(1)[0]!)],
+    'enemy hut': [brave, onThing(hisHut)],
+    'own hut': [brave, onThing(hut)],
+    tree: [brave, onThing(trees[0]!)],
+    'boat, water': [sailor, onThing(boat), water],
+    'balloon, water': [pilot, onThing(balloon), water],
+  }
+  const given = Object.entries(rows).map(([name, places]) => {
+    const before = orders().length
+    places.forEach(click)
+    return [name, orders().slice(before)] as const
+  })
+  return { given, back }
+}
+
+test('a click gives the same order however busy the enemy is', { skip }, async t => {
+  const runs: Awaited<ReturnType<typeof clicks>>[] = []
+  await t.test('quiet', async one => void runs.push(await clicks(one, false)))
+  await t.test('busy', async one => void runs.push(await clicks(one, true)))
+  assert.equal(runs[0]!.back, 0)
+  assert.ok(runs[1]!.back > 50)
+  // The first order of each row chooses somebody
+  const kinds = runs[0]!.given.map(([name, all]) => [name, ...all.slice(1).map(one => one[4])])
+  assert.deepEqual(kinds, [
+    ['ground', WALK],
+    ['water'],
+    ['enemy man', ATTACK],
+    ['enemy hut', RAID],
+    ['own hut', ENTER],
+    ['tree', CHOP],
+    ['boat, water', BOARD, WALK],
+    ['balloon, water', BOARD, WALK],
+  ])
+  // All of an order but its turn
+  const [quiet, busy] = runs.map(({ given }) =>
+    given.map(([name, all]) => [name, ...all.map(one => one.slice(4).join(' '))])
+  )
+  assert.deepEqual(busy, quiet)
 })
 
 test('to go back changes nothing that the player sees', { skip }, async t => {

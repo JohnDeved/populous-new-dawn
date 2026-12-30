@@ -77,6 +77,8 @@ const ARMAGEDDON = 0x2500000
 const HAND = 0x60010
 /** Bits of `tribe.flags2`: there is a place of the camera. */
 const CAMERA_PLACES = 0x3c
+/** Bits of `tribe.flags` for the click: only ghosts are chosen, and somebody chosen has or will board a boat or balloon. */
+const CHOSEN = 0x44
 
 /** The part of the player. It is taken before the match goes back, and put again afterwards. */
 export class Screen {
@@ -86,6 +88,7 @@ export class Screen {
   private options = 0
   private hand = 0
   private places = 0
+  private chosen = 0
 
   constructor(game: Game) {
     this.game = game
@@ -105,6 +108,7 @@ export class Screen {
     this.options = globals.level_flags_2
     this.hand = globals.load_level_flags & HAND
     this.places = player.flags2 & CAMERA_PLACES
+    this.chosen = player.flags & CHOSEN
   }
 
   /** Those of the turns that have just become certain. */
@@ -169,5 +173,6 @@ export class Screen {
     globals.level_flags_2 = (this.options & ~ARMAGEDDON) | (globals.level_flags_2 & ARMAGEDDON)
     globals.load_level_flags = (globals.load_level_flags & ~HAND) | this.hand
     player.flags2 = (player.flags2 & ~CAMERA_PLACES) | this.places
+    player.flags = (player.flags & ~CHOSEN) | this.chosen
   }
 }
