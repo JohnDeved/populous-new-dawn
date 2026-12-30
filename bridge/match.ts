@@ -5,7 +5,7 @@
  * Nobody waits for that. The game on the screen runs ahead, just as far as an order takes to the server. So
  * the order of the player happens at once, and still comes in time for the turn in which he saw it. What the
  * others do meanwhile is a guess. When an order comes that was not foreseen, the match goes back to the last
- * certain turn and plays forward again. It guesses only so much: over a long line own orders wait a little.
+ * certain turn and plays forward again.
  *
  * There are up to three games in turn in the same memory:
  *
@@ -28,7 +28,7 @@ import { IMPROVED, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
-/** So many turns the game runs on without news. */
+/** So many turns the game runs on without news. A way of 300 ms needs five or six. */
 const MOST_AHEAD = 20
 /**
  * So many turns late, and behind the server, it does not run faster to be in time, but jumps. So many turns too
@@ -40,8 +40,6 @@ const [JUMPS, TOO_EARLY] = [3, 6]
  * first is more, because a turn can come on the screen almost a tick late.
  */
 const [MARGIN, SPARE] = [25, 5]
-/** The page guesses at most so many milliseconds. What the line needs beyond that, own orders wait. */
-const MOST_GUESSED = 150
 /** The way to the server is measured by so many of the last orders. What comes in so few milliseconds is one of them. */
 const [MEASURED, TOGETHER] = [20, 40]
 /**
@@ -503,7 +501,7 @@ export class Match {
     this.glide.turn()
   }
 
-  /** The turn that should be on the screen: an order for the next one just comes in time, or waits a little. */
+  /** The turn that should be on the screen: an order for the next one just comes in time. */
   private goal(now: number): number {
     if (!this.starts.length) return this.turn
     const goal = Math.floor((now - this.origin) / TURN)
@@ -515,7 +513,7 @@ export class Match {
   }
   /** When turn 0 had to be on the screen. */
   private get origin(): number {
-    return Math.min(...this.starts) - Math.min(this.trip + MARGIN, MOST_GUESSED)
+    return Math.min(...this.starts) - this.trip - MARGIN
   }
   /** Until when an order for turn 0 came in time. */
   private get latest(): number {

@@ -373,23 +373,19 @@ test('real games', { skip }, async t => {
             assert.ok(isDead(known!.men[who]!), `player ${seat} saw ${who} dead in turn ${turn}`)
           })
         }
-        // A tick of 25 ms comes on top, and the picture of the screen
-        const guessed = shown.map(({ time, turn }) => (truth.get(turn)?.time ?? time) - time)
-        const most = Math.max(...guessed.slice(100))
-        assert.ok(most < 200, `player ${seat} saw a guess of ${most} ms`)
       }
       assert.ok(dead > 20, `only ${dead} pictures of dead ones`)
-      counts.forEach((one, seat) => {
+      for (const one of counts) {
         const { revived, revivedSelf, moved, cancelled, takenBack, hitLate, jumps, toCast } = one
         const wrongs = [revived, revivedSelf, moved, cancelled, takenBack, hitLate]
         assert.deepEqual(wrongs, [0, 0, 0, 0, 0, 0])
         const far = jumps.filter(jump => jump.far >= 256)
         assert.deepEqual(far, [], 'nobody jumps')
         const middle = part(toCast, 0.5)
-        assert.ok(middle < (seat ? 230 : 90), `an own cast took ${middle} ms`)
+        assert.ok(middle < 110, `an own cast took ${middle} ms`)
         const last = Math.max(...one.deadLate)
-        assert.ok(last < 350, `a death took ${last} ms`)
-      })
+        assert.ok(last < 450, `a death took ${last} ms`)
+      }
     })
   await t.test('a Shaman who has left the Swamp in time is never shown dead', async () => {
     const swamps: DuelPlan = { ...plan, scene: 'field', pings: [150, 150], seconds: 60, seed: 7 }

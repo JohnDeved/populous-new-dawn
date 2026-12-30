@@ -85,8 +85,7 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 What a player can rely on, above all in a duel of Shamans:
 
-- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later.
-- **The page guesses at most 150 ms.** Up to a ping of 125 ms no order waits. Over a longer line his orders wait for the rest, for example 125 ms at 250. More guessing would show others where they never were. Whom he has chosen shows at once all the same, and his Shaman calls out at the click.
+- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same, and his Shaman calls out at the click.
 - **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
 - **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain, 80 to 270 ms later.
 - **Nobody jumps after a correction,** but only if the page draws people and vehicles with `glide.off`, see below. Then they are where they were seen, and glide to their place in a few turns.

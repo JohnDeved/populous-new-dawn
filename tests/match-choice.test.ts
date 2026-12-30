@@ -99,6 +99,8 @@ async function table(t: TestContext, ping: number) {
       game.order(command, what, whom)
       match.give()
     },
+    /** The line has become slower, so an order has to wait two turns. */
+    slower: () => void (match.trip += 2 * TURN),
     /** All that is on its way to the server is lost. */
     lose: () => void up!.splice(0),
     /** For so long nothing gets through, and then all comes at once. Or in parts: how many, and how much later. */
@@ -117,10 +119,11 @@ async function table(t: TestContext, ping: number) {
 }
 
 test('one is sent and others are chosen before the first one goes', { skip }, async t => {
-  const { asked, chosen, game, match, order, people, turn } = await table(t, 250)
+  const { asked, chosen, game, match, order, people, slower, turn } = await table(t, 100)
   const { globals, player } = game
   const [first, second, third] = people
   turn(() => {
+    slower()
     order(PICK, 0, first.id)
     assert.deepEqual(chosen(), [first.id])
     assert.equal(globals.pointer_tool, SENDS)
@@ -129,6 +132,7 @@ test('one is sent and others are chosen before the first one goes', { skip }, as
   for (let i = 0; i < 5; i++) turn()
   assert.deepEqual(chosen(), [first.id])
   turn(() => {
+    slower()
     order(SEND, WALK, ((first.x >> 8) & 0xfe) | ((first.y + 3000) & 0xfe00))
     assert.deepEqual([chosen(), globals.pointer_tool], [[], 0])
     order(PICK, 0, second.id)
@@ -150,9 +154,12 @@ test('one is sent and others are chosen before the first one goes', { skip }, as
 })
 
 test('who was chosen by a lost order is not chosen any more', { skip }, async t => {
-  const { chosen, lose, match, order, people, turn } = await table(t, 250)
+  const { chosen, lose, match, order, people, slower, turn } = await table(t, 250)
   const [first, second] = people
-  turn(() => order(PICK, 0, first.id))
+  turn(() => {
+    slower()
+    order(PICK, 0, first.id)
+  })
   lose()
   for (let i = 0; i < 4; i++) turn()
   assert.deepEqual(chosen(), [first.id])
@@ -164,8 +171,9 @@ test('who was chosen by a lost order is not chosen any more', { skip }, async t 
 })
 
 test('no order overtakes an older one', { skip }, async t => {
-  const { asked, got, match, order, people, turn } = await table(t, 250)
+  const { asked, got, match, order, people, slower, turn } = await table(t, 250)
   turn(() => {
+    slower()
     order(PICK, 0, people[0].id)
     assert.ok(asked[0]! > match.turn + 1, 'it waits')
     // The line is quicker now
