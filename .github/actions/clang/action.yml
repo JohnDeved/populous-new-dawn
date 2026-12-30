@@ -1,0 +1,10 @@
+name: Clang
+description: The compiler for original/build.py, under the names that it calls
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        # The machine has them already. An update may take them away one day
+        type clang-18 wasm-ld-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18 lld-18; }
+        for tool in clang clang++ wasm-ld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done

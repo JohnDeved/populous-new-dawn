@@ -13,6 +13,7 @@ on:
         'judge/replay.ts',
         'judge/packs.ts',
         'judge/pieces.ts',
+        'judge/pool.ts',
         'judge/recordings/**',
         'game/**',
         'app/developer/record*.ts',
@@ -21,6 +22,7 @@ on:
         'app/interface/*.ts',
         'app/interface/panel/*.ts',
         'app/interface/world/*panel*.ts',
+        '.github/actions/**',
         .github/workflows/compare.yml,
       ]
 
@@ -47,33 +49,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: rules
-        with:
-          path: original/out/wasm
-          key: rules-${{ hashFiles('original/**') }}
-          restore-keys: rules-
-      - name: Rules
-        # An older cache gives the text 'false', which counts as true in a condition
-        if: steps.rules.outputs.cache-hit != 'true'
-        run: |
-          type clang-18 wasm-ld-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18 lld-18; }
-          for tool in clang clang++ wasm-ld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
-          python3 original/build.py wasm
-      # The key is that of preview.yml, which fills it on main
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: packs
-        with:
-          path: packs
-          key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
-      - name: Packs, only if they have changed
-        if: ${{ !steps.packs.outputs.cache-hit }}
-        run: |
-          npm install --global "$(node -p "require('./package.json').packageManager")"
-          pnpm install --frozen-lockfile
-          python3 -m venv .venv && .venv/bin/pip install -q binary-refinery==0.10.11
-          .venv/bin/python judge/get_game.py
-          node tools/pack.ts
+      - uses: ./.github/actions/rules
+      - uses: ./.github/actions/packs
       - name: What the original has to do
         id: work
         run: |
@@ -105,9 +82,7 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
+      - uses: ./.github/actions/node
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: built
@@ -117,30 +92,18 @@ jobs:
         with:
           path: .venv
           key: python-${{ hashFiles('judge/requirements.txt') }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: game
-        with:
-          path: .tools/game
-          key: game-${{ hashFiles('judge/get_game.py') }}
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: packs
-        with:
-          path: packs
-          key: packs-${{ hashFiles('tools/pack.ts', 'tools/files.json', 'tools/films.ts', 'tools/icons.ts', 'judge/get_game.py', 'judge/png.ts', 'game/boot.ts', 'game/image.ts') }}
-      - name: What is not kept yet
-        run: |
-          npm install --global "$(node -p "require('./package.json').packageManager")"
-          pnpm install --frozen-lockfile
-          ${{ steps.python.outputs.cache-hit == 'true' }} || { python3 -m venv .venv && .venv/bin/pip install -q -r judge/requirements.txt; }
-          ${{ steps.game.outputs.cache-hit == 'true' }} || .venv/bin/python judge/get_game.py
-          ${{ steps.packs.outputs.cache-hit == 'true' }} || node tools/pack.ts
-          node tools/types.ts
+      - name: Python
+        if: steps.python.outputs.cache-hit != 'true'
+        run: python3 -m venv .venv && .venv/bin/pip install -q -r judge/requirements.txt
+      - uses: ./.github/actions/game
+      - uses: ./.github/actions/packs
+      - name: Names of the rules
+        run: node tools/types.ts
+      - uses: ./.github/actions/clang
+        if: needs.ours.outputs.calls != '[]'
       - name: Rules for the emulator
         if: needs.ours.outputs.calls != '[]'
-        run: |
-          type clang-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18; }
-          for tool in clang clang++; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
-          python3 original/build.py
+        run: python3 original/build.py
       - name: Compare with the original
         run: >-
           .venv/bin/python -u judge/all.py new calls --since HEAD^1 --at-once 4
