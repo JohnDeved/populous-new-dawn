@@ -73,8 +73,8 @@ export const GAP = 24
 const SUMS = 60
 /** Bytes of an order, and with its turn and seat as the server sends it. */
 const [ORDER, RECORD] = [15, 20]
-/** Place of the command in an order. */
-const COMMAND = 12
+/** Places in an order: the command, and in the one for a cast the spell, above three other bits. */
+const [COMMAND, SPELL] = [12, 7]
 /** The order that takes a player out of the match, which only the server gives, a spell, and a guard post. */
 const [GONE, CAST, PLACE_POST] = [0x1c, 0x51, 0x62]
 /** What the own Shaman calls when she casts. */
@@ -152,8 +152,6 @@ export class Match {
   slice = WORK
   /** The way to the server and back, in milliseconds. */
   trip = 100
-  /** Where people and vehicles are drawn after a correction. */
-  readonly glide: Glide
 
   readonly plan: MatchPlan
   private readonly game: Game
@@ -176,6 +174,9 @@ export class Match {
   /** The turn that the server has given to the last one that it has announced. */
   private lastTurn = 0
   private readonly choice: Choice
+  /** The turn of the cast that waits. */
+  private castTurn = 0
+  private readonly glide: Glide
   /** Guard posts that the player has taken away, and the turn for that. */
   private readonly freed: { turn: number; x: number; y: number }[] = []
 
@@ -194,7 +195,7 @@ export class Match {
   /** Of each turn on the screen: its first tick, and how many it had. */
   private readonly ticks = new Map<number, { frame: number; random: number; count: number }>()
   private readonly heard = new Heard()
-  /** What is told now belongs to an order that waits, see `showEarly`. */
+  /** What is told now belongs to an order that waits, see `early`. */
   private isEarly = false
   /** For the screen, once the shown game is back in memory. */
   private later: (() => void)[] = []
@@ -359,6 +360,7 @@ export class Match {
     const { globals } = this.game
     globals.session_flags &= ~(NETWORK | NO_PLACE)
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
+    this.game.asides = undefined
     this.mod.remove()
     this.undo()
   }
@@ -387,28 +389,40 @@ export class Match {
     new DataView(packet.buffer).setUint32(0, turn, true)
     this.tells.send(packet)
     const waits = turn > shown.turn + 1
-    const isCast = (one: Given) => one.packet[COMMAND] === CAST && one.turn > shown.turn
-    const calls = waits && command === CAST && !this.given.some(isCast)
     this.given.push({ seat, packet, turn, at })
-    if (waits || this.choice.isEarly) this.showEarly(turn, packet, calls)
+    if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
+    if (waits || this.choice.isEarly) this.showChoice(turn, packet)
     this.giveOwn()
   }
 
   /**
-   * An order that waits shows at once what it does to the interface: whom the player has chosen, and that his
-   * Shaman calls out. Neither is told again in its turn.
+   * A cast that waits for its turn: the Shaman calls out at once, and there is a shot less on the button. Her turn
+   * does not tell it again. While she casts already, nothing comes of another one.
    */
-  private showEarly(turn: number, packet: Uint8Array, calls: boolean): void {
+  private announceCast(spell: number, turn: number): void {
+    const { game, seat } = this
+    const { cast_cooldown, shaman } = game.tribe(seat)
+    if (cast_cooldown || !shaman) return
+    this.castTurn = turn
+    if (game.waitingCast) return
+    game.waitingCast = spell
+    this.early(turn, () => game.events.tell('play_sound', shaman, OWN_CAST, 0))
+  }
+
+  /** An order that waits shows at once whom the player has chosen. */
+  private showChoice(turn: number, packet: Uint8Array): void {
     const { choice, game, seat } = this
-    const { engine } = game
-    const { address, shaman } = game.tribe(seat)
+    const chooses = choiceOf(packet)
+    if (chooses === 'stays') game.engine.call('clear_staged_orders', game.tribe(seat).address)
+    else if (chooses)
+      this.early(turn, () => choice.early(turn, () => this.carryOut({ seat, packet: chooses })))
+  }
+  /** What the picture shows before its turn. */
+  private early(turn: number, shows: () => void): void {
     this.plays = 'shown'
     this.turnNow = turn
     this.isEarly = true
-    if (calls && shaman) game.events.tell('play_sound', shaman, OWN_CAST, 0)
-    const chooses = choiceOf(packet)
-    if (chooses === 'stays') engine.call('clear_staged_orders', address)
-    else if (chooses) choice.early(turn, () => this.carryOut({ seat, packet: chooses }))
+    shows()
     this.isEarly = false
     this.plays = undefined
   }
@@ -504,11 +518,12 @@ export class Match {
         if (this.plays === 'shown') tell.call(events, name, ...given)
       } else if (this.isNew(this.nameOf(name, given))) tell.call(events, name, ...given)
     }
-    const { hurryOrder } = this.game
+    const { announceCast, hurryOrder } = this.game
     this.game.hurryOrder = () => this.give()
+    this.game.announceCast = spell => this.announceCast(spell, this.turn + 2)
     return () => {
       events.tell = tell
-      this.game.hurryOrder = hurryOrder
+      Object.assign(this.game, { announceCast, hurryOrder, waitingCast: 0 })
     }
   }
 
@@ -568,6 +583,8 @@ export class Match {
     shown.sums.set(turn, sumOf(this.game.engine))
     shown.turn = turn
     this.glide.turn()
+    // Also of one that was lost on its way
+    if (turn >= this.castTurn) this.game.waitingCast = 0
   }
 
   /** The turn that should be on the screen: an order for the next one just comes in time. */
@@ -877,13 +894,15 @@ export class Match {
     const { choice, game, screen } = this
     const { engine } = game
     const tribe = game.tribe(seat)
+    if (this.plays === 'shown' && seat === this.seat && packet[COMMAND] === CAST)
+      game.waitingCast = 0
     if (!tribe.active || !mayGive(game, seat, packet)) return
     if (packet[COMMAND] === GONE) endReturn(game, seat)
     // Who watches has given none of them, also when he sees the match as this player does. But a spell has the
     // voice of the Shaman, and the others get a message
     const { player_tribe } = game.globals
     if (this.watches && packet[COMMAND] !== CAST) game.globals.player_tribe = seat ^ 1
-    // What it does to the interface was there before, see `showEarly`, and the player has gone on since
+    // What it does to the interface was there before, see `showChoice`, and the player has gone on since
     const isShown = this.plays === 'shown' && seat === this.seat && choice.isEarly && !this.isEarly
     const keeps = isShown && choiceOf(packet) !== undefined
     if (keeps) screen.take()

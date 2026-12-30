@@ -12,7 +12,7 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 3. **The world needs about ten draw calls**, however many objects there are: sky 3, land 1, models 2, everything half transparent 1, globe or overlays 1 to 3.
 4. **The whole map's land texture stays on the card.** No tile cache, no coarse tiles that become sharp later. Only changed cells are baked again.
 5. **Very wide screens have no holes.** All cells within 44 cells around the camera are drawn, in every view. At 32:9, drawing 60 cells instead changed no pixel by more than 8 of 255 [T, normal view]. The other views were calculated only.
-6. **Smooth motion:** everything is shown between its last two turns, at the display's own rate, one tick late. The original moves only what has a velocity. Ours moves all: also stones that rise, trees that grow, buildings that shake, boats that rock, shots, sparks, and people who are put somewhere near. Effects still change picture 40 times per second as in the original.
+6. **Smooth motion:** everything is shown between its last two turns, at the display's own rate, one tick late. The original moves only what has a velocity. Ours moves all: also stones that rise, trees that grow, buildings that shake, boats that rock, shots, sparks, and people who are put somewhere near. A match that goes back finds people in other places: they are drawn where they were seen and glide from there (`Game.asides`). Effects still change picture 40 times per second as in the original.
 7. **WebGPU and WebGL2 use the same shaders**, written once in TSL. In all four scenes the scores below the horizon were equal on both [T].
 
 ## 2. Corrections and additions to drawing.md

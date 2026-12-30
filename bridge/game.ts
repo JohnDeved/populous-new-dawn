@@ -108,6 +108,14 @@ const SCREENS: Record<number, string> = {
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 
+/** How far from the place in the game somebody is drawn, and how that has changed in the last turn. */
+export interface Aside {
+  x: number
+  y: number
+  height: number
+  way: { x: number; y: number; height: number }
+}
+
 export class Game {
   readonly engine: Engine
   /** The old name of `engine`. Mods that exist use it. */
@@ -458,6 +466,14 @@ export class Game {
   get begins(): boolean {
     return this.globals.interface_state_3 === SET_UP
   }
+
+  /** The spell of a cast that waits for its turn, or 0. Its button shows a shot less. */
+  waitingCast = 0
+  /** A cast is going to wait. A match shows it at once. In a mission it shows with its turn, as in the original. */
+  announceCast(_spell: number): void {}
+
+  /** By their number the people and vehicles that a match draws beside their place, see match-glide.ts. */
+  asides: ReadonlyMap<number, Aside> | undefined
 
   /** What an earthquake has added to the camera in this tick, in units of the camera. */
   shake: { x: number; y: number; angle: number } | undefined

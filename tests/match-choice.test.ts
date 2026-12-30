@@ -11,8 +11,10 @@ const TURN = 1000 / 12
 const [PERSON, BRAVE, CHOSEN] = [1, 2, 0x80]
 /** In a person: his first order. */
 const ORDERS = 0x8b
-/** Commands: choose only this one, one more, send. */
-const [PICK, PICK_MORE, SEND] = [0x7b, 0x2a, 0x57]
+/** Commands: choose only this one, one more, send, cast. */
+const [PICK, PICK_MORE, SEND, CAST] = [0x7b, 0x2a, 0x57, 0x51]
+/** A spell, and what the own Shaman calls when she casts. */
+const [BLAST, OWN_CAST] = [2, 0x76]
 /** Goes to a place on the ground. */
 const WALK = 3
 /** The tool of the pointer when people are chosen, and when a spell is. */
@@ -151,6 +153,40 @@ test('one is sent and others are chosen before the first one goes', { skip }, as
   assert.ok(!match['choice'].isEarly, 'what he sees is what counts')
   assert.deepEqual([chosen(), player.selected_count], [[second.id, third.id], 2])
   assert.equal(globals.pointer_tool, CASTS)
+})
+
+test('a cast that waits is called out once, and its shot is gone at once', { skip }, async t => {
+  const { game, lose, match, order, slower, turn } = await table(t, 100)
+  const { engine } = game
+  engine.call('enable_spell', BLAST, 0)
+  engine.call('set_spell_stock', 0, BLAST, 3)
+  const she = game.view('person', game.player.shaman)
+  const cast = () => order(CAST, (BLAST << 27) | (she.id << 16), she.x | (she.y << 16))
+  let calls = 0
+  game.events.on('play_sound', (_, sound) => void (sound === OWN_CAST && calls++))
+  const stock = () => engine.call('get_spell_stock', 0, BLAST) - Number(game.waitingCast === BLAST)
+  const before = match.turn
+  turn(() => {
+    slower()
+    cast()
+    assert.deepEqual([calls, stock(), game.waitingCast], [1, 2, BLAST])
+    cast()
+  })
+  while (match.turn < before + 20) {
+    turn()
+    assert.equal(stock(), 2)
+  }
+  assert.deepEqual([calls, game.waitingCast], [1, 0])
+  // It never gets to the server
+  turn(() => {
+    slower()
+    cast()
+  })
+  assert.equal(calls, 2)
+  lose()
+  match.reconnected()
+  for (let i = 0; i < 10; i++) turn()
+  assert.equal(stock(), 2)
 })
 
 test('who was chosen by a lost order is not chosen any more', { skip }, async t => {

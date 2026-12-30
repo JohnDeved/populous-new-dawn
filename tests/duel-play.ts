@@ -327,13 +327,13 @@ class Arena {
     const men: Man[] = []
     for (let seat = 0; seat < players; seat++) {
       const one = this.shaman(seat)
-      const [dx, dy, up] = (one && match?.glide.off.get(one.id)) ?? [0, 0, 0]
+      const aside = one && match && game.asides?.get(one.id)
       men.push({
         seat,
         there: !!one,
-        x: one ? (one.x + dx) & 0xffff : 0,
-        y: one ? (one.y + dy) & 0xffff : 0,
-        height: one ? one.height + up : 0,
+        x: one ? (one.x + (aside?.x ?? 0)) & 0xffff : 0,
+        y: one ? (one.y + (aside?.y ?? 0)) & 0xffff : 0,
+        height: one ? one.height + (aside?.height ?? 0) : 0,
         pushX: one?.push_x ?? 0,
         pushY: one?.push_y ?? 0,
         state: one?.state ?? 0,

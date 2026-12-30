@@ -418,22 +418,27 @@ test('real games', { skip }, async t => {
     old.take()
     const both = [game.view('object', boat), game.view('object', shaman)]
     for (const one of both) one.x += 300
-    const { off } = match.glide
-    match.glide.correct(old.image[0]!.content)
-    for (const { id } of both) assert.deepEqual(off.get(id), [-300, 0, 0])
-    match.glide.turn()
-    for (const { id } of both) assert.deepEqual(off.get(id), [-225, 0, 0])
-    for (let i = 0; i < 15; i++) match.glide.turn()
-    assert.equal(off.size, 0)
+    const glide = match['glide']
+    const asides = game.asides!
+    glide.correct(old.image[0]!.content)
+    for (const { id } of both) assert.deepEqual([asides.get(id)!.x, asides.get(id)!.y], [-300, 0])
+    glide.turn()
+    for (const { id } of both) {
+      const { x: aside, way } = asides.get(id)!
+      assert.deepEqual([aside, way.x], [-225, 75])
+    }
+    for (let i = 0; i < 15; i++) glide.turn()
+    assert.equal(asides.size, 0)
     // The number of somebody who is gone, and now of one of another tribe
     both[1]!.tribe = 1
-    match.glide.correct(old.image[0]!.content)
-    assert.deepEqual([...off.keys()], [both[0]!.id])
+    glide.correct(old.image[0]!.content)
+    assert.deepEqual([...asides.keys()], [both[0]!.id])
     // Nobody glides across the land
     both[0]!.x += 4000
-    match.glide.correct(old.image[0]!.content)
-    assert.equal(off.size, 0)
+    glide.correct(old.image[0]!.content)
+    assert.equal(asides.size, 0)
     match.end()
+    assert.equal(game.asides, undefined)
   })
   await t.test(
     'a guess holds the Shaman, also when the tribe takes her ghost for her',

@@ -88,10 +88,10 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 What a player can rely on, above all in a duel of Shamans:
 
-- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same, and his Shaman calls out at the click.
+- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same. With a cast that waits the Shaman calls out at the click, and there is a shot less on the button (`announceCast`).
 - **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
 - **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain, 80 to 270 ms later.
-- **Nobody jumps after a correction,** but only if the page draws people and vehicles with `glide.off`, see below. Then they are where they were seen, and glide to their place in a few turns.
+- **Nobody jumps after a correction,** They are drawn where they were seen, and glide to their place in a few turns. A click takes whoever is seen there.
 - **A server that stands still costs only that time.** Half a second after it goes on, the match goes back to the turn that is due, and orders do not wait for long. The page is not sure before, because after a hole in the line news can come in parts. For up to a second and a half they can wait for those that he has given meanwhile.
 
 `tests/duel.test.ts` proves this with duels over bad lines. `MATCHES=long` adds two that take longer. `node tests/duels.ts` makes long tables of how a duel feels.
@@ -117,11 +117,11 @@ The packs `core` and those of the map must be there before. Of a name count 15 l
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
 | The match is over for this page | `match.end()` before another mission starts. That one is no network game any more, and has the gameplay that the player has chosen |
 
-To draw: `glide.off` has, by the number of a person or vehicle, how far from the place in the game he is drawn: x, y and height to add. The page has to do that, or the player sees every jump. It changes with each turn. Clicks on somebody work by his number.
+To draw: `game.asides` has, by the number of a person or vehicle, how far from his place in the game he is drawn: x, y and height to add. It changes with each turn, and without a match it is undefined. `Things.take` in app/picture/objects.ts adds it, and so the whole picture has it. What takes a place from the engine itself has to add it too: the camera that follows somebody, and panels that hang on him.
 
 To read: `trip` is the way to the server and back in milliseconds, time for a sign above 250. `turn` is the one on the screen, and can go back after the server has stood still, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
 
-- A cast shortly before a hit throws the Shaman comes to `give` one turn late, see `app/controls/at-once.ts`. For the match it is an order like all others.
+- A cast shortly before a hit throws the Shaman comes to `give` one turn late, see `app/controls/at-once.ts`. For the match it is an order like all others. Only her voice and the button tell of it at the click.
 - An order that the server does not send back within 4 seconds vanishes from the picture.
 - Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
 - A match begins with the records of the tribes as `boot` has left them (`unusedTribes`). Each level leaves something there that the start of the next one does not clear, and only on this page.
