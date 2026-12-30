@@ -37,11 +37,15 @@ export const playing = ({ seats }: Room) => seats.filter(Boolean).length
 /** The seats of the team of a player, or nothing. */
 const teamOf = ({ teams }: Room, who: number) => teams.find(team => team.includes(who))
 
+/** Then their names are enough, and no team has a number. */
+const areAlone = ({ teams }: Pick<Room, 'teams'>) =>
+  teams.length > 2 && teams.every(team => team.length === 1)
+
 /** What will be played. */
-export function gameOf({ teams }: Pick<Room, 'teams'>): string {
-  const sizes = teams.map(team => team.length)
+export function gameOf(room: Pick<Room, 'teams'>): string {
+  const sizes = room.teams.map(team => team.length)
   if (sizes.length < 2) return sizes[0]! > 1 ? 'All in one team' : 'Waiting for players'
-  if (sizes.length > 2 && sizes.every(size => size === 1)) return 'All against all'
+  if (areAlone(room)) return 'All against all'
   const words = sizes.map(size => NUMBERS[size]).join(' vs ')
   return words[0]!.toUpperCase() + words.slice(1)
 }
@@ -74,7 +78,6 @@ export function Teams({ room, people }: Seen) {
   const draft = useState<Draft>()
   const hasRoom = playing(room) < placesOf(room)
   const isPair = teams.length < 3
-  const areAlone = !isPair && teams.every(team => team.length === 1)
   /** Those whom he can move. */
   const movable = you === host ? [...teams.flat(), ...watchers.map(({ who }) => who)] : [you]
   const leads = movable.some(who => canGo(room, who, NEW))
@@ -84,12 +87,15 @@ export function Teams({ room, people }: Seen) {
         <div className={isPair ? 'pop-boxes pop-pair' : 'pop-boxes'}>
           {Array.from({ length: Math.max(teams.length, 2) }, (_, i) => {
             const team = teams[i]
+            const name = areAlone(room)
+              ? `with ${seats[team![0]!]!.name}`
+              : `in team ${NUMBERS[i + 1]}`
             const place = team ? { team: seats[team[0]!]!.team } : NEW
             return (
               <Fragment key={team ? place.team : `new ${i}`}>
                 {isPair && i === 1 && <span className="pop-gold">vs</span>}
                 <section className="pop-box" data-to={JSON.stringify(place)}>
-                  {!areAlone && <h2>Team {NUMBERS[i + 1]}</h2>}
+                  {!areAlone(room) && <h2>Team {NUMBERS[i + 1]}</h2>}
                   {team?.map(seat => (
                     <Player
                       // An open choice stays with him when he changes his seat
@@ -98,7 +104,9 @@ export function Teams({ room, people }: Seen) {
                       one={seats[seat]!}
                     />
                   ))}
-                  {waits && (hasRoom || !team) && <Free {...{ room, place }} />}
+                  {waits && (hasRoom || !team) && (
+                    <Free {...{ room, place }} label={`Play here ${name}`} />
+                  )}
                 </section>
               </Fragment>
             )
@@ -144,23 +152,26 @@ function Free({
   room,
   place,
   words = '+ Play here',
+  label,
   isWanted,
 }: {
   room: Room
   place: RoomPlace
   words?: string
+  /** For those who do not see in which box it is. */
+  label?: string
   isWanted?: boolean
 }) {
   if (!canGo(room, room.you, place))
     return <div className="pop-free">{isWanted ? words : 'Free'}</div>
   return (
-    <button type="button" className="pop-free" onClick={() => room.move(place)}>
+    <button type="button" className="pop-free" aria-label={label} onClick={() => room.move(place)}>
       {words}
     </button>
   )
 }
 
-type Deed = readonly [does: () => void, words: string]
+type Deed = readonly [does: () => void, words: ReactNode]
 
 /** What can be done with somebody else: the host moves him, a player only goes to him. */
 function deedsFor({ room, people }: Seen, who: number): Deed[] {
@@ -169,13 +180,19 @@ function deedsFor({ room, people }: Seen, who: number): Deed[] {
   const mute: Deed = [() => people.mute(person, !person.muted), person.muted ? 'Unmute' : 'Mute']
   if (state !== 'waits') return [mute]
   const place = (team: number) => ({ team: seats[teams[team]![0]!]!.team })
+  // Two can have the same name, but not the same colour
+  const nameOf = (team: number) => {
+    const seat = teams[team]![0]!
+    if (!areAlone(room)) return `team ${NUMBERS[team + 1]}`
+    return <b className={tribeOf(seat)}>{seats[seat]!.name}</b>
+  }
   if (you !== host) {
     const its = teams.findIndex(team => team.includes(who))
     if (its < 0 || !canGo(room, you, place(its))) return [mute]
-    return [[() => room.move(place(its)), `Join team ${NUMBERS[its + 1]}`], mute]
+    return [[() => room.move(place(its)), <>Join {nameOf(its)}</>], mute]
   }
-  const ways: [RoomPlace, string][] = [
-    ...teams.map((_, i): [RoomPlace, string] => [place(i), `To team ${NUMBERS[i + 1]}`]),
+  const ways: [RoomPlace, ReactNode][] = [
+    ...teams.map((_, i): [RoomPlace, ReactNode] => [place(i), <>To {nameOf(i)}</>]),
     [NEW, 'To a new team'],
     [WATCH, 'To Watching'],
   ]
@@ -197,6 +214,14 @@ const Deeds = ({ given, who, children }: { given: Seen; who: number; children: R
   </Dropdown>
 )
 
+/** Behind a name, or in the next line. */
+const Note = ({ words, className }: { words: string; className?: string }) => (
+  <>
+    {' '}
+    <small {...{ className }}>{words}</small>
+  </>
+)
+
 function Player({
   room,
   people,
@@ -208,6 +233,12 @@ function Player({
   const { name, muted } = people.at(seat)!
   const waits = state === 'waits'
   const { wants } = one
+  // No box has a free place then, so an arrow says that the name leads on
+  const leadsOn =
+    waits &&
+    playing(room) > 2 &&
+    playing(room) >= placesOf(room) &&
+    (you === host || canGo(room, you, { team: one.team }))
   const tribe = tribeOf(seat)
   return (
     <div className="pop-card" data-who={seat} data-own={seat === you}>
@@ -223,12 +254,12 @@ function Player({
       ) : (
         <Deeds given={{ room, people }} who={seat}>
           <b className={tribe}>{name}</b>
-          {muted && (
-            <>
-              {' '}
-              <small>Muted</small>
-            </>
+          {leadsOn && (
+            <svg className="pop-arrow" viewBox="0 0 7 4" shapeRendering="crispEdges">
+              <path fill="currentColor" d="M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" />
+            </svg>
           )}
+          {muted && <Note words="Muted" />}
         </Deeds>
       )}
       <div className="pop-says">
@@ -266,6 +297,7 @@ function Colour({ room, seat, one }: { room: Room; seat: number; one: RoomSeat }
         : `${TRIBES[to]}: ask ${seats[to].name}`
   return (
     <Dropdown
+      label={`Colour of ${one.name}: ${TRIBES[seat]}`}
       value={one.wants ?? seat}
       choices={TRIBES.slice(0, placesOf(room)).map((_, to) => [to, wordsFor(to)] as const)}
       onChange={to => room.move({ seat: to }, seat)}
@@ -279,12 +311,7 @@ function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher;
   const { you, host, state } = room
   const { name, muted } = people.at(who)!
   const waits = state === 'waits'
-  const isHost = who === host && waits && (
-    <>
-      {' '}
-      <small className="pop-gold">Host</small>
-    </>
-  )
+  const isHost = who === host && waits && <Note words="Host" className="pop-gold" />
   return (
     <div className="pop-card pop-watcher" data-who={who} data-own={who === you}>
       {who === you ? (
@@ -296,12 +323,7 @@ function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher;
         <Deeds given={{ room, people }} {...{ who }}>
           <b>{name}</b>
           {isHost}
-          {muted && (
-            <>
-              {' '}
-              <small>Muted</small>
-            </>
-          )}
+          {muted && <Note words="Muted" />}
         </Deeds>
       )}
     </div>

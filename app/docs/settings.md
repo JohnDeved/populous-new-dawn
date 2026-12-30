@@ -77,7 +77,7 @@ New windows are made with React. The parts look like the original and work with 
 | `List` | everything in it scrolls, with the bar of the encyclopaedia: its handle can be drawn, the arrows on it scroll while they are held, and a click beside it or Page Up and Page Down go a page |
 | `Heading`, `Text` | words. `<Text small>` for hints |
 | `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
-| `Dropdown` | a choice from a list in the glass frame of the window. It opens above the value if there is too little room below and scrolls like a `List`. With `children` they are the button, for a small choice of what can be done with them |
+| `Dropdown` | a choice from a list in the glass frame of the window. It opens above the value if there is too little room below and scrolls like a `List`. With `children` they are the button, for a small choice of what can be done with them, and `label` is its name if they have no words |
 | `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `Sure` | a button that asks once more |

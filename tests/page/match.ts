@@ -20,7 +20,7 @@ import type { BrowserContext, Page, WebSocketRoute } from 'playwright-core'
 import { createServer } from 'vite'
 import type { Reports } from '../../app/developer/report.ts'
 import type { Flow } from '../../app/flow.ts'
-import type { Picture, Room, Settings } from '../../app/parts.ts'
+import type { Picture, Room, RoomPlace, Settings } from '../../app/parts.ts'
 import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
@@ -381,7 +381,44 @@ async function join(page: Page, team: number) {
   )
   if (hasRoom) return box(page, team).getByText('+ Play here').click()
   await box(page, team).locator('.pop-choices > button').first().click()
-  await page.getByText(/^join team/i).click()
+  await page.getByText(/^join /i).click()
+}
+/** The host moves a guest, so another button comes under his hand. A click at once does nothing, and later it does. */
+async function lateHand({ page, net }: Seat) {
+  const own = '.pop-box .pop-name button'
+  const pressed = page.evaluate(async button => {
+    await new Promise<void>(done => {
+      new MutationObserver((_, watch) => {
+        if (!document.querySelector(button)) return
+        watch.disconnect()
+        done()
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    // The mouse of the browser driver can be too slow for this
+    const given = { bubbles: true, detail: 1 }
+    const found = document.querySelector(button)!
+    found.dispatchEvent(new PointerEvent('pointerdown', given))
+    found.dispatchEvent(new MouseEvent('click', given))
+    await new Promise(done => setTimeout(done, 50))
+    return !document.querySelector(button)
+  }, own)
+  const move = (place: RoomPlace) =>
+    host.evaluate(
+      ([name, to]) => room.move(to, room.watchers.find(one => one.name === name)?.who ?? 1),
+      [net.name, place] as const
+    )
+  await move({ team: -1 })
+  const early = await pressed
+  report(!early, 'a button that has just come takes no click')
+  // Out of the field that must not be there
+  if (early) await page.keyboard.press('Enter')
+  await wait(CALM)
+  await page.locator(own).click()
+  const later = await page.locator('.pop-box .pop-name input').count()
+  await page.keyboard.press('Enter')
+  report(later === 1, '  and a moment later it does')
+  await move({ watch: true })
+  await until(page, () => room.you > 3)
 }
 const lobby: Seat[] = []
 while (lobby.length < fromLobby) {
@@ -392,6 +429,7 @@ while (lobby.length < fromLobby) {
   await wait(CALM)
   await press(page, /^watch$/i)
   await until(page, () => room.you > 3)
+  if (lobby.length === 1) await lateHand(one)
   // While he types his name, the host, who is alone in his team, drags him into a new one and back
   const card = rowOf(net.name)
   await wait(CALM)

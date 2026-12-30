@@ -195,7 +195,7 @@ const takeKeys = (event: MouseEvent<HTMLElement>) => {
 
 interface Choices<T> extends Common {
   value: T
-  choices: readonly (readonly [value: T, label: string])[]
+  choices: readonly (readonly [value: T, label: ReactNode])[]
   onChange(value: T): void
 }
 
@@ -239,15 +239,16 @@ export function Choice<T>({ value, choices, onChange, disabled }: Choices<T>) {
 
 /**
  * Pick from the whole list, or step through it with left and right while it is shut. With `children` they are
- * the button, for a small choice of what can be done with them.
+ * the button, for a small choice of what can be done with them, and `label` says what it is if they have no words.
  */
 export function Dropdown<T>({
   value,
   choices,
   onChange,
   disabled,
+  label: name,
   children,
-}: Choices<T> & { children?: ReactNode }) {
+}: Choices<T> & { label?: string; children?: ReactNode }) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const mouse = useRef<{ x: number; y: number; keys?: boolean }>(undefined)
@@ -368,6 +369,7 @@ export function Dropdown<T>({
           if (open) close()
           else setOpen({ at: event.currentTarget.getBoundingClientRect(), count: choices.length })
         }}
+        aria-label={name}
         disabled={disabled || !choices.length}
       >
         {children ?? (

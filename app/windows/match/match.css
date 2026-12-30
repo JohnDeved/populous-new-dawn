@@ -268,8 +268,14 @@
   font-palette: normal;
   white-space: nowrap;
 }
-#windows :is(.pop-light, .pop-free):is(button:hover, :focus-visible) {
+#windows :is(.pop-light, .pop-free):focus-visible {
   background: rgb(255 214 130 / 0.32);
+}
+/* After a finger some browsers leave it on */
+@media (hover: hover) {
+  #windows :is(.pop-light, button.pop-free):hover {
+    background: rgb(255 214 130 / 0.32);
+  }
 }
 #windows .pop-lit {
   outline: calc(1 * var(--u)) solid var(--lit);
@@ -290,8 +296,13 @@
   &[data-own='true'] {
     background: rgb(255 214 130 / 0.2);
   }
-  &:has(button:is(:hover, :focus-visible)) {
+  &:has(button:focus-visible) {
     background: rgb(255 214 130 / 0.3);
+  }
+  @media (hover: hover) {
+    &:has(button:hover) {
+      background: rgb(255 214 130 / 0.3);
+    }
   }
   i {
     display: block;
@@ -317,6 +328,18 @@
     content: '';
     position: absolute;
     inset: 0 0 0 calc(28 * var(--u));
+  }
+  /* A press on the name leads on */
+  .pop-arrow {
+    width: calc(7 * var(--u));
+    height: calc(4 * var(--u));
+    margin-left: calc(6 * var(--u));
+    vertical-align: calc(5 * var(--u));
+    color: #f0e4c0;
+    opacity: 0.8;
+  }
+  button:is(:hover, :focus-visible) .pop-arrow {
+    opacity: 1;
   }
   .pop-light {
     position: relative;
@@ -574,6 +597,10 @@
   }
   .pop-boxes {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* It is only for a mouse, and those who watch need the room */
+  .pop-new:has(> div) {
+    display: none;
   }
   .pop-watching {
     margin-top: calc(6 * var(--u));
