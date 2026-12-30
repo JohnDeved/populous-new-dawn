@@ -90,8 +90,8 @@ What a player can rely on, above all in a duel of Shamans:
 
 - **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same. With a cast that waits the Shaman calls out at the click, and there is a shot less on the button (`announceCast`).
 - **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
-- **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain, 80 to 270 ms later.
-- **Nobody jumps after a correction,** They are drawn where they were seen, and glide to their place in a few turns. A click takes whoever is seen there.
+- **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain: 85 ms later at a ping of 30, 165 at 60, 250 at 150 and 335 at 250.
+- **Nobody jumps after a correction.** They are drawn where they were seen, and glide to their place in a few turns. A click takes whoever is seen there.
 - **A server that stands still costs only that time.** Half a second after it goes on, the match goes back to the turn that is due, and orders do not wait for long. The page is not sure before, because after a hole in the line news can come in parts. For up to a second and a half they can wait for those that he has given meanwhile.
 
 `tests/duel.test.ts` proves this with duels over bad lines. `MATCHES=long` adds two that take longer. `node tests/duels.ts` makes long tables of how a duel feels.
