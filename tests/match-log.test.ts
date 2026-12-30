@@ -8,7 +8,7 @@ import type { Game } from '../bridge/game.ts'
 import type { Match } from '../bridge/match.ts'
 import { fileOf } from '../bridge/match-file.ts'
 import { gameVersion } from '../bridge/built.ts'
-import { SELECTED } from '../bridge/situation.ts'
+import { SELECTED, SPELL_IN_HAND } from '../bridge/situation.ts'
 import { type DuelPlan, playDuels } from './duel-play.ts'
 import type { Seen } from '../bridge/match-log.ts'
 import { playMatch, type Plan, skip } from './match-play.ts'
@@ -19,6 +19,7 @@ const STEP = 112
 /** In the state: what an object does, and its place. */
 const [STATE, DOES, PLACE] = [0x89d178, 0x2c, 0x3d]
 const [WILDMAN, SHAMAN] = [1, 7]
+const CAST = 0x51
 /** State of somebody whom Lightning has struck, and bit of `substate` while that is a guess. In the others he drowns or dies. */
 const [DIES, STRUCK, STANDS] = [3, 0x2c, 0x80]
 const DYING = new Set([2, DIES, STRUCK])
@@ -276,6 +277,14 @@ test('a report says when the game of a player went another way', { skip }, async
     if (!isLost) ann!.log.given(ann!.turn, 0x57)
     ann!.log.released('left', [1, 2])
   }
+  // A cast waits for a hit, see `carryOut`, and he turns the camera before it goes out
+  ann!.log.pressed('left', { place: [1, 2], hand: SPELL_IN_HAND })
+  ann!.log.clicked('left', { onWorld: true })
+  ann!.log.released('left', [1, 2])
+  ann!.log.pressed('ArrowLeft', { ms: 0 })
+  ann!.log.given(ann!.turn, CAST)
+  const [cast, turns] = ann!.log.seen.presses.slice(-2)
+  assert.deepEqual([cast!.orders, turns!.orders], [[[ann!.turn, CAST]], undefined])
   // An order of his that has to wait for three turns
   const [turn, , ...packet] = fileOf(ann!, '').orders.find(([, seat]) => !seat)!
   ann!.log.pressed('KeyG', { ms: 0 })
@@ -312,7 +321,7 @@ test('a report says when the game of a player went another way', { skip }, async
   assert.match(hers.text, /the same game, at all \d+ sums/)
   assert.match(
     hers.text,
-    /1 of his last 2 clicks.*:\n.* 3 people selected: the game got the click, but no order/
+    /1 of his last 3 clicks.*:\n.* 3 people selected: the game got the click, but no order/
   )
   assert.match(
     hers.text,

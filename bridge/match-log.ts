@@ -116,6 +116,8 @@ const [KIND, DOES, OWNER, PLACE, LIFE] = [0x2a, 0x2c, 0x2f, 0x3d, 0x6e]
 const PERSON = 1
 /** Class and model of a Wildman. */
 const WILDMAN = 0x101
+/** The order for a cast. */
+const CAST = 0x51
 
 export class MatchLog {
   readonly seen: Seen = {
@@ -290,9 +292,12 @@ export class MatchLog {
     all.push(...large.slice(0, MOST / 2).toSorted((a, b) => a.turn - b.turn))
   }
 
-  /** An order of the player goes out for this turn, and has to wait so many for it. */
+  /**
+   * An order of the player goes out for this turn, and has to wait so many for it. Only a click makes a cast, but
+   * that can wait for a hit, see `carryOut` in at-once.ts. By then he may have pressed something else.
+   */
   given(turn: number, command: number, waits = 0): void {
-    const press = this.belongs()
+    const press = this.belongs(command === CAST ? this.click : this.press)
     if (press) (press.orders ??= []).push(waits ? [turn, command, waits] : [turn, command])
   }
   lost(turn: number, packet: Uint8Array, sent = true): void {
@@ -356,8 +361,7 @@ export class MatchLog {
     if (press) Object.assign(press, more, { heard: true })
   }
   /** The press that something comes of now. */
-  private belongs(): Press | undefined {
-    const { press } = this
+  private belongs(press = this.press): Press | undefined {
     if (!press || press.onPage) return undefined
     return press.ms === undefined || this.at - press.at - press.ms < BELONGS ? press : undefined
   }
