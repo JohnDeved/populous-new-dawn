@@ -1,11 +1,10 @@
 // One player of a match, and by hand what his clock and the server say: what happens to his orders when they are
 // in time, late, or never arrive, and what he sees when the server is silent or his guess was wrong.
 import assert from 'node:assert/strict'
-import { type TestContext, test } from 'node:test'
+import { test } from 'node:test'
 import { HEAP } from '../bridge/engine.ts'
-import type { Game } from '../bridge/game.ts'
-import { MOUSE, type Pointed } from '../bridge/input.ts'
-import { GAP, Match } from '../bridge/match.ts'
+import { MOUSE } from '../bridge/input.ts'
+import { GAP } from '../bridge/match.ts'
 import { mayGive } from '../bridge/match-orders.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import type { Records } from '../bridge/names.ts'
@@ -20,12 +19,21 @@ import {
   SKY,
   WON,
 } from '../bridge/situation.ts'
-import { booted, files, skip } from './match-play.ts'
+import { files, skip } from './match-play.ts'
+import {
+  BALLOON,
+  BRAVE,
+  BUILDING,
+  PERSON,
+  PLAN,
+  play,
+  record,
+  table,
+  VEHICLE,
+} from './match-table.ts'
 
-const TURN = 1000 / 12
-/** Classes of objects, two models of the first, and one of the last. */
-const [PERSON, BUILDING, VEHICLE, PLAN, HELPER, BRAVE, SPY, POST] = [1, 2, 4, 9, 10, 2, 5, 16]
-const [SCENERY, TREE, STONE_HEAD, BOAT, BALLOON] = [5, 1, 9, 1, 3]
+/** Model of a person. */
+const SPY = 5
 /** Commands: build, choose only this one, one more, send, leave (only the server), end of a level, pause, guard post. */
 const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST, CAST] = [
   0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62, 0x51,
@@ -42,144 +50,12 @@ const [CONTENT, OBJECT] = [0x26, 179]
 const [DATA, OBJECTS] = [0x580000, 0x89d178 + 0x432b0]
 /** Class of a spell that has been cast, and the model of the last one. */
 const [SPELL, ARMAGEDDON] = [11, 18]
-/** An arrow key. */
-const UP = 0xc8
-/** Goes to a place on the ground, and attacks somebody. */
-const [WALK, ATTACK] = [3, 0x1c]
-/** Goes into his building, attacks one, chops a tree, boards a boat or balloon, and prays. */
-const [ENTER, RAID, CHOP, BOARD, PRAY] = [8, 0x13, 7, 0x16, 0x1b]
-/** Bit of `load_level_flags`: what is under the pointer decides the order. */
-const HAS_CHOSEN = 0x20000
-/** And there: the view shakes with the next picture. */
-const SHAKES = 0x40
-type Order = readonly [seat: number, command: number, first: number, second: number]
-
-/** An order as the server sends it, with its turn and seat. */
-function record(turn: number, seat: number, packet: Uint8Array): Uint8Array {
-  const bytes = new Uint8Array(20)
-  new DataView(bytes.buffer).setUint32(0, turn, true)
-  bytes[4] = seat
-  bytes.set(packet, 5)
-  return bytes
-}
-
-let booting: Promise<Game> | undefined
-/** The player of tribe 0 in a match of two. One game does for all of these tests, one after the other. */
-async function table(t: TestContext) {
-  const game = await (booting ??= booted(80))
-  // As on a new page. Whoever has chosen somebody once has it for good, also in the next match
-  game.globals.load_level_flags &= ~HAS_CHOSEN
-  let now = 1000
-  const sent: Uint8Array[] = []
-  const told: string[] = []
-  const match = new Match(
-    game,
-    { map: 80, seat: 0 },
-    {
-      now: () => now,
-      send: bytes => sent.push(bytes),
-      ended: result => told.push(result),
-      out: seat => told.push(`out ${seat}`),
-      died: ({ seat }) => told.push(`died ${seat}`),
-    }
-  )
-  t.after(() => match.end())
-  match.measured(100)
-  // However busy this computer is, a better guess is there in one tick
-  match.slice = 1000
-  return {
-    game,
-    match,
-    sent,
-    told,
-    /** Orders that have gone to the server, without the sums. */
-    orders: () => sent.filter(({ length }) => length === 15),
-    wait: (time: number) => (now += time),
-    /** The server says how many turns are closed, and tells orders. */
-    server(closed: number, ...records: Uint8Array[]) {
-      match.hear(
-        Uint8Array.from([
-          ...new Uint8Array(Uint32Array.of(closed).buffer),
-          ...records.flatMap(one => [...one]),
-        ])
-      )
-    },
-    /** The order of another player. */
-    other(turn: number, ...[seat, command, first, second]: Order) {
-      const packet = new Uint8Array(15)
-      const view = new DataView(packet.buffer)
-      view.setUint32(0, turn, true)
-      view.setUint32(4, first, true)
-      view.setUint32(8, second, true)
-      packet[12] = command
-      return record(turn, seat, packet)
-    },
-    /** A turn of the page, 83 ms after the last one. `reads` is where the engine reads its input. */
-    turn(reads = () => {}) {
-      now += TURN
-      game.tick({ turn: true, controls: reads })
-    },
-    order(...[command, first, second]: [number, number, number]) {
-      game.order(command, first, second)
-      match.give()
-    },
-    /** Play once more what is not certain, though nothing was wrong. */
-    goBack() {
-      match['shown'].wrong = true
-      match.work(1000, true)
-      assert.ok(!match['shown'].wrong)
-    },
-    plans(seat = 0) {
-      let count = 0
-      game.each(({ tribe }) => void (tribe === seat && count++), PLAN)
-      return count
-    },
-    braves(seat = 0) {
-      const all: Records['object'][] = []
-      game.each(one => void (one.tribe === seat && one.model === BRAVE && all.push(one)), PERSON)
-      return all
-    },
-    /** Something new of a tribe, so far from its start. */
-    create(kind: number, model: number, seat: number, right: number) {
-      const { engine } = game
-      const { start_x, start_y } = game.tribe(seat)
-      const x = (start_x + right) & 0xffff
-      return engine.borrow(8, at => {
-        for (const [i, part] of [
-          x,
-          start_y,
-          engine.call('calc_point_height', x, start_y),
-        ].entries())
-          engine.data.setUint16(at + 2 * i, part, true)
-        return game.view('object', engine.call('create_object', kind, model, seat, at))
-      })
-    },
-    posts() {
-      const all: Records['object'][] = []
-      game.each(one => void (one.model === POST && all.push(one)), HELPER)
-      return all
-    },
-    /** A cell where the tribe can build a hut. */
-    place(seat = 0) {
-      const { start_x, start_y } = game.tribe(seat)
-      for (let i = 0; i < 1600; i++) {
-        const x = (start_x + ((i % 40) - 20) * 512) & 0xffff
-        const y = (start_y + (Math.floor(i / 40) - 20) * 512) & 0xffff
-        const cell = ((x >> 8) & 0xfe) | (y & 0xfe00)
-        if (game.engine.call('can_place_building', cell, 1, 0, seat)) return cell
-      }
-      throw new Error('no place')
-    },
-  }
-}
-type Table = Awaited<ReturnType<typeof table>>
-/** So many turns with a server that closes each two turns after the player has seen it. */
-function play({ server, turn, match }: Table, turns: number): void {
-  for (let i = 0; i < turns; i++) {
-    turn()
-    server(Math.max(0, match.turn - 2))
-  }
-}
+/** Goes to a place on the ground. */
+const WALK = 3
+/** Bits of `load_level_flags`: the view shakes with the next picture, and has shaken with the last one. */
+const [SHAKES, HAS_SHAKEN] = [0x40, 0x20]
+/** Bit of a player's `flags`: he has chosen only ghosts. */
+const ONLY_GHOSTS = 4
 
 test('an order happens at once, and counts in the turn in which it was seen', { skip }, async t => {
   const it = await table(t)
@@ -338,48 +214,6 @@ test('what the others do is told once, also when nobody foresaw it', { skip }, a
   assert.deepEqual([game.globals.message_count - messages, sounds], [1, 1])
 })
 
-test('the building in hand stays in hand while the match goes back', { skip }, async t => {
-  const it = await table(t)
-  const { game, match, other, place, plans, server } = it
-  play(it, 10)
-  const { globals, engine } = game
-  globals.preview_menu_entry = 0
-  engine.call('set_pointer_tool', BUILDING_IN_HAND, game.player.address)
-  play(it, 3)
-  server(match.turn - 2, other(match.turn - 1, 1, BUILD, 1, place(1)))
-  play(it, 6)
-  assert.equal(plans(1), 1)
-  assert.equal(globals.pointer_tool, BUILDING_IN_HAND)
-  assert.equal(globals.preview_menu_entry, 0)
-})
-
-test('a key that is held stays down while the match goes back', { skip }, async t => {
-  const it = await table(t)
-  const { game, goBack, match, other, server, turn } = it
-  const { bytes, description } = game.engine
-  const isDown = () =>
-    ['keys_held', 'keys_down'].map(name => bytes[description.globals[name]![0] + UP] !== 0)
-  // The opening camera locks the input
-  play(it, 50)
-  game.key(UP, true)
-  turn()
-  assert.deepEqual(isDown(), [true, true])
-  // Another player gives an order that nobody foresaw
-  server(
-    match.turn - 2,
-    other(match.turn - 1, 1, PAUSE, 0, 0),
-    other(match.turn - 1, 1, PAUSE, 0, 0)
-  )
-  play(it, 2)
-  assert.deepEqual(isDown(), [true, true])
-  goBack()
-  assert.deepEqual(isDown(), [true, true])
-  game.key(UP, false)
-  turn()
-  goBack()
-  assert.deepEqual(isDown(), [false, false])
-})
-
 test('a click that begins right after an order is not lost', { skip }, async t => {
   const it = await table(t)
   const { braves, game, match, order, orders, other, server, turn, wait } = it
@@ -403,139 +237,6 @@ test('a click that begins right after an order is not lost', { skip }, async t =
   tick(() => game.mouse(MOUSE.left, false))
   assert.equal(game.player.selected_count, 1)
   assert.deepEqual([orders().at(-1)![12], orders().at(-1)![8]], [PICK, second.id & 255])
-})
-
-test('a click on an enemy is still an attack after the match has gone back', { skip }, async t => {
-  const it = await table(t)
-  const { braves, game, goBack, match, orders, wait } = it
-  play(it, 120)
-  const click = ({ id, x, y }: Records['object']) => {
-    for (const down of [undefined, true, false]) {
-      game.point({ screen: { x: 300, y: 200 }, ground: { x, y }, person: id })
-      game.tick({
-        controls() {
-          if (down !== undefined) game.mouse(MOUSE.left, down)
-          match.give()
-        },
-      })
-      wait(25)
-    }
-  }
-  click(braves()[0]!)
-  goBack()
-  const foe = braves(1)[0]!
-  click(foe)
-  const [picked, sent] = orders()
-  assert.deepEqual([picked![12], sent![12], sent![4]], [PICK, SEND, ATTACK])
-})
-
-/** What the player clicks. */
-type Place = Pick<Pointed, 'ground' | 'person' | 'thing'>
-const onPerson = ({ id, x, y }: Records['object']) => ({ person: id, ground: { x, y } })
-const onThing = ({ id, x, y }: Records['object']) => ({ thing: id, ground: { x, y } })
-/**
- * He chooses people and clicks on things. Which orders does each row give? A busy enemy does something unforeseen
- * in every turn, so the match goes back all the time.
- */
-async function clicks(t: TestContext, busy: boolean) {
-  const it = await table(t)
-  const { braves, create, game, match, orders, other, server, turn } = it
-  const { engine, player } = game
-  const scenery = (model: number) => {
-    const all: Records['object'][] = []
-    game.each(one => void (one.model === model && all.push(one)), SCENERY)
-    return all[0]!
-  }
-  const things: Record<'hut' | 'hisHut' | 'boat' | 'balloon', Records['object']>[] = []
-  const mod = game.mod('things')
-  t.after(() => mod.remove())
-  mod.hook('step_countdown', {
-    before() {
-      if (game.state.order_turn !== 100) return
-      things[0] = {
-        hut: create(BUILDING, 1, 0, 3000),
-        hisHut: create(BUILDING, 1, 1, 3000),
-        boat: create(VEHICLE, BOAT, 0, 1000),
-        balloon: create(VEHICLE, BALLOON, 0, 1500),
-      }
-      // Only the Shaman may use it
-      const trigger = engine.call('vault_trigger', scenery(STONE_HEAD).address)
-      engine.bytes.set([3], trigger + 0x68)
-      engine.bytes.set([1], trigger + 0x6d)
-    },
-  })
-  play(it, 125)
-  let [back, told] = [0, 0]
-  const replace = match['replace'].bind(match)
-  match['replace'] = () => (back++, replace())
-  const click = (place: Place) => {
-    // The pointer rests there before and after, while turns go by
-    for (const down of [undefined, undefined, true, false, undefined, undefined]) {
-      game.point({ screen: { x: 300, y: 200 }, ...place })
-      turn(() => {
-        if (down !== undefined) game.mouse(MOUSE.left, down)
-        match.give()
-      })
-      const own = orders().slice(told)
-      told += own.length
-      server(
-        match.turn - 1,
-        ...own.map(packet => record(new DataView(packet.buffer).getUint32(0, true), 0, packet)),
-        ...(busy ? [other(match.turn - 1, 1, LET_GO, 0, 0)] : [])
-      )
-    }
-  }
-  const { hut, hisHut, boat, balloon } = things[0]!
-  const { start_x: x, start_y: y } = player
-  const shaman = onPerson(game.view('object', player.shaman))
-  const head = onThing(scenery(STONE_HEAD))
-  const [brave, sailor, pilot] = braves().map(onPerson) as [Place, Place, Place]
-  const water = { ground: { x: 0, y: 0 } }
-  const rows: Record<string, Place[]> = {
-    ground: [brave, { ground: { x: x + 1500, y } }],
-    water: [brave, water],
-    'enemy man': [brave, onPerson(braves(1)[0]!)],
-    'enemy hut': [brave, onThing(hisHut)],
-    'own hut': [brave, onThing(hut)],
-    tree: [brave, onThing(scenery(TREE))],
-    'boat, water': [sailor, onThing(boat), water],
-    'balloon, water': [pilot, onThing(balloon), water],
-    'stone head': [brave, head],
-    'stone head, Shaman': [shaman, head],
-  }
-  const given = Object.entries(rows).map(([name, places]) => {
-    const before = orders().length
-    places.forEach(click)
-    return [name, orders().slice(before)] as const
-  })
-  return { given, back }
-}
-
-test('a click gives the same order however busy the enemy is', { skip }, async t => {
-  const runs: Awaited<ReturnType<typeof clicks>>[] = []
-  await t.test('quiet', async one => void runs.push(await clicks(one, false)))
-  await t.test('busy', async one => void runs.push(await clicks(one, true)))
-  assert.equal(runs[0]!.back, 0)
-  assert.ok(runs[1]!.back > 50)
-  // The first order of each row chooses somebody
-  const kinds = runs[0]!.given.map(([name, all]) => [name, ...all.slice(1).map(one => one[4])])
-  assert.deepEqual(kinds, [
-    ['ground', WALK],
-    ['water'],
-    ['enemy man', ATTACK],
-    ['enemy hut', RAID],
-    ['own hut', ENTER],
-    ['tree', CHOP],
-    ['boat, water', BOARD, WALK],
-    ['balloon, water', BOARD, WALK],
-    ['stone head'],
-    ['stone head, Shaman', PRAY],
-  ])
-  // All of an order but its turn
-  const [quiet, busy] = runs.map(({ given }) =>
-    given.map(([name, all]) => [name, ...all.map(one => one.slice(4).join(' '))])
-  )
-  assert.deepEqual(busy, quiet)
 })
 
 test('to go back to the same turns changes nothing in memory', { skip }, async t => {
@@ -571,6 +272,9 @@ test('to go back to the same turns changes nothing in memory', { skip }, async t
   engine.call('set_follow_camera_mode', 3, 0, 0)
   engine.call('start_portrait_follow', 0)
   engine.call('step_follow_camera')
+  // Only ghosts are chosen, and the last picture has shaken the ground
+  player.flags |= ONLY_GHOSTS
+  globals.load_level_flags |= HAS_SHAKEN
   const before = engine.bytes.slice(DATA, HEAP)
   goBack()
   const names = Object.entries(engine.description.globals).toSorted(([, a], [, b]) => a[0] - b[0])

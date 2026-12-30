@@ -3,6 +3,7 @@
 // Needs the built engine and the packed files of the game.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { holdsCast } from '../app/controls/at-once.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, setUp } from '../app/developer/recording.ts'
 import { readProgram } from '../bridge/built.ts'
@@ -130,6 +131,8 @@ function play(game: Game, course: Course, at?: number, then = (_page: Page) => {
       if (i === press) engine.call('click_spell_button', engine.call('spell_button', BLAST))
       controls.deliver()
     })
+    // What waits behind a cast needs no tick before its time
+    assert.ok(!holdsCast(game) || !controls.hurries)
   }
   seen.menu = isMenuOpen(game)
   return seen

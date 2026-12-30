@@ -5,6 +5,9 @@ import { pretendPage } from '../app/controls/pretend.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import type { Game, Pointed } from '../bridge/game.ts'
 
+/** What `at` says of the control panel. */
+export const PANEL = 'panel'
+
 /** Our controls on a page of 640 x 480, with what is under the pointer: of the world, and of the interface. */
 export function connect(
   game: Game,
@@ -18,17 +21,20 @@ export function connect(
     { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
     {
       at,
-      inPanel: () => undefined,
+      inPanel: (x: number, y: number) => (at() === PANEL ? { x, y } : undefined),
       ownRow: { takesKey: () => false },
       pressOwnRow: () => false,
+      wheel: () => false,
       under: () => ({}),
     } as unknown as Interface,
     camera
   )
   controls.mission!()
-  controls.draw!({
-    screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: 100 },
-  } as Moment)
+  const draw = () =>
+    controls.draw!({
+      screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: 100 },
+    } as Moment)
+  draw()
   camera.at(1, 1)
-  return { page, camera, controls }
+  return { page, camera, controls, draw }
 }
