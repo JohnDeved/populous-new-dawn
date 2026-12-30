@@ -70,6 +70,12 @@ export class Element {
       part.show(list, early, screen)
       parts.set(key, part)
     }
+    for (const [key, part] of this.parts) {
+      if (parts.has(key) || !(part instanceof Flight) || !part.flies) continue
+      // If this tick is early, what has landed in it is still on its way
+      part.show([], early)
+      parts.set(key, part)
+    }
     this.parts = parts
   }
 
@@ -137,8 +143,9 @@ class Painting implements Part, Sheet {
   private seen: { items: readonly PaintedItem[]; box: Box } | undefined
   /** It was laid out for this one. */
   private screen: Screen | undefined
-  /** Where it was in the last tick. */
+  /** Where it was in the last tick, and in the one before. */
   private from?: Box
+  private older?: Box
   /** The point of the map where it stands at the end of the shown turn. */
   private spot?: Spot | undefined
 
@@ -155,6 +162,7 @@ class Painting implements Part, Sheet {
   show(items: readonly PaintedItem[], early: boolean, screen: Screen): void {
     if (screen === this.screen && isEqual(items, this.items)) {
       // The same things at the same places
+      this.older = this.from
       this.from = this.box
       return
     }
@@ -165,6 +173,7 @@ class Painting implements Part, Sheet {
       ? { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) }
       : nearby(around(items), screen)
     this.items = items
+    this.older = this.from ?? box
     this.from = this.from ? this.box : box
     this.box = box
     if (this.spot) return
@@ -189,7 +198,7 @@ class Painting implements Part, Sheet {
   draw(view: View, card: Card): void {
     const { screen, moment, project, pointer, drag } = view
     const { scale } = screen
-    const { items, box, spot, from, seen } = this
+    const { items, box, spot, from, older, seen } = this
     const { glide, at } = items[0]!
     let anchor = at === 'pointer' ? pointer : at === 'drag' ? drag : undefined
     let left = 1
@@ -213,8 +222,13 @@ class Painting implements Part, Sheet {
     if (glide && from) {
       // Its middle moves evenly, also while it grows
       const back = 1 - moment.tickPart
-      x += (from.x - x + (from.width - box.width) / 2) * back
-      y += (from.y - y + (from.height - box.height) / 2) * back
+      x += (from.x - x + (from.width - box.width) / 2) * Math.min(back, 1)
+      y += (from.y - y + (from.height - box.height) / 2) * Math.min(back, 1)
+      // An early tick has come while it was still on the way before
+      if (back > 1 && older) {
+        x += (older.x - from.x + (older.width - from.width) / 2) * (back - 1)
+        y += (older.y - from.y + (older.height - from.height) / 2) * (back - 1)
+      }
     }
     if (anchor) {
       x += anchor.x

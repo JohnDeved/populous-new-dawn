@@ -61,7 +61,6 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 `point` says what is under the pointer: ground, person, thing, an info panel and its entry, a link or button of the encyclopaedia, a row of a menu. `key` and `mouse` pass on what the player does. The engine decides what that means: it finds the button of the control panel under the pointer, knows when a tooltip shows, which key fits first, what a box around people catches and whether a building fits. The interface only reads the result: `panels` and `buttons`, `tooltip_text` and `tooltip_shown`, `help_topic`, `menu`, the reward flights.
 
-- `readInput` runs the first part of the next tick before its time, up to where the engine has read its input. `tick` then does the rest. The engine does the same in the same order, so games and recordings stay the same (`tests/hands.test.ts`).
 - The place of the pointer counts in pixels of 640 x 480, whatever the window has.
 - `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost while the input is locked, the menu is open or the panel is hidden, like a click. With the help pointer, the encyclopaedia or the statistics open use `point` and `mouse`: a click then shows the help page of the button, or closes the statistics, and `pressButton` does not.
 - `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `docs/original/interface.md` describes them.
