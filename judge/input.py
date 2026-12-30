@@ -92,13 +92,17 @@ def fields(kind):
     return mask
 
 
+FIELD = r'^ +(?!extern|return)\w[\w:<>, *\[\]]*;'  # such as `  u16 pointer_x, pointer_y;`
+
+
 def watched():
     """Which bytes of the original's data our code names, as a mask."""
     text = (RAW / 'original.h').read_text()
+    code = {p: re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S) for p in CODE if p.stem not in PICTURE_ONLY}
     # A field of a record can have the name of a global, such as `pointer_x`: where records/ declares it, and
     # where somebody uses it as `place->pointer_x`
-    code = '\n'.join(re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S)
-                     for p in CODE if p.stem not in PICTURE_ONLY and p.parent.name != 'records')
+    code = '\n'.join(re.sub(FIELD, '', text, flags=re.M) if p.parent.name == 'records' else text
+                     for p, text in code.items())
     used = set(re.findall(r'\w+', re.sub(r'(->|\.)\s*[A-Za-z_]\w*', '', code)))
     known = {item['name']: int(at, 16) for at, item in NAMES['globals'].items() if item.get('name')}
     simple = dict(uint8_t=1, int8_t=1, char=1, uint16_t=2, int16_t=2, wchar_t=2)

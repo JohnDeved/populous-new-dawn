@@ -178,6 +178,9 @@ class Replay(Pair):
         self.end = None
         self._begin()
         self.mask, self.known, self.in_globe = watched(), set(), False
+        # Both sides set the view of the land here, which input.py leaves out
+        for name, length in (('pointer_x', 2), ('pointer_y', 2), ('depth_offset', 4)):
+            self.mask[address(name) - DATA[0]:address(name) - DATA[0] + length] = True
         # When a menu was touched last, by the clock of the original. The page has another one
         for name, length in (*CHANGED_BY_PICTURES, ('menu_idle_since', 4)):
             self.mask[address(name) - DATA[0]:address(name) - DATA[0] + length] = False
