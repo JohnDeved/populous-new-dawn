@@ -284,13 +284,18 @@ async function playPiece({ name, number, count }: NonNullable<Task['piece']>) {
   return { recording, result }
 }
 
-/** Plays a recording in one go, and cuts it for the next time. */
-async function playWhole(content: Uint8Array<ArrayBuffer>, wins: boolean, activity?: Activity) {
+/** Plays a recording in one go, and cuts it for the next time if it may. */
+async function playWhole(
+  content: Uint8Array<ArrayBuffer>,
+  wins: boolean,
+  mayCut: boolean,
+  activity?: Activity
+) {
   const recording = await unpack(content)
   let cutter: Cutter | undefined
   const result = await replay(recording, wins, activity, {
     begun(game) {
-      if (!wins && canCut(recording)) cutter = new Cutter(game, recording)
+      if (mayCut && canCut(recording)) cutter = new Cutter(game, recording)
     },
     sum: ticks => cutter?.at(ticks),
   })
@@ -323,7 +328,13 @@ async function work({ file, wins, count, piece }: Task): Promise<Answer> {
       lines.push(`    ${short}: no recorded game`)
       return { ...failed, different: false }
     }
-    played = await playWhole(content, wins, activity)
+    try {
+      // The report of a player also has words, and what led to an error
+      played = await playWhole(content, wins, !wins && !report, activity)
+    } catch (error) {
+      lines.push(`BAD ${short}: ${error instanceof Error ? error.stack : error}`)
+      return failed
+    }
   }
   const { recording, result } = played
   const { game, difference, won, blastFull, unusedMana } = result
@@ -408,8 +419,10 @@ async function main(given: string[]) {
         .toSorted()
         .map(name => fileURLToPath(new URL(name, FOLDER)))
   if (!wanted.length) throw new Error('No recordings found')
+  const atOnce = Number(values['at-once'])
+  if (!(atOnce >= 1)) throw new Error('--at-once needs a number')
   const before = performance.now()
-  const cut = wins || values.whole ? new Map<string, number>() : countPieces()
+  const cut = wins || count || values.whole ? new Map<string, number>() : countPieces()
   const contents = new Map(wanted.map(file => [file, read(file)]))
   const tasks = [...contents].map(([file, content]) => {
     const name = nameOf(content)
@@ -418,7 +431,7 @@ async function main(given: string[]) {
     return { file, size: content.length, pieces }
   })
   const most = tasks.reduce((sum, { pieces }) => sum + (pieces.length || 1), 0)
-  const pool = createPool(Math.min(most, Math.max(1, Number(values['at-once']))))
+  const pool = createPool(Math.min(most, atOnce))
 
   async function judge(file: string, pieces: Task['piece'][]): Promise<Answer> {
     const task = { file, wins, count }
