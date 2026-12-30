@@ -89,6 +89,11 @@ export class Rules {
       this.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
   }
 
+  /** `sum_words` of original/raw/runtime.c, over so many words from an address that is a multiple of 4. */
+  sumWords(at: number, count: number): number {
+    return (this.exports['sum_words'] as GameFunction)(at, count)
+  }
+
   /** Address of a global of the original, or of a function. */
   address(name: string): number {
     const found = this.addresses.get(name)
@@ -103,8 +108,16 @@ export class Rules {
 
   /** What a call of this function runs now: the original, or a mod. */
   occupant(name: string): GameFunction {
-    return this.table.get(this.data.getUint32(this.slot(name), true)) as GameFunction
+    let last = this.occupants.get(name)
+    const place = this.data.getUint32(last?.slot ?? this.slot(name), true)
+    if (last?.place !== place) {
+      last = { slot: this.slot(name), place, run: this.table.get(place) as GameFunction }
+      this.occupants.set(name, last)
+    }
+    return last.run
   }
+  /** What each slot had last. To look into the table takes longer than many a function. */
+  private readonly occupants = new Map<string, { slot: number; place: number; run: GameFunction }>()
 
   /** The function that the game itself has in a slot. */
   original(name: string): GameFunction {
@@ -118,6 +131,7 @@ export class Rules {
     let place = this.places.get(name)
     if (place === undefined) this.places.set(name, (place = this.table.grow(1)))
     this.table.set(place, tableEntry(parameters, result, content))
+    this.occupants.delete(name)
     this.data.setUint32(this.slot(name), place, true)
   }
 

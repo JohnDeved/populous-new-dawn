@@ -117,46 +117,56 @@ const GZIP = 0x1f
 /** Letters that `String.fromCharCode` takes at once. */
 const MANY = 0x8000
 
-/** The checksum works in it. */
-let scratch = new Uint8Array()
-
 /**
  * One number for the whole state of the game. Left out are bytes that the original copies from
  * memory it never set, and its notes about what it has drawn. judge/replay.py has the same.
  */
 export function checksum(game: Game): number {
   const { rules, state } = game
-  const length = game.sizeOf('game_state')
-  if (scratch.length !== length) scratch = new Uint8Array(length)
-  const content = scratch
-  content.set(rules.bytes.subarray(state.address, state.address + length))
-  const clear = (start: number, size: number, count: number, places: number[]) => {
-    for (let i = 0; i < count; i++)
-      for (const place of places) content[start - state.address + i * size + place] = 0
+  const { bytes } = rules
+  const start = state.address
+  let sum = rules.sumWords(start, game.sizeOf('game_state') >> 2)
+  // It is a sum, so what does not count is taken out again. No byte may go twice
+  const routes = game.sizeOf('route')
+  for (let i = 0; i < ROUTES; i++) {
+    const at = state.routes + i * routes
+    sum -= share(bytes, start, at + 7) + share(bytes, start, at + 11)
   }
-  clear(state.routes, game.sizeOf('route'), ROUTES, [7, 11])
-  clear(state.address + NEW_ROUTE, 0, 1, [7, 11])
-  clear(state.failed_routes, game.sizeOf('failed_route'), FAILED_ROUTES, [4, 5, 8, 9])
-  const [objects, size] = [state.objects - state.address, game.sizeOf('object')]
+  sum -= share(bytes, start, start + NEW_ROUTE + 7) + share(bytes, start, start + NEW_ROUTE + 11)
+  const failed = game.sizeOf('failed_route')
+  for (let i = 0; i < FAILED_ROUTES; i++)
+    for (const place of [4, 5, 8, 9])
+      sum -= share(bytes, start, state.failed_routes + i * failed + place)
   const { fields } = rules.description.records.object!
   const [flags, kind, model] = ['render_flags', 'class', 'model'].map(
-    wanted => objects + fields.find(([, , name]) => name === wanted)![0]
+    wanted => fields.find(([, , name]) => name === wanted)![0]
   ) as [number, number, number]
+  const [objects, size] = [state.objects, game.sizeOf('object')]
   for (let i = 0; i < OBJECTS; i++) {
-    const at = i * size
-    content[flags + at]! &= 0xfe
-    if ([GENERAL, FREE].includes(content[kind + at]!) && content[model + at] === REWARD)
-      clear(state.objects + at, 0, 1, REWARD_PLACE)
+    const at = objects + i * size
+    sum -= share(bytes, start, at + flags, 1)
+    const known = bytes[at + kind]
+    if ((known === GENERAL || known === FREE) && bytes[at + model] === REWARD)
+      for (const place of REWARD_PLACE) sum -= share(bytes, start, at + place)
   }
+  const [orders, length] = [state.orders, game.sizeOf('order')]
   for (let i = 0; i < ORDERS; i++) {
-    const at = state.orders + i * game.sizeOf('order')
-    const [command, , low, high] = content.subarray(at - state.address)
-    if (WITHOUT_B.has(command!) || (!command && !low && !high)) clear(at, 0, 1, [8, 9])
+    const at = orders + i * length
+    const command = bytes[at]!
+    if (WITHOUT_B.has(command) || (!command && !bytes[at + 2] && !bytes[at + 3]))
+      sum -= share(bytes, start, at + 8) + share(bytes, start, at + 9)
   }
-  const words = new Int32Array(content.buffer)
-  let sum = 0
-  for (let i = 0; i < words.length; i++) sum += Math.imul(words[i]!, Math.imul(i, MIX) | 1)
   return sum >>> 0
+}
+
+/** The odd number that a word of the state counts with, as in `sum_words` of original/raw/runtime.c. */
+const factorOf = (word: number) => Math.imul(word, MIX) | 1
+
+/** What these bits of a byte add to the sum of the state that begins at `start`. */
+function share(bytes: Uint8Array, start: number, at: number, bits = 0xff): number {
+  const value = bytes[at]! & bits
+  const place = at - start
+  return value && Math.imul(value << (8 * (place & 3)), factorOf(place >> 2))
 }
 
 /** How a mission is started for a recording. What it brings from a campaign is in its memory. */
@@ -184,9 +194,12 @@ export class Playback {
   private readonly game: Game
   readonly recording: Recording
   private readonly turns = new Set<number>()
-  private readonly told = new Map<string, number[]>()
+  /** Values of `set`, by their address. */
+  private readonly told = new Map<number, Uint8Array>()
   private next = 0
   private now: Moment = { tick: 0 }
+  /** `now` is over, and only the pointer is left of it. */
+  private rests = false
 
   constructor(game: Game, recording: Recording) {
     this.game = game
@@ -248,23 +261,29 @@ export class Playback {
 
   /** What comes before the next tick. True: a turn belongs to it. */
   before(): boolean {
-    const { game, recording, told } = this
+    const { game, recording } = this
     const moment = recording.moments[this.next]
     if (moment?.tick === this.ticks) {
       this.now = { ...moment, flights: moment.flights?.slice() }
       this.next++
-    } else {
+      this.rests = false
+      for (const step of moment.before ?? []) this.hear(step)
+    } else if (!this.rests) {
       const { tick, before, during } = this.now
       this.now = { tick, before: before?.filter(isPoint), during: during?.filter(isPoint) }
+      this.rests = true
     }
-    const { before = [] } = this.now
-    for (const [kind, name, ...values] of before) if (kind === 'set') told.set(name, values)
-    for (const [name, values] of told) {
-      const at = game.rules.address(name)
-      values.forEach((value, i) => game.rules.data.setInt32(at + 4 * i, value, true))
-    }
-    for (const step of before) this.take(step)
+    for (const [at, values] of this.told) game.rules.bytes.set(values, at)
+    for (const step of this.now.before ?? []) this.take(step)
     return this.turns.has(this.ticks++)
+  }
+
+  private hear([kind, name, ...values]: Step): void {
+    if (kind === 'set')
+      this.told.set(
+        this.game.rules.address(name),
+        new Uint8Array(new Int32Array(values as number[]).buffer)
+      )
   }
 
   /** Where the rules read their input. */

@@ -50,10 +50,8 @@ def recordings():
 
 
 def ours(options):
-    files = [(recording['ticks'], file) for file, recording in recordings() if recording.get('confirmed')]
-    for number in range(1, options.at_once + 1):
-        if some := share(files, number, options.at_once):
-            yield len(some), 'replay.ts', *(file for _, file in some)
+    files = [file for file, recording in recordings() if recording.get('confirmed')]
+    yield len(files), 'replay.ts', '--whole', '--at-once', options.at_once, *files  # it shares the cores itself
 
 
 def new(options):
@@ -168,7 +166,10 @@ def main():
             stuck += ended == 'STUCK'
             print(f'{ended} {seconds:4.0f} s  {name}', flush=True)
             if ended != 'same':
-                print(*(f'    {line.rstrip()[:300]}' for line in said[-LAST if ended == 'DIFFERS' else -1:]), sep='\n', flush=True)
+                # replay.ts plays many games. Those that differ count, each with the line behind it
+                bad = [line for before, line in zip(['', *said], said) if 'BAD ' in (before[:4], line[:4])]
+                print(*(f'    {line.rstrip()[:300]}' for line in (bad or said)[-LAST if ended == 'DIFFERS' else -1:]),
+                      sep='\n', flush=True)
     print(f'{len(runs)} runs, {different} differ, {stuck} stuck')
     sys.exit(bool(different + stuck))
 

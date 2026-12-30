@@ -43,7 +43,7 @@ IR = ['--target=wasm32', '-O2', '-Wno-override-module', '-c']
 # Our own data and stack lie below the original's first global
 LINK = ('--no-entry --export-table --growable-table --import-memory --allow-undefined --stack-first '
         '-z stack-size=1048576 --global-base=1048576 --no-check-features').split()
-EXPORTS = ('call_address', '__stack_pointer')
+EXPORTS = ('call_address', 'sum_words', '__stack_pointer')
 WORKERS = os.cpu_count() if os.environ.get('CI') else 2  # other work shares our own machines
 ARGUMENTS = 8  # as many as any function called through a pointer takes
 SHORT = {('i8', 's'): 'i8', ('i8', 'z'): 'u8', ('i16', 's'): 'i16', ('i16', 'z'): 'u16', ('i1', 'z'): 'u8'}

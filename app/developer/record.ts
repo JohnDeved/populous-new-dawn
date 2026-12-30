@@ -25,7 +25,7 @@ import {
   TOLD_BITS,
 } from './recording.ts'
 
-/** Turns between two checksums, and while somebody plays: it takes half a millisecond. */
+/** Turns between two checksums, and while somebody plays. */
 export const SUM_EVERY = 24
 const SUM_IN_PAGE = 120
 /** So many moments are packed at once, about every ten seconds while the pointer moves. */
