@@ -66,7 +66,7 @@ With the real mouse, keys and fingers in Chromium: `node tests/page/FILE`.
 | `settings.ts`, `welcome.ts`, `windows.ts`, `mods.ts` | our settings; the questions for a new player; windows made with React; mods |
 | `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
 | `../saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
-| `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
+| `line.ts`, `release.ts`, `errors.ts` | a slow or broken line; a new release while pages are open, also in Firefox and WebKit; errors of each part |
 | `price.ts` | what each pass of a picture costs a real card: ten frozen scenes, old and new code in turn |
 | `report.ts` | reports of players: the window, the file, and the replay of it |
 | `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page |
