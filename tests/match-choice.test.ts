@@ -195,7 +195,7 @@ test('a cast that waits is called out with the word of its spell', { skip }, asy
   game.engine.call('set_spell_stock', 0, LIGHTNING, 3)
   const she = game.view('person', game.player.shaman)
   const words: number[] = []
-  game.events.on('play_sound', (object, word) => void (object === she.address && words.push(word!)))
+  game.events.on('play_sound', (whose, cue) => void (whose === she.address && words.push(cue!)))
   const before = match.turn
   turn(() => {
     slower()
