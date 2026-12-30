@@ -68,22 +68,25 @@ export class Activity {
     }
   }
 
-  show(until: number): void {
-    console.log('    Idle payouts while in control, by follower type')
+  /** Lines for people. */
+  tell(until: number): string[] {
+    const lines: string[] = []
+    lines.push('    Idle payouts while in control, by follower type')
     for (const { name, payouts, idle, missed, byWindow } of this.rows) {
       if (!payouts) continue
       const peak = [...byWindow].toSorted((a, b) => b[1] - a[1])[0]
       const when = peak
         ? `, most in turns ${peak[0]}–${Math.min(peak[0] + WINDOW - 1, until)} (${peak[1]})`
         : ''
-      console.log(`      ${name}  ${idle}/${payouts}, ${missed} base mana missed${when}`)
+      lines.push(`      ${name}  ${idle}/${payouts}, ${missed} base mana missed${when}`)
     }
     if (this.longest) {
       const { from, to, x, y, payouts } = this.longest
-      console.log(
+      lines.push(
         `    Longest Brave wait began at (${x},${y}), turns ${from}–${to} (${payouts} idle payouts)`
       )
     }
-    console.log(`    During locks, messages and Armageddon, ${this.automatic} base mana missed`)
+    lines.push(`    During locks, messages and Armageddon, ${this.automatic} base mana missed`)
+    return lines
   }
 }
