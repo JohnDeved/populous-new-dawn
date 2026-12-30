@@ -362,7 +362,7 @@ export function land(stage: Stage): Layer {
       shore.look(painter.rows, painter.landRow)
     }
     finest = relief.ready && looks.land === 'ultra'
-    const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition} ${Boolean(stage.hd?.mist)}`
+    const style = `${finest} ${side} ${landPixels} ${waterPixels} ${mods.edition} ${Boolean(stage.hd?.mist)} ${Boolean(stage.hd) && painter.isDesert}`
     const other = style !== shown || shownFor !== stage.hd
     shownFor = stage.hd
     shown = style

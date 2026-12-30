@@ -180,10 +180,10 @@ export class Materials {
   readonly walls = new Walls(this.details, PICTURES + 1)
   /** The details are painted. */
   readonly ready: Promise<void>
-  /** 0 in a desert, whose pale ground is never snow. */
-  private readonly frosty = uniform(1)
-  get isDesert(): boolean {
-    return !this.frosty.value
+  /** Its pale ground is never snow, so its shader is a shorter one. After a change the land needs another. */
+  isDesert = false
+  private get frosty(): Node<'float'> {
+    return float(this.isDesert ? 0 : 1)
   }
   /** Turns of the game, for what moves. */
   private readonly turn = uniform(-1)
@@ -300,7 +300,7 @@ export class Materials {
       )
     )
     this.walls.load(painter, this.detail)
-    this.frosty.value = Number(!painter.isDesert)
+    this.isDesert = painter.isDesert
     this.dunes.value.set(...(DUNES[colours.bank] ?? DUNE))
     this.details.needsUpdate = true
     for (let cell = 0; cell < CELLS; cell++) this.add(cell)
@@ -560,7 +560,7 @@ export class Materials {
     const tone = relief.z.mul(0.08).toVar()
     const pool = float(0).toVar()
     const plate = float(0).toVar()
-    const cold = whiteOf(own).mul(this.frosty).toVar()
+    const cold = this.isDesert ? float(0) : whiteOf(own).toVar()
 
     // The wide bumps, weaker on steep land where they are drawn out
     const strong = mix(0.8, this.dunes.x, grains).sub(wet.mul(0.5)).mul(up.y.mul(up.y))
@@ -824,7 +824,7 @@ export class Materials {
     const shine = float(0).toVar()
 
     const white = grains.mul(cold).toVar()
-    If(white.greaterThan(0.02), () => {
+    const snows = () => {
       // Light goes into snow and comes out beside: it runs softly around every bump, and the shade is blue
       const side = dot(normal, air.toSun).toVar()
       const comes = sunny.div(side.max(0.1)).clamp(0, 1)
@@ -837,15 +837,18 @@ export class Materials {
       const shade = sunny.div(air.toSun.y).oneMinus().clamp(0, 1).sub(tone.mul(4)).clamp(0, 1)
       const snowy = seen.add(glow).mul(mix(vec3(1.15), vec3(0.88, 1.02, 1.28), shade))
       seen.assign(mix(seen, snowy, white))
-    })
+    }
+    if (!this.isDesert) If(white.greaterThan(0.02), snows)
 
     // Sand and snow glitter, but only where they are dry
     const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
     const dry = sunny.mul(grains).mul(strand.oneMinus()).toVar()
     const flash = vec3(0).toVar()
-    If(dry.mul(cold).greaterThan(0.02), () => {
-      flash.assign(this.sparkle(ground.grain, side, dry.mul(cold)))
-    })
+    if (!this.isDesert) {
+      If(dry.mul(cold).greaterThan(0.02), () => {
+        flash.assign(this.sparkle(ground.grain, side, dry.mul(cold)))
+      })
+    }
     seen.addAssign(air.light.mul(flash))
     shine.assign(flash.g.mul(0.02))
     // Sand does it neither in the shade nor at night or in rain
