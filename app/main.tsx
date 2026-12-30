@@ -53,6 +53,7 @@ import { showReport } from './windows/report/report.ts'
 import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
+import { tellBrowser } from './windows/browser/browser.ts'
 import { createWindows } from './windows/windows.ts'
 
 /** Cue of a button. */
@@ -514,6 +515,11 @@ async function start() {
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
+  // A program that drives the page only sees it with ?browser
+  if (address.has('browser') || !(plain || navigator.webdriver))
+    void tellBrowser(windows, address.has('browser')).catch((error: unknown) =>
+      complain(error, 'browser')
+    )
   if (scene) await showScene(scene)
   else if (test) await test.run()
   else if (first) await play(first, recording && startOf(recording))

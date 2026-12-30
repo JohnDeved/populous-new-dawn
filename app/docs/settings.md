@@ -58,6 +58,8 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 **A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Who comes by the link of a match is asked at his next visit, and `welcomed` is `false` until then. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
 
+**Who plays in Firefox or Safari** sees a small card in the main menu (`app/windows/browser/`): the game is made for Chrome and Edge. OK takes it away for good, `localStorage` keeps that. On an iPhone or iPad it does not name another browser, because every browser there is Safari inside. `?browser` shows it everywhere. The card is the part `Card`; if there is more than one, only the newest is seen.
+
 - The film shows the same seconds of a recorded game of mission 1 in both looks, one above the other, so they cannot drift apart. `node tools/looks.ts` makes it anew. **Do that after the look of 2D-HD has clearly changed.** The rewards over the Stone Heads are left out.
 - There are two sizes. Windows with more than 1920 pixels in a row get 2560 x 1440 in AV1, if the device plays that smoothly. All others get 1920 x 1080 in H.264.
 - Until the film comes, or if the browser does not play it, its first picture stands there.

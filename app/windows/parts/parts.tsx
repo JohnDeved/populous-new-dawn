@@ -111,6 +111,26 @@ export function Window({
   )
 }
 
+/**
+ * A small note in the corner. All beside it goes on. Of several only the newest can be seen. `children`: a `Text`
+ * and what else it says; `buttons`: below, on the right.
+ */
+export const Card = ({
+  title,
+  buttons,
+  children,
+}: {
+  title: string
+  buttons: ReactNode
+  children?: ReactNode
+}) => (
+  <aside className="pop-card">
+    <h2>{title}</h2>
+    {children}
+    <footer>{buttons}</footer>
+  </aside>
+)
+
 export const Heading = ({ children }: { children?: ReactNode }) => (
   <h2 className="pop-heading">{children}</h2>
 )
