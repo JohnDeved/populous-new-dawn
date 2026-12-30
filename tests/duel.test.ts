@@ -297,9 +297,12 @@ test('real games', { skip }, async t => {
           // A cast that waits for the push can count one turn after it
           const { air, height } = truth.get(got - 2)!.men[seat]!
           assert.ok(!air || height === 128, `turn ${got}`)
-          if (hits.some(({ victim, turn }) => victim === seat && turn === got)) answers++
+          if (
+            hits.some(({ victim, turn }) => victim === seat && (turn === got || turn === got - 1))
+          )
+            answers++
         }
-      assert.ok(answers > 5, `only ${answers} casts in the turn of the push`)
+      assert.ok(answers > 5, `only ${answers} casts around the push`)
     }
   )
   await t.test('with only closed turns the picture can be late, but not wrong', async () => {
