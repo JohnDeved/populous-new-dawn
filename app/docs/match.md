@@ -14,7 +14,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 ## The room
 
 - **The secret id** gives a player his seat back. The browser keeps it for the last four rooms. It is in no report, not in the console, and not in the address of the page.
-- **The host's options** come through the server as they are, so every page checks them. One with an option that it does not know leaves the room.
+- **The host's options** come through the server as they are, so every page checks them. One with an option that it does not know leaves the room. The page of the host shows a choice at once, and the next one builds on it.
 - **The files of the map** load as soon as it is chosen, and Ready only works once they are there. So nobody waits after Start.
 - **The next room** is known to all from the beginning (`next`). "Play again" needs no message: everybody goes there, the first one is the host, and each asks for his old seat.
 - **The way** to the server and back is the middle of the last five pings. The page says it when it has changed, at most every 10 seconds.
@@ -23,7 +23,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 ## The line
 
 - In a match something comes all the time. After 4 seconds without it the page closes the line itself, because a browser can take a minute. It tries again at once, then less and less often, and at once when the network is back or somebody looks at the page.
-- A refusal ends it, only not `flood`. After `again` it must not come back, or two tabs fight for one seat.
+- A refusal ends it, only not `flood`. After `again` it must not come back by itself, or two tabs fight for one seat. The page says why, and "Try again" loads it once more. After `gone`, `over`, `playing` and `kicked` that is of no use, so the address forgets the room.
 - Nothing hangs on timers or pictures, which a hidden page hardly has. What comes from the server is answered with `here`, and makes the match work if there was no tick for 100 ms.
 
 ## In and out
@@ -44,4 +44,4 @@ A player who is beaten before the end may watch the others.
 
 ## Tests
 
-`tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too.
+`tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `node tests/page/match.ts` plays whole matches in real pages, with a long way, a cut line, a reload or a hidden page.
