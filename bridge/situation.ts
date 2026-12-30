@@ -9,19 +9,21 @@ export const [PLAYING, MENUS, STAR_MAP, CREDITS] = [2, 7, 10, 12]
 /** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
 export const [SET_UP, RUNS, LEFT] = [1, 3, 5]
 /**
- * `menu`: the main one, the question about the tutorial, saved games, options, saving, the one over a
- * game, Quit Game, the title page.
+ * `menu`: the main one, the question about the tutorial, saved games, Multiplayer, options, saving, the
+ * single levels, which no row opens, the one over a game, Quit Game, the title page.
  */
 export const [
   MAIN_MENU,
   FIRST_TIME,
   LOAD_MENU,
+  MULTIPLAYER,
   OPTIONS,
   SAVE_MENU,
+  LEVELS,
   GAME_MENU,
   QUIT_GAME,
   TITLE_PAGE,
-] = [0, 2, 3, 13, 14, 16, 19, 20]
+] = [0, 2, 3, 4, 13, 14, 15, 16, 19, 20]
 /** Bit of `menu_flags`: the pointer counts in menus. A key switches to the keys, a move back to it. */
 export const MOUSE_MODE = 0x20
 /** Missions of the campaign. */

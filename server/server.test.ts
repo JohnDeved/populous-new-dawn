@@ -521,6 +521,30 @@ test('a page may say where the object should be, from the list only', async () =
     assert.equal(await near(query), undefined, query)
 })
 
+test('everybody sees how long the way of each player is, in one message and without a write', () => {
+  const place = new Place()
+  const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+  const kept = structuredClone(place.kept)
+  const before = a.said.length
+  a.say({ trip: 41.7 })
+  b.say('{"trip":1e999}')
+  b.say({ trip: 118 })
+  a.say({ trip: 39 })
+  pass(1000)
+  const trips = () => b.room().seats.map(one => one?.trip)
+  assert.deepEqual(trips(), [40, 120, undefined, undefined])
+  assert.equal(a.said.length, before + 1)
+  assert.deepEqual(place.kept, kept)
+  // About the same
+  a.say({ trip: 41 })
+  pass(1000)
+  assert.equal(a.said.length, before + 1)
+  // A new line has none
+  a.gone()
+  place.join('ann')
+  assert.deepEqual(trips(), [undefined, 120, undefined, undefined])
+})
+
 test('pings are answered by the platform, and do not keep a player in the match', () => {
   const { a, b } = playing()
   assert.deepEqual([...answers], [['ping', 'pong']])

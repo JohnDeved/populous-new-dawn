@@ -1,6 +1,6 @@
 # How the browser part fits together, and what is left of phase 3
 
-`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`. `mods.md` is for makers of mods. `bridge/README.md` describes the connection to the engine.
+`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`, `match.md`. `mods.md` is for makers of mods. `bridge/README.md` describes the connection to the engine.
 
 **Words.** A **turn** is one step of the engine, 12 per second. A **tick** is one picture of the original, 40 per second. A **picture** is one drawn frame of our display, at any rate. A **unit** is one pixel of the original at 640 x 480.
 
@@ -37,6 +37,7 @@
 | `app/interface/` | panel, messages, menus, star map, encyclopaedia, result, credits, films | |
 | `app/controls/` | mouse, keyboard, touch, the camera under the player's hands, own keys | |
 | `app/sound/` | voices, ambience, music | |
+| `app/match/` | the room of a match of several players, and the line to it. See `match.md` | |
 | `app/saves/` | saved games, the automatic one | |
 | `app/mods/` | finds, loads, orders and removes mods, and makes the `Api` that each gets. See `mods.md` | |
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
@@ -58,6 +59,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
 | `&state`, `&performance`, `?speedtest`, `?speedtest=HD day,HD night` | numbers. The speed test can play some of its scenes only |
 | `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |
+| `?match=CODE`, `?match=new` | the room of a match, see `match.md` |
 | `?viewer` | the original's pictures of all scenes next to ours |
 
 ## 3. C or TypeScript?
