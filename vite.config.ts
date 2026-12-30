@@ -137,6 +137,9 @@ function gameFiles(): Plugin {
 // The performance display says which version it measures
 const version = "git describe --always --dirty --exclude '*' || echo unknown"
 process.env.VITE_VERSION ??= execSync(version, { encoding: 'utf8' }).trim()
+// Players of a match need the same game, but not the same page, which changes many times a day
+const sameGame = 'git rev-parse HEAD:engine HEAD:bridge HEAD:tools/files.json || echo unknown'
+process.env.VITE_MATCH ??= execSync(sameGame, { encoding: 'utf8' }).replace(/(.{1,8}).*\n/g, '$1')
 
 export default defineConfig({
   // The build runs from any folder of a host

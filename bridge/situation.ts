@@ -44,6 +44,8 @@ export const [STATISTICS_OPEN, LOCKED, MENU_OPEN] = [0x20, 0x10000000, 0x8000000
  * of a level, the mission is won or lost, and a question waits for yes or no.
  */
 export const [PAUSED, NO_PANEL, WON, LOST, QUESTION] = [2, 4, 0x2000000, 0x4000000, 0x80000000]
+/** Another one: a game with others, see match.ts. The start of a mission does not clear it. */
+export const NETWORK = 8
 /** Another one: the building in hand does not fit here. */
 export const NO_PLACE = 0x200000
 /** Bits of `tribe.flags`: a script says that the tribe has won or lost. */

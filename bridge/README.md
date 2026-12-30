@@ -42,6 +42,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
 | `match-sum.ts` | The number that must be the same for all players after a turn |
+| `match-file.ts` | What it takes to play a match again: its plan and its orders, for reports |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
 
 ## How it works
@@ -80,14 +81,14 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 `Match` runs a match of several players. It gets and gives bytes, and knows nothing of lines, rooms and pages; those are in [server/README.md](../server/README.md). The game runs ahead of the server, so an order happens at once. It goes back when the others have done something that it did not foresee.
 
-    const match = new Match(game, { map: 133, seat: 0, empty: [3], teams: [1, 1, 1, 1], seed: 0 }, {
+    const match = new Match(game, { map: 133, seat: 0, empty: [3], teams: [1, 1, 1, 1], seed: 0, names: ['Ann', 'Bob', 'Cleo'] }, {
       send: bytes => socket.send(bytes), // 15 bytes are an order, 8 a sum
       ended: result => {},               // 'won' or 'lost'
       out: seat => {},                   // this tribe is beaten, or its player has left
       died: ({ id, seat, model }) => {},
     })
 
-The packs `core` and those of the map must be there before. Everybody plays the improved game. What `ended`, `out` and `died` tell is certain. So are the messages of the engine, and `WON` and `LOST` in `session_flags`; they come later than the picture by the way to the server.
+The packs `core` and those of the map must be there before. Of a name count 15 letters, and what the fonts of the original do not have becomes the letter without its sign, or `?`. Everybody plays the improved game. What `ended`, `out` and `died` tell is certain. So are the messages of the engine, and `WON` and `LOST` in `session_flags`; they come later than the picture by the way to the server.
 
 | When | Call |
 | --- | --- |

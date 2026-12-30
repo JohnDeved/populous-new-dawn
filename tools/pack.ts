@@ -50,6 +50,8 @@ const AMBIENCE: Record<string, number[]> = {
   'ambience u': [0xc6, 0xc7, 0xc8, 0xc9, 0xca],
 }
 
+/** The levels of the original for several players. All others are in `levels`. */
+const MAPS = 'maps'
 /** The second bank of models. The other one is in `core`. */
 const OWN_MODELS = 6
 
@@ -196,7 +198,8 @@ function main(folder = '.tools/game', target = 'packs') {
       if (!mission) continue
       const header = whole.subarray(at - length, at)
       index.missions[Number(mission)] = [
-        'levels',
+        // Not the name of this pack: one header lies in `core`, because the program starts with it
+        pack === MAPS ? MAPS : 'levels',
         `land ${bank(header[0x60]!)}`,
         ...(header[0x61] === OWN_MODELS ? [`models ${OWN_MODELS}`] : []),
       ]

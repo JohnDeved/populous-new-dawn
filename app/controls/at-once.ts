@@ -6,6 +6,8 @@
  * People, buildings and tribes only change with the turns. So for the engine this is an order at the start of
  * the next turn. The way out of a mission still goes with the turns.
  *
+ * In a match `hurryOrder` also sends the order to the others, see `Match.give`.
+ *
  * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`.
  */
 import type { Game } from '../../bridge/game.ts'
@@ -19,14 +21,14 @@ import {
   showsBox,
 } from '../../bridge/situation.ts'
 
-/** Bits of `session_flags`: other people play too, and the order that waits is kept for another turn. */
-const NOT_ALONE = 8 | 0x100
+/** Bit of `session_flags`: the order that waits is kept for another turn. */
+const KEPT = 0x100
 
 /** The player wants improved gameplay, and nothing speaks against it now. */
 export function isAtOnce(game: Game): boolean {
   const { globals, state } = game
   if (!(globals.session_flags_2 & IMPROVED) || !inMission(game)) return false
-  if (globals.session_flags & NOT_ALONE || globals.demo_flags & DEMO_PLAYS) return false
+  if (globals.session_flags & KEPT || globals.demo_flags & DEMO_PLAYS) return false
   // A held button shapes the land by one step in a turn
   if (state.game_flags & LAND_SHAPING) return false
   // Until the turns have left the mission, no menu may open

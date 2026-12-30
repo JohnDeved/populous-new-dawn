@@ -248,6 +248,7 @@ async function start() {
       return picture.inside()?.renderer.domElement
     },
     machine: () => watch.machine,
+    match: () => room?.match,
     lines,
     mods,
     show: (...given) => showReport(windows, ...given),
@@ -283,7 +284,14 @@ async function start() {
     add('room', made)
     add(
       'match window',
-      createMatchWindow({ game, windows, room: made, settings, tell: notes.fail })
+      createMatchWindow({
+        game,
+        windows,
+        room: made,
+        settings,
+        ownMenus: interfaces.ownMenus,
+        tell: notes.fail,
+      })
     )
     // A new version of the page takes the old files off the server, and a match is long
     void import('./windows/report/page.tsx').catch(() => {})

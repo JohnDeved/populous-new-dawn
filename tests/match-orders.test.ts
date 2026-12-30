@@ -6,20 +6,20 @@ import type { Game } from '../bridge/game.ts'
 import { MOUSE } from '../bridge/input.ts'
 import { GAP, Match } from '../bridge/match.ts'
 import { mayGive } from '../bridge/match-orders.ts'
-import { NETWORK } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import type { Records } from '../bridge/names.ts'
 import {
   BUILDING_IN_HAND,
   IMPROVED,
   LOCKED,
+  NETWORK,
   NO_PANEL,
   NO_PLACE,
   PAUSED,
   SKY,
   WON,
 } from '../bridge/situation.ts'
-import { booted, skip } from './match-play.ts'
+import { booted, files, skip } from './match-play.ts'
 
 const TURN = 1000 / 12
 /** Classes of objects, two models of the first, and one of the last. */
@@ -54,7 +54,7 @@ function record(turn: number, seat: number, packet: Uint8Array): Uint8Array {
 let booting: Promise<Game> | undefined
 /** The player of tribe 0 in a match of two. One game does for all of these tests, one after the other. */
 async function table(t: TestContext) {
-  const game = await (booting ??= booted())
+  const game = await (booting ??= booted(80))
   let now = 1000
   const sent: Uint8Array[] = []
   const told: string[] = []
@@ -735,6 +735,7 @@ test('a mission after a match is a mission as always', { skip }, async t => {
   assert.ok(game.globals.session_flags & NO_PLACE)
   match.end()
   assert.equal(game.globals.session_flags & NO_PLACE, 0)
+  await files.load('mission 5')
   game.start(5, 'single')
   assert.equal(game.globals.session_flags & NETWORK, 0)
   assert.equal(game.globals.session_flags_2 & IMPROVED, 0)

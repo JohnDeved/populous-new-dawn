@@ -69,6 +69,7 @@ With the real mouse, keys and fingers in Chromium: `node tests/page/FILE`.
 | `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
 | `price.ts` | what each pass of a picture costs a real card: ten frozen scenes, old and new code in turn |
 | `report.ts` | reports of players: the window, the file, and the replay of it |
+| `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page |
 
 ## The report of a player
 

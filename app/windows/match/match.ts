@@ -4,13 +4,11 @@
  */
 import type { ComponentType } from 'react'
 import type { Game } from '../../../bridge/game.ts'
-import { inMission, MENUS } from '../../../bridge/situation.ts'
+import { inMission, MENUS, MULTIPLAYER } from '../../../bridge/situation.ts'
 import { late } from '../../late.ts'
 import type { Part, Room, Settings, Windows } from '../../parts.ts'
 import { createPeople, type People } from './people.ts'
 
-/** `menu`: Multiplayer. */
-const MULTIPLAYER = 4
 const NO_PAGE =
   'The page for matches does not come. There may be a new version, so please load the page again, or look at the connection'
 

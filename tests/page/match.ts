@@ -1,0 +1,457 @@
+/**
+ * A whole match in real pages: one browser window for each player, and between them the real server without
+ * a network. Clicks through the room as players do, and then lets each of them play as tests/match-bot.ts does.
+ *
+ *     node tests/page/match.ts [--players 2] [--map 80] [--delay 60] [--minutes 3] [--trouble reload|cut|hide]
+ *                              [--seconds 10] [--software]
+ *
+ * --delay is the way to the server and back in milliseconds. --trouble happens to the last player in the
+ * middle of the match, and lasts --seconds. The graphics card draws, or the times would say nothing; with
+ * --software the processor does. Starts its own page. A picture of each player goes to work/match/.
+ */
+import { mkdirSync, readFileSync } from 'node:fs'
+import { mock } from 'node:test'
+import { parseArgs } from 'node:util'
+import { gunzipSync } from 'node:zlib'
+import type { BrowserContext, Page, WebSocketRoute } from 'playwright-core'
+import { createServer } from 'vite'
+import type { Reports } from '../../app/developer/report.ts'
+import type { Flow } from '../../app/flow.ts'
+import type { Picture, Room, Settings } from '../../app/parts.ts'
+import { unzip } from '../../app/zip.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { Match } from '../../bridge/match.ts'
+import type { MatchFile } from '../../bridge/match-file.ts'
+import { IMPROVED, NETWORK, PLAYING, RUNS } from '../../bridge/situation.ts'
+import { openBrowser } from '../../tools/browser.ts'
+import { again, booted } from '../match-play.ts'
+
+/** What main.tsx puts into the page. */
+declare const game: Game
+declare const picture: Picture
+declare const settings: Settings
+declare const flow: Flow
+declare const reports: Reports
+declare const room: Room & { readonly match: Match | undefined }
+/** What `prepare` puts there. */
+declare const probe: Probe
+
+interface Probe {
+  /** Milliseconds between the pictures, while the bot plays. */
+  gaps: number[]
+  /** Milliseconds and pictures from the button of the mouse until its order is carried out. */
+  answers: [milliseconds: number, pictures: number][]
+  hide(on: boolean): void
+  /** Notes the answers from now on. */
+  listen(): void
+  play(seed: number): Promise<void>
+}
+
+const { values } = parseArgs({
+  options: {
+    players: { type: 'string', default: '2' },
+    map: { type: 'string', default: '80' },
+    delay: { type: 'string', default: '60' },
+    minutes: { type: 'string', default: '3' },
+    trouble: { type: 'string' },
+    seconds: { type: 'string', default: '10' },
+    software: { type: 'boolean', default: false },
+  },
+})
+const players = Number(values.players)
+const map = Number(values.map)
+const seconds = Number(values.seconds)
+const { trouble } = values
+/** Bytes of a sum, and of an order. */
+const [SUM, ORDER] = [8, 15]
+const SHAMAN = 7
+const CLICKS = 10
+const FOLDER = 'work/match'
+/** What each player may have as he likes. The games have to stay equal all the same. */
+const TASTES = [
+  { 'stay selected': false, improved: false },
+  { 'stay selected': true, improved: true },
+]
+
+// Before the server: it asks for lines of its own as soon as it is there
+const { Place, answers } = await import('../../server/place.ts')
+type Player = ReturnType<InstanceType<typeof Place>['join']>
+// Its clock is for tests that turn it. Here time passes by itself
+mock.timers.reset()
+
+let bad = 0
+function report(good: boolean, text: string, more: unknown = '') {
+  if (!good) bad++
+  console.log(`${good ? '    ' : 'BAD '}${text} ${more === '' ? '' : JSON.stringify(more)}`)
+}
+
+const places = new Map<string, InstanceType<typeof Place>>()
+/** Of each turn the sums that the players have sent, by name. */
+const sums = new Map<number, Map<string, number>>()
+const seen = { orders: 0, differs: 0, refused: [] as string[] }
+
+/** The lines of one player. They take their time, but nothing overtakes anything. */
+class Net {
+  readonly name: string
+  /** Until then nothing comes through, and no line is made. */
+  private cut = 0
+  private readonly lines = new Set<{ dead: boolean }>()
+  constructor(name: string) {
+    this.name = name
+  }
+  /** What is open now stays silent for ever, as after a change of the network. */
+  break(milliseconds: number) {
+    this.cut = Date.now() + milliseconds
+    for (const line of this.lines) line.dead = true
+  }
+  join(route: WebSocketRoute) {
+    if (Date.now() < this.cut) return void route.close()
+    const line = { dead: false }
+    this.lines.add(line)
+    const oneWay = () => {
+      let last = 0
+      return (what: () => void) => {
+        last = Math.max(last, Date.now() + Number(values.delay) / 2)
+        setTimeout(() => line.dead || what(), last - Date.now())
+      }
+    }
+    const [up, down] = [oneWay(), oneWay()]
+    const { pathname, searchParams } = new URL(route.url())
+    const code = pathname.split('/').at(-1)!
+    let player: Player | undefined
+    const bring = (data: string | Uint8Array) => {
+      // On a silent line it says that there is a new one
+      if (typeof data === 'string' && !line.dead) {
+        const { differs, refused } = JSON.parse(data)
+        if (differs !== undefined) seen.differs++
+        if (refused) seen.refused.push(`${this.name}: ${refused}`)
+      }
+      down(() => route.send(typeof data === 'string' ? data : Buffer.from(data)))
+    }
+    up(() => {
+      const place = places.get(code) ?? new Place()
+      places.set(code, place)
+      player = place.join('', Object.fromEntries(searchParams))
+      const { socket } = player
+      for (const news of socket.got.splice(0))
+        bring(news instanceof Uint8Array ? news : JSON.stringify(news))
+      socket.heard = bring
+      socket.closed = () => down(() => route.close())
+      if (socket.readyState !== WebSocket.OPEN) socket.closed()
+    })
+    route.onMessage(data =>
+      up(() => {
+        if (player!.socket.readyState !== WebSocket.OPEN) return
+        const answer = typeof data === 'string' && answers.get(data)
+        if (answer) return down(() => route.send(answer))
+        if (typeof data === 'string') return player!.say(data)
+        const bytes = new Uint8Array(data).buffer
+        if (bytes.byteLength === ORDER) seen.orders++
+        if (bytes.byteLength === SUM) this.count(bytes)
+        player!.bytes(bytes)
+      })
+    )
+    route.onClose(() => {
+      this.lines.delete(line)
+      up(() => {
+        delete player!.socket.closed
+        player!.gone()
+      })
+    })
+  }
+  private count(bytes: ArrayBuffer) {
+    const [turn, sum] = new Uint32Array(bytes) as unknown as [number, number]
+    sums.set(turn, (sums.get(turn) ?? new Map<string, number>()).set(this.name, sum))
+  }
+}
+
+/** Runs in the page before anything else. */
+function prepare() {
+  let hidden = false
+  /** The picture that is made now. */
+  let [number, time] = [0, 0]
+  let pressed: { at: number; picture: number } | undefined
+  const held: FrameRequestCallback[] = []
+  const [ask, later] = [requestAnimationFrame, setTimeout]
+  // As in a hidden page: no pictures, and timers once a second at most
+  globalThis.requestAnimationFrame = callback =>
+    ask(now => {
+      if (now !== time) number++
+      time = now
+      if (hidden) held.push(callback)
+      else callback(now)
+    })
+  globalThis.setTimeout = ((what: () => void, milliseconds = 0, ...more: unknown[]) =>
+    later(what, hidden ? Math.max(milliseconds, 1000) : milliseconds, ...more)) as never
+  Object.defineProperties(document, {
+    hidden: { get: () => hidden },
+    visibilityState: { get: () => (hidden ? 'hidden' : 'visible') },
+  })
+
+  const own: Probe = {
+    gaps: [],
+    answers: [],
+    hide(on) {
+      hidden = on
+      document.dispatchEvent(new Event('visibilitychange'))
+      for (const callback of held.splice(0)) requestAnimationFrame(callback)
+    },
+    listen() {
+      pressed = undefined
+      game.mod('probe').hook('process_tribe_cmd', {
+        before({ args: [tribe] }) {
+          if (tribe !== game.player.address) return
+          if (pressed) own.answers.push([performance.now() - pressed.at, number - pressed.picture])
+          pressed = undefined
+        },
+      })
+    },
+    async play(seed) {
+      const { Bot } = (await import(
+        '/tests/match-bot.ts' as string
+      )) as typeof import('../match-bot.ts')
+      const bot = new Bot(game, seed)
+      const tick = game.tick.bind(game)
+      game.tick = given => {
+        const { match } = room
+        if (!match || match.behind || match.out[match.plan.seat]) return tick(given)
+        bot.point()
+        tick({
+          ...given,
+          controls() {
+            given?.controls?.()
+            bot.use()
+            if (given?.turn) bot.think()
+            game.hurryOrder()
+          },
+        })
+      }
+      let last = performance.now()
+      const next = (now: number) => {
+        own.gaps.push(now - last)
+        last = now
+        requestAnimationFrame(next)
+      }
+      requestAnimationFrame(next)
+    },
+  }
+  Object.assign(globalThis, { probe: own })
+
+  addEventListener('pointerup', () => (pressed = { at: performance.now(), picture: number }), true)
+}
+
+mkdirSync(FOLDER, { recursive: true })
+// Without watching, or a change of a file would load the page again
+const vite = await createServer({
+  server: { port: 0, hmr: false, watch: null },
+  logLevel: 'error',
+})
+await vite.listen()
+const root = vite.resolvedUrls!.local[0]!
+const browser = await openBrowser(!values.software)
+
+interface Seat {
+  net: Net
+  context: BrowserContext
+  page: Page
+}
+/** A window with its own storage, so nobody shares his secret id. */
+async function open(who: number, address: string): Promise<Seat> {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } })
+  const net = new Net(`player ${who}`)
+  await context.routeWebSocket(/match\.stonehead\.app/, route => net.join(route))
+  await context.addInitScript(prepare)
+  const page = await context.newPage()
+  page.on('pageerror', error => report(false, `${net.name}: ${error.message}`))
+  page.on('console', message => {
+    if (message.type() === 'error') report(false, `${net.name}: ${message.text()}`)
+  })
+  await page.goto(address)
+  await until(page, () => room.state === 'waits')
+  await page.evaluate(
+    ([name, taste]) => {
+      room.name(name)
+      for (const [key, value] of Object.entries(taste)) settings.set(key, value)
+    },
+    [net.name, TASTES[who % TASTES.length]!] as const
+  )
+  return { net, context, page }
+}
+const until = (page: Page, what: () => boolean, timeout = 60_000) =>
+  page.waitForFunction(
+    `'room' in globalThis && globalThis.room !== undefined && (${String(what)})()`,
+    undefined,
+    { timeout, polling: 50 }
+  )
+const press = (page: Page, name: RegExp) => page.getByRole('button', { name }).click()
+const plays = () => room.state === 'plays' && Boolean(room.match) && room.match!.behind === 0
+/** Milliseconds from now until it is so. */
+async function took(page: Page, what: () => boolean) {
+  const at = performance.now()
+  await until(page, what)
+  return Math.round(performance.now() - at)
+}
+const wait = (milliseconds: number) => new Promise(done => setTimeout(done, milliseconds))
+/** Of a hundred numbers the one that only one is above. */
+const most = (all: number[]) =>
+  Math.round(all.toSorted((a, b) => a - b)[~~(all.length * 0.99)] ?? 0)
+
+const seats = [await open(0, `${root}?match=new`)]
+const host = seats[0]!.page
+await until(host, () => room.options.map > 0)
+const link = await host.evaluate(number => {
+  room.choose({ map: number })
+  return room.link
+}, map)
+while (seats.length < players) seats.push(await open(seats.length, link))
+for (const { page } of seats) {
+  await until(page, () => room.loaded)
+  await press(page, /^ready/i)
+}
+await until(host, () => !room.missing)
+await host.screenshot({ path: `${FOLDER}/room.png` })
+await press(host, /^start/i)
+const starts = await Promise.all(seats.map(({ page }) => took(page, plays)))
+report(true, 'milliseconds from Start to the match', starts)
+
+// Real clicks, one player after the other, and not while the camera flies to the Shaman
+await until(host, () => room.match!.turn > 36)
+for (const { net, page } of seats) {
+  await page.evaluate(() => probe.listen())
+  for (let i = 0; i < CLICKS; i++) {
+    const at = await page.evaluate(model => {
+      let found = { x: 0, y: 0 }
+      game.each(person => {
+        if (person.model !== model || person.tribe !== game.globals.player_tribe) return
+        const foot = picture.project(person.x, person.y, person.height)
+        const unit = innerHeight / 480
+        if (foot) found = { x: foot.x * unit, y: (foot.y - 8) * unit }
+      }, 1)
+      return found
+    }, SHAMAN)
+    await page.mouse.move(at.x, at.y)
+    await wait(200)
+    await page.mouse.down()
+    await wait(40)
+    await page.mouse.up()
+    // No multiple of a turn or a picture
+    await wait(207)
+  }
+  const given = await page.evaluate(() => probe.answers)
+  const late = given.filter(([, pictures]) => pictures > 1).length
+  report(
+    given.length === CLICKS && !late,
+    `${net.name}: ${given.length} of ${CLICKS} clicks are orders, ${late} after the first picture; milliseconds`,
+    given.map(([milliseconds]) => Math.round(milliseconds))
+  )
+}
+
+for (const [who, { page }] of seats.entries())
+  await page.evaluate(seed => probe.play(seed), 5 + 17 * who)
+const end = Date.now() + Number(values.minutes) * 60_000
+if (trouble) {
+  await wait((end - Date.now()) / 2)
+  const { net, page } = seats.at(-1)!
+  if (trouble === 'reload') {
+    const at = performance.now()
+    await page.reload()
+    await until(page, plays)
+    report(true, 'milliseconds until he plays again', Math.round(performance.now() - at))
+    await page.evaluate(() => probe.play(99))
+  } else {
+    if (trouble === 'cut') net.break(seconds * 1000)
+    else await page.evaluate(() => probe.hide(true))
+    await wait(seconds * 1000)
+    const [notice, { turn, closed }] = await page.evaluate(
+      () => [room.notice, { turn: room.match!.turn, closed: room.match!.closed }] as const
+    )
+    report(true, `${trouble} for ${seconds} s. He reads "${notice ?? ''}", turns:`, [turn, closed])
+    if (trouble === 'hide') await page.evaluate(() => probe.hide(false))
+    const at = performance.now()
+    // What he knows of the match goes on, and nothing is missing
+    while ((await page.evaluate(() => (room.notice ? 0 : room.match!.closed))) <= closed)
+      if (performance.now() - at > 30_000) break
+      else await wait(50)
+    await until(page, plays)
+    const milliseconds = Math.round(performance.now() - at)
+    // The last tries come five seconds after each other
+    report(milliseconds < 8000, 'milliseconds until all is as before', milliseconds)
+  }
+}
+await wait(end - Date.now())
+
+for (const { net, page } of seats) {
+  const [gaps, state, people] = await page.evaluate(() => {
+    const { match, state: at, result } = room
+    const count = game.state.tribe_count
+    return [
+      probe.gaps,
+      { at, result, turn: match?.turn, behind: match?.behind, trip: room.trip },
+      Array.from({ length: count }, (_, tribe) => game.tribe(tribe).people_count),
+    ] as const
+  })
+  await page.screenshot({ path: `${FOLDER}/${net.name.replace(' ', '-')}.png` })
+  report(state.at === 'plays' && !state.behind, `${net.name}:`, { ...state, people })
+  const middle = Math.round(gaps.toSorted((a, b) => a - b)[gaps.length >> 1] ?? 0)
+  report(true, `  milliseconds between pictures: ${middle}, 99 of 100 below ${most(gaps)}, most`, [
+    Math.round(gaps.reduce((a, b) => Math.max(a, b), 0)),
+  ])
+}
+const whole = [...sums.values()].filter(all => all.size === players)
+const unequal = [...sums].filter(([, all]) => new Set(all.values()).size > 1).map(([turn]) => turn)
+report(
+  whole.length > 0 && !unequal.length,
+  `${whole.length} times the sums of all, unequal`,
+  unequal
+)
+report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
+
+// The report of a player has the whole match in it
+{
+  const { page } = seats.at(-1)!
+  await page.evaluate(() => reports.open())
+  const download = page.waitForEvent('download')
+  await press(page, /^save the report/i)
+  const files = await unzip(new Uint8Array(readFileSync(await (await download).path())))
+  const packed = files.get('match.json.gz')
+  report(Boolean(packed) && !files.has('recording.gz'), 'the report has', [...files.keys()])
+  if (packed) {
+    const file = JSON.parse(gunzipSync(packed).toString()) as MatchFile
+    const turns = Math.max(...[...sums.keys()].filter(turn => turn <= file.turns))
+    const sum = again(await booted(map), { ...file, turns })
+    const same = [...sums.get(turns)!.values()].includes(sum)
+    report(same, `the match plays the same in Node until turn ${turns}`)
+  }
+  await page.keyboard.press('Escape')
+}
+
+// Whoever leaves has his own game again
+for (const { net, page } of seats) {
+  await page.evaluate(() => room.leave())
+  await until(page, () => room.state === 'ended')
+  await page.evaluate(() => room.leave())
+  const [flags, improved, own, saves] = await page.evaluate(
+    async ([screen, runs]) => {
+      await flow.play(1)
+      const { globals } = game
+      while (globals.interface_state !== screen || globals.interface_state_3 !== runs)
+        await new Promise(done => requestAnimationFrame(done))
+      const { canSave } = (await import(
+        '/bridge/save.ts' as string
+      )) as typeof import('../../bridge/save.ts')
+      return [
+        globals.session_flags,
+        globals.session_flags_2,
+        settings.get('improved'),
+        canSave(game),
+      ] as const
+    },
+    [PLAYING, RUNS] as const
+  )
+  const right = !(flags & NETWORK) && Boolean(improved & IMPROVED) === own && saves
+  report(right, `${net.name} plays mission 1, improved ${own}, saves ${saves}`)
+}
+await browser.close()
+await vite.close()
+console.log(bad ? `BAD ${bad} times` : 'All good')
+process.exit(bad ? 1 : 0)

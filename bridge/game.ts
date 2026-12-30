@@ -22,6 +22,7 @@ import {
   LEFT,
   MENU_OPEN,
   MENUS,
+  NETWORK,
   NO_CAMPAIGN,
   NO_PANEL,
   PLAYING,
@@ -168,9 +169,9 @@ export class Game {
         for (let i = 0; i < 12; i++)
           this.engine.data.setInt32(places + 4 * i, i % 2 ? 0 : i >> 2, true)
       },
-      // The original waits for the word `swirl` here. The other lines are for chat in a network
+      // The original waits for the word `swirl` here. The other lines are for chat in a match, which has no cheats
       open_text_prompt: (_kind, purpose) => {
-        if (purpose !== CHEAT_WORD) return
+        if (purpose !== CHEAT_WORD || this.globals.session_flags & NETWORK) return
         this.globals.session_flags |= CHEATS_ON
         this.cheats ??= this.engine.allocate(2 * CHEATS_TEXT.length + 2)
         this.engine.writeText(this.cheats, CHEATS_TEXT)

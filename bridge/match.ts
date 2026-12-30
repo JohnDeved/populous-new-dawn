@@ -21,9 +21,9 @@ import type { Game, Mod } from './game.ts'
 import { Heard } from './match-heard.ts'
 import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
-import { type MatchPlan, NETWORK, startMap } from './match-start.ts'
+import { type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
-import { IMPROVED, NO_PLACE, PAUSED, WON } from './situation.ts'
+import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
@@ -118,6 +118,7 @@ export class Match {
   /** The way to the server and back, in milliseconds. */
   trip = 100
 
+  readonly plan: MatchPlan
   private readonly game: Game
   private readonly mod: Mod
   private readonly tells: MatchTells
@@ -130,7 +131,7 @@ export class Match {
   private readonly improved: number
 
   /** What the server has announced for each turn, closed or not. */
-  private readonly orders = new Map<number, Order[]>()
+  readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
   /** Guard posts that the player has taken away, and the turn for that. */
@@ -165,6 +166,7 @@ export class Match {
 
   constructor(game: Game, plan: MatchPlan, tells: MatchTells) {
     this.game = game
+    this.plan = plan
     this.tells = tells
     this.seat = plan.seat
     this.now = tells.now ?? (() => performance.now())
