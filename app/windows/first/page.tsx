@@ -11,7 +11,7 @@ import './first.css'
 const [LEFT, RIGHT] = [0.1, 0.9]
 /** It moves by itself so far to both sides, and so fast, until somebody takes it. More of the modern look comes first. */
 const [SWAY, SWAYS] = [0.16, 1700]
-/** Seconds to 1/e: by itself, and behind the pointer. */
+/** Seconds to 1/e: by itself, and to a side or to the pointer. With the pointer it moves at once. */
 const [CALM, QUICK] = [0.33, 0.05]
 
 const QUESTIONS = [
@@ -104,7 +104,7 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
   const cut = useRef<HTMLDivElement>(null)
   const light = useRef<Light>({ x: innerWidth / 2, y: innerHeight / 2 })
   /** Where the player wants the border. Nothing: it sways. */
-  const wanted = useRef<number>(undefined)
+  const wanted = useRef<{ at: number; isPointer: boolean }>(undefined)
   const isSecond = modern !== undefined
   const { title, ask, answers } = QUESTIONS[Number(isSecond)]!
 
@@ -112,7 +112,7 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
   useEffect(() => {
     const film = openFilm()
     const start = performance.now()
-    let [split, last] = [0.5, start]
+    let [split, last, before, wasPointer] = [0.5, start, 0.5, false]
     const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
     function raise(passed: number) {
       const state = risen.current
@@ -125,7 +125,12 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
     }
     let next = requestAnimationFrame(function draw(now) {
       next = requestAnimationFrame(draw)
-      const goal = wanted.current ?? 0.5 - SWAY * Math.sin((now - start) / SWAYS)
+      const { at: goal, isPointer } = wanted.current ?? {
+        at: 0.5 - SWAY * Math.sin((now - start) / SWAYS),
+        isPointer: false,
+      }
+      if (isPointer && wasPointer) split += goal - before
+      ;[before, wasPointer] = [goal, isPointer]
       const part = 1 - Math.exp((last - now) / 1000 / (wanted.current === undefined ? CALM : QUICK))
       split += (goal - split) * Math.min(Math.max(part, 0), 1)
       const passed = (now - last) / 1000
@@ -202,7 +207,10 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
     light.current = { x: left + width / 2, y: top + height / 2 }
     setLit(button.dataset.row)
     if (button.dataset.row !== BACK)
-      wanted.current = button.dataset.row === QUESTIONS[0].answers[1][0] ? LEFT : RIGHT
+      wanted.current = {
+        at: button.dataset.row === QUESTIONS[0].answers[1][0] ? LEFT : RIGHT,
+        isPointer: false,
+      }
   }, [])
 
   useEffect(() => {
@@ -232,7 +240,11 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
     setLit(row)
     if (isSecond) return
     const side = answers.findIndex(([name]) => name === row)
-    wanted.current = side < 0 ? x / currentTarget.clientWidth : side ? LEFT : RIGHT
+    const isPointer = side < 0
+    wanted.current = {
+      at: isPointer ? x / currentTarget.clientWidth : side ? LEFT : RIGHT,
+      isPointer,
+    }
   }
   function leave() {
     setLit(undefined)
