@@ -65,7 +65,7 @@ const PLACES = 'wnam enam sam weur eeur apac apac-ne apac-se oc afr me'.split(' 
 
 interface Player {
   id: string // only he and we know it. With it he gets his seat back
-  number: number // everybody may know it. Nobody else in the room gets it
+  number: number // everybody may know it. Nobody who is here has the same
   name: string
   ready: boolean
   out: boolean
@@ -165,7 +165,7 @@ export class Match extends DurableObject<unknown> {
   /** What everybody knows, and what is written. Only what is new goes out, and costs a write. */
   private shown = ''
   private stored = JSON.stringify(this.room)
-  /** The highest number of anybody until now, above the seats. None is given twice. */
+  /** The highest number of anybody until now, above the seats. After a sleep it is that of those who are here. */
   private number = SEATS - 1
   /** How many messages each player may still send, and when that was so. */
   private readonly left = new Map<unknown, { many: number; at: number }>()

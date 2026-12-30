@@ -69,7 +69,7 @@ The server does not know who has won. When the match is over for a page, it says
 
 ## The waiting room
 
-There are four seats, one for each tribe, and each player has a team. Those with the same number are allies. All others in the room watch. Everybody has a `number` from 4 on that nobody else in the room gets, whether he plays or watches. `you`, `host` and `from` are the seat of a player, and the number of a spectator.
+There are four seats, one for each tribe, and each player has a team. Those with the same number are allies. All others in the room watch. Everybody has a `number` from 4 on that nobody else who is here has, whether he plays or watches. `you`, `host` and `from` are the seat of a player, and the number of a spectator.
 
 - Who comes gets the first free seat and a team of his own. If the map has none, he watches. Only the thirteenth is refused.
 - `{team: 5}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.

@@ -78,7 +78,12 @@ export function Teams({ room, people }: Seen) {
       return (
         <Box key={`team ${team}`} {...{ room }} name={`Team ${NUMBERS[i + 1]}`} place={{ team }}>
           {seated.map(seat => (
-            <Player key={seat} {...{ room, people, seat, draft }} one={seats[seat]!} />
+            <Player
+              // An open choice stays with him when he changes his seat
+              key={seats[seat]!.number ?? seat}
+              {...{ room, people, seat, draft }}
+              one={seats[seat]!}
+            />
           ))}
         </Box>
       )
@@ -390,7 +395,8 @@ function useDrag(room: Room) {
       skips.current = false
       const card = (target as Element).closest<HTMLElement>('[data-who]')
       if (!card || button || pointerType !== 'mouse' || room.state !== 'waits') return
-      if ((target as Element).closest('input, .pop-options')) return
+      // In his name he marks letters while he types
+      if (target === document.activeElement || (target as Element).closest('.pop-options')) return
       const who = Number(card.dataset.who)
       if (who !== room.you && room.you !== room.host) return
       drop()
@@ -403,6 +409,9 @@ function useDrag(room: Room) {
       if (!now.image) {
         if (Math.hypot(x - now.x, y - now.y) < FAR) return
         skips.current = true
+        // The press has gone into his name
+        if (now.card.contains(document.activeElement))
+          (document.activeElement as HTMLElement).blur()
         currentTarget.setPointerCapture(pointerId)
         const { left, top, width, height } = now.card.getBoundingClientRect()
         now.image = now.card.cloneNode(true) as HTMLElement

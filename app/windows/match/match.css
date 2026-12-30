@@ -89,7 +89,7 @@
   .pop-over:has(.pop-room) {
     --large: calc(130 * var(--u));
     --small: calc(57 * var(--u));
-    --name: calc(10.2 * var(--u));
+    --name: calc(9.9 * var(--u));
   }
 }
 .pop-narrow {
@@ -501,7 +501,7 @@
 /* A phone that lies on its side */
 @media (pointer: coarse) and (max-height: 480px) {
   .pop-over:has(.pop-narrow) {
-    --name: calc(12 * var(--u));
+    --name: calc(11.7 * var(--u));
     --large: calc(240 * var(--u));
     --picture: calc(62 * var(--u));
     --small: calc(88 * var(--u));
