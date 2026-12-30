@@ -39,11 +39,19 @@ struct CameraPlace {
 };
 static_assert(sizeof(CameraPlace) == 0xe);
 
+/** The topics that the player has read. Back and Forward go through them. */
+struct HelpHistory {
+  i32 *topics;
+  i32 now;
+  i32 count;
+  i32 room;
+};
+static_assert(sizeof(HelpHistory) == 0x10);
+
 #pragma pack(pop)
 
 extern "C" {
   extern Screen interface_state;
-  extern i32 menu;         // its number
   extern i32 fixed_panel;  // the part of the control panel that is always open
   extern u16 demo_flags;
   extern u8 landscape_mode;
@@ -59,6 +67,8 @@ extern "C" {
   extern i16 camera_goal_angle;  // -1 keeps it
   extern u8 camera_glides;
   extern i16 camera_spin;  // angle per frame
+
+  extern HelpHistory help_history;
 
   extern SoundCue sound_cues[229];
 }

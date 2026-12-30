@@ -9,6 +9,8 @@ import {
   GOOD_SOUND,
   IMPROVED,
   LETS_GO,
+  MENUS,
+  NETWORK,
   NO_FOOTSTEPS,
   NO_HINTS,
   PLAYING,
@@ -39,6 +41,7 @@ function open(steady = false) {
   const globals = {
     level_flags: 1,
     level_flags_2: 0,
+    session_flags: 0,
     session_flags_2: 0,
     sound_on: 0,
     sound_volume: 1,
@@ -164,6 +167,34 @@ test('the Rolling Demo keeps its speed', () => {
   part.mission!()
   tick()
   assert.deepEqual(orders, [])
+})
+
+test('a match has its own gameplay and speed, and gives the player his back', () => {
+  const { settings, globals, orders, start, part, tick } = open()
+  const reasons = () => settings.all.filter(({ missing }) => missing?.()?.includes('match')).length
+  start()
+  settings.set('improved', false)
+  settings.set('game speed', 3)
+  globals.session_flags = NETWORK
+  globals.session_flags_2 |= IMPROVED
+  part.mission!()
+  tick()
+  tick()
+  assert.deepEqual([globals.session_flags_2, settings.get('improved')], [IMPROVED, false])
+  assert.deepEqual([orders, reasons()], [[], 2])
+  // The others stay the player's
+  settings.set('hints', false)
+  assert.equal(globals.session_flags_2, NO_HINTS | IMPROVED)
+  // As the end of a match leaves it, on the way to the menus
+  globals.session_flags = 0
+  globals.session_flags_2 = NO_HINTS
+  globals.interface_state = MENUS
+  tick()
+  globals.interface_state = PLAYING
+  part.mission!()
+  tick()
+  assert.deepEqual([globals.session_flags_2, settings.get('improved')], [NO_HINTS, false])
+  assert.deepEqual([orders, reasons()], [[2], 0])
 })
 
 test('the speed test keeps the speed of the game', () => {

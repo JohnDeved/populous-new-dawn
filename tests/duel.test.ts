@@ -405,7 +405,7 @@ test('real games', { skip }, async t => {
     assert.ok(caught > 2, `only ${caught} in a Swamp`)
   })
   await t.test('after a correction a boat glides together with its crew', async () => {
-    const game = await booted()
+    const game = await booted(80)
     const match = new Match(game, { map: 80, seat: 0 }, { send() {} })
     const { engine } = game
     const { shaman } = game.tribe(0)
@@ -438,7 +438,7 @@ test('real games', { skip }, async t => {
   await t.test(
     'a guess holds the Shaman, also when the tribe takes her ghost for her',
     async () => {
-      const game = await booted()
+      const game = await booted(80)
       const { engine } = game
       // Lightning, then Swamp
       for (const [effectModel, step, end] of [

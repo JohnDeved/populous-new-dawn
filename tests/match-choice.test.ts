@@ -28,7 +28,7 @@ const turnOf = (packet: Uint8Array) =>
 let booting: Promise<Game> | undefined
 /** The player of tribe 0, and a stand-in for the server that gives turns to his orders as server.ts does. */
 async function table(t: TestContext, ping: number) {
-  const game = await (booting ??= booted())
+  const game = await (booting ??= booted(80))
   let now = 0
   const [up, down]: { packet: Uint8Array; at: number }[][] = [[], []]
   /** The turn that each order has asked for, and the one that it got. */

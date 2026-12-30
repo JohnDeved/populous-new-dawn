@@ -18,7 +18,15 @@
 import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
 import type { Game } from '../bridge/game.ts'
-import { CREDITS, landOf, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
+import {
+  CREDITS,
+  landOf,
+  LEVELS,
+  MENUS,
+  MULTIPLAYER,
+  PLAYING,
+  STAR_MAP,
+} from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -32,7 +40,7 @@ const ALWAYS = ['core', 'menu', 'star map', 'levels']
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
 /** Menu and row of a service that is gone. It has the original's colour for what is not available. */
-const GONE = [4, 4] as const
+const GONE = [MULTIPLAYER, 4] as const
 /** Bit of `menu_item.flags`. */
 const GREY = 0x10
 const TUTORIAL_MISSION = 79
@@ -40,8 +48,6 @@ const TUTORIAL_MISSION = 79
 const OWN_MISSIONS = 100
 /** With this number a result leads back to the star map. */
 const NO_MISSION = 54
-/** Menu with the single levels. The original has it, but no row that opens it. */
-const LEVELS = 15
 
 /** How a mission is started, see `Game.start`. */
 export type How = Parameters<Game['start']>[1]
@@ -55,8 +61,8 @@ export interface Flow {
   readonly clock: Pick<Clock, 'tickPart' | 'turnPart'>
   /** Once per picture: the ticks that are due. `time` in milliseconds. */
   run(time: number): void
-  /** The start of the program. With `levels` the list of single levels in place of the menus. */
-  title(levels?: boolean): Promise<void>
+  /** The start of the program. With the number of a menu that one, without the film and the title page. */
+  title(menu?: number): Promise<void>
   play(mission: number, how?: How): Promise<void>
   /** Restart Level, for the mission that runs. */
   restart(): Promise<void>
@@ -82,7 +88,9 @@ interface Needs {
   parts: readonly Part[]
   controls: Controls
   /** What goes around each tick. */
-  camera: { before(): void; after(): void }
+  camera: { before(): void; after(left: number): void }
+  /** Something else begins now, in place of what is on. Not when the same is tried once more. */
+  leaves?(): void
   /** Before the parts take a mission over. */
   prepare?(): void
   /** Mods: their files come before the start of the program, and they run after it. */
@@ -102,7 +110,7 @@ export function greyOut(game: Game): void {
 }
 
 export function createFlow(needs: Needs): Flow {
-  const { game, files, parts, controls, camera, prepare, around, fail, rescue } = needs
+  const { game, files, parts, controls, camera, leaves, prepare, around, fail, rescue } = needs
   const { globals, engine } = game
   let clock = new Clock()
   let ready = false
@@ -189,8 +197,6 @@ export function createFlow(needs: Needs): Flow {
 
   /** All parts take over what stands in memory. */
   async function enter() {
-    // Also if the old game goes on because another one could not be loaded
-    game.hasRead = false
     if (globals.interface_state === PLAYING) {
       if (game.begins) {
         await files.load(`mission ${globals.level_number}`)
@@ -213,8 +219,15 @@ export function createFlow(needs: Needs): Flow {
     clock = new Clock(Math.floor(1000 / globals.turns_per_second))
   }
 
-  /** `quiet`: all is in memory already, so the last picture stays until the parts have taken it over. */
-  function change(setUp: () => void | Promise<void>, quiet = false): Promise<void> {
+  /**
+   * `quiet`: all is in memory already, so the last picture stays until the parts have taken it over.
+   * `again`: this has failed before.
+   */
+  function change(
+    setUp: () => void | Promise<void>,
+    { quiet = false, again = false } = {}
+  ): Promise<void> {
+    if (!again) leaves?.()
     const own = ++changes
     wanted = failed = undefined
     ready = false
@@ -232,23 +245,23 @@ export function createFlow(needs: Needs): Flow {
     // An older one does not matter any more
     busy = busy.catch(error => {
       if (own !== changes) return
-      failed = () => void change(setUp)
+      failed = () => void change(setUp, { again: true })
       ready = loads = false
       fail(error, 'tries again')
     })
     return busy
   }
 
-  const title = (levels = false) =>
+  const title = (menu?: number) =>
     change(async () => {
       await boot()
-      if (levels) await files.load('levels')
+      if (menu === LEVELS) await files.load('levels')
       engine.call('set_interface_state', MENUS, MENUS, 1, 0)
-      globals.startup_page_seen = Number(levels)
-      if (levels) {
+      globals.startup_page_seen = Number(menu !== undefined)
+      if (menu !== undefined) {
         await files.load(...PACKS[MENUS]!)
         game.tick()
-        engine.call('open_menu', LEVELS)
+        engine.call('open_menu', menu)
       } else if (!opened) engine.call('play_opening_film')
       files.later(...SOON).catch(() => {})
     })
@@ -300,29 +313,19 @@ export function createFlow(needs: Needs): Flow {
     failed = rescue(error)
   }
 
-  /** The engine reads what waits before the tick is due. */
-  function hurry() {
-    camera.before()
-    controls.aim()
-    game.readInput(() => controls.deliver())
-    for (const part of parts) part.input?.()
-  }
-
   function tick(due: Tick) {
-    let { turn } = due
-    if (!game.hasRead) {
-      camera.before()
-      turn = controls.aim() ?? turn
-    }
+    camera.before()
+    const turn = controls.aim() ?? due.turn
     game.tick({ turn, controls: () => controls.deliver() })
-    camera.after()
+    camera.after(clock.left)
     for (const part of parts) part.tick?.({ turn })
   }
 
-  /** Plays the ticks that are due. */
+  /** Plays the ticks that are due, and the next one if the controls cannot wait. */
   function step(time: number) {
     if (!ready) return
-    for (const due of clock.advance(time, () => game.tickLength)) {
+    const hurries = () => controls.hurries === true
+    for (const due of clock.advance(time, () => game.tickLength, hurries)) {
       const inMission = globals.interface_state === PLAYING
       if (!ahead && demoEnds(game)) {
         // They have not come in time, and may never do. So the menu comes
@@ -342,11 +345,12 @@ export function createFlow(needs: Needs): Flow {
       } else if (ready) {
         if (game.left && globals.interface_state === PLAYING) game.leave()
         if (game.begins) void change(() => {})
-        else if (another) void change(loadNext, true)
+        else if (another) void change(loadNext, { quiet: true })
       }
       // Somebody can also have asked for something else on the way
       if (!ready) return
     }
+    if (globals.interface_state === PLAYING) controls.hear?.()
   }
 
   return {
@@ -363,7 +367,6 @@ export function createFlow(needs: Needs): Flow {
     run(time) {
       try {
         step(time)
-        if (ready && controls.hurries && !game.hasRead && !game.begins && !game.left) hurry()
       } catch (error) {
         stop(error)
       }

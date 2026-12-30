@@ -1,6 +1,6 @@
 # How the browser part fits together, and what is left of phase 3
 
-`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`. `mods.md` is for makers of mods. `bridge/README.md` describes the connection to the engine.
+`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`, `match.md`. `mods.md` is for makers of mods. `bridge/README.md` describes the connection to the engine.
 
 **Words.** A **turn** is one step of the engine, 12 per second. A **tick** is one picture of the original, 40 per second. A **picture** is one drawn frame of our display, at any rate. A **unit** is one pixel of the original at 640 x 480.
 
@@ -23,6 +23,7 @@
 | `bridge/` | the connection to the engine. No browser, no React, no Three.js | nothing outside |
 | `app/parts.ts` | types: what the parts offer each other | types only |
 | `app/screen.ts` | size of the window, the one scale | `parts.ts` |
+| `app/late.ts` | gives program files that are only needed later | |
 | `app/zip.ts` | reads and writes zip files, for mods and reports | |
 | `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
@@ -36,6 +37,7 @@
 | `app/interface/` | panel, messages, menus, star map, encyclopaedia, result, credits, films | |
 | `app/controls/` | mouse, keyboard, touch, the camera under the player's hands, own keys | |
 | `app/sound/` | voices, ambience, music | |
+| `app/match/` | the room of a match of several players, and the line to it. See `match.md` | |
 | `app/saves/` | saved games, the automatic one | |
 | `app/mods/` | finds, loads, orders and removes mods, and makes the `Api` that each gets. See `mods.md` | |
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
@@ -43,7 +45,7 @@
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
 
-A part imports from `bridge/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
+A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
 `pnpm run dev` serves the packs, the built engine and the reference scenes. The address chooses what the page shows:
 
@@ -57,6 +59,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **T
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
 | `&state`, `&performance`, `?speedtest`, `?speedtest=HD day,HD night` | numbers. The speed test can play some of its scenes only |
 | `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |
+| `?match=CODE`, `?match=new` | the room of a match, see `match.md` |
 | `?viewer` | the original's pictures of all scenes next to ours |
 
 ## 3. C or TypeScript?
@@ -97,7 +100,9 @@ Today every function is its own file, so every call goes through its slot. Clean
 - More than 0.25 s behind, or the page was hidden: the missing time is forgotten. The original loses turns then; ours never sees it.
 - Pause, message box and speed setting need nothing here. The C handles them.
 
-**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the engine what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick, or with improved gameplay only for the next picture (`hurry` in `flow.ts`). Until the tick is whole only what hangs at the pointer is laid out anew: the control panel, for example, stands half open in memory.
+**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the engine what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick.
+
+**With improved gameplay a click brings its tick with it** (`Controls.hurries`): the next tick runs whole in the next picture, up to a tick before its time, and so do its sound, its mark and the look of the panel. At most one tick is ahead, so the game is no faster. Which ticks there are and which of them have a turn stays the same, also in a recording. The shown time stays the same too: `tickPart` begins below 0, on the way to the tick before, and what is blended goes on from there. Turns show exactly when they always do. Clicks on the world that come while a tick is ahead need none: `Controls.hear` gives them to the engine between two ticks (`controls.md` 6). One case waits for its time: a tick with a turn, while the turn before is not shown yet. That can only be while ticks are long.
 
 **Everything is shown as it was one tick ago.** So the end of every step is known, and nothing has to be guessed.
 

@@ -411,7 +411,7 @@ export async function playDuels(
   const teams = [0, 1, 0, 1].slice(0, players)
   const started = performance.now()
   const games: Game[] = []
-  for (let i = 0; i < players; i++) games.push(await booted())
+  for (let i = 0; i < players; i++) games.push(await booted(map))
   const { Place: Server } = await import('../server/place.ts')
   // Every run has the same clocks, or two of them would differ
   mock.timers.reset()
@@ -499,7 +499,7 @@ export async function playDuels(
           if (!said.seats) return
           const ready = said.seats.filter((one: { ready: boolean } | null) => one?.ready).length
           if (said.playing) this.begin()
-          else if (!said.seats[said.you].ready) say({ ready: said.choice ?? true })
+          else if (!said.seats[said.you].ready) say({ ready: said.choice })
           else if (said.you === said.host && ready === players) say({ start: true })
           return
         }

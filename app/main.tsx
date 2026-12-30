@@ -4,7 +4,15 @@ import { LONGEST } from '../bridge/clock.ts'
 import { showsDemo } from '../bridge/demo.ts'
 import { Game, type Program } from '../bridge/game.ts'
 import { readImage } from '../bridge/image.ts'
-import { FINE_LAND, GLOBE, inMission, PLAYING, STAR_MAP } from '../bridge/situation.ts'
+import {
+  FINE_LAND,
+  GLOBE,
+  inMission,
+  LEVELS,
+  MULTIPLAYER,
+  PLAYING,
+  STAR_MAP,
+} from '../bridge/situation.ts'
 import { careful, complainer } from './careful.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
@@ -51,6 +59,7 @@ import { createWindows } from './windows/windows.ts'
 const CLICK = 0x6a
 
 const address = new URLSearchParams(location.search)
+const reload = () => location.reload()
 /** The scenes of the speed test. */
 const wished = address.get('speedtest')
 const stations = wished === null ? undefined : chosen(wished)
@@ -187,6 +196,8 @@ async function start() {
   }
   const forMods = address.get('mods')
   const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
+  /** Code of the room for a match, or `new` for a new one. */
+  const wantsMatch = address.get('match')
   const mods = createMods({
     game,
     files,
@@ -197,8 +208,9 @@ async function start() {
     windows,
     settings,
     fetched: async path => readAll(await line.fetched(path)),
-    // What is compared or measured has none, unless the address asks for them
-    only: forMods === null ? (plain ? [] : undefined) : forMods.split(','),
+    // What is compared or measured has none, unless the address asks for them. A match never has them: all
+    // players need the same game
+    only: wantsMatch !== null || (plain && forMods === null) ? [] : forMods?.split(','),
     play: mission => void flow.play(mission),
     ask: (...given) => askForMod(windows, ...given),
     tell: notes.fail,
@@ -236,6 +248,7 @@ async function start() {
       return picture.inside()?.renderer.domElement
     },
     machine: () => watch.machine,
+    match: () => room?.match,
     lines,
     mods,
     show: (...given) => showReport(windows, ...given),
@@ -247,12 +260,43 @@ async function start() {
     settings,
     presets: PRESETS,
     controls,
-    mods,
+    mods: wantsMatch === null ? mods : undefined,
     tell: notes.fail,
     onReport: reports.open,
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
+  const room = wantsMatch === null ? undefined : await openRoom()
+  /** Only who comes for a match needs its files. */
+  async function openRoom() {
+    const [{ createRoom }, { createMatchWindow }] = await Promise.all([
+      import('./match/room.ts'),
+      import('./windows/match/match.ts'),
+    ])
+    const made = createRoom({
+      game,
+      files,
+      settings,
+      sound,
+      play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
+      menu: () => void flow.title(MULTIPLAYER),
+    })
+    add('room', made)
+    add(
+      'match window',
+      createMatchWindow({
+        game,
+        windows,
+        room: made,
+        settings,
+        ownMenus: interfaces.ownMenus,
+        tell: notes.fail,
+      })
+    )
+    // A new version of the page takes the old files off the server, and a match is long
+    void import('./windows/report/page.tsx').catch(() => {})
+    return made
+  }
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))
@@ -269,6 +313,7 @@ async function start() {
     parts,
     controls,
     camera,
+    leaves: room?.stop,
     prepare,
     around: mods.around,
     fail(error, key) {
@@ -280,6 +325,11 @@ async function start() {
       reports.stop(error, [['Try again', flow.retry], menu])
     },
     rescue(error) {
+      if (room?.match) {
+        // The seat is his for a minute
+        reports.stop(error, [['Join again', reload], menu])
+        return reload
+      }
       const back = saves.back()
       reports.stop(error, back ? [['Go on from the last save', flow.retry], menu] : [menu])
       return back ?? (() => void flow.title())
@@ -350,7 +400,7 @@ async function start() {
         new Error('The graphics card does not answer'),
         [
           ['Try again', picture.renew],
-          ['Load the page again', () => location.reload()],
+          ['Load the page again', reload],
         ],
         true
       )
@@ -372,7 +422,7 @@ async function start() {
     time += dt * 1000
     if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
-      flow.run(time)
+      flow.run(room?.time(time) ?? time)
     }
     if (!flow.ready && !flow.loads) return
     const window = {
@@ -457,9 +507,10 @@ async function start() {
     saves,
     mods,
     reports,
+    room,
   }
   Object.assign(globalThis, forConsole)
-  dropMods(mods, notes.fail)
+  dropMods(wantsMatch === null ? mods : undefined, notes.fail)
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
@@ -468,9 +519,15 @@ async function start() {
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()
-  else {
+  else if (room) {
+    // Now he wants to play. The questions come at the next visit
+    if (asks) settings.set('welcomed', false)
+    await flow.title(MULTIPLAYER)
+    if (wantsMatch === 'new') room.create()
+    else room.enter(wantsMatch!)
+  } else {
     if (asks && !address.has('levels')) await welcome()
-    await flow.title(address.has('levels'))
+    await flow.title(address.has('levels') ? LEVELS : undefined)
   }
 }
 

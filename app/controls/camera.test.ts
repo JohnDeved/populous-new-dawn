@@ -58,7 +58,7 @@ function pretend() {
   }
   const camera = new CameraMan(game as unknown as Game)
   /** One tick: the hands' movement goes in, then the engine does its own. */
-  const tick = (engine: () => void) => {
+  const tick = (engine: () => void, left?: number) => {
     camera.before()
     hooks.step_camera_input!.before()
     hooks.step_camera_input!.after!()
@@ -66,18 +66,19 @@ function pretend() {
     player.camera_x &= WORLD - 1
     player.camera_y &= WORLD - 1
     player.camera_angle &= 2047
-    camera.after()
+    camera.after(left)
   }
   return { camera, tick, player, globals, state, person, view }
 }
 type Pretended = ReturnType<typeof pretend>
 
-/** Two seconds of the main loop. Gives what each picture shows, with its time. */
+/** Two seconds of the main loop. Gives what each picture shows, with its time. `hurries`: see Clock. */
 function show(
   { camera, tick }: Pretended,
   lengths: number[],
   engine: (tick: number, turn: boolean) => void,
-  bits = 0
+  bits = 0,
+  hurries = (_time: number) => false
 ) {
   const clock = new Clock()
   const shown: (Camera & { time: number })[] = []
@@ -86,9 +87,14 @@ function show(
   for (let now = 0, i = 0; now < 2000; now += lengths[i++ % lengths.length]!) {
     const dt = i ? lengths[(i - 1) % lengths.length]! / 1000 : 0
     camera.move(dt, bits)
-    for (const due of clock.advance(now, () => 25)) {
+    const all = clock.advance(
+      now,
+      () => 25,
+      () => hurries(now)
+    )
+    for (const due of all) {
       if (due === SHOW_TURN) camera.turn()
-      else tick(() => engine(ticks++, due.turn))
+      else tick(() => engine(ticks++, due.turn), clock.left)
     }
     shown.push({ ...camera.at(clock.tickPart, clock.turnPart), time: now })
   }
@@ -243,6 +249,56 @@ for (const lengths of RATES) {
   })
 }
 
+/** About every third picture brings a click, and its tick comes early. */
+const often = (now: number) => (now * 0.6180339887) % 1 < 0.3
+
+for (const lengths of RATES) {
+  test(`clicks do not disturb a flight or a followed person, pictures of ${lengths}`, () => {
+    const world = pretend()
+    const fly = () => {
+      world.player.camera_x += 200
+      world.player.camera_angle += 9
+    }
+    const flown = show(world, lengths, fly, 0, often)
+    even(
+      speeds(flown, ({ x }) => x),
+      200 / 25
+    )
+    even(
+      speeds(flown, ({ angle }) => angle, 2048),
+      9 / 25
+    )
+    const walk = pretend()
+    walk.state.camera_follows = 1
+    const followed = show(walk, lengths, follow(walk, 1), 0, often)
+    even(
+      speeds(followed, ({ x }) => x).filter(({ time }) => time > 1800),
+      1
+    )
+  })
+
+  test(`a click that begins a flight shows at once, pictures of ${lengths}`, () => {
+    for (let click = 500; click < 525; click += 3) {
+      const { player, ...world } = pretend()
+      let began = Infinity
+      const hurries = (now: number) => {
+        if (now < click || began < now) return false
+        began = now
+        return true
+      }
+      const fly = () => void (player.camera_x += began < Infinity ? 200 : 0)
+      const shown = show({ player, ...world }, lengths, fly, 0, hurries)
+      for (const { time, speed } of speeds(shown, ({ x }) => x)) {
+        // It may have only begun in the picture with the tick. Then it never stands, and is never too fast
+        const least = time < began ? 0 : time === began ? -1e-6 : 1
+        const most = time < began ? 0 : 200 / 25 + 1e-6
+        assert.ok(speed >= least && speed <= most, `${speed} at ${time}, begun at ${began}`)
+      }
+      assert.ok(began < click + Math.max(...lengths))
+    }
+  })
+}
+
 test('a jump is not blended', () => {
   const world = pretend()
   const shown = show(world, [1000 / 144], tick => {
@@ -255,6 +311,18 @@ test('a jump is not blended', () => {
     assert.ok(x === 0 ? angle === 0 && curvature === 46_000 : x === 30_000 && angle === 900)
     assert.ok(x === 0 || curvature === 0)
   }
+})
+
+test('nor is one in a tick that comes early, in the middle of a flight', () => {
+  const world = pretend()
+  const { player } = world
+  const fly = () => {
+    if (player.camera_y || player.camera_x > 2000) player.camera_y = 30_000
+    else player.camera_x += 200
+  }
+  const shown = show(world, [1000 / 144], fly, 0, () => true)
+  const { x } = shown.at(-1)!
+  assert.ok(shown.every(at => at.y === 0 || (at.y === 30_000 && at.x === x)))
 })
 
 const SCREEN = { seen: 1, width: 640, height: 480, panel: 100 } as Screen

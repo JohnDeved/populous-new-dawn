@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import type { Setting } from './parts.ts'
-import { createSettings } from './settings.ts'
+import { createSettings, isNewPlayer } from './settings.ts'
 
 let kept: Map<string, string>
 /** `refuses`: the browser keeps nothing. */
@@ -113,4 +113,15 @@ test('without a store a choice lasts until the page closes', () => {
   settings.set('later', true)
   settings.add(later)
   assert.deepEqual(later.told, [true])
+})
+
+test('who has come by the link of a match is still asked how he wants to play', () => {
+  assert.ok(isNewPlayer())
+  createSettings().set('welcomed', false)
+  createSettings().set('player name', 'Ann')
+  assert.ok(isNewPlayer())
+  createSettings().set('welcomed', true)
+  assert.ok(!isNewPlayer())
+  browser(true)
+  assert.ok(!isNewPlayer())
 })

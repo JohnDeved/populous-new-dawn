@@ -10,6 +10,8 @@ The goal is a small, fast codebase that plays exactly like the original. Read [P
 
 ## While you work
 
+- **No repairs in converted C.** Whoever has to change a function in `engine/converted/` writes it as clean C++ first and deletes the C file, as [engine/STYLE.md](engine/STYLE.md) says. The clean version is proven against the original, and then changed. Only names and the comment with the address may be corrected in the C.
+- **Clean C++ is always proven.** Whoever writes or changes a function in C++ runs `prove.py` on it, without being asked. If it DIFFERS, he settles it in the same pull request: it is repaired, or explained in the table of `engine/README.md`. [engine/STYLE.md](engine/STYLE.md) says how, and "Compare" on GitHub lets nothing else through. The pull request names what is proven, explained and open.
 - **Plain English** in code, comments, pull requests and docs. Short sentences, no hype, no project history.
 - Emulator, build, browser and speed runs share this machine's 4 cores. Run one of them at a time, and stop only what you started.
 - Never commit the original program file. Check the hash of every game file or tool you download.

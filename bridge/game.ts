@@ -22,6 +22,7 @@ import {
   LEFT,
   MENU_OPEN,
   MENUS,
+  NETWORK,
   NO_CAMPAIGN,
   NO_PANEL,
   PLAYING,
@@ -80,6 +81,8 @@ const CAMERA = [
 const NO_SCRIPTS = 0x800000
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
+/** First byte of `camera_command`: a selection box begins, goes on or ends. */
+const [BOX_BEGINS, BOX_ENDS] = [0x6a, 0x6c]
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
 /** Bytes of the table of moving tiles, `tile_animations`. */
@@ -128,6 +131,8 @@ export class Game {
   readonly state: Records['game_state']
   readonly complain: (error: unknown, name: string) => void
   private readonly readFile: ReadFile
+  /** The records of the tribes before the first level. Each level leaves something in them. */
+  unusedTribes = new Uint8Array()
   /** What is being loaded now, such as a mission. */
   private starting: string | undefined
   private readonly input: Input
@@ -166,9 +171,9 @@ export class Game {
         for (let i = 0; i < 12; i++)
           this.engine.data.setInt32(places + 4 * i, i % 2 ? 0 : i >> 2, true)
       },
-      // The original waits for the word `swirl` here. The other lines are for chat in a network
+      // The original waits for the word `swirl` here. The other lines are for chat in a match, which has no cheats
       open_text_prompt: (_kind, purpose) => {
-        if (purpose !== CHEAT_WORD) return
+        if (purpose !== CHEAT_WORD || this.globals.session_flags & NETWORK) return
         this.globals.session_flags |= CHEATS_ON
         this.cheats ??= this.engine.allocate(2 * CHEATS_TEXT.length + 2)
         this.engine.writeText(this.cheats, CHEATS_TEXT)
@@ -204,7 +209,6 @@ export class Game {
 
   /** Start from a copy of the memory: a loaded mission or a saved game. */
   restore(image: Image): void {
-    this.hasRead = false
     this.engine.reserve(Math.max(...image.map(part => part.address + part.content.length)))
     for (const { address, content } of image) this.engine.bytes.set(content, address)
   }
@@ -212,6 +216,8 @@ export class Game {
   /** Set the memory up as the original does when it starts, from its files. */
   boot(): void {
     boot(this, this.readFile)
+    const { address } = this.tribe(0)
+    this.unusedTribes = this.engine.bytes.slice(address, address + 4 * this.sizeOf('tribe'))
   }
 
   /**
@@ -324,7 +330,6 @@ export class Game {
   /** The engine sets up a mission or a demo. */
   private load(what: string, setUp: () => void): void {
     this.starting = what
-    this.hasRead = false
     this.shake = undefined
     this.withoutPanel = false
     try {
@@ -364,16 +369,26 @@ export class Game {
    * only with a turn. clock.ts says when a tick is due. Faster screens blend between two ticks.
    *
    * Tell the engine with `point` where the pointer is, before the tick. `controls` runs where the
-   * original reads its events: call `key` and `mouse` there, and `point` before a click that was
+   * original reads its events: call `key` and `mouse` there, and `aim` before a click that was
    * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
-    const { hasRead } = this
-    this.hasRead = false
     this.lastScreen = this.globals.interface_state
     if (this.lastScreen !== PLAYING) return this.step(controls)
     this.engine.guarded(() => {
-      if (!hasRead) this.beginTick(controls)
+      this.beginPicture()
+      this.input.open()
+      // The interface has shown the last tick by now
+      this.write('tooltip_shown', 0)
+      this.run('draw_message_tabs')
+      this.stepMessageBox()
+      this.write('frames_last_second', Math.round(1000 / this.tickLength))
+      this.run('update_hud_width', 'step_tutorial', 'step_messages', 'step_flyby')
+      this.run('step_message_box')
+      this.run('step_pointer_mark')
+      this.controls = controls
+      if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
+      else this.run('handle_input')
       if (this.left) return
       this.run('process_video_commands')
       this.shake = this.shakeCamera()
@@ -391,30 +406,23 @@ export class Game {
   }
 
   /**
-   * The first part of the next tick of a mission, up to where the engine has read its input. `tick` then goes
-   * on from there. So the engine does the same in the same order, and what the player does happens sooner.
+   * What the player does between two ticks, in a mission: `controls` as in `tick`, with `aim` before each
+   * click. Only while the game `hears`. No time passes, and nothing is counted.
    */
-  readInput(controls = () => {}): void {
-    this.engine.guarded(() => this.beginTick(controls))
-    this.hasRead = true
+  hear(controls: () => void): void {
+    this.engine.guarded(controls)
   }
-  /** `readInput` has begun the next tick. Without it that one begins anew. */
-  hasRead = false
+  get hears(): boolean {
+    return this.input.hears
+  }
 
-  private beginTick(controls: () => void): void {
-    this.beginPicture()
-    this.input.open()
-    // The interface has shown the last tick by now
-    this.write('tooltip_shown', 0)
-    this.run('draw_message_tabs')
-    this.stepMessageBox()
-    this.write('frames_last_second', Math.round(1000 / this.tickLength))
-    this.run('update_hud_width', 'step_tutorial', 'step_messages', 'step_flyby')
-    this.run('step_message_box')
-    this.run('step_pointer_mark')
-    this.controls = controls
-    if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
-    else this.run('handle_input')
+  /**
+   * One more click, where the engine hears of clicks: what a tick does for the one that it begins with. The
+   * engine finds out what an order means there, and whether the building in hand has room.
+   */
+  aim(pointed: Pointed): void {
+    this.point(pointed)
+    this.run('step_click_context', 'update_placement_preview')
   }
 
   /** The same for the screens without a world. They set themselves up and end by themselves. */
@@ -562,6 +570,20 @@ export class Game {
     this.run('clear_staged_packets')
     // The engine counts them in a turn, and until then it would let go of those who are selected now
     player.selected_count = this.engine.call('count_selected_people', player.address)
+  }
+
+  /**
+   * When its button comes up, a selection box only notes a command for the camera, and the order comes from
+   * that after the input was read. This makes it now, for who takes the orders there. When the button goes
+   * down, the place of the box is only noted there too, and a release in the same tick would overwrite it.
+   */
+  stepBox(): void {
+    const { engine, player } = this
+    const command = engine.address('camera_command')
+    const kind = engine.bytes[command]!
+    if (kind < BOX_BEGINS || kind > BOX_ENDS) return
+    engine.call('step_box_drag', player.address, command)
+    this.run('clear_rddata_chunk')
   }
 
   /**

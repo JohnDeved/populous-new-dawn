@@ -29,8 +29,6 @@ export interface Part {
   screen?(): void | Promise<void>
   /** After each tick of the engine. */
   tick?(tick: Tick): void
-  /** The engine has read the input of the next tick before its time. */
-  input?(): void
   /** Take over the places of everything that moves with the turns, see bridge/clock.ts. */
   turn?(): void
   /** Once per picture. */
@@ -41,7 +39,7 @@ export interface Part {
 export interface Moment {
   /** Seconds since the last picture. */
   dt: number
-  /** 0 to 1 between the last two ticks. */
+  /** 0 to 1 between the last two ticks. Below 0: still on the way to the first of them, see bridge/clock.ts. */
   tickPart: number
   /** 0 to 1 between the last two turns. */
   turnPart: number
@@ -500,8 +498,10 @@ export interface Controls extends Part {
   aim(): boolean | void
   /** Waiting clicks and keys. The engine calls it where the original reads its input. */
   deliver(): void
-  /** Something waits that the engine should hear now and not with the next tick. */
+  /** Something waits that should not wait for the time of the next tick, see bridge/clock.ts. */
   readonly hurries?: boolean
+  /** Once per picture in a mission, after its ticks: clicks on the world that still wait, and need no tick. */
+  hear?(): void
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }
@@ -534,6 +534,8 @@ export interface Sound extends Part {
   readonly cues: Places<Cue>
   /** It is also heard while another window is in front. */
   behind: boolean
+  /** Also needed once where there are no pictures, or nothing new is heard. */
+  draw(moment?: Moment): void
 }
 
 export interface Files {
@@ -863,4 +865,89 @@ export interface Level {
   /** Height of the corner of each cell: 0 and below is sea, 1,024 a high mountain. */
   height(x: number, y: number): number
   objects: Placed[]
+}
+
+/** What the host of a match has chosen. The server only passes it on, so every page checks it. */
+export interface RoomOptions {
+  map: number
+  /** Team of each seat, 1 to 4: 1 is alone, two with the same other number are allies. */
+  teams: readonly number[]
+  seed: number
+  /** Code of the room for the next match. */
+  next: string
+}
+export interface RoomSeat {
+  name: string
+  ready: boolean
+  /** Has left, or was away for too long. */
+  out: boolean
+  /** Has a line now. */
+  here: boolean
+  /** Way to the server and back in ms, as his page has measured it. */
+  trip?: number
+}
+export interface NetworkMap {
+  map: number
+  name: string
+  players: 2 | 3 | 4
+}
+export interface Talk {
+  text: string
+  /** Seat of who has said it. Nobody: news of ours. */
+  from?: number
+  /** `performance.now()` */
+  at: number
+}
+
+/** The room of a match: before it, during it and after it. */
+export interface Room extends Part {
+  /** `enters`: no answer yet. `loads`: the match comes. `ended`: the room page after a match. */
+  readonly state: 'none' | 'enters' | 'waits' | 'loads' | 'plays' | 'ended'
+  readonly seats: readonly (RoomSeat | null)[]
+  readonly you: number
+  readonly host: number
+  readonly options: RoomOptions
+  readonly maps: readonly NetworkMap[]
+  readonly link: string
+  readonly talk: readonly Talk[]
+  /** Stands until it is over: a bad line, catching up, why a room cannot be entered. */
+  readonly notice: string | undefined
+  /** Way to the server and back in ms. */
+  readonly trip: number | undefined
+  /** The files of the chosen map are here. */
+  readonly loaded: boolean
+  readonly result: 'won' | 'lost' | undefined
+  /** This page has no seat in the match and only watches it. Then `you` is -1. */
+  readonly watches: boolean
+  /** In place of `result` for somebody who watches: these seats have won, or nobody because all have left. */
+  readonly winners: readonly number[] | undefined
+  /** Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one. */
+  readonly living: readonly number[]
+  readonly eyes: number | undefined
+  watch(seat: number): void
+  /** The names of all who watch. */
+  readonly watchers: readonly string[]
+  /** Why Start does nothing, or after a match why somebody who has watched cannot play the next one yet. */
+  readonly missing: string | undefined
+  picture(map: number): Drawn | undefined
+
+  create(): void
+  /** A code, or a link with one. False: that is none. */
+  enter(link: string): boolean
+  leave(): void
+  /** The next room, with the same map and teams. Who has stopped watching before the end watches again. */
+  again(): void
+  name(name: string): void
+  sit(seat: number): void
+  ready(on: boolean): void
+  choose(options: Partial<RoomOptions>): void
+  /** Of the host, before the match. */
+  kick(seat: number): void
+  start(): void
+  /** False: there is no line now, and nobody has got it. */
+  say(text: string): boolean
+  /** Time for the clock of the page. Without a match it stays as it is. */
+  time(milliseconds: number): number
+  /** After each change of what stands above. The result ends that. */
+  on(change: () => void): () => void
 }

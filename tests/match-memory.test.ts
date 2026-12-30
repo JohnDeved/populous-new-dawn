@@ -57,6 +57,9 @@ const STAYS: Record<string, string[]> = {
     'hud_width',
   ],
   'the screen has all of its bits but those that a turn decides': ['session_flags'],
+  'the screen has the bits for the click and the shake, and no turn of a match changes others': [
+    'load_level_flags',
+  ],
   'nothing reads it': ['all_people'],
   'every second one makes a sound': ['moved_stone_count'],
 }

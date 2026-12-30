@@ -4,7 +4,7 @@ const STATE = 0x89d178
 const [TRIBES, CELLS, OBJECTS] = [STATE + 80, STATE + 0x326c, STATE + 0x432b0]
 const [TRIBE, CELL, OBJECT] = [3173, 16, 179]
 /** Objects from here on only show something, such as smoke. Each player has others. */
-const SHOWS = 1840
+export const SHOWS = 1840
 const [PERSON, BUILDING, VEHICLE] = [1, 2, 4]
 
 /**

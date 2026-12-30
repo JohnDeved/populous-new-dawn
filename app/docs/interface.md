@@ -403,7 +403,7 @@ The two lights, `reward_light` and `arrival_light`, are counted but never drawn 
 
 All places count in 640 x 480. On other screens the buttons keep their place and the middle of the original's view goes to the middle of ours, everything between moves in proportion (`shift`). The flight begins at the picture of the reward: a hook on `reward_flight_start_point` answers with its place. The original draws rewards up to 39 cells ahead of the camera (`corners` of the view), also those that the land hides behind the horizon, so flights can come up from there. If the reward is farther away or beside the screen, or the player looks at the globe, which shows no rewards, the flight begins in the middle of the round map, 50,48. [E]
 
-Between two ticks everything lies between its last two places. The trails do not: they stand still where the sparkles were. Nor does the first tick of a flight: a second reward can begin while the first one still flies, and has nothing to do with its place.
+Between two ticks everything lies between its last two places. The trails do not: they stand still where the sparkles were. Nor does the first tick of a flight: a second reward can begin while the first one still flies, and has nothing to do with its place. A tick that comes early changes nothing here before its time, so a reward is always shown to the end of its way.
 
 When two rewards fly at once and one of them opens another tab, the original shows that tab one picture later than we do: it has drawn the panel before it moves the flights. [E]
 

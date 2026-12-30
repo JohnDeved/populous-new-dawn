@@ -3,11 +3,11 @@
  * between them, and a clock that runs as fast as the games. match.test.ts says which ones.
  */
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
 import { Match } from '../bridge/match.ts'
+import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import { Bot, dice, SPELLS } from './match-bot.ts'
@@ -20,17 +20,15 @@ const [PERSON, SPELL] = [1, 11]
 /** Not among the spells of the bot: it ends a match. */
 const ARMAGEDDON = 18
 
-/** The maps are not in the packs. */
-export const skip = !isBuilt() || !isPacked() || !existsSync('.tools/game')
+export const skip = !isBuilt() || !isPacked()
 
-const files = packedFiles()
+export const files = packedFiles()
 let program = sharedProgram
-/** A game before its main menu. */
-export async function booted(): Promise<Game> {
-  await files.load('core')
-  const { readGameFile } = await import('./files.ts')
+/** A game before its main menu, with the files of a map. */
+export async function booted(map: number): Promise<Game> {
+  await files.load('core', `mission ${map}`)
   const game = new Game((program ??= readProgram()), {
-    readFile: path => files.read(path) ?? readGameFile(path),
+    readFile: files.read,
     complain(error) {
       throw error
     },
@@ -39,11 +37,25 @@ export async function booted(): Promise<Game> {
   return game
 }
 
+/** A match once more from its file, all at once. Gives the sum of its last turn. */
+export function again(game: Game, { plan, turns, orders }: MatchFile): number {
+  const match = new Match(game, plan, { send() {}, now: () => 0 })
+  const records = orders.flatMap(([turn, ...rest]) => [
+    ...new Uint8Array(Uint32Array.of(turn!).buffer),
+    ...rest,
+  ])
+  match.hear(Uint8Array.of(...new Uint8Array(Uint32Array.of(turns).buffer), ...records))
+  while (match.certainTurn < turns) match['playCertain']()
+  const sum = sumOf(game.engine)
+  match.end()
+  return sum
+}
+
 /**
  * In turn 40 everybody gets an army, and spells again and again, so that something happens. `storm`: spells fall
  * from the sky too, every kind of them, and burnt ground cools in seconds and not in minutes.
  */
-function stage(game: Game, { people = 30, storm = false, armageddon }: Plan): void {
+export function stage(game: Game, { people = 30, storm = false, armageddon }: Plan): void {
   const { engine, state } = game
   const create = (kind: number, model: number, seat: number, x: number, y: number) =>
     engine.borrow(8, at => {
@@ -144,7 +156,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   const chance = () => random(1 << 20) / (1 << 20)
   const spare: Game[] = []
   const reloads = troubles.filter(({ what }) => what === 'reload').length
-  for (let i = 0; i < players + reloads + 1; i++) spare.push(await booted())
+  for (let i = 0; i < players + reloads + 1; i++) spare.push(await booted(map))
   // Last: it puts stand-ins in place of what the files need, also of the time
   const { pass, Place } = await import('../server/place.ts')
   const place = new Place()
@@ -244,7 +256,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         if (!said.seats) return
         const ready = said.seats.filter((one: { ready: boolean } | null) => one?.ready).length
         if (said.playing) this.begin()
-        else if (!said.seats[said.you].ready) link!.say({ ready: true })
+        else if (!said.seats[said.you].ready) link!.say({ ready: said.choice })
         else if (said.you === said.host && ready === players) link!.say({ start: true })
         return
       }

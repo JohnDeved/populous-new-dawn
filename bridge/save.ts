@@ -6,7 +6,16 @@
 import { showsDemo } from './demo.ts'
 import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
-import { MISSIONS, PAUSED, PLAYING, QUESTION, RUNS, STAR_MAP, TUTORIAL } from './situation.ts'
+import {
+  MISSIONS,
+  NETWORK,
+  PAUSED,
+  PLAYING,
+  QUESTION,
+  RUNS,
+  STAR_MAP,
+  TUTORIAL,
+} from './situation.ts'
 
 /**
  * What the engine changes while a mission runs, besides the state and the campaign record: from, to.
@@ -216,10 +225,11 @@ export function saveApart(game: Game, files: Map<string, Uint8Array>): SavedGame
   return saved!
 }
 
-/** Whether there is something to save: a mission or the star map, but no tutorial and no demo. */
+/** Whether there is something to save: a mission or the star map, but no tutorial, no demo and no match. */
 export function canSave(game: Game): boolean {
-  const { interface_state: screen, interface_state_3: phase, load_level_flags } = game.globals
-  if (load_level_flags & TUTORIAL || showsDemo(game)) return false
+  const { interface_state: screen, interface_state_3: phase } = game.globals
+  const { load_level_flags, session_flags } = game.globals
+  if (load_level_flags & TUTORIAL || session_flags & NETWORK || showsDemo(game)) return false
   return (screen === PLAYING && phase === RUNS) || screen === STAR_MAP
 }
 

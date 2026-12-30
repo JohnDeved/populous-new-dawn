@@ -1,0 +1,331 @@
+/* The room and the chat of a match. Frames, letters and colours come from parts.css. */
+
+.pop-blue {
+  font-palette: --blue;
+  --cream: #74a8ff;
+}
+.pop-red {
+  font-palette: --red;
+  --cream: #f0806a;
+}
+.pop-yellow {
+  font-palette: --yellow;
+  --cream: #f0d850;
+}
+.pop-green {
+  font-palette: --green;
+  --cream: #82dc6a;
+}
+.pop-gold {
+  font-palette: --gold;
+}
+/* Letters that the font does not have */
+:is(.pop-blue, .pop-red, .pop-yellow, .pop-green) {
+  color: var(--cream);
+}
+/* They would be larger than those of the small font */
+@font-face {
+  font-family: 'Small Others';
+  src: local('Arial'), local('Roboto'), local('DejaVu Sans');
+  size-adjust: 65%;
+}
+.pop-chat .pop-small,
+.pop-talk .pop-small {
+  font-family: 'Populous Small', 'Small Others', sans-serif;
+}
+
+.pop-over:has(.pop-room) {
+  --width: calc(600 * var(--u));
+}
+.pop-room {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 222fr) minmax(0, 200fr) minmax(0, 132fr);
+  gap: calc(12 * var(--u));
+
+  section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .pop-heading {
+    margin-top: 0;
+  }
+  b {
+    font-weight: inherit;
+  }
+  nav {
+    display: flex;
+    gap: calc(2 * var(--u));
+  }
+}
+/* Between small letters, buttons are as small */
+.pop-room nav,
+.pop-talk :is(nav, table) {
+  font:
+    calc(16 * var(--u)) / 0.6875 'Populous Small',
+    'Small Others',
+    sans-serif;
+  .pop-button {
+    min-height: calc(15 * var(--u));
+    border-width: calc(1 * var(--u)) calc(4 * var(--u));
+    border-image-width: calc(5 * var(--u));
+  }
+}
+@media (pointer: coarse) {
+  :is(.pop-room nav, .pop-talk table) .pop-button {
+    min-width: 48px;
+    min-height: 32px;
+  }
+}
+@media (max-width: 480px) {
+  .pop-room {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pop-room .pop-picture {
+    align-self: center;
+    width: min(100%, 170 * var(--u));
+  }
+}
+/* On one that lies on its side everything needs the whole window */
+@media (pointer: coarse) and (max-height: 480px) {
+  .pop-over:has(.pop-room) {
+    --width: calc(800 * var(--u));
+    /* It lies over the title of the menus */
+    --frame: var(--glass-options);
+    .pop-window {
+      height: 100%;
+    }
+  }
+}
+/* On an upright phone the keyboard on the glass covers the lower part */
+@media (pointer: coarse) and (max-aspect-ratio: 1) {
+  .pop-over:has(:is(.pop-room, .pop-join) input:focus) {
+    align-items: flex-start;
+    .pop-window {
+      height: 58%;
+    }
+    :is(.pop-link, footer) {
+      display: none;
+    }
+  }
+}
+
+.pop-seat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 calc(4 * var(--u));
+  padding-bottom: calc(7 * var(--u));
+
+  > b {
+    overflow: hidden;
+    white-space: nowrap;
+    line-height: calc(22 * var(--u));
+  }
+  .pop-field {
+    width: 100%;
+    min-height: calc(22 * var(--u));
+  }
+  small {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 calc(4 * var(--u));
+    font:
+      calc(16 * var(--u)) / 0.6875 'Populous Small',
+      sans-serif;
+  }
+  small > :nth-child(n + 2)::before {
+    content: '\B7  ';
+    font-palette: normal;
+  }
+  small:nth-child(2) {
+    justify-self: end;
+  }
+}
+.pop-free > button {
+  justify-self: start;
+  min-height: calc(22 * var(--u));
+  border: 0;
+  background: none;
+  outline: none;
+  font-palette: inherit;
+  &:not(:hover, :focus-visible) {
+    opacity: 0.5;
+  }
+}
+
+.pop-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+
+  .pop-small {
+    margin: 0 0 calc(4 * var(--u));
+    overflow-wrap: anywhere;
+    opacity: 1;
+  }
+  i {
+    font-style: normal;
+    opacity: 0.6;
+  }
+  .pop-field {
+    width: 100%;
+  }
+}
+
+.pop-land {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  text-align: center;
+
+  .pop-dropdown {
+    width: 100%;
+  }
+  .pop-text {
+    margin: 0;
+    text-wrap: balance;
+  }
+}
+.pop-picture {
+  aspect-ratio: 1;
+  background: rgb(0 0 0 / 0.35);
+  canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+  }
+}
+
+.pop-link,
+.pop-join {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.pop-link .pop-field {
+  flex: 1;
+  width: 0;
+}
+.pop-window .pop-result {
+  font-palette: --gold;
+}
+.pop-window .pop-ends {
+  flex-wrap: nowrap;
+  align-items: center;
+  .pop-text {
+    flex: 1;
+    margin: 0;
+    white-space: normal;
+    text-align: center;
+  }
+}
+:is(.pop-ends, .pop-join) :disabled {
+  opacity: 0.5;
+}
+.pop-chosen .pop-button {
+  border-image-source: var(--button-held);
+  font-palette: --gold;
+}
+.pop-waits-for {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(12 * var(--u));
+  text-align: center;
+}
+
+/* Over a running match. The world begins at --world, and beside it are the tabs of messages */
+#windows > .pop-talk {
+  position: absolute;
+  inset: 0 0 0 var(--world, 0);
+  pointer-events: none;
+}
+.pop-talk {
+  table {
+    border-spacing: 0 calc(2 * var(--u));
+  }
+  td:not(:first-child) {
+    padding-left: calc(10 * var(--u));
+  }
+  td:last-child {
+    height: calc(18 * var(--u));
+  }
+  b {
+    font-weight: inherit;
+  }
+  /* In the sky, over the news. The panel, messages, chat, notes and the time that is left are at the edges */
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 calc(8 * var(--u));
+    width: fit-content;
+    max-width: calc(100% - 100 * var(--u));
+    margin: 0 auto calc(8 * var(--u));
+    border: calc(5 * var(--u)) solid transparent;
+    border-width: calc(3 * var(--u)) calc(8 * var(--u));
+    border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
+    pointer-events: auto;
+
+    :is(span, button) {
+      min-height: calc(18 * var(--u));
+      align-content: center;
+    }
+    button {
+      border: 0;
+      background: none;
+      outline: none;
+      #windows & {
+        color: var(--cream);
+      }
+      &:not([aria-pressed='true'], :hover, :focus-visible) {
+        opacity: 0.6;
+      }
+      &[aria-pressed='true'] {
+        box-shadow: 0 calc(-1 * var(--u)) var(--cream) inset;
+      }
+    }
+    @media (pointer: coarse) {
+      max-width: calc(100% - 16px);
+      button {
+        min-width: 48px;
+        min-height: 36px;
+      }
+    }
+  }
+  .pop-news {
+    position: absolute;
+    inset: calc(24 * var(--u)) 0 auto;
+    text-align: center;
+    &:has(nav) {
+      top: calc(6 * var(--u));
+    }
+    /* Below the buttons for fingers */
+    @media (pointer: coarse) {
+      &,
+      &:has(nav) {
+        top: calc(56px + env(safe-area-inset-top));
+      }
+    }
+  }
+  .pop-small {
+    margin: 0 0 calc(3 * var(--u));
+  }
+  .pop-chat {
+    position: absolute;
+    left: calc(38 * var(--u));
+    bottom: calc(26 * var(--u));
+    width: min(260 * var(--u), 100% - 42 * var(--u));
+  }
+  .pop-types {
+    pointer-events: auto;
+    box-sizing: border-box;
+    border: calc(8 * var(--u)) solid transparent;
+    border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
+  }
+}

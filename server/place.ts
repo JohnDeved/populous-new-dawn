@@ -85,6 +85,8 @@ export async function ask(path: string, headers: Record<string, string> = {}, su
 export class Place {
   sockets: Socket[] = []
   kept = new Map<string, unknown>()
+  /** How often something was written. */
+  writes = 0
   alarm = 0
   /** Milliseconds until a write is safe. */
   slow = 0
@@ -94,14 +96,19 @@ export class Place {
     for (const socket of this.sockets.splice(0)) socket.close()
     this.match = new Match(this.state(), {})
   }
+  /** The object is built anew, and its lines stay open, as after a sleep. */
+  wake() {
+    this.match = new Match(this.state([...this.sockets]), {})
+  }
 
   /** What one object has. Once the next one is there it does nothing any more. */
-  private state(): State {
-    const sockets: Socket[] = []
+  private state(sockets: Socket[] = []): State {
     this.sockets = sockets
     const lives = () => this.sockets === sockets
     let writes = 0
     let gates = 0
+    /** When the last write is safe. No later one is safe before it. */
+    let last = 0
     const held: (() => void)[] = []
     const write = (what: () => void, gate: number) => {
       const safe = () => {
@@ -112,10 +119,16 @@ export class Place {
         if (!gates) for (const send of held.splice(0)) send()
       }
       writes++
+      this.writes++
       gates += gate
-      if (this.slow) setTimeout(safe, this.slow)
+      last = Math.max(last, Date.now() + this.slow)
+      if (last > Date.now()) setTimeout(safe, last - Date.now())
       else safe()
     }
+    const guard = (socket: Socket) => {
+      socket.gate = send => void (gates ? held.push(send) : send())
+    }
+    sockets.forEach(guard)
     const put = (key: string, value: unknown, gate: number) => {
       const copy: unknown = structuredClone(value)
       write(() => this.kept.set(key, copy), gate)
@@ -123,11 +136,11 @@ export class Place {
     return {
       setWebSocketAutoResponse() {},
       acceptWebSocket(line) {
-        const socket = line as Socket
-        socket.gate = send => void (gates ? held.push(send) : send())
-        sockets.push(socket)
+        guard(line as Socket)
+        sockets.push(line as Socket)
       },
-      getWebSockets: () => sockets.filter(one => one.readyState === WebSocket.OPEN),
+      getWebSockets: () =>
+        lives() ? sockets.filter(one => one.readyState === WebSocket.OPEN) : [],
       storage: {
         kv: {
           get: <T>(key: string) => structuredClone(this.kept.get(key)) as T | undefined,
@@ -140,9 +153,12 @@ export class Place {
           // At once if nothing waits, so that a test needs no turns of the event loop
           // oxlint-disable-next-line unicorn/no-thenable
           then: (done: () => void) =>
-            writes ? setTimeout(() => lives() && done(), this.slow) : done(),
+            writes ? setTimeout(() => lives() && done(), last - Date.now()) : done(),
         }),
-        setAlarm: async time => void (this.alarm = time),
+        setAlarm: async time => {
+          this.alarm = time
+          this.writes++
+        },
         deleteAll: async () => write(() => this.kept.clear(), 1),
       },
     }
@@ -214,8 +230,8 @@ export class Page {
 export function playing() {
   const place = new Place()
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
-  a.say({ ready: true })
-  b.say({ ready: true })
+  a.say({ ready: 1 })
+  b.say({ ready: 1 })
   a.say({ start: true })
   return { place, a, b }
 }

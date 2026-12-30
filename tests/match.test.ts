@@ -70,6 +70,16 @@ const SHORT: Plan[] = [
     jitter: 15,
     troubles: [{ at: 20, who: 1, what: 'break' }],
   },
+  {
+    name: 'an Armageddon, also when it is played again from the start',
+    map: 94,
+    players: 2,
+    seconds: 60,
+    delay: [40, 120],
+    jitter: 15,
+    armageddon: 400,
+    troubles: [{ at: 45, who: 1, what: 'break' }],
+  },
 ]
 
 if (!serve(import.meta.url, playMatch)) {

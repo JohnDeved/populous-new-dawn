@@ -6,7 +6,6 @@ import {
   isMenuOpen,
   MENUS,
   NEAR_GROUND,
-  OPTIONS,
   STAR_MAP,
   STAR_MAP_MENU,
   STATISTICS_OPEN,
@@ -28,7 +27,7 @@ import type { Box, Item } from './items.ts'
 import * as items from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
-import { isButton, scrollList, typedAt } from './menus/rows.ts'
+import { isButton, ownMenus, scrollList, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
 import { nameAt, placeInEngine } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
@@ -87,11 +86,16 @@ const larger = ({ x, y, width, height }: Box, by: number): Box => ({
   height: height * by,
 })
 
+interface Made extends Interface {
+  /** Numbers of menus that are not drawn, because a window of ours lies there. */
+  readonly ownMenus: Set<number>
+}
+
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
  * element shows. Only what has changed is painted again.
  */
-export function createInterface(game: Game, files: Files, picture: Picture): Interface {
+export function createInterface(game: Game, files: Files, picture: Picture): Made {
   readPicturesFrom(files.read)
   const ownRow = createOwnRow(game)
   const layouts = allLayouts(game.complain, ownRow)
@@ -119,8 +123,6 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   let old = true
   /** The edition of the picture files that the elements were painted from. */
   let painted = edition
-  /** The engine has read the input of the next tick already. */
-  let heard = false
   /** The engine has played a turn that is not shown yet. */
   let early = false
   let loads = false
@@ -199,8 +201,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     const isMenu = inMission(game)
       ? isMenuOpen(game)
       : on === MENUS || (on === STAR_MAP && (star_map_flags & STAR_MAP_MENU) !== 0)
-    // Our settings scroll by themselves
-    if (isMenu) return menu === OPTIONS ? undefined : `menu ${menu}`
+    // Windows of ours scroll by themselves
+    if (isMenu) return ownMenus.has(menu) ? undefined : `menu ${menu}`
     if (isBookOpen(game)) return BOOK
     return inMission(game) && level_flags_1 & STATISTICS_OPEN ? 'statistics' : undefined
   }
@@ -224,29 +226,6 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       const its = pageOf(on)
       const room = on.width > on.height ? TYPED_FLAT : TYPED_UPRIGHT
       above = Math.max(cornerOf(its).top + row - (room * innerHeight * its.ratio) / its.scale, 0)
-    }
-  }
-
-  function lay(element: Element) {
-    const { name } = element
-    const its = screenFor(name)
-    const same = its.scale === screens.plain.scale
-    const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
-    const list = layouts.get(name)!(game, its, at)
-    if (!Array.isArray(list)) throw new Error('A layout has to give a list of items')
-    element.show(list, early, its)
-    if (name === 'pointer') system.show(list)
-  }
-
-  /** What hangs at the pointer, between two ticks. All else is only whole once its tick is. */
-  function showInHand() {
-    const element = elements.get('cursor')
-    // With no tool in hand another one may still come with the rest of the tick
-    if (!element || !game.globals.pointer_tool) return
-    try {
-      lay(element)
-    } catch (error) {
-      fail(error, element)
     }
   }
 
@@ -279,7 +258,13 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
         continue
       }
       try {
-        lay(element)
+        const its = screenFor(name)
+        const same = its.scale === screens.plain.scale
+        const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
+        const list = layouts.get(name)!(game, its, at)
+        if (!Array.isArray(list)) throw new Error('A layout has to give a list of items')
+        element.show(list, early, its)
+        if (name === 'pointer') system.show(list)
       } catch (error) {
         fail(error, element)
       }
@@ -367,8 +352,9 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     return underStarMap(game, its, at.x, at.y)
   }
 
-  const made: Interface = {
+  const made: Made = {
     layouts,
+    ownMenus,
     items,
     art: artOf(game),
     ownRow,
@@ -392,15 +378,14 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       stepFade(game)
       if (!game.globals.middle_drag) drag = pointer
     },
-    input: () => void (heard = true),
     over(given, moment) {
       const changed = loads !== Boolean(moment.loads) || !sameScreen(whole, moment.screen)
       ;({ loads = false } = moment)
       // The same one, as long as it is, or everything would be laid out anew
       if (changed) whole = moment.screen
+      // The clock stands now, so what is still on its way would never arrive
+      if (changed && loads) forget()
       if (old || changed) show(whole)
-      else if (heard) showInHand()
-      heard = false
       screen = screens.plain
       const { own } = screens
       const at = pointer && placeOn(screens, own, pointer.x, pointer.y)

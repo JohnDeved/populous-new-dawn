@@ -222,7 +222,7 @@ Both versions won on turn 1435. The first difference in the original was on turn
 - **Draw them out.** On the second bridge of Mission 1, Blast between the runner and the patrol. The same wave knocks the Warrior into the water and sends the runner to the hut. His attack draws out two Braves and a Warrior. Aim at the ground by the door as they come out. The Blast on turn 391 caught all three. Lightning on 404 took their Shaman. [R, M]
 - **The runner can come out through the side of a hut.** He can fight on its ground without taking a place inside. In the 448-turn run a resident met him on turn 404. The fight was pushing him towards the door when Blast lifted him on 416. He turned in the air, so the next push sent him left. He crossed the side on 424. The original program matched all 1,448 ticks of that recording and all 1,341 of the 432-turn run. Check the latter with `python tests/original/replay.py GAME_FOLDER tests/player/recordings/speedrun-1.gz --every 1`. [O, M]
 - **Leave the runner a landing place.** Aiming at (2.16,11.86) by the door saved him. One pixel higher in this view, he went into the water. Both runs won on turn 432, but in the second he drowned while the others cheered. Compare the survivors with `node tests/player/speedrun.ts --try 10`. [R, M]
-- **It is a weapon of the shore.** A Blast takes only 100 to 200 life, but it throws people about two cells, and deep water kills anybody. Stand so that the victim is between the Shaman and the sea, or throw him along the shore. One Blast drowned a Warrior with 1,438 life. [O]
+- **It is a weapon of the shore.** A Blast takes only 100 to 200 life, but it throws people about two cells, and deep water kills anybody. A Shaman who is hit herself flies much farther, see [Shaman against Shaman](#shaman-against-shaman). Stand so that the victim is between the Shaman and the sea, or throw him along the shore. One Blast drowned a Warrior with 1,438 life. [O]
 - **Do not hit somebody again who already swims.** The second Blast can throw him back onto land. This cost three Blasts in one run. [R]
 - **Wake the hut.** People inside a hut are safe from Blasts, and three Blasts on it did not bring it down. A Blast on *their Shaman*, who stands outside, calls all of them out. About 10 to 40 turns later they run out in one clump. The next Blast hits all of them together, and by the sea it drowns them. In Mission 1 two or three Blasts did away with three Braves, a Warrior and the Shaman that way. [O, M]
 - **Do not waste one on a single Brave** while a group is still inside.
@@ -253,3 +253,44 @@ Both versions won on turn 1435. The first difference in the original was on turn
 
 - **An enemy Shaman who only stands there is no danger yet.** In Mission 1 the Dakini Shaman never came by herself, not even to a Land Bridge near her village. [O, M]
 - **Huts fill up with time.** At the start there are five Dakini, after seven minutes thirteen. A fast attack without any building is easier than a late one with an army. [R, M]
+
+## Shaman against Shaman
+
+For duels with another player. [O] here means: the same duel ran in the original program and in our copy, and both were the same after every turn. The ground was flat unless a hill is named, and the numbers count in both programs. She has about 1,900 life here. A cell is 512 units, and 12 turns are a second. Turns count from the one that carries out an order. In the original that is one turn after the click. "Lower y" is as under [Blast](#blast): the second number of a place gets smaller. The game does not draw the edges of cells.
+
+### When you are hit
+
+- **The fall is what kills.** A Blast itself takes 150 to 250 life. The hard landing after it takes 700 more. So one Blast costs about 900, and two cost nearly the whole life. Everything below is about that fall. [O]
+- **Take the stance.** Cast Blast at anything, and one turn later click the ground at your own feet. Then stand still. The next Blast took about 200 life and no hard fall in 93 of 100 tries. Without the click at the feet she fell hard in 32 of 40. [O]
+- **Renew the stance after two hits.** It held for the second Blast in 57 of 60 tries, but the third one ended in a hard fall in 39 of 60. With a new cast and a new click before each Blast that was 5 of 30. [O]
+- **Know what breaks the stance.** Three turns between the cast and the click are too many. A click a cell and a half away is too far. One step ends it: 8 of 10 fell hard after that. A click at the feet without a cast before it does nothing. [O]
+- **Do not take it with water at lower y.** Who stands in the stance flies about 5.6 cells toward lower y, and up to 3 cells to a side, wherever the Blast comes from. [O]
+- **Answer while you walk.** This is what players call the Blast Trick. Click a cast of your own with the flash of her hit. The push comes one turn after the flash. A click from 80 ms before the flash to 85 ms after it works. An earlier one does not save her, and after the push it is refused. So who waits for the flash and then reacts is too late. It saved the hard fall in 78 of 86 tries. Where you aim makes no difference. It never helped straight toward higher y (0 of 14), and not when standing. [O] In our game the window is the same with improved gameplay and in a match, at every ping.
+- **Do not click your feet after that cast.** An order to walk within three turns of it spoils it. And two Blasts that hit in the same turn cannot be answered. [R]
+- **Know when it comes.** Her Blast hits 8 to 10 turns after her order, 0.7 to 0.8 seconds, from up to 4.7 cells away. The farther, the later. [O]
+- **Step over the edge of a cell just before the hit.** In the turn before it she must come into another cell. Then it costs 150 life and no hard fall, 27 of 27 times. Walking toward higher y this fails in more than half of the tries. In the same cell 19 of 20 fell hard. By luck it happens to about one walker in five. [O]
+- **You fly the way you walk.** A hard flight goes 6.5 to 7 cells along x or toward lower y, and 8.3 toward higher y. Between those ways it is mostly a clean diagonal, 6.3 cells in each of x and y. So on a narrow strip of land along x or y walk exactly along it. [O]
+- **In the air no cast counts.** Clicks from the hit to the landing are refused. They cost nothing, and the spell stays in hand. After a low flight a cast counts again 10 to 11 turns after the hit, 0.9 seconds. After a high one it is 13 to 20 turns, 1.1 to 1.7 seconds. [O]
+
+### Lightning
+
+- **Leave the cell and live.** Lightning strikes the cell where she was 5 turns after the order, 0.4 seconds. It comes down 7 turns after the order from about 2 cells, 8 from 4, 9 from 7 and 10 from 9. Of 50 who walked or stood without a plan 29 died, and all of them were still in that cell. All 21 who had left it lived and lost 150 to 200. [O]
+- **So do not stand still, and do not turn back.** Who stood was dead with full life. So was one who left the cell and came back into it. [O]
+- **Throw it from near.** Within 3.5 cells it killed 9 of 13, from more than 7 cells 7 of 17. Those did not try to get away. [O]
+
+### Two shots in a row
+
+- **Do not hurry the second Blast.** Ordered 12 or 14 turns after the first it catches her in the air, and the two falls become one: about 1,100 life for both in 17 of 20 tries. Ordered 16 turns after the first, 5 of 10 lost 1,800. [O]
+- **Then go after her.** From 18 turns on she had often flown out of range, and the Shaman had to walk first. [O]
+- **Lightning after a Blast: wait until she is down.** Ordered 12 to 16 turns after the Blast it killed 2 of 48. Ordered 20 or 24 turns after it, 15 of 32. She walked on without a plan. [O]
+
+### Range
+
+- **Take the hill.** At height 128, low land, Blast reaches 5.4 cells and Lightning 10.8. At 440 it is 6.8 and 13.7, at 768 it is 8.4 and 16.8. Who stands higher casts first. [O]
+- **At the very edge click a little on your side of her.** The game asks how far the ground under the pointer is, but a Blast that is clicked on her follows her. That wins a fifth of a cell. One step farther and the Shaman walks before she casts. [O]
+
+### Where she comes back
+
+- **Count 39 seconds.** She is back 468 turns after her death on land. A light shows the place 5 turns before her, 0.4 seconds. She stands in the middle of its cell. [O]
+- **Lightning with the light.** Stand 4 cells away and click the ground in the middle of that cell. Ordered in the turn of the light it struck 4 turns after she was there. She died although she walked at once. Ordered 2 turns later it struck 6 turns after, and she lived if she walked at once and died if she waited 3 turns. So count the seconds, and do not wait for the light. [O]
+- **When you come back, walk at once.** She moved one turn after she had appeared. Go straight out of the cell, and do not turn around in it. [O]

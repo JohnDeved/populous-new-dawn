@@ -26,6 +26,8 @@ export class Hooks {
   private readonly complain: Complain
   private readonly active = new Map<string, Active<number[], number, Named>[]>()
   private readonly calls = new Map<string, object>()
+  /** Every function is the original one, for work of the engine behind the back of the player. */
+  rest = false
 
   constructor(engine: Engine, view: Views, complain: Complain) {
     this.engine = engine
@@ -58,12 +60,13 @@ export class Hooks {
     if (!active.length) return this.engine.vacate(name)
     const { parameters, result } = this.engine.description.functions[name]!
     const prototype = this.call(name)
-    const run = combine(this.engine.original(name), active, {
+    const original = this.engine.original(name)
+    const run = combine(original, active, {
       call: args => Object.assign(Object.create(prototype), { args, result: 0, skip: false }),
       args: args => parameters.map((kind, i) => narrow(kind, args[i] ?? 0)),
       result: value => narrow(result, value ?? 0),
     })
-    this.engine.occupy(name, run as GameFunction)
+    this.engine.occupy(name, (...given) => (this.rest ? original : (run as GameFunction))(...given))
   }
 
   /** Reads and writes the arguments by name. */

@@ -28,6 +28,7 @@ The page records every mission while it is played. A recording holds what reache
 | `image.ts` | Reads and writes copies of the memory |
 | `save.ts` | Saved games: what is in one, and how it goes on |
 | `copy.ts` | A copy of the mission in memory, for recordings, after an error and for matches |
+| `ahead.ts` | Whether something comes within the next turns: it plays them without a trace |
 | `input.ts` | Pointer, keys and mouse buttons for the engine, and the codes of the buttons |
 | `situation.ts` | What the engine shows now: which screen, a page over the world, what is in hand. And the numbers for that: screens, menus, missions, bits of flags, options. If more than one file needs such a number, it stands here. Numbers of objects, cells, pictures, texts and actions are not here, but with the code that reads them |
 | `hooks.ts` | What a mod can do with a function of the game |
@@ -38,12 +39,15 @@ The page records every mission while it is played. A recording holds what reache
 | `engine.ts` | The WebAssembly module, its memory and its slots |
 | `match.ts` | A match of several players: turns, orders, guesses and going back |
 | `match-start.ts` | How a match begins: map, seats, teams |
+| `match-orders.ts` | Which orders count in a match, for the pages and the server |
 | `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
 | `match-choice.ts` | Shows at once whom the player has chosen, though his order waits for its turn |
 | `match-deaths.ts` | Shows no Shaman dead before it is certain |
 | `match-glide.ts` | Where people are drawn after a correction, so that nobody jumps |
+| `match-watch.ts` | Somebody without a seat: his hands do nothing, and he sees through the eyes of a player |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
 | `match-sum.ts` | The number that must be the same for all players after a turn |
+| `match-file.ts` | What it takes to play a match again: its plan and its orders, for reports |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
 
 ## How it works
@@ -69,7 +73,6 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 `point` says what is under the pointer: ground, person, thing, an info panel and its entry, a link or button of the encyclopaedia, a row of a menu. `key` and `mouse` pass on what the player does. The engine decides what that means: it finds the button of the control panel under the pointer, knows when a tooltip shows, which key fits first, what a box around people catches and whether a building fits. The interface only reads the result: `panels` and `buttons`, `tooltip_text` and `tooltip_shown`, `help_topic`, `menu`, the reward flights.
 
-- `readInput` runs the first part of the next tick before its time, up to where the engine has read its input. `tick` then does the rest. The engine does the same in the same order, so games and recordings stay the same (`tests/hands.test.ts`).
 - The place of the pointer counts in pixels of 640 x 480, whatever the window has.
 - `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost while the input is locked, the menu is open or the panel is hidden, like a click. With the help pointer, the encyclopaedia or the statistics open use `point` and `mouse`: a click then shows the help page of the button, or closes the statistics, and `pressButton` does not.
 - `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `docs/original/interface.md` describes them.
@@ -93,22 +96,22 @@ What a player can rely on, above all in a duel of Shamans:
 
 `tests/duel.test.ts` proves this with duels over bad lines. `MATCHES=long` adds two that take longer. `node tests/duels.ts` makes long tables of how a duel feels.
 
-    const match = new Match(game, { map: 133, seat: 0, empty: [3], teams: [1, 1, 1, 1], seed: 0 }, {
+    const match = new Match(game, { map: 133, seat: 0, empty: [3], teams: [1, 1, 1, 1], seed: 0, names: ['Ann', 'Bob', 'Cleo'] }, {
       send: bytes => socket.send(bytes), // 15 bytes are an order, 8 a sum
       ended: result => {},               // 'won' or 'lost'
       out: seat => {},                   // this tribe is beaten, or its player has left
       died: ({ id, seat, model }) => {},
     })
 
-The packs `core` and those of the map must be there before. Everybody plays the improved game. What `ended`, `out` and `died` tell is certain. So are the messages of the engine, and `WON` and `LOST` in `session_flags`; they come later than the picture by the way to the server.
+The packs `core` and those of the map must be there before. Of a name count 15 letters, and what the fonts of the original do not have becomes the letter without its sign, or `?`. Everybody plays the improved game. What `ended`, `out` and `died` tell is certain. So are the messages of the engine, and `WON` and `LOST` in `session_flags`; they come later than the picture by the way to the server.
 
 | When | Call |
 | --- | --- |
 | Every frame | `clock.advance(match.time(now), ...)` in place of `clock.advance(now, ...)`, with a new `Clock` for the match. It runs up to 15 % faster or 8 % slower, to be in time. `tick` as always; a tick of a match can be one without a new turn |
-| In `controls` of `tick`, after each thing that can give an order | `match.give()` in place of `hurryOrder()`. Two orders in one turn need two calls |
+| In `controls` of `tick`, after each thing that can give an order | `match.give()`. During a match `hurryOrder()` is the same. Two orders in one turn need two calls. It ends a box around people too, see `stepBox` |
 | Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
 | `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
-| `{differs}` | `match.again()`. It plays everything again behind the picture, which goes on |
+| `{differs}` | `match.again()`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
 | The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed` |
 | The page was loaded again | A new `Match` and `have=0`. The server tells everything from the start |
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
@@ -118,12 +121,32 @@ To draw: `glide.off` has, by the number of a person or vehicle, how far from the
 
 To read: `trip` is the way to the server and back in milliseconds, time for a sign above 250. `turn` is the one on the screen, and can go back after the server has stood still, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
 
+- A cast shortly before a hit throws the Shaman comes to `give` one turn late, see `app/controls/at-once.ts`. For the match it is an order like all others.
 - An order that the server does not send back within 4 seconds vanishes from the picture.
-- Orders for speed, options, cheats, alliances and the end of a level do not go out. A page that leaves says so to the server, which takes the tribe out for all.
+- Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
+- A match begins with the records of the tribes as `boot` has left them (`unusedTribes`). Each level leaves something there that the start of the next one does not clear, and only on this page.
+- A tribe without a player is gone for good. In the original its Shaman comes back after half a minute and stands there until the end (`endReturn`).
 - A tick changes nothing that counts, but the interface may keep numbers of objects. Whatever a page keeps itself, such as the person whom the camera follows, can be gone after a tick.
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
 - A mod that changes the engine must be the same for all, or the games differ.
 - `tests/match-memory.test.ts` finds by itself what a match leaves behind when it goes back. What a page adds to the memory of the engine belongs to `SCREEN` in `match-memory.ts`, or to the match for all.
+
+### Who only watches
+
+A plan with `seat: -1` is for somebody without a seat. All else of the plan is the same as for the players, and so are the calls above. He sees only closed turns, 6 behind the server, so nothing that he sees is taken back. After a short hole in the line his game runs up to twice as fast, after a long one it jumps. While no turns come its clock runs as always. He sends sums and no orders, and a click in the world does nothing.
+
+| To read or set | |
+| --- | --- |
+| `watches` | He has no seat |
+| `eyes` | The tribe whose panel, colours, messages and voice he has. At first it is the first one with a player. Set another one at any time: it counts from the next tick, and the camera stays where it is. Only before he has seen a turn it flies to the home of the new one. A tribe that is out or empty is not taken. When his own is out he gets the next one |
+| `progress` | 0 to 1, how much of the closed turns has been played. For a notice while `behind` is above `GAP` |
+| `winners` | The seats that have won, allies together, or `[]` when all have left. `undefined` until then. The call `over(winners)` tells it once |
+
+- `result`, `ended`, `WON` and `LOST` stay empty: they are for a player.
+- Who comes late plays all turns from the start, without their sounds and messages. Call `match.work(20)` in each frame until `behind` is no longer above `GAP`. Half an hour of a match (21,600 turns) takes 1 to 3 seconds in Node on an M5, by the number of people. That is the work of the engine itself. A sum takes about as long as a turn, so while he catches up he makes only those that he sends.
+- `waits` says that nothing has come for 26 turns.
+- In an Armageddon the camera goes there and the panel closes, as for a player. But he can still move the camera, and it is not taken there again.
+- He can look at the buildings and people of all, but the engine selects nobody for him.
 
 ## A mod
 
