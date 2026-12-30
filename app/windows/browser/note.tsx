@@ -10,13 +10,15 @@ const stay = () => {}
 const WAITS = 900
 
 /** Over the main menu, once the title page has been seen. */
-export function Note(given: Browser & { onClose(): void }) {
+export function Note({ onThere, ...given }: Browser & { onThere(): void; onClose(): void }) {
   const isThere = useGame(
     ({ globals }) =>
       globals.interface_state === MENUS &&
       globals.menu === MAIN_MENU &&
       Boolean(globals.startup_page_seen)
   )
+  // From now on it hears of every tick
+  useEffect(onThere, [onThere])
   return isThere ? <Words {...given} /> : null
 }
 

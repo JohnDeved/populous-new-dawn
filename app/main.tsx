@@ -308,6 +308,11 @@ async function start() {
     player?.begin()
   }
   const menu = ['Menu', () => void flow.title()] as const
+  // A program that drives the page only sees it with ?browser
+  const tells =
+    address.has('browser') || !(plain || navigator.webdriver)
+      ? tellBrowser(windows, address.has('browser'), complain)
+      : undefined
   const flow = createFlow({
     game,
     files,
@@ -316,7 +321,13 @@ async function start() {
     camera,
     leaves: room?.stop,
     prepare,
-    around: mods.around,
+    around: {
+      files: mods.around.files,
+      async run() {
+        await mods.around.run()
+        await tells?.()
+      },
+    },
     fail(error, key) {
       // Without a file the game only waits
       if (!key || error instanceof NotLoaded) {
@@ -530,11 +541,6 @@ async function start() {
     if (asks && !address.has('levels')) await welcome()
     await flow.title(address.has('levels') ? LEVELS : undefined)
   }
-  // Now the letters and pictures of its window are there. A program that drives the page only sees it with ?browser
-  if (address.has('browser') || !(plain || navigator.webdriver))
-    void tellBrowser(windows, address.has('browser')).catch((error: unknown) =>
-      complain(error, 'browser')
-    )
 }
 
 if (address.has('viewer')) {
