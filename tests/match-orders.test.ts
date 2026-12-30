@@ -40,8 +40,8 @@ const [CONTENT, OBJECT] = [0x26, 179]
 const [SPELL, ARMAGEDDON] = [11, 18]
 /** An arrow key. */
 const UP = 0xc8
-/** Goes to a place on the ground. */
-const WALK = 3
+/** Goes to a place on the ground, and attacks somebody. */
+const [WALK, ATTACK] = [3, 0x1c]
 type Order = readonly [seat: number, command: number, first: number, second: number]
 
 /** An order as the server sends it, with its turn and seat. */
@@ -391,6 +391,30 @@ test('a click that begins right after an order is not lost', { skip }, async t =
   tick(() => game.mouse(MOUSE.left, false))
   assert.equal(game.player.selected_count, 1)
   assert.deepEqual([orders().at(-1)![12], orders().at(-1)![8]], [PICK, second.id & 255])
+})
+
+test('a click on an enemy is still an attack after the match has gone back', { skip }, async t => {
+  const it = await table(t)
+  const { braves, game, goBack, match, orders, wait } = it
+  play(it, 120)
+  const click = ({ id, x, y }: Records['object']) => {
+    for (const down of [undefined, true, false]) {
+      game.point({ screen: { x: 300, y: 200 }, ground: { x, y }, person: id })
+      game.tick({
+        controls() {
+          if (down !== undefined) game.mouse(MOUSE.left, down)
+          match.give()
+        },
+      })
+      wait(25)
+    }
+  }
+  click(braves()[0]!)
+  goBack()
+  const foe = braves(1)[0]!
+  click(foe)
+  const [picked, sent] = orders()
+  assert.deepEqual([picked![12], sent![12], sent![4]], [PICK, SEND, ATTACK])
 })
 
 test('to go back changes nothing that the player sees', { skip }, async t => {
