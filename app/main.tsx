@@ -515,11 +515,6 @@ async function start() {
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
-  // A program that drives the page only sees it with ?browser
-  if (address.has('browser') || !(plain || navigator.webdriver))
-    void tellBrowser(windows, address.has('browser')).catch((error: unknown) =>
-      complain(error, 'browser')
-    )
   if (scene) await showScene(scene)
   else if (test) await test.run()
   else if (first) await play(first, recording && startOf(recording))
@@ -535,6 +530,11 @@ async function start() {
     if (asks && !address.has('levels')) await welcome()
     await flow.title(address.has('levels') ? LEVELS : undefined)
   }
+  // Now the letters and pictures of its window are there. A program that drives the page only sees it with ?browser
+  if (address.has('browser') || !(plain || navigator.webdriver))
+    void tellBrowser(windows, address.has('browser')).catch((error: unknown) =>
+      complain(error, 'browser')
+    )
 }
 
 if (address.has('viewer')) {

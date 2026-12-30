@@ -1,4 +1,4 @@
-/** Tells who plays in a browser that is no Chromium, once and in the main menu, that the game is made for that. */
+/** Recommends a Chromium browser to who plays in another one. Once, over the main menu. */
 import { late } from '../../late.ts'
 import type { Windows } from '../../parts.ts'
 
@@ -13,10 +13,10 @@ export interface Browser {
 
 /** Nothing for Chromium, which is Chrome, Edge, Opera, Brave, Samsung and more. `points`: how many fingers it knows. */
 export function browserOf(agent: string, points = 0): Browser | undefined {
+  if (/Chrom(e|ium)\//.test(agent)) return undefined
   // On these every browser is Safari inside, whatever its name. An iPad says that it is a Mac
   if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && points > 1))
     return { name: 'Safari', free: false }
-  if (/Chrom(e|ium)\//.test(agent)) return undefined
   const name = /Firefox\//.test(agent)
     ? 'Firefox'
     : /Safari\//.test(agent)
@@ -52,7 +52,6 @@ function wasTold(): boolean {
   try {
     return localStorage.getItem(PLACE) !== null
   } catch {
-    // Without a place to keep it he would see it at each visit
-    return true
+    return false
   }
 }

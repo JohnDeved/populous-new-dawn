@@ -15,6 +15,10 @@ test('nobody who plays in a Chromium is told anything', () => {
     assert.equal(browserOf(agent, 5 * Number(agent.includes('Android'))), undefined, agent)
 })
 
+test('a Mac with a screen for fingers is no iPad in Chrome', () => {
+  assert.equal(browserOf(`${MAC} ${KIT} Chrome/143.0.0.0 Safari/537.36`, 10), undefined)
+})
+
 test('Firefox and Safari are known by their names', () => {
   const firefox = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0'
   assert.deepEqual(browserOf(firefox), { name: 'Firefox', free: true })
