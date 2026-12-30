@@ -95,8 +95,11 @@ def fields(kind):
 def watched():
     """Which bytes of the original's data our code names, as a mask."""
     text = (RAW / 'original.h').read_text()
-    used = set(re.findall(r'\w+', '\n'.join(re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S)
-                                            for p in CODE if p.stem not in PICTURE_ONLY)))
+    # A field of a record can have the name of a global, such as `pointer_x`: where records/ declares it, and
+    # where somebody uses it as `place->pointer_x`
+    code = '\n'.join(re.sub(r'//[^\n]*|/\*.*?\*/', '', p.read_text(), flags=re.S)
+                     for p in CODE if p.stem not in PICTURE_ONLY and p.parent.name != 'records')
+    used = set(re.findall(r'\w+', re.sub(r'(->|\.)\s*[A-Za-z_]\w*', '', code)))
     known = {item['name']: int(at, 16) for at, item in NAMES['globals'].items() if item.get('name')}
     simple = dict(uint8_t=1, int8_t=1, char=1, uint16_t=2, int16_t=2, wchar_t=2)
     mask = np.zeros(DATA[1] - DATA[0], bool)
@@ -198,9 +201,9 @@ class Pair:
         takes random numbers for its glitter, which are no rules. So the flights get what was there before."""
         at = address('cosmetic_random')
         if self.o.u8(cpu.reg_read(UC_X86_REG_ESP) + 4):
-            self.random = self.o.read(at, 4)
+            self.glitter = self.o.read(at, 4)
         else:
-            self.o.write(at, self.random)
+            self.o.write(at, self.glitter)
 
     def _keep(self, *_):
         """Drawing marks the tooltip and message tabs as shown, moves the message box, and centres the
