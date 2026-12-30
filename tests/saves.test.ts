@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { startCampaign } from '../bridge/campaign.ts'
 import { Game } from '../bridge/game.ts'
 import {
   isBookOpen,
@@ -275,6 +276,41 @@ test('a game goes on after it was saved over the encyclopaedia', { skip }, async
   assert.deepEqual(seen(), open)
   toggle()
   assert.deepEqual(seen(), closed)
+})
+
+test('missions that only count as won do not cost a real campaign', { skip }, async () => {
+  const { game, saves, start, settled, told } = await begin()
+  start()
+  win(game, 1)
+  await saves.auto()
+  await files.load('star map')
+  // The page begins there again and again, and there are only 8 places
+  for (let i = 0; i < 10; i++) {
+    startCampaign(game, 20)
+    await saves.auto()
+  }
+  start()
+  await saves.auto()
+  assert.equal(slots(saves).length, 8)
+  assert.deepEqual(told, [], 'each one has found a place')
+  saves.load(AUTOMATIC)
+  await settled()
+  assert.deepEqual(won(game).map(Boolean), [true, false])
+})
+
+test('a campaign that goes on in the middle is saved on the star map', { skip }, async () => {
+  const { game, saves, settled } = await begin()
+  await files.load('star map', 'levels')
+  for (const mission of [1, 2, 12, 17, 25]) {
+    startCampaign(game, mission)
+    const proposed = next(game)
+    assert(saves.save(1))
+    assert.equal(saves.list()[0]!.mission, 0, 'the star map')
+    startCampaign(game, mission === 1 ? 2 : 1)
+    saves.load(1)
+    await settled()
+    assert.deepEqual([game.globals.interface_state, next(game)], [STAR_MAP, proposed])
+  }
 })
 
 /** How many missions are won in each save that is kept. */

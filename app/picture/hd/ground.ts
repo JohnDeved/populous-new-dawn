@@ -182,9 +182,6 @@ export class Materials {
   readonly ready: Promise<void>
   /** Its pale ground is never snow, so its shader is a shorter one. After a change the land needs another. */
   isDesert = false
-  private get frosty(): Node<'float'> {
-    return float(this.isDesert ? 0 : 1)
-  }
   /** Turns of the game, for what moves. */
   private readonly turn = uniform(-1)
   /** See DUNES. */
@@ -729,8 +726,12 @@ export class Materials {
         const band = dot(off, off)
           .add(1)
           .pow(-thin / 2)
-        const least = mix(from, 1, this.frosty.mul(1 - shore))
-        const own = chance.sub(least).max(0).div(least.oneMinus().max(0.01)).toVar()
+        const least = this.isDesert ? from : 1 - (1 - from) * shore
+        const own = chance
+          .sub(least)
+          .max(0)
+          .div(1 - least)
+          .toVar()
         const strong = select(
           own.greaterThan(0),
           own
@@ -743,7 +744,7 @@ export class Materials {
       })
       // The sides of ripples that lie toward the sun catch some of it in every view, most of all against the light
       const { tilts, less, desert, strength } = RIPPLES
-      const rippled = share.mul(mix(desert, 1, this.frosty)).toVar()
+      const rippled = share.mul(this.isDesert ? desert : 1).toVar()
       If(rippled.greaterThan(0.02).and(chance.greaterThan(less)), () => {
         const to = side.add(slope).toVar()
         const far = to.length().max(0.001).toVar()
@@ -857,7 +858,7 @@ export class Materials {
     const sun = sunny.div(air.toSun.y.max(0.1)).smoothstep(0.35, 0.8)
     const comes = sun
       .mul(
-        mix(grains, grains.mul(dot(own, vec3(0.3, 0.6, 0.1)).smoothstep(0.14, 0.3)), this.frosty)
+        (this.isDesert ? grains : grains.mul(dot(own, vec3(0.3, 0.6, 0.1)).smoothstep(0.14, 0.3)))
           .mul(strand.oneMinus())
           .mul(cold.oneMinus())
       )
@@ -868,13 +869,13 @@ export class Materials {
       select(large.greaterThan(0.5), place, ground.grain),
       side,
       comes,
-      mix(normal.xz.div(normal.y), ground.ripples, this.frosty)
+      this.isDesert ? normal.xz.div(normal.y) : ground.ripples
     ).toVar()
     seen.assign(
       mix(
         seen,
         mix(AMBER, GOLD, glint.y)
-          .mul(mix(GLOWS, SHORE_GLOWS, this.frosty))
+          .mul(this.isDesert ? GLOWS : SHORE_GLOWS)
           .mul(air.light),
         glint.x
       )

@@ -9,6 +9,7 @@ import {
   GLOBE,
   inMission,
   LEVELS,
+  MISSIONS,
   MULTIPLAYER,
   PLAYING,
   STAR_MAP,
@@ -104,8 +105,15 @@ async function start() {
   const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
   const first = recording?.mission ?? Number(address.get('mission'))
+  /** The campaign goes on from there: the star map comes, and not the mission. */
+  const onMap =
+    address.has('campaign') &&
+    !recording &&
+    Number.isInteger(first) &&
+    first > 0 &&
+    first <= MISSIONS
   // At once. An error comes up where the files are needed
-  if (!scene) files.load('core', first ? `mission ${first}` : 'menu').catch(() => {})
+  if (!scene) files.load('core', first && !onMap ? `mission ${first}` : 'menu').catch(() => {})
 
   const folder = new Folder()
   const game = new Game(await notes.lasting(loadProgram), {
@@ -516,6 +524,7 @@ async function start() {
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await showScene(scene)
   else if (test) await test.run()
+  else if (onMap) await flow.campaign(first)
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()

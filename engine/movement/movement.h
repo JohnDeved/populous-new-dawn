@@ -97,6 +97,12 @@ constexpr i16 angle_between(i16 a, i16 b) {
   return straight > 1024 ? 2048 - straight : straight;
 }
 
+/** The turn from one angle to another, by the shorter way. */
+constexpr i16 turn_between(i16 from, i16 to) {
+  const i16 turn = to - from;
+  return turn > 1024 ? turn - 2048 : turn < -1024 ? turn + 2048 : turn;
+}
+
 /** Which way is shorter: -1, 0 or 1. */
 constexpr i32 shorter_turn(i16 to, i16 from) {
   i32 turn = to - from;

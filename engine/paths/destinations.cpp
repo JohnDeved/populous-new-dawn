@@ -91,18 +91,20 @@ HOOKABLE void mark_orders_end_at_landing(Object *person) {
 }
 
 /** A balloon can stop anywhere, a boat only on water. */
-static bool can_stop_at(const Object &vehicle, HalfCell place) {
-  return type_of_vehicle(vehicle).flies() || terrain_of(cell_at(place)).is(Terrain::water);
-}
+static bool can_stop_at(bool flies, HalfCell place) { return flies || terrain_of(cell_at(place)).is(Terrain::water); }
 
-static bool is_reserved(PackedCell cell) {
-  for (const LandingReservation &reservation : game_state.landing_reservations)
-    if (reservation.turns != 0 && reservation.cell == cell) return true;
+/** Whether one of the `count` reservations is for this cell. There may be free places between them. */
+static bool is_reserved(PackedCell cell, i32 count) {
+  const LandingReservation *reservation = game_state.landing_reservations;
+  for (i32 seen = 0; seen < count; reservation++) {
+    if (reservation->turns == 0) continue;
+    if (reservation->cell == cell) return true;
+    seen++;
+  }
   return false;
 }
 
 static void reserve_landing(PackedCell cell) {
-  if (game_state.landing_reservation_count >= most_landing_reservations) return;
   for (LandingReservation &reservation : game_state.landing_reservations) {
     if (reservation.turns != 0) continue;
     game_state.landing_reservation_count++;
@@ -117,16 +119,18 @@ HOOKABLE void adjust_vehicle_destination(Object *person, MapPoint *destination) 
   if (person->as_person.vehicle == ObjectId::none) return;
   const Object &vehicle = *find(person->as_person.vehicle);
   const HalfCell middle = destination->half_cell().corner();
-  if (!can_stop_at(vehicle, middle)) return;
+  const bool flies = type_of_vehicle(vehicle).flies();
+  if (!can_stop_at(flies, middle)) return;
   const u8 search = start_cell_search(SearchType::rings, 0, 0, 32);
   if (search == 0) return;
+  const i32 reservations = game_state.landing_reservation_count;
   i32 x, y;
   while (next_search_cell(search, &x, &y)) {
     const HalfCell place = middle.moved(2 * x, 2 * y);
-    if (!can_stop_at(vehicle, place) || !vehicle_cell_free(place.packed(), &vehicle)) continue;
-    if (is_reserved(place.packed())) continue;
+    if (!can_stop_at(flies, place) || !vehicle_cell_free(place.packed(), &vehicle)) continue;
+    if (is_reserved(place.packed(), reservations)) continue;
     *destination = centre_of_cell(place);
-    reserve_landing(place.packed());
+    if (reservations < most_landing_reservations) reserve_landing(place.packed());
     break;
   }
   end_cell_search(search);
@@ -134,8 +138,13 @@ HOOKABLE void adjust_vehicle_destination(Object *person, MapPoint *destination) 
 
 // 004ec3b0
 HOOKABLE void step_landing_reservations() {
-  for (LandingReservation &reservation : game_state.landing_reservations)
-    if (reservation.turns != 0 && --reservation.turns == 0) game_state.landing_reservation_count--;
+  const i32 count = game_state.landing_reservation_count;
+  LandingReservation *reservation = game_state.landing_reservations;
+  for (i32 seen = 0; seen < count; reservation++) {
+    if (reservation->turns == 0) continue;
+    seen++;
+    if (--reservation->turns == 0) game_state.landing_reservation_count--;
+  }
 }
 
 // 004ec630
