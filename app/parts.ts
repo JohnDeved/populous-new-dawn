@@ -39,7 +39,7 @@ export interface Part {
 export interface Moment {
   /** Seconds since the last picture. */
   dt: number
-  /** 0 to 1 between the last two ticks, below 0 on the way of the one before, see bridge/clock.ts. */
+  /** 0 to 1 between the last two ticks. Below 0: still on the way to the first of them, see bridge/clock.ts. */
   tickPart: number
   /** 0 to 1 between the last two turns. */
   turnPart: number

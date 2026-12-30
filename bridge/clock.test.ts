@@ -88,7 +88,7 @@ const CHANGES = [0, 2000, 3950]
 const lengths = (_: number, ticks: number) => (ticks > 80 && ticks < 120 ? 50 : 25)
 
 test('ticks that come early are the same ones, and the shown time does not notice', () => {
-  // Some pictures hurry, the most of them, and all
+  // A few pictures hurry, then most of them, then all
   for (const share of [0.1, 0.7, 1]) {
     for (const distances of RATES) {
       const late = play(6, distances, lengths)

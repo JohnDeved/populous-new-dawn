@@ -49,6 +49,40 @@ test('what glides goes on evenly when a tick comes early', () => {
   )
 })
 
+/** Where the graphics card draws the pictures that fly, and an M if there is a model. */
+function flown(element: Element, tickPart: number) {
+  const found: unknown[] = []
+  const sine = () => {
+    found[0] = 'M'
+    return 0x10000
+  }
+  const game = { engine: { data: { getInt32: sine } }, globals: {} }
+  const view = { game, screen, moment: { tickPart, turnPart: 1 } } as unknown as View
+  const picture = (_: number, x: number) => void found.push(Math.round(x))
+  element.draw(view, { picture } as unknown as Card)
+  return found
+}
+
+test('what lands in an early tick is shown to the end of its way', () => {
+  const element = new Element('test', complain)
+  for (const x of [0, 10]) show(element, [{ kind: 'sprite', flies: 1, x, y: 0 } as Item])
+  show(element, [])
+  assert.deepEqual(
+    [-0.7, -0.1, 0, 0.5].map(part => flown(element, part)),
+    [[3], [9], [], []]
+  )
+  show(element, [])
+  assert.deepEqual(flown(element, -0.5), [])
+})
+
+test('a model comes and goes with its page, also in an early tick', () => {
+  const element = new Element('test', complain)
+  show(element, [{ kind: 'model', flies: 1, spin: 0, faces: [] } as unknown as Item])
+  assert.deepEqual(flown(element, -0.5), ['M'])
+  show(element, [])
+  assert.deepEqual(flown(element, -0.5), [])
+})
+
 test('only what looks different is painted again', () => {
   const element = new Element('test', complain)
   const two = (right: string) => [red(0, 10), area(right, box(10, 0, 5, 9))]

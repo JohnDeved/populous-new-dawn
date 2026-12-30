@@ -34,4 +34,10 @@ test('a thing flies evenly between two ticks, but a new flight begins at its own
     [-0.5, 0, 0.5].map(part => middle(part)),
     [55, 60, 70]
   )
+  // What is new in it begins only at its time
+  flight.show([thing(-1, 300)], false)
+  assert.deepEqual(
+    [-0.5, 0, 0.5].map(part => middle(part)),
+    [70, 300, 300]
+  )
 })

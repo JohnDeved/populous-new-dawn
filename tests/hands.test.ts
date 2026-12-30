@@ -90,15 +90,19 @@ function original(game: Game, { keys = [], drag }: Deed) {
   return where(game)
 }
 
-/** Our controls on a page of 640 x 480, with what is under the pointer. */
-function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) {
+/** Our controls on a page of 640 x 480, with what is under the pointer: of the world, and of the interface. */
+function connect(
+  game: Game,
+  under: () => Omit<Pointed, 'screen'> = () => ({}),
+  at: () => string | undefined = () => undefined
+) {
   const page = pretendPage()
   const camera = new CameraMan(game)
   const controls = createControls(
     game,
     { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
     {
-      at: () => undefined,
+      at,
       inPanel: () => undefined,
       ownRow: { takesKey: () => false },
       pressOwnRow: () => false,
@@ -193,7 +197,12 @@ function clicks(game: Game, improved: boolean) {
   const person = game.view('person', brave)
   const { id, x, y } = person
   let under: Omit<Pointed, 'screen'> = {}
-  const { page, controls } = connect(game, () => under)
+  let label: string | undefined
+  const { page, controls } = connect(
+    game,
+    () => under,
+    () => label
+  )
   page.fire('pointermove', { clientX: 300, clientY: 200 })
   const tick = (turn = false) => {
     controls.move(0.025)
@@ -229,6 +238,8 @@ function clicks(game: Game, improved: boolean) {
       then()
       tick()
     },
+    /** Something of the interface comes under the pointer. */
+    cover: (by?: string) => void (label = by),
     onHim: { person: id, ground: { x, y } },
     beside: (far: number) => ({ ground: { x: x + far, y: y + far } }),
     go: (far: number, more = {}) => click(0, { ground: { x: x + far, y } }, more),
@@ -433,6 +444,26 @@ test(
     assert.equal(controls.hurries, false)
   }
 )
+
+test('a tap on a button waits until a picture has shown its press', { skip }, async () => {
+  const { page, controls, tick, cover } = clicks(await begin(), true)
+  const tap = () => {
+    page.fire('mousedown', { button: 0 })
+    page.fire('mouseup', { button: 0 })
+    tick()
+  }
+  cover('panel')
+  tap()
+  assert.equal(controls.hurries, false)
+  controls.draw!({ screen: { ratio: 1, scale: 1 } } as Moment)
+  assert.equal(controls.hurries, true)
+  tick()
+  assert.equal(controls.hurries, false)
+  // In the world there is nothing to see
+  cover()
+  tap()
+  assert.equal(controls.hurries, true)
+})
 
 test('a recording holds that an order was carried out at once', { skip }, async () => {
   const game = await begin()

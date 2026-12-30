@@ -378,6 +378,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       ;({ loads = false } = moment)
       // The same one, as long as it is, or everything would be laid out anew
       if (changed) whole = moment.screen
+      // The clock stands now, so what is still on its way would never arrive
+      if (changed && loads) forget()
       if (old || changed) show(whole)
       screen = screens.plain
       const { own } = screens

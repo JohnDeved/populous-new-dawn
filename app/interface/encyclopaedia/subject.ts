@@ -69,7 +69,7 @@ export function subject(game: Game, pane: Box): Item[] {
         const y =
           pane.y + (pane.height >> 1) + ((Math.trunc(pane.height / 3) * sine(game, angle)) >> 16)
         const look = { model: STONE, size: STONE_SIZE, angle: (angle + 512) & 2047 }
-        return { ...modelOf(game, { ...look, ...SEEN }, true, x, y), flies: i + 1 }
+        return { ...modelOf(game, { ...look, ...SEEN }, true, x, y), spin: 0, flies: i + 1 }
       })
   }
   return []

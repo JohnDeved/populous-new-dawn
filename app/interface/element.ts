@@ -70,6 +70,12 @@ export class Element {
       part.show(list, early, screen)
       parts.set(key, part)
     }
+    for (const [key, part] of this.parts) {
+      if (parts.has(key) || !(part instanceof Flight) || !part.flies) continue
+      // If this tick is early, what has landed in it is still on its way
+      part.show([], early)
+      parts.set(key, part)
+    }
     this.parts = parts
   }
 

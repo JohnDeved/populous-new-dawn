@@ -162,6 +162,8 @@ export function createControls(
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
+  /** Something of the interface went down, and no picture has shown it yet. */
+  let unseen = false
   /** What `obstacles` has said in the last tick. */
   let before = 0
   /** The button went down as a name was typed. Its release may begin another one. */
@@ -710,7 +712,8 @@ export function createControls(
     },
 
     get hurries() {
-      return waiting.length > 0 && isAtOnce(game)
+      // The release of a tap would come before anyone has seen the button down
+      return waiting.length > 0 && !unseen && isAtOnce(game)
     },
 
     deliver() {
@@ -734,6 +737,7 @@ export function createControls(
         spot ??= at
         if (at) betweenNames = Boolean(down) && keys.types
         waiting.shift()
+        if (down && at && interfaces.at(at.x, at.y)) unseen = true
         act()
         carryOut(game)
         if (last) return
@@ -748,6 +752,7 @@ export function createControls(
       size.height = height
       size.panel = panel
       size.seen = seen
+      unseen = false
     },
   }
 }
