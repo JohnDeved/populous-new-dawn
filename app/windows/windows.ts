@@ -3,23 +3,16 @@
  * app/interface. React is loaded with the first window.
  */
 import type { Game } from '../../bridge/game.ts'
+import { late } from '../late.ts'
 import type { Art, Windows } from '../parts.ts'
 
 /** `click`: the sound of a button. */
 export function createWindows(game: Game, art: Art, click: () => void): Windows {
-  let place: Promise<typeof import('./place.tsx')> | undefined
-  const load = () =>
-    (place ??= import('./place.tsx').then(
-      made => {
-        made.open(game, art, click)
-        return made
-      },
-      (error: unknown) => {
-        // The next one tries again
-        place = undefined
-        throw error
-      }
-    ))
+  const load = late(async () => {
+    const place = await import('./place.tsx')
+    place.open(game, art, click)
+    return place
+  })
   return {
     react: async () => {
       const { useGame, parts, React } = await load()
@@ -33,7 +26,10 @@ export function createWindows(game: Game, art: Art, click: () => void): Windows 
       )
       return () => {
         gone = true
-        void place?.then(({ remove }) => remove(name, Content))
+        load().then(
+          ({ remove }) => remove(name, Content),
+          () => {}
+        )
       }
     },
   }

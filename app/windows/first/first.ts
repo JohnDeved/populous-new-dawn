@@ -2,6 +2,7 @@
  * What a new player is asked before the first menu: how the world looks, and whether bugs of the original
  * are repaired. Both stand in the settings too.
  */
+import { late } from '../../late.ts'
 import type { Art, Windows } from '../../parts.ts'
 
 export interface Choice {
@@ -17,8 +18,8 @@ export async function askFirst(
 ): Promise<Choice | undefined> {
   const [{ createElement }, { First }, { dressMenu }, menu] = await Promise.all([
     windows.react(),
-    import('./page.tsx'),
-    import('./light.ts'),
+    late(() => import('./page.tsx'))(),
+    late(() => import('./light.ts'))(),
     art.menu(innerWidth, innerHeight),
   ])
   const dress = dressMenu(menu)

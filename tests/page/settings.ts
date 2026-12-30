@@ -447,7 +447,10 @@ if (runs('keys')) {
   await page.keyboard.press('ArrowRight')
   say((await lit()) === 'Controls', 'right opens the next page', await lit())
   await page.keyboard.press('ArrowLeft')
+  // Over the row "Gameplay", which is a list
   await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  say((await row()) === 'Stay selected', 'down goes from row to row', await row())
   await page.keyboard.press('ArrowLeft')
   say(!(await page.evaluate(() => settings.get('stay selected'))), 'left switches off')
   await page.keyboard.press('Enter')
@@ -608,17 +611,27 @@ if (runs('keys')) {
 
 if (runs('slow')) {
   const page = await open([1280, 720], false)
-  // The first time it is asked for there is no network
-  let asked = 0
-  await page.route(/(?:page|place)\.tsx/, async route => {
-    if (asked++ < 2) return route.abort()
-    await new Promise(done => setTimeout(done, 3000))
+  // There is no line at first, and then a slow one. The browser would never ask again for a program file
+  // that did not come
+  let [works, asked, early] = [false, 0, 0]
+  await page.route(/(?:page|place)\.tsx|manifest/, async route => {
+    const isProgram = route.request().url().includes('.tsx')
+    if (isProgram && !works) early++
+    if (!works) return route.abort()
+    if (isProgram) asked++
+    await new Promise(done => setTimeout(done, 1500))
     return route.continue()
   })
   page.removeAllListeners('console')
   await load(page, 1)
   await pause(page)
-  await page.evaluate(number => void game.engine.call('open_menu', number), OPTIONS)
+  const askForThem = () =>
+    page.evaluate(number => void game.engine.call('open_menu', number), OPTIONS)
+  await askForThem()
+  await page.getByText('The settings do not come').first().waitFor({ timeout: 3000 })
+  say(!early, 'without a line the page says so, and asks for no program file', early)
+  works = true
+  await askForThem()
   await until(page, OPTIONS)
   const flags = () => page.evaluate(() => [game.globals.level_flags, game.globals.level_flags_2])
   const before = String(await flags())
@@ -626,10 +639,10 @@ if (runs('slow')) {
     await page.keyboard.press('ArrowDown', { delay: 40 })
     await page.keyboard.press('Enter', { delay: 40 })
   }
-  const early = await page.locator('.pop-window').count()
-  say(!early && String(await flags()) === before, 'until the page is there the keys change nothing')
+  const shown = await page.locator('.pop-window').count()
+  say(!shown && String(await flags()) === before, 'until the page is there the keys change nothing')
   await page.waitForSelector('.pop-window', { timeout: 30_000 })
-  say(asked > 2, 'and a page that did not come is asked for again', asked)
+  say(asked >= 2, 'and with the line it comes', asked)
   await page.context().close()
 }
 
