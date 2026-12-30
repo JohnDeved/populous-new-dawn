@@ -20,7 +20,7 @@ import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
 import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
-import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
+import { createLate, createLine, NotLoaded, readAll, readJson } from './files/line.ts'
 import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
@@ -71,6 +71,7 @@ const complain = complainer()
 let films: Films | undefined
 const line = createLine(import.meta.env.BASE_URL, () => films?.loads ?? false)
 const notes = createNotes(line, complain)
+const late = createLate(line)
 
 async function loadProgram(): Promise<Program> {
   const [module, description] = await Promise.all([
@@ -105,7 +106,7 @@ async function start() {
     complain,
   })
   // For comparing with the original, see app/docs/picture.md
-  const look = { exact: address.has('exact'), webgl: address.has('webgl') }
+  const look = { exact: address.has('exact'), webgl: address.has('webgl'), late }
   const picture = await createPicture(game, files, document.querySelector('canvas')!, look).catch(
     (error: unknown) => {
       if (document.createElement('canvas').getContext('webgl2')) throw error
@@ -165,7 +166,7 @@ async function start() {
   add('performance', watch)
   if (test) test.begin(watch)
 
-  const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
+  const windows = createWindows(game, interfaces.art, late, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
   // A program that drives the page wants the menu. ?welcome asks once more

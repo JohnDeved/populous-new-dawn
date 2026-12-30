@@ -30,7 +30,8 @@ export function createSettingsWindow(needs: Needs): Part {
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
   let near = false
-  const load = () => Promise.all([windows.react(), import('./page.tsx')])
+  const page = windows.late(() => import('./page.tsx'))
+  const load = () => Promise.all([windows.react(), page()])
   const back = () => void game.engine.call('menu_back_to_root')
 
   async function open(beside: boolean) {

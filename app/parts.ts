@@ -559,7 +559,11 @@ export interface Windows {
   add(name: string, content: React.ComponentType, complain?: Complain): () => void
   /** React for those who bring their own code, and what app/windows offers with it. */
   react(): Promise<typeof React & WindowTools>
+  late: Late
 }
+
+/** Gives a program file when it is needed, see `createLate`: `late(() => import('./page.tsx'))`. */
+export type Late = <T>(load: () => Promise<T>) => () => Promise<T>
 
 /** For components, see app/docs/settings.md. */
 export interface WindowTools {

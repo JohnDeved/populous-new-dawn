@@ -608,11 +608,15 @@ if (runs('keys')) {
 
 if (runs('slow')) {
   const page = await open([1280, 720], false)
-  // The first time it is asked for there is no network
-  let asked = 0
-  await page.route(/(?:page|place)\.tsx/, async route => {
-    if (asked++ < 2) return route.abort()
-    await new Promise(done => setTimeout(done, 3000))
+  // There is no line at first, and then a slow one. The browser would never ask again for a program file
+  // that did not come
+  let [works, asked, early] = [false, 0, 0]
+  await page.route(/(?:page|place)\.tsx|manifest/, async route => {
+    const isProgram = route.request().url().includes('.tsx')
+    if (isProgram && !works) early++
+    if (!works) return route.abort()
+    if (isProgram) asked++
+    await new Promise(done => setTimeout(done, 1500))
     return route.continue()
   })
   page.removeAllListeners('console')
@@ -626,10 +630,12 @@ if (runs('slow')) {
     await page.keyboard.press('ArrowDown', { delay: 40 })
     await page.keyboard.press('Enter', { delay: 40 })
   }
-  const early = await page.locator('.pop-window').count()
-  say(!early && String(await flags()) === before, 'until the page is there the keys change nothing')
+  const shown = await page.locator('.pop-window').count()
+  say(!shown && String(await flags()) === before, 'until the page is there the keys change nothing')
+  say(!early, 'without a line no program file is asked for', early)
+  works = true
   await page.waitForSelector('.pop-window', { timeout: 30_000 })
-  say(asked > 2, 'and a page that did not come is asked for again', asked)
+  say(asked >= 2, 'and with the line the page comes', asked)
   await page.context().close()
 }
 

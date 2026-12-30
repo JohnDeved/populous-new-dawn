@@ -36,7 +36,8 @@ export function pressCheat(digit: number): void {
 export function createCheats(needs: Needs): Part {
   const { game, windows } = needs
   let close: (() => void) | undefined
-  const load = () => Promise.all([windows.react(), import('./page.tsx')])
+  const page = windows.late(() => import('./page.tsx'))
+  const load = () => Promise.all([windows.react(), page()])
 
   const belongs = () =>
     inMission(game) &&

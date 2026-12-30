@@ -200,6 +200,7 @@ export function createApi(needs: Needs, own: Own): Api {
 
     windows: {
       react: windows.react,
+      late: windows.late,
       add: (name, content) => keep(windows.add(nameOf(name), content, complain)),
     },
     settings: {

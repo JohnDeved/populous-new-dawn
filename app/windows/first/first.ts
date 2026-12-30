@@ -17,8 +17,8 @@ export async function askFirst(
 ): Promise<Choice | undefined> {
   const [{ createElement }, { First }, { dressMenu }, menu] = await Promise.all([
     windows.react(),
-    import('./page.tsx'),
-    import('./light.ts'),
+    windows.late(() => import('./page.tsx'))(),
+    windows.late(() => import('./light.ts'))(),
     art.menu(innerWidth, innerHeight),
   ])
   const dress = dressMenu(menu)

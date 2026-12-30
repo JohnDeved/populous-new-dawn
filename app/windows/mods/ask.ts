@@ -7,7 +7,10 @@ export async function askForMod(
   from: string,
   hasCode: boolean
 ): Promise<boolean> {
-  const [{ createElement }, { Ask }] = await Promise.all([windows.react(), import('./page.tsx')])
+  const [{ createElement }, { Ask }] = await Promise.all([
+    windows.react(),
+    windows.late(() => import('./page.tsx'))(),
+  ])
   return new Promise(done => {
     const close = windows.add('new mod', () =>
       createElement(Ask, {
