@@ -1,8 +1,8 @@
-// Needs `python original/build.py wasm`, but not the game itself.
+// Needs `python engine/build.py wasm`, but not the game itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../../game/built.ts'
-import { Game } from '../../../game/game.ts'
+import { isBuilt, readProgram } from '../../../bridge/built.ts'
+import { Game } from '../../../bridge/game.ts'
 import type { Camera } from '../../parts.ts'
 import { landBefore } from '../horizon.ts'
 import { readPicturesFrom } from '../pictures.ts'
@@ -25,11 +25,11 @@ for (let i = 0; i < 100; i++) {
 function newGame() {
   readPicturesFrom(() => pictures)
   const game = new Game(program)
-  const { rules, globals } = game
-  game.view('view_settings', rules.address('current_view')).draw_diameter = 50
+  const { engine, globals } = game
+  game.view('view_settings', engine.address('current_view')).draw_diameter = 50
   const object = (id: number, kind: number, model: number) => {
-    const address = rules.allocate(game.sizeOf('object'))
-    rules.data.setUint32(globals.object_by_id + 4 * id, address, true)
+    const address = engine.allocate(game.sizeOf('object'))
+    engine.data.setUint32(globals.object_by_id + 4 * id, address, true)
     return Object.assign(game.view('object', address), { id, class: kind, model })
   }
   return { game, object }
@@ -37,7 +37,7 @@ function newGame() {
 
 test('an entry keeps the number of its seat, and foreign people have none', { skip }, () => {
   const { game, object } = newGame()
-  const { rules, globals } = game
+  const { engine, globals } = game
   const boat = game.view('vehicle', object(1, 4, 1).address)
   game.list('vehicle_types', 'vehicle_type')[1]!.seats = 3
   boat.passenger_count = 2
@@ -45,8 +45,8 @@ test('an entry keeps the number of its seat, and foreign people have none', { sk
   object(3, 1, 2)
   object(4, 1, 2).tribe = 1
   // The first seat is empty
-  rules.data.setUint16(boat.seats + 2, 3, true)
-  rules.data.setUint16(boat.seats + 4, 4, true)
+  engine.data.setUint16(boat.seats + 2, 3, true)
+  engine.data.setUint16(boat.seats + 4, 4, true)
   const [panel] = game.list('info_panels', 'info_panel')
   Object.assign(panel!, { used: 1, phase: 1, object: 1, panel_object: 2 })
   globals.info_panel_count = 1
@@ -100,7 +100,7 @@ const fromTheSide = (_: number, y: number, height: number) => ({
 
 test('land that rises before the eye covers what is behind it', { skip }, () => {
   const { game } = newGame()
-  const { rules, state } = game
+  const { engine, state } = game
   const camera = { x: 0, y: 0, angle: 0, pitch: 0 } as Camera
   const view = { game, moment: { camera }, screen: { height: 480 }, project: fromTheSide }
   const edge = () => landBefore(view, { x: 256, y: 20 * 512, height: 0 }, 0)
@@ -108,7 +108,7 @@ test('land that rises before the eye covers what is behind it', { skip }, () => 
   assert.ok(flat > 260 && flat < 270)
   const raise = (row: number) => {
     for (let i = 0; i < 128; i++)
-      rules.data.setInt16(state.cells + (128 * row + i) * 16 + 4, 200, true)
+      engine.data.setInt16(state.cells + (128 * row + i) * 16 + 4, 200, true)
   }
   // The panel hangs a few cells before what it is about
   raise(18)
@@ -122,14 +122,14 @@ test(
   { skip },
   () => {
     const { game } = newGame()
-    const { globals, rules } = game
+    const { globals, engine } = game
     Object.assign(globals, {
       interface_state: 2,
       pointer_tool: 0xc,
       click_allowed: 1,
       frames_last_second: 12,
     })
-    rules.bytes[rules.address('click_choices')] = 5
+    engine.bytes[engine.address('click_choices')] = 5
     const row = game.list('order_pictures', 'order_picture')[2]!
     Object.assign(row, { count: 3, to_and_fro: 0 })
     game.list('order_types', 'order_type')[5]!.cursor = 2

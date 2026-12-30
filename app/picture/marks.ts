@@ -1,7 +1,7 @@
-import type { Game } from '../../game/game.ts'
-import type { GameFunction } from '../../game/rules.ts'
-import type { Records } from '../../game/names.ts'
-import { SPELL_IN_HAND } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { GameFunction } from '../../bridge/engine.ts'
+import type { Records } from '../../bridge/names.ts'
+import { SPELL_IN_HAND } from '../../bridge/situation.ts'
 import type { Moment } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
@@ -234,10 +234,10 @@ export class Marks {
   draw({ dt, turnPart, screen }: Moment): void {
     const { game, disc, before } = this
     const { globe_ring_angle, sky_tick_counter } = game.globals
-    this.showsIcon = game.rules.occupant('can_show_unit_icon')
-    this.shownTribe = game.rules.occupant('shown_tribe')
-    this.copiedTribe = game.rules.occupant('copied_tribe')
-    this.showsSpy = game.rules.occupant('spy_disguise_pending')
+    this.showsIcon = game.engine.occupant('can_show_unit_icon')
+    this.shownTribe = game.engine.occupant('shown_tribe')
+    this.copiedTribe = game.engine.occupant('copied_tribe')
+    this.showsSpy = game.engine.occupant('spy_disguise_pending')
     const rests = disc.x === before.x && disc.y === before.y && disc.flat === before.flat
     this.pixels = rests ? screen.scale : 0
     before.x = disc.x
@@ -265,7 +265,7 @@ export class Marks {
   /** Towers with their view, and how far a spell in hand reaches (0041d730). */
   private ranges(): void {
     const { game, at } = this
-    const { data } = game.rules
+    const { data } = game.engine
     const { player_tribe: own, pointer_tool, selected_spell, pointed_spell } = game.globals
     for (let number = 0; number < 4; number++) {
       const tribe = this.tribes[number]!
@@ -283,20 +283,21 @@ export class Marks {
     const spell = pointer_tool === SPELL_IN_HAND ? selected_spell : pointed_spell
     if (!shaman || !spell || !this.ringed[spell]) return
     this.locate(shaman)
-    const range = game.rules.call('spell_range', shaman, own, spell)
+    const range = game.engine.call('spell_range', shaman, own, spell)
     const angle = (this.pulse * Math.PI) / 1024
     this.ring(this.x, this.y, range, own, (Math.floor(Math.sin(angle) * 64) + 128) / 255)
   }
 
   private ownTower(tower: number, x: number, y: number): void {
     const { game, at } = this
-    const { rules } = game
+    const { engine } = game
     const own = game.globals.player_tribe
-    this.circle(x, y, (rules.call('tower_view_radius', tower) || 2) * 512, own)
-    const person = this.living(rules.data.getUint16(tower + at.occupants, true))
-    const model = person && rules.data.getUint8(person + at.model)
+    this.circle(x, y, (engine.call('tower_view_radius', tower) || 2) * 512, own)
+    const person = this.living(engine.data.getUint16(tower + at.occupants, true))
+    const model = person && engine.data.getUint8(person + at.model)
     if (model === PREACHER) this.ring(x, y, PREACHES, own, 1)
-    if (model === FIREWARRIOR) this.ring(x, y, rules.call('firewarrior_range', person) << 8, own, 1)
+    if (model === FIREWARRIOR)
+      this.ring(x, y, engine.call('firewarrior_range', person) << 8, own, 1)
   }
 
   /** A filled circle in the colour of a tribe. */
@@ -321,7 +322,7 @@ export class Marks {
 
   private ring(x: number, y: number, radius: number, tribe: number, opacity: number): void {
     const { game, pointX, pointY, shown } = this
-    const colour = this.colour(game.rules.bytes[game.globals.tribe_icon_offset - 2 + 4 * tribe]!)
+    const colour = this.colour(game.engine.bytes[game.globals.tribe_icon_offset - 2 + 4 * tribe]!)
     this.trace(x, y, radius)
     for (let i = 0; i < STEPS; i++) {
       if (!shown[i] && !shown[i + 1]) continue
@@ -332,7 +333,7 @@ export class Marks {
   /** The points of a circle on the map, with the original's table (0049bb20). */
   private trace(x: number, y: number, radius: number): void {
     const { disc, game } = this
-    const { data } = game.rules
+    const { data } = game.engine
     const { sine_table, cosine_table } = game.globals
     for (let i = 0; i <= STEPS; i++) {
       const angle = 4 * (((i % STEPS) * 2048) / STEPS)
@@ -348,7 +349,7 @@ export class Marks {
   /** The cells of the disc, row by row: ground under buildings, and what stands there. */
   private cells(): void {
     const { game, disc } = this
-    const { data } = game.rules
+    const { data } = game.engine
     const start = game.state.cells
     // The original goes in steps of 2 from half a cell of the camera, and asks there
     const [halfX, halfY] = [disc.x & 256, disc.y & 256]
@@ -372,7 +373,7 @@ export class Marks {
   /** The ground under a building, a plan or a new building (0041edb0). */
   private building(cell: number, x: number, y: number, flags: number): void {
     const { game, at, disc, flat } = this
-    const { data } = game.rules
+    const { data } = game.engine
     let tribe = game.globals.player_tribe
     let solid = false
     if (flags & PREVIEW) solid = (flags & BLOCKED) !== 0 && (game.state.order_turn & 1) !== 0
@@ -403,7 +404,7 @@ export class Marks {
   /** Sort the objects of a cell by kind (0041deb0). */
   private sort(cell: number, first: number): void {
     const { game, at } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const table = game.globals.object_by_id
     for (let id = first, left = IDS; id && left; left--) {
       const object = data.getUint32(table + 4 * id, true)
@@ -434,7 +435,7 @@ export class Marks {
   }
 
   private kindOf(object: number, kind: number, model: number): number {
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     if (kind === PERSON) return data.getUint32(object + this.at.flags2, true) & INSIDE ? -1 : PEOPLE
     if (kind === CREATURE) return CREATURES
     if (kind === SCENERY)
@@ -486,7 +487,7 @@ export class Marks {
   /** Buildings, vehicles and Stone Heads. Toward the edge they shrink to half their size. */
   private pictures(): void {
     const { game, at, disc, flat, banks, exact } = this
-    const { data } = game.rules
+    const { data } = game.engine
     const { width: widths, height: heights } = banks.pictures[EFFECTS]!
     const fog = (game.globals.level_flags & FOG) !== 0
     let object = game.globals.objects_active
@@ -529,7 +530,7 @@ export class Marks {
    */
   private icon(object: number, picture: number, isBuilding: boolean): void {
     const { game, at, disc, icons, banks } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const id = data.getUint16(object + at.id, true)
     const tribe = data.getInt8(object + at.tribe)
     const { x, y } = disc.above!(this.x, this.y)
@@ -580,7 +581,7 @@ export class Marks {
   /** The picture of HFX for a building, vehicle or Head that is seen, or -1. */
   private pictureOf(object: number): number {
     const { game, at } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const model = bytes[object + at.model]!
     switch (bytes[object + at.class]) {
       case BUILDING: {
@@ -602,7 +603,7 @@ export class Marks {
 
   private towerPicture(tower: number): number {
     const { game, at } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     let picture = BUILDINGS[TOWER]!
     if (!bytes[tower + at.inside]) return picture
     for (let i = 0; i < this.places; i++) {
@@ -623,7 +624,7 @@ export class Marks {
 
   private mark(kind: number, object: number, x: number, y: number): void {
     const { game, at, flat } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     switch (kind) {
       case SITES: {
         const { tribe_palette } = game.globals
@@ -662,7 +663,7 @@ export class Marks {
 
   private trail(object: number, x: number, y: number): void {
     const { game, at, banks, flat } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const type = game.globals.draw_types + DRAW_TYPE * bytes[object + at.draw_type]!
     const moves = data.getInt8(type + 1) > 1
     const step = moves ? data.getUint16(object + at.frame_time, true) >> 2 : 0
@@ -682,8 +683,8 @@ export class Marks {
   /** A person by what he is (0041f680). A foreign Spy looks like a Brave of the tribe he shows. */
   private person(object: number, x: number, y: number): void {
     const { game, at, flat } = this
-    const { rules, state } = game
-    const { data, bytes } = rules
+    const { engine, state } = game
+    const { data, bytes } = engine
     const own = data.getInt8(object + at.tribe)
     const mine = own === game.globals.player_tribe
     let tribe = own
@@ -786,22 +787,22 @@ export class Marks {
   }
 
   private seen(x: number, y: number): boolean {
-    const { rules, state, globals } = this.game
+    const { engine, state, globals } = this.game
     const cell = (((y >> 9) & 127) * 128 + ((x >> 9) & 127)) * 16
-    return !(globals.level_flags & FOG) || (rules.bytes[state.cells + cell]! & SEEN) !== 0
+    return !(globals.level_flags & FOG) || (engine.bytes[state.cells + cell]! & SEEN) !== 0
   }
 
   /** Address of a person who still lives, or 0. */
   private living(id: number): number {
-    const { rules, globals } = this.game
-    const object = id && rules.data.getUint32(globals.object_by_id + 4 * id, true)
-    if (!object || rules.data.getUint32(object + this.at.flags2, true) & 1) return 0
-    return rules.bytes[object + this.at.class] ? object : 0
+    const { engine, globals } = this.game
+    const object = id && engine.data.getUint32(globals.object_by_id + 4 * id, true)
+    if (!object || engine.data.getUint32(object + this.at.flags2, true) & 1) return 0
+    return engine.bytes[object + this.at.class] ? object : 0
   }
 
   private tribeColour(tribe: number): number {
-    const { rules, globals } = this.game
-    return this.colour(rules.bytes[globals.tribe_icon_offset - 2 + 4 * tribe]!)
+    const { engine, globals } = this.game
+    return this.colour(engine.bytes[globals.tribe_icon_offset - 2 + 4 * tribe]!)
   }
 
   private colour(number: number): number {
@@ -810,19 +811,19 @@ export class Marks {
 
   /** One of the colours that every landscape has, such as DARK. */
   private basic(name: number): number {
-    const { rules } = this.game
-    return this.colour(rules.bytes[rules.address('global_palette_indexes') + name]!)
+    const { engine } = this.game
+    return this.colour(engine.bytes[engine.address('global_palette_indexes') + name]!)
   }
 
   /** The see-through colour of a tribe: one of 16 colours, and in the low half the opacity. */
   private tint(tribe: number): number {
-    const { rules, globals } = this.game
-    return rules.bytes[globals.tribe_icon_offset + 4 * tribe]!
+    const { engine, globals } = this.game
+    return engine.bytes[globals.tribe_icon_offset + 4 * tribe]!
   }
 
   private mixed(tint: number): number {
-    const { rules, globals } = this.game
-    return this.colour(rules.bytes[globals.al0_mem + (tint | 15) * 256]!)
+    const { engine, globals } = this.game
+    return this.colour(engine.bytes[globals.al0_mem + (tint | 15) * 256]!)
   }
 }
 

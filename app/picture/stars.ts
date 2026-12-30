@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import type { Records } from '../../game/names.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { Records } from '../../bridge/names.ts'
 import type { Moment } from '../parts.ts'
 import type { Flat } from './flat.ts'
 import { way } from './view.ts'
@@ -31,7 +31,7 @@ export class Stars {
     this.whole = exact ? Math.floor : value => value
     this.game = game
     this.flat = flat
-    this.globe = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
+    this.globe = game.view('tex_struct_1', game.engine.address('globe_tex_struct'))
     let random = SEED
     const next = () => {
       random = (Math.imul(random, 0x24a1) + 0x24df) | 0
@@ -46,17 +46,17 @@ export class Stars {
   }
 
   mission(): void {
-    const { rules } = this.game
-    const table = rules.address('globe_map_stars_colors')
+    const { engine } = this.game
+    const table = engine.address('globe_map_stars_colors')
     this.colours = Array.from(
       { length: 8 },
-      (_, i) => rules.data.getUint32(table + 4 * i, true) & 0xffffff
+      (_, i) => engine.data.getUint32(table + 4 * i, true) & 0xffffff
     )
   }
 
   draw({ camera, screen }: Moment): void {
     const { flat, globe, game, whole } = this
-    const { data } = game.rules
+    const { data } = game.engine
     const offsets = globe.address + OFFSETS
     const { width, height } = screen
     const [middleX, middleY] = [(screen.panel + width) / 2, height / 2]

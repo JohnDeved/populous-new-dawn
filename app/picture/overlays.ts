@@ -2,8 +2,8 @@
  * Marks on the world: plans and places for buildings, the selection box, the brackets around a
  * person. All are entries of the sorted list.
  */
-import type { Game } from '../../game/game.ts'
-import { NEAR_GROUND, SELECTED, SPELL_IN_HAND } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { NEAR_GROUND, SELECTED, SPELL_IN_HAND } from '../../bridge/situation.ts'
 import type { Moment, Part } from '../parts.ts'
 import { type Banks, offsets } from './banks.ts'
 import { Box, FULL, LAST_CELL } from './box.ts'
@@ -134,7 +134,7 @@ export class Marks {
   private cells(): void {
     const { game, view, facet } = this
     const { found } = view
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const { cells } = game.state
     const { x: cameraX, y: cameraY } = view.cell.value
     const me = game.globals.player_tribe + 1
@@ -147,7 +147,7 @@ export class Marks {
         const flags = data.getUint32(cell, true)
         let kind = 0
         if (flags & (PLACED | ENTRANCE)) {
-          open ??= !game.rules.call('pointer_on_hud')
+          open ??= !game.engine.call('pointer_on_hud')
           if (!open) continue
           kind = flags & (PLACED | REFUSED)
         } else if (flags & PLAN && (bytes[cell + OWNER]! & 15) === me) kind = PLAN
@@ -186,10 +186,10 @@ export class Marks {
   }
 
   private entrance(first: number): void {
-    const { rules, globals } = this.game
-    const entry = rules.address('build_menu_models') + 18 * globals.preview_menu_entry
+    const { engine, globals } = this.game
+    const entry = engine.address('build_menu_models') + 18 * globals.preview_menu_entry
     this.tile = ARROW
-    this.turn = (5 + (first ? 0 : 1) - rules.bytes[entry + 2]!) & 3
+    this.turn = (5 + (first ? 0 : 1) - engine.bytes[entry + 2]!) & 3
   }
 
   /** The marks of a kind grow together. */
@@ -204,7 +204,7 @@ export class Marks {
   /** Which of four neighbours, from this one in `SIDES` on, have none of these bits? */
   private missing(cell: number, bits: number, from: number): number {
     const { cells } = this.game.state
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const number = (cell - cells) / CELL
     let missing = 0
     for (let i = 0; i < 4; i++) {
@@ -279,23 +279,23 @@ export class Marks {
   /** Four corners around the person under the pointer (00475860). */
   private brackets(): void {
     const { game, things, view, sorted, at } = this
-    const { globals, rules } = game
+    const { globals, engine } = game
     const id = globals.hovered_person
     if (!id || !isPointing(game)) return
     const i = things.id.indexOf(id)
     if (i < 0 || i >= things.count || !things.frame[FRAME * i + 2]) return
-    const { data, bytes } = rules
+    const { data, bytes } = engine
     const address = things.address[i]!
     const tribe = data.getInt8(address + at.tribe)
     const [group, model] = [bytes[address + at.class]!, bytes[address + at.model]!]
     if (tribe === globals.player_tribe || data.getUint32(address + at.flags4, true) & DISGUISED) {
       if (group !== PERSON || data.getUint16(address + at.vehicle, true)) return
-      if (rules.call('person_in_completed_tower', address)) return
+      if (engine.call('person_in_completed_tower', address)) return
     } else if (tribe === -1) {
       if (group !== SCENERY || model !== WOOD) return
     } else if (globals.pointer_tool !== SELECTED && globals.pointer_tool !== SPELL_IN_HAND) return
 
-    // It stands where the rules have him, not on his way there
+    // It stands where the engine has him, not on his way there
     const height = data.getInt16(address + at.height, true)
     const [x, y] = [at.x, at.y].map(field => data.getUint16(address + field, true))
     if (!view.locate(x!, y!, height)) return

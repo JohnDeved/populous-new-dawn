@@ -1,5 +1,5 @@
 import { type PointerEvent, useEffect, useReducer, useRef, useSyncExternalStore } from 'react'
-import { CHEATS_ON } from '../../../game/situation.ts'
+import { CHEATS_ON } from '../../../bridge/situation.ts'
 import { useGame } from '../place.tsx'
 import { Button, Choice, Heading, Row, Slider, Switch, Text } from '../parts/parts.tsx'
 import { type Needs, pressCheat } from './cheats.ts'

@@ -1,4 +1,4 @@
-import { WHOLE } from '../../game/shared.ts'
+import { WHOLE } from '../../bridge/shared.ts'
 import type { Moment, Part } from '../parts.ts'
 import { BRIGHT, GLASS, MODES, offsets, PLAIN, SOFT, TILES } from './banks.ts'
 import { LAMP } from './hd/effects.ts'
@@ -61,7 +61,7 @@ export class Spells {
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'building') }
     this.face = offsets(game, 'facs0_struct')
     this.faceSize = game.sizeOf('facs0_struct')
-    this.tribeTiles = game.rules.address('tile_has_tribe_versions')
+    this.tribeTiles = game.engine.address('tile_has_tribe_versions')
   }
 
   draw(moment: Moment): void {
@@ -91,7 +91,7 @@ export class Spells {
   /** One of the segments between the sky and the target. */
   private bolt(i: number, moment: Moment): void {
     const { game, view, things } = this.stage
-    const { data } = game.rules
+    const { data } = game.engine
     const { at, size } = this
     const address = things.address[i]!
     const x = data.getUint16(address + at.x, true)
@@ -183,7 +183,7 @@ export class Spells {
   private insects(i: number, moment: Moment): void {
     const { size } = this
     const { game, sorted, things, view, exact } = this.stage
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const address = things.address[i]!
     things.locate(things.id[i]!, moment.turnPart, exact)
     for (let one = 0; one <= OTHERS; one++) {
@@ -209,7 +209,7 @@ export class Spells {
   /** A piece of a building, thrown and turning (00470160). It shows both sides. */
   private debris(i: number, moment: Moment): void {
     const { game, banks, things } = this.stage
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const { at, face, corners, edges, screen } = this
     const { screen: size } = moment
     const address = things.address[i]!
@@ -266,7 +266,7 @@ export class Spells {
   /** Finds the corners of a piece of debris in the picture. False: one is behind the camera. */
   private placeCorners(i: number, count: number, turnPart: number): boolean {
     const { game, things, view, exact } = this.stage
-    const { data } = game.rules
+    const { data } = game.engine
     const { at, corners, screen } = this
     const address = things.address[i]!
     things.locate(things.id[i]!, turnPart, exact)
@@ -308,7 +308,7 @@ export class Spells {
 
   /** An angle that changes with every turn, `back` turns before now. */
   private turned(address: number, field: number, change: number, back: number): number {
-    const { data } = this.stage.game.rules
+    const { data } = this.stage.game.engine
     const now = data.getInt16(address + field, true)
     return (now + data.getInt16(address + change, true) * back) * ROUND
   }

@@ -1,6 +1,6 @@
 /** What a mod gets. Whatever it adds is noted in its `Mod`, which takes it back with the mod. */
-import type { Game, Mod } from '../../game/game.ts'
-import type { Places } from '../../game/places.ts'
+import type { Game, Mod } from '../../bridge/game.ts'
+import type { Places } from '../../bridge/places.ts'
 import type {
   Access,
   Api,
@@ -147,7 +147,11 @@ export function createApi(needs: Needs, own: Own): Api {
           const size = game.sizeOf('facs0_struct')
           change({
             record,
-            points: new Int16Array(game.rules.memory.buffer, record.pnts0_ptr, 3 * record.pnts_num),
+            points: new Int16Array(
+              game.engine.memory.buffer,
+              record.pnts0_ptr,
+              3 * record.pnts_num
+            ),
             faces: Array.from({ length: record.facs_num }, (_, i) =>
               game.view('facs0_struct', record.facs0_ptr + i * size)
             ),

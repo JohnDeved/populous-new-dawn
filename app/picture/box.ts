@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import { DRAGS_BOX } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { DRAGS_BOX } from '../../bridge/situation.ts'
 import type { Moment, Screen } from '../parts.ts'
 import { isInPicture, side } from './facet.ts'
 import { BIT, type Ground, MAP } from './ground.ts'
@@ -85,22 +85,23 @@ export class Box {
 
   draw({ camera, screen }: Moment): void {
     const { game, view, frame } = this
-    const { globals, player, rules } = game
+    const { globals, player, engine } = game
     // Where a new one starts comes with the rest of its tick
     this.isOpen = globals.pointer_tool === DRAGS_BOX && (this.isOpen || !game.hasRead)
     if (!this.isOpen) return
     const from = player.address + ENDS
-    if (rules.data.getInt32(from, true) === -1 || rules.data.getInt32(from + 4, true) === -1) return
-    const at = (i: number) => rules.data.getUint16(from + 2 * i, true)
+    if (engine.data.getInt32(from, true) === -1 || engine.data.getInt32(from + 4, true) === -1)
+      return
+    const at = (i: number) => engine.data.getUint16(from + 2 * i, true)
     const [startX, startY] = [at(0), at(1)]
-    // The rules move it with their ticks, and the pointer is there already
+    // The engine moves it with its ticks, and the pointer is there already
     const to = this.stage.boxEnd ?? { x: at(2), y: at(3) }
     const [wayX, wayY] = [way(to.x - startX), way(to.y - startY)]
     frame.x = startX
     frame.y = startY
     frame.sin = Math.sin((camera.angle * Math.PI) / 1024)
     frame.cos = Math.cos((camera.angle * Math.PI) / 1024)
-    // As the rules take it when they select: the angle of the diagonal in whole steps
+    // As the engine takes it when it selects: the angle of the diagonal in whole steps
     const turn = ((this.angleOf(wayX, wayY) - camera.angle) * Math.PI) / 1024
     const length = Math.floor(Math.hypot(wayX, wayY))
     const [across, ahead] = [length * Math.sin(turn), length * Math.cos(turn)].map(one =>
@@ -115,7 +116,7 @@ export class Box {
     this.cornersDone = 0
     this.picture = screen
     this.cells = game.state.cells
-    this.categories = rules.address('terrain_categories')
+    this.categories = engine.address('terrain_categories')
 
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
     for (let i = 0; i < 4; i++) {
@@ -129,7 +130,7 @@ export class Box {
       right = Math.max(right, x)
       top = Math.min(top, y)
       bottom = Math.max(bottom, y)
-      const height = rules.call('calc_point_height', (startX + x) & 0xffff, (startY + y) & 0xffff)
+      const height = engine.call('calc_point_height', (startX + x) & 0xffff, (startY + y) & 0xffff)
       const { found } = view
       if (view.locate(startX + x, startY + y, (height << 16) >> 16)) {
         this.reach(found.x, found.y, found.depth)
@@ -159,7 +160,7 @@ export class Box {
   private level(column: number, row: number, i: number): number {
     const x = (column + ACROSS[i]!) & (MAP - 1)
     const y = (row + DOWN[i]!) & (MAP - 1)
-    return this.game.rules.data.getInt16(this.cells + CELL * (y * MAP + x) + HEIGHT, true)
+    return this.game.engine.data.getInt16(this.cells + CELL * (y * MAP + x) + HEIGHT, true)
   }
 
   private corner(to: number, column: number, row: number, i: number): void {
@@ -276,7 +277,7 @@ export class Box {
 
   /** Whole steps, 2048 in a circle. */
   private angleOf(x: number, y: number): number {
-    return Number(BigInt.asUintN(11, BigInt(this.game.rules.call('calc_angle', x, -y))))
+    return Number(BigInt.asUintN(11, BigInt(this.game.engine.call('calc_angle', x, -y))))
   }
 
   private isFront(a: number, b: number, c: number): boolean {
@@ -347,7 +348,7 @@ export class Box {
 
   /** Is the cell at this place of the map all land? */
   private isLand(x: number, y: number): boolean {
-    const { bytes } = this.game.rules
+    const { bytes } = this.game.engine
     const column = Math.floor(x / 512) & (MAP - 1)
     const row = Math.floor(y / 512) & (MAP - 1)
     const kind = bytes[this.cells + CELL * (row * MAP + column) + CATEGORY]! & 15

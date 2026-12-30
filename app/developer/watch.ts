@@ -1,7 +1,7 @@
-import { TURN } from '../../game/clock.ts'
-import type { Game, Image } from '../../game/game.ts'
-import { MOUSE } from '../../game/input.ts'
-import { WON } from '../../game/situation.ts'
+import { TURN } from '../../bridge/clock.ts'
+import type { Game, Image } from '../../bridge/game.ts'
+import { MOUSE } from '../../bridge/input.ts'
+import { WON } from '../../bridge/situation.ts'
 import type { Controls, Interface, Moment, Picture, Screen } from '../parts.ts'
 import { PANEL, WIDTH } from '../screen.ts'
 import { addButton, addText, createBox } from './box.ts'
@@ -12,31 +12,31 @@ import { Playback, type Recording, setUp, type Step, unpack } from './recording.
  * report of a player: `?watch=/work/stonehead-report-...zip`.
  */
 const GAMES: Record<string, URL> = {
-  'speedrun-1': new URL('../../judge/recordings/speedrun-1.gz', import.meta.url),
-  'speedrun-2': new URL('../../judge/recordings/speedrun-2.gz', import.meta.url),
-  'speedrun-3': new URL('../../judge/recordings/speedrun-3.gz', import.meta.url),
-  'speedrun-4': new URL('../../judge/recordings/speedrun-4.gz', import.meta.url),
-  'speedrun-5': new URL('../../judge/recordings/speedrun-5.gz', import.meta.url),
-  'speedrun-6': new URL('../../judge/recordings/speedrun-6.gz', import.meta.url),
-  'speedrun-7': new URL('../../judge/recordings/speedrun-7.gz', import.meta.url),
-  'speedrun-8': new URL('../../judge/recordings/speedrun-8.gz', import.meta.url),
-  'speedrun-9': new URL('../../judge/recordings/speedrun-9.gz', import.meta.url),
-  'speedrun-10': new URL('../../judge/recordings/speedrun-10.gz', import.meta.url),
-  'speedrun-11': new URL('../../judge/recordings/speedrun-11.gz', import.meta.url),
-  'speedrun-12': new URL('../../judge/recordings/speedrun-12.gz', import.meta.url),
-  'speedrun-13': new URL('../../judge/recordings/speedrun-13.gz', import.meta.url),
-  'speedrun-14': new URL('../../judge/recordings/speedrun-14.gz', import.meta.url),
-  'speedrun-15': new URL('../../judge/recordings/speedrun-15.gz', import.meta.url),
-  'speedrun-16': new URL('../../judge/recordings/speedrun-16.gz', import.meta.url),
-  'speedrun-17': new URL('../../judge/recordings/speedrun-17.gz', import.meta.url),
-  'speedrun-18': new URL('../../judge/recordings/speedrun-18.gz', import.meta.url),
-  'speedrun-19': new URL('../../judge/recordings/speedrun-19.gz', import.meta.url),
-  'speedrun-20': new URL('../../judge/recordings/speedrun-20.gz', import.meta.url),
-  'speedrun-21': new URL('../../judge/recordings/speedrun-21.gz', import.meta.url),
-  'speedrun-22': new URL('../../judge/recordings/speedrun-22.gz', import.meta.url),
-  'speedrun-23': new URL('../../judge/recordings/speedrun-23.gz', import.meta.url),
-  'speedrun-24': new URL('../../judge/recordings/speedrun-24.gz', import.meta.url),
-  'speedrun-25': new URL('../../judge/recordings/speedrun-25.gz', import.meta.url),
+  'speedrun-1': new URL('../../tests/player/recordings/speedrun-1.gz', import.meta.url),
+  'speedrun-2': new URL('../../tests/player/recordings/speedrun-2.gz', import.meta.url),
+  'speedrun-3': new URL('../../tests/player/recordings/speedrun-3.gz', import.meta.url),
+  'speedrun-4': new URL('../../tests/player/recordings/speedrun-4.gz', import.meta.url),
+  'speedrun-5': new URL('../../tests/player/recordings/speedrun-5.gz', import.meta.url),
+  'speedrun-6': new URL('../../tests/player/recordings/speedrun-6.gz', import.meta.url),
+  'speedrun-7': new URL('../../tests/player/recordings/speedrun-7.gz', import.meta.url),
+  'speedrun-8': new URL('../../tests/player/recordings/speedrun-8.gz', import.meta.url),
+  'speedrun-9': new URL('../../tests/player/recordings/speedrun-9.gz', import.meta.url),
+  'speedrun-10': new URL('../../tests/player/recordings/speedrun-10.gz', import.meta.url),
+  'speedrun-11': new URL('../../tests/player/recordings/speedrun-11.gz', import.meta.url),
+  'speedrun-12': new URL('../../tests/player/recordings/speedrun-12.gz', import.meta.url),
+  'speedrun-13': new URL('../../tests/player/recordings/speedrun-13.gz', import.meta.url),
+  'speedrun-14': new URL('../../tests/player/recordings/speedrun-14.gz', import.meta.url),
+  'speedrun-15': new URL('../../tests/player/recordings/speedrun-15.gz', import.meta.url),
+  'speedrun-16': new URL('../../tests/player/recordings/speedrun-16.gz', import.meta.url),
+  'speedrun-17': new URL('../../tests/player/recordings/speedrun-17.gz', import.meta.url),
+  'speedrun-18': new URL('../../tests/player/recordings/speedrun-18.gz', import.meta.url),
+  'speedrun-19': new URL('../../tests/player/recordings/speedrun-19.gz', import.meta.url),
+  'speedrun-20': new URL('../../tests/player/recordings/speedrun-20.gz', import.meta.url),
+  'speedrun-21': new URL('../../tests/player/recordings/speedrun-21.gz', import.meta.url),
+  'speedrun-22': new URL('../../tests/player/recordings/speedrun-22.gz', import.meta.url),
+  'speedrun-23': new URL('../../tests/player/recordings/speedrun-23.gz', import.meta.url),
+  'speedrun-24': new URL('../../tests/player/recordings/speedrun-24.gz', import.meta.url),
+  'speedrun-25': new URL('../../tests/player/recordings/speedrun-25.gz', import.meta.url),
 }
 /** So many ticks before a click the shown pointer is on its way there. */
 const AHEAD = 10
@@ -168,7 +168,7 @@ export class Watch implements Controls {
     if (object) found = picture.project(object.x, object.y, object.height)
     else if (ground) {
       const { x, y } = ground
-      found = picture.project(x, y, game.rules.call('calc_point_height', x & 0xffff, y & 0xffff))
+      found = picture.project(x, y, game.engine.call('calc_point_height', x & 0xffff, y & 0xffff))
     }
     if (found) return found
     // What lies over the world keeps its size when more of the world is seen

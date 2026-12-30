@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import { FINE_LAND, NO_FOOTSTEPS } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { FINE_LAND, NO_FOOTSTEPS } from '../../bridge/situation.ts'
 import type { Colours } from './colours.ts'
 import type { Footprints } from './footprints.ts'
 import { type Ground, MAP } from './ground.ts'
@@ -212,7 +212,7 @@ export class Painter {
 
   /** Compare the corners with the memory. A corner belongs to four cells. `side`: of a cell, in pixels. */
   look(game: Game, ground: Ground, side = sideOf(game)): void {
-    const { bytes, data } = game.rules
+    const { bytes, data } = game.engine
     const { rows, darkness, cliffs, seen, newest, footprints } = this
     const { fog } = ground
     const { level_flags_2: options } = game.globals

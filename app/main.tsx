@@ -1,10 +1,10 @@
 // oxlint-disable-next-line import/no-unassigned-import -- it stops all that comes after it
 import './too-old.ts'
-import { LONGEST } from '../game/clock.ts'
-import { showsDemo } from '../game/demo.ts'
-import { Game, type Program } from '../game/game.ts'
-import { readImage } from '../game/image.ts'
-import { FINE_LAND, GLOBE, inMission, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { LONGEST } from '../bridge/clock.ts'
+import { showsDemo } from '../bridge/demo.ts'
+import { Game, type Program } from '../bridge/game.ts'
+import { readImage } from '../bridge/image.ts'
+import { FINE_LAND, GLOBE, inMission, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import { careful, complainer } from './careful.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
@@ -75,13 +75,13 @@ const notes = createNotes(line, complain)
 async function loadProgram(): Promise<Program> {
   const [module, description] = await Promise.all([
     // Compiling while it comes would need a host that knows its type
-    line.fetched('rules/rules.wasm').then(readAll).then(WebAssembly.compile),
-    line.fetched('rules/rules.json').then(readJson),
+    line.fetched('engine/engine.wasm').then(readAll).then(WebAssembly.compile),
+    line.fetched('engine/engine.json').then(readJson),
   ])
   return { module, description }
 }
 
-/** A moment of the original, saved by judge/picture.py. For work on single things. */
+/** A moment of the original, saved by tests/original/picture.py. For work on single things. */
 async function loadScene(name: string) {
   const { body } = await line.fetched(`reference/${name}.memory`)
   const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
@@ -320,10 +320,10 @@ async function start() {
       game.milliseconds = milliseconds
       await mods.around.run()
       const { interface_state: on } = game.globals
-      if (on === STAR_MAP) game.rules.call('draw_star_map')
+      if (on === STAR_MAP) game.engine.call('draw_star_map')
       if (on !== PLAYING) return
       // The original takes the next step of the globe, or of splashes and wobble, while it draws
-      game.rules.call(game.globals.draw_mode === GLOBE ? 'draw_globe' : 'draw_land')
+      game.engine.call(game.globals.draw_mode === GLOBE ? 'draw_globe' : 'draw_land')
       const { demo_number, level_number } = game.globals
       await files.load('core', showsDemo(game) ? `demo ${demo_number}` : `mission ${level_number}`)
     })

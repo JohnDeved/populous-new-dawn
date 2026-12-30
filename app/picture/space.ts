@@ -1,6 +1,6 @@
 /**
  * The star map: the sun with its planets and moons, their orbits and the stars behind them. The
- * rules move all of it (`step_star_map`), 40 times in a second. The original draws balls of a few
+ * engine moves all of it (`step_star_map`), 40 times in a second. The original draws balls of a few
  * triangles (004e3bc0) and orbits as ribbons that always face the camera (00455810).
  *
  * Places are those of the original's space: x and z lie in the plane of the orbits, y is up. On
@@ -43,8 +43,8 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu'
-import { STAR_MAP } from '../../game/situation.ts'
-import type { Records } from '../../game/names.ts'
+import { STAR_MAP } from '../../bridge/situation.ts'
+import type { Records } from '../../bridge/names.ts'
 import type { Moment, Part } from '../parts.ts'
 import { needed } from './colours.ts'
 import { type Pixels, readPng } from './png.ts'
@@ -187,7 +187,7 @@ class Space implements Part {
     this.orbits = numbers(4, this.rings.length)
     this.colours = numbers(1, this.rings.length)
     const { points, count } = game.view('star_map_node', game.globals.star_map_stars)
-    const stars = new Float32Array(game.rules.memory.buffer, points, 3 * count).slice()
+    const stars = new Float32Array(game.engine.memory.buffer, points, 3 * count).slice()
     this.meshes.push(
       this.starsOf(stars),
       this.ballsOf(sun!, this.readTextures()),
@@ -212,7 +212,7 @@ class Space implements Part {
   private read(): void {
     ;[this.before, this.now] = [this.now, this.before]
     const { now, bodies, planets, slides } = this
-    const { data } = this.stage.game.rules
+    const { data } = this.stage.game.engine
     let to = 0
     for (let i = 0; i < bodies.length; i++) {
       const body = bodies[i]!

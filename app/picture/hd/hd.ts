@@ -264,7 +264,7 @@ export class Hd {
       const { air, materials, trails, forces } = this
       this.grass = new Grass(stage, this, air, materials, trails, forces, own.grass)
     }
-    this.normal = game.view('view_settings', game.rules.address('vconfig_dat_mem'))
+    this.normal = game.view('view_settings', game.engine.address('vconfig_dat_mem'))
     this.air.show(PLAIN)
   }
 
@@ -498,7 +498,7 @@ export class Hd {
   /** From the eye to a flat place, see `View.toward`. */
   readonly toward = (point: Node<'vec3'>): Node<'vec3'> => this.stage.view.toward(point)
 
-  /** What the rules have just shown comes softly, in place of all at once. */
+  /** What the engine has just shown comes softly, in place of all at once. */
   private comes(shown: Node<'vec3'>, point: Node<'vec3'>): Node<'vec3'> {
     if (!this.mist) return shown
     return this.mist.out(shown, point.xz.div(256).add(this.stage.view.camera.div(512)))

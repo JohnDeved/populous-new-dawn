@@ -1,4 +1,4 @@
-import { Places } from '../../game/places.ts'
+import { Places } from '../../bridge/places.ts'
 import type { Action, Actions, Bound } from '../parts.ts'
 
 /** Where the browser keeps the keys that the player has chosen for actions of mods. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game } from '../../game/game.ts'
-import { MENUS } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { MENUS } from '../../bridge/situation.ts'
 import { Music } from './music.ts'
 
 /** Music in a mission, and the drones and drums that it starts. */
@@ -43,7 +43,7 @@ test('drums follow the mood, and calm down over a march after a fight', () => {
 
 test('a mission begins with drone and drums of its own, not with those of the menus', () => {
   const { globals, asks, started, music } = mission()
-  // The menus end, and the rules set the mission up and ask for its music
+  // The menus end, and the engine sets the mission up and asks for its music
   Object.assign(globals, { interface_state: 7, interface_state_3: 5 })
   asks.start_level_music!()
   assert.deepEqual(started, [])

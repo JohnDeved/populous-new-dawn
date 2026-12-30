@@ -5,9 +5,9 @@
 import type { Camera } from '../parts.ts'
 import type { View } from './views.ts'
 
-/** The places at which the rules have their three views. The whole world is at about 2.9, see `Zoom.most`. */
+/** The places at which the engine has its three views. The whole world is at about 2.9, see `Zoom.most`. */
 export const [CLOSE, NORMAL, HIGH] = [-1, 0, 1]
-/** Their numbers in the rules, and how these look down: see `Camera.pitch`. */
+/** Their numbers in the engine, and how these look down: see `Camera.pitch`. */
 export const PRESETS = [3, 0, 2]
 const PITCHES = [1988, 1932, 1732, 1536]
 /** Pixels of the wheel for a whole step, and the most that one event counts: a part of a step. */
@@ -16,11 +16,11 @@ const [WHEEL, MOST] = [360, 0.6]
 const PINCH = 70
 /** Steps in a second while the key is held, and what a short press does at least. */
 const [HELD, PRESSED] = [1.6, 0.25]
-/** Seconds to 1/e of the way: for the wheel and keys, for fingers, and where the rules lead. */
+/** Seconds to 1/e of the way: for the wheel and keys, for fingers, and where the engine leads. */
 export const [SOFT, FINGERS, LED] = [0.09, 0.03, 0.25]
-/** Steps in a second, at the most, where the rules lead. */
+/** Steps in a second, at the most, where the engine leads. */
 const FASTEST = 3.6
-/** The rules get the next view after this many seconds of rest, and so far beyond the middle between two. */
+/** The engine gets the next view after this many seconds of rest, and so far beyond the middle between two. */
 const [RESTS, PLAY] = [0.3, 0.1]
 /** As `EYE` in view.ts. */
 export const EYE = 6500
@@ -81,7 +81,7 @@ export class Zoom {
   most = 3
   /** There the eye is so many octaves farther away than in the normal view. A view that shows more needs less. */
   private end = 3
-  /** The last place among the views of the rules that the player has wanted. */
+  /** The last place among the views of the engine that the player has wanted. */
   ground = NORMAL
   /** How far the player has tilted the view, in degrees. */
   tilted = 0
@@ -163,7 +163,7 @@ export class Zoom {
     return this.z !== this.target
   }
 
-  /** The view that the rules should have, if it is not this one. */
+  /** The view that the engine should have, if it is not this one. */
   due(preset: number): number | undefined {
     if (this.rested < RESTS || this.held) return undefined
     const now = PRESETS.indexOf(preset) - 1
@@ -180,7 +180,7 @@ export class Zoom {
     this.tilted = Math.min(Math.max(own + this.tilted + by, LEAST), LARGEST) - own
   }
 
-  /** The place at which the rules look down like this. */
+  /** The place at which the engine looks down like this. */
   placeOf(pitch: number): number {
     const next = PITCHES.findIndex(one => pitch >= one)
     if (next <= 0) return next ? this.most : CLOSE
@@ -196,7 +196,7 @@ export class Zoom {
     return Math.min(Math.max(own + this.tilted, LEAST), most)
   }
 
-  /** Puts its view into a camera. `normal`: the one of the rules. `steeper`: it looks down at least so much. */
+  /** Puts its view into a camera. `normal`: the one of the engine. `steeper`: it looks down at least so much. */
   show(camera: Camera, normal: View, steeper = 0): void {
     const { z } = this
     const pitch = Math.max(this.pitch, steeper)

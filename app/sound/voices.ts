@@ -2,9 +2,9 @@
  * The original's rules for its voices: what is dropped, which voice makes room, when one ends,
  * and how loud and from which side each is heard. What plays them is an `Output`.
  */
-import type { Game } from '../../game/game.ts'
-import { angleOf } from '../../game/shared.ts'
-import { GLOBE, GOOD_SOUND, PAUSED, STAR_MAP } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { angleOf } from '../../bridge/shared.ts'
+import { GLOBE, GOOD_SOUND, PAUSED, STAR_MAP } from '../../bridge/situation.ts'
 
 /** Flags of a request, and of the voice that comes of it. */
 export const FLAG = {
@@ -95,9 +95,9 @@ export const WEAK = 0xcf
 /** These circle around the listener: rewards, Reincarnation, Convert. */
 const CIRCLING = new Set([0x71, 0x72, 0x9e, 0xb4, 0xcb, 0xcc, 0xcd, 0xce, 0xd0, 0xd1, 0xde])
 /**
- * The rules ask for these only while the object has no voice. In the original a bit of the
+ * The engine asks for these only while the object has no voice. In the original a bit of the
  * object says so. Here it stays 0, so that a game is the same with and without sound. Then the
- * rules ask in every turn.
+ * engine asks in every turn.
  */
 const ONLY_ONE = new Set([
   3, 4, 6, 0x4e, 0x4f, 0x51, 0x52, 0x53, 0xa3, 0xa4, 0xa9, 0xaa, 0xad, 0xaf, 0xb5, 0xbe, 0xbf, 0xc0,
@@ -162,12 +162,12 @@ export class Voices {
     this.thing = movable(game.view('object', 0))
     this.tribe = movable(game.view('tribe', 0))
     this.entry = movable(game.view('sound_cue', 0))
-    this.table = game.rules.address('sound_cues')
+    this.table = game.engine.address('sound_cues')
     this.cueSize = game.sizeOf('sound_cue')
     this.tribes = game.state.tribes
     this.tribeSize = game.sizeOf('tribe')
-    this.sine = game.rules.address('sine_table')
-    this.cosine = game.rules.address('cosine_table')
+    this.sine = game.engine.address('sine_table')
+    this.cosine = game.engine.address('cosine_table')
   }
 
   /** So much weaker is all that comes from a place of the map, 0 to 1. */
@@ -236,7 +236,7 @@ export class Voices {
     if (flags & FLAG.layer) voice.volume = this.layer(voice)
     else if (!(flags & FLAG.everywhere)) this.place(voice)
     else if (cue === SPACE || OUTDOORS.includes(cue)) voice.volume = this.random(voice.full)
-    // The rules let go of the sound of a shot that hits, because the shot is gone now (004bbf30)
+    // The engine lets go of the sound of a shot that hits, because the shot is gone now (004bbf30)
     if (cue === HIT && this.thing.class === SHOT) voice.object = 0
     if (CIRCLING.has(cue)) {
       voice.turning = this.random(2) ? CIRCLE_STEP : -CIRCLE_STEP
@@ -363,7 +363,7 @@ export class Voices {
 
   /** 0047fed0 */
   private turnTo(voice: Voice, angle: number): void {
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     voice.angle = angle
     voice.across = data.getInt32(this.cosine + 4 * angle, true) >> 15
     voice.ahead = data.getInt32(this.sine + 4 * angle, true) >> 15
@@ -432,10 +432,10 @@ export class Voices {
   /** Square of the way from the listener to `thing`, -1 if it is out of range (0048b2c0). */
   private distance(cue: number): number {
     const { game, tribe, thing } = this
-    const { rules, globals } = game
+    const { engine, globals } = game
     this.at(tribe, this.tribes + globals.player_tribe * this.tribeSize)
     const turn = 4 * (tribe.camera_angle & 2047)
-    const step = (table: number) => (rules.data.getInt32(table + turn, true) * BEHIND) >> 16
+    const step = (table: number) => (engine.data.getInt32(table + turn, true) * BEHIND) >> 16
     this.x = tribe.camera_x + step(this.sine)
     this.y = tribe.camera_y + step(this.cosine)
     const [dx, dy] = [short(thing.x - this.x), short(thing.y - this.y)]
@@ -446,8 +446,8 @@ export class Voices {
 
   /** Puts `thing` on a living object. */
   private find(id: number): boolean {
-    const { rules, globals } = this.game
-    const address = rules.data.getUint32(globals.object_by_id + 4 * id, true)
+    const { engine, globals } = this.game
+    const address = engine.data.getUint32(globals.object_by_id + 4 * id, true)
     if (!address) return false
     const { flags2, class: kind } = this.at(this.thing, address)
     return !(flags2 & GONE) && kind !== 0
@@ -456,7 +456,7 @@ export class Voices {
   private rowOf(cue: number): number {
     if (cue < OWN_CUE) return this.table + cue * this.cueSize
     if (this.own === undefined) {
-      this.own = this.game.rules.allocate(this.cueSize)
+      this.own = this.game.engine.allocate(this.cueSize)
       this.at(this.entry, this.own)
       Object.assign(this.entry, { start_frame: AT_ONCE, count: 1, priority: 64, volume: 100 })
     }

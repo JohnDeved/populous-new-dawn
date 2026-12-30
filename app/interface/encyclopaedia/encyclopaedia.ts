@@ -1,11 +1,11 @@
 /**
  * The encyclopaedia (0045e730): topics, a picture and the text of a page, each on glass. The
- * rules know the topic, the history and the scrolling, and what a click does.
+ * engine knows the topic, the history and the scrolling, and what a click does.
  */
-import type { Game, Pointed } from '../../../game/game.ts'
-import { MOUSE } from '../../../game/input.ts'
-import type { Places } from '../../../game/places.ts'
-import { isBookOpen } from '../../../game/situation.ts'
+import type { Game, Pointed } from '../../../bridge/game.ts'
+import { MOUSE } from '../../../bridge/input.ts'
+import type { Places } from '../../../bridge/places.ts'
+import { isBookOpen } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { cornerOf, HEIGHT, WIDTH } from '../../screen.ts'
 import {
@@ -84,16 +84,16 @@ const sizeOf = (picture: number) => {
   return [width, height] as const
 }
 
-/** Pointer of the rules, which know a screen of 640 x 480. */
-function pointerOf({ rules, globals }: Game) {
+/** Pointer of the engine, which know a screen of 640 x 480. */
+function pointerOf({ engine, globals }: Game) {
   const at = globals.mouse_pointer
-  return [rules.data.getInt32(at, true), rules.data.getInt32(at + 4, true)] as const
+  return [engine.data.getInt32(at, true), engine.data.getInt32(at + 4, true)] as const
 }
 
 function buttons(game: Game, panes: Panes): Item[] {
-  const { rules, globals } = game
+  const { engine, globals } = game
   const presses =
-    rules.bytes[globals.keys_down + MOUSE.left] && !rules.bytes[globals.keys_up + MOUSE.left]
+    engine.bytes[globals.keys_down + MOUSE.left] && !engine.bytes[globals.keys_up + MOUSE.left]
   return buttonsOf(panes).flatMap((box, i) => {
     const over = isIn(box, ...pointerOf(game))
     const row = over && presses ? 1 : over && globals.frame_counter & 4 ? 2 : 0
@@ -124,7 +124,7 @@ function read(game: Game, topic: number, { width }: Box): Page {
   const last = laidOut.get(which)
   if (last?.source === source && last.width === width) return last.page
   const page = layOut(source, width, number =>
-    game.rules.data.getInt32(game.rules.address('book_pictures') + 4 * number, true)
+    game.engine.data.getInt32(game.engine.address('book_pictures') + 4 * number, true)
   )
   laidOut.set(which, { source, width, page })
   return page
@@ -134,13 +134,13 @@ function read(game: Game, topic: number, { width }: Box): Page {
 export const forgetPages = (): void => laidOut.clear()
 
 /** Whether the player knows the thing. A link to another one does not look like a link. */
-function isKnown({ rules, view }: Game, topic: number): boolean {
-  const row = view('help_link', rules.address('help_links') + 8 * topic)
+function isKnown({ engine, view }: Game, topic: number): boolean {
+  const row = view('help_link', engine.address('help_links') + 8 * topic)
   const { known, model } = row
   const test = ['help_spell_known', 'help_building_known'].find(
-    name => rules.address(name) === known
+    name => engine.address(name) === known
   )
-  return !test || rules.call(test, model) !== 0
+  return !test || engine.call(test, model) !== 0
 }
 
 /** Pieces of a text from the first line in the pane to the one that begins at its end, with their places. */
@@ -241,7 +241,7 @@ export function scrollBook(game: Game, panel: number, by: number): void {
   globals.help_scroll = Math.min(Math.max(scroll + steps, 0), end)
 }
 
-/** Once per tick: tell the rules how far the page scrolls. */
+/** Once per tick: tell the engine how far the page scrolls. */
 export function stepBook(game: Game, panel: number): void {
   if (!isBookOpen(game)) return
   const pane = insideOf(panesOf(panel).page)
@@ -254,7 +254,7 @@ export function stepBook(game: Game, panel: number): void {
 
 /** `window_button` for the upper arrow. The lower one and the rest of the handle follow. */
 const UP = 4
-/** A row where the rules have no book. */
+/** A row where the engine has no book. */
 const NOTHING = 1
 
 /** Whether the open book or its handle is at a place in units. */
@@ -268,11 +268,11 @@ export function isInBook(game: Game, screen: Screen, x: number, y: number): bool
   return places?.some(place => isIn(place, x - right, y - down)) ?? false
 }
 
-/** What the rules want to know of a place while the book is open. */
+/** What the engine wants to know of a place while the book is open. */
 export function pointedInBook(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
   const { globals } = game
   const { left: right, top: down } = cornerOf(screen)
-  // A drag at height 0 would be no drag for the rules
+  // A drag at height 0 would be no drag for the engine
   const there = { x: x - right, y: globals.help_drag_y ? y - down || 1 : y - down }
   const panes = panesOf(screen.panel)
   // The hand that drags the handle may leave it

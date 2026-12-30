@@ -1,6 +1,6 @@
 /** The tooltip: what is under the pointer, or for a while a note at a place of the map. */
-import type { Game } from '../../../game/game.ts'
-import { isBookOpen, SCROLLS, STATISTICS_OPEN } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { isBookOpen, SCROLLS, STATISTICS_OPEN } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
@@ -158,7 +158,7 @@ function placeOf(game: Game): { at: 'pointer' | Spot; below: number } | undefine
   const angle = ((game.player.camera_angle + 0x200) * Math.PI) / 1024
   const x = (spot.x + Math.round(CLOSER * Math.sin(angle))) & 0xffff
   const y = (spot.y + Math.round(CLOSER * Math.cos(angle))) & 0xffff
-  const ground = game.rules.call('calc_point_height', x, y)
+  const ground = game.engine.call('calc_point_height', x, y)
   const height = ground + (!object ? 0 : object.class === PERSON ? ABOVE_PERSON : ABOVE_THING)
   return { at: { ...spot, x, y, height }, below: 0 }
 }

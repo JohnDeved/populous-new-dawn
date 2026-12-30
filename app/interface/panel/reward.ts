@@ -1,10 +1,10 @@
 /**
- * Rewards and mana on their way to the control panel. The rules move them (step_reward_flights)
- * and count in the original's 640 x 480 picture.
+ * Rewards and mana on their way to the control panel. The engine moves them (step_reward_flights)
+ * and counts in the original's 640 x 480 picture.
  */
-import type { Game } from '../../../game/game.ts'
-import type { GlobalName } from '../../../game/names.ts'
-import { PAUSED } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { GlobalName } from '../../../bridge/names.ts'
+import { PAUSED } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { landEnd } from '../horizon.ts'
@@ -63,8 +63,8 @@ export function isDrawn(game: Game, x: number, y: number): boolean {
 }
 
 /** Number of the colour of what is tinted with a row of the table AL (00516270). */
-const tint = ({ rules, globals }: Game, row: number) =>
-  rules.bytes[globals.al0_mem + row * 0x1000 + 0x2f82]!
+const tint = ({ engine, globals }: Game, row: number) =>
+  engine.bytes[globals.al0_mem + row * 0x1000 + 0x2f82]!
 
 /** A sparkle stands on its lower third. */
 function spark(game: Game, picture: number, x: number, y: number, row: number): SpriteItem {
@@ -78,9 +78,9 @@ function spark(game: Game, picture: number, x: number, y: number, row: number): 
 
 /** The pulse on the button where something arrives. */
 export const arrival: Layout = (game, screen) => {
-  const at = game.view('arrival_picture', game.rules.address('arrival_picture'))
+  const at = game.view('arrival_picture', game.engine.address('arrival_picture'))
   // What was on the screen, see `SHOWN` in flights.h
-  const [picture, x, y] = [4, 6, 8].map(more => game.rules.data.getInt16(at.address + more, true))
+  const [picture, x, y] = [4, 6, 8].map(more => game.engine.data.getInt16(at.address + more, true))
   if (!picture) return []
   const by = movedBy(screen, y!)
   return [spark(game, picture, x! + by.x, y! + by.y, at.tint)]
@@ -99,16 +99,16 @@ const flying = ({ step, frames }: { step: number; frames: number }, thing: numbe
   step < 2 && frames < 2 ? -thing : thing
 
 const isFlying = (game: Game, name: 'spell_flight' | 'building_flight', at: GlobalName) =>
-  game.view(name, game.rules.address(at)).active !== 0
+  game.view(name, game.engine.address(at)).active !== 0
 
 /** Mana, and what sparkles around other rewards. */
 const sparkles: Layout = (game, screen) => {
-  const { data } = game.rules
+  const { data } = game.engine
   const others =
     isFlying(game, 'spell_flight', 'spell_reward_flight') ||
     isFlying(game, 'building_flight', 'building_reward_flight')
   const row = others ? BUTTONS : MANA
-  const flight = game.view('mana_flight', game.rules.address('reward_sparkles'))
+  const flight = game.view('mana_flight', game.engine.address('reward_sparkles'))
   const items: SpriteItem[] = []
   if (!flight.active) return items
   for (let i = 0; i < TRAILS; i++) {
@@ -149,8 +149,8 @@ const MOST = 200
 
 /** The icon of a spell grows, spins and flies to its button (00484870). */
 const spellReward: Layout = (game, screen) => {
-  const { data } = game.rules
-  const flight = game.view('spell_flight', game.rules.address('spell_reward_flight'))
+  const { data } = game.engine
+  const flight = game.view('spell_flight', game.engine.address('spell_reward_flight'))
   if (!flight.active) return []
   const type = rowOf(game, game.globals.spell_table, 'spell_type', flight.spell)
   const part = coveredPart(pictureOf(HFX, type.reward_sprite))
@@ -175,8 +175,8 @@ const STILL_WHOLE = 12
 
 /** The building breaks into its faces, joins, and leaves in pieces. */
 const buildingReward: Layout = (game, screen) => {
-  const { data } = game.rules
-  const flight = game.view('building_flight', game.rules.address('building_reward_flight'))
+  const { data } = game.engine
+  const flight = game.view('building_flight', game.engine.address('building_reward_flight'))
   if (!flight.active) return []
   const { kind } = rowOf(game, flight.plan, 'flight_step', flight.step)
   const whole =

@@ -1,6 +1,6 @@
-import { Copy } from '../../game/copy.ts'
-import type { Game, Pointed } from '../../game/game.ts'
-import { filesOf, forgetName, recordOf } from '../../game/save.ts'
+import { Copy } from '../../bridge/copy.ts'
+import type { Game, Pointed } from '../../bridge/game.ts'
+import { filesOf, forgetName, recordOf } from '../../bridge/save.ts'
 import {
   GAME_OPTIONS,
   inMission,
@@ -10,7 +10,7 @@ import {
   NO_CAMPAIGN,
   RUNS,
   TUTORIAL,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import {
   checksum,
   drawsLand,
@@ -74,7 +74,7 @@ export class Recorder {
   private inTick = false
   private turn = false
   private tick = 0
-  /** What reaches the rules before the tick, and while they read their input. */
+  /** What reaches the engine before the tick, and while it reads its input. */
   private readonly before: Step[] = []
   private readonly during: Step[] = []
   /** The same in the tick before, as far as it stays: where the pointer was. */
@@ -105,11 +105,11 @@ export class Recorder {
     this.land = land
     this.always = always
     this.longest = longest
-    const { rules } = game
-    this.places = TOLD.map(([name]) => rules.address(name))
+    const { engine } = game
+    this.places = TOLD.map(([name]) => engine.address(name))
     const { point, key, mouse, pressButton, hurryOrder, order, action, readInput, tick, restore } =
       game
-    const { call } = rules
+    const { call } = engine
     game.point = pointed => {
       if (this.busy) return point.call(game, pointed)
       this.pointed(pointed)
@@ -128,20 +128,20 @@ export class Recorder {
     game.hurryOrder = () => this.note(['hurry'], () => hurryOrder.call(game))
     const noted: typeof call = (name, ...given) =>
       this.busy
-        ? call.call(rules, name, ...given)
-        : this.note(['call', name, ...given], () => call.call(rules, name, ...given))
-    /** The rules read their input: what is called now comes from the player. */
+        ? call.call(engine, name, ...given)
+        : this.note(['call', name, ...given], () => call.call(engine, name, ...given))
+    /** The engine reads its input: what is called now comes from the player. */
     const reading = (act: () => void) => {
-      const { call: now } = rules
-      rules.call = noted
+      const { call: now } = engine
+      engine.call = noted
       try {
         act()
       } finally {
-        rules.call = now
+        engine.call = now
       }
     }
-    rules.call = call
-    // These become calls of the rules, wherever they are made
+    engine.call = call
+    // These become calls of the engine, wherever they are made
     game.order = (...given) => reading(() => order.apply(game, given))
     game.action = (...given) => reading(() => action.apply(game, given))
 
@@ -165,7 +165,7 @@ export class Recorder {
       this.finish()
     }
     game.restore = image => {
-      // Too late for a checksum: the rules have begun to load it
+      // Too late for a checksum: the engine has begun to load it
       this.over ||= this.part !== undefined
       restore.call(game, image)
     }
@@ -201,7 +201,7 @@ export class Recorder {
     })
     mod.hook('reward_flight_start_point', {
       after: ({ args: [place], result }) => {
-        const { data } = rules
+        const { data } = engine
         const [x, y] = [data.getInt16(place!, true), data.getInt16(place! + 2, true)]
         ;(this.flights ??= []).push([x, y, Number(result)])
       },
@@ -267,7 +267,7 @@ export class Recorder {
   }
 
   /**
-   * The rules have stopped with an error. The tick in which it came is the last one. False: no mission is
+   * The engine has stopped with an error. The tick in which it came is the last one. False: no mission is
    * being recorded.
    */
   fail(error: string): boolean {
@@ -281,13 +281,13 @@ export class Recorder {
   }
 
   /**
-   * The game so far. If something has reached the rules since the last tick, the sum at the end is
+   * The game so far. If something has reached the engine since the last tick, the sum at the end is
    * missing: the recording ends with that tick. In the page the interface can have, so there `mark` is the
    * way to a sum.
    */
   get result(): Recording | undefined {
     const { part, game, inTick, over, always, before } = this
-    // In the middle of a tick, for example when a won mission makes the rules start a level, there is no sum
+    // In the middle of a tick, for example when a won mission makes the engine starts a level, there is no sum
     if (!part || over || always || inTick || before.some(step => !isPoint(step)))
       return part?.recording
     const { recording } = part
@@ -346,8 +346,8 @@ export class Recorder {
 
   /** What the interface has written since the last tick. */
   private readTold(): void {
-    const { rules, globals } = this.game
-    const { data } = rules
+    const { engine, globals } = this.game
+    const { data } = engine
     let steps: Step[] | undefined
     for (let i = 0; i < TOLD.length; i++) {
       const [{ known, values }, at] = [this.told[i]!, this.places[i]!]
@@ -374,7 +374,7 @@ export class Recorder {
     this.hands = this.flights = undefined
   }
 
-  /** `failed`: the rules have not come to the end of this tick. */
+  /** `failed`: the engine has not come to the end of this tick. */
   private finish(failed = false): void {
     const { part, before, during, restBefore, restDuring, hands, flights, tick } = this
     this.inTick = false

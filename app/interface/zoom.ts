@@ -1,6 +1,6 @@
 /** For elements that are larger than the world, on small windows: see `screenOf` in app/screen.ts. */
-import type { Game } from '../../game/game.ts'
-import { inMission } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { inMission } from '../../bridge/situation.ts'
 import type { Card, Moment, Screen } from '../parts.ts'
 import { enlarged, pageOf, PANEL, sameScreen, widened } from '../screen.ts'
 import type { View } from './element.ts'

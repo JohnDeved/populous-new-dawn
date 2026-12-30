@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Picture, Screen } from '../parts.ts'
 import { clockStep } from './meter.ts'
 
@@ -33,7 +33,7 @@ export class Machine {
   constructor(game: Game, picture: Picture) {
     this.game = game
     this.picture = picture
-    const { fields } = game.rules.description.records.object!
+    const { fields } = game.engine.description.records.object!
     this.kind = fields.find(([, , name]) => name === 'class')![0]
     const { device } = picture.inside()!.renderer.backend as { device?: GPUDevice }
     this.webgpu = device !== undefined
@@ -56,11 +56,11 @@ export class Machine {
   }
 
   count(): void {
-    const { rules, globals } = this.game
+    const { engine, globals } = this.game
     this.objects = this.people = 0
     for (let id = 1; id < OBJECTS; id++) {
-      const address = rules.data.getUint32(globals.object_by_id + 4 * id, true)
-      const kind = address && rules.bytes[address + this.kind]
+      const address = engine.data.getUint32(globals.object_by_id + 4 * id, true)
+      const kind = address && engine.bytes[address + this.kind]
       if (!kind) continue
       this.objects++
       if (kind === PERSON) this.people++
@@ -81,7 +81,7 @@ export class Machine {
     const scale = screen ? Number(screen.scale.toFixed(2)) : 1
     const { memory } = performance as { memory?: { usedJSHeapSize: number } }
     const page = memory ? `page ${megabytes(memory.usedJSHeapSize)}, ` : ''
-    const rules = megabytes(game.rules.memory.buffer.byteLength)
+    const engine = megabytes(game.engine.memory.buffer.byteLength)
     const card = megabytes(renderer.info.memory.total)
     return [
       `${whole(this.calls)} draw calls, ${whole(this.triangles)} triangles`,
@@ -89,7 +89,7 @@ export class Machine {
       `${width} x ${height} pixels, scale ${scale}`,
       `Settings: ${picture.about()}`,
       `${this.webgpu ? 'WebGPU' : 'WebGL 2'}: ${this.card}${this.software ? ' (NO CARD, SOFTWARE)' : ''}`,
-      `Memory: ${page}rules ${rules}, card ${card}`,
+      `Memory: ${page}engine ${engine}, card ${card}`,
     ].join('\n')
   }
 

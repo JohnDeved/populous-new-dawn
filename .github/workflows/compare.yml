@@ -1,21 +1,21 @@
 name: Compare
 
-# Compares our rules with the original. judge/all.py says how. Normally one machine is enough: ours plays the
+# Compares our engine with the original. tests/original/all.py says how. Normally one machine is enough: ours plays the
 # recorded games and has to reach the sums that the original has left in them. The original itself, emulated,
 # only plays what is new, and single calls of functions that have changed. Nothing is published.
 on:
   pull_request:
     paths:
       [
-        'original/**',
-        '!original/**.md',
-        'judge/**.py',
-        'judge/replay.ts',
-        'judge/packs.ts',
-        'judge/pieces.ts',
-        'judge/pool.ts',
-        'judge/recordings/**',
-        'game/**',
+        'engine/**',
+        '!engine/**.md',
+        'tests/original/**.py',
+        'tests/original/replay.ts',
+        'tests/packs.ts',
+        'tests/original/pieces.ts',
+        'tests/pool.ts',
+        'tests/player/recordings/**',
+        'bridge/**',
         'app/developer/record*.ts',
         'app/zip.ts',
         'app/files/*.ts',
@@ -49,23 +49,23 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - uses: ./.github/actions/rules
+      - uses: ./.github/actions/engine
       - uses: ./.github/actions/packs
       - name: What the original has to do
         id: work
         run: |
-          echo "machines=$(python3 judge/all.py new calls --since HEAD^1 --machines)" | tee -a "$GITHUB_OUTPUT"
-          echo "calls=$(python3 judge/all.py calls --since HEAD^1 --machines)" | tee -a "$GITHUB_OUTPUT"
+          echo "machines=$(python3 tests/original/all.py new calls --since HEAD^1 --machines)" | tee -a "$GITHUB_OUTPUT"
+          echo "calls=$(python3 tests/original/all.py calls --since HEAD^1 --machines)" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.work.outputs.machines != '[]'
         with:
           name: built
           path: |
-            original/out/wasm/rules.wasm
-            original/out/wasm/rules.json
+            engine/out/wasm/engine.wasm
+            engine/out/wasm/engine.json
           retention-days: 1
       - name: Compare with the sums of the original
-        run: python3 -u judge/all.py ours --at-once 4
+        run: python3 -u tests/original/all.py ours --at-once 4
 
   original:
     needs: ours
@@ -86,27 +86,27 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: built
-          path: original/out/wasm
+          path: engine/out/wasm
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: python
         with:
           path: .venv
-          key: python-${{ hashFiles('judge/requirements.txt') }}
+          key: python-${{ hashFiles('tests/original/requirements.txt') }}
       - name: Python
         if: steps.python.outputs.cache-hit != 'true'
-        run: python3 -m venv .venv && .venv/bin/pip install -q -r judge/requirements.txt
+        run: python3 -m venv .venv && .venv/bin/pip install -q -r tests/original/requirements.txt
       - uses: ./.github/actions/game
       - uses: ./.github/actions/packs
-      - name: Names of the rules
+      - name: Names of the engine
         run: node tools/types.ts
       - uses: ./.github/actions/clang
         if: needs.ours.outputs.calls != '[]'
-      - name: Rules for the emulator
+      - name: Engine for the emulator
         if: needs.ours.outputs.calls != '[]'
-        run: python3 original/build.py
+        run: python3 engine/build.py
       - name: Compare with the original
         run: >-
-          .venv/bin/python -u judge/all.py new calls --since HEAD^1 --at-once 4
+          .venv/bin/python -u tests/original/all.py new calls --since HEAD^1 --at-once 4
           --share ${{ matrix.machine }}/${{ strategy.job-total }}
       # New recordings with the sums of the original, to be committed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

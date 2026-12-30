@@ -1,5 +1,5 @@
 import { floor, texture } from 'three/tsl'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Moment } from '../parts.ts'
 import { enlarged } from '../screen.ts'
 import { crisp, Slope } from './crisp.ts'

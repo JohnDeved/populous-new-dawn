@@ -7,7 +7,7 @@ const near = (found: number, wanted: number, part = 0.01) =>
   assert.ok(Math.abs(found - wanted) <= wanted * part, `${found} is not ${wanted}`)
 
 /** Plays pictures. The browser's clock goes in steps of `cut` milliseconds. */
-function play(gaps: number[], { cut = 0, rules = 2, drawing = 3 } = {}) {
+function play(gaps: number[], { cut = 0, engine = 2, drawing = 3 } = {}) {
   let now = 1000
   const clock = () => (cut ? Math.floor(now / cut) * cut : now)
   const meter = new Meter(clock)
@@ -22,7 +22,7 @@ function play(gaps: number[], { cut = 0, rules = 2, drawing = 3 } = {}) {
     now += late
     meter.begin(given)
     meter.enter(outer)
-    now += rules
+    now += engine
     meter.enter(inner)
     now += drawing
     meter.leave()
@@ -62,7 +62,7 @@ test('a section does not count what lies inside it', () => {
 
 test('averages are right with a clock in whole milliseconds, on every screen', () => {
   for (const rate of [60, 90, 120, 144]) {
-    const meter = play(Array(1000).fill(1000 / rate), { cut: 1, rules: 0.3, drawing: 0.7 })
+    const meter = play(Array(1000).fill(1000 / rate), { cut: 1, engine: 0.3, drawing: 0.7 })
     const { perSecond, sections } = meter.summary(0, 1000)
     near(perSecond, rate)
     near(sections[0]!.average, 0.3, 0.2)

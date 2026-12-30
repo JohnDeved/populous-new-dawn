@@ -1,7 +1,7 @@
-import type { Game } from '../../../game/game.ts'
-import type { Pointed } from '../../../game/input.ts'
-import type { Places } from '../../../game/places.ts'
-import { isMenuOpen } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Pointed } from '../../../bridge/input.ts'
+import type { Places } from '../../../bridge/places.ts'
+import { isMenuOpen } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { cornerOf } from '../../screen.ts'
 import { MENU, PLAIN } from '../fonts.ts'
@@ -19,10 +19,10 @@ const ALL = 512
 
 const menu = (game: Game, screen: Screen, own?: OwnMenuRow): Item[] => {
   if (!isMenuOpen(game)) return []
-  const { globals, rules } = game
+  const { globals, engine } = game
   // The menu stands in the middle of the whole screen. Its places count from there
   const { left, top } = cornerOf(screen)
-  const sine = rules.data.getInt32(rules.address('sine_table') + 4 * globals.menu_fade, true)
+  const sine = engine.data.getInt32(engine.address('sine_table') + 4 * globals.menu_fade, true)
   const all = (sine * 255) >> 16
 
   const itemsOf = (part: Part): Item[] => {
@@ -42,7 +42,7 @@ export function gameMenu(layouts: Places<Layout>, own?: OwnMenuRow): void {
   })
 }
 
-/** What of the menu is at a place in units, and that place on the rules' screen. */
+/** What of the menu is at a place in units, and that place on the engine's screen. */
 export function underGameMenu(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
   const { left, top } = cornerOf(screen)
   const at = { x: Math.floor(x - left), y: Math.floor(y - top) }

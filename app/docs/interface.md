@@ -57,18 +57,18 @@ export function messages(layouts: Places<Layout>): void {
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
 | the gold and blue bar of a charge | `charge(game, box, cost, mana)` | `panel/charge.ts` |
 
-**Rules**
+**Engine**
 
 - Places are whole units, counted from the corner of the screen. `screen.width` is often not whole: round it down first. Centre in the real view: `screen.panel` to `screen.width`.
 - Read state, tables and texts from the memory: `game.globals`, `game.state`, `game.player`, `game.list`, `game.view`, `game.text`. A table without a name is a constant address with a comment.
-- What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
+- What the C decides comes from C: `game.engine.call('spell_order', slot)`. A layout must not change the memory.
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
 - **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own sheet, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. For many small things, and for all that turns, use `flies` instead. The order of the list still counts: items behind the part in the list lie over it.
 - **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture. As in the original a place on the ground is cut to whole units, counted from the middle of a pixel (`CUT` in `element.ts`):
   - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a sheet of its own.
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the sheet is painted anew each time. Two points need two names: a sheet stands where its first item says.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
-  - `judge/lists.ts` adds the pointer and the points of the map.
+  - `tests/original/lists.ts` adds the pointer and the points of the map.
   - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
 - **Which screen an element belongs to** follows from its group, see `SCREEN_OF` in `layouts.ts`: `menu` to the menus before a game, `starMap`, `credits`, all others to a mission. Only the elements of the screen that is on are asked. The group `loading` shows while files are on their way. `app/flow.ts` says how the screens follow each other, and what else belongs to one.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. `${WALL} left` and so on continue it, strip by strip. Then everything is painted with 256 colours as in chapter 8.1, on the whole screen. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
@@ -78,21 +78,21 @@ export function messages(layouts: Places<Layout>): void {
 
 **Checks**
 
-- `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
-- `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
-- The same script with `victory`, `defeat` and the like plays the end of a mission: the line, the numbers and the way to the next screen. `node judge/end.ts` does it in the running page.
-- `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
-- `python judge/book.py .tools/game` lets the original draw every page of the encyclopaedia from top to end, in a mission where little is known and in one where much is, and compares lists, links and scrolling.
-- `node judge/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building. Run it for a tall window such as `700 900` too.
-- `node judge/look.ts panel-horizon` compares info panels in the running page with the original's picture: their place, and where land cuts them.
-- `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
-- `node judge/windows.ts` tries new windows in the running page.
-- `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
-- `python judge/menus.py .tools/game --seed 1` plays the menus before a game with random keys, clicks and drags, in the original and in ours, both from the start of the program, and compares after each tick.
-- `python judge/stars.py .tools/game` does the same on the star map.
-- `node judge/settings.ts` changes every setting in the running page, and looks for it after a reload.
-- `node judge/round.ts` goes from the title page to the first mission and back in the running page, several times, and looks for errors and growing memory.
-- `python judge/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.
+- `node tests/original/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `tests/original/picture.py`.
+- `python tests/original/sequence.py .tools/game press` plays a short scene in the original and in our engine, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
+- The same script with `victory`, `defeat` and the like plays the end of a mission: the line, the numbers and the way to the next screen. `node tests/page/end.ts` does it in the running page.
+- `node tests/original/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
+- `python tests/original/book.py .tools/game` lets the original draw every page of the encyclopaedia from top to end, in a mission where little is known and in one where much is, and compares lists, links and scrolling.
+- `node tests/page/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building. Run it for a tall window such as `700 900` too.
+- `node tests/original/look.ts panel-horizon` compares info panels in the running page with the original's picture: their place, and where land cuts them.
+- `node tests/page/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
+- `node tests/page/windows.ts` tries new windows in the running page.
+- `node tests/page/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the engine.
+- `python tests/original/menus.py .tools/game --seed 1` plays the menus before a game with random keys, clicks and drags, in the original and in ours, both from the start of the program, and compares after each tick.
+- `python tests/original/stars.py .tools/game` does the same on the star map.
+- `node tests/page/settings.ts` changes every setting in the running page, and looks for it after a reload.
+- `node tests/page/round.ts` goes from the title page to the first mission and back in the running page, several times, and looks for errors and growing memory.
+- `python tests/original/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
 **How it gets on the screen.** Items next to each other that stand still, or glide or hang together, share a **sheet** (`element.ts`). `paint.ts` paints it, one pixel per unit, without a browser. The graphics card keeps all sheets on one texture (`app/picture/sheets.ts`). When a list changes, only the part that looks different is painted and sent again. In every picture each sheet is one rectangle, and all of them are one draw in the same picture as the world. So a moving part costs four numbers, and world and interface can never show different moments.
@@ -140,7 +140,7 @@ const remove = windows.add('followers', Followers)
 
 - `useGame` reads after every tick, and the component is drawn anew only when what it reads is another number, text, or list or record of them. A window only reads. To change something it calls the game: `game.action(...)`, `game.order(...)`.
 - A mod gets the same through `Api.windows` (`parts.ts`). Code without a build takes React from there: `const { createElement, useGame } = await windows.react()`.
-- `windows` is also in the page's console. `node judge/windows.ts` tries all of this in the running page.
+- `windows` is also in the page's console. `node tests/page/windows.ts` tries all of this in the running page.
 
 ## 1. The points that decide the look
 
@@ -303,7 +303,7 @@ Icons (not frames, not text) grow with `w * (width * 65536 / 640) >> 16`, both s
 
 ## 4. Control panel
 
-Data: panel table 005cd080 (62 bytes, first real one at index 1), button tables 005caea0, 005cb830, 005cc458, 005cc6f0 (66 bytes), fields in `original/names.json` under `button_def`. Live buttons: `buttons` (113 bytes each). Drawing goes from the last row to the first, so the last row of a table is the background.
+Data: panel table 005cd080 (62 bytes, first real one at index 1), button tables 005caea0, 005cb830, 005cc458, 005cc6f0 (66 bytes), fields in `engine/names.json` under `button_def`. Live buttons: `buttons` (113 bytes each). Drawing goes from the last row to the first, so the last row of a table is the background.
 
 Places are stored as `trunc(v * 65536 / 640)` and `/ 480`, and used as `trunc(p * width / 65536)` in x and `trunc((p * height + height / 2) / 65536)` in y. This moves many things by one pixel. The rectangles below are the **drawn** ones. [E]
 
@@ -429,7 +429,7 @@ Heights are parts of 480, made even by adding 0x88; drawn 25, 27, 37, 29 with ro
 - Icon centred. With a place (flag 0x20): white corner HFX 177 at x + 21, y (width - 1 - 10).
 - Other tribe (+0x1f): stripe near the bottom: x + 3 to x + 29, from `y + h - 8` to `y + h - 3` (h without the extra drawn pixel), tribe colour 0 at 171/255 with an opaque 1 pixel outline. The stripe is drawn **before** the icon.
 - Fall: position and speed are parts of 65536 of the height. Start at the upper edge, start speed = kind speed + random up to half (visual random). Per frame speed + 0x555. Rules for stack, bounce and serial: 004314c0 and 00431c40. Cues: 0xe3 new, 0xe4 bounce, 0x6a click.
-- In a tall window the floor is lower than 480. The rules do not know that: a tab is drawn further down. The shift grows with its place in the upper 60 of the rules' 480 lines and is the whole difference below that. So it never depends on the other tabs, and they keep their order. [P]
+- In a tall window the floor is lower than 480. The engine does not know that: a tab is drawn further down. The shift grows with its place in the upper 60 of the engine's 480 lines and is the whole difference below that. So it never depends on the other tabs, and they keep their order. [P]
 - Left press opens, right press jumps, Shift + right deletes (00431140). A tab opens its box by itself after touching the floor.
 
 ## 6. Message box
@@ -489,9 +489,9 @@ Appears after "pictures per second, at least 12" frames, so one second; [P] 1000
 
 ### 7.2 Info panels, 00504bc0
 
-They belong to the picture: they stand in the view (add 100 to x), bottom centre above their object, and move with it. Height of the anchor: 00509000. The original sorts them into the world, but as if they hung 1024 units of depth nearer, that is four cells (00470050). So a far panel sinks behind the horizon, and a hill, a tree or a building can cover one only from more than four cells in front of its object. Ours lie above the world, the nearest on top, and are cut where such land begins (`app/interface/horizon.ts`). Known difference: trees and buildings do not cover them. Things farther ahead than the original's land have no panel: 39 cells in the normal view, half of `draw_diameter` in round views. Things in fog have none either, except in the world view. As it draws the panel of a boat or balloon, the original also notes whether its people can get out (`vehicle_unload_ready`), which is part of the game. So `stepVehiclePanels` in `game/drawn-land.ts` asks in the tick, and only for the cells of the original's own land, however wide our picture is. In the world view those are the cells less than 40 from the camera. A walking person carries his panel in steps in the original, but smoothly in ours.
+They belong to the picture: they stand in the view (add 100 to x), bottom centre above their object, and move with it. Height of the anchor: 00509000. The original sorts them into the world, but as if they hung 1024 units of depth nearer, that is four cells (00470050). So a far panel sinks behind the horizon, and a hill, a tree or a building can cover one only from more than four cells in front of its object. Ours lie above the world, the nearest on top, and are cut where such land begins (`app/interface/horizon.ts`). Known difference: trees and buildings do not cover them. Things farther ahead than the original's land have no panel: 39 cells in the normal view, half of `draw_diameter` in round views. Things in fog have none either, except in the world view. As it draws the panel of a boat or balloon, the original also notes whether its people can get out (`vehicle_unload_ready`), which is part of the game. So `stepVehiclePanels` in `bridge/drawn-land.ts` asks in the tick, and only for the cells of the original's own land, however wide our picture is. In the world view those are the cells less than 40 from the camera. A walking person carries his panel in steps in the original, but smoothly in ours.
 
-Built in `app/interface/world/info-panels.ts`. The rules open and close the panels. They ask for the size **once, when a panel opens** (`draw_info_panel` with "only measure"), and place it by that size. So a panel whose content grows afterwards moves to the right and down. What the pointer means on a panel is the answer of `Interface.under`: each part answers for itself, also where it reaches out of the box, and a nearer part replaces a farther one. The empty room of a person's panel answers nothing, but the world behind the whole box does not light up.
+Built in `app/interface/world/info-panels.ts`. The engine opens and closes the panels. It asks for the size **once, when a panel opens** (`draw_info_panel` with "only measure"), and places it by that size. So a panel whose content grows afterwards moves to the right and down. What the pointer means on a panel is the answer of `Interface.under`: each part answers for itself, also where it reaches out of the box, and a nearer part replaces a farther one. The empty room of a person's panel answers nothing, but the world behind the whole box does not light up.
 
 Everything is a **well**: fill 0x9a at 171/255, one pixel smaller on each side, and opaque lines: 0x9d at left and top, 0x96 at right and bottom. Parts stand side by side from the left:
 
@@ -623,7 +623,7 @@ Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because
 - Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
 - Not available with us: Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
 - **A row that does nothing now** has the normal letters at a third of their opacity and no shadow, as in the menu over a game. The original shows it here in gold (`feti`, `felo`), like a heading or a chosen row.
-- Rolling Demo: the rules play it (`original/raw/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself. If the files of the next demo are not there when one ends, the menu comes.
+- Rolling Demo: the engine plays it (`engine/converted/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself. If the files of the next demo are not there when one ends, the menu comes.
 - Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]
 
@@ -641,13 +641,13 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - The world keeps the pointer where it was when the menu opened: `pointer_x` stands still and only `menu_pointer_x` moves. Who stands at that place in the grown view is marked, nobody under the menu's pointer is [T].
 - An earlier pause survives. Closing brings back the panel.
 
-**Report a Bug** is a row of our own, 30 below Quit Game (`game-menu/own-row.ts`). The rules do not know it: a click on it, and the keys that lead to it and away from it, end before them. So a recorded game plays the same without it, and it is not there in a scene, a recorded game or the judge. While its window is open nothing of the menu is drawn.
+**Report a Bug** is a row of our own, 30 below Quit Game (`game-menu/own-row.ts`). The engine does not know it: a click on it, and the keys that lead to it and away from it, end before them. So a recorded game plays the same without it, and it is not there in a scene, a recorded game or the judge. While its window is open nothing of the menu is drawn.
 
-**The options** are not drawn, neither here nor before a game: a page of our own lies there, see `settings.md`. For the rules menu 13 is open, so all of the above holds for it too. The tables of the original's pages in 8.3 and the sliders are only here for reading its lists and pictures.
+**The options** are not drawn, neither here nor before a game: a page of our own lies there, see `settings.md`. For the engine menu 13 is open, so all of the above holds for it too. The tables of the original's pages in 8.3 and the sliders are only here for reading its lists and pictures.
 
 ## 10. Star map
 
-`draw_star_map` 00410e20, 640 x 480. The bodies, orbits, camera, clicks and tooltips are converted C (`original/raw/frontend/`), the picture of space is `app/picture/space.ts`, see `picture.md` 8, the panel `app/interface/star-map/`. Black sky, stars as points. `judge/stars.py` plays it in the original and in ours and compares every picture.
+`draw_star_map` 00410e20, 640 x 480. The bodies, orbits, camera, clicks and tooltips are converted C (`engine/converted/frontend/`), the picture of space is `app/picture/space.ts`, see `picture.md` 8, the panel `app/interface/star-map/`. Black sky, stars as points. `tests/original/stars.py` plays it in the original and in ours and compares every picture.
 
 - Panel `plspanel.spr` picture 0 (638 x 61) at 1,419. It hides space in its whole rectangle: where the picture is empty, it is black. [E]
 - Level holes, places relative to 0,418 [T], size by type: small 10 x 12 (picture 5, won 6), middle 13 x 15 (3, 4), large 21 x 21 (1, 2). Only finished or open levels are drawn. Clicked: 1 right and down for one frame.
@@ -678,7 +678,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - Each pane is drawn twice (3.3).
 - Buttons 24 x 28 at x 316, y 61, 96, 131, 166: back HFX 439, forward 440, home 442, close 441, + 8 while held. Under the pointer only the frame blinks, as on message box buttons (3.2). [E]
 - Text: f4, lines 14 apart (10 + 4). Title `<t>`: f3, 23 apart. Bold `<b>` is f4 as well, so nobody sees it. [T] Links: f10 green, f11 over it under the pointer, plain f4 when the player does not know the thing yet. A click there leads to "not discovered". Text is cut at the pane's top and bottom and 16 beyond its right side.
-- **Lines** (00425400) break behind the same characters as in 3.5, but the width is compared after the letter, and a space may stand out at the end. Each tag begins a new piece. Only a break in the last piece counts: without one the whole piece goes to the next line. `text.ts` has the rules, and all 88 topics agree. [E]
+- **Lines** (00425400) break behind the same characters as in 3.5, but the width is compared after the letter, and a space may stand out at the end. Each tag begins a new piece. Only a break in the last piece counts: without one the whole piece goes to the next line. `text.ts` has the engine, and all 88 topics agree. [E]
 - Pictures `<i n>`: HFX, drawn as they are (the bars "Range" and "Mana required" are pictures). The original can also give them a link and an outline. No text does that, so we leave it out.
 - Scroll handle at x 602, 24 wide: top HFX 451, bottom 452 (453, 454 under the pointer), row HFX 455 repeated in between, all glass, drawn twice. Handle length = track * track / text height, at least 22; no handle if all fits. Dragging moves it 1 to 1, arrows 7 pixels per press. [P] The wheel moves the text by as much as a page in the browser.
 - Picture pane, middle of the inside: person animation at turn speed; spell button; buildings, vehicles and scenery as models at two thirds of the height, pitch 0x74a, turning `(order_turn & 63) * 32`; stone circle of 8 for the reincarnation site. Topic table 0059a194, 13 bytes per topic. Turns are stopped in pause, but `order_turn` still counts. [P] We turn the models evenly between two turns.
@@ -695,7 +695,7 @@ Rewards of the level below: fields 36 x 43 from 195,363, white at 85/255 with a 
 After a decision two things blink: "Press Space Bar" (250) below the glass, `box bottom + 4` = 428, or on the last line if there is no room (00897989), and the word behind "Level Status:", which leaves the rest of the line where it is (0089798b). [E]
 From turn 11 on key S, here I; any key closes; after a result only Space.
 
-**From the result to the next screen** [E, `judge/sequence.py`]. The rules do all of it: `Space` pauses the game, hides the panel and opens the statistics. `Space` again gives the order to start level 54, which stands for "no mission" (`start_campaign_level`). After a single mission that asks for the menus. In the campaign it opens what comes next and asks for the star map, after mission 25 for the credits; after mission 24 it plays the outro first. After a lost campaign mission the film `pop3mask` comes before the star map. The mission stays open and is proposed again; there is no question about a restart, only Restart Level in the menu over the game.
+**From the result to the next screen** [E, `tests/original/sequence.py`]. The engine does all of it: `Space` pauses the game, hides the panel and opens the statistics. `Space` again gives the order to start level 54, which stands for "no mission" (`start_campaign_level`). After a single mission that asks for the menus. In the campaign it opens what comes next and asks for the star map, after mission 25 for the credits; after mission 24 it plays the outro first. After a lost campaign mission the film `pop3mask` comes before the star map. The mission stays open and is proposed again; there is no question about a restart, only Restart Level in the menu over the game.
 
 **Credits** 004a9380. [E] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, in a picture after Space, and while it is held, 1 per 4 ms, and begins again at height + 1 when all has gone. A line vanishes as soon as its top is more than 20 pixels above the screen. Esc or a mouse button ends it, in the menus. `draw_credits` in C takes the steps.
 
@@ -764,7 +764,7 @@ Lay everything out in whole units with the integer formulas of this page, then m
 
 **Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `layout.add`. A hook gets copies of our items in every tick, so it may change them in place. Pictures and tables are read from files and memory each time, so a mod changes them there.
 
-**State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `building_types` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `original/names.json`, not from this page.
+**State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `building_types` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `engine/names.json`, not from this page.
 
 ## 15. Files
 

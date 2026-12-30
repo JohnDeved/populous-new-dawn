@@ -2,7 +2,7 @@
  * What pushes the grass besides the wind: blasts, shots, whirlwinds and the like. They are drawn into a small
  * picture of the land around the camera, each texel one lean, so whoever asks reads it once however many
  * there are. Only what is named here pushes. A click, a mark or a spell in hand does not. Only for the eye:
- * the rules know nothing of it, and in a pause it stands still.
+ * the engine knows nothing of it, and in a pause it stands still.
  */
 import {
   attribute,
@@ -344,7 +344,7 @@ export class Forces {
   /** A turn has come: what is new? After a load rings of before are not new. */
   private turned(isFirst: boolean): void {
     const { game, things } = this.stage
-    const { bytes, data } = game.rules
+    const { bytes, data } = game.engine
     const { at } = things
     const { object_by_id: table } = game.globals
     for (let id = 1; id < IDS; id++) {

@@ -1,5 +1,5 @@
 /**
- * Where the mist lies over land that nobody has seen, in missions that hide it. The rules show a cell at once.
+ * Where the mist lies over land that nobody has seen, in missions that hide it. The engine shows a cell at once.
  * Here the mist opens in its own time: its edge runs from the land that is known into the new land.
  */
 import { MAP } from '../ground.ts'
@@ -13,7 +13,7 @@ const SEEN = 8
 export const DEEP = 4
 /** Cells that the edge moves in a second, and so much more for each cell that a place lies inside of the seen land. */
 const [OPENS, FIRST] = [2.6, 0.25]
-/** Seconds until all that the rules show in a new cell is there. */
+/** Seconds until all that the engine shows in a new cell is there. */
 export const APPEARS = 0.4
 /** The way to a neighbour across a corner. */
 const ASLANT = Math.SQRT2
@@ -31,12 +31,12 @@ export class Unseen {
   private isNew = true
   private moves = false
 
-  /** Another mission: all is at once as the rules say. */
+  /** Another mission: all is at once as the engine says. */
   clear(): void {
     this.isNew = true
   }
 
-  /** The rules have moved on. `cells`: where they lie in their memory. */
+  /** The engine has moved on. `cells`: where they lie in its memory. */
   turn(memory: Uint8Array, cells: number): void {
     const { seen, goal, depth, fresh, isNew } = this
     let changed = isNew

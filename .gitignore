@@ -11,5 +11,5 @@ __pycache__/
 
 # Generated
 /packs/
-/original/out/
-/game/names.ts
+/engine/out/
+/bridge/names.ts

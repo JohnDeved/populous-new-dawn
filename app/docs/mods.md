@@ -1,6 +1,6 @@
 # Making mods
 
-A mod can hook every function of the rules, and add or change elements of the interface, keys, sounds, pictures, models, shaders, missions, settings and windows. What it adds goes away with it. [mods/example](../../mods/example/main.js) uses each kind once, in one file.
+A mod can hook every function of the engine, and add or change elements of the interface, keys, sounds, pictures, models, shaders, missions, settings and windows. What it adds goes away with it. [mods/example](../../mods/example/main.js) uses each kind once, in one file.
 
 **A mod is a program.** It can do whatever the page can: read and delete saved games, and use the network. There is no wall around it, because hooks need full speed. The game asks before it takes one from a file or an address. Only add mods whose maker you trust.
 
@@ -61,7 +61,7 @@ files/       files of the game, by their paths, such as files/data/hfx0-0.dat
 
 All types are in [parts.ts](../parts.ts), at `Api`. The short examples stand inside `export default function (api) { ... }`.
 
-### Rules
+### Engine
 
 ```js
 // before: change the arguments, or skip the function. after: change the result
@@ -71,7 +71,7 @@ api.hook('shield_applies', {
   replace: (original, tribe, person) => (tribe === 3 ? 0 : original(tribe, person)),
   priority: 10,
 })
-// Events: all that the rules show or play, and `mission` and `tick`
+// Events: all that the engine shows or play, and `mission` and `tick`
 api.on('mission', () => console.log(api.game.state.landscape_bank))
 // A number in a table, until the mod goes
 const spells = api.game.list('spell_table', 'spell_type')
@@ -79,7 +79,7 @@ api.change(spells[2], { cost: 1000 })
 ```
 
 - Arguments and results are numbers. An address becomes a record with `api.game.view('person', address)`, whose fields can be read and written. Arguments with a known name are there as such: `call.tribe`, `call.building`.
-- `api.game` also has `player`, `tribe(n)`, `each(visit, class)`, `object(id)`, `globals`, `state`, `text(number)`, `order`, `action` and `rules.call('name', ...)`. See [game/README.md](../../game/README.md).
+- `api.game` also has `player`, `tribe(n)`, `each(visit, class)`, `object(id)`, `globals`, `state`, `text(number)`, `order`, `action` and `engine.call('name', ...)`. See [bridge/README.md](../../bridge/README.md).
 - Names of elements, actions and cues are the same for all mods. Begin yours with the `id` of the mod, or two mods take each other's place.
 - `api.game.hooks` and `api.game.events` do the same as `api.hook` and `api.on`, but what they add stays when the mod goes. So does what you write into memory without `api.change`.
 - The same game must come out of the same orders. Take random numbers from the game, not from `Math.random`, or recordings and saved games go other ways.
@@ -102,7 +102,7 @@ api.layout.hook('panel.mana', { after: call => call.result.forEach(item => (item
 ### Keys
 
 ```js
-api.action.add('mine boost', (game, down) => down && game.rules.call('add_mana', game.player.address, 5000))
+api.action.add('mine boost', (game, down) => down && game.engine.call('add_mana', game.player.address, 5000))
 api.action.key('mine boost', { label: 'Boost', key: 'Ctrl+B' })
 ```
 
@@ -133,7 +133,7 @@ api.model(13, ({ points }) => { // whenever a mission loads the models
 
 - `await api.picture.read(png)` makes a picture out of a PNG file (8 bits, not interlaced). A picture is `{ width, height, pixels }` with red, green, blue and opacity.
 - Pictures in files get the nearest of the 107 colours that all landscapes share, and are there or not, without half opacity. Tiles keep all colours.
-- Formats of the files: [platform.md](platform.md), chapter 1. Models: `original/docs/drawing.md`. `tools/pack.ts` takes the game apart into `.tools/game`, where you can look at them.
+- Formats of the files: [platform.md](platform.md), chapter 1. Models: `docs/original/drawing.md`. `tools/pack.ts` takes the game apart into `.tools/game`, where you can look at them.
 
 ### Things and shaders in the world
 
@@ -172,7 +172,7 @@ api.level({
 api.play(200)
 ```
 
-Or bring the original's own files: `files/levels/levl2200.dat`, `.hdr` and `.ver`, with `cpatr` and `cpscr` for the computer tribes. `original/docs/missions.md` describes them, and lists what can stand in a mission. Without `scripts` the other tribes do nothing by themselves. A file with a number from 1 to 25 changes a mission of the campaign.
+Or bring the original's own files: `files/levels/levl2200.dat`, `.hdr` and `.ver`, with `cpatr` and `cpscr` for the computer tribes. `docs/original/missions.md` describes them, and lists what can stand in a mission. Without `scripts` the other tribes do nothing by themselves. A file with a number from 1 to 25 changes a mission of the campaign.
 
 ### Settings and windows
 
@@ -198,10 +198,10 @@ Settings stand on the page Mods, under the name of the mod, unless `page` names 
 
 | Where | What |
 | --- | --- |
-| `original/names.json` | every function, global and record, with a sentence about each |
-| `original/docs/` | how the systems work: people, buildings, spells, orders, the computer player |
-| `original/raw/`, `original/people/` and so on | the rules as code. What a function calls can be hooked too |
-| `original/out/c/` | the whole program, after `original/decompile.py` |
+| `engine/names.json` | every function, global and record, with a sentence about each |
+| `docs/original/` | how the systems work: people, buildings, spells, orders, the computer player |
+| `engine/converted/`, `engine/people/` and so on | the engine as code. What a function calls can be hooked too |
+| `engine/out/c/` | the whole program, after `engine/decompile.py` |
 | the console | `game`, `picture`, `interfaces`, `sound`, `settings`, `windows`, `mods` |
 
 Good places to begin: `step_person`, `init_person`, `add_mana`, `step_hut_birth`, `cast_spell`, `create_object`, `process_cmd`.
@@ -231,4 +231,4 @@ Good places to begin: `step_person`, `init_person`, `add_mana`, `step_hut_birth`
 
 Without a mod that is on, the page reads one entry of the browser's storage and loads nothing. The judges, scenes, recordings and the speed test never have mods, unless the address names them.
 
-`node judge/mods.ts` tries all of this in Chromium, and `judge/mods.test.ts` in Node.
+`node tests/page/mods.ts` tries all of this in Chromium, and `tests/mods.test.ts` in Node.

@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import { landOf, PLAYING, STAR_MAP } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { landOf, PLAYING, STAR_MAP } from '../../bridge/situation.ts'
 import { onFront } from '../front.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
@@ -72,7 +72,7 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     draw() {
       desk.voices.quiet = picture.far
       mixer.step()
-      // In a mission the rules say when, see desk.ts
+      // In a mission the engine says when, see desk.ts
       if (game.read('interface_state') !== PLAYING) desk.voices.update()
       band.step()
       music.step()

@@ -7,7 +7,7 @@ runs:
       id: game
       with:
         path: .tools/game
-        key: game-${{ hashFiles('judge/get_game.py') }}
+        key: game-${{ hashFiles('tests/original/get_game.py') }}
     - name: Fetch
       if: steps.game.outputs.cache-hit != 'true'
       shell: bash
@@ -15,4 +15,4 @@ runs:
         # A cache is written when the job ends. An earlier step of this one can have fetched it
         [ ! -e .tools/game ] || exit 0
         python3 -m venv "$RUNNER_TEMP/fetch" && "$RUNNER_TEMP/fetch/bin/pip" install -q binary-refinery==0.10.11
-        "$RUNNER_TEMP/fetch/bin/python" judge/get_game.py
+        "$RUNNER_TEMP/fetch/bin/python" tests/original/get_game.py

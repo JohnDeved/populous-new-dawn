@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import { offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
 import { type Flat, rgb, SHAPE } from './flat.ts'
@@ -47,12 +47,12 @@ export class Dots {
   /** Make the list, in pixels of the map, for a camera at this place. */
   draw(cameraX: number, cameraY: number, turnPart: number): void {
     const { game, at, flat } = this
-    const { rules, globals, state } = game
-    const { data, bytes } = rules
+    const { engine, globals, state } = game
+    const { data, bytes } = engine
     const fog = (globals.level_flags & FOG) !== 0
     const { level_flags_2: options, tribe_palette } = globals
-    const shows = rules.occupant('shows_on_minimap')
-    const dark = rgb(this.colours, bytes[rules.address('global_palette_indexes') + DARK]!)
+    const shows = engine.occupant('shows_on_minimap')
+    const dark = rgb(this.colours, bytes[engine.address('global_palette_indexes') + DARK]!)
     flat.clear()
     // The original forgets to set the size for buildings: they take that of the dot before, and
     // what it finds for the first is small

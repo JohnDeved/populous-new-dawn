@@ -11,7 +11,7 @@ export class Flight {
   private items: readonly Item[] = []
   /** The things of the last tick by their numbers. */
   private readonly before = new Map<number, Item>()
-  /** The items belong to a turn that is not shown yet, see game/clock.ts. */
+  /** The items belong to a turn that is not shown yet, see bridge/clock.ts. */
   private early = false
 
   show(items: readonly Item[], early: boolean): void {

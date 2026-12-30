@@ -68,7 +68,7 @@ test('it takes the same time and way at any frame rate, and ends where the playe
   for (const way of ways) assert.ok(Math.abs(way + (100 / 360) * 0.63) < 0.02, String(way))
 })
 
-test('the rules get the nearest view once the zoom rests, and not to and fro', () => {
+test('the engine gets the nearest view once the zoom rests, and not to and fro', () => {
   const zoom = begin()
   zoom.go(0.55, SOFT)
   zoom.step(1)
@@ -86,7 +86,7 @@ test('the rules get the nearest view once the zoom rests, and not to and fro', (
   assert.equal(zoom.due(4), undefined)
 })
 
-test('it finds the place at which the rules look down like this', () => {
+test('it finds the place at which the engine looks down like this', () => {
   const zoom = begin()
   for (const [pitch, place] of [
     [1988, -1],

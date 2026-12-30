@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
 import { offsets } from './banks.ts'
 import type { Stage } from './stage.ts'
@@ -80,7 +80,7 @@ export class Things {
   shownTurn = 0
   /** No turn has come since: everything stands, for example in a pause. */
   stands = false
-  /** Turns that the rules are ahead of the places here: 1 for a moment after each turn. */
+  /** Turns that the engine is ahead of the places here: 1 for a moment after each turn. */
   ahead = 0
   private stale = true
   private cellX = 0
@@ -95,7 +95,7 @@ export class Things {
     this.game = game
     this.isDrawn = isDrawn
     this.at = offsets(game, 'object')
-    this.types = game.rules.address('draw_types')
+    this.types = game.engine.address('draw_types')
   }
 
   /** A new mission: forget all places. */
@@ -105,7 +105,7 @@ export class Things {
     this.turn()
   }
 
-  /** The rules have moved on. */
+  /** The engine has moved on. */
   tick(): void {
     this.stale = true
     this.ahead = this.game.state.turn - this.shownTurn
@@ -119,7 +119,7 @@ export class Things {
     const several = turn - this.shownTurn > 1
     this.shownTurn = turn
     this.ahead = 0
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const table = this.game.globals.object_by_id
     for (let id = 1; id < IDS; id++) {
       const address = data.getUint32(table + 4 * id, true)
@@ -195,10 +195,10 @@ export class Things {
     this.version++
     this.count = 0
     const { game, at, around, types, isDrawn } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const cells = game.state.cells
     const table = game.globals.object_by_id
-    const fog = bytes[game.rules.address('level_flags')]! & FOG
+    const fog = bytes[game.engine.address('level_flags')]! & FOG
     for (let i = 0; i < around.length; i += 2) {
       const column = (cellX + around[i]! + CELLS) & (CELLS - 1)
       const row = (cellY + around[i + 1]! + CELLS) & (CELLS - 1)
@@ -242,14 +242,14 @@ export class Things {
   }
 
   private keyOf(address: number): number {
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     return data.getUint16(address + this.at.class, true) + (address << 8)
   }
 
   /** Another object with the same id, or put somewhere else. */
   private hasJumped(id: number, address: number): boolean {
     const { at } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const x = data.getUint16(address + at.x, true)
     const y = data.getUint16(address + at.y, true)
     return (
@@ -265,7 +265,7 @@ export class Things {
    */
   private take(id: number, address: number, several: boolean): void {
     const { at } = this
-    const { data, bytes } = this.game.rules
+    const { data, bytes } = this.game.engine
     const key = this.keyOf(address)
     const kind = bytes[this.types + bytes[address + at.draw_type]! * DRAW_TYPE]!
     const atPlace = (AT_PLACE >> kind) & 1
@@ -310,7 +310,7 @@ export class Things {
   /** How a model stands, and how large it is. */
   private takeBody(id: number, address: number, kind: number, isNew: boolean): void {
     if (kind !== MODEL && kind !== STAGED && kind !== FROM_BELOW) return
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const flags = data.getUint16(address + this.at.render_flags, true)
     const tilt = flags & UPRIGHT ? 0 : data.getInt16(address + TILT, true)
     const roll = flags & UPRIGHT ? 0 : data.getInt16(address + ROLL, true)

@@ -1,6 +1,6 @@
-import type { Game, Pointed } from '../../game/game.ts'
-import { showsDemo } from '../../game/demo.ts'
-import { MOUSE } from '../../game/input.ts'
+import type { Game, Pointed } from '../../bridge/game.ts'
+import { showsDemo } from '../../bridge/demo.ts'
+import { MOUSE } from '../../bridge/input.ts'
 import {
   CHEATS_ON,
   DRAGS_BOX,
@@ -15,7 +15,7 @@ import {
   showsOptions,
   STATISTICS_OPEN,
   TITLE_PAGE,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
@@ -79,18 +79,18 @@ interface Event {
   /** Of a key: `keys_held`, `keys_down` and `keys_up` after the event, or before it. */
   state?: [held: number, down: number, up: number]
   act(): unknown
-  /** The rules drop what else comes in the tick. */
+  /** The engine drops what else comes in the tick. */
   last?: boolean
 }
 
-/** Mouse and keyboard. The rules decide what a key or a click means. */
+/** Mouse and keyboard. The engine decides what a key or a click means. */
 export function createControls(
   game: Game,
   picture: Picture,
   interfaces: Interface,
   camera: CameraMan
 ): Controls {
-  const { globals, rules } = game
+  const { globals, engine } = game
   const keys = new Keys(game)
   const actions = new OwnActions(game.complain)
   const ownKeys = createOwnKeys(game, keys, actions)
@@ -102,14 +102,14 @@ export function createControls(
   let known = false
   /** Between two touches there is no pointer. */
   let none = false
-  /** From our pointer to the one of the rules. They move it, a browser cannot. */
+  /** From our pointer to the one of the engine. It moves it, a browser cannot. */
   const shift = { x: 0, y: 0 }
   /**
    * The place where the menu over the game has found the pointer, and what of the interface was
    * there. For the world the pointer stays there, as in the original.
    */
   let still: { x: number; y: number; under?: Partial<Pointed> } = pointer
-  /** What the rules know of the pointer, in pixels of their screen. */
+  /** What the engine knows of the pointer, in pixels of its screen. */
   let told = { x: 0, y: 0 }
   /** Units per CSS pixel, and the size of the window in units. */
   let unit = 1
@@ -132,7 +132,7 @@ export function createControls(
   const hold = new Hold(game, picture, camera)
   /** The place of the key that zooms now. */
   let zooming: string | undefined
-  /** Held keys that the rules do not hear. */
+  /** Held keys that the engine does not hear. */
   const unheard = new Set<string>()
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
@@ -143,7 +143,11 @@ export function createControls(
   let betweenNames = false
 
   const mod = game.mod()
-  const states = [rules.address('keys_held'), rules.address('keys_down'), rules.address('keys_up')]
+  const states = [
+    engine.address('keys_held'),
+    engine.address('keys_down'),
+    engine.address('keys_up'),
+  ]
   /** While we ask for the movement: what the held keys have asked for. */
   let asked: number | undefined
   mod.hook('merge_camera_input', {
@@ -340,20 +344,20 @@ export function createControls(
     betweenNames = false
     waiting.push({
       act() {
-        rules.call('cancel_pointer_tool')
+        engine.call('cancel_pointer_tool')
         game.action(DRAG_END)
-        rules.call('forget_input')
+        engine.call('forget_input')
       },
       last: true,
     })
     for (const name of stopped) pushAction(name, false)
   }
 
-  /** Movement that the keys ask for, as the rules will find it in the next tick. */
+  /** Movement that the keys ask for, as the engine will find it in the next tick. */
   function movement(): number {
     for (const event of waiting) exchange(event)
     asked = 0
-    rules.call('run_held_key_bindings', 0, states[0]!, 0)
+    engine.call('run_held_key_bindings', 0, states[0]!, 0)
     const bits = asked
     asked = undefined
     for (let i = waiting.length; i > 0;) exchange(waiting[--i]!)
@@ -362,7 +366,7 @@ export function createControls(
   function exchange(event: Event) {
     const { state } = event
     if (!state) return
-    const { bytes } = rules
+    const { bytes } = engine
     for (let i = 0; i < state.length; i++) {
       const at = states[i]! + event.code!
       const now = bytes[at]!
@@ -379,7 +383,7 @@ export function createControls(
       const person = game.view('person', at)
       if (person.selection_flags & SELECTED) {
         const cell = ((person.x >> 8) & 0xfe) | (person.y & 0xfe00)
-        rules.call('merge_camera_input', FLIES, cell, player.camera_angle)
+        engine.call('merge_camera_input', FLIES, cell, player.camera_angle)
         return
       }
       at = person.next_in_list
@@ -389,17 +393,17 @@ export function createControls(
 
   /** Take a spell in hand, as its button does. A held mouse button would cast it when it comes up. */
   function take(spell: number) {
-    if (rules.bytes[states[0]! + MOUSE.left]) return
-    const button = rules.call('spell_button', spell)
-    if (button && rules.call('spell_button_state', spell) === READY) {
-      rules.call('click_spell_button', button)
+    if (engine.bytes[states[0]! + MOUSE.left]) return
+    const button = engine.call('spell_button', spell)
+    if (button && engine.call('spell_button_state', spell) === READY) {
+      engine.call('click_spell_button', button)
     }
   }
 
   actions.add('find', find)
   for (const spell of Object.values(SPELL_KEYS)) actions.add(`spell ${spell}`, () => take(spell))
 
-  // Before all others, because a film ends with any key. The rules do not hear of it
+  // Before all others, because a film ends with any key. The engine does not hear of it
   addEventListener(
     'keydown',
     event => {
@@ -520,7 +524,7 @@ export function createControls(
     }
   })
   addEventListener('mouseup', ({ button }) => {
-    // One that went down near the land comes up for the rules
+    // One that went down near the land comes up for the engine
     if (globe && button !== MIDDLE && !buttons.has(button)) {
       const { ground } = globe.moved ? {} : picture.pick(globe.x, globe.y)
       globe = undefined
@@ -574,7 +578,7 @@ export function createControls(
       const { ground } = picture.pick(x, y)
       aimed = { x, y }
       if (ground) {
-        const height = rules.call('calc_point_height', ground.x, ground.y)
+        const height = engine.call('calc_point_height', ground.x, ground.y)
         aimed.held = { x, y, mapX: ground.x, mapY: ground.y, height }
       }
     }
@@ -648,7 +652,7 @@ export function createControls(
       const free = !locked()
       if (globe?.moved && free) return hold.move(dt, pointer)
       const bits = free ? merge(movement(), isBookOpen(game) ? 0 : edges()) : 0
-      // The rules say in the next tick whether it is a drag, and which one
+      // The engine says in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
       const drag = moves ? globals.camera_drag : NO_DRAG
       camera.move(dt, bits, drag as Drag, pointer.wayX, pointer.wayY)
@@ -669,7 +673,7 @@ export function createControls(
       // The order of a box comes at the end of the tick in which the button came up. Tools that work while it is
       // down give one in every tick
       const isOrdered = !buttons.size && game.waitingOrder.command !== 0
-      // The book tells the rules how long its page is, once it was shown
+      // The book tells the engine how long its page is, once it was shown
       return (waiting.length > 0 || isOrdered) && !isBookOpen(game) && !camera.due
     },
 
@@ -689,7 +693,7 @@ export function createControls(
         // Nor does it end before it has reached what it was meant for
         if (at && !down && fewer) return
         if (down) fresh.push(code!)
-        // The rules look at one place in a tick
+        // The engine looks at one place in a tick
         if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return
         spot ??= at
         if (at) betweenNames = Boolean(down) && keys.types
@@ -716,6 +720,6 @@ export function createControls(
 const heldWith = ({ shiftKey, ctrlKey, altKey }: KeyboardEvent) =>
   Number(shiftKey) + 2 * Number(ctrlKey) + 4 * Number(altKey)
 
-/** A coordinate of the pointer. On the edge the rules scroll, so only a real one counts. */
+/** A coordinate of the pointer. On the edge the engine scrolls, so only a real one counts. */
 const along = (way: number, last: number, low: number, high: number) =>
   low ? 0 : high ? last : Math.min(Math.max(Math.floor(way), 1), last - 1)

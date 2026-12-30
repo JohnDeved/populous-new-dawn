@@ -1,5 +1,5 @@
 /** Where models stand and how they look now, for the shaders and for the processor. */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import {
   isBookOpen,
   LAND_SHAPING,
@@ -8,7 +8,7 @@ import {
   showsBox,
   SPELL_IN_HAND,
   STATISTICS_OPEN,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import type { Screen } from '../parts.ts'
 import {
   type Banks,
@@ -133,7 +133,7 @@ export class Records {
     this.things = things
     this.at = offsets(game, 'object')
     this.burns = offsets(game, 'scenery').scenery_flags
-    this.morphs = game.rules.address('morphs')
+    this.morphs = game.engine.address('morphs')
   }
 
   /** A new mission. */
@@ -156,7 +156,7 @@ export class Records {
 
   private add(id: number, address: number, kind: number, cell: number): void {
     const { at, things } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const { models: bank } = this.banks
     const model = data.getUint16(address + at.sprite, true)
     if (model >= bank.first.length) return
@@ -200,7 +200,7 @@ export class Records {
   /** A tree that stands and does not burn. */
   private isTree(address: number): boolean {
     const { at } = this
-    const { bytes, data } = this.game.rules
+    const { bytes, data } = this.game.engine
     if (bytes[address + at.class] !== SCENERY || bytes[address + at.model]! > LAST_TREE)
       return false
     return bytes[address + at.state] === STANDING && !(data.getUint8(address + this.burns) & BURNS)
@@ -243,11 +243,11 @@ export class Records {
   private push = 0
 
   /**
-   * The rules count the pictures after a blast, but only of the models in the original's window.
-   * They mark those. Beside it a count would never end, so nothing shakes there.
+   * The engine counts the pictures after a blast, but only of the models in the original's window.
+   * It marks those. Beside it a count would never end, so nothing shakes there.
    */
   private shaken(address: number, flags: number): void {
-    const { data, bytes } = this.game.rules
+    const { data, bytes } = this.game.engine
     const pictures = flags & COUNTED ? bytes[address + this.at.recovery_counter]! - 1 : 0
     this.push = pictures > 0 && pictures < 4 ? 2 ** -pictures : 0
     // The middle of a cell
@@ -265,7 +265,7 @@ export class Records {
   private isAngel = false
 
   /**
-   * The rules change a shape once per turn, 12 times a second. Like the places it glides from one
+   * The engine changes a shape once per turn, 12 times a second. Like the places it glides from one
    * turn to the next. The memory can be a turn ahead already, so the shape of the shown turn is kept.
    */
   private goOn(id: number): void {
@@ -296,7 +296,7 @@ export class Records {
   private shape(address: number, model: number, flags: number): void {
     this.from = this.to = model
     this.mix = 0
-    const { data, bytes } = this.game.rules
+    const { data, bytes } = this.game.engine
     const { at } = this
     this.isAngel = bytes[address + at.class] === PERSON && bytes[address + at.model] === ANGEL
     if (!(flags & MORPHS)) return
@@ -332,11 +332,11 @@ export class Records {
   /** A number of a part of a morph: two models, and from 3 on its first and last step. */
   private part(morph: number, i: number, field: number): number {
     const at = morph + MORPH.prepared + MORPH.part * i + 2 * field
-    return this.game.rules.data.getUint16(at, true)
+    return this.game.engine.data.getUint16(at, true)
   }
 
   private tribe(address: number, kind: number): number {
-    const { data, bytes } = this.game.rules
+    const { data, bytes } = this.game.engine
     const disguised =
       kind === MODEL &&
       bytes[address + this.at.class] === BUILDING &&
@@ -349,7 +349,7 @@ export class Records {
     const { game, at } = this
     const { globals } = game
     if (id !== globals.hovered_model || kind === FROM_BELOW) return -1
-    const { bytes, data } = game.rules
+    const { bytes, data } = game.engine
     if (globals.level_flags_1 & NO_LIGHT || !isPointing(game)) return -1
     const [tribe, group] = [data.getInt8(address + at.tribe), bytes[address + at.class]!]
     const own = tribe === globals.player_tribe
@@ -510,7 +510,7 @@ export class Points {
   /** The height becomes that of the ground there, where models follow it. */
   private follow(): void {
     const { now, cells, exact } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const column = Math.floor(now[0]! / 512)
     const row = Math.floor(now[1]! / 512)
     const flags = data.getUint32(cells + cellAt(column, row), true)

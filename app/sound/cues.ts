@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import { Places } from '../../game/places.ts'
+import type { Game } from '../../bridge/game.ts'
+import { Places } from '../../bridge/places.ts'
 import type { Cue } from '../parts.ts'
 
 /**

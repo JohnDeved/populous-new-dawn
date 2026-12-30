@@ -1,9 +1,9 @@
-// Needs `python original/build.py wasm`, but not the game itself.
+// Needs `python engine/build.py wasm`, but not the game itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../game/built.ts'
-import { Clock, SHOW_TURN } from '../../game/clock.ts'
-import { Game } from '../../game/game.ts'
+import { isBuilt, readProgram } from '../../bridge/built.ts'
+import { Clock, SHOW_TURN } from '../../bridge/clock.ts'
+import { Game } from '../../bridge/game.ts'
 import { MODEL, PERSON, Things, TORNADO } from './objects.ts'
 
 const skip = !isBuilt()
@@ -11,11 +11,11 @@ const [AT, ID] = [0xd20000, 7]
 /** Units of the map per turn: a walking brave. */
 const [EAST, NORTH] = [48, -30]
 
-/** One person who walks across the end of the map. `step` is what the rules do in a turn. */
+/** One person who walks across the end of the map. `step` is what the engine does in a turn. */
 function walker() {
   const game = new Game(readProgram())
-  game.rules.reserve(AT + 0x1000)
-  const { data } = game.rules
+  game.engine.reserve(AT + 0x1000)
+  const { data } = game.engine
   data.setUint32(game.globals.object_by_id + 4 * ID, AT, true)
   const person = game.view('object', AT)
   Object.assign(person, { id: ID, class: 1, model: 2, flags3: 0x100, x: 65000, y: 1000 })
@@ -76,8 +76,8 @@ test('who is put somewhere else jumps, who is new stands', { skip }, () => {
   assert.equal(things.dy[ID], 3 * NORTH)
   // Another person gets his number, far away
   const cell = game.state.cells + ((20 * 128 + 30) * 16 + 6)
-  game.rules.data.setUint16(cell, ID, true)
-  game.view('draw_type', game.rules.address('draw_types') + 13 * 11).kind = PERSON
+  game.engine.data.setUint16(cell, ID, true)
+  game.view('draw_type', game.engine.address('draw_types') + 13 * 11).kind = PERSON
   Object.assign(person, { velocity_x: 0, velocity_y: 0, x: 30 * 512, y: 20 * 512, draw_type: 13 })
   things.tick()
   things.gather(28, 20)
@@ -93,7 +93,7 @@ test('in a pause everybody stands still at the end of the way', { skip }, () => 
   for (let now = 0; now < 2000; now += 1000 / 144) {
     for (const due of clock.advance(now, () => 25)) {
       if (due === SHOW_TURN) things.turn()
-      // After half a second the clock goes on without the rules
+      // After half a second the clock goes on without the engine
       else if (due.turn && ticks++ < 6) step()
     }
     places.push(shown(things, clock.turnPart))
@@ -106,7 +106,7 @@ test('in a pause everybody stands still at the end of the way', { skip }, () => 
 test('what the original does not blend goes on from where it was shown', { skip }, () => {
   const { game, things, person } = walker()
   // The original's type for a part of a tornado
-  game.rules.bytes[game.rules.address('draw_types') + 34 * 11] = TORNADO
+  game.engine.bytes[game.engine.address('draw_types') + 34 * 11] = TORNADO
   Object.assign(person, { class: 7, model: 41, draw_type: 34, flags3: 0 })
   things.mission()
   assert.equal(shown(things, 0), 65000)
@@ -117,12 +117,12 @@ test('what the original does not blend goes on from where it was shown', { skip 
   assert.equal(shown(things, 1), 65020)
 })
 
-/** A model of ours in the place of the walker, which the rules move without a velocity. */
+/** A model of ours in the place of the walker, which the engine moves without a velocity. */
 function stone(more: object = {}) {
   const { game, things, person } = walker()
-  game.rules.bytes[game.rules.address('draw_types') + 13 * 11] = MODEL
+  game.engine.bytes[game.engine.address('draw_types') + 13 * 11] = MODEL
   Object.assign(person, { class: 5, model: 12, draw_type: 13, height: 0, ...more })
-  const { data } = game.rules
+  const { data } = game.engine
   const body = (tilt: number, roll: number, scale: number) => {
     data.setInt16(AT + 0x6c, tilt, true)
     data.setInt16(AT + 0x6e, roll, true)
@@ -136,7 +136,7 @@ function stone(more: object = {}) {
 }
 
 test(
-  'stones that rise and trees that grow glide, though the rules give them no velocity',
+  'stones that rise and trees that grow glide, though the engine gives them no velocity',
   {
     skip,
   },

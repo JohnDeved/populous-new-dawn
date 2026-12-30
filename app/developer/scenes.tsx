@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type PointerEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 
-/** Something the original drew, from the lists of judge/picture.py. */
+/** Something the original drew, from the lists of tests/original/picture.py. */
 interface Drawn {
   kind: string
   by: string

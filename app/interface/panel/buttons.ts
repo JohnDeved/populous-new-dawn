@@ -1,7 +1,7 @@
 /** The open panels and their live buttons, as the original keeps them in its memory. */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
-import { inMission } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
+import { inMission } from '../../../bridge/situation.ts'
 import type { Box } from '../items.ts'
 
 export type Button = Records['button']
@@ -18,13 +18,13 @@ const STEPS = 4
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {
   if (!inMission(game) || !game.showsPanel) return
-  const { globals, rules } = game
-  const { data } = rules
-  const [panels, order] = [rules.address('panels'), rules.address('panel_order')]
+  const { globals, engine } = game
+  const { data } = engine
+  const [panels, order] = [engine.address('panels'), engine.address('panel_order')]
   for (let i = 1; i < globals.open_panel_end; i++) {
     const panel = panels + PANEL_SIZE * data.getInt16(order + 6 * i, true)
     if (!data.getInt32(panel + STATE, true) || !data.getInt32(panel + VISIBLE, true)) continue
-    const row = rules.address('panel_table') + PANEL_SIZE * data.getInt16(panel + ROW, true)
+    const row = engine.address('panel_table') + PANEL_SIZE * data.getInt16(panel + ROW, true)
     const glass =
       data.getInt32(panel + STATE, true) !== OPEN &&
       data.getInt16(panel + WAIT, true) !== 0 &&
@@ -38,7 +38,7 @@ const known = new WeakMap<Game, Button[]>()
 
 /** Visits the buttons of the open panels from back to front. */
 export function eachButton(game: Game, visit: (button: Button) => void): void {
-  const { data } = game.rules
+  const { data } = game.engine
   const size = game.sizeOf('button')
   let buttons = known.get(game)
   if (!buttons) known.set(game, (buttons = []))
@@ -61,8 +61,8 @@ export const toY = (place: number) => Math.trunc((place * 480 + 240) / 65536)
 const boxes = new Map<number, { box: Box; from: [number, number, number, number] }>()
 
 /** The same box again while its place stays the same. Nobody may change it. */
-function boxAt({ rules }: Game, place: number, size: number): Box {
-  const { data } = rules
+function boxAt({ engine }: Game, place: number, size: number): Box {
+  const { data } = engine
   const left = data.getInt32(place, true)
   const top = data.getInt32(place + 4, true)
   const right = left + data.getInt32(size, true)
@@ -81,12 +81,12 @@ export const boxOf = (game: Game, button: Button): Box =>
 export const clickBoxOf = (game: Game, button: Button): Box =>
   boxAt(game, button.click_place, button.size)
 export const panelBox = (game: Game, panel: number): Box => boxAt(game, panel + PLACE, panel + SIZE)
-export const drawnBy = ({ rules }: Game, panel: number): number =>
-  rules.data.getInt32(panel + DRAW, true)
+export const drawnBy = ({ engine }: Game, panel: number): number =>
+  engine.data.getInt32(panel + DRAW, true)
 
 /** Whether a place of the panel, in parts of the screen, holds a point in units. */
-function holds({ rules }: Game, place: number, size: number, x: number, y: number): boolean {
-  const { data } = rules
+function holds({ engine }: Game, place: number, size: number, x: number, y: number): boolean {
+  const { data } = engine
   const right = Math.trunc((x * 65536) / 640) - data.getInt32(place, true)
   const down = Math.trunc((y * 65536) / 480) - data.getInt32(place + 4, true)
   if (right < 0 || down < 0) return false
@@ -95,7 +95,7 @@ function holds({ rules }: Game, place: number, size: number, x: number, y: numbe
 
 /** Number of the front panel at this place, 0 if there is none. */
 export function panelAt(game: Game, x: number, y: number): number {
-  const { data } = game.rules
+  const { data } = game.engine
   let front = 0
   eachPanel(game, panel => {
     const open = data.getInt32(panel + STATE, true) === OPEN && drawnBy(game, panel)

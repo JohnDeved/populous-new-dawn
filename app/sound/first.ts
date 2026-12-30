@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import { playBehind } from '../front.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { allCues } from './cues.ts'
@@ -38,7 +38,7 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
     began = true
     sound?.begin()
   }
-  // The rules switch it off while they save, also before the first click
+  // The engine switches it off while it saves, also before the first click
   game.events.on('turn_sound_on', () => (game.globals.sound_on = 1))
   for (const wish of WISHES) addEventListener(wish, wake, true)
 

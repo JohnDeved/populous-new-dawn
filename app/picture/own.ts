@@ -24,7 +24,7 @@ import {
   NodeMaterial,
   Vector4,
 } from 'three/webgpu'
-import type { Tick } from '../../game/clock.ts'
+import type { Tick } from '../../bridge/clock.ts'
 import type { Complain, Moment, OwnPicture, Part, Shade, Shaded, Thing, World } from '../parts.ts'
 import type * as Kit from './kit.ts'
 import { MAP } from './ground.ts'

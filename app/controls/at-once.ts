@@ -3,12 +3,12 @@
  * which takes it into a queue, and for the one after, which carries it out: 83 to 175 ms. Until then there
  * is room for one order, and the original drops all others.
  *
- * People, buildings and tribes only change with the turns. So for the rules this is an order at the start of
+ * People, buildings and tribes only change with the turns. So for the engine this is an order at the start of
  * the next turn. The way out of a mission still goes with the turns.
  *
  * Nor does a click or a key wait for the next tick, up to 25 ms: see `Controls.hurries`.
  */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import {
   DEMO_PLAYS,
   IMPROVED,
@@ -17,7 +17,7 @@ import {
   LAND_SHAPING,
   LEAVES_RESULT,
   showsBox,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 
 /** Bits of `session_flags`: other people play too, and the order that waits is kept for another turn. */
 const NOT_ALONE = 8 | 0x100

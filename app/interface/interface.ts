@@ -1,5 +1,5 @@
-import type { Game } from '../../game/game.ts'
-import type { Pointed } from '../../game/input.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { Pointed } from '../../bridge/input.ts'
 import {
   inMission,
   isBookOpen,
@@ -10,7 +10,7 @@ import {
   STAR_MAP,
   STAR_MAP_MENU,
   STATISTICS_OPEN,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import type { Files, Interface, Picture, Screen } from '../parts.ts'
 import { cornerOf, HEIGHT, pageOf, sameScreen, WIDTH } from '../screen.ts'
 import { artOf } from './art.ts'
@@ -30,7 +30,7 @@ import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
 import { isButton, scrollList, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
-import { nameAt, placeInRules } from './messages/messages.ts'
+import { nameAt, placeInEngine } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
 import { elementAt as panelAt, mapPlace, takesClick } from './panel/panel.ts'
 import { inPanel } from './panel/place.ts'
@@ -77,7 +77,7 @@ const BOOK = 'encyclopaedia'
 /** Part of the window above a name that is typed on the glass: one that is wide, or upright. */
 const [TYPED_FLAT, TYPED_UPRIGHT] = [0.1, 0.4]
 
-/** A coordinate of the pointer on the rules' screen. */
+/** A coordinate of the pointer on the engine's screen. */
 const within = (way: number, size: number) => Math.min(Math.max(Math.floor(way), 0), size - 1)
 
 const larger = ({ x, y, width, height }: Box, by: number): Box => ({
@@ -119,9 +119,9 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   let old = true
   /** The edition of the picture files that the elements were painted from. */
   let painted = edition
-  /** The rules have read the input of the next tick already. */
+  /** The engine has read the input of the next tick already. */
   let heard = false
-  /** The rules have played a turn that is not shown yet. */
+  /** The engine has played a turn that is not shown yet. */
   let early = false
   let loads = false
   /** The player uses his fingers, and there is no arrow. */
@@ -160,8 +160,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       const { large } = screens
       const from = placeOn(screens, large, at.x, at.y)
       const start = inOriginal(large, from.x - CUT, from.y - CUT)
-      game.rules.data.setInt16(place!, start.x, true)
-      game.rules.data.setInt16(place! + 2, start.y, true)
+      game.engine.data.setInt16(place!, start.x, true)
+      game.engine.data.setInt16(place! + 2, start.y, true)
       return 1
     },
     priority: -1,
@@ -433,7 +433,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       const covered = coverAt(x, y)
       return {
         ...(covered ? {} : pointedOnPanels(x, y)),
-        ...placeInRules(game, screens, x, y),
+        ...placeInEngine(game, screens, x, y),
         ...inBook(covered, x, y),
       }
     },

@@ -1,8 +1,8 @@
 # How the browser part fits together, and what is left of phase 3
 
-`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`. `mods.md` is for makers of mods. `game/README.md` describes the connection to the rules.
+`PLAN.md` wins over this page. The documents next to it hold the numbers of each part: `interface.md`, `controls.md`, `picture.md`, `platform.md`, `settings.md`. `mods.md` is for makers of mods. `bridge/README.md` describes the connection to the engine.
 
-**Words.** A **turn** is one step of the rules, 12 per second. A **tick** is one picture of the original, 40 per second. A **picture** is one drawn frame of our display, at any rate. A **unit** is one pixel of the original at 640 x 480.
+**Words.** A **turn** is one step of the engine, 12 per second. A **tick** is one picture of the original, 40 per second. A **picture** is one drawn frame of our display, at any rate. A **unit** is one pixel of the original at 640 x 480.
 
 ## 1. In short
 
@@ -17,16 +17,17 @@
 
 | Folder | Holds | May import |
 | --- | --- | --- |
-| `original/` | the rules in C, `names.json`, `build.py`, documents | |
-| `judge/` | the original in the emulator, and all comparisons with it | `game/`, and the parts it tests |
-| `game/` | the connection to the rules. No browser, no React, no Three.js | nothing outside |
+| `engine/` | the engine in C and C++, `names.json`, `build.py` | |
+| `docs/original/` | documents about the original program | |
+| `tests/` | `original/` has the original in the emulator and all comparisons with it, `player/` plays by itself, `page/` tries the running page | `bridge/`, and the parts it tests |
+| `bridge/` | the connection to the engine. No browser, no React, no Three.js | nothing outside |
 | `app/parts.ts` | types: what the parts offer each other | types only |
 | `app/screen.ts` | size of the window, the one scale | `parts.ts` |
 | `app/zip.ts` | reads and writes zip files, for mods and reports | |
 | `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
-| `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `game/`, `parts.ts` |
-| `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `game/`, `parts.ts`, `full-screen.ts` |
+| `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `bridge/`, `parts.ts` |
+| `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `bridge/`, `parts.ts`, `full-screen.ts` |
 | `app/full-screen.ts` | the one way into the full screen and out | |
 | `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
@@ -42,9 +43,9 @@
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
 
-A part imports from `game/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
+A part imports from `bridge/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
-`pnpm run dev` serves the packs, the built rules and the reference scenes. The address chooses what the page shows:
+`pnpm run dev` serves the packs, the built engine and the reference scenes. The address chooses what the page shows:
 
 | Address | Shows |
 | --- | --- |
@@ -73,11 +74,11 @@ Ask in this order:
 
 ## 4. The connection
 
-- **`Game`** (`game/game.ts`): start of a mission, ticks, orders, input, reading and writing by name, saves. `tools/types.ts` writes the types of all records, globals and functions from `names.json` before every check. So a wrong name is a type error, in mods too.
-- **Reading fast:** a view of a record is fine for some hundred reads per turn. Code that reads all objects asks once for the offsets. Never keep `rules.bytes`: the memory can grow.
-- **Hooks:** every function of the rules has a slot, and a mod puts `before`, `after` or `replace` into it. A hook is off after its first error, the mod after its third.
-- **Events:** calls that leave the rules, listed in `game/events.ts`, and `mission`, `tick`, `turn`, `restored` from the loop.
-- **`Places`** (`game/places.ts`): the same words for layouts, actions and sound cues. Our own parts register there too, so a mod reaches every element of ours. `instead` says which functions of the original a layout stands for; `judge/lists.ts` compares it with what these drew.
+- **`Game`** (`bridge/game.ts`): start of a mission, ticks, orders, input, reading and writing by name, saves. `tools/types.ts` writes the types of all records, globals and functions from `names.json` before every check. So a wrong name is a type error, in mods too.
+- **Reading fast:** a view of a record is fine for some hundred reads per turn. Code that reads all objects asks once for the offsets. Never keep `engine.bytes`: the memory can grow.
+- **Hooks:** every function of the engine has a slot, and a mod puts `before`, `after` or `replace` into it. A hook is off after its first error, the mod after its third.
+- **Events:** calls that leave the engine, listed in `bridge/events.ts`, and `mission`, `tick`, `turn`, `restored` from the loop.
+- **`Places`** (`bridge/places.ts`): the same words for layouts, actions and sound cues. Our own parts register there too, so a mod reaches every element of ours. `instead` says which functions of the original a layout stands for; `tests/original/lists.ts` compares it with what these drew.
 
 ### Hooks and clean C++
 
@@ -90,13 +91,13 @@ Today every function is its own file, so every call goes through its slot. Clean
 
 ## 5. Loop and blending
 
-**The clock** (`game/clock.ts`) gets the time and says what is due.
+**The clock** (`bridge/clock.ts`) gets the time and says what is due.
 
 - A tick takes 25, 41, 50 or 71 ms: normal, a flight led by a script, a reward that flies, the demo. The bits are in `frame_limiters`, and the C sets them. A turn is due every 83 ms and runs in the first tick after its time.
 - More than 0.25 s behind, or the page was hidden: the missing time is forgotten. The original loses turns then; ours never sees it.
 - Pause, message box and speed setting need nothing here. The C handles them.
 
-**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the rules what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick, or with improved gameplay only for the next picture (`hurry` in `flow.ts`). Until the tick is whole only what hangs at the pointer is laid out anew: the control panel, for example, stands half open in memory.
+**One picture** (`main.tsx`, `flow.ts`): the hands move the camera; each tick that is due tells the engine what is under the pointer, runs `game.tick` with the waiting keys and clicks, and then the `tick` of all parts; last comes the `draw` of all parts with the same moment. A click is picked at once, on the picture that the player sees, and waits for the next tick, or with improved gameplay only for the next picture (`hurry` in `flow.ts`). Until the tick is whole only what hangs at the pointer is laid out anew: the control panel, for example, stands half open in memory.
 
 **Everything is shown as it was one tick ago.** So the end of every step is known, and nothing has to be guessed.
 
@@ -109,12 +110,12 @@ Today every function is its own file, so every call goes through its slot. Clean
 
 **The camera** (`app/controls/camera.ts`): flights, following, changes of the view, the globe and tours are C, 40 times per second, and blended. The player's hands are TypeScript for every picture. They go in through hooks, so the C still sees the keys and ends flights as it should.
 
-**The screens** (`app/flow.ts`): `interface_state` says which one is on: 2 a mission, 7 the menus, 10 the star map, 12 the credits. The rules ask for another one. The flow loads its files, tells all parts that it begins, and runs its ticks. A film stands over all of it, and the game waits.
+**The screens** (`app/flow.ts`): `interface_state` says which one is on: 2 a mission, 7 the menus, 10 the star map, 12 the credits. The engine asks for another one. The flow loads its files, tells all parts that it begins, and runs its ticks. A film stands over all of it, and the game waits.
 
 ## 6. Data
 
 - `files.read(path)` answers at once from memory. The C loaders, picture, interface and sound all use it, and files of mods come first. `tools/pack.ts` checks each game file against its known hash and writes the packs. `platform.md` 1 has the rest.
-- **The memory at program start** needs no emulator: `start.bin` holds the tables of the program without its code, and the original's own start is converted. `game/README.md` says how.
+- **The memory at program start** needs no emulator: `start.bin` holds the tables of the program without its code, and the original's own start is converted. `bridge/README.md` says how.
 - **A save** is a copy of the parts of the memory that change, and goes on exactly. See `platform.md` 3.
 
 ## 7. Screen
@@ -137,16 +138,16 @@ view   = everything right of the panel (100 units)
 | Test | Compares | Needs the game's files |
 | --- | --- | --- |
 | `pnpm run check` | types, style, tests in Node: clock, blending, hands, line breaks, voices, campaign, mods, imports, saves, a recorded game | most tests; without them they are left out |
-| `judge/browser.py`, `judge/input.py` | our turns and ticks with the original, byte by byte, with orders, keys and clicks | yes |
-| `judge/replay.ts`, `judge/replay.py` | recorded games, in ours and in the original | yes |
-| `judge/lists.ts`, `judge/menus.py`, `judge/sequence.py`, `judge/stars.py`, `judge/book.py` | the interface: what is drawn for the same memory, and what each tick does | yes |
-| `judge/paint.ts`, `judge/look.ts`, `judge/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
-| `judge/turning.ts` | the camera turns around every kind of model | yes |
-| `judge/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
-| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `report.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
+| `tests/original/browser.py`, `tests/original/input.py` | our turns and ticks with the original, byte by byte, with orders, keys and clicks | yes |
+| `tests/original/replay.ts`, `tests/original/replay.py` | recorded games, in ours and in the original | yes |
+| `tests/original/lists.ts`, `tests/original/menus.py`, `tests/original/sequence.py`, `tests/original/stars.py`, `tests/original/book.py` | the interface: what is drawn for the same memory, and what each tick does | yes |
+| `tests/original/paint.ts`, `tests/original/look.ts`, `tests/page/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
+| `tests/original/turning.ts` | the camera turns around every kind of model | yes |
+| `tests/original/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
+| `tests/page/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `report.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
 
-- **Same memory.** `judge/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `judge/scenes.txt` lists the scenes.
-- The judge runs without mods and extras. [judge/README.md](../../judge/README.md) has all commands.
+- **Same memory.** `tests/original/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `tests/original/scenes.txt` lists the scenes.
+- The judge runs without mods and extras. [tests/README.md](../../tests/README.md) has all commands.
 - Emulator, build, browser and speed runs take turns on this machine.
 
 ## 9. What is left of phase 3
@@ -173,7 +174,7 @@ The tutorial starts from the main menu; that it matches to its end belongs to ph
 
 **Decided**
 
-- The original's files are not in the repository, because it is public. Every build downloads them and checks their hash (`judge/get_game.py`).
+- The original's files are not in the repository, because it is public. Every build downloads them and checks their hash (`tests/original/get_game.py`).
 - W, A, S, D move the camera from the start; a switch brings back the original keys.
 - No double click, one order per turn. A queue for lost clicks goes on the list of fixes for phase 6.
 - The original's options are a page of our own, see `settings.md`.

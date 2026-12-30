@@ -1,8 +1,8 @@
-// Needs `python original/build.py wasm`, but not the game itself.
+// Needs `python engine/build.py wasm`, but not the game itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
+import { isBuilt, readProgram } from '../../bridge/built.ts'
+import { Game } from '../../bridge/game.ts'
 import { screenOf } from '../screen.ts'
 import type { Banks } from './banks.ts'
 import type { Ground } from './ground.ts'
@@ -40,9 +40,9 @@ const SCREENS = [
 
 function stand(byDistance: boolean) {
   const game = new Game(readProgram())
-  const presets = game.rules.address('vconfig_dat_mem')
+  const presets = game.engine.address('vconfig_dat_mem')
   game.view('view_settings', presets).scale = NORMAL.scale
-  const now = game.view('view_settings', game.rules.address('current_view'))
+  const now = game.view('view_settings', game.engine.address('current_view'))
   now.sprite_reference_scale = NORMAL.scale
   now.sprite_enlargement = 280
   const view = new View(false)
@@ -136,8 +136,8 @@ test(
       view,
       exact: false,
     })
-    const { data } = game.rules
-    const objects = game.rules.allocate(3 * game.sizeOf('object'))
+    const { data } = game.engine
+    const objects = game.engine.allocate(3 * game.sizeOf('object'))
     const table = game.globals.object_by_id
     for (let i = 0; i < 3; i++) {
       const address = objects + i * game.sizeOf('object')

@@ -1,6 +1,6 @@
-import type { Game } from '../../game/game.ts'
-import type { Records } from '../../game/names.ts'
-import { GLOBE, TUTORIAL } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import type { Records } from '../../bridge/names.ts'
+import { GLOBE, TUTORIAL } from '../../bridge/situation.ts'
 import type { Camera, Picture, Screen } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
 import { type Changing, Views } from './views.ts'
@@ -97,9 +97,9 @@ const near = (way: number, whole: number) => way - whole * Math.round(way / whol
 const wrap = (place: number, whole: number) => place - whole * Math.floor(place / whole)
 
 /**
- * The camera as it is shown. The rules move it with each tick, for flights, people it
+ * The camera as it is shown. The engine moves it with each tick, for flights, people it
  * follows, changes of the view, scripts and the globe. That is shown one tick late, blended.
- * What the player's hands move is shown at once and handed to the rules with the next tick,
+ * What the player's hands move is shown at once and handed to the engine with the next tick,
  * in whole units.
  */
 export class CameraMan {
@@ -110,7 +110,7 @@ export class CameraMan {
   private readonly globe: Records['tex_struct_1']
   private readonly hands = new Hands()
   private readonly views: Views
-  /** Before and after the last tick, and the way that the rules made in it. */
+  /** Before and after the last tick, and the way that the engine made in it. */
   private readonly old = nowhere()
   private readonly now = nowhere()
   private readonly step = nowhere()
@@ -119,10 +119,10 @@ export class CameraMan {
   private readonly given = { x: 0, y: 0, angle: 0 }
   /** The portrait person at the end of the shown turn, and his way in it if he has walked it. */
   private readonly person = { id: 0, x: 0, y: 0, wayX: 0, wayY: 0, known: false }
-  /** The rules have the camera on that person, and the last picture showed it there. */
+  /** The engine has the camera on that person, and the last picture showed it there. */
   private follows = false
   private onPerson = false
-  /** What is shown apart from the place in the rules, and the part of it that fades. */
+  /** What is shown apart from the place in the engine, and the part of it that fades. */
   private readonly apart = { x: 0, y: 0 }
   private readonly fades = { x: 0, y: 0 }
   private readonly shown: Changing = { ...nowhere(), preset: 0 }
@@ -138,10 +138,10 @@ export class CameraMan {
   private readonly found = { x: 0, y: 0 }
   /** How high the point is that the camera looks at, and how steeply it has to look down there, in degrees. */
   private readonly eased = new Float64Array([NaN, 0])
-  /** How the view of the rules looks down, as the zoom knows it. It leads the zoom when that changes. */
+  /** How the view of the engine looks down, as the zoom knows it. It leads the zoom when that changes. */
   private led = NaN
   private wasOut = false
-  /** How far the player still looks away from north, while the rules do that in their world view. */
+  /** How far the player still looks away from north, while the engine does that in its world view. */
   private turned = 0
   /** Where he flies to. */
   private goal: { x: number; y: number } | undefined
@@ -150,18 +150,18 @@ export class CameraMan {
     this.game = game
     this.views = new Views(game)
     this.state = game.state
-    this.view = game.view('view_settings', game.rules.address('current_view'))
-    this.globe = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
+    this.view = game.view('view_settings', game.engine.address('current_view'))
+    this.globe = game.view('tex_struct_1', game.engine.address('globe_tex_struct'))
     const record = { x: 0, y: 0, angle: 0, globeX: 0, globeY: 0 }
     const mod = game.mod()
-    // The rules still see the keys and drags, so they end flights and the like. Only the way
-    // is ours: for a drag they find the pointer where it was
+    // The engine still sees the keys and drags, so it ends flights and the like. Only the way
+    // is ours: for a drag it finds the pointer where it was
     mod.hook('step_pointer_input', {
       before: () => {
-        const { globals, rules } = game
-        const pointer = rules.call('pointer_position')
-        globals.camera_drag_x = rules.data.getInt32(pointer, true)
-        globals.camera_drag_y = rules.data.getInt32(pointer + 4, true)
+        const { globals, engine } = game
+        const pointer = engine.call('pointer_position')
+        globals.camera_drag_x = engine.data.getInt32(pointer, true)
+        globals.camera_drag_y = engine.data.getInt32(pointer + 4, true)
       },
     })
     // The key that looks north, also from above as usual
@@ -190,7 +190,7 @@ export class CameraMan {
         if (game.globals.draw_mode !== GLOBE) return
         const x = (record.globeX + given.x - this.globe.x) | 0
         const y = (record.globeY + given.y - this.globe.y) | 0
-        if (x || y) game.rules.call('pan_globe', x, y)
+        if (x || y) game.engine.call('pan_globe', x, y)
       },
     })
   }
@@ -252,7 +252,7 @@ export class CameraMan {
     this.fades.y *= stays
   }
 
-  /** Around each tick of the rules. */
+  /** Around each tick of the engine. */
   before(): void {
     this.read(this.old, this.ticked ? this.now.lateCurvature : this.view.curvature)
     this.given.x = this.given.y = this.given.angle = 0
@@ -383,8 +383,8 @@ export class CameraMan {
   }
 
   /**
-   * What the rules have to do in this tick, so that they have the view that is nearest to what the player sees.
-   * Nobody sees it happen. By itself the zoom takes them into their own world view only in the tutorial, which
+   * What the engine has to do in this tick, so that it has the view that is nearest to what the player sees.
+   * Nobody sees it happen. By itself the zoom takes it into its own world view only in the tutorial, which
    * waits for that. But they always have to come back from it.
    */
   get due(): (() => void) | undefined {
@@ -397,11 +397,11 @@ export class CameraMan {
     const preset = onGlobe ? undefined : zoom.due(game.globals.vconfig_index_start)
     if (preset === undefined) return undefined
     return () => {
-      game.rules.call('change_display_setting', VIEW_BY_NUMBER, preset, 1)
+      game.engine.call('change_display_setting', VIEW_BY_NUMBER, preset, 1)
       this.led = this.view.pitch
     }
   }
-  /** Into the world view of the rules or out of it, at once. They look north there, and nobody sees that. */
+  /** Into the world view of the engine or out of it, at once. It looks north there, and nobody sees that. */
   private switchTo(wantsGlobe: boolean): void {
     const { game, old } = this
     const isThere = () => game.globals.draw_mode === GLOBE
@@ -416,7 +416,7 @@ export class CameraMan {
     this.wasOut = wantsGlobe
     this.led = this.view.pitch
   }
-  /** The rules are on their way from one view to another. */
+  /** The engine is on its way from one view to another. */
   private get changes(): boolean {
     const { globals } = this.game
     const { view_change_left, world_view_step, globe_rolls, globe_recentre_left } = globals
@@ -428,7 +428,7 @@ export class CameraMan {
     return draw_mode === GLOBE ? globe_flat_goal !== FLAT : GOES_OUT.includes(world_view_step)
   }
 
-  /** The rules have another view: a script, the opening of a mission, or a button that we leave to them. */
+  /** The engine has another view: a script, the opening of a mission, or a button that we leave to it. */
   private lead(dt: number): void {
     const { zoom, view, isOut, led } = this
     const isNew = Number.isNaN(led)
@@ -444,20 +444,20 @@ export class CameraMan {
       // Back to where he was, if that is nearly the same
       zoom.go(Math.round(zoom.ground) === place ? zoom.ground : place, isNew ? 0 : LED)
     } else {
-      // The way back of the rules also turns the view
+      // The way back of the engine also turns the view
       if (!isOut && this.turned) this.turned *= Math.exp(-dt / LED)
       return
     }
     this.held = this.goal = undefined
   }
 
-  /** After `at`: the free zoom in place of the views of the rules. */
+  /** After `at`: the free zoom in place of the views of the engine. */
   free(dt: number, screen: Screen): void {
     const { zoom, shown, state, game, views, goal } = this
     const normal = views.normal(screen.seen)
     zoom.fit(screen.width - screen.panel, screen.height, normal.scale)
     this.lead(dt)
-    // The world is always there. The rules would show another picture of it
+    // The world is always there. The engine would show another picture of it
     shown.globe = 0
     shown.angle = wrap(shown.angle + this.turned, CIRCLE)
     if (goal && this.approach(goal, 1 - Math.exp(-dt / LED)) < NEAR) this.goal = undefined
@@ -484,14 +484,14 @@ export class CameraMan {
    */
   private stand(dt: number): void {
     const { shown, zoom, eased } = this
-    const { rules } = this.game
+    const { engine } = this.game
     const angle = (shown.angle * Math.PI) / 1024
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
     /** `ahead` and `aside` in units of the map. */
     const heightAt = (ahead: number, aside: number) => {
       const x = shown.x + ahead * sin + aside * cos
       const y = shown.y + ahead * cos - aside * sin
-      return Math.max(rules.call('calc_point_height', x & 0xffff, y & 0xffff), 0)
+      return Math.max(engine.call('calc_point_height', x & 0xffff, y & 0xffff), 0)
     }
     let all = 0
     for (const ahead of AROUND) for (const aside of AROUND) all += heightAt(ahead, aside)

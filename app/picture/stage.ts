@@ -1,5 +1,5 @@
 import type { Scene, WebGPURenderer } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Files, Looks, Part, Picture, Sky } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'

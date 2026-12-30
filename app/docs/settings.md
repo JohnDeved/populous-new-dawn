@@ -25,15 +25,15 @@ What the player can set stands on one page of our own. The original's options ar
 - If the browser keeps nothing, values last until the page closes.
 - What earlier versions kept (`options`, `original keys`, `performance`) is taken over once and then removed. The player's own keys have their own entry, `own keys`.
 
-**The rules hold some of them.** The original has bits and numbers for them, in `HELD` of `own-settings.ts`. They get their values right after `apply_default_options`, where the original reads its file `config00.dat`, and again at the start of each mission, because a new level sets some back. Loading a game and Restart Level leave them alone. A scene of the judge never starts the program, so nothing is written there. After each tick we look whether the rules have changed one, for example with Shift+L, and then the setting follows.
+**The engine holds some of them.** The original has bits and numbers for them, in `HELD` of `own-settings.ts`. They get their values right after `apply_default_options`, where the original reads its file `config00.dat`, and again at the start of each mission, because a new level sets some back. Loading a game and Restart Level leave them alone. A scene of the judge never starts the program, so nothing is written there. After each tick we look whether the engine has changed one, for example with Shift+L, and then the setting follows.
 
 - **Speed** is the speed at the start of a mission. A new level begins at 1 (`clear_level_state`), so in its first turns we give the order 0x15 of the original. The slider changes the running mission at once too. Shift with + and - gives the same order, but as in the original it holds for one level, so it does not change the setting. The speed test and the Rolling Demo always play at 1.
 - **New Game** asks for the tutorial until it was started once. The original keeps that in its file (`level_flags` 0x400000), and we as `tutorial seen`, which the page does not show. The start of the tutorial sets it, so we read it before we write the others.
-- **Recordings** hold the settings among the bits of `level_flags`, `level_flags_2` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the rules change there themselves is not told, so a comparison finds it. A setting with `rules: true` changes the rules, so the recording names it when it is not the standard.
+- **Recordings** hold the settings among the bits of `level_flags`, `level_flags_2` and `session_flags_2` when the page has changed them between two ticks (`TOLD_BITS`). What the engine changes there itself is not told, so a comparison finds it. A setting with `engine: true` changes the engine, so the recording names it when it is not the standard.
 
 ## 2. The page
 
-The row Options of the menus opens it. For the rules their menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for that menu, and the window lies there. `showsOptions` in `game/situation.ts` says when. Of the keys that this menu gets, only Esc counts, because nobody sees its rows. The page is loaded as soon as a menu is open that can lead to it.
+The row Options of the menus opens it. For the engine its menu 13 is open: the game stands still, Esc and Back lead to where the player came from, and nothing had to be changed in C. `partsOf` in `app/interface/menus/rows.ts` draws nothing for that menu, and the window lies there. `showsOptions` in `bridge/situation.ts` says when. Of the keys that this menu gets, only Esc counts, because nobody sees its rows. The page is loaded as soon as a menu is open that can lead to it.
 
 Before a game it stands below the title. During a mission it stands on the left and the world goes on being drawn beside it, so one sees at once what a setting does. On an upright phone it takes the lower part.
 
@@ -53,7 +53,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 | Direct3D Options | gone |
 | No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
 
-**Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `original/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
+**Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
 **A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
 
@@ -130,17 +130,17 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 
 `app/windows/cheats/` stands at the right side while a mission runs, and the game goes on behind it. The title drags it, a click there folds it to a small tab and opens it again, and so does Shift with the key below Escape. The browser keeps its place. It is not there in menus, demos, recorded games, the speed test and games with others.
 
-- **Time of day and weather** are only for the eye, and only the look 2D-HD shows them. The window writes `Picture.sky` and the settings "Weather" and "Day and night". The hour is not kept: each mission begins at its own. Neither the rules nor recordings hear of it.
+- **Time of day and weather** are only for the eye, and only the look 2D-HD shows them. The window writes `Picture.sky` and the settings "Weather" and "Day and night". The hour is not kept: each mission begins at its own. Neither the engine nor recordings hear of it.
 - **Cheats of the original:** its buttons press the key below Escape with a digit (`controls.md`, chapter 5), so the game hears the same as from the keyboard, and a recorded game has them.
 
 ## 6. Checks
 
 | Command | Checks |
 | --- | --- |
-| `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the rules hear, what they change, what earlier versions kept |
-| `node judge/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
-| `node judge/cheat-window.ts` | the window of `?cheats`: its key, folding and dragging, that time and weather never reach the rules, and which keys its buttons press |
-| `node judge/welcome.ts` | the questions for a new player: mouse, keys, fingers, a second visit, and without their file |
-| `node judge/windows.ts` | windows without `Window`: what they keep and what the game gets |
+| `node --test app/settings.test.ts app/own-settings.test.ts` | the store, broken and unknown values, two tabs; what the engine hears, what it changes, what earlier versions kept |
+| `node tests/page/settings.ts` | Chromium at five sizes from 390 x 844 to 3840 x 2160, with the mouse and with fingers, before a game and in one; every setting with the mouse, and again after a reload; the keys, also after a click; the scroll bar; own keys; a slow connection; the question for the tutorial |
+| `node tests/page/cheat-window.ts` | the window of `?cheats`: its key, folding and dragging, that time and weather never reach the engine, and which keys its buttons press |
+| `node tests/page/welcome.ts` | the questions for a new player: mouse, keys, fingers, a second visit, and without their file |
+| `node tests/page/windows.ts` | windows without `Window`: what they keep and what the game gets |
 
 Not tried: Safari and Firefox, and a real touch screen.

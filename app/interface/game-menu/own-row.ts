@@ -1,5 +1,5 @@
-import type { Game } from '../../../game/game.ts'
-import { GAME_MENU, isMenuOpen, MOUSE_MODE } from '../../../game/situation.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { GAME_MENU, isMenuOpen, MOUSE_MODE } from '../../../bridge/situation.ts'
 import type { OwnRow } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { widthOf } from '../fonts.ts'
@@ -14,9 +14,9 @@ const [QUIT, BACK, STEP] = [7, 8, 30]
 const KEYS = { up: [0x48, 0xc8], down: [0x50, 0xd0], enter: [0x1c, 0x9c] }
 
 export interface OwnMenuRow extends OwnRow {
-  /** All that shows of the menu: nothing, or the rules' rows and ours. */
+  /** All that shows of the menu: nothing, or the engine's rows and ours. */
   among(parts: Part[], font: string): Part[]
-  /** Whether this place of the rules' screen is on it. */
+  /** Whether this place of the engine's screen is on it. */
   holds(x: number, y: number): boolean
 }
 
@@ -75,7 +75,7 @@ export function createOwnRow(game: Game): OwnMenuRow {
       else if (!up && !down) return false
       else {
         chosen = undefined
-        // The rules are still on the row that the keys came from
+        // The engine is still on the row that the keys came from
         return at === (down ? BACK : QUIT)
       }
       return true

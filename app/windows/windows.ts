@@ -2,7 +2,7 @@
  * New windows over the game, made with React. What the original has is painted instead, see
  * app/interface. React is loaded with the first window.
  */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Art, Windows } from '../parts.ts'
 
 /** `click`: the sound of a button. */

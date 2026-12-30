@@ -1,6 +1,6 @@
 /** What the parts of the control panel have in common. */
-import type { Game } from '../../../game/game.ts'
-import type { RecordName } from '../../../game/names.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { RecordName } from '../../../bridge/names.ts'
 import { widthOf } from '../fonts.ts'
 import { type Box, centred, frame, GLASS, type Item, text } from '../items.ts'
 import { keptFor } from '../kept.ts'
@@ -64,8 +64,8 @@ export const rowOf = <Name extends RecordName>(
 ) => game.view(record, table + row * game.sizeOf(record))
 
 /** An entry of a table of counters in a tribe's record. */
-export const counter = ({ rules }: Game, table: number, index: number) =>
-  rules.data.getInt16(table + 2 * index, true)
+export const counter = ({ engine }: Game, table: number, index: number) =>
+  engine.data.getInt16(table + 2 * index, true)
 
 /** Models of people who count, Braves to Firewarriors. */
 export const FOLLOWERS = [2, 3, 4, 5, 6]

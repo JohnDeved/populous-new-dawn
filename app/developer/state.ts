@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
 
 /** `&state` in the address: a line with mission, turn and the people of each tribe. */

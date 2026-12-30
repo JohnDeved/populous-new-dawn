@@ -1,13 +1,13 @@
 /**
- * Which screen is on, from the title page to the credits. The rules decide it, as in the original:
+ * Which screen is on, from the title page to the credits. The engine decides it, as in the original:
  * `interface_state` is 2 in a mission, 7 in the menus, 10 on the star map and 12 in the credits.
  * `set_interface_state_2_3` asks for another one. This file runs the ticks of the screen that is
  * on, loads what the next one needs, and tells all parts when it begins.
  *
  * What belongs to a screen:
  *
- * - **Steps:** one function of the rules for each tick, such as `draw_fe` for the menus: see
- *   `SCREENS` in game/game.ts. It sets the screen up when `interface_state_3` is 1, reads the
+ * - **Steps:** one function of the engine for each tick, such as `draw_fe` for the menus: see
+ *   `SCREENS` in bridge/game.ts. It sets the screen up when `interface_state_3` is 1, reads the
  *   input with `deliver_input_events`, and leaves when it is 5.
  * - **Files:** `PACKS` below. They are in memory before the first tick.
  * - **Interface:** layouts in a group of the screen, see `SCREEN_OF` in app/interface/layouts.ts.
@@ -15,10 +15,10 @@
  * - **Three.js:** a layer in `ON_SCREEN` of app/picture/picture.ts.
  * - `Part.screen` tells the parts that a screen without a world begins, `Part.mission` a mission.
  */
-import { Clock, SHOW_TURN, type Tick } from '../game/clock.ts'
-import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../game/demo.ts'
-import type { Game } from '../game/game.ts'
-import { CREDITS, landOf, MENUS, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
+import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
+import type { Game } from '../bridge/game.ts'
+import { CREDITS, landOf, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -70,7 +70,7 @@ export interface Flow {
   boot(): Promise<void>
   /**
    * After a change that has failed, for example without a network: the same once more. After an error
-   * of the rules: see `rescue`.
+   * of the engine: see `rescue`.
    */
   retry(): void
 }
@@ -89,7 +89,7 @@ interface Needs {
   around?: { files(): Promise<void>; run(): Promise<void> }
   /** Says why nothing goes on, and what a key does then. Nothing: all is well again. */
   fail(error?: unknown, key?: 'tries again'): void
-  /** Says that the rules have broken. The answer is what a key does: something whole takes the place. */
+  /** Says that the engine has broken. The answer is what a key does: something whole takes the place. */
   rescue(error: unknown): () => void
 }
 
@@ -103,7 +103,7 @@ export function greyOut(game: Game): void {
 
 export function createFlow(needs: Needs): Flow {
   const { game, files, parts, controls, camera, prepare, around, fail, rescue } = needs
-  const { globals, rules } = game
+  const { globals, engine } = game
   let clock = new Clock()
   let ready = false
   let loads = false
@@ -117,7 +117,7 @@ export function createFlow(needs: Needs): Flow {
   let failed: (() => void) | undefined
   /** We start a mission or the demo now, and its files are there. */
   let starts = false
-  /** The rules want to start one. It begins after the tick, once its files are there. */
+  /** The engine wants to start one. It begins after the tick, once its files are there. */
   let wanted: (() => void) | undefined
   /** The state of another demo has come into memory. */
   let another = false
@@ -243,13 +243,13 @@ export function createFlow(needs: Needs): Flow {
     change(async () => {
       await boot()
       if (levels) await files.load('levels')
-      rules.call('set_interface_state', MENUS, MENUS, 1, 0)
+      engine.call('set_interface_state', MENUS, MENUS, 1, 0)
       globals.startup_page_seen = Number(levels)
       if (levels) {
         await files.load(...PACKS[MENUS]!)
         game.tick()
-        rules.call('open_menu', LEVELS)
-      } else if (!opened) rules.call('play_opening_film')
+        engine.call('open_menu', LEVELS)
+      } else if (!opened) engine.call('play_opening_film')
       files.later(...SOON).catch(() => {})
     })
 
@@ -294,13 +294,13 @@ export function createFlow(needs: Needs): Flow {
     return number >= OWN_MISSIONS ? play(number) : change(() => game.restart())
   }
 
-  /** An error of the rules: what stands in memory may be broken, so it does not go on. */
+  /** An error of the engine: what stands in memory may be broken, so it does not go on. */
   function stop(error: unknown) {
     ready = loads = false
     failed = rescue(error)
   }
 
-  /** The rules read what waits before the tick is due. */
+  /** The engine reads what waits before the tick is due. */
   function hurry() {
     camera.before()
     controls.aim()

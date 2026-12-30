@@ -1,9 +1,9 @@
 /**
- * Everything the original decides about its sound while a game runs: the events of the rules, the
+ * Everything the original decides about its sound while a game runs: the events of the engine, the
  * ambience and the voices of weak people. It knows nothing of Web Audio, see `Output`.
  */
-import type { Game } from '../../game/game.ts'
-import { GLOBE, GOOD_SOUND, STAR_MAP } from '../../game/situation.ts'
+import type { Game } from '../../bridge/game.ts'
+import { GLOBE, GOOD_SOUND, STAR_MAP } from '../../bridge/situation.ts'
 import type { Heard } from '../parts.ts'
 import { type Choose, FLAG, type Output, TREES, type Voice, Voices, WEAK } from './voices.ts'
 

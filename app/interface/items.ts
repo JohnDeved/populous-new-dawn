@@ -1,9 +1,9 @@
 /**
  * What an element of the interface consists of, and short ways to write it. The kinds and
- * fields are those of the lists of judge/picture.py, so judge/lists.ts can compare ours with
+ * fields are those of the lists of tests/original/picture.py, so tests/original/lists.ts can compare ours with
  * the original's. Places are whole units, x and y the top left corner.
  */
-import type { Records } from '../../game/names.ts'
+import type { Records } from '../../bridge/names.ts'
 import { lineHeight, widthOf } from './fonts.ts'
 import type { Face } from './panel/model.ts'
 import { pictureOf } from './pictures.ts'
@@ -97,7 +97,7 @@ export interface ModelItem extends Common {
   size: number
   angle: number
   pitch: number
-  /** It turns by so much in a turn of the rules, evenly. Missing: `angle` changes with the ticks. */
+  /** It turns by so much in a turn of the engine, evenly. Missing: `angle` changes with the ticks. */
   spin?: number
   /** The button where its faces fly to. */
   target: { x: number; y: number }

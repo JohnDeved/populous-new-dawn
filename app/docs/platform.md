@@ -8,7 +8,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 
 1. **48.4 MB of original files are enough for all missions, menus and the star map, without sound and films.** Compressed that is 24.4 MB, and the first mission needs only about 3 MB of it. Sound adds 74.5 MB in the original's form, or about 54 MB with lossless compression.
 2. **The original's own level loader stays converted C.** Compiled to WebAssembly it loads a level in 20 to 80 ms from the original files. TypeScript only hands it the files.
-3. **Sound:** the rules say "play cue 45 for object 812". TypeScript does the rest with the original's numbers, which are all below.
+3. **Sound:** the engine says "play cue 45 for object 812". TypeScript does the rest with the original's numbers, which are all below.
 4. **A save is 67 KB.** The state block alone is not enough: four small places outside it are needed, or the game goes on differently.
 5. **Campaign:** four short rules reproduce the original in all 182 tested cases.
 6. **Mods:** a folder or zip with `mod.json`, one JavaScript file and replacement files. A mod that fails is switched off; the game goes on. See [mods.md](mods.md).
@@ -38,7 +38,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 
 All 25 missions were started and their file requests recorded [T]. Mission 79 (tutorial), menus, star map, Direct3D sky and sound files come from the level headers, the menu run and file names in the code.
 
-**First start:** our code 0.34 MB, the rules 0.4 MB (both if the host compresses them), core 1.5 MB. **Mission 1:** another 1.1 MB, then its sounds. The menus will need 0.6 MB more.
+**First start:** our code 0.34 MB, the engine 0.4 MB (both if the host compresses them), core 1.5 MB. **Mission 1:** another 1.1 MB, then its sounds. The menus will need 0.6 MB more.
 
 - `core`: `start.bin` (tables of the program, see below), `hspr0-0`, `hfx0-0`, `point0-0`, 12 fonts `f00t*-0`, `vstart/vfra/vele-0.ani`, `vspr-0.inf`, `vconfig0`, `mwsearch`, `skylens`, `watdisp`, `alavaa`, `anibl0-0`, `smoke.txt`, `loadlog2`, `shapes`, `lang00`, `d3d/insect.png`, `constant.dat`, `levlspc2.dat`, `objectiv.dat`, models 2. Also `pal0-0`, `pal0-c` and the level files of mission 1: the original starts mission 1 once, unseen, before its main menu, and that has effects on the next one [T].
 - `land X`: `al0`, `bigf0`, `bl320`, `cliff0`, `disp0`, `fade0`, `ghost0`, `pal0` and three `d3d/dsky0-X?.png`. Bank **g** (mission 18) has no sky PNG with `b` and uses `sky0-g.dat`.
@@ -67,7 +67,7 @@ Bank of each mission (header byte 96):
 
 ### Formats
 
-There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T]. Meanings of tiles, layers and tables are in `original/docs/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
+There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T]. Meanings of tiles, layers and tables are in `docs/original/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
 
 | File | Format |
 | --- | --- |
@@ -104,17 +104,17 @@ There is no general compression. Every table below was read from the real files,
 
 ### How the level gets loaded
 
-`start_campaign_level` 004858f0 and all it needs are in `original/raw`. Built with 35 small entries for functions called through pointers, they loaded missions 5, 12 and 20 in Node in 21, 19 and 83 ms [T]. The result was compared with the original's memory: equal but for the light value of the cells (`darkness`, a drawing matter: `update_cell_shading` was not connected), part of Blue's camera, and about 25 bytes. So the rules load their level themselves, and no second level reader is written.
+`start_campaign_level` 004858f0 and all it needs are in `engine/converted`. Built with 35 small entries for functions called through pointers, they loaded missions 5, 12 and 20 in Node in 21, 19 and 83 ms [T]. The result was compared with the original's memory: equal but for the light value of the cells (`darkness`, a drawing matter: `update_cell_shading` was not connected), part of Blue's camera, and about 25 bytes. So the engine loads their level themselves, and no second level reader is written.
 
-Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers), `pal0-X` (only to see whether the bank exists), `.dat`, `.ver`. The rules need these imports and nothing else for files: `open_file`, `read_file`, `close_handle`, `read_file_to_mem`, `get_file_attrs`, `get_global_file_path`, `file_name_validation`, `memcpy_1`, `_sprintf`. They must answer **at once**. So all files of a mission are in memory before the call.
+Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers), `pal0-X` (only to see whether the bank exists), `.dat`, `.ver`. The engine needs these imports and nothing else for files: `open_file`, `read_file`, `close_handle`, `read_file_to_mem`, `get_file_attrs`, `get_global_file_path`, `file_name_validation`, `memcpy_1`, `_sprintf`. They must answer **at once**. So all files of a mission are in memory before the call.
 
-**The start tables** are not in a file of the game: the rules read about 0.4 MB from the program's own data sections (costs, people, buildings, curves, buttons, texts). `tools/pack.ts` cuts them out of `d3dpoptb.exe` without any of its code and puts them into `core` as `start.bin`. Later, with clean C++, they become named arrays.
+**The start tables** are not in a file of the game: the engine reads about 0.4 MB from the program's own data sections (costs, people, buildings, curves, buttons, texts). `tools/pack.ts` cuts them out of `d3dpoptb.exe` without any of its code and puts them into `core` as `start.bin`. Later, with clean C++, they become named arrays.
 
-**The start of the program** is converted too: `init_all` (004a4f70) and what it calls. `game/boot.ts` and `game/README.md` describe it. State, texts and globals after it, and after loading any mission, are those of the original [T].
+**The start of the program** is converted too: `init_all` (004a4f70) and what it calls. `bridge/boot.ts` and `bridge/README.md` describe it. State, texts and globals after it, and after loading any mission, are those of the original [T].
 
 ### Delivery
 
-1. **The original's files are not in the repository,** because it is public. The build downloads the installer with `judge/get_game.py`.
+1. **The original's files are not in the repository,** because it is public. The build downloads the installer with `tests/original/get_game.py`.
 2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing is converted. `soundd2.sdt` and `popdrones22.sdt` come apart, because hosts such as Cloudflare Pages take files up to 25 MiB: each sample is a file of its own, `sound/effects/46` or `sound/drones/1`, with its 40 bytes of header. The cue table of the program says which samples are ambience, and `files.load('sounds 5')` fetches those that mission 5 can need. FLAC would save another 40 % of effects and drums, but needs an encoder.
 3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission, of each demo, and the sounds of each land.
 4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:
@@ -155,9 +155,9 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 - **Loudness:** always full. The film does not ask for the options, not even for "sound off". While another window is in front it goes on without a sound: its buffer (0057e1e0) has no flag for being heard then, so DirectSound mutes it. The setting for sound behind other windows counts here too.
 - **Before and after:** the music of the menu fades away while the film begins (`stop_music`), the program stands still, any key or mouse button that goes down ends the film. Then the program goes on where it was, and music starts again if the screen has some.
 
-**Ours** is `app/interface/film/`: `tqi.ts` and `adpcm.ts` read the parts, `worker.ts` fetches and unpacks half a second ahead, `films.ts` shows them. No converted copy, so nothing is lost and no tool is needed. The sound is the clock. Without permission to play sound, before the first click, the film runs silent. If the sound comes late, it joins in. Any problem ends it: an error, a missing file, or 10 seconds without a new picture. `createFilms(...).play('outro')` answers when it is over and never fails; the main loop must wait while `playing` is true. Films also start by themselves when the rules call `play_video`.
+**Ours** is `app/interface/film/`: `tqi.ts` and `adpcm.ts` read the parts, `worker.ts` fetches and unpacks half a second ahead, `films.ts` shows them. No converted copy, so nothing is lost and no tool is needed. The sound is the clock. Without permission to play sound, before the first click, the film runs silent. If the sound comes late, it joins in. Any problem ends it: an error, a missing file, or 10 seconds without a new picture. `createFilms(...).play('outro')` answers when it is over and never fails; the main loop must wait while `playing` is true. Films also start by themselves when the engine calls `play_video`.
 
-**Tests:** `judge/films.py` lets the original's own decoder and ours do the same pictures and parts of sound: all bytes are equal. `judge/films-clock.py` lets the original's player run by a clock and measures pictures against sound, `judge/films-page.ts` does the same with ours in Chromium.
+**Tests:** `tests/original/films.py` lets the original's own decoder and ours do the same pictures and parts of sound: all bytes are equal. `tests/original/films-clock.py` lets the original's player run by a clock and measures pictures against sound, `tests/page/films-page.ts` does the same with ours in Chromium.
 
 ## 2. Sound
 
@@ -165,7 +165,7 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 
 | Part | Where |
 | --- | --- |
-| "Play cue C for object O with flags F", "stop cue C of object O" | converted C. 88 functions in `original/raw` call `play_sound` 0048a050, 8 call `stop_object_sound` 0048a770. Both stay **imports** and become events, `app/sound/desk.ts` listens |
+| "Play cue C for object O with flags F", "stop cue C of object O" | converted C. 88 functions in `engine/converted` call `play_sound` 0048a050, 8 call `stop_object_sound` 0048a770. Both stay **imports** and become events, `app/sound/desk.ts` listens |
 | Answers of selected people (`selection_voices` 00489c40) | convert to C, it is a rule with 60 lines |
 | Battle noise (`update_fight_sounds` 00489e50) | import; called at the start, once per fight and at the end of each turn |
 | Mood of the music (`combat_mood` 0089d167) | converted C writes it: 0 quiet, 1 Blue marches to attack, 2 fight |
@@ -178,11 +178,11 @@ Two rules for a game that repeats exactly:
 - **The sound uses its own random numbers.** In the original it takes them from `cosmetic_random`, which some idle poses also use. The judge runs without a sound device, and `play_sound` then returns before it draws. So our C must leave `cosmetic_random` alone too.
 - **Sound never writes into the state.** The original does: `object.flags4 & 0x10` means "one of its sounds is playing", and 23 rule functions ask it before they start or stop a sound. With sound on, some of them then draw fewer random numbers for idle poses. So the original plays slightly differently with and without sound. **[P]** We leave the bit 0, as the judge does. The game is then the same with sound, without sound and in the judge.
 
-With the bit always 0, the rules ask for a lasting sound again in **every** turn. So we apply the bit where the request arrives: these cues are dropped while their object has any voice, also one of another cue: 3, 4, 6, 0x4e, 0x4f, 0x51 to 0x53, 0xa3, 0xa4, 0xa9, 0xaa, 0xad, 0xaf, 0xb5, 0xbe to 0xc0, 0xcf. The voices are then those of the original, turn for turn (`judge/sound.py`).
+With the bit always 0, the engine asks for a lasting sound again in **every** turn. So we apply the bit where the request arrives: these cues are dropped while their object has any voice, also one of another cue: 3, 4, 6, 0x4e, 0x4f, 0x51 to 0x53, 0xa3, 0xa4, 0xa9, 0xaa, 0xad, 0xaf, 0xb5, 0xbe to 0xc0, 0xcf. The voices are then those of the original, turn for turn (`tests/original/sound.py`).
 
-Stops behind the bit never come, because the rules see 0. They are the guard post, which vanishes in the same moment and so ends its loop anyway, and `init_vehicle_state`: a boat sounds in state 3 only, a balloon in state 4. The sound looks at the state itself.
+Stops behind the bit never come, because the engine sees 0. They are the guard post, which vanishes in the same moment and so ends its loop anyway, and `init_vehicle_state`: a boat sounds in state 3 only, a balloon in state 4. The sound looks at the state itself.
 
-`play_sound` returns the voice. Our rules always get 0, and the sound knows what they would do with it. Some let it circle (`slide_voice` 0048a810), always for the same cues: 0x71, 0x72, 0x9e, 0xb4, 0xcb to 0xce, 0xd0, 0xd1, 0xde. And `step_firewarrior_shot` takes the object off the sound of a hit (0xb2 of an object of class 8), so that it does not end with the shot.
+`play_sound` returns the voice. Our engine always gets 0, and the sound knows what it would do with it. Some let it circle (`slide_voice` 0048a810), always for the same cues: 0x71, 0x72, 0x9e, 0xb4, 0xcb to 0xce, 0xd0, 0xd1, 0xde. And `step_firewarrior_shot` takes the object off the sound of a hit (0xb2 of an object of class 8), so that it does not end with the shot.
 
 ### Playing a cue
 
@@ -245,7 +245,7 @@ pan      = angle < 0x400 ? angle >> 3 : (0x7ff - angle) >> 3      // 0 left, 64 
 gain = cue.volume * sound_volume / 127 / 127  *  min(1, 20.48 / (127 - near))
 ```
 
-So everything with `near` above 106 (closer than about 4,880 units) has full loudness, then it falls quickly to 0.16 at the edge and is cut there. `original/docs/interface.md` names another formula; that value is only used for sounds without a place.
+So everything with `near` above 106 (closer than about 4,880 units) has full loudness, then it falls quickly to 0.16 at the edge and is cut there. `docs/original/interface.md` names another formula; that value is only used for sounds without a place.
 
 - Cue 0x19 ("yes") of the own Shaman is always heard. Beyond the range `near` is 31, so the gain is 0.21.
 - Sounds without a place: gain `volume * sound_volume / 127 / 127`, in the middle. The original also works out a random side for gulls and trees, but never uses it [R]. Their loudness is random: `random(volume)`; also for cue 0x54.
@@ -296,7 +296,7 @@ Counted are the land triangles in the **nearer half** of the depth range of the 
 - A layer is a chain of random variants. Each new one overlaps the old one by 30,720 bytes (0.35 s stereo, 0.70 s mono) with a straight cross fade (the number recorded, the shape read in 005770f0). At loudness 0 the chain ends.
 - By lot, each frame: gull 0x50 1 in 256, when all triangles are sea and the landscape is not 30; tree sound 0x1c (landscape 22: 0xc2, 30: 0xc6) 1 in 128, when trees within hearing range are drawn; 0x54 1 in 128 in the world view and on the star map.
 - Cue 0xc3 loops while somebody with a Magical Shield (`flags3 & 0x8000`) is drawn within hearing range (0046ec80).
-- The original draws these lots once per picture. Here it happens once per tick of the rules, so a fast screen does not have more birds.
+- The original draws these lots once per picture. Here it happens once per tick of the engine, so a fast screen does not have more birds.
 
 `app/picture/heard.ts` counts them from the cells, without the graphics card, always for the original's view of 640 x 480. The shore's weight is a number of triangles and not a share, so a wider view would change it. "Nearer half": the original's buckets of depth, and only those before the middle of the first and the last one, less one.
 
@@ -318,7 +318,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
 - **Where music plays:** in missions and in the menus. The star map has only its ambience (wind of space and single sounds), the title page the music of the menus, the statistics that of their mission, the credits nothing.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
-- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default. The rules still ask for it with four events that nobody hears, `reset_music_settings`, `set_music_value`, `choose_music_section` and `set_effect_music`; it has nothing to do with the music.
+- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default. The engine still asks for it with four events that nobody hears, `reset_music_settings`, `set_music_value`, `choose_music_section` and `set_effect_music`; it has nothing to do with the music.
 
 ### Web Audio
 
@@ -331,7 +331,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 
 | File in `app/sound/` | Holds |
 | --- | --- |
-| `voices.ts` | the rules of the voices |
+| `voices.ts` | the engine of the voices |
 | `desk.ts` | the events, the ambience, weak people |
 | `music.ts` | which drone and which drums |
 | `mixer.ts`, `room.ts` | voices in Web Audio, the filters |
@@ -339,7 +339,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 | `sound.ts`, `first.ts` | puts all together; waits for the first click |
 | `cues.ts`, `samples.ts` | what a cue plays, the original's files |
 
-**Tests:** `judge/sound.py` plays the same game in the original and in ours, by a random player's keys and clicks, and compares all voices after every picture: cue, object, sample, loudness, side, distance, the place of a circling voice, start and end, and the parts of the music.
+**Tests:** `tests/original/sound.py` plays the same game in the original and in ours, by a random player's keys and clicks, and compares all voices after every picture: cue, object, sample, loudness, side, distance, the place of a circling voice, start and end, and the parts of the music.
 
 ## 3. Saves
 
@@ -364,13 +364,13 @@ About 25 more places outside the state change during a game, 8 to 12 KB in all: 
 
 ### Our save
 
-The rules save and load with the original's converted functions: `save_game`, `load_game`, and the rows of menus 3 and 14. They write and read the original's two files, `savgamNN.hdr` and `savgamNN.lMM`, in a folder that lies in memory (`app/saves/saves.ts`). `judge/saves.py` compares both files and the memory with the original, before, after saving and after loading.
+The engine saves and loads with the original's converted functions: `save_game`, `load_game`, and the rows of menus 3 and 14. It writes and reads the original's two files, `savgamNN.hdr` and `savgamNN.lMM`, in a folder that lies in memory (`app/saves/saves.ts`). `tests/original/saves.py` compares both files and the memory with the original, before, after saving and after loading.
 
 **The original does not go on exactly where it was.** It leaves out or makes anew:
 
 | What | The original | Here |
 | --- | --- | --- |
-| Order of the object lists | by number, highest first. So the random numbers of the rules differ soon | as it was |
+| Order of the object lists | by number, highest first. So the random numbers of the engine differs soon | as it was |
 | Mana | paid a second time if the saved turn divides by 4 | as it was |
 | Messages, message box | gone | as they were |
 | Orders that wait for the next turn, searches for paths, marked cells | gone or left from the game before | as they were |
@@ -383,7 +383,7 @@ The rules save and load with the original's converted functions: `save_game`, `l
 | Gifts from the campaign in the header of the mission | gone, so Restart Level takes them away | as they were |
 | Options, sound, the pages behind Back in the encyclopaedia, note at the edge of the screen | as they are when loading | the same |
 
-So after the state and the record come about 100 KB of other places, listed in `REST` of `game/save.ts`. Loading runs the original's `load_game` first, which fetches the files of the mission, and then puts these places back. The addresses in a save stay right: the browser keeps those of the original. Addresses of loaded files are not in a save, because they change from page to page. `judge/saves.ts` plays all missions in both ways, and finds every global that is missing.
+So after the state and the record come about 100 KB of other places, listed in `REST` of `bridge/save.ts`. Loading runs the original's `load_game` first, which fetches the files of the mission, and then puts these places back. The addresses in a save stay right: the browser keeps those of the original. Addresses of loaded files are not in a save, because they change from page to page. `tests/saves.ts` plays all missions in both ways, and finds every global that is missing.
 
 - One save is one gzip file of 53 to 135 KB: a line of JSON (version, date, clock, list of parts), then the parts. The list of parts must be exactly ours, and gzip has a checksum. So a damaged save, one of another version, or a strange file is refused before anything is changed. A damaged one counts as an empty place; F8 then says "Quick Load: Failed" as in the original. Only the save made when the page is hidden or closes is first kept unpacked, without a checksum, because there is no time to pack it. If the page stays, the packed one takes its place. Chromium loses about half of what a page writes when it is hidden by a reload or a new address, so the page also saves at `beforeunload`, which comes earlier [T].
 - If the files of the saved mission cannot be fetched, the game that runs goes on, and the note is "Quick Load: Failed" too.
@@ -401,7 +401,7 @@ So after the state and the record come about 100 KB of other places, listed in `
   - **A newer version** that an older page would not understand raises `FORM` in `store.ts`. Pages that are still open then save once more, let go of the base, and ask to be loaded again. Older ones cannot open it any more.
 - The box of the original's list has room for its 9 places. If there are automatic saves or those of other tabs, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on and the time when it was made, also the day if that is not today. So have the quick saves of other tabs.
 - The original's list shows only names. We know the date too, for the list with `?saves`.
-- The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the rules save or load. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
+- The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the engine saves or load. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
 - Safari deletes the storage of a page not visited for seven days, unless it was added to the home screen. With the first save of the player the page asks for `navigator.storage.persist()`. `?saves` and `?missions` in the address show all saves, with buttons to keep them as files and to open such files.
 - The Save button of a message box writes a file in the original that it never reads, `write_gam0_dat_ver`. Here it is a quick save. The tutorial cannot be saved, as in the original.
 - Settings go into `localStorage` as one JSON object, see `settings.md`.
@@ -413,17 +413,17 @@ So after the state and the record come about 100 KB of other places, listed in `
 | An error in one part of the picture, the interface or the sound | the others go on. The console gets the first 10 errors of each part, so one that comes in every picture does not fill it (`app/careful.ts`) |
 | The graphics card is lost | the game stands still, because nobody sees it. The picture tries to get the card back, after 1, 2, 4 seconds and so on up to 30; a key tries at once. The pauses begin anew only when a picture has been drawn. After 2 seconds the game is saved, and the player hears why it waits |
 | 60 pictures one after the other cannot be drawn | the same as a lost card |
-| An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. The window for a report opens. From there the player goes on with what this page has saved or loaded last, or to the menu. If the error comes again from that save, or if there is none, only the menu is left |
-| The rules cannot start a mission, or the card stays away for 30 seconds | the same window, with a button that tries it again |
+| An error of the engine | what stands in memory may be broken, so it is not saved and does not go on. The window for a report opens. From there the player goes on with what this page has saved or loaded last, or to the menu. If the error comes again from that save, or if there is none, only the menu is left |
+| The engine cannot start a mission, or the card stays away for 30 seconds | the same window, with a button that tries it again |
 | The start of the page | a button loads it again, and one saves a report with the error. Without a line a key does it. If the program itself does not come, or hangs for 17 seconds, `app/start/start.ts` fetches it another way and then begins again |
 | The browser is too old | `app/start/start.ts` says so before anything else, in a script that browsers since 2017 can read. It looks for the newest things that the game needs. Whoever needs a newer one adds it there |
 | The page of the settings does not come, for example in a tab from before a new version | the player hears that loading the page again may help, and is back in the menu |
 
-**Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, one that breaks before the program is there, and a script of somebody else that fails or hangs. `node judge/lost.ts` takes the card away.
+**Tests:** `node tests/page/tabs.ts` plays in several pages with one storage. `node tests/page/line.ts` has a slow line, one that breaks and comes back, one that breaks before the program is there, and a script of somebody else that fails or hangs. `node tests/page/lost.ts` takes the card away.
 
 ### Reports of players
 
-Every mission is recorded while it is played, and a row of the menu over a game, a button on the page Game of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `judge/README.md` says what we do with it.
+Every mission is recorded while it is played, and a row of the menu over a game, a button on the page Game of the settings or an error opens a window that makes a file of it. The player sends it by Discord. `tests/README.md` says what we do with it.
 
 | File | Holds |
 | --- | --- |
@@ -431,19 +431,19 @@ Every mission is recorded while it is played, and a row of the menu over a game,
 | `app/developer/report.ts` | when the window opens, and what is in the file |
 | `app/zip.ts`, `app/developer/console.ts` | the zip file, the last lines of the console |
 | `app/windows/report/`, `app/developer/plain.ts` | the window, and one with nothing but the browser if React does not come within 5 seconds or breaks |
-| `game/copy.ts` | a copy of the mission in memory |
+| `bridge/copy.ts` | a copy of the mission in memory |
 
 **In the zip:** `report.json` (kind, whether it can be seen, words, time, version, mission, turn, tick, settings that are not the standard, computer and browser, last lines of the console, the error), `recording.gz`, `picture.png`, `save.gz`. Names of saves are taken out of save and recording, but a name typed while the mission was recorded is still there as key presses, because the game needs them to play again. What mods keep stays out of the save, and of addresses in the lines of the console only the name of the file stays.
 
-- **The recording** begins with each mission, save and Restart Level, also in the campaign and the tutorial, but not in the Rolling Demo, recorded games and the speed test. It begins with a copy of the memory (974 KB, the parts of a save), so it does not matter what was before. Then comes what reaches the rules, tick by tick, and a checksum every 120 turns.
+- **The recording** begins with each mission, save and Restart Level, also in the campaign and the tutorial, but not in the Rolling Demo, recorded games and the speed test. It begins with a copy of the memory (974 KB, the parts of a save), so it does not matter what was before. Then comes what reaches the engine, tick by tick, and a checksum every 120 turns.
 - **What it costs.** A copy of the memory after each turn takes 0.03 ms and a checksum 0.5 ms. All of it together is 0.03 to 0.07 ms per tick, 2 to 3 ms in a second. 400 moments at a time are packed, every ten seconds while the pointer moves. An hour takes 0.6 MB if the pointer rests and 2.3 MB if it moves in every tick. Nothing is written to the disk.
 - **After two hours** a new recording begins, and the one before it stays until the next one is as long. So a report has the last two to four hours, in two files.
-- **What changes the rules** besides the player stands in the recording as `changed`: settings with `rules: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
+- **What changes the engine** besides the player stands in the recording as `changed`: settings with `engine: true`, and the cheats of the original. **Mods** that have run since the mission began stand there as `mods`, with their versions, and in `report.json`; the window says so. Without them the game goes another way.
 - **The picture** is made before the menu opens, because the menu hides the control panel: the last one is drawn once more and kept until the menu closes. The whole file stays below 9.5 MB, because Discord takes 10: the picture gets what the others leave, and is halved until it fits. An earlier recording stays out if it leaves less than 2 MB for it.
 - **After an error** the recording ends with the tick that has failed. The memory goes back to the last whole turn, and picture and save are made of that. The ways on are the last save of this page and the menu.
-- Our menu row, the window and what is typed there never reach the rules.
+- Our menu row, the window and what is typed there never reach the engine.
 
-**Test:** `node judge/report.ts` plays, reports, takes the file and plays it again in Node, in the page, after loading a save, after two kinds of errors, and without React.
+**Test:** `node tests/page/report.ts` plays, reports, takes the file and plays it again in Node, in the page, after loading a save, after two kinds of errors, and without React.
 
 ### Campaign record, 0x1398 bytes at 0089a3a9
 
@@ -492,7 +492,7 @@ This path, not the single mission start of the judge (00410d00), is what the gam
 
 ### What opens next (`unlock_next_levels` 00412960)
 
-The C in `original/raw/frontend` decides. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]. `game/campaign.json` holds the cases, and `node judge/campaign.ts` plays the whole way in the page, from New Game to the credits:
+The C in `engine/converted/frontend` decides. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]. `bridge/campaign.json` holds the cases, and `node tests/page/campaign.ts` plays the whole way in the page, from New Game to the credits:
 
 ```
 after winning n:
@@ -527,7 +527,7 @@ Screens as one small table in TypeScript: `menu -> star map -> mission -> result
 - **A saved game** holds names and versions of the mods, and what they keep with it, in its line of JSON. If one is off when it is loaded, the page says so and goes on. Without its mission the save cannot be loaded, and the note is "Quick Load: Failed".
 - **No sandbox.** A mod has all rights of the page. The page has no accounts and no passwords; keep it that way, and keep the game on an address of its own.
 - **Three.js:** all of it would make the page a quarter larger for everybody, so mods get the part in `app/picture/kit.ts`.
-- **If the rules themselves crash,** the message names the mods that run.
+- **If the engine itself crashes,** the message names the mods that run.
 
 Not there: updates by themselves, a store for mods, code for several versions of the game in one file.
 

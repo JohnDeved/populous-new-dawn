@@ -1,8 +1,8 @@
-// Needs `python original/build.py wasm`, but not the game itself.
+// Needs `python engine/build.py wasm`, but not the game itself.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
+import { isBuilt, readProgram } from '../../bridge/built.ts'
+import { Game } from '../../bridge/game.ts'
 import { screenOf } from '../screen.ts'
 import type { Banks } from './banks.ts'
 import type { Ground } from './ground.ts'

@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
 import { LAYER } from './finished.ts'
@@ -99,7 +99,7 @@ export class Sprites {
   draw(moment: Moment): void {
     const { things, view, game, at, size } = this
     const { camera, screen, turnPart } = moment
-    const { data } = game.rules
+    const { data } = game.engine
     this.camera = camera
     this.written = screen.seen
     size.look(moment)
@@ -135,7 +135,7 @@ export class Sprites {
 
   private effect(address: number, type: number, column: boolean): void {
     const { at, sorted, place, size } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const sprite = data.getUint16(address + at.sprite, true)
     const moves = data.getInt8(type + this.type.frame_count) > 1
     const number = sprite + (moves ? data.getUint16(address + at.frame_time, true) >> 2 : 0)
@@ -168,7 +168,7 @@ export class Sprites {
     const kind = plumeOf(sprite)
     if (kind < 0) return false
     const { sorted, place, size } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     // Its last turns, and how large it is
     const left = data.getInt16(address + LEFT, true)
     const full = column ? data.getInt16(address + OWN_HEIGHT, true) / 256 : 1
@@ -190,7 +190,7 @@ export class Sprites {
     const shine = shineOf(number)
     if (!shine) return
     sorted.kind = SHINES + shine.strength
-    const isShot = this.game.rules.bytes[address + at.class] === SHOT
+    const isShot = this.game.engine.bytes[address + at.class] === SHOT
     const lamp = isShot ? LAMP.shot : shine.lamp
     const id = things.id[this.number]!
     if (lamp) stage.hd!.lamps.add(things.shownX, things.shownY, things.shownHeight, lamp, 1, id)
@@ -198,7 +198,7 @@ export class Sprites {
 
   private person(address: number, type: number): void {
     const { at, banks, game, size } = this
-    const { data, bytes } = game.rules
+    const { data, bytes } = game.engine
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
     const flags4 = data.getUint32(address + at.flags4, true)
@@ -297,16 +297,16 @@ export class Sprites {
 
   /** While their keys are held, people have the numbers of their groups over them. */
   private groups(flags: number, x: number, y: number, height: number, tribe: number): void {
-    const { rules } = this.game
+    const { engine } = this.game
     const { digits } = this.banks
     const { size } = this
     const large = size.readable * this.written
-    const timers = rules.address('group_number_timers')
-    const colour = rules.bytes[rules.address('tribe_palette') + 5 * tribe]!
+    const timers = engine.address('group_number_timers')
+    const colour = engine.bytes[engine.address('tribe_palette') + 5 * tribe]!
     const over = flags & 0x80 ? this.overArrow(height) : size.cut((height * 24) / 32)
     let top = y - DIGIT.height * large - over
     for (let number = 6; number; number--) {
-      if (!(flags & (1 << number)) || !rules.bytes[timers + number - 1]) continue
+      if (!(flags & (1 << number)) || !engine.bytes[timers + number - 1]) continue
       const lines = digits[number]!
       for (let i = 0; i < lines.length; i += 3) {
         this.sorted.area(
@@ -339,7 +339,7 @@ export class Sprites {
   ): void {
     const { place, size, sorted, worn } = this
     const { finished } = sorted
-    const { bytes } = this.game.rules
+    const { bytes } = this.game.engine
     const clothes = bytes[type + this.type.person_type_1]!
     const variant = bytes[type + this.type.person_type_2]!
     const flies = flags & IN_FLIGHT ? 1 : 0
@@ -422,7 +422,7 @@ export class Sprites {
   /** Hurt people have a bar while its key is held (00525450). */
   private life(address: number, height: number): void {
     const { at, size, sorted } = this
-    const { data } = this.game.rules
+    const { data } = this.game.engine
     const life = data.getInt16(address + at.life, true)
     const most = data.getInt16(address + at.max_life, true)
     if (life >= most) return
@@ -458,15 +458,15 @@ export class Sprites {
 
   private shield(phase: number, height: number, tribe: number): void {
     const { size } = this
-    const { rules } = this.game
-    const frames = rules.address('shield_frames')
+    const { engine } = this.game
+    const frames = engine.address('shield_frames')
     const { height: heights } = this.banks.pictures[EFFECTS]!
-    const colour = rules.bytes[rules.address('tribe_palette') + 5 * tribe + 3]!
+    const colour = engine.bytes[engine.address('tribe_palette') + 5 * tribe + 3]!
     for (let piece = 0; piece < 3; piece++) {
       const at = frames + 4 * ((phase - piece) & 15)
-      const picture = rules.data.getInt16(at, true) + 5 * piece
+      const picture = engine.data.getInt16(at, true) + 5 * piece
       const reach = size.follows ? size.of(heights[picture]!) : (height * 28) / 32
-      const lift = (rules.data.getInt16(at + 2, true) * size.cut(reach)) / 256
+      const lift = (engine.data.getInt16(at + 2, true) * size.cut(reach)) / 256
       this.light(picture, size.cut(lift) + size.cut(height / 8), colour - 2)
     }
   }
@@ -497,7 +497,7 @@ export class Sprites {
 
   /** In the last 16 counts, two turns on and two off. */
   private blinks(address: number, time: number): boolean {
-    const { bytes } = this.game.rules
+    const { bytes } = this.game.engine
     return bytes[address + time]! < 16 && (bytes[address + this.at.counter]! & 2) !== 0
   }
 }

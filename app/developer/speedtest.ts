@@ -1,6 +1,6 @@
-import { Copy } from '../../game/copy.ts'
-import type { Game } from '../../game/game.ts'
-import { BOX_OPEN } from '../../game/situation.ts'
+import { Copy } from '../../bridge/copy.ts'
+import type { Game } from '../../bridge/game.ts'
+import { BOX_OPEN } from '../../bridge/situation.ts'
 import type { Controls, Moment, Picture } from '../parts.ts'
 import { addButton, addCopy, addText, createBox } from './box.ts'
 import { type Meter, PICTURES } from './meter.ts'
@@ -108,10 +108,10 @@ export class SpeedTest implements Controls, Hand {
   /** The game stands still, and only the test draws. */
   stands = false
   private readonly needs: Needs
-  /** The state of the rules before the first scene. */
+  /** The state of the engine before the first scene. */
   private readonly before: Copy
   private watch: Watch | undefined
-  /** Memory of the rules for a place on the map. */
+  /** Memory of the engine for a place on the map. */
   private readonly place: number
   private readonly box = createBox()
   private readonly says = addText(this.box)
@@ -134,7 +134,7 @@ export class SpeedTest implements Controls, Hand {
     this.needs = needs
     this.game = needs.game
     this.station = needs.stations[0]!
-    this.place = needs.game.rules.allocate(8)
+    this.place = needs.game.engine.allocate(8)
     this.before = new Copy(needs.game)
   }
 
@@ -147,7 +147,7 @@ export class SpeedTest implements Controls, Hand {
     let [quiet, time, turns] = [0, 0, 0]
     const controls = () => {
       if (globals.message_box_state === BOX_OPEN) game.pressBoxButton(0)
-      else if (globals.input_lock_owners & FLIES) game.rules.call('skip_flyby')
+      else if (globals.input_lock_owners & FLIES) game.engine.call('skip_flyby')
     }
     for (let ticks = 0; quiet < QUIET; ticks++) {
       if (ticks === TOO_LONG) throw new Error('The opening of the mission does not end')
@@ -213,7 +213,7 @@ export class SpeedTest implements Controls, Hand {
     await needs.picture.settled
     const dressed = performance.now()
     this.stands = false
-    // What the last scene has left. The rules take some of it over into the next mission: after a battle
+    // What the last scene has left. The engine takes some of it over into the next mission: after a battle
     // Blue still counts as attacked, and the same battle goes another way
     this.before.put()
     setUp(needs.game, { frames: 0, milliseconds: 0 })
@@ -262,7 +262,7 @@ export class SpeedTest implements Controls, Hand {
     })
   }
 
-  /** Once in every tick, where the rules read their input. */
+  /** Once in every tick, where the engine reads its input. */
   deliver(): void {
     const { game, watch, station } = this
     if (!watch || this.stands) return
@@ -273,7 +273,7 @@ export class SpeedTest implements Controls, Hand {
       const { at } = station
       if (at) {
         this.point(at[0], at[1])
-        game.rules.call('request_camera_focus', this.place, at[2], 1)
+        game.engine.call('request_camera_focus', this.place, at[2], 1)
       }
       const cell = (place: number) => (place & 0xffff) / CELL
       const [x, y] = at ?? [cell(player.camera_x), cell(player.camera_y)]
@@ -290,7 +290,7 @@ export class SpeedTest implements Controls, Hand {
     this.last.resolve()
   }
 
-  /** The free zoom and the time of the day. Neither reaches the rules. */
+  /** The free zoom and the time of the day. Neither reaches the engine. */
   private lead(tick: number): void {
     const { needs, station } = this
     const { zoom = 0, hour = 9 } = station
@@ -302,23 +302,23 @@ export class SpeedTest implements Controls, Hand {
 
   create(model: number, tribe: number, x: number, y: number): void {
     this.point(x, y)
-    this.game.rules.call('create_object', PERSON, model, tribe, this.place)
+    this.game.engine.call('create_object', PERSON, model, tribe, this.place)
   }
 
   cast(spell: number, x: number, y: number): void {
     const { place } = this
     this.point(x, y)
-    this.game.rules.call('create_spell_effects', spell, 1, place, place, place)
+    this.game.engine.call('create_spell_effects', spell, 1, place, place, place)
   }
 
-  /** Writes a place into the memory of the rules, on the ground. */
+  /** Writes a place into the memory of the engine, on the ground. */
   private point(x: number, y: number): void {
     const { place } = this
-    const { rules } = this.game
-    rules.data.setUint16(place, x * CELL, true)
-    rules.data.setUint16(place + 2, y * CELL, true)
-    const height = rules.call('calc_point_height', (x * CELL) & 0xffff, (y * CELL) & 0xffff)
-    rules.data.setUint16(place + 4, height, true)
+    const { engine } = this.game
+    engine.data.setUint16(place, x * CELL, true)
+    engine.data.setUint16(place + 2, y * CELL, true)
+    const height = engine.call('calc_point_height', (x * CELL) & 0xffff, (y * CELL) & 0xffff)
+    engine.data.setUint16(place + 4, height, true)
   }
 
   /** The last picture once more, in a new moment without time. */

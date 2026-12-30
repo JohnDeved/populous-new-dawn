@@ -1,7 +1,7 @@
 /** Lines of text over the picture: status, questions, the end of a mission, the clock. */
-import { showsDemo } from '../../../game/demo.ts'
-import type { Game } from '../../../game/game.ts'
-import { LOCKED, LOST, QUESTION, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
+import { showsDemo } from '../../../bridge/demo.ts'
+import type { Game } from '../../../bridge/game.ts'
+import { LOCKED, LOST, QUESTION, STATISTICS_OPEN, WON } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
 import { type Item, text } from '../items.ts'
@@ -20,8 +20,8 @@ const FLYBY_MODE = 271
 
 /** `hover_blink` has neighbours that turn on and off after other numbers of turns. */
 export const [EVERY_TWO, EVERY_THREE, EVERY_FOUR, EVERY_SIX] = [0, 1, 2, 4]
-export const blink = ({ rules }: Game, which: number) =>
-  Boolean(rules.bytes[rules.address('hover_blink') + which])
+export const blink = ({ engine }: Game, which: number) =>
+  Boolean(engine.bytes[engine.address('hover_blink') + which])
 
 const bottom = ({ height }: Screen) => Math.floor(height) - lineHeight(PLAIN)
 
@@ -43,7 +43,7 @@ export const status: Layout = (game, screen) => {
   const from =
     shown.tribe === NOBODY
       ? ''
-      : `[${game.words(game.rules.address('player_names') + 32 * shown.tribe)}]`
+      : `[${game.words(game.engine.address('player_names') + 32 * shown.tribe)}]`
   return line(from + game.words(shown.text), EDGE)
 }
 

@@ -2,8 +2,8 @@
  * The mods: which there are, which of them run, and in which order. Without one that is on this reads one
  * entry of the browser, and that is all. See app/docs/mods.md.
  */
-import type { Mod } from '../../game/game.ts'
-import type { SavedMods } from '../../game/image.ts'
+import type { Mod } from '../../bridge/game.ts'
+import type { SavedMods } from '../../bridge/image.ts'
 import type { Api, ModInfo, Mods, ModState, Part } from '../parts.ts'
 import type { Needs } from './api.ts'
 import { MAIN, order, readInfo } from './order.ts'
@@ -52,7 +52,7 @@ export function createMods(needs: More): AllMods {
   const { game, files, only, tell } = needs
   let all: readonly One[] = []
   const listeners = new Set<() => void>()
-  /** The rules have started, so the code of a mod can run. */
+  /** The engine has started, so the code of a mod can run. */
   let started = false
   let looked: Promise<void> | undefined
   /** One change after the other. */

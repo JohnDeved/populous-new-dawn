@@ -1,8 +1,8 @@
 /**
- * Fingers. They end in the same clicks, keys and movements as mouse and keyboard, so the rules never
+ * Fingers. They end in the same clicks, keys and movements as mouse and keyboard, so the engine never
  * hear the difference. app/docs/controls.md, chapter 8, says what each gesture does.
  */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import {
   BOX_OPEN,
   BUILDING_IN_HAND,
@@ -14,7 +14,7 @@ import {
   LOST,
   SPELL_IN_HAND,
   WON,
-} from '../../game/situation.ts'
+} from '../../bridge/situation.ts'
 import type { Interface, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { Hold } from './hold.ts'
@@ -175,7 +175,7 @@ export function createTouch(
   let opens: { finger: number; timer: ReturnType<typeof setTimeout> } | undefined
 
   const covered = () => isCovered(game)
-  /** The rules wait for the space bar: a mission is won or lost. */
+  /** The engine waits for the space bar: a mission is won or lost. */
   const waitsForSpace = () =>
     inMission(game) && !isMenuOpen(game) && (globals.session_flags & (WON | LOST)) !== 0
   const holdsTool = () =>
@@ -276,7 +276,7 @@ export function createTouch(
     on = interfaces.at(finger.x, finger.y)
     if (globals.message_box_state === BOX_OPEN || covered()) return choose(finger)
     if (globals.level_flags_1 & LOCKED) {
-      // As the space bar: on with what the rules show
+      // As the space bar: on with what the engine shows
       doing = 'done'
       return tapKey(SPACE)
     }
@@ -328,7 +328,7 @@ export function createTouch(
     hands.point(at)
   }
 
-  /** The fingers hold the land. The rules hear of the middle button, so flights end. */
+  /** The fingers hold the land. The engine hears of the middle button, so flights end. */
   function look() {
     doing = 'looks'
     hands.point()

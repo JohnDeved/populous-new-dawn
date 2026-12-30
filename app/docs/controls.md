@@ -3,9 +3,9 @@
 What to build in TypeScript, what stays converted C, and the exact numbers. Addresses are functions or data of `d3dpoptb.exe`.
 
 **Marks.** (run) = seen in the emulator in this work. (code) = only read in the decompiled code.
-**Units.** Map: 512 per cell, 65,536 around the world. Angle: 2,048 per full turn. A **tick** is one picture of the original at its default 40 pictures per second, 25 ms. A **turn** is one step of the rules, 12 per second.
+**Units.** Map: 512 per cell, 65,536 around the world. Angle: 2,048 per full turn. A **tick** is one picture of the original at its default 40 pictures per second, 25 ms. A **turn** is one step of the engine, 12 per second.
 
-**Built:** `app/full-screen.ts` is the way into the full screen and out of it (chapter 7.1). `app/controls/controls.ts` passes the browser's mouse and keyboard on to the rules, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). `touch.ts` turns fingers into the same clicks and keys (chapter 8). Chapter 10 lists the comparisons with the original.
+**Built:** `app/full-screen.ts` is the way into the full screen and out of it (chapter 7.1). `app/controls/controls.ts` passes the browser's mouse and keyboard on to the engine, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). `touch.ts` turns fingers into the same clicks and keys (chapter 8). Chapter 10 lists the comparisons with the original.
 
 ## 1. The most important points
 
@@ -14,7 +14,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 3. **One order per turn.** A click writes one packet. If a packet is already waiting for this turn, the click is lost without a sound (00479cf0). The turn takes the packet, and the next one carries it out, 83 to 175 ms after the click. **Improved gameplay carries it out at once,** so one order no longer pushes out the next (`app/controls/at-once.ts`, chapter 4.1).
 4. **There is no double click, no key repeat and no mouse wheel in the original.** Orders and spells happen on **release**, selecting and dragging start on **press**, buttons of the control panel act on **press**.
 5. **What a key or click means is decided by converted C.** Chapter 6 says what is left for TypeScript.
-6. Two statements in `original/docs/interface.md` need a correction: middle drag moves 19.1 units per pixel, not 12 (2.3), and Alt + group key glides to the group, it does not jump (4.6).
+6. Two statements in `docs/original/interface.md` need a correction: middle drag moves 19.1 units per pixel, not 12 (2.3), and Alt + group key glides to the group, it does not jump (4.6).
 
 ## 2. Camera
 
@@ -115,7 +115,7 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
-**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The rules get the nearest preset once it rests.
+**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The engine gets the nearest preset once it rests.
 
 **More of the world** (`Screen.seen`). The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
 
@@ -126,7 +126,7 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 1024 x 768, 1.6 | 35,248 40,786 0 335 | 31,570 0 0 | 97,106 130 500 |
 | 1280 x 1024, 2 | 35,248 40,786 -77 425 | 32,594 16 222 | 97,106 130 640 |
 
-Pitch, the other curvatures and the way to the globe are the same in all. The rules here always use the first line, so they and the recordings do not depend on what the player sees. `views.ts` leads from there to the line that is wanted, blended between two. The horizon counts from the middle of the picture. On its way from one view to another a camera is a mixture of their records, and gets the same mixture of the wanted ones. At rest all numbers are the original's; during a flight of 30 ticks the size is at most 1.4 % off, the middle 7 pixels and the horizon 12, because the rules count in whole numbers (run). The high view needs land up to the upper corners. In a tall window there is not enough of it, so there `seen` is less.
+Pitch, the other curvatures and the way to the globe are the same in all. The engine here always uses the first line, so it and the recordings do not depend on what the player sees. `views.ts` leads from there to the line that is wanted, blended between two. The horizon counts from the middle of the picture. On its way from one view to another a camera is a mixture of their records, and gets the same mixture of the wanted ones. At rest all numbers are the original's; during a flight of 30 ticks the size is at most 1.4 % off, the middle 7 pixels and the horizon 12, because the engine counts in whole numbers (run). The high view needs land up to the upper corners. In a tall window there is not enough of it, so there `seen` is less.
 
 - **Change of view: 30 ticks, 0.75 s, a straight blend** (run). Part = `min(1, t / 0.725)` for all fields, `min(1, (t - 0.025) / 0.725)` for the centre offset. The drawn land is round with 50 cells while it runs. Pressing again starts a new 30 ticks from the present values. The original's whole-number steps leave this line by at most 4 % of the way.
 - **World view** (Enter): 30 ticks change to preset 4 while the angle turns to 0 in equal steps, then the ground bends into the globe in 15 ticks. Back: the globe opens in 15 ticks, then 30 ticks to the old preset and the old angle. Taking a tool or a drag ends at the start; a building in hand comes back afterwards. Shift+Enter or Ctrl+Enter: at once.
@@ -165,9 +165,9 @@ The remaining error is the original's rounding down in every step (up to 1 unit 
 
 That was the formulas alone. What runs, against recordings of the original's whole main loop:
 
-- **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
+- **What the C moves is the same after every tick** (`node tests/original/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
 - **The hands** at 40, 60 and 144 pictures per second, worst: the same as in the table, for the middle button 30 units on a way of 1,049, and 2 of 2,048 when turning. All of this is the original's rounding.
-- **Slow drags** differ more, because the original rounds down in each tick: at 5 units of the mouse in a tick it turns by 5 + 2 instead of 5 + 2.97. `judge/hands.test.ts` finds 46 units on a pan of about 1,280 in half a second, and 12 of 2,048 on a turn of 80 units of the mouse. It allows 50 and 14.
+- **Slow drags** differ more, because the original rounds down in each tick: at 5 units of the mouse in a tick it turns by 5 + 2 instead of 5 + 2.97. `tests/hands.test.ts` finds 46 units on a pan of about 1,280 in half a second, and 12 of 2,048 on a turn of 80 units of the mouse. It allows 50 and 14.
 - **Evenness** (`app/controls/camera.test.ts`): at 40, 60, 144 and very uneven pictures the shown speed is constant, also over the map edge, and behind a person at every game speed.
 
 ## 3. The pointer
@@ -184,10 +184,10 @@ The original decides while painting from back to front: everything that is paint
 | Building, tree, vehicle, head | first the box around all points of the model, then a front-facing triangle, invisible faces (mode 0) included. Only the last 3 boxes painted count, and each box once: if something covers a part of the model, the rest is no longer found | model, person = 0 |
 | Land | front-facing triangle | cell and point, person = model = 0 |
 
-2. Give each its paint bucket, as in `original/docs/drawing.md` chapter 4: people anchor depth - 300, models and land the mean of three corners, land with a building footprint + 0x100, models minus their bias.
+2. Give each its paint bucket, as in `docs/original/drawing.md` chapter 4: people anchor depth - 300, models and land the mean of three corners, land with a building footprint + 0x100, models minus their bias.
 3. The nearest bucket wins. In one bucket the one queued **first** is on top.
 
-`app/picture/pick.ts` does this. `judge/pointed.py` asks the original for 400 places in each scene, half of them on people and things, and `judge/pointed.ts` compares: the numbers are in `picture.md`, chapter 16.
+`app/picture/pick.ts` does this. `tests/original/pointed.py` asks the original for 400 places in each scene, half of them on people and things, and `tests/original/pointed.ts` compares: the numbers are in `picture.md`, chapter 16.
 
 So a hill hides people behind it, and a person in front of a hut wins over the hut. Effect sprites share the slot of people: the original's name `hovered_person` means "sprite".
 
@@ -259,7 +259,7 @@ First match wins. "Ctrl+Alt" always counts like Shift for choosing orders.
 
 Seen in the emulator: selecting, Ctrl adding, order to ground, hut, tree, planned order, guard, deselecting, casting near and far, turning and placing a hut. The others are read. In the building phase of some network games Alt + click raises and lowers land (packets 0x84, 0x85); not needed now.
 
-**With improved gameplay** `deliver` calls `Game.hurryOrder` after each event of the mouse and the keys. It runs `process_tribe_cmd` and `clear_staged_packets`, and counts the selected people again: the rules count them once in a turn, and let go of all if there seem to be none. Orders still wait for the turns in games with others, in the Rolling Demo, under a menu or a message box, on the way out of a mission, and while land is shaped. A recording holds each of these calls as `hurry`, and `judge/replay.py` does the same in the original.
+**With improved gameplay** `deliver` calls `Game.hurryOrder` after each event of the mouse and the keys. It runs `process_tribe_cmd` and `clear_staged_packets`, and counts the selected people again: the engine counts them once in a turn, and lets go of all if there seem to be none. Orders still wait for the turns in games with others, in the Rolling Demo, under a menu or a message box, on the way out of a mission, and while land is shaped. A recording holds each of these calls as `hurry`, and `tests/original/replay.py` does the same in the original.
 
 "Stay Selected" (option, on) adds bit 0x20000 to an order. Alt flips it for this click, also for "Autocast".
 
@@ -269,10 +269,10 @@ Seen in the emulator: selecting, Ctrl adding, order to ground, hut, tree, planne
 
 ### 4.2 What a click means as an order: stays converted C
 
-The decision is made by four functions that are already in `original/raw/orders`. TypeScript never repeats it.
+The decision is made by four functions that are already in `engine/converted/orders`. TypeScript never repeats it.
 
 1. `update_click_context(1)` 00437010: collects the bits about cell and object, looks which kinds of people are selected.
-2. It calls `choose_context_command` 00437750: the first order in the list that one selected kind can carry out. The full table is in `original/docs/orders.md`, "Which order a click gives".
+2. It calls `choose_context_command` 00437750: the first order in the list that one selected kind can carry out. The full table is in `docs/original/orders.md`, "Which order a click gives".
 3. It calls `move_command_allowed` 004380f0: `click_allowed` 0 or 1, and `click_argument`.
 4. TypeScript reads `click_choices[click_choice]`, `click_argument`, `click_allowed` for the pointer picture, and on release builds the packet:
 
@@ -300,7 +300,7 @@ arg1 = x | y << 16
 arg2 = (angle >> 1) | (direction >> 1) << 10 | (diagonal >> 3) << 20
 ```
 
-- So the rules calculate the box again from rounded values. Draw the box from the same rounded values, or a person at the edge can look caught and is not.
+- So the engine calculates the box again from rounded values. Draw the box from the same rounded values, or a person at the edge can look caught and is not.
 - **Who is caught decides C:** own people in the box who may be selected, not in a finished tower, not walking into a building; a person or vehicle in the box brings the whole crew. The old selection goes only when the first one is found. An empty box changes nothing.
 - `cancel_pointer_tool` (window loses focus, menu, message box, world view) ends the box as if released.
 
@@ -394,7 +394,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | **I**, for information | statistics | S |
 | **R**, for run | scatter | D |
 
-- **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
+- **For the engine they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
 - **The switch** is `controls.originalKeys`, the setting "Move with" (`settings.md`). With it the six keys are what they were, S and D included. It acts at once.
 - **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R, F and T.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
@@ -413,20 +413,20 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 Rule: C decides **what happens**, also what a key, a click or a held button means. TypeScript says where the pointer is, what is under it, and which key or button changed. It never writes into people, buildings or cells.
 
-`handle_input` 004aa4e0 is converted with all it needs: the key table and its conditions, the control panel, tooltips, message tabs, info panels, pointer tools, middle drag, screen edge, the globe, the encyclopaedia and the menu over the game. `judge/input.py` compares it with the original.
+`handle_input` 004aa4e0 is converted with all it needs: the key table and its conditions, the control panel, tooltips, message tabs, info panels, pointer tools, middle drag, screen edge, the globe, the encyclopaedia and the menu over the game. `tests/original/input.py` compares it with the original.
 
-| TypeScript calls (`game/game.ts`) | When | With |
+| TypeScript calls (`bridge/game.ts`) | When | With |
 | --- | --- | --- |
 | `point(pointed)` | before each tick. A tick has one place: that of the first click that waits, else that of the pointer | place in pixels of 640 x 480; ground, person and thing from the picture; entry of an info panel, link, window button or menu row from the interface |
 | `key(code, down)` | inside `controls` of `tick` | scan code. For keys that go by letter, such as Z and Y, `key_layout` chooses the original's table of the player's keyboard |
 | `mouse(button, down)` | the same | 0xf0 left, 0xf1 right, 0xf2 middle |
 | `pressButton(id)` | any time, happens in the next tick | a button of the control panel, for touch or a mod |
 
-- **Locked input:** when the rules lock the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked, the menu is open or the panel is hidden, like a click there. With the help pointer, the encyclopaedia or the statistics open it is not the same as a click: a click shows the help page of the button, or closes the statistics. There touch uses `point` and `mouse`.
+- **Locked input:** when the engine locks the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked, the menu is open or the panel is hidden, like a click there. With the help pointer, the encyclopaedia or the statistics open it is not the same as a click: a click shows the help page of the button, or closes the statistics. There touch uses `point` and `mouse`.
 - **Menu:** the game or the menu gets all keys and clicks of a tick, whichever was open when the tick began.
-- **What is under the pointer** comes from `Picture.pick`, and `Interface.under` adds what the interface knows: entries of info panels, links, rows of menus, and the place in the rules' screen of what stands elsewhere on ours, such as the message box on wide screens.
-- **Place on the rules' screen:** units from the top left. The last pixels are only sent where our own screen ends, or the C would scroll. In the world view the way of the pointer counts from the middle of the window.
-- **Clicks** are picked at once, on the picture that the player sees, and wait with their place for the next tick. With improved gameplay they do not wait for its time: the rules read them for the next picture, and the rest of the tick comes when it is due (`Controls.hurries`). That happens once in a tick, and not under a menu, a message box or the encyclopaedia. Clicks at another place wait for the tick after it, because the C looks at the place at the start of a tick, for example to choose the order. Keys keep their order between the clicks. What goes down stays down for one tick at least: a tap on a trackpad, or a page that draws slowly, brings press and release at once, and then the C would draw its box from where the last one began. In a menu it can need two or three. The C looks for nothing under the pointer until it has moved after the last key (0x20 of `menu_flags`), and a click while a name is typed only ends the typing: the place that was clicked gets its turn in the next tick, if the button is still down. So the release waits for both.
+- **What is under the pointer** comes from `Picture.pick`, and `Interface.under` adds what the interface knows: entries of info panels, links, rows of menus, and the place in the engine's screen of what stands elsewhere on ours, such as the message box on wide screens.
+- **Place on the engine's screen:** units from the top left. The last pixels are only sent where our own screen ends, or the C would scroll. In the world view the way of the pointer counts from the middle of the window.
+- **Clicks** are picked at once, on the picture that the player sees, and wait with their place for the next tick. With improved gameplay they do not wait for its time: the engine reads them for the next picture, and the rest of the tick comes when it is due (`Controls.hurries`). That happens once in a tick, and not under a menu, a message box or the encyclopaedia. Clicks at another place wait for the tick after it, because the C looks at the place at the start of a tick, for example to choose the order. Keys keep their order between the clicks. What goes down stays down for one tick at least: a tap on a trackpad, or a page that draws slowly, brings press and release at once, and then the C would draw its box from where the last one began. In a menu it can need two or three. The C looks for nothing under the pointer until it has moved after the last key (0x20 of `menu_flags`), and a click while a name is typed only ends the typing: the place that was clicked gets its turn in the next tick, if the button is still down. So the release waits for both.
 - **Focus lost:** as in the original's main loop (004a4450): `cancel_pointer_tool` ends a box as if released and puts a building away, then `forget_input` drops all keys, buttons and what waits. A release for each button would be wrong: with people selected it would be an order. The original then stands still, without turns, pictures or sound, until its window is in front again; a network game goes on. `controls.away` says so. `main.tsx` stops the time of the game, and the sound has to be silent as long.
 - **Command** on a Mac is Ctrl. While it is held no key comes up any more, so all others are released.
 - **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
@@ -444,7 +444,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 ### 6.7 Tests worth keeping
 
 1. `camera.ts` against small recordings of the original (keys, drag, 20 flights, following) at 40, 60, 144 and uneven pictures.
-2. What the browser reports and what the rules hear of it: `controls.test.ts`. What the rules make of it needs the original: chapter 10.
+2. What the browser reports and what the engine hears of it: `controls.test.ts`. What the engine makes of it needs the original: chapter 10.
 3. Box: drawn corners equal to the corners C calculates from the packet.
 
 ## 7. Browser details
@@ -464,7 +464,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 `app/full-screen.ts` is the only place that asks the browser for it. The key, the button, the first tap and the setting call it. Nobody keeps the state: Esc, F11 or a gesture of the phone can end it at any time, so the button, the setting and the edge scrolling ask the browser each time (`isFull`).
 
-- **F** toggles it everywhere: in menus, on the star map, in a mission, in the encyclopaedia, during films and while the input is locked. Neither the rules nor a film hear of the key. It goes by the rule of 5.1, so it is the same key on German, French and Russian keyboards. With Ctrl, Alt or Command it belongs to the browser, and while a text is typed it is a letter. On Colemak the letter F lies on the place of E and turns the view, so there F works only with the original keys; the button and the row always do.
+- **F** toggles it everywhere: in menus, on the star map, in a mission, in the encyclopaedia, during films and while the input is locked. Neither the engine nor a film hear of the key. It goes by the rule of 5.1, so it is the same key on German, French and Russian keyboards. With Ctrl, Alt or Command it belongs to the browser, and while a text is typed it is a letter. On Colemak the letter F lies on the place of E and turns the view, so there F works only with the original keys; the button and the row always do.
 - **The button** stands in the upper right corner of all menus before a game, beside the title, where the original has nothing. For a mouse it is 32 units with only the corners of a screen; under the pointer the words Full Screen (F) light up beside them, which also tells of the key. While they show they belong to the button. Only the left button presses it. For fingers it is 44 CSS pixels high and has the words. A page that has moved up shows only the corners, because its rows pass there. In a mission and on the star map only players with fingers have it, beside the button of the menu (chapter 8), with the same corners. It is gone while the page is full, on the home screen, and where the browser cannot do it.
 - **The first tap on the title page of a phone** fills the screen by itself. That tap means nothing but "go on", the bars of the browser take up to a third of a phone that lies on its side, and the picture needs all of it. A phone is what has a shorter side of less than 600 CSS pixels. It happens once in a visit, until the tab closes, so a player who has left the full screen stays outside.
 - **With it** the page asks for Esc (`navigator.keyboard.lock`, only Chromium), so that Esc still opens the menu; there a long press leaves. It also asks for landscape (`screen.orientation.lock`), which works on Android.
@@ -473,7 +473,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 ## 8. Touch
 
-Everything ends in the clicks, keys and movements of chapters 2 to 6, so the rules never hear the difference. `touch.ts` holds the gestures, `hold.ts` how the land sticks to the fingers, `pinch.ts` the zoom, `typing.ts` the keyboard on the glass. Lengths are CSS pixels.
+Everything ends in the clicks, keys and movements of chapters 2 to 6, so the engine never hears the difference. `touch.ts` holds the gestures, `hold.ts` how the land sticks to the fingers, `pinch.ts` the zoom, `typing.ts` the keyboard on the glass. Lengths are CSS pixels.
 
 | Gesture | Does | Same as |
 | --- | --- | --- |
@@ -507,7 +507,7 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 - **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it. In 2D-HD the same fingers go on to the whole world without a step.
 - **World view:** one finger is the left mouse button. In 2D-HD it holds the ball, and a tap flies there.
 - **Without a finger there is no pointer:** nothing blinks, no edge scrolls, no arrow shows. In menus the last row stays lit.
-- **When a script, a message box or the menu takes the camera,** the fingers let the land go, as with a held mouse button. Until they are up they do nothing more. A pinch still ends in one of the views, but gives way at once if the rules set one, as the Armageddon does.
+- **When a script, a message box or the menu takes the camera,** the fingers let the land go, as with a held mouse button. Until they are up they do nothing more. A pinch still ends in one of the views, but gives way at once if the engine sets one, as the Armageddon does.
 - **Three fingers tap:** only the performance display.
 - **Typing:** names of saved games open the keyboard of the device. A first touch may need a second one on an iPhone, because Safari shows it only in the moment of a touch.
 - **The page** never scrolls, zooms, marks text or opens a menu. `manifest.webmanifest` lets it stand on the home screen, without the bars of the browser.
@@ -547,17 +547,17 @@ Without fingers a small window looks as before.
 
 | Comparison | Checks |
 | --- | --- |
-| `python judge/clicks.py .tools/game` | 44 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
-| `python judge/input.py .tools/game --page new` | the same with random hands. `--page original` with the switch of 5.1 |
-| `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real rules, against the original's own code (`judge/hands.test.ts`) |
-| `node judge/page-hands.ts` | a real browser with mouse and keyboard: message, select, box, walk, build, cast, menu, train. With `--touch` the same with several real fingers, also turning, zooming and the world view |
-| `app/controls/touch.test.ts` | a tap, a box and the other gestures against what the mouse gives the rules |
-| `judge/fingers.test.ts` | mission 1 through the real rules, once with the mouse and once with fingers: select, add, walk, let go, box, hut, Blast. The orders are the same, number by number |
-| `node judge/fingers-page.ts 757 248` | a real browser with nothing but fingers, at any size: title page, options, star map, saving with a typed name, mission, statistics, encyclopaedia, menu, the end of a mission, loading, and back to the main menu. With `--pen` all touches say that they come from a pen |
-| `app/full-screen.test.ts`, `judge/full-screen.test.ts` | who is offered the full screen, what the browser is asked for, and that the button covers nothing of the original at eleven sizes from 320 x 568 to 32:9 |
-| `node judge/full-screen.ts` | a real browser: F on every screen and in a film, the button, the setting, Esc; a phone with fingers; an iPhone, by taking the full screen away from Chromium |
-| `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
+| `python tests/original/clicks.py .tools/game` | 44 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
+| `python tests/original/input.py .tools/game --page new` | the same with random hands. `--page original` with the switch of 5.1 |
+| `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real engine, against the original's own code (`tests/hands.test.ts`) |
+| `node tests/page/page-hands.ts` | a real browser with mouse and keyboard: message, select, box, walk, build, cast, menu, train. With `--touch` the same with several real fingers, also turning, zooming and the world view |
+| `app/controls/touch.test.ts` | a tap, a box and the other gestures against what the mouse gives the engine |
+| `tests/fingers.test.ts` | mission 1 through the real engine, once with the mouse and once with fingers: select, add, walk, let go, box, hut, Blast. The orders are the same, number by number |
+| `node tests/page/fingers-page.ts 757 248` | a real browser with nothing but fingers, at any size: title page, options, star map, saving with a typed name, mission, statistics, encyclopaedia, menu, the end of a mission, loading, and back to the main menu. With `--pen` all touches say that they come from a pen |
+| `app/full-screen.test.ts`, `tests/full-screen.test.ts` | who is offered the full screen, what the browser is asked for, and that the button covers nothing of the original at eleven sizes from 320 x 568 to 32:9 |
+| `node tests/page/full-screen.ts` | a real browser: F on every screen and in a film, the button, the setting, Esc; a phone with fingers; an iPhone, by taking the full screen away from Chromium |
+| `python tests/original/camera.py`, `node tests/original/camera.ts` | chapter 2 |
 
-What is under the pointer is given in the first two; `judge/pointed.py` compares that.
+What is under the pointer is given in the first two; `tests/original/pointed.py` compares that.
 
 **Not tried:** a real pen, the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, a real iPhone, the page on a real home screen, and fingers on a real phone or tablet.

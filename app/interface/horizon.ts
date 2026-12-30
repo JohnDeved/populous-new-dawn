@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Camera, Picture } from '../parts.ts'
 
 /** Units of a cell, and around the world. */
@@ -29,13 +29,13 @@ export interface Place {
  * Cells from the camera to where the land of the original ends straight ahead: at the last row of its
  * corners, or at the edge of a disc, as in the near and the high view (0046e450, 0046e510).
  */
-export function landEnd({ rules, view }: Game): number {
+export function landEnd({ engine, view }: Game): number {
   const {
     bounds_kind: cornered,
     corners,
     draw_diameter: diameter,
-  } = view('view_settings', rules.address('current_view'))
-  return cornered ? rules.data.getInt16(corners + LAST_CORNER, true) : diameter / 2
+  } = view('view_settings', engine.address('current_view'))
+  return cornered ? engine.data.getInt16(corners + LAST_CORNER, true) : diameter / 2
 }
 
 /** What it needs of the `View` of element.ts. */
@@ -70,7 +70,7 @@ export function landBefore(
   for (let row = 1; row < Math.min(rows, ROWS); row++) {
     x += wayX / rows
     y += wayY / rows
-    const height = game.rules.call('calc_point_height', x & 0xffff, y & 0xffff)
+    const height = game.engine.call('calc_point_height', x & 0xffff, y & 0xffff)
     if ((row * CELL * level) / 2 + (place.height - height) * down < NEARER) continue
     const at = project(x, y, Math.max(height, WAVES), found)
     // Land behind the horizon can lie as low, but from there it rises

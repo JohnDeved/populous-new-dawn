@@ -24,7 +24,7 @@ const moment: Moment = {
   screen: { ...screenOf({ width: 640, height: 480, ratio: 1 }, { panel: 0 }), width: 540 },
 }
 
-/** What project_point (0046dbe0) of the original gives, see original/docs/drawing.md, chapter 2. */
+/** What project_point (0046dbe0) of the original gives, see docs/original/drawing.md, chapter 2. */
 const KNOWN = [
   { x: 0, y: 0, height: 0, across: 270, down: 256, bucket: 1792 },
   { x: 512, y: 0, height: 0, across: 320, down: 257, bucket: 1792 },

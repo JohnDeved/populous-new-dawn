@@ -1,6 +1,6 @@
 /** The pointer, and what hangs beside it: an order, a building or a spell in hand (00524cf0). */
-import type { Game } from '../../../game/game.ts'
-import type { Records } from '../../../game/names.ts'
+import type { Game } from '../../../bridge/game.ts'
+import type { Records } from '../../../bridge/names.ts'
 import {
   BUILDING_IN_HAND,
   CLOSING_IN,
@@ -18,7 +18,7 @@ import {
   SPELL_IN_HAND,
   STAR_MAP,
   STAR_MAP_MENU,
-} from '../../../game/situation.ts'
+} from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { NUMBERS, SMALL, widthOf } from '../fonts.ts'
 import { type Item, sprite, text } from '../items.ts'
@@ -47,8 +47,8 @@ const SHAPES = 0x800
 const [READY, TOO_FAR] = [3, -2]
 
 /** The order that a click would give now, 0 for none. */
-const orderOf = ({ globals, rules }: Game) =>
-  rules.bytes[rules.address('click_choices') + globals.click_choice]!
+const orderOf = ({ globals, engine }: Game) =>
+  engine.bytes[engine.address('click_choices') + globals.click_choice]!
 
 const orderType = (game: Game, wanted: number) =>
   rowOf(game, game.globals.order_types, 'order_type', wanted)
@@ -92,12 +92,12 @@ const TOP = -16
 
 export const cursor: Layout = game => {
   if (!isShown(game)) return []
-  const { globals, rules, state } = game
+  const { globals, engine, state } = game
   const { pointer_tool: tool } = globals
-  const onGround = rules.bytes[rules.address('ground_cell') + 2]! & 1
+  const onGround = engine.bytes[engine.address('ground_cell') + 2]! & 1
   const shapes = state.game_flags & LAND_SHAPING && globals.held_input_flags & SHAPES
   if (shapes && onGround && (tool === 0 || tool === SPELL_IN_HAND))
-    return rules.call('cursor_in_shaping_range') & 255 ? [] : [no(0, 0)]
+    return engine.call('cursor_in_shaping_range') & 255 ? [] : [no(0, 0)]
   if (globals.level_flags_1 & (LOCKED | NO_POINTER)) return []
   switch (tool) {
     case BUILDING_IN_HAND:
@@ -114,12 +114,12 @@ export const cursor: Layout = game => {
 }
 
 const onTarget = ({ globals }: Game) => (globals.pointer_target_flags & 1) !== 0
-const onPanel = ({ rules }: Game) => rules.call('pointer_on_hud') !== 0
+const onPanel = ({ engine }: Game) => engine.call('pointer_on_hud') !== 0
 
 function building(game: Game): Item[] {
-  const { globals, rules } = game
-  const entry = rules.address('build_menu_models') + 18 * globals.preview_menu_entry
-  const model = rules.data.getInt16(entry, true)
+  const { globals, engine } = game
+  const entry = engine.address('build_menu_models') + 18 * globals.preview_menu_entry
+  const model = engine.data.getInt16(entry, true)
   const table = globals.building_types
   const { cursor: picture } = rowOf(game, table, 'building_type', model)
   if (!picture) return []
@@ -130,23 +130,23 @@ function building(game: Game): Item[] {
 }
 
 function spell(game: Game): Item[] {
-  const { globals, rules, state, player } = game
+  const { globals, engine, state, player } = game
   const { selected_spell: model } = globals
   if (!model) return []
   const type = rowOf(game, globals.spell_table, 'spell_type', model)
   if (!type.cursor) return []
   const items = [beside(type.cursor, 0, TOP)]
   const target = onTarget(game)
-    ? rules.call(
+    ? engine.call(
         'spell_target_allowed',
         globals.player_tribe,
         1,
         model,
-        rules.address('pointer_point'),
+        engine.address('pointer_point'),
         0
       )
     : -1
-  if (target >= 0 && rules.call('spell_ready_state', player.address, model) === READY) return items
+  if (target >= 0 && engine.call('spell_ready_state', player.address, model) === READY) return items
   items.push(no(type.cursor_x, TOP + type.cursor_y))
   // She has to walk first
   if (target === TOO_FAR && !(state.game_flags & LAND_SHAPING)) {
@@ -220,11 +220,11 @@ export const middleDrag: Layout = ({ globals }) => {
 const menuPointer = (): Item[] => [beside(0, 0, 0, 'fepointe')]
 
 /** The pointer itself. */
-export const pointer: Layout = ({ globals, rules }) => {
+export const pointer: Layout = ({ globals, engine }) => {
   switch (globals.interface_state) {
     case PLAYING:
       if (globals.level_flags_1 & NO_POINTER) return []
-      return [beside(rules.call('cursor_picture'), 0, 0)]
+      return [beside(engine.call('cursor_picture'), 0, 0)]
     case MENUS:
       // The cursor keys hide the arrow
       return globals.menu_flags & MOUSE_MODE ? menuPointer() : []

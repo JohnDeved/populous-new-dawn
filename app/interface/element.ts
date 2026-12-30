@@ -1,5 +1,5 @@
 /** One element on the screen: keeps the list of its layout, and paints it when it changes. */
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Card, Moment, Picture, Screen, Sheet } from '../parts.ts'
 import { Flight } from './flight.ts'
 import { landBefore, type Place } from './horizon.ts'
@@ -79,7 +79,7 @@ export class Element {
     return undefined
   }
 
-  /** The shown time has reached the last turn, see game/clock.ts. */
+  /** The shown time has reached the last turn, see bridge/clock.ts. */
   turn(): void {
     for (const part of this.parts.values()) part.turn?.()
   }

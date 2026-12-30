@@ -1,6 +1,6 @@
 # Picture: land, models, people, sky, globe
 
-What to build in Three.js, how it stays equal to the original, and where modern effects and mods attach. Numbers like 0046dbe0 are functions or data of `d3dpoptb.exe`. `original/docs/drawing.md` describes how the original draws. This page does not repeat it. Chapter 2 corrects it.
+What to build in Three.js, how it stays equal to the original, and where modern effects and mods attach. Numbers like 0046dbe0 are functions or data of `d3dpoptb.exe`. `docs/original/drawing.md` describes how the original draws. This page does not repeat it. Chapter 2 corrects it.
 
 **Marks.** **[T]** tested here, against pictures or draw lists of the running original. **[R]** only read in the code. **[P]** a proposal, not tried.
 **Units.** Map: 512 per cell. **Camera units**: half of that, 256 per cell; heights are not halved. **Original pixel**: one pixel at 640 x 480. A **tick** is 1/40 second, a **turn** 1/12 second.
@@ -53,7 +53,7 @@ game state in WebAssembly memory
  tables (textures, instance buffers)  ---->  vertex shaders: blend, bend, project, paint depth
 ```
 
-The picture **only reads** the state. It never writes to it. Two kinds of drawing code in the original change the state (animation steps, splashes and dust). They belong to the rules side, see chapter 9.
+The picture **only reads** the state. It never writes to it. Two kinds of drawing code in the original change the state (animation steps, splashes and dust). They belong to the engine side, see chapter 9.
 
 | File in `app/picture/` | Holds |
 | --- | --- |
@@ -142,7 +142,7 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 - Each value is a whole number below 2^23. It is exact in a 32-bit float and in a 24-bit depth buffer. All three corners get the same depth, so nothing depends on how a card interpolates.
 - **Among the faces of models** no number is needed: closed faces are drawn in the order of the original's queue with "less", so the first stays on top. Between closed and half transparent faces of one model the step counts up at each change from one to the other. Models with more than six changes share the last step.
 
-`judge/models.ts` checks this against the original's list: 124,953 things in 250 scenes with a view of the ground, and only one pair that overlaps is in another order, in `m3` [T]. It is a triangle whose depth is a hair from the next bucket.
+`tests/original/models.ts` checks this against the original's list: 124,953 things in 250 scenes with a view of the ground, and only one pair that overlaps is in another order, in `m3` [T]. It is a triangle whose depth is a hair from the next bucket.
 
 ### Holes at the foot of a model
 
@@ -152,7 +152,7 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 
 **`Picture.wholeFeet` repairs both with one bit in `ground.ts`:** in a cell with a building, or with scenery that nobody can walk through, which are the Stone Heads, both triangles are painted 0x100 earlier. Nothing else changes: the ground outside of these cells, and a slope in front of them, hide a foot as before. It is on, except in exact pictures. It is a plain boolean for a later setting, and another value counts from the next turn on.
 
-`judge/turning.ts` finds holes in 351 of 5,400 pictures around all standing Stone Heads in the original, and in none of ours. In 15,416 pictures of all kinds of models, on slopes too, it is 926 to 240 [T]. What stays:
+`tests/original/turning.ts` finds holes in 351 of 5,400 pictures around all standing Stone Heads in the original, and in none of ours. In 15,416 pictures of all kinds of models, on slopes too, it is 926 to 240 [T]. What stays:
 
 - 179 pictures of Stone Heads that rise or sink, at most 39 pixels, where the original loses up to 155.
 - A Vault that sinks into the ground. The original leaves it out on purpose: with this rule it would show through the ground.
@@ -216,14 +216,14 @@ Hills and towers behind the edge rise a little above it. 44 covers them all, and
 
 ### Baking tiles
 
-Three steps: the formula of drawing.md chapter 5 up to the palette number, then the `FADE` rows for fog and after it for footprints (`32 + min(12, 3 * marks)`), then the palette. `judge/tiles.py` calls the original's four painting functions with a saved memory: every pixel is equal, with 32 and 16 texels, with fog and footprints [T].
+Three steps: the formula of drawing.md chapter 5 up to the palette number, then the `FADE` rows for fog and after it for footprints (`32 + min(12, 3 * marks)`), then the palette. `tests/original/tiles.py` calls the original's four painting functions with a saved memory: every pixel is equal, with 32 and 16 texels, with fog and footprints [T].
 
 Changed cells are written into the big texture one by one (`tiles.ts`), those beside each other together. Three.js would send the whole texture again, or need a pass that draws into it: on a phone such a pass loads and stores all 64 MB, for a single footprint.
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
 - The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. For each cell it counts how many lie on each pixel, so that painting does not walk through a long list. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
 - Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. The original paints at most 150 in a picture. A version in C is not needed.
-- `judge/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
+- `tests/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
 
 The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe has them, see chapter 8.
 
@@ -257,11 +257,11 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
 - **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
-- **Morphs:** two models of the bank and a mix value per object. The rules change it once per turn; the shader glides on between two turns, but not in exact pictures. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself. The Angel changes between flying and striking over models of her own: these poses are spread evenly over the turns, where the original stops and jumps.
+- **Morphs:** two models of the bank and a mix value per object. The engine changes it once per turn; the shader glides on between two turns, but not in exact pictures. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself. The Angel changes between flying and striking over models of her own: these poses are spread evenly over the turns, where the original stops and jumps.
 - **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. The doorway of a Large Hut is a face without a mode, which only the pointer finds; its cut is seen all the same (`HIDDEN` in `banks.ts`). [T]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
-- **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
+- **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The engine counts them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
 - **Debris** (kind 12): one triangle or square each, always in the sorted list. Between two turns it goes on turning, which the original does not do. [T]
 
 Models in the encyclopaedia and what flies to the control panel are drawn over the world in the same picture (`over.ts`). The interface hands over their triangles and pictures, and they go through a sorted list of their own, between its painted sheets.
@@ -278,7 +278,7 @@ Copy the place and the way of the last turn, for all objects, in `Part.turn()`. 
 
 ### Per picture
 
-Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,738 in all, with shadows, swamps and rings (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws, and shows one of them only in its next picture. The same happens to a splash beside a boat in `demo-5`. All others of 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people, are the same [T].
+Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,738 in all, with shadows, swamps and rings (`tests/original/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws, and shows one of them only in its next picture. The same happens to a splash beside a boat in `demo-5`. All others of 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people, are the same [T].
 
 - **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 follow the scale of the camera, and sprites shrink a little from bucket 0x700 on (00476090). `size.ts` says the size of everything that belongs to a sprite. The player can choose sizes by distance, chapter 12.
 - **Rounding:** the original cuts the anchor to whole original pixels. We round to whole **screen** pixels: sharp, and three times finer at 1440p.
@@ -339,7 +339,7 @@ Where a corner of the box or a crossing lies close to the border of a cell, the 
 
 ### Globe
 
-One triangle over the whole screen. The shader finds the place on the map for each pixel: right away for the round globe, with three steps of Newton's method while it opens. So there is no mesh, its edge is smooth, and nothing trembles while it turns. `disc.ts` has the same projection for the processor, for everything that lies on the globe. How the original does it: `original/docs/drawing.md`, chapter 10.
+One triangle over the whole screen. The shader finds the place on the map for each pixel: right away for the round globe, with three steps of Newton's method while it opens. So there is no mesh, its edge is smooth, and nothing trembles while it turns. `disc.ts` has the same projection for the processor, for everything that lies on the globe. How the original does it: `docs/original/drawing.md`, chapter 10.
 
 Its light, for a point `px, py` from the middle in disc radii, y down, and `d = px² + py²`:
 
@@ -362,7 +362,7 @@ All 3,594 vertices of a globe picture had exactly these values [T]. We calculate
 
 ### Star map
 
-`space.ts` draws the screen `interface_state` 10 alone: sun, 24 planets and moons, 22 orbits, 1,000 stars, four draw calls. The rules move bodies and camera in ticks, and the picture blends between two of them. The projection keeps the original's 400 units, so a wide window shows more space at the sides. What the original does in 004e3bc0, 00455810 and 004e35c0:
+`space.ts` draws the screen `interface_state` 10 alone: sun, 24 planets and moons, 22 orbits, 1,000 stars, four draw calls. The engine moves bodies and camera in ticks, and the picture blends between two of them. The projection keeps the original's 400 units, so a wide window shows more space at the sides. What the original does in 004e3bc0, 00455810 and 004e35c0:
 
 - **Balls** are flat discs with a texture that is bent like a ball: the place on it goes with the angle to the front, a quarter of the texture for each radian, half of it for the sun. The original makes them of `floor(1.2 / a)` rings, and `a` falls from pi/5 to pi/17 with the size. The last ring lies before the edge, so a small planet shows only 0.7 of its radius, and it jumps while it grows. Ours has the same size on average and grows evenly.
 - **Light** is the one of the globe with other numbers. It comes from the right above, wherever the sun is: `v = clamp(170 * L, 56, 170)`, `n^4 / 5`, rim `4 * (d - 0.9)`. The colour is `texture * min(2v, 255) + max(0, 2v - 256)`.
@@ -370,11 +370,11 @@ All 3,594 vertices of a globe picture had exactly these values [T]. We calculate
 - **The sun's fire:** the original moves each corner of its triangles on the texture by chance, up to 0.03. Ours has a small grid of such movements. Its glow is a red ring from 0.8 to 1.2 radii, strongest at 0.96, and hides the orbits behind it.
 - **Orbits** are ribbons, 2 units wide in space, which face the camera. They get darker until a distance of 2,000. The original has 100 pieces, ours 400. Ribbons thinner than a pixel stay one pixel wide and get weaker. The original draws them with gaps.
 - **Depth** counts as in the original: a ball is a cone for the card, its front `radius * sin(pitch)` nearer than its edge. So an orbit goes in at the middle of its planet and comes out behind it.
-- **Exact pictures** have the original's sizes, 100 pieces and the small textures. `judge/look.ts 'star-map*'` compares them: 0.2 to 0.4 of 255 on average. The sun is judged by its average colours only.
+- **Exact pictures** have the original's sizes, 100 pieces and the small textures. `tests/original/look.ts 'star-map*'` compares them: 0.2 to 0.4 of 255 on average. The sun is judged by its average colours only.
 
 ### Minimap
 
-A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at the place of the map (`Picture.mapAt`), under a hole in the control panel, and scrolled and turned in the shader. Dots are drawn over it and turn with it. Colours, dots and who shows: `original/docs/drawing.md`, chapter 11.
+A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at the place of the map (`Picture.mapAt`), under a hole in the control panel, and scrolled and turned in the shader. Dots are drawn over it and turn with it. Colours, dots and who shows: `docs/original/drawing.md`, chapter 11.
 
 - The original counts in cells and whole pixels, and its map jumps from cell to cell. Ours moves smoothly, with land and dots at their true places; that is at most 1.5 pixels of 640 x 480 away. Exact pictures first put land and dots into the original's 100 x 96 pixels (`whole-map.ts`) and turn those.
 - We keep the size of building dots as it is, with the original's bug.
@@ -385,13 +385,13 @@ A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at th
 
 | Clock | Rate | Drives |
 | --- | --- | --- |
-| turn | 12 per second | rules, people's animation, waves |
+| turn | 12 per second | engine, people's animation, waves |
 | **tick** | 40 per second | `frame_counter`, `step_animations`, flames, halo, lightning, blink, globe steps |
 | picture | display | blending, camera, sorting |
 
 `controls.md` takes 40 as the truth as well. In script flights a tick is 41 ms, while a reward flies 50 ms (`plan.md` 5). The game loop does, for each tick that is due: counter + 1, the turns that are due, `step_animations`, `step_animated_tiles`. This is the original's order. At 144 pictures per second most pictures have no tick, at 30 some have two. So effects run at the original's speed on every display.
 
-**Belongs to the rules side, not to the picture:** `step_animations` (rules read its results), and the splashes and dust that drawing creates (004708d0). They take object numbers. The C function `draw_land` does this once per tick for the objects in the original's own drawn area, from the camera values in the tribe record. So the size of a window cannot change the game. `judge/drawn.py` compares it with the original.
+**Belongs to the engine side, not to the picture:** `step_animations` (the engine reads its results), and the splashes and dust that drawing creates (004708d0). They take object numbers. The C function `draw_land` does this once per tick for the objects in the original's own drawn area, from the camera values in the tribe record. So the size of a window cannot change the game. `tests/original/drawn.py` compares it with the original.
 
 ### Blending
 
@@ -439,7 +439,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 - **Frame limit** (`pace.ts`): off is the standard. It leaves out whole refreshes, always as many, so the pictures stay evenly apart. The rate is the even one nearest to 60: 60 at 60, 120 and 240 Hz, 72 at 144, 55 at 165, 50 at 100, 45 at 90, and 75 at 75. On an M1 Pro at 120 Hz in 2D-HD all of 1,158 pictures stayed for two refreshes, the card had half the work and the processor three quarters. The performance display then takes the limit for the rhythm of the screen. Films and the speed test have no limit.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - **Shaders** are built while a screen loads, for a mission, the star map and the menus (`prepare` in `picture.ts`). Else the first picture that needs one would wait.
-- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. If that fails, it is tried again and the game waits, see `platform.md` 3. So nobody may keep the canvas or a texture outside the layers.
+- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node tests/page/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. If that fails, it is tried again and the game waits, see `platform.md` 3. So nobody may keep the canvas or a texture outside the layers.
 
 ## 11. Where we do not match exactly
 
@@ -458,7 +458,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Nothing missing when very much is on screen | the original stops drawing |
 | Star map: the glass behind a list lies over everything | in the original near orbits stick out of it, because it lies at a fixed depth |
 
-**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing, and the original's holes at the feet of models. It also leaves out all cells, with what stands on them, that the original does not draw (`game/drawn-land.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
+**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing, and the original's holes at the feet of models. It also leaves out all cells, with what stands on them, that the original does not draw (`bridge/drawn-land.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `tests/original/display.py` cuts those. It exists for the tests and is not a player option.
 
 ## 12. The player's choices
 
@@ -551,8 +551,8 @@ What the standard picture already does for effects of light:
 | Option | How | Cost |
 | --- | --- | --- |
 | Real shadows | one map of the visible 44 cells from the sun's fixed direction (1,1,1); land and models cast; people as upright cards. Replaces shadow sprites and the painted shade | medium |
-| Lights | list of up to 32 lights per picture: place, height, colour, radius. The rules' `terrain_light` records come first, then fires, Firestorm, Lightning, shots. Per pixel on land and models | medium |
-| Water | replaces only the colour of sea pixels: moving normals, sky reflection from the cloud plane, foam from the coast bits. Waves and coast stay where the rules have them | medium |
+| Lights | list of up to 32 lights per picture: place, height, colour, radius. The engine's `terrain_light` records come first, then fires, Firestorm, Lightning, shots. Per pixel on land and models | medium |
+| Water | replaces only the colour of sea pixels: moving normals, sky reflection from the cloud plane, foam from the coast bits. Waves and coast stay where the engine has them | medium |
 | Ambient occlusion | at half size from distance and normals, only on land and models | high |
 | Bloom | from full white faces, alpha sprites and glow above 32, not from bright sky | low |
 | Fog | replaces "darker with distance" by a mix toward the sky's colour at the horizon. Also removes black silhouettes of far towers | none |
@@ -570,7 +570,7 @@ For weak devices: a lower resolution of the world, land detail Low, no smoothed 
 - **Tiles** of the models in full colour lie over those of the landscape, before finer ones are made of them.
 - **Shades** are functions from node to node: `land`, `models`, `sorted`, `sky`, and `world` for the finished picture. They run in the order of the mods. Without one the shaders are the same as before, to the letter. With one for `world` the picture takes the way through a target of its own, as with a filter.
 - **Layers** draw things of their own in the world. `View.smooth` gives them a depth that fits between the buckets of the original.
-- **Models** are changed in the game's memory, after the rules have loaded them and before we read them.
+- **Models** are changed in the game's memory, after the engine has loaded them and before we read them.
 - Not there: more than 256 tiles, larger tiles for one model, pictures of people in full colour, lights, and hooks on places instead of colours.
 
 ## 14. File formats
@@ -638,9 +638,9 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 | Ultra | the town once more |
 | 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
 
-- **Each scene begins with a fresh mission,** and with the state of the rules as it was before the first scene. So it is the same whatever was played before it: the rules take something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
+- **Each scene begins with a fresh mission,** and with the state of the engine as it was before the first scene. So it is the same whatever was played before it: the engine takes something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
 - **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.
-- **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum at the end of a scene is the same everywhere with the same version; another one means that something besides the rules has changed the game. It is the one of the recordings (`checksum` in recording.ts) and covers all of `game_state`.
+- **It counts ticks, not time:** 60 to settle down, then 160 that are measured. It stands in the place of the player's hands, so mouse and keys change nothing. A slow machine plays the same game, only longer. So the checksum at the end of a scene is the same everywhere with the same version; another one means that something besides the engine has changed the game. It is the one of the recordings (`checksum` in recording.ts) and covers all of `game_state`.
 - **Then the world stands still** for about two seconds, and the same picture is drawn in groups that keep the card busy. A card that has little to do slows down, so only these times can be compared. The first picture of a group counts for nothing, because it wakes the card up, and only the quicker half of the groups counts, because other programs only add time.
 - **"Without":** in turns with the whole picture, one thing in the world is hidden, such as the land, the models, the sorted list or the grass. Meshes with a `name` take part.
 - **Each pass has its own time.** A card with tiles begins a pass before the last one has ended, so a pass counts from the end of all before it (`clocks.ts`). The names come from the files of 2D-HD (`Hd.drawers`) and from the textures that are drawn into. Beside it stands what the processor needs to hand the pass over.
@@ -649,7 +649,7 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 
 "Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work.
 
-On an Apple M5 at 3600 x 1956 two runs of the same version differ by about 1 % for the card. The times agree with `judge/price.ts`, and with the plain time that 60 pictures without a pause take.
+On an Apple M5 at 3600 x 1956 two runs of the same version differ by about 1 % for the card. The times agree with `tests/page/price.ts`, and with the plain time that 60 pictures without a pause take.
 
 **The report.** "Save the report" gives a zip file (`speedreport.ts`). Nothing is ever sent.
 
@@ -662,7 +662,7 @@ On an Apple M5 at 3600 x 1956 two runs of the same version differ by about 1 % f
 
     node tools/speed-compare.ts before.zip after.zip
 
-puts two reports of the same machine and window side by side, and shows what has changed by more than the noise. `judge/price.ts` does more for one change: it draws old and new code in turn, and finds pixels that differ.
+puts two reports of the same machine and window side by side, and shows what has changed by more than the noise. `tests/page/price.ts` does more for one change: it draws old and new code in turn, and finds pixels that differ.
 
 The first form of the test, with six scenes in the original's look one after the other, measured in Chrome with WebGPU:
 
@@ -678,15 +678,15 @@ In the screenshot from the T4 the world is black, and only the interface shows. 
 
 ## 16. Tests
 
-**Reference:** `judge/picture.py` lets the original draw a scene in the emulator, and saves the picture, the list of draw calls and the memory at the start of drawing. Our picture is made from **the same memory**, so nothing needs to be equal by luck.
+**Reference:** `tests/original/picture.py` lets the original draw a scene in the emulator, and saves the picture, the list of draw calls and the memory at the start of drawing. Our picture is made from **the same memory**, so nothing needs to be equal by luck.
 
 Six comparisons:
 
-1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
-2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. In any box thin parts at the border of a cell can differ (chapter 7, Marks): of 13 scenes with a box 7 agree in full, in the others 3 to 13 triangles are missing or too many, of 44 to 662.
-3. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
-4. **Steps,** `python judge/drawn.py`: splashes, dust, morphs and the wobble after a blast, which the original makes while it draws. The state of the game after it must be the same byte by byte.
-5. **All around a model,** `python judge/turning.py`, then `node judge/turning.ts`: the camera turns around every kind of model, also on slopes and while it sinks. The triangles must be the original's, and at each pixel the same thing must be in front. It also finds holes, in the original and in ours as the player sees it. `judge/turning-page.ts` checks that the card shows the same, in any window.
+1. **The pointer,** in Node: `python tests/original/pointed.py`, then `node tests/original/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
+2. **Marks,** in Node: `python tests/original/marks.py`, then `node tests/original/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. In any box thin parts at the border of a cell can differ (chapter 7, Marks): of 13 scenes with a box 7 agree in full, in the others 3 to 13 triangles are missing or too many, of 44 to 662.
+3. **Numbers,** in Node, no browser, `node tests/original/people.ts` and `node tests/original/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
+4. **Steps,** `python tests/original/drawn.py`: splashes, dust, morphs and the wobble after a blast, which the original makes while it draws. The state of the game after it must be the same byte by byte.
+5. **All around a model,** `python tests/original/turning.py`, then `node tests/original/turning.ts`: the camera turns around every kind of model, also on slopes and while it sinks. The triangles must be the original's, and at each pixel the same thing must be in front. It also finds holes, in the original and in ours as the player sees it. `tests/page/turning-page.ts` checks that the card shows the same, in any window.
 6. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and four villages.
@@ -700,7 +700,7 @@ Six comparisons:
 
 What is left are single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
 
-**With models, people and effects** [T]: `judge/look.ts` on the 42 scenes of spells, fights, falling buildings and the open Vault, on both backends, with the shadows of `shadows.ts`. All are within the limits, and WebGPU and WebGL2 give the same numbers. The largest are:
+**With models, people and effects** [T]: `tests/original/look.ts` on the 42 scenes of spells, fights, falling buildings and the open Vault, on both backends, with the shadows of `shadows.ts`. All are within the limits, and WebGPU and WebGL2 give the same numbers. The largest are:
 
 | Area | Average difference | Off by more than 32 |
 | --- | ---: | ---: |
@@ -708,7 +708,7 @@ What is left are single pixels on the edges of triangles, and the fine places of
 | 45 rows above the horizon | 1.63, `spell-ghosts` | 0.77 %, `spell-volcano-lava` |
 | Sky above them | 1.01, `fight-big-near` | 0.32 %, the same |
 
-`look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. What is left are single pixels at edges, and the outlines of people in near views.
+`look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `tests/original/scene.ts`. Without it walking people stand elsewhere. What is left are single pixels at edges, and the outlines of people in near views.
 
 Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader` for WebGPU without a graphics card. Without them everything WebGPU draws stays black.
 

@@ -1,7 +1,7 @@
-// What the rules hear of the settings, and what the settings hear of the rules.
+// What the engine hears of the settings, and what the settings hear of the engine.
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import type { Game } from '../game/game.ts'
+import type { Game } from '../bridge/game.ts'
 import {
   AUTOCAST,
   DEMO_SHOWS,
@@ -13,7 +13,7 @@ import {
   NO_HINTS,
   PLAYING,
   SKY,
-} from '../game/situation.ts'
+} from '../bridge/situation.ts'
 import type { Controls, Sound } from './parts.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import { createSettings } from './settings.ts'
@@ -53,7 +53,7 @@ function open(steady = false) {
   const game = {
     globals,
     hooks: { add: (_: string, { after }: { after(): void }) => (start = after) },
-    rules: { call: (name: string) => void calls.push(name) },
+    engine: { call: (name: string) => void calls.push(name) },
     order: (_: number, by: number) => void orders.push(by),
   }
   const settings = createSettings()
@@ -72,7 +72,7 @@ function open(steady = false) {
   return { settings, globals, controls, calls, orders, part, tick, start: () => start() }
 }
 
-test('the rules get the settings when the program starts, and not before', () => {
+test('the engine gets the settings when the program starts, and not before', () => {
   const { settings, globals, start, tick } = open()
   settings.set('sound volume', 50)
   tick()

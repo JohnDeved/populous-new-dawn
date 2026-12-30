@@ -1,8 +1,8 @@
-// Needs `python original/build.py wasm` and the packs of tools/pack.ts.
+// Needs `python engine/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
+import { isBuilt, isPacked, readPack, readProgram } from '../../bridge/built.ts'
+import { Game } from '../../bridge/game.ts'
 import { createFiles } from './files.ts'
 
 const skip = !isBuilt() || !isPacked()

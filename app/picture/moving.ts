@@ -23,7 +23,7 @@ export class Moving {
   /** Where this object is shown. The original does not blend on its maps. */
   locate(object: number, turnPart: number): void {
     const { stage, at } = this
-    const { data } = stage.game.rules
+    const { data } = stage.game.engine
     this.x = data.getUint16(object + at.x, true)
     this.y = data.getUint16(object + at.y, true)
     if (stage.exact) return

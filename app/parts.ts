@@ -6,10 +6,10 @@
  */
 import type * as React from 'react'
 import type * as THREE from 'three/webgpu'
-import type { Tick } from '../game/clock.ts'
-import type { Game, Mod, Pointed } from '../game/game.ts'
-import type { Records } from '../game/names.ts'
-import type { PlaceHook, Places } from '../game/places.ts'
+import type { Tick } from '../bridge/clock.ts'
+import type { Game, Mod, Pointed } from '../bridge/game.ts'
+import type { Records } from '../bridge/names.ts'
+import type { PlaceHook, Places } from '../bridge/places.ts'
 import type * as Items from './interface/items.ts'
 import type { Box, Item } from './interface/items.ts'
 import type * as Kit from './picture/kit.ts'
@@ -27,11 +27,11 @@ export interface Part {
    * 10 the star map, 12 the credits.
    */
   screen?(): void | Promise<void>
-  /** After each tick of the rules. */
+  /** After each tick of the engine. */
   tick?(tick: Tick): void
-  /** The rules have read the input of the next tick before its time. */
+  /** The engine has read the input of the next tick before its time. */
   input?(): void
-  /** Take over the places of everything that moves with the turns, see game/clock.ts. */
+  /** Take over the places of everything that moves with the turns, see bridge/clock.ts. */
   turn?(): void
   /** Once per picture. */
   draw?(moment: Moment): void
@@ -63,7 +63,7 @@ export interface Camera {
   centreX: number
   centreY: number
   horizon: number
-  /** Number of the view, see original/docs/drawing.md. */
+  /** Number of the view, see docs/original/drawing.md. */
   preset: number
   /** 0 on the ground, 1 at the world view. */
   globe: number
@@ -380,8 +380,8 @@ export interface Setting<T extends number | string | boolean = any> {
   set(value: T): void
   /** Not here, for example on this device: then it is grey, with this reason. */
   missing?(): string | undefined
-  /** It changes the rules, so a recorded game says when it is not the standard. */
-  rules?: boolean
+  /** It changes the engine, so a recorded game says when it is not the standard. */
+  engine?: boolean
   /** Only of use while this holds, such as the strength of a filter that is on. */
   shown?(value: (name: string) => unknown): boolean
 }
@@ -435,7 +435,7 @@ export interface Interface extends Part {
    */
   wheel(by: number, notches: number): boolean
   /**
-   * What the rules want to know of it. `screen` is there if the message box or a message tab has
+   * What the engine wants to know of it. `screen` is there if the message box or a message tab has
    * another place on the original's screen. It counts more than the pointer's own place.
    */
   under(x: number, y: number): Partial<Pointed>
@@ -464,12 +464,12 @@ export interface Interface extends Part {
   /** Short ways to write what an element shows. */
   readonly items: typeof Items
   readonly ownRow: OwnRow
-  /** A press here is on it, so it is carried out. The rules must not hear of the press then. */
+  /** A press here is on it, so it is carried out. The engine must not hear of the press then. */
   pressOwnRow(x: number, y: number): boolean
 }
 
 /**
- * A row of our own in the menu over a game: "Report a Bug". The rules do not know it, so a recorded game
+ * A row of our own in the menu over a game: "Report a Bug". The engine does not know it, so a recorded game
  * plays the same without it.
  */
 export interface OwnRow {
@@ -477,7 +477,7 @@ export interface OwnRow {
   act?: (() => void) | undefined
   /** A window of ours lies over the menu, so nothing of it is drawn. */
   covered: boolean
-  /** A key goes down, by its scan code. True: it was for this row, and the rules must not hear of it. */
+  /** A key goes down, by its scan code. True: it was for this row, and the engine must not hear of it. */
   takesKey(code: number): boolean
 }
 
@@ -494,13 +494,13 @@ export interface Controls extends Part {
   /** The player's hands on the camera, once per picture. */
   move(dt: number): void
   /**
-   * Before each tick: tell the rules what is under the pointer, or under a waiting click. A recorded game
+   * Before each tick: tell the engine what is under the pointer, or under a waiting click. A recorded game
    * answers whether a turn belongs to it.
    */
   aim(): boolean | void
-  /** Waiting clicks and keys. The rules call it where the original reads its input. */
+  /** Waiting clicks and keys. The engine calls it where the original reads its input. */
   deliver(): void
-  /** Something waits that the rules should hear now and not with the next tick. */
+  /** Something waits that the engine should hear now and not with the next tick. */
   readonly hurries?: boolean
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
@@ -697,7 +697,7 @@ export interface Saves {
 /**
  * What an element of the interface shows now. It only reads, and gives the same for the same memory.
  * It can be the very same items: who wants to change one copies it. Hooks get copies.
- * The rules know the pointer on their own screen only. `pointer` says where it is on ours, in units,
+ * The engine knows the pointer on its own screen only. `pointer` says where it is on ours, in units,
  * once it has moved.
  */
 export type Layout = (game: Game, screen: Screen, pointer?: { x: number; y: number }) => Item[]
@@ -764,7 +764,7 @@ export interface Keep {
 /** What a mod gets. Everything it adds through this goes away with it. See app/docs/mods.md. */
 export interface Api extends Pick<Mod, 'hook' | 'on'> {
   readonly info: ModInfo
-  /** The rules: read, call, give orders. What is written or hooked past this object stays. */
+  /** The engine: read, call, give orders. What is written or hooked past this object stays. */
   readonly game: Game
   /** Other numbers in a record of the memory, such as the price of a spell, until the mod goes. */
   change<T extends { readonly address: number }>(
@@ -832,7 +832,7 @@ export interface Model {
   readonly faces: readonly Records['facs0_struct'][]
 }
 
-/** Something that stands in a mission from the start. See original/docs/missions.md. */
+/** Something that stands in a mission from the start. See docs/original/missions.md. */
 export interface Placed {
   /** `object.class`: 1 a person, 2 a building, 5 scenery and so on. */
   class: number

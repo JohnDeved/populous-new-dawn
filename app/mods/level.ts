@@ -1,5 +1,5 @@
-/** Missions of mods. original/docs/missions.md has the form of the files. */
-import type { Game } from '../../game/game.ts'
+/** Missions of mods. docs/original/missions.md has the form of the files. */
+import type { Game } from '../../bridge/game.ts'
 import type { Level, Placed } from '../parts.ts'
 
 /** Cells along each side, and units of the map in a cell. */

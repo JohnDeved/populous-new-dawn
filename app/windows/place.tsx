@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { type Root, createRoot } from 'react-dom/client'
-import type { Game } from '../../game/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Art, Complain } from '../parts.ts'
 import { type Dress, dress } from './parts/art.ts'
 

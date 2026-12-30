@@ -11,18 +11,18 @@ import {
 import { extname, join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, transformWithOxc } from 'vite'
-import { isPacked } from './game/built.ts'
+import { isPacked } from './bridge/built.ts'
 import { loadingPicture } from './tools/loading-picture.ts'
 
-/** Folders with what the page needs to play: the built rules and the packed files of the game. */
-const NEEDED = { '/rules/': 'original/out/wasm', '/packs/': 'packs' }
+/** Folders with what the page needs to play: the built engine and the packed files of the game. */
+const NEEDED = { '/engine/': 'engine/out/wasm', '/packs/': 'packs' }
 /** Folders outside the app that the page reads while we work on it. */
 const FOLDERS = {
   ...NEEDED,
   '/game/': '.tools/game',
   '/reference/': '.tools/reference',
 }
-const UNWATCHED = ['.tools', 'dist', 'original', 'packs', 'work']
+const UNWATCHED = ['.tools', 'dist', 'engine', 'packs', 'work']
 const TYPES: Record<string, string> = { '.wasm': 'application/wasm', '.json': 'application/json' }
 
 /** Each folder in here with a mod.json is a mod that comes with the page, see app/docs/mods.md. */
@@ -115,7 +115,7 @@ function firstView(): Plugin {
   }
 }
 
-/** `vite build --mode game` puts rules, packs and mods into the build, so that it can be played. */
+/** `vite build --mode game` puts engine, packs and mods into the build, so that it can be played. */
 function gameFiles(): Plugin {
   return {
     name: 'game files',
