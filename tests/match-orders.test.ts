@@ -2,8 +2,9 @@
 // in time, late, or never arrive, and what he sees when the server is silent or his guess was wrong.
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
+import { HEAP } from '../bridge/engine.ts'
 import type { Game } from '../bridge/game.ts'
-import { MOUSE } from '../bridge/input.ts'
+import { MOUSE, type Pointed } from '../bridge/input.ts'
 import { GAP, Match } from '../bridge/match.ts'
 import { mayGive } from '../bridge/match-orders.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -24,6 +25,7 @@ import { booted, files, skip } from './match-play.ts'
 const TURN = 1000 / 12
 /** Classes of objects, two models of the first, and one of the last. */
 const [PERSON, BUILDING, VEHICLE, PLAN, HELPER, BRAVE, SPY, POST] = [1, 2, 4, 9, 10, 2, 5, 16]
+const [SCENERY, TREE, STONE_HEAD, BOAT, BALLOON] = [5, 1, 9, 1, 3]
 /** Commands: build, choose only this one, one more, send, leave (only the server), end of a level, pause, guard post. */
 const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST, CAST] = [
   0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62, 0x51,
@@ -36,12 +38,20 @@ const POST_ENTRY = 16
 const REMOVES_POST = 0x7a
 /** The bytes of an object after its places in lists. */
 const [CONTENT, OBJECT] = [0x26, 179]
+/** Where the program's data begins, and in it the objects. */
+const [DATA, OBJECTS] = [0x580000, 0x89d178 + 0x432b0]
 /** Class of a spell that has been cast, and the model of the last one. */
 const [SPELL, ARMAGEDDON] = [11, 18]
 /** An arrow key. */
 const UP = 0xc8
 /** Goes to a place on the ground, and attacks somebody. */
 const [WALK, ATTACK] = [3, 0x1c]
+/** Goes into his building, attacks one, chops a tree, boards a boat or balloon, and prays. */
+const [ENTER, RAID, CHOP, BOARD, PRAY] = [8, 0x13, 7, 0x16, 0x1b]
+/** Bit of `load_level_flags`: what is under the pointer decides the order. */
+const HAS_CHOSEN = 0x20000
+/** And there: the view shakes with the next picture. */
+const SHAKES = 0x40
 type Order = readonly [seat: number, command: number, first: number, second: number]
 
 /** An order as the server sends it, with its turn and seat. */
@@ -57,6 +67,8 @@ let booting: Promise<Game> | undefined
 /** The player of tribe 0 in a match of two. One game does for all of these tests, one after the other. */
 async function table(t: TestContext) {
   const game = await (booting ??= booted(80))
+  // As on a new page. Whoever has chosen somebody once has it for good, also in the next match
+  game.globals.load_level_flags &= ~HAS_CHOSEN
   let now = 1000
   const sent: Uint8Array[] = []
   const told: string[] = []
@@ -415,6 +427,164 @@ test('a click on an enemy is still an attack after the match has gone back', { s
   click(foe)
   const [picked, sent] = orders()
   assert.deepEqual([picked![12], sent![12], sent![4]], [PICK, SEND, ATTACK])
+})
+
+/** What the player clicks. */
+type Place = Pick<Pointed, 'ground' | 'person' | 'thing'>
+const onPerson = ({ id, x, y }: Records['object']) => ({ person: id, ground: { x, y } })
+const onThing = ({ id, x, y }: Records['object']) => ({ thing: id, ground: { x, y } })
+/**
+ * He chooses people and clicks on things. Which orders does each row give? A busy enemy does something unforeseen
+ * in every turn, so the match goes back all the time.
+ */
+async function clicks(t: TestContext, busy: boolean) {
+  const it = await table(t)
+  const { braves, create, game, match, orders, other, server, turn } = it
+  const { engine, player } = game
+  const scenery = (model: number) => {
+    const all: Records['object'][] = []
+    game.each(one => void (one.model === model && all.push(one)), SCENERY)
+    return all[0]!
+  }
+  const things: Record<'hut' | 'hisHut' | 'boat' | 'balloon', Records['object']>[] = []
+  const mod = game.mod('things')
+  t.after(() => mod.remove())
+  mod.hook('step_countdown', {
+    before() {
+      if (game.state.order_turn !== 100) return
+      things[0] = {
+        hut: create(BUILDING, 1, 0, 3000),
+        hisHut: create(BUILDING, 1, 1, 3000),
+        boat: create(VEHICLE, BOAT, 0, 1000),
+        balloon: create(VEHICLE, BALLOON, 0, 1500),
+      }
+      // Only the Shaman may use it
+      const trigger = engine.call('vault_trigger', scenery(STONE_HEAD).address)
+      engine.bytes.set([3], trigger + 0x68)
+      engine.bytes.set([1], trigger + 0x6d)
+    },
+  })
+  play(it, 125)
+  let [back, told] = [0, 0]
+  const replace = match['replace'].bind(match)
+  match['replace'] = () => (back++, replace())
+  const click = (place: Place) => {
+    // The pointer rests there before and after, while turns go by
+    for (const down of [undefined, undefined, true, false, undefined, undefined]) {
+      game.point({ screen: { x: 300, y: 200 }, ...place })
+      turn(() => {
+        if (down !== undefined) game.mouse(MOUSE.left, down)
+        match.give()
+      })
+      const own = orders().slice(told)
+      told += own.length
+      server(
+        match.turn - 1,
+        ...own.map(packet => record(new DataView(packet.buffer).getUint32(0, true), 0, packet)),
+        ...(busy ? [other(match.turn - 1, 1, LET_GO, 0, 0)] : [])
+      )
+    }
+  }
+  const { hut, hisHut, boat, balloon } = things[0]!
+  const { start_x: x, start_y: y } = player
+  const shaman = onPerson(game.view('object', player.shaman))
+  const head = onThing(scenery(STONE_HEAD))
+  const [brave, sailor, pilot] = braves().map(onPerson) as [Place, Place, Place]
+  const water = { ground: { x: 0, y: 0 } }
+  const rows: Record<string, Place[]> = {
+    ground: [brave, { ground: { x: x + 1500, y } }],
+    water: [brave, water],
+    'enemy man': [brave, onPerson(braves(1)[0]!)],
+    'enemy hut': [brave, onThing(hisHut)],
+    'own hut': [brave, onThing(hut)],
+    tree: [brave, onThing(scenery(TREE))],
+    'boat, water': [sailor, onThing(boat), water],
+    'balloon, water': [pilot, onThing(balloon), water],
+    'stone head': [brave, head],
+    'stone head, Shaman': [shaman, head],
+  }
+  const given = Object.entries(rows).map(([name, places]) => {
+    const before = orders().length
+    places.forEach(click)
+    return [name, orders().slice(before)] as const
+  })
+  return { given, back }
+}
+
+test('a click gives the same order however busy the enemy is', { skip }, async t => {
+  const runs: Awaited<ReturnType<typeof clicks>>[] = []
+  await t.test('quiet', async one => void runs.push(await clicks(one, false)))
+  await t.test('busy', async one => void runs.push(await clicks(one, true)))
+  assert.equal(runs[0]!.back, 0)
+  assert.ok(runs[1]!.back > 50)
+  // The first order of each row chooses somebody
+  const kinds = runs[0]!.given.map(([name, all]) => [name, ...all.slice(1).map(one => one[4])])
+  assert.deepEqual(kinds, [
+    ['ground', WALK],
+    ['water'],
+    ['enemy man', ATTACK],
+    ['enemy hut', RAID],
+    ['own hut', ENTER],
+    ['tree', CHOP],
+    ['boat, water', BOARD, WALK],
+    ['balloon, water', BOARD, WALK],
+    ['stone head'],
+    ['stone head, Shaman', PRAY],
+  ])
+  // All of an order but its turn
+  const [quiet, busy] = runs.map(({ given }) =>
+    given.map(([name, all]) => [name, ...all.map(one => one.slice(4).join(' '))])
+  )
+  assert.deepEqual(busy, quiet)
+})
+
+test('to go back to the same turns changes nothing in memory', { skip }, async t => {
+  const it = await table(t)
+  const { braves, create, game, goBack, order, turn } = it
+  const { engine, globals, player, state } = game
+  const mod = game.mod('ride')
+  t.after(() => mod.remove())
+  mod.hook('step_countdown', {
+    before() {
+      if (state.order_turn !== 140) return
+      game.view('person', player.shaman).vehicle = create(VEHICLE, BALLOON, 0, 0).id
+      // As an earthquake does. Only a picture ends it
+      globals.load_level_flags |= SHAKES
+    },
+  })
+  play(it, 145)
+  // All that he can have in his hand or keep. A new kind of that needs a line here
+  player.camera_angle = 300
+  engine.call('save_camera_place', 1)
+  const shaman = game.view('object', player.shaman)
+  const { x, y } = shaman
+  for (let i = 0; i < 3; i++) {
+    game.point({ screen: { x: 300, y: 200 }, ground: { x, y } })
+    turn(() => i || order(PICK, 0, shaman.id))
+  }
+  assert.equal(player.selected_count, 1)
+  // A right click on the braves in the panel, and the camera follows one who stands
+  engine.call('focus_next_person', BRAVE, 0, 0)
+  state.portrait_person = braves()[0]!.id
+  // As its key does, in the view that can turn
+  engine.call('change_display_setting', 12, 0, 1)
+  engine.call('set_follow_camera_mode', 3, 0, 0)
+  engine.call('start_portrait_follow', 0)
+  engine.call('step_follow_camera')
+  const before = engine.bytes.slice(DATA, HEAP)
+  goBack()
+  const names = Object.entries(engine.description.globals).toSorted(([, a], [, b]) => a[0] - b[0])
+  const lost: string[] = []
+  engine.bytes.subarray(DATA, HEAP).forEach((now, i) => {
+    const at = DATA + i
+    // A picture writes into the objects that it shows
+    if (now === before[i] || (at >= OBJECTS && at < OBJECTS + 2000 * OBJECT)) return
+    const [name, [from]] = names.findLast(([, [address]]) => address <= at)!
+    // Written anew before it is read
+    if (name === 'creation_args') return
+    lost.push(`${name} + 0x${(at - from).toString(16)}: ${before[i]} is ${now}`)
+  })
+  assert.deepEqual(lost, [])
 })
 
 test('to go back changes nothing that the player sees', { skip }, async t => {
