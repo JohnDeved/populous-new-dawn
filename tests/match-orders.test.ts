@@ -50,6 +50,8 @@ const [WALK, ATTACK] = [3, 0x1c]
 const [ENTER, RAID, CHOP, BOARD, PRAY] = [8, 0x13, 7, 0x16, 0x1b]
 /** Bit of `load_level_flags`: what is under the pointer decides the order. */
 const HAS_CHOSEN = 0x20000
+/** And there: the view shakes with the next picture. */
+const SHAKES = 0x40
 type Order = readonly [seat: number, command: number, first: number, second: number]
 
 /** An order as the server sends it, with its turn and seat. */
@@ -539,13 +541,15 @@ test('a click gives the same order however busy the enemy is', { skip }, async t
 test('to go back to the same turns changes nothing in memory', { skip }, async t => {
   const it = await table(t)
   const { create, game, goBack, order, turn } = it
-  const { engine, player, state } = game
+  const { engine, globals, player, state } = game
   const mod = game.mod('ride')
   t.after(() => mod.remove())
   mod.hook('step_countdown', {
     before() {
       if (state.order_turn !== 140) return
       game.view('person', player.shaman).vehicle = create(VEHICLE, BALLOON, 0, 0).id
+      // As an earthquake does. Only a picture ends it
+      globals.load_level_flags |= SHAKES
     },
   })
   play(it, 145)
@@ -561,13 +565,13 @@ test('to go back to the same turns changes nothing in memory', { skip }, async t
   assert.equal(player.selected_count, 1)
   const before = engine.bytes.slice(DATA, HEAP)
   goBack()
-  const globals = Object.entries(engine.description.globals).toSorted(([, a], [, b]) => a[0] - b[0])
+  const names = Object.entries(engine.description.globals).toSorted(([, a], [, b]) => a[0] - b[0])
   const lost: string[] = []
   engine.bytes.subarray(DATA, HEAP).forEach((now, i) => {
     const at = DATA + i
     // A picture writes into the objects that it shows
     if (now === before[i] || (at >= OBJECTS && at < OBJECTS + 2000 * OBJECT)) return
-    const [name, [from]] = globals.findLast(([, [address]]) => address <= at)!
+    const [name, [from]] = names.findLast(([, [address]]) => address <= at)!
     // Written anew before it is read
     if (name === 'creation_args') return
     lost.push(`${name} + 0x${(at - from).toString(16)}: ${before[i]} is ${now}`)

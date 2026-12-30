@@ -72,11 +72,11 @@ const DECIDED = RESULT | PAUSED
 /** The same of `level_flags_2`: an Armageddon is on. */
 const ARMAGEDDON = 0x2500000
 /**
- * Bits of `load_level_flags` that are the player's: a person or a building was just chosen, so what is under the
- * pointer decides the order (0x20000), and the tool in his hand (0x10, 0x40000). Without them a click on an enemy
- * is a walk, see `choose_context_command`.
+ * Bits of `load_level_flags` that are the player's. What is under the pointer decides the order (0x20000): without it a
+ * click on an enemy is a walk, see `choose_context_command`. A click there is for a tribe (0x10), and he drags the
+ * size of an order (0x40000). The view shakes with the next picture (0x40), or did with the last one (0x20).
  */
-const HAND = 0x60010
+const CLICK_AND_SHAKE = 0x60070
 /** Bits of `tribe.flags2`: there is a place of the camera. */
 const CAMERA_PLACES = 0x3c
 /** Bits of `tribe.flags` for the click: only ghosts are chosen, and somebody chosen has or will board a boat or balloon. */
@@ -88,7 +88,7 @@ export class Screen {
   private readonly game: Game
   private session = 0
   private options = 0
-  private hand = 0
+  private click = 0
   private places = 0
   private chosen = 0
 
@@ -108,7 +108,7 @@ export class Screen {
       content.set(engine.bytes.subarray(at, at + content.length))
     this.session = globals.session_flags
     this.options = globals.level_flags_2
-    this.hand = globals.load_level_flags & HAND
+    this.click = globals.load_level_flags & CLICK_AND_SHAKE
     this.places = player.flags2 & CAMERA_PLACES
     this.chosen = player.flags & CHOSEN
   }
@@ -173,7 +173,7 @@ export class Screen {
     const { player } = this.game
     globals.session_flags = (this.session & ~DECIDED) | (globals.session_flags & DECIDED)
     globals.level_flags_2 = (this.options & ~ARMAGEDDON) | (globals.level_flags_2 & ARMAGEDDON)
-    globals.load_level_flags = (globals.load_level_flags & ~HAND) | this.hand
+    globals.load_level_flags = (globals.load_level_flags & ~CLICK_AND_SHAKE) | this.click
     player.flags2 = (player.flags2 & ~CAMERA_PLACES) | this.places
     player.flags = (player.flags & ~CHOSEN) | this.chosen
   }
