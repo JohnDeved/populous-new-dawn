@@ -14,13 +14,11 @@ import {
   LEAVES_RESULT,
   MENU_OPEN,
 } from '../bridge/situation.ts'
-import type { Interface, Moment, Picture } from '../app/parts.ts'
+import type { Moment } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, setUp } from '../app/developer/recording.ts'
 import { carryOut } from '../app/controls/at-once.ts'
-import { CameraMan } from '../app/controls/camera.ts'
-import { createControls } from '../app/controls/controls.ts'
-import { pretendPage } from '../app/controls/pretend.ts'
+import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
 const [PERSON, BRAVE] = [1, 2]
@@ -88,34 +86,6 @@ function original(game: Game, { keys = [], drag }: Deed) {
     })
   }
   return where(game)
-}
-
-/** Our controls on a page of 640 x 480, with what is under the pointer: of the world, and of the interface. */
-function connect(
-  game: Game,
-  under: () => Omit<Pointed, 'screen'> = () => ({}),
-  at: () => string | undefined = () => undefined
-) {
-  const page = pretendPage()
-  const camera = new CameraMan(game)
-  const controls = createControls(
-    game,
-    { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
-    {
-      at,
-      inPanel: () => undefined,
-      ownRow: { takesKey: () => false },
-      pressOwnRow: () => false,
-      under: () => ({}),
-    } as unknown as Interface,
-    camera
-  )
-  controls.mission!()
-  controls.draw!({
-    screen: { ratio: 1, scale: 1, seen: 1, width: 640, height: 480, panel: 100 },
-  } as Moment)
-  camera.at(1, 1)
-  return { page, camera, controls }
 }
 
 /** The page at so many pictures per second. */
@@ -222,6 +192,12 @@ function clicks(game: Game, improved: boolean) {
     person,
     tick,
     select: () => click(0, { person: id, ground: { x, y } }),
+    /** Down and up, and no tick yet. */
+    tap(on: Omit<Pointed, 'screen'>, more = {}) {
+      under = on
+      page.fire('mousedown', { button: 0, ...more })
+      page.fire('mouseup', { button: 0, ...more })
+    },
     /** The left button is down for so many ticks, and what is under the pointer goes from one to the other. */
     hold(
       from: Omit<Pointed, 'screen'>,
@@ -458,26 +434,95 @@ test('a tap on a button waits until a picture has shown its press', { skip }, as
   assert.equal(controls.hurries, true)
   tick()
   assert.equal(controls.hurries, false)
-  // In the world there is nothing to see
+  // In the world there is nothing to see, and the release comes in the same tick
   cover()
   tap()
-  assert.equal(controls.hurries, true)
+  assert.equal(controls.hurries, false)
+})
+
+test('every click counts at once and at its place, however many come', { skip }, async () => {
+  const image = [{ address: 0, content: (await begin()).engine.bytes.slice() }]
+  /** All commands with their places, when `next` runs after each click and `last` at the end. */
+  function played(next: 'tick' | 'none', last: 'tick' | 'hear') {
+    const game = new Game(readProgram())
+    game.restore(image)
+    const { page, controls, tick, tap, onHim, beside } = clicks(game, true)
+    const sent: number[][] = []
+    game.mod().hook('process_tribe_cmd', {
+      before({ args: [tribe, packet] }) {
+        const { data } = game.engine
+        const all = [8, 10, 12].map(at => data.getUint16(packet! + at, true))
+        if (tribe === game.player.address && all[2]) sent.push(all)
+      },
+    })
+    const rest = () => {
+      if (next === 'tick') for (let i = 0; i < 3; i++) tick()
+    }
+    const ctrl = { ctrlKey: true }
+    tick()
+    tap(onHim)
+    rest()
+    tap(beside(2000))
+    rest()
+    page.fire('keydown', { code: 'ControlLeft', key: 'Control', ...ctrl })
+    tap(beside(1500), ctrl)
+    rest()
+    page.fire('keyup', { code: 'ControlLeft', key: 'Control' })
+    tap(beside(1000))
+    rest()
+    if (last === 'tick') tick()
+    else controls.hear!()
+    assert.equal(controls.hurries, false)
+    return sent
+  }
+  const wanted = played('tick', 'tick')
+  // The brave, and three places
+  assert.equal(new Set(wanted.map(String)).size, 4)
+  assert.deepEqual(played('none', 'tick'), wanted)
+  assert.deepEqual(played('none', 'hear'), wanted)
+})
+
+test('an order right after the key of a tab counts too', { skip }, async () => {
+  const image = [{ address: 0, content: (await begin()).engine.bytes.slice() }]
+  for (const ticks of [0, 1, 2])
+    for (const last of ['tick', 'hear'])
+      for (const held of [true, false]) {
+        const game = new Game(readProgram())
+        game.restore(image)
+        const { page, controls, tick, tap, select, beside, orders } = clicks(game, true)
+        select()
+        page.fire('keydown', { code: 'Home', key: 'Home' })
+        if (!held) page.fire('keyup', { code: 'Home', key: 'Home' })
+        for (let i = 0; i < ticks; i++) tick()
+        tap(beside(2000))
+        if (last === 'hear') controls.hear!()
+        // The key takes a tick, and its release too
+        tick()
+        tick()
+        const name = `${ticks} ticks after the key, then ${last}, ${held ? 'held' : 'tapped'}`
+        assert.equal(orders().length, 1, name)
+      }
 })
 
 test('a recording holds that an order was carried out at once', { skip }, async () => {
   const game = await begin()
   const start = game.engine.bytes.slice()
-  const { tick, select, go, dismiss, hold, beside } = clicks(game, true)
+  const { controls, tick, tap, select, go, dismiss, hold, beside } = clicks(game, true)
   const recorder = new Recorder(game, false)
   recorder.start()
   select()
   go(2000)
   dismiss()
   hold(beside(-1500), beside(1500), 4)
+  // And one between two ticks
+  tap(beside(2000))
+  controls.hear!()
   for (let i = 0; i < 12; i++) tick(i % 3 === 0)
   const recording = recorder.result!
   const kinds = recording.moments.flatMap(({ during = [] }) => during.map(([kind]) => kind))
   assert.equal(kinds.filter(kind => kind === 'hurry').length, 4)
+  const between = recording.moments.flatMap(({ before = [] }) => before.map(([kind]) => kind))
+  assert.equal(between.filter(kind => kind === 'hurry').length, 1)
   const again = new Game(readProgram())
   again.restore([{ address: 0, content: start }])
   setUp(again, recording)

@@ -121,17 +121,124 @@ test('a page that is loaded again has the same seat', () => {
   assert.equal(net.asked.length, 3)
 })
 
-test('who cannot come in hears why, and does not try again', () => {
-  const { code } = together(true)
+/** Somebody without a seat, in a browser of his own. */
+function watcher(code: string, name: string) {
   browser.clear()
-  const late = page(code, 'cat')
+  return page(code, name)
+}
+
+test('a spectator says nothing, and comes back after a hole in the line', () => {
+  const { code, ann } = together(true)
+  const { heard } = watcher(code, 'cat')
+  const said = net.said.length
+  pass(20_000)
+  assert.equal(heard.room!.you, -1)
+  assert.deepEqual(ann.heard.room!.watchers, ['cat'])
+  // One word a second of each player, and no more
+  assert.ok(net.said.slice(said).filter(text => text === 'here').length <= 40)
+  const { turn } = heard
+  net.isCut = true
+  pass(6000)
+  assert.ok(heard.broken > 0)
+  net.isCut = false
+  pass(6500)
+  assert.ok(Number(askedBy('cat').get('have')) >= turn)
+  assert.ok(Math.abs(heard.turn - placeOf(code).match['turn']) < 3)
+  assert.deepEqual(ann.heard.room!.watchers, ['cat'])
+  assert.equal(heard.over, '')
+})
+
+test('while no player is there a spectator keeps his line, until the room is gone', async () => {
+  const { code, ann, bob } = together(true)
+  const { heard } = watcher(code, 'cat')
+  pass(1000)
+  ann.line.close()
+  bob.line.close()
+  pass(1000)
+  const [{ turn }, tries] = [heard, net.asked.length]
+  pass(600_000)
+  assert.deepEqual([heard.turn, heard.broken, net.asked.length], [turn, 0, tries])
+  const place = placeOf(code)
+  // The last turn has ended a moment after the last line, so the first look comes too early
+  for (let look = 0; look < 2; look++) {
+    pass(place.alarm - Date.now())
+    await place.match.alarm()
+  }
+  pass(1000)
+  assert.equal(heard.over, 'gone')
+})
+
+test('the ninth spectator hears that it is full, and does not try again', () => {
+  const { code } = together(true)
+  const some = Array.from({ length: 9 }, (_, i) => watcher(code, `cat${i}`))
+  pass(100)
+  const tries = net.asked.length
+  pass(30_000)
+  assert.deepEqual(
+    some.map(({ heard }) => heard.over),
+    [...Array<string>(8).fill(''), 'full']
+  )
+  assert.equal(net.asked.length, tries)
+})
+
+test('a spectator who finds no free line tries again, and gets in', () => {
+  const { code } = together(true)
+  const { sockets } = placeOf(code)
+  const Socket = sockets[0]!.constructor as new () => (typeof sockets)[0]
+  // Lines that are being closed
+  const closing = Array.from({ length: 14 }, () => new Socket())
+  sockets.push(...closing)
+  const { heard } = watcher(code, 'cat')
+  pass(3000)
+  assert.equal(heard.room, undefined)
+  assert.equal(heard.over, '')
+  for (const one of closing) one.close()
+  pass(3000)
+  assert.equal(heard.room!.you, -1)
+})
+
+test('a page whose player is out goes on after a hole, and a new page of his watches', () => {
+  const { code, ann, bob } = together(true)
+  const saved = new Map(browser)
+  bob.line.say({ leave: true })
+  pass(100)
+  net.isCut = true
+  pass(20_000)
+  net.isCut = false
+  pass(12_000)
+  assert.equal(askedBy('bob').get('played'), '1')
+  bob.line.say({ chat: 'hi' })
+  pass(100)
+  assert.deepEqual(ann.heard.chat, ['1 hi'])
+  assert.deepEqual(ann.heard.room!.watchers, [])
+  for (const [name, value] of saved) browser.set(name, value)
+  const { heard } = page(code, 'bob')
+  pass(100)
+  assert.equal(bob.heard.over, 'again')
+  assert.deepEqual([heard.room!.you, heard.room!.watchers], [1, ['bob']])
+  // He is still a spectator when his line comes back
+  const tries = net.asked.length
+  net.isCut = true
+  pass(6000)
+  net.isCut = false
+  pass(6500)
+  assert.ok(net.asked.length > tries)
+  assert.equal(askedBy('bob').get('played'), null)
+  assert.deepEqual(ann.heard.room!.watchers, ['bob'])
+})
+
+test('who cannot come in hears why, and does not try again', () => {
+  const { code, ann, bob } = together(true)
+  for (const { line } of [ann, bob]) line.say({ leave: true })
+  pass(100)
+  const late = watcher(code, 'cat')
   const lost = page(newCode(), 'dan')
   pass(100)
   assert.equal(lost.heard.over, 'gone')
   const tries = net.asked.length
   pass(200_000)
   assert.equal(net.asked.length, tries)
-  assert.equal(late.heard.over, 'playing')
+  assert.equal(late.heard.over, 'over')
 })
 
 test('without an answer it tries less and less often, and stops', () => {

@@ -81,8 +81,8 @@ const CAMERA = [
 const NO_SCRIPTS = 0x800000
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
-/** First byte of `camera_command`. */
-const BOX_ENDS = 0x6c
+/** First byte of `camera_command`: a selection box begins, goes on or ends. */
+const [BOX_BEGINS, BOX_ENDS] = [0x6a, 0x6c]
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
 /** Bytes of the table of moving tiles, `tile_animations`. */
@@ -131,6 +131,8 @@ export class Game {
   readonly state: Records['game_state']
   readonly complain: (error: unknown, name: string) => void
   private readonly readFile: ReadFile
+  /** The records of the tribes before the first level. Each level leaves something in them. */
+  unusedTribes = new Uint8Array()
   /** What is being loaded now, such as a mission. */
   private starting: string | undefined
   private readonly input: Input
@@ -214,6 +216,8 @@ export class Game {
   /** Set the memory up as the original does when it starts, from its files. */
   boot(): void {
     boot(this, this.readFile)
+    const { address } = this.tribe(0)
+    this.unusedTribes = this.engine.bytes.slice(address, address + 4 * this.sizeOf('tribe'))
   }
 
   /**
@@ -365,7 +369,7 @@ export class Game {
    * only with a turn. clock.ts says when a tick is due. Faster screens blend between two ticks.
    *
    * Tell the engine with `point` where the pointer is, before the tick. `controls` runs where the
-   * original reads its events: call `key` and `mouse` there, and `point` before a click that was
+   * original reads its events: call `key` and `mouse` there, and `aim` before a click that was
    * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
@@ -399,6 +403,26 @@ export class Game {
       this.run('remove_camera_shake', 'step_animated_tiles')
     })
     this.events.tell('tick', Number(turn))
+  }
+
+  /**
+   * What the player does between two ticks, in a mission: `controls` as in `tick`, with `aim` before each
+   * click. Only while the game `hears`. No time passes, and nothing is counted.
+   */
+  hear(controls: () => void): void {
+    this.engine.guarded(controls)
+  }
+  get hears(): boolean {
+    return this.input.hears
+  }
+
+  /**
+   * One more click, where the engine hears of clicks: what a tick does for the one that it begins with. The
+   * engine finds out what an order means there, and whether the building in hand has room.
+   */
+  aim(pointed: Pointed): void {
+    this.point(pointed)
+    this.run('step_click_context', 'update_placement_preview')
   }
 
   /** The same for the screens without a world. They set themselves up and end by themselves. */
@@ -550,12 +574,14 @@ export class Game {
 
   /**
    * When its button comes up, a selection box only notes a command for the camera, and the order comes from
-   * that after the input was read. This makes it now, for who takes the orders there.
+   * that after the input was read. This makes it now, for who takes the orders there. When the button goes
+   * down, the place of the box is only noted there too, and a release in the same tick would overwrite it.
    */
-  endBox(): void {
+  stepBox(): void {
     const { engine, player } = this
     const command = engine.address('camera_command')
-    if (engine.bytes[command] !== BOX_ENDS) return
+    const kind = engine.bytes[command]!
+    if (kind < BOX_BEGINS || kind > BOX_ENDS) return
     engine.call('step_box_drag', player.address, command)
     this.run('clear_rddata_chunk')
   }
