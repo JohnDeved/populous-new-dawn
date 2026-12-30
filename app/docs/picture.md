@@ -439,6 +439,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 - **Frame limit** (`pace.ts`): off is the standard. It leaves out whole refreshes, always as many, so the pictures stay evenly apart. The rate is the even one nearest to 60: 60 at 60, 120 and 240 Hz, 72 at 144, 55 at 165, 50 at 100, 45 at 90, and 75 at 75. On an M1 Pro at 120 Hz in 2D-HD all of 1,158 pictures stayed for two refreshes, the card had half the work and the processor three quarters. The performance display then takes the limit for the rhythm of the screen. Films and the speed test have no limit.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - **Shaders** are built while a screen loads, for a mission, the star map and the menus (`prepare` in `picture.ts`). Else the first picture that needs one would wait.
+- A browser can leave the question for a WebGPU card without any answer. After 10 seconds `picture.ts` takes WebGL 2.
 - A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node tests/page/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. If that fails, it is tried again and the game waits, see `platform.md` 3. So nobody may keep the canvas or a texture outside the layers.
 
 ## 11. Where we do not match exactly

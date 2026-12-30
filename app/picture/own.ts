@@ -25,11 +25,14 @@ import {
   Vector4,
 } from 'three/webgpu'
 import type { Tick } from '../../bridge/clock.ts'
+import { late } from '../late.ts'
 import type { Complain, Moment, OwnPicture, Part, Shade, Shaded, Thing, World } from '../parts.ts'
 import type * as Kit from './kit.ts'
 import { MAP } from './ground.ts'
 import { readPng } from './png.ts'
 import { PASS, type Stage } from './stage.ts'
+
+const kitFile = late(() => import('./kit.ts'))
 
 const ROUND = Math.PI / 1024
 /** Texels along each side of a tile. */
@@ -154,7 +157,7 @@ export class Own implements OwnPicture {
   }
 
   private async load(): Promise<void> {
-    this.kit ??= await import('./kit.ts')
+    this.kit = await kitFile()
   }
 
   private begin(one: OwnLayer): void {

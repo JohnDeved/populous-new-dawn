@@ -32,12 +32,15 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Game } from '../../bridge/game.ts'
+import { late } from '../late.ts'
 import type { Looks, Smooth } from '../parts.ts'
 import type { Hd } from './hd/hd.ts'
 import { sharpnessFor } from './looks.ts'
 import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
 import { TubePicture } from './tube.ts'
+
+const smaaFile = late(() => import('three/addons/tsl/display/SMAANode.js'))
 
 /** How often a card looks at each pixel for edges. */
 const SAMPLES: Partial<Record<Smooth, number>> = { msaa2: 2, msaa4: 4, msaa8: 8 }
@@ -128,7 +131,7 @@ export class Final {
   /** Another way to smooth edges. Without its file the card does it. */
   async restyle(smooth: Exclude<Smooth, 'automatic'>): Promise<void> {
     try {
-      if (smooth === 'smaa') this.smaa ??= await import('three/addons/tsl/display/SMAANode.js')
+      if (smooth === 'smaa') this.smaa = await smaaFile()
       this.smooth = smooth
     } catch (error) {
       this.smooth = 'msaa4'
