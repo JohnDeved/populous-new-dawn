@@ -12,6 +12,7 @@ on:
         'judge/**.py',
         'judge/replay.ts',
         'judge/packs.ts',
+        'judge/pieces.ts',
         'judge/recordings/**',
         'game/**',
         'app/developer/record*.ts',

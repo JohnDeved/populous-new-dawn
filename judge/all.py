@@ -50,10 +50,8 @@ def recordings():
 
 
 def ours(options):
-    files = [(recording['ticks'], file) for file, recording in recordings() if recording.get('confirmed')]
-    for number in range(1, options.at_once + 1):
-        if some := share(files, number, options.at_once):
-            yield len(some), 'replay.ts', *(file for _, file in some)
+    files = [file for file, recording in recordings() if recording.get('confirmed')]
+    yield len(files), 'replay.ts', '--at-once', options.at_once, *files  # it shares the cores itself
 
 
 def new(options):

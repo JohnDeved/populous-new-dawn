@@ -17,6 +17,14 @@ void *memcpy(void *to, const void *from, size_t count)
   return to;
 }
 
+/* For the checksum of a recording, see app/developer/recording.ts: every word times an odd number of its own. */
+uint32_t sum_words(const uint32_t *words, uint32_t count)
+{
+  uint32_t sum = 0;
+  for (uint32_t i = 0; i < count; i++) sum += words[i] * (i * 0x9e3779b1u | 1);
+  return sum;
+}
+
 #ifdef __i386__
 uint64_t __udivdi3(uint64_t a, uint64_t b)
 {

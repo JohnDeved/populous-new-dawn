@@ -19,12 +19,14 @@ Runs the original program in a CPU emulator and compares it with ours. [PLAN.md]
 | What does one click, drag or key do? | `python judge/clicks.py GAME` |
 | Which function is wrong? | `python judge/swap.py GAME --mission N --turns 300 --seed 1 --narrow` |
 | Is this function right? | `python judge/calls.py GAME NAME --mission N`; in states that no game reaches `python judge/invented.py GAME boats` |
-| Does a whole recorded game end the same? | `node judge/replay.ts`, with `--wins` on which turn it is won, in the original `python judge/replay.py GAME FILE` |
+| Does a whole recorded game end the same? | `node judge/replay.ts` on all cores, with `--wins` on which turn it is won, in the original `python judge/replay.py GAME FILE` |
 | Does a loaded game go on exactly? | `node judge/saves.ts`, its files and memory `python judge/saves.py GAME --mission N` |
 | Rolling Demo, menus, star map, end of a mission? | `demo.py`, `menus.py`, `stars.py`, `sequence.py` |
 | What changes while the original draws? | `python judge/drawn.py GAME` |
 | Are the sounds the same? | `python judge/sound.py GAME --mission N` |
 | Can the original judge at all? | `python judge/trial.py GAME rules`, or `missions` |
+
+`replay.ts` plays a long game in one go the first time, and keeps its memory at some places in `work/cuts/`. From then on it plays the pieces between them at once, also after a change of the rules. Each piece has to reach the sums of the original and end with exactly the memory that the next one begins with. If one does not, the game is played in one go, and only that counts. `--whole` always does so.
 
 ## Does it look like the original?
 
