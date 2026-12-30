@@ -3,7 +3,7 @@
  * same as somebody who looks at the game from outside.
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { beforeEach, mock, test } from 'node:test'
 import type { Match } from '../bridge/match.ts'
 import { fileOf } from '../bridge/match-file.ts'
 import { gameVersion } from '../bridge/built.ts'
@@ -27,6 +27,12 @@ const PLAN: Plan = {
 
 /** Four players, and spells everywhere. */
 const LARGE = { map: 133, players: 4, people: 60, storm: true, delay: [30, 110, 60, 90] }
+
+// Each look at the clock is a quarter of a millisecond of work. So a match goes the same way on a busy computer
+beforeEach(() => {
+  let time = 0
+  mock.method(performance, 'now', () => (time += 0.25))
+})
 
 /** Everybody on the screen, from the game itself. */
 function peopleOf(match: Match) {
@@ -152,7 +158,8 @@ test('the log of a match says what a bad line did to the picture', { skip }, asy
   ]
   assert.ok(Math.abs(cut.turn / 12 - 6) < 1 && cut.ms! >= 700 && cut.ms! < 1500, `${cut.ms}`)
   assert.ok(Math.abs(stall.turn / 12 - 11) < 1 && Math.abs(stall.ms! - 4000) < 200, `${stall.ms}`)
-  assert.ok(bob!.match.log.seen.ways.length >= 28)
+  // Only an order that comes back measures the way here
+  assert.ok(bob!.match.log.seen.ways.filter(way => way).length > 15)
 
   // After loading the page again he knows only the rest
   assert.equal(ann!.match.log.seen.from, 0)
@@ -174,7 +181,7 @@ test('a report says when the game of a player went another way', { skip }, async
   // Two clicks for an order, and only one gave it
   for (const isLost of [false, true]) {
     ann!.log.pressed('left', { place: [1, 2], hand: SELECTED, selected: isLost ? 3 : 4 })
-    ann!.log.heard('pointer', { onWorld: true })
+    ann!.log.clicked('left', { onWorld: true })
     if (!isLost) ann!.log.given(ann!.turn, 0x57)
     ann!.log.released('left', [1, 2])
   }

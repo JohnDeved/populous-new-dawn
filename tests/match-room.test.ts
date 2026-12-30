@@ -13,6 +13,7 @@ import type { Controls, Files, Sound } from '../app/parts.ts'
 import { createSettings } from '../app/settings.ts'
 import { gameVersion, isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
+import { MOUSE } from '../bridge/input.ts'
 import { fileOf } from '../bridge/match-file.ts'
 import { IMPROVED, MENU_OPEN, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
 import { net, own, pass } from './match-net.ts'
@@ -556,7 +557,9 @@ test('a player reads who watches, but not of each break of a line', { skip }, as
 test(
   'the file of a match has what the player did, but nothing that he typed',
   { skip },
-  async () => {
+  async t => {
+    // An event says when it was, and a tick can come much later
+    t.mock.method(performance, 'now', own.now)
     const { game, room, flow, errors, play, give } = await page()
     await flow.title(MULTIPLAYER)
     room.create()
@@ -569,10 +572,15 @@ test(
     await play(100)
     const { next } = room.options
     const hear = (name: string, event = {}) =>
-      listeners.get(name)?.({ timeStamp: 1e6, target: null, ...event } as Event)
+      listeners.get(name)?.({ timeStamp: own.now(), target: null, ...event } as Event)
     room.start()
-    await play(500)
-    // The match began behind another window
+    while (room.state !== 'plays') await play(25)
+    // He was writing in the chat of the room, and its field is gone
+    for (const typed of ['KeyE', 'KeyR', 'Space', 'KeyT']) {
+      hear('keydown', { code: typed })
+      await play(700)
+    }
+    // Now another window is in front
     pass(6000)
     hear('visibilitychange')
     await play(4000)
@@ -580,7 +588,7 @@ test(
     const click = async (x: number, order = 0) => {
       hear('mousedown', { button: 0, clientX: x, clientY: 200 })
       game.point({ screen: { x: 300, y: 200 }, ground: { x: 5000, y: 6000 }, onWorld: true })
-      game.mouse(0xf0, true)
+      game.mouse(MOUSE.left, true)
       await play(50)
       hear('mouseup', { button: 0, clientX: x + 1, clientY: 200 })
       if (order) give(order)
@@ -593,9 +601,31 @@ test(
     hear('keydown', { code: 'KeyG' })
     give(ORDER)
     await play(100)
+    // Three clicks while the page stands still. The game gets one after the other, and the second does nothing
+    pass(900)
+    for (const button of [0, 0, 2]) {
+      hear('mousedown', { button, clientX: 350, clientY: 200 })
+      hear('mouseup', { button, clientX: 350, clientY: 200 })
+    }
+    for (const [button, order] of [
+      [MOUSE.left, ORDER],
+      [MOUSE.left, 0],
+      [MOUSE.right, ORDER],
+    ] as const) {
+      game.mouse(button, true)
+      game.mouse(button, false)
+      if (order) game.order(order)
+      carryOut(game)
+      await play(25)
+    }
     hear('keydown', { code: 'KeyM' })
-    // He is faster than the page
-    hear('keydown', { code: 'KeyJ' })
+    // He is faster than the page, which stands still
+    pass(100)
+    const early = { code: 'KeyJ', timeStamp: own.now() }
+    pass(2600)
+    hear('keydown', early)
+    // And he waits for it before he writes
+    hear('keydown', { code: 'KeyK' })
     // The chat is open now
     Object.assign(document, { activeElement: {} })
     for (const typed of ['KeyQ', 'KeyZ', 'Enter']) hear('keydown', { code: typed })
@@ -628,9 +658,9 @@ test(
     const { from, presses, troubles, lost, sums } = (JSON.parse(text) as ReturnType<typeof fileOf>)
       .seen!
     const hidden = troubles.find(({ what }) => what === 'hidden')!
-    assert.ok(from === 0 && hidden.turn < 12 && Math.abs(hidden.ms! - 6000) < 100)
-    const [first, second, third, hotkey, chat, key, menu, wheel] = presses
-    assert.equal(presses.length, 8, text)
+    assert.ok(from === 0 && hidden.turn < 40 && Math.abs(hidden.ms! - 6000) < 100)
+    const [first, second, third, hotkey, one, two, three, chat, key, menu, wheel] = presses
+    assert.equal(presses.length, 11, text)
     assert.deepEqual(
       [first!.what, first!.place, first!.to, first!.ground, first!.heard, first!.onWorld],
       ['left', [310, 200], [311, 200], [5000, 6000], true, true]
@@ -639,12 +669,20 @@ test(
     assert.deepEqual([second!.heard, second!.orders], [true, undefined])
     assert.deepEqual([third!.heard, third!.orders], [true, undefined])
     assert.deepEqual([hotkey!.what, hotkey!.orders?.length], ['KeyG', 1])
+    assert.deepEqual(
+      [one, two, three].map(press => [press!.what, press!.heard, press!.orders?.length]),
+      [
+        ['left', true, 1],
+        ['left', true, undefined],
+        ['right', true, 1],
+      ]
+    )
     assert.deepEqual([chat!.what, key!.what], ['KeyM', 'KeyH'])
     assert.deepEqual([menu!.place, menu!.onPage], [[340, 200], true])
     assert.deepEqual([wheel!.what, wheel!.way], ['wheel', 150])
     const secret = Object.values(JSON.parse(kept.get('match')!) as Record<string, string>)
     assert.ok(secret.length > 0)
-    for (const one of [code, next, ...secret, 'secret plan', ...'JQZUVX'])
+    for (const one of [code, next, ...secret, 'secret plan', ...'ERTJKQZUVX'])
       assert.ok(!text.includes(one.length > 1 ? one : `Key${one}`), one)
 
     // The page finds out after three to five seconds, but the line is gone from the first moment on

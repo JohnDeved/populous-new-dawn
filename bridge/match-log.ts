@@ -88,6 +88,8 @@ const [MOST, PRESSES] = [4000, 1500]
 const GAP = 24
 /** So far nobody walks in a turn. */
 const STEP = 112
+/** So many ticks after a press the game has it, or it was for the page. */
+const WAITS = 6
 /** Milliseconds without a tick, after the end of a press for its orders, and between two events of a wheel. */
 const [STANDS, BELONGS, TURNS_ON] = [400, 500, 300]
 
@@ -125,10 +127,13 @@ export class MatchLog {
   private came: Moment | undefined
   /** All ways of a second. */
   private trips: { second: number; all: number[] } | undefined
-  /** Those that are down, the last one with a place, the last key, and the one that orders come of now. */
+  /** Those that are down, and those that the game has not got yet, with the ticks since then. */
   private readonly down = new Map<string, Press>()
+  private readonly waiting = new Map<Press, number>()
+  /** The last one with a place, the last key, the click that the game has got last, and what orders come of now. */
   private pointer: Press | undefined
   private key: Press | undefined
+  private click: Press | undefined
   private press: Press | undefined
 
   constructor(game: Game, match: Match, now: () => number) {
@@ -187,6 +192,9 @@ export class MatchLog {
     this.last = { at, turn }
     this.is('waits', match.waits)
     this.is('behind', match.behind > GAP)
+    for (const [press, ticks] of this.waiting)
+      if (ticks < WAITS) this.waiting.set(press, ticks + 1)
+      else this.waiting.delete(press)
   }
 
   /** `old` is the state that the player has seen, of the turn `before`. Now the one in memory is on the screen. */
@@ -280,8 +288,9 @@ export class MatchLog {
     keep(this.seen.presses, one, PRESSES)
     if (what === 'wheel') return
     this.press = one
-    if (one.place) this.down.set(what, (this.pointer = one))
-    else this.key = one
+    if (!one.place) return void (this.key = one)
+    this.down.set(what, (this.pointer = one))
+    if (!one.onPage) this.waiting.set(one, 0)
   }
   /** It comes up again. */
   released(what: string, to: [x: number, y: number]): void {
@@ -291,10 +300,28 @@ export class MatchLog {
     this.press = this.pointer = press
     press.to = to
     press.ms = this.at - press.at
+    // The tap of a finger is a click only now
+    if (!press.onPage && !press.heard) this.waiting.set(press, 0)
   }
-  /** The game gets the last one of these, maybe after others have come. */
-  heard(which: 'pointer' | 'key', more: Partial<Press> = {}): void {
-    this.press = this[which]
+  /**
+   * The game gets a click: `what` goes down, or the last one comes up. More than one can wait for it after a
+   * moment in which the page stood still, and it gets them in their order.
+   */
+  clicked(what: string | undefined, more: Partial<Press>): void {
+    if (what) {
+      const next = [...this.waiting.keys()].find(one => one.what === what || one.what === 'touch')
+      if (next) this.waiting.delete(next)
+      this.click = next ?? this.pointer
+    }
+    this.press = this.click
+    this.heard(more)
+  }
+  /** The game gets the last key, maybe after others have come. */
+  keyed(): void {
+    this.press = this.key
+    this.heard()
+  }
+  private heard(more: Partial<Press> = {}): void {
     const press = this.belongs()
     if (press) Object.assign(press, more, { heard: true })
   }

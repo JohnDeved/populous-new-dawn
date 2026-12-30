@@ -6,15 +6,16 @@
  * nothing is about to take a text.
  */
 import type { Game, Pointed } from '../../bridge/game.ts'
+import { MOUSE } from '../../bridge/input.ts'
 import type { MatchLog } from '../../bridge/match-log.ts'
 import { isMenuOpen, LOCKED } from '../../bridge/situation.ts'
 
-const BUTTONS = ['left', 'middle', 'right']
+const BUTTONS = ['left', 'middle', 'right'] as const
 /** `pointer_tool`: a text is typed. */
 const TYPES = 4
 /** After a tap browsers also tell of a click with the mouse, in so many milliseconds. */
 const SAME = 1000
-/** Milliseconds without a key after which nobody goes on with a text. */
+/** Milliseconds without a key after which nobody goes on with a text. The page has to be awake for so long. */
 const STOPS = 2000
 
 const placeOf = ({ clientX, clientY }: MouseEvent): [x: number, y: number] => [
@@ -41,7 +42,10 @@ export function notePresses(game: Game, log: MatchLog): () => void {
     selected: game.player.selected_count,
     ...(globals.level_flags_1 & LOCKED && { locked: true }),
   })
-  let [touched, typed] = [-Infinity, -Infinity]
+  let touched = -Infinity
+  // The last tick. And the last key of a text: he may be in the middle of one for the chat of the room
+  let ticked = performance.now()
+  let typed = ticked
   function down(what: string, event: MouseEvent) {
     const place = placeOf(event)
     const forMatch = !isOnPage(event) && !isMenuOpen(game)
@@ -51,7 +55,8 @@ export function notePresses(game: Game, log: MatchLog): () => void {
   on('keydown', event => {
     const { code, key: letter, repeat } = event
     if (repeat) return
-    const now = performance.now()
+    // When he pressed it, and not when the page gets round to it
+    const now = Math.min(event.timeStamp, ticked)
     const inField = (document.activeElement ?? document.body) !== document.body
     if (inField || now - typed < STOPS) {
       const isDone = inField && (code === 'Enter' || code === 'Escape')
@@ -86,11 +91,13 @@ export function notePresses(game: Game, log: MatchLog): () => void {
   let pointed: Pointed | undefined
   game.point = given => {
     pointed = given
+    ticked = performance.now()
     point.call(game, given)
   }
   game.mouse = (button, isDown) => {
     const { ground, person, onWorld } = pointed ?? {}
-    log.heard('pointer', {
+    const what = BUTTONS.find(name => MOUSE[name] === button)
+    log.clicked(isDown ? what : undefined, {
       ...(onWorld && { onWorld }),
       ...(ground && { ground: [ground.x, ground.y] }),
       ...(person && { person }),
@@ -98,7 +105,7 @@ export function notePresses(game: Game, log: MatchLog): () => void {
     mouse.call(game, button, isDown)
   }
   game.key = (code, isDown, letter) => {
-    if (isDown) log.heard('key')
+    if (isDown) log.keyed()
     key.call(game, code, isDown, letter)
   }
   return () => {
