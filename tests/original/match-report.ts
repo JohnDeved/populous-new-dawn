@@ -33,8 +33,8 @@ const WANTS_ORDER = new Set([BUILDING_IN_HAND, HOLDS_ORDER, HOLDS_PERSON, SELECT
 const [TAP, NEAR] = [300, 12]
 /** Milliseconds that nobody sees. */
 const SHORT = 100
-/** Place of the command in an order. */
-const COMMAND = 12
+/** Place of the command in an order, and the one that puts a spell away. Nobody else has to know of that. */
+const [COMMAND, PUT_AWAY] = [12, 0x6f]
 /** Places on the map in a cell, and so many entries of a list are shown. */
 const [CELL, SHOWN] = [512, 6]
 
@@ -260,9 +260,10 @@ export async function tellMatch(
       return `${clock(saw)}  ${nameOf(order?.packet ?? { [COMMAND]: command })}, ${some(by, 'turn')} (${inSeconds((by * 1000) / 12)})`
     })
   )
+  const lost = seen.lost.filter(({ packet }) => packet[COMMAND] !== PUT_AWAY)
   list(
-    `${some(seen.lost.length, 'order')} lost`,
-    seen.lost.map(
+    `${some(lost.length, 'order')} lost`,
+    lost.map(
       ({ turn, sent, packet }) =>
         `${clock(turn)}  ${nameOf(packet)}, ${sent ? 'never came back from the server' : ALLOWED.has(packet[COMMAND]!) ? 'not sent, because the picture stood still' : 'not sent, because no match has it'}`
     )
