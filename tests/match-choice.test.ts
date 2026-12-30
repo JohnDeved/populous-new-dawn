@@ -13,8 +13,8 @@ const [PERSON, BRAVE, CHOSEN] = [1, 2, 0x80]
 const ORDERS = 0x8b
 /** Commands: choose only this one, one more, send, cast. */
 const [PICK, PICK_MORE, SEND, CAST] = [0x7b, 0x2a, 0x57, 0x51]
-/** A spell, and what the own Shaman calls when she casts. */
-const [BLAST, OWN_CAST] = [2, 0x76]
+/** Spells, and what the own Shaman calls when she casts: her word for each spell comes from here on. */
+const [BLAST, LIGHTNING, OWN_CASTS] = [2, 3, 0x74]
 /** Goes to a place on the ground. */
 const WALK = 3
 /** The tool of the pointer when people are chosen, and when a spell is. */
@@ -163,7 +163,7 @@ test('a cast that waits is called out once, and its shot is gone at once', { ski
   const she = game.view('person', game.player.shaman)
   const cast = () => order(CAST, (BLAST << 27) | (she.id << 16), she.x | (she.y << 16))
   let calls = 0
-  game.events.on('play_sound', (_, sound) => void (sound === OWN_CAST && calls++))
+  game.events.on('play_sound', (_, sound) => void (sound === OWN_CASTS + BLAST && calls++))
   const stock = () => engine.call('get_spell_stock', 0, BLAST) - Number(game.waitingCast === BLAST)
   const before = match.turn
   turn(() => {
@@ -187,6 +187,23 @@ test('a cast that waits is called out once, and its shot is gone at once', { ski
   match.reconnected()
   for (let i = 0; i < 10; i++) turn()
   assert.equal(stock(), 2)
+})
+
+test('a cast that waits is called out with the word of its spell', { skip }, async t => {
+  const { game, match, order, slower, turn } = await table(t, 100)
+  game.engine.call('enable_spell', LIGHTNING, 0)
+  game.engine.call('set_spell_stock', 0, LIGHTNING, 3)
+  const she = game.view('person', game.player.shaman)
+  const words: number[] = []
+  game.events.on('play_sound', (object, word) => void (object === she.address && words.push(word!)))
+  const before = match.turn
+  turn(() => {
+    slower()
+    order(CAST, (LIGHTNING << 27) | (she.id << 16), (she.x + 1500) | (she.y << 16))
+    assert.deepEqual(words, [OWN_CASTS + LIGHTNING])
+  })
+  while (match.turn < before + 6) turn()
+  assert.deepEqual(words, [OWN_CASTS + LIGHTNING])
 })
 
 test('who was chosen by a lost order is not chosen any more', { skip }, async t => {

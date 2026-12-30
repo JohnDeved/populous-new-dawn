@@ -77,8 +77,8 @@ const [ORDER, RECORD] = [15, 20]
 const [COMMAND, SPELL] = [12, 7]
 /** The order that takes a player out of the match, which only the server gives, a spell, and a guard post. */
 const [GONE, CAST, PLACE_POST] = [0x1c, 0x51, 0x62]
-/** What the own Shaman calls when she casts. */
-const OWN_CAST = 0x76
+/** What the own Shaman calls when she casts: her word for each spell comes from here on. */
+const OWN_CASTS = 0x74
 /** Bit of `session_flags`: computer players rest. */
 const NO_SCRIPTS = 0x800000
 /** `sky_flash_counter` when a tribe is beaten. */
@@ -406,7 +406,7 @@ export class Match {
     this.castTurn = turn
     if (game.waitingCast) return
     game.waitingCast = spell
-    this.early(turn, () => game.events.tell('play_sound', shaman, OWN_CAST, 0))
+    this.early(turn, () => game.events.tell('play_sound', shaman, OWN_CASTS + spell, 0))
   }
 
   /** An order that waits shows at once whom the player has chosen. */
