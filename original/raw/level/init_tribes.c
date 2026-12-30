@@ -11,8 +11,8 @@ void init_tribes(void)
   int i;
   int task;
 
-  PART(rddata_chunk_data_0089798d,0,4) = 0;
-  PART(rddata_chunk_data_0089798d,4,4) = 0;
+  PART(camera_command,0,4) = 0;
+  PART(camera_command,4,4) = 0;
   DAT_00897995 = 0;
   _DAT_008926c7 = 0;
   _DAT_008926cb = 0;

@@ -3129,7 +3129,7 @@
   "00895fb9": {"name": "info_panels", "type": "info_panel[32]", "confidence": "confirmed"},
   "00897981": {"name": "frame_counter", "hint": "sprite_animation_counter", "type": "u32", "confidence": "confirmed", "purpose": "displayed frames"},
   "00897987": {"name": "hover_blink", "type": "u8", "confidence": "confirmed", "purpose": "(order_turn / 2) & 1; 1 = white, 0 = grey 0xc8"},
-  "0089798d": {"type": "rddata_chunk_data", "confidence": "hint"},
+  "0089798d": {"name": "camera_command", "type": "rddata_chunk_data", "confidence": "confirmed", "purpose": "what a key or a button wants of the camera in this tick. 0x6a to 0x6c begin, move and end a selection box"},
   "00897997": {"name": "temp_tribe_command_buffer", "type": "order_packet[4]", "confidence": "hint"},
   "008979d3": {"name": "tribe_commands", "type": "order_packet_queue[4]", "confidence": "hint"},
   "0089915b": {"name": "screen_coord_2_x", "confidence": "hint"},
