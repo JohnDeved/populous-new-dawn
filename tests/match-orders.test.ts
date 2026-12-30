@@ -3,26 +3,41 @@
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import type { Game } from '../bridge/game.ts'
+import { MOUSE } from '../bridge/input.ts'
 import { GAP, Match } from '../bridge/match.ts'
+import { mayGive } from '../bridge/match-orders.ts'
 import { NETWORK } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import type { Records } from '../bridge/names.ts'
-import { BUILDING_IN_HAND, IMPROVED, PAUSED, WON } from '../bridge/situation.ts'
+import {
+  BUILDING_IN_HAND,
+  IMPROVED,
+  LOCKED,
+  NO_PANEL,
+  NO_PLACE,
+  PAUSED,
+  SKY,
+  WON,
+} from '../bridge/situation.ts'
 import { booted, skip } from './match-play.ts'
 
 const TURN = 1000 / 12
-/** Classes of objects, a model of the first, and one of the last. */
-const [PERSON, PLAN, HELPER, BRAVE, POST] = [1, 9, 10, 2, 16]
+/** Classes of objects, two models of the first, and one of the last. */
+const [PERSON, BUILDING, VEHICLE, PLAN, HELPER, BRAVE, SPY, POST] = [1, 2, 4, 9, 10, 2, 5, 16]
 /** Commands: build, choose only this one, one more, send, leave (only the server), end of a level, pause, guard post. */
-const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST] = [
-  0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62,
+const [BUILD, PICK, PICK_MORE, SEND, GONE, END, PAUSE, PLACE_POST, CAST] = [
+  0x0e, 0x7b, 0x2a, 0x57, 0x1c, 0x0c, 0x1d, 0x62, 0x51,
 ]
+/** Choose those in a box. */
+const BOX = 0x6d
 /** The guard post among the buildings of the panel. */
 const POST_ENTRY = 16
 /** Shift and a click on a guard post. */
 const REMOVES_POST = 0x7a
 /** The bytes of an object after its places in lists. */
 const [CONTENT, OBJECT] = [0x26, 179]
+/** Class of a spell that has been cast, and the model of the last one. */
+const [SPELL, ARMAGEDDON] = [11, 18]
 /** Goes to a place on the ground. */
 const WALK = 3
 type Order = readonly [seat: number, command: number, first: number, second: number]
@@ -56,6 +71,8 @@ async function table(t: TestContext) {
   )
   t.after(() => match.end())
   match.measured(100)
+  // However busy this computer is, a better guess is there in one tick
+  match.slice = 1000
   return {
     game,
     match,
@@ -107,6 +124,21 @@ async function table(t: TestContext) {
       const all: Records['object'][] = []
       game.each(one => void (one.tribe === seat && one.model === BRAVE && all.push(one)), PERSON)
       return all
+    },
+    /** Something new of a tribe, so far from its start. */
+    create(kind: number, model: number, seat: number, right: number) {
+      const { engine } = game
+      const { start_x, start_y } = game.tribe(seat)
+      const x = (start_x + right) & 0xffff
+      return engine.borrow(8, at => {
+        for (const [i, part] of [
+          x,
+          start_y,
+          engine.call('calc_point_height', x, start_y),
+        ].entries())
+          engine.data.setUint16(at + 2 * i, part, true)
+        return game.view('object', engine.call('create_object', kind, model, seat, at))
+      })
     },
     posts() {
       const all: Records['object'][] = []
@@ -169,6 +201,35 @@ test('people are chosen and sent in one turn', { skip }, async t => {
   server(match.turn - 1, ...orders().map(packet => record(match.turn, 0, packet)))
   play(it, 12)
   three.forEach(({ x, y }, i) => assert.notDeepEqual([x, y], from[i]))
+})
+
+test('a box and an order in the next tick both go out', { skip }, async t => {
+  const it = await table(t)
+  const { game, match, order, orders, place, wait } = it
+  // Until the opening camera has let the input go
+  play(it, 120)
+  const { start_x, start_y } = game.player
+  const tick = (far: number, reads = () => {}) => {
+    const [x, y] = [(start_x + far) & 0xffff, (start_y + far) & 0xffff]
+    game.point({ screen: { x: 300 + (far >> 5), y: 200 + (far >> 5) }, ground: { x, y } })
+    game.tick({
+      controls() {
+        reads()
+        match.give()
+      },
+    })
+    wait(25)
+  }
+  tick(-3000)
+  tick(-3000, () => game.mouse(MOUSE.left, true))
+  for (let far = -2000; far <= 3000; far += 1000) tick(far)
+  tick(3000, () => game.mouse(MOUSE.left, false))
+  tick(3000, () => order(SEND, WALK, place()))
+  it.turn()
+  assert.deepEqual(
+    orders().map(packet => packet[12]),
+    [BOX, SEND]
+  )
 })
 
 test('an order that never comes back vanishes', { skip }, async t => {
@@ -298,6 +359,7 @@ test('to go back changes nothing that the player sees', { skip }, async t => {
   }
   engine.borrow(4, at => engine.call('open_info_panel', braves()[0]!.address, at))
   player.camera_x += 4000
+  globals.level_flags_2 ^= SKY
   const look = () => {
     const people: Uint8Array[] = []
     game.each(
@@ -310,6 +372,7 @@ test('to go back changes nothing that the player sees', { skip }, async t => {
       people,
       panels: panels.map(({ object, phase }) => [object, phase]),
       camera: [camera_x, camera_y, camera_angle],
+      options: globals.level_flags_2,
       posts: posts().map(({ x, y }) => [x, y]),
     }
   }
@@ -362,6 +425,56 @@ test('what a wrong guess tells never happens', { skip }, async t => {
   assert.equal(deaths, 1)
   assert.equal(game.globals.message_count, messages)
   assert.deepEqual([told, match.result], [[], undefined])
+})
+
+test('an Armageddon locks the input as long as it is on, whoever foresaw it', { skip }, async t => {
+  const it = await table(t)
+  const { create, game, match, server, turn } = it
+  const { globals, state } = game
+  const mod = game.mod('armageddon')
+  t.after(() => mod.remove())
+  mod.hook('step_countdown', {
+    before: () => {
+      const isGuess = match['plays'] !== 'certain'
+      if (isGuess && state.order_turn === 20) create(SPELL, ARMAGEDDON, 0, 0)
+      if (state.order_turn === 80) create(SPELL, ARMAGEDDON, 0, 0)
+      if (state.order_turn !== 140) return
+      const all: number[] = []
+      game.each(({ tribe, address }) => void (tribe === 0 && all.push(address)), PERSON)
+      for (const person of all) game.engine.call('damage_person', person, -1, 30000, 1)
+    },
+  })
+  /** An Armageddon is on, the input is locked for it, the panel is hidden. */
+  const look = () => [
+    (state.game_flags & 2) !== 0,
+    (globals.input_lock_owners & 0x20) !== 0,
+    (globals.session_flags & NO_PANEL) !== 0,
+  ]
+  play(it, 16)
+  // The cast is lost with the line
+  for (let i = 0; i < 18; i++) turn()
+  assert.deepEqual(look(), [true, true, true])
+  play(it, 1)
+  turn()
+  assert.deepEqual(look(), [false, false, false])
+  assert.equal(globals.level_flags_1 & LOCKED, 0)
+  // Another one begins while the page is hidden
+  play(it, 20)
+  server(120)
+  match.work(1000)
+  turn()
+  assert.ok(match.turn >= 120)
+  assert.deepEqual(look(), [true, true, true])
+  // Shift+Escape is the key for no selection too. It must not free the player
+  globals.modifier_keys = 1
+  for (const down of [1, 0]) game.engine.call('handle_key', 1, down)
+  globals.modifier_keys = 0
+  turn()
+  assert.deepEqual(look(), [true, true, true])
+  // Who has lost may look around
+  play(it, 60)
+  assert.equal(match.result, 'lost')
+  assert.deepEqual(look().slice(0, 2), [true, false])
 })
 
 test('only an order stops the game, and one lets it go on', { skip }, async t => {
@@ -446,6 +559,23 @@ test('a guard post that the player takes away stays away', { skip }, async t => 
   }
 })
 
+test('and also when the order for it counts later than he saw it', { skip }, async t => {
+  const it = await table(t)
+  const { game, match, order, orders, posts, server, turn } = it
+  play(it, 40)
+  const { start_x, start_y } = game.player
+  for (let i = 0; !posts().length; i++)
+    turn(() => order(PLACE_POST, 0, (((start_x >> 8) + 2 * i) & 0xfe) | (start_y & 0xfe00)))
+  turn(() => {
+    game.globals.hovered_model = posts()[0]!.id
+    game.action(REMOVES_POST)
+  })
+  assert.equal(posts().length, 0)
+  server(match.turn, record(match.turn + 2, 0, orders().at(-1)!))
+  play(it, 8)
+  assert.equal(posts().length, 0)
+})
+
 test('the last one who is left has won, as soon as it is certain', { skip }, async t => {
   const it = await table(t)
   const { match, other, server, told, turn } = it
@@ -466,23 +596,66 @@ test('the last one who is left has won, as soon as it is certain', { skip }, asy
 
 test('played again from the start it is the same game', { skip }, async t => {
   const it = await table(t)
-  const { match, order, orders, place, sent, server, turn } = it
+  const { game, match, order, orders, other, place, plans, server, turn } = it
   play(it, 30)
   turn(() => order(BUILD, 1, place()))
   server(match.turn - 1, record(match.turn, 0, orders()[0]!))
   play(it, 90)
   server(match.turn)
   match.work(1000)
+  const copies = match['copies']
+  const certain = () => {
+    copies.shown.take()
+    copies.certain.put()
+    const sum = sumOf(game.engine)
+    copies.shown.put()
+    return sum
+  }
+  const right = certain()
   // Something is wrong in memory
-  match['copies'].certain.image[0]!.content[0]! ^= 1
+  copies.certain.image[0]!.content[0]! ^= 1
   match.again()
-  assert.equal(match.certainTurn, 0)
+  match.work(0)
+  assert.notEqual(certain(), right)
   match.work(1000)
-  assert.equal(match.certainTurn, match.closed)
-  const sums = sent.filter(({ length }) => length === 8)
-  // Of turn 60, of turn 120, and of that one again
-  assert.equal(sums.length, 3)
-  assert.deepEqual(sums[2], sums[1])
+  assert.equal(certain(), right)
+  // Meanwhile what the others do shows as always. The server may say it once more
+  match.again()
+  match.slice = 0
+  const seen = match.turn
+  server(match.closed, other(seen + 1, 1, BUILD, 1, place(1)))
+  for (let i = 0; i < 40; i++) match.work(0)
+  match.again()
+  play(it, 4)
+  assert.equal(plans(1), 1)
+  assert.ok(match['replayed']! > 40)
+  assert.ok(match.certainTurn > seen)
+  match.work(0)
+  const same = certain()
+  match.work(1000)
+  assert.equal(match['replayed'], undefined)
+  assert.equal(certain(), same)
+})
+
+test('a defeat that only the game from the start has is told', { skip }, async t => {
+  const it = await table(t)
+  const { game, match, told } = it
+  const mod = game.mod('kills')
+  mod.hook('step_countdown', {
+    before: () => {
+      if (match['plays'] !== 'again' || game.state.order_turn !== 40) return
+      const all: number[] = []
+      game.each(({ tribe, address }) => void (tribe === 0 && all.push(address)), PERSON)
+      for (const person of all) game.engine.call('damage_person', person, -1, 30000, 1)
+    },
+  })
+  t.after(() => mod.remove())
+  play(it, 100)
+  assert.deepEqual(told, [])
+  match.again()
+  play(it, 5)
+  assert.equal(match['replayed'], undefined)
+  assert.deepEqual([told, match.result], [['lost', 'out 0'], 'lost'])
 })
 
 test(
@@ -508,11 +681,35 @@ test(
     match.work(1000)
     assert.deepEqual([told, sounds], [['died 1'], 1])
     match.again()
-    assert.equal(match.certainTurn, 0)
+    match.work(1000)
+    assert.equal(match['replayed'], undefined)
     play(it, 5)
-    assert.ok(match.certainTurn > 45)
     assert.deepEqual([told, sounds], [['died 1'], 1])
     assert.equal(game.globals.screen_width, 1920)
+  }
+)
+
+test(
+  'a better guess gets more time after some in vain, but not without a limit',
+  { skip },
+  async t => {
+    const { match, turn } = await table(t)
+    for (let i = 0; i < 25; i++) turn()
+    // Each look at the clock is a millisecond later
+    let now = 0
+    t.mock.method(performance, 'now', () => now++)
+    for (const [vain, turns] of [
+      [0, 2],
+      [2, 8],
+      [9, 11],
+      [30, 20],
+    ] as const) {
+      match['shown'].wrong = true
+      match['redone'] = undefined
+      match['vain'] = vain
+      match.work(3)
+      assert.equal(match['redone']!['turn'], turns)
+    }
   }
 )
 
@@ -530,11 +727,129 @@ test('a long gap is played in slices, also after many guesses in vain', { skip }
 test('a mission after a match is a mission as always', { skip }, async t => {
   const it = await table(t)
   const { game, match } = it
+  game.globals.preview_menu_entry = 0
+  game.engine.call('set_pointer_tool', BUILDING_IN_HAND, game.player.address)
+  const { x, y } = game.view('person', game.player.shaman)
+  game.point({ screen: { x: 300, y: 200 }, ground: { x, y } })
   play(it, 5)
+  assert.ok(game.globals.session_flags & NO_PLACE)
   match.end()
+  assert.equal(game.globals.session_flags & NO_PLACE, 0)
   game.start(5, 'single')
   assert.equal(game.globals.session_flags & NETWORK, 0)
   assert.equal(game.globals.session_flags_2 & IMPROVED, 0)
+})
+
+const cellOf = ({ x, y }: { x: number; y: number }) => ((x >> 8) & 0xfe) | (y & 0xfe00)
+const spellOf = (number: number, at = 0) => ((number << 27) | (at << 16)) >>> 0
+
+test('an order is only for what the player has', { skip }, async t => {
+  const it = await table(t)
+  const { create, game, other, place, server } = it
+  server(0, other(2, 0, BUILD, 1, place()))
+  play(it, 5)
+  const [hut, boat] = [create(BUILDING, 1, 0, 3000), create(VEHICLE, 1, 0, 1500)]
+  let plan = 0
+  game.each(one => void (plan = cellOf(one)), PLAN)
+  const shaman = game.view('person', game.tribe(0).shaman)
+  const point = (right: number) => (((shaman.x + right) & 0xffff) | (shaman.y << 16)) >>> 0
+  const may = (seat: number, ...order: [number, number, number]) =>
+    mayGive(game, seat, other(0, seat, ...order).subarray(5))
+  const { id } = create(PERSON, BRAVE, 0, 0)
+  // A Spy who looks like the other tribe
+  const [spy, spyBoat] = [create(PERSON, SPY, 0, 1500), create(VEHICLE, 1, 0, 1500)]
+  game.view('person', spy.address).disguise = 1 << 6
+  game.engine.call('board_vehicle', spy.address, spyBoat.address)
+  assert.equal(spyBoat.tribe, 1)
+  for (const order of [
+    [0x11, 0, plan],
+    [0x2b, hut.id, 0],
+    [0x40, 1, hut.id],
+    [0x60, boat.id, 0],
+    [0x61, 1, hut.id],
+    [0x67, 1, boat.id],
+    [0x60, spyBoat.id, 0],
+    [0x61, 1, spyBoat.id],
+    [PICK, 0, id],
+    [PICK_MORE, 1, id],
+    [0x4e, 1, id],
+    [CAST, spellOf(2), point(3500)],
+    [CAST, spellOf(2, id), point(3500)],
+  ] as [number, number, number][]) {
+    assert.ok(may(0, ...order), `own ${order}`)
+    assert.ok(!may(1, ...order), `of another ${order}`)
+  }
+  const own = game.view('tribe_profile', game.state.profiles)
+  assert.ok(!may(0, BUILD, 13, 0), 'no boats on this map')
+  // Some maps allow all numbers, but the panel does not have them all
+  own.buildings = -1
+  for (const order of [
+    [BUILD, 1 | (3 << 8), 0],
+    [BUILD, 13, 0],
+    [SEND, 0x13 | (0xfff << 16), 0],
+    [SEND, 0x1c | (id << 16), 0],
+    [0x6e, 0x80 + 2, 0],
+  ] as [number, number, number][])
+    assert.ok(may(0, ...order), `${order}`)
+  // An object from 1840 on is another one on each computer
+  const smoke = 1900
+  const far = create(PERSON, BRAVE, 1, 0)
+  for (const order of [
+    [0x11, 0, cellOf(hut)],
+    [0x2b, 0x20000000, 0],
+    [0x40, 1, id],
+    [BUILD, 3, 0],
+    [BUILD, 11, 0],
+    [BUILD, 1 | (4 << 8), 0],
+    [0x69, 11, 0],
+    [SEND, 0x1c | (smoke << 16), 0],
+    [SEND, 200, 0],
+    [0x71, 1, smoke],
+    [CAST, spellOf(2, smoke), point(0)],
+    [CAST, spellOf(2), point(8000)],
+    [CAST, spellOf(2, far.id), point(0)],
+    [CAST, spellOf(31), point(0)],
+    [0x6e, 58, 0],
+  ] as [number, number, number][])
+    assert.ok(!may(0, ...order), `${order}`)
+})
+
+test('an order of a changed page harms nobody, and does not end the match', { skip }, async t => {
+  const it = await table(t)
+  const { create, game, match, other, place, server } = it
+  const mod = game.mod('hut')
+  mod.hook('step_countdown', {
+    before: () => void (game.state.order_turn === 3 && create(BUILDING, 1, 0, 3000)),
+  })
+  t.after(() => mod.remove())
+  play(it, 5)
+  const huts = () => {
+    const all: Records['object'][] = []
+    game.each(one => void all.push(one), BUILDING)
+    return all
+  }
+  const turn = match.turn + 1
+  server(
+    match.closed,
+    other(turn, 1, 0x2b, 0x20000000, 0),
+    other(turn, 1, BUILD, 11, place(1)),
+    other(turn, 1, 0x11, 0, cellOf(huts()[0]!))
+  )
+  play(it, 10)
+  assert.ok(match.certainTurn > turn)
+  assert.equal(huts().length, 1)
+  // Another one at which the engine stops
+  const [complained, { complain }] = [[] as string[], game]
+  Object.assign(game, { complain: (_: unknown, what: string) => complained.push(what) })
+  t.after(() => Object.assign(game, { complain }))
+  game.engine.occupy('process_tribe_cmd', () => {
+    throw new Error('stops')
+  })
+  server(match.closed, other(match.turn + 1, 1, SEND, WALK, 0))
+  play(it, 10)
+  game.engine.vacate('process_tribe_cmd')
+  assert.ok(match.certainTurn > turn + 8)
+  assert.equal(complained[0], 'order 87')
 })
 
 test('nobody can end the level for all', { skip }, async t => {

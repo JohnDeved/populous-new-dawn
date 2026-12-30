@@ -22,9 +22,6 @@ import {
 /** Bits of `session_flags`: other people play too, and the order that waits is kept for another turn. */
 const NOT_ALONE = 8 | 0x100
 
-/** First byte of `camera_command`. */
-const BOX_ENDS = 0x6c
-
 /** The player wants improved gameplay, and nothing speaks against it now. */
 export function isAtOnce(game: Game): boolean {
   const { globals, state } = game
@@ -40,17 +37,6 @@ export function isAtOnce(game: Game): boolean {
 /** Carry out the order that waits, if there is one. */
 export function carryOut(game: Game): void {
   if (!isAtOnce(game)) return
-  endBox(game)
+  game.endBox()
   if (game.waitingOrder.command) game.hurryOrder()
-}
-
-/**
- * When its button comes up, a selection box only notes a command for the camera. The order comes from that
- * after the input was read, too late for `carryOut`: it would wait for the turns.
- */
-function endBox({ engine, player }: Game): void {
-  const command = engine.address('camera_command')
-  if (engine.bytes[command] !== BOX_ENDS) return
-  engine.call('step_box_drag', player.address, command)
-  engine.call('clear_rddata_chunk')
 }

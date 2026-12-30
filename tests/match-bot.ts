@@ -24,11 +24,11 @@ const [FOR_SHAMAN, VAULT] = [3, 4]
 const [IDLE, DONE] = [new Set([17, 19]), 2]
 /** Commands of `process_tribe_cmd`. */
 const [BUILD, PICK_MORE, GUARD, PICK, SEND, PATROL, CAST] = [
-  0x0e, 0x2a, 0x37, 0x7b, 0x57, 0x58, 0x4f,
+  0x0e, 0x2a, 0x37, 0x7b, 0x57, 0x58, 0x51,
 ]
 /** What people are sent to do. */
-const [HELP, CHOP, TRAIN, FIGHT_AT, PRAY, ATTACK, TAKE, LEARN] = [
-  6, 7, 8, 0x13, 0x1b, 0x1c, 0x1d, 0x21,
+const [HELP, CHOP, TRAIN, AREA, FIGHT_AT, PRAY, ATTACK, TAKE, LEARN] = [
+  6, 7, 8, 0x404000b, 0x13, 0x1b, 0x1c, 0x1d, 0x21,
 ]
 export const SPELLS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20]
 const CELL = 512
@@ -157,8 +157,8 @@ export class Bot {
         const cell = cellOf(home)
         for (const { id } of [this.one(army), this.one(mine)].filter(Boolean) as Thing[])
           this.orders.push([PICK, 0, id])
-        this.orders.push([GUARD, 0x19, (cell + 0x808) & 0xfefe])
-        this.orders.push([PATROL, 0x19, (cell + 0x1000) & 0xfefe])
+        this.orders.push([GUARD, AREA, (cell + 0x808) & 0xfefe])
+        this.orders.push([PATROL, AREA, (cell + 0x1000) & 0xfefe])
         return
       }
       case 10:
@@ -171,9 +171,9 @@ export class Bot {
         const spell = this.one(SPELLS.filter(number => engine.bytes[spell_stock + number]! & 15))
         if (!shaman || !enemy || !spell) return
         const to =
-          far(enemy, shaman) < 6500
+          far(enemy, shaman) < 0.7 * engine.call('spell_range', shaman.address, me, spell)
             ? enemy
-            : { x: (shaman.x + 3000) & 0xffff, y: (shaman.y + random(3000)) & 0xffff }
+            : { x: (shaman.x + 2000) & 0xffff, y: (shaman.y + random(2000)) & 0xffff }
         const point = (to.x | (to.y << 16)) >>> 0
         return void this.orders.push([CAST, ((spell << 27) | cellOf(to)) >>> 0, point])
       }

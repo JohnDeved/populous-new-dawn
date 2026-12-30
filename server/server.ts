@@ -23,18 +23,11 @@ import {
   type RateLimit,
   type State,
 } from 'cloudflare:workers'
+import { ALLOWED } from '../bridge/match-orders.ts'
 
 const SECOND = 12 // turns
 const LENGTH = 1000 / SECOND // milliseconds of a turn
 const [ORDER, RECORD, SUM] = [15, 20, 8] // bytes
-/**
- * Orders that no player gives in a match: speed, options, start of a level, leaving, alliances, cheats and
- * the shaping of land, which no map of the game begins with. Every page carries out what gets through here.
- */
-const REFUSED = new Set([
-  0x0c, 0x14, 0x15, 0x17, 0x1b, 0x1c, 0x28, 0x29, 0x2c, 0x31, 0x41, 0x44, 0x45, 0x49, 0x4a, 0x70,
-  0x76, 0x83, 0x84, 0x85, 0x86,
-])
 /** What the original sends for a player who is gone. His people die. */
 const GONE = Uint8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0x1c, 0, 0)
 /** How many turns ahead a player may order, and orders of one player in a turn. */
@@ -46,9 +39,10 @@ const MARK = 10 * SECOND
 const LONGEST = 4 * 60 * 60 * SECOND
 /**
  * Messages of a player in a second, and at once. The fastest has 12 orders, a sum and a word in a second.
- * After a hole in his line all of them come together, and after a minute he is out.
+ * After a hole in his line all of them come together, and after a minute he is out. A longer one, such as a
+ * line of chat, counts as one for each `PIECE` bytes.
  */
-const [RATE, BURST] = [30, 1000]
+const [RATE, BURST, PIECE] = [30, 1000, 20]
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
 const [LARGEST, LINES] = [2000, 16]
 const OURS =
@@ -68,6 +62,7 @@ interface Room {
   host: string
   playing: boolean
   options: unknown
+  choice: number // one more with each change of the options or of a seat
   seats: (Player | null)[]
 }
 /** What a page reads of the room. */
@@ -77,6 +72,7 @@ export interface Told {
   host: number
   playing: boolean
   options: unknown
+  choice: number
 }
 
 export default {
@@ -167,6 +163,7 @@ export class Match extends DurableObject<unknown> {
       host: id,
       playing: false,
       options: {},
+      choice: 1,
       seats: [null, null, null, null],
     }
     const { seats, playing } = this.room
@@ -178,7 +175,6 @@ export class Match extends DurableObject<unknown> {
     // A match is played once. After it the pages go on to another room
     if (playing) return seats.some(player => player && !player.out) ? 'playing' : 'over'
     if (free < 0) return 'full'
-    if (!seats.some(Boolean)) this.room.host = id
     seats[free] = { id, name: clean(name, 24) || 'Guest', ready: false, out: false, heard: 0 }
   }
 
@@ -187,7 +183,7 @@ export class Match extends DurableObject<unknown> {
     // A line that we have closed can still bring something. What counts there is what the new line says
     if (!id) return
     const size = typeof message === 'string' ? message.length : message.byteLength
-    if (size > LARGEST || !this.may(id)) {
+    if (size > LARGEST || !this.may(id, Math.ceil((size + 1) / PIECE))) {
       refuse(line, 'flood')
       return this.lost(id)
     }
@@ -201,7 +197,7 @@ export class Match extends DurableObject<unknown> {
       if (said) this.say(seat, player, said)
     } else if (size === ORDER) {
       const packet = new Uint8Array(message)
-      if (!player.out && !REFUSED.has(packet[12]!)) this.order(seat, packet)
+      if (!player.out && ALLOWED.has(packet[12]!)) this.order(seat, packet)
     } else if (size === SUM) {
       const [turn, sum] = new Uint32Array(message) as unknown as [number, number]
       // The world of somebody who is out goes its own way
@@ -218,12 +214,12 @@ export class Match extends DurableObject<unknown> {
     }
   }
 
-  private may(id: unknown) {
+  private may(id: unknown, count: number) {
     const now = Date.now()
     const { many, at } = this.left.get(id) ?? { many: BURST, at: now }
     const left = Math.min(BURST, many + ((now - at) / 1000) * RATE)
-    this.left.set(id, { many: Math.max(0, left - 1), at: now })
-    return left >= 1
+    this.left.set(id, { many: Math.max(0, left - count), at: now })
+    return left >= count
   }
 
   /** Gives an order its turn: the one that it asks for, but never before the player's last one or far ahead. */
@@ -248,27 +244,38 @@ export class Match extends DurableObject<unknown> {
 
   /** What a player says that is not an order. */
   private say(seat: number, player: Player, said: Record<string, unknown>) {
-    const { host, playing, seats } = this.room!
+    const room = this.room!
+    const { host, playing, seats } = room
     if (typeof said.chat === 'string')
       this.send(JSON.stringify({ chat: clean(said.chat, 200), from: seat }))
     if (said.leave) return this.leave(seat)
     if (playing) return
     if (typeof said.name === 'string') player.name = clean(said.name, 24) || player.name
-    if ('ready' in said) player.ready = !!said.ready
-    if (typeof said.seat === 'number' && seats[said.seat] === null) {
-      seats[said.seat] = player
+    // Of what has changed meanwhile he knows nothing
+    if ('ready' in said) player.ready = said.ready === room.choice
+    const moves = typeof said.seat === 'number' && seats[said.seat] === null
+    if (moves) {
+      seats[said.seat as number] = player
       seats[seat] = null
     }
-    if (player.id === host && said.options) {
-      this.room!.options = said.options
+    const chooses = player.id === host && said.options
+    if (chooses) room.options = said.options
+    // The teams can go by seat
+    if (moves || chooses) {
+      room.choice++
       for (const one of seats) if (one) one.ready = false
+    }
+    const guest = typeof said.kick === 'number' && player.id === host && seats[said.kick]
+    if (guest && guest !== player) {
+      for (const line of this.lines(guest.id)) refuse(line, 'kicked')
+      return this.leave(seats.indexOf(guest))
     }
     if (player.id === host && said.start) {
       // A restart in the waiting room loses all lines. Who did not come back does not hold up the others
       const here = seats.map(one => (one && this.lines(one.id).length ? one : null))
       if (here.every(one => !one || one.ready)) {
-        this.room!.seats = here
-        this.room!.playing = true
+        room.seats = here
+        room.playing = true
         this.tell()
         return this.run()
       }
@@ -282,10 +289,7 @@ export class Match extends DurableObject<unknown> {
       if (room!.seats[seat]!.out) return
       this.order(seat, GONE)
       room!.seats[seat]!.out = true
-    } else {
-      room!.seats[seat] = null
-      room!.host = room!.seats.find(Boolean)?.id ?? ''
-    }
+    } else room!.seats[seat] = null
     this.tell()
   }
 
@@ -293,7 +297,8 @@ export class Match extends DurableObject<unknown> {
     const id = line.deserializeAttachment()
     line.close(1000)
     const others = this.lines().filter(one => one !== line)
-    if (!others.length) void this.ctx.storage.setAlarm(Date.now() + KEEP)
+    // A room that does not exist needs none, and each alarm is a write
+    if (!others.length && this.room) void this.ctx.storage.setAlarm(Date.now() + KEEP)
     if (id && !others.some(one => one.deserializeAttachment() === id)) this.lost(id)
   }
   /** Then no close follows. */
@@ -362,21 +367,25 @@ export class Match extends DurableObject<unknown> {
 
   /** Everybody hears how the room is, and it is written down. */
   private tell() {
-    const { seats, host, playing, options } = this.room!
-    this.store.put('room', this.room)
+    const room = this.room!
+    const { seats, playing, options, choice } = room
+    const here = seats.filter(one => one && this.lines(one.id).length)
+    // A host who is not here cannot start the match
+    if (!playing && here[0] && !here.some(one => one?.id === room.host)) room.host = here[0].id
+    this.store.put('room', room)
     const shown = seats.map(
       one =>
         one && {
           name: one.name,
           ready: one.ready,
           out: one.out,
-          here: this.lines(one.id).length > 0,
+          here: here.includes(one),
         }
     )
     const seatOf = (id: unknown) => seats.findIndex(one => one?.id === id)
     for (const line of this.lines()) {
       const you = seatOf(line.deserializeAttachment())
-      const told: Told = { seats: shown, you, host: seatOf(host), playing, options }
+      const told: Told = { seats: shown, you, host: seatOf(room.host), playing, options, choice }
       line.send(JSON.stringify(told))
     }
   }

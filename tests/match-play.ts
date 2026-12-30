@@ -17,6 +17,8 @@ import { sharedProgram } from './pool.ts'
 const [TICK, REJOINS] = [25, 700]
 /** Classes of objects. */
 const [PERSON, SPELL] = [1, 11]
+/** Not among the spells of the bot: it ends a match. */
+const ARMAGEDDON = 18
 
 /** The maps are not in the packs. */
 export const skip = !isBuilt() || !isPacked() || !existsSync('.tools/game')
@@ -41,7 +43,7 @@ export async function booted(): Promise<Game> {
  * In turn 40 everybody gets an army, and spells again and again, so that something happens. `storm`: spells fall
  * from the sky too, every kind of them, and burnt ground cools in seconds and not in minutes.
  */
-function stage(game: Game, { people = 30, storm = false }: Plan): void {
+function stage(game: Game, { people = 30, storm = false, armageddon }: Plan): void {
   const { engine, state } = game
   const create = (kind: number, model: number, seat: number, x: number, y: number) =>
     engine.borrow(8, at => {
@@ -69,6 +71,8 @@ function stage(game: Game, { people = 30, storm = false }: Plan): void {
         const place = [start_x, start_y].map(at => (at + random(12000) - 6000) & 0xffff)
         create(SPELL, spell, seat, place[0]!, place[1]!)
       }
+      if (turn === armageddon)
+        create(SPELL, ARMAGEDDON, 0, game.tribe(0).start_x, game.tribe(0).start_y)
       if (turn % 100 === 0)
         for (let seat = 0; seat < tribes; seat++)
           for (const spell of SPELLS) engine.call('set_spell_stock', seat, spell, 2)
@@ -101,6 +105,8 @@ export interface Plan {
   jitter: number
   people?: number
   storm?: boolean
+  /** The turn in which an Armageddon begins. */
+  armageddon?: number
   troubles?: Trouble[]
 }
 export interface Result {
@@ -238,7 +244,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         if (!said.seats) return
         const ready = said.seats.filter((one: { ready: boolean } | null) => one?.ready).length
         if (said.playing) this.begin()
-        else if (!said.seats[said.you].ready) link!.say({ ready: true })
+        else if (!said.seats[said.you].ready) link!.say({ ready: said.choice })
         else if (said.you === said.host && ready === players) link!.say({ start: true })
         return
       }

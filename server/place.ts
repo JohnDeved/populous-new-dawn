@@ -102,6 +102,8 @@ export class Place {
     const lives = () => this.sockets === sockets
     let writes = 0
     let gates = 0
+    /** When the last write is safe. No later one is safe before it. */
+    let last = 0
     const held: (() => void)[] = []
     const write = (what: () => void, gate: number) => {
       const safe = () => {
@@ -113,7 +115,8 @@ export class Place {
       }
       writes++
       gates += gate
-      if (this.slow) setTimeout(safe, this.slow)
+      last = Math.max(last, Date.now() + this.slow)
+      if (last > Date.now()) setTimeout(safe, last - Date.now())
       else safe()
     }
     const put = (key: string, value: unknown, gate: number) => {
@@ -140,7 +143,7 @@ export class Place {
           // At once if nothing waits, so that a test needs no turns of the event loop
           // oxlint-disable-next-line unicorn/no-thenable
           then: (done: () => void) =>
-            writes ? setTimeout(() => lives() && done(), this.slow) : done(),
+            writes ? setTimeout(() => lives() && done(), last - Date.now()) : done(),
         }),
         setAlarm: async time => void (this.alarm = time),
         deleteAll: async () => write(() => this.kept.clear(), 1),
@@ -214,8 +217,8 @@ export class Page {
 export function playing() {
   const place = new Place()
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
-  a.say({ ready: true })
-  b.say({ ready: true })
+  a.say({ ready: 1 })
+  b.say({ ready: 1 })
   a.say({ start: true })
   return { place, a, b }
 }

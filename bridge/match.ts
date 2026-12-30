@@ -7,11 +7,12 @@
  * others do meanwhile is a guess. When an order comes that was not foreseen, the match goes back to the last
  * certain turn and plays forward again.
  *
- * There are up to three games in turn in the same memory:
+ * There are up to four games in turn in the same memory:
  *
  * - `shown`: the one on the screen.
  * - `certain`: the last closed turn, never a guess. Everything that must be the same for all comes from it.
  * - `redone`: a better `shown` that is on its way from the certain turn, a few turns in each tick.
+ * - `again`: a new `certain` that is on its way from the start, because the games of the players differ.
  *
  * README.md has the calls for the page. It knows of no line and of no page: `send` and `hear` are bytes.
  */
@@ -19,9 +20,10 @@ import { Copy } from './copy.ts'
 import type { Game, Mod } from './game.ts'
 import { Heard } from './match-heard.ts'
 import { RESULT, Screen } from './match-memory.ts'
+import { ALLOWED, mayGive } from './match-orders.ts'
 import { type MatchPlan, NETWORK, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
-import { IMPROVED, PAUSED, WON } from './situation.ts'
+import { IMPROVED, NO_PLACE, PAUSED, WON } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
@@ -37,6 +39,11 @@ const LOST_AFTER = 4000
 const [SLOWER, FASTER] = [0.08, 0.15]
 /** Milliseconds of work in a tick, and after a long gap. The turn that has begun comes on top. */
 const [WORK, CATCHES_UP] = [3, 6]
+/**
+ * So many times as much a better guess may take after some in vain. After more in vain it gets more and more,
+ * or a very slow computer never gets there, while the others give orders all the time.
+ */
+const [MORE, IN_VAIN] = [4, 12]
 /** So many turns behind the server is a long gap. */
 export const GAP = 24
 /** Turns from one sum for the server to the next. */
@@ -45,34 +52,16 @@ const SUMS = 60
 const [ORDER, RECORD] = [15, 20]
 /** Place of the command in an order. */
 const COMMAND = 12
-/** The order that takes a player out of the match. Only the server gives it. */
-const GONE = 0x1c
-/** Orders that no player gives in a match: speed, options, start of a level, leaving, alliances, cheats. */
-const REFUSED = new Set([
-  0x0c,
-  0x14,
-  0x15,
-  0x17,
-  0x1b,
-  GONE,
-  0x28,
-  0x29,
-  0x2c,
-  0x31,
-  0x41,
-  0x44,
-  0x45,
-  0x49,
-  0x4a,
-  0x70,
-  0x76,
-  0x83,
-  0x86,
-])
+/** The order that takes a player out of the match, which only the server gives, and the one for a guard post. */
+const [GONE, PLACE_POST] = [0x1c, 0x62]
 /** Bit of `session_flags`: computer players rest. */
 const NO_SCRIPTS = 0x800000
 /** `sky_flash_counter` when a tribe is beaten. */
 const FLASHES = 20
+/** Bit of `game_flags`: an Armageddon is on. Of `input_lock_owners`: it has locked the input. */
+const [ARMAGEDDON, ITS_LOCK] = [2, 0x20]
+/** `change_display_setting`: the control panel, shown with -1. */
+const PANEL = 8
 /** Class and model of a guard post. */
 const [HELPER, GUARD_POST] = [10, 16]
 /** Turns whose ticks are remembered. */
@@ -151,9 +140,9 @@ export class Match {
   private redone: Guess | undefined
   /** How often in a row that had to begin anew before it was done. */
   private vain = 0
-  /** Up to this turn the page knows everything, also when the match plays it once more. */
-  private known = 0
-  private readonly copies: Record<'shown' | 'certain' | 'redone', Copy>
+  /** How far the game from the start is, if there is one. */
+  private replayed: number | undefined
+  private readonly copies: Record<'shown' | 'certain' | 'redone' | 'again', Copy>
   private readonly screen: Screen
   /** Which game plays a turn now. */
   private plays: keyof Match['copies'] | undefined
@@ -182,7 +171,8 @@ export class Match {
     this.improved = game.globals.session_flags_2 & IMPROVED
     startMap(game, plan)
     this.mod = game.mod('match')
-    this.copies = { shown: new Copy(game), certain: new Copy(game), redone: new Copy(game) }
+    const copy = () => new Copy(game)
+    this.copies = { shown: copy(), certain: copy(), redone: copy(), again: copy() }
     this.screen = new Screen(game)
     this.undo = this.listen()
     this.start = new Copy(game)
@@ -246,13 +236,14 @@ export class Match {
     for (const one of this.given) one.old = true
   }
 
-  /** The server says that the games differ: play everything again from the start, behind the picture. */
+  /**
+   * The server says that the games differ: play everything again from the start, behind the picture. Until that
+   * is done the match goes on as it is. If it is on its way already, that is enough.
+   */
   again(): void {
-    this.start.image.forEach(({ content }, i) => this.copies.certain.image[i]!.content.set(content))
-    this.known = Math.max(this.known, this.certainTurn)
-    this.certainTurn = 0
-    this.redone = undefined
-    this.shown.wrong = true
+    if (this.replayed !== undefined) return
+    this.start.image.forEach(({ content }, i) => this.copies.again.image[i]!.content.set(content))
+    this.replayed = 0
   }
 
   /** The time for the clock of the page. It runs a little faster or slower, to be in time at the server. */
@@ -266,7 +257,7 @@ export class Match {
   /** The match is over for this page. What starts next is no network game, and has the engine of the player. */
   end(): void {
     const { globals } = this.game
-    globals.session_flags &= ~NETWORK
+    globals.session_flags &= ~(NETWORK | NO_PLACE)
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
     this.mod.remove()
     this.undo()
@@ -277,12 +268,16 @@ export class Match {
    * more than once in a turn if there is more.
    */
   give(): void {
+    this.game.endBox()
+    this.giveWaiting()
+  }
+  private giveWaiting(): void {
     const { game, seat, shown } = this
     const { address, command } = game.waitingOrder
     if (!command) return
     const packet = game.engine.bytes.slice(address, address + ORDER)
     game.engine.bytes.fill(0, address, address + ORDER)
-    if (REFUSED.has(command) || this.behind > GAP) return
+    if (!ALLOWED.has(command) || this.behind > GAP) return
     const turn = shown.turn + 1
     new DataView(packet.buffer).setUint32(0, turn, true)
     this.tells.send(packet)
@@ -368,11 +363,10 @@ export class Match {
   }
   /** It is certain, new, and no part of a long gap: nobody wants to hear all of that at once. */
   private get isRecent(): boolean {
-    const { closed, known, plays, turnNow } = this
-    return plays === 'certain' && turnNow > known && closed - turnNow <= GAP
+    return this.plays === 'certain' && this.closed - this.turnNow <= GAP
   }
   private isNew(what: string): boolean {
-    if (this.plays === 'certain' && !this.isRecent) return false
+    if (this.plays === 'again' || (this.plays === 'certain' && !this.isRecent)) return false
     return this.heard.isNew(what, this.turnNow, this.plays === 'certain')
   }
 
@@ -381,7 +375,7 @@ export class Match {
     const now = this.now()
     // The game has counted a turn already
     this.game.milliseconds = this.turn * COUNTED
-    this.give()
+    this.giveWaiting()
     const next = this.turn + 1
     if (this.starts.length) this.steer(now, next)
     this.work(this.slice, true)
@@ -449,7 +443,8 @@ export class Match {
   }
 
   /**
-   * What is to be done behind the picture, for so many milliseconds: the closed turns, and a better guess.
+   * What is to be done behind the picture, for so many milliseconds: the closed turns, a better guess, and in
+   * the time that is left the game from the start.
    * The page can call it too, for example while it is hidden. Only in a tick with a turn, `now`, the better
    * guess gets on the screen, because people glide from turn to turn.
    */
@@ -462,7 +457,7 @@ export class Match {
     if (this.certainTurn === this.closed && !jumps && this.fits(this.shown)) {
       this.redone = undefined
       this.vain = 0
-      return
+      if (this.replayed === undefined) return
     }
     const began = performance.now()
     const inTime = (times = 1) => performance.now() - began < time * times
@@ -501,8 +496,8 @@ export class Match {
           this.heard.again()
         } else change('redone')
         const goal = jumps ? this.goal(real) : shown.turn
-        // Or a slow computer never gets there, while the others give orders all the time
-        while (redone.turn < goal && inTime(1 + this.vain)) {
+        const times = this.vain > IN_VAIN ? this.vain : Math.min(1 + this.vain, MORE)
+        while (redone.turn < goal && inTime(times)) {
           this.playTicks(redone.turn)
           const turn = ++redone.turn
           const orders = this.due(turn)
@@ -513,16 +508,36 @@ export class Match {
         replaced = now && redone.turn >= goal
         if (replaced) this.playTicks(redone.turn)
       } else this.redone = undefined
-      if (!replaced) change('shown')
+      if (this.replayed !== undefined && this.certainTurn === this.closed) {
+        change('again')
+        do this.replay(this.replayed)
+        while (this.replayed !== undefined && inTime())
+      }
+      change(replaced ? 'redone' : 'shown')
     })
     this.away = false
     if (replaced) this.paused = globals.session_flags & PAUSED
     this.screen.put()
     if (replaced) this.replace()
     game.milliseconds = this.turn * COUNTED
+    if (holds) engine.call('update_placement_preview')
+    this.lockInput()
     globals.status_flags = (globals.status_flags & ~PAUSED) | this.paused
     for (const one of this.later.splice(0)) one()
-    if (holds) engine.call('update_placement_preview')
+  }
+
+  /**
+   * An Armageddon takes the input and the panel from the player. That stays when the match goes back, and the
+   * match can go back before its beginning, or get there behind the picture. Who has lost is free again.
+   */
+  private lockInput(): void {
+    const { engine, globals, state } = this.game
+    const on = (state.game_flags & ARMAGEDDON) !== 0
+    const locks = on && !this.over
+    if (locks === ((globals.input_lock_owners & ITS_LOCK) !== 0)) return
+    if (locks) return void engine.call('restore_armageddon_view')
+    if (!on) engine.call('change_display_setting', PANEL, 0, -1)
+    engine.call('unlock_input', ITS_LOCK)
   }
 
   private dropPreview(): void {
@@ -561,8 +576,26 @@ export class Match {
     this.settle(turn)
     if (turn % SUMS) return
     this.heard.clean(turn)
-    if (this.closed - turn < SUMS && !this.out[this.seat])
+    // A game that is about to be replaced says nothing
+    if (this.closed - turn < SUMS && !this.out[this.seat] && this.replayed === undefined)
       this.tells.send(new Uint8Array(Uint32Array.of(turn, sum).buffer))
+  }
+
+  /** The next turn of the game from the start. When it is there, it is the certain one. */
+  private replay(turn: number): void {
+    const { copies, certainTurn } = this
+    if (turn < certainTurn) {
+      this.playTicks(turn)
+      this.play('again', ++turn, this.due(turn))
+    }
+    this.replayed = turn
+    if (turn < certainTurn) return
+    copies.again.take()
+    ;[copies.certain, copies.again] = [copies.again, copies.certain]
+    this.replayed = undefined
+    // What was guessed until now comes from the other one
+    this.shown.wrong = true
+    if (this.redone) this.redone.wrong = true
   }
 
   /** Who has won, and who is out. Nothing but a certain turn decides that. */
@@ -575,7 +608,7 @@ export class Match {
     }
     for (let seat = 0; seat < game.state.tribe_count; seat++) {
       const { active, defeat_timer } = game.tribe(seat)
-      // The engine leave his own tribe to a player who has gone
+      // The engine leaves his own tribe to a player who has gone
       const left = this.due(turn).some(one => one.seat === seat && one.packet[COMMAND] === GONE)
       if (this.out[seat] || (active && !defeat_timer && !left)) continue
       this.out[seat] = true
@@ -595,6 +628,8 @@ export class Match {
       state.order_turn = turn + 1
       if (!(globals.session_flags & NO_SCRIPTS)) engine.call('process_tribes')
       engine.call('step_countdown')
+      // Shift+Escape has ended an Armageddon, but only on this computer
+      if (state.armageddon) engine.data.setUint8(state.armageddon + 0x8a, 0)
       engine.call('main_loop_inner')
     })
   }
@@ -612,23 +647,34 @@ export class Match {
     work()
     if (which === 'shown') this.paused = globals.session_flags & PAUSED
     // A guess may see a victory that never comes
-    if (which !== 'certain') globals.session_flags = (globals.session_flags & ~RESULT) | this.over
+    if (which === 'shown' || which === 'redone')
+      globals.session_flags = (globals.session_flags & ~RESULT) | this.over
     this.plays = undefined
   }
 
   private carryOut({ seat, packet }: Order): void {
-    const { engine } = this.game
-    const tribe = this.game.tribe(seat)
-    if (!tribe.active) return
+    const { game } = this
+    const { engine } = game
+    const tribe = game.tribe(seat)
+    if (!tribe.active || !mayGive(game, seat, packet)) return
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there
     const waits = engine.bytes.slice(at, at + ORDER)
     engine.bytes.set(packet, at)
     engine.data.setUint32(at, 0, true)
-    engine.call('process_tribe_cmd', tribe.address, at)
+    try {
+      engine.guarded(() => engine.call('process_tribe_cmd', tribe.address, at))
+    } catch (error) {
+      // It ends at the same point for all, and the match goes on
+      game.complain(error, `order ${packet[COMMAND]}`)
+    }
     engine.bytes.set(waits, at)
     // The next order can be for those that this one has selected
     tribe.selected_count = engine.call('count_selected_people', tribe.address)
+    if (seat !== this.seat || packet[COMMAND] !== PLACE_POST) return
+    // It counts later than the player saw it, and he may have taken the guard post away in between
+    const seen = new DataView(packet.buffer, packet.byteOffset).getUint32(0, true)
+    for (const post of this.freed) if (post.turn > seen && post.turn < this.turnNow) this.free(post)
   }
 
   /** The guard post at this place goes. */

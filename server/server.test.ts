@@ -23,7 +23,7 @@ test('silence for a minute and he is out, the other plays on', () => {
     [[1, 0x1c]]
   )
   assert.equal(a.room().seats[1]!.out, true)
-  b.order(5)
+  b.order(0x55)
   pass(1000)
   assert.equal(a.orders().length, 1)
   assert.ok(Math.abs(a.turn() - 71 * 12) < 3)
@@ -43,13 +43,13 @@ test('everybody hears of an order at once, with its turn, and a player can have 
   const { a, b } = playing()
   pass(1000)
   const now = b.turn()
-  a.order(5)
-  a.order(6)
-  b.order(7)
+  a.order(0x55)
+  a.order(0x56)
+  b.order(0x57)
   assert.deepEqual(b.orders(), [
-    [now + 1, 0, 5],
-    [now + 1, 0, 6],
-    [now + 1, 1, 7],
+    [now + 1, 0, 0x55],
+    [now + 1, 0, 0x56],
+    [now + 1, 1, 0x57],
   ])
   assert.equal(b.turn(), now)
 })
@@ -58,7 +58,7 @@ test('nobody fills the turns far ahead, or one of them', () => {
   const { a, b } = playing()
   pass(1000)
   const now = b.turn()
-  for (let i = 0; i < 400; i++) a.order(8)
+  for (let i = 0; i < 400; i++) a.order(0x58)
   const turns = b.orders().map(([turn]) => turn)
   assert.equal(Math.max(...turns), now + 24)
   assert.equal(turns.length, 24 * 8)
@@ -68,19 +68,19 @@ test('an order gets the turn it asks for, but not a wild one, and never overtake
   const { a, b } = playing()
   pass(1000)
   const now = b.turn()
-  a.order(5, now + 4)
-  a.order(6, now + 2)
-  b.order(7, now - 3)
-  b.order(8, now + 1000)
-  a.order(9)
-  b.order(10, 0xffffffff)
+  a.order(0x55, now + 4)
+  a.order(0x56, now + 2)
+  b.order(0x57, now - 3)
+  b.order(0x58, now + 1000)
+  a.order(0x59)
+  b.order(0x5a, 0xffffffff)
   assert.deepEqual(b.orders(), [
-    [now + 4, 0, 5],
-    [now + 4, 0, 6],
-    [now + 1, 1, 7],
-    [now + 24, 1, 8],
-    [now + 4, 0, 9],
-    [now + 24, 1, 10],
+    [now + 4, 0, 0x55],
+    [now + 4, 0, 0x56],
+    [now + 1, 1, 0x57],
+    [now + 24, 1, 0x58],
+    [now + 4, 0, 0x59],
+    [now + 24, 1, 0x5a],
   ])
 })
 
@@ -90,7 +90,7 @@ test('orders of a player stay in their order over lost lines and restarts', () =
   let given = 0
   for (let round = 0; round < 60; round++) {
     for (let i = 0; i < 1 + (round % 5); i++) {
-      a.order(0x20 + (given++ % 7), round % 3 ? a.turn() + ((round * 7) % 20) : 0)
+      a.order(0x57 + (given++ % 7), round % 3 ? a.turn() + ((round * 7) % 20) : 0)
     }
     pass(15 + ((round * 37) % 200))
     if (round % 10 === 4) a = place.join('ann', { have: `${a.turn()}` })
@@ -104,7 +104,7 @@ test('orders of a player stay in their order over lost lines and restarts', () =
   // The packets are counted around 7, so a lost one or a changed order would show
   assert.deepEqual(
     late.map(order => order[2]),
-    range(given).map(i => 0x20 + (i % 7))
+    range(given).map(i => 0x57 + (i % 7))
   )
   assert.ok(late.every(([turn], i) => !i || turn >= late[i - 1]![0]))
 })
@@ -115,13 +115,13 @@ test('a slow write holds back no order, only the end of its turn', () => {
   place.slow = 30
   const now = b.turn()
   const heard = () => b.orders().map(order => order[2])
-  a.order(5)
-  a.order(6)
-  assert.deepEqual(heard(), [5, 6])
+  a.order(0x55)
+  a.order(0x56)
+  assert.deepEqual(heard(), [0x55, 0x56])
   // The turn ends here, and with it comes the mark of the clock
   pass(35)
-  a.order(7)
-  assert.deepEqual(heard(), [5, 6, 7])
+  a.order(0x57)
+  assert.deepEqual(heard(), [0x55, 0x56, 0x57])
   assert.equal(b.turn(), now)
   pass(40)
   assert.equal(b.turn(), now + 1)
@@ -139,8 +139,8 @@ test('an order that was announced and then lost by a crash splits nobody', () =>
     place.slow = 30
     pass(500)
     for (let i = 0; i <= crash; i++) {
-      if (i % 2) a.order(0x20 + (i % 64))
-      else b.order(0x20 + (i % 64), b.turn() + 3)
+      if (i % 2) a.order(0x53 + (i % 14))
+      else b.order(0x53 + (i % 14), b.turn() + 3)
       pass(5)
     }
     const announced = a.orders().length
@@ -150,7 +150,7 @@ test('an order that was announced and then lost by a crash splits nobody', () =>
     place.restart()
     place.slow = 0
     const [again, back] = [place.join('ann', { have: haveA }), place.join('bob', { have: haveB })]
-    again.order(0x70 + 1)
+    again.order(0x71)
     pass(3000)
     back.order(0x72)
     pass(3000)
@@ -165,9 +165,9 @@ test('an order that was announced and then lost by a crash splits nobody', () =>
 test('a restart: no turn that was closed gets orders, and the match is where it would be', () => {
   for (const away of [0, 5, 60]) {
     const { place, a } = playing()
-    a.order(7)
+    a.order(0x57)
     pass(11_700)
-    a.order(8)
+    a.order(0x58)
     pass(300)
     const [at, before] = [a.turn(), a.orders()]
     place.restart()
@@ -176,9 +176,9 @@ test('a restart: no turn that was closed gets orders, and the match is where it 
     assert.deepEqual(again.orders(), [])
     const leap = again.turn() - at
     assert.ok(leap > 0 && leap <= Math.min(away, 10) * 12 + 37, `${leap} turns after ${away} s`)
-    again.order(9)
+    again.order(0x59)
     pass(200)
-    assert.equal(again.orders()[0]![2], 9)
+    assert.equal(again.orders()[0]![2], 0x59)
     assert.ok(again.orders()[0]![0] > again.turn() - 3)
     assert.deepEqual(place.join('bob').orders(), [...before, ...again.orders()])
   }
@@ -192,13 +192,13 @@ test('after a restart no turn comes again, whenever it was and however late the 
       pass(9_990)
       mock.timers.setTime(Date.now() + late)
       pass(since)
-      a.order(5, 0xffffffff)
+      a.order(0x55, 0xffffffff)
       const last = a.orders()[0]![0]
       place.restart()
       const again = place.join('ann')
-      again.order(6)
+      again.order(0x56)
       const next = again.orders().at(-1)!
-      assert.equal(next[2], 6)
+      assert.equal(next[2], 0x56)
       assert.ok(next[0] > last, `${next[0]} after ${last}, ${since} ms after the mark`)
     }
   }
@@ -226,8 +226,8 @@ test('a restart late in a match: everybody has a minute to come back', () => {
 test('who comes late gets everything exactly once, also what is not closed yet', () => {
   const { place, a, b } = playing()
   for (let i = 0; i < 40; i++) {
-    a.order(0x20 + i, i % 4 ? a.turn() + (i % 20) : 0)
-    b.order(0x50 + (i % 16))
+    a.order(0x53 + (i % 14), i % 4 ? a.turn() + (i % 20) : 0)
+    b.order(0x53 + (i % 14))
     pass(130)
   }
   const [middle, all] = [a.turn() - 20, a.orders()]
@@ -239,7 +239,7 @@ test('who comes late gets everything exactly once, also what is not closed yet',
     some.orders(),
     all.filter(([turn]) => turn > middle)
   )
-  a.order(5)
+  a.order(0x55)
   pass(500)
   assert.equal(some.orders().length, all.filter(([turn]) => turn > middle).length + 1)
   assert.equal(late.orders().length, all.length, 'the old line is dead')
@@ -257,22 +257,24 @@ test('nobody gets the seat of another without his id, and nobody hears it', () =
   const again = place.join('bob', { id })
   assert.equal(again.room().you, 1)
   assert.equal(b.said.at(-1)!.refused, 'again')
-  b.order(5)
-  again.order(6)
+  b.order(0x55)
+  again.order(0x56)
   assert.deepEqual(
     a.orders().map(order => order.slice(1)),
-    [[1, 6]]
+    [[1, 0x56]]
   )
 })
 
-test('orders of a player go through, cheats do not', () => {
+test('orders of the interface go through, and no others', () => {
   const { a } = playing()
-  for (const command of [0x57, 0x31, 0x0c, 0x1c, 0x4f, 0x2c, 0x83, 0x84, 0x85, 0x86])
-    a.order(command)
+  const refused = [
+    0x0c, 0x14, 0x1c, 0x20, 0x31, 0x3f, 0x43, 0x4f, 0x50, 0x76, 0x83, 0x84, 0x85, 0x86, 0xff,
+  ]
+  for (const command of [0x57, ...refused, 0x51]) a.order(command)
   pass(1000)
   assert.deepEqual(
     a.orders().map(order => order[2]),
-    [0x57, 0x4f]
+    [0x57, 0x51]
   )
 })
 
@@ -282,7 +284,7 @@ test('the fastest player is never cut, also after a hole in his line', () => {
     // For the last minute nothing gets through, and then all at once
     if (second < 120) pass(1000)
     if (second === 120) pass(58_000)
-    for (let i = 0; i < 12; i++) a.order(5)
+    for (let i = 0; i < 12; i++) a.order(0x55)
     a.say('here')
     a.sum(1, 1)
     b.say('here')
@@ -294,7 +296,7 @@ test('the fastest player is never cut, also after a hole in his line', () => {
 test('who floods the server is cut, and not the others', () => {
   const { a, b } = playing()
   for (let i = 0; i < 200 && a.socket.readyState === 1; i++) {
-    for (let k = 0; k < 40; k++) a.order(5)
+    for (let k = 0; k < 40; k++) a.order(0x55)
     pass(1000)
     b.say('here')
   }
@@ -303,6 +305,13 @@ test('who floods the server is cut, and not the others', () => {
   assert.equal(b.socket.readyState, 1)
   b.bytes(new ArrayBuffer(3000))
   assert.equal(b.said.at(-1)!.refused, 'flood')
+})
+
+test('nobody fills the screens of the others with chat', () => {
+  const { a, b } = playing()
+  for (let i = 0; i < 1000 && a.socket.readyState === 1; i++) a.say({ chat: 'x'.repeat(200) })
+  const lines = b.said.filter(news => news.chat).length
+  assert.ok(lines > 50 && lines < 100, `${lines}`)
 })
 
 test('a room has room for few lines, but a player with a seat always comes back', () => {
@@ -336,17 +345,42 @@ test('the waiting room: names, seats, options, and the start', () => {
     a.room().seats.map(one => one?.name),
     ['ann', 'bob', undefined, undefined]
   )
-  b.say({ seat: 3, ready: true })
-  b.say({ options: { map: 5 }, start: true })
+  b.say({ seat: 3 })
+  b.say({ options: { map: 5 }, start: true, kick: 0 })
   assert.deepEqual([b.room().you, b.room().host, b.room().playing], [3, 0, false])
-  a.say({ ready: true, options: { map: 5 } })
+  a.say({ ready: 2, options: { map: 5 } })
   assert.deepEqual(a.room().options, { map: 5 })
   assert.equal(a.room().seats[3]!.ready, false)
-  a.say({ ready: true, start: true })
+  a.say({ ready: 3, start: true })
   assert.equal(a.room().playing, false)
-  b.say({ ready: true })
+  // He has said it before he heard of the other map
+  b.say({ ready: 2 })
+  a.say({ start: true })
+  assert.equal(b.room().playing, false)
+  assert.equal(b.room().choice, 3)
+  b.say({ ready: 3 })
+  // The teams can go by seat
+  a.say({ seat: 1 })
+  a.say({ ready: 4, start: true })
+  assert.equal(b.room().playing, false)
+  b.say({ ready: 4 })
   a.say({ start: true })
   assert.equal(b.room().playing, true)
+})
+
+test('the host frees the seat of a guest who does not get ready', () => {
+  const place = new Place()
+  const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+  a.say({ ready: 1, start: true })
+  a.say({ kick: 0 })
+  a.say({ kick: 'length' })
+  assert.equal(a.room().playing, false)
+  a.say({ kick: 1 })
+  assert.equal(b.said.at(-1)!.refused, 'kicked')
+  assert.equal(b.socket.readyState, WebSocket.CLOSED)
+  a.say({ start: true })
+  assert.equal(a.room().playing, true)
+  assert.equal(a.room().seats[1], null)
 })
 
 test('a line that breaks frees the seat in the waiting room', () => {
@@ -362,11 +396,13 @@ test('after a restart who is not back in the waiting room does not hold up the o
   const place = new Place()
   for (const name of ['ann', 'bob', 'cat']) place.join(name, { new: '1' })
   place.restart()
-  const [a, b] = [place.join('ann'), place.join('bob')]
-  for (const page of [a, b]) page.say({ ready: true })
-  a.say({ start: true })
-  assert.equal(b.room().playing, true)
-  assert.equal(b.room().seats[2], null)
+  const [b, c] = [place.join('bob'), place.join('cat')]
+  // Ann was the host
+  assert.equal(c.room().host, 1)
+  for (const page of [b, c]) page.say({ ready: 1 })
+  b.say({ start: true })
+  assert.equal(c.room().playing, true)
+  assert.equal(c.room().seats[0], null)
 })
 
 test('an empty match stands still, and goes after an hour', async () => {
@@ -390,6 +426,14 @@ test('an empty match stands still, and goes after an hour', async () => {
   assert.deepEqual(place.join('ann', { new: '1' }).socket.got, [{ refused: 'gone' }])
   place.restart()
   assert.equal(place.join('ann', { new: '1' }).room().you, 0)
+})
+
+test('a call for a room that does not exist writes nothing', () => {
+  const place = new Place()
+  const page = place.join('ann')
+  assert.equal(page.said[0]!.refused, 'gone')
+  page.gone()
+  assert.equal(place.alarm, 0)
 })
 
 test('one difference is told once, until all have begun anew', () => {

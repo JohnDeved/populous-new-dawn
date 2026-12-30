@@ -38,6 +38,7 @@ The page records every mission while it is played. A recording holds what reache
 | `engine.ts` | The WebAssembly module, its memory and its slots |
 | `match.ts` | A match of several players: turns, orders, guesses and going back |
 | `match-start.ts` | How a match begins: map, seats, teams |
+| `match-orders.ts` | Which orders count in a match, for the pages and the server |
 | `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
 | `match-sum.ts` | The number that must be the same for all players after a turn |
@@ -92,10 +93,10 @@ The packs `core` and those of the map must be there before. Everybody plays the 
 | When | Call |
 | --- | --- |
 | Every frame | `clock.advance(match.time(now), ...)` in place of `clock.advance(now, ...)`, with a new `Clock` for the match. It runs up to 15 % faster or 8 % slower, to be in time. `tick` as always; a tick of a match can be one without a new turn |
-| In `controls` of `tick`, after each thing that can give an order | `match.give()` in place of `hurryOrder()`. Two orders in one turn need two calls |
+| In `controls` of `tick`, after each thing that can give an order | `match.give()` in place of `hurryOrder()`. Two orders in one turn need two calls. It ends a box around people too, see `endBox` |
 | Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
 | `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
-| `{differs}` | `match.again()`. It plays everything again behind the picture, which goes on |
+| `{differs}` | `match.again()`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
 | The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed` |
 | The page was loaded again | A new `Match` and `have=0`. The server tells everything from the start |
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
@@ -104,7 +105,7 @@ The packs `core` and those of the map must be there before. Everybody plays the 
 To read: `turn` is the one on the screen, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
 
 - An order that the server does not send back within 4 seconds vanishes from the picture.
-- Orders for speed, options, cheats, alliances and the end of a level do not go out. A page that leaves says so to the server, which takes the tribe out for all.
+- Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
 - A tick changes nothing that counts, but the interface may keep numbers of objects. Whatever a page keeps itself, such as the person whom the camera follows, can be gone after a tick.
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
 - A mod that changes the engine must be the same for all, or the games differ.

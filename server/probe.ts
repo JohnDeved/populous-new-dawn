@@ -84,7 +84,7 @@ const ann = new Line(room, 'ann', { new: '1' })
 await ann.open
 const bob = new Line(room, 'bob')
 await bob.open
-for (const line of [ann, bob]) line.socket.send('{"ready":true}')
+for (const line of [ann, bob]) line.socket.send('{"ready":1}')
 await sleep(500)
 ann.socket.send('{"start":true}')
 await sleep(500)

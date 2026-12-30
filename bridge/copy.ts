@@ -2,13 +2,15 @@ import type { Game, Image } from './game.ts'
 import { PARTS } from './save.ts'
 
 /**
- * Besides what a save keeps: keys that are down, flags of the level such as the tutorial, the speed of the
- * game, and which cells wait for a change of the land.
+ * Besides what a save keeps: keys that are down, flags of the level such as the tutorial, options and that
+ * people do not fight by themselves in an Armageddon, the speed of the game, and which cells wait for a change
+ * of the land.
  */
 const MORE = [
   'keys_held',
   'keys_down',
   'load_level_flags',
+  'level_flags_2',
   'extra_turns',
   'is_cell_marked',
 ] as const

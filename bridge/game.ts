@@ -80,6 +80,8 @@ const CAMERA = [
 const NO_SCRIPTS = 0x800000
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
+/** First byte of `camera_command`. */
+const BOX_ENDS = 0x6c
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
 /** Bytes of the table of moving tiles, `tile_animations`. */
@@ -562,6 +564,18 @@ export class Game {
     this.run('clear_staged_packets')
     // The engine counts them in a turn, and until then it would let go of those who are selected now
     player.selected_count = this.engine.call('count_selected_people', player.address)
+  }
+
+  /**
+   * When its button comes up, a selection box only notes a command for the camera, and the order comes from
+   * that after the input was read. This makes it now, for who takes the orders there.
+   */
+  endBox(): void {
+    const { engine, player } = this
+    const command = engine.address('camera_command')
+    if (engine.bytes[command] !== BOX_ENDS) return
+    engine.call('step_box_drag', player.address, command)
+    this.run('clear_rddata_chunk')
   }
 
   /**
