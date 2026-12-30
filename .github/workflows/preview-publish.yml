@@ -80,7 +80,7 @@ jobs:
         env:
           # The last upload of main, which has all of them
           LAST: https://${{ steps.settings.outputs.alias }}-stonehead.webtorrent.workers.dev
-        run: node main/tools/keep.ts page "$LAST"
+        run: node main/tools/keep.ts page "$LAST" https://stonehead.app
       - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         id: upload
         with:

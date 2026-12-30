@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import { firefox, webkit } from 'playwright-core'
 import { openBrowser } from '../../tools/browser.ts'
 
@@ -58,7 +59,7 @@ export async function builds(): Promise<{ first: string; second: string; both: s
   await new Promise<void>((done, fail) =>
     execFile(
       process.execPath,
-      ['tools/keep.ts', both, last.address.slice(0, -1)],
+      ['tools/keep.ts', both, ...Array<string>(2).fill(last.address.slice(0, -1))],
       (error, said) => {
         console.log(said.trim())
         if (error) fail(error)
@@ -70,19 +71,30 @@ export async function builds(): Promise<{ first: string; second: string; both: s
   return { first, second, both }
 }
 
-/** A host like Cloudflare. `pick` says from which release a file comes. `loads`: the browser loads the page. */
+/** In place of a release: every file is a page that is not ours, as the login of a hotel gives it. */
+export const HOTEL = 'hotel'
+/**
+ * A host like Cloudflare. `pick` says from which release a file comes, and `wait` how long it takes. `loads`: the
+ * browser loads the page.
+ */
 export type Site = Awaited<ReturnType<typeof host>>
 export async function host(pick: (path: string, loads: boolean) => string) {
   const site = {
     pick,
+    wait: (_path: string, _loads: boolean) => 0,
     missing: [] as string[],
     given: [] as string[],
     address: '',
     close: () => void server.close(),
   }
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     const path = decodeURIComponent(request.url!.split('?')[0]!).slice(1) || 'index.html'
-    const file = join(site.pick(path, Boolean(request.headers.accept?.includes('text/html'))), path)
+    const loads = Boolean(request.headers.accept?.includes('text/html'))
+    const folder = site.pick(path, loads)
+    await setTimeout(site.wait(path, loads))
+    if (folder === HOTEL)
+      return void response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>Hotel</h1>')
+    const file = join(folder, path)
     const isThere = existsSync(file)
     ;(isThere ? site.given : site.missing).push(path)
     response.writeHead(isThere ? 200 : 404, {
