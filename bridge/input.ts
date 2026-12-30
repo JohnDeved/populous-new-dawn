@@ -123,6 +123,11 @@ export class Input {
   /** The same for the message box, counted from 0. */
   private boxButton: number | undefined
 
+  /** The game itself hears keys and clicks now, and none are lost until the next tick. */
+  get hears(): boolean {
+    return !this.dropped && this.handlers === this.engine.address('input_handlers')
+  }
+
   /** A tick begins. */
   open(): void {
     this.dropped = false

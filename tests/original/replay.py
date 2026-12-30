@@ -409,8 +409,12 @@ class Replay(Pair):
         if any(step[:2] == ['set', 'default_key_bindings'] for step in self.now.get('before', ())):
             o.call(FUNCTION['load_key_bindings'], 0)  # it asks lists that it has made from the table
         self.before = {}
+        # The page did this before the tick, and new objects remember the picture
+        frame = o.u32(address('frame_counter'))
+        o.set_u32(address('frame_counter'), frame - 1)
         for step in self.now.get('before', ()):
             self.take(step)
+        o.set_u32(address('frame_counter'), frame)
         self.dropped, self.to_menu = False, self.menu_open
         o.cpu.context_restore(self.started)
         self.run(FIRST_STEP, FUNCTION['deliver_input_events'])

@@ -362,7 +362,7 @@ export class Game {
    * only with a turn. clock.ts says when a tick is due. Faster screens blend between two ticks.
    *
    * Tell the engine with `point` where the pointer is, before the tick. `controls` runs where the
-   * original reads its events: call `key` and `mouse` there, and `point` before a click that was
+   * original reads its events: call `key` and `mouse` there, and `aim` before a click that was
    * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
@@ -396,6 +396,26 @@ export class Game {
       this.run('remove_camera_shake', 'step_animated_tiles')
     })
     this.events.tell('tick', Number(turn))
+  }
+
+  /**
+   * What the player does between two ticks, in a mission: `controls` as in `tick`, with `aim` before each
+   * click. Only while the game `hears`. No time passes, and nothing is counted.
+   */
+  hear(controls: () => void): void {
+    this.engine.guarded(controls)
+  }
+  get hears(): boolean {
+    return this.input.hears
+  }
+
+  /**
+   * One more click, where the engine hears of clicks: what a tick does for the one that it begins with. The
+   * engine finds out what an order means there, and whether the building in hand has room.
+   */
+  aim(pointed: Pointed): void {
+    this.point(pointed)
+    this.run('step_click_context', 'update_placement_preview')
   }
 
   /** The same for the screens without a world. They set themselves up and end by themselves. */

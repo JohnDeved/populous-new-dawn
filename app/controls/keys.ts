@@ -85,14 +85,22 @@ const LETTER = /^Key(.)$/
 /** What the key of + types with Shift, by its place, where that is not + or =. */
 const SHIFTED_PLUS = new Set(['BracketRight*', 'BracketLeft*', 'Minus?'])
 
-/** Keys that mean something together with Ctrl or Alt. The browser may use all others itself. */
-const WITH_CTRL = new Set(
-  `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ControlRight ShiftLeft
-   ShiftRight AltLeft AltRight ArrowUp ArrowDown ArrowLeft ArrowRight Delete PageDown Numpad2 Numpad4
-   Numpad6 Numpad7 Numpad8 Numpad9`
-    .split(/\s+/)
-    .map(codeOf)
+const codesOf = (places: string) => places.split(/\s+/).map(codeOf)
+/** Keys that only count for the click or the key that comes with them. */
+export const MODIFIERS = new Set(
+  codesOf('ShiftLeft ShiftRight ControlLeft ControlRight AltLeft AltRight')
 )
+/** Keys that do nothing when they go down, only while they are held: these, and what moves the camera. */
+export const HELD = new Set([
+  ...MODIFIERS,
+  ...codesOf(`ArrowUp ArrowDown ArrowLeft ArrowRight Delete PageDown
+    Numpad2 Numpad4 Numpad6 Numpad7 Numpad8 Numpad9`),
+])
+/** Keys that mean something together with Ctrl or Alt. The browser may use all others itself. */
+const WITH_CTRL = new Set([
+  ...HELD,
+  ...codesOf('Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter'),
+])
 
 /** `events` of a row of the key table: the key goes by its letter. `gate`: only with cheats. */
 const [BY_LETTER, CHEAT] = [0x10, 2]
