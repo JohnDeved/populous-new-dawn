@@ -37,7 +37,8 @@ HOOKABLE void init_vehicle(Object *vehicle) {
   vehicle->set(Flag4::can_be_pushed);
   vehicle->set(Flag3::ignores_ground_change);
   vehicle->set(Flag3::measures_velocity);
-  if (is_boat(*vehicle)) {
+  const bool floats = is_boat(*vehicle);
+  if (floats) {
     boat_count++;
   } else if (is_balloon(*vehicle)) {
     balloon_count++;
@@ -46,7 +47,7 @@ HOOKABLE void init_vehicle(Object *vehicle) {
     return;
   }
   place_new_vehicle(vehicle);
-  vehicle->physics = u8(is_boat(*vehicle) ? Movement::boat : Movement::balloon);
+  vehicle->physics = u8(floats ? Movement::boat : Movement::balloon);
   vehicle->set(RenderFlag::casts_shadow);
   enter_state(*vehicle, type_of_vehicle(*vehicle).rest_state);
 }

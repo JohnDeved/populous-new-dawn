@@ -181,7 +181,7 @@ static MenuId menu_before() {
 }
 
 // 004c44b0
-/** With a name the game is saved. The original first asks whether another text is typed now, which cannot be. */
+/** With a name the game is saved. After that the original asks whether a text is still typed, which cannot be. */
 HOOKABLE void name_typed(i32 given_up) {
   if (!given_up) {
     const MenuList &list = list_of(MenuId::save);

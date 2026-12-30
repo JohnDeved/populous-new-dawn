@@ -31,8 +31,8 @@ In these places the original uses memory it never set, so its result is chance, 
 | `step_building` and all that go along the queue of a school | What has taken the record of a deleted trainee can have a number of 2000 or more where people keep the next one. The original reads behind the end of `object_by_id` and stops. With improved gameplay the queue ends there, see `next_in_queue` |
 | `deliver_reward` | A lasting reward that is no building, mana or spell is counted under a number left by chance. Ours does not count it. No level has one |
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
-| `start_cell_search`, `next_search_cell` | A search goes in rings or in squares. With a third kind it leaves part of its record as it was, and answers with what an earlier call has left. Ours takes any other kind for rings. All 35 places that start a search ask for rings |
-| `menu_key` | At a grey row it reads a variable that it has never set, so chance decides whether the cursor keys stop there. Ours goes past it. Only its own options, which the page replaces, have such rows |
+| `start_cell_search`, `next_search_cell` | A search goes in rings or in squares. With a third kind it leaves part of its record as it was, and answers with what an earlier call has left. Ours takes any other kind for rings. All 34 calls in the program ask for rings |
+| `menu_key` | At a grey choice it reads a variable that it has never set, so chance decides whether the cursor keys stop there. Ours goes past it. Only its own options, which the page replaces, have grey choices |
 | `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |
 
 Here ours does something else on purpose:
@@ -41,7 +41,7 @@ Here ours does something else on purpose:
 | --- | --- |
 | `list_saves`, `delete_picked_game` | The list to load also has the automatic saves and the quick saves of other tabs. If there are some, empty places are left out, so a row is not the number of a place |
 | `step_star_map` | A click counts where the pointer has only just come. The original finds the button under it after the click |
-| `menu_key` | The cursor keys go past a grey button. The original has only grey choices |
+| `menu_key` | A button can be grey, too, and the cursor keys go past it. The original knows only grey choices |
 | `init_help_history` | Room for one more topic: after the 64th the original writes behind the end |
 | `load_picked_game`, `pick_game_to_load` | The original shows the last picture again until the game comes. The page does that by itself |
 | `get_unit_name` | The names are in our code, so the same texts have other addresses |

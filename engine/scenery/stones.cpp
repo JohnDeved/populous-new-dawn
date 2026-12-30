@@ -25,7 +25,8 @@ HOOKABLE void init_head_motion(Object *head) {
   const bool rises = head->scenery_state == SceneryState::rises;
   part.growth = rises ? -type.sink_step : type.sink_step;
   part.head_offset = rises ? depth_of(*head) : 0;
-  head->position.height = part.head_offset + calc_point_height(head->position.x, head->position.y);
+  const i16 ground = calc_point_height(head->position.x, head->position.y);
+  head->position.height = part.head_offset + ground;
 }
 
 /** Until it has stopped nothing else can change its state. */
@@ -63,7 +64,8 @@ HOOKABLE void step_head_motion(Object *head) {
     end_motion(*head);
     return remove_scenery(head);
   }
-  head->position.height = part.head_offset + calc_point_height(head->position.x, head->position.y);
+  const i16 ground = calc_point_height(head->position.x, head->position.y);
+  head->position.height = part.head_offset + ground;
 }
 
 /** Nothing stands where a Head comes up. */

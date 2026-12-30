@@ -9,6 +9,7 @@ on:
       [
         'engine/**',
         '!engine/**.md',
+        engine/README.md, # its table explains where the two may differ
         'tests/original/**.py',
         'tests/original/replay.ts',
         'tests/packs.ts',
