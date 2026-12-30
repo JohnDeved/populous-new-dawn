@@ -635,6 +635,8 @@ export interface Complaint {
 export interface Report {
   /** What kinds there are, with their words. */
   readonly kinds: readonly (readonly [kind: string, label: string])[]
+  /** What the player is asked. */
+  readonly asks: string
   /** What was chosen and typed so far. It stays when the window closes, until it is saved. */
   readonly complaint: Complaint
   /** The game has stopped with this error, and there are these ways to go on. */
