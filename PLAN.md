@@ -28,7 +28,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
 | Prod | Every commit on `main` goes to prod by itself once its build and tests pass. If a newer one comes first, only that one does. By hand, the workflow "Prod" goes back to an older version, by the owner's word. |
-| Git | History stays. Old branches are deleted. |
+| Git | The history begins with the big delete of 25 December 2026. All before it is in the owner's private repo `populous-new-dawn-history`, with the old commit ids. A branch on GitHub goes when its pull request is merged. |
 | Speed | 144 fps at 1440p on a mid-range PC and 60 fps on an older laptop, in a full battle. One turn in under 2 ms. |
 | Team | One lead and as many agents as the work can use. Reading and checking fan out widely. Emulator, build and browser runs are limited by this machine's 4 cores. The owner decides at the end of each phase. |
 
@@ -36,7 +36,7 @@ The game rules become clean C++, taken from the original program and proven agai
 
 1. **Original first.** This also counts for feel: how the camera moves, a click reacts or a sound starts is read from the original's code and compared with it, not approximated. A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
 2. **Clean code is proven code.** A function counts as done when it reads like normal code, compiles, and leaves the running original unchanged when swapped in.
-3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps the old project.
+3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` in `populous-new-dawn-history` keeps the old project.
 4. **One place per fact.** Names, constants and tables come from one source.
 5. **The simulation knows nothing about drawing or the interface.** They read the game state, give orders and listen to events, all through one documented connection. It runs at the original's 12 turns per second. Everything on screen is blended between turns at the display's own refresh rate.
 6. **Readable code.** Clear names instead of decompiler names. Comments say why, not what. An address is allowed where it proves a rule.
@@ -72,7 +72,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 ### 1. Safe point and judge trial (done)
 
-- Prod runs commit `77228bbf`, checked in a browser.
+- Prod runs the old project, commit `77228bbf`, checked in a browser.
 - The emulated original starts in about a second and plays 70 to 700 turns per second, depending on the mission. The game itself needs 12.
 - All 25 missions load and run 500 turns; the regular trial plays 100. 1,000 turns of Mission 1 repeat exactly, with and without player orders. A changed byte is found at the right turn, object and field.
 - The original moves people's animation once per turn, and trees and effects once per frame. Extra frames change neither people nor random numbers, in runs without fights or spells.
@@ -102,7 +102,7 @@ The owner put this first: a rule that works is good enough to play with, clean o
 - **Controls:** camera, pointer, keys, touch.
 - **Reference:** the hardware renderer, that is the Direct3D program `d3dpoptb.exe`, never the software version `poptb.exe`. It runs as on a good card of its time: smooth texture filtering for the world, unfiltered interface pictures, and the original's own high landscape detail. Colour steps from 16-bit textures and screens are a limit of old cards. We draw in full colour and allow for them when comparing.
 - **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state. An element is done when it matches at 640 x 480; then it is scaled and placed for larger screens.
-- **Reuse:** code of the old version (`77228bbf`) may come back only where it passes the comparison with the original.
+- **Reuse:** code of the old project may come back only where it passes the comparison with the original.
 - **Preview links** for the owner, separate from prod.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
@@ -181,11 +181,10 @@ Next to it there are only a few tests: build and types, one browser run per main
 | --- | --- |
 | The original cannot run whole turns in the emulator | Phase 1 finds out before anything is deleted |
 | Main is not playable for a long stretch | The workflow "Prod" moves prod back to an older version |
-| Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
+| Findings are lost in the big delete | They are checked and moved first; `populous-new-dawn-history` keeps the rest |
 | A rights holder objects to the public code | The owner chose to accept this. A private repo is the fallback |
 | The one server with the original game goes away | The owner keeps a private copy of the archive |
 | Clean code hides a mistake no recording reaches | Unproven functions are marked, and more recordings are made |
 | The C++ grows complicated | The short list of allowed features, and a reviewer who rejects the rest |
 | Exact matching stalls on one system | Fix the first difference only, then rerun; ask if a phase stops moving |
 | Speed cannot be measured here | Built-in speed test for real PCs |
-| History stays at 2.8 GB | Clone with `--filter=blob:none` |

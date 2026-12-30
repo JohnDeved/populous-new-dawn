@@ -25,9 +25,14 @@ The lead merges. Nobody pushes to `main` directly. **Every commit on `main` goes
 
 Say plainly what you ran and what you did not run. A failed or skipped check is reported as such. The pull request says what changed and why, which original functions it covers, the judge before and after, what was deleted, what was not checked and who reviewed it. Add a picture when something looks different. No evidence folders, receipts, status files, claims or votes.
 
+## After a merge
+
+- **The branch on GitHub must go.** GitHub deletes it with the merge. Look whether it is gone, also the branches below it in a stack, and delete what is left. A branch without a pull request goes as soon as its work is in `main` or given up.
+- **The issues must be right.** Close what the change has settled, and correct what it has changed in others. Write `Fixes #1` in the pull request, and GitHub closes issue 1 by itself.
+
 ## Only with the owner's approval
 
 - Starting the workflow "Prod" by hand, which moves prod back to an older version.
-- Deleting branches or rewriting history.
+- Deleting a branch with work that is not in `main`, or rewriting history.
 - Passwords, paid services and new GitHub workflows.
 - Starting the next phase, or changing a decision in the plan.
