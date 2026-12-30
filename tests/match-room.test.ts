@@ -11,10 +11,12 @@ import { createRoom } from '../app/match/room.ts'
 import { onFront } from '../app/front.ts'
 import type { Controls, Files, Sound } from '../app/parts.ts'
 import { createSettings } from '../app/settings.ts'
-import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { gameVersion, isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
+import { fileOf } from '../bridge/match-file.ts'
 import { IMPROVED, MENUS, MULTIPLAYER, PLAYING } from '../bridge/situation.ts'
 import { net, own, pass } from './match-net.ts'
+import { tellMatch } from './original/match-report.ts'
 import { packedFiles } from './packs.ts'
 
 const skip = !isBuilt() || !isPacked()
@@ -30,7 +32,11 @@ Object.assign(globalThis, {
   location: new URL('https://stonehead.app/?match=new'),
   history: { replaceState: (_: null, __: '', to: URL) => (location.href = to.href) },
   document: { title: 'Stonehead', hidden: false },
-  addEventListener: (name: string, hear: (event: Event) => void) => listeners.set(name, hear),
+  addEventListener(name: string, hear: (event: Event) => void, how?: { signal?: AbortSignal }) {
+    listeners.set(name, hear)
+    how?.signal?.addEventListener('abort', () => listeners.delete(name))
+  },
+  Element: class extends EventTarget {},
 })
 Object.defineProperty(globalThis, 'localStorage', {
   value: {
@@ -401,6 +407,10 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   )
   assert.ok(room.match!.behind > 0 && room.match!.behind < 12)
   assert.deepEqual([news(), played], [[], []])
+  // The report of somebody who watches, too
+  const { lines: told, different } = await tellMatch(fileOf(room.match!, gameVersion()), {})
+  assert.ok(room.match!.log.seen.from > 7 * 12 && !different)
+  assert.match(told.join(), /somebody who watched.*the same game, at all.*known only from 0:0/)
   room.watch(2)
   await play(100)
   assert.equal(game.globals.player_tribe, 2)
@@ -542,3 +552,85 @@ test('a player reads who watches, but not of each break of a line', { skip }, as
   assert.deepEqual([room.state, room.winners], ['ended', [1]])
   assert.deepEqual(errors, [])
 })
+
+test(
+  'the file of a match has what the player did, but nothing that he typed',
+  { skip },
+  async () => {
+    const { game, room, flow, errors, play, give } = await page()
+    await flow.title(MULTIPLAYER)
+    room.create()
+    await play(200)
+    const code = codeNow()
+    const bob = guest(code)
+    await play(200)
+    bob.line.say({ ready: bob.heard.room!.choice })
+    room.ready(true)
+    await play(100)
+    const { next } = room.options
+    room.start()
+    await play(4000)
+    const { match } = room
+    const hear = (name: string, event: object) =>
+      listeners.get(name)?.({ timeStamp: 1e6, target: null, ...event } as Event)
+    const click = async (x: number, order = 0) => {
+      hear('mousedown', { button: 0, clientX: x, clientY: 200 })
+      game.point({ screen: { x: 300, y: 200 }, ground: { x: 5000, y: 6000 }, onWorld: true })
+      game.mouse(0xf0, true)
+      await play(50)
+      hear('mouseup', { button: 0, clientX: x + 1, clientY: 200 })
+      if (order) give(order)
+      await play(100)
+    }
+    await click(310, ORDER)
+    await click(320)
+    hear('keydown', { code: 'KeyM' })
+    // The chat is open now
+    Object.assign(document, { activeElement: {} })
+    for (const typed of ['KeyQ', 'KeyZ']) hear('keydown', { code: typed })
+    room.say('a secret plan')
+    Object.assign(document, { activeElement: undefined })
+    for (const deltaY of [100, 50]) hear('wheel', { deltaY, clientX: 1, clientY: 2 })
+
+    net.isCut = true
+    await play(1000)
+    give(ORDER)
+    while (!match!.waits) await play(100)
+    await play(3000)
+    net.isCut = false
+    let stood = 0
+    for (; match!.waits; stood += 100) await play(100)
+    await play(2000)
+    // The match is over, and its file is still there
+    room.leave()
+    await play(200)
+    await flow.title(MULTIPLAYER)
+    hear('keydown', { code: 'KeyX' })
+    const text = JSON.stringify(fileOf(match!, 'x'))
+    const { presses, troubles, lost, sums } = (JSON.parse(text) as ReturnType<typeof fileOf>).seen!
+    const [first, second, key, wheel] = presses
+    assert.equal(presses.length, 4, text)
+    assert.deepEqual(
+      [first!.what, first!.place, first!.to, first!.ground, first!.heard, first!.onWorld],
+      ['left', [310, 200], [311, 200], [5000, 6000], true, true]
+    )
+    assert.deepEqual([first!.orders!.length, first!.orders![0]![1]], [1, ORDER])
+    assert.deepEqual([second!.heard, second!.orders], [true, undefined])
+    assert.deepEqual([key!.what, wheel!.what, wheel!.way], ['KeyM', 'wheel', 150])
+    const secret = Object.values(JSON.parse(kept.get('match')!) as Record<string, string>)
+    assert.ok(secret.length > 0)
+    for (const one of [code, next, ...secret, 'secret plan', 'KeyQ', 'KeyZ', 'KeyX'])
+      assert.ok(!text.includes(one), one)
+
+    // The page finds out after three seconds, but nothing comes from the first moment on
+    const [waits, line] = ['waits', 'line'].map(name => troubles.find(({ what }) => what === name))
+    assert.ok(Math.abs(waits!.ms! - 3000 - stood) <= 200, `${waits!.ms} ${stood}`)
+    assert.ok(line!.at > waits!.at && line!.ms! < waits!.ms!, `${line!.ms}`)
+    assert.deepEqual(
+      lost.map(({ sent, packet }) => [sent, packet[12]]),
+      [[true, ORDER]]
+    )
+    assert.ok(sums.length >= 2)
+    assert.deepEqual(errors, [])
+  }
+)

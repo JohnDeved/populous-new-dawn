@@ -22,6 +22,7 @@
 import { Copy } from './copy.ts'
 import type { Game, Mod } from './game.ts'
 import { Heard } from './match-heard.ts'
+import { MatchLog } from './match-log.ts'
 import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
 import { endReturn, type MatchPlan, startMap } from './match-start.ts'
@@ -133,6 +134,8 @@ export class Match {
   trip = 100
 
   readonly plan: MatchPlan
+  /** What the player saw, for reports. */
+  readonly log: MatchLog
   private readonly game: Game
   private readonly mod: Mod
   private readonly tells: MatchTells
@@ -189,6 +192,7 @@ export class Match {
     this.seat = plan.seat
     this.watches = plan.seat < 0
     this.now = tells.now ?? (() => performance.now())
+    this.log = new MatchLog(game, this, this.now)
     this.improved = game.globals.session_flags_2 & IMPROVED
     startMap(game, plan)
     this.wanted = game.globals.player_tribe
@@ -264,7 +268,17 @@ export class Match {
       this.closed = closed
     }
     // A new line begins with all that the server knows. What is not in it never came there
-    this.given = this.given.filter(({ old }) => !old)
+    this.forget(({ old }) => old)
+    this.log.is('line', false)
+  }
+
+  /** These orders do not come back any more. */
+  private forget(isGone: (one: Given) => boolean | undefined): void {
+    this.given = this.given.filter(one => {
+      if (!isGone(one)) return true
+      this.log.lost(one.turn, one.packet)
+      return false
+    })
   }
 
   /** An order has come back. Those that were given before it never will. */
@@ -272,11 +286,13 @@ export class Match {
     const at = this.given.findIndex(one => isSame(one.packet, packet))
     if (at < 0) return
     this.measured(now - this.given[at]!.at)
-    this.given.splice(0, at + 1)
+    const { log, given } = this
+    for (const { turn, packet: lost } of given.splice(0, at + 1).slice(0, -1)) log.lost(turn, lost)
   }
 
   /** The page has measured the way to the server and back. */
   measured(trip: number): void {
+    this.log.way(trip)
     this.trips.push(trip)
     if (this.trips.length > 20) this.trips.shift()
     // Now and then one takes very long. That is no reason to be far ahead all the time
@@ -287,13 +303,15 @@ export class Match {
   reconnected(): void {
     for (const turn of this.orders.keys()) if (turn > this.closed) this.orders.delete(turn)
     for (const one of this.given) one.old = true
+    this.log.is('line', true)
   }
 
   /**
-   * The server says that the games differ: play everything again from the start, behind the picture. Until that
-   * is done the match goes on as it is. If it is on its way already, that is enough.
+   * The server says that the games differ after this turn: play everything again from the start, behind the
+   * picture. Until that is done the match goes on as it is. If it is on its way already, that is enough.
    */
-  again(): void {
+  again(turn = this.certainTurn): void {
+    this.log.differs(turn)
     if (this.replayed !== undefined) return
     this.start.image.forEach(({ content }, i) => this.copies.again.image[i]!.content.set(content))
     this.replayed = 0
@@ -330,10 +348,12 @@ export class Match {
     if (!command) return
     const packet = game.engine.bytes.slice(address, address + ORDER)
     game.engine.bytes.fill(0, address, address + ORDER)
-    if (!ALLOWED.has(command) || this.behind > GAP || this.watches) return
+    if (this.watches) return
     const turn = shown.turn + 1
+    if (!ALLOWED.has(command) || this.behind > GAP) return this.log.lost(turn, packet, false)
     new DataView(packet.buffer).setUint32(0, turn, true)
     this.tells.send(packet)
+    this.log.given(turn, command)
     const order = { seat, packet, turn, at: this.now() }
     this.given.push(order)
     shown.done.set(turn, [...(shown.done.get(turn) ?? []), order])
@@ -404,6 +424,7 @@ export class Match {
     mod.on('tick', turn => {
       const ticks = this.ticks.get(this.turn)
       if (ticks) ticks.count++
+      this.log.tick()
       if (!turn) this.work()
     })
     const tell = events.tell
@@ -536,7 +557,7 @@ export class Match {
     const { globals, engine } = game
     const real = this.now()
     this.look()
-    this.given = this.given.filter(({ at }) => real - at < LOST_AFTER)
+    this.forget(({ at }) => real - at >= LOST_AFTER)
     // For the statistics. In a game on one computer a pause stops the clock of the engine at the end
     if (this.took !== undefined) game.state.level_clock = this.took
     const [jumps, last] = [this.jumps(real), this.last(real)]
@@ -642,10 +663,13 @@ export class Match {
 
   /** The better guess is in memory, and takes the place of the shown game. */
   private replace(): void {
+    const { turn: before } = this.shown
     const shown = (this.shown = this.redone!)
     this.redone = undefined
     this.vain = 0
-    this.screen.bringAlong(this.copies.shown.image[0]!.content)
+    const old = this.copies.shown.image[0]!.content
+    this.screen.bringAlong(old)
+    this.log.corrected(old, before)
     if (this.watches) showOwn(this.game)
     const { turn } = shown
     // The orders that the player has given since that turn
@@ -677,8 +701,9 @@ export class Match {
     if (turn % SUMS) return
     this.heard.clean(turn)
     // A game that is about to be replaced says nothing
-    if (this.closed - turn < SUMS && !this.out[this.seat] && this.replayed === undefined)
-      this.tells.send(new Uint8Array(Uint32Array.of(turn, sum).buffer))
+    if (this.closed - turn >= SUMS || this.out[this.seat] || this.replayed !== undefined) return
+    this.tells.send(new Uint8Array(Uint32Array.of(turn, sum).buffer))
+    this.log.summed(turn, sum)
   }
 
   /** The next turn of the game from the start. When it is there, it is the certain one. */

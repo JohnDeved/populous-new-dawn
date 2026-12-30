@@ -19,6 +19,7 @@ import type {
 import { type Line, type LineTells, newCode, openLine, type Refused, type Told } from './line.ts'
 import { drawMap, listMaps } from './maps.ts'
 import { ALONE, codeOf, faultOf, missingOf, optionsOf, planOf, sidesOf } from './plan.ts'
+import { notePresses } from './presses.ts'
 
 /** Name of the setting with the name of the player, and how many letters the engine has room for. */
 const [NAME, LETTERS] = ['player name', 15]
@@ -118,6 +119,7 @@ export function createRoom(needs: Needs): MatchRoom {
   let picture: { map: number; drawn: Drawn | undefined } | undefined
   let trip: number | undefined
   let match: Match | undefined
+  let endPresses: (() => void) | undefined
   /** What the server has said of a match before that was there. */
   let early: Uint8Array[] = []
   /** We start the match now, so nobody leaves it. */
@@ -317,7 +319,7 @@ export function createRoom(needs: Needs): MatchRoom {
       if (stands > FORGOTTEN) finish(AWAY)
       else if (stands > STANDS) work()
     },
-    differs: () => match?.again(),
+    differs: turn => match?.again(turn),
     trip(last, usual) {
       match?.measured(last)
       const isNew = Math.round(usual) !== trip
@@ -432,6 +434,7 @@ export function createRoom(needs: Needs): MatchRoom {
           change()
         },
       })
+      endPresses = notePresses(game, match.log)
       globals.session_flags &= ~LEAVES
       if (trip !== undefined) match.measured(trip)
       for (const message of early.splice(0)) match.hear(message)
@@ -622,6 +625,7 @@ export function createRoom(needs: Needs): MatchRoom {
     stop() {
       match?.end()
       match = undefined
+      endPresses?.()
       if (starts || !isOn()) return
       state = 'ended'
       returns = true

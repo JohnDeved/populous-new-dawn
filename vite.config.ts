@@ -11,7 +11,7 @@ import {
 import { extname, join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, transformWithOxc } from 'vite'
-import { isPacked } from './bridge/built.ts'
+import { gameVersion, isPacked } from './bridge/built.ts'
 import { loadingPicture } from './tools/loading-picture.ts'
 
 /** Folders with what the page needs to play: the built engine and the packed files of the game. */
@@ -137,9 +137,7 @@ function gameFiles(): Plugin {
 // The performance display says which version it measures
 const version = "git describe --always --dirty --exclude '*' || echo unknown"
 process.env.VITE_VERSION ??= execSync(version, { encoding: 'utf8' }).trim()
-// Players of a match need the same game, but not the same page, which changes many times a day
-const sameGame = 'git rev-parse HEAD:engine HEAD:bridge HEAD:tools/files.json || echo unknown'
-process.env.VITE_MATCH ??= execSync(sameGame, { encoding: 'utf8' }).replace(/(.{1,8}).*\n/g, '$1')
+process.env.VITE_MATCH ??= gameVersion()
 
 export default defineConfig({
   // The build runs from any folder of a host

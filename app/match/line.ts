@@ -52,8 +52,8 @@ export interface LineTells {
   told(room: Told): void
   chat(from: number, text: string): void
   bytes(message: Uint8Array): void
-  /** The games of the players are not equal. */
-  differs(): void
+  /** The games of the players are not equal after this turn. */
+  differs(turn: number): void
   /** The last way there and back in milliseconds, and what it usually is. */
   trip(last: number, usual: number): void
   /** The line is gone. Before each new try. */
@@ -199,7 +199,7 @@ export function openLine(
     const said = JSON.parse(data)
     if (said.refused === 'flood') broke(FLOOD)
     else if (said.refused) end(said.refused)
-    else if (said.differs !== undefined) tells.differs()
+    else if (said.differs !== undefined) tells.differs(said.differs)
     else if (said.chat !== undefined) tells.chat(said.from, said.chat)
     else if (said.seats) {
       const room: Told = said
