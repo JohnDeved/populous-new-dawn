@@ -3,6 +3,7 @@
  * 00427730). What it leaves out or makes anew is kept here too, so that a loaded game goes on
  * exactly like the one that was saved.
  */
+import { GIVEN, LEVEL, NEXT, NO_MISSION, RESULT, WON } from './campaign.ts'
 import { showsDemo } from './demo.ts'
 import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
@@ -89,10 +90,7 @@ const VERSION = 1
 /** Bits of the flags in the campaign record: a single mission, saved on the star map. */
 const [SINGLE, ON_MAP] = [0x100, 0x2000000]
 /** Places in the campaign record. */
-const [NAME, FLAGS, LEVEL] = [0x38, 0x1390, 0x1396]
-/** Flags of the first mission, of which bit 0 is "won", and bytes from one mission to the next. */
-const [RESULT, NEXT] = [0x60, 0xa4]
-const NO_MISSION = 99
+const [NAME, FLAGS] = [0x38, 0x1390]
 /** Most letters of a name. */
 const LETTERS = 31
 
@@ -132,8 +130,11 @@ export const isSingle = (record: Uint8Array) => Boolean(flagsOf(record) & SINGLE
 /** The won missions of a campaign. A single mission belongs to none. */
 export function wonMissions(record: Uint8Array): number[] {
   if (isSingle(record)) return []
-  return Array.from({ length: MISSIONS }, (_, i) => i).filter(i => record[RESULT + i * NEXT]! & 1)
+  return Array.from({ length: MISSIONS }, (_, i) => i).filter(i => record[RESULT + i * NEXT]! & WON)
 }
+/** How many of them the player has won himself, see `startCampaign`. */
+export const winsOf = (record: Uint8Array): number =>
+  wonMissions(record).filter(i => !(record[RESULT + i * NEXT + 3]! & GIVEN)).length
 
 /** The campaign record of the game that runs. */
 export const recordOf = ({ engine }: Game) => engine.bytes.slice(RECORD, RECORD + RECORD_SIZE)
