@@ -132,6 +132,7 @@ Runs on the side from now on, whenever it does not hold up phases 3 and 4. The g
 
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
 - **Then the functions,** system by system, one file per topic, for example `engine/people/orders.cpp`. Each function keeps its original address in a comment.
+- Converted C is never changed, but for names. A function that needs another change becomes clean C++ first.
 - A converted file is deleted when its clean version is proven. Every function of the engine stays, also the ones the finished game never uses: the owner may want to bring them back (`docs/original/unused.md`).
 
 **Done when** no converted C is left, and Ghidra is no longer needed for the rules.
