@@ -54,7 +54,8 @@ jobs:
           key: rules-${{ hashFiles('original/**') }}
           restore-keys: rules-
       - name: Rules
-        if: ${{ !steps.rules.outputs.cache-hit }}
+        # An older cache gives the text 'false', which counts as true in a condition
+        if: steps.rules.outputs.cache-hit != 'true'
         run: |
           type clang-18 wasm-ld-18 || { sudo apt-get update -q && sudo apt-get install -qy clang-18 lld-18; }
           for tool in clang clang++ wasm-ld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
