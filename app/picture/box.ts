@@ -56,7 +56,6 @@ export class Box {
 
   /** The start of the box, the camera's turn, and its ends as seen: near, left, far, right. */
   private readonly frame = { x: 0, y: 0, sin: 0, cos: 0, ends: [0, 0, 0, 0] }
-  private isOpen = false
   /** Has the box an edge, and which of its corners have their light already? */
   private edged = false
   private cornersDone = 0
@@ -86,9 +85,7 @@ export class Box {
   draw({ camera, screen }: Moment): void {
     const { game, view, frame } = this
     const { globals, player, engine } = game
-    // Where a new one starts comes with the rest of its tick
-    this.isOpen = globals.pointer_tool === DRAGS_BOX && (this.isOpen || !game.hasRead)
-    if (!this.isOpen) return
+    if (globals.pointer_tool !== DRAGS_BOX) return
     const from = player.address + ENDS
     if (engine.data.getInt32(from, true) === -1 || engine.data.getInt32(from + 4, true) === -1)
       return

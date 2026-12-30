@@ -82,7 +82,7 @@ interface Needs {
   parts: readonly Part[]
   controls: Controls
   /** What goes around each tick. */
-  camera: { before(): void; after(): void }
+  camera: { before(): void; after(left: number): void }
   /** Before the parts take a mission over. */
   prepare?(): void
   /** Mods: their files come before the start of the program, and they run after it. */
@@ -189,8 +189,6 @@ export function createFlow(needs: Needs): Flow {
 
   /** All parts take over what stands in memory. */
   async function enter() {
-    // Also if the old game goes on because another one could not be loaded
-    game.hasRead = false
     if (globals.interface_state === PLAYING) {
       if (game.begins) {
         await files.load(`mission ${globals.level_number}`)
@@ -300,29 +298,19 @@ export function createFlow(needs: Needs): Flow {
     failed = rescue(error)
   }
 
-  /** The engine reads what waits before the tick is due. */
-  function hurry() {
-    camera.before()
-    controls.aim()
-    game.readInput(() => controls.deliver())
-    for (const part of parts) part.input?.()
-  }
-
   function tick(due: Tick) {
-    let { turn } = due
-    if (!game.hasRead) {
-      camera.before()
-      turn = controls.aim() ?? turn
-    }
+    camera.before()
+    const turn = controls.aim() ?? due.turn
     game.tick({ turn, controls: () => controls.deliver() })
-    camera.after()
+    camera.after(clock.left)
     for (const part of parts) part.tick?.({ turn })
   }
 
-  /** Plays the ticks that are due. */
+  /** Plays the ticks that are due, and the next one if the controls cannot wait. */
   function step(time: number) {
     if (!ready) return
-    for (const due of clock.advance(time, () => game.tickLength)) {
+    const hurries = () => controls.hurries === true
+    for (const due of clock.advance(time, () => game.tickLength, hurries)) {
       const inMission = globals.interface_state === PLAYING
       if (!ahead && demoEnds(game)) {
         // They have not come in time, and may never do. So the menu comes
@@ -363,7 +351,6 @@ export function createFlow(needs: Needs): Flow {
     run(time) {
       try {
         step(time)
-        if (ready && controls.hurries && !game.hasRead && !game.begins && !game.left) hurry()
       } catch (error) {
         stop(error)
       }

@@ -97,10 +97,6 @@ test(
       box.draw(moment)
       assert.ok(area <= 0x2800 ** 2 * 1.0005, `${area} at ${angle}`)
       assert.equal(places.length, 3 * shown)
-
-      // In the middle of a tick no box begins: its start is still that of the last one
-      const half = Object.create(game, { hasRead: { value: true } }) as Game
-      new Box({ ...stage, game: half }, () => assert.fail()).draw(moment)
     }
   }
 )

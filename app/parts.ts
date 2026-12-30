@@ -29,8 +29,6 @@ export interface Part {
   screen?(): void | Promise<void>
   /** After each tick of the engine. */
   tick?(tick: Tick): void
-  /** The engine has read the input of the next tick before its time. */
-  input?(): void
   /** Take over the places of everything that moves with the turns, see bridge/clock.ts. */
   turn?(): void
   /** Once per picture. */
@@ -41,7 +39,7 @@ export interface Part {
 export interface Moment {
   /** Seconds since the last picture. */
   dt: number
-  /** 0 to 1 between the last two ticks. */
+  /** 0 to 1 between the last two ticks. Below 0: still on the way to the first of them, see bridge/clock.ts. */
   tickPart: number
   /** 0 to 1 between the last two turns. */
   turnPart: number
@@ -500,7 +498,7 @@ export interface Controls extends Part {
   aim(): boolean | void
   /** Waiting clicks and keys. The engine calls it where the original reads its input. */
   deliver(): void
-  /** Something waits that the engine should hear now and not with the next tick. */
+  /** Something waits that should not wait for the time of the next tick, see bridge/clock.ts. */
   readonly hurries?: boolean
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions

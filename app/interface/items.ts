@@ -97,7 +97,10 @@ export interface ModelItem extends Common {
   size: number
   angle: number
   pitch: number
-  /** It turns by so much in a turn of the engine, evenly. Missing: `angle` changes with the ticks. */
+  /**
+   * It turns by so much in a turn of the engine, evenly, or stands still with 0. Missing: `angle` and
+   * the place change with the ticks.
+   */
   spin?: number
   /** The button where its faces fly to. */
   target: { x: number; y: number }

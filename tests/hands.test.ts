@@ -16,7 +16,7 @@ import {
 } from '../bridge/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { Recorder } from '../app/developer/record.ts'
-import { checksum, Playback, type Recording, setUp } from '../app/developer/recording.ts'
+import { checksum, Playback, setUp } from '../app/developer/recording.ts'
 import { carryOut } from '../app/controls/at-once.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
@@ -90,15 +90,19 @@ function original(game: Game, { keys = [], drag }: Deed) {
   return where(game)
 }
 
-/** Our controls on a page of 640 x 480, with what is under the pointer. */
-function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) {
+/** Our controls on a page of 640 x 480, with what is under the pointer: of the world, and of the interface. */
+function connect(
+  game: Game,
+  under: () => Omit<Pointed, 'screen'> = () => ({}),
+  at: () => string | undefined = () => undefined
+) {
   const page = pretendPage()
   const camera = new CameraMan(game)
   const controls = createControls(
     game,
     { pick: under, through: (x: number, y: number) => ({ x, y }) } as unknown as Picture,
     {
-      at: () => undefined,
+      at,
       inPanel: () => undefined,
       ownRow: { takesKey: () => false },
       pressOwnRow: () => false,
@@ -182,11 +186,8 @@ test('a click that the window loses is no order, and no key stays down', { skip 
   assert.deepEqual([order.command, player.selected_count], [0, 1])
 })
 
-/**
- * A brave of the player, and clicks on him and on the ground beside him. `early`: the engine reads them before the
- * tick, and `seen` has how many are selected then.
- */
-function clicks(game: Game, improved: boolean, early = false) {
+/** A brave of the player, and clicks on him and on the ground beside him. */
+function clicks(game: Game, improved: boolean) {
   const { globals, engine } = game
   if (improved) globals.session_flags_2 |= IMPROVED
   let brave = 0
@@ -196,16 +197,16 @@ function clicks(game: Game, improved: boolean, early = false) {
   const person = game.view('person', brave)
   const { id, x, y } = person
   let under: Omit<Pointed, 'screen'> = {}
-  const { page, controls } = connect(game, () => under)
+  let label: string | undefined
+  const { page, controls } = connect(
+    game,
+    () => under,
+    () => label
+  )
   page.fire('pointermove', { clientX: 300, clientY: 200 })
-  const seen: number[] = []
   const tick = (turn = false) => {
     controls.move(0.025)
     controls.aim()
-    if (early && controls.hurries) {
-      game.readInput(() => controls.deliver())
-      seen.push(game.player.selected_count)
-    }
     game.tick({ turn, controls: () => controls.deliver() })
   }
   const click = (button: number, on: Omit<Pointed, 'screen'>, more = {}) => {
@@ -218,7 +219,6 @@ function clicks(game: Game, improved: boolean, early = false) {
   return {
     page,
     controls,
-    seen,
     person,
     tick,
     select: () => click(0, { person: id, ground: { x, y } }),
@@ -238,6 +238,8 @@ function clicks(game: Game, improved: boolean, early = false) {
       then()
       tick()
     },
+    /** Something of the interface comes under the pointer. */
+    cover: (by?: string) => void (label = by),
     onHim: { person: id, ground: { x, y } },
     beside: (far: number) => ({ ground: { x: x + far, y: y + far } }),
     go: (far: number, more = {}) => click(0, { ground: { x: x + far, y } }, more),
@@ -426,44 +428,6 @@ test('orders are the same in both, also planned ones', { skip }, async () => {
   assert.deepEqual(found[1], found[0])
 })
 
-test('a click is heard before its tick, and the game stays the same', { skip }, async () => {
-  const games: { sums: number[]; recording: Recording }[] = []
-  for (const early of [false, true]) {
-    const game = await begin()
-    const start = game.engine.bytes.slice()
-    const { player } = game
-    const { controls, tick, select, go, dismiss, seen } = clicks(game, true, early)
-    const recorder = new Recorder(game, false)
-    recorder.start()
-    const sums: number[] = []
-    const rest = (turn: boolean) => {
-      tick(turn)
-      assert.equal(controls.hurries, false)
-      sums.push(checksum(game))
-    }
-    select()
-    assert.equal(player.selected_count, 1)
-    // Between two ticks somebody was selected already
-    assert.equal(seen.includes(1), early)
-    rest(true)
-    go(2000)
-    rest(false)
-    rest(true)
-    dismiss()
-    rest(true)
-    const recording = recorder.result!
-    games.push({ sums, recording })
-
-    const again = new Game(readProgram())
-    again.restore([{ address: 0, content: start }])
-    setUp(again, recording)
-    const playback = new Playback(again, recording)
-    while (playback.step());
-    assert.equal(checksum(again), checksum(game))
-  }
-  assert.deepEqual(games[1], games[0])
-})
-
 test(
   'only with improved gameplay, and under no menu, a click does not wait',
   { skip },
@@ -480,6 +444,26 @@ test(
     assert.equal(controls.hurries, false)
   }
 )
+
+test('a tap on a button waits until a picture has shown its press', { skip }, async () => {
+  const { page, controls, tick, cover } = clicks(await begin(), true)
+  const tap = () => {
+    page.fire('mousedown', { button: 0 })
+    page.fire('mouseup', { button: 0 })
+    tick()
+  }
+  cover('panel')
+  tap()
+  assert.equal(controls.hurries, false)
+  controls.draw!({ screen: { ratio: 1, scale: 1 } } as Moment)
+  assert.equal(controls.hurries, true)
+  tick()
+  assert.equal(controls.hurries, false)
+  // In the world there is nothing to see
+  cover()
+  tap()
+  assert.equal(controls.hurries, true)
+})
 
 test('a recording holds that an order was carried out at once', { skip }, async () => {
   const game = await begin()

@@ -6,6 +6,7 @@ import { showsDemo } from '../bridge/demo.ts'
 import { Game } from '../bridge/game.ts'
 import { canSave } from '../bridge/save.ts'
 import { MAIN_MENU, MENUS, PLAYING, TITLE_PAGE } from '../bridge/situation.ts'
+import { checksum } from './developer/recording.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
 import type { Controls, Part } from './parts.ts'
@@ -21,6 +22,8 @@ const DEMO_TICK = 71
 /** The page without a page: it hears which screens begin, and presses keys. */
 function pretend() {
   const net = { works: true, late: false }
+  /** The controls do not want to wait. */
+  const click = { hurries: false }
   const files = createFiles(async name => {
     if (!net.works) throw new Error('no network')
     if (net.late) return new Promise<Response>(() => {})
@@ -35,8 +38,12 @@ function pretend() {
     mission: () => void begun.push(globals.interface_state),
     screen: () => void begun.push(globals.interface_state),
   }
+  const camera = { before() {}, after(_left: number) {} }
   const controls = {
     aim: () => game.point({ screen: { x: 0, y: 0 } }),
+    get hurries() {
+      return click.hurries && keys.length > 0
+    },
     deliver() {
       for (const down of [true, false]) for (const key of keys) game.key(key, down)
       keys = []
@@ -47,7 +54,7 @@ function pretend() {
     files,
     parts: [part],
     controls,
-    camera: { before() {}, after() {} },
+    camera,
     fail: error => void (error && errors.push(error)),
     rescue(error) {
       errors.push(error)
@@ -55,6 +62,11 @@ function pretend() {
     },
   })
   let time = 0
+  /** A picture every 5 ms for so long. The keys go down before the first one. */
+  function show(length: number, ...pressed: number[]) {
+    keys = pressed
+    for (const end = time + length; time < end;) flow.run((time += 5))
+  }
   /** One tick for each key, 0 for none. */
   async function press(...all: number[]) {
     for (const key of all) {
@@ -76,7 +88,22 @@ function pretend() {
     }
     return ticks
   }
-  return { files, game, globals, flow, part, begun, errors, net, press, settled, watch }
+  return {
+    files,
+    game,
+    globals,
+    flow,
+    part,
+    camera,
+    begun,
+    errors,
+    net,
+    click,
+    show,
+    press,
+    settled,
+    watch,
+  }
 }
 
 test('title page, main menu, tutorial and back, again and again', { skip }, async () => {
@@ -256,3 +283,35 @@ test('a mission takes the place of the Rolling Demo', { skip }, async () => {
   await press(0, 0)
   assert.deepEqual([globals.level_number, ...stands()], [5, ...alone])
 })
+
+test(
+  'a click that hurries has its whole tick at once, and the game stays the same',
+  { skip },
+  async () => {
+    const played = []
+    for (const hurries of [false, true]) {
+      const { game, flow, part, camera, click, show } = pretend()
+      await flow.play(5)
+      click.hurries = hurries
+      const ticks: boolean[] = []
+      let [turns, early] = [0, 0]
+      camera.after = left => void (early += Number(left > 0))
+      part.tick = ({ turn }) => void ticks.push(turn)
+      part.turn = () => void turns++
+      show(1000)
+      let atOnce = 0
+      // At all times between two ticks
+      for (let i = 0; i < 30; i++) {
+        const before = ticks.length
+        show(5, UP)
+        atOnce += ticks.length - before
+        show(80)
+      }
+      show(1000)
+      assert.ok(hurries ? atOnce === 30 : atOnce < 10, `${atOnce} of 30`)
+      assert.equal(early > 0, hurries)
+      played.push({ ticks, turns, sum: checksum(game) })
+    }
+    assert.deepEqual(played[1], played[0])
+  }
+)
