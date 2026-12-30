@@ -84,10 +84,15 @@ const ann = new Line(room, 'ann', { new: '1' })
 await ann.open
 const bob = new Line(room, 'bob')
 await bob.open
-for (const line of [ann, bob]) line.socket.send('{"ready":1}')
+await sleep(500)
+for (const line of [ann, bob]) {
+  const { choice } = line.said.findLast(one => one.seats)!
+  line.socket.send(JSON.stringify({ ready: choice }))
+}
 await sleep(500)
 ann.socket.send('{"start":true}')
 await sleep(500)
+if (!ann.turn) throw new Error('The match does not start')
 const [ways, own, others, counted]: number[][] = [[], [], [], []]
 for (
   const end = performance.now() + Number(process.argv[2] ?? 30) * 1000;
@@ -122,5 +127,6 @@ console.log(
 const again = new Line(room, 'bob', { have: '0' })
 await sleep(1000)
 const list = (line: Line) => line.orders.map(({ turn, command }) => `${turn} ${command}`).join()
-console.log('who comes back has all orders:', list(again) === list(ann), again.orders.length)
+const hasAll = ann.orders.length > 0 && list(again) === list(ann)
+console.log('who comes back has all orders:', hasAll, again.orders.length)
 process.exit()
