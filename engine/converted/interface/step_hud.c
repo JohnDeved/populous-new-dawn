@@ -14,7 +14,8 @@ SMALL int reacts(const T_button *button, const void *click)
   return click || button->closes_panel || button->opens_panel || button->kind == BUTTON_TAB;
 }
 
-// A repeating button acts from the 6th frame on
+// A repeating button acts from the frame after the 6th on. One that comes up in between does nothing: it is no short
+// press any more for release_button. With improved gameplay it acts from the 6th on
 SMALL void hold_button(T_button *button, int32_t *held, code *click)
 {
   if (!reacts(button, click) || !button->enabled) return;
@@ -22,7 +23,7 @@ SMALL void hold_button(T_button *button, int32_t *held, code *click)
     if (click) click(button);
   } else if (button->kind == BUTTON_REPEAT && *held > 0) {
     if (*held > 5 && click) click(button);
-    else ++*held;
+    else if (++*held == 6 && click && session_flags_2 & IMPROVED) click(button);
   }
 }
 

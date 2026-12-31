@@ -128,7 +128,7 @@ Panels and buttons are data. A panel is 62 bytes (table 005cd080, first real one
 | Button offset | Meaning |
 | --- | --- |
 | 0x00 | id; 38, 39, 40 are the tabs, 41 the portrait. Scripts highlight by this id |
-| 0x04 | kind: 1 click, 2 repeats while held (from the 6th frame), 3 toggle, 5 tab, 9 end of list |
+| 0x04 | kind: 1 click, 2 repeats while held (from the frame after the 6th; with improved gameplay from the 6th, or a click that ends between them does nothing), 3 toggle, 5 tab, 9 end of list |
 | 0x0c | start state (tab open) |
 | 0x0d, 0x11, 0x15 | left click, right click, pointer over |
 | 0x19, 0x1d, 0x21 | i16 pairs: drawing place, click place, size, relative to the panel |
