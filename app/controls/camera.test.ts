@@ -478,8 +478,8 @@ const same = (now: object, then: object, room: number) => {
     assert.ok(Math.abs(near(value - wanted)) < room, `${name}: ${value}, not ${wanted}`)
   }
 }
-/** `move` of the camera: forward, and the mouse that turns. */
-const [FORWARD, TURNS] = [1, 2] as const
+/** `move` of the camera: forward, a key that turns, and the mouse that turns. */
+const [FORWARD, TURN_RIGHT, TURNS] = [1, 32, 2] as const
 
 test('a free flight begins and ends where the camera is', () => {
   for (const z of [-0.8, 0, 0.6, 1.4, 2.5]) {
@@ -487,20 +487,38 @@ test('a free flight begins and ends where the camera is', () => {
     land.height = () => 300
     camera.zoom.go(z, 0)
     for (let i = 0; i < 300; i++) picture()
-    if (z < 1) camera.zoom.tilt(-8)
+    // What he has done before is no part of the flight
+    for (let i = 0; i < 30; i++) {
+      camera.move(0.02, FORWARD | TURN_RIGHT)
+      picture()
+    }
+    camera.move(0.02, 0, TURNS, 0, z < 1 ? -50 : 0)
     const before = { ...picture(0) }
     camera.flies = true
     const { x, y, angle, pitch, back } = picture(0)
     // Farther out the ball is a little smaller, so there it is not exact
     same({ x, y, angle, pitch, back }, before, z < 1 ? 0.02 : 60)
-    // Up into the sky, and back to the eyes of a player
-    for (let i = 0; i < 40; i++) {
-      camera.move(0.02, 0, TURNS, 5, -9)
-      picture()
+    // Up into the sky or straight down, back to the eyes of a player, and once more
+    for (const [down, tilts] of [
+      [-9, 1],
+      [15, 1],
+      [-9, 0],
+    ] as const) {
+      camera.flies = true
+      picture(0)
+      for (let i = 0; i < 40; i++) {
+        camera.move(0.02, 0, TURNS, 5, down)
+        picture()
+      }
+      const last = eyeOf(picture(0))
+      camera.flies = false
+      const { z: now } = camera.zoom
+      const landed = eyeOf(picture(0))
+      if (now < 1) same(landed, last, now < 0.5 ? 0.02 : 80)
+      // His own hand does not make it jump either
+      if (tilts) camera.zoom.tilt(0.1)
+      if (now < 1) same(eyeOf(picture(0)), landed, 60)
     }
-    const last = eyeOf(picture(0))
-    camera.flies = false
-    if (z < 1) same(eyeOf(picture(0)), last, z < 0.5 ? 0.02 : 80)
     for (let i = 0; i < 300; i++) picture()
     const { pitch: tilt } = picture()
     const usual = pretendFree()
@@ -560,4 +578,55 @@ test('it flies along the land as it usually looks, down where one looks down, an
     return up
   })
   for (const end of ends) same(end, ends[2]!, 150)
+})
+
+test('nothing leads the eye below its floor, or on over the land from there', () => {
+  const { camera, picture } = pretendFree()
+  camera.flies = true
+  let lowest = Infinity
+  const rest = (seconds: number) => {
+    for (let time = 0; time < seconds; time += 1 / 60) {
+      camera.move(1 / 60, 0)
+      lowest = Math.min(lowest, eyeOf(picture(1 / 60)).high)
+    }
+    return eyeOf(picture(0))
+  }
+  camera.holdKey(-1)
+  const floor = rest(4)
+  assert.ok(floor.high > 180 && floor.high < 240, `${floor.high}`)
+  camera.holdKey(0)
+  camera.pinch(-9)
+  same(rest(2), floor, 3)
+  for (let i = 0; i < 15; i++) {
+    camera.turnWheel(-100, false)
+    rest(0.05)
+  }
+  same(rest(1), floor, 3)
+  assert.ok(lowest > floor.high - 3, `${lowest}`)
+})
+
+const ways = (all: number[]) => all.slice(1).map((one, i) => one - all[i]!)
+
+test('keys for the height start softly and are faster with Shift, and on the way up the view levels out slowly', () => {
+  const highs = [false, true].map(fast => {
+    const { camera, picture } = pretendFree()
+    camera.flies = true
+    camera.zoom.tilt(-40)
+    const places = [camera.zoom.z]
+    const looks = [eyeOf(picture(0)).look]
+    camera.fast = fast
+    camera.holdKey(1)
+    for (let i = 0; i < 120; i++) {
+      looks.push(eyeOf(picture(1 / 60)).look)
+      places.push(camera.zoom.z)
+    }
+    const [first, ...climbs] = ways(places.slice(0, 20))
+    assert.ok(first! > 0 && first! < 0.2 * climbs.at(-1)!, `${first} ${climbs.at(-1)}`)
+    const turns = ways(looks)
+    // Nothing begins at once
+    const jerk = Math.max(...ways(turns.slice(2)).map(Math.abs))
+    assert.ok(looks.at(-1)! > 80 && jerk < 0.3, `${looks.at(-1)} ${jerk}`)
+    return places[30]!
+  })
+  assert.ok(highs[1]! > 1.8 * highs[0]!, `${highs}`)
 })

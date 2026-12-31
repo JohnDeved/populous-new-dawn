@@ -725,7 +725,7 @@
     button {
       display: flex;
       align-items: center;
-      gap: calc(3 * var(--u));
+      gap: calc(7 * var(--u));
       min-height: calc(18 * var(--u));
       min-width: 0;
       border: 0;
@@ -734,19 +734,20 @@
       #windows & {
         color: var(--cream);
       }
-      &:not([aria-pressed='true'], :hover, :focus-visible) {
-        opacity: 0.8;
-      }
       &[aria-pressed='true'] {
         box-shadow: 0 calc(-1 * var(--u)) var(--cream) inset;
       }
-      /* The name gives way, and the number has room for three digits, so nothing jumps */
+      /* The name is darker than the number, and gives way. The number has room for three digits, so nothing jumps */
       :first-child {
+        opacity: 0.7;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      :last-child {
+      &:is(:hover, :focus-visible) :first-child {
+        opacity: 1;
+      }
+      :nth-child(2) {
         min-width: 3ch;
         text-align: left;
       }

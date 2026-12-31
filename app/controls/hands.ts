@@ -26,6 +26,16 @@ export const merge = (bits: number, more: number) => bits | more | (bits & more 
 export type Drag = 0 | 1 | 2
 export const [NO_DRAG, PANS, TURNS_VIEW] = [0, 1, 2] as const
 
+/**
+ * A speed on its way to the wanted one, with so many seconds to 1/e. Gives the new one, and the way that is made
+ * meanwhile.
+ */
+export function soften(dt: number, speed: number, wanted: number, soft: number): [number, number] {
+  const stays = Math.exp(-dt / soft)
+  const before = speed - wanted
+  return [wanted + before * stays, wanted * dt + before * soft * (1 - stays)]
+}
+
 /** One axis: forward, sideways or turn. */
 class Glide {
   private speed = 0
@@ -156,12 +166,9 @@ export class Hands {
       return glide.step(dt, wanted, keep)
     }
     glide.give()
-    // The mean speed of this picture on its way to the wanted one
-    const stays = Math.exp(-dt / soft)
-    const before = speeds[axis]! - wanted
-    speeds[axis] = wanted + before * stays
-    if (!wanted && Math.abs(speeds[axis]!) < STILL) speeds[axis] = 0
-    return wanted * dt + before * soft * (1 - stays) + glide.step(dt, 0, keep)
+    const [speed, way] = soften(dt, speeds[axis]!, wanted, soft)
+    speeds[axis] = wanted || Math.abs(speed) >= STILL ? speed : 0
+    return way + glide.step(dt, 0, keep)
   }
 
   /**

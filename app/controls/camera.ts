@@ -4,7 +4,7 @@ import { GLOBE, TUTORIAL } from '../../bridge/situation.ts'
 import type { Camera, Picture, Screen } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
 import { type Changing, type View, Views } from './views.ts'
-import { EYE, FINGERS, LED, NORMAL, Zoom } from './zoom.ts'
+import { EYE, FINGERS, FLIES, LED, NORMAL, Zoom } from './zoom.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -50,15 +50,15 @@ const [CLEAR, STEEPEST] = [260, 50]
 const ROUND = 11_392
 /** Seconds to 1/e in which it stands up and tilts. */
 const STANDS = 0.4
-/** Seconds to 1/e in which keys turn the whole world and let it rest, and those of a free flight. */
-const [TURNS, FLIES] = [0.04, 0.2]
+/** Seconds to 1/e in which keys turn the whole world and let it rest. */
+const TURNS = 0.04
 /**
  * A free flight goes no lower than `Zoom.over` above the land around and so many seconds ahead. That is reached softly in
  * so many seconds to 1/e, and this part of it always holds.
  */
-const [SOON, LIFTS, LEAST] = [[0, 0.15, 0.3], 0.1, 0.6]
-/** Units of the map around the eye in which that counts. */
-const BESIDE = [-160, 160]
+const [SOON, LIFTS, LEAST] = [[0.15, 0.3], 0.1, 0.6]
+/** Units of the map around the eye in which that counts: a cell, as a triangle with a corner behind it can be there. */
+const BESIDE = [-512, 0, 512]
 
 /** A place of the map and where it is on the screen, in units. */
 export interface Held {
@@ -149,6 +149,8 @@ export class CameraMan {
   private readonly flown = { x: 0, y: 0, angle: 0 }
   /** Its height changes by keys, so the eye goes straight up. Else the zoom goes to what it looks at. */
   private lifts = false
+  /** Shift is held: these keys are faster. */
+  fast = false
   /** How fast it flies there, 1 as in the normal view. */
   private pace = 1
   /** The view of the last picture, from which a flight begins and ends. */
@@ -224,7 +226,6 @@ export class CameraMan {
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
     this.hands.stop()
-    this.flown.x = this.flown.y = this.flown.angle = 0
     this.flies = this.zoom.flies = this.lifts = false
     this.views.forget()
     this.zoom.hold(0)
@@ -512,11 +513,14 @@ export class CameraMan {
 
   /** After `at`: the free zoom in place of the views of the engine. */
   free(dt: number, screen: Screen): void {
-    const { zoom, shown, state, game, views, goal, former } = this
+    const { zoom, shown, state, game, views, goal, former, flown } = this
     const normal = views.normal(screen.seen)
     zoom.fit(screen.width - screen.panel, screen.height, normal.scale)
-    if (this.flies && !zoom.flies) zoom.takeOff(former)
-    else if (zoom.flies && !this.flies) {
+    if (this.flies && !zoom.flies) {
+      zoom.takeOff(former)
+      flown.x = flown.y = flown.angle = 0
+      this.eased[0] = NaN
+    } else if (zoom.flies && !this.flies) {
       zoom.land(former)
       // It may have looked up
       this.eased.set([former.raise ?? NaN, Math.min(zoom.pitch, 0)])
@@ -538,7 +542,7 @@ export class CameraMan {
       } else this.held = undefined
     }
     this.strays = false
-    zoom.step(dt)
+    zoom.step(dt, this.fast)
     this.show(normal)
     if (zoom.flies && this.lifts) this.go(...this.along(zoom.ahead - ahead))
     const isBusy = state.camera_follows || game.globals.camera_glides
@@ -584,8 +588,10 @@ export class CameraMan {
         ...BESIDE.flatMap(a => BESIDE.map(b => this.heightOf(place[0] + a, place[1] + b)))
       )
     }
-    const { high, over } = zoom
+    const { high } = zoom
+    const over = zoom.over()
     const under = heightAt(0)
+    zoom.floor = zoom.floorOver(under)
     const missing = Math.max(under, ...SOON.map(heightAt)) + over - high
     if (missing > 0)
       zoom.rise(Math.max(missing * (1 - Math.exp(-dt / LIFTS)), under + LEAST * over - high))

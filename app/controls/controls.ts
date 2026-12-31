@@ -158,8 +158,8 @@ export function createControls(
   /** The mouse holds the whole world, since it went down there, and has moved it. */
   let globe: { x: number; y: number; moved: boolean } | undefined
   const hold = new Hold(game, picture, camera)
-  /** The place of the key that zooms now. */
-  let zooming: string | undefined
+  /** The places of held keys that zoom, the last one at the end, and which way: 1 out, -1 in, 0 for the leap. */
+  const zooming = new Map<string, number>()
   /** Held keys that the engine does not hear. */
   const unheard = new Set<string>()
   let scrolls: Controls['edge'] = 'on'
@@ -416,7 +416,7 @@ export function createControls(
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
     keys.forget()
-    zooming = undefined
+    zooming.clear()
     unheard.clear()
     camera.zoom?.hold(0)
     const stopped = [...acting.values()]
@@ -527,9 +527,12 @@ export function createControls(
       const spell = SPELL_KEYS[place]
       const isOwn = !ctrlKey && !altKey && !keys.types && !keys.cheats && (spell || code === FIND)
       if (zoom) {
-        zooming = place
-        if (zoom === 'leap') camera.leap()
-        else camera.holdKey(zoom === 'higher' ? 1 : -1)
+        const way = zoom === 'leap' ? 0 : zoom === 'higher' ? 1 : -1
+        // Only a flight goes back to one before
+        if (!camera.inFlight) zooming.clear()
+        zooming.set(place, way)
+        if (way) camera.holdKey(way)
+        else camera.leap()
         // The original has cheats on some of our own keys. They need the key for cheats. But any key closes the
         // statistics and ends the Rolling Demo
       } else if (isOwn && globals.session_flags & CHEATS_ON && isCalm && !showsDemo(game)) {
@@ -543,10 +546,7 @@ export function createControls(
     const action = acting.get(event.code)
     if (action && acting.delete(event.code)) return pushAction(action, false)
     const code = keys.release(event.code)
-    if (event.code === zooming) {
-      zooming = undefined
-      return camera.holdKey(0)
-    }
+    if (zooming.delete(event.code)) return camera.holdKey([...zooming.values()].at(-1) ?? 0)
     if (unheard.delete(event.code) || code === undefined) return
     pushKey(code, false)
     // Alt alone opens the browser's menu
@@ -748,6 +748,7 @@ export function createControls(
         const { x, y } = waiting.find(({ at }) => at)?.at ?? pointer
         picture.boxEnd = picture.pick(x, y).ground
       }
+      camera.fast = keys.shift
       if (touch.move(dt)) return
       const free = !locked()
       if (globe?.moved && free) return hold.move(dt, pointer)

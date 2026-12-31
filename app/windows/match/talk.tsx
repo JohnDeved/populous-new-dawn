@@ -43,7 +43,7 @@ function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
     // The keys stay with the game
     <nav title="Tab: the next one" onMouseDown={event => event.preventDefault()}>
       <button type="button" aria-pressed={eyes === undefined} onClick={() => watch()}>
-        Free
+        <span>Free</span>
       </button>
       {living.map((seat, i) => (
         <button

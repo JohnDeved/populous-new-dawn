@@ -189,6 +189,10 @@ export class Keys {
     return place === 'KeyE' ? 'higher' : place === 'KeyQ' ? 'nearer' : undefined
   }
 
+  get shift(): boolean {
+    return this.down.has('ShiftLeft') || this.down.has('ShiftRight')
+  }
+
   /** Scan code of a row of the table. */
   codeOf({ events, key }: Pick<Records['key_binding'], 'events' | 'key'>): number {
     return events & BY_LETTER ? this.game.engine.call('key_layout_scan_code', 0, key) : key

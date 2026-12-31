@@ -3,6 +3,7 @@
  * is twice as near, and all is twice as large. The lens stays the same. No browser and no game in here.
  */
 import type { Camera } from '../parts.ts'
+import { soften } from './hands.ts'
 import type { View } from './views.ts'
 
 /** The places at which the engine has its three views. The whole world is at about 2.9, see `Zoom.most`. */
@@ -54,11 +55,23 @@ const [SKY, DOWN] = [40, 88]
 const TRIANGLE = 300
 /** What it looks at is so many times the usual way from it, at least and at most. Beyond that it is in the air. */
 const [CLOSEST, REACH] = [0.2, 1.6]
-/** Seconds to 1/e in which keys change its height, and in which the lens gets wider. */
-const [CLIMBS, WIDENS] = [0.2, 0.3]
+/** On the way up from one of these places to the other it stops looking up, so that the planet is in the middle. */
+const LEVELS = [0, 2] as const
+/** Keys change its height so many times as fast with Shift. */
+const FASTER = 2
+/** Seconds to 1/e in which keys move the eye, and in which the lens gets wider. */
+export const FLIES = 0.2
+const WIDENS = 0.3
 const DEGREE = Math.PI / 180
 /** Tries that find a place by a number that grows with it. */
 const TRIES = 24
+
+/** How much of a tilt up a flight allows at this place, 1 to 0. */
+function upAt(z: number): number {
+  const [from, to] = LEVELS
+  const part = Math.min(Math.max((z - from) / (to - from), 0), 1)
+  return 1 - part * part * (3 - 2 * part)
+}
 
 /**
  * An eye over the ball: how high, how steeply it looks down from level there, and how far around the ball the point is
@@ -128,11 +141,18 @@ export class Zoom {
    */
   flies = false
   ahead = 0
+  /** It goes no lower than this place, see `floorOver`. */
+  floor = LOWEST
+  /** Octaves in a second by which keys lift it now. */
+  private lifts = 0
+  /** `upAt` in the last picture. */
+  private up = 1
   /** 0 to 1: how much of the wider lens there is. */
   private wide = 0
   private readonly lens = new Curve(LOW, WIDE, 0)
-  /** Less than `LEAST` for a moment, after a flight that has looked up. */
+  /** `LEAST` and `LARGEST`. After a flight that has looked farther they come back by themselves. */
   private least = LEAST
+  private largest = LARGEST
   /** Seconds to 1/e of the way there. */
   private pace = SOFT
   /** Held keys: 1 out, -1 in. */
@@ -173,12 +193,12 @@ export class Zoom {
 
   /** A key goes down, 1 to go out and -1 to go in, or comes up again. */
   hold(way: number): void {
-    if (way && way !== this.held) this.by(way * PRESSED, this.flies ? CLIMBS : SOFT)
+    if (way && way !== this.held && !this.flies) this.by(way * PRESSED)
     this.held = way
   }
 
-  private by(way: number, pace = SOFT): void {
-    this.go(this.target + way, pace)
+  private by(way: number): void {
+    this.go(this.target + way, SOFT)
   }
 
   /** To this place, at once with a pace of 0. */
@@ -190,9 +210,10 @@ export class Zoom {
     if (!pace) this.z = this.target
   }
 
-  /** One picture. */
-  step(dt: number): void {
-    if (this.held) this.by(this.held * HELD * dt, this.flies ? CLIMBS : SOFT)
+  /** One picture. `fast`: the keys of a flight are. */
+  step(dt: number, fast = false): void {
+    if (this.flies) this.lift(dt, this.held * HELD * (fast ? FASTER : 1))
+    else if (this.held) this.by(this.held * HELD * dt)
     this.rested += dt
     const left = this.target - this.z
     if (Math.abs(left) < 1e-4) this.z = this.target
@@ -201,14 +222,32 @@ export class Zoom {
       const most = this.pace === LED ? FASTEST * dt : Infinity
       this.z += Math.min(Math.max(way, -most), most)
     }
-    if (this.flies) this.wide += (1 - this.wide) * (1 - Math.exp(-dt / WIDENS))
-    else if (this.wide) this.wide = this.wide > 1e-3 ? this.wide * Math.exp(-dt / WIDENS) : 0
-    if (this.z > UPRIGHT) this.levels = true
-    if (!this.levels) return
     const stays = Math.exp(-dt / LED)
-    this.tilted *= stays
     this.least += (LEAST - this.least) * (1 - stays)
+    this.largest += (LARGEST - this.largest) * (1 - stays)
+    if (this.flies) {
+      this.wide += (1 - this.wide) * (1 - Math.exp(-dt / WIDENS))
+      const up = upAt(this.z)
+      if (this.tilted < 0 && up < this.up) this.tilted *= up / this.up
+      this.up = up
+    } else if (this.wide) this.wide = this.wide > 1e-3 ? this.wide * Math.exp(-dt / WIDENS) : 0
+    if (this.z > (this.flies ? LEVELS[1] : UPRIGHT)) this.levels = true
+    if (!this.levels) return
+    this.tilted *= stays
     this.levels = Math.abs(this.tilted) > 0.01
+  }
+
+  /** Keys want to lift the eye at this speed. And neither they nor the target lead it below its floor. */
+  private lift(dt: number, wanted: number): void {
+    const least = Math.min(this.z, this.floor)
+    const [speed, way] = soften(dt, this.lifts, wanted, FLIES)
+    this.lifts = wanted || Math.abs(speed) > 1e-3 ? speed : 0
+    if (way) {
+      const by = Math.max(way, (least - this.z) * (1 - Math.exp(-dt / SOFT)))
+      this.z = Math.min(this.z + by, this.most)
+      this.go(this.target + by, this.pace)
+    }
+    this.target = Math.max(this.target, least)
   }
 
   /** Whether the player's hands move it now. */
@@ -227,16 +266,17 @@ export class Zoom {
 
   /** The player tilts the view by so many degrees, down if above 0. */
   tilt(by: number): void {
-    if (this.z > UPRIGHT) return
-    this.levels = false
     if (this.flies) {
-      const { look } = this.usual()
-      const [least, most] = [this.edge - SKY - look / DEGREE, DOWN - look / DEGREE]
-      this.tilted = Math.min(Math.max(this.tilted + by, least), most)
+      this.levels = false
+      const look = this.usual().look / DEGREE
+      const [least, most] = [this.edge - SKY - look, DOWN - look]
+      this.tilted = Math.min(Math.max(this.tilted + by, least * upAt(this.z)), most)
       return
     }
+    if (this.z > UPRIGHT) return
+    this.levels = false
     const own = this.pitches.of(this.z)
-    this.tilted = Math.min(Math.max(own + this.tilted + by, LEAST), LARGEST) - own
+    this.tilted = Math.min(Math.max(own + this.tilted + by, this.least), this.largest) - own
   }
 
   /** The place at which the engine looks down like this. */
@@ -251,7 +291,7 @@ export class Zoom {
   /** How the camera looks down now, in degrees. */
   get pitch(): number {
     const own = this.pitches.of(this.z)
-    const most = Math.max(own, LARGEST)
+    const most = Math.max(own, this.largest)
     return Math.min(Math.max(own + this.tilted, this.least), most)
   }
 
@@ -271,13 +311,17 @@ export class Zoom {
     return this.usual().high
   }
   /** So many times as wide is the lens. */
-  private get wider(): number {
-    return 1 + (this.lens.of(Math.min(this.z, 0)) - 1) * this.wide
+  private wider(z = this.z): number {
+    return 1 + (this.lens.of(Math.min(z, 0)) - 1) * this.wide
   }
   /** So high over the land the picture has no holes, wherever it looks. */
-  get over(): number {
-    const down = this.below * this.wider
+  over(z = this.z): number {
+    const down = this.below * this.wider(z)
     return (TRIANGLE * (down + Math.hypot(down, 1))) / 2
+  }
+  /** The place at which it is so high over land of this height. */
+  floorOver(land: number): number {
+    return this.search(z => this.usual(z).high - this.over(z), land)
   }
   /** The place at which it is so high. */
   placeAt(high: number): number {
@@ -322,21 +366,26 @@ export class Zoom {
     this.flies = true
     if (!back) return
     const eye = eyeOf(back, ((2048 - pitch!) / 1024) * Math.PI, radius, raise)
-    const left = this.target - this.z
+    // It may be on its way: 1 out, -1 in
+    const { target } = this
+    const way = Math.sign(target - this.z)
     this.go(this.placeAt(eye.high), 0)
-    // It may be on its way
-    this.go(this.z + left, LED)
+    if (way) this.go(way * Math.max(way * this.z, way * target), LED)
     this.tilted = (eye.look - this.usual().look) / DEGREE
+    this.up = upAt(this.z)
+    this.lifts = 0
     this.ahead = 2 * radius * eye.ahead
   }
   land({ back, pitch }: Partial<Camera>): void {
     this.flies = false
     this.held = 0
     if (!back) return
-    this.z = this.search(z => this.backAt(z), back)
+    const near = Math.log2(back / EYE)
+    this.z = near < HIGH ? near : this.search(z => this.backAt(z), back)
     const now = ((2048 - pitch!) / 1024) * 180
     this.tilted = now - this.pitches.of(this.z)
     this.least = Math.min(now, LEAST)
+    this.largest = Math.max(now, LARGEST)
     this.levels = true
     this.go(this.target, LED)
   }
@@ -348,7 +397,7 @@ export class Zoom {
   show(camera: Camera, normal: View, steeper = 0, raise = 0): void {
     const { z } = this
     const pitch = Math.max(this.pitch, steeper)
-    camera.scale = normal.scale / this.wider
+    camera.scale = normal.scale / this.wider()
     camera.pitch = 2048 - (pitch * 1024) / 180
     camera.curvature = normal.curvature
     camera.centreX = 0

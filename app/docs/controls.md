@@ -141,8 +141,8 @@ Only for somebody who watches a match, with "Free" and the free zoom of 2D-HD (`
 | --- | --- |
 | W, S, up, down | ahead and back. Along the land, but down if one looks down steeply, and up if one looks into the sky |
 | A, D | sideways |
-| Q, E, also - and + | down and up |
-| Shift | faster |
+| Q, E, also + and - | down and up |
+| Shift | faster, ahead, sideways, down and up |
 | right or middle button held | look around. A right click without a movement is still a click |
 | left, right, Delete, Page Down | turn |
 | wheel | to what is under the pointer, and away |
@@ -150,9 +150,9 @@ Only for somebody who watches a match, with "Free" and the free zoom of 2D-HD (`
 | one finger | holds the land |
 | two fingers | up and down tilt the view, together and apart change the height, a turn turns |
 
-- **Speed** goes with the height over the land below. Keys start and stop with 0.2 seconds to 1/e (`FLIES`), and everything goes by time and not by pictures or ticks.
-- **Never below the land:** the eye stays about 230 units over land and water around it and on the next 0.3 seconds of its way, a cell is 256 (`Zoom.over`, `SOON`). A hill lifts it softly. Lower down there would be holes in the picture: triangles with a corner behind the eye are not drawn. An upright phone shows more below, so there it stays higher.
-- **Look:** 40 degrees over the edge of the land to nearly straight down (`SKY`, `DOWN`). From z = 1.5 on it levels out, so that the planet is in the middle.
+- **Speed** goes with the height over the land below. Keys start and stop with 0.2 seconds to 1/e (`FLIES`), those for the height too, and everything goes by time and not by pictures or ticks.
+- **Never below the land:** the eye stays about 210 units over land and water around it and on the next 0.3 seconds of its way, a cell is 256 (`Zoom.over`, `BESIDE`, `SOON`). A hill lifts it softly. Keys, wheel and fingers lead it to this floor and not below (`Zoom.floor`). Lower down there would be holes in the picture: triangles with a corner behind the eye are not drawn. An upright phone shows more below, so there it stays higher.
+- **Look:** 40 degrees over the edge of the land to nearly straight down (`SKY`, `DOWN`). On the way up from z = 0 to 2 it stops looking up little by little, so that the planet is in the middle (`LEVELS`).
 - **Lens:** the one of the original is narrow. Low down it gets up to 2.3 times as wide, or one would see a few steps of ground (`WIDE`).
 - **Soft distance** begins no nearer than in the normal view (`Camera.sharp`), so people far ahead stay sharp from low down.
 - When the engine takes the camera to a place, as in an Armageddon, it levels out too and looks there.
