@@ -20,7 +20,7 @@ interface Needs {
   /** Nothing: no page for them. */
   mods: Mods | undefined
   /** Shows the player an error. */
-  tell(error: Error): void
+  tell(error: unknown): void
   /** Opens the window for a report. */
   onReport(): void
 }
@@ -42,8 +42,8 @@ export function createSettingsWindow(needs: Needs): Part {
       if (gone) return
       // At once, or options that are opened again before the next tick would have no window
       close = undefined
-      const isMissing = error instanceof NotLoaded && error.missing
-      tell(isMissing ? error : new Error(NO_PAGE, { cause: error }))
+      const noLine = error instanceof NotLoaded && !error.missing
+      tell(noLine ? new Error(NO_PAGE, { cause: error }) : error)
       back()
     })
     if (gone || !loaded) return

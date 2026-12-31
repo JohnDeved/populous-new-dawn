@@ -7,7 +7,7 @@
  * It needs the engine and the packs, and makes the builds of releases.ts. The page looks at the site every second
  * here. Names choose some of the runs. With a folder it makes pictures of each state in three sizes.
  */
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import type { BrowserContext, Page } from 'playwright-core'
@@ -23,7 +23,7 @@ import {
   STAR_MAP_MENU,
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
-import { builds, host, HOTEL, open, type Site } from './releases.ts'
+import { builds, host, HOTEL, open, ROOT, type Site } from './releases.ts'
 
 declare const [game, settings]: [Game, Settings]
 declare const [flow, saves]: [Flow, Saves]
@@ -266,12 +266,15 @@ const runs: Record<string, () => Promise<void>> = {
       await one.pause()
       await one.card(NEW)
     }
+    const saved = () => page.evaluate(() => saves.newest()?.date)
+    const last = await saved()
     // The question whether there is a new page takes long
     site.wait = path => (path === 'index.html' ? 4000 : 0)
     await one.press('Update')
     await one.card(/It takes a few seconds/)
     await plays('a slow answer')
     one.check(one.loads === 1, `${one.loads} loads`)
+    one.check(last === (await saved()), 'nothing is saved for an update that he took back')
     // The page itself does. In WebKit all stands still meanwhile, so nobody can play on
     if (values.browser !== 'webkit') {
       site.wait = (_, loads) => (loads ? 4000 : 0)
@@ -284,6 +287,28 @@ const runs: Record<string, () => Promise<void>> = {
     await one.press('Update')
     await page.waitForFunction('performance.now() < 5000 && globalThis.drawn && flow.ready')
     one.check(before === (await place(page)) && (await isSecond(page)), 'and then he wants it')
+  },
+
+  /** The answers to a click that he took back and to the next one come at the same moment. */
+  async twice() {
+    const { site, one, page } = await inMission('two answers at once')
+    site.pick = () => both
+    await one.pause()
+    await one.card(NEW)
+    const at = Date.now() + 6000
+    site.wait = path => (path === 'index.html' ? Math.max(0, at - Date.now()) : 0)
+    await one.press('Update')
+    await one.card(/It takes a few seconds/)
+    await page.keyboard.press('Escape', { delay: 80 })
+    await page.waitForFunction(() => !document.getElementById('card'))
+    await one.pause()
+    await one.card(NEW)
+    const then = await place(page)
+    await one.press('Update')
+    one.check(Date.now() < at, 'both wait')
+    await page.waitForFunction('performance.now() < 5000 && globalThis.drawn && flow.ready')
+    const isSame = then === (await place(page)) && (await isSecond(page))
+    one.check(isSame && one.loads === 2, `the second one counts, ${one.loads} loads`)
   },
 
   async full() {
@@ -319,6 +344,27 @@ const runs: Record<string, () => Promise<void>> = {
       saves.newest()?.mission,
     ])
     one.check(screen === STAR_MAP && won === 0 && (await isSecond(page)), 'the star map again')
+
+    // The way out of a campaign. The colours of the star map are still in the engine then
+    const out = await old('main menu after the star map', '?mission=3&campaign')
+    out.site.pick = () => both
+    await out.one.card(NEW)
+    const dress = () =>
+      out.page.evaluate(() => document.documentElement.style.getPropertyValue('--button'))
+    const right = await dress()
+    // Quit Game is the last row of its menu, and Yes the first of the next one
+    for (const key of ['Escape', 'ArrowUp', 'Enter', 'Enter']) {
+      await out.page.keyboard.press(key, { delay: 80 })
+      await out.page.waitForTimeout(700)
+    }
+    await out.page.waitForFunction(menu => game.globals.menu === menu && flow.ready, MAIN_MENU)
+    await out.one.card(/It takes a few seconds.*LaterUpdate$/)
+    out.one.check(right !== '' && right === (await dress()), 'the card has the same colours there')
+    await out.one.photo('19-menu-after-map')
+    await out.one.menu(OPTIONS)
+    await out.page.waitForSelector('.pop-window')
+    out.one.check(right === (await dress()), 'and the options too')
+    await out.one.photo('19-options-after-map')
   },
 
   async fingers() {
@@ -374,6 +420,44 @@ const runs: Record<string, () => Promise<void>> = {
       }
       one.check(one.loads === 1, `${one.loads} loads`)
     }
+  },
+
+  /** The next page does not find the game that was kept. */
+  async unkept() {
+    const { site, one, page } = await inMission('the game does not come back')
+    site.pick = () => both
+    await one.pause()
+    await one.card(NEW)
+    await page.addInitScript(() => {
+      const { state } = history
+      if (state?.update?.kept) state.update.kept.campaign = 'another'
+      history.replaceState(state, '')
+    })
+    await one.press('Update')
+    await one.card(/did not come back by itself/)
+    const menu = await page.evaluate(() => game.globals.menu)
+    one.check(menu === MAIN_MENU && (await isSecond(page)), 'the main menu, and the card says why')
+    await one.photo('20-not-back')
+    await one.stays(2, `it stays: ${await one.words()}`)
+    await one.press('Good')
+    await page.waitForTimeout(500)
+    one.check(!(await one.words()), 'until he has read it')
+  },
+
+  /** A file that has come, but its own first line fails. */
+  async inside() {
+    const broken = join(ROOT, 'broken')
+    mkdirSync(join(broken, 'assets'), { recursive: true })
+    for (const file of readdirSync(join(first, 'assets')))
+      if (/^page-.*js$/.test(file))
+        writeFileSync(join(broken, 'assets', file), "throw new TypeError('Its own words')")
+    const { site, one, page } = await old('an error inside a file')
+    site.pick = path => (/^assets\/page-.*js$/.test(path) ? broken : first)
+    await one.menu(OPTIONS)
+    await page.waitForFunction(() =>
+      document.getElementById('message')!.textContent!.includes('Its own words')
+    )
+    one.check(!(await one.words()) && one.loads === 1, 'it says them, and no file is missing')
   },
 
   /** On a phone there is no Esc. */

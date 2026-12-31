@@ -49,7 +49,7 @@ const STAY = 'Your saved games stay.'
 const [UPDATE, LATER, AGAIN, BACK] = ['Update', 'Later', 'Try again', 'Back']
 const ARRIVES: Words = {
   title: TITLE,
-  text: 'It is just arriving. The game goes on by itself, in a minute at most.',
+  text: 'It is just arriving. The game goes on by itself, in a minute or two.',
   moves: true,
   over: true,
 }
@@ -163,14 +163,17 @@ export function createUpdate(own: { name: string; time: number }) {
     if (asked) return
     const click = { loads: false }
     asked = click
-    const said = await prepare(evenSo).catch(() => ({
+    /** He may have left the menu just now. */
+    const counts = () => {
+      show()
+      return click === asked
+    }
+    const said = await prepare(evenSo, counts).catch(() => ({
       title: 'No connection',
       text: 'The new version does not come now. Nothing is lost.',
       buttons: [later, updates(AGAIN)],
     }))
-    // He may have left the menu just now
-    show()
-    if (click !== asked) return
+    if (!said || !counts()) return
     if ('from' in said) {
       leave(said)
       click.loads = true
@@ -182,11 +185,16 @@ export function createUpdate(own: { name: string; time: number }) {
     note = said
     asked = undefined
   }
-  /** What to leave for the new page, or why it does not come. */
-  async function prepare(evenSo: boolean): Promise<Left | Words> {
+  /** What to leave for the new page, or why it does not come. Nothing: the click does not count any more. */
+  async function prepare(
+    evenSo: boolean,
+    counts: () => boolean
+  ): Promise<Left | Words | undefined> {
     // Without a new version it is enough for a missing file that a page comes at all
     const isNew = site.isOld || !gone
-    if (!(await site.isOther()) && isNew) return STILL
+    const isOther = await site.isOther()
+    if (!counts()) return undefined
+    if (!isOther && isNew) return STILL
     const isGame = runs()
     const kept = isGame
       ? await Promise.race([needs!.saves.keep(), pause(SAVES).then(() => undefined)])
@@ -230,18 +238,18 @@ export function createUpdate(own: { name: string; time: number }) {
     async comeBack() {
       const { game, saves, menu, isCalm } = needs!
       leave()
-      if (left?.kept) {
-        if (await saves.goOn(left.kept)) {
-          if (isCalm() && inMission(game)) game.engine.call('open_pause_menu')
-          return
-        }
+      if (left?.kept && (await saves.goOn(left.kept))) {
+        if (isCalm() && inMission(game)) game.engine.call('open_pause_menu')
+        return
+      }
+      await menu()
+      // Only now, because outside of a menu every note is taken back
+      if (left?.kept)
         note = {
           title: 'Your game',
           text: 'It did not come back by itself. Please look into Load Game.',
           buttons: [['Good', () => void (note = undefined)]],
         }
-      }
-      await menu()
     },
   }
 }

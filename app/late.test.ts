@@ -82,6 +82,15 @@ test('an import() that fails all the same needs a new page', async () => {
   )
 })
 
+test('an error inside a file that has come keeps its own words', async () => {
+  serve(true)
+  const inside = new TypeError('Cannot read properties of undefined')
+  await assert.rejects(
+    bring(() => Promise.reject(inside), ['./broken.js'], 'http://host/assets/index.js'),
+    (error: unknown) => error === inside
+  )
+})
+
 test('what comes late is made once, but anew after an error', async () => {
   let tries = 0
   const file = late(async () => {

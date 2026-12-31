@@ -111,18 +111,23 @@ const link = (href: string) =>
   })
 const pause = (time: number) => new Promise<void>(done => setTimeout(done, time))
 
+/** What the browsers say when the file of an import() does not come. There is no other sign of it. */
+const NO_MODULE = /dynamically imported module|importing a module script failed|MIME type/i
+
 /**
  * The build puts this around every import(), see vite.config.ts. A browser remembers a file that did not come,
  * and does not ask for it again before the page is loaded anew. So all come before: `names` has the file, those
  * that it imports in turn and their styles, as seen from the file `from`. A browser that keeps no files, such as
  * Safari in a private window, asks once more all the same. Then it can still fail. Only for a style we can ask again.
+ * An error that the file itself throws is passed on as it is.
  */
 export async function bring<T>(load: () => Promise<T>, names: string[], from: string): Promise<T> {
   const files = names.map(name => new URL(name, from).href)
   await Promise.all(files.map(arrived))
   await Promise.all(files.filter(file => file.endsWith('.css')).map(dress))
   return load().catch((error: unknown) => {
-    throw new NotLoaded(names[0]!, true, error, true)
+    const isMissing = error instanceof TypeError && NO_MODULE.test(error.message)
+    throw isMissing ? new NotLoaded(names[0]!, true, error, true) : error
   })
 }
 

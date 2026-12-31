@@ -34,12 +34,15 @@ export function paint(game: Game, all: readonly Item[], box: Box, forWindow = fa
 
 // Colours ------------------------------------------------------------------------------------
 
-/** The colours for our windows: those of the land. The star map has its own in their place. */
+/**
+ * The colours for our windows: those of the land. The star map puts its own in their place, and they stay in the
+ * menus after it. So there and on the star map the colours come from a file.
+ */
 export const windowPalette = ({
   engine,
-  globals: { interface_state, pal0_mem },
+  globals: { interface_state: screen, pal0_mem },
 }: Game): Uint8Array =>
-  (interface_state === STAR_MAP && contentOf('pal0-c')) ||
+  ((screen === STAR_MAP || screen === MENUS) && contentOf('pal0-c')) ||
   engine.bytes.subarray(pal0_mem, pal0_mem + PALETTE)
 /** Its bytes. */
 const PALETTE = 1024
