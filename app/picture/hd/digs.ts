@@ -457,7 +457,7 @@ export class Digs {
 
   /** The original's dust at this place of the map is not drawn, because here is better one. */
   hides(x: number, y: number): boolean {
-    for (const mover of this.movers.values()) {
+    for (const mover of [...this.movers.values(), ...this.settling]) {
       const far = mover.wide + 512
       if (Math.abs(shortest(x - mover.x)) < far && Math.abs(shortest(y - mover.y)) < far)
         return true

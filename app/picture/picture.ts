@@ -175,6 +175,10 @@ export async function createPicture(
   let changes = 0
   /** A mission comes in. What the player chooses now is done after it. */
   let enters = false
+  /** Files of the next screen come, and those of this one may be gone. So nothing is made anew until it is there. */
+  let leaves = false
+  /** What the last picture said about that. */
+  let loads = false
   let covered = Promise.resolve()
 
   function make(forceWebGL: boolean) {
@@ -306,7 +310,7 @@ export async function createPicture(
     enters = true
     try {
       // First, so that the land is painted once
-      await dressHd(stage)
+      await dressHd(stage, true)
       colours.mission()
       if (stage.hd) await stage.hd.mission()
       ground.mission(picture.wholeFeet && !exact, Boolean(stage.hd))
@@ -322,6 +326,8 @@ export async function createPicture(
   /** The player has changed the picture. `edges`: also how they are smoothed. */
   async function redress(edges: boolean) {
     await covered
+    // The mission that comes is dressed in this look anyway
+    if (leaves) return
     const isOther = stage && prepared.has(ON_GROUND) && styleNow() !== style
     if (!isOther && !edges) return
     // 2D-HD has many shaders. The last picture stays until they are there
@@ -352,23 +358,40 @@ export async function createPicture(
   /** Every layer draws as the player wants it now. */
   async function dress(on: Stage) {
     // The player can choose again meanwhile. What is made here is this, and then comes the next one
-    const [look, edition] = [styleOf(looks), mods.edition]
-    await dressHd(on)
+    const [look, edition, before] = [styleOf(looks), mods.edition, style]
+    // After an error it is no look at all, so the next choice or mission makes all of it anew
+    style = ''
+    const isThere = await dressHd(on)
+    const errors: unknown[] = []
+    /** All else is done after an error too, because it may still hold what the last look has taken away. */
+    const attempt = async <T>(step: () => T | Promise<T>): Promise<T | undefined> => {
+      try {
+        return await step()
+      } catch (error) {
+        errors.push(error)
+        return undefined
+      }
+    }
     on.hd?.hides(on.ground.fog)
-    const newTiles = await on.banks.restyle(looks)
+    const newTiles = (await attempt(() => on.banks.restyle(looks))) ?? true
     await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
     const now = `${look} ${edition} ${hidesNow()}`
-    if (!newTiles && now === style) return
-    style = now
-    // One after the other: the globe takes what the land has made
-    for (const layer of layers) await layer.restyle?.()
-    if (newTiles) over?.restyle()
+    if (newTiles || now !== before) {
+      // One after the other: the globe takes what the land has made
+      for (const layer of layers) await attempt(() => layer.restyle?.())
+      if (newTiles) over?.restyle()
+    }
+    if (errors.length) throw errors[0]
+    if (isThere) style = now
   }
 
-  /** The look 2D-HD comes with a file of its own, and goes without a trace. */
-  async function dressHd(on: Stage) {
+  /**
+   * The look 2D-HD comes with a file of its own, and goes without a trace. `isEntering`: a mission comes in, which tells
+   * it all by itself. False: it could not be made.
+   */
+  async function dressHd(on: Stage, isEntering = false): Promise<boolean> {
     const level = exact ? 'off' : looks.hd
-    if (level === (on.hd?.level ?? 'off')) return
+    if (level === (on.hd?.level ?? 'off')) return true
     const before = on.hd
     if (before) on.scene.remove(before.sky)
     on.hd = undefined
@@ -378,17 +401,22 @@ export async function createPicture(
         const { Hd } = await hdFile()
         on.view.isRound = true
         on.hd = new Hd(on, level)
-        if (on.colours.bank) await on.hd.mission(Boolean(before))
-        if (before) on.hd.digs.goOn(before.digs)
+        if (on.colours.bank && !isEntering) {
+          await on.hd.mission(Boolean(before))
+          if (before) on.hd.digs.goOn(before.digs)
+        }
         on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)
       } catch (error) {
         on.view.isRound = false
+        on.hd?.dispose()
+        on.hd = undefined
         game.complain(error, '2D-HD')
       }
     }
     final!.hd = on.hd
     before?.dispose()
+    return level === (on.hd?.level ?? 'off')
   }
 
   const onScreen = () => {
@@ -412,6 +440,7 @@ export async function createPicture(
 
   /** A mission or another screen begins. */
   async function bring(step: () => Promise<void>) {
+    leaves = false
     const { interface_state } = game.globals
     begin = async () => {
       // On the way to another screen its files can still be missing. That one comes in a moment
@@ -591,6 +620,7 @@ export async function createPicture(
     },
     renew: () => void (stale && renew()),
     draw(moment) {
+      if (Boolean(moment.loads) !== loads) leaves = loads = Boolean(moment.loads)
       if (!stage || !final || stale || (halfDressed && !moment.loads)) return
       try {
         show(moment, stage, final)
