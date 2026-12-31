@@ -1,5 +1,6 @@
 // The control panel, messages and what the player points with.
 #pragma once
+#include "records/panel.h"
 #include "records/tribes.h"
 
 extern "C" {
@@ -11,6 +12,15 @@ extern "C" {
   /** Whether the hint about unused mana may be shown: once, in levels 6 to 10. */
   i32 mana_hint_allowed();
 
+  /** One turn of the control panel: refresh every button, find the one under the pointer, and run its clicks. */
+  void step_hud();
+  /** The button with this id on an open panel, or none. */
+  Button *find_button(i32 id);
+  /** What a button does when it goes down and comes up. `held` is its count for this side of the mouse. */
+  void press_button(Button *button, i32 *held, void *click);
+  void release_button(Button *button, i32 *held, void *click);
+  void button_tooltip(Button *button);
+  void toggle_encyclopaedia(i8 how);
   i32 open_panel(i32 panel);
   void close_panel(i32 panel);
   void validate_info_panels();
