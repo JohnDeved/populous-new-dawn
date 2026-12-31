@@ -1,5 +1,6 @@
 // The other half of stars.py: plays the star map picture by picture, and shows its memory
 import { readFileSync, writeSync } from 'node:fs'
+import { memoryOf } from './memory.ts'
 import { createInterface } from 'node:readline'
 import { underStarMap } from '../../app/interface/star-map/star-map.ts'
 import { screenOf } from '../../app/screen.ts'
@@ -64,7 +65,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line) as Message
   let found: string[] = []
   if ('at' in message) {
-    answer(game.engine.bytes.subarray(message.at, message.at + message.size))
+    answer(memoryOf(game).subarray(message.at, message.at + message.size))
     continue
   }
   if ('parts' in message)

@@ -35,7 +35,6 @@ from player import Player, launch_vehicles  # noqa: E402
 from swap import difference, play  # noqa: E402
 
 RAW = Path(__file__).parents[2] / 'engine/converted'
-BUILT = Path(__file__).parents[2] / 'engine/out/wasm/engine.json'
 GLOBALS, GLOBALS_END = 0x580000, 0xD0D000  # all data, with the tables at the end of the program's code
 
 # Globals of the original that our engine does not set, because they belong to the picture and the interface
@@ -166,14 +165,10 @@ def different_memory(original, ours):
             yield f'{name} {left}'
 
     outside = ' '.join(OUTSIDE.values()).split()
-    places = json.loads(BUILT.read_text())['globals']
     for name, at, length in used_globals():
         if name in outside:
             continue
         both = original.read(at, length), ours.read(at, length)
-        moved = places.get(name, [at])[0]
-        if moved != at:  # a longer table of ours, see MOVED in engine/wasm.py
-            both = both[0], ours.read(moved, length)
         if name == 'landing_places':  # two bytes of each come from memory that nothing has set, see swap.filler
             both = (np.frombuffer(one, np.uint8).reshape(-1, size('path_node'))[:, :8].tobytes() for one in both)
         yield from compare(name, *both)
