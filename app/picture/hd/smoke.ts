@@ -27,16 +27,7 @@ import {
   RedFormat,
   RepeatWrapping,
 } from 'three/webgpu'
-import {
-  EARTH,
-  EARTH_CARD,
-  HEAP,
-  HEAP_CARD,
-  HEAVY,
-  HEAVY_CARD,
-  LIGHT_CARD,
-  PUFF,
-} from './plumes.ts'
+import { EARTH, EARTH_CARD, MOUND, HEAVY, HEAVY_CARD, LIGHT_CARD, PUFF } from './plumes.ts'
 import type { Wind } from './wind.ts'
 
 /** Texels along each side of the picture of chance, and dots in its coarsest layer. */
@@ -64,17 +55,17 @@ export class Smoke {
     this.chance.dispose()
   }
 
-  /**
-   * A heap of earth, uneven, with a side in the light. Its lower edge runs out on the ground. `x`: texels from its
-   * middle, `y` from the foot of its card.
-   */
-  private heap(x: Node<'float'>, y: Node<'float'>, luck: Node<'float'>): Node<'vec4'> {
-    const [wide, high] = HEAP_CARD
-    const foot = high * 0.32
+  /** A heap of earth, uneven, with a side in the light. Its lower edge runs out on the ground. `at`: as in `seen`. */
+  private heap(at: Node<'vec2'>, wide: Node<'float'>, code: Node<'float'>): Node<'vec4'> {
+    const luck = code.div(16).floor().toVar()
+    const high = code.sub(luck.mul(16)).toVar()
+    const x = floor(at.x).add(0.5).sub(wide.div(2)).toVar()
+    const y = high.sub(floor(at.y)).sub(0.5).toVar()
+    const foot = high.mul(0.32).toVar()
     const up = y.sub(foot)
     const isUpper = up.greaterThan(0)
-    const across = x.div(wide / 2 - 1).toVar()
-    const along = up.div(select(isUpper, high - foot - 1, foot)).toVar()
+    const across = x.div(wide.div(2)).toVar()
+    const along = up.div(select(isUpper, high.sub(foot), foot)).toVar()
     const place = vec2(x, y).add(vec2(luck.mul(7.3), luck.mul(3.1)))
     const chance = (times: number) =>
       texture(this.chance, place.mul(times).div(SIDE)).level(float(0)).x.sub(0.5)
@@ -109,13 +100,13 @@ export class Smoke {
       .toVar()
     const luck = floor(mod(code.add(0.5), 256)).toVar()
     const isEarth = kind.equal(EARTH).toVar()
-    const isHeap = kind.equal(HEAP).toVar()
+    const isHeap = kind.equal(MOUND).toVar()
     const isHeavy = kind.equal(HEAVY).toVar()
     const isPuff = kind.equal(PUFF).or(isEarth).toVar()
     const size = select(
       isEarth,
       vec2(...EARTH_CARD),
-      select(isHeap, vec2(...HEAP_CARD), select(isHeavy, vec2(...HEAVY_CARD), vec2(...LIGHT_CARD)))
+      select(isHeavy, vec2(...HEAVY_CARD), vec2(...LIGHT_CARD))
     ).toVar()
     /** From the middle and from the foot. */
     const x = floor(at.x).add(0.5).sub(size.x.div(2)).toVar()
@@ -131,7 +122,7 @@ export class Smoke {
       .toVar()
 
     const shown = vec4(0).toVar()
-    If(isHeap, () => void shown.assign(this.heap(x, y, luck))).Else(() => {
+    If(isHeap, () => void shown.assign(this.heap(at, age.mul(255).round(), luck))).Else(() => {
       /** Of the puff that is before the others: how near, its normal, how high it is and its chance. */
       const near = float(-1).toVar()
       const normal = vec2(0).toVar()

@@ -16,7 +16,7 @@ import type { Stage } from '../stage.ts'
 import { bucketOf, cellOf, REACH, STEP } from '../view.ts'
 import type { Air } from './moods.ts'
 import type { Materials } from './ground.ts'
-import { EARTH, EARTH_CARD, HEAP, HEAP_CARD, plumeCode } from './plumes.ts'
+import { EARTH, EARTH_CARD, MOUND, plumeCode } from './plumes.ts'
 import type { Smoke } from './smoke.ts'
 
 /** `object.class`, and in each the models that move in the ground: Vaults, Stone Heads and the stones of a Shaman. */
@@ -38,6 +38,8 @@ const BENT = 0.45
 const WAYS = 32
 /** Heaps of earth along it: turns until they are there, and until they have settled again, and how large they are. */
 const HEAPS = { rise: 14, settle: 70, wide: 2.5, least: 110 } as const
+/** The height of a heap as a part of its width. */
+const STEEP = 0.55
 /** In their light heaps would be paler than the ground around them. */
 const DARKER = 0.66
 /** Earth from under the ground: so much of its own colour, and of this one, red, green and blue. */
@@ -47,7 +49,7 @@ const WIDE = 700
 /** It trembles so far to each side, in units of the map. */
 const TREMBLES = 5
 /** Clouds of dust around a foot: how many at the most, one for so many units of its edge, turns that each lasts, and how far it rolls. */
-const DUST = { most: 16, each: 260, lasts: 22, rolls: 340 } as const
+const DUST = { most: 16, each: 300, lasts: 22, rolls: 340 } as const
 /** Clods: the same, how high they fly and how far, in units of the map, and how large they are, in texels. */
 const CLODS = { most: 18, each: 230, lasts: 11, high: 230, far: 420, size: 3 } as const
 /** The colours of clods in full light, as light. */
@@ -75,6 +77,11 @@ interface Mover {
   /** Turns since it began to move, and since it stopped or was gone. */
   age: number
   rests: number
+  /** The turns when it began to move, and when it stopped. For what comes and goes between two turns. */
+  began: number
+  ended: number
+  /** The middle of the outline, from its place, after this turn and the last. */
+  middle: Float64Array
 }
 /** A patch of broken ground. */
 export interface Hole {
@@ -121,8 +128,9 @@ export class Digs {
 
   /** Once per picture. Finds who is in the ground after each turn. */
   look(): void {
-    const { game } = this.stage
-    const { turn } = game.state
+    const { game, things } = this.stage
+    // Not that of the engine, which is ahead for a moment. Or all would jump there and back
+    const turn = things.shownTurn
     if (turn === this.turn) return
     const isFirst = this.turn < 0
     this.turn = turn
@@ -130,7 +138,7 @@ export class Digs {
     const { data, bytes } = game.engine
     const table = game.globals.object_by_id
     const { at } = this
-    for (let id = 1; id < this.stage.things.x.length; id++) {
+    for (let id = 1; id < things.x.length; id++) {
       const address = data.getUint32(table + 4 * id, true)
       const kind = address && bytes[address + at.class]!
       const model = address && bytes[address + at.model]!
@@ -141,8 +149,7 @@ export class Digs {
       if (isOne) this.take(id, address, isFirst, kind === SCENERY && model === STONE)
       else if (movers.size) this.leave(id)
     }
-    for (const one of this.settling) one.rests++
-    this.settling = this.settling.filter(one => one.rests < HEAPS.settle)
+    this.settling = this.settling.filter(one => turn - one.ended < HEAPS.settle)
     this.heal()
   }
 
@@ -152,8 +159,10 @@ export class Digs {
     if (!mover) return
     this.movers.delete(id)
     if (!mover.age) return
+    if (mover.moves) mover.ended = this.turn
     mover.moves = false
     mover.before.set(mover.outline)
+    mover.middle.copyWithin(2, 0, 2)
     this.settling.push(mover)
   }
 
@@ -175,6 +184,9 @@ export class Digs {
       moves: false,
       age: 0,
       rests: 0,
+      began: 0,
+      ended: 0,
+      middle: new Float64Array(4),
       isStone,
       outline: new Float32Array(WAYS),
       before: new Float32Array(WAYS),
@@ -183,8 +195,15 @@ export class Digs {
     const moves = !isFirst && (known ? known.height !== height : true)
     Object.assign(now, { x, y, height, deep })
     now.rests = moves ? 0 : now.rests + 1
+    const did = now.moves
     now.moves = now.rests < 3 && deep < now.high + EARLY
+    if (now.moves && !now.age) now.began = this.turn
+    if (did && !now.moves) now.ended = this.turn
     if (now.moves) now.age++
+    else {
+      now.before.set(now.outline)
+      now.middle.copyWithin(2, 0, 2)
+    }
     movers.set(id, now)
     if (now.moves) this.trace(now, data.getUint16(address + at.sprite, true), id)
     // The stones around a Shaman's place leave the ground as it is
@@ -218,31 +237,62 @@ export class Digs {
     const { outline, before, deep } = mover
     const isNew = mover.age < 2
     before.set(outline)
+    mover.middle.copyWithin(2, 0, 2)
+    const { angle, tilt, roll } = this.stage.things
     const large = this.scaleOf(model, id)
-    const turned = (this.stage.things.angle[id]! / 1024) * Math.PI
-    const [s, c] = [Math.sin(turned), Math.cos(turned)]
-    const found = new Float32Array(WAYS)
+    const [turned, tilted, rolled] = [angle[id]!, tilt[id]!, roll[id]!].map(
+      of => (of / 1024) * Math.PI
+    )
+    const [s, c] = [Math.sin(turned!), Math.cos(turned!)]
     const at = firstPoint[model]!
-    const ends = [0, 0, 0, 0]
-    for (let t = first[model]!; t < first[model]! + count[model]!; t++) {
-      let end = 0
-      for (let i = 0; i < 3 && end < 4; i++) {
-        const one = 4 * (at + triangles[16 * t + i]!)
-        const two = 4 * (at + triangles[16 * t + ((i + 1) % 3)]!)
-        const [low, high] = [points[one + 1]! * large - deep, points[two + 1]! * large - deep]
-        if (low >= 0 === high >= 0) continue
-        const way = low / (low - high)
-        const x = (points[one]! + (points[two]! - points[one]!) * way) * 2 * large
-        const z = (points[one + 2]! + (points[two + 2]! - points[one + 2]!) * way) * 2 * large
-        ends[end++] = x * c + z * s
-        ends[end++] = z * c - x * s
-      }
-      if (end === 4) widen(found, ends)
+    /** How it stands, as `Points.take` in records.ts. */
+    const corner = (number: number): [number, number, number] => {
+      const one = 4 * (at + number)
+      const [x, y, z] = [points[one]! * large, points[one + 1]! * large, points[one + 2]! * large]
+      const up = y * Math.cos(tilted!) - z * Math.sin(tilted!)
+      const back = y * Math.sin(tilted!) + z * Math.cos(tilted!)
+      const high = x * Math.sin(rolled!) + up * Math.cos(rolled!)
+      const right = x * Math.cos(rolled!) - up * Math.sin(rolled!)
+      return [2 * (right * c + back * s), high - deep, 2 * (back * c - right * s)]
     }
+    const cuts: number[][] = []
+    const [least, most] = [
+      [Infinity, Infinity],
+      [-Infinity, -Infinity],
+    ]
+    for (let t = first[model]!; t < first[model]! + count[model]!; t++) {
+      const corners = [0, 1, 2].map(i => corner(triangles[16 * t + i]!))
+      const ends: number[] = []
+      for (let i = 0; i < 3 && ends.length < 4; i++) {
+        const [one, two] = [corners[i]!, corners[(i + 1) % 3]!]
+        if (one[1] >= 0 === two[1] >= 0) continue
+        const way = one[1] / (one[1] - two[1])
+        ends.push(one[0] + (two[0] - one[0]) * way, one[2] + (two[2] - one[2]) * way)
+      }
+      if (ends.length < 4) continue
+      cuts.push(ends)
+      ends.forEach((end, i) => {
+        least[i % 2] = Math.min(least[i % 2]!, end)
+        most[i % 2] = Math.max(most[i % 2]!, end)
+      })
+    }
+    // A stone that leans is not cut around its own middle
+    const share = isNew ? 1 : 0.45
+    if (cuts.length)
+      for (const i of [0, 1]) {
+        mover.middle[i]! += ((least[i]! + most[i]!) / 2 - mover.middle[i]!) * share
+        if (isNew) mover.middle[2 + i] = mover.middle[i]!
+      }
+    const found = new Float32Array(WAYS)
+    for (const ends of cuts)
+      widen(
+        found,
+        ends.map((end, i) => end - mover.middle[i % 2]!)
+      )
     for (let i = 0; i < WAYS; i++) {
       // Over a ledge the earth slips after it
-      if (isNew) before[i] = outline[i] = found[i]!
-      else outline[i]! += (found[i]! - outline[i]!) * 0.45
+      outline[i]! += (found[i]! - outline[i]!) * share
+      if (isNew) before[i] = outline[i]!
     }
   }
 
@@ -320,19 +370,31 @@ export class Digs {
     const time = stage.things.shownTurn + turnPart
     for (const mover of [...movers.values(), ...settling]) {
       if (!mover.age) continue
+      const { middle } = mover
+      this.aside[0] = middle[2]! + (middle[0]! - middle[2]!) * turnPart
+      this.aside[1] = middle[3]! + (middle[1]! - middle[3]!) * turnPart
       let foot = 0
       for (let i = 0; i < WAYS; i++) foot = Math.max(foot, this.farAt(mover, i, turnPart))
-      const around = 2 * Math.PI * foot
+      // As many from the first to the last, or all would find other places when their number changes
+      const around = 2 * Math.PI * mover.wide
       this.heaps(mover, turnPart, share)
       const luck = mover.x + mover.y
-      if (mover.moves || mover.rests < DUST.lasts) {
-        const clouds = Math.min(Math.ceil(around / DUST.each) + 2, DUST.most)
+      if (time - DUST.lasts < mover.ended || mover.moves) {
+        const clouds = Math.min(Math.ceil(around / DUST.each), DUST.most)
         this.dust(luck, mover, foot, time, clouds, share)
       }
-      if (!mover.moves) continue
-      const clods = Math.min(Math.ceil(around / CLODS.each) + 3, CLODS.most)
+      if (!mover.moves && time - CLODS.lasts > mover.ended) continue
+      const clods = Math.min(Math.ceil(around / CLODS.each), CLODS.most)
       this.clods(luck, mover, foot, time, clods, share)
     }
+  }
+
+  /** Where the middle of the outline of the mover that is drawn is, from its place. */
+  private readonly aside = new Float64Array(2)
+
+  /** Was it moving when this began? That is the same all the time, or what depends on it would flicker. */
+  private wasMoving(mover: Mover, time: number): boolean {
+    return time >= mover.began && (mover.moves || time < mover.ended)
   }
 
   /** How far the outline is in this direction. */
@@ -342,12 +404,10 @@ export class Digs {
 
   /** Earth that lies against the walls, all around. */
   private heaps(mover: Mover, turnPart: number, share: number): void {
-    const { stage, materials, smoke } = this
-    const [wide, high] = HEAP_CARD
-    const age = mover.moves ? turnPart : 0
-    const comes = Math.min((mover.age + age) / HEAPS.rise, 1)
-    const stays = Math.max(1 - (mover.rests + turnPart) / HEAPS.settle, 0)
-    const large = comes * (mover.moves ? 1 : stays)
+    const { stage, materials, smoke, size } = this
+    const now = stage.things.shownTurn + turnPart
+    const comes = Math.min((now - mover.began) / HEAPS.rise, 1)
+    const large = comes * (mover.moves ? 1 : 1 - (now - mover.ended) / HEAPS.settle)
     if (large < 0.03) return
     const cell = ((mover.y >> 9) & (MAP - 1)) * MAP + ((mover.x >> 9) & (MAP - 1))
     const [red, green, blue] = [0, 1, 2].map(k => {
@@ -369,13 +429,17 @@ export class Digs {
         HEAPS.least * Math.min(mover.wide / WIDE, 1)
       )
       const width = apart * HEAPS.wide * (isLoose ? 0.2 + 0.4 * luck : 0.55 + luck * luck) * large
-      const aside = isLoose ? apart * (0.5 + 1.1 * other) : -width * 0.02
+      const aside = isLoose ? apart * (0.5 + 1.1 * other) : -width * 0.14
       if (!this.stand(mover, angle, far + aside, 0, share, true)) continue
       const { x, y, size: unit } = stage.view.found
       const across = (width / 2) * unit
-      const tall = (across * high * (0.75 + 0.6 * other)) / wide
-      const code = plumeCode(HEAP, 0, luck * 255)
-      stage.sorted.plume(x - across / 2, y - tall * 0.7, across, tall, wide, high, code)
+      // Its texels are as large as those of people. A card has whole ones
+      const texel = size.of(1)
+      const wide = Math.min(Math.max(Math.round(across / texel), 4), 255)
+      const high = Math.min(Math.max(Math.round(wide * STEEP * (0.75 + 0.6 * other)), 3), 15)
+      const [right, tall] = [wide * texel, high * texel]
+      const code = plumeCode(MOUND, (wide + 0.25) / 255, Math.floor(luck * 16) * 16 + high)
+      stage.sorted.plume(x - right / 2, y - tall * 0.7, right, tall, wide, high, code)
     }
   }
 
@@ -394,13 +458,13 @@ export class Digs {
     for (let i = 0; i < count; i++) {
       const life = time / DUST.lasts + i / count + chance(i + id)
       const [round, age] = [Math.floor(life), life % 1]
-      // None began before it moved, and none begins once it rests
-      const turns = age * DUST.lasts
-      if (turns > mover.age + mover.rests || turns < mover.rests) continue
+      if (!this.wasMoving(mover, time - age * DUST.lasts)) continue
       const luck = chance(round * 31 + i * 7 + id)
       const angle = ((i + luck * 0.8) / count) * 2 * Math.PI
       const far = foot * 0.95 + DUST.rolls * large * Math.sqrt(age)
-      if (!this.stand(mover, angle, far, 0, share, true)) continue
+      // It comes and goes softly
+      const seen = Math.min(age * 7, 1) * Math.min((1 - age) * 2.5, 1)
+      if (seen < 0.02 || !this.stand(mover, angle, far, 0, share * seen, true)) continue
       const [width, tall] = [size.of(wide) * large, size.of(high) * large]
       const { x, y } = stage.view.found
       const code = plumeCode(EARTH, age, luck * 255)
@@ -424,7 +488,7 @@ export class Digs {
     for (let i = 0; i < count; i++) {
       const life = time / CLODS.lasts + chance(i * 3 + id)
       const [round, age] = [Math.floor(life), life % 1]
-      if (age * CLODS.lasts > mover.age) continue
+      if (!this.wasMoving(mover, time - age * CLODS.lasts)) continue
       const luck = chance(round * 17 + i * 5 + id)
       const other = chance(round * 13 + i * 11 + id)
       const angle = luck * 2 * Math.PI
@@ -447,7 +511,10 @@ export class Digs {
     isLit: boolean
   ): boolean {
     const { view, ground, sorted } = this.stage
-    const [x, y] = [mover.x + far * Math.cos(angle), mover.y + far * Math.sin(angle)]
+    const [x, y] = [
+      mover.x + this.aside[0]! + far * Math.cos(angle),
+      mover.y + this.aside[1]! + far * Math.sin(angle),
+    ]
     const height = ground.heightAt(x, y) + up
     if (!view.locate(x, y, height)) return false
     const { value: camera } = view.cell
