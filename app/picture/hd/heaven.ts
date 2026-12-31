@@ -99,27 +99,43 @@ const [SUN, MOON, LARGER] = [0.0105, 0.0125, [0.75, 0.45]] as const
 /** The light around the sun, and around the moon: how strong it is, and how fast it falls with each radian. */
 const [AROUND_SUN, AROUND_MOON] = [
   [
-    [0.1, 7],
-    [0.34, 26],
-    [0.9, 95],
+    [0.12, 6],
+    [0.4, 22],
+    [1.1, 80],
   ],
   [
-    [0.03, 8],
-    [0.1, 28],
-    [0.24, 90],
+    [0.04, 7],
+    [0.13, 24],
+    [0.3, 80],
   ],
 ] as const
-/** Colours of the moon: high in the sky, low over the land, and of its side in the shade, beside the sky there. */
+/**
+ * Colours of the moon: high in the sky, low over the land, and so much of its side in the shade is seen, by the light
+ * that the land throws back.
+ */
 const [HIGH_MOON, LOW_MOON, SHADED] = [
-  vec3(0.86, 0.93, 1),
-  vec3(1, 0.77, 0.5),
-  vec3(0.012, 0.016, 0.03),
+  vec3(1.32, 1.42, 1.55),
+  vec3(1.5, 1.08, 0.62),
+  vec3(0.03, 0.04, 0.062),
 ]
-/** The sun in its middle and at its edge, high in the sky and low over the land. Its glow has the colour of the edge. */
+/**
+ * The sun in its middle and at its edge, high in the sky and low over the land. The last step makes all that is
+ * very bright white (`developed`), so a low sun is only as bright as its colour allows, and its glow does the rest.
+ */
 const [HIGH_SUN, LOW_SUN] = [
-  [vec3(1, 0.97, 0.88), vec3(1, 0.86, 0.58)],
-  [vec3(1, 0.66, 0.22), vec3(1, 0.3, 0.06)],
+  [vec3(6, 5.8, 5.2), vec3(6, 5.1, 3.4)],
+  [vec3(1.75, 1.32, 0.48), vec3(1.15, 0.46, 0.05)],
 ] as const
+/** The colour of the glow around it, high and low. */
+const [HIGH_GLOW, LOW_GLOW] = [vec3(1, 0.88, 0.66), vec3(1, 0.42, 0.1)]
+/** The sky around a low sun is already so bright that more light would only make it pale. So it turns golden there, and how far. */
+const [GOLDEN, GOLD] = [vec3(1, 0.84, 0.5), 11]
+/** What the thick air over the edge of the land leaves of both, and up to which height it does that, in radians. */
+const [REDDENED, THICK] = [vec3(0.95, 0.5, 0.3), 0.05]
+/** A low disc is so much wider than high, because that air bends the light. */
+const PRESSED = 0.1
+/** Steps of light from the bright to the dark side of the moon, and how deep its craters are. */
+const [STEPS, RELIEF] = [6, 0.8]
 /** The shade of the moon never goes farther around it than this, in radians: more than two thirds are always lit. */
 const PHASE = 1.15
 
@@ -264,7 +280,6 @@ export class Heaven {
     If(away.lessThan(0.7), () => {
       const free = air.dull.x.oneMinus().mul(this.risen).toVar()
       const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001))
-      const edge = mix(HIGH_SUN[1], LOW_SUN[1], low)
       const around = (rings: typeof AROUND_SUN | typeof AROUND_MOON) =>
         rings
           .map(([strong, falls]) => exp(away.mul(-falls)).mul(strong))
@@ -272,8 +287,12 @@ export class Heaven {
       const glow = select(
         isMoon.greaterThan(0.5),
         light.mul(around(AROUND_MOON)),
-        mix(light, edge, 0.75).mul(around(AROUND_SUN)).mul(low.mul(0.9).add(1))
+        mix(light, mix(HIGH_GLOW, LOW_GLOW, low), 0.75)
+          .mul(around(AROUND_SUN))
+          .mul(low.mul(0.15).add(1))
       )
+      const golden = exp(away.mul(-GOLD)).mul(low).mul(isMoon.oneMinus()).mul(free)
+      colour.mulAssign(mix(vec3(1), GOLDEN, golden))
       colour.addAssign(air.glow().mul(glow).mul(free))
       const size = mix(
         low.mul(LARGER[0]).add(1).mul(SUN),
@@ -281,32 +300,39 @@ export class Heaven {
         isMoon
       ).toVar()
       If(away.lessThan(size.add(pixel.mul(2))), () => {
-        const border = pixel.max(size.mul(0.03))
-        const disc = smoothstep(size.sub(border), size.add(border), away).oneMinus()
+        // The middle of the disc is 0, its edge 1
+        const place = vec2(
+          dot(from, this.right),
+          dot(from, this.top).mul(low.mul(low).mul(PRESSED).add(1))
+        )
+          .div(size)
+          .toVar()
+        const border = pixel.div(size).max(0.02)
+        const disc = smoothstep(border.oneMinus(), border.add(1), place.length()).oneMinus()
         // It sinks into the sea by itself. Only in space it has to fade where sun and moon change places
         const isThere = air.dull.x.oneMinus().mul(mix(1, this.risen, this.out))
-        // The middle of the disc is 0, its edge 1
-        const place = vec2(dot(from, this.right), dot(from, this.top)).div(size).toVar()
         const front = place.dot(place).oneMinus().max(0).sqrt().toVar()
         const own = select(
           isMoon.greaterThan(0.5),
           this.moon(behind, place, front, pixel.div(size)),
-          this.sun(edge, front)
+          this.sun(front)
         )
         // In the haze over the edge of the land
-        const veiled = mix(own, air.haze, exp(above.max(0).div(-0.012)).mul(0.4))
+        const red = mix(REDDENED, vec3(1), above.div(THICK).smoothstep(0, 1))
+        const veiled = mix(own.mul(red), air.haze, exp(above.max(0).div(-0.01)).mul(0.25))
         covers.assign(disc.mul(isThere))
         colour.assign(mix(colour, veiled, covers))
       })
     })
-    return covers.greaterThan(0.01).select(1, 0)
+    return covers.greaterThan(0.6).select(1, 0)
   }
 
   /** Bright in the middle, and in a deeper colour at the edge. High it is nearly white, low it is gold and red. */
-  private sun(edge: Node<'vec3'>, front: Node<'float'>): Node<'vec3'> {
-    const { low } = this
-    const core = mix(HIGH_SUN[0], LOW_SUN[0], low)
-    return mix(edge, core, front.smoothstep(0, 0.8)).mul(mix(6, 1.75, low))
+  private sun(front: Node<'float'>): Node<'vec3'> {
+    // It has its colour soon after it begins to sink
+    const low = this.low.smoothstep(0, 0.65)
+    const [core, edge] = [0, 1].map(i => mix(HIGH_SUN[i]!, LOW_SUN[i]!, low))
+    return mix(edge!, core!, front.smoothstep(0, 1)).div(this.air.exposure)
   }
 
   /** Its face in whole texels, lit from one side. `place`: from its middle to its edge, `pixel`: how large one is there. */
@@ -325,14 +351,22 @@ export class Heaven {
         .div(pixel.mul(FACE / 2).max(0.0001))
         .clamp(-0.5, 0.5)
     )
-    const seen = texture(this.face, sharp.div(FACE)).level(float(0)).r
+    const seen = texture(this.face, sharp.div(FACE)).level(float(0)).toVar()
     const whole = floor(at)
       .add(0.5)
       .div(FACE / 2)
       .sub(1)
-    const lit = dot(vec3(whole, front), this.lights).mul(6).add(1).clamp(0, 1).mul(4).round().div(4)
-    const own = mix(HIGH_MOON, LOW_MOON, this.low).mul(seen.mul(seen)).mul(1.9)
-    return mix(sky.add(SHADED), own.mul(front.mul(0.22).add(0.78)), lit)
+    const slopes = seen.yz.sub(0.5).mul(RELIEF)
+    const ball = whole.dot(whole).oneMinus().max(0).sqrt()
+    const lit = dot(vec3(whole.add(slopes), ball).normalize(), this.lights)
+      .mul(2.6)
+      .add(0.3)
+      .clamp(0, 1)
+      .mul(STEPS)
+      .round()
+      .div(STEPS)
+    const own = mix(HIGH_MOON, LOW_MOON, this.low).mul(seen.r.mul(seen.r)).div(this.air.exposure)
+    return sky.add(own.mul(SHADED)).max(own.mul(front.mul(0.3).add(0.7)).mul(lit))
   }
 
   /** Light of far lightning, around in radians. */
