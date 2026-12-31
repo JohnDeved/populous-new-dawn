@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readProgram } from '../../bridge/built.ts'
+import { dice } from '../match-bot.ts'
 import { createPool, serve } from '../pool.ts'
 import { MINUTE, playTable, type Seat, type Side } from './table.ts'
 import { VILLAGES } from './village.ts'
@@ -24,10 +25,10 @@ const MINUTES = 25
 const [CLEAR_FROM, CLEAR] = [6, 3]
 /** At the last minute so much is enough. */
 const AHEAD = 2
-/** Every tenth match goes on to its end, and shows whether the rule was right. */
+/** One of ten matches goes on to its end, and shows whether the rule was right. */
 const PLAYED_OUT = 10
-/** Pairs before the first look at the result, or a lucky start would decide. */
-const FEWEST = 10
+/** Pairs of each map from one look at the result to the next. Without the first ones a lucky start would decide. */
+const [STEP, FEWEST] = [2, 10]
 const SURE = Math.log(0.95 / 0.05)
 
 export type BodyName = NonNullable<Player['body']>
@@ -111,7 +112,9 @@ async function play(task: Task): Promise<Result> {
   if (isTurned) players.reverse()
   // The village comes back when all others would be beaten
   const goesOn =
-    playsOut || players.some(({ village }) => village) || seed % PLAYED_OUT === Number(isTurned)
+    playsOut ||
+    players.some(({ village }) => village) ||
+    dice(2 * seed + Number(isTurned))(PLAYED_OUT) === 0
   let said: number | undefined
   const { file, hands } = await playTable({
     map,
@@ -161,8 +164,10 @@ export class Judge {
     })
     const results = await Promise.all(tasks.map(task => this.pool.ask(task)))
     // A worker has played others in between. Who keeps something from one match to the next plays it in another way
-    const again = await this.pool.ask(tasks[0]!)
-    if (again.sum !== results[0]!.sum) throw new Error(`Not the same again: ${again.file}`)
+    if (!from) {
+      const again = await this.pool.ask(tasks[0]!)
+      if (again.sum !== results[0]!.sum) throw new Error(`Not the same again: ${again.file}`)
+    }
     return Array.from({ length: count }, (_, i) => {
       const [one, two] = [results[2 * i]!, results[2 * i + 1]!]
       return { score: (one.score + two.score) / 2, matches: [one, two] }
@@ -174,7 +179,7 @@ export class Judge {
     const pairs: Pair[] = []
     let answer: Answer = 'open'
     while (answer === 'open' && pairs.length < most) {
-      pairs.push(...(await this.pairs(contest, contest.maps.length, pairs.length)))
+      pairs.push(...(await this.pairs(contest, STEP * contest.maps.length, pairs.length)))
       answer = weigh(pairs, worse, better)
       tells(pairs)
     }

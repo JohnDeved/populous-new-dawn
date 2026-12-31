@@ -10,7 +10,17 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { type BodyName, BOOK, Judge, MAPS, MATCHES, nameOf, type Pair, rules, tell } from './judge.ts'
+import {
+  type BodyName,
+  BOOK,
+  Judge,
+  MAPS,
+  MATCHES,
+  nameOf,
+  type Pair,
+  rules,
+  tell,
+} from './judge.ts'
 import { MINUTE, replay } from './table.ts'
 import { why, type WarFile } from './why.ts'
 
