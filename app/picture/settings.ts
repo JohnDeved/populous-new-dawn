@@ -74,6 +74,10 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
     standard: STANDARD[look],
     set: value => picture.change({ [look]: value } as Partial<Looks>),
   })
+  // What is chosen, also before the picture has it
+  let bent = picture.looks.tube
+  const bend = (part: Partial<Looks['tube']>) =>
+    picture.change({ tube: (bent = { ...bent, ...part }) })
   const tube = (name: 'lines' | 'mask' | 'glow' | 'curve', label: string): Setting<number> => ({
     name: `tube ${name}`,
     page: PAGE,
@@ -81,7 +85,7 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
     label,
     range: { from: 0, to: 1, step: 0.05, show: percent },
     standard: STANDARD.tube[name],
-    set: value => picture.change({ tube: { ...picture.looks.tube, [name]: value } }),
+    set: value => bend({ [name]: value }),
     shown: value => value('tube') !== 'off',
   })
   const strength = (name: string, look: 'hdBlur' | 'hdGlow', label: string): Setting<number> => ({
@@ -278,7 +282,7 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
         ['television', 'Television'],
       ],
       standard: STANDARD.tube.kind,
-      set: kind => picture.change({ tube: { ...picture.looks.tube, kind } }),
+      set: kind => bend({ kind }),
     },
     tube('lines', 'Lines'),
     tube('mask', 'Mask'),

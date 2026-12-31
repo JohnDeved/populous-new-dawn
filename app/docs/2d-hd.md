@@ -141,6 +141,7 @@ After each step: pictures, the price, and the owner looks.
 - **Hot air** moves the place that the last step reads by one or two pixels: far away in blazing sun, and over fire and lava, which the glow below a pixel tells.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
 - **Shaders** are built before the first picture. If the player chooses 2D-HD, another level or the way back, the loading picture of the page covers everything until they are there (`Picture.changes`, `notes.cover`). The work begins only once that is on the screen, because the page stands still for a part of it, and the canvas can be a new one. The game waits meanwhile.
+- **Its files come first**, and so do those of SMAA and of the detail Ultra (`ask` in `picture.ts`). After a release that can take a minute. Until then the game goes on in the old look, nothing is covered, and what the player chooses in its place counts at once. A whole look comes in one piece. If a file does not come, the rest of the choice counts, the card says it, and the next mission asks once more. Only a mission that begins waits for files that are on their way.
 - **The star map and the menus** are drawn as in the other looks.
 
 ## Free zoom and planet

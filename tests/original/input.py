@@ -465,7 +465,7 @@ class Hands:
         self.pair.pointer = r.randrange(100), r.choice((r.randrange(480), r.randrange(180, 480)))
         yield []
         yield from self.held(r.choice((0, 0, SHIFT, CTRL)),
-                             self.press(r.choice((LEFT, LEFT, LEFT, RIGHT)), r.choice((1, 1, 3, 9))))
+                             self.press(r.choice((LEFT, LEFT, LEFT, RIGHT)), r.choice((1, 1, 3, 5, 6, 7, 9))))
         yield from [[]] * r.randrange(3)
 
     def tab(self):

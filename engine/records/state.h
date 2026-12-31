@@ -165,6 +165,7 @@ static_assert(sizeof(GameState) == 0xd1964);
 
 enum class SessionFlag : u32 {
   paused = 0x2,
+  no_panel = 0x4,
   network_game = 0x8,
   leaves_result = 0x20,     // only in network games
   keeps_low_ground = 0x80,  // during one terrain update: land at height 0 is not raised

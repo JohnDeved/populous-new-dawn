@@ -4,16 +4,21 @@
  *
  *     node tests/page/release.ts [chromium | firefox | webkit]
  *
+ * While a file of a look is slow or missing, the game goes on in the old one. The page is only covered once the files
+ * are there and the look is made, and the picture is never black.
+ *
  * It needs the engine and the packs, and makes two builds in work/release/. All pages are open at the same time, for
  * two minutes. What it says at the end of a line: how often the page was loaded, and how many files were missing.
  */
 import type { Page } from 'playwright-core'
 import type { Game } from '../../bridge/game.ts'
 import { OPTIONS, TITLE_PAGE } from '../../bridge/situation.ts'
-import type { Settings } from '../../app/parts.ts'
+import type { Picture, Settings } from '../../app/parts.ts'
+import { PRESETS } from '../../app/picture/settings.ts'
+import type { Stage } from '../../app/picture/stage.ts'
 import { builds, host, open, ROOT, type Site } from './releases.ts'
 
-declare const [game, settings]: [Game, Settings]
+declare const [game, settings, picture]: [Game, Settings, Picture]
 declare const play: (mission: number) => Promise<void>
 
 const [kind = 'chromium'] = process.argv.slice(2)
@@ -82,6 +87,52 @@ const errors = (says: string[]) =>
 const options = (page: Page) =>
   page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
 const ARRIVING = /just arriving/
+
+// What one sees while a look comes --------------------------------------------------------------
+
+/** Files that are only needed for a look. */
+const [HD, SMAA] = [/\/hd-/, /\/SMAANode-/]
+/** So long a slow one takes, and so long the page may be covered while it is still on its way, in milliseconds. */
+const [SLOW, SHORT] = [8000, 100]
+
+declare const seen: { covered: number; black: number }
+/** Counts from now on for how many milliseconds the page is covered, and black without a word. */
+const watch = (page: Page) =>
+  page.evaluate(() => {
+    const isNew = !('seen' in globalThis)
+    const now = Object.assign(globalThis, { seen: { covered: 0, black: 0 } })
+    if (!isNew) return
+    let last = performance.now()
+    setInterval(() => {
+      const time = performance.now() - last
+      last += time
+      if (document.getElementById('loader')!.className !== 'late') now.seen.covered += time
+      else if (!picture.works) now.seen.black += time
+    }, 10)
+  })
+/** With the ticks of the game. Its turns would wait while a message box is open. */
+const seenOn = (page: Page) => page.evaluate(() => ({ ...seen, tick: game.globals.frame_counter }))
+/** A whole look at once, as `setPreset` does it. */
+const chooseLook = (page: Page, name: string) =>
+  page.evaluate(values => {
+    for (const one of settings.all) if (one.name in values) settings.set(one.name, values[one.name])
+  }, PRESETS[name]!)
+const levelOf = (page: Page) =>
+  page.evaluate(() => (picture.inside()?.stage as Stage | undefined)?.hd?.level)
+const isHd = (page: Page) =>
+  page.waitForFunction(
+    () => (picture.inside()?.stage as Stage | undefined)?.hd && picture.isSettled
+  )
+/** In the page: the squares of the land. True if it has another style than before, a moment later and without a cover. */
+async function changesLand(page: Page): Promise<boolean> {
+  const before = await page.evaluate(() => {
+    const now = picture.looks.landPixels
+    settings.set('land style', !settings.get('land style'))
+    return now
+  })
+  await page.waitForTimeout(1000)
+  return before !== (await page.evaluate(() => picture.looks.landPixels))
+}
 
 /** From the first one on for so long. */
 const during = (time: number) => {
@@ -155,8 +206,9 @@ await Promise.all([
       await begins(page)
       await page.evaluate(() => play(1))
       site.pick = () => second
+      await watch(page)
       const before = performance.now()
-      await page.evaluate(() => settings.set('2d-hd', 'high'))
+      await chooseLook(page, '2D-HD')
       await page.waitForFunction(
         from => game.state.turn > from + 20,
         await page.evaluate(() => game.state.turn)
@@ -169,9 +221,124 @@ await Promise.all([
         /\/hd-|^page: Error/.test(errors(says)[0]!) && performance.now() - before > ARRIVES,
         `after a while it gives up: ${errors(says)}`
       )
+      await page.waitForFunction(() => picture.isSettled)
+      check(await changesLand(page), 'another setting still counts')
+      const { covered, black } = await seenOn(page)
+      check(
+        covered + black < SHORT,
+        `covered for ${covered.toFixed()} ms and black for ${black.toFixed()} ms`
+      )
       await page.evaluate(() => play(2))
       await page.waitForFunction(() => game.globals.level_number === 2 && game.state.turn > 5)
-      check(true, 'the next mission, in the old look')
+      check(!(await levelOf(page)), 'the next mission, in the old look')
+      site.pick = () => both
+      await page.evaluate(() => play(3))
+      await isHd(page)
+      check(true, 'the files are back, and the mission after it has the new look')
+    })
+  })(),
+  (async () => {
+    const site = await host(() => second)
+    site.wait = path => (HD.test(path) || SMAA.test(path) ? SLOW : 0)
+    await run('a slow look', site, async (page, check, says) => {
+      await begins(page)
+      await page.evaluate(() => play(2))
+      await page.waitForFunction(() => game.state.turn > 5)
+      await page.evaluate(() => void game.engine.call('open_pause_menu'))
+      await page.waitForTimeout(500)
+      await options(page)
+      await page.locator('.pop-tabs button', { hasText: 'Graphics' }).click()
+      const look = page.locator('.pop-row', { has: page.getByText('Look', { exact: true }) })
+      await look.locator('.pop-dropdown > button').click()
+      await watch(page)
+      await look.locator('.pop-options button', { hasText: '2D-HD' }).click()
+      const comes = page.waitForResponse(response => HD.test(response.url()))
+      let isHere = false
+      void comes.then(() => (isHere = true))
+      await page.waitForTimeout(1000)
+      const view = page.locator('.pop-row', { has: page.getByText('View', { exact: true }) })
+      await view.locator('input').press('ArrowRight', { timeout: SLOW / 4 })
+      await page.waitForFunction(() => picture.looks.seen > 1)
+      check(!isHere, 'the window can be used while the look comes, and what he changes counts')
+      await page.evaluate(() => void game.engine.call('leave_pause_menu'))
+      const from = await seenOn(page)
+      await page.waitForTimeout(SLOW / 4)
+      const to = await seenOn(page)
+      check(!isHere && to.tick > from.tick + 10, `it plays on: tick ${from.tick} to ${to.tick}`)
+      check(
+        to.covered + to.black < SHORT,
+        `covered ${to.covered.toFixed()} ms, black ${to.black.toFixed()} ms`
+      )
+      await isHd(page)
+      const there = await seenOn(page)
+      check(there.covered > SHORT && !there.black, `then covered for ${there.covered.toFixed()} ms`)
+
+      await watch(page)
+      const before = await seenOn(page)
+      await page.evaluate(() => settings.set('smooth edges', 'smaa'))
+      await page.waitForTimeout(SLOW / 2)
+      const now = await seenOn(page)
+      check(
+        now.tick > before.tick + 20 && now.covered + now.black < SHORT,
+        `a slow SMAA: tick ${before.tick} to ${now.tick}, covered ${now.covered.toFixed()} ms`
+      )
+      await page.waitForFunction(() => picture.smooth === 'smaa' && picture.isSettled)
+      check(!errors(says).length, `both are there: ${errors(says)}`)
+    })
+  })(),
+  (async () => {
+    const site = await host(() => second)
+    site.wait = path => (HD.test(path) ? SLOW : 0)
+    await run('a slow look in the queue', site, async (page, check) => {
+      await begins(page)
+      await page.evaluate(() => play(2))
+      await page.waitForFunction(() => game.state.turn > 5)
+      await watch(page)
+      const { tick: from } = await seenOn(page)
+      await page.evaluate(async () => {
+        for (const [name, value] of [
+          ['model detail', 'ultra'],
+          ['land style', true],
+          ['2d-hd', 'high'],
+        ] as const) {
+          settings.set(name, value)
+          await new Promise(done => setTimeout(done, 30))
+        }
+      })
+      await page.waitForTimeout(SLOW / 2)
+      const { tick: to, covered, black } = await seenOn(page)
+      await page.screenshot({ path: `${ROOT}/${kind}-queue.png` })
+      check(
+        to > from + 20 && covered + black < SHORT,
+        `tick ${from} to ${to}, covered ${covered.toFixed()} ms, black ${black.toFixed()} ms`
+      )
+      // He does not want it any more, and wants it again
+      await page.evaluate(() => settings.set('2d-hd', 'off'))
+      await page.waitForFunction(() => picture.isSettled)
+      check(!(await levelOf(page)), 'nobody waits for what he does not want any more')
+      await page.evaluate(() => settings.set('2d-hd', 'high'))
+      await isHd(page)
+      check(!(await seenOn(page)).black, 'and then it comes')
+    })
+  })(),
+  (async () => {
+    const site = await host(() => second)
+    // Longer than the page waits for an answer
+    site.wait = path => (HD.test(path) ? 60_000 : 0)
+    await run('a line that stalls', site, async (page, check, says) => {
+      await begins(page)
+      await page.evaluate(() => play(2))
+      await watch(page)
+      await chooseLook(page, '2D-HD')
+      while (!errors(says).length) await page.waitForTimeout(100)
+      check(await changesLand(page), `another setting counts after ${errors(says)}`)
+      const { tick: from } = await seenOn(page)
+      await page.waitForTimeout(3000)
+      const { tick: to, covered, black } = await seenOn(page)
+      check(
+        to > from + 15 && covered + black < SHORT,
+        `tick ${from} to ${to}, covered ${covered.toFixed()} ms, black ${black.toFixed()} ms`
+      )
     })
   })(),
   (async () => {

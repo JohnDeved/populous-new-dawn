@@ -1109,9 +1109,10 @@ const whiteOf = (colour: Node<'vec3'>) => {
 const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)
 
 const WORKER = new URL('./details-worker.ts', import.meta.url)
+export const detailsFile = (): Promise<void> => arrived(WORKER.href)
 /** The pictures of `details.ts`, painted once for all missions. */
 const pictures = late(async () => {
-  await arrived(WORKER.href)
+  await detailsFile()
   const worker = new Worker(WORKER, { type: 'module' })
   try {
     return await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
