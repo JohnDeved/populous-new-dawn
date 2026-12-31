@@ -207,6 +207,8 @@ export interface Picture extends Part {
   readonly works: boolean
   /** Shaders of 2D-HD are being built, and nothing new is drawn. The game waits for it too. */
   readonly dresses: boolean
+  /** The player has chosen another look, and it takes a while. Something should cover the picture. */
+  readonly changes: boolean
   renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
@@ -534,6 +536,10 @@ export interface Bound {
   key: string
   /** Also in the menus, and while the game takes no input. */
   always?: boolean
+  /** It also works while Shift is held, unless something else is on the key with Shift. */
+  withShift?: boolean
+  /** Its heading on the page Controls. Without one it stands with the other keys. */
+  group?: string
 }
 
 export interface Sound extends Part {
@@ -634,10 +640,15 @@ export type ArtName =
 
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
-  /** What can have another key, with the name of its key now. Those of mods have a name for `action`. */
-  list(): readonly { action: number | string; name: string; key: string }[]
+  /**
+   * What can have another key, with the name of its key now, or nothing. What the original has no key for has a name
+   * for `action`, and maybe a heading.
+   */
+  list(): readonly { action: number | string; name: string; key: string; group?: string }[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
   change(action: number | string, event: KeyboardEvent): boolean
+  /** It has no key any more. */
+  clear(action: number | string): void
   reset(): void
 }
 

@@ -49,6 +49,7 @@ static void shake(Object &building) {
 }
 
 static void check_queue(Object &building) {
+  end_queue(building);
   bool all_wait = true;
   for (const Object *person = first_in_queue(building); person; person = behind(*person))
     if (!is_queued_at_building(&building, person)) all_wait = false;

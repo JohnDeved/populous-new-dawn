@@ -438,6 +438,7 @@ test('a swamp on rock is mud, and only lava is all rock and all water', () => {
     table: new Uint8Array(2 * 64 * 1152),
     detail: files.disp0,
     plants: new Uint8Array(cells),
+    mean: new Uint8Array(3 * cells),
     swamps,
   })
   const [middle, edge] = [64 * 128 + 64, 64 * 128 + 65]

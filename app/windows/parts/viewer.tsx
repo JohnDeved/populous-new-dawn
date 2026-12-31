@@ -73,6 +73,7 @@ function Viewer({ onClose, onMatch }: { onClose(): void; onMatch(state: string):
                   setKey(event.key)
                   return true
                 }}
+                onClear={() => setKey('')}
               />
             </Row>
             <Row label="Field">

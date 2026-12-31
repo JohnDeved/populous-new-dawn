@@ -159,22 +159,28 @@ function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
 
 function Keys({ ownKeys }: { ownKeys: OwnKeys }) {
   const [, setCount] = useState(0)
-  return (
-    <section>
-      <Heading>Keys</Heading>
-      {ownKeys.list().map(({ action, name, key }) => (
+  // Another one may have got the key that was free
+  const draw = () => setCount(count => count + 1)
+  const groups = Map.groupBy(ownKeys.list(), ({ group }) => group ?? 'Keys')
+  return [...groups].map(([group, members]) => (
+    <section key={group}>
+      <Heading>{group}</Heading>
+      {members.map(({ action, name, key }) => (
         <Row key={action} label={name}>
           <KeyField
             value={key}
             onKey={event => {
               const done = ownKeys.change(action, event)
-              // Another one may have got the key that was free
-              if (done) setCount(count => count + 1)
+              if (done) draw()
               return done
+            }}
+            onClear={() => {
+              ownKeys.clear(action)
+              draw()
             }}
           />
         </Row>
       ))}
     </section>
-  )
+  ))
 }

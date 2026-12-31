@@ -12,6 +12,7 @@ import {
   ivec2,
   max,
   min,
+  mix,
   mod,
   select,
   sin,
@@ -49,6 +50,7 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
+import { Dirt } from './hd/dirt.ts'
 import { toLight } from './hd/light.ts'
 import { BARK, CROWN, HANGING, PALM } from './hd/wind.ts'
 import {
@@ -57,6 +59,7 @@ import {
   DARKER,
   FIELDS,
   FOLLOW,
+  DEEPEST,
   HEADING_FIRST,
   PIECE,
   PUSH,
@@ -65,19 +68,21 @@ import {
   STRIDE,
   Triangles,
 } from './records.ts'
+import { CLINGING } from './hd/plumes.ts'
 import { FACE, GLOWS, litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
 
 /**
- * Height of the ground at a place of the map, or `other` where models do not follow it. In exact
- * pictures it is cut like in the original (0044e940).
+ * Height of the ground at a place of the map, or `other` where models do not follow it, unless it is asked for
+ * `always`. In exact pictures it is cut like in the original (0044e940).
  */
 const followedNode = (
   ground: Ground,
   place: Node<'vec2'>,
   other: Node<'float'>,
-  exact: boolean
+  exact: boolean,
+  always = false
 ) => {
   const whole = (value: Node<'float'>) => (exact ? floor(value.add(0.002)) : value)
   const cell = floor(place.div(512)).toVar()
@@ -86,7 +91,7 @@ const followedNode = (
   const v = whole(part.y.mul(256)).div(256).toVar()
   const here = ground.cell(cell).toVar()
   const height = other.toVar()
-  If(has(here.x, BIT.followed).greaterThan(0.5), () => {
+  If(has(here.x, BIT.followed).greaterThan(0.5).or(always), () => {
     const corner = (x: number, y: number) => ground.cell(cell.add(vec2(x, y))).y.toVar()
     const [right, below, across] = [corner(1, 0), corner(0, 1), corner(1, 1)]
     /** From one height some way toward another. */
@@ -143,6 +148,10 @@ function createMaterial(
    * added: below 0 because it burns, above 0 under the pointer.
    */
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
+  /** For 2D-HD, see `Digs.groundOf`: so deep it is in the ground, its dirt, 0 to 1, its size, and its own height. */
+  const deep = hd && !casts ? varying(vec4(0)) : undefined
+  /** Its place from the camera, on the ground, so that dirt stays where it is on it. */
+  const home = hd && !casts ? varying(vec3(0)) : undefined
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
 
@@ -324,7 +333,22 @@ function createMaterial(
             const own = select(isSet(bits, BRIGHT).and(burns), -1.5, lit)
             side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
           }
-          const depths = vec3(seen[0].z, seen[1].z, seen[2].z)
+          const depths = vec3(seen[0].z, seen[1].z, seen[2].z).toVar()
+          if (deep) {
+            // What is in the ground is painted in the order that it has while it stands there
+            const code = sway.w.negate().max(0).toVar()
+            const under = mod(floor(code), DEEPEST).toVar()
+            deep.assign(vec4(under, floor(code.div(DEEPEST)).div(CLINGING), code.fract(), now.z))
+            If(code.greaterThan(0), () => {
+              home!.assign(
+                vec3(near.x, followedNode(ground, now.xy, float(0), exact, true), near.z)
+              )
+            })
+            If(under.greaterThan(0), () => {
+              const stood = (p: Node<'vec3'>) => view.bend(p.add(vec3(0, under, 0))).z
+              depths.assign(vec3(stood(corners[0]), stood(corners[1]), stood(corners[2])))
+            })
+          }
           const step = mod(more.w, 256).add(STEP.model)
           out.assign(
             view.clip(mine, view.paint(depths, more.z.mul(-16), floor(look.x.div(CELL)), step))
@@ -350,9 +374,24 @@ function createMaterial(
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
       const painted = litTile(banks, paint.x, tile, float(32))
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
+      const { y: dirt, z: size, w: height } = deep!
+      const clings = new Dirt(hd, at.xyz, home!, height, dirt, size)
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
-      return lit.add(colour.mul(side.w.abs()))
+      const all = lit.add(colour.mul(side.w.abs())).toVar()
+      If(deep!.x.add(deep!.y).greaterThan(0.001), () => {
+        const map = view.camera.add(at.xz.mul(2))
+        const above = at.y.sub(followedNode(ground, map, float(0), false, true)).toVar()
+        // Nothing is seen of what is under the ground
+        above.lessThan(0).and(deep!.x.greaterThan(0.5)).discard()
+        If(deep!.y.greaterThan(0.001), () => {
+          // Where the land falls away its foot does not reach down to it
+          const overFoot = above.min(at.y.sub(home!.y).max(0))
+          const earth = clings.on(side.xyz.normalize(), overFoot).toVar()
+          all.assign(mix(all, earth.rgb, earth.a))
+        })
+      })
+      return all
     })()
     material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.negate().sub(1).max(0), true)
   } else {
@@ -417,8 +456,10 @@ export function models(stage: Stage): Layer {
       mesh.material = createMaterial(stage)
       stage.hd?.cast(mesh, createMaterial(stage, true))
     },
-    draw({ turnPart, screen }) {
+    draw(moment) {
+      const { turnPart, screen } = moment
       faces.wind = stage.hd?.wind
+      records.digs = stage.hd?.digs
       if (things.version !== version) {
         version = things.version
         records.update()
@@ -432,8 +473,10 @@ export function models(stage: Stage): Layer {
           faces.of(records.data, at, turnPart)
           visible = faces.inPicture(screen)
         }
+        faces.dirt = stage.hd?.digs.dirtOf(things.id[records.thing[i]!]!) ?? 0
         if (visible) faces.addTo(sorted, false, stage.hd?.lamps, at, screen)
       }
+      stage.hd?.digs.draw(moment)
     },
   }
 }

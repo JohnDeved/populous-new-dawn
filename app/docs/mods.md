@@ -106,7 +106,7 @@ api.action.add('mine boost', (game, down) => down && game.engine.call('add_mana'
 api.action.key('mine boost', { label: 'Boost', key: 'Ctrl+B' })
 ```
 
-A key is a letter, a digit or a `KeyboardEvent.code` such as `F6`, with `Ctrl+`, `Alt+` or `Shift+`. If the game or another mod uses it already, the action has no key, and the console says so. To do something else in place of an order of the game, hook `process_cmd`. The player finds the action on the page Controls and can choose another key. The game leaves J, K, O and U free, and most keys with `Ctrl+` or `Alt+`. With `always: true` it also works in the menus. Our own extra keys are the actions `find` and `spell 8`, `spell 14`, `spell 4` and `spell 19`, and can be hooked.
+A key is a letter, a digit or a `KeyboardEvent.code` such as `F6`, with `Ctrl+`, `Alt+` or `Shift+`. If the game or another mod uses it already, the action has no key, and the console says so. To do something else in place of an order of the game, hook `process_cmd`. The player finds the action on the page Controls and can choose another key. The game leaves J, K, O and U free, and most keys with `Ctrl+` or `Alt+`. With `always: true` it also works in the menus. With `withShift: true` it also works while Shift is held, and `group` gives it a heading of its own on the page. Our own extra keys are the actions `find`, `shaman`, `spell 2` to `spell 21` and `building 1` to `building 17` (their numbers in the original), and can be hooked.
 
 ### Sounds
 

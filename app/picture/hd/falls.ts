@@ -356,14 +356,20 @@ export class Falls {
 
   /** 1 where nothing of the world stands before this distance. */
   private free(away: Node<'float'>): Node<'float'> {
-    return smoothstep(-BEFORE, 0, this.distance().sub(away))
+    const { x: distance, y: sky } = this.behind()
+    return mix(smoothstep(-BEFORE, 0, distance.sub(away)), 1, sky)
   }
 
-  /** How far away the world is at this pixel. */
-  private distance(): Node<'float'> {
+  /**
+   * How far away the world is at this pixel, and how much of it is sky, 0 to 1. At the edge of a tree before the sky
+   * it is a mixture, and the sky counts there as 1 far and -1 bright, see `isSky`. Taken as one distance it would be
+   * very near, and the edge would have no mist before what is behind it: dark dots that jump with every movement.
+   */
+  private behind(): Node<'vec2'> {
     const second = texture(this.distances, screenUV).level(float(0)).toVar()
-    const isSky = second.y.lessThan(-0.5).and(second.y.greaterThan(-1.02))
-    return select(isSky, 1e6, second.x.mul(this.stage.view.back)).toVar()
+    const sky = select(second.y.greaterThan(-1.02), second.y.negate().clamp(0, 1), 0).toVar()
+    const distance = second.x.sub(sky).div(sky.oneMinus().max(0.02))
+    return vec2(distance.mul(this.stage.view.back), sky).toVar()
   }
 
   /** The place in the picture, -1 to 1, of a bent one at this distance. */
@@ -550,7 +556,8 @@ export class Falls {
         const hole = this.billow(place).toVar()
         const thick = smoothstep(EDGE, 0.75, round.mul(1.6).sub(hole.mul(0.55))).toVar()
         If(thick.greaterThan(0.004), () => {
-          const soft = this.distance().sub(away).div(SOFTLY).clamp(0, 1)
+          const { x: distance, y: sky } = this.behind()
+          const soft = mix(distance.sub(away).div(SOFTLY).clamp(0, 1), 1, sky)
           strong.assign(all.mul(thick).mul(soft).mul(this.thinned(kind.xy).pow(2).max(rolls.z)))
           // Dust has a lit side on each billow, and a shade between them
           const side = mix(LIT, SHADED, hole.smoothstep(0.1, 0.9))
