@@ -45,5 +45,5 @@ test('a match over a bad line has no faults', { skip }, async () => {
   })
   assert.deepEqual(result.faults, [])
   assert.ok(result.turns > 1000, `only ${result.turns} turns`)
-  for (const { deeds, orders } of result.felt) assert.ok(deeds > 5 && orders > 20)
+  for (const { hands, orders } of result.felt) assert.ok(hands!.deeds > 5 && orders > 20)
 })

@@ -42,6 +42,8 @@ The first part must be 0 everywhere:
 
 The second part says how a line feels, for each player: better guesses that moved somebody (`corrected`), people who had to jump there, dead people who live again (`revived`), own orders that counted `later`, were `lost`, or `refused` by the match. `surprise` is how many of 1,000 deeds the player did not see work, and `on table` the same without a line. `stood` are ticks without the turn that was due, `skipped` are holes in the turns. Then the sounds of people and things, against those that he hears if nothing is guessed: `missing`, `twice`, for something that `never` happened, and `late` by more than half a second. `voices` are those for attack groups that he never heard, of all.
 
+The third part names the surprises of all players, on the line and on the table. One that is much more frequent on the line is perhaps a lost click. The game also refuses some deeds: who has won cannot build any more.
+
 A match with a fault leaves its file in `faults/`. The same plan gives the same match, so `again FILE` shows the fault again. Look first whether it is the game, the test or the player. The number of an old fault may only go down.
 
 `--only race` plays a slow line against a fast one, with changed seats, until somebody has won.

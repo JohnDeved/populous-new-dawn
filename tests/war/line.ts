@@ -160,10 +160,9 @@ export interface Felt {
   /** Ticks without the turn that was due, and turns that he never saw. */
   stood: number
   skipped: number
-  /** For each 1,000 deeds. The table has the same players without a line. */
-  deeds: number
-  surprises: number
-  onTable: number
+  /** What he did, and what the same player did for as long on the table, without a line. */
+  hands: Did | null
+  onTable: Did | null
   sounds: Sounds
 }
 /** Against what this player hears if nothing is guessed. */
@@ -463,9 +462,8 @@ export async function playLine(plan: LinePlan): Promise<LineResult> {
       revived: sum(both.map(({ screen }) => screen?.revived ?? 0)),
       stood: counts.stood,
       skipped: counts.jumps,
-      deeds: file.hands[seat]?.deeds ?? 0,
-      surprises: surprisesOf(file.hands[seat]),
-      onTable: surprisesOf(table.hands[seat]),
+      hands: file.hands[seat]!,
+      onTable: table.hands[seat]!,
       sounds: compareSounds(
         ears.flatMap(one => one.all),
         shown,
@@ -652,6 +650,14 @@ export function tellLines(results: readonly LineResult[]): string {
     for (const one of felt)
       add(`  seat ${one.seat}, ${one.delay} ms`, ...FELT.map(([, value]) => value(one)))
   }
+  const [here, there] = (['hands', 'onTable'] as const).map(where =>
+    results.flatMap(({ felt }) => felt.map(one => one[where]))
+  ) as [Felt['hands'][], Felt['hands'][]]
+  lines.push('', 'SURPRISES of 1,000 deeds')
+  add('', 'line', 'table')
+  add('all', surprisesOf(here), surprisesOf(there))
+  for (const kind of new Set([...here, ...there].flatMap(did => Object.keys(did?.surprises ?? {}))))
+    add(`  ${kind}`, surprisesOf(here, kind), surprisesOf(there, kind))
   const races = results.filter(({ line, winner }) => line.isRace && winner >= 0)
   const slow = races.filter(({ line, winner }) => line.delay[winner] === Math.max(...line.delay))
   if (races.length) lines.push('', `The slower line has won ${slow.length} of ${races.length}`)
@@ -678,8 +684,8 @@ const FELT: readonly (readonly [string, (one: Felt) => number | string])[] = [
   ['later', one => one.later],
   ['lost', one => one.lost],
   ['refused', one => one.refused],
-  ['surprise', one => one.surprises],
-  ['on table', one => one.onTable],
+  ['surprise', one => surprisesOf([one.hands])],
+  ['on table', one => surprisesOf([one.onTable])],
   ['stood', one => one.stood],
   ['skipped', one => one.skipped],
   ['sounds', one => one.sounds.all],
@@ -704,6 +710,12 @@ function together(pages: { hand?: Hand }[]): Did | null {
   }
   return all
 }
-const surprisesOf = (did: Did | null | undefined): number =>
-  did?.deeds ? Math.round((1000 * sum(Object.values(did.surprises))) / did.deeds) : 0
+/** Of 1,000 deeds, all of them or those of one kind. */
+function surprisesOf(all: (Did | null)[], kind?: string): number {
+  const some = all.flatMap(did => did ?? [])
+  const count = ({ surprises }: Did) =>
+    kind ? (surprises[kind] ?? 0) : sum(Object.values(surprises))
+  const deeds = sum(some.map(one => one.deeds))
+  return deeds ? Math.round((1000 * sum(some.map(count))) / deeds) : 0
+}
 const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
