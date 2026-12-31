@@ -14,11 +14,11 @@ function siteOf(...files: string[]) {
     const content = site.files.get(name)
     return new Response(content, { status: content === undefined ? 404 : 200 })
   }
-  const has = (name: string, time: number, page: string) =>
+  const has = (name: string, time: number, page: string, game = 'a') =>
     site.files
-      .set('release.json', JSON.stringify({ name, time, files: ['same.js', `${name}.js`] }))
+      .set('release.json', JSON.stringify({ name, time, game, files: ['same.js', `${name}.js`] }))
       .set('', `<script src="assets/index-${page}">`)
-  const looker = createSite({ name: 'old', time: 1 }, load as typeof fetch)
+  const looker = createSite({ name: 'old', time: 1, game: 'a' }, load as typeof fetch)
   return { site, has, looker }
 }
 
@@ -38,7 +38,7 @@ test('a new version counts once all of it was there three times', async () => {
   for (let i = 0; i < 2; i++) await looker.look()
   assert.ok(!looker.isReady)
   await looker.look()
-  assert.ok(looker.isReady)
+  assert.ok(looker.isReady && !looker.isOtherGame)
   assert.ok(!site.asked.includes('HEAD same.js'), 'we have that one already')
   site.asked = []
   await looker.look()
@@ -72,7 +72,7 @@ test('a still newer version begins anew, and without a line nothing changes', as
   await looker.look()
   assert.ok(looker.isReady)
   await assert.rejects(looker.isOther())
-  has('newest', 3, 'newest')
+  has('newest', 3, 'newest', 'b')
   await looker.look()
-  assert.ok(looker.isOld && !looker.isReady)
+  assert.ok(looker.isOld && !looker.isReady && looker.isOtherGame)
 })

@@ -14,7 +14,7 @@ import {
   TITLE_PAGE,
 } from '../../../bridge/situation.ts'
 import { isFull, setFull } from '../../full-screen.ts'
-import type { Art, KeptGame, Saves } from '../../parts.ts'
+import type { Art, KeptGame, RoomUpdate, Saves } from '../../parts.ts'
 import { dress } from '../parts/art.ts'
 import { createCard, type Words } from './card.ts'
 import { createSite } from './site.ts'
@@ -25,6 +25,10 @@ interface Needs {
   art: Art
   /** No film plays, nothing loads, and he is in no room for a match. */
   isCalm(): boolean
+  /** He waits in a room. That has its own place for the words, see `inRoom`. */
+  waits(): boolean
+  /** Tells the room that he updates now, or that nothing came of it. */
+  updates(on: boolean): void
   /** Opens the main menu. */
   menu(): Promise<void>
 }
@@ -45,7 +49,8 @@ interface Left {
 const PLACE = 'update'
 
 const TITLE = 'New version'
-const STAY = 'Your saved games stay.'
+const [WAIT, STAY] = ['It takes a few seconds.', 'Your saved games stay.']
+const IN_ROOM = { title: TITLE, text: 'You keep your place, the room stays open' }
 const [UPDATE, LATER, AGAIN, BACK] = ['Update', 'Later', 'Try again', 'Back']
 const ARRIVES: Words = {
   title: TITLE,
@@ -58,8 +63,8 @@ const [LOOK, SAVES, LOADS] = [100, 5000, 15_000]
 
 export type Update = ReturnType<typeof createUpdate>
 
-/** `own`: name and time of this version. */
-export function createUpdate(own: { name: string; time: number }) {
+/** `own`: this version. */
+export function createUpdate(own: Parameters<typeof createSite>[0]) {
   const card = createCard()
   const site = createSite(own)
   const state = history.state as Record<string, unknown> | null
@@ -67,7 +72,8 @@ export function createUpdate(own: { name: string; time: number }) {
   /** The player has asked for the new version, and this is still the old one. */
   const isStill = left?.isNew && left.from === own.name
   let needs: Needs | undefined
-  let [arrives, isLater, wasMenu] = [false, false, false]
+  /** `wasGood`: it was a good moment to look for a new version. */
+  let [arrives, isLater, wasGood] = [false, false, false]
   /** The player has asked for another page. `loads`: it is on its way. */
   let asked: { loads: boolean } | undefined
   /** A file did not come. `again`: nothing goes on without it, and this tries it once more. */
@@ -99,8 +105,11 @@ export function createUpdate(own: { name: string; time: number }) {
   function words(isOpen: boolean): Words | undefined {
     const { isOld, isReady } = site
     const waits = Boolean(gone?.again)
-    if (!isOpen && !waits && !arrives) takeBack()
-    if (asked) return { title: TITLE, text: 'It takes a few seconds.', moves: true, over: waits }
+    if (!waits && !arrives) {
+      if (needs?.waits()) return undefined
+      if (!isOpen) takeBack()
+    }
+    if (asked) return { title: TITLE, text: WAIT, moves: true, over: waits }
     if (note && !(note === STILL && isReady)) return { ...note, over: waits }
     const old = {
       title: TITLE,
@@ -126,18 +135,20 @@ export function createUpdate(own: { name: string; time: number }) {
     if (!isReady) return STILL
     const text = runs()
       ? 'Your game is saved, and goes on right here after the update.'
-      : `It takes a few seconds. ${STAY}`
+      : `${WAIT} ${STAY}`
     return { title: TITLE, text, buttons: [later, updates()] }
   }
   const leaveOptions = () => void needs!.game.engine.call('menu_back_to_root')
   /** Whoever has left the menu plays. So nothing covers the game, and the page stays. */
   function takeBack() {
     note = undefined
-    if (asked?.loads) {
+    if (!asked) return
+    if (asked.loads) {
       stop()
       leave()
     }
     asked = undefined
+    needs?.updates(false)
   }
   const STILL: Words = {
     title: TITLE,
@@ -145,10 +156,22 @@ export function createUpdate(own: { name: string; time: number }) {
     buttons: [later, updates(AGAIN)],
   }
 
+  /** The same for a room, whose button is the last one. `isOld`: somebody there has a newer version. */
+  function inRoom(isOld: boolean): RoomUpdate | undefined {
+    if (asked) return { title: TITLE, text: WAIT }
+    const isKnown = site.isOtherGame && (site.isReady || isStill || note !== undefined)
+    if (!isOld && !isKnown) return undefined
+    const { title, text, buttons } =
+      (note === STILL && site.isReady ? undefined : note) ??
+      (isStill && !site.isReady ? STILL : { ...IN_ROOM, buttons: [updates()] })
+    return { title, text: text!, button: buttons!.at(-1)! }
+  }
+
   function show() {
     const isOpen = isMenu()
-    if (isOpen && !wasMenu) site.soon()
-    wasMenu = isOpen
+    const isGood = isOpen || Boolean(needs?.waits())
+    if (isGood && !wasGood) site.soon()
+    wasGood = isGood
     const now = words(isOpen)
     const place = needs && {
       above: inMission(needs.game),
@@ -163,6 +186,7 @@ export function createUpdate(own: { name: string; time: number }) {
     if (asked) return
     const click = { loads: false }
     asked = click
+    if (needs?.waits()) needs.updates(true)
     /** He may have left the menu just now. */
     const counts = () => {
       show()
@@ -184,6 +208,7 @@ export function createUpdate(own: { name: string; time: number }) {
     }
     note = said
     asked = undefined
+    needs?.updates(false)
   }
   /** What to leave for the new page, or why it does not come. Nothing: the click does not count any more. */
   async function prepare(
@@ -191,7 +216,7 @@ export function createUpdate(own: { name: string; time: number }) {
     counts: () => boolean
   ): Promise<Left | Words | undefined> {
     // Without a new version it is enough for a missing file that a page comes at all
-    const isNew = site.isOld || !gone
+    const isNew = site.isOld || !gone || Boolean(needs?.waits())
     const isOther = await site.isOther()
     if (!counts()) return undefined
     if (!isOther && isNew) return STILL
@@ -217,6 +242,7 @@ export function createUpdate(own: { name: string; time: number }) {
   return {
     /** Fails if the page could not be loaded now. */
     reach: async () => void (await site.fetchPage()),
+    inRoom,
     /** The player waits for a file that is not there yet. */
     set arrives(now: boolean) {
       arrives = now
@@ -233,7 +259,7 @@ export function createUpdate(own: { name: string; time: number }) {
     /** The game is there. `watches`: from now on it looks for new versions. */
     join(given: Needs, watches: boolean) {
       needs = given
-      if (watches) site.watch()
+      if (watches) site.watch(isStill)
     },
     /** The player has updated the page, so it does not begin as its address says. */
     comesBack: left?.begun === true,

@@ -27,6 +27,8 @@ const [ESCAPE, ENTER, DOWN] = [1, 0x1c, 0xd0]
 /** Bits of `session_flags`: a network game, and the player has closed the statistics after it. */
 const [NETWORK, LEAVES] = [8, 0x20]
 
+const UPDATE = { title: 'New version', text: 'It is there' }
+
 const kept = new Map<string, string>()
 const listeners = new Map<string, (event: Event) => void>()
 Object.assign(globalThis, {
@@ -51,6 +53,7 @@ const lines: Line[] = []
 afterEach(() => {
   lines.splice(0).forEach(line => line.close())
   net.isOld = false
+  net.release = {}
 })
 
 /** The page of Ann, who has the real game. */
@@ -102,6 +105,7 @@ async function page() {
     play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
     menu: () => void flow.title(MULTIPLAYER),
     rest: () => !again.needed,
+    updateFor: isOld => (isOld ? UPDATE : undefined),
     reach: () => (again.works ? Promise.resolve() : Promise.reject(new Error('no line'))),
   })
   const flow = createFlow({
@@ -271,6 +275,98 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   assert.equal(room.state, 'none')
   assert.equal(location.search, '')
   assert.deepEqual(errors, [])
+})
+
+/** Two releases whose games differ. */
+const [BEFORE, AFTER] = [
+  { version: 'a', time: '100' },
+  { version: 'b', time: '200' },
+]
+
+test('an update in the room: the place, the host and the chat stay', { skip }, async () => {
+  const session = new Map<string, string>()
+  Object.assign(globalThis, {
+    sessionStorage: {
+      getItem: (name: string) => session.get(name) ?? null,
+      setItem: (name: string, value: string) => session.set(name, value),
+      removeItem: (name: string) => session.delete(name),
+    },
+  })
+  const old = await page()
+  await old.flow.title(MULTIPLAYER)
+  net.release = BEFORE
+  old.room.create()
+  await old.play(200)
+  const code = codeNow()
+  const bob = guest(code)
+  await old.play(200)
+  old.room.choose({ map: 133 })
+  old.room.say('one')
+  await old.play(100)
+  bob.line.say({ chat: 'two' })
+  bob.line.say({ ready: bob.heard.room!.choice })
+  await old.play(100)
+  assert.deepEqual([old.room.update, old.room.missing], [undefined, undefined])
+
+  net.release = AFTER
+  const cat = guest(code, 'cat', { place: { watch: true } })
+  await old.play(200)
+  assert.equal(old.room.update, UPDATE)
+  assert.ok(!old.room.isNewest && old.room.state === 'waits')
+  old.room.updates(true)
+  await old.play(100)
+  assert.equal(cat.heard.room!.seats[0]!.updates, true)
+  // Bob goes to another place meanwhile, and what he has said stays his
+  bob.line.say({ seat: 2 })
+  await old.play(100)
+
+  const { room, flow, play } = await page()
+  await flow.title(MULTIPLAYER)
+  assert.ok(room.enter(code))
+  await play(200)
+  assert.equal(old.room.state, 'none')
+  assert.deepEqual([room.you, room.host, room.options.map], [0, 0, 133])
+  assert.deepEqual(
+    room.talk.map(({ text, from }) => [text, from]),
+    [
+      ['bob joined', undefined],
+      ['one', 0],
+      ['two', 2],
+      ['cat joined', undefined],
+    ]
+  )
+  assert.deepEqual([room.update, room.isNewest], [undefined, true])
+  assert.equal(room.missing, 'Waiting for bob to update')
+  room.start()
+  await play(100)
+  assert.equal(room.state, 'waits')
+  bob.line.close()
+  const again = guest(code)
+  await play(200)
+  again.line.say({ ready: again.heard.room!.choice })
+  await play(100)
+  assert.deepEqual([room.missing, room.isNewest], [undefined, false])
+  // Once more the chat is not there twice
+  assert.equal(session.has('match talk'), false)
+  Reflect.deleteProperty(globalThis, 'sessionStorage')
+})
+
+test('a map that only the new version has throws nobody out', { skip }, async () => {
+  const { room, flow, play } = await page()
+  await flow.title(MULTIPLAYER)
+  net.release = AFTER
+  const code = 'mnpabcdefghjk'
+  const bob = guest(code, 'bob', { fresh: true })
+  await play(100)
+  bob.line.say({ options: { map: 999, seed: 1, next: 'abcdefghjkmn' }, places: 4 })
+  net.release = BEFORE
+  room.enter(code)
+  await play(200)
+  assert.deepEqual([room.state, room.update, room.loaded], ['waits', UPDATE, false])
+  bob.line.close()
+  await play(200)
+  assert.equal(room.options.map, 80)
+  room.leave()
 })
 
 test('what keeps a match from beginning is said', { skip }, async () => {

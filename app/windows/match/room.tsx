@@ -125,7 +125,7 @@ function InRoom({ game, room, people }: Given) {
   const [asks, setAsks] = useBriefly(ASKS)
   /** The line of the chat. It waits while the maps are there. */
   const text = useState('')
-  const { you, seats, state, notice, missing } = room
+  const { you, seats, state, notice, missing, update, isNewest } = room
   const ended = state === 'ended'
   const isHost = you === room.host
   // Start comes to the place of Ready. Who was about to press that must not begin the match
@@ -172,33 +172,61 @@ function InRoom({ game, room, people }: Given) {
         <footer>
           <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
           <p>
-            {notice ?? (ended ? '' : isNew ? 'You are the host now' : (missing ?? 'All are ready'))}
+            {notice ??
+              (ended ? (
+                ''
+              ) : update ? (
+                <Two title={update.title} text={update.text} />
+              ) : isNew ? (
+                'You are the host now'
+              ) : isNewest ? (
+                <Two title={missing!} text="You have the new version" />
+              ) : (
+                (missing ?? 'All are ready')
+              ))}
           </p>
-          {ended ? (
-            <Button onClick={room.again}>
-              {room.watches && !room.winners ? 'Watch again' : 'Play again'}
-            </Button>
-          ) : isHost ? (
-            <Button onClick={room.start} disabled={isNew || (notice ?? missing) !== undefined}>
-              {game.text(START)}
-            </Button>
-          ) : (
-            me && (
-              <span className={me.ready ? 'pop-back' : ''}>
-                <Button
-                  onClick={() => room.ready(!me.ready)}
-                  disabled={!room.loaded || notice !== undefined}
-                >
-                  {me.ready ? 'Cancel' : 'Ready'}
-                </Button>
-              </span>
-            )
-          )}
+          <Calm {...{ room }} className="pop-main">
+            {ended ? (
+              <Button onClick={room.again}>
+                {room.watches && !room.winners ? 'Watch again' : 'Play again'}
+              </Button>
+            ) : update ? (
+              <Button
+                onClick={() => update.button?.[1]()}
+                disabled={!update.button || notice !== undefined}
+              >
+                {update.button?.[0] ?? 'Update'}
+              </Button>
+            ) : isHost ? (
+              <Button onClick={room.start} disabled={isNew || (notice ?? missing) !== undefined}>
+                {game.text(START)}
+              </Button>
+            ) : (
+              me && (
+                <span className={me.ready ? 'pop-back' : ''}>
+                  <Button
+                    onClick={() => room.ready(!me.ready)}
+                    disabled={!room.loaded || notice !== undefined}
+                  >
+                    {me.ready ? 'Cancel' : 'Ready'}
+                  </Button>
+                </span>
+              )
+            )}
+          </Calm>
         </footer>
       </div>
     </Window>
   )
 }
+
+/** A headline and a line below it. */
+const Two = ({ title, text }: { title: string; text: string }) => (
+  <>
+    <b className="pop-gold">{title}</b>
+    <small>{text}</small>
+  </>
+)
 
 const resultOf = (room: Room) =>
   room.watches

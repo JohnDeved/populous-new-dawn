@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { NetworkMap, RoomSeat } from '../parts.ts'
-import { codeOf, missingOf, optionsOf, planOf, teamsOf } from './plan.ts'
+import type { NetworkMap, RoomSeat, Watcher } from '../parts.ts'
+import { codeOf, missingOf, optionsOf, planOf, teamsOf, updatesOf } from './plan.ts'
 
 const maps: NetworkMap[] = [
   { map: 80, name: 'two', players: 2 },
@@ -102,4 +102,20 @@ test('the plan is the same for all, but for the seat', () => {
   assert.deepEqual({ ...one, seat: 0 }, { ...other, seat: 0 })
   assert.equal(other!.seat, 2)
   assert.deepEqual(planOf(room, good, 2).empty, [1])
+})
+
+test('those who have to update are named, also who watches', () => {
+  const [ann, bob, cat] = [
+    sits('Ann'),
+    { ...sits('Bob'), old: true as const },
+    { ...sits('Cat'), here: false, updates: true as const },
+  ]
+  const [dan, eve] = ['Dan', 'Eve'].map(name => ({ who: 5, name, old: true as const }))
+  const words = (watching: Watcher[], ...seats: RoomSeat[]) =>
+    updatesOf({ ...told(...seats), watching })
+  assert.equal(words([{ who: 4, name: 'Fay' }], ann), undefined)
+  assert.equal(words([], ann, bob), 'Waiting for Bob to update')
+  assert.equal(words([], ann, bob, cat), 'Waiting for Bob and Cat to update')
+  assert.equal(words([dan!], ann, bob, cat), 'Waiting for Bob, Cat and Dan to update')
+  assert.equal(words([dan!, eve!], ann, bob, cat), 'Waiting for Bob, Cat and others to update')
 })

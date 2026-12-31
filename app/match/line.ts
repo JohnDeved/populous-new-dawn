@@ -138,6 +138,22 @@ function placeIn(code: string): RoomPlace {
   } catch {}
   return {}
 }
+/** What was said in the room, for the page that an update loads. */
+const TALK = 'match talk'
+export function keepTalk(code: string, lines: readonly object[]) {
+  try {
+    sessionStorage.setItem(TALK, JSON.stringify([code, lines]))
+  } catch {}
+}
+/** Only once. */
+export function takeTalk<T>(code: string): T[] {
+  try {
+    const [room, lines] = JSON.parse(sessionStorage.getItem(TALK) ?? '[]')
+    sessionStorage.removeItem(TALK)
+    if (room === code) return lines
+  } catch {}
+  return []
+}
 function keepPlace(code: string, place?: RoomPlace) {
   try {
     if (place) sessionStorage.setItem(SEAT, JSON.stringify([code, place]))
@@ -194,6 +210,7 @@ export function openLine(
       id,
       name: name(),
       version: import.meta.env?.VITE_MATCH ?? '',
+      time: import.meta.env?.VITE_TIME ?? '',
     })
     if (fresh) about.set('new', '1')
     if (fresh && host) about.set('host', '1')

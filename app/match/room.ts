@@ -13,6 +13,7 @@ import type {
   Room,
   RoomOptions,
   RoomPlace,
+  RoomUpdate,
   Settings,
   Sound,
   Talk,
@@ -20,16 +21,18 @@ import type {
 } from '../parts.ts'
 import { addressOf, goTo } from './address.ts'
 import {
+  keepTalk,
   type Line,
   type LineTells,
   newCode,
   openLine,
   type Refused,
   SEATS,
+  takeTalk,
   type Told,
 } from './line.ts'
 import { drawMap, listMaps } from './maps.ts'
-import { codeOf, faultOf, missingOf, optionsOf, planOf, teamsOf } from './plan.ts'
+import { codeOf, faultOf, missingOf, optionsOf, planOf, teamsOf, updatesOf } from './plan.ts'
 import { notePresses } from './presses.ts'
 
 /** Name of the setting with the name of the player, and how many letters the engine has room for. */
@@ -110,10 +113,19 @@ interface Needs {
   rest(): boolean
   /** Fails if the page could not be loaded now. */
   reach(): Promise<void>
+  /** What stands in a waiting room for a new version, if there is one. `isOld`: somebody there has it. */
+  updateFor(isOld: boolean): RoomUpdate | undefined
+}
+/** The page remembers who has said something also when he has another seat by then. */
+interface Said extends Talk {
+  number?: number | undefined
+  name?: string | undefined
 }
 
 export interface MatchRoom extends Room {
   readonly match: Match | undefined
+  /** The page is about to load a new version, or it does not. The place of the player waits for him. */
+  updates(on: boolean): void
   /** Something else takes the place of the match. */
   stop(): void
 }
@@ -132,7 +144,7 @@ export function createRoom(needs: Needs): MatchRoom {
   let options = NOTHING
   /** Those are the choice of the host here, and the server has not told them yet. */
   let isOwn = false
-  let talk: readonly Talk[] = []
+  let talk: readonly Said[] = []
   let maps: readonly NetworkMap[] | undefined
   /** The last map whose files were wanted, and whose are here. */
   let [wants, has] = [0, 0]
@@ -163,6 +175,7 @@ export function createRoom(needs: Needs): MatchRoom {
   let isBroken = false
   let lost: number | undefined
   let notice: string | undefined
+  let update: RoomUpdate | undefined
   /** Stands until the next room. */
   let reason: string | undefined
   /** The way out of the match leads to the main menu, but the room is in the menu Multiplayer. */
@@ -178,12 +191,17 @@ export function createRoom(needs: Needs): MatchRoom {
     told && told.you < (mapOf()?.players ?? 0) && has === options.map ? told.choice : 0
   /** Two can change their seats before our word is at the server. */
   const numberOf = (who?: number) => told?.seats[who ?? -1]?.number ?? who
+  const personAt = (who?: number) =>
+    told?.seats[who ?? -1] ?? told?.watching.find(one => one.who === who)
 
   /** Everybody hears that something is different. */
   function change() {
+    update = updateOf()
     notice = noticeOf()
     for (const one of listeners) one()
   }
+  const updateOf = () =>
+    state === 'waits' ? needs.updateFor(Boolean(personAt(told!.you)?.old)) : undefined
   function noticeOf() {
     if (reason) return reason
     // Then nothing comes any more, and nothing is wrong
@@ -191,7 +209,8 @@ export function createRoom(needs: Needs): MatchRoom {
     if (lost !== undefined && now() - lost > SHORT) return state === 'enters' ? NO_ANSWER : LOST
     if (match?.waits)
       return watches && line?.open && !told!.seats.some(one => one?.here) ? ALONE_HERE : LOST
-    if (state === 'waits' && fails?.map === options.map) return fails.words
+    // A new version has its own files
+    if (state === 'waits' && fails?.map === options.map && !update) return fails.words
     if (!match || match.behind <= GAP) return undefined
     return watches ? `${BEHIND} ${Math.floor(100 * match.progress)}%` : BEHIND
   }
@@ -200,7 +219,18 @@ export function createRoom(needs: Needs): MatchRoom {
   const isOn = () => state === 'loads' || state === 'plays'
 
   function tell(text: string, from?: number) {
-    talk = [...talk, { text, at: now(), ...(from !== undefined && { from }) }].slice(-LINES)
+    const who = from !== undefined && { from, number: numberOf(from), name: personAt(from)?.name }
+    talk = [...talk, { text, at: now(), ...who }].slice(-LINES)
+  }
+  /** What was said here before an update. Who has left has no number any more. */
+  function readKept(room: Told) {
+    const lines = takeTalk<Said>(code).map(({ text, number, name }): Said => {
+      const seat = room.seats.findIndex(one => one && one.number === number)
+      const from = seat < 0 ? room.watching.find(({ who }) => who === number)?.who : seat
+      if (number !== undefined && from !== undefined) return { text, at: 0, from, number, name }
+      return { text: name === undefined ? text : `${name}: ${text}`, at: 0 }
+    })
+    talk = [...lines, ...talk].slice(-LINES)
   }
   /** For somebody who looks elsewhere. */
   function wake(words: string, cue: number) {
@@ -303,7 +333,10 @@ export function createRoom(needs: Needs): MatchRoom {
 
   const tells: LineTells = {
     told(room) {
-      if (!told) goTo(code)
+      if (!told) {
+        goTo(code)
+        readKept(room)
+      }
       compare(told, room)
       told = room
       lost = undefined
@@ -313,10 +346,10 @@ export function createRoom(needs: Needs): MatchRoom {
       // The server takes none once the match has begun
       if (room.playing || room.you !== room.host || isSame(found, options)) isOwn = false
       if (found) options = isOwn ? options : found
-      // A room begins without
-      else if (Object.keys(room.options ?? {}).length || room.playing) return refuse(OTHER)
-      else if (room.you === room.host && !isOwn)
-        choose({ seed: Math.floor(Math.random() * 2 ** 31), next: newCode() })
+      else if (room.playing) return refuse(OTHER)
+      // A room begins without. And a host with another version can have chosen what this one does not know
+      else if (room.you !== room.host) options = NOTHING
+      else if (!isOwn) choose({ seed: Math.floor(Math.random() * 2 ** 31), next: newCode() })
       load()
       if (!room.playing) state = 'waits'
       else if (state === 'ended') {
@@ -591,12 +624,20 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     get missing() {
       if (state === 'ended') return undefined
+      const late = told && updatesOf(told)
+      if (late) return late
       if (told && namesOf(told).length < 2)
         return before ? 'Waiting for the others' : 'Send the link to your friends'
       const map = mapOf()
       if (told && map) return missingOf(told, map, has === options.map)
       // Those who watch are the first ones here. The first player chooses the map
       return told && told.host < 0 ? 'A match needs two players' : 'Loading the map'
+    },
+    get isNewest() {
+      return Boolean(told && isMixed(told) && !personAt(told.you)?.old)
+    },
+    get update() {
+      return update
     },
     get match() {
       return match
@@ -664,6 +705,10 @@ export function createRoom(needs: Needs): MatchRoom {
       return true
     },
 
+    updates(on) {
+      line?.say({ updates: on })
+      keepTalk(code, on ? talk : [])
+    },
     time: milliseconds => match?.time(milliseconds) ?? milliseconds,
     on(one) {
       listeners.add(one)
@@ -710,7 +755,7 @@ export function createRoom(needs: Needs): MatchRoom {
         forgetWatchers()
         look()
       }
-      if (noticeOf() !== notice) change()
+      if (noticeOf() !== notice || !isSame(updateOf(), update)) change()
     },
     draw() {
       // The picture stands still until it has caught up
@@ -723,5 +768,6 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 const NOBODY: Room['seats'] = [null, null, null, null]
 /** Nobody plays any more. */
 const isEmpty = ({ seats }: Told) => seats.every(one => !one || one.out)
+const isMixed = ({ seats, watching }: Told) => [...seats, ...watching].some(one => one?.old)
 const namesOf = ({ seats, watching }: Told) =>
   [...seats, ...watching].flatMap(one => (one ? [one.name] : []))

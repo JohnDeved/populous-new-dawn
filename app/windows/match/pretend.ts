@@ -39,6 +39,13 @@ const seat = (name: string, more: Partial<RoomSeat> = {}): RoomSeat => ({
   ...more,
 })
 const [ANN, BOB] = [seat('Ann'), seat('Bob', { ready: true, team: 1, trip: 168 })]
+/** Cat updates, and Dan has not yet. */
+const MIXED = [
+  ANN,
+  BOB,
+  seat('Cat', { team: 1, here: false, old: true, updates: true }),
+  seat('Dan', { team: 1, trip: 98, old: true }),
+]
 const LONG = [
   seat('WWWWWWWWWWWWWWW', { ready: true }),
   seat('Maximilian Moor', { team: 1, trip: 1312 }),
@@ -142,6 +149,37 @@ export const STATES: Record<string, Shown> = {
     options: four,
     host: 1,
     missing: 'Waiting for you',
+  },
+  'New version, you': {
+    seats: MIXED,
+    options: four,
+    you: 3,
+    watchers: watching('Eve'),
+    talk: words(3),
+    update: {
+      title: 'New version',
+      text: 'You keep your place, the room stays open',
+      button: ['Update', () => {}],
+    },
+  },
+  'New version, still old': {
+    seats: MIXED,
+    options: four,
+    you: 3,
+    watchers: watching('Eve'),
+    update: {
+      title: 'New version',
+      text: 'It has not come yet. This is still the old one.',
+      button: ['Try again', () => {}],
+    },
+  },
+  'New version, others': {
+    seats: MIXED,
+    options: four,
+    watchers: watching('Eve').map(one => ({ ...one, old: true })),
+    talk: words(3),
+    missing: 'Waiting for Cat, Dan and Eve to update',
+    isNewest: true,
   },
   Watching: {
     seats: [ANN, BOB, null, null],
@@ -297,6 +335,8 @@ export function pretendRoom(shown: Shown): Room {
     watchers: [],
     watch: eyes => change({ eyes }),
     missing: undefined,
+    isNewest: false,
+    update: undefined,
     picture: map => pictures.find(([one]) => one === map)?.[1],
     create: () => change({ state: 'waits', ...STATES['Host alone'] }),
     enter(link) {

@@ -147,8 +147,8 @@ function gameFiles(): Plugin {
           if (own !== name || /\.(pack|film)$/.test(own)) files.push(own)
         }
       }
-      const { VITE_VERSION: name, VITE_TIME: time } = process.env
-      const release = { name, time: Number(time), files }
+      const { VITE_VERSION: name, VITE_TIME: time, VITE_MATCH: game } = process.env
+      const release = { name, time: Number(time), game, files }
       writeFileSync(join(dir!, 'release.json'), JSON.stringify(release))
       for (const folder of modFolders())
         cpSync(join(MODS, folder), join(dir!, MODS, folder), { recursive: true })

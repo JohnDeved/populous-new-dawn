@@ -904,12 +904,25 @@ export interface RoomSeat {
   wants?: number
   /** Way to the server and back in ms, as his page has measured it. */
   trip?: number
+  /** Somebody else in the waiting room has a newer game. */
+  old?: true
+  /** His page loads a new version, and his place waits for him. */
+  updates?: true
 }
 /** Somebody who only watches. `who` is his number, from 4 on. That of a player is his seat. */
 export interface Watcher {
   who: number
   name: string
   trip?: number
+  old?: true
+  updates?: true
+}
+/** What stands in the waiting room for somebody whose game is old. */
+export interface RoomUpdate {
+  title: string
+  text: string
+  /** In place of Start and Ready. Nothing: it is on its way. */
+  button?: readonly [name: string, act: () => void]
 }
 /** Another place in a room. A team without anybody, such as -1, is a new one. */
 export interface RoomPlace {
@@ -968,6 +981,10 @@ export interface Room extends Part {
   watch(seat: number): void
   /** What the match waits for, in a sentence. Nothing: the host can start. */
   readonly missing: string | undefined
+  /** Others here have an older game than this page. */
+  readonly isNewest: boolean
+  /** Before the match: this page has an old game. */
+  readonly update: RoomUpdate | undefined
   /** It is made once. The first question brings its file, and `on` tells when it is there. */
   picture(map: number): MapPicture | undefined
 

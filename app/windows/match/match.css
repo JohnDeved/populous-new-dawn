@@ -76,7 +76,7 @@
   .pop-list > aside {
     width: calc(16 * var(--u));
   }
-  :is(header, footer, h2, footer span) {
+  :is(header, footer, h2, footer span, .pop-main) {
     display: flex;
     align-items: center;
   }
@@ -130,11 +130,23 @@
       margin: 0;
       text-align: center;
       text-wrap: balance;
+      /* A second line moves nothing around it */
+      &:has(small) {
+        margin: calc(-6 * var(--u)) 0;
+      }
+      small {
+        display: block;
+        margin-top: calc(3 * var(--u));
+        white-space: normal;
+      }
     }
     /* The main one */
     > :nth-child(3) {
       min-width: calc(120 * var(--u));
-      .pop-button {
+      &:empty {
+        display: none;
+      }
+      :is(span, .pop-button) {
         flex: 1;
       }
     }
@@ -633,6 +645,9 @@
       p {
         order: -1;
         flex: 0 0 100%;
+        &:has(small) {
+          margin: 0;
+        }
       }
     }
   }

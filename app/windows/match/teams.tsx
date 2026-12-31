@@ -68,6 +68,12 @@ export function Ping({ room, one, seat }: { room: Room; one: RoomSeat; seat: num
   return <span className={colour}>{Math.round(trip)} ms</span>
 }
 
+/** What stands at a name while he has an old version. He himself reads it at the bottom. */
+function pageOf({ state, you }: Room, { old, updates }: RoomSeat | Watcher, who: number) {
+  if (state !== 'waits' || (!updates && who === you)) return undefined
+  return updates ? 'Updating...' : old && 'Old version'
+}
+
 const [NEW, WATCH]: RoomPlace[] = [{ team: -1 }, { watch: true }]
 
 /** Two boxes at least, so whoever is alone sees where the others will be. */
@@ -233,6 +239,7 @@ function Player({
   const { name, muted } = people.at(seat)!
   const waits = state === 'waits'
   const { wants } = one
+  const page = pageOf(room, one, seat)
   // No box has a free place then, so an arrow says that the name leads on
   const leadsOn =
     waits &&
@@ -264,11 +271,13 @@ function Player({
       )}
       <div className="pop-says">
         {waits &&
-          one.here &&
+          (one.here || page) &&
           (wants !== undefined && wants === you ? (
             <button type="button" className="pop-light" onClick={() => room.move({ seat })}>
               Swap colours?
             </button>
+          ) : page ? (
+            <small>{page}</small>
           ) : wants !== undefined && seats[wants] ? (
             <small className={tribeOf(wants)}>Wants {TRIBES[wants]!.toLowerCase()}</small>
           ) : seat === host ? (
@@ -278,9 +287,11 @@ function Player({
           ) : (
             <small className="pop-dim">Not ready</small>
           ))}
-        <small className="pop-dim">
-          <Ping {...{ room, one, seat }} />
-        </small>
+        {!(waits && one.updates) && (
+          <small className="pop-dim">
+            <Ping {...{ room, one, seat }} />
+          </small>
+        )}
       </div>
     </div>
   )
@@ -307,22 +318,28 @@ function Colour({ room, seat, one }: { room: Room; seat: number; one: RoomSeat }
   )
 }
 
-function Spectator({ room, people, one: { who }, draft }: Seen & { one: Watcher; draft: Drafts }) {
+function Spectator({ room, people, one, draft }: Seen & { one: Watcher; draft: Drafts }) {
+  const { who } = one
   const { you, host, state } = room
   const { name, muted } = people.at(who)!
   const waits = state === 'waits'
-  const isHost = who === host && waits && <Note words="Host" className="pop-gold" />
+  const page = pageOf(room, one, who)
+  const note = page ? (
+    <Note words={page} />
+  ) : (
+    who === host && waits && <Note words="Host" className="pop-gold" />
+  )
   return (
     <div className="pop-card pop-watcher" data-who={who} data-own={who === you}>
       {who === you ? (
         <div>
           <OwnName {...{ name, draft, waits }} onChange={room.name} />
-          {isHost}
+          {note}
         </div>
       ) : (
         <Deeds given={{ room, people }} {...{ who }}>
           <b>{name}</b>
-          {isHost}
+          {note}
           {muted && <Note words="Muted" />}
         </Deeds>
       )}

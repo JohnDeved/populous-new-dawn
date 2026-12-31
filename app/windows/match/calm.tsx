@@ -17,7 +17,15 @@ const look = (box: Element) =>
  * When somebody else moves, another button can come under the hand that is about to press. That one takes no click for
  * a moment. No button does if an open menu has changed or is gone, because then all below it is new.
  */
-export function Calm({ room, children }: { room: Pick<Room, 'on'>; children: ReactNode }) {
+export function Calm({
+  room,
+  className = 'pop-room',
+  children,
+}: {
+  room: Pick<Room, 'on'>
+  className?: string
+  children: ReactNode
+}) {
   const box = useRef<HTMLDivElement>(null)
   /** As it was before the last news. The page is not drawn anew while the room tells them. */
   const before = useRef<ReturnType<typeof look>>(undefined)
@@ -40,7 +48,7 @@ export function Calm({ room, children }: { room: Pick<Room, 'on'>; children: Rea
   }
   return (
     <div
-      className="pop-room"
+      {...{ className }}
       ref={box}
       onPointerDownCapture={({ target }) => void (skips.current = isNew(target))}
       onClickCapture={event => {

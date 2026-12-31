@@ -11,21 +11,22 @@ A Cloudflare Worker at `match.stonehead.app`, with one Durable Object for each m
 
 ## What a page says
 
-It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=`.
+It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=&time=`.
 
 - `CODE` is 10 to 20 of `a-z0-9`. Who knows it can come in, so it has to come from `crypto.getRandomValues`.
 - `id` is 16 to 40 letters, random too, and secret. With it a player gets his seat back. The server never tells it to others.
 - `new=1` makes the room. `near=` with it says where: `wnam enam sam weur eeur apac apac-ne apac-se oc afr me`. Without it the room is near the player who makes it. A room never moves.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
+- `time` is when that version was released, in seconds: the time of its commit. It says which of two versions is the newer one. One that lies more than a day ahead counts as none.
 - `have=` is the last closed turn that the page has. It gets all orders after it.
 - `played=1` says that this page had a seat in the room before its line broke, see [Spectators](#spectators).
 - `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, after a reload, and on the way from one match to the next. There `team=` is 0 to 3, the place of the team in the order of the last match.
 - `host=1` comes with `new=1` from who makes the room, or was the host of the last match. The first one who says it gets the room.
 
-Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{updates}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
 
 - `{ready: choice}` names what the player has seen: the number `choice` of the room, which grows when the options change, or who plays, where or with whom. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
-- `{options, places}`: the map has so many places. `{start}` works when all who play are ready and there are two teams.
+- `{options, places}`: the map has so many places. `{start}` works when all who play are ready, there are two teams, and nobody has another version or is updating.
 - `{chat}` comes to everybody, also from a player who is out. A page should show only the last lines, and let a player mute another.
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room, also while he watches. While he is not there before the match, it is the first player who is. When he comes back he has it again. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
@@ -48,7 +49,7 @@ The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differ
 
 | Refused | Why | What the page does |
 | --- | --- | --- |
-| `version` | Another version of the game | Stops and says why |
+| `version` | The match runs with another version of the game. Before it: a page that says no `time` is in the room, or is this one | Stops and says why |
 | `over` | The match is over | Stops and says why |
 | `full` | There are twelve already, those who play and those who watch | Stops and says why |
 | `again` | The player has come with another line, for example in a second tab. Two that both come back would take turns for ever | Stops and says why |
@@ -78,6 +79,11 @@ There are four seats, one for each tribe, and each player has a team. Those with
 - With `who` the host moves somebody else: `{who: 6, team: 4}`. His word changes two seats at once. `who` and `kick` are the `number`, because two can change their seats before his word is here. Older pages say the seat.
 - If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself.
 - Who loses his line loses his place, but his page asks for it again.
+
+**Several versions** can wait in one room. Everybody whose `version` is not that of the page with the latest `time` has `old: true` at his name, whoever came first. Those who watch count too. When a match begins its version is that of the room, and no other one gets in.
+
+- A page says `{updates: true}` before it loads the new version. Then `updates: true` stands at the name, and for a minute the place, the team, the number and the host stay without a line. Who comes back is not ready. `{updates: false}` takes the word back, and after the minute he has left.
+- A page from before there was `time` cannot say that it is old. So it only meets its own version: whoever comes last is refused, as it always was.
 
 ## Spectators
 

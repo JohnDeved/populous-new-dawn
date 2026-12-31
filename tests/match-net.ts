@@ -19,6 +19,8 @@ export const net = {
   isCut: false,
   /** The server is one that knows of no teams, and does not name who watches. */
   isOld: false,
+  /** What the next pages say of their version, `version` and `time`. */
+  release: {} as Record<string, string>,
   /** Milliseconds one way. */
   delay: 10,
   /** The addresses that the pages have asked for. */
@@ -40,7 +42,8 @@ class PageSocket extends EventTarget {
   private end: Socket | undefined
   constructor(url: string) {
     super()
-    const { pathname, search, searchParams } = new URL(url)
+    const { pathname, searchParams } = new URL(url)
+    for (const [name, value] of Object.entries(net.release)) searchParams.set(name, value)
     this.place = placeOf(pathname.split('/').at(-1)!)
     net.asked.push(searchParams)
     later(() => {
@@ -52,7 +55,7 @@ class PageSocket extends EventTarget {
         )
       const { status } = place.full
         ? { status: 101 }
-        : place.match.fetch(new Request(`http://x/${search}`))
+        : place.match.fetch(new Request(`http://x/?${searchParams}`))
       if (status === 503) return this.close(true)
       later(() => {
         this.readyState = 1

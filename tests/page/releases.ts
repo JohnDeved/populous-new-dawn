@@ -1,6 +1,6 @@
 /** Two builds of the page, and a host that can give files of either. For release.ts and update.ts. */
 import { execFile, execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
@@ -17,6 +17,8 @@ const TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',
 }
 
+/** For the match server: `first game` and `second game` do not play together. */
+const gameOf = (name: string) => `${name} game`
 /** A build with an engine of its own: some bytes more that nobody reads. `time`: a later one is newer. */
 function build(name: string, time: number): void {
   const folder = join(ROOT, name)
@@ -24,7 +26,12 @@ function build(name: string, time: number): void {
     'pnpm',
     ['exec', 'vite', 'build', '--mode', 'game', '--outDir', folder, '--emptyOutDir'],
     {
-      env: { ...process.env, VITE_VERSION: name, VITE_TIME: String(time) },
+      env: {
+        ...process.env,
+        VITE_VERSION: name,
+        VITE_TIME: String(time),
+        VITE_MATCH: gameOf(name),
+      },
       stdio: 'pipe',
     }
   )
@@ -69,6 +76,18 @@ export async function builds(): Promise<{ first: string; second: string; both: s
   )
   last.close()
   return { first, second, both }
+}
+
+/** The new one, but its matches are those of the old one. */
+export function sameGame(both: string): string {
+  const folder = join(ROOT, 'same')
+  cpSync(both, folder, { recursive: true })
+  const list = readFileSync(join(folder, 'release.json'), 'utf8')
+  for (const file of ['release.json', list.match(/assets\/index-[\w-]+\.js/)![0]]) {
+    const text = readFileSync(join(folder, file), 'utf8')
+    writeFileSync(join(folder, file), text.replaceAll(gameOf('second'), gameOf('first')))
+  }
+  return folder
 }
 
 /** In place of a release: every file is a page that is not ours, as the login of a hotel gives it. */

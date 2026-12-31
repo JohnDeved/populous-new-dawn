@@ -9,6 +9,7 @@
  */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { mock } from 'node:test'
 import { parseArgs } from 'node:util'
 import type { BrowserContext, Page } from 'playwright-core'
 import type { Flow } from '../../app/flow.ts'
@@ -24,7 +25,7 @@ import {
   STAR_MAP_MENU,
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
-import { builds, host, HOTEL, open, ROOT, type Site } from './releases.ts'
+import { builds, host, HOTEL, open, ROOT, sameGame, type Site } from './releases.ts'
 
 declare const [game, settings]: [Game, Settings]
 declare const [flow, saves]: [Flow, Saves]
@@ -167,6 +168,74 @@ const inMission = async (name: string, address = '?mission=2', context?: Browser
   await all.page.waitForFunction(() => game.state.turn > 12)
   return all
 }
+
+/** The real match server without a network, for all pages that are opened by `enter`. */
+async function matchServer() {
+  const { Place, answers } = await import('../../server/place.ts')
+  // Its clock is for tests that turn it
+  mock.timers.reset()
+  const places = new Map<string, InstanceType<typeof Place>>()
+  return async function enter(name: string, code = 'new') {
+    const [width, height] = SIZES.small
+    const context = await browser.newContext({ viewport: { width, height } })
+    await context.routeWebSocket(/match\.stonehead\.app/, route => {
+      const { pathname, searchParams } = new URL(route.url())
+      const own = places.get(pathname) ?? new Place()
+      places.set(pathname, own)
+      const player = own.join('', Object.fromEntries(searchParams))
+      const { socket } = player
+      const bring = (data: unknown) =>
+        route.send(data instanceof Uint8Array ? Buffer.from(data) : (data as string))
+      for (const news of socket.got.splice(0))
+        bring(news instanceof Uint8Array ? news : JSON.stringify(news))
+      socket.heard = bring
+      socket.closed = () => void route.close()
+      route.onMessage(data => {
+        if (typeof data !== 'string') return player.bytes(new Uint8Array(data).buffer)
+        const answer = answers.get(data)
+        if (answer) route.send(answer)
+        else player.say(data)
+      })
+      route.onClose(() => {
+        delete socket.closed
+        player.gone()
+      })
+    })
+    const site = await host(() => first)
+    const one = await tab(site, name, context)
+    await one.go(`?match=${code}`)
+    await one.page.waitForFunction(() => room.state !== 'enters')
+    await one.page.evaluate(own => room.name(own), name)
+    return { site, one, page: one.page }
+  }
+}
+
+/** What he reads at the bottom, and his main button. */
+const foot = (page: Page) =>
+  page.evaluate(() => {
+    const [words, main] = ['p', '.pop-main'].map(one =>
+      document.querySelector<HTMLElement>(`.pop-match footer ${one}`)!
+    )
+    const button = main!.querySelector('button')
+    const name = button ? `${button.textContent}${button.disabled ? ' (off)' : ''}` : 'nothing'
+    return `${[...words!.childNodes].map(one => one.textContent).join(' | ')} -> ${name}`
+  })
+/** Place, team, host, map and chat, as he sees them. */
+const seen = (page: Page) =>
+  page.evaluate(() => {
+    const { you, host: leads, options, seats, watchers, talk } = room
+    const places = seats.map(one => one && `${one.name} ${one.team}`)
+    const lines = talk.map(({ text, from }) => `${from ?? ''} ${text}`)
+    return JSON.stringify([you, leads, options, places, watchers.map(one => one.name), lines])
+  })
+const press = async ({ page }: { page: Page }, name: string) => {
+  await page.waitForTimeout(500)
+  await page.click(`.pop-main button:text-is("${name}")`)
+}
+const comesBack = ({ page }: { page: Page }) =>
+  page.waitForFunction(
+    'performance.now() < 8000 && globalThis.drawn && flow.ready && room.state === "waits"'
+  )
 
 const byFinger = (width: number, height: number) =>
   browser.newContext({ viewport: { width, height }, hasTouch: true })
@@ -620,6 +689,119 @@ const runs: Record<string, () => Promise<void>> = {
     const [menu, state] = await page.evaluate(() => [game.globals.menu, room.state] as const)
     const isIn = menu === MAIN_MENU && state === 'none'
     one.check(isIn && (await isSecond(page)), 'out of it he updates, and is in the main menu')
+  },
+
+  /** People wait in a room, and a new version comes that plays another match. */
+  async lobby() {
+    const enter = await matchServer()
+    const ann = await enter('Ann')
+    await ann.page.waitForFunction(() => room.state === 'waits' && room.options.map > 0)
+    await ann.page.evaluate(() => room.choose({ map: 133 }))
+    const code = await ann.page.evaluate(() => new URL(room.link).searchParams.get('match')!)
+    const [bob, cat, dan] = [
+      await enter('Bob', code),
+      await enter('Cat', code),
+      await enter('Dan', code),
+    ]
+    const all = [ann, bob, cat, dan]
+    await dan.page.evaluate(() => room.move({ watch: true }))
+    await cat.page.evaluate(() => room.move({ team: room.seats[1]!.team }))
+    await cat.page.evaluate(() => room.say('Shall we begin?'))
+    await bob.page.evaluate(() => room.say('Yes'))
+    async function reads({ one, page }: typeof ann, words: string) {
+      const end = Date.now() + 20_000
+      while ((await foot(page)) !== words && Date.now() < end) await page.waitForTimeout(100)
+      const now = await foot(page)
+      one.check(now === words, now === words ? words : `"${now}" and not "${words}"`)
+    }
+    const [YOU, STILL] = [
+      'New version | You keep your place, the room stays open -> Update',
+      'New version | It has not come yet. This is still the old one. -> Try again',
+    ]
+    const ready = async (of: typeof ann) => {
+      await of.page.waitForFunction(() => room.loaded)
+      await press(of, 'Ready')
+    }
+
+    // Only the looks of the page are new
+    const same = sameGame(both)
+    for (const { site } of all) site.pick = () => same
+    await cat.page.waitForTimeout(6000)
+    await reads(cat, 'Waiting for you -> Ready')
+    await ready(cat)
+    await ready(bob)
+    await reads(ann, 'All are ready -> Start')
+    ann.one.check(!(await ann.one.words()), 'no card')
+
+    // The first one hears of the new version from the site, the others from him
+    cat.site.pick = () => both
+    await reads(cat, YOU)
+    await cat.one.photo('1-new-version')
+    await reads(ann, 'All are ready -> Start')
+    const before = await seen(cat.page)
+    cat.site.wait = (_, loads) => (loads ? 5000 : 0)
+    await press(cat, 'Update')
+    await reads(cat, 'New version | It takes a few seconds. -> Update (off)')
+    await reads(ann, 'Waiting for Cat to update -> Start (off)')
+    await ann.page.getByText('Updating...').waitFor()
+    await ann.one.photo('2-somebody-updates')
+    await comesBack(cat)
+    cat.one.check(before === (await seen(cat.page)), `all as before: ${await seen(cat.page)}`)
+    cat.one.check(await isSecond(cat.page), 'with the new version')
+    await reads(cat, 'Waiting for Ann, Bob and Dan to update | You have the new version -> Ready')
+    await cat.one.photo('3-others-are-old')
+
+    // The site still has the old page for the host
+    ann.site.pick = () => first
+    await reads(ann, YOU)
+    await ann.one.photo('4-host-new-version')
+    await press(ann, 'Update')
+    await reads(ann, STILL)
+    await ann.one.stays(1, 'the page stays')
+    // And then one server has the new one, and the next one not
+    ann.site.pick = (_, loads) => (loads ? first : both)
+    const leads = await seen(ann.page)
+    await press(ann, 'Try again')
+    await comesBack(ann)
+    ann.site.pick = () => first
+    await reads(ann, STILL)
+    ann.one.check(leads === (await seen(ann.page)), 'still the host, and all as before')
+    await ann.one.photo('5-still-old')
+    await ann.one.stays(2, 'no load by itself')
+    ann.site.pick = () => HOTEL
+    await press(ann, 'Try again')
+    await reads(
+      ann,
+      'No connection | The new version does not come now. Nothing is lost. -> Try again'
+    )
+    for (const { site } of all) site.pick = () => both
+    for (const one of [ann, bob]) {
+      if (one === bob) await reads(one, YOU)
+      const was = await seen(one.page)
+      await press(one, one === bob ? 'Update' : 'Try again')
+      await comesBack(one)
+      one.one.check(was === (await seen(one.page)), 'updated, and all as before')
+    }
+    await reads(ann, 'Waiting for Dan to update | You have the new version -> Start (off)')
+    await ann.one.photo('6-host-waits')
+    // Somebody whose tab is days old comes last
+    const eve = await enter('Eve', code)
+    await reads(eve, YOU)
+    await eve.page.evaluate(() => room.leave())
+    await reads(dan, YOU)
+    await dan.one.photo('7-watching')
+    await press(dan, 'Update')
+    await comesBack(dan)
+    await ready(cat)
+    await ready(bob)
+    await reads(ann, 'All are ready -> Start')
+    await press(ann, 'Start')
+    for (const { page } of all) await page.waitForFunction(() => room.state === 'plays')
+    ann.one.check(true, 'the match begins')
+    const late = await enter('Fay', code)
+    await late.page.getByText('Not all have the same version').first().waitFor()
+    late.one.check(true, 'a match that runs takes no other version')
+    for (const { page } of [...all, eve, late]) await page.context().close()
   },
 
   async tabs() {

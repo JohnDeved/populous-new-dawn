@@ -5,6 +5,8 @@ interface Release {
   name: string
   /** Of its commit, in seconds. While servers have different releases this says which one is newer. */
   time: number
+  /** What players of a match need the same of, see `gameVersion` in bridge/built.ts. */
+  game: string
   /** All that hold their content in the name. */
   files: string[]
 }
@@ -100,10 +102,14 @@ export function createSite(own: Omit<Release, 'files'>, load: typeof fetch = fet
     get isReady() {
       return good >= ENOUGH
     },
-    /** From now on it looks by itself. */
-    watch() {
+    /** It plays a match in another way than this page. */
+    get isOtherGame() {
+      return newer !== undefined && newer.game !== own.game
+    },
+    /** From now on it looks by itself. `atOnce`: the player waits for it. */
+    watch(atOnce = false) {
       last = performance.now()
-      timer = setTimeout(again, ROUND)
+      timer = setTimeout(again, atOnce ? 0 : ROUND)
       document.addEventListener('visibilitychange', soon)
     },
     /** A good moment. */

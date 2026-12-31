@@ -43,6 +43,14 @@ export function faultOf(seats: Room['seats'], { players }: NetworkMap): string |
   return teamsOf(seats).length < 2 ? 'A match needs two teams' : undefined
 }
 
+/** Whose game is an old version, or is just being updated. Those who watch need the same one too. */
+export function updatesOf({ seats, watching }: Told): string | undefined {
+  const names = [...seats, ...watching].flatMap(one => (one?.old || one?.updates ? one.name : []))
+  if (!names.length) return undefined
+  const who = names.length > 3 ? [...names.slice(0, 2), 'others'] : names
+  return `Waiting for ${new Intl.ListFormat('en-GB').format(who)} to update`
+}
+
 /**
  * What the match waits for, as the player reads it. The host is ready when he starts it. Without a line nobody is
  * waited for, because the server leaves him out. `loaded`: the files of the map are here.

@@ -94,6 +94,7 @@ const line = createLine(
 const update = createUpdate({
   name: import.meta.env.VITE_VERSION,
   time: Number(import.meta.env.VITE_TIME),
+  game: import.meta.env.VITE_MATCH,
 })
 const notes = createNotes(line, update, complain)
 
@@ -301,6 +302,7 @@ async function start() {
     menu: () => void flow.title(MULTIPLAYER),
     rest: () => mods.rest(true),
     reach: update.reach,
+    updateFor: update.inRoom,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
@@ -387,6 +389,8 @@ async function start() {
       saves,
       art: interfaces.art,
       isCalm: () => flow.ready && !show.playing && room.state === 'none',
+      waits: () => room.state === 'waits',
+      updates: room.updates,
       menu: () => flow.title(MAIN_MENU),
     },
     watches
