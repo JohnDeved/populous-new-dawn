@@ -411,7 +411,7 @@ export class Materials {
         bare *
         (1 - ramp(0.25, 0.75, worn)) *
         (1 - ramp(-0.9, 0.05, sand)) *
-        (1 - ramp(0.1, 0.5, broken))
+        (1 - ramp(0.3, 0.6, broken))
       const to = 4 * (y * width + at + x)
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
       sums[0]! += red / 4
@@ -687,8 +687,8 @@ export class Materials {
   }
 
   /**
-   * The ground at this place, in cells, as it lies on a wall there: fresh earth or what else it is made of. `along`:
-   * the place on the wall. With the slopes of its clods, and how high they are.
+   * Earth from under the ground at this place, in cells, as it clings to a wall. `along`: the place on the wall. With
+   * the slopes of its clods, and how high they are.
    */
   heap(
     place: Node<'vec2'>,
@@ -701,10 +701,8 @@ export class Materials {
     const rough = clods.z.mul(0.5).add(large.z).toVar()
     const own = toLight(here.rgb).toVar()
     const luck = this.luckAt(along).z.mul(seenAlone(slope)).mul(0.22).add(1)
-    const broken = here.a.oneMinus().smoothstep(0.25, 0.5)
-    const plain = own.mul(rough.mul(0.3).add(0.95))
     return {
-      colour: mix(plain, earthOf(own, rough), broken).mul(luck),
+      colour: earthOf(own, rough).mul(luck),
       slopes: clods.xy.mul(0.9).add(large.xy.mul(0.8)),
       rough,
     }

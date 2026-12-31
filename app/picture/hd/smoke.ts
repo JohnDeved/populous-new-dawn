@@ -181,11 +181,7 @@ export class Smoke {
         select(isHeavy, vec3(0.52, 0.48, 0.44), vec3(0.82, 0.8, 0.78)),
         shade
       )
-      const colour = select(
-        isEarth,
-        mix(vec3(0.3, 0.22, 0.15), vec3(0.7, 0.58, 0.43), shade),
-        smoke
-      )
+      const colour = select(isEarth, mix(vec3(0.27, 0.2, 0.14), vec3(0.6, 0.5, 0.37), shade), smoke)
       const dense = select(thick.lessThan(0.14), 0.45, select(thick.lessThan(0.3), 0.8, 1))
         .mul(select(isHeavy, 0.95, select(isPuff, 0.5, 0.6)))
         .mul(high.smoothstep(0.45, 1).mul(0.6).oneMinus())

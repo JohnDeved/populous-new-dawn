@@ -18,3 +18,6 @@ export const [LIGHT_CARD, HEAVY_CARD, EARTH_CARD] = [
 /** Kind, age and a chance number in one: `kind` * 65536 + 256 * `age` + `luck`, both 0 to 255. */
 export const plumeCode = (kind: number, age: number, luck: number): number =>
   kind * 65536 + (Math.min(Math.max(age * 255, 0), 255) | 0) * 256 + (luck & 255)
+
+/** Dirt that clings to a model falls off in so many steps. */
+export const CLINGING = 63

@@ -109,7 +109,7 @@ const [WHITE, GREY] = [32, 25]
  *     blast  place of the blast that shakes it, and how much: 0 to 0.5. Then the part of the way
  *            between the two shapes that it made in that turn
  *     sway   how much tilt, roll and scale have changed in that turn, and 1 if the wind moves its leaves. In
- *            2D-HD, below 0: so deep it is in the ground
+ *            2D-HD, below 0: how it is in the ground, see `Digs.groundOf`
  *
  * A model of more than 32 triangles is in several pieces with the same numbers.
  */
@@ -177,7 +177,7 @@ export class Records {
     this.step = 0
     if (flags & MORPHS && !this.exact) this.goOn(id)
     this.shaken(address, flags)
-    const deep = this.digs?.deepOf(id) ?? 0
+    const deep = this.digs?.groundOf(id) ?? 0
     const now = deep && this.digs!.trembles(id, things.shownTurn)
     const before = deep && this.digs!.trembles(id, things.shownTurn - 1)
     this.put(
@@ -576,6 +576,10 @@ const down = (value: number, exact: boolean) => (exact ? Math.floor(value + 0.00
 const cellAt = (column: number, row: number) => 16 * ((row & 127) * 128 + (column & 127))
 const HEIGHT = 4
 
+/** So deep in the ground a model is, from the last number of its record. No model is deeper than this. */
+export const DEEPEST = 4096
+const deepOf = (ground: number): number => (ground < 0 ? Math.floor(-ground) % DEEPEST : 0)
+
 /** One point of a posed model, on the map and on the screen. */
 class Projected {
   pose = 0
@@ -672,7 +676,7 @@ export class Triangles {
     if (stage >= 0 && !((stages >> stage) & 1)) return false
     const leaf = this.wind && data[at + 27] === 1 ? this.leaf(t) : 0
     // What is in the ground is painted in the order that it has while it stands there
-    const deep = Math.max(-data[at + 27]!, 0)
+    const deep = deepOf(data[at + 27]!)
     let [sum, highest] = [0, -Infinity]
     for (let i = 0; i < 3; i++) {
       const number = triangles[t + i]! | 0
@@ -762,7 +766,8 @@ export class Triangles {
         const v = this.cut ? (i === 2 || (second && i === 1) ? 1 : 0) : triangles[t + 5 + 2 * i]!
         shape.set([screen[2 * i]!, screen[2 * i + 1]!, u, v], 4 * i)
       }
-      const count = data[at + 27]! < 0 ? this.cutOff(data[at + 2]! - data[at + 27]!) : 3
+      const deep = deepOf(data[at + 27]!)
+      const count = deep ? this.cutOff(data[at + 2]! + deep) : 3
       for (let last = 2; last < count; last++) {
         const entry = list.triangle(this.tile(bits), light, opacity)
         ;[0, last - 1, last].forEach((from, i) => {

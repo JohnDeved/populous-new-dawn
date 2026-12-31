@@ -59,6 +59,7 @@ import {
   DARKER,
   FIELDS,
   FOLLOW,
+  DEEPEST,
   HEADING_FIRST,
   PIECE,
   PUSH,
@@ -67,6 +68,7 @@ import {
   STRIDE,
   Triangles,
 } from './records.ts'
+import { CLINGING } from './hd/plumes.ts'
 import { FACE, GLOWS, litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
@@ -110,8 +112,12 @@ const followedNode = (
   return height
 }
 
-/** For 2D-HD: units of a texel of the land, and how high the ground lies on a large model that goes into it. */
-const [TEXEL, HEAP] = [8, 60]
+/** For 2D-HD: units of a texel of the land, and how high dirt clings to a large model that comes out of the ground. */
+const [TEXEL, DIRTY] = [8, 330]
+/** Half the width of a large model, in camera units. */
+const AROUND = 350
+/** Its crumbs are so many times finer than the clods on the ground. */
+const CRUMBS = 2.5
 
 const field = (name: (typeof FIELDS)[number]) => attribute<'vec4'>(name, 'vec4')
 const fetch = (table: DataTexture, i: Node<'int'>) =>
@@ -149,8 +155,10 @@ function createMaterial(
    * added: below 0 because it burns, above 0 under the pointer.
    */
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
-  /** For 2D-HD: so deep it is in the ground, see `Digs.deepOf`. */
-  const deep = hd && !casts ? varying(float(0)) : undefined
+  /** For 2D-HD, see `Digs.groundOf`: so deep it is in the ground, its dirt, 0 to 1, its size, and its own height. */
+  const deep = hd && !casts ? varying(vec4(0)) : undefined
+  /** Its flat place from the camera, so that dirt stays where it is on it. */
+  const home = hd && !casts ? varying(vec2(0)) : undefined
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
 
@@ -335,8 +343,10 @@ function createMaterial(
           const depths = vec3(seen[0].z, seen[1].z, seen[2].z).toVar()
           if (deep) {
             // What is in the ground is painted in the order that it has while it stands there
-            const under = sway.w.negate().max(0).toVar()
-            deep.assign(under)
+            const code = sway.w.negate().max(0).toVar()
+            const under = mod(floor(code), DEEPEST).toVar()
+            deep.assign(vec4(under, floor(code.div(DEEPEST)).div(CLINGING), code.fract(), now.z))
+            home!.assign(near.xz)
             If(under.greaterThan(0), () => {
               const stood = (p: Node<'vec3'>) => view.bend(p.add(vec3(0, under, 0))).z
               depths.assign(vec3(stood(corners[0]), stood(corners[1]), stood(corners[2])))
@@ -362,30 +372,35 @@ function createMaterial(
   }
   if (hd && place && side) {
     /**
-     * Nothing is seen of what is under the ground, and right above it the ground lies on the walls in heaps: its own
-     * colour in its own light, so that no line shows where one becomes the other. Its light, and how much of it is
-     * there. `along`: the place on the wall, in cells, and `out` where the wall looks.
+     * Dirt on what comes out of the ground: all of the wall is covered right above it, and higher up there are only
+     * patches, because more has fallen off. It moves with the wall. Its light, and how much of it is there. `along`:
+     * the place on the wall, in cells, and `out` where the wall looks.
      */
-    const heaped = (
+    const dirty = (
       point: Node<'vec3'>,
+      above: Node<'float'>,
       along: Node<'vec2'>,
       slope: Slope,
       out: Node<'vec3'>
     ): Node<'vec4'> => {
-      const map = view.camera.add(point.xz.mul(2)).toVar()
-      const above = point.y.sub(followedNode(ground, map, float(0), false, true)).toVar()
-      above.lessThan(0).discard()
-      const { colour, slopes, rough } = hd.materials.heap(map.div(512), along, slope)
-      // Small things have small heaps. They are high in some places and hardly there in others
-      const size = deep!.fract().toVar()
-      const bays = hd.materials.wander(vec2(along.x.mul(0.45), size)).x.mul(2)
-      const heap = bays.add(0.55).max(0.12).mul(HEAP).mul(size).toVar()
-      const part = above.div(heap).add(rough.mul(0.35)).toVar()
-      const much = part.smoothstep(0.75, 1).oneMinus()
-      // Flat at its foot like the ground there, and steeper up the wall
-      const leans = mix(vec3(0, 1, 0), out, part.clamp(0, 1).mul(0.55))
-      const normal = leans.add(vec3(slopes.x, 0, slopes.y)).normalize()
-      return vec4(colour.mul(hd.light(point, normal)), much)
+      const { x: dirt, y: size } = deep!.yz
+      const map = view.camera.add(point.xz.mul(2)).div(512)
+      const { colour, slopes, rough } = hd.materials.heap(map, along.mul(CRUMBS), slope)
+      // Patches of two sizes and single crumbs
+      const large = hd.materials.wander(along.mul(2.3)).toVar()
+      const small = hd.materials.wander(along.mul(5.9).add(0.37)).toVar()
+      const uneven = large.x
+        .mul(1.1)
+        .add(small.x.mul(0.7))
+        .add(small.y.mul(0.55))
+        .add(rough.mul(0.3))
+      const up = above.div(size.sqrt().mul(DIRTY)).toVar()
+      const clings = dirt.mul(1.5).sub(0.55).sub(up.min(1).mul(0.62)).sub(up.mul(0.12)).add(uneven)
+      // Around them dust, through which one sees the wall
+      const dust = dirt.mul(0.4).mul(up.mul(-0.5).add(1).max(0.25)).mul(uneven.add(1)).clamp(0, 0.6)
+      const normal = out.add(vec3(slopes.x, slopes.y, slopes.x).mul(0.8)).normalize()
+      const lit = colour.mul(1.55).mul(small.y.mul(0.7).add(1)).mul(hd.light(point, normal))
+      return vec4(lit, max(clings.smoothstep(0.42, 0.52).mul(0.94), dust))
     }
     const seen = Fn(() => {
       const tile = uv.xy.div(uv.z).toVar()
@@ -393,20 +408,28 @@ function createMaterial(
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
       const painted = litTile(banks, paint.x, tile, float(32))
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
-      // Along the wall, in the texels of the land
-      const along = vec2(at.x.add(at.z), at.y)
+      // Around the model and up, in the texels of the land. So it goes on from one wall to the next, and moves with them
+      const local = vec3(at.x.sub(home!.x), at.y.sub(deep!.w), at.z.sub(home!.y)).toVar()
+      const onWall = vec2(atan(local.z, local.x).mul(deep!.z.mul(AROUND)), local.y).toVar()
+      const along = onWall
         .div(TEXEL)
         .floor()
         .add(0.5)
         .mul(TEXEL / 256)
         .toVar()
-      const slope = new Slope(vec2(at.x.add(at.z), at.y).div(256))
+      const slope = new Slope(onWall.div(256))
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
       const all = lit.add(colour.mul(side.w.abs())).toVar()
-      If(deep!.greaterThan(0.5), () => {
-        const earth = heaped(at.xyz, along, slope, side.xyz.normalize()).toVar()
-        all.assign(mix(all, earth.rgb, earth.a))
+      If(deep!.x.add(deep!.y).greaterThan(0.001), () => {
+        const map = view.camera.add(at.xz.mul(2))
+        const above = at.y.sub(followedNode(ground, map, float(0), false, true)).toVar()
+        // Nothing is seen of what is under the ground
+        above.lessThan(0).and(deep!.x.greaterThan(0.5)).discard()
+        If(deep!.y.greaterThan(0.001), () => {
+          const earth = dirty(at.xyz, above, along, slope, side.xyz.normalize()).toVar()
+          all.assign(mix(all, earth.rgb, earth.a))
+        })
       })
       return all
     })()

@@ -11,12 +11,13 @@ import { MAP } from '../ground.ts'
 import { shortest } from '../objects.ts'
 import { beforeMarks } from '../planet.ts'
 import { Size } from '../size.ts'
+import { DEEPEST } from '../records.ts'
 import { AS_IT_IS, LIES } from '../sorted.ts'
 import type { Stage } from '../stage.ts'
 import { bucketOf, cellOf, REACH, STEP } from '../view.ts'
 import type { Air } from './moods.ts'
 import type { Materials } from './ground.ts'
-import { EARTH, EARTH_CARD, MOUND, plumeCode } from './plumes.ts'
+import { CLINGING, EARTH, EARTH_CARD, MOUND, plumeCode } from './plumes.ts'
 import type { Smoke } from './smoke.ts'
 
 /** `object.class`, and in each the models that move in the ground: Vaults, Stone Heads and the stones of a Shaman. */
@@ -38,6 +39,8 @@ const BENT = 0.45
 const WAYS = 32
 /** Heaps of earth along it: turns until they are there, and until they have settled again, and how large they are. */
 const HEAPS = { rise: 14, settle: 70, wide: 2.5, least: 110 } as const
+/** Dirt that clings to what came out of the ground has fallen off after so many turns. */
+const CLINGS = 12 * 11
 /** The height of a heap as a part of its width. */
 const STEEP = 0.55
 /** In their light heaps would be paler than the ground around them. */
@@ -68,6 +71,9 @@ interface Mover {
   /** How far its outline on the ground is in each direction, in units of the map, after this turn and the last. */
   outline: Float32Array
   before: Float32Array
+  /** Its number, and whether it comes out of the ground. */
+  id: number
+  rises: boolean
   /** The stone of a Shaman's place, which leaves the ground as it is. */
   isStone: boolean
   height: number
@@ -149,7 +155,7 @@ export class Digs {
       if (isOne) this.take(id, address, isFirst, kind === SCENERY && model === STONE)
       else if (movers.size) this.leave(id)
     }
-    this.settling = this.settling.filter(one => turn - one.ended < HEAPS.settle)
+    this.settling = this.settling.filter(one => turn - one.ended < Math.max(HEAPS.settle, CLINGS))
     this.heal()
   }
 
@@ -184,6 +190,8 @@ export class Digs {
       moves: false,
       age: 0,
       rests: 0,
+      id,
+      rises: false,
       began: 0,
       ended: 0,
       middle: new Float64Array(4),
@@ -193,6 +201,7 @@ export class Digs {
       ...this.formOf(data.getUint16(address + at.sprite, true), id),
     }
     const moves = !isFirst && (known ? known.height !== height : true)
+    if (moves && known) now.rises = height > known.height
     Object.assign(now, { x, y, height, deep })
     now.rests = moves ? 0 : now.rests + 1
     const did = now.moves
@@ -332,15 +341,19 @@ export class Digs {
   }
 
   /**
-   * So deep in the ground a model is drawn, or 0 for one that stands on it. A whole number, and its fraction says
-   * how large the heaps of earth around it are.
+   * How a model is in the ground, 0 for one that stands on it and is clean. A whole number says how deep. DEEPEST is
+   * added for each step of the dirt that clings to it, and the fraction is how large it is.
    */
-  deepOf(id: number): number {
-    const mover = this.movers.get(id)
+  groundOf(id: number): number {
+    const mover = this.movers.get(id) ?? this.settling.find(one => one.id === id && one.rises)
     if (!mover?.age) return 0
     const { things, ground } = this.stage
-    const deep = ground.heightAt(things.x[id]!, things.y[id]!) - things.height[id]!
-    return deep > 0 ? Math.ceil(deep) + Math.min(mover.wide / WIDE, 0.99) : 0
+    const under = ground.heightAt(things.x[id]!, things.y[id]!) - things.height[id]!
+    const deep = this.movers.has(id) ? Math.max(Math.ceil(under), 0) : 0
+    // What goes into the ground is clean
+    const left = mover.moves ? 1 : Math.max(1 - (this.turn - mover.ended) / CLINGS, 0)
+    const dirt = mover.rises ? Math.ceil(left * CLINGING) : 0
+    return deep || dirt ? deep + dirt * DEEPEST + Math.min(mover.wide / WIDE, 0.95) : 0
   }
 
   /** The original's dust at this place of the map is not drawn, because here is better one. */
