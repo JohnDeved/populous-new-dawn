@@ -418,6 +418,35 @@ if (runs('values')) {
   say((await standards()).length > 0, 'Reset all asks')
   await press(page, '.pop-buttons button', 'Sure?', false)
   say(!(await standards()).length, 'Reset all', await standards())
+
+  // What Auto comes to stands there at once, also while the picture is still made. This window has more pixels than
+  // 2D-HD draws
+  await page.setViewportSize({ width: 2600, height: 1500 })
+  await press(page, '.pop-tabs button', 'Graphics', false)
+  for (const [label, choice, share, edges] of [
+    ['Look', '2D-HD', '97', 'MSAA 4x'],
+    ['Modern light', 'Low', '97', 'Off'],
+    ['Look', 'Original', '100', 'MSAA 4x'],
+  ] as const) {
+    await page.waitForFunction('document.querySelector("canvas").width === 2600')
+    const list = page
+      .locator('.pop-row', { has: page.getByText(label, { exact: true }) })
+      .locator('.pop-dropdown')
+    await list.locator('> button').click()
+    await list.locator('.pop-options button', { hasText: choice }).click()
+    const words = await Promise.all(
+      [
+        ['Speed and sharpness', 'World resolution'] as const,
+        ['Edges', 'Smooth edges'] as const,
+      ].map(([where, name]) => partOf(page, where, name).textContent())
+    )
+    const wants = [`Auto (${share}\u00a0%)`, `Auto (${edges})`]
+    say(String(words) === String(wants), `${label} ${choice}: ${words}`)
+    await page.evaluate('picture.settled')
+    // The resolution can be a bit less than that while the card has too much to do
+    const about = String(await page.evaluate('picture.about()'))
+    say(about.includes(`edges ${edges}, resolution auto`), 'and so it is', about)
+  }
   await page.context().close()
 }
 
