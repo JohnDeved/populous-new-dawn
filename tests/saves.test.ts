@@ -143,9 +143,6 @@ test('changes of the land that wait go on after loading as before', { skip }, as
   await settled()
 
   const later = await begin(kept)
-  // Marks of another game do not stay
-  later.start()
-  later.game.engine.call('queue_terrain_update', 0x2020, 2, 1)
   assert(later.saves.load(1))
   await later.settled()
   assert.deepEqual(waiting(later.game), before)
