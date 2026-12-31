@@ -94,6 +94,29 @@ test('two meet in a room, talk, and see how long the way of each is', () => {
   assert.equal(ann.heard.broken, 0)
 })
 
+test('after the match a page says nothing of its way, so the server can sleep', () => {
+  const { ann, bob } = together(true)
+  /** The way gets longer and shorter. What the pages say of it: */
+  const trips = () => {
+    const from = net.said.length
+    for (const delay of [40, 90, 10, 60]) {
+      net.delay = delay
+      pass(60_000)
+    }
+    net.delay = 10
+    return net.said.slice(from).filter(text => text.includes('trip')).length
+  }
+  assert.ok(trips() > 4)
+  bob.line.say({ leave: true })
+  pass(1000)
+  // One still plays
+  assert.ok(trips() > 4)
+  ann.line.say({ leave: true })
+  pass(1000)
+  assert.equal(trips(), 0)
+  assert.deepEqual([ann.heard.broken, bob.heard.broken], [0, 0])
+})
+
 test('a dead line that nobody closes is found, and the new one goes on where the old one ended', () => {
   const { code, bob } = together(true)
   net.isCut = true
