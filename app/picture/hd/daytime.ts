@@ -226,8 +226,8 @@ export class Daytime {
     this.isClosed = hues.isClosed
     this.shown = NaN
     this.time = NaN
-    if (goesOn) return
     this.first = BEGINS[paintedFor(hues)]
+    if (goesOn) return
     sky.hour = sky.runs ? later(this.first, (turn * TURN) / 1000, sky.minutes) : this.first
   }
 

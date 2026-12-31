@@ -114,7 +114,7 @@ let ids: Record<string, string> = {}
 /** This browser has been in the room, and may have a place there. */
 export function knows(code: string): boolean {
   try {
-    ids = JSON.parse(localStorage.getItem(PLACE) ?? '{}')
+    ids = Object(JSON.parse(localStorage.getItem(PLACE) ?? '{}'))
   } catch {
     // Broken, or the browser refuses
   }

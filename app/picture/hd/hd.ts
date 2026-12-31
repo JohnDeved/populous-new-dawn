@@ -400,7 +400,9 @@ export class Hd {
     const { weather } = this
     // A map of shadows that rests must meet the same sun as before
     const rests = this.still > 2 && this.hasShadows
-    const turns = stage.things.shownTurn + turnPart
+    const { shownTurn, stands } = stage.things
+    // The clock runs on in a pause
+    const turns = shownTurn + (stands ? 1 : turnPart)
     const match = game.globals.session_flags & NETWORK ? turns / 12 : undefined
     const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven, match)
     if (isNew) weather.takes(air)

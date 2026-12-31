@@ -35,6 +35,7 @@ import { changeEyes, openAtHome, showOwn, tieHands } from './match-watch.ts'
 import {
   BUILDING_IN_HAND,
   CHEATS_ON,
+  GLOBE,
   HAS_QUIT,
   IMPROVED,
   NETWORK,
@@ -916,10 +917,14 @@ export class Match {
     this.giveOwn()
     this.fillHand()
   }
-  /** Those whom he has let go are selected again when that order was lost. The engine then fills his hand by itself. */
+  /**
+   * Those whom he has let go are selected again when that order was lost. The engine then fills his hand by itself.
+   * In the world view it keeps the hand empty.
+   */
   private fillHand(): void {
     const { engine, globals, player } = this.game
-    if (!globals.pointer_tool) engine.call('set_pointer_tool', 0, player.address)
+    if (!globals.pointer_tool && globals.draw_mode !== GLOBE)
+      engine.call('set_pointer_tool', 0, player.address)
   }
 
   /** The next closed turn, in the game that is certain. */
