@@ -7,7 +7,10 @@
  */
 constexpr int kept_in_crowd = 100;
 
-/** `early_visit` is set exactly while people take their step, and there they give themselves orders. */
+/**
+ * `early_visit` is set exactly while the objects take their step, and there people give themselves orders. The few
+ * orders that a building gives in its step wait too.
+ */
 static bool is_kept() {
   return has(SessionFlag2::crowd) && has(LevelFlag1::early_visit) &&
          i16(game_state.order_count) >= most_orders - kept_in_crowd;

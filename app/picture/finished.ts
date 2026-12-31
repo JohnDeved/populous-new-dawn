@@ -14,7 +14,7 @@ export const GHOST = 85 / 255
 const STEP = 8
 /** So many pictures fit in at the most. */
 const MOST = 4096
-/** So many are painted for a list at the most: less than a millisecond. */
+/** So many are painted for a list at the most: one or two milliseconds on a fast processor. */
 export const AT_ONCE = 100
 /** Where whole people begin among the kinds: before them are the single pictures, 2 * file + alpha. */
 const WHOLE = 4

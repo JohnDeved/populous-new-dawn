@@ -55,10 +55,10 @@ export function startMap(game: Game, plan: MatchPlan): void {
   const { map, seat, empty = [], teams = [1, 1, 1, 1], seed = 0, names = [] } = plan
   const { globals, engine, state } = game
   const run = (name: string, ...given: number[]) => engine.call(name, ...given)
-  game.crowd = false
   game['load'](`Map ${map}`, () => {
     game.endDemo()
     game['input'].start()
+    game.setRoom(false)
     run('reset_tribe_names')
     for (let tribe = 0; tribe < 4; tribe++) {
       const name = state.tribe_names + tribe * TRIBE_NAME

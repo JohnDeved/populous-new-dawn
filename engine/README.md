@@ -24,7 +24,7 @@ In these places the original uses memory it never set, so its result is chance, 
 
 **Improved gameplay** is a choice of the player (`SessionFlag2::improved`, a bit that the original never reads). What repairs a bug that a game can reach asks for it, so without it ours does the same as the original, also where that stops. The judge plays without it. It also makes orders happen at once, but that is no change here: `app/controls/at-once.ts` calls the same functions earlier.
 
-**A crowd** (`SessionFlag2::crowd`, another bit that the original never reads) is room for thousands of people: 8,191 objects in place of 1,999. `game.crowd` in the bridge sets it before a mission starts, and the judge plays without it. The objects from number 2000 on lie behind the memory of the original, and so does `object_by_id`, which is longer: `MOVED` in `wasm.py`. Everything that looks a number up there finds them. The 160 short-lived objects, the 800 orders and the 400 routes stay as many as they are.
+**A crowd** (`SessionFlag2::crowd`, another bit that the original never reads) is room for thousands of people: 8,191 objects in place of 1,999. `game.crowd` in the bridge sets it before a mission starts, and the judge plays without it. The objects from number 2000 on lie behind the memory of the original, and so does `object_by_id`, which is longer: `MOVED` in `wasm.py`. Everything that looks a number up there finds them. Only `clear_effect_cell`, an effect that no game makes by itself, counts from the first object instead, so it must not be used in a crowd. The 160 short-lived objects, the 800 orders and the 400 routes stay as many as they are.
 
 | Function | The original |
 | --- | --- |

@@ -146,8 +146,8 @@ export class Game {
   /** The records of the tribes before the first level. Each level leaves something in them. */
   unusedTribes = new Uint8Array()
   /**
-   * The next mission has room for thousands of people. The original has room for 1,999 objects, trees and houses
-   * too. Such a mission cannot be saved, and there are none in matches.
+   * Missions that `start` begins from now on have room for thousands of people. The original has room for 1,999
+   * objects, trees and houses too. Such a mission cannot be saved. Matches, demos and loaded games never have it.
    */
   crowd = false
   /** What is being loaded now, such as a mission. */
@@ -251,6 +251,7 @@ export class Game {
     this.load(`Mission ${mission}`, () => {
       this.endDemo()
       this.input.start()
+      this.setRoom(this.crowd)
       if (how === 'single') {
         this.write('level_number', mission)
         this.run('start_single_level')
@@ -277,6 +278,7 @@ export class Game {
       // A list that runs already would not begin again
       this.endDemo()
       this.input.start()
+      this.setRoom(false)
       this.engine.call('start_demo', 0)
       this.run('stop_music', 'set_interface_state_3_1')
       this.setUp()
@@ -351,8 +353,6 @@ export class Game {
     this.starting = what
     this.shake = undefined
     this.withoutPanel = false
-    this.globals.session_flags_2 &= ~CROWD
-    if (this.crowd) this.globals.session_flags_2 |= CROWD
     try {
       this.engine.guarded(setUp)
     } catch (error) {
@@ -656,6 +656,12 @@ export class Game {
   /** All numbers of objects are smaller. */
   get objects(): number {
     return this.globals.session_flags_2 & CROWD ? IN_CROWD : OBJECTS
+  }
+
+  /** Before the engine makes the lists of its objects: whether what comes now has room for a crowd. */
+  setRoom(crowd: boolean): void {
+    const { globals } = this
+    globals.session_flags_2 = (globals.session_flags_2 & ~CROWD) | (crowd ? CROWD : 0)
   }
 
   /** Visit all objects of a class, or all. */

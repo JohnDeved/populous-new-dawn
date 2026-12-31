@@ -1,5 +1,5 @@
 /** Thousands of people, to see how the game takes them. */
-import type { Game } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
 
 /** Units of a cell, and cells along each side of the map. */
@@ -93,7 +93,8 @@ export function createCrowd(game: Game, many: number): Part {
   game.crowd = true
   let waits = false
   return {
-    mission: () => void (waits = true),
+    // Not in a match, a demo or a loaded game, nor again in a mission that goes on
+    mission: () => void (waits = game.objects === MOST_OBJECTS && game.state.turn === 0),
     turn() {
       if (!waits) return
       waits = false

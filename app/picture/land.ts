@@ -64,11 +64,11 @@ const FOOTPRINT = 0x100
  */
 const [PAINTED, FASTER] = [2400, 8]
 /**
- * But in 2D-HD never so many in one picture, and no longer than so many milliseconds: a slow picture would have more to
- * paint in the next one, and that would be slower still. With thousands of people there is always something to paint.
- * Some are painted however long it takes.
+ * But in 2D-HD never faster than that, but for this many cells, and only for a share of the time of a picture or so many
+ * milliseconds. Else a slow picture would have more to paint in the next one, and that would be slower still. With
+ * thousands of people there is always something to paint. Some are painted however long it takes.
  */
-const [MOST_PAINTED, LONGEST, LEAST_PAINTED] = [64, 3, 8]
+const [MOST_PAINTED, SHARE, LONGEST, LEAST_PAINTED] = [64, 0.2, 3, 8]
 /** How fast the known cost of a cell follows the measured one. */
 const FOLLOWS = 0.2
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
@@ -77,6 +77,15 @@ const [POOL, FULL] = [4, 5]
 const [SHADED, CONTACT] = [6, 0.5]
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
+
+/** So many of the waiting cells are painted in this picture. `cost`: milliseconds for one, only in 2D-HD. */
+export function cellsFor(dt: number, waiting: number, cost?: number): number {
+  const wanted = dt * Math.max(PAINTED, FASTER * waiting)
+  if (cost === undefined) return Math.ceil(wanted) || 1
+  const time = Math.max(LONGEST, 1000 * dt * SHARE)
+  const allowed = Math.min(Math.max(MOST_PAINTED, dt * PAINTED), time / cost)
+  return Math.ceil(Math.min(wanted, Math.max(allowed, LEAST_PAINTED))) || 1
+}
 
 /** Land and water. */
 export function land(stage: Stage): Layer {
@@ -468,9 +477,7 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
-      const wanted = dt * Math.max(PAINTED, FASTER * painter.count)
-      const allowed = stage.hd ? Math.min(MOST_PAINTED, LONGEST / cost) : Infinity
-      const most = Math.ceil(Math.min(wanted, Math.max(allowed, LEAST_PAINTED))) || 1
+      const most = cellsFor(dt, painter.count, stage.hd ? cost : undefined)
       const waiting = painter.count
       const before = performance.now()
       if (finest) relief.update(painter, most, tiles?.paint)

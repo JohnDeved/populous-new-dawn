@@ -1,12 +1,15 @@
 // Thousands of people: more than the original has room for. Needs the built engine and the packs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { crowd, Hand } from '../app/developer/crowd.ts'
+import { createCrowd, crowd, Hand } from '../app/developer/crowd.ts'
 import { checksum } from '../app/developer/recording.ts'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Copy } from '../bridge/copy.ts'
-import { Game } from '../bridge/game.ts'
-import { canSave } from '../bridge/save.ts'
+import { FIRST_DEMO } from '../bridge/demo.ts'
+import { HEAP } from '../bridge/engine.ts'
+import { Game, MOST_OBJECTS } from '../bridge/game.ts'
+import { startMap } from '../bridge/match-start.ts'
+import { canSave, filesOf, recordPath, resume, saveApart, statePath } from '../bridge/save.ts'
 import { BOX_OPEN } from '../bridge/situation.ts'
 import { createPlayer } from './original/player.ts'
 import { packedFiles } from './packs.ts'
@@ -19,10 +22,12 @@ const [MISSION, MANY, PERSON, CELL] = [5, 5000, 1, 512]
 /** Of 800 orders so many are left when people have given themselves as many as they may. */
 const LEFT = 100
 
-const newGame = async () => {
+const newGame = async (saved = new Map<string, Uint8Array>()) => {
   await files.load('core', `mission ${MISSION}`)
   const game = new Game(readProgram(), {
-    readFile: files.read,
+    readFile: path => saved.get(path) ?? files.read(path),
+    writeFile: (path, content) =>
+      void (content ? saved.set(path, content.slice()) : saved.delete(path)),
     complain: error => {
       throw error
     },
@@ -107,4 +112,58 @@ test('nothing of a crowd is left in the next mission', { skip }, async () => {
     sums.push(checksum(game))
   }
   assert.equal(sums[0], sums[1])
+})
+
+test('the table, the objects of a crowd and the heap lie behind each other', { skip }, async () => {
+  const game = await newGame()
+  game.crowd = true
+  game.start(MISSION, 'single')
+  const { object_by_id: table } = game.globals
+  const [first, last] = [game.object(2000)!.address, game.object(MOST_OBJECTS - 1)!.address]
+  assert.ok(table + 4 * MOST_OBJECTS <= first)
+  assert.equal(last, first + (MOST_OBJECTS - 2001) * game.sizeOf('object'))
+  assert.ok(last + game.sizeOf('object') <= HEAP)
+})
+
+test('only missions that begin get a crowd: no match, demo or loaded game', { skip }, async () => {
+  const saved = new Map<string, Uint8Array>()
+  const game = await newGame(saved)
+  const part = createCrowd(game, MANY)
+  const enter = () => {
+    part.mission!()
+    part.turn!()
+    return people(game)
+  }
+  game.crowd = false
+  game.start(MISSION, 'single')
+  const usual = people(game)
+  play(game, 20)
+  const save = saveApart(game, saved)
+  const { state, record } = filesOf(save)
+  saved.set(recordPath(1), record).set(statePath(1, record), state)
+
+  game.crowd = true
+  game.start(MISSION, 'single')
+  assert.equal(enter(), usual + MANY)
+  play(game, 5)
+  const now = people(game)
+  assert.equal(enter(), now)
+
+  resume(game, 1, save)
+  assert.equal(game.objects, 2000)
+  assert.ok(enter() < 500, `${people(game)} people`)
+  assert.equal(canSave(game), true)
+  game.start(MISSION, 'single')
+  assert.equal(enter(), usual + MANY)
+
+  const map = 133
+  await files.load('maps', `mission ${map}`)
+  startMap(game, { map, seat: 0 })
+  assert.equal(game.objects, 2000)
+  assert.ok(enter() < 500, `${people(game)} people`)
+
+  await files.load(`demo ${FIRST_DEMO}`)
+  game.demo()
+  assert.equal(game.objects, 2000)
+  assert.ok(enter() < 500, `${people(game)} people`)
 })

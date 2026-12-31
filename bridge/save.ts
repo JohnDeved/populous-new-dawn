@@ -262,8 +262,7 @@ export function resume(game: Game, slot: number, { image, milliseconds }: SavedG
   engine.guarded(() => {
     game.endDemo()
     // A save has no place for it
-    game.crowd = false
-    globals.session_flags_2 &= ~CROWD
+    game.setRoom(false)
     const screen = engine.call('load_game', slot) === 2 ? STAR_MAP : PLAYING
     globals.load_level_flags &= ~TUTORIAL
     engine.call('clear_outcome')
