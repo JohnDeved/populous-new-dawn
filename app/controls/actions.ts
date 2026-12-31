@@ -5,11 +5,14 @@ import type { Action, Actions, Bound } from '../parts.ts'
 const PLACE = 'mod keys'
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift']
 
-/** A key as `Bound.key` writes it. Letters count, wherever they lie, and all others by their place. */
+/**
+ * A key as `Bound.key` writes it. Letters count, wherever they lie, and all others by their place. Command is the Ctrl
+ * of a Mac.
+ */
 export function nameOf(event: KeyboardEvent): string {
-  const { code, key, ctrlKey, altKey, shiftKey } = event
+  const { code, key, ctrlKey, altKey, shiftKey, metaKey } = event
   const own = /^[a-z]$/i.test(key) ? key.toUpperCase() : code.replace(/^(Key|Digit)/, '')
-  const held = [ctrlKey, altKey, shiftKey]
+  const held = [ctrlKey || metaKey, altKey, shiftKey]
   return [...MODIFIERS.filter((_, i) => held[i]), own].join('+')
 }
 const inOrder = (key: string) => {
@@ -43,13 +46,7 @@ export class OwnActions extends Places<Action> implements Actions {
     const wanted = inOrder(bound.key)
     const user = this.userOf(wanted)
     const first = user ? '' : wanted
-    // Without a key too, if another one has got it
-    const chosen = read()[name]
-    const own = {
-      bound,
-      first,
-      key: chosen === undefined || (chosen && this.userOf(chosen)) ? first : chosen,
-    }
+    const own = { bound, first, key: this.chosen(name) ?? first }
     if (user && !own.key)
       console.warn(
         `${bound.label}: ${user} uses ${wanted}. Choose another key on the page Controls`
@@ -58,6 +55,12 @@ export class OwnActions extends Places<Action> implements Actions {
     return () => {
       if (this.bound.get(name) === own) this.bound.delete(name)
     }
+  }
+
+  /** The key that the player has given it, or none. Nothing if he has not, or something else is on that key now. */
+  private chosen(name: string): string | undefined {
+    const key = read()[name]
+    return key && this.userOf(key) ? undefined : key
   }
 
   /** The action on this key. */
@@ -93,38 +96,43 @@ export class OwnActions extends Places<Action> implements Actions {
   change(name: string, event: KeyboardEvent): void {
     const one = this.bound.get(name)
     if (!one) return
-    const other = this.bound.get(this.find(event) ?? '')
-    if (other) other.key = one.key
+    const other = this.on(nameOf(event))
+    if (other) other[1].key = one.key
     one.key = nameOf(event)
-    this.keep()
+    this.keep(other ? [name, other[0]] : [name])
   }
   clear(name: string): void {
     const one = this.bound.get(name)
     if (!one) return
     one.key = ''
-    this.keep()
+    this.keep([name])
   }
-  /** The game has got other keys, and what is on one of them gets back what it had at first. */
-  putBack(): void {
-    for (const one of this.bound.values()) {
-      if (!one.key || !this.isTaken(one.key)) continue
-      one.key = ''
-      if (!this.userOf(one.first)) one.key = one.first
+  /**
+   * The game has other keys now. What is on one of them gets back what it had at first, and the choice of the player
+   * counts again once its key is free. So nothing is kept here.
+   */
+  gameHasOtherKeys(): void {
+    const all = [...this.bound]
+    for (const [, one] of all) if (one.key && this.isTaken(one.key)) one.key = ''
+    for (const [name, one] of all) {
+      const key = this.chosen(name)
+      if (key) one.key = key
+      else if (!one.key && key === undefined && !this.userOf(one.first)) one.key = one.first
     }
-    this.keep()
   }
   reset(): void {
     const all = [...this.bound.values()]
     for (const one of all) one.key = ''
     // Two can have wanted the same one
     for (const one of all) one.key = this.on(one.first) ? '' : one.first
-    this.keep()
+    this.keep([...this.bound.keys()])
   }
 
-  private keep(): void {
-    // Those of mods that are off stay
+  /** Those of mods that are off stay, and those whose key belongs to the game for now. */
+  private keep(names: string[]): void {
     const all = read()
-    for (const [name, { key, first }] of this.bound) {
+    for (const name of names) {
+      const { key, first } = this.bound.get(name)!
       if (key === first) delete all[name]
       else all[name] = key
     }

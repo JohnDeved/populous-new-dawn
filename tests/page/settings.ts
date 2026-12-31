@@ -567,8 +567,23 @@ if (runs('keys')) {
   await field('Hut').click()
   await page.keyboard.press('b')
   say((await field('Hut').textContent()) === 'Taken', 'B is not free')
+  const height = async () =>
+    (await page
+      .locator('.pop-row', { has: page.getByText('Call to arms', { exact: true }) })
+      .boundingBox())!.height
+  const before = await height()
   await field('Call to arms').click()
   await page.screenshot({ path: 'work/settings-no-key.png' })
+  say((await height()) === before, 'the row stays as high while its field waits')
+  await field('Command tracking').click()
+  say(
+    (await field('Command tracking').textContent()) === 'A key or',
+    'the next field waits at once'
+  )
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  say((await field('Command tracking').textContent()) === '#', 'Esc on None gives up too')
+  await field('Call to arms').click()
   await press(page, '.pop-keys .pop-button', 'None', false)
   say((await field('Call to arms').textContent()) === '', 'None takes the key away')
   await field('Hut').click()

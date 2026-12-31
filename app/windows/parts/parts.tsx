@@ -623,6 +623,13 @@ export function KeyField({
     // None beside it needs its click
     if (!currentTarget.contains(relatedTarget)) setWaits(false)
   }
+  function giveUp(event: KeyboardEvent) {
+    // On None too it is not the window that closes
+    if (!waits || event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    event.stopPropagation()
+    setWaits(false)
+  }
   function clear() {
     setWaits(false)
     onClear()
@@ -632,6 +639,7 @@ export function KeyField({
     <div
       className="pop-keys"
       onMouseDown={event => waits && event.preventDefault()}
+      onKeyDown={giveUp}
       {...{ onBlur }}
     >
       <button

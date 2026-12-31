@@ -192,6 +192,10 @@
   display: flex;
   gap: calc(4 * var(--u));
 
+  /* In one line, or the row would grow while it waits, and what lies below would move away from the next click */
+  > button {
+    white-space: nowrap;
+  }
   > .pop-key {
     flex: 1;
   }

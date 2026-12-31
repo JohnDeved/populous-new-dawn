@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Controls } from '../app/parts.ts'
-import { isBuilt, isPacked } from '../bridge/built.ts'
+import { Recorder } from '../app/developer/record.ts'
+import { checksum, Playback, setUp } from '../app/developer/recording.ts'
+import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { Game } from '../bridge/game.ts'
+import { TUTORIAL } from '../bridge/situation.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
@@ -26,9 +30,6 @@ function give(controls: Controls, name: string, code: string, more = {}): boolea
 
 async function mission() {
   const game = await begin()
-  const { page, controls } = connect(game)
-  // The keys are read there, before a mission
-  game.engine.call('set_up_menus')
   const { globals, player, state } = game
   // He knows both buildings and both spells, and has shots
   const profile = game.view(
@@ -38,6 +39,11 @@ async function mission() {
   profile.buildings |= (1 << HUT) | (1 << TOWER)
   for (const spell of [LIGHTNING, FIRESTORM])
     game.engine.call('set_spell_stock', globals.player_tribe, spell, 2)
+  // The keys are read there, before a mission
+  game.engine.call('set_up_menus')
+  const start = game.engine.bytes.slice()
+  const { page, controls } = connect(game)
+  game.engine.call('set_up_menus')
   let ticks = 0
   const tick = () => {
     controls.move(0.025)
@@ -65,7 +71,7 @@ async function mission() {
     game.order(DESELECT, 0, 0)
     for (let i = 0; i < 9; i++) tick()
   }
-  return { game, page, controls, globals, player, tick, tap, turnTo, drop }
+  return { game, start, page, controls, globals, player, tick, tap, turnTo, drop }
 }
 
 test('keys take what the panel shows, whatever page of it is open', { skip }, async () => {
@@ -104,6 +110,60 @@ test('keys take what the panel shows, whatever page of it is open', { skip }, as
   }
 })
 
+const seen = ({ globals, player }: Game) => [
+  globals.pointer_tool,
+  globals.selected_spell,
+  globals.preview_menu_entry,
+  player.selected_count,
+]
+test('a recording plays these keys again', { skip }, async () => {
+  for (const code of ['Digit7', 'KeyO', 'KeyJ', 'KeyU']) {
+    const { game, start, controls, tap, globals } = await mission()
+    assert.ok(give(controls, 'Hut', 'KeyJ'))
+    assert.ok(give(controls, 'Lightning', 'KeyO'))
+    assert.ok(give(controls, 'Select Shaman', 'KeyU'))
+    const recorder = new Recorder(game, false)
+    recorder.start()
+    tap('PageUp')
+    tap(code)
+    assert.notEqual(globals.pointer_tool, NOTHING, code)
+    const recording = recorder.result!
+    const again = new Game(readProgram())
+    again.restore([{ address: 0, content: start }])
+    setUp(again, recording)
+    const playback = new Playback(again, recording)
+    while (playback.step());
+    assert.deepEqual(seen(again), seen(game), code)
+    assert.equal(checksum(again), checksum(game), code)
+  }
+})
+
+test('a page that the game keeps shut gives nothing', { skip }, async () => {
+  const { game, controls, globals, tap, drop, player } = await mission()
+  assert.ok(give(controls, 'Hut', 'KeyJ'))
+  const pages = game.list('buttons', 'button').filter(({ id }) => id === 38 || id === 39)
+  assert.equal(pages.length, 2)
+  // Only the script of the tutorial shuts them. In a mission the engine opens them again
+  globals.load_level_flags |= TUTORIAL
+  for (const page of pages) page.enabled = 0
+  drop()
+  tap('KeyJ')
+  tap('Digit7')
+  assert.equal(globals.pointer_tool, NOTHING)
+  for (const page of pages) page.enabled = 1
+  tap('KeyJ')
+  assert.equal(globals.pointer_tool, BUILDING)
+  // A script protects his people, and he has no Braves
+  drop()
+  const braves = player.people_by_model + 4
+  const count = game.engine.data.getUint16(braves, true)
+  player.flags |= 0x200000
+  game.engine.data.setUint16(braves, 0, true)
+  tap('KeyJ')
+  assert.equal(globals.pointer_tool, NOTHING)
+  game.engine.data.setUint16(braves, count, true)
+})
+
 test('a key does nothing for what the player cannot have', { skip }, async () => {
   const { controls, globals, tap, game } = await mission()
   assert.ok(give(controls, 'Volcano', 'KeyJ'))
@@ -115,6 +175,9 @@ test('a key does nothing for what the player cannot have', { skip }, async () =>
   assert.ok(give(controls, 'Lightning', 'KeyO'))
   tap('KeyO')
   assert.equal(globals.pointer_tool, NOTHING)
+  game.engine.call('set_spell_stock', globals.player_tribe, LIGHTNING, 1)
+  tap('KeyO')
+  assert.equal(globals.pointer_tool, SPELL)
 })
 
 test('every key can be taken away, and is free then', { skip }, async () => {
@@ -155,6 +218,14 @@ test('a key that moves the camera again leaves its spell', { skip }, async () =>
   controls.originalKeys = false
   assert.equal(nameOf(controls, 'Lightning').key, '')
   assert.equal(nameOf(controls, 'Firestorm').key, '7')
+  controls.originalKeys = true
+  assert.equal(nameOf(controls, 'Lightning').key, 'W')
+})
+
+test('Command is Ctrl here too', { skip }, async () => {
+  const { controls } = await mission()
+  assert.ok(give(controls, 'Hut', 'KeyB', { metaKey: true }))
+  assert.equal(nameOf(controls, 'Hut').key, 'Ctrl+B')
 })
 
 test('the first keys of spells are not free for a mod', { skip }, async () => {

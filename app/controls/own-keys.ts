@@ -71,7 +71,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       if (!keys.reaches(keys.codeOf(row)) && !others(row, first).length) Object.assign(row, first)
     }
     keep()
-    actions?.putBack()
+    actions?.gameHasOtherKeys()
   }
 
   // The table is fresh after the start of the program
@@ -87,6 +87,8 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       }
       keys.learn()
       keys.switched = putBack
+      // The first time that the keys of the game are known
+      actions?.gameHasOtherKeys()
     },
   })
 
