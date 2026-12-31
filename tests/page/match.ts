@@ -689,6 +689,9 @@ async function follow({ net, page }: Seat) {
       [page, own],
     ] as const)
       await one.evaluate(hd => settings.set('2d-hd', hd), look)
+    // The old look stays until the new one is made
+    await wait(500)
+    for (const one of [host, page]) await one.evaluate('picture.settled')
     await wait(2000)
     for (const one of [host, page]) await one.evaluate(() => probe.look())
     // He ends where he was, but looks another way

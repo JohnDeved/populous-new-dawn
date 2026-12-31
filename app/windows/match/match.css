@@ -787,6 +787,9 @@
     margin: 0 0 calc(3 * var(--u));
   }
   .pop-chat {
+    /* The line above it is for the room */
+    border: 0;
+    padding: 0;
     position: absolute;
     left: calc(38 * var(--u));
     bottom: calc(26 * var(--u));
