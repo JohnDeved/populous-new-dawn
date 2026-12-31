@@ -635,5 +635,5 @@ test('in free flight Q and E change the height, and the right button looks aroun
   const heard = tick()
   assert.deepEqual(moves().slice(1), [TURNS_VIEW, 40, 20])
   fire('mouseup', { button: RIGHT })
-  assert.ok(![...heard, ...tick()].some(one => /^f1/.test(String(one))))
+  assert.ok(![...heard, ...tick()].some(one => String(one).startsWith('f1')))
 })

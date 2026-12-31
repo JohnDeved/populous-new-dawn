@@ -626,8 +626,6 @@ if (trouble) {
 /** Nobody's eyes: no panel, and with the free zoom the camera flies. Then all is as before. */
 async function fly(page: Page) {
   const at = () => page.evaluate(() => ({ ...camera.seen, high: camera.zoom.high }))
-  const isFar = (one: { x: number; y: number }, two: { x: number; y: number }) =>
-    Math.hypot(one.x - two.x, one.y - two.y) > 500
   await press(page, /^free$/i)
   await page.waitForFunction('!game.showsPanel && room.eyes === undefined', undefined, {
     timeout: 5000,
@@ -636,7 +634,7 @@ async function fly(page: Page) {
     // The match has opened
     await page.waitForFunction('!camera.zoom.moves', undefined, { timeout: 10_000 })
     await wait(1000)
-    const start = await at()
+    const first = await at()
     await page.keyboard.down('q')
     await wait(1500)
     await page.keyboard.up('q')
@@ -647,9 +645,9 @@ async function fly(page: Page) {
     await page.keyboard.up('w')
     await wait(1000)
     const there = await at()
-    report(low.high < start.high / 2 && isFar(low, there), '  he flies down and ahead', [
-      ...[start.high, low.high, there.high].map(Math.round),
-    ])
+    const way = Math.hypot(there.x - low.x, there.y - low.y)
+    const heights = [first.high, low.high, there.high].map(Math.round)
+    report(low.high < first.high / 2 && way > 500, '  he flies down and ahead', heights)
   }
   await page.keyboard.press('Tab')
   await page.waitForFunction('game.showsPanel && !camera.inFlight', undefined, { timeout: 5000 })
