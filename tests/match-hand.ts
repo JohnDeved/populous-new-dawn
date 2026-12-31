@@ -475,6 +475,11 @@ export async function createHand() {
       if (keys.length) holding(keys.join('+'), pressIt)
       else pressIt()
     },
+    /** What has no key of its own gets J, and he presses that. */
+    ownKey(action: string) {
+      controls.ownKeys!.change(action, { code: 'KeyJ', key: 'j' } as KeyboardEvent)
+      this.key('J')
+    },
     /** A button of the control panel, by the function that a click on it calls. */
     button(call: string, key?: number, button = LEFT) {
       const { address } = engine.description.functions[call]!

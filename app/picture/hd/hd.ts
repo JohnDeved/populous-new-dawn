@@ -69,6 +69,8 @@ import { Weather } from './weather.ts'
 import { weatheredRoof } from './wet.ts'
 import { Wind } from './wind.ts'
 
+export { detailsFile } from './ground.ts'
+
 /** What each level leaves out. */
 const LEVELS = {
   /**

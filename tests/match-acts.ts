@@ -42,6 +42,12 @@ export function acts(hand: Hand): Record<string, Act> {
     key('PageUp')
     button(call, model, side)
   }
+  /** Spells or buildings, by keys that he has given them. */
+  const byKeys = (what: string) => () =>
+    hand.actions
+      .names()
+      .filter(name => name.startsWith(what))
+      .forEach(name => hand.ownKey(name))
   const withKey = (keys: string, act: () => void) => () => holding(keys, act)
 
   return {
@@ -247,6 +253,11 @@ export function acts(hand: Hand): Record<string, Act> {
       'chosen brave',
     ],
     'find people': [() => key('T'), 'nothing', 'camera'],
+    'choose the Shaman, a key of his own': [
+      () => hand.ownKey('shaman'),
+      'choose one of kind 7 with task 0',
+      'chosen shaman',
+    ],
     'only near people, key': [() => key('L'), 'only near 1', 'near'],
     'let go after an order, key': [() => key('Shift+L'), 'nothing', 'options'],
 
@@ -298,6 +309,12 @@ export function acts(hand: Hand): Record<string, Act> {
     'spell, key 8': [() => (key('8'), click([4, 12])), 'walk and cast 14 at 4,12', 'nothing'],
     'spell, key 9': [() => (key('9'), click([4, 12])), 'walk and cast 4 at 4,12', 'nothing'],
     'spell, key 0': [() => (key('0'), click([4, 12])), 'walk and cast 19 at 4,12', 'nothing'],
+    'spell, a key of his own': [
+      () => (hand.ownKey('spell 2'), click([4, 12])),
+      'walk and cast 2 at 4,12',
+      'nothing',
+    ],
+    'all spells, keys of his own': [byKeys('spell '), 'nothing', 'hand a spell'],
     'a spell stops charging': [() => spell(3, RIGHT), 'spell 3 does not charge', 'nothing'],
     'only one spell charges': [
       withKey('Ctrl', () => spell(3, RIGHT)),
@@ -321,6 +338,16 @@ export function acts(hand: Hand): Record<string, Act> {
       () => (click('brave'), take(HUT), click(site(0))),
       'choose brave; building in hand; build 1 at -7,10',
       'chosen brave; tab',
+    ],
+    'a hut, a key of his own': [
+      () => (hand.ownKey('building 1'), click(site(0))),
+      'building in hand; build 1 at -7,10',
+      'nothing',
+    ],
+    'all buildings, keys of his own': [
+      byKeys('building '),
+      Array(9).fill('building in hand').join('; '),
+      'hand a building',
     ],
     'two huts': [
       () => (take(HUT), holding('Ctrl', () => click(site(0))), click(site(1))),
