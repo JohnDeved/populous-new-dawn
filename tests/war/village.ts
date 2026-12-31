@@ -46,7 +46,7 @@ const village: Village = {
 }
 /**
  * From weak to strong. More than this the numbers do not give: more buildings at once, larger or more frequent attacks
- * and an earlier first one make it no stronger. Weak loses to the first champion each time.
+ * and an earlier first one make it no stronger. Weak lost all of 8 matches to the first hands.
  */
 export const VILLAGES = {
   weak: {
