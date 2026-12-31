@@ -176,7 +176,7 @@ export interface Result {
   /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
   sounds: number[]
   /** Voices for attack groups in the plain game, and for each of the same players how his were different. */
-  marches: { all: number; players: Record<'lost' | 'extra' | 'otherSize', number>[] }
+  marches: { all: number; players: Record<'unheard' | 'fewer' | 'extra' | 'otherSize', number>[] }
   /** Tribes that are out, and what each player was told at the end. */
   out: boolean[]
   ends: Match['result'][]
@@ -473,13 +473,19 @@ function checkObjects(game: Game) {
 /** In the turns that count. The same group is one with the same leader at about the same time. */
 function differences(all: March[], heard: March[], counts: (turn: number) => boolean) {
   const left = [...all]
-  const result = { lost: 0, extra: 0, otherSize: 0 }
-  for (const { turn, leader, size } of heard) {
-    const at = left.findIndex(one => one.leader === leader && Math.abs(one.turn - turn) <= NEAR)
-    if (at < 0) result.extra += Number(counts(turn))
-    else if (left.splice(at, 1)[0]!.size !== size) result.otherSize++
+  const result = { unheard: 0, fewer: 0, extra: 0, otherSize: 0 }
+  const isNear = (one: March, other: March) =>
+    one.leader === other.leader && Math.abs(one.turn - other.turn) <= NEAR
+  for (const one of heard) {
+    const at = left.findIndex(other => isNear(one, other))
+    if (at < 0) result.extra += Number(counts(one.turn))
+    else if (left.splice(at, 1)[0]!.size !== one.size) result.otherSize++
   }
-  result.lost = left.filter(({ turn }) => counts(turn)).length
+  result.fewer = left.filter(({ turn }) => counts(turn)).length
+  // Nothing at all of a group. Of one that is told three times in a second, one time can fall into a hole of the line
+  result.unheard = all.filter(
+    one => counts(one.turn) && !heard.some(other => isNear(one, other))
+  ).length
   return result
 }
 

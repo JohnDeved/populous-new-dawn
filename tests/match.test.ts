@@ -107,9 +107,12 @@ if (!serve(import.meta.url, playMatch)) {
           // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
           const { all, players } = result.marches
           if (plans === SHORT) assert.ok(all > 10, `only ${all} marches`)
-          for (const { lost, extra, otherSize } of players) {
-            const what = `of ${all} marches lost ${lost}, extra ${extra}, wrong size ${otherSize}`
-            assert.ok(lost < 3 && extra < 10 + all / 8 && otherSize < 8, what)
+          for (const { unheard, fewer, extra, otherSize } of players) {
+            const what = `of ${all} marches ${unheard} unheard, ${fewer} fewer, ${extra} extra, ${otherSize} of another size`
+            assert.ok(
+              !unheard && fewer < 3 + all / 20 && extra < 10 + all / 8 && otherSize < 8,
+              what
+            )
           }
           for (const seat of left) assert.ok(result.out[seat])
           // Who has won can still lose his people afterwards
