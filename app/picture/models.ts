@@ -386,9 +386,10 @@ function createMaterial(
       const { x: dirt, y: size } = deep!.yz
       const map = view.camera.add(point.xz.mul(2)).div(512)
       const { colour, slopes, rough } = hd.materials.heap(map, along.mul(CRUMBS), slope)
-      // Patches of two sizes and single crumbs
-      const large = hd.materials.wander(along.mul(2.3)).toVar()
-      const small = hd.materials.wander(along.mul(5.9).add(0.37)).toVar()
+      // Patches of two sizes and single crumbs. Small things have small ones, and each thing has its own
+      const cell = view.camera.add(home!.mul(2)).div(512).floor()
+      const large = hd.materials.wander(along.mul(1.5).div(size.sqrt()).add(cell.mul(0.37))).toVar()
+      const small = hd.materials.wander(along.mul(5.9).add(cell.mul(0.61))).toVar()
       const uneven = large.x
         .mul(1.1)
         .add(small.x.mul(0.7))
