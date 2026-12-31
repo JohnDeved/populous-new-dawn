@@ -4,8 +4,10 @@ import { test } from 'node:test'
 import type { RoomSeat, Talk, Watcher } from '../../parts.ts'
 import { createPeople } from './people.ts'
 
-const seat = (name: string): RoomSeat => ({
+/** `number`: a server of before gives none. */
+const seat = (name: string, number?: number): RoomSeat => ({
   name,
+  number,
   ready: false,
   out: false,
   here: true,
@@ -15,6 +17,7 @@ const seat = (name: string): RoomSeat => ({
 function room() {
   let tell: () => void
   const made = {
+    link: 'one',
     seats: [null, null, null, null] as (RoomSeat | null)[],
     watchers: [] as Watcher[],
     talk: [] as Talk[],
@@ -24,7 +27,7 @@ function room() {
     },
   }
   const people = createPeople(made)
-  const change = (what: Partial<Pick<typeof made, 'seats' | 'watchers' | 'talk'>>) => {
+  const change = (what: Partial<Pick<typeof made, 'link' | 'seats' | 'watchers' | 'talk'>>) => {
     Object.assign(made, what)
     tell()
   }
@@ -93,4 +96,75 @@ test('two of the same name are two, from the first look on', () => {
   assert.deepEqual(shown(), ['Ann: hi', 'Bob: hello'])
   people.mute(people.at(0)!, true)
   assert.deepEqual(shown(), ['Bob: hello'])
+})
+
+test('a mute goes with the number: not to the colour, and not to another one with the same name', () => {
+  const { people, change, say, shown } = room()
+  change({ seats: [seat('Ann', 4), seat('Guest', 5), seat('Guest', 6), null] })
+  people.mute(people.at(1)!, true)
+  // They swap their colours, and the loud one goes on to those who watch
+  change({ seats: [seat('Ann', 4), seat('Guest', 6), seat('Guest', 5), null] })
+  say(1, 'friend')
+  say(2, 'loud')
+  change({
+    seats: [seat('Ann', 4), seat('Guest', 6), null, null],
+    watchers: [{ who: 5, name: 'Guest' }],
+  })
+  say(5, 'loud')
+  // Another name does not help him
+  change({ watchers: [{ who: 5, name: 'Ann' }] })
+  say(5, 'loud')
+  say(0, 'hi')
+  assert.deepEqual(shown(), ['Guest: friend', 'Ann: hi'])
+})
+
+test('a new one is never muted, and who comes back with another number is known by his name', () => {
+  const { people, change } = room()
+  const isMuted = (who: number) => people.at(who)!.muted
+  const [ann, bob] = [seat('Ann', 4), seat('Bob', 5)]
+  for (const name of ['Guest', 'Guest 6']) {
+    change({ seats: [ann, bob, seat(name, 6), null] })
+    people.mute(people.at(2)!, true)
+    change({ seats: [ann, bob, null, null] })
+    change({ seats: [ann, bob, seat(name, 7), null] })
+    assert.ok(!isMuted(2), name)
+    change({ seats: [ann, bob, null, null] })
+  }
+  people.mute(people.at(1)!, true)
+  change({ seats: [ann, null, null, null] })
+  // Another one gets his number
+  change({ seats: [ann, seat('Cat', 5), null, null] })
+  assert.ok(!isMuted(1))
+  change({ seats: [ann, seat('Cat', 5), null, seat('Bob', 8)] })
+  assert.ok(isMuted(3))
+  // A second Bob is not the first one, also when that one loads the page again
+  change({ seats: [ann, seat('Bob', 9), null, seat('Bob', 8)] })
+  assert.deepEqual([isMuted(1), isMuted(3)], [false, true])
+})
+
+test('who is beaten and watches is still the same person, also in the next room', () => {
+  const { people, change, say, shown } = room()
+  const [ann, bob] = [seat('Ann', 4), seat('Bob', 5)]
+  change({ seats: [ann, bob, null, null] })
+  people.mute(people.at(1)!, true)
+  const out = { ...bob, out: true, here: false }
+  change({ seats: [ann, out, null, null], watchers: [{ who: 5, name: 'Bob' }] })
+  assert.equal(people.at(5), people.at(1))
+  say(5, 'loud')
+  assert.deepEqual(shown(), [])
+  change({ link: 'two', seats: [null, null, null, null], watchers: [] })
+  change({ seats: [ann, seat('Bob', 6), null, null] })
+  assert.ok(people.at(1)!.muted)
+})
+
+test('in the next room the numbers begin anew, and a mute stays with the name', () => {
+  const { people, change } = room()
+  change({ seats: [seat('Ann', 4), seat('Bob', 5), seat('Cat', 6), null] })
+  people.mute(people.at(1)!, true)
+  change({ link: 'two', seats: [null, null, null, null] })
+  change({ seats: [seat('Ann', 4), seat('Bob', 6), seat('Cat', 5), null] })
+  assert.deepEqual(
+    [1, 2].map(who => people.at(who)!.muted),
+    [true, false]
+  )
 })

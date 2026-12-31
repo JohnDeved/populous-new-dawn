@@ -29,6 +29,7 @@ interface Window {
   /** So large he wants what they press, 1 for the usual size. */
   finger?: number
   full?: Screen['full']
+  talks?: boolean
 }
 
 /** Without the rounding error that would make 479.99999999999994 of 480. */
@@ -43,7 +44,7 @@ const units = (value: number) => Math.round(value * 1e6) / 1e6
  * messages and tooltips even more.
  */
 export function screenOf(window: Window, { seen = 1, panel = PANEL } = {}): Screen {
-  const { ratio, fingers = false, finger = 1, edges = NO_EDGES, full } = window
+  const { ratio, fingers = false, finger = 1, edges = NO_EDGES, full, talks } = window
   const [width, height] = [Math.round(window.width * ratio), Math.round(window.height * ratio)]
   const own = Math.min(width / WIDTH, height / HEIGHT)
   const scale = own / seen
@@ -55,6 +56,7 @@ export function screenOf(window: Window, { seen = 1, panel = PANEL } = {}): Scre
     panel: panel * seen,
     fingers,
     full,
+    talks,
     zoom: seen,
     seen,
     fold: 0,
@@ -103,6 +105,7 @@ export const sameScreen = (a: Screen | undefined, b: Screen): boolean =>
     a.finger === b.finger &&
     a.fingers === b.fingers &&
     a.full === b.full &&
+    a.talks === b.talks &&
     a.fold === b.fold &&
     a.above === b.above &&
     a.below === b.below &&

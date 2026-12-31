@@ -15,7 +15,7 @@ import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
 import { originalPart } from '../../bridge/drawn-land.ts'
-import { Final } from './final.ts'
+import { Final, smaaFile } from './final.ts'
 import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
@@ -172,6 +172,20 @@ export async function createPicture(
   /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
   let halfDressed = false
 
+  /** Over with the next choice of the player. */
+  let chooses = Promise.withResolvers<void>()
+  /** The file of a look can take a minute after a release. Nobody waits for it who does not want that look any more. */
+  async function comes(file: () => Promise<unknown>, isWanted: () => boolean) {
+    // If it does not come, whoever needs it finds that out
+    const isOver = () => Promise.allSettled([file()])
+    while (isWanted() && !(await Promise.race([isOver(), chooses.promise])));
+  }
+  const hdComes = () => comes(hdFile, () => looks.hd !== 'off')
+  async function smoothen() {
+    await comes(smaaFile, () => smooth === 'smaa')
+    await final?.restyle(smooth)
+  }
+
   function make(forceWebGL: boolean) {
     const renderer = new WebGPURenderer({
       canvas,
@@ -211,9 +225,8 @@ export async function createPicture(
     const scene = new Scene()
     scene.matrixWorldAutoUpdate = false
     final = new Final(game, renderer, scene, camera, looks, mods)
-    await final.restyle(smooth)
-    // If it does not come, `dressHd` says so
-    if (looks.hd !== 'off') await hdFile().catch(() => {})
+    await smoothen()
+    await hdComes()
     // From here on without a pause, or a picture is drawn before anything is loaded
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact, mods.tiles)
@@ -282,9 +295,11 @@ export async function createPicture(
 
   /** Rebuilding and bringing in a mission wait for each other. */
   let work = Promise.resolve()
+  let jobs = 0
   function next(step: () => Promise<void>): Promise<void> {
+    jobs++
     const done = work.then(step)
-    work = done.catch(() => {})
+    work = done.catch(() => {}).finally(() => void jobs--)
     return done
   }
 
@@ -304,7 +319,7 @@ export async function createPicture(
       if (stage.hd) await stage.hd.mission()
       ground.mission(picture.wholeFeet && !exact)
       await Promise.all(layers.map(layer => layer.mission?.()))
-      await final!.restyle(smooth)
+      await smoothen()
       await dress(stage)
       await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
     } finally {
@@ -319,7 +334,7 @@ export async function createPicture(
     // 2D-HD has many shaders. The last picture stays until they are there
     halfDressed = looks.hd !== 'off' || Boolean(stage?.hd)
     try {
-      if (edges) await final?.restyle(smooth)
+      if (edges) await smoothen()
       if (stage && isOther) await dress(stage)
       if (!stage?.hd || !prepared.has(ON_GROUND)) return
       prepared.clear()
@@ -357,6 +372,7 @@ export async function createPicture(
 
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
   async function dressHd(on: Stage) {
+    await hdComes()
     const level = exact ? 'off' : looks.hd
     if (level === (on.hd?.level ?? 'off')) return
     const before = on.hd
@@ -516,6 +532,9 @@ export async function createPicture(
     get settled() {
       return work
     },
+    get isSettled() {
+      return !jobs
+    },
     get smooth() {
       return smooth
     },
@@ -546,11 +565,13 @@ export async function createPicture(
     change(given) {
       if (exact) return
       Object.assign(looks, given)
+      chooses.resolve()
+      chooses = Promise.withResolvers()
       const before = smooth
       smooth = smoothNow()
       next(async () => {
         // Until it comes the game goes on as it was
-        if (looks.hd !== 'off') await hdFile().catch(() => {})
+        await hdComes()
         // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
         // that it does not need
         if ((isPlain() || looks.hd !== 'off') && built !== wanted()) {

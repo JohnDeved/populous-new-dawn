@@ -5,10 +5,11 @@ import type { Told } from './line.ts'
 
 const CODE = /^[a-z0-9]{10,20}$/
 
-/** The code in what somebody has typed or pasted: a whole link, or the code alone. */
+/** The code in what somebody has typed or pasted: a whole link, or the code alone. Signs around it do not count. */
 export function codeOf(link: string): string | undefined {
-  const words = link.trim().toLowerCase()
-  const code = words.match(/[?&]match=([^&#\s]*)/)?.[1] ?? words
+  const words = link.toLowerCase()
+  const inLink = words.match(/[?&]match=([a-z0-9]*)/)?.[1]
+  const code = inLink ?? words.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
   return CODE.test(code) ? code : undefined
 }
 
@@ -53,17 +54,17 @@ export function updatesOf({ seats, watching }: Told): string | undefined {
 
 /**
  * What the match waits for, as the player reads it. The host is ready when he starts it. Without a line nobody is
- * waited for, because the server leaves him out. `loaded`: the files of the map are here.
+ * waited for, because the server leaves him out. `lacks`: what this page still waits for.
  */
 export function missingOf(
   { seats, you, host, watching }: Told,
   map: NetworkMap,
-  loaded = true
+  lacks?: string
 ): string | undefined {
   const here = seats.map(one => (one?.here ? one : null))
   const fault = faultOf(here, map)
   if (fault) return fault
-  if (here[you] && !loaded) return 'Loading the map'
+  if (here[you] && lacks) return lacks
   if (you !== host && here[you]?.ready === false) return 'Waiting for you'
   const late = here.flatMap((one, seat) => (one && !one.ready && seat !== host ? [one.name] : []))
   if (late.length > 2) return `${late.length === 3 ? 'Three' : 'Four'} players are not ready`

@@ -141,24 +141,40 @@ export function Button({
   )
 }
 
+export const SURE = 'Sure?'
+/** The second click of a double click can come so late, in milliseconds. It is no yes. */
+const TWICE = 500
+
+/** Asks once more before it does something, for as long as it `lasts`. `what`: which of several things. */
+export function useSure<What = void>(does: (what: What) => void, lasts?: number) {
+  const [asked, setAsked] = useState<{ what: What; at: number }>()
+  const forget = useCallback(() => setAsked(undefined), [])
+  useEffect(() => {
+    if (!asked || lasts === undefined) return
+    const timer = setTimeout(forget, lasts)
+    return () => clearTimeout(timer)
+  }, [asked, lasts, forget])
+  const asks = (what: What) => asked !== undefined && asked.what === what
+  function press(what: What) {
+    if (!asks(what)) return setAsked({ what, at: performance.now() })
+    if (performance.now() - asked!.at < TWICE) return
+    forget()
+    does(what)
+  }
+  return { asks, press, forget }
+}
+
 /** A button that asks once more. It forgets that as soon as it loses the keys. */
 export function Sure({ children, onClick }: { children: string; onClick(): void }) {
-  const [asks, setAsks] = useState(false)
+  const { asks, press, forget } = useSure(onClick)
   return (
     <span
-      onBlur={() => setAsks(false)}
+      onBlur={forget}
       // In Safari a click gives a button no keys, and even takes them away
       onMouseDown={event => event.preventDefault()}
       onClick={({ target }) => (target as HTMLElement).focus()}
     >
-      <Button
-        onClick={() => {
-          if (asks) onClick()
-          setAsks(!asks)
-        }}
-      >
-        {asks ? 'Sure?' : children}
-      </Button>
+      <Button onClick={() => press()}>{asks() ? SURE : children}</Button>
     </span>
   )
 }
@@ -195,7 +211,8 @@ const takeKeys = (event: MouseEvent<HTMLElement>) => {
 
 interface Choices<T> extends Common {
   value: T
-  choices: readonly (readonly [value: T, label: ReactNode])[]
+  /** `asks`: in a list this one asks once more, and the list stays for that. */
+  choices: readonly (readonly [value: T, label: ReactNode, asks?: boolean])[]
   onChange(value: T): void
 }
 
@@ -270,6 +287,11 @@ export function Dropdown<T>({
     setOpen(undefined)
     button.current!.focus({ preventScroll: true })
   }, [])
+  function pick(index: number) {
+    close()
+    if (now !== index) onChange(choices[index]![0])
+  }
+  const { asks, press, forget } = useSure(pick)
 
   // The list floats over the scrolling page. Open upwards if there is more room there.
   useLayoutEffect(() => {
@@ -366,6 +388,7 @@ export function Dropdown<T>({
         type="button"
         ref={button}
         onClick={event => {
+          forget()
           if (open) close()
           else setOpen({ at: event.currentTarget.getBoundingClientRect(), count: choices.length })
         }}
@@ -391,18 +414,16 @@ export function Dropdown<T>({
           onMouseDown={event => event.preventDefault()}
         >
           <List>
-            {choices.map(([one, label], index) => (
+            {choices.map(([, label, isAsked], index) => (
               <button
                 type="button"
                 key={index}
                 tabIndex={-1}
                 className={index === now ? 'pop-current' : ''}
-                onClick={() => {
-                  close()
-                  if (now !== index) onChange(one)
-                }}
+                onClick={() => (isAsked ? press(index) : pick(index))}
+                onBlur={forget}
               >
-                {label}
+                {asks(index) ? SURE : label}
               </button>
             ))}
           </List>
@@ -660,6 +681,10 @@ export function KeyField({
   )
 }
 
+/** The keys choose among the words of a Japanese, Chinese or Korean keyboard. Safari only says it with the number. */
+export const isForWords = ({ nativeEvent }: KeyboardEvent): boolean =>
+  nativeEvent.isComposing || nativeEvent.keyCode === 229
+
 /** A line to type into. Enter takes it. */
 export function Field({
   value,
@@ -673,6 +698,7 @@ export function Field({
   placeholder?: string
 }) {
   function onKeyDown(event: KeyboardEvent) {
+    if (isForWords(event)) return event.stopPropagation()
     if (event.key === 'Enter') onEnter?.()
     // The others are letters, and not for the window
     if (['Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) return

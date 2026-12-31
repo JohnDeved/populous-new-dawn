@@ -9,7 +9,6 @@
  */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { mock } from 'node:test'
 import { parseArgs } from 'node:util'
 import type { BrowserContext, Page } from 'playwright-core'
 import type { Flow } from '../../app/flow.ts'
@@ -26,6 +25,7 @@ import {
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
 import { readPng } from '../png.ts'
+import { matchServer } from './match-server.ts'
 import { builds, host, HOTEL, open, ROOT, sameGame, type Site } from './releases.ts'
 
 declare const [game, settings]: [Game, Settings]
@@ -170,38 +170,13 @@ const inMission = async (name: string, address = '?mission=2', context?: Browser
   return all
 }
 
-/** The real match server without a network, for all pages that are opened by `enter`. */
-async function matchServer() {
-  const { Place, answers } = await import('../../server/place.ts')
-  // Its clock is for tests that turn it
-  mock.timers.reset()
-  const places = new Map<string, InstanceType<typeof Place>>()
+/** `enter` opens pages that meet at the same match server. */
+async function rooms() {
+  const serve = await matchServer()
   return async function enter(name: string, code = 'new') {
     const [width, height] = SIZES.small
     const context = await browser.newContext({ viewport: { width, height } })
-    await context.routeWebSocket(/match\.stonehead\.app/, route => {
-      const { pathname, searchParams } = new URL(route.url())
-      const own = places.get(pathname) ?? new Place()
-      places.set(pathname, own)
-      const player = own.join('', Object.fromEntries(searchParams))
-      const { socket } = player
-      const bring = (data: unknown) =>
-        route.send(data instanceof Uint8Array ? Buffer.from(data) : (data as string))
-      for (const news of socket.got.splice(0))
-        bring(news instanceof Uint8Array ? news : JSON.stringify(news))
-      socket.heard = bring
-      socket.closed = () => void route.close()
-      route.onMessage(data => {
-        if (typeof data !== 'string') return player.bytes(new Uint8Array(data).buffer)
-        const answer = answers.get(data)
-        if (answer) route.send(answer)
-        else player.say(data)
-      })
-      route.onClose(() => {
-        delete socket.closed
-        player.gone()
-      })
-    })
+    await serve(context)
     const site = await host(() => first)
     const one = await tab(site, name, context)
     await one.go(`?match=${code}`)
@@ -708,7 +683,7 @@ const runs: Record<string, () => Promise<void>> = {
 
   /** People wait in a room, and a new version comes that plays another match. */
   async lobby() {
-    const enter = await matchServer()
+    const enter = await rooms()
     const ann = await enter('Ann')
     await ann.page.waitForFunction(() => room.state === 'waits' && room.options.map > 0)
     await ann.page.evaluate(() => room.choose({ map: 133 }))

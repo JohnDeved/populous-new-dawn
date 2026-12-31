@@ -98,6 +98,8 @@ export interface Screen {
    * there is no way, or no need.
    */
   full?: 'button' | 'lit' | 'advice' | undefined
+  /** A match runs, and he can write to the others. */
+  talks?: boolean | undefined
   /**
    * So much larger than the world is what a mission shows over it: `seen`, and more if the player uses
    * his fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
@@ -164,6 +166,8 @@ export interface Picture extends Part {
   change(looks: Partial<Looks>): void
   /** Over when all that was asked for so far is seen, or has failed. */
   readonly settled: Promise<void>
+  /** Whether it is over. Until then a mission would wait too. */
+  readonly isSettled: boolean
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
   /** What it would come to, whatever is chosen. */
@@ -971,8 +975,10 @@ export interface Room extends Part {
   readonly notice: string | undefined
   /** Way to the server and back in ms. */
   readonly trip: number | undefined
-  /** The files of the chosen map are here. */
+  /** The files of the chosen map are here, and the picture stands. */
   readonly loaded: boolean
+  /** He has come to a match that is over, and `again` leads to where its players go on. */
+  readonly goesOn: boolean
   readonly result: 'won' | 'lost' | undefined
   /** This page has no part in the match, and only watches it. Not in the room before it. */
   readonly watches: boolean

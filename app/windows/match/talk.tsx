@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { followersOf } from '../../../bridge/situation.ts'
-import { Button, Field } from '../parts/parts.tsx'
+import { Button, Field, isForWords } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
@@ -94,7 +94,14 @@ export function TalkLayer({ game, room, people }: Given) {
     return () => mod.remove()
   }, [game, room])
   useEffect(() => {
-    if (types) box.current!.querySelector('input')!.focus()
+    if (!types) return
+    box.current!.querySelector('input')!.focus()
+    // A finger beside it takes the keys from no field, so it shuts the chat here, also with its button
+    const shut = ({ target, pointerType }: PointerEvent) => {
+      if (pointerType !== 'mouse' && !box.current!.contains(target as Node)) setTypes(false)
+    }
+    addEventListener('pointerup', shut)
+    return () => removeEventListener('pointerup', shut)
   }, [types])
 
   function send() {
@@ -134,7 +141,8 @@ export function TalkLayer({ game, room, people }: Given) {
         ref={box}
         onBlur={() => setTypes(false)}
         onKeyDownCapture={event => {
-          if (event.key === 'Escape') setTypes(false)
+          // Among the words of a Japanese keyboard it only closes their list
+          if (event.key === 'Escape' && !isForWords(event)) setTypes(false)
           // The key that has opened it is still held
           else if (event.repeat && !text) event.preventDefault()
         }}
@@ -165,16 +173,21 @@ export function TalkLayer({ game, room, people }: Given) {
           </table>
         )}
         {types && room.watchers.length > 0 && (
-          <p className="pop-text pop-small">
+          <p className="pop-text pop-small pop-watchers">
             {room.watchers.length} watching: {room.watchers.map(({ name }) => name).join(', ')}
           </p>
         )}
-        {said
-          .filter(({ who }) => who)
-          .slice(types ? -MORE : -FEW)
-          .map(line => (
-            <Said key={line.id} {...{ line }} />
-          ))}
+        {/* Two, because the outer one begins at the last line when it scrolls */}
+        <div>
+          <div>
+            {said
+              .filter(({ who }) => who)
+              .slice(types ? -MORE : -FEW)
+              .map(line => (
+                <Said key={line.id} {...{ line }} />
+              ))}
+          </div>
+        </div>
         {types && (
           <Field
             value={text}

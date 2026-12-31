@@ -305,6 +305,7 @@ async function start() {
     rest: () => mods.rest(true),
     reach: update.reach,
     updateFor: update.inRoom,
+    stands: () => flow.ready && picture.isSettled,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
@@ -476,6 +477,7 @@ async function start() {
       fingers: controls.fingers,
       finger,
       full: offer(),
+      talks: room.state === 'plays' && !room.watches,
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock

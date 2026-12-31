@@ -40,7 +40,7 @@ import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
 import { TubePicture } from './tube.ts'
 
-const smaaFile = late(() => import('three/addons/tsl/display/SMAANode.js'))
+export const smaaFile = late(() => import('three/addons/tsl/display/SMAANode.js'))
 
 /** How often a card looks at each pixel for edges. */
 const SAMPLES: Partial<Record<Smooth, number>> = { msaa2: 2, msaa4: 4, msaa8: 8 }

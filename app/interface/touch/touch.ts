@@ -1,6 +1,6 @@
 /**
  * Buttons for what a finger cannot do on the world: the keys Ctrl and Alt, the right mouse button,
- * Space and Esc. They show only while they do something, with pictures of the original.
+ * Space, Esc and M. They show only while they do something, with pictures of the original.
  * app/controls/touch.ts carries them out. The one for the full screen is also for the mouse, in the
  * menus before a game.
  */
@@ -28,10 +28,10 @@ import { advice, corners, fullButton, fullInMenus } from './full.ts'
 
 /**
  * `add` is Ctrl: more people, one more order, the same building again. `guard` is Ctrl and Alt,
- * `away` the right mouse button, `turn` Space for a building, `menu` Esc. `up` and `down` show more of
+ * `away` the right mouse button, `turn` Space for a building, `menu` Esc, `chat` M in a match. `up` and `down` show more of
  * a page that is larger than the window.
  */
-type Name = 'menu' | 'full' | 'away' | 'turn' | 'add' | 'guard' | 'up' | 'down'
+type Name = 'menu' | 'full' | 'chat' | 'away' | 'turn' | 'add' | 'guard' | 'up' | 'down'
 
 /** Side in CSS pixels, and the least in units, which is the size of a message tab. */
 const [SIDE, LEAST] = [44, 32]
@@ -44,6 +44,7 @@ const LINE = 26
 const POINTERS = 'point0-0'
 const PICTURES: Partial<Record<Name, [file: string, picture: number]>> = {
   menu: [HFX, 472],
+  chat: [HFX, 173],
   away: [HFX, 449],
   turn: [POINTERS, 29],
   add: [HFX, 416],
@@ -79,7 +80,7 @@ function tools({ globals, player }: Game): Name[] {
 
 function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box }> {
   const { globals, state } = game
-  const { fingers, finger = 1, full, edges, scale, ratio, above, below } = screen
+  const { fingers, finger = 1, full, talks, edges, scale, ratio, above, below } = screen
   const inMenus = globals.interface_state === MENUS
   if (!fingers) {
     if (full && inMenus) yield { name: 'full', box: fullButton(screen) }
@@ -101,6 +102,7 @@ function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box 
   if (hasMenu) yield { name: 'menu', box: place(right, top) }
   if (full && inMenus) yield { name: 'full', box: fullButton(screen, side, GAP) }
   else if (full) yield { name: 'full', box: place(right - (hasMenu ? side + GAP : 0), top) }
+  if (talks) yield { name: 'chat', box: place(right - (full ? 2 : 1) * (side + GAP), top) }
   if (!playing || watches) return
   let y = bottom
   for (const name of tools(game)) {
