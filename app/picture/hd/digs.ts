@@ -8,7 +8,7 @@ import { int, uniform, uniformArray, vec4 } from 'three/tsl'
 import { type Node, Vector4 } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import { offsets } from '../banks.ts'
-import { MAP } from '../ground.ts'
+import { MAP, VAULT } from '../ground.ts'
 import { shortest } from '../objects.ts'
 import { beforeMarks } from '../planet.ts'
 import { Size } from '../size.ts'
@@ -18,12 +18,16 @@ import type { Stage } from '../stage.ts'
 import { bucketOf, cellOf, REACH, STEP } from '../view.ts'
 import type { Air } from './moods.ts'
 import type { Materials } from './ground.ts'
-import { CLINGING, EARTH, EARTH_CARD, MOUND, plumeCode } from './plumes.ts'
+import { CLINGING, EARTH, EARTH_CARD, EARTHS, MOUND, plumeCode } from './plumes.ts'
 import type { Smoke } from './smoke.ts'
 
 /** `object.class`, and in each the models that move in the ground: Vaults, Stone Heads and the stones of a Shaman. */
 const [BUILDING, SCENERY] = [2, 5]
-const [VAULT, HEAD, STONE] = [18, 9, 12]
+const [HEAD, STONE] = [9, 12]
+/** `object.state` of a Vault that sinks, and of a Head that rises or sinks. */
+const [VAULT_SINKS, HEAD_RISES, HEAD_SINKS] = [5, 11, 12]
+/** Who has not moved for so many turns rests. */
+const RESTS = 3
 /** Who stands less deep than this stands on the ground. */
 const LEAST = 3
 /** The ground breaks before something comes out, while it is so much deeper than it is high. */
@@ -75,8 +79,9 @@ interface Mover {
   /** How far its outline on the ground is in each direction, in units of the map, after this turn and the last. */
   outline: Float32Array
   before: Float32Array
-  /** Its number, and whether it comes out of the ground. */
+  /** Its number, or 0 once that belongs to something else. Its class and model, and whether it comes out of the ground. */
   id: number
+  kind: number
   rises: boolean
   /** The stone of a Shaman's place, which leaves the ground as it is. */
   isStone: boolean
@@ -105,6 +110,7 @@ export interface Hole {
 
 export class Digs {
   readonly movers = new Map<number, Mover>()
+  /** By place: another thing can get the number of one that is gone. */
   readonly holes = new Map<number, Hole>()
   /** They stand on the ground now or are gone, and only the earth around them has to settle. */
   private settling: Mover[] = []
@@ -140,6 +146,15 @@ export class Digs {
     this.turn = -1
   }
 
+  /** Takes over from the `Digs` of another level. That has painted nothing of the new ground. */
+  goOn({ movers, holes, settling, any, turn }: Digs): void {
+    for (const [id, mover] of movers) this.movers.set(id, mover)
+    for (const [place, hole] of holes) this.holes.set(place, hole)
+    this.settling = settling
+    this.any.value = any.value
+    this.turn = turn
+  }
+
   /** Once per picture. Finds who is in the ground after each turn. */
   look(turnPart: number): void {
     this.find()
@@ -151,25 +166,52 @@ export class Digs {
     // Not that of the engine, which is ahead for a moment. Or all would jump there and back
     const turn = things.shownTurn
     if (turn === this.turn) return
-    const isFirst = this.turn < 0
     this.turn = turn
-    const { movers } = this
-    const { data, bytes } = game.engine
+    const { data } = game.engine
     const table = game.globals.object_by_id
-    const { at } = this
+    const { movers } = this
     for (let id = 1; id < things.x.length; id++) {
       const address = data.getUint32(table + 4 * id, true)
-      const kind = address && bytes[address + at.class]!
-      const model = address && bytes[address + at.model]!
-      const isOne =
-        kind === BUILDING
-          ? model === VAULT
-          : kind === SCENERY && (model === HEAD || model === STONE)
-      if (isOne) this.take(id, address, isFirst, kind === SCENERY && model === STONE)
+      if (address && this.isInMotion(address)) this.take(id, address)
       else if (movers.size) this.leave(id)
+    }
+    for (const one of this.settling) {
+      const address = one.id && data.getUint32(table + 4 * one.id, true)
+      // Its number belongs to something else now
+      if (!address || !this.isSame(one, address)) one.id = 0
     }
     this.settling = this.settling.filter(one => turn - one.ended < Math.max(HEAPS.settle, CLINGS))
     this.heal()
+  }
+
+  /**
+   * The engine moves it through the ground. All others stand on it, also if they have not followed a change of the
+   * land yet.
+   */
+  private isInMotion(address: number): boolean {
+    const { at } = this
+    const { bytes } = this.stage.game.engine
+    const model = bytes[address + at.model]!
+    const state = bytes[address + at.state]!
+    switch (bytes[address + at.class]) {
+      case BUILDING:
+        return model === VAULT && state === VAULT_SINKS
+      case SCENERY:
+        if (model === HEAD) return state === HEAD_RISES || state === HEAD_SINKS
+        return model === STONE && bytes[address + at.substate] !== 0
+      default:
+        return false
+    }
+  }
+
+  private isSame({ x, y, kind }: Mover, address: number): boolean {
+    const { at } = this
+    const { data } = this.stage.game.engine
+    return (
+      data.getUint16(address + at.x, true) === x &&
+      data.getUint16(address + at.y, true) === y &&
+      data.getUint16(address + at.class, true) === kind
+    )
   }
 
   /** It is out of the ground, or all in it. */
@@ -185,18 +227,20 @@ export class Digs {
     this.settling.push(mover)
   }
 
-  private take(id: number, address: number, isFirst: boolean, isStone: boolean): void {
+  private take(id: number, address: number): void {
     const { stage, movers, at } = this
-    const { data } = stage.game.engine
+    const { data, bytes } = stage.game.engine
     const [x, y] = [data.getUint16(address + at.x, true), data.getUint16(address + at.y, true)]
     const height = data.getInt16(address + at.height, true)
     const known = movers.get(id)
-    // Only who has just moved can be in the ground, and that is hardly anybody
-    const ground = stage.ground.heightAt(x, y)
+    // The ground at the end of this turn, as its own height
+    const ground = stage.ground.heightAt(x, y, Math.floor, 1)
     const deep = ground - height
     if (deep < LEAST || ground <= 0) return this.leave(id)
     // It moves again before the earth of the last time has settled
     if (!known) this.settling = this.settling.filter(one => one.id !== id)
+    const model = data.getUint16(address + at.sprite, true)
+    const isStone = bytes[address + at.class] === SCENERY && bytes[address + at.model] === STONE
     const now: Mover = known ?? {
       x,
       y,
@@ -204,8 +248,10 @@ export class Digs {
       deep,
       moves: false,
       age: 0,
-      rests: 0,
+      // It can wait in the ground before it moves
+      rests: RESTS,
       id,
+      kind: data.getUint16(address + at.class, true),
       rises: false,
       began: 0,
       ended: 0,
@@ -213,14 +259,14 @@ export class Digs {
       isStone,
       outline: new Float32Array(WAYS),
       before: new Float32Array(WAYS),
-      ...this.formOf(data.getUint16(address + at.sprite, true), id),
+      ...this.formOf(model, id),
     }
-    const moves = !isFirst && (known ? known.height !== height : true)
-    if (moves && known) now.rises = height > known.height
+    const moves = now.height !== height
+    if (moves) now.rises = height > now.height
     Object.assign(now, { x, y, height, deep })
     now.rests = moves ? 0 : now.rests + 1
     const did = now.moves
-    now.moves = now.rests < 3 && deep < now.high + EARLY
+    now.moves = now.rests < RESTS && deep < now.high + EARLY
     if (now.moves && !now.age) now.began = this.turn
     if (did && !now.moves) now.ended = this.turn
     if (now.moves) now.age++
@@ -229,13 +275,13 @@ export class Digs {
       now.middle.copyWithin(2, 0, 2)
     }
     movers.set(id, now)
-    if (now.moves) this.trace(now, data.getUint16(address + at.sprite, true), id)
+    if (now.moves) this.trace(now, model, id)
     // The stones around a Shaman's place leave the ground as it is
     if (!now.moves || isStone) return
-    const hole = this.holes.get(id)
-    if (hole && hole.x === x && hole.y === y)
-      hole.fresh = Math.min(hole.fresh + 1 / BREAKS + 1 / HEALS, 1)
-    else this.holes.set(id, { x, y, wide: now.wide, fresh: 1 / BREAKS, shown: 0 })
+    const place = y * 65536 + x
+    const hole = this.holes.get(place)
+    if (hole) hole.fresh = Math.min(hole.fresh + 1 / BREAKS + 1 / HEALS, 1)
+    else this.holes.set(place, { x, y, wide: now.wide, fresh: 1 / BREAKS, shown: 0 })
   }
 
   /** Half the width of the foot of a model, and how high all of it is. */
@@ -323,7 +369,7 @@ export class Digs {
   /** Broken ground grows over, step by step. */
   private heal(): void {
     const { holes, any } = this
-    for (const [id, hole] of holes) {
+    for (const [place, hole] of holes) {
       hole.fresh -= 1 / HEALS
       const now = Math.max(Math.ceil(hole.fresh * STAGES), 0)
       if (now !== hole.shown) {
@@ -334,9 +380,8 @@ export class Digs {
           for (let x = -reach; x <= reach; x++)
             this.materials.add(((row + y) & (MAP - 1)) * MAP + ((column + x) & (MAP - 1)))
       }
-      if (!now) holes.delete(id)
+      if (!now) holes.delete(place)
     }
-    // One step longer, until the last of it is painted over
     any.value = Number(holes.size > 0)
   }
 
@@ -361,13 +406,13 @@ export class Digs {
    */
   groundOf(id: number): number {
     const mover = this.movers.get(id) ?? this.settling.find(one => one.id === id && one.rises)
-    if (!mover?.age) return 0
+    if (!mover || !id) return 0
     const { things, ground } = this.stage
-    const under = ground.heightAt(things.x[id]!, things.y[id]!) - things.height[id]!
+    const under = ground.heightAt(things.x[id]!, things.y[id]!, Math.floor, 1) - things.height[id]!
     const deep = this.movers.has(id) ? Math.max(Math.ceil(under), 0) : 0
     // What goes into the ground is clean
     const left = mover.moves ? 1 : Math.max(1 - (this.turn - mover.ended) / CLINGS, 0)
-    const dirt = mover.rises ? Math.ceil(left * CLINGING) : 0
+    const dirt = mover.rises && mover.age ? Math.ceil(left * CLINGING) : 0
     return deep || dirt ? deep + dirt * DEEPEST + Math.min(mover.wide / WIDE, 0.95) : 0
   }
 
@@ -435,6 +480,7 @@ export class Digs {
     size.look(moment)
     const { turnPart } = moment
     const time = stage.things.shownTurn + turnPart
+    let number = 0
     for (const mover of [...movers.values(), ...settling]) {
       if (!mover.age) continue
       const { middle } = mover
@@ -444,7 +490,7 @@ export class Digs {
       for (let i = 0; i < WAYS; i++) foot = Math.max(foot, this.farAt(mover, i, turnPart))
       // As many from the first to the last, or all would find other places when their number changes
       const around = 2 * Math.PI * mover.wide
-      this.heaps(mover, turnPart, share)
+      this.heaps(mover, number++ % EARTHS, turnPart, share)
       const luck = mover.x + mover.y
       if (time - DUST.lasts < mover.ended || mover.moves) {
         const clouds = Math.min(Math.ceil(around / DUST.each), DUST.most)
@@ -470,7 +516,7 @@ export class Digs {
   }
 
   /** Earth that lies against the walls, all around. */
-  private heaps(mover: Mover, turnPart: number, share: number): void {
+  private heaps(mover: Mover, number: number, turnPart: number, share: number): void {
     const { stage, materials, smoke, size } = this
     const now = stage.things.shownTurn + turnPart
     const comes = Math.min((now - mover.began) / HEAPS.rise, 1)
@@ -483,7 +529,7 @@ export class Digs {
         ((mover.isStone && !mover.rises ? own : own * OWN + FRESH[k]! * (1 - OWN)) / 255) * DARKER
       )
     })
-    smoke.earth.value.setRGB(red!, green!, blue!)
+    smoke.earths[number]!.setRGB(red!, green!, blue!)
     // One row against the wall, and loose clumps before it
     for (let i = 0; i < 2 * WAYS; i++) {
       const isLoose = i >= WAYS
@@ -507,7 +553,7 @@ export class Digs {
       const wide = Math.min(Math.max(Math.round(across / texel), 4), 255)
       const high = Math.min(Math.max(Math.round(wide * STEEP * (0.75 + 0.6 * other)), 3), 15)
       const [right, tall] = [wide * texel, high * texel]
-      const code = plumeCode(MOUND, (wide + 0.25) / 255, Math.floor(luck * 16) * 16 + high)
+      const code = plumeCode(MOUND + number, (wide + 0.25) / 255, Math.floor(luck * 16) * 16 + high)
       stage.sorted.plume(x - right / 2, y - tall * 0.7, right, tall, wide, high, code)
     }
   }

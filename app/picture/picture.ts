@@ -173,6 +173,8 @@ export async function createPicture(
   let halfDressed = false
   /** So many choices of the player are not done yet that take a while. And when the page covers that. */
   let changes = 0
+  /** A mission comes in. What the player chooses now is done after it. */
+  let enters = false
   let covered = Promise.resolve()
 
   function make(forceWebGL: boolean) {
@@ -301,6 +303,7 @@ export async function createPicture(
     if (!stage) return
     const { colours, ground } = stage
     halfDressed = !exact && looks.hd !== 'off'
+    enters = true
     try {
       // First, so that the land is painted once
       await dressHd(stage)
@@ -312,7 +315,7 @@ export async function createPicture(
       await dress(stage)
       await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
     } finally {
-      halfDressed = false
+      halfDressed = enters = false
     }
   }
 
@@ -348,11 +351,13 @@ export async function createPicture(
 
   /** Every layer draws as the player wants it now. */
   async function dress(on: Stage) {
+    // The player can choose again meanwhile. What is made here is this, and then comes the next one
+    const [look, edition] = [styleOf(looks), mods.edition]
     await dressHd(on)
     on.hd?.hides(on.ground.fog)
     const newTiles = await on.banks.restyle(looks)
     await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
-    const now = styleNow()
+    const now = `${look} ${edition} ${hidesNow()}`
     if (!newTiles && now === style) return
     style = now
     // One after the other: the globe takes what the land has made
@@ -374,6 +379,7 @@ export async function createPicture(
         on.view.isRound = true
         on.hd = new Hd(on, level)
         if (on.colours.bank) await on.hd.mission(Boolean(before))
+        if (before) on.hd.digs.goOn(before.digs)
         on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)
       } catch (error) {
@@ -474,8 +480,8 @@ export async function createPicture(
     on.mapAt = picture.mapAt ?? MAP_AT
     on.boxEnd = exact ? undefined : picture.boxEnd
     view.look(moment, exact ? matrixOf(game) : undefined)
-    on.hd?.look(moment, looks)
     ground.part.value = moment.turnPart
+    on.hd?.look(moment, looks)
     const onGlobe = moment.camera.globe > 0
     each(layers, layer => {
       const kind = LAYERS[layers.indexOf(layer)]
@@ -561,7 +567,9 @@ export async function createPicture(
         ? renew()
         : next(() => redress(edges)).catch((error: unknown) => game.complain(error, 'picture'))
       // The shaders of 2D-HD and a new canvas take a while, and the page stands still for a part of it
-      if (!isAnew && !(isOther && (looks.hd !== 'off' || stage?.hd))) return
+      const isLong = isAnew || ((isOther || enters) && (looks.hd !== 'off' || stage?.hd))
+      // While another one is still being done nobody knows yet what is left to do for this one
+      if (!isLong && !changes) return
       if (!changes++) covered = painted()
       void done.then(() => changes--)
     },

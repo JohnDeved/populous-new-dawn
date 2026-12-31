@@ -641,7 +641,11 @@ export class Water {
   /** How much of the sun is in this light, 0 to 1. */
   private sunIn(light: Node<'vec3'>): Node<'float'> {
     const { air } = this
-    return light.b.sub(air.above.b).div(air.light.b.mul(air.toSun.y)).sub(0.4).clamp(0, 1)
+    return light.b
+      .sub(air.above.b)
+      .div(air.light.b.mul(air.toSun.y).max(0.0001))
+      .sub(0.4)
+      .clamp(0, 1)
   }
 
   /**

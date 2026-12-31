@@ -14,7 +14,8 @@ import {
   select,
   sin,
   texture,
-  uniform,
+  int,
+  uniformArray,
   vec2,
   vec3,
   vec4,
@@ -27,7 +28,7 @@ import {
   RedFormat,
   RepeatWrapping,
 } from 'three/webgpu'
-import { EARTH, EARTH_CARD, MOUND, HEAVY, HEAVY_CARD, LIGHT_CARD, PUFF } from './plumes.ts'
+import { EARTH, EARTH_CARD, EARTHS, MOUND, HEAVY, HEAVY_CARD, LIGHT_CARD, PUFF } from './plumes.ts'
 import type { Wind } from './wind.ts'
 
 /** Texels along each side of the picture of chance, and dots in its coarsest layer. */
@@ -43,8 +44,9 @@ export class Smoke {
   /** On the screen: where the sun is, right and up. */
   private readonly toSun: Node<'vec2'>
 
-  /** The colour of the ground that heaps are of. */
-  readonly earth = uniform(new Color()) as unknown as Node<'vec3'> & { value: Color }
+  /** The colours of the ground that heaps are of. */
+  readonly earths = Array.from({ length: EARTHS }, () => new Color())
+  private readonly earth = uniformArray(this.earths, 'color')
 
   constructor(wind: Wind, toSun: Node<'vec2'>) {
     this.wind = wind
@@ -56,7 +58,12 @@ export class Smoke {
   }
 
   /** A heap of earth, uneven, with a side in the light. Its lower edge runs out on the ground. `at`: as in `seen`. */
-  private heap(at: Node<'vec2'>, wide: Node<'float'>, code: Node<'float'>): Node<'vec4'> {
+  private heap(
+    at: Node<'vec2'>,
+    wide: Node<'float'>,
+    code: Node<'float'>,
+    earth: Node<'float'>
+  ): Node<'vec4'> {
     const luck = code.div(16).floor().toVar()
     const high = code.sub(luck.mul(16)).toVar()
     const x = floor(at.x).add(0.5).sub(wide.div(2)).toVar()
@@ -85,7 +92,8 @@ export class Smoke {
     // Below it is thin, so that nobody sees where it ends
     const thin = far.oneMinus().mul(2.4).add(fine).clamp(0, 1).mul(STEPS).ceil().div(STEPS)
     const opacity = select(isUpper, far.lessThan(1).select(1, 0), thin)
-    return vec4(this.earth.mul(mix(0.5, 1.2, shade)), 1).mul(opacity)
+    const own = vec3(this.earth.element(int(earth.add(0.5))) as unknown as Node<'vec3'>)
+    return vec4(own.mul(mix(0.5, 1.2, shade)), 1).mul(opacity)
   }
 
   /**
@@ -100,7 +108,7 @@ export class Smoke {
       .toVar()
     const luck = floor(mod(code.add(0.5), 256)).toVar()
     const isEarth = kind.equal(EARTH).toVar()
-    const isHeap = kind.equal(MOUND).toVar()
+    const isHeap = kind.greaterThanEqual(MOUND).toVar()
     const isHeavy = kind.equal(HEAVY).toVar()
     const isPuff = kind.equal(PUFF).or(isEarth).toVar()
     const size = select(
@@ -122,7 +130,10 @@ export class Smoke {
       .toVar()
 
     const shown = vec4(0).toVar()
-    If(isHeap, () => void shown.assign(this.heap(at, age.mul(255).round(), luck))).Else(() => {
+    If(
+      isHeap,
+      () => void shown.assign(this.heap(at, age.mul(255).round(), luck, kind.sub(MOUND).max(0)))
+    ).Else(() => {
       /** Of the puff that is before the others: how near, its normal, how high it is and its chance. */
       const near = float(-1).toVar()
       const normal = vec2(0).toVar()
