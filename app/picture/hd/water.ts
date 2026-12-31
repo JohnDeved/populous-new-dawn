@@ -62,6 +62,11 @@ const DETAIL = { grows: 3, less: 64, least: 320, most: 1024 }
  */
 const FLOOR = { shelf: 1.8, falls: 6.2, most: 0.2 }
 const BROAD = 32
+/**
+ * How often the pictures of what lies on the floor cover the map: ripples, stones and weed, and the net of light.
+ * Whole numbers, because places on the map begin again at its edge.
+ */
+const ON_FLOOR = { ripples: 67, weed: 7, light: 58 } as const
 /** With less of its light left the floor is not seen. */
 const UNSEEN = 0.001
 /** A sea as bright as this is clear. */
@@ -683,8 +688,10 @@ export class Water {
     const bends = look.xz.normalize().mul(deep).mul(1.1).add(wave.mul(deep).mul(0.12))
     const place = at.add(bends).mul(TEXELS).floor().add(0.5).div(TEXELS).toVar()
     const near = seenAlone(slope).toVar()
-    const grain = texture(this.waves, place.div(1.9)).level(float(0)).toVar()
-    const broad = texture(this.waves, place.div(BROAD * 0.6))
+    const grain = texture(this.waves, place.mul(ON_FLOOR.ripples / MAP))
+      .level(float(0))
+      .toVar()
+    const broad = texture(this.waves, place.mul(ON_FLOOR.weed / MAP))
       .level(float(0))
       .toVar()
     const ripples = grain.x
@@ -708,7 +715,7 @@ export class Water {
       .mul(smoothstep(0.12, 0.5, deep).oneMinus())
       .toVar()
     If(bright.greaterThan(0), () => {
-      const lines = texture(this.waves, place.div(WAVE_CELLS * 0.55).add(this.drift[1]!)).level(
+      const lines = texture(this.waves, place.mul(ON_FLOOR.light / MAP).add(this.drift[1]!)).level(
         float(0)
       )
       const net = lines.z
