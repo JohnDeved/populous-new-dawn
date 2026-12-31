@@ -188,7 +188,7 @@ export async function playTable(plan: TablePlan): Promise<Played> {
     !!engine.call('is_tribe_out', seat) || !game.tribe(seat).people_count
   const areTogether = (a: number, b: number) => a === b || (teams[a] !== 1 && teams[a] === teams[b])
   const roll = dice(seed + 99)
-  while (file.winner < 0 && file.turns < plan.minutes * MINUTE) {
+  for (;;) {
     const turn = (match.closed = ++file.turns)
     const orders = match.orders.set(turn, []).get(turn)!
     if (turn > BOT_WAITS)
@@ -209,6 +209,17 @@ export async function playTable(plan: TablePlan): Promise<Played> {
     for (let i = 0; i < TICKS; i++) engine.call('announce_combat_marches')
     if (turn % 10 === 0) check?.(turn, sumOf(engine))
 
+    if (turn % COUNTS === 0) {
+      file.counts.push([turn, countOf(game, sides.length)])
+      file.winner = decides?.(file.counts) ?? -1
+    }
+    if (turn % LOOKS === 0) {
+      const [first = -1, ...others] = sides.flatMap((_, seat) => (isOut(seat) ? [] : [seat]))
+      if (others.every(other => areTogether(first, other))) file.winner = first
+    }
+    // What the players did now would belong to a turn that never comes
+    if (file.winner >= 0 || turn >= plan.minutes * MINUTE) break
+
     for (let tick = 0; tick < TICKS; tick++)
       for (const hand of hands) {
         const { seat, player, page } = hand
@@ -227,14 +238,6 @@ export async function playTable(plan: TablePlan): Promise<Played> {
         if (player.says === undefined || player.says === hand.said) continue
         file.says.push([turn, seat, (hand.said = player.says)])
       }
-
-    if (turn % COUNTS === 0) {
-      file.counts.push([turn, countOf(game, sides.length)])
-      file.winner = decides?.(file.counts) ?? -1
-    }
-    if (turn % LOOKS) continue
-    const [first = -1, ...others] = sides.flatMap((_, seat) => (isOut(seat) ? [] : [seat]))
-    if (others.every(other => areTogether(first, other))) file.winner = first
   }
   file.sum = sumOf(engine)
   const counts = sides.map((_, seat) => hands.find(hand => hand.seat === seat)?.player.count)
