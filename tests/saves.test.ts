@@ -123,6 +123,31 @@ test('a save is there again after a reload, and goes on in the same turn', { ski
   assert.equal(later.game.state.random, game.state.random)
 })
 
+/** Cells that wait for a change of the land: how many, and which are marked. */
+const waiting = ({ engine, globals }: Game) => {
+  const at = engine.address('is_cell_marked')
+  const marked: number[] = []
+  engine.bytes.subarray(at, at + 128 * 128).forEach((is, cell) => is && marked.push(cell))
+  return { count: globals.marked_cell_count, marked }
+}
+
+test('changes of the land that wait go on after loading as before', { skip }, async () => {
+  const { game, saves, kept, start, settled } = await begin()
+  start()
+  for (let i = 0; i < 5; i++) game.turn()
+  // A place at the edge, so that some cells lie on the other side of the map
+  game.engine.call('queue_terrain_update', 0x4000, 1, 1)
+  const before = waiting(game)
+  assert.deepEqual([before.count, before.marked.length], [9, 9])
+  saves.save(1)
+  await settled()
+
+  const later = await begin(kept)
+  assert(later.saves.load(1))
+  await later.settled()
+  assert.deepEqual(waiting(later.game), before)
+})
+
 test('damaged and old saves are refused', { skip }, async t => {
   const { game, saves, kept, start, settled } = await begin()
   start()
