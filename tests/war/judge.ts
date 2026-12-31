@@ -90,12 +90,12 @@ export function find(side: string): string {
   return join(folder, file)
 }
 export const nameOf = (side: string) => basename(side, '.ts')
-async function sideOf(side: string, body: BodyName, luck: number): Promise<Side> {
+async function sideOf(side: string, body: BodyName, i: number): Promise<Side> {
   const name = nameOf(side)
-  if (side === 'old' || side === 'idle') return { name, luck }
+  if (side === 'old' || side === 'idle') return { name }
   if (side in VILLAGES) return { name, village: VILLAGES[side as keyof typeof VILLAGES] }
-  const mind = await load(side, luck)
-  return { name, code: `${mind.hash} ${rules()}`, body, luck, sit: seat => sit(mind, seat, body) }
+  const mind = await load(side, i)
+  return { name, code: `${mind.hash} ${rules()}`, body, sit: seat => sit(mind, seat, body) }
 }
 
 /** The seat that is so many times as strong as the other after this count. */

@@ -61,8 +61,6 @@ export interface Hands {
 /** Somebody on a seat. Without hands, and if he is no `old` bot and has no village, he does nothing. */
 export interface Side extends Player {
   sit?: (seat: Seat) => Hands
-  /** Which row of chances he gets. In the second match of a pair he takes his own one along. */
-  luck?: number
 }
 
 export interface TablePlan extends Pick<MatchPlan, 'map' | 'teams'> {
@@ -144,10 +142,10 @@ export async function playTable(plan: TablePlan): Promise<WarFile> {
   const screens: Screen[] = []
   const hands: { seat: number; page: Seat['page']; player: Hands; said?: string }[] = []
   const bots: { seat: number; bot: Bot }[] = []
-  for (const [seat, { name, sit, luck = seat }] of sides.entries()) {
+  for (const [seat, { name, sit }] of sides.entries()) {
     lookAs(seat)
     openAtHome(game)
-    if (name === 'old') bots.push({ seat, bot: new Bot(game, 5 + 17 * luck + seed) })
+    if (name === 'old') bots.push({ seat, bot: new Bot(game, 5 + 17 * seat + seed) })
     if (sit) {
       let player: Hands | undefined
       const page = connect(
@@ -155,7 +153,9 @@ export async function playTable(plan: TablePlan): Promise<WarFile> {
         () => player?.under() ?? {},
         () => player?.at()
       )
-      const roll = dice(31 * seed + luck)
+      // By seat, so the two matches of a pair differ only in who sits where. If chances went along with a player, one
+      // side would have the luckier start in all matches of a seed
+      const roll = dice(31 * seed + seat)
       player = sit({ game, seat, eye, page, chance: () => roll(1 << 20) / (1 << 20) })
       hands.push({ seat, page, player })
     }
