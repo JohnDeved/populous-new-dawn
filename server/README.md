@@ -15,6 +15,7 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=&time=`.
 
 - `CODE` is 10 to 20 of `a-z0-9`. Who knows it can come in, so it has to come from `crypto.getRandomValues`.
 - `id` is 16 to 40 letters, random too, and secret. With it a player gets his seat back. The server never tells it to others.
+- `name` can be empty. Then he is "Guest" with his number, such as "Guest 5", until he says `{name}`.
 - `new=1` makes the room. `near=` with it says where: `wnam enam sam weur eeur apac apac-ne apac-se oc afr me`. Without it the room is near the player who makes it. A room never moves.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
 - `time` is when that version was released, in seconds: the time of its commit. It says which of two versions is the newer one. One that lies more than a day ahead counts as none.
@@ -31,7 +32,7 @@ Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room, also while he watches. While he is not there before the match, it is the first player who is. When he comes back he has it again. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
 
-The text `here` says that the page still listens, once a second. The text `ping` comes back as `pong`, so a page can measure its way.
+The text `here` says that the page still listens, once a second. A player who has said nothing for 5 seconds has `here: false` for the others, and after a minute he is out. The text `ping` comes back as `pong`, so a page can measure its way.
 
 Bytes, all numbers little-endian:
 
@@ -50,10 +51,10 @@ The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differ
 | Refused | Why | What the page does |
 | --- | --- | --- |
 | `version` | The match runs with another version of the game. Before it: one page here says its `time`, and the other one does not, or neither does and the versions differ | Stops and says why |
-| `over` | The match is over | Stops and says why |
+| `over` | The match is over, or has reached its four hours. With it comes `next`, the code of the next room, if the options of the host have one | Stops and says why |
 | `full` | There are twelve already, those who play and those who watch | Stops and says why |
 | `again` | The player has come with another line, for example in a second tab. Two that both come back would take turns for ever | Stops and says why |
-| `kicked` | The host does not want him. During an update he hears it when he is back, until his minute is over | Stops and says why |
+| `kicked` | The host has taken him out. The room keeps his `id`, so he does not come in again | Stops and says why |
 | `gone` | There is no such room | Stops and does not try again |
 | `limit` | The free day of the server is used up | Stops, and says until when |
 | `id`, `flood` | A mistake of the page | |
@@ -64,21 +65,25 @@ In place of a line a page can also get 403, 429 or 503: a strange address, too m
 
 A turn comes every 83 ms. A page that has heard none for some seconds in a match should open a new line, also when the old one looks open.
 
+**The clock stands** when no player who is still in has a line, or none has been heard for 15 seconds, for example because the net of one house is gone. It goes on when one of them is back, and until then nobody is out. Once only one team is left the match is decided. Then it runs to its end, as long as a player has a line.
+
 The server does not know who has won. When the match is over for a page, it says `{leave}` and closes its line. Otherwise a forgotten tab keeps the clock running for up to 4 hours, and seven of them use up the free day.
 
 `differs` does not say whose game is wrong: that cannot be known. It comes at most once in 10 seconds, then in 20, then in 40, and so on.
 
 ## The waiting room
 
-There are four seats, one for each tribe, and each player has a team. Those with the same number are allies. All others in the room watch. Everybody has a `number` from 4 on that nobody else who is here has, whether he plays or watches. `you`, `host` and `from` are the seat of a player, and the number of a spectator.
+There are four seats, one for each tribe, and each player has a team. Those with the same number are allies. All others in the room watch. Everybody has a `number` from 4 on that nobody else who is here has, whether he plays or watches. It stays the same when he moves or comes back, as long as the server does not sleep meanwhile. `you`, `host` and `from` are the seat of a player, and the number of a spectator.
 
 - Who comes gets the first free seat and a team of his own. If the map has none, he watches. Only the thirteenth is refused.
 - `{team: 5}` leads into this team, `{team: -1}` into a new one, `{watch: true}` to the spectators, and `{seat: 3}` to another start. A spectator who names a seat or a team plays, if a place is free.
 - On a seat that is taken the wish stands at the player as `wants`. When the other one names his seat too, the two change. His own seat takes the wish back, and so does every change of the room.
 - A new team gets the next number, from 4 on, and none is given twice. So who comes back after a break gets his own team, and not that of a stranger. 0 to 3 are for the teams of the last match.
+- A guest moves himself 4 times in a row, and then once in 3 seconds, because each move takes Ready from all. More of them change nothing. To say yes to a change of seats is free, and so is the host.
 - With `who` the host moves somebody else: `{who: 6, team: 4}`. His word changes two seats at once. `who` and `kick` are the `number`, because two can change their seats before his word is here. Older pages say the seat.
 - If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself, also not after an update.
-- Who loses his line loses his place, but his page asks for it again.
+- **A short break or a reload** changes nothing for the others. Whoever loses his line keeps his place, his number and the host for 10 seconds, but he is not ready any more. The others see him as here and not ready, so the match waits for him. It does not wait for somebody who watches. After 10 seconds he has left, and his page asks for his place again. The same goes for the players after a restart of the server.
+- **A line that is silent** for 90 seconds, without a `ping`, is closed. Its player has left at once, and his page comes again when it wakes up. A hidden page can ping only once a minute, so it must not be less. A room that sleeps does not notice: it looks when somebody comes or says something, and once an hour.
 
 **Several versions** can wait in one room. Everybody whose `version` is not that of the page with the latest `time` has `old: true` at his name, whoever came first. Those who watch count too. When a match begins its version is that of the room, and no other one gets in.
 
@@ -92,7 +97,7 @@ Who has watched in the waiting room does so from the first turn on. Who opens th
 - A spectator gets the same room, orders, turns and chat as the players. `watching` in the room has the number, name and way of all who watch now, and `watchers` only the names, for pages that were loaded before there was more. If a player who is out watches, his seat has `here: false`.
 - During a match only the sums are read of what he says, so he cannot help anybody. One that is not that of the players gets him `differs`, him alone, as rarely as the players get theirs. One that comes before the players have said theirs is not looked at.
 - He keeps nothing running. Without a line of a player the clock stands. He still hears `pong`, and the match goes on when a player is back. An hour later the room is deleted, and he hears `gone`.
-- He costs no write, when he comes, says something or goes.
+- In a match he costs no write, when he comes, says something or goes.
 - When the match ends his line stays open, but nobody can come to watch any more.
 
 ## Limits
@@ -100,14 +105,14 @@ Who has watched in the waiting room does so from the first turn on. Who opens th
 | What | Limit |
 | --- | --- |
 | New lines | 60 a minute from one address. Cloudflare [counts roughly, and in each of its places alone](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy) |
-| Lines of a room | 16. Who has a seat always gets in |
+| Lines of a room | 64, with those that are dead and not closed yet. Who has a seat always gets in |
 | People of a room | 12: up to 4 play, the others watch |
 | Messages of a player or a spectator | 30 a second, and 1000 at once after a hole in the line. A long one counts as one for each 20 bytes. A line that was refused is not counted |
 | Size of a message | 2000 |
 | Orders | 8 of a player in a turn, 24 turns ahead. What is more than 192 at once is dropped without a word |
-| Length of a match | 4 hours |
+| Length of a match | 4 hours. Then all hear `over` |
 
-The free plan has [100,000 requests, 13,000 GB-s and 100,000 written rows a day](https://developers.cloudflare.com/durable-objects/platform/pricing/), for all matches together. Two players with one order a second each need in an hour:
+The free plan has [100,000 requests, 13,000 GB-s, 100,000 written rows and 5 million read rows a day](https://developers.cloudflare.com/durable-objects/platform/pricing/), for all matches together. Two players with one order a second each need in an hour:
 
 | What | In an hour | Free for |
 | --- | --- | --- |
@@ -118,6 +123,7 @@ The free plan has [100,000 requests, 13,000 GB-s and 100,000 written rows a day]
 - If one of them is used up, matches fail until 00:00 UTC. Nothing is billed. The object [cannot start then](https://developers.cloudflare.com/durable-objects/platform/pricing/), and the Worker catches its error and says `limit`. It knows it by the words `free tier` or `daily`, because the docs name no code for it. If the requests of the Worker itself are used up, a page only sees that there is no line.
 - A match that runs can write no more, so its turns stop. Its pages find that out after 4 seconds, come again, and hear `limit`.
 - The pricing page says "20 messages are one" for bills, and does not say it for the free limit. If each message counts there, it is 6 hours a day.
+- Rows are read when an object starts or wakes up: then it reads all orders of its match, 21,600 after three hours of the two players above. A match that runs does not sleep. But after it the pages stay open for the chat, so what they say by themselves must not wake the server. That is why they do not tell their `{trip}` any more then.
 - The fastest player writes 43,000 rows an hour. The limits above keep a match working, but somebody who wants to can use up the free day.
 - [Pings](https://developers.cloudflare.com/durable-objects/platform/pricing/) are not charged and do not wake the object. For [a place near the players](https://developers.cloudflare.com/durable-objects/reference/data-location/#provide-a-location-hint) and for the count of new lines the docs name no price. A place is a wish, not a promise: `sam`, `afr` and `me` get the nearest place that has objects.
 - An empty room is deleted after an hour. For 30 days Cloudflare [can still restore it](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).

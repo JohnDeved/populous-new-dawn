@@ -5,10 +5,17 @@ import { answers, ask, Page, pass, Place, playing } from './place.ts'
 
 const CODE = 'abcdefghij'
 const range = (many: number) => Array.from({ length: many }, (_, i) => i)
+/** So long these pages answer the turns, as each page does once a second. */
+function answer(seconds: number, ...pages: Page[]) {
+  for (let i = 0; i < seconds; i++) {
+    pass(1000)
+    for (const page of pages) page.say('here')
+  }
+}
 
 test('12 turns in a second, whatever the timer does', () => {
   const { a } = playing()
-  pass(50_000)
+  answer(50, a)
   assert.equal(a.turn(), 600)
 })
 
@@ -27,6 +34,116 @@ test('silence for a minute and he is out, the other plays on', () => {
   pass(1000)
   assert.equal(a.orders().length, 1)
   assert.ok(Math.abs(a.turn() - 71 * 12) < 3)
+})
+
+test('who says nothing for five seconds is not here for the others, until he is heard again', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  const here = () => [a, cat].map(page => page.room().seats[1]!.here)
+  answer(5, a)
+  assert.deepEqual(here(), [true, true])
+  const { writes } = place
+  answer(1, a)
+  assert.deepEqual(here(), [false, false])
+  assert.equal(a.room().seats[0]!.here, true)
+  const news = a.said.length
+  answer(10, a)
+  assert.equal(a.said.length, news)
+  b.say('here')
+  assert.deepEqual([here(), place.writes], [[true, true], writes + 1])
+})
+
+test('when no player is heard the clock stands, and nobody is out', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  answer(5, a, b)
+  const { writes } = place
+  answer(600, cat)
+  assert.deepEqual([a.turn(), place.writes], [20 * 12, writes + 3])
+  assert.ok(cat.room().seats.every(one => !one?.out && !one?.here))
+  // One of them is back, also after the server has slept
+  b.say('here')
+  answer(2, b)
+  assert.equal(b.turn(), 22 * 12)
+  answer(20, cat)
+  place.wake()
+  a.say('here')
+  answer(1, a)
+  const turn = a.turn()
+  answer(50, a)
+  assert.equal(a.turn(), turn + 50 * 12)
+  assert.equal(a.room().seats[1]!.out, false)
+  answer(12, a)
+  assert.equal(a.room().seats[1]!.out, true)
+})
+
+test('after a sleep with the clock standing all read who is back, and nobody else is', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  answer(25, cat)
+  place.wake()
+  const here = () => [a, cat].map(page => page.room().seats.flatMap(one => one?.here ?? []))
+  a.say('here')
+  assert.deepEqual(here(), [
+    [true, false],
+    [true, false],
+  ])
+  pass(500)
+  b.say('here')
+  answer(30, a, b)
+  assert.deepEqual(here(), [
+    [true, true],
+    [true, true],
+  ])
+})
+
+test('who is out does not keep the clock running, but once one team is left the match comes to its end', () => {
+  const place = new Place()
+  const [a, b, c] = ['ann', 'bob', 'cat'].map(name => place.join(name, { new: '1' })) as [
+    Page,
+    Page,
+    Page,
+  ]
+  for (const page of [a, b, c]) page.ready()
+  a.say({ start: true })
+  a.say({ leave: true })
+  answer(100, a)
+  assert.deepEqual([a.turn(), a.room().seats[1]!.out], [15 * 12, false])
+  // He is back, wins, and closes his tab without a word
+  b.say('here')
+  c.say({ leave: true })
+  b.gone()
+  answer(70, a, c)
+  assert.equal(a.room().seats[1]!.out, true)
+  assert.deepEqual(place.join('dan').socket.got, [{ refused: 'over' }])
+})
+
+test('after four hours all read once that the match is over, and nobody comes in again', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  const clock = place.match as unknown as { turn: number; began: number }
+  // Three hours and 59 minutes are gone
+  clock.turn = 239 * 60 * 12
+  clock.began -= 239 * 60_000
+  for (const page of [a, b]) page.say('here')
+  answer(59, a, b)
+  for (const page of [a, b, cat]) assert.equal(page.socket.readyState, WebSocket.OPEN)
+  pass(2000)
+  const { writes } = place
+  for (const page of [a, b, cat]) {
+    assert.deepEqual(
+      page.said.filter(news => news.refused),
+      [{ refused: 'over' }]
+    )
+    assert.equal(page.socket.readyState, WebSocket.CLOSED)
+    place.match.webSocketClose(page.socket)
+  }
+  for (const name of ['ann', 'cat', 'dan'])
+    assert.deepEqual(place.join(name, { played: '1' }).socket.got, [{ refused: 'over' }])
+  pass(60_000)
+  assert.equal(place.writes, writes)
+  place.restart()
+  assert.deepEqual(place.join('ann').socket.got, [{ refused: 'over' }])
 })
 
 test('a hidden page plays nothing, and is not out while it answers', () => {
@@ -314,18 +431,20 @@ test('nobody fills the screens of the others with chat', () => {
   assert.ok(lines > 50 && lines < 100, `${lines}`)
 })
 
-test('a room has room for few lines, but a player with a seat always comes back', () => {
+test('dead lines take no place from people, and a player with a seat always comes back', () => {
   const { place, a } = playing()
   // Refused lines whose pages do not hang up
-  place.sockets.push(
-    ...range(14).map(() => new (a.socket.constructor as new () => typeof a.socket)())
-  )
+  const Socket = a.socket.constructor as new () => typeof a.socket
+  const push = (many: number) => place.sockets.push(...range(many).map(() => new Socket()))
   const come = (id: string) =>
     place.match.fetch(new Request(`http://x/?${new URLSearchParams({ id, version: '1' })}`)).status
-  assert.equal(come('0123456789012345'), 503)
+  push(50)
+  assert.notEqual(come('0123456789012345'), 503)
+  push(11)
+  assert.equal(come('0123456789012346'), 503)
   assert.equal(come(''), 503)
   a.gone()
-  place.sockets.push(new (a.socket.constructor as new () => typeof a.socket)())
+  push(1)
   assert.notEqual(come('ann'.padEnd(20, '-')), 503)
   assert.equal(new Page(place, place.sockets.at(-1)!).room().you, 0)
 })
@@ -392,13 +511,185 @@ test('the host frees the seat of a guest who does not get ready', () => {
   assert.equal(a.room().playing, false)
 })
 
-test('a line that breaks frees the seat in the waiting room', () => {
+test('who is taken out by the host stays out of this room, also after it has slept', () => {
+  const place = new Place()
+  const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+  const cat = place.join('cat', { watch: '1' })
+  a.say({ kick: b.room().seats[1]!.number })
+  a.say({ kick: cat.room().you })
+  place.wake()
+  const { choice } = a.room()
+  for (const name of ['bob', 'cat'])
+    assert.deepEqual(place.join(name, { name: 'x' }).socket.got, [{ refused: 'kicked' }])
+  assert.equal(a.room().choice, choice)
+  const dan = place.join('dan')
+  assert.deepEqual(boxes(a), ['ann', 'dan', ''])
+  for (const page of [a, dan]) page.ready()
+  a.say({ start: true })
+  // The restart loses the lines, but not the word of the host
+  place.restart()
+  assert.ok(place.join('ann').room().playing)
+  assert.deepEqual(place.join('bob').socket.got, [{ refused: 'kicked' }])
+})
+
+test('a guest moves only a few times in a row, and the host as often as he likes', () => {
+  const place = new Place()
+  const [a, b, c] = ['ann', 'bob', 'cat'].map(name => place.join(name, { new: '1' })) as [
+    Page,
+    Page,
+    Page,
+  ]
+  const team = teamOf(a)
+  // What leads nowhere does not count
+  for (const wish of [{ seat: 1 }, { seat: 9 }, { team: teamOf(b) }, { team: -1 }])
+    for (let i = 0; i < 9; i++) b.say(wish)
+  for (const wish of [{ watch: true }, { team: -1 }, { team }, { seat: 3 }]) {
+    const { choice } = b.room()
+    b.say(wish)
+    assert.equal(b.room().choice, choice + 1)
+  }
+  for (const page of [a, b, c]) page.ready()
+  const [before, { writes }] = [a.said.length, place]
+  // However often he tries
+  for (let i = 0; i < 29; i++) {
+    for (const wish of [{ watch: true }, { team: -1 }, { seat: 1 }, { seat: 2 }]) b.say(wish)
+    pass(100)
+  }
+  assert.deepEqual([a.said.length, place.writes], [before, writes])
+  assert.ok(a.room().seats.every(one => !one || one.ready))
+  pass(100)
+  b.say({ watch: true })
+  b.say({ seat: 1 })
+  assert.deepEqual(boxes(a), ['ann', 'cat', 'bob'])
+  pass(3000)
+  b.say({ seat: 1 })
+  assert.equal(b.room().you, 1)
+  // The other one asks him, and he says yes
+  c.say({ seat: 1 })
+  b.say({ seat: 2 })
+  assert.deepEqual([b.room().you, c.room().you], [2, 1])
+  const { number } = a.room().seats[2]!
+  for (let i = 0; i < 20; i++) {
+    a.say({ who: number, watch: true })
+    a.say({ who: number, team })
+    a.say({ team: -1, seat: i % 2 ? 0 : 3 })
+    assert.equal(teamOf(b), team)
+    assert.equal(a.room().you, i % 2 ? 0 : 3)
+  }
+})
+
+test('people without a name can be told apart, until they type one', () => {
+  const place = new Place()
+  const [a, b, c] = ['ann', 'bob', 'cat'].map((id, i) =>
+    place.join(id, { new: '1', name: i ? ' ' : '', ...(i > 1 && { watch: '1' }) })
+  ) as [Page, Page, Page]
+  assert.deepEqual(boxes(a), ['Guest 4', 'Guest 5', 'Guest 6'])
+  b.say({ name: '' })
+  c.say({ team: -1 })
+  assert.deepEqual(boxes(a), ['Guest 4', 'Guest 5', 'Guest 6', ''])
+  b.say({ name: 'Bob' })
+  // A break changes no name, however long it is
+  for (const wait of [1000, 20_000]) {
+    b.gone()
+    c.gone()
+    pass(wait)
+    place.join('bob', { name: 'Bob', seat: '1', team: '5' })
+    place.join('cat', { name: '', seat: '2', team: '6' })
+    assert.deepEqual(boxes(a), ['Guest 4', 'Bob', 'Guest 6', ''])
+  }
+  const kim = place.join('kim', { name: '', watch: '1' })
+  assert.deepEqual(boxes(a).at(-1), 'Guest 7')
+  kim.say({ name: 'Kim' })
+  assert.deepEqual(boxes(a).at(-1), 'Kim')
+})
+
+test('after a sleep nobody gets the number of somebody who is away', () => {
+  const place = new Place()
+  const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+  let cat = place.join('cat', { watch: '1' })
+  place.wake()
+  cat.gone()
+  pass(1000)
+  cat = place.join('cat', { watch: '1' })
+  cat.gone()
+  pass(11_000)
+  const dan = place.join('dan', { watch: '1' })
+  cat = place.join('cat', { watch: '1' })
+  assert.deepEqual([dan.room().you, cat.room().you], [7, 6])
+  a.say({ kick: 6 })
+  assert.deepEqual(boxes(b), ['ann', 'bob', 'dan'])
+})
+
+test('a line that breaks frees the seat in the waiting room after a moment', () => {
   const place = new Place()
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
   a.socket.close()
   place.match.webSocketError(a.socket)
-  assert.equal(b.room().seats[0], null)
-  assert.equal(b.room().host, 1)
+  pass(9000)
+  assert.deepEqual([b.room().seats[0]!.name, b.room().host], ['ann', 0])
+  pass(1000)
+  assert.deepEqual([b.room().seats[0], b.room().host], [null, 1])
+})
+
+test('a short break in the waiting room takes Ready from nobody else, and the match waits for him', () => {
+  const place = new Place()
+  const [a, b, c, d] = ['ann', 'bob', 'cat', 'dan'].map(name => place.join(name, { new: '1' })) as [
+    Page,
+    Page,
+    Page,
+    Page,
+  ]
+  d.say({ watch: true })
+  for (const page of [a, b, c]) page.ready()
+  const ready = () => d.room().seats.map(one => one?.ready)
+  const before = d.room()
+  // Two at once, and the server sleeps meanwhile
+  c.gone()
+  a.gone()
+  place.wake()
+  assert.deepEqual(ready(), [false, true, false, undefined])
+  assert.deepEqual([d.room().host, d.room().choice], [before.host, before.choice])
+  pass(4000)
+  const ann = place.join('ann', { seat: '0', team: '4' })
+  ann.ready()
+  ann.say({ start: true })
+  assert.equal(d.room().playing, false)
+  const cat = place.join('cat', { name: 'Cathy' })
+  assert.deepEqual([cat.room().you, cat.room().seats[2]!.name], [2, 'Cathy'])
+  // Who watches keeps his place too, but the match can begin without him
+  d.gone()
+  assert.deepEqual(boxes(ann), ['ann', 'bob', 'Cathy', 'dan'])
+  cat.ready()
+  assert.equal(cat.room().choice, before.choice)
+  ann.say({ start: true })
+  assert.equal(b.room().playing, true)
+  pass(11_000)
+  assert.deepEqual([boxes(ann).at(-1), ann.room().seats[2]!.out], ['', false])
+  assert.equal(place.join('dan', { watch: '1' }).room().you, 7)
+})
+
+test('who does not come back from a break has left, and then the others have to look again', () => {
+  const place = new Place()
+  const [a, b, c] = ['ann', 'bob', 'cat'].map(name => place.join(name, { new: '1' })) as [
+    Page,
+    Page,
+    Page,
+  ]
+  const dan = place.join('dan', { watch: '1' })
+  for (const page of [a, b]) page.ready()
+  dan.gone()
+  pass(3000)
+  c.gone()
+  pass(7000)
+  assert.deepEqual([boxes(a), a.room().seats[1]!.ready], [['ann', 'bob', 'cat', ''], true])
+  pass(3000)
+  assert.deepEqual([boxes(a), a.room().seats[1]!.ready], [['ann', 'bob', ''], false])
+  // Who says that he leaves is gone at once
+  for (const page of [place.join('eve', { watch: '1' }), b]) {
+    page.say({ leave: true })
+    page.gone()
+  }
+  assert.deepEqual(boxes(a), ['ann', ''])
 })
 
 test('after a restart who is not back in the waiting room does not hold up the others', () => {
@@ -406,12 +697,73 @@ test('after a restart who is not back in the waiting room does not hold up the o
   for (const name of ['ann', 'bob', 'cat']) place.join(name, { new: '1' })
   place.restart()
   const [b, c] = [place.join('bob'), place.join('cat')]
+  for (const page of [b, c]) page.ready()
+  b.say({ start: true })
+  assert.equal(c.room().playing, false)
+  pass(10_000)
   // Ann was the host
   assert.equal(c.room().host, 1)
   for (const page of [b, c]) page.ready()
   b.say({ start: true })
   assert.equal(c.room().playing, true)
   assert.equal(c.room().seats[0], null)
+})
+
+test('a line without a ping for more than a minute holds up nobody in the waiting room', async () => {
+  const place = new Place()
+  const [a, b, c, d] = ['ann', 'bob', 'cat', 'dan'].map(name => place.join(name, { new: '1' })) as [
+    Page,
+    Page,
+    Page,
+    Page,
+  ]
+  c.say({ watch: true })
+  for (const page of [a, b, d]) page.ready()
+  // The host and one who watches sleep, and Dan has never said a word
+  a.socket.pinged = c.socket.pinged = new Date()
+  d.socket.pinged = null
+  pass(85_000)
+  b.say({ chat: 'hello?' })
+  assert.deepEqual(boxes(b), ['ann', 'bob', 'dan', 'cat'])
+  pass(6000)
+  b.say({ chat: 'hello?' })
+  assert.deepEqual(boxes(b), ['bob', ''])
+  assert.deepEqual([b.room().host, b.room().seats[1]!.ready], [1, false])
+  for (const page of [a, c, d]) {
+    // Nothing tells the page to stay away, so it comes again when it wakes up
+    assert.equal(page.socket.readyState, WebSocket.CLOSED)
+    assert.ok(!page.said.some(news => news.refused))
+    page.gone()
+  }
+  assert.equal(place.join('ann', { host: '1' }).room().host, 0)
+
+  // Somebody who is ready and sleeps does not get into a match
+  const eve = place.join('eve')
+  for (const page of [b, eve]) page.ready()
+  eve.socket.pinged = new Date()
+  pass(91_000)
+  const back = place.join('ann')
+  back.ready()
+  back.say({ start: true })
+  assert.deepEqual([back.room().playing, boxes(back)], [false, ['bob', 'ann', '']])
+  // Whoever comes makes room for himself, and finds his own place
+  b.socket.pinged = new Date()
+  pass(91_000)
+  const { choice } = back.room()
+  const bob = place.join('bob')
+  assert.equal(bob.room().you, 1)
+  assert.equal(back.room().choice, choice)
+  // Both sleep, and who opens the link then has the room without a word
+  back.socket.pinged = bob.socket.pinged = new Date()
+  pass(91_000)
+  const kim = place.join('kim')
+  assert.deepEqual([kim.room().host, boxes(kim)], [kim.room().you, ['kim', '']])
+  // The room is looked at each hour in any case. One who only sleeps still has it for another hour
+  kim.socket.pinged = new Date()
+  mock.timers.setTime(place.alarm)
+  await place.match.alarm()
+  assert.equal(kim.socket.readyState, WebSocket.CLOSED)
+  assert.equal(place.alarm, Date.now() + 3_600_000)
 })
 
 /** The number of his team. */
@@ -461,7 +813,8 @@ test('two play and one watches, from the room on', () => {
   c.say({ chat: 'behind you!' })
   c.say({ seat: 2 })
   c.gone()
-  assert.equal(place.join('cat', { watch: '1' }).room().you, 7)
+  // The same id has the same number
+  assert.equal(place.join('cat', { watch: '1' }).room().you, 6)
   assert.deepEqual(
     [place.writes, a.said.some(news => news.chat === 'behind you!')],
     [writes, false]
@@ -582,9 +935,11 @@ test('the host can watch, and when he goes the next player is the host', async (
   b.say({ team: -1 })
   assert.equal(b.room().host, 4)
   a.gone()
+  pass(10_000)
   assert.deepEqual([b.room().host, b.room().you], [0, 0])
   // Who only watches does not get it by himself
   b.gone()
+  pass(10_000)
   assert.deepEqual([c.room().host, c.room().watching.length], [-1, 1])
   c.say({ start: true, options: { map: 5 } })
   assert.deepEqual(c.room().options, { map: 80 })
@@ -604,6 +959,7 @@ test('all come back into their places, whoever is the first', () => {
   // One whose line was cut is where he was, also if the old one is not closed yet
   assert.equal(place.join('cat', { watch: '1' }).room().watching.length, 1)
   bob.gone()
+  pass(10_000)
   assert.deepEqual(boxes(ann), ['dan', 'ann', 'cat'])
   assert.equal(place.join('bob', { seat: '3', team: '2' }).room().you, 3)
   place.join('eve', { seat: 'x', team: '-7' })
@@ -615,6 +971,7 @@ test('no number of a team is given twice, so who comes back is with nobody else'
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
   const team = String(teamOf(b))
   b.gone()
+  pass(10_000)
   place.restart()
   place.join('ann')
   const eve = place.join('eve')
@@ -701,6 +1058,8 @@ test('who has made the room is its host whenever he is here, and nobody else can
   assert.equal(b.room().host, a.room().you)
   a.say({ watch: true })
   a.gone()
+  assert.equal(b.room().host, a.room().you)
+  pass(10_000)
   assert.equal(b.room().host, b.room().you)
   const back = place.join('ann', { watch: '1' })
   assert.equal(b.room().host, back.room().you)
@@ -775,7 +1134,7 @@ test('one difference is told once, until all have begun anew', () => {
   a.sum(6, 1)
   b.sum(6, 2)
   assert.equal(a.said.filter(news => news.differs !== undefined).length, 1)
-  pass(20_000)
+  answer(20, a, b)
   a.sum(200, 1)
   b.sum(200, 2)
   assert.equal(a.said.filter(news => news.differs !== undefined).length, 2)
@@ -836,6 +1195,7 @@ test('a waiting room takes several versions, and starts once all have the same',
   // An older page that comes last is told, and nobody else
   c.say({ team: -1 })
   c.gone()
+  pass(10_000)
   assert.deepEqual(marks(a), ['ann', 'bob'])
   const d = place.join('dan', { version: '0', time: '50' })
   assert.deepEqual(marks(d), ['ann', 'bob', 'dan old'])
@@ -934,11 +1294,8 @@ test('who does not come back from an update has left after a minute', () => {
   assert.deepEqual(marks(b), ['bob'])
   // Whom the host has taken out during an update, his new page does not bring back
   assert.deepEqual(place.join('dan', NEW).socket.got, [{ refused: 'kicked' }])
-  pass(60_000)
-  const back = place.join('dan', OLD)
-  assert.deepEqual(marks(b), ['dan', 'bob'])
-  back.say({ leave: true })
-  back.gone()
+  pass(61_000)
+  assert.deepEqual(place.join('dan', OLD).socket.got, [{ refused: 'kicked' }])
   // Who leaves does not come back
   const e = place.join('eve', { watch: '1', ...OLD })
   e.say({ updates: true })
@@ -979,6 +1336,7 @@ test('a page that says no time, or a wrong one, only meets its own version', () 
     const dan = place.join('dan', more)
     assert.deepEqual(marks(dan), ['ann', 'dan'])
     for (const one of [a, dan]) one.gone()
+    pass(10_000)
     assert.ok(place.join('bob', NEW).room())
     assert.deepEqual(place.join('ann', more).socket.got, [{ refused: 'version' }])
   }
@@ -995,6 +1353,30 @@ test('after a match its room is over', () => {
   assert.deepEqual(place.join('cat').socket.got, [{ refused: 'over' }])
   // Its players still talk there
   assert.equal(place.join('ann').room().you, 0)
+})
+
+test('who comes after the match hears of the next room, also with another version', () => {
+  for (const [next, said] of [
+    ['abcdefghjkmn', 'abcdefghjkmn'],
+    ['', undefined],
+    ['../x', undefined],
+    [5, undefined],
+  ]) {
+    const place = new Place()
+    const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+    a.say({ options: { map: 80, seed: 1, next } })
+    a.say({ kick: place.join('dan').room().seats[2]!.number })
+    // Nobody hears of it who is refused for something else
+    assert.deepEqual(place.join('dan').socket.got, [{ refused: 'kicked' }])
+    for (const page of [a, b]) page.ready()
+    a.say({ start: true })
+    pass(1000)
+    for (const page of [a, b]) page.say({ leave: true })
+    pass(200)
+    const over = { refused: 'over', ...(said && { next: said }) }
+    for (const version of ['1', '2'])
+      assert.deepEqual(place.join('cat', { version }).socket.got, [over])
+  }
 })
 
 /** What a page has heard, but not of the room. */
@@ -1023,7 +1405,7 @@ test('who comes while the match runs watches: all orders, and all that comes lat
   cat.gone()
   assert.deepEqual(a.room().watchers, [])
   assert.deepEqual(place.join('', { id: 'cat'.padEnd(20, '-'), have }).orders(), [])
-  assert.deepEqual(a.room().watchers, ['Guest'])
+  assert.deepEqual(a.room().watchers, ['Guest 7'])
   // Another version of the game would show another match
   assert.deepEqual(place.join('dan', { version: '2' }).socket.got, [{ refused: 'version' }])
 })
@@ -1131,7 +1513,7 @@ test('twelve can be in a match, and players come back whatever the spectators do
   assert.equal(some[3]!.said.at(-1)!.refused, 'again')
   // Lines whose pages do not hang up
   const Socket = a.socket.constructor as new () => typeof a.socket
-  place.sockets.push(...range(20).map(() => new Socket()))
+  place.sockets.push(...range(60).map(() => new Socket()))
   a.gone()
   b.gone()
   const [ann, bob] = [place.join('ann'), place.join('bob')]

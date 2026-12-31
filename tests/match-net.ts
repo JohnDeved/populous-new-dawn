@@ -64,6 +64,7 @@ class PageSocket extends EventTarget {
       // Then no object starts, and the Worker says so
       if (place.full) return bring(JSON.stringify({ refused: 'limit' }))
       const end = (this.end = place.sockets.at(-1)!)
+      end.pinged = null
       const isRefused = end.readyState !== WebSocket.OPEN
       // What came before anybody listened
       for (const news of end.got.splice(0))
@@ -82,8 +83,10 @@ class PageSocket extends EventTarget {
       const { end } = this
       if (!end || end.readyState !== WebSocket.OPEN) return
       const answer = typeof data === 'string' && answers.get(data)
-      if (answer) later(() => this.tell('message', answer))
-      else
+      if (answer) {
+        end.pinged = new Date()
+        later(() => this.tell('message', answer))
+      } else
         this.place.match.webSocketMessage(
           end,
           typeof data === 'string' ? data : (data.slice().buffer as ArrayBuffer)

@@ -94,6 +94,30 @@ test('two meet in a room, talk, and see how long the way of each is', () => {
   assert.equal(ann.heard.broken, 0)
 })
 
+/** The way gets longer and shorter. How often the pages say so. */
+function trips() {
+  const from = net.said.length
+  for (const delay of [40, 90, 10, 60]) {
+    net.delay = delay
+    pass(60_000)
+  }
+  net.delay = 10
+  return net.said.slice(from).filter(text => text.includes('trip')).length
+}
+
+test('after the match a page says nothing of its way, so the server can sleep', () => {
+  const { ann, bob } = together(true)
+  assert.ok(trips() > 4)
+  bob.line.say({ leave: true })
+  pass(1000)
+  // One still plays
+  assert.ok(trips() > 4)
+  ann.line.say({ leave: true })
+  pass(1000)
+  assert.equal(trips(), 0)
+  assert.deepEqual([ann.heard.broken, bob.heard.broken], [0, 0])
+})
+
 test('a dead line that nobody closes is found, and the new one goes on where the old one ended', () => {
   const { code, bob } = together(true)
   net.isCut = true
@@ -183,6 +207,7 @@ test('a page that is loaded again in the room has its place, and the name that i
   // Who leaves comes anew. Here all pages share one storage
   pass(20_000)
   browser.set('match place', JSON.stringify([code, { watch: true }]))
+  third.line.say({ leave: true })
   third.line.close()
   assert.equal(browser.get('match place'), undefined)
   pass(100)
@@ -228,6 +253,30 @@ function watcher(code: string, name: string) {
   browser.clear()
   return page(code, name)
 }
+
+test('all lose the net together, and nobody says so: the match waits for them', () => {
+  const { ann, bob } = together(true)
+  pass(1000)
+  const { turn } = ann.heard
+  net.isCut = true
+  pass(200_000)
+  net.isCut = false
+  pass(10_000)
+  for (const { heard } of [ann, bob]) {
+    assert.ok(heard.turn > turn && heard.turn < turn + 26 * 12, `${heard.turn - turn}`)
+    assert.ok(heard.room!.seats.every(one => !one?.out))
+  }
+})
+
+test('the server closes a line that has been silent for too long, and the page comes back by itself', () => {
+  const { code, ann, bob } = together()
+  // He sleeps, and wakes up as somebody speaks
+  placeOf(code).sockets[1]!.pinged = new Date(Date.now() - 91_000)
+  ann.line.say({ chat: 'hi' })
+  pass(1000)
+  assert.deepEqual([bob.heard.broken, bob.heard.room!.you, bob.heard.over], [1, 1, ''])
+  assert.equal(ann.heard.room!.seats[1]!.name, 'bob')
+})
 
 test('a spectator says nothing, and comes back after a hole in the line', () => {
   const { code, ann } = together(true)
@@ -288,7 +337,7 @@ test('a spectator who finds no free line tries again, and gets in', () => {
   const { sockets } = placeOf(code)
   const Socket = sockets[0]!.constructor as new () => (typeof sockets)[0]
   // Lines that are being closed
-  const closing = Array.from({ length: 14 }, () => new Socket())
+  const closing = Array.from({ length: 62 }, () => new Socket())
   sockets.push(...closing)
   const { heard } = watcher(code, 'cat')
   pass(3000)

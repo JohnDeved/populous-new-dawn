@@ -194,6 +194,8 @@ export function openLine(
   let plays = false
   /** The server wants no word from a spectator. */
   let watches = false
+  /** The match is over. Then a word would only wake the server, and cost it all orders of the match once more. */
+  let ended = false
   /** This page has had a seat in the room. If its player is out later, the page goes on as it was. */
   let played = false
   let tries = 0
@@ -303,6 +305,7 @@ export function openLine(
       played ||= isIn
       const runs = room.playing && room.seats.some(one => one && !one.out)
       watches = runs && !isIn && !(me && played)
+      ended = room.playing && !runs
       plays = runs && (isIn || watches)
       tells.told(room)
     }
@@ -319,7 +322,7 @@ export function openLine(
     const isNew = told
       ? Math.abs(usual - told.trip) > LEAST + CHANGED * told.trip
       : ways.length > WAYS / 2
-    if (isNew && !watches && now() - (told?.at ?? -TELLS) >= TELLS) {
+    if (isNew && !watches && !ended && now() - (told?.at ?? -TELLS) >= TELLS) {
       told = { trip: usual, at: now() }
       line.say({ trip: Math.round(usual) })
     }
