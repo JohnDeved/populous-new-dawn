@@ -919,11 +919,11 @@ export class Match {
   }
   /**
    * Those whom he has let go are selected again when that order was lost. The engine then fills his hand by itself.
-   * In the world view it keeps the hand empty.
+   * In the world view, and on the way there, it keeps the hand empty.
    */
   private fillHand(): void {
     const { engine, globals, player } = this.game
-    if (!globals.pointer_tool && globals.draw_mode !== GLOBE)
+    if (!globals.pointer_tool && globals.draw_mode !== GLOBE && !globals.world_view_step)
       engine.call('set_pointer_tool', 0, player.address)
   }
 
