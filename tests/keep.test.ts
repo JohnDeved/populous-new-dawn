@@ -9,6 +9,14 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 
 const DAY = 24 * 3600_000
+/** Runs before the tool: time is ten times faster there. */
+const FAST = `
+  import { syncBuiltinESMExports } from 'node:module'
+  import timers from 'node:timers/promises'
+  const [limit, wait] = [AbortSignal.timeout, timers.setTimeout]
+  AbortSignal.timeout = time => limit.call(AbortSignal, time / 10)
+  timers.setTimeout = time => wait(time / 10)
+  syncBuiltinESMExports()`
 /** What it has kept. */
 const list = (folder: string) =>
   Object.keys(JSON.parse(readFileSync(join(folder, 'kept.json'), 'utf8')))
@@ -19,15 +27,20 @@ test('a release keeps the files of the last ones for two days', async context =>
   let [site, prod] = ['', '']
   /** The server cannot give this one now, for so many times. */
   let [broken, times] = ['', 0]
+  /** It takes requests for these and never answers, but for one file only once. */
+  let hangs: string[] = []
   const server = createServer(({ url }, response) => {
     const [, place, name] = url!.match(/^\/(last|prod)\/(.*)$/)!
     const file = join(place === 'last' ? site : prod, name!)
+    if (hangs.includes(place!)) return
+    if (hangs.includes(name!)) return void hangs.splice(hangs.indexOf(name!), 1)
     if (name === broken && times-- > 0) return response.writeHead(500).end()
     if (name === 'assets/lost-1.js' || !existsSync(file)) return response.writeHead(404).end()
     response.end(readFileSync(file))
   }).listen(0)
   context.after(() => {
     server.close()
+    server.closeAllConnections()
     rmSync(root, { recursive: true })
   })
   function build(name: string, files: string[]): string {
@@ -38,11 +51,18 @@ test('a release keeps the files of the last ones for two days', async context =>
     writeFileSync(join(folder, 'release.json'), JSON.stringify({ name, files }))
     return folder
   }
-  async function follow(folder: string) {
+  /** `isWhole`: all files stay that should. */
+  async function follow(folder: string, isWhole = true) {
     const { port } = server.address() as AddressInfo
     const host = `http://localhost:${port}`
-    const keep = ['tools/keep.ts', folder, `${host}/last`, `${host}/prod`]
-    const { stdout } = await promisify(execFile)(process.execPath, keep)
+    const fast = `data:text/javascript,${encodeURIComponent(FAST)}`
+    const keep = ['--import', fast, 'tools/keep.ts', folder, `${host}/last`, `${host}/prod`]
+    const run = promisify(execFile)(process.execPath, keep)
+    const { stdout, code } = await run.then(
+      said => ({ ...said, code: 0 }),
+      (error: { stdout: string; code: number }) => error
+    )
+    assert.equal(code, isWhole ? 0 : 1, stdout)
     site = prod = folder
     return stdout
   }
@@ -54,7 +74,7 @@ test('a release keeps the files of the last ones for two days', async context =>
   writeFileSync(join(site, 'release.json'), JSON.stringify({ name: 'one', files }))
 
   const two = build('two', ['assets/index-2.js', 'assets/same.js'])
-  const said = await follow(two)
+  const said = await follow(two, false)
   assert.match(said, /lost-1\.js is not there/)
   assert.deepEqual(list(two), ['assets/index-1.js'])
   assert.equal(readFileSync(join(two, 'assets/index-1.js'), 'utf8'), 'assets/index-1.js one')
@@ -84,4 +104,10 @@ test('a release keeps the files of the last ones for two days', async context =>
   const five = build('five', ['assets/index-5.js'])
   await follow(five)
   assert.ok(list(five).includes('assets/index-0.js') && list(five).includes('assets/index-2.js'))
+
+  // What players get now does not answer at all, and the last release once not for a file
+  const six = build('six', ['assets/index-6.js'])
+  hangs = ['prod', 'assets/index-3.js']
+  assert.match(await follow(six), /5 of 5 old files stay/)
+  assert.deepEqual(hangs, ['prod'])
 })
