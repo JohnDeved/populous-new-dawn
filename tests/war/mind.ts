@@ -103,6 +103,7 @@ export interface World {
 export type Deed<What = boolean> = Generator<number, What, void>
 export type Who =
   | 'shaman'
+  /** All fighters, and also those in Towers. So a guard is in a group, or a Brave. The same is so for `all` of a kind. */
   | 'army'
   | { group: number }
   | { ids: readonly number[] }

@@ -82,7 +82,7 @@ const MOVE = 28
 const [WIDTH, HEIGHT, SIDE] = [640, 480, 100]
 /** The world, with a little room to its edges. */
 const [WEST, EAST, NORTH, SOUTH] = [SIDE + 4, WIDTH - 4, 3, HEIGHT - 4]
-/** Middle of the small map, its pixels for a cell, and the farthest click on it from there. Below, the panel covers it. */
+/** Middle of the small map, its pixels for a cell, and the farthest click on it from there. Below it are the tabs. */
 const MAP = { x: 50, y: 48, across: 0.83 * 1.28, up: 0.83 * 1.333, reach: 42, down: 30 }
 /** The small map wants the button down for so long. */
 const LONG = 175
@@ -341,7 +341,8 @@ export class Hand implements Me {
     yield* this.choose(who, this.world.home)
     if (!this.chosen) return this.fail('nobody chosen')
     yield* this.hold('ShiftLeft', 'Shift', () => this.key(`Digit${group}`, `${group}`))
-    return true
+    // The number shows over each of them
+    return this.has(CHOSEN | (1 << group)) || this.fail('no group')
   }
 
   private *casts(spell: Spell, to: Place | Known): Deed {
@@ -463,14 +464,16 @@ export class Hand implements Me {
   // Whom, and where
 
   private get chosen(): boolean {
+    return this.has(CHOSEN)
+  }
+  /** One of his people has all these bits of `person.selection_flags`. */
+  private has(bits: number): boolean {
+    const { game, world } = this
     let any = false
-    this.game.each(({ tribe, address }) => {
-      any ||= tribe === this.world.me && !!(this.selectionOf(address) & CHOSEN)
+    game.each(({ tribe, address }) => {
+      any ||= tribe === world.me && (game.view('person', address).selection_flags & bits) === bits
     }, PERSON)
     return any
-  }
-  private selectionOf(address: number): number {
-    return this.game.view('person', address).selection_flags
   }
   private *letGo(): Deed<void> {
     if (this.chosen) yield* this.hold('ShiftLeft', 'Shift', () => this.key('Escape'))
