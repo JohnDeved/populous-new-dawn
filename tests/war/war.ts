@@ -3,6 +3,8 @@
  *
  *     node tests/war/war.ts match A B     until it is clear who is better, or `--pairs N`
  *     node tests/war/war.ts why A B       one page about the last matches of the two, or about files: `why A B FILE...`
+ *     node tests/war/war.ts line [A]      the list of matches over bad lines, `--only near` for one of them, and
+ *                                         `--only race` for a slow line against a fast one
  *     node tests/war/war.ts again FILE    plays a match again and looks whether it goes the same way
  *
  * A and B are files of minds, `champion` for the last one, `1` for the first, `old`, `idle`, or a village: `weak`,
@@ -10,7 +12,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseArgs } from 'node:util'
+import { isDeepStrictEqual as isEqual, parseArgs } from 'node:util'
 import { MINUTE, replay, type WarFile } from './file.ts'
 import type { BodyName } from './hand.ts'
 import {
@@ -25,6 +27,7 @@ import {
   rules,
   tell,
 } from './judge.ts'
+import { type LineFile, LINES, playLines, RACES, tellLines } from './line.ts'
 import { load } from './wall.ts'
 import { why } from './why.ts'
 
@@ -44,6 +47,7 @@ const { values: given, positionals } = parseArgs({
     seed: { type: 'string', default: '1' },
     cores: { type: 'string', default: '3' },
     out: { type: 'boolean', default: false },
+    only: { type: 'string' },
   },
 })
 const say = (line: string) => void process.stdout.write(`${line}\n`)
@@ -65,10 +69,14 @@ function table(pairs: readonly Pair[]): string {
 const whoIs = async (side: string) =>
   existsSync(side) ? `${nameOf(side)} ${(await load(side)).hash}` : side
 
+function bodyOf(name: string): BodyName {
+  if (name !== 'top' && name !== 'middling') throw new Error(`No body ${name}`)
+  return name
+}
+
 async function match([first = '', second = '']: string[]): Promise<void> {
   const [a, b] = [find(first), find(second)]
-  if (given.body !== 'top' && given.body !== 'middling') throw new Error(`No body ${given.body}`)
-  const body: BodyName = given.body
+  const body = bodyOf(given.body)
   const maps =
     given.maps === 'training' || given.maps === 'exam'
       ? MAPS[given.maps]
@@ -153,8 +161,27 @@ async function explain([a = '', b = '', ...asked]: string[]): Promise<void> {
   say(await why(...names, same.map(({ path }) => path).toSorted()))
 }
 
+async function overLines([side = 'champion']: string[]): Promise<void> {
+  const { only } = given
+  const all = [...LINES, ...RACES].filter(({ name }) => (only ? name === only : name !== 'race'))
+  const plans = all.map(line => {
+    const players = line.delay.length - (line.watchers?.length ?? 0)
+    const minds = Array<string>(players).fill(find(side))
+    return { ...line, seed: Number(given.seed), body: bodyOf(given.body), minds }
+  })
+  say(tellLines(await playLines(plans, Number(given.cores))))
+}
+
 async function playAgain([path = '']: string[]): Promise<void> {
-  const file = JSON.parse(readFileSync(path, 'utf8')) as WarFile
+  const file = JSON.parse(readFileSync(path, 'utf8')) as WarFile & Partial<LineFile>
+  if (file.line) {
+    const [result] = await playLines([file.line], 1)
+    say(tellLines([result!]))
+    const isSame = result!.sum === file.sum && isEqual(result!.felt, file.felt)
+    say(isSame ? 'The same match, and the same line' : 'ANOTHER MATCH')
+    if (!isSame) process.exitCode = 1
+    return
+  }
   for (const seat of file.players.keys()) {
     const isSame = (await replay(file, undefined, seat)) === file.sum
     say(`Seen from seat ${seat}: ${file.turns} turns, ${isSame ? 'the same' : 'ANOTHER MATCH'}`)
@@ -165,9 +192,10 @@ async function playAgain([path = '']: string[]): Promise<void> {
 const COMMANDS: Record<string, (rest: string[]) => Promise<void>> = {
   match,
   why: explain,
+  line: overLines,
   again: playAgain,
 }
 const [name = '', ...rest] = positionals
 const command = COMMANDS[name]
 if (command) await command(rest)
-else say('node tests/war/war.ts match A B | why A B [FILE...] | again FILE')
+else say('node tests/war/war.ts match A B | why A B [FILE...] | line [A] | again FILE')
