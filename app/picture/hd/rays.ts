@@ -76,6 +76,8 @@ const MOON = 0.1
 /** From the high view on there is less of it, and none far out. */
 const OUT = [0.8, 1.6] as const
 
+/** Once around the map, as the camera counts. */
+const MAP = 65536
 /** Weaker than this nobody sees them, and they are not drawn. */
 const LEAST = 0.01
 
@@ -285,7 +287,7 @@ export class Rays {
 
   /** Looks from the disc at all places that are asked for: they lie between eight corners. */
   private frame({ right, up, ahead, zoom, middle, back, raise, radius, camera }: View): void {
-    const { across, above, part, deep, place, disc } = this
+    const { across, above, part, deep, place, disc, went } = this
     across.value.set(-disc.value.z, 0, disc.value.x).normalize()
     above.value.crossVectors(across.value, disc.value)
     let [left, low, last, high] = [Infinity, Infinity, -Infinity, -Infinity]
@@ -313,11 +315,17 @@ export class Rays {
     }
     part.value.set(left, low, last - left, high - low)
     // The depths stay where they are in the world while the camera goes over it, or the shade would tremble
-    const { x: east, y: south } = camera.value
-    const here = (east * disc.value.x + south * disc.value.z) / 2
     const apart = (end - first) / (DEPTHS - 2)
-    deep.value.set(Math.floor((first + here) / apart) * apart - here, apart)
+    const [east, south] = [camera.value.x - went.x, camera.value.y - went.y].map(
+      way => way - MAP * Math.round(way / MAP)
+    ) as [number, number]
+    const here = went.z + (east * disc.value.x + south * disc.value.z) / 2
+    // Less than one step of it is enough, and does not swing when the disc turns
+    went.set(camera.value.x, camera.value.y, here - Math.floor(here / apart) * apart)
+    deep.value.set(Math.floor((first + went.z) / apart) * apart - went.z, apart)
   }
+  /** Where the camera was in the last picture with rays, and how far it has gone toward the disc since a depth was there. */
+  private readonly went = new Vector3()
   private readonly place = new Vector3()
 
   async prepare(camera: OrthographicCamera): Promise<void> {

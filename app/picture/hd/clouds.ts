@@ -224,7 +224,7 @@ export class Clouds {
   readonly at = LEVELS.map(() => uniform(new Vector3()))
   /**
    * All heights are so much smaller far out, or the clouds would be rings around the small ball of the world. Only
-   * `Sight` and `sunlit` know that: a place counts as if it were 1.
+   * `Sight`, `Rays` and `sunlit` know that: a place counts as if it were 1.
    */
   readonly size = uniform(1)
   /** So much the fine billows take away now. */

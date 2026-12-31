@@ -63,7 +63,7 @@ export class Air {
   readonly overcast = uniform(0)
   /** Far lightning: where it is around, in radians, and how strong now. */
   readonly strike = uniform(new Vector2())
-  /** How much of the night is in the sky, 0 to 1. The disc in it is the moon if this is 1. */
+  /** How much of the night is in the sky, 0 to 1. */
   readonly night = uniform(0)
   /** 1 while the moon is in the sky and not the sun. */
   readonly isMoon = uniform(0)

@@ -171,7 +171,7 @@ export class Heaven {
   private readonly top = uniform(new Vector3(0, 1, 0))
   private readonly lights = uniform(new Vector3(0, 0, 1))
   private readonly face = faceOfMoon()
-  /** 0 while neither sun nor moon has light, or the one would jump into the place of the other. */
+  /** 0 while neither sun nor moon has light: they have no glow then, and in space no disc. Or the one would jump into the place of the other. */
   private readonly risen = uniform(0)
   /** On the way out to the whole world, 0 to 1. There is no sky then, but space. */
   private readonly out = uniform(0)
@@ -273,7 +273,8 @@ export class Heaven {
     pixel: Node<'float'>
   ): Node<'float'> {
     const { air, low } = this
-    const covers = float(0).toVar()
+    /** The disc, also where bad weather lets only some of it through. */
+    const shape = float(0).toVar()
     const { isMoon } = air
     const from = this.direction(slope).sub(this.disc).toVar()
     const away = from.length().toVar()
@@ -308,7 +309,7 @@ export class Heaven {
           .div(size)
           .toVar()
         const border = pixel.div(size).max(0.02)
-        const disc = smoothstep(border.oneMinus(), border.add(1), place.length()).oneMinus()
+        shape.assign(smoothstep(border.oneMinus(), border.add(1), place.length()).oneMinus())
         // It sinks into the sea by itself. Only in space it has to fade where sun and moon change places
         const isThere = air.dull.x.oneMinus().mul(mix(1, this.risen, this.out))
         const front = place.dot(place).oneMinus().max(0).sqrt().toVar()
@@ -320,11 +321,10 @@ export class Heaven {
         // In the haze over the edge of the land
         const red = mix(REDDENED, vec3(1), above.div(THICK).smoothstep(0, 1))
         const veiled = mix(own.mul(red), air.haze, exp(above.max(0).div(-0.01)).mul(0.25))
-        covers.assign(disc.mul(isThere))
-        colour.assign(mix(colour, veiled, covers))
+        colour.assign(mix(colour, veiled, shape.mul(isThere)))
       })
     })
-    return covers.greaterThan(0.6).select(1, 0)
+    return shape.greaterThan(0.6).select(1, 0)
   }
 
   /** Bright in the middle, and in a deeper colour at the edge. High it is nearly white, low it is gold and red. */
