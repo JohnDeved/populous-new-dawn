@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { Match } from '../bridge/match.ts'
+import { GAP, Match } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -17,6 +17,12 @@ import { sharedProgram } from './pool.ts'
 const [TICK, REJOINS] = [25, 700]
 /** Classes of objects. */
 const [PERSON, SPELL] = [1, 11]
+/** Voices for an attack group near its goal, by its size, and so many turns a guess may be wrong about it. */
+const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
+/** Ticks after a turn. Sometimes it is one more. */
+const TICKS = 3
+/** Bytes of one attack group in the list of those that are on their way. */
+const MARCH = 11
 /** Not among the spells of the bot: it ends a match. */
 const ARMAGEDDON = 18
 
@@ -92,14 +98,43 @@ export function stage(game: Game, { people = 30, storm = false, armageddon }: Pl
   })
 }
 
-/** A game that never goes back: it gets closed turns, one after the other. */
+/** What somebody hears of people and things: how often each sound, and the attack groups by themselves. */
+class Ears {
+  readonly sounds = new Map<number, number>()
+  readonly marches: March[] = []
+
+  constructor(game: Game, turn: () => number) {
+    game.events.on('play_sound', (object, sound) => {
+      if (!object) return
+      if (sound >= MARCHES && sound <= LARGE_MARCH)
+        this.marches.push({ turn: turn(), leader: game.view('object', object).id, size: sound })
+      else this.sounds.set(sound, (this.sounds.get(sound) ?? 0) + 1)
+    })
+  }
+}
+interface March {
+  turn: number
+  leader: number
+  size: number
+}
+
+/** What must be the same in every game after a turn: what the engine has decided, and the attack groups on their way. */
+export function stateOf({ engine, globals }: Game): string {
+  const { combat_march_count: count, combat_marches: list } = globals
+  return `${sumOf(engine)} ${engine.bytes.subarray(list, list + count * MARCH).join()}`
+}
+
+/** A game that never goes back: it gets closed turns, one after the other. Of the ticks it has the marches. */
 function plainly(game: Game, plan: MatchPlan) {
   const match = new Match(game, plan, { send() {}, now: () => 0 })
+  match['playTicks'] = () => {}
   return (turn: number, orders: Match['orders']) => {
     match['orders'].set(turn, orders.get(turn) ?? [])
     match.closed = turn
     match['playCertain']()
-    return sumOf(game.engine)
+    const state = stateOf(game)
+    for (let i = 0; i < TICKS; i++) game.engine.call('announce_combat_marches')
+    return state
   }
 }
 
@@ -133,6 +168,8 @@ export interface Result {
   healed: boolean
   /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
   sounds: number[]
+  /** Voices for attack groups in the plain game, and for each of the same players how his were different. */
+  marches: { all: number; players: Record<'unheard' | 'fewer' | 'extra' | 'otherSize', number>[] }
   /** Tribes that are out, and what each player was told at the end. */
   out: boolean[]
   ends: Match['result'][]
@@ -160,7 +197,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   // Last: it puts stand-ins in place of what the files need, also of the time
   const { pass, Place } = await import('../server/place.ts')
   const place = new Place()
-  const sums = new Map<number, number>()
+  const states = new Map<number, string>()
   const result = {
     same: 0,
     differs: '',
@@ -182,16 +219,13 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   const plain = spare.pop()!
   const truth = plainly(plain, { ...matchPlan, seat: 0 })
   stage(plain, plan)
-  const sounds = new Map<number, number>()
-  plain.events.on('play_sound', (object, sound) => {
-    if (object) sounds.set(sound, (sounds.get(sound) ?? 0) + 1)
-  })
+  const { sounds, marches } = new Ears(plain, () => states.size + 1)
   const equal: boolean[] = []
-  function compare(match: Match, sum: number, who: number) {
+  function compare(match: Match, state: string, who: number) {
     const { certainTurn: turn } = match
-    for (let next = sums.size + 1; next <= turn; next++)
-      sums.set(next, truth(next, match['orders']))
-    equal[who] = sums.get(turn) === sum
+    for (let next = states.size + 1; next <= turn; next++)
+      states.set(next, truth(next, match['orders']))
+    equal[who] = states.get(turn) === state
     if (equal[who]) result.same++
     else result.differs ||= `player ${who} in turn ${turn}`
   }
@@ -207,7 +241,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     /** It plays nothing until then, and hears nothing. */
     asleep = 0
     deaf = 0
-    readonly heard = new Map<number, number>()
+    ears: Ears | undefined
+    /** Turns of a long gap, for example after a restart of the server. */
+    readonly silent = new Set<number>()
     private spoke = 0
 
     constructor(seat: number) {
@@ -271,7 +307,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       link!.say('here')
     }
     private begin() {
-      const { game, heard, seat } = this
+      const { game, seat } = this
       if (this.match) return
       const match = (this.match = new Match(
         game,
@@ -285,15 +321,15 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         }
       ))
       stage(game, plan)
-      game.events.on('play_sound', (object, sound) => {
-        if (object) heard.set(sound, (heard.get(sound) ?? 0) + 1)
-      })
+      this.ears = new Ears(game, () => (match['plays'] ? match['turnNow'] : match.turn))
       match.measured(2 * delay[seat]!)
       watch(match)
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
+        // It tells the attack groups of the turn before first
+        if (match.closed - match.certainTurn > GAP) this.silent.add(match.certainTurn)
         play()
-        compare(match, sumOf(game.engine), seat)
+        compare(match, stateOf(game), seat)
       }
       const [bot, clock] = [new Bot(game, 5 + 17 * seat + map), new Clock()]
       const tick = () => {
@@ -374,6 +410,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   for (const page of pages) page.gone = true
   place.restart()
   pass(1000)
+  const there = pages.filter(
+    ({ seat }) => !troubles.some(trouble => 'who' in trouble && trouble.who === seat)
+  )
   ticks.sort((a, b) => a - b)
   const at = (part: number) => ticks[Math.floor(ticks.length * part)] ?? 0
   return {
@@ -383,13 +422,18 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ends: pages.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
-    sounds: pages
-      .filter(({ seat }) => !troubles.some(trouble => 'who' in trouble && trouble.who === seat))
-      .map(({ heard }) => {
-        // Some belong to the ticks. The plain game has none
-        const both = [...sounds.keys()]
-        return sum(both.map(sound => heard.get(sound) ?? 0)) / sum([...sounds.values()])
+    sounds: there.map(({ ears }) => {
+      // Some belong to the ticks. The plain game has none
+      const both = [...sounds.keys()]
+      return sum(both.map(sound => ears!.sounds.get(sound) ?? 0)) / sum([...sounds.values()])
+    }),
+    marches: {
+      all: marches.length,
+      players: there.map(({ ears, silent }) => {
+        const counts = (turn: number) => turn <= Math.min(...turns) && !silent.has(turn)
+        return differences(marches, ears!.marches, counts)
       }),
+    },
     ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
     did,
     seconds: (performance.now() - began) / 1000,
@@ -415,6 +459,25 @@ function checkObjects(game: Game) {
       id = data.getUint16(objects + 179 * id + 0x20, true)
     }
   }
+}
+
+/** In the turns that count. The same group is one with the same leader at about the same time. */
+function differences(all: March[], heard: March[], counts: (turn: number) => boolean) {
+  const left = [...all]
+  const result = { unheard: 0, fewer: 0, extra: 0, otherSize: 0 }
+  const isNear = (one: March, other: March) =>
+    one.leader === other.leader && Math.abs(one.turn - other.turn) <= NEAR
+  for (const one of heard) {
+    const at = left.findIndex(other => isNear(one, other))
+    if (at < 0) result.extra += Number(counts(one.turn))
+    else if (left.splice(at, 1)[0]!.size !== one.size) result.otherSize++
+  }
+  result.fewer = left.filter(({ turn }) => counts(turn)).length
+  // Nothing at all of a group. Of one that is told three times in a second, one time can fall into a hole of the line
+  result.unheard = all.filter(
+    one => counts(one.turn) && !heard.some(other => isNear(one, other))
+  ).length
+  return result
 }
 
 const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
