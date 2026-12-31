@@ -262,9 +262,11 @@ test('all lose the net together, and nobody says so: the match waits for them', 
   net.isCut = true
   pass(200_000)
   net.isCut = false
-  pass(10_000)
+  // The last try into nothing takes 5 s, and the longest pause after it 6.25 s
+  pass(13_000)
   for (const { heard } of [ann, bob]) {
-    assert.ok(heard.turn > turn && heard.turn < turn + 26 * 12, `${heard.turn - turn}`)
+    // It went on for the 15 s after which the server stops it, and again since they are back
+    assert.ok(heard.turn > turn && heard.turn < turn + (15 + 13 + 1) * 12, `${heard.turn - turn}`)
     assert.ok(heard.room!.seats.every(one => !one?.out))
   }
 })
