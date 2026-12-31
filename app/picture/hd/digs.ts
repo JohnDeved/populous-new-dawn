@@ -15,11 +15,13 @@ import { AS_IT_IS, LIES } from '../sorted.ts'
 import type { Stage } from '../stage.ts'
 import { bucketOf, cellOf, REACH, STEP } from '../view.ts'
 import type { Air } from './moods.ts'
-import { EARTH, EARTH_CARD, plumeCode } from './plumes.ts'
+import type { Materials } from './ground.ts'
+import { EARTH, EARTH_CARD, HEAP, HEAP_CARD, plumeCode } from './plumes.ts'
+import type { Smoke } from './smoke.ts'
 
 /** `object.class`, and in each the models that move in the ground: Vaults, Stone Heads and the stones of a Shaman. */
 const [BUILDING, SCENERY] = [2, 5]
-const [VAULT, STONES] = [18, [9, 12]]
+const [VAULT, HEAD, STONE] = [18, 9, 12]
 /** Who stands less deep than this stands on the ground. */
 const LEAST = 3
 /** The ground breaks before something comes out, while it is so much deeper than it is high. */
@@ -32,8 +34,16 @@ const STAGES = 40
 const [INNER, OUTER] = [0.95, 1.55]
 /** Its border is bent by so much. */
 const BENT = 0.45
-/** A model is measured in so many slices, one over the other. */
-const SLICES = 12
+/** Where a model goes into the ground its outline is measured in so many directions. */
+const WAYS = 32
+/** Heaps of earth along it: turns until they are there, and until they have settled again, and how large they are. */
+const HEAPS = { rise: 14, settle: 70, wide: 2.5, least: 110 } as const
+/** In their light heaps would be paler than the ground around them. */
+const DARKER = 0.66
+/** Earth from under the ground: so much of its own colour, and of this one, red, green and blue. */
+const [OWN, FRESH] = [0.5, [97, 68, 46]] as const
+/** Heaps have their full size around what is so wide, in units of the map. */
+const WIDE = 700
 /** It trembles so far to each side, in units of the map. */
 const TREMBLES = 5
 /** Clouds of dust around a foot: how many at the most, one for so many units of its edge, turns that each lasts, and how far it rolls. */
@@ -50,14 +60,19 @@ const BROWN = [
 interface Mover {
   x: number
   y: number
-  /** Half its width in units of the map in each slice and above it, and its height in units of heights. */
-  widths: Float32Array
+  /** Half the width of its foot in units of the map, and its height in units of heights. */
+  wide: number
   high: number
+  /** How far its outline on the ground is in each direction, in units of the map, after this turn and the last. */
+  outline: Float32Array
+  before: Float32Array
+  /** The stone of a Shaman's place, which leaves the ground as it is. */
+  isStone: boolean
   height: number
   /** So deep its foot is under the ground. */
   deep: number
   moves: boolean
-  /** Turns since it began to move, and since it stopped. */
+  /** Turns since it began to move, and since it stopped or was gone. */
   age: number
   rests: number
 }
@@ -74,20 +89,23 @@ export interface Hole {
 export class Digs {
   readonly movers = new Map<number, Mover>()
   readonly holes = new Map<number, Hole>()
+  /** They stand on the ground now or are gone, and only the earth around them has to settle. */
+  private settling: Mover[] = []
   /** 1 while there is any broken ground. */
   readonly any = uniform(0)
   private readonly stage: Stage
   private readonly at
   private readonly size: Size
-  private readonly repaint: (cell: number) => void
+  private readonly materials: Materials
+  private readonly smoke: Smoke
   private turn = -1
   private readonly air: Air
 
-  /** `repaint`: the ground of this cell is another. */
-  constructor(stage: Stage, air: Air, repaint: (cell: number) => void) {
+  constructor(stage: Stage, air: Air, materials: Materials, smoke: Smoke) {
     this.stage = stage
     this.air = air
-    this.repaint = repaint
+    this.materials = materials
+    this.smoke = smoke
     this.at = offsets(stage.game, 'object')
     this.size = new Size(stage)
   }
@@ -96,6 +114,7 @@ export class Digs {
   mission(): void {
     this.movers.clear()
     this.holes.clear()
+    this.settling = []
     this.any.value = 0
     this.turn = -1
   }
@@ -115,14 +134,30 @@ export class Digs {
       const address = data.getUint32(table + 4 * id, true)
       const kind = address && bytes[address + at.class]!
       const model = address && bytes[address + at.model]!
-      const isOne = kind === BUILDING ? model === VAULT : kind === SCENERY && STONES.includes(model)
-      if (isOne) this.take(id, address, isFirst)
-      else if (movers.size) movers.delete(id)
+      const isOne =
+        kind === BUILDING
+          ? model === VAULT
+          : kind === SCENERY && (model === HEAD || model === STONE)
+      if (isOne) this.take(id, address, isFirst, kind === SCENERY && model === STONE)
+      else if (movers.size) this.leave(id)
     }
+    for (const one of this.settling) one.rests++
+    this.settling = this.settling.filter(one => one.rests < HEAPS.settle)
     this.heal()
   }
 
-  private take(id: number, address: number, isFirst: boolean): void {
+  /** It is out of the ground, or all in it. */
+  private leave(id: number): void {
+    const mover = this.movers.get(id)
+    if (!mover) return
+    this.movers.delete(id)
+    if (!mover.age) return
+    mover.moves = false
+    mover.before.set(mover.outline)
+    this.settling.push(mover)
+  }
+
+  private take(id: number, address: number, isFirst: boolean, isStone: boolean): void {
     const { stage, movers, at } = this
     const { data } = stage.game.engine
     const [x, y] = [data.getUint16(address + at.x, true), data.getUint16(address + at.y, true)]
@@ -131,7 +166,7 @@ export class Digs {
     // Only who has just moved can be in the ground, and that is hardly anybody
     const ground = stage.ground.heightAt(x, y)
     const deep = ground - height
-    if (deep < LEAST || ground <= 0) return void movers.delete(id)
+    if (deep < LEAST || ground <= 0) return this.leave(id)
     const now: Mover = known ?? {
       x,
       y,
@@ -140,6 +175,9 @@ export class Digs {
       moves: false,
       age: 0,
       rests: 0,
+      isStone,
+      outline: new Float32Array(WAYS),
+      before: new Float32Array(WAYS),
       ...this.formOf(data.getUint16(address + at.sprite, true), id),
     }
     const moves = !isFirst && (known ? known.height !== height : true)
@@ -148,29 +186,64 @@ export class Digs {
     now.moves = now.rests < 3 && deep < now.high + EARLY
     if (now.moves) now.age++
     movers.set(id, now)
-    if (!now.moves) return
+    if (now.moves) this.trace(now, data.getUint16(address + at.sprite, true), id)
+    // The stones around a Shaman's place leave the ground as it is
+    if (!now.moves || isStone) return
     const hole = this.holes.get(id)
     if (hole && hole.x === x && hole.y === y)
       hole.fresh = Math.min(hole.fresh + 1 / BREAKS + 1 / HEALS, 1)
-    else this.holes.set(id, { x, y, wide: now.widths[0]!, fresh: 1 / BREAKS, shown: 0 })
+    else this.holes.set(id, { x, y, wide: now.wide, fresh: 1 / BREAKS, shown: 0 })
   }
 
-  /** How wide a model is from each height on, and how high all of it is. */
-  private formOf(model: number, id: number): Pick<Mover, 'widths' | 'high'> {
-    const { banks, things } = this.stage
-    const { points, firstPoint, pointCount, scale } = banks.models
+  /** Half the width of the foot of a model, and how high all of it is. */
+  private formOf(model: number, id: number): Pick<Mover, 'wide' | 'high'> {
+    const { points, firstPoint, pointCount } = this.stage.banks.models
     const [first, count] = [firstPoint[model] ?? 0, pointCount[model] ?? 0]
-    const large = things.scale[id]! || scale[model] || 1
-    const widths = new Float32Array(SLICES)
-    let high = 1
-    for (let i = first; i < first + count; i++) high = Math.max(high, points[4 * i + 1]!)
+    const large = this.scaleOf(model, id)
+    let [high, wide] = [1, 0]
     for (let i = first; i < first + count; i++) {
-      const slice = Math.floor((Math.max(points[4 * i + 1]!, 0) / high) * (SLICES - 0.01))
-      // The map has two units for each of a model
-      const wide = 2 * large * Math.max(Math.abs(points[4 * i]!), Math.abs(points[4 * i + 2]!))
-      for (let k = 0; k <= slice; k++) widths[k] = Math.max(widths[k]!, wide)
+      high = Math.max(high, points[4 * i + 1]!)
+      wide = Math.max(wide, Math.abs(points[4 * i]!), Math.abs(points[4 * i + 2]!))
     }
-    return { widths, high: high * large }
+    // The map has two units for each of a model
+    return { wide: 2 * wide * large, high: high * large }
+  }
+  private scaleOf(model: number, id: number): number {
+    return this.stage.things.scale[id]! || this.stage.banks.models.scale[model] || 1
+  }
+
+  /** Finds the outline of a model where the ground cuts it: how far it is in each direction. */
+  private trace(mover: Mover, model: number, id: number): void {
+    const { points, firstPoint, triangles, first, count } = this.stage.banks.models
+    const { outline, before, deep } = mover
+    const isNew = mover.age < 2
+    before.set(outline)
+    const large = this.scaleOf(model, id)
+    const turned = (this.stage.things.angle[id]! / 1024) * Math.PI
+    const [s, c] = [Math.sin(turned), Math.cos(turned)]
+    const found = new Float32Array(WAYS)
+    const at = firstPoint[model]!
+    const ends = [0, 0, 0, 0]
+    for (let t = first[model]!; t < first[model]! + count[model]!; t++) {
+      let end = 0
+      for (let i = 0; i < 3 && end < 4; i++) {
+        const one = 4 * (at + triangles[16 * t + i]!)
+        const two = 4 * (at + triangles[16 * t + ((i + 1) % 3)]!)
+        const [low, high] = [points[one + 1]! * large - deep, points[two + 1]! * large - deep]
+        if (low >= 0 === high >= 0) continue
+        const way = low / (low - high)
+        const x = (points[one]! + (points[two]! - points[one]!) * way) * 2 * large
+        const z = (points[one + 2]! + (points[two + 2]! - points[one + 2]!) * way) * 2 * large
+        ends[end++] = x * c + z * s
+        ends[end++] = z * c - x * s
+      }
+      if (end === 4) widen(found, ends)
+    }
+    for (let i = 0; i < WAYS; i++) {
+      // Over a ledge the earth slips after it
+      if (isNew) before[i] = outline[i] = found[i]!
+      else outline[i]! += (found[i]! - outline[i]!) * 0.45
+    }
   }
 
   /** Broken ground grows over, step by step. */
@@ -185,7 +258,7 @@ export class Digs {
         const [column, row] = [hole.x >> 9, hole.y >> 9]
         for (let y = -reach; y <= reach; y++)
           for (let x = -reach; x <= reach; x++)
-            this.repaint(((row + y) & (MAP - 1)) * MAP + ((column + x) & (MAP - 1)))
+            this.materials.add(((row + y) & (MAP - 1)) * MAP + ((column + x) & (MAP - 1)))
       }
       if (!now) holes.delete(id)
     }
@@ -208,17 +281,22 @@ export class Digs {
     return Math.max(most, 0)
   }
 
-  /** So deep in the ground a model is drawn, or 0 for one that stands on it. */
+  /**
+   * So deep in the ground a model is drawn, or 0 for one that stands on it. A whole number, and its fraction says
+   * how large the heaps of earth around it are.
+   */
   deepOf(id: number): number {
-    if (!this.movers.get(id)?.age) return 0
+    const mover = this.movers.get(id)
+    if (!mover?.age) return 0
     const { things, ground } = this.stage
-    return Math.max(ground.heightAt(things.x[id]!, things.y[id]!) - things.height[id]!, 0)
+    const deep = ground.heightAt(things.x[id]!, things.y[id]!) - things.height[id]!
+    return deep > 0 ? Math.ceil(deep) + Math.min(mover.wide / WIDE, 0.99) : 0
   }
 
   /** The original's dust at this place of the map is not drawn, because here is better one. */
   hides(x: number, y: number): boolean {
     for (const mover of this.movers.values()) {
-      const far = mover.widths[0]! + 512
+      const far = mover.wide + 512
       if (Math.abs(shortest(x - mover.x)) < far && Math.abs(shortest(y - mover.y)) < far)
         return true
     }
@@ -231,31 +309,73 @@ export class Digs {
     return TREMBLES * (chance(turn * 7 + id) * 2 - 1)
   }
 
-  /** Dust and clods around all that moves, into the sorted list. */
+  /** Heaps, dust and clods around all that moves, into the sorted list. */
   draw(moment: Moment): void {
-    const { movers, stage, size } = this
-    if (!movers.size) return
+    const { movers, settling, stage, size } = this
+    if (!movers.size && !settling.length) return
     const share = beforeMarks(stage)
     if (!share) return
     size.look(moment)
-    const time = stage.things.shownTurn + moment.turnPart
-    for (const [id, mover] of movers) {
-      if (!mover.moves && mover.rests > DUST.lasts) continue
-      // Where it goes into the ground now
-      const slice = Math.floor((mover.deep / mover.high) * SLICES)
-      const wide = mover.widths[Math.min(Math.max(slice, 0), SLICES - 1)]!
-      const around = 2 * Math.PI * wide
-      const clouds = Math.min(Math.ceil(around / DUST.each) + 2, DUST.most)
-      this.dust(id, mover, wide, time, clouds, share)
-      if (mover.moves)
-        this.clods(
-          id,
-          mover,
-          wide,
-          time,
-          Math.min(Math.ceil(around / CLODS.each) + 3, CLODS.most),
-          share
-        )
+    const { turnPart } = moment
+    const time = stage.things.shownTurn + turnPart
+    for (const mover of [...movers.values(), ...settling]) {
+      if (!mover.age) continue
+      let foot = 0
+      for (let i = 0; i < WAYS; i++) foot = Math.max(foot, this.farAt(mover, i, turnPart))
+      const around = 2 * Math.PI * foot
+      this.heaps(mover, turnPart, share)
+      const luck = mover.x + mover.y
+      if (mover.moves || mover.rests < DUST.lasts) {
+        const clouds = Math.min(Math.ceil(around / DUST.each) + 2, DUST.most)
+        this.dust(luck, mover, foot, time, clouds, share)
+      }
+      if (!mover.moves) continue
+      const clods = Math.min(Math.ceil(around / CLODS.each) + 3, CLODS.most)
+      this.clods(luck, mover, foot, time, clods, share)
+    }
+  }
+
+  /** How far the outline is in this direction. */
+  private farAt({ before, outline }: Mover, way: number, turnPart: number): number {
+    return before[way]! + (outline[way]! - before[way]!) * turnPart
+  }
+
+  /** Earth that lies against the walls, all around. */
+  private heaps(mover: Mover, turnPart: number, share: number): void {
+    const { stage, materials, smoke } = this
+    const [wide, high] = HEAP_CARD
+    const age = mover.moves ? turnPart : 0
+    const comes = Math.min((mover.age + age) / HEAPS.rise, 1)
+    const stays = Math.max(1 - (mover.rests + turnPart) / HEAPS.settle, 0)
+    const large = comes * (mover.moves ? 1 : stays)
+    if (large < 0.03) return
+    const cell = ((mover.y >> 9) & (MAP - 1)) * MAP + ((mover.x >> 9) & (MAP - 1))
+    const [red, green, blue] = [0, 1, 2].map(k => {
+      const own = materials.mean[3 * cell + k]!
+      return ((mover.isStone ? own : own * OWN + FRESH[k]! * (1 - OWN)) / 255) * DARKER
+    })
+    smoke.earth.value.setRGB(red!, green!, blue!)
+    // One row against the wall, and loose clumps before it
+    for (let i = 0; i < 2 * WAYS; i++) {
+      const isLoose = i >= WAYS
+      const far = this.farAt(mover, i % WAYS, turnPart)
+      const luck = chance(i * 5 + mover.x)
+      const other = chance(i * 9 + mover.y)
+      if (far < 8 || (isLoose && other < 0.4)) continue
+      const angle = (((i % WAYS) + (luck - 0.5) * 0.9) / WAYS) * 2 * Math.PI
+      // So wide that each lies over the next
+      const apart = Math.max(
+        (2 * Math.PI * far) / WAYS,
+        HEAPS.least * Math.min(mover.wide / WIDE, 1)
+      )
+      const width = apart * HEAPS.wide * (isLoose ? 0.2 + 0.4 * luck : 0.55 + luck * luck) * large
+      const aside = isLoose ? apart * (0.5 + 1.1 * other) : -width * 0.02
+      if (!this.stand(mover, angle, far + aside, 0, share, true)) continue
+      const { x, y, size: unit } = stage.view.found
+      const across = (width / 2) * unit
+      const tall = (across * high * (0.75 + 0.6 * other)) / wide
+      const code = plumeCode(HEAP, 0, luck * 255)
+      stage.sorted.plume(x - across / 2, y - tall * 0.7, across, tall, wide, high, code)
     }
   }
 
@@ -299,7 +419,7 @@ export class Digs {
     const { stage, size } = this
     const { light, above, toSun } = this.air
     // They are too small for the light of a place
-    const day = 0.65 * (light.value.g * Math.max(toSun.value.y, 0) + above.value.g)
+    const day = 0.5 * (light.value.g * Math.max(toSun.value.y, 0) + above.value.g)
     const browns = BROWN.map(colour => this.nearest(colour, day))
     for (let i = 0; i < count; i++) {
       const life = time / CLODS.lasts + chance(i * 3 + id)
@@ -355,6 +475,19 @@ export class Digs {
       if (off < least) [best, least] = [i, off]
     }
     return best
+  }
+}
+
+/** The line between two ends reaches so far in each direction that it crosses. */
+function widen(outline: Float32Array, [x, y, toX, toY]: readonly number[]): void {
+  for (let i = 0; i < WAYS; i++) {
+    const angle = (i / WAYS) * 2 * Math.PI
+    const [right, down] = [Math.cos(angle), Math.sin(angle)]
+    const [one, two] = [x! * down - y! * right, toX! * down - toY! * right]
+    if (one >= 0 === two >= 0) continue
+    const way = one / (one - two)
+    const far = (x! + (toX! - x!) * way) * right + (y! + (toY! - y!) * way) * down
+    if (far > outline[i]!) outline[i] = far
   }
 }
 

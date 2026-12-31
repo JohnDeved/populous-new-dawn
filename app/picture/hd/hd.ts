@@ -258,7 +258,7 @@ export class Hd {
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air)
     this.water.materials = this.materials
-    this.digs = this.materials.digs = new Digs(stage, this.air, this.materials.add)
+    this.digs = this.materials.digs = new Digs(stage, this.air, this.materials, this.smoke)
     this.water.light = this.light
     this.materials.weather = this.weather
     this.materials.gust = place => this.wind.gust(place).div(this.wind.strength.max(0.1))

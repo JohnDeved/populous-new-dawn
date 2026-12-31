@@ -166,6 +166,8 @@ export class Materials {
   /** The mean colour of the ground, and what it is made of, see `Ground.made`. */
   readonly colour: CellTexture
   readonly made: CellTexture
+  /** The mean colour of each cell, red, green and blue. */
+  readonly mean = new Uint8Array(3 * CELLS)
   /** The most plants in each cell, 0 to 255. */
   readonly plants = new Uint8Array(CELLS)
   private readonly stage: Stage
@@ -356,6 +358,7 @@ export class Materials {
     const isWet = this.swampsNear(cell)
     const step = FINE / PARTS
     let most = 0
+    const sums = [0, 0, 0]
     for (let i = 0; i < PARTS * PARTS; i++) {
       const [x, y] = [i % PARTS, Math.floor(i / PARTS)]
       const [u, v] = [(x + 0.5) / PARTS, (y + 0.5) / PARTS]
@@ -411,6 +414,9 @@ export class Materials {
         (1 - ramp(0.1, 0.5, broken))
       const to = 4 * (y * width + at + x)
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
+      sums[0]! += red / 4
+      sums[1]! += green / 4
+      sums[2]! += blue / 4
       colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach
       colour[to + 2] = (blue / 4) * (1 - beach) + shore.sand[2]! * beach
       // The other way round, because it is hardly ever there
@@ -422,6 +428,7 @@ export class Materials {
       most = Math.max(most, grown)
     }
     this.plants[cell] = most
+    for (let k = 0; k < 3; k++) this.mean[3 * cell + k] = sums[k]! / PARTS ** 2
   }
 
   /**
@@ -679,6 +686,30 @@ export class Materials {
     }
   }
 
+  /**
+   * The ground at this place, in cells, as it lies on a wall there: fresh earth or what else it is made of. `along`:
+   * the place on the wall. With the slopes of its clods, and how high they are.
+   */
+  heap(
+    place: Node<'vec2'>,
+    along: Node<'vec2'>,
+    slope: Slope
+  ): { colour: Node<'vec3'>; slopes: Node<'vec2'>; rough: Node<'float'> } {
+    const here = texture(this.colour.texture, place.div(MAP)).level(float(0)).toVar()
+    const clods = this.look(SOIL, along, slope)
+    const large = this.look(SOIL, along.mul(0.5), slope)
+    const rough = clods.z.mul(0.5).add(large.z).toVar()
+    const own = toLight(here.rgb).toVar()
+    const luck = this.luckAt(along).z.mul(seenAlone(slope)).mul(0.22).add(1)
+    const broken = here.a.oneMinus().smoothstep(0.25, 0.5)
+    const plain = own.mul(rough.mul(0.3).add(0.95))
+    return {
+      colour: mix(plain, earthOf(own, rough), broken).mul(luck),
+      slopes: clods.xy.mul(0.9).add(large.xy.mul(0.8)),
+      rough,
+    }
+  }
+
   /** Fresh earth: clods with dark gaps, a low bank around it, and a hollow in the middle. `heaped`: its slopes. */
   private breaks(
     place: Node<'vec2'>,
@@ -704,13 +735,11 @@ export class Materials {
       const slopes = falls.mul(bank).add(clods.xy.mul(1.7)).add(large.xy.mul(1.5))
       heaped.assign(vec3(slopes.x, 0, slopes.y))
       const own = toLight(here.rgb)
-      const brown = mix(vec3(0.115, 0.06, 0.028), own.mul(vec3(0.75, 0.62, 0.5)), 0.4)
-      const gaps = rough.smoothstep(-0.4, 0.3).mul(0.95).add(0.3)
       // Each texel stays a little brighter or darker than those around it
       const sum = vec3(0.3, 0.6, 0.1)
       const grain = dot(painted, sum).div(dot(own, sum).max(0.004)).clamp(0.5, 1.6)
       const luck = this.luckAt(place).z.mul(seenAlone(slope)).mul(0.22).add(1)
-      earth.assign(brown.mul(grain).mul(luck).mul(gaps).mul(deep.mul(-0.25).add(1.2)))
+      earth.assign(earthOf(own, rough).mul(grain).mul(luck).mul(deep.mul(-0.25).add(1.2)))
     })
   }
 
@@ -1052,6 +1081,12 @@ const calmed = (up: Node<'vec3'>) => {
   const has = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
   return up.mul(vec3(has.oneMinus(), 1, has.oneMinus()))
 }
+
+/** The colour of earth from under this ground, with dark gaps between its clods. `rough`: how high they are. */
+const earthOf = (own: Node<'vec3'>, rough: Node<'float'>): Node<'vec3'> =>
+  mix(vec3(0.115, 0.06, 0.028), own.mul(vec3(0.75, 0.62, 0.5)), 0.4).mul(
+    rough.smoothstep(-0.4, 0.3).mul(0.95).add(0.3)
+  )
 
 /** 1 where texels are large enough on the screen to flash one by one, 0 where they are not. `slope`: of cells. */
 export const seenAlone = (slope: Slope): Node<'float'> =>

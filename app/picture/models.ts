@@ -50,6 +50,7 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
+import { Slope } from './crisp.ts'
 import { toLight } from './hd/light.ts'
 import { BARK, CROWN, HANGING, PALM } from './hd/wind.ts'
 import {
@@ -109,9 +110,8 @@ const followedNode = (
   return height
 }
 
-/** For 2D-HD: units of a texel of the land, how ragged the edge is where a model goes into it, how high earth lies on it there, and its colour. */
-const [TEXEL, ROUGH, SOILED] = [8, 26, 70]
-const EARTHY = vec3(0.075, 0.046, 0.026)
+/** For 2D-HD: units of a texel of the land, and how high the ground lies on a large model that goes into it. */
+const [TEXEL, HEAP] = [8, 60]
 
 const field = (name: (typeof FIELDS)[number]) => attribute<'vec4'>(name, 'vec4')
 const fetch = (table: DataTexture, i: Node<'int'>) =>
@@ -149,7 +149,7 @@ function createMaterial(
    * added: below 0 because it burns, above 0 under the pointer.
    */
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
-  /** For 2D-HD: so deep it is in the ground. */
+  /** For 2D-HD: so deep it is in the ground, see `Digs.deepOf`. */
   const deep = hd && !casts ? varying(float(0)) : undefined
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
@@ -361,24 +361,31 @@ function createMaterial(
     return material
   }
   if (hd && place && side) {
-    /** Nothing is seen of what is under the ground. Right above it earth lies on the walls. */
-    const cutOff = (point: Node<'vec3'>, own: Node<'vec3'>) => {
-      const map = view.camera.add(point.xz.mul(2))
-      const ground8 = followedNode(ground, map, float(0), false, true)
-      // In the texels of the land, along the wall
-      const flecks = hd.materials
-        .wander(
-          vec2(point.x.add(point.z), point.y)
-            .div(TEXEL)
-            .floor()
-            .add(0.5)
-            .mul(TEXEL / 256)
-        )
-        .toVar()
-      const above = point.y.sub(ground8).add(flecks.y.mul(ROUGH)).toVar()
+    /**
+     * Nothing is seen of what is under the ground, and right above it the ground lies on the walls in heaps: its own
+     * colour in its own light, so that no line shows where one becomes the other. Its light, and how much of it is
+     * there. `along`: the place on the wall, in cells, and `out` where the wall looks.
+     */
+    const heaped = (
+      point: Node<'vec3'>,
+      along: Node<'vec2'>,
+      slope: Slope,
+      out: Node<'vec3'>
+    ): Node<'vec4'> => {
+      const map = view.camera.add(point.xz.mul(2)).toVar()
+      const above = point.y.sub(followedNode(ground, map, float(0), false, true)).toVar()
       above.lessThan(0).discard()
-      const soiled = above.add(flecks.x.mul(SOILED)).div(SOILED).oneMinus().clamp(0, 1)
-      return mix(own, EARTHY.mul(flecks.y.add(1)), soiled.mul(0.9))
+      const { colour, slopes, rough } = hd.materials.heap(map.div(512), along, slope)
+      // Small things have small heaps. They are high in some places and hardly there in others
+      const size = deep!.fract().toVar()
+      const bays = hd.materials.wander(vec2(along.x.mul(0.45), size)).x.mul(2)
+      const heap = bays.add(0.55).max(0.12).mul(HEAP).mul(size).toVar()
+      const part = above.div(heap).add(rough.mul(0.35)).toVar()
+      const much = part.smoothstep(0.75, 1).oneMinus()
+      // Flat at its foot like the ground there, and steeper up the wall
+      const leans = mix(vec3(0, 1, 0), out, part.clamp(0, 1).mul(0.55))
+      const normal = leans.add(vec3(slopes.x, 0, slopes.y)).normalize()
+      return vec4(colour.mul(hd.light(point, normal)), much)
     }
     const seen = Fn(() => {
       const tile = uv.xy.div(uv.z).toVar()
@@ -386,10 +393,22 @@ function createMaterial(
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
       const painted = litTile(banks, paint.x, tile, float(32))
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
-      If(deep!.greaterThan(0.5), () => void colour.assign(cutOff(at.xyz, colour)))
+      // Along the wall, in the texels of the land
+      const along = vec2(at.x.add(at.z), at.y)
+        .div(TEXEL)
+        .floor()
+        .add(0.5)
+        .mul(TEXEL / 256)
+        .toVar()
+      const slope = new Slope(vec2(at.x.add(at.z), at.y).div(256))
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
-      return lit.add(colour.mul(side.w.abs()))
+      const all = lit.add(colour.mul(side.w.abs())).toVar()
+      If(deep!.greaterThan(0.5), () => {
+        const earth = heaped(at.xyz, along, slope, side.xyz.normalize()).toVar()
+        all.assign(mix(all, earth.rgb, earth.a))
+      })
+      return all
     })()
     material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.negate().sub(1).max(0), true)
   } else {

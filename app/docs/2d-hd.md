@@ -213,10 +213,11 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 
 A Vault sinks after its secret is taken, Stone Heads rise and sink, and so do the stones around a Shaman's place. The original only moves the model down, and the triangles of the land cover it one by one (`digs.ts` finds them after each turn).
 
-- **The edge** is where the wall meets the ground, for each pixel (`cutOff` in `models.ts`), a little ragged, and earth lies on the wall right above it. Flames and other faces of the sorted list are cut at the height of the ground in the middle. The model is painted in the order that it has while it stands, and the ground under it is behind it.
+- **The edge** is where the wall meets the ground, for each pixel (`heaped` in `models.ts`). Right above it the ground lies on the wall, in its own colour and its own light, so no line shows where one becomes the other. Flames and other faces of the sorted list are cut at the height of the ground in the middle. The model is painted in the order that it has while it stands, and the ground under it is behind it.
+- **Heaps of earth** lie along the outline, or it would still look like a shape that goes through a sheet. After each turn `Digs.trace` cuts the model at the height of the ground, in 32 directions. Heaps of very different sizes lie there over each other, with loose clumps before them, in the colour of the ground there (`Materials.mean`). They come in about a second, follow the outline and settle in six.
 - **It trembles** a little while it moves. Dust rolls away from where it goes into the ground, narrower as a tower gets narrower, and clods fly. The flat dust of the original is left out there.
-- **Fresh earth stays:** brown clods with dark gaps, a low bank around it and nothing that grows. It grows over from its border in about 3 minutes. It is in the opacity of the picture of mean colours (`Materials.colour`), a part of a cell each. A saved game does not keep it.
-- **Price:** one question for a pixel of land, and only while there is fresh earth one read more, with 9 more in it. A model that is in the ground has 6 more reads. The scene `day` of `tests/page/price.ts`, where nothing sinks, took 0.1 ms more with it (3 %).
+- **Fresh earth stays,** but not around the stones of a Shaman's place, the owner did not want it there: brown clods with dark gaps, a low bank around it and nothing that grows. It grows over from its border in about 3 minutes. It is in the opacity of the picture of mean colours (`Materials.colour`), a part of a cell each. A saved game does not keep it.
+- **Price:** one question for a pixel of land, and only while there is fresh earth one read more, with 9 more in it. A model that is in the ground has 9 more reads and the light once more. The scene `day` of `tests/page/price.ts`, where nothing sinks, took 0.1 ms more with it (3 %).
 
 ## Water
 
