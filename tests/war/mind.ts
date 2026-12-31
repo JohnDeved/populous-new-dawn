@@ -107,6 +107,8 @@ export type Who =
   | { group: number }
   | { ids: readonly number[] }
   | { kind: Model; count: 1 | 2 | 5 | 'all' }
+/** They stay there and fight who comes near, or go to and fro between there and the other place. */
+export type How = 'guard' | { patrol: Place }
 /** His eyes and his hands. The hand finds the quickest way itself. */
 export interface Me {
   readonly world: World
@@ -114,14 +116,23 @@ export interface Me {
   /** What he is about, in a few words, for `why`. */
   says: string
   wait(ms: number): Deed<void>
-  /** Brings the camera there, or opens the tab with the Braves who have no work. */
-  look(at: Place | 'idle'): Deed
-  /** Onto a person or a house if he knows one there, else onto the ground. Those of a kind come from near the goal. */
-  send(who: Who, to: Place | Known, how?: 'guard'): Deed
+  /**
+   * Brings the camera there, or to a group, or opens the tab with the Braves who have no work. Whether his people have
+   * gone where he has sent them he sees only so: who finds no way stands.
+   */
+  look(at: Place | 'idle' | { group: number }): Deed
+  /**
+   * Onto a person or a house if he knows one there, else onto the ground. Those of a kind come from near the goal. An
+   * own Tower takes who is sent there.
+   */
+  send(who: Who, to: Place | Known, how?: How): Deed
+  /** One comes out of this Tower or house. */
+  leave(house: Known): Deed
+  /** Keeps them under a number from 1 to 6, for `{ group }`. */
   store(who: Who, group: number): Deed
   cast(spell: Spell, to: Place | Known): Deed
-  /** On the nearest free ground. He tries places and quarter turns with the plan in his hand. */
-  build(house: House, near: Place): Deed
+  /** On the nearest free ground. He tries places and quarter turns with the plan in his hand. The crew comes at once. */
+  build(house: House, near: Place, crew?: Who): Deed
   pause(spell: Spell, isPaused: boolean): Deed
 }
 export interface Mind {

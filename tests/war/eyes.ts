@@ -70,6 +70,8 @@ const DOES: Record<number, Someone['does']> = {
   25: 'fights',
   29: 'fights',
   32: 'fights',
+  // He finds no way
+  33: 'stands',
   36: 'fights',
 }
 /** Two of them mean that he has no work. */
