@@ -285,9 +285,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         }
       ))
       stage(game, plan)
-      // Not those of the ticks between the turns, because the plain game has none
       game.events.on('play_sound', (object, sound) => {
-        if (object && match['plays']) heard.set(sound, (heard.get(sound) ?? 0) + 1)
+        if (object) heard.set(sound, (heard.get(sound) ?? 0) + 1)
       })
       match.measured(2 * delay[seat]!)
       watch(match)
@@ -386,7 +385,11 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     healed: left.every(({ seat }) => equal[seat]),
     sounds: pages
       .filter(({ seat }) => !troubles.some(trouble => 'who' in trouble && trouble.who === seat))
-      .map(({ heard }) => sum([...heard.values()]) / sum([...sounds.values()])),
+      .map(({ heard }) => {
+        // Some belong to the ticks. The plain game has none
+        const both = [...sounds.keys()]
+        return sum(both.map(sound => heard.get(sound) ?? 0)) / sum([...sounds.values()])
+      }),
     ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
     did,
     seconds: (performance.now() - began) / 1000,
