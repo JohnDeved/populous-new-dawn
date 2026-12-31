@@ -28,6 +28,7 @@ import host
 import invented_buildings
 import invented_menus
 import invented_objects
+import invented_panel
 from host import STOP
 from names import FORMATS, FUNCTION, RECORDS, address, offset, size
 from original import OBJECTS, STATE
@@ -1346,7 +1347,7 @@ def scenery(s):
 
 TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None), ground=(ground, begin_ground),
               moving=(moving, None), vehicles=(vehicles, None), tribes=(tribes, begin_tribes), scenery=(scenery, None),
-              **{name: (play, invented_objects.calm) for more in (invented_objects, invented_buildings, invented_menus)
+              **{name: (play, invented_objects.calm) for more in (invented_objects, invented_buildings, invented_menus, invented_panel)
                  for name, play in more.TOPICS.items()})
 
 
@@ -1362,6 +1363,8 @@ class Order:
             masks = [(1 << 8 * calls.RETURNS.get(k, 4)) - 1 for k in kinds]
             if name in ('refresh_scenery_flags', 'wrapped_coordinate_difference'):  # chance in the upper halves
                 masks = [0xFFFF] * len(masks)
+            if f'thiscall)) {name}(' in header:  # the first one comes in a register, and is not on the stack
+                masks.pop(0)
             self.watch(name, masks)
         self.mission.o.cpu.ctl_flush_tb()
 
