@@ -40,13 +40,14 @@ Bytes, all numbers little-endian:
 | --- | --- |
 | 15 | An order. Its first u32 is the turn it wants, or 0. The rest is the packet of the original |
 | 8 | u32 turn, u32 sum of the game after it |
+| 76 | Where the player looks, see [Spectators](#spectators). The server does not read what is in it |
 
 | Size | To a page |
 | --- | --- |
 | 4 | u32 number of closed turns |
 | + 20 for each order | u32 turn, u8 seat, and the 15 bytes as they came |
 
-The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed:
+The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{camera, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed:
 
 | Refused | Why | What the page does |
 | --- | --- | --- |
@@ -96,6 +97,7 @@ Who has watched in the waiting room does so from the first turn on. Who opens th
 
 - A spectator gets the same room, orders, turns and chat as the players. `watching` in the room has the number, name and way of all who watch now, and `watchers` only the names, for pages that were loaded before there was more. If a player who is out watches, his seat has `here: false`.
 - During a match only the sums are read of what he says, so he cannot help anybody. One that is not that of the players gets him `differs`, him alone, as rarely as the players get theirs. One that comes before the players have said theirs is not looked at.
+- **He can see where a player looks.** While somebody watches a match that runs, the room has `cameras: true`. Then the page of a player says where he looks, in 76 bytes that [app/match/cameras.ts](../app/match/cameras.ts) makes and reads. The server gives them only to those who watch, as `{camera, from}` with the bytes in base64, and never to somebody with a seat, or he would see where an enemy looks. A player who is out has no such word any more. Nothing of it is stored, so with each new `Told` a page says it once more: somebody may have come. It is text on the way down, because a page from before this takes all bytes for turns and orders, and passes over text that it does not know.
 - He keeps nothing running. Without a line of a player the clock stands. He still hears `pong`, and the match goes on when a player is back. An hour later the room is deleted, and he hears `gone`.
 - In a match he costs no write, when he comes, says something or goes.
 - When the match ends his line stays open, but nobody can come to watch any more.
@@ -108,6 +110,7 @@ Who has watched in the waiting room does so from the first turn on. Who opens th
 | Lines of a room | 64, with those that are dead and not closed yet. Who has a seat always gets in |
 | People of a room | 12: up to 4 play, the others watch |
 | Messages of a player or a spectator | 30 a second, and 1000 at once after a hole in the line. A long one counts as one for each 20 bytes. A line that was refused is not counted |
+| Where a player looks | 6 a second, and 300 at once after a hole in the line. They do not count as messages, so they never cost him an order. What is more is dropped, and counts as a message |
 | Size of a message | 2000 |
 | Orders | 8 of a player in a turn, 24 turns ahead. What is more than 192 at once is dropped without a word |
 | Length of a match | 4 hours. Then all hear `over` |
@@ -120,6 +123,7 @@ The free plan has [100,000 requests, 13,000 GB-s, 100,000 written rows and 5 mil
 | Time of the object, at 128 MB | 460 GB-s | 28 hours a day |
 | Requests: 20 messages are one | 800 | 125 hours a day |
 
+- While somebody watches, a player whose camera moves all the time says 4 messages a second more: 720 requests in an hour. When it rests he says none. They cost no rows.
 - If one of them is used up, matches fail until 00:00 UTC. Nothing is billed. The object [cannot start then](https://developers.cloudflare.com/durable-objects/platform/pricing/), and the Worker catches its error and says `limit`. It knows it by the words `free tier` or `daily`, because the docs name no code for it. If the requests of the Worker itself are used up, a page only sees that there is no line.
 - A match that runs can write no more, so its turns stop. Its pages find that out after 4 seconds, come again, and hear `limit`.
 - The pricing page says "20 messages are one" for bills, and does not say it for the free limit. If each message counts there, it is 6 hours a day.

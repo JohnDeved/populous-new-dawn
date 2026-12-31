@@ -10,6 +10,7 @@
  * Bytes from a player:   15 = an order. Its first u32 is the turn in which his own screen has shown it, 0 is as
  *                        soon as possible. It comes back as it was, so he knows it again.
  *                        8 = u32 turn and u32 sum of his game after it, each 5 seconds.
+ *                        76 = where he looks, see `app/match/cameras.ts`. Only the spectators get it, as text.
  * The text `ping` is answered with `pong` by the platform, without us. Every other text is JSON, see `say`
  * and `fetch`.
  *
@@ -30,7 +31,7 @@ import { ALLOWED } from '../bridge/match-orders.ts'
 
 const SECOND = 12 // turns
 const LENGTH = 1000 / SECOND // milliseconds of a turn
-const [ORDER, RECORD, SUM] = [15, 20, 8] // bytes
+const [ORDER, RECORD, SUM, CAMERA] = [15, 20, 8, 76] // bytes
 /** What the original sends for a player who is gone. His people die. */
 const GONE = Uint8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0x1c, 0, 0)
 /** How many turns ahead a player may order, and orders of one player in a turn. */
@@ -57,6 +58,8 @@ const PAUSE = 10 * SECOND
  * line of chat, counts as one for each `PIECE` bytes.
  */
 const [RATE, BURST, PIECE] = [30, 1000, 20]
+/** Where he looks has a limit of its own, so it never costs him an order. What comes over it counts like all else. */
+const [CAMERAS, CAMERAS_BURST] = [6, 300]
 /** Moves of a guest in the waiting room in a second, and at once. Each of them takes Ready from everybody. */
 const [MOVES, MOVES_BURST] = [1 / 3, 4]
 /** Milliseconds in which new ways of several players come together, so that they make one message. */
@@ -146,6 +149,8 @@ export interface Told {
   playing: boolean
   options: unknown
   choice: number
+  /** Somebody watches the match, so the pages of the players say where they look. */
+  cameras?: true | undefined
   watching: ({ who: number; name: string; trip?: number } & Page)[]
   /** Their names alone, for pages that do not know `watching`. */
   watchers: string[]
@@ -350,7 +355,9 @@ export class Match extends DurableObject<unknown> {
     const { id, watches } = whose
     const onlyWatches = watches && this.room?.playing
     const size = typeof message === 'string' ? message.length : message.byteLength
-    if (size > LARGEST || !this.may(id, Math.ceil((size + 1) / PIECE))) {
+    const isCamera = typeof message !== 'string' && size === CAMERA
+    const isFree = isCamera && this.may(`camera of ${id}`, 1, CAMERAS, CAMERAS_BURST)
+    if (size > LARGEST || !(isFree || this.may(id, Math.ceil((size + 1) / PIECE)))) {
       this.refuse(line, 'flood')
       return onlyWatches ? this.show() : this.lost(id, whose)
     }
@@ -375,7 +382,7 @@ export class Match extends DurableObject<unknown> {
     } else if (size === SUM) {
       // The world of somebody who is out goes its own way
       if (!player.out) this.compare(message)
-    }
+    } else if (isFree && !player.out) this.showCamera(seat, message)
   }
 
   /** A word of him, whatever it is. The clock may have stood because nobody was heard. */
@@ -385,6 +392,17 @@ export class Match extends DurableObject<unknown> {
     if (!this.room!.playing) return
     if (wasQuiet) this.show()
     if (!player.out) this.run()
+  }
+
+  /**
+   * To the spectators alone, or a player would see where another one looks. It is no part of the match, and nothing
+   * is kept. As text, because an older page takes bytes for orders.
+   */
+  private showCamera(seat: number, message: ArrayBuffer) {
+    if (!this.room!.playing) return
+    const camera = btoa(String.fromCharCode(...new Uint8Array(message)))
+    const text = JSON.stringify({ camera, from: seat })
+    for (const line of this.lines()) if (whoseIs(line)!.watches) line.send(text)
   }
 
   /** The first player says what the sum of a turn is. If a spectator has another one, only he hears of it. */
@@ -821,6 +839,7 @@ export class Match extends DurableObject<unknown> {
       playing,
       options,
       choice,
+      cameras: (playing && watching.length > 0) || undefined,
       watching,
       watchers: watching.map(({ name }) => name),
     }

@@ -8,6 +8,7 @@ import { MAIN_MENU, MENUS, MULTIPLAYER, RUNS } from '../../bridge/situation.ts'
 import { call } from '../front.ts'
 import type {
   Files,
+  Look,
   MapPicture,
   NetworkMap,
   Room,
@@ -20,6 +21,7 @@ import type {
   Watcher,
 } from '../parts.ts'
 import { addressOf, goTo } from './address.ts'
+import { Cameras, CameraTeller } from './cameras.ts'
 import {
   keepTalk,
   type Line,
@@ -122,6 +124,8 @@ interface Needs {
   updateFor(isOld: boolean): RoomUpdate | undefined
   /** False: the picture waits for a file, so a match would begin without this player. */
   stands(): boolean
+  /** Where the player looks now. */
+  look(): Look
 }
 /** The page remembers who has said something also when he has another seat by then. */
 interface Said extends Talk {
@@ -131,6 +135,8 @@ interface Said extends Talk {
 
 export interface MatchRoom extends Room {
   readonly match: Match | undefined
+  /** Where the player looks whose eyes somebody has who watches, and who that is. */
+  guide(turnPart: number): { look: Look; seat: number } | undefined
   /** The page is about to load a new version, or it does not. The place of the player waits for him. */
   updates(on: boolean): void
   /** Something else takes the place of the match. */
@@ -177,6 +183,11 @@ export function createRoom(needs: Needs): MatchRoom {
   let winners: Match['winners']
   /** The tribe that he watches, as the page shows it. */
   let eyes: number | undefined
+  /** Where the players look, and what this page tells of its own one. */
+  let cameras = new Cameras()
+  let teller = new CameraTeller()
+  /** The turn on the screen, and the one before it. The same while the match stands. */
+  let [shown, previous] = [0, 0]
   /** Who else watches, as the player has read it, and since when the line of one is gone. */
   let watchers: (Watcher & { gone?: number })[] = []
   /** When it was decided for all, when the last tick was, and since when the line is gone. */
@@ -360,6 +371,8 @@ export function createRoom(needs: Needs): MatchRoom {
       compare(told, room)
       told = room
       lost = undefined
+      // It can be news for somebody who has just come
+      teller.again()
       const me = room.seats[room.you]
       const found = optionsOf(room.options, allMaps())
       // Another choice could come before the answer to the last one, and must not begin from an old state.
@@ -405,6 +418,7 @@ export function createRoom(needs: Needs): MatchRoom {
       if (stands > FORGOTTEN) finish(AWAY)
       else if (stands > STANDS) work()
     },
+    camera: (from, message) => cameras.hear(from, message),
     differs: turn => match?.again(turn),
     trip(last, usual) {
       match?.measured(last)
@@ -568,6 +582,7 @@ export function createRoom(needs: Needs): MatchRoom {
     const left = told!.seats.map((one, seat) => (match!.out[seat] ? null : one))
     return end !== undefined && teamsOf(left).length < 2
   }
+  const timeAt = (turnPart: number) => previous + (shown - previous) * turnPart
   const living = () =>
     (told?.seats ?? NOBODY).flatMap((one, seat) => (one && !match?.out[seat] ? [seat] : []))
 
@@ -682,6 +697,11 @@ export function createRoom(needs: Needs): MatchRoom {
     get match() {
       return match
     },
+    guide(turnPart) {
+      if (state !== 'plays' || !match || eyes === undefined || match.out[eyes]) return undefined
+      const his = cameras.of(eyes, timeAt(turnPart))
+      return his && { look: his, seat: eyes }
+    },
     picture(map) {
       paint()
       return pictures.get(map)
@@ -779,7 +799,15 @@ export function createRoom(needs: Needs): MatchRoom {
       state = 'plays'
       ticked = now()
       eyes = watches ? match.eyes : undefined
+      cameras = new Cameras()
+      teller = new CameraTeller()
+      shown = previous = 0
       change()
+    },
+    turn() {
+      if (!match) return
+      previous = match.turn === shown ? shown : match.turn - 1
+      shown = match.turn
     },
     tick() {
       ticked = now()
@@ -804,9 +832,13 @@ export function createRoom(needs: Needs): MatchRoom {
       }
       if (loaded() !== wasLoaded || noticeOf() !== notice || !isSame(updateOf(), update)) change()
     },
-    draw() {
+    draw({ turnPart }) {
+      if (!match) return
       // The picture stands still until it has caught up
-      if (match && match.behind > GAP) work()
+      if (match.behind > GAP) return work()
+      const { seat } = match.plan
+      if (told?.cameras && !watches && !match.out[seat])
+        teller.look(timeAt(turnPart), needs.look(), bytes => line?.send(bytes))
     },
   }
 }

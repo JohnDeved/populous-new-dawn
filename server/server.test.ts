@@ -4,6 +4,8 @@ import { mock, test } from 'node:test'
 import { answers, ask, Page, pass, Place, playing } from './place.ts'
 
 const CODE = 'abcdefghij'
+/** Bytes of a message that says where a player looks. */
+const CAMERA = 76
 const range = (many: number) => Array.from({ length: many }, (_, i) => i)
 /** So long these pages answer the turns, as each page does once a second. */
 function answer(seconds: number, ...pages: Page[]) {
@@ -1465,6 +1467,7 @@ test('nothing that spectators do or say changes the match of the players', () =>
         cat.say({ trip: 5 * i })
         cat.say('here')
         cat.bytes(new ArrayBuffer(8))
+        cat.bytes(new ArrayBuffer(CAMERA))
         const other = place.join(`dan${i}`)
         if (i % 2) other.gone()
         else other.say('x'.repeat(3000))
@@ -1475,7 +1478,8 @@ test('nothing that spectators do or say changes the match of the players', () =>
       if (i < 20) b.sum(12 * i, i)
       pass(1000)
     }
-    const { watchers, watching: _, ...room } = a.room()
+    const { watchers, watching: _, cameras, ...room } = a.room()
+    assert.equal(cameras, cat ? true : undefined)
     assert.deepEqual(watchers, cat ? ['cat'] : [])
     assert.equal(room.seats[1]!.out, true)
     return [heard(a), heard(b), room, place.kept, place.writes, place.alarm]
@@ -1515,6 +1519,84 @@ test('a spectator who floods the server is cut, and nobody else', () => {
   assert.deepEqual(a.room().watchers, ['dan'])
   assert.deepEqual(a.orders(), [])
   for (const page of [a, b, dan]) assert.equal(page.socket.readyState, 1)
+})
+
+/** Where somebody looks, as his page says it, and what a page has heard of that. */
+const cameraOf = (byte: number) => new Uint8Array(CAMERA).fill(byte).buffer
+const camerasAt = (page: Page) =>
+  page.said.flatMap(({ camera, from }) => (camera ? [[from, atob(camera).charCodeAt(0)]] : []))
+
+test('where a player looks goes to those who watch, and to nobody else', () => {
+  const room = new Place()
+  const [ann, bob] = [room.join('ann', { new: '1' }), room.join('bob')]
+  const early = room.join('cat')
+  early.say({ watch: true })
+  // Not before the match
+  assert.equal(ann.room().cameras, undefined)
+  ann.bytes(cameraOf(1))
+  for (const page of [ann, bob, early]) assert.deepEqual(camerasAt(page), [])
+
+  const { place, a, b } = playing()
+  pass(1000)
+  assert.equal(a.room().cameras, undefined)
+  a.bytes(cameraOf(1))
+  const [cat, dan] = [place.join('cat'), place.join('dan')]
+  assert.deepEqual([a.room().cameras, b.room().cameras], [true, true])
+  const { writes } = place
+  a.bytes(cameraOf(2))
+  b.bytes(cameraOf(3))
+  // Who watches has none that count, and a message of another size is none
+  cat.bytes(cameraOf(4))
+  a.bytes(new ArrayBuffer(CAMERA + 1))
+  for (const page of [cat, dan])
+    assert.deepEqual(camerasAt(page), [
+      [0, 2],
+      [1, 3],
+    ])
+  assert.deepEqual([a, b].map(camerasAt), [[], []])
+  assert.equal(place.writes, writes)
+  // All of the message, as it was
+  const all = Uint8Array.from({ length: CAMERA }, (_, i) => 255 - i)
+  a.bytes(all.buffer)
+  const said = atob(cat.said.at(-1)!.camera!)
+  assert.deepEqual(
+    Uint8Array.from(said, letter => letter.charCodeAt(0)),
+    all
+  )
+  // Bob is out, with his line still open: he says no more where he looks, and hears of nobody
+  b.say({ leave: true })
+  b.bytes(cameraOf(5))
+  a.bytes(cameraOf(6))
+  assert.deepEqual(camerasAt(b), [])
+  assert.deepEqual(camerasAt(cat).at(-1), [0, 6])
+  assert.ok(!camerasAt(cat).some(([seat, byte]) => seat === 1 && byte === 5))
+  for (const page of [cat, dan]) page.gone()
+  assert.equal(a.room().cameras, undefined)
+})
+
+test('where a player looks costs him no order, and he cannot flood who watches', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  // As fast as his page ever says it, with as many orders as a hand can give
+  for (let second = 0; second < 120; second++) {
+    for (let i = 0; i < 4; i++) a.bytes(cameraOf(1))
+    for (let i = 0; i < 28; i++) a.order(0x55)
+    b.say('here')
+    pass(1000)
+  }
+  assert.equal(a.socket.readyState, 1)
+  assert.equal(camerasAt(cat).length, 480)
+  // Ten times as many: some of them get through, and in the end he is cut
+  const before = camerasAt(cat).length
+  let seconds = 0
+  for (; a.socket.readyState === 1 && seconds < 600; seconds++) {
+    for (let i = 0; i < 60; i++) a.bytes(cameraOf(2))
+    b.say('here')
+    pass(1000)
+  }
+  assert.equal(a.said.at(-1)!.refused, 'flood')
+  assert.ok(camerasAt(cat).length - before < 300 + 7 * seconds, `${seconds}`)
+  assert.equal(cat.socket.readyState, 1)
 })
 
 test('twelve can be in a match, and players come back whatever the spectators do', () => {

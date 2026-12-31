@@ -76,6 +76,19 @@ export interface Camera {
 }
 
 /**
+ * Where a player looks, for another window with another look: the middle of the picture, the direction, and how
+ * far away he is. What does not fit there, such as a zoom between two views, comes as near as it can.
+ */
+export interface Look extends Pick<Camera, 'x' | 'y' | 'angle'> {
+  /** -1 near, 0 the normal view, 1 the high one, 2 the whole world, and all between them. */
+  zoom: number
+  /** So many degrees more than usual he looks down. Only the free zoom has it. */
+  tilt: number
+  /** The view that he has, or that he is on his way to: 0 near, 1 normal, 2 high, 3 the world view. */
+  view: number
+}
+
+/**
  * The window. One unit is a pixel of the original at 640 x 480; everything is laid out in
  * units and multiplied by `scale` once.
  */

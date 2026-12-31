@@ -1,10 +1,10 @@
 import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import { GLOBE, TUTORIAL } from '../../bridge/situation.ts'
-import type { Camera, Picture, Screen } from '../parts.ts'
+import type { Camera, Look, Picture, Screen } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
 import { type Changing, Views } from './views.ts'
-import { EYE, FINGERS, LED, Zoom } from './zoom.ts'
+import { EYE, FINGERS, LED, PRESETS, Zoom } from './zoom.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -33,8 +33,12 @@ const LONGEST = 1500
 const FOLLOWS = 1.9
 /** From here on the player sees the world, and not a piece of land that he can give orders on. */
 const WORLD_VIEW = 1.7
-/** Action of the original: into the world view and out of it, at once. */
-const SWITCH = 0xc5
+/** Actions of the original: into the world view and out of it, as the player sees it, and at once. */
+const [TOGGLE, SWITCH] = [0x15, 0xc5]
+/** Those and all others that choose a view, or look north. */
+const TURNS_AWAY = new Set([TOGGLE, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x58, 0xae, SWITCH])
+/** What a button of the mouse does on the map and on the globe. */
+const BY_MOUSE = ['go_to_map_point', 'right_click_map', 'begin_globe_drag'] as const
 /** Degrees that the view tilts for a unit of the mouse. */
 const TILTS = 0.16
 /** `world_view_step` on the way out. */
@@ -147,6 +151,15 @@ export class CameraMan {
   private turned = 0
   /** Where he flies to. */
   private goal: { x: number; y: number } | undefined
+  /** He sees what this one sees, and his own hands move nothing. */
+  private guide: Look | undefined
+  /** Whose view that is, and whether it has just begun, so nobody sees the way there. */
+  private whose: number | undefined
+  private cuts = false
+  /** The view of the engine changes for the guide, and not by a key. */
+  private isOurs = false
+  /** The last view of the engine near the ground, as `Look.view`. */
+  private ground = 1
 
   constructor(game: Game) {
     this.game = game
@@ -164,6 +177,19 @@ export class CameraMan {
         const pointer = engine.call('pointer_position')
         globals.camera_drag_x = engine.data.getInt32(pointer, true)
         globals.camera_drag_y = engine.data.getInt32(pointer + 4, true)
+      },
+    })
+    mod.hook('process_cmd', {
+      before: call => {
+        if (this.isGuided && !this.isOurs) call.skip ||= TURNS_AWAY.has(call.args[0]!)
+      },
+    })
+    for (const name of BY_MOUSE)
+      mod.hook(name, { before: call => void (call.skip ||= this.isGuided) })
+    // The right button on the globe. The opening of a mission does it too
+    mod.hook('start_globe_recentre', {
+      before: call => {
+        if (this.isGuided && game.globals.right_let_go) call.skip = true
       },
     })
     // The key that looks north, also from above as usual
@@ -205,7 +231,7 @@ export class CameraMan {
     this.led = this.eased[0] = NaN
     this.zoom.tilted = 0
     this.zoom.ground = this.turned = 0
-    this.held = this.goal = undefined
+    this.held = this.goal = this.guide = undefined
     this.ticked = this.follows = this.onPerson = this.person.known = false
     this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
@@ -215,6 +241,7 @@ export class CameraMan {
    * of the screen while a button drags.
    */
   move(dt: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
+    if (this.guide) return this.fade(dt)
     const onGlobe = this.onGlobe()
     const { hands, isFree, shown } = this
     hands.far = isFree ? (shown.back ?? EYE) / EYE : 1
@@ -231,13 +258,57 @@ export class CameraMan {
   /** The same for fingers that hold the land: it moves by this, in units of the map. */
   pull(dt: number, x: number, y: number, turn: number): void {
     this.goal = undefined
-    if (!this.onGlobe()) this.hands.pull(dt, this.shown.angle, x, y, turn)
+    if (!this.guide && !this.onGlobe()) this.hands.pull(dt, this.shown.angle, x, y, turn)
     this.fade(dt)
   }
 
   /** The camera of the last picture. */
   get seen(): Readonly<Camera> {
     return this.shown
+  }
+  /** The same for others. */
+  get look(): Look {
+    const { shown, zoom, isFree, isOut } = this
+    const { x, y, angle, preset, nextPitch } = shown
+    if (PRESETS.includes(preset)) this.ground = PRESETS.indexOf(preset)
+    const wants = isFree ? zoom.target > WORLD_VIEW : isOut
+    const onLand = isFree ? Math.round(Math.min(zoom.target, 1)) + 1 : this.ground
+    return {
+      x,
+      y,
+      angle,
+      zoom: zoom.shared(isFree ? zoom.z : zoom.placeOf(nextPitch)),
+      tilt: isFree ? zoom.tilted : 0,
+      view: wants ? PRESETS.length : onLand,
+    }
+  }
+
+  /**
+   * Before `at`: the camera is where this one is, `whose` it ever is, until there is none any more. Then the player
+   * has it again, from there.
+   */
+  follow(guide?: Look, whose?: number): void {
+    if (guide && (!this.guide || whose !== this.whose)) {
+      this.hands.stop()
+      this.held = this.goal = undefined
+      this.eased[0] = NaN
+      this.cuts = true
+    }
+    this.guide = guide
+    this.whose = whose
+  }
+  get isGuided(): boolean {
+    return this.guide !== undefined
+  }
+  /** The engine gets that way with the next tick, as it gets that of the hands. What it does by itself ends. */
+  private takeGuide(): void {
+    const { guide, hands, shown, state, game } = this
+    if (!guide) return
+    state.camera_follows = game.globals.camera_glides = 0
+    hands.x += near(guide.x - shown.x, WORLD)
+    hands.y += near(guide.y - shown.y, WORLD)
+    hands.angle += near(guide.angle - shown.angle, CIRCLE)
+    ;({ x: shown.x, y: shown.y, angle: shown.angle } = guide)
   }
 
   /** Finds out how far the hands glide on. True in the world view of the original, where they do not. */
@@ -355,6 +426,7 @@ export class CameraMan {
     shown.angle = wrap(shown.angle + hands.angle, CIRCLE)
     shown.preset = this.game.globals.vconfig_index_start
     shown.shake = this.game.shake
+    if (!this.isFree) this.takeGuide()
     return shown
   }
 
@@ -368,16 +440,19 @@ export class CameraMan {
 
   /** The wheel turns, over this land if there is some. `pinch`: two fingers on a trackpad. */
   turnWheel(way: number, pinch: boolean, over?: Held): void {
+    if (this.guide) return
     this.held = over
     this.zoom.wheel(way, pinch)
   }
   /** Fingers want this place of the zoom. The land sticks to them already. */
   pinch(place: number): void {
+    if (this.guide) return
     this.held = undefined
     this.zoom.go(place, FINGERS)
   }
   /** A key for the zoom goes down, 1 to go out and -1 to go in, or comes up. */
   holdKey(way: number): void {
+    if (this.guide) return
     this.held = undefined
     this.zoom.hold(way)
   }
@@ -389,12 +464,14 @@ export class CameraMan {
   /** Out to the whole world, or back to the ground, as the key for the world view does. */
   leap(): void {
     const { zoom } = this
+    if (this.guide) return
     this.held = undefined
     zoom.go(zoom.target > WORLD_VIEW ? zoom.ground : zoom.most, LED)
   }
   /** Down to this place of the map. */
   visit(place: { x: number; y: number }): void {
     const { zoom } = this
+    if (this.guide) return
     this.held = undefined
     this.goal = { x: place.x, y: place.y }
     zoom.go(zoom.ground, LED)
@@ -406,8 +483,35 @@ export class CameraMan {
    * waits for that. But they always have to come back from it.
    */
   get due(): (() => void) | undefined {
+    const change = this.changes ? undefined : this.isFree ? this.nearest : this.guided
+    return (
+      change &&
+      (() => {
+        this.isOurs = true
+        try {
+          change()
+        } finally {
+          this.isOurs = false
+        }
+      })
+    )
+  }
+  /** For the views of the original: the one of the guide, on the same way as he has it. */
+  private get guided(): (() => void) | undefined {
+    const { guide, game, cuts } = this
+    if (!guide) return undefined
+    const onGlobe = game.globals.draw_mode === GLOBE
+    if (onGlobe !== (guide.view === PRESETS.length))
+      return () => game.action(cuts ? SWITCH : TOGGLE)
+    const preset = PRESETS[guide.view]
+    if (!onGlobe && preset !== undefined && preset !== game.globals.vconfig_index_start)
+      return () => game.engine.call('change_display_setting', VIEW_BY_NUMBER, preset, Number(cuts))
+    this.cuts = false
+    return undefined
+  }
+  /** For the free zoom. */
+  private get nearest(): (() => void) | undefined {
     const { zoom, game } = this
-    if (!this.isFree || this.changes) return undefined
     const onGlobe = game.globals.draw_mode === GLOBE
     const isTold = onGlobe || (game.globals.load_level_flags & TUTORIAL) !== 0
     const wantsGlobe = isTold && zoom.target > WORLD_VIEW
@@ -471,13 +575,15 @@ export class CameraMan {
 
   /** After `at`: the free zoom in place of the views of the engine. */
   free(dt: number, screen: Screen): void {
-    const { zoom, shown, state, game, views, goal } = this
+    const { zoom, shown, state, game, views, goal, guide } = this
     const normal = views.normal(screen.seen)
     zoom.fit(screen.width - screen.panel, screen.height, normal.scale)
     this.lead(dt)
     // The world is always there. The engine would show another picture of it
     shown.globe = 0
     shown.angle = wrap(shown.angle + this.turned, CIRCLE)
+    this.takeGuide()
+    if (guide) zoom.follow(guide)
     if (goal && this.approach(goal, 1 - Math.exp(-dt / LED)) < NEAR) this.goal = undefined
     this.stand(dt)
     const { z } = zoom

@@ -49,6 +49,8 @@ export interface Told {
   options: unknown
   choice: number
   watching: Watcher[]
+  /** The match runs and somebody watches it, so the pages of the players say where they look. */
+  cameras?: true
 }
 /**
  * The same from a server that knows no teams, and of the spectators only the names. And a page that was loaded before
@@ -81,6 +83,8 @@ export interface LineTells {
   told(room: Told): void
   chat(from: number, text: string): void
   bytes(message: Uint8Array): void
+  /** Where a player has looked, for those who watch. */
+  camera(from: number, message: Uint8Array): void
   /** The games of the players are not equal after this turn. */
   differs(turn: number): void
   /** The last way there and back in milliseconds, and what it usually is. */
@@ -292,6 +296,11 @@ export function openLine(
     if (said.refused === 'flood') broke(FLOOD)
     else if (said.refused) end(said.refused, said.next)
     else if (said.differs !== undefined) tells.differs(said.differs)
+    else if (said.camera !== undefined)
+      tells.camera(
+        said.from,
+        Uint8Array.from(atob(said.camera), letter => letter.charCodeAt(0))
+      )
     else if (said.chat !== undefined) tells.chat(said.from, said.chat)
     else if (said.seats) {
       const room = read(said)

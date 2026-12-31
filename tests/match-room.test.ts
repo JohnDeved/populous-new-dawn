@@ -112,6 +112,7 @@ async function page() {
     rest: () => !again.needed,
     updateFor: isOld => (isOld ? UPDATE : undefined),
     stands: () => flow.ready && picture.stands,
+    look: () => ({ x: 0, y: 0, angle: 0, zoom: 0, tilt: 0, view: 1 }),
     reach: () => (again.works ? Promise.resolve() : Promise.reject(new Error('no line'))),
   })
   const flow = createFlow({
@@ -160,6 +161,7 @@ function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}
     {
       told: room => void (heard.room = room),
       bytes: ({ length }) => void (heard.orders += (length - 4) / 20),
+      camera() {},
       chat() {},
       differs() {},
       trip() {},
