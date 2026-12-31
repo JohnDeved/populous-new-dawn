@@ -188,6 +188,8 @@ export class Banks {
   readonly points = emptyTable()
 
   private withInsect = false
+  /** The pictures and animations of people that were read last are the original's. */
+  private hasOwnPeople = true
   private moving: Records['tile_animation'][] = []
   /** `AL` of the landscape: colour, opacity, background give a palette number. */
   private mixed!: Uint8Array
@@ -225,6 +227,9 @@ export class Banks {
       texels.fill(0)
       this.withInsect = false
       this.turns = undefined
+      this.hasOwnPeople = ![PICTURES[PEOPLE]!, ...ANIMATIONS].some(path =>
+        this.files.isChanged?.(path)
+      )
       PICTURES.forEach((path, layer) => {
         const place = texels.subarray(layer * STORE * STORE * 2, (layer + 1) * STORE * STORE * 2)
         pictures[layer] = unpackPictures(needed(this.files, path), place, this.exact)
@@ -279,8 +284,7 @@ export class Banks {
    * too. People of a mod look different, so they keep their 8.
    */
   async readTurns(): Promise<boolean> {
-    const isOfMod = [PICTURES[PEOPLE]!, ...ANIMATIONS].some(path => this.files.isChanged?.(path))
-    if (this.turns || isOfMod) return false
+    if (this.turns || !this.hasOwnPeople) return false
     addTurns((await turnsFile()).default, this)
     return true
   }
