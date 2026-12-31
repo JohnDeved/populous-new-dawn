@@ -87,8 +87,8 @@ export interface LineTells {
   trip(last: number, usual: number): void
   /** The line is gone. Before each new try. */
   broken(): void
-  /** There are no more tries. */
-  over(why: Refused | 'silent'): void
+  /** There are no more tries. `next`: the code of the room where the players of a match that is over go on. */
+  over(why: Refused | 'silent', next?: string): void
 }
 
 export interface Line {
@@ -261,9 +261,9 @@ export function openLine(
     clearInterval(looks)
     for (const event of EVENTS) removeEventListener(event, retry)
   }
-  function end(why: Refused | 'silent') {
+  function end(why: Refused | 'silent', next?: string) {
     close()
-    tells.over(why)
+    tells.over(why, next)
   }
   /** The network is back, or somebody looks at the page again. */
   function retry() {
@@ -290,7 +290,7 @@ export function openLine(
     }
     const said = JSON.parse(data)
     if (said.refused === 'flood') broke(FLOOD)
-    else if (said.refused) end(said.refused)
+    else if (said.refused) end(said.refused, said.next)
     else if (said.differs !== undefined) tells.differs(said.differs)
     else if (said.chat !== undefined) tells.chat(said.from, said.chat)
     else if (said.seats) {

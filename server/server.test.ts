@@ -97,6 +97,20 @@ test('after a sleep with the clock standing all read who is back, and nobody els
   ])
 })
 
+test('after a match and a sleep all who still read the result are here', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  for (const page of [a, b]) page.say({ leave: true })
+  pass(5000)
+  place.wake()
+  cat.gone()
+  for (const page of [a, b])
+    assert.deepEqual(
+      page.room().seats.flatMap(one => one?.here ?? []),
+      [true, true]
+    )
+})
+
 test('who is out does not keep the clock running, but once one team is left the match comes to its end', () => {
   const place = new Place()
   const [a, b, c] = ['ann', 'bob', 'cat'].map(name => place.join(name, { new: '1' })) as [

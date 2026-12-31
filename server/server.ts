@@ -221,8 +221,9 @@ export class Match extends DurableObject<unknown> {
       if (!player) continue
       const hasLine = this.lines(player.id).length > 0
       // A restart breaks all lines, and everybody has his whole minute to come back. A match with lines only sleeps
-      // when no player is heard, and the pages know that
-      player.heard = this.turn - (this.room.playing && hasLine ? QUIET + 1 : 0)
+      // when no player is heard, and the pages know that. After its end all may still read the result
+      const wasQuiet = this.room.playing && !player.out && hasLine
+      player.heard = this.turn - (wasQuiet ? QUIET + 1 : 0)
       player.team ??= seat
       player.number ??= this.newNumber()
       player.version ??= this.room.version

@@ -53,8 +53,8 @@ export function updatesOf({ seats, watching }: Told): string | undefined {
 }
 
 /**
- * What the match waits for, as the player reads it. The host is ready when he starts it. Without a line nobody is
- * waited for, because the server leaves him out. `lacks`: what this page still waits for.
+ * What the match waits for, as the player reads it. The host is ready when he starts it. Whose line breaks is waited
+ * for a few seconds, and then the server leaves him out. `lacks`: what this page still waits for.
  */
 export function missingOf(
   { seats, you, host, watching }: Told,

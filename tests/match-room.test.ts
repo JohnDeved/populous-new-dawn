@@ -358,6 +358,33 @@ test('an old link leads on to the room where its players are', { skip }, async (
   room.leave()
 })
 
+test('after a match its link leads into the room of "Play again"', { skip }, async () => {
+  const { room, flow, play } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const [old, { next }] = [codeNow(), room.options]
+  const bob = guest(old)
+  await play(200)
+  bob.line.say({ ready: bob.heard.room!.choice })
+  await play(100)
+  room.start()
+  await play(1000)
+  assert.equal(room.state, 'plays')
+  bob.line.say({ leave: true })
+  room.leave()
+  await play(1000)
+  // Somebody else, who has only the old link
+  kept.delete('match')
+  room.enter(old)
+  await play(200)
+  assert.deepEqual([room.notice, room.goesOn], ['This game is over.', true])
+  room.again()
+  await play(200)
+  assert.deepEqual([room.state, codeNow()], ['waits', next])
+  room.leave()
+})
+
 test('Ready and Start wait for the picture too', { skip }, async () => {
   const { room, flow, play, picture } = await page()
   await flow.title(MULTIPLAYER)
