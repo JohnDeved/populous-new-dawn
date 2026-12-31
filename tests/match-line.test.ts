@@ -104,6 +104,7 @@ function trips() {
   net.delay = 10
   return net.said.slice(from).filter(text => text.includes('trip')).length
 }
+
 test('after the match a page says nothing of its way, so the server can sleep', () => {
   const { ann, bob } = together(true)
   assert.ok(trips() > 4)
