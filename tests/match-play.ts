@@ -45,7 +45,7 @@ export async function booted(map: number, complain: Complain = fails): Promise<G
 /** A match once more from its file, all at once. Gives the sum of its last turn. `watch` gets it before that. */
 export function again(
   game: Game,
-  { plan, turns, orders }: MatchFile,
+  { plan, turns, orders }: Pick<MatchFile, 'plan' | 'turns' | 'orders'>,
   watch = (_match: Match) => {}
 ): number {
   const match = new Match(game, plan, { send() {}, now: () => 0 })

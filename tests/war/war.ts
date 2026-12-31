@@ -1,0 +1,128 @@
+/**
+ * The arena of whole matches.
+ *
+ *     node tests/war/war.ts match A B     until it is clear who is better, or `--pairs N`
+ *     node tests/war/war.ts why A B       one page about the last matches of the two
+ *     node tests/war/war.ts again FILE    plays a match again and looks whether it goes the same way
+ *
+ * A and B are files of minds, `old`, `idle`, or a village: `weak`, `village`, `strong`.
+ */
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { type BodyName, BOOK, Judge, MAPS, MATCHES, nameOf, type Pair, rules, tell } from './judge.ts'
+import { MINUTE, replay } from './table.ts'
+import { why, type WarFile } from './why.ts'
+
+/** What `match` asks: whether A is at least about so much better, and not only as good. */
+const CLAIMS = { worse: 0, better: 100 }
+/** Files for one page of `why`. */
+const RECENT = 40
+const ANSWERS = { better: 'yes', not: 'no', open: 'not clear' }
+
+const { values: given, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    maps: { type: 'string', default: 'training' },
+    pairs: { type: 'string' },
+    most: { type: 'string', default: '60' },
+    body: { type: 'string', default: 'top' },
+    seed: { type: 'string', default: '1' },
+    cores: { type: 'string', default: '3' },
+    out: { type: 'boolean', default: false },
+  },
+})
+const say = (line: string) => void process.stdout.write(`${line}\n`)
+
+function row(name: string, pairs: readonly Pair[]): string {
+  const { matches, score, elo, margin } = tell(pairs)
+  const all = pairs.flatMap(pair => pair.matches.map(one => one.score))
+  const [won, open] = [1, 0.5].map(wanted => all.filter(one => one === wanted).length)
+  return (
+    `${name.padEnd(9)}${String(matches).padStart(4)} matches  ${won} won, ${open} open  ` +
+    `${(100 * score).toFixed(1)} %  ${elo > 0 ? '+' : ''}${elo} Elo (+-${margin})`
+  )
+}
+function table(pairs: readonly Pair[]): string {
+  const maps = Map.groupBy(pairs, ({ matches: [{ map }] }) => map)
+  return [...[...maps].map(([map, some]) => row(`map ${map}`, some)), row('all', pairs)].join('\n')
+}
+
+async function match([a = '', b = '']: string[]): Promise<void> {
+  if (!b) throw new Error('match needs two names')
+  if (given.body !== 'top' && given.body !== 'middling') throw new Error(`No body ${given.body}`)
+  const body: BodyName = given.body
+  const maps =
+    given.maps === 'training' || given.maps === 'exam'
+      ? MAPS[given.maps]
+      : given.maps.split(',').map(Number)
+  const contest = {
+    sides: [a, b] as const,
+    body,
+    maps,
+    seed: Number(given.seed),
+    playsOut: given.out,
+  }
+  const judge = new Judge(Number(given.cores))
+  const began = performance.now()
+  try {
+    say(`${nameOf(a)} against ${nameOf(b)}, body ${body}`)
+    let answer: keyof typeof ANSWERS | undefined
+    let pairs: Pair[]
+    if (given.pairs) pairs = await judge.pairs(contest, Number(given.pairs))
+    else {
+      const claims = { ...CLAIMS, most: Number(given.most) }
+      const progress = (all: Pair[]) => say(`  ${2 * all.length} matches: ${tell(all).elo} Elo`)
+      ;({ answer, pairs } = await judge.decide(contest, claims, progress))
+    }
+    const results = pairs.flatMap(({ matches }) => matches)
+    const hours = (performance.now() - began) / 3_600_000
+    say(table(pairs))
+    if (answer) say(`Better by about ${CLAIMS.better} Elo: ${ANSWERS[answer]}`)
+    const checked = results.filter(({ rule }) => rule)
+    if (checked.length) {
+      const wrong = checked.filter(({ rule }) => rule === 'wrong')
+      const which = wrong.map(({ file }) => `\n  ${file}`).join('')
+      say(
+        `The rule for the end was wrong in ${wrong.length} of ${checked.length} played out${which}`
+      )
+    }
+    const turns = results.reduce((sum, one) => sum + one.turns, 0)
+    const middle = (turns / results.length / MINUTE).toFixed(1)
+    say(`${middle} minutes each, ${Math.round(results.length / hours)} matches an hour`)
+    const [entry, when] = [{ a, b, body, maps, seed: contest.seed }, new Date().toISOString()]
+    mkdirSync(BOOK, { recursive: true })
+    appendFileSync(
+      join(BOOK, 'ledger.jsonl'),
+      `${JSON.stringify({ when, rules: rules(), ...entry, ...tell(pairs), answer })}\n`
+    )
+  } finally {
+    await judge.end()
+  }
+}
+
+async function explain([a = '', b = '']: string[]): Promise<void> {
+  const names = [nameOf(a), nameOf(b)] as const
+  const files = readdirSync(MATCHES)
+    .filter(name => name.startsWith(`${names[0]}-${names[1]}-`))
+    .map(name => join(MATCHES, name))
+    .map(path => ({ path, at: statSync(path).mtimeMs }))
+    .toSorted((x, y) => y.at - x.at)
+    .slice(0, RECENT)
+  say(await why(...names, files.map(({ path }) => path).toSorted()))
+}
+
+async function again([path = '']: string[]): Promise<void> {
+  const file = JSON.parse(readFileSync(path, 'utf8')) as WarFile
+  for (const seat of file.players.keys()) {
+    const isSame = (await replay(file, seat)) === file.sum
+    say(`Seen from seat ${seat}: ${file.turns} turns, ${isSame ? 'the same' : 'ANOTHER MATCH'}`)
+    if (!isSame) process.exitCode = 1
+  }
+}
+
+const COMMANDS: Record<string, (rest: string[]) => Promise<void>> = { match, why: explain, again }
+const [name = '', ...rest] = positionals
+const command = COMMANDS[name]
+if (command) await command(rest)
+else say('node tests/war/war.ts match A B | why A B | again FILE')
