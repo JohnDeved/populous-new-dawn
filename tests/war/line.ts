@@ -28,6 +28,7 @@ import { createPool, serve } from '../pool.ts'
 import { COUNTS, countOf, MINUTE, type WarFile } from './file.ts'
 import { type BodyName, type Did, type Hand, sit } from './hand.ts'
 import { BOOK, clear, nameOf, rules } from './judge.ts'
+import { CELL, short } from './mind.ts'
 import { keepLand, playTable } from './table.ts'
 import { load } from './wall.ts'
 
@@ -206,6 +207,8 @@ const [KIND, STATE, OWNER] = [0x2a, 0x2c, 0x2f]
 const STUCK = 200
 /** Turns that a sound or the death of a Shaman may come beside its own, and from when on a sound is late. */
 const [BESIDE, SOUNDS_BESIDE, LATE] = [36, 12, 6]
+/** So far beside it, on each axis, it can be the same sound of something with another number. */
+const CELLS = 3 * CELL
 
 /**
  * Work, steps, what a Preacher says, who does not find his way just after a click, and the like: the screen of a player
@@ -587,9 +590,12 @@ function fromTheDead({ shamans }: OnScreen, truth: Shamans): number {
 }
 
 const nameOfSound = ({ sound, id, isMarch }: Heard) => `${isMarch ? 'march' : sound} ${id}`
+/** What a turn makes, such as a shot, can have another number in a guess. Then its place tells, as in match-heard.ts. */
+const isBeside = (one: Heard, other: Heard) =>
+  Math.max(...(['x', 'y'] as const).map(axis => Math.abs(short(one[axis] - other[axis])))) <= CELLS
 function compareSounds(heard: Heard[], shown: Set<number>, real: Heard[]): Sounds {
   /** Not beside a hole of the line, where nobody wants to hear all that he has missed. */
-  const isCalm = (turn: number) => {
+  const isCalm = ({ turn }: Heard) => {
     for (let i = -SOUNDS_BESIDE; i <= SOUNDS_BESIDE; i++) if (!shown.has(turn + i)) return false
     return true
   }
@@ -600,42 +606,55 @@ function compareSounds(heard: Heard[], shown: Set<number>, real: Heard[]): Sound
     wrong.push([turn, what, sound, id])
   }
   const isSure = ({ sound }: Heard) => !BY_SCREEN.has(sound)
-  const mine = Map.groupBy(heard.filter(isSure), nameOfSound)
   const sure = real.filter(isSure)
-  const calm = sure.filter(({ turn }) => isCalm(turn))
-  let unheard = 0
-  for (const [name, times] of Map.groupBy(sure, nameOfSound)) {
-    const left = new Set(mine.get(name))
-    mine.delete(name)
-    const own = new Map<Heard, Heard>()
-    // Those of the same turn first: a sound can come again soon
-    for (const far of [0, SOUNDS_BESIDE])
-      for (const one of times) {
-        if (own.has(one)) continue
-        const found = nearest([...left], one.turn)
-        if (!found || Math.abs(found.turn - one.turn) > far) continue
-        own.set(one, found)
-        left.delete(found)
-      }
-    for (const one of times) {
-      if (!isCalm(one.turn)) continue
-      const found = own.get(one)
-      if (!found) note('missing', one)
-      else if (found.at - one.turn > LATE) note('late', found)
-      if (!found && one.isMarch) unheard++
-    }
-    for (const one of left) {
-      if (!isCalm(one.turn)) continue
-      const isNear = times.some(({ turn }) => Math.abs(turn - one.turn) <= BESIDE)
-      note(isNear ? 'twice' : 'never', one)
+  /** What he heard of each of them, and all that is left over. */
+  const own = new Map<Heard, Heard>()
+  const left = new Set(heard.filter(isSure))
+  const pair = (
+    nameOf: (one: Heard) => string | number,
+    far: number,
+    isSame = (_one: Heard, _other: Heard) => true
+  ) => {
+    const names = Map.groupBy(left, nameOf)
+    for (const one of sure) {
+      if (own.has(one)) continue
+      const all = names.get(nameOf(one)) ?? []
+      const found = nearest(
+        all.filter(other => left.has(other) && isSame(one, other)),
+        one.turn
+      )
+      if (!found || Math.abs(found.turn - one.turn) > far) continue
+      own.set(one, found)
+      left.delete(found)
     }
   }
-  for (const one of [...mine.values()].flat()) if (isCalm(one.turn)) note('never', one)
+  // Those of the same turn first: a sound can come again soon
+  pair(nameOfSound, 0)
+  pair(nameOfSound, SOUNDS_BESIDE)
+  pair(
+    one => (one.isMarch ? nameOfSound(one) : one.sound),
+    SOUNDS_BESIDE,
+    (one, other) => !one.isMarch && isBeside(one, other)
+  )
+  const calm = sure.filter(isCalm)
+  for (const one of calm) {
+    const found = own.get(one)
+    if (!found) note('missing', one)
+    else if (found.at - one.turn > LATE) note('late', found)
+  }
+  const names = Map.groupBy(sure, nameOfSound)
+  for (const one of left) {
+    if (!isCalm(one)) continue
+    const times = names.get(nameOfSound(one)) ?? []
+    const isNear = times.some(({ turn }) => Math.abs(turn - one.turn) <= BESIDE)
+    note(isNear ? 'twice' : 'never', one)
+  }
+  const marches = calm.filter(({ isMarch }) => isMarch)
   return {
     all: calm.length,
     ...counts,
-    marches: calm.filter(({ isMarch }) => isMarch).length,
-    unheard,
+    marches: marches.length,
+    unheard: marches.filter(one => !own.has(one)).length,
     wrong,
   }
 }

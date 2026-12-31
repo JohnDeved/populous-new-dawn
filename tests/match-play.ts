@@ -120,11 +120,11 @@ export class Ears {
   constructor(game: Game, match: Match) {
     game.events.on('play_sound', (object, sound) => {
       if (!object) return
-      const { id } = game.view('object', object)
+      const { id, x, y } = game.view('object', object)
       const turn = match['plays'] ? match['turnNow'] : match.turn
       const isMarch = sound >= MARCHES && sound <= LARGE_MARCH
       if (isMarch || match['plays'])
-        this.all.push({ sound, id, isMarch, turn, at: Math.max(match.turn, turn) })
+        this.all.push({ sound, id, x, y, isMarch, turn, at: Math.max(match.turn, turn) })
       if (isMarch) this.marches.push({ turn, leader: id, size: sound })
     })
   }
@@ -135,8 +135,10 @@ export class Ears {
 }
 export interface Heard {
   sound: number
-  /** Of who or what makes it. */
+  /** Of who or what makes it, and where that is. */
   id: number
+  x: number
+  y: number
   isMarch: boolean
   turn: number
   at: number
