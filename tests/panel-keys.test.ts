@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Controls } from '../app/parts.ts'
+import { OwnActions } from '../app/controls/actions.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, Playback, setUp } from '../app/developer/recording.ts'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
@@ -220,6 +221,50 @@ test('a key that moves the camera again leaves its spell', { skip }, async () =>
   assert.equal(nameOf(controls, 'Firestorm').key, '7')
   controls.originalKeys = true
   assert.equal(nameOf(controls, 'Lightning').key, 'W')
+})
+
+test('a key with Shift works, also for a building', { skip }, async () => {
+  const { controls, globals, page, tick, tap } = await mission()
+  assert.ok(give(controls, 'Hut', 'KeyJ', { shiftKey: true }))
+  tap('KeyJ')
+  assert.equal(globals.pointer_tool, NOTHING)
+  page.fire('keydown', { code: 'ShiftLeft', key: 'Shift', shiftKey: true })
+  tick()
+  tap('KeyJ', { shiftKey: true })
+  page.fire('keyup', { code: 'ShiftLeft', key: 'Shift' })
+  assert.equal(globals.pointer_tool, BUILDING)
+})
+
+test('two spells never have the same key after a reload', () => {
+  const kept: Record<string, string> = {
+    'mod keys': JSON.stringify({ firestorm: 'W', lightning: '7' }),
+  }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const localStorage = {
+    getItem: (name: string) => kept[name] ?? null,
+    setItem: (name: string, value: string) => void (kept[name] = value),
+    removeItem: (name: string) => void delete kept[name],
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true })
+  try {
+    const actions = new OwnActions()
+    // W moves the camera, and no text is there yet
+    let moves = true
+    actions.isTaken = key => moves && key === 'W'
+    actions.bind('lightning', { label: '', key: '' })
+    actions.bind('firestorm', { label: '', key: '7' })
+    const keys = () => actions.keys().map(({ key }) => key)
+    assert.deepEqual(keys(), ['7', ''])
+    actions.gameHasOtherKeys()
+    assert.deepEqual(keys(), ['7', ''])
+    moves = false
+    actions.gameHasOtherKeys()
+    assert.deepEqual(keys(), ['7', 'W'])
+    actions.reset()
+    assert.deepEqual(keys(), ['', '7'])
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
+  }
 })
 
 test('Command is Ctrl here too', { skip }, async () => {

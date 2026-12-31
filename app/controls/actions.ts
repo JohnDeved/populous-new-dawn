@@ -44,13 +44,16 @@ export class OwnActions extends Places<Action> implements Actions {
   bind(name: string, bound: Bound): () => void {
     this.bound.delete(name)
     const wanted = inOrder(bound.key)
-    const user = this.userOf(wanted)
-    const first = user ? '' : wanted
-    const own = { bound, first, key: this.chosen(name) ?? first }
-    if (user && !own.key)
-      console.warn(
-        `${bound.label}: ${user} uses ${wanted}. Choose another key on the page Controls`
-      )
+    const isFirst = ![...this.bound.values()].some(({ first }) => first === wanted)
+    const first = isFirst && !this.isTaken(wanted) ? wanted : ''
+    const own = { bound, first, key: this.chosen(name) ?? (this.isUsed(first) ? '' : first) }
+    if (wanted && !own.key) {
+      const user = this.isTaken(wanted) ? 'the game' : this.on(wanted)?.[1].bound.label
+      if (user)
+        console.warn(
+          `${bound.label}: ${user} uses ${wanted}. Choose another key on the page Controls`
+        )
+    }
     this.bound.set(name, own)
     return () => {
       if (this.bound.get(name) === own) this.bound.delete(name)
@@ -60,7 +63,7 @@ export class OwnActions extends Places<Action> implements Actions {
   /** The key that the player has given it, or none. Nothing if he has not, or something else is on that key now. */
   private chosen(name: string): string | undefined {
     const key = read()[name]
-    return key && this.userOf(key) ? undefined : key
+    return key && this.isUsed(key) ? undefined : key
   }
 
   /** The action on this key. */
@@ -77,10 +80,7 @@ export class OwnActions extends Places<Action> implements Actions {
   }
   private on = (wanted: string) =>
     wanted ? [...this.bound].find(([, { key }]) => key === wanted) : undefined
-  private userOf(key: string): string | undefined {
-    if (!key) return undefined
-    return this.isTaken(key) ? 'the game' : this.on(key)?.[1].bound.label
-  }
+  private isUsed = (key: string) => key !== '' && (this.isTaken(key) || this.on(key) !== undefined)
   isAlways = (name: string): boolean => this.bound.get(name)?.bound.always ?? false
 
   keys(): { action: string; name: string; key: string; group?: string }[] {
@@ -117,7 +117,7 @@ export class OwnActions extends Places<Action> implements Actions {
     for (const [name, one] of all) {
       const key = this.chosen(name)
       if (key) one.key = key
-      else if (!one.key && key === undefined && !this.userOf(one.first)) one.key = one.first
+      else if (!one.key && key === undefined && !this.isUsed(one.first)) one.key = one.first
     }
   }
   reset(): void {

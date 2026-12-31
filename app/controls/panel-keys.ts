@@ -23,8 +23,6 @@ const [SPELL_PAGE, BUILDING_PAGE, PORTRAIT] = [38, 39, 41]
 const PRISON = 19
 /** Sounds of the buttons. */
 const [SPELL_CLICKS, BUILDING_CLICKS] = [0x73, 0x60]
-/** Bit of `held_input_flags`: Shift is down. A button of a building does nothing then. */
-const SHIFT = 0x400
 /** The order that begins a row of guard posts and plans anew. */
 const TAKES_BUILDING = 0x7a
 
@@ -58,8 +56,7 @@ export function panelKeys(game: Game): { name: string; run: Action; bound: Bound
     }
   }
   function takeBuilding(model: number) {
-    if (!isOpenTo(BUILDING_PAGE) || globals.held_input_flags & SHIFT) return
-    if (!engine.call('building_button_state', model)) return
+    if (!isOpenTo(BUILDING_PAGE) || !engine.call('building_button_state', model)) return
     // Without Braves the script that protects the people of the player also keeps the page closed
     const braves = engine.data.getUint16(game.player.people_by_model + 2 * BRAVE, true)
     if (!braves && engine.call('player_people_protected')) return

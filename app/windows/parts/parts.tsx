@@ -650,7 +650,7 @@ export function KeyField({
         onKeyUp={event => waits && event.preventDefault()}
         {...{ onKeyDown }}
       >
-        {waits ? (refused ? 'Taken' : value ? 'A key or' : 'Press a key') : value}
+        {waits ? (refused ? 'Taken' : value ? 'Key or' : 'Press a key') : value}
       </button>
       {waits && value && <Button onClick={clear}>None</Button>}
     </div>

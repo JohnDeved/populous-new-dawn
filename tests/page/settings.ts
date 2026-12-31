@@ -554,7 +554,7 @@ if (runs('keys')) {
   const field = (name: string) =>
     page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('.pop-key')
   await field('Pause').click()
-  say((await field('Pause').textContent()) === 'A key or', 'a key field waits')
+  say((await field('Pause').textContent()) === 'Key or', 'a key field waits')
   await page.keyboard.press('ArrowUp')
   say((await field('Pause').textContent()) === 'Taken', 'the camera keeps its keys')
   await page.keyboard.press('u')
@@ -576,10 +576,7 @@ if (runs('keys')) {
   await page.screenshot({ path: 'work/settings-no-key.png' })
   say((await height()) === before, 'the row stays as high while its field waits')
   await field('Command tracking').click()
-  say(
-    (await field('Command tracking').textContent()) === 'A key or',
-    'the next field waits at once'
-  )
+  say((await field('Command tracking').textContent()) === 'Key or', 'the next field waits at once')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Escape')
   say((await field('Command tracking').textContent()) === '#', 'Esc on None gives up too')
