@@ -535,7 +535,7 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   room.on(() => void notices.add(room.notice))
   room.enter(code)
   await play(3000)
-  assert.deepEqual([room.watches, room.you, room.match!.plan.seat], [true, 7, -1])
+  assert.deepEqual([room.watches, room.you, room.match!.plan.seat], [true, 4, -1])
   assert.ok([...notices].some(notice => /^Catching up\.\.\. \d+%$/.test(notice ?? '')))
   assert.deepEqual(
     [room.state, room.notice, room.living, room.eyes],
@@ -583,7 +583,7 @@ test('who has no seat watches a match, and plays the next one', { skip }, async 
   assert.equal(news().at(-1), 'bob has left the game')
   assert.equal(room.state, 'plays')
   await play(15_000)
-  assert.deepEqual([room.state, room.you, game.globals.menu], ['ended', 8, MULTIPLAYER])
+  assert.deepEqual([room.state, room.you, game.globals.menu], ['ended', 4, MULTIPLAYER])
   assert.ok(!back.heard.room!.seats[2]!.out)
   // She is the first in the next room, and chooses nothing there: that is for the first player
   room.again()

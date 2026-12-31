@@ -57,6 +57,8 @@ const PAUSE = 10 * SECOND
  * line of chat, counts as one for each `PIECE` bytes.
  */
 const [RATE, BURST, PIECE] = [30, 1000, 20]
+/** Moves of a guest in the waiting room in a second, and at once. Each of them takes Ready from everybody. */
+const [MOVES, MOVES_BURST] = [1 / 3, 4]
 /** Milliseconds in which new ways of several players come together, so that they make one message. */
 const TOGETHER = 1000
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
@@ -65,6 +67,8 @@ const [LARGEST, LINES] = [2000, 64]
 const PEOPLE = 12
 /** Seats, one for each tribe. The numbers of the spectators begin after them. */
 const SEATS = 4
+/** Of a room, in its address. */
+const CODE = /^[a-z0-9]{10,20}$/
 const OURS =
   /^https:\/\/(stonehead\.app|([a-z0-9-]+-)?stonehead\.webtorrent\.workers\.dev)$|^http:\/\/localhost(:\d+)?$/
 /** What an error says when the free day is used up. Then no object starts, and those that run cannot write. */
@@ -118,6 +122,7 @@ interface Room {
   choice: number // one more with each change of the options, or of who plays where and with whom
   seats: (Player | null)[]
   away?: Away[] // who has the least time left is the first
+  kicked?: string[] // the ids of those whom the host has taken out
 }
 /** What stands at a name in the waiting room. */
 interface Page {
@@ -199,10 +204,10 @@ export class Match extends DurableObject<unknown> {
   private stored = JSON.stringify(this.room)
   /** The highest number of anybody until now, above the seats. After a sleep it is that of those who are here. */
   private number = SEATS - 1
-  /** How many messages each player may still send, and when that was so. */
-  private readonly left = new Map<unknown, { many: number; at: number }>()
-  /** Whom the host has taken out during an update, and until when his new page would come. */
-  private readonly kicked = new Map<string, number>()
+  /** Who has had which one, so that he is the same after a break. */
+  private readonly numbers = new Map<string, number>()
+  /** How many messages each player may still send, and moves of a guest, and when that was so. */
+  private readonly left = new Map<string, { many: number; at: number }>()
 
   constructor(ctx: State, env: unknown) {
     super(ctx, env)
@@ -251,9 +256,9 @@ export class Match extends DurableObject<unknown> {
     const { 0: theirs, 1: ours } = new WebSocketPair()
     this.ctx.acceptWebSocket(ours)
     const whose = this.enter(id, ask)
-    if (typeof whose === 'string') refuse(ours, whose)
+    if (typeof whose === 'string') this.refuse(ours, whose)
     else {
-      for (const old of this.lines(id)) refuse(old, 'again')
+      for (const old of this.lines(id)) this.refuse(old, 'again')
       ours.serializeAttachment({ ...whose, since: Date.now() } satisfies Whose)
       this.shown = ''
       const { playing } = this.room!
@@ -271,7 +276,7 @@ export class Match extends DurableObject<unknown> {
   private enter(id: string, ask: Record<string, string>): Whose | string {
     const { new: fresh, played, watch, host } = ask
     const release = releaseOf(ask)
-    const name = clean(ask.name ?? '', 24) || 'Guest'
+    const name = clean(ask.name ?? '', 24)
     if (id.length < 16) return 'id'
     // A match that has just been cleared is still in our memory
     if (!this.room && (!fresh || this.turn)) return 'gone'
@@ -289,11 +294,13 @@ export class Match extends DurableObject<unknown> {
     }
     const { seats, playing } = this.room
     if (this.turn >= LONGEST) return 'over'
-    if (this.kicked.get(id)! > Date.now()) return 'kicked'
-    if (playing ? release.version !== this.room.version : !this.fits(id, release)) return 'version'
-    if (host) this.room.owner ??= id
+    if (this.room.kicked?.includes(id)) return 'kicked'
     const runs = playing && seats.some(player => player && !player.out)
     const back = seats.find(player => player?.id === id)
+    // A match is played once. After it the pages go on to another room
+    if (playing && !runs && !back) return 'over'
+    if (playing ? release.version !== this.room.version : !this.fits(id, release)) return 'version'
+    if (host) this.room.owner ??= id
     const away = this.forget(id)
     if (back && !(runs && back.out && !played)) {
       back.heard = this.turn
@@ -303,18 +310,24 @@ export class Match extends DurableObject<unknown> {
       Object.assign(back, release)
       return { id }
     }
-    // A match is played once. After it the pages go on to another room
-    if (playing && !runs) return 'over'
     const others = this.watchers().filter(one => one.id !== id)
     if (seats.filter(Boolean).length + others.length >= PEOPLE) return 'full'
-    const who = { id, number: away?.number ?? this.newNumber(), ...release }
+    const number = away?.number ?? this.numbers.get(id) ?? this.newNumber()
+    this.numbers.set(id, number)
+    const who = { id, number, ...release }
+    // Several can come without a name, and the others have to tell them apart
+    const called = name || `Guest ${number}`
     // The host can have moved him while his page was away
     const watches = watch || away?.watches
-    if (!playing && !watches && this.sit({ ...who, name }, Number(ask.seat), Number(ask.team))) {
+    if (
+      !playing &&
+      !watches &&
+      this.sit({ ...who, name: called }, Number(ask.seat), Number(ask.team))
+    ) {
       this.changed()
       return { id }
     }
-    return { ...who, watches: name }
+    return { ...who, watches: called }
   }
 
   /**
@@ -334,7 +347,7 @@ export class Match extends DurableObject<unknown> {
     const onlyWatches = watches && this.room?.playing
     const size = typeof message === 'string' ? message.length : message.byteLength
     if (size > LARGEST || !this.may(id, Math.ceil((size + 1) / PIECE))) {
-      refuse(line, 'flood')
+      this.refuse(line, 'flood')
       return onlyWatches ? this.show() : this.lost(id, whose)
     }
     if (onlyWatches) {
@@ -402,12 +415,13 @@ export class Match extends DurableObject<unknown> {
     }, TOGETHER)
   }
 
-  private may(id: unknown, count: number) {
+  private may(what: string, count: number, rate = RATE, burst = BURST) {
     const now = Date.now()
-    const { many, at } = this.left.get(id) ?? { many: BURST, at: now }
-    const left = Math.min(BURST, many + ((now - at) / 1000) * RATE)
-    this.left.set(id, { many: Math.max(0, left - count), at: now })
-    return left >= count
+    const { many, at } = this.left.get(what) ?? { many: burst, at: now }
+    const left = Math.min(burst, many + ((now - at) / 1000) * rate)
+    if (left < count) return false
+    this.left.set(what, { many: left - count, at: now })
+    return true
   }
 
   /** Gives an order its turn: the one that it asks for, but never before the player's last one or far ahead. */
@@ -462,9 +476,9 @@ export class Match extends DurableObject<unknown> {
     const guest = isHost ? this.idOf(said.kick) : undefined
     if (guest && guest !== id) {
       const from = this.seatOf(guest)
-      const away = this.forget(guest)
-      if (away) this.kicked.set(guest, away.until)
-      for (const line of this.lines(guest)) refuse(line, 'kicked')
+      this.forget(guest)
+      room.kicked = [...(room.kicked ?? []), guest]
+      for (const line of this.lines(guest)) this.refuse(line, 'kicked')
       if (from >= 0) return this.leave(from)
     }
     if (isHost && said.start) {
@@ -539,7 +553,8 @@ export class Match extends DurableObject<unknown> {
 
   /**
    * Another place in the waiting room: `{watch}`, `{seat}`, `{team}`, a number that no team has had for a new one.
-   * Two change their seats when both want that, or by the host at once. False: nothing has changed.
+   * Two change their seats when both want that, or by the host at once. False: nothing has changed. A guest can do
+   * it only a few times in a row, but saying yes to another one is always free.
    */
   private move(id: string, { watch, seat, team }: Record<string, unknown>, byHost: boolean) {
     const { seats, places } = this.room!
@@ -549,28 +564,29 @@ export class Match extends DurableObject<unknown> {
       number,
       number,
     ]
-    if (watch) return player ? this.stand(player) : false
+    const may = () => byHost || this.may(`moves of ${id}`, 1, MOVES, MOVES_BURST)
+    if (watch) return player && may() ? this.stand(player) : false
     if (Number.isNaN(to) && Number.isNaN(side)) return false
     if (!player) {
       const [line] = this.lines(id)
       // He updates
-      if (!line) return false
+      if (!line || !seats.slice(0, places).includes(null) || !may()) return false
       const { watches: name, number, trip, version, time, since } = whoseIs(line)!
       const who = { id, number: number!, version: version ?? this.room!.version, time }
       if (!name || !this.sit({ ...who, name }, to, side)) return false
       line.serializeAttachment({ id, trip, since } satisfies Whose)
       return true
     }
-    delete player.wants
-    let changes = false
-    if (!Number.isNaN(side) && side !== player.team) {
-      const isAlone = seats.every(one => one === player || one?.team !== player.team)
-      changes = this.isTeam(side) || !isAlone
-      if (changes) player.team = this.isTeam(side) ? side : ++this.room!.teams
-    }
+    const isAlone = seats.every(one => one === player || one?.team !== player.team)
+    const changes = !Number.isNaN(side) && side !== player.team && (this.isTeam(side) || !isAlone)
     const other = to < places ? seats[to] : undefined
-    if (other === undefined || other === player) return changes
-    if (other && !byHost && other.wants !== from) {
+    const stays = other === undefined || other === player
+    const agrees = other?.wants === from
+    if ((changes || !(stays || agrees || player.wants === to)) && !may()) return false
+    delete player.wants
+    if (changes) player.team = this.isTeam(side) ? side : ++this.room!.teams
+    if (stays) return changes
+    if (other && !byHost && !agrees) {
       player.wants = to
       return changes
     }
@@ -693,7 +709,7 @@ export class Match extends DurableObject<unknown> {
     this.sweep()
     if (next > Date.now()) return this.ctx.storage.setAlarm(next)
     // Only spectators can still be here
-    for (const line of this.lines()) refuse(line, 'gone')
+    for (const line of this.lines()) this.refuse(line, 'gone')
     this.room = undefined
     await this.ctx.storage.deleteAll()
   }
@@ -719,7 +735,7 @@ export class Match extends DurableObject<unknown> {
   private close() {
     const { seats } = this.room!
     const isHeard = (one: Player | null) => one && !one.out && this.turn - one.heard < ALONE
-    if (this.turn >= LONGEST) for (const line of this.lines()) refuse(line, 'over')
+    if (this.turn >= LONGEST) for (const line of this.lines()) this.refuse(line, 'over')
     if (!this.players().length || !seats.some(isHeard)) {
       this.timer = undefined
       return this.mark()
@@ -833,6 +849,14 @@ export class Match extends DurableObject<unknown> {
     return Number.isInteger(team) && team >= 0 && team <= this.room!.teams
   }
 
+  /** With a message, because the event of the close comes late or never. After a match the page can go on to `next`. */
+  private refuse(line: Line, refused: string) {
+    const { next } = (this.room?.options ?? {}) as { next?: unknown }
+    const isKnown = refused === 'over' && typeof next === 'string' && CODE.test(next)
+    line.serializeAttachment(null)
+    line.send(JSON.stringify({ refused, next: isKnown ? next : undefined }))
+    line.close(4000, refused)
+  }
   private send(message: string | Uint8Array) {
     for (const line of this.lines()) line.send(message)
   }
@@ -863,12 +887,6 @@ export class Match extends DurableObject<unknown> {
 
 const whoseIs = (line: Line) => line.deserializeAttachment() as Whose | null
 
-/** The message, because the event of the close comes late or never. */
-function refuse(line: Line, refused: string) {
-  line.serializeAttachment(null)
-  line.send(JSON.stringify({ refused }))
-  line.close(4000, refused)
-}
 function parsed(text: string): Record<string, unknown> | undefined {
   try {
     const said: unknown = JSON.parse(text)
