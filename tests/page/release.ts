@@ -16,9 +16,10 @@ import { OPTIONS, TITLE_PAGE } from '../../bridge/situation.ts'
 import type { Picture, Settings } from '../../app/parts.ts'
 import { PRESETS } from '../../app/picture/settings.ts'
 import type { Stage } from '../../app/picture/stage.ts'
-import { builds, host, open, ROOT, type Site } from './releases.ts'
+import { BROKEN, builds, host, open, ROOT, type Site } from './releases.ts'
 
 declare const [game, settings, picture]: [Game, Settings, Picture]
+declare const flow: { ready: boolean }
 declare const play: (mission: number) => Promise<void>
 
 const [kind = 'chromium'] = process.argv.slice(2)
@@ -87,6 +88,9 @@ const errors = (says: string[]) =>
 const options = (page: Page) =>
   page.evaluate(menu => void game.engine.call('open_menu', menu), OPTIONS)
 const ARRIVING = /just arriving/
+const NOTHING_COMES = /The files of the game do not come/
+/** The page says it where the player sees it. */
+const saysNothingComes = (page: Page) => page.locator('#message', { hasText: NOTHING_COMES })
 
 // What one sees while a look comes --------------------------------------------------------------
 
@@ -330,7 +334,7 @@ await Promise.all([
       await page.evaluate(() => play(2))
       await watch(page)
       await chooseLook(page, '2D-HD')
-      while (!errors(says).length) await page.waitForTimeout(100)
+      await saysNothingComes(page).waitFor()
       check(await changesLand(page), `another setting counts after ${errors(says)}`)
       const { tick: from } = await seenOn(page)
       await page.waitForTimeout(3000)
@@ -338,6 +342,40 @@ await Promise.all([
       check(
         to > from + 15 && covered + black < SHORT,
         `tick ${from} to ${to}, covered ${covered.toFixed()} ms, black ${black.toFixed()} ms`
+      )
+    })
+  })(),
+  (async () => {
+    const site = await host(() => second)
+    await run('a host that fails', site, async (page, check) => {
+      await begins(page)
+      await page.evaluate(() => play(2))
+      await page.waitForFunction(() => game.state.turn > 5)
+      await watch(page)
+      site.pick = () => BROKEN
+      await chooseLook(page, '2D-HD')
+      await saysNothingComes(page).waitFor()
+      await page.screenshot({ path: `${ROOT}/${kind}-fails.png` })
+      const { tick: from } = await seenOn(page)
+      check(await changesLand(page), 'it says so, and another setting counts')
+      const { tick: to, covered, black } = await seenOn(page)
+      check(
+        to > from + 5 && covered + black < SHORT,
+        `tick ${from} to ${to}, covered ${covered.toFixed()} ms, black ${black.toFixed()} ms`
+      )
+      // A mission does not come either, and that counts more than a look
+      await page.evaluate(() => void play(3))
+      const tries = page.locator('#message', { hasText: 'A key or a click tries again' })
+      await tries.waitFor()
+      await page.evaluate(() => settings.set('smooth edges', 'smaa'))
+      await page.waitForFunction(() => picture.isSettled)
+      check((await tries.count()) === 1, 'the page still says that it tries again')
+      site.pick = () => second
+      await page.waitForFunction(() => game.globals.level_number === 3 && flow.ready)
+      await isHd(page)
+      check(
+        (await page.evaluate(() => picture.smooth)) === 'smaa',
+        'the mission comes by itself, in the new look'
       )
     })
   })(),

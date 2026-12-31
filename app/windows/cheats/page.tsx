@@ -133,7 +133,7 @@ function Look({ picture, settings }: Needs) {
   const weather = settings.all.find(({ name }) => name === WEATHER)
   return (
     <section>
-      {picture.looks.hd === 'off' && (
+      {settings.get('2d-hd') === 'off' && (
         <Text small>Time and weather only show in the look 2D-HD.</Text>
       )}
       <Heading>Time of day</Heading>

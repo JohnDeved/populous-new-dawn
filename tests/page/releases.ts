@@ -92,6 +92,8 @@ export function sameGame(both: string): string {
 
 /** In place of a release: every file is a page that is not ours, as the login of a hotel gives it. */
 export const HOTEL = 'hotel'
+/** The same, but the host itself does not work now. */
+export const BROKEN = 'broken'
 /**
  * A host like Cloudflare. `pick` says from which release a file comes, and `wait` how long it takes. `loads`: the
  * browser loads the page.
@@ -113,6 +115,7 @@ export async function host(pick: (path: string, loads: boolean) => string) {
     await setTimeout(site.wait(path, loads))
     if (folder === HOTEL)
       return void response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>Hotel</h1>')
+    if (folder === BROKEN) return void response.writeHead(503).end()
     const file = join(folder, path)
     const isThere = existsSync(file)
     ;(isThere ? site.given : site.missing).push(path)

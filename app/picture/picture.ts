@@ -118,7 +118,7 @@ const FILES: [
 /** So long WebGPU has to begin, and a page to draw, in milliseconds. */
 const [BEGINS, UNSEEN] = [10_000, 250]
 
-/** Everything drawn with Three.js. `tell` hears that the file of a look is not on the server. */
+/** Everything drawn with Three.js. `tell` hears that the file of a look does not come. */
 export async function createPicture(
   game: Game,
   files: Files,
@@ -142,7 +142,9 @@ export async function createPicture(
   let isEased = false
   /** What the picture has. The files for it are there, and it changes only at the beginning of a step of `work`. */
   const looks: Looks = { ...STANDARD }
-  /** What the player has chosen since. What he chooses at once stays together, and each waits for its files. */
+  /** What the player wants, also while its files are on their way or do not come. The words of the settings come from it. */
+  const chosen: Looks = { ...STANDARD }
+  /** What of it the picture is to get. What he chooses at once stays together, and each waits for its files. */
   const waiting = new Map<Partial<Looks>, Promise<void>>()
   /** He is still choosing. */
   let latest: Partial<Looks> | undefined
@@ -163,14 +165,15 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
-  const autoSharpness = (eased = false) => sharpnessFor(looks, canvas.width, canvas.height, eased)
-  const sharpnessNow = () => {
-    if (looks.sharpness !== 'auto') return looks.sharpness
+  const autoSharpness = (of: Looks, eased = false) =>
+    sharpnessFor(of, canvas.width, canvas.height, eased)
+  const sharpnessNow = (of = looks) => {
+    if (of.sharpness !== 'auto') return of.sharpness
     // Who chooses the dearest edges has a card for them, and a world larger than the window has other shaders
-    return autoSharpness(isEased && looks.smooth !== 'ssaa')
+    return autoSharpness(of, isEased && of.smooth !== 'ssaa')
   }
-  const automatic = () =>
-    devicePixelRatio < FINE && sharpnessNow() < MANY && looks.hd !== 'low' ? 'msaa4' : 'off'
+  const automatic = (of = looks) =>
+    devicePixelRatio < FINE && sharpnessNow(of) < MANY && of.hd !== 'low' ? 'msaa4' : 'off'
   function smoothNow(): Exclude<Smooth, 'automatic'> {
     if (exact) return 'off'
     const { smooth } = looks
@@ -220,7 +223,7 @@ export async function createPicture(
           if (!fileOf(group)) return
           missed = { ...missed, [name]: group[name] }
           delete group[name]
-          if (error instanceof NotLoaded && error.missing) tell(error)
+          if (error instanceof NotLoaded) tell(error)
           else game.complain(error, 'picture')
         }
     })
@@ -654,10 +657,10 @@ export async function createPicture(
       return smooth
     },
     get automatic() {
-      return automatic()
+      return automatic(chosen)
     },
     get autoSharpness() {
-      return autoSharpness()
+      return autoSharpness(chosen)
     },
     get isEased() {
       return isEased
@@ -679,6 +682,7 @@ export async function createPicture(
       ),
     change(given) {
       if (exact) return
+      Object.assign(chosen, given)
       // It takes the place of what he has chosen before and still waits
       for (const one of [...waiting.keys(), missed])
         for (const name of Object.keys(given)) delete one[name as keyof Looks]
