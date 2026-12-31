@@ -717,8 +717,6 @@
     width: fit-content;
     max-width: calc(100% - 100 * var(--u));
     margin: 0 auto calc(8 * var(--u));
-    /* In the middle of the whole window, so it stays where it is when the panel comes or goes */
-    translate: calc(var(--world, 0px) / -2);
     border: calc(5 * var(--u)) solid transparent;
     border-width: calc(3 * var(--u)) calc(8 * var(--u));
     border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
@@ -757,7 +755,6 @@
     }
     @media (pointer: coarse) {
       max-width: calc(100% - 16px);
-      translate: none;
       button {
         min-width: 48px;
         min-height: 36px;
@@ -770,12 +767,15 @@
     text-align: center;
     &:has(nav) {
       top: calc(6 * var(--u));
+      /* In the middle of the whole window, so the names stay where they are when the panel comes or goes */
+      translate: calc(var(--world, 0px) / -2);
     }
     /* Below the buttons for fingers */
     @media (pointer: coarse) {
       &,
       &:has(nav) {
         top: calc(56px + env(safe-area-inset-top));
+        translate: none;
       }
     }
   }

@@ -226,22 +226,31 @@ test('who was chosen by a lost order is not chosen any more', { skip }, async t 
 })
 
 test('who was let go by a lost order can be sent with the next click', { skip }, async t => {
-  const { chosen, game, lose, match, order, people, turn } = await table(t, 100)
+  const { chosen, game, lose, match, order, people, slower, turn } = await table(t, 250)
   const [first] = people
-  turn(() => order(PICK, 0, first.id))
-  for (let i = 0; i < 8; i++) turn()
   const { address } = game.player
-  // The right button
-  turn(() => {
-    order(LET_GO, 0, 0)
-    game.engine.call('set_pointer_tool', 0, address)
-  })
-  lose()
-  for (let i = 0; i < 4; i++) turn()
-  assert.deepEqual([chosen(), game.globals.pointer_tool], [[], 0])
-  match.reconnected()
-  for (let i = 0; i < 8; i++) turn()
-  assert.deepEqual([chosen(), game.globals.pointer_tool], [[first.id], SENDS])
+  // The order has counted in a guess already, or still waits
+  for (const waits of [false, true])
+    for (const later of [0, 6]) {
+      turn(() => order(PICK, 0, first.id))
+      for (let i = 0; i < 12; i++) turn()
+      // The right button
+      turn(() => {
+        if (waits) slower()
+        order(LET_GO, 0, 0)
+        game.engine.call('set_pointer_tool', 0, address)
+      })
+      lose()
+      for (let i = 0; i < later; i++) turn()
+      assert.deepEqual([chosen(), game.globals.pointer_tool], [[], 0])
+      match.reconnected()
+      for (let i = 0; i < 24; i++) {
+        turn()
+        // With a full hand and nobody chosen the engine would let go once more
+        assert.equal(game.globals.pointer_tool, chosen().length ? SENDS : 0)
+      }
+      assert.deepEqual(chosen(), [first.id])
+    }
 })
 
 test('no order overtakes an older one', { skip }, async t => {

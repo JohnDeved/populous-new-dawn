@@ -111,14 +111,18 @@ export function newCode(): string {
 
 /** If the browser keeps nothing they last as long as the page. */
 let ids: Record<string, string> = {}
-function idOf(code: string): string {
+/** This browser has been in the room, and may have a place there. */
+export function knows(code: string): boolean {
   try {
     ids = JSON.parse(localStorage.getItem(PLACE) ?? '{}')
   } catch {
     // Broken, or the browser refuses
   }
+  return code in ids
+}
+function idOf(code: string): string {
   const id =
-    ids[code] ??
+    (knows(code) && ids[code]) ||
     Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
       byte.toString(16).padStart(2, '0')
     ).join('')

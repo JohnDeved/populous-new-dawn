@@ -913,10 +913,13 @@ export class Match {
     this.glide.correct(old)
     this.log.corrected(old, before)
     this.choice.replaced(old, this.lastOwn > this.turn)
-    // Those whom he had let go are selected again when that order was lost. The engine then gives him the hand for it
+    this.giveOwn()
+    this.fillHand()
+  }
+  /** Those whom he has let go are selected again when that order was lost. The engine then fills his hand by itself. */
+  private fillHand(): void {
     const { engine, globals, player } = this.game
     if (!globals.pointer_tool) engine.call('set_pointer_tool', 0, player.address)
-    this.giveOwn()
   }
 
   /** The next closed turn, in the game that is certain. */
@@ -1026,7 +1029,7 @@ export class Match {
     }
     work()
     if (which === 'shown') {
-      this.choice.after(this.lastOwn > turn)
+      if (this.choice.after(this.lastOwn > turn)) this.fillHand()
       this.paused = globals.session_flags & PAUSED
     }
     // A guess may see a victory that never comes, and it is never that of somebody who watches

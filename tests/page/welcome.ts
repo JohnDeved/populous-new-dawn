@@ -174,6 +174,25 @@ for (const [search, screen, menu] of [
   say((await page.locator('.first').count()) === 0, `${search}: once`)
   await page.context().close()
 }
+{
+  // Before there were questions for him he came into a match, and loads the page again in the middle of it
+  const code = 'abcdefghijklmn'
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  await context.addInitScript(room => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false })
+    localStorage.settings ??= '{"welcomed":false}'
+    localStorage.match ??= JSON.stringify({ [room]: '0123456789abcdef0123456789abcdef' })
+  }, code)
+  const page = await context.newPage()
+  await page.routeWebSocket(/match\.stonehead\.app/, () => {})
+  await page.goto(`${PAGE}?match=${code}`)
+  await shows(page, MENUS, MULTIPLAYER)
+  say((await page.locator('.first').count()) === 0, 'back into a match: nobody is asked')
+  await page.goto(PAGE)
+  await asked(page, 'Graphics')
+  say(true, 'and the next time he is')
+  await context.close()
+}
 for (const search of ['?nowelcome', '?nowelcome&mission=1', '?watch=speedrun-3']) {
   const page = await visitor({}, search)
   await shows(page, search === '?nowelcome' ? MENUS : PLAYING)

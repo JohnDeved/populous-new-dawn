@@ -40,6 +40,7 @@ import { absent } from './late.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
+import { knows } from './match/line.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
@@ -562,8 +563,9 @@ async function start() {
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
-  // Before whatever he came to play, such as a mission or the match of a friend. ?welcome asks once more
-  const asks = address.has('welcome') || (isNew && !plain && !isProgram)
+  // Before whatever he came to play, such as a mission or the match of a friend, but not when he comes back into a
+  // match. ?welcome asks once more
+  const asks = address.has('welcome') || (isNew && !plain && !isProgram && !knows(link))
   if (asks && !update.comesBack) await welcome()
   if (scene) await showScene(scene)
   else if (test) await test.run()
