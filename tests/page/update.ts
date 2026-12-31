@@ -25,6 +25,7 @@ import {
   STAR_MAP_MENU,
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
+import { readPng } from '../png.ts'
 import { builds, host, HOTEL, open, ROOT, sameGame, type Site } from './releases.ts'
 
 declare const [game, settings]: [Game, Settings]
@@ -231,6 +232,20 @@ const seen = (page: Page) =>
 const press = async ({ page }: { page: Page }, name: string) => {
   await page.waitForTimeout(500)
   await page.click(`.pop-main button:text-is("${name}")`)
+}
+/** The colour that the letters in this place have on the screen. */
+async function colourOf(page: Page, where: string) {
+  const { data } = readPng(await page.locator(where).first().screenshot())
+  let sums = [0, 0, 0]
+  for (let i = 0; i < data.length; i += 3) {
+    const pixel = [...data.subarray(i, i + 3)]
+    // Behind them it is dark
+    if (Math.max(...pixel) > 150) sums = sums.map((sum, part) => sum + pixel[part]!)
+  }
+  const [red, green, blue] = sums as [number, number, number]
+  if (blue > red) return 'blue'
+  if (green > 0.8 * red) return 'cream'
+  return blue < 0.3 * red ? 'gold' : 'red'
 }
 const comesBack = ({ page }: { page: Page }) =>
   page.waitForFunction(
@@ -714,9 +729,10 @@ const runs: Record<string, () => Promise<void>> = {
       const now = await foot(page)
       one.check(now === words, now === words ? words : `"${now}" and not "${words}"`)
     }
-    const [YOU, STILL] = [
+    const [YOU, STILL, NO_LINE] = [
       'New version | You keep your place, the room stays open -> Update',
       'New version | It has not come yet. This is still the old one. -> Try again',
+      'No connection | The new version does not come now. Nothing is lost. -> Try again',
     ]
     const ready = async (of: typeof ann) => {
       await of.page.waitForFunction(() => room.loaded)
@@ -733,14 +749,28 @@ const runs: Record<string, () => Promise<void>> = {
     await reads(ann, 'All are ready -> Start')
     ann.one.check(!(await ann.one.words()), 'no card')
 
+    // The style of a build is another one than while we work on it
+    const tinted = await Promise.all(
+      ['.pop-gold', '.pop-blue', '.pop-red', '.pop-match h1'].map(one => colourOf(ann.page, one))
+    )
+    ann.one.check(String(tinted) === 'gold,blue,red,cream', `letters in ${tinted}`)
+
     // The first one hears of the new version from the site, the others from him
     cat.site.pick = () => both
     await reads(cat, YOU)
     await cat.one.photo('1-new-version')
     await reads(ann, 'All are ready -> Start')
     const before = await seen(cat.page)
-    cat.site.wait = (_, loads) => (loads ? 5000 : 0)
+    await cat.page.fill('.pop-chat input', 'half a li')
+    // The new page takes too long, and later it does come
+    cat.site.wait = (_, loads) => (loads ? 25_000 : 0)
     await press(cat, 'Update')
+    await reads(cat, NO_LINE)
+    await cat.one.photo('8-new-version-does-not-come')
+    await ann.page.getByText('Updating...').waitFor({ state: 'detached' })
+    // Nobody can ask the page anything while it loads
+    cat.site.wait = (path, loads) => (loads ? 5000 : path === 'index.html' ? 1000 : 0)
+    await press(cat, 'Try again')
     await reads(cat, 'New version | It takes a few seconds. -> Update (off)')
     await reads(ann, 'Waiting for Cat to update -> Start (off)')
     await ann.page.getByText('Updating...').waitFor()
@@ -748,6 +778,8 @@ const runs: Record<string, () => Promise<void>> = {
     await comesBack(cat)
     cat.one.check(before === (await seen(cat.page)), `all as before: ${await seen(cat.page)}`)
     cat.one.check(await isSecond(cat.page), 'with the new version')
+    const typed = await cat.page.inputValue('.pop-chat input')
+    cat.one.check(typed === 'half a li', `in the field of the chat stands "${typed}"`)
     await reads(cat, 'Waiting for Ann, Bob and Dan to update | You have the new version -> Ready')
     await cat.one.photo('3-others-are-old')
 
@@ -770,10 +802,7 @@ const runs: Record<string, () => Promise<void>> = {
     await ann.one.stays(2, 'no load by itself')
     ann.site.pick = () => HOTEL
     await press(ann, 'Try again')
-    await reads(
-      ann,
-      'No connection | The new version does not come now. Nothing is lost. -> Try again'
-    )
+    await reads(ann, NO_LINE)
     for (const { site } of all) site.pick = () => both
     for (const one of [ann, bob]) {
       if (one === bob) await reads(one, YOU)
@@ -787,7 +816,18 @@ const runs: Record<string, () => Promise<void>> = {
     // Somebody whose tab is days old comes last
     const eve = await enter('Eve', code)
     await reads(eve, YOU)
-    await eve.page.evaluate(() => room.leave())
+    // He is taken out while his new page comes
+    eve.site.pick = () => both
+    eve.site.wait = (_, loads) => (loads ? 3000 : 0)
+    await press(eve, 'Update')
+    await ann.page.getByText('Updating...').waitFor()
+    await ann.page.evaluate(() => {
+      const { who } = room.watchers.find(({ name }) => name === 'Eve') ?? { who: -1 }
+      room.kick(who < 0 ? room.seats.findIndex(one => one?.name === 'Eve') : who)
+    })
+    await eve.page.waitForTimeout(8000)
+    const why = eve.page.getByText('The host has taken you out')
+    eve.one.check((await why.count()) > 0, `he reads why he is out, after ${eve.one.loads} loads`)
     await reads(dan, YOU)
     await dan.one.photo('7-watching')
     await press(dan, 'Update')

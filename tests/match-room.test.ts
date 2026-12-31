@@ -313,6 +313,7 @@ test('an update in the room: the place, the host and the chat stay', { skip }, a
   await old.play(200)
   assert.equal(old.room.update, UPDATE)
   assert.ok(!old.room.isNewest && old.room.state === 'waits')
+  old.room.types('half a li')
   old.room.updates(true)
   await old.play(100)
   assert.equal(cat.heard.room!.seats[0]!.updates, true)
@@ -335,6 +336,9 @@ test('an update in the room: the place, the host and the chat stay', { skip }, a
       ['cat joined', undefined],
     ]
   )
+  // None of them is news that stands over a match which begins soon
+  assert.ok(room.talk.every(({ at }) => at === -Infinity))
+  assert.equal(room.draft, 'half a li')
   assert.deepEqual([room.update, room.isNewest], [undefined, true])
   assert.equal(room.missing, 'Waiting for bob to update')
   room.start()

@@ -74,8 +74,8 @@ export function createUpdate(own: Parameters<typeof createSite>[0]) {
   let needs: Needs | undefined
   /** `wasGood`: it was a good moment to look for a new version. */
   let [arrives, isLater, wasGood] = [false, false, false]
-  /** The player has asked for another page. `loads`: it is on its way. */
-  let asked: { loads: boolean } | undefined
+  /** The player has asked for another page. `loads`: it is on its way. `waits`: he did so in a room. */
+  let asked: { loads: boolean; waits: boolean } | undefined
   /** A file did not come. `again`: nothing goes on without it, and this tries it once more. */
   let gone: { again: (() => void) | undefined } | undefined
   /** What came of the last click. */
@@ -107,7 +107,8 @@ export function createUpdate(own: Parameters<typeof createSite>[0]) {
     const waits = Boolean(gone?.again)
     if (!waits && !arrives) {
       if (needs?.waits()) return undefined
-      if (!isOpen) takeBack()
+      // Who is out of the room reads why
+      if (!isOpen || asked?.waits) takeBack()
     }
     if (asked) return { title: TITLE, text: WAIT, moves: true, over: waits }
     if (note && !(note === STILL && isReady)) return { ...note, over: waits }
@@ -139,7 +140,7 @@ export function createUpdate(own: Parameters<typeof createSite>[0]) {
     return { title: TITLE, text, buttons: [later, updates()] }
   }
   const leaveOptions = () => void needs!.game.engine.call('menu_back_to_root')
-  /** Whoever has left the menu plays. So nothing covers the game, and the page stays. */
+  /** Whoever has left the menu or the room does something else. So nothing covers that, and the page stays. */
   function takeBack() {
     note = undefined
     if (!asked) return
@@ -153,6 +154,12 @@ export function createUpdate(own: Parameters<typeof createSite>[0]) {
   const STILL: Words = {
     title: TITLE,
     text: 'It has not come yet. This is still the old one.',
+    buttons: [later, updates(AGAIN)],
+  }
+
+  const NO_LINE: Words = {
+    title: 'No connection',
+    text: 'The new version does not come now. Nothing is lost.',
     buttons: [later, updates(AGAIN)],
   }
 
@@ -184,26 +191,24 @@ export function createUpdate(own: Parameters<typeof createSite>[0]) {
   /** Keeps the game that runs, and loads the page. `evenSo`: also if the game cannot be kept. */
   async function update(evenSo: boolean) {
     if (asked) return
-    const click = { loads: false }
+    const click = { loads: false, waits: Boolean(needs?.waits()) }
     asked = click
-    if (needs?.waits()) needs.updates(true)
+    if (click.waits) needs!.updates(true)
     /** He may have left the menu just now. */
     const counts = () => {
       show()
       return click === asked
     }
-    const said = await prepare(evenSo, counts).catch(() => ({
-      title: 'No connection',
-      text: 'The new version does not come now. Nothing is lost.',
-      buttons: [later, updates(AGAIN)],
-    }))
+    const said = await prepare(evenSo, counts).catch(() => NO_LINE)
     if (!said || !counts()) return
     if ('from' in said) {
       leave(said)
       click.loads = true
       location.reload()
       await pause(LOADS)
-      if (click === asked) takeBack()
+      if (click !== asked) return
+      takeBack()
+      note = NO_LINE
       return
     }
     note = said

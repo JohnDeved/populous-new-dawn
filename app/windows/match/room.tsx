@@ -124,7 +124,12 @@ function InRoom({ game, room, people }: Given) {
   const [picks, setPicks] = useState(false)
   const [asks, setAsks] = useBriefly(ASKS)
   /** The line of the chat. It waits while the maps are there. */
-  const text = useState('')
+  const text = useState(room.draft)
+  const [draft] = text
+  useEffect(() => {
+    room.types(draft)
+    return () => room.types('')
+  }, [room, draft])
   const { you, seats, state, notice, missing, update, isNewest } = room
   const ended = state === 'ended'
   const isHost = you === room.host

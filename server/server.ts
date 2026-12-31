@@ -193,6 +193,8 @@ export class Match extends DurableObject<unknown> {
   private number = SEATS - 1
   /** How many messages each player may still send, and when that was so. */
   private readonly left = new Map<unknown, { many: number; at: number }>()
+  /** Whom the host has taken out during an update, and until when his new page would come. */
+  private readonly kicked = new Map<string, number>()
 
   constructor(ctx: State, env: unknown) {
     super(ctx, env)
@@ -275,6 +277,7 @@ export class Match extends DurableObject<unknown> {
       seats: Array(SEATS).fill(null),
     }
     const { seats, playing } = this.room
+    if (this.kicked.get(id)! > Date.now()) return 'kicked'
     if (playing ? release.version !== this.room.version : !this.fits(id, release)) return 'version'
     if (host) this.room.owner ??= id
     const runs = playing && seats.some(player => player && !player.out)
@@ -292,7 +295,9 @@ export class Match extends DurableObject<unknown> {
     const others = this.watchers().filter(one => one.id !== id)
     if (seats.filter(Boolean).length + others.length >= PEOPLE) return 'full'
     const who = { id, number: away?.number ?? this.newNumber(), ...release }
-    if (!playing && !watch && this.sit({ ...who, name }, Number(ask.seat), Number(ask.team))) {
+    // The host can have moved him while his page was away
+    const watches = watch || away?.watches
+    if (!playing && !watches && this.sit({ ...who, name }, Number(ask.seat), Number(ask.team))) {
       this.changed()
       return { id }
     }
@@ -301,11 +306,11 @@ export class Match extends DurableObject<unknown> {
 
   /**
    * Those who wait may have several versions of the game, and all but the newest read that they have to update. A page
-   * that does not say its time knows nothing of this, so it only meets its own version.
+   * that does not say its time knows nothing of this. So it only meets others like it, with its own version.
    */
   private fits(id: string, { version, time }: Release) {
     const others = [...this.room!.seats, ...this.watchers()].filter(one => one && one.id !== id)
-    return others.every(one => one!.version === version || (time && one!.time))
+    return others.every(one => (time ? one!.time : !one!.time && one!.version === version))
   }
 
   webSocketMessage(line: Line, message: string | ArrayBuffer) {
@@ -432,7 +437,8 @@ export class Match extends DurableObject<unknown> {
     const guest = isHost ? this.idOf(said.kick) : undefined
     if (guest && guest !== id) {
       const from = this.seatOf(guest)
-      this.forget(guest)
+      const away = this.forget(guest)
+      if (away) this.kicked.set(guest, away.until)
       for (const line of this.lines(guest)) refuse(line, 'kicked')
       if (from >= 0) return this.leave(from)
     }

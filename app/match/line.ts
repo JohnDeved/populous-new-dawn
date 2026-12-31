@@ -138,21 +138,21 @@ function placeIn(code: string): RoomPlace {
   } catch {}
   return {}
 }
-/** What was said in the room, for the page that an update loads. */
+/** What was said in the room, and what he was typing, for the page that an update loads. */
 const TALK = 'match talk'
-export function keepTalk(code: string, lines: readonly object[]) {
+export function keepTalk(code: string, lines: readonly object[], draft: string) {
   try {
-    sessionStorage.setItem(TALK, JSON.stringify([code, lines]))
+    sessionStorage.setItem(TALK, JSON.stringify([code, lines, draft]))
   } catch {}
 }
 /** Only once. */
-export function takeTalk<T>(code: string): T[] {
+export function takeTalk<T>(code: string): { lines: T[]; draft: string } {
   try {
-    const [room, lines] = JSON.parse(sessionStorage.getItem(TALK) ?? '[]')
+    const [room, lines, draft] = JSON.parse(sessionStorage.getItem(TALK) ?? '[]')
     sessionStorage.removeItem(TALK)
-    if (room === code) return lines
+    if (room === code) return { lines, draft }
   } catch {}
-  return []
+  return { lines: [], draft: '' }
 }
 function keepPlace(code: string, place?: RoomPlace) {
   try {

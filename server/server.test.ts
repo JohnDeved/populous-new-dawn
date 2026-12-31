@@ -932,12 +932,39 @@ test('who does not come back from an update has left after a minute', () => {
   assert.equal(b.room().watching[0]!.name, 'dan')
   b.say({ kick: number })
   assert.deepEqual(marks(b), ['bob'])
+  // Whom the host has taken out during an update, his new page does not bring back
+  assert.deepEqual(place.join('dan', NEW).socket.got, [{ refused: 'kicked' }])
+  pass(60_000)
+  const back = place.join('dan', OLD)
+  assert.deepEqual(marks(b), ['dan', 'bob'])
+  back.say({ leave: true })
+  back.gone()
   // Who leaves does not come back
   const e = place.join('eve', { watch: '1', ...OLD })
   e.say({ updates: true })
   e.say({ leave: true })
   e.gone()
   assert.deepEqual(marks(b), ['bob'])
+})
+
+test('who gets a place among the watchers during an update keeps that one', () => {
+  for (const isByMap of [false, true]) {
+    const place = new Place()
+    const a = place.join('ann', { new: '1', ...OLD })
+    const b = place.join('bob', OLD)
+    const c = place.join('cat', OLD)
+    const { number, team } = a.room().seats[2]!
+    c.say({ updates: true })
+    c.gone()
+    if (isByMap) for (const places of [2, 4]) a.say({ options: { map: 80 + places }, places })
+    else a.say({ who: number, watch: true })
+    b.ready()
+    // His tab still knows the place that he had
+    const back = place.join('cat', { ...NEW, seat: '2', team: `${team}` })
+    assert.deepEqual(marks(a), ['ann old', 'bob old', 'cat'])
+    assert.equal(back.room().you, number)
+    assert.ok(a.room().seats[1]!.ready)
+  }
 })
 
 test('a page that says no time, or a wrong one, only meets its own version', () => {
@@ -947,8 +974,11 @@ test('a page that says no time, or a wrong one, only meets its own version', () 
     const place = new Place()
     const a = place.join('ann', { new: '1', ...more })
     assert.deepEqual(place.join('bob', NEW).socket.got, [{ refused: 'version' }])
-    assert.deepEqual(marks(place.join('cat', OLD)), ['ann', 'cat'])
-    a.gone()
+    // Nobody who can update waits with it, because after his update he would not get in
+    assert.deepEqual(place.join('cat', OLD).socket.got, [{ refused: 'version' }])
+    const dan = place.join('dan', more)
+    assert.deepEqual(marks(dan), ['ann', 'dan'])
+    for (const one of [a, dan]) one.gone()
     assert.ok(place.join('bob', NEW).room())
     assert.deepEqual(place.join('ann', more).socket.got, [{ refused: 'version' }])
   }

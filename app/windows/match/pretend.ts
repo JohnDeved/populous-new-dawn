@@ -324,6 +324,8 @@ export function pretendRoom(shown: Shown): Room {
     maps: MAPS,
     link: 'https://stonehead.app/?match=abcdefghjkmn',
     talk: [],
+    draft: '',
+    types() {},
     notice: undefined,
     trip: 38,
     loaded: true,

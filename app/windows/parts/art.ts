@@ -4,7 +4,7 @@
  */
 import type { Art, Drawn } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
-import { fontOf } from './font.ts'
+import { fontOf, palettesOf } from './font.ts'
 
 /** Name of each font in CSS. */
 const FONTS = { small: 'Populous Small', plain: 'Populous', large: 'Populous Large' } as const
@@ -67,6 +67,7 @@ function make(place: HTMLElement, art: Art): Dress {
   let edition = ''
   let times = 0
   let fonts: FontFace[] = []
+  wear(palettesOf(Object.values(FONTS)))
 
   function letters() {
     for (const font of fonts) document.fonts.delete(font)

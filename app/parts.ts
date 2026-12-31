@@ -964,6 +964,9 @@ export interface Room extends Part {
   readonly maps: readonly NetworkMap[]
   readonly link: string
   readonly talk: readonly Talk[]
+  /** What stands in the field of the chat. An update of the page keeps it. */
+  readonly draft: string
+  types(text: string): void
   /** Stands until it is over: a bad line, catching up, why a room cannot be entered. */
   readonly notice: string | undefined
   /** Way to the server and back in ms. */

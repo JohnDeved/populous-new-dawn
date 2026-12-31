@@ -145,6 +145,7 @@ export function createRoom(needs: Needs): MatchRoom {
   /** Those are the choice of the host here, and the server has not told them yet. */
   let isOwn = false
   let talk: readonly Said[] = []
+  let draft = ''
   let maps: readonly NetworkMap[] | undefined
   /** The last map whose files were wanted, and whose are here. */
   let [wants, has] = [0, 0]
@@ -222,13 +223,16 @@ export function createRoom(needs: Needs): MatchRoom {
     const who = from !== undefined && { from, number: numberOf(from), name: personAt(from)?.name }
     talk = [...talk, { text, at: now(), ...who }].slice(-LINES)
   }
-  /** What was said here before an update. Who has left has no number any more. */
+  /** What was said here before an update, so it is no news. Who has left has no number any more. */
   function readKept(room: Told) {
-    const lines = takeTalk<Said>(code).map(({ text, number, name }): Said => {
+    const kept = takeTalk<Said>(code)
+    ;({ draft } = kept)
+    const at = -Infinity
+    const lines = kept.lines.map(({ text, number, name }): Said => {
       const seat = room.seats.findIndex(one => one && one.number === number)
       const from = seat < 0 ? room.watching.find(({ who }) => who === number)?.who : seat
-      if (number !== undefined && from !== undefined) return { text, at: 0, from, number, name }
-      return { text: name === undefined ? text : `${name}: ${text}`, at: 0 }
+      if (number !== undefined && from !== undefined) return { text, at, from, number, name }
+      return { text: name === undefined ? text : `${name}: ${text}`, at }
     })
     talk = [...lines, ...talk].slice(-LINES)
   }
@@ -594,6 +598,10 @@ export function createRoom(needs: Needs): MatchRoom {
     get talk() {
       return talk
     },
+    get draft() {
+      return draft
+    },
+    types: text => void (draft = text),
     get notice() {
       return notice
     },
@@ -707,7 +715,7 @@ export function createRoom(needs: Needs): MatchRoom {
 
     updates(on) {
       line?.say({ updates: on })
-      keepTalk(code, on ? talk : [])
+      keepTalk(code, on ? talk : [], on ? draft : '')
     },
     time: milliseconds => match?.time(milliseconds) ?? milliseconds,
     on(one) {

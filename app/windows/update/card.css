@@ -1,11 +1,6 @@
 /* The card at the lower right, see card.ts. A unit is a pixel of the original at 640 x 480. The letters and
    pictures of the game come from parts/art.ts. Until its files are there, `plain` does without. */
 
-@font-palette-values --card-gold {
-  font-family: Populous;
-  base-palette: 1;
-}
-
 #card {
   --unit: var(--u, max(1px, min(100vw / 640, 100vh / 480)));
   --right: calc(10 * var(--unit) + env(safe-area-inset-right, 0px));
@@ -34,7 +29,7 @@
   h2 {
     margin: 0;
     font: inherit;
-    font-palette: --card-gold;
+    font-palette: --gold;
   }
   p {
     margin: calc(5 * var(--unit)) 0 0;

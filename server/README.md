@@ -49,11 +49,11 @@ The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{differ
 
 | Refused | Why | What the page does |
 | --- | --- | --- |
-| `version` | The match runs with another version of the game. Before it: a page that says no `time` is in the room, or is this one | Stops and says why |
+| `version` | The match runs with another version of the game. Before it: one page here says its `time`, and the other one does not, or neither does and the versions differ | Stops and says why |
 | `over` | The match is over | Stops and says why |
 | `full` | There are twelve already, those who play and those who watch | Stops and says why |
 | `again` | The player has come with another line, for example in a second tab. Two that both come back would take turns for ever | Stops and says why |
-| `kicked` | The host does not want him | Stops and says why |
+| `kicked` | The host does not want him. During an update he hears it when he is back, until his minute is over | Stops and says why |
 | `gone` | There is no such room | Stops and does not try again |
 | `limit` | The free day of the server is used up | Stops, and says until when |
 | `id`, `flood` | A mistake of the page | |
@@ -77,13 +77,13 @@ There are four seats, one for each tribe, and each player has a team. Those with
 - On a seat that is taken the wish stands at the player as `wants`. When the other one names his seat too, the two change. His own seat takes the wish back, and so does every change of the room.
 - A new team gets the next number, from 4 on, and none is given twice. So who comes back after a break gets his own team, and not that of a stranger. 0 to 3 are for the teams of the last match.
 - With `who` the host moves somebody else: `{who: 6, team: 4}`. His word changes two seats at once. `who` and `kick` are the `number`, because two can change their seats before his word is here. Older pages say the seat.
-- If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself.
+- If a new map has fewer places, those on the last seats get a free one before it, or watch. Nobody is taken back to a seat by himself, also not after an update.
 - Who loses his line loses his place, but his page asks for it again.
 
 **Several versions** can wait in one room. Everybody whose `version` is not that of the page with the latest `time` has `old: true` at his name, whoever came first. Those who watch count too. When a match begins its version is that of the room, and no other one gets in.
 
 - A page says `{updates: true}` before it loads the new version. Then `updates: true` stands at the name, and for a minute the place, the team, the number and the host stay without a line. Who comes back is not ready. `{updates: false}` takes the word back, and after the minute he has left.
-- A page from before there was `time` cannot say that it is old. So it only meets its own version: whoever comes last is refused, as it always was.
+- A page from before there was `time` cannot say that it is old. So it only meets others like it with its own version: whoever comes last is refused, as it always was.
 
 ## Spectators
 

@@ -13,18 +13,21 @@ const PIXEL = 64
 const EM = 16 * PIXEL
 /** Character of the first letter. */
 const FIRST = 32
-/**
- * The palettes: the colours multiplied by these. As they are, golden for headings, and those of the
- * tribes. parts.css gives them their names.
- */
-const TINTS = [
-  [255, 255, 255],
-  [255, 200, 90],
-  [120, 185, 340],
-  [255, 130, 110],
-  [255, 235, 80],
-  [130, 235, 110],
-]
+/** The palettes: the colours multiplied by these. As they are, golden for headings, and those of the tribes. */
+const TINTS = Object.entries({
+  plain: [255, 255, 255],
+  gold: [255, 200, 90],
+  blue: [120, 185, 340],
+  red: [255, 130, 110],
+  yellow: [255, 235, 80],
+  green: [130, 235, 110],
+})
+/** Gives these fonts their palettes by name. A build would drop the fonts of such a rule in a file. */
+export const palettesOf = (fonts: string[]): string =>
+  TINTS.map(
+    ([name], i) =>
+      `@font-palette-values --${name} { font-family: ${fonts.map(font => `'${font}'`)}; base-palette: ${i} }`
+  ).join('\n')
 
 type Point = readonly [x: number, y: number]
 /** Numbers of 1, 2 or 4 bytes, the highest byte first. */
@@ -170,7 +173,7 @@ export function fontOf(name: string, { height, letters }: { height: number; lett
       ...u16(0, colours.length, TINTS.length, TINTS.length * colours.length),
       ...u32(CPAL),
       ...u16(...TINTS.map((_, i) => i * colours.length)),
-      ...TINTS.flatMap(paint),
+      ...TINTS.flatMap(([, tint]) => paint(tint)),
     ],
     'OS/2': [
       ...u16(4, widest, 400, 5, 0, ...Array.from({ length: 10 }, () => EM / 2), 0),
