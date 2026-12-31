@@ -98,6 +98,8 @@ export interface Screen {
    * there is no way, or no need.
    */
   full?: 'button' | 'lit' | 'advice' | undefined
+  /** A match runs, and he can write to the others. */
+  talks?: boolean | undefined
   /**
    * So much larger than the world is what a mission shows over it: `seen`, and more if the player uses
    * his fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.

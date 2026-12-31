@@ -476,6 +476,7 @@ async function start() {
       fingers: controls.fingers,
       finger,
       full: offer(),
+      talks: room.state === 'plays' && !room.watches,
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock

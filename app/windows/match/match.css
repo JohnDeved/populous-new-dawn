@@ -549,6 +549,10 @@
     width: 100%;
   }
 }
+/* Below the words, and not beside a name for it */
+.pop-next {
+  margin: calc(8 * var(--u)) 0 calc(12 * var(--u));
+}
 .pop-join {
   display: flex;
   gap: calc(6 * var(--u));
@@ -793,5 +797,12 @@
     box-sizing: border-box;
     border: calc(8 * var(--u)) solid transparent;
     border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
+    /* Over the keyboard on the glass, with the last four lines */
+    @media (pointer: coarse) and (max-aspect-ratio: 1) {
+      bottom: 42%;
+      > p:nth-last-child(n + 6):not(.pop-watchers) {
+        display: none;
+      }
+    }
   }
 }

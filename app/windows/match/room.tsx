@@ -59,15 +59,12 @@ function Enter({ game, room, settings, isWrong, hasMods, onBack }: Given) {
   return (
     <Window title={game.text(MULTIPLAYER)} onClose={onBack}>
       <List>
-        {room.notice &&
-          !room.link &&
-          (room.goesOn ? (
-            <Row label={room.notice}>
-              <Button onClick={room.again}>Go to the next one</Button>
-            </Row>
-          ) : (
-            <Text>{room.notice}</Text>
-          ))}
+        {room.notice && !room.link && <Text>{room.notice}</Text>}
+        {room.goesOn && (
+          <div className="pop-next">
+            <Button onClick={room.again}>Go to the next one</Button>
+          </div>
+        )}
         {room.notice && room.link && (
           <Row label={room.notice}>
             {/* The address still leads into the room. It can also need the newest page */}

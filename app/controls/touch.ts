@@ -80,6 +80,8 @@ const TURNS_PAGE = 0.6
 const PERSON = 1
 /** Actions of the original: the middle button goes down at a place, and comes up. */
 export const [DRAG_START, DRAG_END] = [0x99, 0x9a]
+/** And what the key for the chat does. */
+const CHAT = 0x5f
 /** A row of the screen where that button moves the land. Further down it turns the view. */
 const MOVES = 100
 
@@ -173,6 +175,8 @@ export function createTouch(
 
   /** A finger on the button of the menu, and until when that can be a tap. */
   let opens: { finger: number; timer: ReturnType<typeof setTimeout> } | undefined
+  /** A finger on the button of the chat. */
+  let talks: number | undefined
 
   const covered = () => isCovered(game)
   /** The engine waits for the space bar: a mission is won or lost. */
@@ -226,7 +230,8 @@ export function createTouch(
           tapKey(STATISTICS)
         }, REST),
       }
-    } else if (name === 'touch.turn') tapKey(SPACE)
+    } else if (name === 'touch.chat') talks = id
+    else if (name === 'touch.turn') tapKey(SPACE)
     else if (name === 'touch.up') interfaces.movePage(-TURNS_PAGE * hands.bottom)
     else if (name === 'touch.down') interfaces.movePage(TURNS_PAGE * hands.bottom)
     else if (name === 'touch.away') {
@@ -465,6 +470,12 @@ export function createTouch(
       release()
       return tapKey(ESC)
     }
+    if (talks === id) {
+      talks = undefined
+      // At once and not with the next tick, or a phone does not show its keyboard
+      if (!lost) game.action(CHAT)
+      return
+    }
     if (modifier?.finger === id) {
       // After a tap it waits for the next one, after a longer time it has done its work
       if (time - modifier.time < TAP) modifier.finger = undefined
@@ -573,7 +584,7 @@ export function createTouch(
     forget() {
       clearTimeout(timer)
       clearTimeout(opens?.timer)
-      opens = undefined
+      opens = talks = undefined
       one = two = undefined
       held.clear()
       pinch.end()

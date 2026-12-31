@@ -22,7 +22,7 @@ const HELD = 1000
 const [CTRL, ALT, SPACE, ESC] = ['1d', '38', '39', '1']
 const PANEL = 100
 /** Buttons for fingers from top to bottom, 100 units each. */
-const BUTTONS = ['touch.add', 'touch.turn', 'touch.guard', 'touch.menu', 'touch.full']
+const BUTTONS = ['touch.add', 'touch.turn', 'touch.guard', 'touch.menu', 'touch.full', 'touch.chat']
 /** A finger rests for longer than this. */
 const LONG = 400
 /** Somebody stands there. Fingers find him from around. */
@@ -169,6 +169,8 @@ function pretend(context: TestContext) {
       browser.fire('pointermove', { pointerType: 'mouse', clientX: x, clientY: y })
       if (name !== 'move') browser.fire(`mouse${name}`, { button: which })
     },
+    /** What the engine has heard since the last look, without a tick. */
+    heardAtOnce: () => words(heard.splice(0)),
     /** Everything that the engine hears, tick by tick. */
     listen(ticks = 8) {
       heard = []
@@ -686,4 +688,16 @@ test('a finger that rests on the button of the menu asks for the statistics', co
   wait(LONG)
   up(620, 350)
   assert.deepEqual(words(listen()), ['1f down', '1f up'])
+})
+
+test('the button of the chat counts as the finger comes up, before any tick', context => {
+  const { down, up, lost, listen, heardAtOnce } = pretend(context)
+  heardAtOnce()
+  down(620, 550)
+  assert.deepEqual(heardAtOnce(), [])
+  up(620, 550)
+  assert.deepEqual(heardAtOnce(), ['action 5f'])
+  down(620, 550)
+  lost()
+  assert.deepEqual(words(listen()), [])
 })

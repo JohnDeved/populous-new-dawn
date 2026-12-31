@@ -94,7 +94,14 @@ export function TalkLayer({ game, room, people }: Given) {
     return () => mod.remove()
   }, [game, room])
   useEffect(() => {
-    if (types) box.current!.querySelector('input')!.focus()
+    if (!types) return
+    box.current!.querySelector('input')!.focus()
+    // A finger beside it takes the keys from no field, so it shuts the chat here, also with its button
+    const shut = ({ target, pointerType }: PointerEvent) => {
+      if (pointerType !== 'mouse' && !box.current!.contains(target as Node)) setTypes(false)
+    }
+    addEventListener('pointerup', shut)
+    return () => removeEventListener('pointerup', shut)
   }, [types])
 
   function send() {
@@ -166,7 +173,7 @@ export function TalkLayer({ game, room, people }: Given) {
           </table>
         )}
         {types && room.watchers.length > 0 && (
-          <p className="pop-text pop-small">
+          <p className="pop-text pop-small pop-watchers">
             {room.watchers.length} watching: {room.watchers.map(({ name }) => name).join(', ')}
           </p>
         )}
