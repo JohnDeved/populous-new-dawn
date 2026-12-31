@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { GAP, Match } from '../bridge/match.ts'
+import { Match, TOO_FAR } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -251,7 +251,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     asleep = 0
     deaf = 0
     ears: Ears | undefined
-    /** Turns of a long gap, for example after a restart of the server. */
+    /** Turns of a gap, for example after a restart of the server. Their sounds come too late. */
     readonly silent = new Set<number>()
     private spoke = 0
 
@@ -338,7 +338,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
         // It tells the attack groups of the turn before first
-        if (match.closed - match.certainTurn > GAP) this.silent.add(match.certainTurn)
+        const { certainTurn: turn } = match
+        const far = Math.max(match.closed - turn, Math.abs(match.turn - turn))
+        if (far > TOO_FAR) this.silent.add(turn)
         play()
         compare(match, stateOf(game), seat)
       }

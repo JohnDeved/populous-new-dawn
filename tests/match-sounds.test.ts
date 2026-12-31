@@ -2,9 +2,11 @@
 // computer tells him: each sound once, soon, and none that never was.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { type Output, Voices } from '../app/sound/voices.ts'
 import type { Game } from '../bridge/game.ts'
 import { Heard } from '../bridge/match-heard.ts'
 import type { Match } from '../bridge/match.ts'
+import { NEAR_GROUND } from '../bridge/situation.ts'
 import { again, booted, type Plan, playMatch, skip, stage } from './match-play.ts'
 import { play, record, table, type Table } from './match-table.ts'
 
@@ -20,6 +22,31 @@ function hears(game: Game): number[] {
   const all: number[] = []
   game.events.on('play_sound', (_, cue) => all.push(cue))
   return all
+}
+/** The voices of the page. They tell which cues really begin, wherever the listener stands. */
+function voicesOf(game: Game) {
+  const begun: number[] = []
+  const output: Output = {
+    now: 0,
+    ready: true,
+    start: ({ cue }) => begun.push(cue) > 0,
+    move() {},
+    fade() {},
+    stop() {},
+    finish() {},
+    pause() {},
+    resume() {},
+  }
+  const voices = new Voices(
+    game,
+    output,
+    () => 1,
+    () => 0
+  )
+  voices['distance'] = () => 0
+  game.mod('test').on('play_sound', (object, cue, flags) => void voices.play(cue, object, flags))
+  Object.assign(game.globals, { sound_on: 1, draw_mode: NEAR_GROUND, world_view_step: 0 })
+  return { voices, begun }
 }
 /** Something happens at the start of each turn that a match plays, in whichever game. */
 function inTurns({ game, match }: Table, does: (plays: Match['plays'], turn: number) => void) {
@@ -99,6 +126,71 @@ test('a better guess that never comes on the screen says nothing', { skip }, asy
   mod.remove()
 })
 
+test('a sound begins, though the picture has nobody there any more', { skip }, async t => {
+  // A better guess tells it, or the certain game when the picture comes without him. He dies some turns later
+  for (const teller of ['redone', 'certain'] as const)
+    for (const turns of [2, 0]) {
+      const it = await table(t)
+      const { game, match, server, turn } = it
+      play(it, 60)
+      const [he, other] = it.braves()
+      const { address, x } = he!
+      for (let i = 0; i < 6; i++) turn()
+      const { voices, begun } = voicesOf(game)
+      const places: number[] = []
+      game.mod('test').on('play_sound', (_, cue) => void (cue === ONE && places.push(he!.x)))
+      const from = match.certainTurn + 1
+      const mod = inTurns(it, (plays, now) => {
+        if (plays === teller && now === from) {
+          game.events.tell('play_sound', address, ONE, 0)
+          game.events.tell('play_sound', other!.address, OTHER, 0)
+        }
+        if (now !== from + turns) return
+        game.engine.call('delete_object', address)
+        // As something new in his place
+        he!.x = x + 5000
+      })
+      if (teller === 'certain') server(from + 2)
+      match['shown'].wrong = true
+      match.work(1000, true)
+      assert.equal(he!.class, 0)
+      assert.deepEqual(places, [x])
+      assert.equal(he!.x, (x + 5000) & 0xffff)
+      voices.update()
+      // Who is gone in the same turn is silent, as in a game on one computer
+      assert.deepEqual(begun.toSorted(), turns ? [ONE, OTHER] : [OTHER])
+      mod.remove()
+      match.end()
+    }
+})
+
+test('two attack groups side by side have a voice each', { skip }, async t => {
+  const it = await table(t)
+  const { game, match } = it
+  play(it, 20)
+  const [one, other] = it.braves()
+  Object.assign(other!, { x: one!.x, y: one!.y })
+  const cues = hears(game)
+  const mod = game.mod('test')
+  const from = match.turn - 1
+  const told = new Set<object | undefined>()
+  mod.hook('announce_combat_marches', {
+    before() {
+      const redone = match['redone']
+      // Each guess once, and not in each tick
+      if (match['plays'] !== 'redone' || match['turnNow'] !== from || told.has(redone)) return
+      // The first one has only one of them
+      const [who, cue] = told.size ? ([other, LARGE_MARCH] as const) : ([one, MARCHES] as const)
+      told.add(redone)
+      game.events.tell('play_sound', who!.address, cue, 0)
+    },
+  })
+  for (let i = 0; i < 2; i++) it.goBack()
+  assert.equal(told.size, 2)
+  assert.deepEqual(cues, [MARCHES, LARGE_MARCH])
+  mod.remove()
+})
+
 test(
   'after a hole only the last second is heard, and nothing from a hidden page',
   { skip },
@@ -121,6 +213,26 @@ test(
     match.work(1000)
     assert.equal(match.certainTurn, match.turn + 40)
     assert.ok(!cues.includes(ONE))
+    mod.remove()
+  }
+)
+
+test(
+  'on a slow line the orders of the others are heard, though they come late',
+  { skip },
+  async t => {
+    const it = await table(t)
+    const { game, match, server, turn } = it
+    play(it, 20)
+    match.trip = 1000
+    for (let i = 0; i < 15; i++) turn()
+    const cues = hears(game)
+    const from = match.certainTurn + 1
+    const mod = inTurns(it, (plays, now) => plays === 'certain' && now === from && tell(it, ONE))
+    server(from)
+    match.work(1000)
+    assert.ok(match.turn - from > 12 && match.turn - from < 18)
+    assert.deepEqual(cues, [ONE])
     mod.remove()
   }
 )
@@ -170,6 +282,8 @@ test('over a bad line a battle sounds as it does without one', { skip }, async (
   }
   const pages: { match: Match; heard: Map<number, number> }[] = []
   await playMatch(plan, match => {
+    // However busy this computer is
+    match.slice = Infinity
     pages.push({ match, heard: countOf(match['game'], match) })
   })
   for (const { match, heard } of pages) {

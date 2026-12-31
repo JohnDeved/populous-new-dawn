@@ -40,6 +40,7 @@ import {
   NETWORK,
   NO_PANEL,
   NO_PLACE,
+  OUTLIVES,
   PAUSED,
   WON,
   isMenuOpen,
@@ -134,8 +135,18 @@ const [REMEMBERED, TICKS] = [48, 3]
  * A sound that is so many turns from the picture or from the last closed turn is not to be heard. After a hole in the
  * line, or while the page is hidden, many of them would come at once.
  */
-const TOO_FAR = 12
+export const TOO_FAR = 12
+/** On a slow line the orders of the others come later than that. So many turns more than their way takes are not too far. */
+const LATER_THAN_LINE = 5
 const PAUSE_SOUNDS = ['pause_sounds', 'resume_sounds']
+/** Which argument is the object that makes a sound, and the bytes of an object. */
+const MAKER = new Map([
+  ['play_sound', 0],
+  ['stop_object_sound', 1],
+])
+const OBJECT = 179
+/** Place of class and model in one, and the bit of `flags2` of what is gone. */
+const [CLASS, IS_GONE] = [0x2a, 1]
 
 /** What a turn does to the screen of the player. It happens when the turn is certain. */
 const TO_SCREEN = [
@@ -251,6 +262,8 @@ export class Match {
   /** Of each turn on the screen: its first tick, and how many it had. */
   private readonly ticks = new Map<number, { frame: number; random: number; count: number }>()
   private readonly heard = new Heard()
+  /** Sounds of things and people in the turn that is played now. They are told at its end. */
+  private sounds: (() => void)[] = []
   /** What is told now belongs to an order that waits, see `early`. */
   private isEarly = false
   /** For the screen, once the shown game is back in memory. */
@@ -534,6 +547,7 @@ export class Match {
     this.turnNow = turn
     this.isEarly = true
     shows()
+    this.tellSounds()
     this.isEarly = false
     this.plays = undefined
   }
@@ -671,9 +685,19 @@ export class Match {
       // The game on the screen says it, see `hearPause`
       if (PAUSE_SOUNDS.includes(name)) return
       const { turnNow: turn } = this
-      this.once(this.signOf(name, given), () => {
+      const sign = this.signOf(name, given)
+      const says = () => {
         const far = this.isEarly ? 0 : Math.max(Math.abs(this.turn - turn), this.closed - turn)
-        if (name !== 'play_sound' || far <= TOO_FAR) tell.call(events, name, ...given)
+        const most = Math.max(TOO_FAR, this.trip / TURN + LATER_THAN_LINE)
+        if (name !== 'play_sound' || far <= most) tell.call(events, name, ...given)
+      }
+      const maker = given[MAKER.get(name) ?? -1]
+      if (!maker) return this.once(sign, says)
+      const was = engine.bytes.slice(maker, maker + OBJECT)
+      this.sounds.push(() => {
+        // What is gone with its turn makes no sound, also in a game on one computer
+        if (name === 'play_sound' && this.isStill(maker, was)) given[2] = given[2]! | OUTLIVES
+        this.once(sign, () => this.asItWas(maker, was, says))
       })
     }
     const { announceCast, hurryOrder } = this.game
@@ -683,6 +707,23 @@ export class Match {
       events.tell = tell
       Object.assign(this.game, { announceCast, hurryOrder, waitingCast: 0 })
     }
+  }
+
+  private tellSounds(): void {
+    for (const tell of this.sounds.splice(0)) tell()
+  }
+  /** Whether the same thing, or person, is still there. One that is gone has no class. */
+  private isStill(object: number, was: Uint8Array): boolean {
+    const { class: kind, model, flags2 } = this.game.view('object', object)
+    return kind !== 0 && kind === was[CLASS] && model === was[CLASS + 1] && !(flags2 & IS_GONE)
+  }
+  /** What makes a sound can be gone when it is told, or its place belongs to something else. */
+  private asItWas(object: number, was: Uint8Array, does: () => void): void {
+    const { bytes } = this.game.engine
+    const now = bytes.slice(object, object + OBJECT)
+    bytes.set(was, object)
+    does()
+    bytes.set(now, object)
   }
 
   /** The sound rests as long as the game on the screen, also if the match goes back and that pause never was. */
@@ -700,8 +741,8 @@ export class Match {
   /** The same sound of the same object is the same, even if it comes a turn later. */
   private signOf(name: string, given: number[]): Sign {
     const [first, second] = given as [number, number]
-    // Another guess can count more or fewer people
-    if (isMarch(name, given)) return ['march', this.teller(first)]
+    // Another guess can count more or fewer people. Two groups can march side by side, so no place tells them apart
+    if (isMarch(name, given)) return [`march ${this.teller(first)?.id}`]
     if (name === 'play_sound') return [`${name} ${second}`, this.teller(first)]
     if (name === 'stop_object_sound') return [`${name} ${first}`, this.teller(second)]
     // A place would not do: each has his own way
@@ -1088,6 +1129,7 @@ export class Match {
       this.choice.before()
     }
     work()
+    this.tellSounds()
     if (which === 'shown') {
       if (this.choice.after(this.lastOwn > turn)) this.fillHand(isBare)
       this.paused = globals.session_flags & PAUSED
@@ -1180,6 +1222,7 @@ export class Match {
     this.plays = which
     this.turnNow = turn
     this.game.engine.call('announce_combat_marches')
+    this.tellSounds()
     this.plays = undefined
   }
 }

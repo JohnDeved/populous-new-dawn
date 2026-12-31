@@ -4,7 +4,7 @@
  */
 import type { Game } from '../../bridge/game.ts'
 import { angleOf } from '../../bridge/shared.ts'
-import { GLOBE, GOOD_SOUND, PAUSED, STAR_MAP } from '../../bridge/situation.ts'
+import { GLOBE, GOOD_SOUND, OUTLIVES, PAUSED, STAR_MAP } from '../../bridge/situation.ts'
 
 /** Flags of a request, and of the voice that comes of it. */
 export const FLAG = {
@@ -19,12 +19,15 @@ export const FLAG = {
   chain: 0x40,
   /** Also while the game is paused. */
   paused: 0x800,
+  /** Is heard where its object was, if that is gone. */
+  outlives: OUTLIVES,
 }
 
 export interface Voice {
   cue: number
-  /** Id of the object, 0 for none. */
+  /** Id of the object, 0 for none, and its class and model. */
   object: number
+  kind: number
   flags: number
   /** Number of the sample, from 1, in the file for effects or the one for fights. */
   sample: number
@@ -76,6 +79,10 @@ export interface Output {
   resume(): void
 }
 
+const LASTS = FLAG.loop | FLAG.chain
+/** These end with their object, whatever a match says. */
+const BOUND = LASTS | FLAG.sprite
+
 /** Which sample a cue plays now, or none. A mod can answer something else. */
 export type Choose = (cue: number, object: number, flags: number) => number | undefined
 
@@ -111,6 +118,8 @@ const [SAILS, FLIES] = [3, 4]
 const VOICES = 10
 /** The same cue does not start again before that, in milliseconds. */
 const PAUSE = 250
+/** What has waited so long, in milliseconds, is not to begin without its object: the page was hidden. */
+const LONG_OVER = 1000
 /** The listener stands behind the point the camera looks at. */
 const BEHIND = -4096
 /** Square of the distance where hearing ends, and the steps it is measured in. */
@@ -214,6 +223,7 @@ export class Voices {
     const voice: Voice = {
       cue,
       object: id,
+      kind: address ? this.kind : 0,
       flags,
       sample: 0,
       fights: entry.bank === FIGHTS,
@@ -288,7 +298,17 @@ export class Voices {
     const { all, thing } = this
     for (let i = 0; i < all.length; i++) {
       const voice = all[i]!
-      const here = voice.object !== 0 && this.find(voice.object)
+      let here = voice.object !== 0 && this.find(voice.object)
+      // The match can have gone back to a turn in which this number belongs to something else, or to nothing
+      const isFree = voice.flags & FLAG.outlives && !(voice.flags & BOUND)
+      if (isFree && !(here && this.kind === voice.kind)) {
+        if (voice.waiting && this.output.now - voice.started > LONG_OVER) {
+          all.splice(i--, 1)
+          continue
+        }
+        voice.object = 0
+        here = false
+      }
       const { cue } = voice
       if (here && cue === BOAT && thing.state !== SAILS) this.end(voice, true)
       if (here && cue === BALLOON && thing.state !== FLIES) this.end(voice, true)
@@ -349,7 +369,7 @@ export class Voices {
     }
     if (!(voice.flags & FLAG.everywhere) && voice.object) {
       if (!here) {
-        if (voice.flags & (FLAG.loop | FLAG.chain)) this.end(voice, true)
+        if (voice.flags & LASTS) this.end(voice, true)
       } else if (!this.place(voice)) return this.end(voice, false)
       else if (!voice.turning) output.move(voice)
     }
@@ -389,7 +409,7 @@ export class Voices {
     for (const voice of this.all) {
       if (voice.cue === cue && this.output.now - voice.started < PAUSE) return false
       const far = voice.flags & FLAG.everywhere || !voice.object ? 0 : (127 - voice.near) >> 4
-      const lasting = voice.flags & (FLAG.loop | FLAG.chain) ? 2 : 1
+      const lasting = voice.flags & LASTS ? 2 : 1
       const weight = this.weight(voice.priority, far, this.playing(voice.cue) * lasting)
       if (weight <= least) {
         least = weight
@@ -442,6 +462,10 @@ export class Voices {
     const distance = dx * dx + dy * dy
     if (distance <= RANGE) return distance
     return cue === YES && thing.address === tribe.shaman ? FARTHEST_YES : -1
+  }
+
+  private get kind(): number {
+    return (this.thing.class << 8) | this.thing.model
   }
 
   /** Puts `thing` on a living object. */

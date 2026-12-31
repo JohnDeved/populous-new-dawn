@@ -75,6 +75,8 @@ export const [AUTOCAST, SCROLLS, FLIPPED, LETS_GO, ROTATES] = [
 export const GAME_OPTIONS = AUTOCAST | SCROLLS | FLIPPED | LETS_GO | ROTATES
 /** One more: the good quality of the sound. */
 export const GOOD_SOUND = 0x4000000
+/** Flag of a sound, ours: a match tells it when its object can be gone already. Then it is heard where that was. */
+export const OUTLIVES = 0x1000
 /** Bits of `level_flags_2`, chosen by the player too: sky, no footsteps, fine land. */
 export const [SKY, NO_FOOTSTEPS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
 /** Bits of `star_map_flags`: the camera closes in on a level, and a menu is open over the map. */
