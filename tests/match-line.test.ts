@@ -183,6 +183,7 @@ test('a page that is loaded again in the room has its place, and the name that i
   // Who leaves comes anew. Here all pages share one storage
   pass(20_000)
   browser.set('match place', JSON.stringify([code, { watch: true }]))
+  third.line.say({ leave: true })
   third.line.close()
   assert.equal(browser.get('match place'), undefined)
   pass(100)
