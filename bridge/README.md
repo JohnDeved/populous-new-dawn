@@ -43,6 +43,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-memory.ts` | What of the memory is the player's screen, and stays when a match goes back |
 | `match-choice.ts` | Shows at once whom the player has chosen, though his order waits for its turn |
 | `match-deaths.ts` | Shows no Shaman dead before it is certain |
+| `match-drawn.ts` | What the original changes in the match while it draws, for the games that are not drawn |
 | `match-glide.ts` | Where people are drawn after a correction, so that nobody jumps |
 | `match-watch.ts` | Somebody without a seat: his hands do nothing, and he sees through the eyes of a player |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
@@ -130,6 +131,7 @@ To read: `trip` is the way to the server and back in milliseconds, time for a si
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
 - A mod that changes the engine must be the same for all, or the games differ.
 - `tests/match-memory.test.ts` finds by itself what a match leaves behind when it goes back. What a page adds to the memory of the engine belongs to `SCREEN` in `match-memory.ts`, or to the match for all.
+- What a tick changes in the match belongs to `playTicks` in `match.ts` too. Otherwise it comes again whenever the match goes back. `tests/match-ticks.test.ts` looks at that.
 
 ### Who only watches
 

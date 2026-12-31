@@ -103,6 +103,13 @@ if (!serve(import.meta.url, playMatch)) {
           assert.ok(result.turns > plan.seconds * 11, `only ${result.turns} turns`)
           assert.ok(result.orders > 50)
           for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.1, `sounds ${part}`)
+          // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
+          const { all, players } = result.marches
+          if (plans === SHORT) assert.ok(all > 20, `only ${all} marches`)
+          for (const { lost, extra, otherSize } of players) {
+            const what = `of ${all} marches lost ${lost}, extra ${extra}, wrong size ${otherSize}`
+            assert.ok(lost < 3 && extra < 6 + all / 8 && otherSize < 5, what)
+          }
           for (const seat of left) assert.ok(result.out[seat])
           // Who has won can still lose his people afterwards
           const isOver = result.out.filter(out => !out).length < 2

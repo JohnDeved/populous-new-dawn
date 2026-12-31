@@ -1,0 +1,97 @@
+// The ticks between the turns change a little of the match too, and the original does some of that while it draws. A
+// match that goes back must not begin it anew. The attack groups that the ticks tell of are in match-play.ts.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Game } from '../bridge/game.ts'
+import { Heard } from '../bridge/match-heard.ts'
+import type { Match } from '../bridge/match.ts'
+import type { Records } from '../bridge/names.ts'
+import { playMatch, skip } from './match-play.ts'
+
+/** Class of scenery, a model of it, the first model that is no tree, and a class and model of effects. */
+const [SCENERY, STONE_HEAD, NO_TREE, EFFECT, DUST] = [5, 9, 7, 7, 0x33]
+/** Bits of `render_flags`: its shape stands still, or goes on to a certain one. Of `flags3`: it raises dust. */
+const [HELD, RUNS_ON, RAISES_DUST] = [0x400, 0x800, 0x400000]
+/** The shape in which a Stone Head stops once the Shaman has prayed. */
+const LAST_SHAPE = 49
+/** The turn in which it all begins, and the one in which the dust ends. */
+const [BEGIN, END] = [60, 240]
+const SHORT_LIVED = 1840
+
+type Thing = Records['object']
+const apart = (a: number, b: number) => Math.abs(((a - b) << 16) >> 16)
+
+/** A Stone Head, and the two trees that are next to it. */
+function choose(game: Game): [head: Thing, shaken: Thing, dusty: Thing] {
+  const all: Thing[] = []
+  game.each(thing => all.push(thing), SCENERY)
+  const head = all.find(one => one.model === STONE_HEAD && one.render_flags & HELD)!
+  const far = ({ x, y }: Thing) => Math.max(apart(x, head.x), apart(y, head.y))
+  const trees = all.filter(({ model }) => model < NO_TREE).toSorted((a, b) => far(a) - far(b))
+  return [head, trees[0]!, trees[1]!]
+}
+
+test('the picture begins nothing anew when a match goes back', { skip }, async () => {
+  const [shakes, stops, dusts]: [number[], number[], string[][]] = [[], [], []]
+  let back = 0
+  const watch = (match: Match) => {
+    const game = match['game']
+    const [head, shaken, dusty] = choose(game)
+    game.mod('things').hook('process_tribes', {
+      before() {
+        const turn = game.state.order_turn - 1
+        if (turn === BEGIN) shaken.recovery_counter = 1
+        if (turn === BEGIN) game.engine.call('run_animation_to', head.address, LAST_SHAPE)
+        if (turn === BEGIN) dusty.flags3 |= RAISES_DUST
+        if (turn === END) dusty.flags3 &= ~RAISES_DUST
+      },
+    })
+    if (match['seat']) return
+    const dust = () => {
+      const all: string[] = []
+      game.each(({ id, model, x, y, frame_time }) => {
+        if (id >= SHORT_LIVED && model === DUST) all.push([x, y, frame_time].join())
+      }, EFFECT)
+      return all.toSorted()
+    }
+    const tick = game.tick.bind(game)
+    game.tick = given => {
+      Object.assign(game.player, { camera_x: head.x, camera_y: head.y })
+      const [shook, ran] = [shaken.recovery_counter, head.render_flags & RUNS_ON]
+      tick(given)
+      if (shaken.recovery_counter === 2 && shook !== 2) shakes.push(match.turn)
+      if (ran && !(head.render_flags & RUNS_ON)) stops.push(match.turn)
+    }
+    const replace = match['replace'].bind(match)
+    match['replace'] = () => {
+      // The state with what the player has seen
+      match['copies'].redone.take()
+      match['copies'].shown.put()
+      const before = dust()
+      match['copies'].redone.put()
+      replace()
+      if (match.turn > BEGIN && match.turn < END) dusts.push(before)
+      assert.deepEqual(dust(), before)
+      back++
+    }
+  }
+  const plan = { name: 'ticks', map: 83, players: 2, seconds: 34, delay: [60, 25], jitter: 15 }
+  await playMatch(plan, watch)
+  assert.ok(back > 50, `only ${back} times back`)
+  assert.ok(dusts.filter(({ length }) => length).length > 20)
+  assert.equal(shakes.length, 1, `it shakes in the turns ${shakes}`)
+  assert.equal(stops.length, 1, `it stops in the turns ${stops}`)
+})
+
+test('what two guesses tell side by side is heard once', () => {
+  const heard = new Heard()
+  assert.ok(heard.isNew('a cry', 100, 1))
+  // A better guess is on its way for some ticks, and the old one goes on meanwhile
+  assert.ok(!heard.isNew('a cry', 100, 2))
+  assert.ok(heard.isNew('a cry', 103, 1))
+  assert.ok(!heard.isNew('a cry', 103, 2))
+  assert.ok(heard.isNew('a cry', 106, 2))
+  // All three were heard. A fourth was not
+  for (const turn of [100, 103, 106]) assert.ok(!heard.isNew('a cry', turn))
+  assert.ok(heard.isNew('a cry', 109))
+})

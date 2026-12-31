@@ -23,6 +23,7 @@ import { Copy } from './copy.ts'
 import type { Game, Mod } from './game.ts'
 import { Choice, choiceOf, countChosen } from './match-choice.ts'
 import { holdDeaths } from './match-deaths.ts'
+import { drawing } from './match-drawn.ts'
 import { Glide } from './match-glide.ts'
 import { Heard } from './match-heard.ts'
 import { RESULT, Screen } from './match-memory.ts'
@@ -79,6 +80,8 @@ const [COMMAND, SPELL] = [12, 7]
 const [GONE, CAST, PLACE_POST] = [0x1c, 0x51, 0x62]
 /** What the own Shaman calls when she casts: her word for each spell comes from here on. */
 const OWN_CASTS = 0x74
+/** Voices for an attack group near its goal: of one, two, three, and more people. */
+const [MARCHES, LARGE_MARCH] = [0x2d, 0x30]
 /** Bit of `session_flags`: computer players rest. */
 const NO_SCRIPTS = 0x800000
 /** `sky_flash_counter` when a tribe is beaten. */
@@ -115,12 +118,18 @@ interface Given extends Order {
 }
 /** A game that is not certain: how far it is, and of its turns what was done in them and what came out. */
 class Guess {
+  /** Each one has another. */
+  readonly number: number
   turn = 0
   done = new Map<number, Order[]>()
   sums = new Map<number, number>()
   wrong = false
   /** The turn in which Lightning has struck a Shaman and the picture does not show it. */
   struck = 0
+
+  constructor(number: number) {
+    this.number = number
+  }
 }
 
 export interface MatchTells {
@@ -180,8 +189,10 @@ export class Match {
   /** Guard posts that the player has taken away, and the turn for that. */
   private readonly freed: { turn: number; x: number; y: number }[] = []
 
-  private shown = new Guess()
+  private shown = new Guess(0)
   private redone: Guess | undefined
+  /** How many guesses there were. */
+  private guesses = 1
   /** How often in a row that had to begin anew before it was done. */
   private vain = 0
   /** How far the game from the start is, if there is one. */
@@ -512,7 +523,12 @@ export class Match {
     })
     const tell = events.tell
     events.tell = (name, ...given) => {
-      if (!this.plays) return this.away ? undefined : tell.call(events, name, ...given)
+      if (!this.plays) {
+        // It comes from a tick. A better guess may have told of this march already
+        const isOld = () => isMarch(name, given) && !this.isNew(this.nameOf(name, given))
+        if (!this.away && !isOld()) tell.call(events, name, ...given)
+        return
+      }
       if (UNHEARD.has(name)) return
       if (name === 'update_fight_sounds') {
         if (this.plays === 'shown') tell.call(events, name, ...given)
@@ -536,6 +552,8 @@ export class Match {
   private nameOf(name: string, given: number[]): string {
     const { data } = this.game.engine
     const id = (object: number) => (object ? data.getUint16(object + 0x24, true) : 0)
+    // Another guess can count more or fewer people
+    if (isMarch(name, given)) return `march ${id(given[0]!)}`
     if (name === 'play_sound') return `${name} ${given[1]} ${id(given[0]!)}`
     if (name === 'stop_object_sound') return `${name} ${given[0]} ${id(given[1]!)}`
     if (name === 'add_footprints') return `${name} ${id(given[0]!)}`
@@ -549,7 +567,9 @@ export class Match {
   private isNew(what: string): boolean {
     if (this.isEarly) return this.heard.early(what, this.turnNow)
     if (this.plays === 'again' || (this.plays === 'certain' && !this.isRecent)) return false
-    return this.heard.isNew(what, this.turnNow, this.plays === 'certain')
+    if (this.plays === 'certain') return this.heard.isNew(what, this.turnNow)
+    const guess = this.plays === 'redone' ? this.redone! : this.shown
+    return this.heard.isNew(what, this.plays ? this.turnNow : guess.turn, guess.number)
   }
 
   /** In place of the turn of a game on one computer. */
@@ -697,14 +717,13 @@ export class Match {
           else copies.certain.put()
           inMemory = 'redone'
           if (redone) this.vain++
-          this.redone = redone = new Guess()
+          this.redone = redone = new Guess(this.guesses++)
           redone.turn = this.certainTurn
-          this.heard.again()
         } else change('redone')
         const goal = jumps ? this.goal(real) : shown.turn
         const times = this.vain > IN_VAIN ? this.vain : Math.min(1 + this.vain, MORE)
         while (redone.turn < goal && inTime(times)) {
-          this.playTicks(redone.turn)
+          this.playTicks('redone', redone.turn)
           const turn = ++redone.turn
           const orders = this.due(turn)
           redone.done.set(turn, orders)
@@ -712,7 +731,7 @@ export class Match {
           redone.sums.set(turn, sumOf(engine))
         }
         replaced = now && redone.turn >= goal
-        if (replaced) this.playTicks(redone.turn)
+        if (replaced) this.playTicks('redone', redone.turn)
       } else this.redone = undefined
       if (this.replayed !== undefined && this.certainTurn === last) {
         change('again')
@@ -779,7 +798,7 @@ export class Match {
   /** The next closed turn, in the game that is certain. */
   private playCertain(): void {
     const { shown, redone } = this
-    this.playTicks(this.certainTurn)
+    this.playTicks('certain', this.certainTurn)
     const turn = ++this.certainTurn
     this.play('certain', turn, this.due(turn))
     // Half of the time while he catches up, and nobody has seen those turns
@@ -803,7 +822,7 @@ export class Match {
   private replay(turn: number): void {
     const { copies, certainTurn } = this
     if (turn < certainTurn) {
-      this.playTicks(turn)
+      this.playTicks('again', turn)
       this.play('again', ++turn, this.due(turn))
     }
     this.replayed = turn
@@ -937,14 +956,18 @@ export class Match {
     }, HELPER)
   }
 
-  /** What the ticks after this turn have changed of the pictures of people and things. */
-  private playTicks(turn: number): void {
+  /** What the ticks after this turn have changed of people and things in the shown game. */
+  private playTicks(which: keyof Match['copies'], turn: number): void {
     const { globals, engine } = this.game
     const ticks = this.ticks.get(turn)
+    // Not all turns were on the screen. But a march that nobody tells would keep its place in the list
+    for (let i = Math.max(ticks?.count ?? 0, 1); i > 0; i--) this.tellMarches(which, turn)
     if (!ticks) return
     globals.frame_counter = ticks.frame
+    const draw = drawing(this.game, this.copies.shown.image[0]!.content)
     for (let i = 0; i < ticks.count; i++) {
       if (i) globals.frame_counter++
+      draw()
       engine.call('step_animations')
     }
     const next = this.ticks.get(turn + 1)
@@ -952,10 +975,25 @@ export class Match {
     globals.frame_counter = next.frame
     globals.cosmetic_random = next.random
   }
+
+  /**
+   * An attack group comes near its goal, and a voice says how large it is. That takes the group off the list, so
+   * each game has to do it.
+   */
+  private tellMarches(which: keyof Match['copies'], turn: number): void {
+    this.plays = which
+    this.turnNow = turn
+    this.game.engine.call('announce_combat_marches')
+    this.plays = undefined
+  }
 }
 
 /** Nobody listens to the first, and it comes for thousands of cells. A match is not saved. */
 const UNHEARD = new Set(['rebuild_globe_tile', 'autosave'])
+
+/** The voice for an attack group near its goal. A tribe that has won cheers with the last of them, at no place. */
+const isMarch = (name: string, [object, cue]: number[]) =>
+  name === 'play_sound' && object !== 0 && cue! >= MARCHES && cue! <= LARGE_MARCH
 
 const isSame = (a: Uint8Array, b: Uint8Array) => a.every((byte, i) => byte === b[i])
 const isSameOrder = (a: Order, b: Order) => a.seat === b.seat && isSame(a.packet, b.packet)
