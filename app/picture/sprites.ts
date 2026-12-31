@@ -8,7 +8,7 @@ import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
 import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
-import { areMarks } from './planet.ts'
+import { beforeMarks } from './planet.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
@@ -103,7 +103,8 @@ export class Sprites {
     this.camera = camera
     this.written = screen.seen
     size.look(moment)
-    if (areMarks(this.stage)) return
+    const share = beforeMarks(this.stage)
+    if (!share) return
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
@@ -126,6 +127,7 @@ export class Sprites {
       this.place[0] = size.place(found.x, screen.panel)
       this.place[1] = size.place(found.y, 0)
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
+      this.sorted.share = share
       this.sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
       this.number = i
       if (kind === PERSON) this.person(address, things.type[i]!)
@@ -193,7 +195,9 @@ export class Sprites {
     const isShot = this.game.engine.bytes[address + at.class] === SHOT
     const lamp = isShot ? LAMP.shot : shine.lamp
     const id = things.id[this.number]!
-    if (lamp) stage.hd!.lamps.add(things.shownX, things.shownY, things.shownHeight, lamp, 1, id)
+    if (!lamp) return
+    const { shownX, shownY, shownHeight } = things
+    stage.hd!.lamps.add(shownX, shownY, shownHeight, lamp, beforeMarks(stage), id)
   }
 
   private person(address: number, type: number): void {

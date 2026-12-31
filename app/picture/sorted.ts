@@ -117,6 +117,8 @@ export class Sorted {
   private things = 0
   /** Depth of what is added now. An array, because a fraction in a field is garbage. */
   private readonly paint = new Float64Array(1)
+  /** So much of what is added now shows. */
+  private readonly shown = new Float64Array(1)
   private readonly banks: Banks
 
   /** Where entries stand and how light falls on them. Only for 2D-HD, else it stays empty. */
@@ -164,6 +166,11 @@ export class Sorted {
     this.spot[3] = kind
   }
 
+  /** So much of all that belongs to this thing shows, above 0. */
+  set share(share: number) {
+    this.shown[0] = share
+  }
+
   clear(): void {
     this.used = this.things = 0
     this.head.fill(-1)
@@ -183,6 +190,7 @@ export class Sorted {
     }
     const thing = this.things++
     this.spot[3] = AS_IT_IS
+    this.shown[0] = 1
     this.start[thing] = this.used
     const place = (this.place[thing] = (cell * 16 + step) * ORDERS + order)
     this.paint[0] = paintOf(bucket, cell, step)
@@ -461,7 +469,7 @@ export class Sorted {
     const { entries, spots, spot } = this
     if (this.isLit) for (let i = 0; i < SPOTS; i++) spots[at / 4 + i] = spot[i]!
     entries[at + 12] = this.paint[0]!
-    entries[at + 13] = opacity
+    entries[at + 13] = opacity * this.shown[0]!
     entries[at + 14] = tint
     entries[at + 15] = kind
     return at
@@ -643,14 +651,16 @@ function createCaster(
     const low = corner.greaterThan(1)
     const place = vec2(select(right, places.z, places.x), select(low, middle.y, places.y))
     uv.assign(vec2(select(right, source.x, middle.z), select(low, source.w, middle.w)))
-    kind.assign(attribute<'vec4'>('look', 'vec4').w)
+    const look = attribute<'vec4'>('look', 'vec4')
+    kind.assign(look.w)
     const foot = view.worldPoint(spot.xy, spot.z).toVar()
     const bent = view.bend(foot).toVar()
     const size = view.zoom.x.mul(half.x).div(max(bent.z.add(view.back), 1))
     const stands = vec2(view.middle.x.add(1), view.middle.y.oneMinus())
       .mul(half)
       .add(vec2(bent.x, bent.y.negate()).mul(size))
-    const way = place.sub(stands).div(size)
+    // Who fades takes his shadow with him: it sinks into the ground at his feet
+    const way = place.sub(stands).div(size).mul(look.y)
     const point = foot.add(hd.shadow.card.mul(way.x)).sub(vec3(0, way.y.add(SUNK), 0))
     high.assign(hd.shadow.height(point))
     return select(spot.w.equal(STANDS), hd.shadow.clip(point), vec4(0, 0, 2, 1))
@@ -943,7 +953,7 @@ function createMaterial(
           const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
           all.assign(vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y)))
         }).ElseIf(which.equal(PLUME), () => {
-          all.assign(world.hd.smoke.seen(uv, look.z, falls.z))
+          all.assign(world.hd.smoke.seen(uv, look.z, falls.z).mul(look.y))
         })
         if (finished)
           others.ElseIf(which.lessThan(0), () => void all.assign(shaded(ready(finished))))

@@ -19,9 +19,9 @@ const BEHIND = 30
 /** Roofs are about so high, in camera units, and half an icon in units of the screen. */
 const [ROOF, HALF] = [330, 8]
 
-/** Nobody is large enough to be seen without his mark. */
-export const areMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): boolean =>
-  hd !== undefined && ramp(PEOPLE, view.out) === 1
+/** So much of people and effects themselves shows: they go while their marks come. */
+export const beforeMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): number =>
+  hd ? 1 - ramp(PEOPLE, view.out) : 1
 
 export function planet(stage: Stage): Layer {
   const { scene, banks, exact, view } = stage
