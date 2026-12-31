@@ -12,6 +12,7 @@ import {
   ivec2,
   max,
   min,
+  mix,
   mod,
   select,
   sin,
@@ -70,14 +71,15 @@ import { type Layer, PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
 
 /**
- * Height of the ground at a place of the map, or `other` where models do not follow it. In exact
- * pictures it is cut like in the original (0044e940).
+ * Height of the ground at a place of the map, or `other` where models do not follow it, unless it is asked for
+ * `always`. In exact pictures it is cut like in the original (0044e940).
  */
 const followedNode = (
   ground: Ground,
   place: Node<'vec2'>,
   other: Node<'float'>,
-  exact: boolean
+  exact: boolean,
+  always = false
 ) => {
   const whole = (value: Node<'float'>) => (exact ? floor(value.add(0.002)) : value)
   const cell = floor(place.div(512)).toVar()
@@ -86,7 +88,7 @@ const followedNode = (
   const v = whole(part.y.mul(256)).div(256).toVar()
   const here = ground.cell(cell).toVar()
   const height = other.toVar()
-  If(has(here.x, BIT.followed).greaterThan(0.5), () => {
+  If(has(here.x, BIT.followed).greaterThan(0.5).or(always), () => {
     const corner = (x: number, y: number) => ground.cell(cell.add(vec2(x, y))).y.toVar()
     const [right, below, across] = [corner(1, 0), corner(0, 1), corner(1, 1)]
     /** From one height some way toward another. */
@@ -106,6 +108,10 @@ const followedNode = (
   })
   return height
 }
+
+/** For 2D-HD: units of a texel of the land, how ragged the edge is where a model goes into it, how high earth lies on it there, and its colour. */
+const [TEXEL, ROUGH, SOILED] = [8, 26, 70]
+const EARTHY = vec3(0.075, 0.046, 0.026)
 
 const field = (name: (typeof FIELDS)[number]) => attribute<'vec4'>(name, 'vec4')
 const fetch = (table: DataTexture, i: Node<'int'>) =>
@@ -143,6 +149,8 @@ function createMaterial(
    * added: below 0 because it burns, above 0 under the pointer.
    */
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
+  /** For 2D-HD: so deep it is in the ground. */
+  const deep = hd && !casts ? varying(float(0)) : undefined
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
 
@@ -324,7 +332,16 @@ function createMaterial(
             const own = select(isSet(bits, BRIGHT).and(burns), -1.5, lit)
             side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
           }
-          const depths = vec3(seen[0].z, seen[1].z, seen[2].z)
+          const depths = vec3(seen[0].z, seen[1].z, seen[2].z).toVar()
+          if (deep) {
+            // What is in the ground is painted in the order that it has while it stands there
+            const under = sway.w.negate().max(0).toVar()
+            deep.assign(under)
+            If(under.greaterThan(0), () => {
+              const stood = (p: Node<'vec3'>) => view.bend(p.add(vec3(0, under, 0))).z
+              depths.assign(vec3(stood(corners[0]), stood(corners[1]), stood(corners[2])))
+            })
+          }
           const step = mod(more.w, 256).add(STEP.model)
           out.assign(
             view.clip(mine, view.paint(depths, more.z.mul(-16), floor(look.x.div(CELL)), step))
@@ -344,12 +361,32 @@ function createMaterial(
     return material
   }
   if (hd && place && side) {
+    /** Nothing is seen of what is under the ground. Right above it earth lies on the walls. */
+    const cutOff = (point: Node<'vec3'>, own: Node<'vec3'>) => {
+      const map = view.camera.add(point.xz.mul(2))
+      const ground8 = followedNode(ground, map, float(0), false, true)
+      // In the texels of the land, along the wall
+      const flecks = hd.materials
+        .wander(
+          vec2(point.x.add(point.z), point.y)
+            .div(TEXEL)
+            .floor()
+            .add(0.5)
+            .mul(TEXEL / 256)
+        )
+        .toVar()
+      const above = point.y.sub(ground8).add(flecks.y.mul(ROUGH)).toVar()
+      above.lessThan(0).discard()
+      const soiled = above.add(flecks.x.mul(SOILED)).div(SOILED).oneMinus().clamp(0, 1)
+      return mix(own, EARTHY.mul(flecks.y.add(1)), soiled.mul(0.9))
+    }
     const seen = Fn(() => {
       const tile = uv.xy.div(uv.z).toVar()
       const at = place.div(uv.z).toVar()
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
       const painted = litTile(banks, paint.x, tile, float(32))
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
+      If(deep!.greaterThan(0.5), () => void colour.assign(cutOff(at.xyz, colour)))
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
       return lit.add(colour.mul(side.w.abs()))
@@ -417,8 +454,10 @@ export function models(stage: Stage): Layer {
       mesh.material = createMaterial(stage)
       stage.hd?.cast(mesh, createMaterial(stage, true))
     },
-    draw({ turnPart, screen }) {
+    draw(moment) {
+      const { turnPart, screen } = moment
       faces.wind = stage.hd?.wind
+      records.digs = stage.hd?.digs
       if (things.version !== version) {
         version = things.version
         records.update()
@@ -434,6 +473,7 @@ export function models(stage: Stage): Layer {
         }
         if (visible) faces.addTo(sorted, false, stage.hd?.lamps, at, screen)
       }
+      stage.hd?.digs.draw(moment)
     },
   }
 }

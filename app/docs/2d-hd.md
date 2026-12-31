@@ -209,6 +209,15 @@ In missions 9 and 18 land that nobody has seen lies under a bank of mist, in pla
 - **Price:** at the most 24 reads and the light for a pixel in the mist in High, 6 and the light in Medium, 1 in Low, and 1 more for each pixel of a model or a person in these missions. The map takes about 3 ms in a turn that shows new cells.
 - **Numbers to turn** are at the top of `mist.ts`: `HIGH`, `BRIGHT`, `THROUGH`, `WISP`, and `WHOLE` for the width of the border. How fast it opens is `OPENS` in `unseen.ts`.
 
+## Into the ground and out of it
+
+A Vault sinks after its secret is taken, Stone Heads rise and sink, and so do the stones around a Shaman's place. The original only moves the model down, and the triangles of the land cover it one by one (`digs.ts` finds them after each turn).
+
+- **The edge** is where the wall meets the ground, for each pixel (`cutOff` in `models.ts`), a little ragged, and earth lies on the wall right above it. Flames and other faces of the sorted list are cut at the height of the ground in the middle. The model is painted in the order that it has while it stands, and the ground under it is behind it.
+- **It trembles** a little while it moves. Dust rolls away from where it goes into the ground, narrower as a tower gets narrower, and clods fly. The flat dust of the original is left out there.
+- **Fresh earth stays:** brown clods with dark gaps, a low bank around it and nothing that grows. It grows over from its border in about 3 minutes. It is in the opacity of the picture of mean colours (`Materials.colour`), a part of a cell each. A saved game does not keep it.
+- **Price:** one question for a pixel of land, and only while there is fresh earth one read more, with 9 more in it. A model that is in the ground has 6 more reads. The scene `day` of `tests/page/price.ts`, where nothing sinks, took 0.1 ms more with it (3 %).
+
 ## Water
 
 **The original's picture of the sea leads everywhere**, with its place, its pattern and its wave table, which moves the corners. Far out in the normal view the sea has exactly its colour. Everything is worked out for whole texels of the land, 32 to a cell.

@@ -44,6 +44,8 @@ const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
 const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
+/** `object.model` of the dust around what sinks into the ground. */
+const GROUND_DUST = 0x33
 /** `object.class` of what flies toward an enemy: a shot, a ball of fire. */
 const SHOT = 8
 /** The dark spot under the feet: its size and height compared with the person's width. */
@@ -99,7 +101,7 @@ export class Sprites {
   draw(moment: Moment): void {
     const { things, view, game, at, size } = this
     const { camera, screen, turnPart } = moment
-    const { data } = game.engine
+    const { data, bytes } = game.engine
     this.camera = camera
     this.written = screen.seen
     size.look(moment)
@@ -111,6 +113,9 @@ export class Sprites {
       const address = things.address[i]!
       if (kind === EFFECT && data.getUint16(address + at.sprite, true) === NOTHING) continue
       things.locate(things.id[i]!, turnPart, this.exact)
+      if (kind === EFFECT && bytes[address + at.model] === GROUND_DUST) {
+        if (this.stage.hd?.digs.hides(things.shownX, things.shownY)) continue
+      }
       const support = kind === TORNADO ? 0 : data.getInt16(address + at.support_height, true)
       const height = things.shownHeight + support
       if (!view.locate(things.shownX, things.shownY, height)) continue

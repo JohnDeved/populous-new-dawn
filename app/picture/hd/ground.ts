@@ -32,6 +32,7 @@ import {
   type Node,
   RepeatWrapping,
   Vector2,
+  type VarNode,
 } from 'three/webgpu'
 import {
   CLIFF_ROW,
@@ -52,6 +53,7 @@ import type { Colours } from '../colours.ts'
 import { crisp, type Slope } from '../crisp.ts'
 import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
+import type { Digs } from './digs.ts'
 import { byteOf, CHANCE, CRUST, PICTURES, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
 import { toLight } from './light.ts'
 import { patches } from './patches.ts'
@@ -155,6 +157,9 @@ export interface Ground {
   grain: Node<'vec2'>
   /** From -1 in the cracks of lava to 1 in the middle of a plate of its crust. */
   plate: Node<'float'>
+  /** How much of it is fresh broken earth, 0 to 1, and the colour of that. */
+  broken: Node<'float'>
+  earth: Node<'vec3'>
 }
 
 export class Materials {
@@ -202,6 +207,8 @@ export class Materials {
   private readonly trodden = new Uint32Array((PARTS + 2) ** 2)
   /** What it leaves on the ground. */
   weather: Weather | undefined
+  /** Where something has gone into the ground or come out of it. */
+  digs: Digs | undefined
   /** How strong the gusts of the wind are at a place, 0 to 1. */
   gust: (place: Node<'vec2'>) => Node<'float'> = () => float(0)
   private readonly bytes = [
@@ -395,16 +402,19 @@ export class Materials {
       const between = (of: number[]) => of[0]! * ka + of[1]! * kb + of[2]! * kc + of[3]! * kd
       const sand = isLava ? -1 : sandLeft(between(sands), between(highs), between(steeps), wander)
       const beach = ramp(-0.12, 0.12, sand)
+      const broken = isLava ? 0 : this.brokenAt(cell, u, v, wander)
       const grown =
         Math.max(plants / 4, 160 * wet) *
         bare *
         (1 - ramp(0.25, 0.75, worn)) *
-        (1 - ramp(-0.9, 0.05, sand))
+        (1 - ramp(-0.9, 0.05, sand)) *
+        (1 - ramp(0.1, 0.5, broken))
       const to = 4 * (y * width + at + x)
       colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
       colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach
       colour[to + 2] = (blue / 4) * (1 - beach) + shore.sand[2]! * beach
-      colour[to + 3] = 255
+      // The other way round, because it is hardly ever there
+      colour[to + 3] = 255 * (1 - broken)
       made[to] = Math.max(grains / 4, 255 * beach) * bare * (1 - wet)
       made[to + 1] = grown
       made[to + 2] = 255 * rock
@@ -447,6 +457,12 @@ export class Materials {
         this.trodden[to] = sum
       }
     }
+  }
+
+  private brokenAt(cell: number, u: number, v: number, wander: number): number {
+    const { digs } = this
+    if (!digs?.holes.size) return 0
+    return digs.brokenAt(((cell & (MAP - 1)) + u) * 512, ((cell >> 7) + v) * 512, wander)
   }
 
   private swampsNear(cell: number): boolean {
@@ -544,6 +560,13 @@ export class Materials {
     const made = texture(this.made.texture, place.div(MAP))
       .grad(slope.across.div(MAP), slope.down.div(MAP))
       .toVar()
+    const [broken, earth, heaped] = [float(0).toVar(), vec3(0).toVar(), vec3(0).toVar()]
+    if (this.digs)
+      If(this.digs.any.greaterThan(0), () =>
+        this.breaks(place, slope, own, relief, broken, earth, heaped)
+      )
+    // Sand, plants and rock are under it
+    made.mulAssign(vec4(broken.oneMinus(), broken.oneMinus(), broken.oneMinus(), 1))
     const { x: grains, z: rock, w: wet } = made
     const shore = vec2(0).toVar()
     if (isShore) {
@@ -629,6 +652,7 @@ export class Materials {
       const all = rises.mul(coarse).toVar()
       bump.addAssign(vec3(all.x, 0, all.y))
     })
+    bump.assign(mix(bump, heaped, broken))
     const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
     const normal = normalize(calmed(up).sub(bump.mul(land).mul(soft))).toVar()
     const small = texelsOf(slope).mul(1.4).log2().floor().clamp(0, 3).exp2().toVar()
@@ -649,8 +673,45 @@ export class Materials {
       film,
       pool,
       plate,
+      broken,
+      earth,
       ...spots,
     }
+  }
+
+  /** Fresh earth: clods with dark gaps, a low bank around it, and a hollow in the middle. `heaped`: its slopes. */
+  private breaks(
+    place: Node<'vec2'>,
+    slope: Slope,
+    painted: Node<'vec3'>,
+    relief: Node<'vec4'>,
+    broken: VarNode<'float', Node<'float'>>,
+    earth: VarNode<'vec3', Node<'vec3'>>,
+    heaped: VarNode<'vec3', Node<'vec3'>>
+  ): void {
+    const read = (x: number, y: number) =>
+      texture(this.colour.texture, place.add(vec2(x, y)).div(MAP)).level(float(0))
+    const here = read(0, 0).toVar()
+    const deep = here.a.oneMinus().toVar()
+    If(deep.greaterThan(0.004), () => {
+      const clods = this.look(SOIL, place, slope)
+      const large = this.look(SOIL, place.mul(0.5), slope)
+      const rough = clods.z.mul(0.5).add(large.z).toVar()
+      broken.assign(smoothstep(0.3, 0.5, deep.add(rough.mul(0.4)).add(relief.z.mul(0.15))))
+      // Down to the middle, up to a bank near the border
+      const falls = vec2(read(-0.3, 0).a.sub(read(0.3, 0).a), read(0, -0.3).a.sub(read(0, 0.3).a))
+      const bank = deep.smoothstep(0.35, 0.75).mul(-2.2).add(0.8)
+      const slopes = falls.mul(bank).add(clods.xy.mul(1.7)).add(large.xy.mul(1.5))
+      heaped.assign(vec3(slopes.x, 0, slopes.y))
+      const own = toLight(here.rgb)
+      const brown = mix(vec3(0.115, 0.06, 0.028), own.mul(vec3(0.75, 0.62, 0.5)), 0.4)
+      const gaps = rough.smoothstep(-0.4, 0.3).mul(0.95).add(0.3)
+      // Each texel stays a little brighter or darker than those around it
+      const sum = vec3(0.3, 0.6, 0.1)
+      const grain = dot(painted, sum).div(dot(own, sum).max(0.004)).clamp(0.5, 1.6)
+      const luck = this.luckAt(place).z.mul(seenAlone(slope)).mul(0.22).add(1)
+      earth.assign(brown.mul(grain).mul(luck).mul(gaps).mul(deep.mul(-0.25).add(1.2)))
+    })
   }
 
   /**
@@ -812,9 +873,9 @@ export class Materials {
     dense: Node<'float'>
   ): Node<'vec4'> {
     const { air } = this
-    const { normal, made, tone, cold, strand, film, pool, plate, place, large } = ground
+    const { normal, made, tone, cold, strand, film, pool, plate, place, large, broken } = ground
     const { x: grains, y: plants, z: rock, w: wet } = made
-    const own = painted
+    const own = mix(painted, ground.earth, broken).toVar()
     // What of the light is the sun: nothing glitters in the shadow
     const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
     const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1).toVar()

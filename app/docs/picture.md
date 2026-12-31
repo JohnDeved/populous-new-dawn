@@ -155,7 +155,7 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 `tests/original/turning.ts` finds holes in 351 of 5,400 pictures around all standing Stone Heads in the original, and in none of ours. In 15,416 pictures of all kinds of models, on slopes too, it is 926 to 240 [T]. What stays:
 
 - 179 pictures of Stone Heads that rise or sink, at most 39 pixels, where the original loses up to 155.
-- A Vault that sinks into the ground. The original leaves it out on purpose: with this rule it would show through the ground.
+- A Vault that sinks into the ground. The original leaves it out on purpose: with this rule it would show through the ground. 2D-HD has the rule there too, because it cuts away what is under the ground.
 - A building that an Earthquake throws around, and the trees above. Nothing solid is marked in their cells.
 
 ### Passes

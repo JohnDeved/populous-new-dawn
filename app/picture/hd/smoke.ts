@@ -19,7 +19,7 @@ import {
   vec4,
 } from 'three/tsl'
 import { DataTexture, LinearFilter, type Node, RedFormat, RepeatWrapping } from 'three/webgpu'
-import { HEAVY, HEAVY_CARD, LIGHT_CARD, PUFF } from './plumes.ts'
+import { EARTH, EARTH_CARD, HEAVY, HEAVY_CARD, LIGHT_CARD, PUFF } from './plumes.ts'
 import type { Wind } from './wind.ts'
 
 /** Texels along each side of the picture of chance, and dots in its coarsest layer. */
@@ -55,8 +55,14 @@ export class Smoke {
       .div(255)
       .toVar()
     const luck = floor(mod(code.add(0.5), 256)).toVar()
-    const [isHeavy, isPuff] = [kind.equal(HEAVY).toVar(), kind.equal(PUFF).toVar()]
-    const size = select(isHeavy, vec2(...HEAVY_CARD), vec2(...LIGHT_CARD)).toVar()
+    const isEarth = kind.equal(EARTH).toVar()
+    const isHeavy = kind.equal(HEAVY).toVar()
+    const isPuff = kind.equal(PUFF).or(isEarth).toVar()
+    const size = select(
+      isEarth,
+      vec2(...EARTH_CARD),
+      select(isHeavy, vec2(...HEAVY_CARD), vec2(...LIGHT_CARD))
+    ).toVar()
     /** From the middle and from the foot. */
     const x = floor(at.x).add(0.5).sub(size.x.div(2)).toVar()
     const y = size.y.sub(floor(at.y)).sub(0.5).toVar()
@@ -64,7 +70,11 @@ export class Smoke {
       .mul(select(isHeavy, 0.16, 0.13))
       .add(luck.div(16))
       .toVar()
-    const lean = size.x.mul(0.36).mul(gust.mul(0.8).add(0.2)).mul(wind.aside).toVar()
+    const lean = size.x
+      .mul(select(isEarth, 0.1, 0.36))
+      .mul(gust.mul(0.8).add(0.2))
+      .mul(wind.aside)
+      .toVar()
 
     /** Of the puff that is before the others: how near, its normal, how high it is and its chance. */
     const near = float(-1).toVar()
@@ -81,10 +91,13 @@ export class Smoke {
       const name = float(i).mul(7).add(turn.mul(13)).add(luck)
       const own = sin(name.mul(127.1).add(3.7)).mul(43.758).fract().toVar()
       const grown = part.pow(0.6)
-      const wide = select(isHeavy, mix(6, 15, grown), mix(3.2, 9, grown))
+      const wide = select(isHeavy.or(isEarth), mix(6, 15, grown), mix(3.2, 9, grown))
         .mul(own.mul(0.4).add(0.8))
         .toVar()
-      const aside = own.sub(0.5).mul(wide).mul(0.9).add(part.pow(1.4).mul(lean))
+      const aside = own
+        .sub(0.5)
+        .mul(select(isEarth, 20, wide.mul(0.9)))
+        .add(part.pow(1.4).mul(lean))
       const above = part.mul(size.y.sub(wide.mul(1.2)).sub(4)).add(select(isHeavy, 5, 3))
       const from = vec2(x.sub(aside), y.sub(above)).div(wide).toVar()
       const place = vec2(x, y)
@@ -116,11 +129,12 @@ export class Smoke {
       .add(rough.oneMinus().sub(0.5).mul(0.5))
       .add(0.5)
     const shade = floor(lit.clamp(0, 0.99).mul(SHADES)).div(SHADES - 1)
-    const colour = mix(
+    const smoke = mix(
       select(isHeavy, vec3(0.12, 0.11, 0.11), vec3(0.46, 0.45, 0.46)),
       select(isHeavy, vec3(0.52, 0.48, 0.44), vec3(0.82, 0.8, 0.78)),
       shade
     )
+    const colour = select(isEarth, mix(vec3(0.3, 0.22, 0.15), vec3(0.7, 0.58, 0.43), shade), smoke)
     const dense = select(thick.lessThan(0.14), 0.45, select(thick.lessThan(0.3), 0.8, 1))
       .mul(select(isHeavy, 0.95, select(isPuff, 0.5, 0.6)))
       .mul(high.smoothstep(0.45, 1).mul(0.6).oneMinus())

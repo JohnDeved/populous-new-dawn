@@ -26,6 +26,7 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
+import type { Digs } from './hd/digs.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Lamps } from './hd/lamps.ts'
 import { HANGING, isLeaf, PALM, type Wind } from './hd/wind.ts'
@@ -107,7 +108,8 @@ const [WHITE, GREY] = [32, 25]
  *            the sun's or -1
  *     blast  place of the blast that shakes it, and how much: 0 to 0.5. Then the part of the way
  *            between the two shapes that it made in that turn
- *     sway   how much tilt, roll and scale have changed in that turn, and 1 if the wind moves its leaves
+ *     sway   how much tilt, roll and scale have changed in that turn, and 1 if the wind moves its leaves. In
+ *            2D-HD, below 0: so deep it is in the ground
  *
  * A model of more than 32 triangles is in several pieces with the same numbers.
  */
@@ -123,6 +125,8 @@ export class Records {
   private readonly morphs: number
   private readonly burns: number
   private readonly exact: boolean
+  /** Only in 2D-HD. */
+  digs: Digs | undefined
   /** By the number of the object. Few change their shape. */
   private readonly shapes = new Map<number, Shape>()
 
@@ -173,13 +177,16 @@ export class Records {
     this.step = 0
     if (flags & MORPHS && !this.exact) this.goOn(id)
     this.shaken(address, flags)
+    const deep = this.digs?.deepOf(id) ?? 0
+    const now = deep && this.digs!.trembles(id, things.shownTurn)
+    const before = deep && this.digs!.trembles(id, things.shownTurn - 1)
     this.put(
       model,
-      things.x[id]!,
+      things.x[id]! + now,
       things.y[id]!,
       things.height[id]!,
       things.angle[id]!,
-      things.dx[id]!,
+      things.dx[id]! + now - before,
       things.dy[id]!,
       things.dheight[id]!,
       things.dangle[id]!,
@@ -193,7 +200,7 @@ export class Records {
       things.dtilt[id]!,
       things.droll[id]!,
       things.dscale[id]!,
-      Number(this.isTree(address))
+      deep ? -deep : Number(this.isTree(address))
     )
   }
 
@@ -664,7 +671,9 @@ export class Triangles {
     this.cut = stage >= 0 && ((stages >> (stage + 4)) & 1) !== 0
     if (stage >= 0 && !((stages >> stage) & 1)) return false
     const leaf = this.wind && data[at + 27] === 1 ? this.leaf(t) : 0
-    let sum = 0
+    // What is in the ground is painted in the order that it has while it stands there
+    const deep = Math.max(-data[at + 27]!, 0)
+    let [sum, highest] = [0, -Infinity]
     for (let i = 0; i < 3; i++) {
       const number = triangles[t + i]! | 0
       const low = leaf === HANGING ? triangles[t + 5 + 2 * i]! : 0
@@ -675,17 +684,25 @@ export class Triangles {
       corners[3 * i + 2] = p.y
       screen[2 * i] = p.across
       screen[2 * i + 1] = p.down
-      sum += depths[i] = p.depth
+      depths[i] = p.depth
+      sum += deep ? this.standing(p, deep) : p.depth
+      highest = Math.max(highest, p.height)
     }
     const front =
       (screen[2]! - screen[0]!) * (screen[5]! - screen[1]!) -
       (screen[3]! - screen[1]!) * (screen[4]! - screen[0]!)
     this.front = front > 0
+    if (deep && highest < data[at + 2]! + deep) return false
     if (!this.front && stage < 0) return false
 
     this.bucket = bucketOf(meanOf(sum), -16 * triangles[t + 10]!)
     this.step = STEP.model + (triangles[t + 11]! & 255)
     return true
+  }
+
+  private standing(p: Projected, deep: number): number {
+    const { view } = this
+    return view.locate(2 * p.x, 2 * p.y, p.height + deep) ? view.found.depth : p.depth
   }
 
   /** The original light. In 2D-HD the card lights the face instead. */
@@ -711,7 +728,7 @@ export class Triangles {
    * Adds the soft faces of the piece at `at`, or all of them. Each piece still has its own light for flames.
    */
   addTo(list: Sorted, all = false, lamps?: Lamps, at = this.at, frame?: Screen): void {
-    const { data, screen, depths } = this
+    const { data, screen, depths, shape } = this
     const { triangles } = this.banks.models
     const first = data[at + 12]!
     const end = first + data[at + 13]!
@@ -738,16 +755,45 @@ export class Triangles {
         ? FACE + (shines ? 0 : Math.max(data[at + 19]!, 0))
         : this.light(t, bits)
       const opacity = this.cut ? 1 : bits & GLASS ? PANE : bits & SOFT ? 1 : 0
-      const entry = list.triangle(this.tile(bits), light, opacity)
       // A cut surface shows its whole tile: 0 0, 1 0, 1 1 and in the second half 0 0, 1 1, 0 1
       const second = bits & SECOND ? 1 : 0
       for (let i = 0; i < 3; i++) {
         const u = this.cut ? (i === 0 || (second && i === 2) ? 0 : 1) : triangles[t + 4 + 2 * i]!
         const v = this.cut ? (i === 2 || (second && i === 1) ? 1 : 0) : triangles[t + 5 + 2 * i]!
-        list.corner(entry, i, screen[2 * i]!, screen[2 * i + 1]!, u, v)
+        shape.set([screen[2 * i]!, screen[2 * i + 1]!, u, v], 4 * i)
+      }
+      const count = data[at + 27]! < 0 ? this.cutOff(data[at + 2]! - data[at + 27]!) : 3
+      for (let last = 2; last < count; last++) {
+        const entry = list.triangle(this.tile(bits), light, opacity)
+        ;[0, last - 1, last].forEach((from, i) => {
+          const one = 4 * from
+          list.corner(entry, i, shape[one]!, shape[one + 1]!, shape[one + 2]!, shape[one + 3]!)
+        })
       }
     }
     if (lamps) this.throwLight(lamps, at)
+  }
+
+  /** The corners of the face that is added: place on the screen and on the tile. Cut at the ground it can have four. */
+  private readonly shape = new Float64Array(16)
+  private readonly whole = new Float64Array(12)
+
+  /** Leaves of the face what is above this height, and says how many corners that has. */
+  private cutOff(ground: number): number {
+    const { shape, whole, corners } = this
+    whole.set(shape.subarray(0, 12))
+    let count = 0
+    for (let i = 0; i < 3; i++) {
+      const next = (i + 1) % 3
+      const [here, there] = [corners[3 * i + 1]! - ground, corners[3 * next + 1]! - ground]
+      if (here >= 0) shape.set(whole.subarray(4 * i, 4 * i + 4), 4 * count++)
+      if (here >= 0 === there >= 0) continue
+      const way = here / (here - there)
+      for (let k = 0; k < 4; k++)
+        shape[4 * count + k] = whole[4 * i + k]! + (whole[4 * next + k]! - whole[4 * i + k]!) * way
+      count++
+    }
+    return count
   }
 
   /** Place of all flames of the record together, and how many there are. */

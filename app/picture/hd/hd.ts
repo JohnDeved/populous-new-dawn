@@ -45,6 +45,7 @@ import { Grass } from './grass.ts'
 import { Falls } from './falls.ts'
 import { Forces } from './forces.ts'
 import { Trails } from './trails.ts'
+import { Digs } from './digs.ts'
 import { type Ground, Materials } from './ground.ts'
 import { Clouds } from './clouds.ts'
 import { Flock } from './flock.ts'
@@ -207,6 +208,7 @@ export class Hd {
   private readonly heaven: Heaven
   /** What the ground is made of, and what grows on it. */
   readonly materials: Materials
+  readonly digs: Digs
   private readonly grass: Grass | undefined
   /** Where people have been. */
   private readonly trails: Trails | undefined
@@ -256,6 +258,7 @@ export class Hd {
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air)
     this.water.materials = this.materials
+    this.digs = this.materials.digs = new Digs(stage, this.air, this.materials.add)
     this.water.light = this.light
     this.materials.weather = this.weather
     this.materials.gust = place => this.wind.gust(place).div(this.wind.strength.max(0.1))
@@ -277,6 +280,7 @@ export class Hd {
   async mission(goesOn = false): Promise<void> {
     this.still = 0
     this.heaven.mission()
+    this.digs.mission()
     this.trails?.mission()
     this.forces?.mission()
     this.hides(this.stage.ground.fog)
@@ -404,6 +408,7 @@ export class Hd {
     const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
     if (isNew) weather.takes(air)
     weather.strength = stage.sky.wind
+    this.digs.look()
     region.look(view)
     const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)

@@ -53,17 +53,18 @@ export class Ground {
     this.files = files
   }
 
-  mission(wholeFeet = false): void {
+  mission(wholeFeet = false, sinks = false): void {
     this.waves = needed(this.files, 'data/watdisp.dat')
-    this.turn(wholeFeet)
-    this.turn(wholeFeet)
+    this.turn(wholeFeet, sinks)
+    this.turn(wholeFeet, sinks)
   }
 
   /**
    * The memory holds a new turn: what was now is before. `wholeFeet`: the ground under a building or a
-   * Stone Head never covers its foot. In the original it does from some sides.
+   * Stone Head never covers its foot. In the original it does from some sides. `sinks`: nor that of a Vault that
+   * sinks, because what is under the ground is cut away.
    */
-  turn(wholeFeet = false): void {
+  turn(wholeFeet = false, sinks = false): void {
     const { game, waves } = this
     const { bytes, data } = game.engine
     const start = game.state.cells
@@ -86,7 +87,9 @@ export class Ground {
       const bits =
         (flags & CROSSED ? BIT.crossed : 0) |
         (hasFootprint(flags) ? BIT.footprint : 0) |
-        (wholeFeet && (flags & BLOCKED || hasFootprint(flags)) ? BIT.under : 0) |
+        (wholeFeet && (flags & BLOCKED || hasFootprint(flags) || (sinks && flags & FOOTPRINT))
+          ? BIT.under
+          : 0) |
         (flags & FOLLOWED ? BIT.followed : 0) |
         (kind & ALL_SEA && !fog ? BIT.sea : 0)
       const shade = bytes[cell + SHADE]! & 15

@@ -306,7 +306,7 @@ export async function createPicture(
       await dressHd(stage)
       colours.mission()
       if (stage.hd) await stage.hd.mission()
-      ground.mission(picture.wholeFeet && !exact)
+      ground.mission(picture.wholeFeet && !exact, Boolean(stage.hd))
       await Promise.all(layers.map(layer => layer.mission?.()))
       await final!.restyle(smooth)
       await dress(stage)
@@ -510,7 +510,7 @@ export async function createPicture(
       each(all, layer => layer.tick?.(tick))
     },
     turn() {
-      stage?.ground.turn(picture.wholeFeet && !exact)
+      stage?.ground.turn(picture.wholeFeet && !exact, Boolean(stage.hd))
       each(layers, layer => layer.turn?.())
       // The engine can begin to hide things in the middle of a mission
       if (stage?.hd && hidesNow() !== Boolean(stage.hd.mist)) mods.changed?.(false)
