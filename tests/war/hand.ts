@@ -4,7 +4,7 @@
  * use it in the same way: `under` and `at` are for `connect`, and `step` comes before each tick.
  */
 import type { Game, Pointed } from '../../bridge/game.ts'
-import { BUILDING_IN_HAND, NO_PLACE, SPELL_IN_HAND } from '../../bridge/situation.ts'
+import { BUILDING_IN_HAND, isMenuOpen, NO_PLACE, SPELL_IN_HAND } from '../../bridge/situation.ts'
 import { type connect, PANEL } from '../connect.ts'
 import type { Eye } from '../player/eye.ts'
 import { Eyes, HOUSES, SPELLS } from './eyes.ts'
@@ -223,6 +223,10 @@ export class Hand implements Me {
   private *does(what: string, deed: Deed): Deed {
     const { count } = this
     count.deeds++
+    if (isMenuOpen(this.game)) {
+      this.fail('the menu is open')
+      yield* this.key('Escape')
+    }
     const works = yield* deed
     if (works) count.did[what] = (count.did[what] ?? 0) + 1
     return works
