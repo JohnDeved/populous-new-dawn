@@ -94,18 +94,18 @@ test('two meet in a room, talk, and see how long the way of each is', () => {
   assert.equal(ann.heard.broken, 0)
 })
 
+/** The way gets longer and shorter. How often the pages say so. */
+function trips() {
+  const from = net.said.length
+  for (const delay of [40, 90, 10, 60]) {
+    net.delay = delay
+    pass(60_000)
+  }
+  net.delay = 10
+  return net.said.slice(from).filter(text => text.includes('trip')).length
+}
 test('after the match a page says nothing of its way, so the server can sleep', () => {
   const { ann, bob } = together(true)
-  /** The way gets longer and shorter. What the pages say of it: */
-  const trips = () => {
-    const from = net.said.length
-    for (const delay of [40, 90, 10, 60]) {
-      net.delay = delay
-      pass(60_000)
-    }
-    net.delay = 10
-    return net.said.slice(from).filter(text => text.includes('trip')).length
-  }
   assert.ok(trips() > 4)
   bob.line.say({ leave: true })
   pass(1000)
