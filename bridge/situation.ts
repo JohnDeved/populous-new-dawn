@@ -108,3 +108,15 @@ export const isCovered = (game: Game): boolean =>
   !inMission(game) ||
   (game.globals.level_flags_1 & (MENU_OPEN | STATISTICS_OPEN)) !== 0 ||
   isBookOpen(game)
+
+/** An entry of a table of counters in a tribe's record. */
+export const counter = ({ engine }: Game, table: number, index: number) =>
+  engine.data.getInt16(table + 2 * index, true)
+
+/** Models of people who count, Braves to Firewarriors. */
+export const FOLLOWERS = [2, 3, 4, 5, 6]
+/** How many of them a tribe has. `nearby`: only near the camera. */
+export function followersOf(game: Game, tribe: Game['player'], nearby = false): number {
+  const table = nearby ? tribe.people_near_camera_by_model : tribe.people_by_model
+  return FOLLOWERS.reduce((sum, model) => sum + counter(game, table, model), 0)
+}

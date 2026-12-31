@@ -1,7 +1,13 @@
 /** The part of the control panel that is always there. */
 import type { Game } from '../../../bridge/game.ts'
 import type { Records } from '../../../bridge/names.ts'
-import { LAND_SHAPING, TUTORIAL } from '../../../bridge/situation.ts'
+import {
+  counter,
+  FOLLOWERS,
+  followersOf,
+  LAND_SHAPING,
+  TUTORIAL,
+} from '../../../bridge/situation.ts'
 import { area, type Box, frame, GLASS, HFX, inset, type Item, outline, sprite } from '../items.ts'
 import { kept } from '../kept.ts'
 import { line, onCircle } from '../lines.ts'
@@ -26,11 +32,8 @@ import { type Button, boxOf } from './buttons.ts'
 import {
   buttonFrame,
   type ButtonLayout,
-  counter,
   countsNearby,
-  FOLLOWERS,
   followers,
-  followersOf,
   iconOf,
   isHeld,
   meter,

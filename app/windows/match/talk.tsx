@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { followersOf } from '../../interface/panel/parts.ts'
+import { followersOf } from '../../../bridge/situation.ts'
 import { Button, Field } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
 import type { Given } from './match.ts'

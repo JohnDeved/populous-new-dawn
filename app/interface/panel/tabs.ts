@@ -1,6 +1,6 @@
 /** The buttons of the three tabs: spells, buildings and followers. */
 import type { Game } from '../../../bridge/game.ts'
-import { LAND_SHAPING } from '../../../bridge/situation.ts'
+import { counter, FOLLOWERS, LAND_SHAPING } from '../../../bridge/situation.ts'
 import { type Box, centred, GLASS, HFX, type Item, sprite } from '../items.ts'
 import { keptFor } from '../kept.ts'
 import { BUILDING_BUTTON, BUTTON, cream, frameRow, GIFT_BUTTON, SMALL_BUTTON } from '../looks.ts'
@@ -10,9 +10,7 @@ import { charge } from './charge.ts'
 import {
   buttonFrame,
   type ButtonLayout,
-  counter,
   countsNearby,
-  FOLLOWERS,
   followers,
   iconOf,
   isHeld,
