@@ -198,8 +198,14 @@ export function createRoom(needs: Needs): MatchRoom {
   // Taken away at once, or the name would be in every report
   settings.add({ name: NAME, page: 'Game', label: '', standard: '', set() {} })()
 
-  /** The files of the map are here, and the picture stands. */
-  const loaded = () => has !== 0 && has === options.map && needs.stands()
+  /** What this page still waits for: the files of the map, or those of the picture. */
+  const lacks = () =>
+    !has || has !== options.map
+      ? 'Loading the map'
+      : needs.stands()
+        ? undefined
+        : 'Loading the graphics'
+  const loaded = () => !lacks()
   /** As all have heard it last. */
   let wasLoaded = false
   /** The number of the room that the player has seen. 0: he cannot play here yet. */
@@ -418,7 +424,8 @@ export function createRoom(needs: Needs): MatchRoom {
       const isNewer = why === 'version' && code === lastBegun()
       // There is no way in later either
       if (NEVER.has(why) || isNewer) goTo((code = ''))
-      after = next && codeOf(next)
+      // Who has read the result here goes on with "Play again", to his old place
+      after = state === 'ended' ? undefined : next && codeOf(next)
       refuse(isNewer ? NEWER : WORDS[why])
     },
   }
@@ -662,7 +669,7 @@ export function createRoom(needs: Needs): MatchRoom {
       if (told && namesOf(told).length < 2)
         return before ? 'Waiting for the others' : 'Send the link to your friends'
       const map = mapOf()
-      if (told && map) return missingOf(told, map, loaded())
+      if (told && map) return missingOf(told, map, lacks())
       // Those who watch are the first ones here. The first player chooses the map
       return told && told.host < 0 ? 'A match needs two players' : 'Loading the map'
     },
@@ -710,8 +717,8 @@ export function createRoom(needs: Needs): MatchRoom {
       if (after) {
         talk = []
         before = undefined
-        // He can be the first one there
-        return enter(after, { fresh: true })
+        // He can be the first one there. Who has watched does not take the place of a player
+        return enter(after, { fresh: true, ...(watches && { place: { watch: true } }) })
       }
       if (state !== 'ended') return
       if (watches && !winners) return enter(code)

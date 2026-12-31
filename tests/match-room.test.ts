@@ -94,6 +94,7 @@ async function page() {
   /** The picture waits for no file. */
   const picture = { stands: true }
   let hears: LineTells | undefined
+  let mine: Line | undefined
   const room = createRoom({
     game,
     files,
@@ -101,9 +102,9 @@ async function page() {
     sound: { play: cue => void played.push(cue), draw() {} } as Partial<Sound> as Sound,
     line(where, tells) {
       hears = tells
-      const line = openLine(where, tells, own)
-      lines.push(line)
-      return line
+      mine = openLine(where, tells, own)
+      lines.push(mine)
+      return mine
     },
     now: own.now,
     play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
@@ -144,7 +145,7 @@ async function page() {
   const give = (command: number) => void (order = command)
   /** The server refuses the line. */
   function refused(why: string, next?: string) {
-    lines.at(-1)!.close()
+    mine!.close()
     ;(hears as { over(why: string, next?: string): void }).over(why, next)
   }
   return { game, room, flow, errors, maps, play, give, played, again, picture, refused }
@@ -370,7 +371,7 @@ test('Ready and Start wait for the picture too', { skip }, async () => {
   // 2D-HD is on, and its file is still on its way
   picture.stands = false
   await play(100)
-  assert.deepEqual([room.loaded, room.missing], [false, 'Loading the map'])
+  assert.deepEqual([room.loaded, room.missing], [false, 'Loading the graphics'])
   room.start()
   await play(200)
   assert.equal(room.state, 'waits')
@@ -830,6 +831,47 @@ test('the host watches a match of two, and all come back', { skip }, async () =>
   assert.equal(last.heard.room!.you, 2)
   assert.deepEqual(errors, [])
 })
+
+test(
+  'a break of the line after a match takes no place from who has watched',
+  { skip },
+  async () => {
+    const { room, flow, play, refused } = await page()
+    for (const isOver of [true, false]) {
+      await flow.title(MULTIPLAYER)
+      room.create()
+      await play(200)
+      room.choose({ map: 128 })
+      const guests = ['bob', 'cat'].map(name => guest(codeNow(), name))
+      await play(200)
+      room.move({ watch: true })
+      await play(100)
+      allReady(...guests)
+      await play(100)
+      room.start()
+      await play(3000)
+      const { next } = room.options
+      if (isOver) {
+        guests[0]!.line.say({ leave: true })
+        await play(20_000)
+      }
+      assert.equal(room.state, isOver ? 'ended' : 'plays')
+      // The match has ended without her, so the server does not know her any more
+      refused('over', next)
+      assert.deepEqual([room.goesOn, room.notice], [!isOver, 'This game is over.'])
+      const host = guest(next, 'bob', { fresh: true })
+      await play(100)
+      room.again()
+      await play(200)
+      assert.deepEqual([codeNow(), room.you > 3, room.teams], [next, true, [[0]]])
+      // Who has left the match in the middle has only the way in of somebody new
+      if (isOver) assert.deepEqual([room.host, room.options.map], [room.you, 128])
+      else assert.equal(room.host, host.heard.room!.you)
+      room.leave()
+      await play(200)
+    }
+  }
+)
 
 test('one against three, from the room to its end and into the next one', { skip }, async () => {
   const { game, room, flow, errors, play } = await page()
