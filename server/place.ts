@@ -14,6 +14,8 @@ export class Socket implements Line {
   /** The page at the other end. Without one everything stays in `got`. */
   heard?: (data: string | Uint8Array) => void
   closed?: () => void
+  /** When its page has pinged. Without a word about that it does so all the time. */
+  pinged?: Date | null
   /** Holds back what is sent while a write is not safe, as the platform does. */
   gate = (send: () => void) => send()
   private note: unknown = null
@@ -156,6 +158,10 @@ export class Place {
     }
     return {
       setWebSocketAutoResponse() {},
+      getWebSocketAutoResponseTimestamp: line => {
+        const { pinged = new Date() } = line as Socket
+        return pinged
+      },
       acceptWebSocket(line) {
         guard(line as Socket)
         sockets.push(line as Socket)

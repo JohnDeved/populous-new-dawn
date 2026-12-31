@@ -28,6 +28,8 @@ declare module 'cloudflare:workers' {
     acceptWebSocket(line: Line): void
     getWebSockets(): Line[]
     setWebSocketAutoResponse(pair: object): void
+    /** When a line was last answered so. */
+    getWebSocketAutoResponseTimestamp(line: Line): Date | null
   }
   interface RateLimit {
     limit(options: { key: string }): Promise<{ success: boolean }>

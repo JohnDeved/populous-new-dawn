@@ -230,6 +230,30 @@ function watcher(code: string, name: string) {
   return page(code, name)
 }
 
+test('all lose the net together, and nobody says so: the match waits for them', () => {
+  const { ann, bob } = together(true)
+  pass(1000)
+  const { turn } = ann.heard
+  net.isCut = true
+  pass(200_000)
+  net.isCut = false
+  pass(10_000)
+  for (const { heard } of [ann, bob]) {
+    assert.ok(heard.turn > turn && heard.turn < turn + 26 * 12, `${heard.turn - turn}`)
+    assert.ok(heard.room!.seats.every(one => !one?.out))
+  }
+})
+
+test('the server closes a line that has been silent for too long, and the page comes back by itself', () => {
+  const { code, ann, bob } = together()
+  // He sleeps, and wakes up as somebody speaks
+  placeOf(code).sockets[1]!.pinged = new Date(Date.now() - 91_000)
+  ann.line.say({ chat: 'hi' })
+  pass(1000)
+  assert.deepEqual([bob.heard.broken, bob.heard.room!.you, bob.heard.over], [1, 1, ''])
+  assert.equal(ann.heard.room!.seats[1]!.name, 'bob')
+})
+
 test('a spectator says nothing, and comes back after a hole in the line', () => {
   const { code, ann } = together(true)
   const { heard } = watcher(code, 'cat')
@@ -289,7 +313,7 @@ test('a spectator who finds no free line tries again, and gets in', () => {
   const { sockets } = placeOf(code)
   const Socket = sockets[0]!.constructor as new () => (typeof sockets)[0]
   // Lines that are being closed
-  const closing = Array.from({ length: 14 }, () => new Socket())
+  const closing = Array.from({ length: 62 }, () => new Socket())
   sockets.push(...closing)
   const { heard } = watcher(code, 'cat')
   pass(3000)
