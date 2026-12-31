@@ -73,8 +73,6 @@ export interface Camera {
   radius?: number
   /** It looks at a point so high over the map. */
   raise?: number
-  /** 0 to 1: all that is no farther away than in the normal view is sharp, also from close up. For a free flight. */
-  sharp?: number
 }
 
 /**
@@ -982,7 +980,7 @@ export interface Room extends Part {
   readonly winners: readonly number[] | undefined
   /**
    * Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one, or without a seat
-   * nobody's eyes: then he flies freely.
+   * nobody's eyes: then he has no panel.
    */
   readonly living: readonly number[]
   readonly eyes: number | undefined

@@ -133,32 +133,7 @@ Pitch, the other curvatures and the way to the globe are the same in all. The en
 - Those 15 ticks come from the frame rate measured when the globe was last centred: half the ticks of a view change, at least 6. The emulator, which starts with an assumed 20 pictures per second, used 7 (run).
 - On the globe: left drag turns it by `12,800 / disc radius` units per pixel (66.7 at 480 lines) and it **keeps turning** with the last speed, at most 2,048 per tick, until the next press. Keys move it as on the ground, but it stops at once when they are released (run). Left click on the map goes there. Right click: 30 ticks centring, after half of them the return to the ground begins (run). All of this happens while the original **draws** the globe (0041cee0), also the opening at the start of a level.
 
-### 2.7 Free flight
-
-Only for somebody who watches a match, with "Free" and the free zoom of 2D-HD (`CameraMan.inFlight`). It is the same camera: the engine still knows the point on the land that it looks at. But here `Zoom.z` says how high the **eye** is, wherever it looks, and the eye keeps its place while it looks around.
-
-| Keys and hands | Do |
-| --- | --- |
-| W, S, up, down | ahead and back. Along the land, but down if one looks down steeply, and up if one looks into the sky |
-| A, D | sideways |
-| Q, E, also + and - | down and up |
-| Shift | faster, ahead, sideways, down and up |
-| right or middle button held | look around. A right click without a movement is still a click |
-| left, right, Delete, Page Down | turn |
-| wheel | to what is under the pointer, and away |
-| Enter | out to the planet and back. There a click goes down to that place, the quick way to a fight |
-| one finger | holds the land |
-| two fingers | up and down tilt the view, together and apart change the height, a turn turns |
-
-- **Speed** goes with the height over the land below. Keys start and stop with 0.2 seconds to 1/e (`FLIES`), those for the height too, and everything goes by time and not by pictures or ticks.
-- **Never below the land:** the eye stays about 210 units over land and water around it and on the next 0.3 seconds of its way, a cell is 256 (`Zoom.over`, `BESIDE`, `SOON`). A hill lifts it softly. Keys, wheel and fingers lead it to this floor and not below (`Zoom.floor`). Lower down there would be holes in the picture: triangles with a corner behind the eye are not drawn. An upright phone shows more below, so there it stays higher.
-- **Look:** 40 degrees over the edge of the land to nearly straight down (`SKY`, `DOWN`). On the way up from z = 0 to 2 it stops looking up little by little, so that the planet is in the middle (`LEVELS`).
-- **Lens:** the one of the original is narrow. Low down it gets up to 2.3 times as wide, or one would see a few steps of ground (`WIDE`).
-- **Soft distance** begins no nearer than in the normal view (`Camera.sharp`), so people far ahead stay sharp from low down.
-- When the engine takes the camera to a place, as in an Armageddon, it levels out too and looks there.
-- With the original keys Q and E stay what they are.
-
-### 2.8 Map, scripts, start, end, shake
+### 2.7 Map, scripts, start, end, shake
 
 - **Click on the round map:** goes there **at once**, to the centre of the cell (run, one point). Cells = `trunc(pixels from the map centre * 0.83) * 128 / 100` for each axis, turned by the camera angle, plus the camera's cell. Then the original puts the pointer back on the map centre and repeats from the 6th picture while the button is held. So holding works like a joystick. A browser cannot move the pointer: when the C asks for it (`move_mouse_pointer`), `controls.ts` adds the way from then on to what it tells the C, until the button comes up. So the C sees the pointer in the middle, and only movement counts. Fractions are kept (the original loses slow movement here). Our own pointer stays where it is.
 - **Script flights** (flyby): converted C, 24 steps per second, really one every 41 ms. It measures the frame rate for 6 pictures and scales all times with it, so give it `frames_last_second` = 24 and call `step_flyby` 24 times per second. Blend its results over one step. Input is locked. Space skips to the end in 2 seconds where the level allows it.
@@ -167,7 +142,7 @@ Only for somebody who watches a match, with "Free" and the free zoom of 2D-HD (`
 - **Armageddon** turns the camera all the time by 1 to 4 units per tick, so 40 to 160 per second. The value is byte +0x88 of its object (code).
 - **Shake:** Earthquake up to strength 181, Volcano up to 90, arena 16, rising island up to 32. An effect asks once per turn, and **exactly one picture** after that turn is moved (run). x and y: `random % s - s/2`, angle: `random % (s/16) - s/32`. The numbers come from the simulation's random value **without changing it**. The C does it (0047f510, 0047f6d0) in the tick after the asking turn: before that tick's turn, and back at its end. Show the offset for that tick. At 144 pictures per second these are 3 or 4 equal pictures. 
 
-### 2.9 Proof
+### 2.8 Proof
 
 Our formulas against the original's own code in the emulator, in map units and angle units (512 = one cell, 2,048 = full turn). "Worst" is measured whenever our picture and one of the original's pictures fall on the same moment.
 

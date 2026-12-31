@@ -120,7 +120,6 @@ function pretend(context: TestContext) {
   }
   const camera = {
     seen: { x: 0, y: 0, angle: 0 },
-    inFlight: false,
     mission() {},
     move() {},
     pull: (_dt: number, ...given: number[]) => void pulls.push(given),
@@ -152,7 +151,6 @@ function pretend(context: TestContext) {
     player,
     controls,
     pulls,
-    camera,
     page,
     setView: (view: number) => setsView!({ args: [12, view, 1] }),
     down: (x: number, y: number, id = 1) => finger('down', id, x, y),
@@ -286,19 +284,6 @@ test('two fingers turn the view after 8 degrees, and zoom', context => {
   controls.move(0.025)
   move(600, 250, 2)
   assert.ok(words(listen()).some(what => /^zoom -\d/.test(what)))
-})
-
-test('in free flight two fingers tilt the view', context => {
-  const { camera, down, move, pulls, controls } = pretend(context)
-  camera.inFlight = true
-  down(300, 250)
-  down(400, 250, 2)
-  move(300, 280)
-  move(400, 280, 2)
-  controls.move(0.025)
-  assert.deepEqual(pulls.at(-1), [0, 0, 0, 30])
-  controls.move(0.025)
-  assert.deepEqual(pulls.at(-1), [0, 0, 0, 0])
 })
 
 test('a building stands above the finger, is turned by another one and placed by letting go', context => {

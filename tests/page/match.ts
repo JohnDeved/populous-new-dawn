@@ -22,7 +22,6 @@ import type { Reports } from '../../app/developer/report.ts'
 import type { Flow } from '../../app/flow.ts'
 import type { OwnMenuRow } from '../../app/interface/game-menu/own-row.ts'
 import type { Picture, Room, RoomPlace, Settings } from '../../app/parts.ts'
-import type { CameraMan } from '../../app/controls/camera.ts'
 import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
@@ -44,7 +43,6 @@ import { shows } from './screens.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
-declare const camera: CameraMan
 declare const picture: Picture
 declare const settings: Settings
 declare const flow: Flow
@@ -623,35 +621,6 @@ if (trouble) {
     report(milliseconds < 8000, 'milliseconds until all is as before', milliseconds)
   }
 }
-/** Nobody's eyes: no panel, and with the free zoom the camera flies. Then all is as before. */
-async function fly(page: Page) {
-  const at = () => page.evaluate(() => ({ ...camera.seen, high: camera.zoom.high }))
-  await press(page, /^free$/i)
-  await page.waitForFunction('!game.showsPanel && room.eyes === undefined', undefined, {
-    timeout: 5000,
-  })
-  if (await page.evaluate(() => camera.inFlight)) {
-    // The match has opened
-    await page.waitForFunction('!camera.zoom.moves', undefined, { timeout: 10_000 })
-    await wait(1000)
-    const first = await at()
-    await page.keyboard.down('q')
-    await wait(1500)
-    await page.keyboard.up('q')
-    await wait(1000)
-    const low = await at()
-    await page.keyboard.down('w')
-    await wait(1500)
-    await page.keyboard.up('w')
-    await wait(1000)
-    const there = await at()
-    const way = Math.hypot(there.x - low.x, there.y - low.y)
-    const heights = [first.high, low.high, there.high].map(Math.round)
-    report(low.high < first.high / 2 && way > 500, '  he flies down and ahead', heights)
-  }
-  await page.keyboard.press('Tab')
-  await page.waitForFunction('game.showsPanel && !camera.inFlight', undefined, { timeout: 5000 })
-}
 /** Real hands of somebody who watches: everywhere, with every key but those that lead out of the match. */
 async function meddle({ net, page }: Seat) {
   await until(page, watchesNow)
@@ -664,7 +633,12 @@ async function meddle({ net, page }: Seat) {
   await page.waitForFunction(sees, undefined, { timeout: 5000 })
   await press(page, new RegExp(`^player ${before}`, 'i'))
   await page.waitForFunction(`!(${sees})`, undefined, { timeout: 5000 })
-  await fly(page)
+  await press(page, /^free$/i)
+  await page.waitForFunction('!game.showsPanel && room.eyes === undefined', undefined, {
+    timeout: 5000,
+  })
+  await page.keyboard.press('Tab')
+  await page.waitForFunction('game.showsPanel', undefined, { timeout: 5000 })
   for (let i = 0; i < 60; i++) {
     await page.mouse.move(5 + ((i * 97) % 630), 30 + ((i * 61) % 445))
     const button = i % 5 === 4 ? 'right' : 'left'
@@ -680,10 +654,7 @@ async function meddle({ net, page }: Seat) {
 const watchers: Seat[] = []
 if (watching) {
   if (!trouble) await wait((end - Date.now()) / 2)
-  // The free zoom is slow without a graphics card
-  const look = values.software ? '' : '&set=2d-hd:low'
-  while (watchers.length < watching)
-    watchers.push(await open(watchers.length, link + look, 'watcher'))
+  while (watchers.length < watching) watchers.push(await open(watchers.length, link, 'watcher'))
   for (const one of watchers) await meddle(one)
   await until(host, () => room.talk.some(({ text }) => text.endsWith('is watching')), 5000)
   report(true, 'the players read of it')

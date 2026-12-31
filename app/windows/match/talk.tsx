@@ -22,8 +22,8 @@ const Said = ({ line: { text, who } }: { line: Line }) => (
 )
 
 /**
- * With whose eyes somebody without a seat watches, and all others that he can take: first nobody's, with which he flies
- * freely, then those of each player who is not out, with the number of his followers.
+ * With whose eyes somebody without a seat watches, and all others that he can take: first nobody's, without a panel,
+ * then those of each player who is not out, with the number of his followers.
  */
 function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
   const { living, eyes, watch } = room

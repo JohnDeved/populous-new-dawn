@@ -481,7 +481,6 @@ async function start() {
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
     camera.isFree = hd !== 'off' && !look.exact
-    camera.flies = Boolean(room.match?.isFree)
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && {

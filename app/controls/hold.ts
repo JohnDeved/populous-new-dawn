@@ -37,8 +37,6 @@ export class Hold {
   /** Direction from one finger to the other, and whether they turn the land already. */
   private direction = 0
   private turns = false
-  /** The row in the middle of two fingers. In a free flight it tilts the view. */
-  private row = 0
   /** The point of the map that is under the fingers now. */
   private readonly now = { x: 0, y: 0 }
   private readonly found: [Place, Place, Place] = [
@@ -58,7 +56,6 @@ export class Hold {
     const [x, y] = [(one.x + two.x) / 2, (one.y + two.y) / 2]
     this.direction = Math.atan2(two.y - one.y, two.x - one.x)
     this.turns = this.holds = false
-    this.row = y
     for (this.below = 0; y + this.below < bottom; this.below += DOWN) {
       const { ground } = this.picture.pick(x, y + this.below)
       if (!ground) continue
@@ -75,12 +72,6 @@ export class Hold {
     const { camera, held, now } = this
     const { x, y, angle } = camera.seen
     const turn = one === two ? 0 : this.twist(Math.atan2(two.y - one.y, two.x - one.x))
-    if (one !== two && camera.inFlight) {
-      const row = (one.y + two.y) / 2
-      camera.pull(dt, 0, 0, turn, row - this.row)
-      this.row = row
-      return
-    }
     if (!this.holds || !this.find((one.x + two.x) / 2, (one.y + two.y) / 2 + this.below))
       return camera.pull(dt, 0, 0, turn)
     // The point that is there now, ahead and to the left of the camera, and still after the turn

@@ -366,8 +366,6 @@ function pretendFree() {
     load_level_flags: 0,
   })
   let before = 0
-  /** Over the sea, by the place along x. */
-  const land = { height: (_x: number) => 0 }
   Object.assign(camera['game'], {
     // Into the world view and back, where the engine looks north
     action() {
@@ -378,8 +376,8 @@ function pretendFree() {
     },
   })
   Object.assign(camera['game'].engine, {
-    call(name: string, x: number, preset: number) {
-      if (name === 'calc_point_height') return land.height(x)
+    call(name: string, _: number, preset: number) {
+      if (name === 'calc_point_height') return 0
       globals.vconfig_index_start = preset
       world.view.pitch = views[[3, 0, 2].indexOf(preset)]!.pitch
     },
@@ -391,7 +389,7 @@ function pretendFree() {
   }
   camera.mission()
   picture()
-  return { ...world, picture, land }
+  return { ...world, picture }
 }
 
 test('the engine leads the free zoom when it changes the view, but not when it gets one from us', () => {
@@ -457,176 +455,4 @@ test('out of the world view of the engine the player still looks where he looked
   assert.equal(globals.draw_mode, 0)
   see()
   assert.deepEqual(angles, [700, 700, 700, 700])
-})
-
-/** Where the eye of a picture is: on the map, how high over the sea, and how steeply it looks down from level there. */
-function eyeOf({ x, y, angle, pitch, back, radius, raise }: Camera) {
-  const down = ((2048 - pitch) / 1024) * Math.PI
-  const [along, up] = [back! * Math.cos(down), radius! + raise! + back! * Math.sin(down)]
-  const around = Math.atan2(along, up)
-  const [turn, way] = [(angle * Math.PI) / 1024, 2 * radius! * around]
-  return {
-    x: near(x - way * Math.sin(turn)),
-    y: near(y - way * Math.cos(turn)),
-    high: Math.hypot(along, up) - radius!,
-    look: ((down + around) * 180) / Math.PI,
-  }
-}
-const same = (now: object, then: object, room: number) => {
-  for (const [name, value] of Object.entries(now)) {
-    const wanted = Reflect.get(then, name)
-    assert.ok(Math.abs(near(value - wanted)) < room, `${name}: ${value}, not ${wanted}`)
-  }
-}
-/** `move` of the camera: forward, a key that turns, and the mouse that turns. */
-const [FORWARD, TURN_RIGHT, TURNS] = [1, 32, 2] as const
-
-test('a free flight begins and ends where the camera is', () => {
-  for (const z of [-0.8, 0, 0.6, 1.4, 2.5]) {
-    const { camera, picture, land } = pretendFree()
-    land.height = () => 300
-    camera.zoom.go(z, 0)
-    for (let i = 0; i < 300; i++) picture()
-    // What he has done before is no part of the flight
-    for (let i = 0; i < 30; i++) {
-      camera.move(0.02, FORWARD | TURN_RIGHT)
-      picture()
-    }
-    camera.move(0.02, 0, TURNS, 0, z < 1 ? -50 : 0)
-    const before = { ...picture(0) }
-    camera.flies = true
-    const { x, y, angle, pitch, back } = picture(0)
-    // Farther out the ball is a little smaller, so there it is not exact
-    same({ x, y, angle, pitch, back }, before, z < 1 ? 0.02 : 60)
-    // Up into the sky or straight down, back to the eyes of a player, and once more
-    for (const [down, tilts] of [
-      [-9, 1],
-      [15, 1],
-      [-9, 0],
-    ] as const) {
-      camera.flies = true
-      picture(0)
-      for (let i = 0; i < 40; i++) {
-        camera.move(0.02, 0, TURNS, 5, down)
-        picture()
-      }
-      const last = eyeOf(picture(0))
-      camera.flies = false
-      const { z: now } = camera.zoom
-      const landed = eyeOf(picture(0))
-      if (now < 1) same(landed, last, now < 0.5 ? 0.02 : 80)
-      // His own hand does not make it jump either
-      if (tilts) camera.zoom.tilt(0.1)
-      if (now < 1) same(eyeOf(picture(0)), landed, 60)
-    }
-    for (let i = 0; i < 300; i++) picture()
-    const { pitch: tilt } = picture()
-    const usual = pretendFree()
-    usual.camera.zoom.go(camera.zoom.z, 0)
-    assert.ok(Math.abs(tilt - usual.picture().pitch) < 0.1, `tilt ${tilt} at ${z}`)
-    assert.ok(camera.zoom.z >= -1 && camera.zoom.tilted < 0.02)
-    assert.equal(picture().scale, 40_786)
-  }
-})
-
-test('in a free flight the eye stays where it is while the mouse looks around, up to the sky', () => {
-  const { camera, picture } = pretendFree()
-  camera.flies = true
-  picture()
-  const before = eyeOf(picture())
-  for (let i = 0; i < 300; i++) {
-    camera.move(0.02, 0, TURNS, 11, i < 100 ? -4 : i < 200 ? 4 : -2)
-    const { x, y, high } = eyeOf(picture())
-    same({ x, y, high }, before, 1)
-    if (i === 99) assert.ok(eyeOf(picture()).look < before.look - 30)
-  }
-})
-
-test('it flies along the land as it usually looks, down where one looks down, and never into a hill', () => {
-  const ends = [1 / 30, 1 / 60, 1 / 144].map(dt => {
-    const { camera, picture, player, land } = pretendFree()
-    player.camera_angle = 512
-    camera.zoom.go(-0.5, 0)
-    picture(0)
-    camera.flies = true
-    const flies = (seconds: number, bits: number) => {
-      for (let time = 0; time < seconds - 1e-9; time += dt) {
-        camera.move(dt, bits)
-        const { x, high } = eyeOf(picture(dt))
-        assert.ok(high > land.height(x) + 60, `${high} at ${x}`)
-      }
-      return eyeOf(picture(0))
-    }
-    picture(0)
-    const { high, x: from } = flies(0.001, 0)
-    const level = flies(1, FORWARD)
-    assert.ok(
-      Math.abs(level.high - high) < 1 && level.x - from > 3000,
-      `${level.high} ${high} ${level.x - from}`
-    )
-    camera.move(0.001, 0, TURNS, 0, 200)
-    const low = flies(2, FORWARD)
-    assert.ok(low.high < 0.4 * high && low.high > 180, `${low.high}`)
-    const { x } = low
-    land.height = at => Math.max(0, 900 - Math.abs(near(at - x - 2500)) / 2)
-    const over = flies(2.2, FORWARD)
-    assert.ok(over.high > 800, `${over.high}`)
-    camera.holdKey(1)
-    const up = flies(1, 0)
-    camera.holdKey(0)
-    assert.ok(up.high > 1.8 * over.high && Math.abs(up.x - over.x) < 700, `${up.x - over.x}`)
-    return up
-  })
-  for (const end of ends) same(end, ends[2]!, 150)
-})
-
-test('nothing leads the eye below its floor, or on over the land from there', () => {
-  const { camera, picture } = pretendFree()
-  camera.flies = true
-  let lowest = Infinity
-  const rest = (seconds: number) => {
-    for (let time = 0; time < seconds; time += 1 / 60) {
-      camera.move(1 / 60, 0)
-      lowest = Math.min(lowest, eyeOf(picture(1 / 60)).high)
-    }
-    return eyeOf(picture(0))
-  }
-  camera.holdKey(-1)
-  const floor = rest(4)
-  assert.ok(floor.high > 180 && floor.high < 240, `${floor.high}`)
-  camera.holdKey(0)
-  camera.pinch(-9)
-  same(rest(2), floor, 3)
-  for (let i = 0; i < 15; i++) {
-    camera.turnWheel(-100, false)
-    rest(0.05)
-  }
-  same(rest(1), floor, 3)
-  assert.ok(lowest > floor.high - 3, `${lowest}`)
-})
-
-const ways = (all: number[]) => all.slice(1).map((one, i) => one - all[i]!)
-
-test('keys for the height start softly and are faster with Shift, and on the way up the view levels out slowly', () => {
-  const highs = [false, true].map(fast => {
-    const { camera, picture } = pretendFree()
-    camera.flies = true
-    camera.zoom.tilt(-40)
-    const places = [camera.zoom.z]
-    const looks = [eyeOf(picture(0)).look]
-    camera.fast = fast
-    camera.holdKey(1)
-    for (let i = 0; i < 120; i++) {
-      looks.push(eyeOf(picture(1 / 60)).look)
-      places.push(camera.zoom.z)
-    }
-    const [first, ...climbs] = ways(places.slice(0, 20))
-    assert.ok(first! > 0 && first! < 0.2 * climbs.at(-1)!, `${first} ${climbs.at(-1)}`)
-    const turns = ways(looks)
-    // Nothing begins at once
-    const jerk = Math.max(...ways(turns.slice(2)).map(Math.abs))
-    assert.ok(looks.at(-1)! > 80 && jerk < 0.3, `${looks.at(-1)} ${jerk}`)
-    return places[30]!
-  })
-  assert.ok(highs[1]! > 1.8 * highs[0]!, `${highs}`)
 })

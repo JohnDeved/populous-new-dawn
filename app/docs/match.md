@@ -79,7 +79,7 @@ Who opens the link of a match that runs, and has no seat in it or has lost his, 
 
 - **First all turns until now** are played, with "Catching up... 43%". Each picture gives 40 ms to that, because there is nothing else to see. From the link into a match of half an hour with 180 people it took 2.3 seconds on an M5, and 10 seconds when the browser made that six times as slow.
 - **At the top, in the sky,** stands "Free" and the name of each player who is not out, with the number of his followers, as on his panel. A click takes his eyes. Tab goes to the next one, Shift+Tab back. At first he has the eyes of a player. The panel, messages, chat, "Paused" and the time that is left are at the edges, so nothing is hidden. On a phone it is below the two buttons.
-- **Free** is without a panel and without messages, and the camera flies, from close over the ground to the whole planet: see [controls.md](controls.md#27-free-flight). In the classic looks the picture cannot do that, so there only the panel goes. Back with a player the camera is again as he has it, over the same land.
+- **Free** is with nobody's eyes: without a panel and without messages. The camera is the same as always, and stays where it is.
 - He reads the chat and the news. M opens no field for him.
 - **The players** read "Anna is watching", and "Anna has stopped watching" 15 seconds after her line is gone. A reload or a short break is no news. The chat with M has the names of all who watch.
 - **The end:** he reads who has won, and 15 seconds later comes the room with "Play again". In the next room he watches again, until he takes a place himself. When all players have left before anybody has won, no turn comes any more, and he reads that.
@@ -89,6 +89,6 @@ Who opens the link of a match that runs, and has no seat in it or has lost his, 
 
 `tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `node tests/page/match.ts` plays whole matches in real pages, from the main menu and back to it, with a long way, a cut line, a reload or a hidden page. `tests/match-teams.test.ts` plays teams of one to three to the end, as each of them and as somebody who watches.
 
-In `tests/page/match.ts` somebody watches from the room on. The match ends when the first team gives up, and all go to the next one in the same teams. `--teams 1,3` is for other teams. With `--watch 1` somebody without a seat comes in the middle, flies, and clicks and presses everything. `?scene=m1&parts` has a page "Match" with every state of the room, without a server.
+In `tests/page/match.ts` somebody watches from the room on. The match ends when the first team gives up, and all go to the next one in the same teams. `--teams 1,3` is for other teams. With `--watch 1` somebody without a seat comes in the middle, and clicks and presses everything. `?scene=m1&parts` has a page "Match" with every state of the room, without a server.
 
 `node tests/page/update.ts lobby` has four people in a room and two builds whose games differ. They update one after the other, one of them from a site that lags behind.
