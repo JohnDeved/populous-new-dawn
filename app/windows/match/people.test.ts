@@ -142,6 +142,21 @@ test('a new one is never muted, and who comes back with another number is known 
   assert.deepEqual([isMuted(1), isMuted(3)], [false, true])
 })
 
+test('who is beaten and watches is still the same person, also in the next room', () => {
+  const { people, change, say, shown } = room()
+  const [ann, bob] = [seat('Ann', 4), seat('Bob', 5)]
+  change({ seats: [ann, bob, null, null] })
+  people.mute(people.at(1)!, true)
+  const out = { ...bob, out: true, here: false }
+  change({ seats: [ann, out, null, null], watchers: [{ who: 5, name: 'Bob' }] })
+  assert.equal(people.at(5), people.at(1))
+  say(5, 'loud')
+  assert.deepEqual(shown(), [])
+  change({ link: 'two', seats: [null, null, null, null], watchers: [] })
+  change({ seats: [ann, seat('Bob', 6), null, null] })
+  assert.ok(people.at(1)!.muted)
+})
+
 test('in the next room the numbers begin anew, and a mute stays with the name', () => {
   const { people, change } = room()
   change({ seats: [seat('Ann', 4), seat('Bob', 5), seat('Cat', 6), null] })

@@ -58,7 +58,13 @@ export function createPeople(room: Pick<Room, 'link' | 'seats' | 'watchers' | 't
       seat: who,
       number: isOld ? undefined : who,
     }))
-    const now = [...seats, ...watchers].map(one => ({ ...one, name: one.name.slice(0, NAME) }))
+    // Who is out and watches still has his seat. He is one person, with the name that he has given last
+    const own = (number?: number) => watchers.find(one => number && one.number === number)
+    const outs = seats.filter(({ number }) => own(number))
+    const now = [
+      ...seats.map(one => ({ ...one, name: own(one.number)?.name ?? one.name })),
+      ...watchers.filter(({ number }) => !outs.some(one => one.number === number)),
+    ].map(one => ({ ...one, name: one.name.slice(0, NAME) }))
     const next = new Map<number, Person>()
     const isFree = (one: Person) => ![...next.values()].includes(one)
     const were = new Set(here.values())
@@ -85,6 +91,7 @@ export function createPeople(room: Pick<Room, 'link' | 'seats' | 'watchers' | 't
         const one = way(who)
         if (one && isFree(one)) next.set(who.seat, Object.assign(one, who))
       }
+    for (const { seat, number } of outs) next.set(own(number)!.seat, next.get(seat)!)
     here = next
   }
   function read() {
