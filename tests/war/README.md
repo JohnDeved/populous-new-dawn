@@ -22,9 +22,9 @@ A and B are a file of a mind, `champion`, `old` (the bot of the other tests), `i
 | `judge.ts`, `why.ts`, `file.ts` | who is better, why, and the file of a match |
 | `village.ts` | the computer player of the original in a seat |
 
-Nothing in a mind or a hand knows on which ground it plays. Nobody makes the hand better to win.
+A mind gets its pictures late, by the time in which the body reacts, and nothing but what `Me` in `mind.ts` has. Nothing in a mind or a hand knows on which ground it plays. Nobody makes the hand better to win.
 
-Results, match files, faults and the champions before the last one go to `work/multiplayer/fullmatch/`, which Git does not see. To play such an old one, copy it into `tests/war/challengers/`: a mind finds `mind.ts` only from there. Two results count as comparable only with the same `rules` in `ledger.jsonl`: that is a hash of the hand, the eyes, the table and the judge.
+Results, match files, faults and the champions before the last one go to `work/multiplayer/fullmatch/`, which Git does not see. To play such an old one, copy it into `tests/war/challengers/`: a mind finds `mind.ts` only from there. Two results count as comparable only with the same `rules` in `ledger.jsonl`: that is a hash of the hand, the eyes, the table, the judge and the committed engine.
 
 ## The table of `line`
 
@@ -34,6 +34,7 @@ The first part must be 0 everywhere:
 | --- | --- |
 | `state` | turns after which a page had another state than a plain game that never goes back |
 | `told`, `unhealed` | the server says that games differ, and those that did not get the same again |
+| `vanished` | orders that a player gave on a calm line and that never counted, or that counted twice |
 | `undead` | dead Shamans who live again on a screen, and nobody brought them back |
 | `stuck` | a key, a button, a spell or a building that is down or in the hand for 5 s, and the player does not hold it |
 | `end` | pages that were told another winner, or that somebody else is out |
@@ -41,6 +42,8 @@ The first part must be 0 everywhere:
 | `broken` | an error, or objects in a cell that hang together wrongly |
 
 The second part says how a line feels, for each player: better guesses that moved somebody (`corrected`), people who had to jump there, dead people who live again (`revived`), own orders that counted `later`, were `lost`, or `refused` by the match. `surprise` is how many of 1,000 deeds the player did not see work, and `on table` the same without a line. `stood` are ticks without the turn that was due, `skipped` are holes in the turns. Then the sounds of people and things, against those that he hears if nothing is guessed: `missing`, `twice`, for something that `never` happened, and `late` by more than half a second. `voices` are those for attack groups that he never heard, of all.
+
+Nobody can say that these must be 0, but some have a limit in `line.ts`, well above what we have seen on good lines: `corrected`, `missing`, `twice`, `never`, and `surprise` on the line and on the table. Above it the match has a fault too.
 
 The third part names the surprises of all players, on the line and on the table. One that is much more frequent on the line is perhaps a lost click. The game also refuses some deeds: who has won cannot build any more.
 

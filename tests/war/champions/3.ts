@@ -44,6 +44,9 @@ const SOLDIERS: readonly string[] = ['warrior', 'preacher', 'spy', 'firewarrior'
 const [SQUARE, AGAIN] = [8, 60_000]
 const squareOf = ({ x, y }: Place) => [x, y].map(at => Math.floor(at / CELL / SQUARE)).join()
 
+/** If a spell had no shot, he looks at the panel again after this. */
+const CHARGES = 2000
+
 /** What a Blast on him is worth. It ends the sermon of a Preacher. */
 const worth = ({ model }: Someone) => (model === 'preacher' || model === 'shaman' ? 6 : 1)
 
@@ -90,6 +93,13 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     return Math.max(0, braves - (taken.at === at ? taken.braves : 0))
   }
 
+  /** She keeps her shots, so the last look is enough if there was one. */
+  function* hasShot(spell: 'blast' | 'convert'): Deed {
+    const { shots, shotsAt } = seen.panel
+    if (!shots[spell] && seen.now > shotsAt + CHARGES) yield* me.look('spells')
+    return !!seen.panel.shots[spell]
+  }
+
   // The home
 
   /** Whom he sees at a dot, once the camera is there. A Preacher first: a Blast ends his sermon. */
@@ -109,8 +119,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     return foes.reduce((best, one) => (reached(one) > reached(best) ? one : best))
   }
   function* defend(foe: Dot, her: Dot | undefined): Deed {
-    const { now, panel } = seen
-    if (her && now >= busyUntil && apart(her, foe) < REACH && panel.shots.blast) {
+    const { now } = seen
+    if (her && now >= busyUntil && apart(her, foe) < REACH && (yield* hasShot('blast'))) {
       me.says = 'casts blast at home'
       busyUntil = now + 1400
       yield* me.cast('blast', yield* meet(foe))
@@ -137,7 +147,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
       if (value > most) [best, most] = [one, value]
     }
     if (!best || panel.people >= set.enough || now > 1000 * set.convertsFor) converts = false
-    if (!best || !converts || !panel.shots.convert) return false
+    if (!best || !converts || !(yield* hasShot('convert'))) return false
     me.says = 'converts'
     const way = apart(best, her)
     tried.push({ x: best.x, y: best.y, until: now + 9000 + 2 * way })
@@ -147,7 +157,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     return true
   }
 
-  function* mans(): Deed {
+  function* sendCrew(): Deed {
     const { now, panel } = seen
     if ((panel.kinds.brave ?? 0) < 3 || (!idle() && now < crewed + 9000)) return false
     const waits = mine('plan').filter(({ id }) => (crews.get(id) ?? -1e9) < now - 45_000)
@@ -214,7 +224,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   }
   /** She follows the army, and casts at whom he sees there. */
   function* aids(her: Dot, front: Dot): Deed {
-    const { now, panel, people } = seen
+    const { now } = seen
     if (now < busyUntil) return false
     if (apart(her, front) > FOLLOWS) {
       if (now < calledAt + 6000) return false
@@ -223,9 +233,9 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
       yield* me.send('shaman', front)
       return true
     }
-    if (!panel.shots.blast) return false
+    if (!(yield* hasShot('blast'))) return false
     yield* me.look(front)
-    const near = [...people.values()].filter(
+    const near = [...seen.people.values()].filter(
       one => isFoe(one.tribe) && seen.now - one.at < 500 && apart(one, her) < CASTS
     )
     if (!near.length) return false
@@ -323,7 +333,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
         if (foe && (yield* defend(foe, her))) continue
         if (converts && her && seen.now > busyUntil && (yield* convert(her))) continue
         if (her && front && !converts && !foe && (yield* aids(her, front))) continue
-        if (yield* mans()) continue
+        if (yield* sendCrew()) continue
         if (yield* train()) continue
         if (yield* build()) continue
         if (yield* attack()) continue

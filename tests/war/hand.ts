@@ -8,7 +8,7 @@ import { BUILDING_IN_HAND, isMenuOpen, NO_PLACE, SPELL_IN_HAND } from '../../bri
 import { type connect, PANEL } from '../connect.ts'
 import type { Eye } from '../player/eye.ts'
 import { Eyes, HOUSES, SPELLS } from './eyes.ts'
-import { apart, CELL } from './mind.ts'
+import { apart, CELL, short } from './mind.ts'
 import type {
   Champion,
   Deed,
@@ -25,23 +25,26 @@ import type {
 
 /** Milliseconds, and pixels for `settle`. */
 interface Body {
-  /** From an alarm to the first move. */
+  /** From a picture until the mind knows of it. */
   reacts: number
   /** For a way of the pointer: at least, and for each doubling of the way. */
   travel: readonly [number, number]
   /** From one click to the next. */
   gap: number
-  /** One click in so many goes wrong: as a part of 1. */
+  /** So many clicks do nothing: as a part of 1. */
   slip: number
   /** How far beside the goal the pointer comes to rest. */
   settle: number
   /** For a look at a new picture. */
   look: number
 }
-/** As the bodies of the same names in the arena of the Shamans. */
+/**
+ * As quick as the bodies of the same names in the arena of the Shamans, and a little more exact: there as many clicks
+ * again go to a wrong place, and the pointer needs time to rest so near to its goal.
+ */
 export const BODIES = {
-  top: { reacts: 215, travel: [100, 50], gap: 130, slip: 0.02, settle: 1.7, look: 200 },
-  middling: { reacts: 270, travel: [120, 110], gap: 200, slip: 0.05, settle: 2.3, look: 250 },
+  top: { reacts: 215, travel: [100, 50], gap: 130, slip: 0.01, settle: 1.7, look: 200 },
+  middling: { reacts: 270, travel: [120, 110], gap: 200, slip: 0.025, settle: 2.3, look: 250 },
 } as const satisfies Record<string, Body>
 export type BodyName = keyof typeof BODIES
 
@@ -157,7 +160,7 @@ export class Hand implements Me {
     this.page = page.page
     this.body = body
     this.chance = chance
-    this.eyes = new Eyes(game, eye, seat, chance)
+    this.eyes = new Eyes(game, eye, seat, chance, body.reacts)
   }
   get world() {
     return this.eyes.world
@@ -168,7 +171,7 @@ export class Hand implements Me {
 
   play({ numbers, mind }: Champion): void {
     const values = Object.entries(numbers).map(([name, [now]]) => [name, now] as const)
-    this.mind = mind(this, Object.fromEntries(values))
+    this.mind = mind(onlyMe(this), Object.fromEntries(values))
     this.playing = this.live()
   }
 
@@ -198,10 +201,11 @@ export class Hand implements Me {
     if (!why) return
     const { now } = this.seen
     this.says = why
-    this.alarmed = now
+    this.alarmed = now - this.body.reacts
     this.playing!.return()
     this.playing = this.live()
-    this.until = now + this.body.reacts
+    // The game has to see first that the keys are up, and what came of the last click
+    this.until = now + 3 * MOVE
   }
   private *live(): Deed<void> {
     if (!this.isReady) {
@@ -223,11 +227,14 @@ export class Hand implements Me {
     yield ms
   }
 
-  *look(at: Place | 'idle' | { group: number }): Deed {
-    if (at !== 'idle') return yield* 'group' in at ? this.visit(at.group) : this.go(at)
-    yield* this.key('PageUp')
+  *look(at: Place | 'idle' | 'spells' | { group: number }): Deed {
+    if (typeof at === 'object') return yield* 'group' in at ? this.visit(at.group) : this.go(at)
+    if (at === 'spells') yield* this.open(at)
+    else yield* this.key('PageUp')
     yield this.body.look
-    this.eyes.countIdle()
+    if (at === 'spells') this.eyes.readShots()
+    else this.eyes.countIdle()
+    this.eyes.show()
     return true
   }
 
@@ -349,6 +356,8 @@ export class Hand implements Me {
     const { eyes, game } = this
     if (!this.seen.panel.shaman) return this.fail('no Shaman')
     yield* this.open('spells')
+    eyes.readShots()
+    if (!this.seen.panel.shots[spell]) return false
     if (apart(eyes.camera, to) > NEAR) yield* this.go(to)
     if (!(yield* this.press('click_spell_button', this.spellKey(spell)))) return false
     if (game.globals.pointer_tool !== SPELL_IN_HAND) return this.fail('no spell in hand')
@@ -420,7 +429,10 @@ export class Hand implements Me {
       yield 3 * MOVE
       this.eyes.look()
       for (const one of this.seen.things.values())
-        if (one.what === 'plan' && apart(one, place) < 2 * CELL) return true
+        if (one.what === 'plan' && apart(one, place) < 2 * CELL) {
+          this.eyes.show()
+          return true
+        }
     }
     return false
   }
@@ -634,7 +646,7 @@ export class Hand implements Me {
       camera = next
     }
     yield this.body.look
-    this.eyes.look()
+    this.eyes.show()
   }
 
   // Mouse and keys
@@ -668,7 +680,7 @@ export class Hand implements Me {
     const { slip, gap } = this.body
     const { globals } = this.game
     this.count.clicks++
-    if (this.chance() < slip / 2) {
+    if (this.chance() < slip) {
       yield gap
       return false
     }
@@ -717,19 +729,9 @@ export class Hand implements Me {
   }
   /** Where a button is that he sees now. */
   private button(call: string, key?: number): Place | undefined {
-    const { game } = this
-    const { address } = game.engine.description.functions[call]!
-    const found = game
-      .list('buttons', 'button')
-      .find(
-        one =>
-          one.alive &&
-          one.visible &&
-          one.on_left === address &&
-          (key === undefined || one.key === key)
-      )
+    const found = this.eyes.button(call, key)
     if (!found) return undefined
-    const { data } = game.engine
+    const { data } = this.game.engine
     const middle = (i: number, whole: number) => {
       const size = data.getInt32(found.size + 4 * i, true)
       return ((data.getInt32(found.click_place + 4 * i, true) + size / 2) * whole) / 0x10000
@@ -749,7 +751,26 @@ export class Hand implements Me {
   }
 }
 
-const short = (way: number) => (way << 16) >> 16
+/** All that a mind gets. The hand itself leads into the game: `private` is only for the compiler. */
+const onlyMe = (hand: Hand): Me => ({
+  world: hand.world,
+  seen: hand.eyes.told,
+  get says() {
+    return hand.says
+  },
+  set says(what) {
+    hand.says = what
+  },
+  wait: ms => hand.wait(ms),
+  look: at => hand.look(at),
+  send: (who, to, how) => hand.send(who, to, how),
+  leave: house => hand.leave(house),
+  store: (who, group) => hand.store(who, group),
+  cast: (spell, to) => hand.cast(spell, to),
+  build: (house, near, crew) => hand.build(house, near, crew),
+  pause: (spell, isPaused) => hand.pause(spell, isPaused),
+})
+
 /** The middle of the cell so many cells away. */
 const beside = (from: number, cells: number) => ((from + cells * CELL) & 0xfe00) + CELL / 2
 const cellOf = ({ x, y }: Place) => ((x >> 8) & 0xfe) | (y & 0xfe00)

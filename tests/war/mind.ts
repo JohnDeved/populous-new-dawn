@@ -62,22 +62,27 @@ export interface Thing extends Known {
   house?: House
   state?: 'rises' | 'whole' | 'broken' | 'burns'
 }
-/** The minimap: no names, and enemies only where the game shows them. */
+/** The minimap: no names, enemies only where the game shows them, and one dot for all who stand on the same pixel. */
 export interface Dot extends Place {
   what: 'people' | 'shaman' | 'house' | 'gift' | 'fight'
   tribe: number
 }
-/** What the panel always shows of his own tribe. */
+/** What the panel shows of his own tribe. */
 export interface Panel {
   people: number
   room: number
   kinds: Partial<Record<Model, number>>
+  /** They show only in the tab of the spells. `look('spells')` opens it, and so do `cast` and `pause`. */
   shots: Partial<Record<Spell, number>>
+  shotsAt: number
   shaman?: { life: number }
   /** Braves without work. Only `look('idle')` brings it up to date. */
   idle: { at: number; braves: number }
 }
-/** Everything that he knows now. The eyes keep it, a new picture comes 6 times a second. */
+/**
+ * Everything that he knows now. The eyes keep it. A new picture comes 6 times a second, and he knows of it after his
+ * time to react. Only what the hand has looked at for him he knows at once.
+ */
 export interface Seen {
   now: number
   camera: Place
@@ -118,10 +123,10 @@ export interface Me {
   says: string
   wait(ms: number): Deed<void>
   /**
-   * Brings the camera there, or to a group, or opens the tab with the Braves who have no work. Whether his people have
-   * gone where he has sent them he sees only so: who finds no way stands.
+   * Brings the camera there, or to a group, or opens the tab with the Braves who have no work, or the one with the
+   * spells. Whether his people have gone where he has sent them he sees only so: who finds no way stands.
    */
-  look(at: Place | 'idle' | { group: number }): Deed
+  look(at: Place | 'idle' | 'spells' | { group: number }): Deed
   /**
    * Onto a person or a house if he knows one there, else onto the ground. Those of a kind come from near the goal. An
    * own Tower takes who is sent there.
@@ -151,7 +156,8 @@ export interface Champion<Any extends Numbers = Numbers> {
 }
 
 export const CELL = 512
-const short = (way: number) => (way << 16) >> 16
+/** The short way around the map. */
+export const short = (way: number) => (way << 16) >> 16
 export const apart = (a: Place, b: Place) => Math.hypot(short(a.x - b.x), short(a.y - b.y))
 export const nearest = <Any extends Place>(all: Iterable<Any>, to: Place): Any[] =>
   [...all].toSorted((a, b) => apart(a, to) - apart(b, to))

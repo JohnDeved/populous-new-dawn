@@ -80,6 +80,8 @@ const IDLE = new Set([17, 19])
 const [INVISIBLE, AWAY, FLIES] = [0x1000, 0x40000000, 0x400]
 /** Bit of `building_flags`: it was whole once. States of a building. */
 const [WAS_WHOLE, WHOLE, BURNS] = [8, 2, 4]
+/** Units of a pixel of the small map. */
+const PIXEL = 656
 /** Milliseconds from one picture to the next, and until he forgets a person. */
 const [EACH, FORGETS] = [166, 60_000]
 /** After so long he makes sure again that an enemy is not behind something. */
@@ -109,9 +111,18 @@ const houseOf = (model: number) => (model <= LARGE_HUT ? 'hut' : nameOf(HOUSES, 
 const inMask = <Name extends string>(all: Record<Name, number>, mask: number) =>
   (Object.keys(all) as Name[]).filter(name => mask & (1 << all[name]))
 
+/** What changes in `Seen` from one picture to the next. */
+type Picture = Omit<Seen, 'now' | 'camera'>
+
 export class Eyes {
   readonly world: World
+  /** For the hand, which follows what it does. */
   readonly seen: Seen & { now: number }
+  /** For the mind, later by the time in which he reacts. */
+  readonly told: Seen & { now: number }
+  /** Pictures that he has not thought about yet. */
+  private readonly coming: { at: number; picture: Picture }[] = []
+  private readonly reacts: number
   private readonly game: Game
   private readonly eye: Eye
   private readonly people = new Map<number, Someone>()
@@ -124,8 +135,9 @@ export class Eyes {
   private readonly shows
   private next = 0
 
-  constructor(game: Game, eye: Eye, seat: number, chance: () => number) {
+  constructor(game: Game, eye: Eye, seat: number, chance: () => number, reacts: number) {
     this.game = game
+    this.reacts = reacts
     this.eye = eye
     this.at = offsets(game, 'object')
     this.shows = game.engine.occupant('shows_on_minimap')
@@ -151,20 +163,25 @@ export class Eyes {
       spells: inMask(SPELLS, spells),
       chance,
     }
-    const panel: Panel = { people: 0, room: 0, kinds: {}, shots: {}, idle: { at: -1e9, braves: 0 } }
+    const panel: Panel = {
+      people: 0,
+      room: 0,
+      kinds: {},
+      shots: {},
+      shotsAt: -1e9,
+      idle: { at: -1e9, braves: 0 },
+    }
     this.panel = panel
     const { people, things, dots } = this
     const camera = () => this.camera
-    this.seen = {
+    const now = () => ({
       now: 0,
-      people,
-      things,
-      dots,
-      panel,
       get camera() {
         return camera()
       },
-    }
+    })
+    this.seen = Object.assign(now(), { people, things, dots, panel })
+    this.told = Object.assign(now(), this.picture())
   }
 
   get camera(): Place {
@@ -172,15 +189,50 @@ export class Eyes {
     return { x: camera_x & 0xffff, y: camera_y & 0xffff }
   }
 
-  /** The next picture, if it is due. Says whether it was. */
+  /** The next picture, if it is due. Says whether the mind now knows of a new one. */
   see(now: number): boolean {
-    this.seen.now = now
-    if (now < this.next) return false
-    this.next = now + EACH
-    this.readMap()
-    this.readPanel()
-    this.look()
+    const { coming, reacts } = this
+    this.seen.now = this.told.now = now
+    if (now >= this.next) {
+      this.next = now + EACH
+      this.readMap()
+      this.readPanel()
+      this.look()
+      coming.push({ at: now, picture: this.picture() })
+    }
+    if (!coming[0] || now < coming[0].at + reacts) return false
+    Object.assign(this.told, coming.shift()!.picture)
     return true
+  }
+  /** The hand has looked at this for as long as it takes, so the mind knows it now. */
+  show(): void {
+    this.look()
+    this.coming.length = 0
+    Object.assign(this.told, this.picture())
+  }
+  private picture(): Picture {
+    const { people, things, dots, panel } = this
+    return {
+      people: new Map(people),
+      things: new Map(things),
+      dots: [...dots],
+      panel: structuredClone(panel),
+    }
+  }
+
+  /** A button of the panel, if he sees it now. */
+  button(call: string, key?: number): Records['button'] | undefined {
+    const { game } = this
+    const { address } = game.engine.description.functions[call]!
+    return game
+      .list('buttons', 'button')
+      .find(
+        one =>
+          one.alive &&
+          one.visible &&
+          one.on_left === address &&
+          (key === undefined || one.key === key)
+      )
   }
 
   /** He counts the Braves without work. Only the hand may ask, when it has opened the tab for it. */
@@ -276,7 +328,10 @@ export class Eyes {
     return { ...this.known(one), what: 'house', house, state: shown }
   }
 
-  /** An enemy counts only where nothing hides him: the pointer has to find him. That is slow, so not each time. */
+  /**
+   * An enemy counts only where nothing hides him: the pointer has to find him. That is slow, so not each time. Own
+   * people and Wildmen always count, for the small map shows all of them.
+   */
   private isOpen(one: Records['object'], heights: number[], box: Box | undefined): boolean {
     const { world, sure, seen, eye, game } = this
     if (one.tribe < 0 || one.tribe === world.me) return true
@@ -321,6 +376,8 @@ export class Eyes {
     const { at, dots, game, shows } = this
     const { data, bytes } = game.engine
     dots.length = 0
+    /** All who are on the same pixel are one dot. */
+    const pixels = new Set<string>()
     const { level_flags_2: options } = game.globals
     let object = game.globals.objects_active
     for (; object; object = data.getUint32(object + at.next, true)) {
@@ -338,8 +395,13 @@ export class Eyes {
         if (hides && !shows(object)) continue
         if (kind === PERSON && model === SHAMAN) what = 'shaman'
       }
-      const place = (from: number) => data.getUint16(object + from, true)
-      dots.push({ what, tribe, x: place(at.x), y: place(at.y) })
+      const [column, row] = [at.x, at.y].map(from =>
+        Math.floor(data.getUint16(object + from, true) / PIXEL)
+      ) as [number, number]
+      const pixel = `${what} ${tribe} ${column} ${row}`
+      if (pixels.has(pixel)) continue
+      pixels.add(pixel)
+      dots.push({ what, tribe, x: (column + 0.5) * PIXEL, y: (row + 0.5) * PIXEL })
     }
   }
 
@@ -348,9 +410,18 @@ export class Eyes {
     return game.view('tribe_profile', game.state.profiles + seat * game.sizeOf('tribe_profile'))
   }
 
+  /** The shots show only in their tab. */
+  readShots(): void {
+    const { game, panel, seen, world } = this
+    if (!this.button('click_spell_button')) return
+    const { spell_stock } = this.profile(world.me)
+    for (const spell of world.spells)
+      panel.shots[spell] = game.engine.bytes[spell_stock + SPELLS[spell]]! & 15
+    panel.shotsAt = seen.now
+  }
   private readPanel(): void {
     const { game, panel, world } = this
-    const { data, bytes } = game.engine
+    const { data } = game.engine
     const tribe = game.tribe(world.me)
     panel.people = tribe.people_count
     const huts = game.list('building_types', 'building_type', LARGE_HUT + 1)
@@ -364,8 +435,7 @@ export class Eyes {
       if (i + 1 !== WILD && i + 1 !== ANGEL)
         panel.kinds[model] = data.getUint16(tribe.people_by_model + 2 * (i + 1), true)
     })
-    const { spell_stock } = this.profile(world.me)
-    for (const spell of world.spells) panel.shots[spell] = bytes[spell_stock + SPELLS[spell]]! & 15
+    this.readShots()
     const her = tribe.shaman && game.view('person', tribe.shaman)
     if (her) panel.shaman = { life: her.life / her.max_life }
     else delete panel.shaman

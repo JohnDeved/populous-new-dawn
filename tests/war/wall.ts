@@ -1,6 +1,7 @@
 /**
  * Loads a mind, if its file keeps to its side: it imports mind.ts and nothing else, and has no word that leads out of
- * it. What it then gets are copies (eyes.ts), so it can neither look into the game nor change it.
+ * it. What it then gets are copies (eyes.ts) and the deeds of a hand, without the hand (`onlyMe`). So it can neither
+ * look into the game nor change it.
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'

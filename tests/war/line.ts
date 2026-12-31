@@ -133,6 +133,8 @@ export interface Musts {
   /** The server says that two games differ, and those that were not healed. */
   toldDiffers: number
   notHealed: number
+  /** Orders that a player gave on a calm line and that never counted, and orders that counted twice. */
+  uncounted: number
   /** Dead Shamans who live again on a screen, though nobody has brought them back. */
   liveAgain: number
   /** Something is down or in a hand for 5 s, and nobody holds it. */
@@ -184,7 +186,7 @@ export interface LineFile extends WarFile {
   line: LinePlan
   musts: Musts
   felt: Felt[]
-  /** What is not 0 and must be. */
+  /** What is not 0 and must be, and what a player has felt too often. */
   faults: string[]
 }
 export interface LineResult extends Pick<LineFile, 'line' | 'musts' | 'felt' | 'faults'> {
@@ -207,9 +209,10 @@ const [BESIDE, SOUNDS_BESIDE, LATE] = [36, 12, 6]
 
 /**
  * Work, steps, what a Preacher says and the like: a random number of each screen decides about them. The last one is the
- * rumble of a stone, which only each second one has, and the page counts them in guesses too.
+ * rumble of a stone, which only each second one has, and the page counts them in guesses too. And a prayer at a stone
+ * head sounds in each turn until the picture of the person has reached its last frame, and only a screen has pictures.
  */
-const BY_CHANCE = new Set([3, 4, 0x16, 0x33, 0x34, 0xbd, 0xbe, 0xbf, 0xc1, 0x9f])
+const BY_CHANCE = new Set([3, 4, 0x16, 0x33, 0x34, 0x52, 0xbd, 0xbe, 0xbf, 0xc1, 0x9f])
 
 /** When each Shaman is there and lives: her tribe, and her number or 0. */
 type Life = [turn: number, seat: number, id: number]
@@ -476,6 +479,7 @@ export async function playLine(plan: LinePlan): Promise<LineResult> {
     otherState: sum(result.pages.map(({ compared, same }) => compared - same)),
     toldDiffers: result.told,
     notHealed: Number(!result.healed),
+    uncounted: sum(result.pages.map(({ vanished, doubled }) => vanished + doubled)),
     liveAgain: sum(pages.map(({ screen }) => (screen ? fromTheDead(screen, truth!) : 0))),
     stuck: sum(pages.map(({ screen }) => screen?.stuck.length ?? 0)),
     otherEnd,
@@ -489,6 +493,7 @@ export async function playLine(plan: LinePlan): Promise<LineResult> {
   for (const { seat, screen } of pages)
     for (const [turn, what] of screen?.stuck ?? [])
       file.faults.push(`seat ${seat}, turn ${turn}: ${what} is stuck`)
+  file.faults.push(...file.felt.flatMap(one => tooOften(one, file.turns)))
   const { musts, felt, faults, winner, turns, sum: last } = file
   const path = save(file)
   return {
@@ -505,7 +510,7 @@ export async function playLine(plan: LinePlan): Promise<LineResult> {
 }
 function broke(line: LinePlan, error: unknown): LineResult {
   const zero = { otherState: 0, toldDiffers: 0, notHealed: 0, liveAgain: 0, stuck: 0 }
-  const musts: Musts = { ...zero, otherEnd: 0, otherAgain: 0, broken: 1 }
+  const musts: Musts = { ...zero, uncounted: 0, otherEnd: 0, otherAgain: 0, broken: 1 }
   const faults = [error instanceof Error ? (error.stack ?? error.message) : String(error)]
   const result = { line, musts, felt: [], faults, winner: -1, turns: 0, sum: 0 }
   const path = save({
@@ -554,6 +559,8 @@ async function plainly({ plan, orders }: WarFile, seat: number, turns: number) {
   const file = { plan: { ...plan, seat }, turns, orders: orders.filter(([turn]) => turn! <= turns) }
   const last = again(game, file, match => {
     ears = new Ears(game, match)
+    // Nothing is guessed here, so everything is new. What the match thinks of that is what we look at
+    match['isNew'] = () => true
     const play = match['playCertain'].bind(match)
     match['playCertain'] = () => {
       // It is silent about what is long over
@@ -670,6 +677,7 @@ const MUSTS: readonly (readonly [keyof Musts, string])[] = [
   ['otherState', 'state'],
   ['toldDiffers', 'told'],
   ['notHealed', 'unhealed'],
+  ['uncounted', 'vanished'],
   ['liveAgain', 'undead'],
   ['stuck', 'stuck'],
   ['otherEnd', 'end'],
@@ -695,6 +703,28 @@ const FELT: readonly (readonly [string, (one: Felt) => number | string])[] = [
   ['late', one => one.sounds.late],
   ['voices', one => `${one.sounds.unheard}/${one.sounds.marches}`],
 ]
+
+/**
+ * So many of 1,000 are too many. In all matches of `LINES` it is less than two thirds of that. `FEW` do not count, or a
+ * short match would fail by one of them.
+ */
+const [MISSING, WRONG, SURPRISES, CORRECTED, FEW] = [3, 25, 130, 62, 3]
+/** Where to look, though nobody can say that it must be 0. The table has the screen of the page too, so it has a limit. */
+function tooOften({ seat, sounds, hands, onTable, corrections }: Felt, turns: number): string[] {
+  const surprises = (did: Did | null) =>
+    [sum(Object.values(did?.surprises ?? {})), did?.deeds ?? 0, SURPRISES] as const
+  const all = [
+    ['sounds are missing', sounds.missing, sounds.all, MISSING],
+    ['sounds come twice', sounds.twice, sounds.all, WRONG],
+    ['sounds belong to nothing', sounds.never, sounds.all, WRONG],
+    ['turns are corrected', corrections, turns, CORRECTED],
+    ['deeds are surprises', ...surprises(hands)],
+    ['deeds are surprises on the table', ...surprises(onTable)],
+  ] as const
+  return all.flatMap(([what, count, of, most]) =>
+    count > FEW + (most * of) / 1000 ? [`seat ${seat}: ${count} of ${of} ${what}`] : []
+  )
+}
 
 /** The counts of a player who has loaded his page again, as one. */
 function together(pages: { hand?: Hand }[]): Did | null {

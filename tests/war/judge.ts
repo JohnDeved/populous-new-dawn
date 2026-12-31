@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readProgram } from '../../bridge/built.ts'
+import { gameVersion, readProgram } from '../../bridge/built.ts'
 import { dice } from '../match-bot.ts'
 import { createPool, serve } from '../pool.ts'
 import { COUNTS, MINUTE, replay, strengthOf, type WarFile } from './file.ts'
@@ -72,12 +72,24 @@ export const BOOK = join(
   'multiplayer/fullmatch'
 )
 export const MATCHES = join(BOOK, 'matches')
-/** Results with another one are not compared. */
+const RULES = [
+  'mind',
+  'hand',
+  'eyes',
+  'table',
+  'file',
+  'judge',
+  'village',
+  '../player/eye',
+  '../connect',
+]
+let known: string | undefined
+/** Results with another one are not compared. The engine and `bridge` are in it as they were committed last. */
 export function rules(): string {
-  const hash = createHash('sha256')
-  for (const name of ['mind', 'hand', 'eyes', 'table', 'file', 'judge', 'village'])
-    hash.update(readFileSync(new URL(`${name}.ts`, import.meta.url)))
-  return hash.digest('hex').slice(0, 10)
+  if (known) return known
+  const hash = createHash('sha256').update(gameVersion())
+  for (const name of RULES) hash.update(readFileSync(new URL(`${name}.ts`, import.meta.url)))
+  return (known = hash.digest('hex').slice(0, 10))
 }
 
 /** A file of a mind, `champion` for the last one, the number of one, or a name that needs no file. */

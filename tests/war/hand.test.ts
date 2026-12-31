@@ -9,7 +9,7 @@ import {
   isMenuOpen,
   SPELL_IN_HAND,
 } from '../../bridge/situation.ts'
-import { type Hand, sit } from './hand.ts'
+import { BODIES, type Hand, type Seat, sit } from './hand.ts'
 import { apart, CELL } from './mind.ts'
 import type { Deed, Known, Me, Mind, Place, Who } from './mind.ts'
 import { playTable } from './table.ts'
@@ -119,6 +119,33 @@ test('Groups, guard, patrol, a crew, a Tower and a spell that does not charge', 
   assert.deepEqual(hand.count.surprises, {})
 })
 
+test('A mind gets no way into the game, and no picture before he can react to it', async () => {
+  let looks = 0
+  const mind = (me: Me): Mind => {
+    for (const name of ['game', 'eye', 'eyes', 'page']) assert.ok(!(name in me), name)
+    return {
+      *live() {
+        const last = () => Math.max(...[...me.seen.people.values()].map(({ at }) => at))
+        for (; looks < 300; looks++) {
+          yield* me.wait(1)
+          assert.ok(me.seen.now - last() >= BODIES.top.reacts)
+        }
+        // The shots show in their tab, and the last look at them stays
+        yield* me.look('idle')
+        const { shotsAt } = me.seen.panel
+        yield* me.wait(2000)
+        assert.equal(me.seen.panel.shotsAt, shotsAt)
+        yield* me.look('spells')
+        assert.equal(me.seen.panel.shotsAt, me.seen.now)
+        looks++
+      },
+    }
+  }
+  const side = { name: 'test', sit: (seat: Seat) => sit({ numbers: {}, mind }, seat) }
+  await playTable({ map: 84, seed: 1, minutes: 0.4, sides: [side, { name: 'idle' }] })
+  assert.equal(looks, 301)
+})
+
 test('After a cut he holds nothing, and he goes on', async () => {
   const WANTED = 50
   let [cuts, next, goesOn] = [0, 0, false]
@@ -136,7 +163,7 @@ test('After a cut he holds nothing, and he goes on', async () => {
       all => all.store(crew, 1),
       all => all.look(place()),
       all => all.look({ group: 1 }),
-      all => all.pause('blast', chance() < 0.5),
+      all => all.pause('convert', chance() < 0.5),
     ]
     return {
       alarm() {
@@ -155,7 +182,8 @@ test('After a cut he holds nothing, and he goes on', async () => {
         assert.equal(me['chosen'], false)
         const isOver = () => cuts >= WANTED
         while (!isOver()) yield* deeds[Math.floor(chance() * deeds.length)]!(me)
-        goesOn ||= yield* me.send(crew, place())
+        // One place can be in the water
+        for (let i = 0; i < 5 && !goesOn; i++) goesOn = yield* me.send(crew, place())
         yield* me.wait(1e9)
       },
     }
