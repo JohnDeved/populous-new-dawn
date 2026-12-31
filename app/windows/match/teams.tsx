@@ -240,6 +240,12 @@ function Player({
   const waits = state === 'waits'
   const { wants } = one
   const page = pageOf(room, one, seat)
+  // No box has a free place then, so an arrow says that the name leads on
+  const leadsOn =
+    waits &&
+    playing(room) > 2 &&
+    playing(room) >= placesOf(room) &&
+    (you === host || canGo(room, you, { team: one.team }))
   const tribe = tribeOf(seat)
   return (
     <div className="pop-card" data-who={seat} data-own={seat === you}>
@@ -255,6 +261,11 @@ function Player({
       ) : (
         <Deeds given={{ room, people }} who={seat}>
           <b className={tribe}>{name}</b>
+          {leadsOn && (
+            <svg className="pop-arrow" viewBox="0 0 7 4" shapeRendering="crispEdges">
+              <path fill="currentColor" d="M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" />
+            </svg>
+          )}
           {muted && <Note words="Muted" />}
         </Deeds>
       )}

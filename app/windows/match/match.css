@@ -341,6 +341,18 @@
     position: absolute;
     inset: 0 0 0 calc(28 * var(--u));
   }
+  /* A press on the name leads on */
+  .pop-arrow {
+    width: calc(7 * var(--u));
+    height: calc(4 * var(--u));
+    margin-left: calc(6 * var(--u));
+    vertical-align: calc(5 * var(--u));
+    color: #f0e4c0;
+    opacity: 0.8;
+  }
+  button:is(:hover, :focus-visible) .pop-arrow {
+    opacity: 1;
+  }
   .pop-light {
     position: relative;
     z-index: 1;
