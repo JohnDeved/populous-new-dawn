@@ -42,13 +42,13 @@
       void again()
     })
 
-    /** The page begins again once the whole program has come another way. */
+    /** The page begins again once the whole program has come another way, or once the page names another one. */
     async function again() {
       // Scripts of others have a whole address
       const own = 'script[type=module][src]:not([src*="//"])'
       const { src } = document.querySelector<HTMLScriptElement>(own)!
       await pause()
-      const isThere = !begun && (await comes(src))
+      const isThere = !begun && ((await comes(src)) || (await isOther(src)))
       if (begun) return
       if (isThere) return location.reload()
       say(GONE)
@@ -56,8 +56,19 @@
     }
   }
 
-  /** All of a file, past the browser's store. Not if nothing more comes for a while. */
-  async function comes(url: string): Promise<boolean> {
+  /** The host no longer has this program, and the page of the game names a newer one. */
+  async function isOther(src: string): Promise<boolean> {
+    const page = await textOf(location.href)
+    const names = (name: string) => page?.includes(name) ?? false
+    // Without it, this is a page of somebody else, such as the login of a hotel
+    return names('assets/index-') && !names(new URL(src).pathname.split('/').at(-1)!)
+  }
+
+  /** Some hosts give a page in place of a file that they do not have. */
+  const comes = async (url: string) => /^(?!\s*<)/.test((await textOf(url)) ?? '<')
+
+  /** All of a file, past the browser's store. Nothing if the host does not have it, or nothing more comes. */
+  async function textOf(url: string): Promise<string | undefined> {
     const control = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     const wait = () => {
@@ -66,11 +77,18 @@
     }
     wait()
     try {
-      const { body } = await fetch(url, { cache: 'reload', signal: control.signal })
-      for (const reader = body!.getReader(); !(await reader.read()).done;) wait()
-      return true
+      const { ok, body } = await fetch(url, { cache: 'reload', signal: control.signal })
+      if (!ok) return
+      const decoder = new TextDecoder()
+      let text = ''
+      for (const reader = body!.getReader(); ;) {
+        const { done, value } = await reader.read()
+        if (done) return text
+        text += decoder.decode(value, { stream: true })
+        wait()
+      }
     } catch {
-      return false
+      return
     } finally {
       clearTimeout(timer)
     }

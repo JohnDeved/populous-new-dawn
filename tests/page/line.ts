@@ -6,7 +6,8 @@
  *     node tests/page/line.ts [Mbit/s] [address]     default: 1 and the title page
  *
  * Pictures go to work/line/. It breaks the line twice in the middle of a file. Then once before the
- * program itself is there, and once so that nobody hears of it. At last a script of somebody else fails or
+ * program itself is there, and once so that nobody hears of it. Then the host does not have the program: the
+ * page must load again only once it is there, or once the host's page names another. At last a script of somebody else fails or
  * hangs, as with an ad blocker: the page must not load again for that.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -36,6 +37,17 @@ let hangs = false
 /** The host puts a script of somebody else into the page. */
 let isForeign = false
 const FOREIGN = 'https://foreign.invalid/script.js'
+/** The host does not have the program. */
+let isGone = false
+/** What it answers then, also in place of the page itself. */
+let gives: 'nothing' | 'a page of others' = 'nothing'
+const OTHERS = '<!doctype html>We will be back'
+/** So often it was asked for the page. The first time it has it. */
+let pages = 0
+/** The program has another name now, as after a release. */
+let isNewer = false
+const PROGRAM = readFileSync(`${DIST}/index.html`, 'utf8').match(/assets\/(index-[^"]+\.js)/)![1]!
+const NEWER = PROGRAM.replace('index-', 'newer-')
 /** Answers under way: what is left of each. */
 const answers = new Map<ServerResponse, Buffer>()
 const begun: string[] = []
@@ -43,11 +55,20 @@ const server = createServer((request, response) => {
   if (!works) return request.socket.destroy()
   if (hangs) return
   const path = decodeURIComponent(request.url!.split('?')[0]!)
-  const file = `${DIST}${path === '/' ? '/index.html' : path}`
+  const file = `${DIST}${path === '/' ? '/index.html' : path.replace(NEWER, PROGRAM)}`
+  const isMissing = isGone && path.endsWith(`/${PROGRAM}`)
+  // As our host says it. The browser may keep it
+  if (isMissing && gives === 'nothing')
+    return response.writeHead(404, { 'Cache-Control': 'public, max-age=3600' }).end()
+  const isSecond = path === '/' && ++pages > 1
+  if (isMissing || (isSecond && isGone && gives === 'a page of others'))
+    return response.writeHead(200, { 'Content-Type': 'text/html' }).end(OTHERS)
   if (!existsSync(file)) return response.writeHead(404).end()
   // As hosts do it
   const isPacked = /\.(js|css|json|wasm)$/.test(file)
-  const read = readFileSync(file)
+  const isText = /\.(html|js)$/.test(file)
+  const old = readFileSync(file)
+  const read = isNewer && isText ? Buffer.from(old.toString().replaceAll(PROGRAM, NEWER)) : old
   const content =
     isForeign && file.endsWith('.html')
       ? Buffer.concat([read, Buffer.from(`<script defer src="${FOREIGN}"></script>`)])
@@ -182,6 +203,32 @@ await Promise.all(
     await page.close()
   })
 )
+isForeign = false
+/** The page asks for the program several times in this time. */
+const ASKS = 14_000
+for (const [answer, how, repair] of [
+  ['nothing', 'it is there again', () => (isGone = false)],
+  ['a page of others', 'it is there again', () => (isGone = false)],
+  ['nothing', 'it has another name', () => (isNewer = true)],
+] as const) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
+  let loads = 0
+  page.on('framenavigated', () => loads++)
+  isGone = true
+  gives = answer
+  pages = 0
+  await page.goto(root, { waitUntil: 'commit' })
+  await page.waitForTimeout(ASKS)
+  const without = loads
+  repair()
+  await page.waitForTimeout(ASKS)
+  const { ready, drawn } = await say(page)
+  check(
+    without === 1 && loads === 2 && ready && drawn,
+    `${answer} comes for the program, then ${how}: ${without} loads, then ${loads}, the game ${ready && drawn ? 'runs' : 'does not run'}`
+  )
+  await page.close()
+}
 await browser.close()
 server.close()
 console.log(bad ? `BAD ${bad} times` : 'It always goes on')
