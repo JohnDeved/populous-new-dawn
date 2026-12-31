@@ -4,7 +4,7 @@
  * else.
  */
 import { apart, CELL, nearest } from '../mind.ts'
-import type { Deed, Dot, House, Known, Me, Mind, Numbers, Place, Values } from '../mind.ts'
+import type { Deed, Dot, House, Known, Me, Mind, Numbers, Place, Someone, Values } from '../mind.ts'
 
 export const numbers = {
   /** Converting ends with so many people, or after so many seconds. */
@@ -13,9 +13,11 @@ export const numbers = {
   /** So many whole huts come before the Warrior Hut, and before the Temple. */
   school: [1, 0, 6],
   temple: [2, 0, 6],
-  /** Seconds from one class of five to the next in the same school, and how many soldiers there may be. */
+  /** Seconds from one class of five to the next in the same school. */
   trains: [30, 5, 60],
-  army: [30, 15, 80],
+  /** So many soldiers there may be, and such a part of all people: they fill the houses too, and have no children. */
+  army: [50, 15, 80],
+  share: [0.6, 0.3, 1],
   /** Braves who are never trained. */
   braves: [14, 6, 40],
   /** Plans at the same time, and Braves for each. A school gets five. */
@@ -38,6 +40,10 @@ const [REACH, FOLLOWS, CASTS] = [8000, 9 * CELL, 10 * CELL]
 const SCHOOLS: readonly (House | undefined)[] = ['warriorHut', 'temple']
 const SOLDIERS: readonly string[] = ['warrior', 'preacher', 'spy', 'firewarrior']
 
+/** He looks at the land in squares of so many cells, and at the same one not again for so long. */
+const [SQUARE, AGAIN] = [8, 60_000]
+const squareOf = ({ x, y }: Place) => [x, y].map(at => Math.floor(at / CELL / SQUARE)).join()
+
 export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   const { seen, world } = me
   const { home } = world
@@ -57,6 +63,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   /** When he has last sent somebody to each school and to each plan. */
   const taught = new Map<number, number>()
   const crews = new Map<number, number>()
+  /** When he has looked at each square of the land. */
+  const squares = new Map<string, number>()
   const tried: (Place & { until: number })[] = []
 
   const isFoe = (tribe: number) => enemies.some(one => one.tribe === tribe)
@@ -72,6 +80,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
       (sum, [kind, n]) => sum + (SOLDIERS.includes(kind) ? n : 0),
       0
     )
+  /** Then he has two of each school, and twice as many classes. */
+  const isLarge = () => (seen.panel.kinds.brave ?? 0) > 2 * set.braves
   const idle = () => {
     const { at, braves } = seen.panel.idle
     return Math.max(0, braves - (taken.at === at ? taken.braves : 0))
@@ -83,9 +93,18 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   function* meet(dot: Dot): Deed<Known | Dot> {
     yield* me.look(dot)
     const here = [...seen.people.values()].filter(
-      one => apart(one, dot) < TOGETHER && (dot.tribe < 0 ? one.tribe < 0 : isFoe(one.tribe))
+      one => apart(one, dot) < 2 * TOGETHER && (dot.tribe < 0 ? one.tribe < 0 : isFoe(one.tribe))
     )
-    return here.find(one => one.model === 'preacher') ?? nearest(here, dot)[0] ?? dot
+    if (!here.length) return dot
+    return dot.tribe < 0 ? nearest(here, dot)[0]! : crowd(here)
+  }
+  /** Where a Blast reaches most of them. It ends a sermon, and kills the Shaman, so these two count more. */
+  function crowd(foes: Someone[]): Someone {
+    const worth = ({ model }: Someone) => (model === 'preacher' || model === 'shaman' ? 6 : 1)
+    const reached = (at: Someone) =>
+      worth(at) +
+      foes.reduce((sum, one) => sum + (apart(one, at) < TOGETHER / 2 ? worth(one) : 0), 0)
+    return foes.reduce((best, one) => (reached(one) > reached(best) ? one : best))
   }
   function* defend(foe: Dot, her: Dot | undefined): Deed {
     const { now, panel } = seen
@@ -148,10 +167,14 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
       one =>
         SCHOOLS.includes(one.house) &&
         one.state === 'whole' &&
-        now >= (taught.get(one.id) ?? 0) + 1000 * set.trains
+        now >= (taught.get(one.id) ?? 0) + (1000 * set.trains) / (isLarge() ? 2 : 1)
     )
     if (!school) return false
-    if ((panel.kinds.brave ?? 0) <= set.braves || soldiers() >= set.army) return false
+    if (
+      (panel.kinds.brave ?? 0) <= set.braves ||
+      soldiers() >= Math.min(set.army, set.share * panel.people)
+    )
+      return false
     me.says = `trains at a ${school.house}`
     taught.set(school.id, now)
     yield* me.send({ kind: 'brave', count: 5 }, school)
@@ -164,7 +187,9 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     if (plans.some(({ id }) => !crews.has(id)) || plans.length >= set.plans) return false
     if ((plans.length && idle() < 2) || (seen.panel.kinds.brave ?? 0) < 3) return false
     if (houses.length + plans.length >= 45) return false
-    const has = (what: House) => [...houses, ...plans].some(one => one.house === what)
+    const most = isLarge() ? 2 : 1
+    const has = (what: House) =>
+      [...houses, ...plans].filter(one => one.house === what).length >= most
     const huts = houses.filter(one => one.state === 'whole' && one.house === 'hut').length
     const school = (
       [
@@ -178,16 +203,17 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
 
   // Away
 
+  /** The one of ours who is nearest to the enemy, when the army is away. */
+  function foremost(): Dot | undefined {
+    if (!isWaving || !enemies[0]) return undefined
+    const own = seen.dots.filter(({ what, tribe }) => what === 'people' && tribe === world.me)
+    const away = own.filter(one => apart(one, home) > 1.5 * HOME)
+    return nearest(away, enemies[0].home)[0]
+  }
   /** She follows the army, and casts at whom he sees there. */
-  function* aids(her: Dot): Deed {
-    const { now, panel, dots, people } = seen
-    if (!isWaving || now < busyUntil || !enemies[0]) return false
-    const own = dots.filter(({ what, tribe }) => what === 'people' && tribe === world.me)
-    const [front] = nearest(
-      own.filter(one => apart(one, home) > 1.5 * HOME),
-      enemies[0].home
-    )
-    if (!front) return false
+  function* aids(her: Dot, front: Dot): Deed {
+    const { now, panel, people } = seen
+    if (now < busyUntil) return false
     if (apart(her, front) > FOLLOWS) {
       if (now < calledAt + 6000) return false
       calledAt = now
@@ -200,12 +226,10 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     const near = [...people.values()].filter(
       one => isFoe(one.tribe) && seen.now - one.at < 500 && apart(one, her) < CASTS
     )
-    const [foe] = nearest(near, her)
-    if (!foe) return false
+    if (!near.length) return false
     busyUntil = now + 1400
     me.says = 'casts blast in the battle'
-    const known = (model: string) => near.find(one => one.model === model)
-    yield* me.cast('blast', known('preacher') ?? known('shaman') ?? foe)
+    yield* me.cast('blast', crowd(near))
     return true
   }
 
@@ -229,13 +253,28 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     }
     me.says = 'looks for the enemy'
     const { home: theirs } = enemies[Math.floor(world.chance() * enemies.length)]!
-    const aside = () => (isLost ? (world.chance() - 0.5) * 16_000 : 0)
-    const place = { x: (theirs.x + aside()) & 0xffff, y: (theirs.y + aside()) & 0xffff }
-    yield* me.look(place)
+    let place: Place | undefined = theirs
+    for (let i = 0; i < 6 && place && !goal(from); i++) {
+      yield* me.look(place)
+      squares.set(squareOf(place), seen.now)
+      place = unseen(theirs)
+    }
+    if (goal(from)) attackAt = -1e9
+    // Where his Shaman comes back, or from there to somewhere else
+    else yield* me.send('army', isLost && place ? place : theirs)
     isLost = !goal(from)
-    if (isLost) yield* me.send('army', place)
-    else attackAt = -1e9
     return true
+  }
+  /** The nearest land there at which he has not looked for a while. */
+  function unseen(to: Place): Place | undefined {
+    const places: Place[] = []
+    for (let y = SQUARE / 2; y < 128; y += SQUARE)
+      for (let x = SQUARE / 2; x < 128; x += SQUARE) {
+        const place = { x: x * CELL, y: y * CELL }
+        const at = squares.get(squareOf(place)) ?? -1e9
+        if (world.heights[y * 128 + x]! > 0 && at < seen.now - AGAIN) places.push(place)
+      }
+    return nearest(places, to)[0]
   }
   /** Of all enemies that he knows. A house is worth a longer way. */
   function goal(from: Place) {
@@ -271,7 +310,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
           yield* me.pause('blast', !blasts)
           continue
         }
-        const isIdle = her && !converts && !isWaving && !foe && seen.now > busyUntil
+        const front = foremost()
+        const isIdle = her && !converts && !front && !foe && seen.now > busyUntil
         if (isIdle && seen.now > calledAt + 20_000 && apart(her, home) > 4000) {
           calledAt = seen.now
           me.says = 'calls her home'
@@ -280,7 +320,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
         }
         if (foe && (yield* defend(foe, her))) continue
         if (converts && her && seen.now > busyUntil && (yield* convert(her))) continue
-        if (her && !converts && !foe && (yield* aids(her))) continue
+        if (her && front && !converts && !foe && (yield* aids(her, front))) continue
         if (yield* mans()) continue
         if (yield* train()) continue
         if (yield* build()) continue
