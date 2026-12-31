@@ -54,6 +54,8 @@ const DARKER = 0.66
 const [OWN, FRESH] = [0.5, [97, 68, 46]] as const
 /** Heaps have their full size around what is so wide, in units of the map. */
 const WIDE = 700
+/** What lies on the ground is painted as if it were so much nearer, or the ground would cover it. */
+const NEARER = 300
 /** It trembles so far to each side, in units of the map. */
 const TREMBLES = 5
 /** Clouds of dust around a foot: how many at the most, one for so many units of its edge, turns that each lasts, and how far it rolls. */
@@ -483,6 +485,9 @@ export class Digs {
       const { middle } = mover
       this.aside[0] = middle[2]! + (middle[0]! - middle[2]!) * turnPart
       this.aside[1] = middle[3]! + (middle[1]! - middle[3]!) * turnPart
+      const [x, y] = [mover.x + this.aside[0]!, mover.y + this.aside[1]!]
+      if (!stage.view.locate(x, y, stage.ground.heightAt(x, y))) continue
+      this.aside[2] = stage.view.found.depth
       let foot = 0
       for (let i = 0; i < WAYS; i++) foot = Math.max(foot, this.farAt(mover, i, turnPart))
       // As many from the first to the last, or all would find other places when their number changes
@@ -499,8 +504,8 @@ export class Digs {
     }
   }
 
-  /** Where the middle of the outline of the mover that is drawn is, from its place. */
-  private readonly aside = new Float64Array(2)
+  /** Where the middle of the outline of the mover that is drawn is, from its place, and the depth there. */
+  private readonly aside = new Float64Array(3)
 
   /** Was it moving when this began? That is the same all the time, or what depends on it would flicker. */
   private wasMoving(mover: Mover, time: number): boolean {
@@ -633,7 +638,10 @@ export class Digs {
     const column = shortest(x - camera.x * 512) >> 9
     const row = shortest(y - camera.y * 512) >> 9
     if (Math.max(Math.abs(column), Math.abs(row)) >= REACH) return false
-    const bucket = bucketOf(view.found.depth, -300)
+    // Before the ground under it. But what lies behind a thin stone must not come before the stone
+    const { depth } = view.found
+    const behind = depth - this.aside[2]!
+    const bucket = bucketOf(depth, behind > 0 ? -Math.min(behind, NEARER) : -NEARER)
     this.size.stand(bucket)
     sorted.begin(bucket, cellOf(column, row), STEP.sprite)
     sorted.share = share

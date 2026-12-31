@@ -224,7 +224,7 @@ export class Clouds {
   readonly at = LEVELS.map(() => uniform(new Vector3()))
   /**
    * All heights are so much smaller far out, or the clouds would be rings around the small ball of the world. Only
-   * `Sight` and `sunlit` know that: a place counts as if it were 1.
+   * `Sight`, `Rays` and `sunlit` know that: a place counts as if it were 1.
    */
   readonly size = uniform(1)
   /** So much the fine billows take away now. */
@@ -357,20 +357,6 @@ export class Clouds {
     const fine = this.billow(vec3(at.x.mul(6), 0.4, bent.mul(15)))
     const finest = this.billow(vec3(at.x.mul(14), 0.7, bent.mul(33)))
     return smoothstep(0.1, 0.9, wide.mul(0.58).add(fine.mul(0.3)).add(finest.mul(0.12)))
-  }
-
-  /** So much light comes past the clouds of a level at a place on the map, given from the camera. */
-  open(place: Node<'vec2'>, level: number): Node<'float'> {
-    const at = vec3(this.at[level]!).toVar()
-    const { foot, thick } = LEVELS[level]!
-    const heap = this.heap(place, { at, mask: MASKS[level]! }).x.toVar()
-    // Its billows part the light
-    If(heap.greaterThan(0), () => {
-      const inside = vec3(place.x, foot + thick * 0.15, place.y)
-      const billow = this.billow(inside.add(vec3(at.x, at.y.negate(), at.z)).div(BILLOW))
-      heap.subAssign(billow.mul(ROUGH[0]))
-    })
-    return smoothstep(-0.05, 0.12, heap).oneMinus()
   }
 
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
