@@ -411,18 +411,20 @@ test('nobody fills the screens of the others with chat', () => {
   assert.ok(lines > 50 && lines < 100, `${lines}`)
 })
 
-test('a room has room for few lines, but a player with a seat always comes back', () => {
+test('dead lines take no place from people, and a player with a seat always comes back', () => {
   const { place, a } = playing()
   // Refused lines whose pages do not hang up
-  place.sockets.push(
-    ...range(62).map(() => new (a.socket.constructor as new () => typeof a.socket)())
-  )
+  const Socket = a.socket.constructor as new () => typeof a.socket
+  const push = (many: number) => place.sockets.push(...range(many).map(() => new Socket()))
   const come = (id: string) =>
     place.match.fetch(new Request(`http://x/?${new URLSearchParams({ id, version: '1' })}`)).status
-  assert.equal(come('0123456789012345'), 503)
+  push(50)
+  assert.notEqual(come('0123456789012345'), 503)
+  push(11)
+  assert.equal(come('0123456789012346'), 503)
   assert.equal(come(''), 503)
   a.gone()
-  place.sockets.push(new (a.socket.constructor as new () => typeof a.socket)())
+  push(1)
   assert.notEqual(come('ann'.padEnd(20, '-')), 503)
   assert.equal(new Page(place, place.sockets.at(-1)!).room().you, 0)
 })
