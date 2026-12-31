@@ -52,8 +52,8 @@ const [SKY, DOWN] = [40, 88]
  * down the eye keeps a way from the land by which that is out of the picture.
  */
 const TRIANGLE = 300
-/** What it looks at is no farther away than so many times the usual way. Beyond that it is in the air. */
-const REACH = 1.6
+/** What it looks at is so many times the usual way from it, at least and at most. Beyond that it is in the air. */
+const [CLOSEST, REACH] = [0.2, 1.6]
 /** Seconds to 1/e in which keys change its height, and in which the lens gets wider. */
 const [CLIMBS, WIDENS] = [0.2, 0.3]
 const DEGREE = Math.PI / 180
@@ -368,8 +368,8 @@ export class Zoom {
     const before = over * Math.sin(look)
     const inside = before ** 2 - over ** 2 + (radius + raise) ** 2
     const land = before - Math.sqrt(inside)
-    const most = REACH * camera.back!
-    const back = land > 0 ? Math.min(land, most) : most
+    const usual = camera.back!
+    const back = land > 0 ? Math.min(Math.max(land, CLOSEST * usual), REACH * usual) : REACH * usual
     const [along, up] = [back * Math.cos(look), over - back * Math.sin(look)]
     const ahead = Math.atan2(along, up)
     camera.back = back
