@@ -729,14 +729,17 @@ export class Match extends DurableObject<unknown> {
   }
 
   /**
-   * The end of a turn. We never wait for somebody: who is late has his order in a later turn. Only if no player is
-   * heard the clock stands, for example when the net of one house is gone, or all of them would be out.
+   * The end of a turn. We never wait for somebody: who is late has his order in a later turn. But if no player is
+   * heard, for example because the net of one house is gone, the clock stands, or all of them would be out. Once one
+   * team is left it is decided, and goes on to its end.
    */
   private close() {
     const { seats } = this.room!
-    const isHeard = (one: Player | null) => one && !one.out && this.turn - one.heard < ALONE
+    const left = seats.flatMap(one => (one && !one.out ? one : []))
+    const isDecided = left.every(({ team }) => team === left[0]!.team)
+    const isHeard = left.some(({ heard }) => this.turn - heard < ALONE)
     if (this.turn >= LONGEST) for (const line of this.lines()) this.refuse(line, 'over')
-    if (!this.players().length || !seats.some(isHeard)) {
+    if (!this.players().length || !left.length || !(isHeard || isDecided)) {
       this.timer = undefined
       return this.mark()
     }

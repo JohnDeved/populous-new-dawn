@@ -77,13 +77,25 @@ test('when no player is heard the clock stands, and nobody is out', () => {
   assert.equal(a.room().seats[1]!.out, true)
 })
 
-test('who is out does not keep the clock running for players who are not heard', () => {
-  const { place, a, b } = playing()
-  const cat = place.join('cat')
+test('who is out does not keep the clock running, but once one team is left the match comes to its end', () => {
+  const place = new Place()
+  const [a, b, c] = ['ann', 'bob', 'cat'].map(name => place.join(name, { new: '1' })) as [
+    Page,
+    Page,
+    Page,
+  ]
+  for (const page of [a, b, c]) page.ready()
+  a.say({ start: true })
   a.say({ leave: true })
-  answer(100, a, cat)
-  assert.equal(b.room().seats[1]!.out, false)
-  assert.ok(b.turn() < 16 * 12)
+  answer(100, a)
+  assert.deepEqual([a.turn(), a.room().seats[1]!.out], [15 * 12, false])
+  // He is back, wins, and closes his tab without a word
+  b.say('here')
+  c.say({ leave: true })
+  b.gone()
+  answer(70, a, c)
+  assert.equal(a.room().seats[1]!.out, true)
+  assert.deepEqual(place.join('dan').socket.got, [{ refused: 'over' }])
 })
 
 test('after four hours all read once that the match is over, and nobody comes in again', () => {
