@@ -82,13 +82,19 @@ test('after a sleep with the clock standing all read who is back, and nobody els
   const cat = place.join('cat')
   answer(25, cat)
   place.wake()
-  const here = () => [a, cat].map(page => page.room().seats.map(one => one?.here))
+  const here = () => [a, cat].map(page => page.room().seats.flatMap(one => one?.here ?? []))
   a.say('here')
-  assert.deepEqual(here(), Array(2).fill([true, false, undefined, undefined]))
+  assert.deepEqual(here(), [
+    [true, false],
+    [true, false],
+  ])
   pass(500)
   b.say('here')
   answer(30, a, b)
-  assert.deepEqual(here(), Array(2).fill([true, true, undefined, undefined]))
+  assert.deepEqual(here(), [
+    [true, true],
+    [true, true],
+  ])
 })
 
 test('who is out does not keep the clock running, but once one team is left the match comes to its end', () => {
