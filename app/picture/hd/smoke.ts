@@ -131,16 +131,16 @@ export class Smoke {
 
 const soft = (part: number) => part * part * (3 - 2 * part)
 
-/** Soft chance, 0 to 1, that goes on at its edges. */
-function chancePicture(): DataTexture {
-  const sum = new Float32Array(SIDE * SIDE)
+/** Soft chance, 0 to 1, that goes on at its edges, in layers that are each twice as fine and half as strong. */
+export function chancePicture(side = SIDE, layers = 3): DataTexture {
+  const sum = new Float32Array(side * side)
   let seed = 7
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (const [layer, share] of [1, 0.5, 0.25].entries()) {
+  for (const [layer, share] of Array.from({ length: layers }, (_, i) => 0.5 ** i).entries()) {
     const dots = DOTS << layer
     const values = Float32Array.from({ length: dots * dots }, next)
-    for (let i = 0; i < SIDE * SIDE; i++) {
-      const [x, y] = [((i % SIDE) * dots) / SIDE, (Math.floor(i / SIDE) * dots) / SIDE]
+    for (let i = 0; i < side * side; i++) {
+      const [x, y] = [((i % side) * dots) / side, (Math.floor(i / side) * dots) / side]
       const [left, top] = [Math.floor(x), Math.floor(y)]
       const at = (column: number, row: number) => values[(row % dots) * dots + (column % dots)]!
       const [u, v] = [soft(x - left), soft(y - top)]
@@ -152,8 +152,8 @@ function chancePicture(): DataTexture {
   const [least, most] = [Math.min(...sum), Math.max(...sum)]
   const made = new DataTexture(
     Uint8Array.from(sum, value => ((value - least) / (most - least)) * 255),
-    SIDE,
-    SIDE,
+    side,
+    side,
     RedFormat
   )
   made.wrapS = made.wrapT = RepeatWrapping
