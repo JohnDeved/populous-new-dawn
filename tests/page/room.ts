@@ -202,7 +202,7 @@ for (const [what, value, before, file] of [
   await waits(page)
   await page.waitForTimeout(LATER)
   report(await ready.isEnabled(), '  and once it has come')
-  // Or the server keeps the place of her for a while
+  // Or the server keeps her place for a while
   await page.evaluate(() => room.leave())
   await page.context().close()
 }
@@ -308,11 +308,11 @@ for (const [width, height] of PHONES) {
   await button(page, 'Match').tap()
   await page.locator('.pop-row', { hasText: 'In a match, long lines' }).getByRole('button').tap()
   await page.locator('.pop-chat').waitFor()
-  await page.evaluate(chat => game.action(chat), CHAT)
+  await page.evaluate(what => game.action(what), CHAT)
   await page.locator('.pop-types input:focus').waitFor()
   const { found } = await buttons(page)
   const lowest = Math.max(...Object.values(found).map(([, , , bottom]) => bottom!))
-  const seen = await page.evaluate(top => {
+  const seen = await page.evaluate(least => {
     const box = document.querySelector('.pop-types')!.getBoundingClientRect()
     const all = [...document.querySelectorAll('.pop-types :is(td, .pop-watchers, input)')]
     const isIn = all.map(one => {
@@ -322,7 +322,7 @@ for (const [width, height] of PHONES) {
     const lines = document.querySelector('.pop-types > div')!
     const last = lines.querySelector('p:last-child')!.getBoundingClientRect()
     return {
-      top: box.top >= top && box.bottom <= innerHeight,
+      top: box.top >= least && box.bottom <= innerHeight,
       all: isIn.length === 14 && isIn.every(Boolean),
       last: last.bottom <= lines.getBoundingClientRect().bottom + 1,
       height: lines.clientHeight,
@@ -336,9 +336,9 @@ for (const [width, height] of PHONES) {
     page
       .locator('.pop-types input')
       .evaluate(
-        (field, code) =>
+        (field, number) =>
           void field.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Escape', keyCode: code, bubbles: true })
+            new KeyboardEvent('keydown', { key: 'Escape', keyCode: number, bubbles: true })
           ),
         keyCode
       )
