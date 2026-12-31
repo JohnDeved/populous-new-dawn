@@ -40,6 +40,7 @@ import { absent } from './late.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
+import { knows } from './match/line.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
@@ -304,6 +305,9 @@ async function start() {
     rest: () => mods.rest(true),
     reach: update.reach,
     updateFor: update.inRoom,
+    stands: () => flow.ready && picture.isSettled,
+    look: () => camera.look,
+    opens: () => camera.opens,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
@@ -354,7 +358,7 @@ async function start() {
     },
     rescue(error) {
       if (room.match) {
-        // The seat is his for a minute
+        // The seat is his for five minutes
         reports.stop(error, [['Join again', reload], menu])
         return reload
       }
@@ -459,6 +463,10 @@ async function start() {
     if (test?.stands || watch.begin(now)) return
     // The original stands still while it shows one
     if (show.playing) return show.waits ? undefined : notes.begun()
+    if (picture.changes && !flow.loads) {
+      last = now
+      return notes.cover()
+    }
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000
@@ -475,9 +483,12 @@ async function start() {
       fingers: controls.fingers,
       finger,
       full: offer(),
+      talks: room.state === 'plays' && !room.watches,
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock
+    const guide = room.guide(turnPart)
+    camera.follow(guide?.look, guide?.seat)
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
     camera.isFree = hd !== 'off' && !look.exact
@@ -562,8 +573,9 @@ async function start() {
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
-  // Before whatever he came to play, such as a mission or the match of a friend. ?welcome asks once more
-  const asks = address.has('welcome') || (isNew && !plain && !isProgram)
+  // Before whatever he came to play, such as a mission or the match of a friend, but not when he comes back into a
+  // match. ?welcome asks once more
+  const asks = address.has('welcome') || (isNew && !plain && !isProgram && !knows(link))
   if (asks && !update.comesBack) await welcome()
   if (scene) await showScene(scene)
   else if (test) await test.run()

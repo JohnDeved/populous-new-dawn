@@ -86,6 +86,8 @@ interface Icon {
   height: number
   colour: number
   rank: number
+  /** How far it is from the edge of the ball: 0 where it is gone, 1 where all of it shows. */
+  near: number
 }
 const NO_ICON: Icon = {
   id: 0,
@@ -96,6 +98,7 @@ const NO_ICON: Icon = {
   height: 0,
   colour: 0,
   rank: 0,
+  near: 1,
 }
 /** Where it can go when another one is there, in parts of its size. */
 const ASIDE = [
@@ -109,6 +112,15 @@ const ASIDE = [
 ] as const
 /** Two are apart if their middles are farther from each other than this part of their sizes. */
 const TOUCH = 0.86
+/**
+ * One keeps its place aside while it does not lie more than this on others, and goes back over what it means only
+ * once there is so much room. Else it would hop to and fro while the ball turns.
+ */
+const [STAYS, RETURNS] = [0.7, 1.05]
+/** Seconds to 1/e in which one slides to another place. */
+const SLIDES = 0.16
+/** So faint ones are in nobody's way. */
+const FAINT = 0.3
 /** Seconds to 1/e in which one comes or goes. */
 const COMES = 0.12
 /** The edge in the colour of the tribe, in units. */
@@ -137,6 +149,8 @@ export interface OnScreen {
   locate(x: number, y: number): { x: number; y: number }
   /** Where the picture of what stands there has its middle, if that is not on it. */
   above?(x: number, y: number): { x: number; y: number }
+  /** After `above`: 0 at the edge of the ball, where it leaves the view, and 1 a little before it. */
+  near?(): number
   /** The corner of a cell, that may lie beyond the edge. */
   clamped(x: number, y: number): { x: number; y: number }
 }
@@ -179,6 +193,9 @@ export class Marks {
   private readonly icons: Icon[] = []
   private iconCount = 0
   private readonly shares = new Float32Array(IDS + 48)
+  /** By id too: its place in ASIDE, and how far aside it is on its way there, in parts of its size. */
+  private readonly slots = new Uint8Array(IDS + 48)
+  private readonly aside = new Float32Array(2 * (IDS + 48))
   /** So much of the marks shows, and whether one sees how far Towers and spells reach. */
   fades = { people: 1, buildings: 1, ranges: true }
   /** Asked for each object, so found once per picture. */
@@ -539,6 +556,7 @@ export class Marks {
     icon.picture = picture
     icon.x = x
     icon.y = y
+    icon.near = disc.near?.() ?? 1
     icon.width = banks.pictures[EFFECTS]!.width[picture]!
     icon.height = banks.pictures[EFFECTS]!.height[picture]!
     // Vehicles have a picture for each tribe, and Heads belong to nobody
@@ -548,34 +566,50 @@ export class Marks {
   }
 
   private arrange(dt: number): void {
-    const { flat, icons, iconCount, shares, pixels } = this
+    const { flat, icons, iconCount, shares, slots, aside, pixels } = this
     const share = 1 - Math.exp(-dt / COMES)
+    const slide = 1 - Math.exp(-dt / SLIDES)
     const placed: Icon[] = []
     for (const icon of icons.slice(0, iconCount).toSorted((a, b) => b.rank - a.rank)) {
-      const { x, y, width, height, id, picture, colour } = icon
-      let isFree = false
-      for (const [right, down] of ASIDE) {
-        icon.x = x + right * width
-        icon.y = y + down * height
-        isFree = placed.every(
-          other =>
-            Math.abs(other.x - icon.x) > ((other.width + width) / 2) * TOUCH ||
-            Math.abs(other.y - icon.y) > ((other.height + height) / 2) * TOUCH
-        )
-        if (isFree) break
-      }
-      if (isFree) placed.push(icon)
-      else [icon.x, icon.y] = [x, y]
-      const shown = (shares[id]! += (Number(isFree) - shares[id]!) * share)
+      const { x, y, width, height, id, picture, colour, near } = icon
+      const slot = this.slotOf(icon, placed)
+      const isFree = slot >= 0
+      if (isFree) slots[id] = slot
+      const [right, down] = ASIDE[slots[id]!]!
+      icon.x = x + right * width
+      icon.y = y + down * height
+      if (isFree && near > FAINT) placed.push(icon)
+      // Who comes is at his place at once
+      const way = shares[id]! < 0.02 ? 1 : slide
+      const across = (aside[2 * id]! += (right - aside[2 * id]!) * way)
+      const along = (aside[2 * id + 1]! += (down - aside[2 * id + 1]!) * way)
+      shares[id]! += (Number(isFree) - shares[id]!) * share
+      const shown = shares[id]! * near
       if (shown < 0.02) continue
-      let [left, top] = [icon.x - width / 2, icon.y - height / 2]
+      let [left, top] = [x + (across - 0.5) * width, y + (along - 0.5) * height]
       if (pixels)
         [left, top] = [left, top].map(one => Math.round(one * pixels) / pixels) as [number, number]
       if (colour >= 0)
-        for (const [right, down] of EDGES)
-          flat.picture(picture, left + right, top + down, shown, SHAPE, colour)
+        for (const [toRight, toDown] of EDGES)
+          flat.picture(picture, left + toRight, top + toDown, shown, SHAPE, colour)
       flat.picture(picture, left, top, shown)
     }
+  }
+
+  /** The place in ASIDE where an icon lies on none of these, or -1. It stays where it is while it can. */
+  private slotOf({ x, y, width, height, id }: Icon, placed: readonly Icon[]): number {
+    const isFree = (slot: number, touch: number) => {
+      const [right, down] = ASIDE[slot]!
+      return placed.every(
+        other =>
+          Math.abs(other.x - x - right * width) > ((other.width + width) / 2) * touch ||
+          Math.abs(other.y - y - down * height) > ((other.height + height) / 2) * touch
+      )
+    }
+    const now = this.slots[id]!
+    if (now && isFree(0, RETURNS)) return 0
+    if (isFree(now, STAYS)) return now
+    return ASIDE.findIndex((_, slot) => isFree(slot, TOUCH))
   }
 
   /** The picture of HFX for a building, vehicle or Head that is seen, or -1. */

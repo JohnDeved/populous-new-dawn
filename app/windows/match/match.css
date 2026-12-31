@@ -549,6 +549,10 @@
     width: 100%;
   }
 }
+/* Below the words, and not beside a name for it */
+.pop-next {
+  margin: calc(8 * var(--u)) 0 calc(12 * var(--u));
+}
 .pop-join {
   display: flex;
   gap: calc(6 * var(--u));
@@ -722,22 +726,35 @@
     border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
     pointer-events: auto;
 
-    :is(span, button) {
-      min-height: calc(18 * var(--u));
-      align-content: center;
-    }
     button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(7 * var(--u));
+      min-height: calc(18 * var(--u));
+      min-width: 0;
       border: 0;
       background: none;
       outline: none;
       #windows & {
         color: var(--cream);
       }
-      &:not([aria-pressed='true'], :hover, :focus-visible) {
-        opacity: 0.6;
-      }
       &[aria-pressed='true'] {
         box-shadow: 0 calc(-1 * var(--u)) var(--cream) inset;
+      }
+      /* The name is darker than the number, and gives way. The number has room for three digits, so nothing jumps */
+      :first-child {
+        opacity: 0.7;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      &:is(:hover, :focus-visible) :first-child {
+        opacity: 1;
+      }
+      :nth-child(2) {
+        min-width: 3ch;
+        text-align: left;
       }
     }
     @media (pointer: coarse) {
@@ -754,12 +771,15 @@
     text-align: center;
     &:has(nav) {
       top: calc(6 * var(--u));
+      /* In the middle of the whole window, so the names stay where they are when the panel comes or goes */
+      translate: calc(var(--world, 0px) / -2);
     }
     /* Below the buttons for fingers */
     @media (pointer: coarse) {
       &,
       &:has(nav) {
         top: calc(56px + env(safe-area-inset-top));
+        translate: none;
       }
     }
   }
@@ -767,15 +787,50 @@
     margin: 0 0 calc(3 * var(--u));
   }
   .pop-chat {
+    /* The line above it is for the room */
+    border: 0;
+    padding: 0;
     position: absolute;
     left: calc(38 * var(--u));
     bottom: calc(26 * var(--u));
     width: min(260 * var(--u), 100% - 42 * var(--u));
+    box-sizing: border-box;
+    /* Below the buttons for fingers. Only the lines give way, so the names and the field are always there */
+    --top: calc(24 * var(--u));
+    max-height: calc(100% - 26 * var(--u) - var(--top));
+    @media (pointer: coarse) {
+      --top: calc(56px + env(safe-area-inset-top));
+    }
+    > * {
+      flex: none;
+    }
+    > div {
+      flex: 0 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column-reverse;
+      overflow: hidden auto;
+      scrollbar-width: none;
+      touch-action: pan-y;
+      > div {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: calc(6 * var(--u));
+      }
+    }
   }
   .pop-types {
     pointer-events: auto;
-    box-sizing: border-box;
     border: calc(8 * var(--u)) solid transparent;
     border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
+    /* Over the keyboard on the glass, with the last four lines */
+    @media (pointer: coarse) and (max-aspect-ratio: 1) {
+      bottom: 42%;
+      max-height: calc(58% - var(--top));
+      p:nth-last-child(n + 5):not(.pop-watchers) {
+        display: none;
+      }
+    }
   }
 }

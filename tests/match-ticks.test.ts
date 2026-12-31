@@ -12,6 +12,8 @@ import { booted, playMatch, skip, stateOf } from './match-play.ts'
 const [SCENERY, STONE_HEAD, NO_TREE, EFFECT, DUST, SPLASH] = [5, 9, 7, 7, 0x33, 0x41]
 /** Bits of `render_flags`: its shape stands still, or goes on to a certain one. Of `flags3`: dust, or splashes. */
 const [HELD, RUNS_ON, RAISES_DUST, SPLASHES] = [0x400, 0x800, 0x400000, 0x200000]
+/** The sound of a splash. */
+const SPLASHES_LOUD = 0x2c
 /** Voices for an attack group of one, and of more than three. */
 const [ONE_MARCHES, MANY_MARCH] = [0x2d, 0x30]
 /** Length of a cell. */
@@ -84,8 +86,8 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
     })
     if (match['seat']) return
     // Another guess can count more people in an attack group. It is the same one
-    const march = (cue: number) => match['nameOf']('play_sound', [head.address, cue, 0])
-    assert.equal(march(ONE_MARCHES), march(MANY_MARCH))
+    const march = (cue: number) => match['signOf']('play_sound', [head.address, cue, 0])
+    assert.deepEqual(march(ONE_MARCHES), march(MANY_MARCH))
     const seen = () => {
       const all: string[] = []
       game.each(({ id, model, x, y, frame_time }) => {
@@ -102,14 +104,17 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
       if (ran && !(head.render_flags & RUNS_ON)) stops.push(match.turn)
     }
     const replace = match['replace'].bind(match)
-    match['replace'] = () => {
+    let heard = 0
+    game.events.on('play_sound', (_, cue) => void (cue === SPLASHES_LOUD && heard++))
+    match['replace'] = isBare => {
       // The state with what the player has seen
       match['copies'].redone.take()
       match['copies'].shown.put()
-      const before = seen()
+      const [before, heardBefore] = [seen(), heard]
       match['copies'].redone.put()
-      replace()
+      replace(isBare)
       assert.deepEqual(seen(), before)
+      assert.equal(heard, heardBefore, 'a splash is heard again')
       back++
       if (match.turn <= BEGIN + 12) return
       // Nobody looks there
@@ -159,6 +164,7 @@ test('an attack group is the same, whatever was ordered before it', { skip }, as
   const { globals, engine } = match['game']
   // Every game tells the groups, and as often as the others, also if the turn had fewer ticks on this screen
   match['ticks'].set(0, { frame: 0, random: 0, count: 1 })
+  match['redone'] = match['shown']
   for (const which of ['certain', 'redone', 'again'] as const) {
     // Four groups at their goal. One tick tells every other one
     engine.bytes.fill(0, globals.combat_marches, globals.combat_marches + 88)

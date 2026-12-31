@@ -142,7 +142,7 @@ A plan with `seat: -1` is for somebody without a seat. All else of the plan is t
 | To read or set | |
 | --- | --- |
 | `watches` | He has no seat |
-| `eyes` | The tribe whose panel, colours, messages and voice he has. At first it is the first one with a player. Set another one at any time: it counts from the next tick, and the camera stays where it is. Only before he has seen a turn it flies to the home of the new one. A tribe that is out or empty is not taken. When his own is out he gets the next one |
+| `eyes` | The tribe whose panel, colours, messages and voice he has. At first it is the first one with a player. Set another one at any time: it counts from the next tick, and the camera stays where it is. Only before he has seen a turn it flies to the home of the new one. A tribe that is out or empty is not taken. When his own is out he gets the next one. `undefined` is nobody: the panel is gone, no message comes, and he only hears what everybody hears. What the engine has for one player alone becomes the cue of the others or nothing. The colours, the statistics, the invisible people and the smoke of the buildings stay those of the last eyes. Behind the menu nothing changes until it is closed |
 | `progress` | 0 to 1, how much of the closed turns has been played. For a notice while `behind` is above `GAP` |
 | `winners` | The seats that have won, allies together, or `[]` when all have left. `undefined` until then. The call `over(winners)` tells it once |
 

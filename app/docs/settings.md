@@ -57,7 +57,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 **Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
-**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. He is asked before whatever he came for: the title page, a mission in the address, the link of a match. Nobody is asked before a scene, a recorded game or a speed test, or while a program drives the page (`navigator.webdriver`, or `?nowelcome` in the address). `?welcome` asks again. If a file of it does not come, the game comes without it.
+**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. He is asked before whatever he came for: the title page, a mission in the address, the link of a match. Nobody is asked before a scene, a recorded game or a speed test, when he comes back into a room or a match where he has been, or while a program drives the page (`navigator.webdriver`, or `?nowelcome` in the address). `?welcome` asks again. If a file of it does not come, the game comes without it.
 
 **Who plays in Firefox or Safari** gets a window over the main menu (`app/windows/browser/`): it recommends a Chromium browser such as Chrome, Edge or Opera. The menu waits for the button "Play anyway". Neither Esc nor Enter closes it, so that nobody misses it who hurries through the film. Then it never comes again, `localStorage` keeps that. On an iPhone or iPad it recommends a computer, because every browser there is Safari inside. `?browser` shows it everywhere.
 
@@ -82,7 +82,7 @@ New windows are made with React. The parts look like the original and work with 
 | `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `Sure` | a button that asks once more |
-| `KeyField` | waits for a key after a click |
+| `KeyField` | waits for a key after a click, or for None |
 | `Field` | a line to type into |
 
 **Sizes.** `--u` in CSS is a unit of the interface: a pixel of the original at 640 x 480. Write lengths as `calc(8 * var(--u))`. Where a unit would be smaller than 0.7 CSS pixels it is 1, as on the pages of the menus.

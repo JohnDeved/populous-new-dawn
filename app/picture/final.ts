@@ -31,7 +31,6 @@ import {
   type Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
-import type { Game } from '../../bridge/game.ts'
 import { late } from '../late.ts'
 import type { Looks, Smooth } from '../parts.ts'
 import type { Hd } from './hd/hd.ts'
@@ -40,7 +39,7 @@ import { ON_GROUND, SHOWN } from './stage.ts'
 import type { Own } from './own.ts'
 import { TubePicture } from './tube.ts'
 
-const smaaFile = late(() => import('three/addons/tsl/display/SMAANode.js'))
+export const smaaFile = late(() => import('three/addons/tsl/display/SMAANode.js'))
 
 /** How often a card looks at each pixel for edges. */
 const SAMPLES: Partial<Record<Smooth, number>> = { msaa2: 2, msaa4: 4, msaa8: 8 }
@@ -64,7 +63,6 @@ interface Pass {
 }
 
 export class Final {
-  private readonly game: Game
   private readonly renderer: WebGPURenderer
   private readonly scene: Scene
   private readonly camera: Camera
@@ -100,15 +98,7 @@ export class Final {
   /** A method that takes a moment to load. */
   private smaa: typeof import('three/addons/tsl/display/SMAANode.js') | undefined
 
-  constructor(
-    game: Game,
-    renderer: WebGPURenderer,
-    scene: Scene,
-    camera: Camera,
-    looks: Looks,
-    mods: Own
-  ) {
-    this.game = game
+  constructor(renderer: WebGPURenderer, scene: Scene, camera: Camera, looks: Looks, mods: Own) {
     this.mods = mods
     this.renderer = renderer
     this.scene = scene
@@ -128,15 +118,10 @@ export class Final {
     )
   }
 
-  /** Another way to smooth edges. Without its file the card does it. */
+  /** Another way to smooth edges. Its file is there. */
   async restyle(smooth: Exclude<Smooth, 'automatic'>): Promise<void> {
-    try {
-      if (smooth === 'smaa') this.smaa = await smaaFile()
-      this.smooth = smooth
-    } catch (error) {
-      this.smooth = 'msaa4'
-      this.game.complain(error, 'smooth edges')
-    }
+    if (smooth === 'smaa') this.smaa = await smaaFile()
+    this.smooth = smooth
   }
 
   /** Pixels of the world for one of the window: `sharpness`, or what the card allows. `plain`: see `isPlain`. */

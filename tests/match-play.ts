@@ -7,7 +7,7 @@ import { mock } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { GAP, Match } from '../bridge/match.ts'
+import { GAP, Match, TOO_FAR } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { ALLOWED } from '../bridge/match-orders.ts'
@@ -111,11 +111,10 @@ export function stage(game: Game, { people = 30, storm = false, armageddon, bare
   })
 }
 
-/** What somebody hears of people and things: how often each sound, and the attack groups by themselves. */
+/** What somebody hears of people and things, and the attack groups by themselves. */
 export class Ears {
-  readonly sounds = new Map<number, number>()
   readonly marches: March[] = []
-  /** Each of them that comes from a turn, with the turn that was on the screen. */
+  /** Each of them that comes from a turn, with the turn that was on the screen. The plain game has no others. */
   readonly all: Heard[] = []
 
   constructor(game: Game, match: Match) {
@@ -127,8 +126,11 @@ export class Ears {
       if (isMarch || match['plays'])
         this.all.push({ sound, id, isMarch, turn, at: Math.max(match.turn, turn) })
       if (isMarch) this.marches.push({ turn, leader: id, size: sound })
-      else this.sounds.set(sound, (this.sounds.get(sound) ?? 0) + 1)
     })
+  }
+  /** How many there were of these, without some turns. */
+  count(some: ReadonlySet<number>, silent: ReadonlySet<number>): number {
+    return this.all.filter(({ sound, turn }) => some.has(sound) && !silent.has(turn)).length
   }
 }
 export interface Heard {
@@ -159,6 +161,8 @@ function plainly(game: Game, plan: MatchPlan) {
   const next = (turn: number, orders: Match['orders']) => {
     match['orders'].set(turn, orders.get(turn) ?? [])
     match.closed = turn
+    // As if each turn were on a screen, or nobody would hear it
+    match['shown'].turn = turn
     match['playCertain']()
     const state = stateOf(game)
     // They belong to the turn, though it is over
@@ -298,7 +302,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ears: real,
     next: playPlain,
   } = plainly(plain, { ...matchPlan, seat: stays ?? 0 })
-  const { sounds, marches } = real
+  const { marches } = real
   stage(plain, plan)
   const equal: boolean[] = []
   /** The second in which it ends. */
@@ -343,7 +347,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     }
     readonly shown = new Set<number>()
     private ticked = 0
-    /** Turns of a long gap, for example after a restart of the server. */
+    /** Turns of a gap, for example after a restart of the server. Their sounds come too late. */
     readonly silent = new Set<number>()
     private readonly told = new Set<number>()
     private spoke = 0
@@ -452,7 +456,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       match['playCertain'] = () => {
         // It tells the attack groups of the turn before first. After a reload he may have heard them already
         const { certainTurn: turn } = match
-        if (match.closed - turn <= GAP) this.told.add(turn)
+        if (match.closed - turn <= TOO_FAR) this.told.add(turn)
         else if (!this.told.has(turn)) this.silent.add(turn)
         play()
         compare(match, stateOf(game), seat, counts)
@@ -607,10 +611,10 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ends: playing.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
-    sounds: there.map(({ ears }) => {
-      // Some belong to the ticks. The plain game has none
-      const both = [...sounds.keys()]
-      return sum(both.map(sound => ears[0]!.sounds.get(sound) ?? 0)) / sum([...sounds.values()])
+    sounds: there.map(({ ears, silent }) => {
+      // The screen of a player decides about some, and the plain game has none of them
+      const both = new Set(real.all.flatMap(({ sound, isMarch }) => (isMarch ? [] : sound)))
+      return ears[0]!.count(both, silent) / real.count(both, silent)
     }),
     marches: {
       all: marches.length,

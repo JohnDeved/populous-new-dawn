@@ -61,13 +61,14 @@ export class Choice {
   before(): void {
     if (this.isEarly) this.put(this.counts)
   }
-  /** The orders for this turn are carried out, and own ones wait for a later one or not. */
-  after(waits: boolean): void {
-    if (!this.isEarly) return
+  /** The orders for this turn are carried out, and own ones wait for a later one or not. True: now all counts. */
+  after(waits: boolean): boolean {
+    if (!this.isEarly) return false
     this.isEarly = waits
-    if (!waits) return
+    if (!waits) return true
     this.take(this.counts)
     this.put(this.seen)
+    return false
   }
   /**
    * Another state of the match is in memory, and `old` is the one that the player has seen. An order that he saw at

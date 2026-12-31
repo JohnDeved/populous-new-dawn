@@ -330,8 +330,9 @@ test('a key that the game uses is not given to a mod', { skip }, async () => {
   const keys = new Keys(game)
   createOwnKeys(game, keys, actions)
   game.engine.call('set_up_menus')
-  const free = 'J K O U F6 Ctrl+B Shift+B Ctrl+7'.split(' ')
-  const used = 'B G Y Z Shift+Z F8 1 Shift+1 7 T F W Ctrl+A Escape ArrowUp Space'.split(' ')
+  // 7 is only the first key of Firestorm (panel-keys.ts), which is bound like that of a mod
+  const free = 'J K O U F6 Ctrl+B Shift+B Ctrl+7 7'.split(' ')
+  const used = 'B G Y Z Shift+Z F8 1 Shift+1 T F W Ctrl+A Escape ArrowUp Space'.split(' ')
   assert.deepEqual([...free, ...used].filter(actions.isTaken), used)
   actions.bind('mine', { label: 'Mine', key: 'B' })
   assert.equal(actions.keys()[0]!.key, '')

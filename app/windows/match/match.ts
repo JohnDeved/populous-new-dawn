@@ -23,6 +23,8 @@ export interface Needs {
 /** What the components get. */
 export interface Given extends Pick<Needs, 'game' | 'room' | 'settings'> {
   people: People
+  /** The address of the page had a code that is none. */
+  isWrong: boolean
   /** Mods run. Before a match the page is loaded again without them. */
   hasMods(): boolean
   /** Back to the main menu. */
@@ -41,6 +43,7 @@ export function createMatchWindow(needs: Needs): Part {
     room,
     settings,
     people: createPeople(room),
+    isWrong: false,
     hasMods: () => mods.all.some(({ on }) => on),
     onBack() {
       leave()
@@ -68,12 +71,12 @@ export function createMatchWindow(needs: Needs): Part {
     close = undefined
     shown = now
     if (!now) return
-    const Page = now === 'room' ? RoomPage : TalkLayer
-    close = windows.add(`match ${now}`, () => createElement(Page, given))
     const code = link
     link = ''
     if (code === 'new') room.create()
-    else if (code) room.enter(code)
+    given.isWrong = Boolean(code) && code !== 'new' && !room.enter(code)
+    const Page = now === 'room' ? RoomPage : TalkLayer
+    close = windows.add(`match ${now}`, () => createElement(Page, given))
   }
   // Not only with the next tick: when a match begins, the next one comes after its files
   room.on(look)

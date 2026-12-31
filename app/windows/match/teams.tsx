@@ -179,7 +179,7 @@ function Free({
   )
 }
 
-type Deed = readonly [does: () => void, words: ReactNode]
+type Deed = readonly [does: () => void, words: ReactNode, asks?: boolean]
 
 /** What can be done with somebody else: the host moves him, a player only goes to him. */
 function deedsFor({ room, people }: Seen, who: number): Deed[] {
@@ -209,7 +209,8 @@ function deedsFor({ room, people }: Seen, who: number): Deed[] {
       .filter(([to]) => canGo(room, who, to))
       .map(([to, words]): Deed => [() => room.move(to, who), words]),
     mute,
-    [() => room.kick(who), 'Kick'],
+    // He cannot come back
+    [() => room.kick(who), 'Kick', true],
   ]
 }
 const Deeds = ({ given, who, children }: { given: Seen; who: number; children: ReactNode }) => (

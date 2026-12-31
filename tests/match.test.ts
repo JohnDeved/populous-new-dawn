@@ -103,7 +103,7 @@ if (!serve(import.meta.url, playMatch)) {
           assert.ok(result.healed)
           assert.ok(result.turns > plan.seconds * 11, `only ${result.turns} turns`)
           assert.ok(result.orders > 50)
-          for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.1, `sounds ${part}`)
+          for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.05, `sounds ${part}`)
           // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
           const { all, players } = result.marches
           if (plans === SHORT) assert.ok(all > 10, `only ${all} marches`)

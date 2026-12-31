@@ -4,6 +4,7 @@
  *
  * One picture is: the shadow of the sun, the map of lamps, the sky, the world, soft distance and glow.
  */
+import { NETWORK } from '../../../bridge/situation.ts'
 import {
   cross,
   dFdx,
@@ -45,6 +46,8 @@ import { Grass } from './grass.ts'
 import { Falls } from './falls.ts'
 import { Forces } from './forces.ts'
 import { Trails } from './trails.ts'
+import { Digs } from './digs.ts'
+import { Dirt } from './dirt.ts'
 import { type Ground, Materials } from './ground.ts'
 import { Clouds } from './clouds.ts'
 import { Flock } from './flock.ts'
@@ -65,6 +68,8 @@ import { Water } from './water.ts'
 import { Weather } from './weather.ts'
 import { weatheredRoof } from './wet.ts'
 import { Wind } from './wind.ts'
+
+export { detailsFile } from './ground.ts'
 
 /** What each level leaves out. */
 const LEVELS = {
@@ -119,6 +124,8 @@ const SHADY = 0.72
 const OPENS = [0.4, 1.3] as const
 /** On this way the water stops to mirror. */
 const MIRRORS = [0.1, 0.7] as const
+/** On this way the sea becomes one surface, without waves that one sees one by one. */
+const SMOOTH = [0.1, 1] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
 const HAZE = [6, 13.5] as const
 /** The light of a soul that rises. */
@@ -163,6 +170,8 @@ interface Entry {
   pointed: Node<'float'>
   /** Its flat place. */
   point: Node<'vec3'>
+  /** A face of a model: its place in `Digs.dirt`, counted from 1, or 0 if it is clean. */
+  dirt: Node<'float'>
   /** For people and effects: `Hd.onCard`, and how much sun there is, 0 to 1. */
   light: Node<'vec4'>
   sun: Node<'float'>
@@ -205,6 +214,8 @@ export class Hd {
   private readonly heaven: Heaven
   /** What the ground is made of, and what grows on it. */
   readonly materials: Materials
+  readonly digs: Digs
+  readonly view: Stage['view']
   private readonly grass: Grass | undefined
   /** Where people have been. */
   private readonly trails: Trails | undefined
@@ -245,15 +256,17 @@ export class Hd {
     )
     this.clouds = new Clouds(this.air)
     this.sight = new Sight(this.air, view, this.region, this.clouds)
-    this.heaven = new Heaven(renderer, this.air, view, this.region, level, colour =>
+    this.heaven = new Heaven(renderer, this.air, view, this.region, level, (colour, sky) =>
       // As sharp as what the camera looks at, and see `isSky`
-      both(vec4(colour, 1), vec4(1, -1, 0, 1))
+      both(vec4(colour, 1), vec4(1, sky.negate(), 0, 1))
     )
     this.heaven.mesh.renderOrder = PASS.behind
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air)
     this.water.materials = this.materials
+    this.view = stage.view
+    this.digs = this.materials.digs = new Digs(stage, this.air, this.materials, this.smoke)
     this.water.light = this.light
     this.materials.weather = this.weather
     this.materials.gust = place => this.wind.gust(place).div(this.wind.strength.max(0.1))
@@ -274,7 +287,8 @@ export class Hd {
    */
   async mission(goesOn = false): Promise<void> {
     this.still = 0
-    this.heaven.mission()
+    this.heaven.mission(this.stage.game.globals.level_number)
+    this.digs.mission()
     this.trails?.mission()
     this.forces?.mission()
     this.hides(this.stage.ground.fog)
@@ -399,11 +413,15 @@ export class Hd {
     const { weather } = this
     // A map of shadows that rests must meet the same sun as before
     const rests = this.still > 2 && this.hasShadows
-    const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
+    const { shownTurn, stands } = stage.things
+    // The clock runs on in a pause
+    const turns = shownTurn + (stands ? 1 : turnPart)
+    const match = game.globals.session_flags & NETWORK ? turns / 12 : undefined
+    const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven, match)
     if (isNew) weather.takes(air)
     weather.strength = stage.sky.wind
+    this.digs.look(turnPart)
     region.look(view)
-    const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
     const { x, y } = view.camera.value
     shadow.look(region, x / 2, y / 2, view.right.value)
@@ -420,6 +438,7 @@ export class Hd {
     const close = Math.min(Math.max(size - 1, 0), 1)
     this.water.look(turns, view.right.value, close)
     this.water.mirrors.value = 1 - ramp(MIRRORS, view.out)
+    this.water.high.value = ramp(SMOOTH, view.out)
     this.clouds.look(view.camera.value, dt)
     heaven.look(camera, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.still = heaven.stands ? this.still + 1 : 0
@@ -667,6 +686,8 @@ export class Hd {
       const skin = entry.skin()
       const turned = skin.once(entry.turned).toVar()
       const plain = entry.side.toVar()
+      const { home, height, much, size } = this.digs.dirtAt(entry.dirt)
+      const clings = new Dirt(this, point, home, height, much, size)
       const shown = vec3(0).toVar()
       // The rest of its picture is empty
       If(plain.a.greaterThan(0), () => {
@@ -682,7 +703,12 @@ export class Hd {
           free.assign(turned.w)
         })
         const lit = this.onModel(colour, point, side, free, skin).add(colour.mul(pointed))
-        shown.assign(this.hazed(lit, distance, this.solid))
+        const all = lit.toVar()
+        If(entry.dirt.greaterThan(0.5), () => {
+          const earth = clings.on(side, point.y.sub(home.y).max(0)).toVar()
+          all.assign(mix(all, earth.rgb, earth.a))
+        })
+        shown.assign(this.hazed(all, distance, this.solid))
       })
       return vec4(shown, 1).mul(plain.a)
     })()

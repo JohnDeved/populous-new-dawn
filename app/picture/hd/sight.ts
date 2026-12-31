@@ -55,7 +55,7 @@ const FARTHER = [4000, 4200, 5300] as const
  * does not see that: each keeps its outline and its billows, so it stays the same cloud. In place of getting
  * smaller they let this part of the land shine through.
  */
-const [OUT, SMALL, SHEER] = [[1, 2.5], 0.17, 0.4] as const
+const [OUT, SMALL, SHEER] = [[1, 2.5], 0.3, 0.4] as const
 /**
  * In the middle of the world, where one looks, only this part of them is left between these places of the zoom.
  * They get denser from the first to the second of these parts of the way to its edge.
@@ -436,9 +436,11 @@ export class Sight {
       .add(up.mul(0.5).min(0.3))
       .mul(smoothstep(0, 0.28, up).mul(0.65).add(0.35))
       .mul(faces.mul(0.45).add(0.9))
+    // Right before the sun it shines through all that is thin
     const rim = exp(away.mul(-3))
-      .mul(exp(depth.mul(-3)))
       .mul(0.35)
+      .add(exp(away.mul(-14)).mul(1.1))
+      .mul(exp(depth.mul(-3)))
     return vec2(smoothstep(0.08, 0.95, tone), rim)
   }
 }

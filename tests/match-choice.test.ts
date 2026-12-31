@@ -11,8 +11,8 @@ const TURN = 1000 / 12
 const [PERSON, BRAVE, CHOSEN] = [1, 2, 0x80]
 /** In a person: his first order. */
 const ORDERS = 0x8b
-/** Commands: choose only this one, one more, send, cast, keep as a group. */
-const [PICK, PICK_MORE, SEND, CAST, KEEP] = [0x7b, 0x2a, 0x57, 0x51, 0x46]
+/** Commands: choose only this one, one more, let go, send, cast, keep as a group. */
+const [PICK, PICK_MORE, LET_GO, SEND, CAST, KEEP] = [0x7b, 0x2a, 0x1e, 0x57, 0x51, 0x46]
 /** Spells, and what the own Shaman calls when she casts: her word for each spell comes from here on. */
 const [BLAST, LIGHTNING, OWN_CASTS] = [2, 3, 0x74]
 /** Goes to a place on the ground. */
@@ -224,6 +224,59 @@ test('who was chosen by a lost order is not chosen any more', { skip }, async t 
   for (let i = 0; i < 8; i++) turn()
   assert.deepEqual(chosen(), [second.id])
 })
+
+test('who was let go by a lost order can be sent with the next click', { skip }, async t => {
+  const { chosen, game, lose, match, order, people, slower, turn } = await table(t, 250)
+  const [first] = people
+  const { address } = game.player
+  // The order has counted in a guess already, or still waits
+  for (const waits of [false, true])
+    for (const later of [0, 6]) {
+      turn(() => order(PICK, 0, first.id))
+      for (let i = 0; i < 12; i++) turn()
+      // The right button
+      turn(() => {
+        if (waits) slower()
+        order(LET_GO, 0, 0)
+        game.engine.call('set_pointer_tool', 0, address)
+      })
+      lose()
+      for (let i = 0; i < later; i++) turn()
+      assert.deepEqual([chosen(), game.globals.pointer_tool], [[], 0])
+      match.reconnected()
+      for (let i = 0; i < 24; i++) {
+        turn()
+        // With a full hand and nobody chosen the engine would let go once more
+        assert.equal(game.globals.pointer_tool, chosen().length ? SENDS : 0)
+      }
+      assert.deepEqual(chosen(), [first.id])
+    }
+})
+
+test(
+  'a hand that was empty beside chosen people stays empty when a better guess comes',
+  { skip },
+  async t => {
+    const { chosen, game, lose, match, order, people, turn } = await table(t, 250)
+    const [first, second] = people
+    turn(() => order(PICK, 0, first.id))
+    for (let i = 0; i < 12; i++) turn()
+    const replace = match['replace'].bind(match)
+    let back = 0
+    match['replace'] = isBare => (back++, replace(isBare))
+    turn(() => order(PICK_MORE, 0, second.id))
+    lose()
+    // The engine leaves it so after a right click on the map with a building in the hand
+    game.globals.pointer_tool = 0
+    match.reconnected()
+    for (let i = 0; i < 24; i++) {
+      turn()
+      assert.equal(game.globals.pointer_tool, 0)
+    }
+    assert.deepEqual(chosen(), [first.id])
+    assert.ok(back)
+  }
+)
 
 test('no order overtakes an older one', { skip }, async t => {
   const { asked, got, match, order, people, slower, turn } = await table(t, 250)

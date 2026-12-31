@@ -375,10 +375,11 @@ export class Relief {
 }
 
 const WORKER = new URL('./finer-worker.ts', import.meta.url)
+export const finerFile = (): Promise<void> => arrived(WORKER.href)
 /** Tables of a landscape, or its tiles, from a thread of its own. */
 export async function finer(order: Order): Promise<Answer> {
   const { promise, resolve, reject } = Promise.withResolvers<Answer>()
-  await arrived(WORKER.href)
+  await finerFile()
   const worker = new Worker(WORKER, { type: 'module' })
   worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => resolve(data))
   // There is no message if the file could not be loaded

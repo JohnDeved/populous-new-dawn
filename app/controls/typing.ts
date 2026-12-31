@@ -43,7 +43,9 @@ export class Typing {
     field.style.cssText = `position: fixed; inset: 0 auto auto 0; opacity: 0; font-size: 16px;
       pointer-events: none`
     field.addEventListener('input', () => this.hear(field.value))
-    field.addEventListener('keydown', ({ key }) => {
+    field.addEventListener('keydown', ({ key, isComposing, keyCode }) => {
+      // Then they are for the words that the keyboard offers
+      if (isComposing || keyCode === 229) return
       if (key === 'Enter' || key === 'Escape') press(key)
     })
     document.body.append(field)

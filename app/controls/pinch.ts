@@ -58,7 +58,7 @@ export class Pinch {
   /** The fingers are so far apart now. */
   move(way: number): void {
     const { globals } = this.game
-    if (!this.from) return
+    if (!this.from || this.camera.isGuided) return
     const share = way / this.from
     if (globals.draw_mode === GLOBE) {
       if (share < CLOSES) return

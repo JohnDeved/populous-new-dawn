@@ -76,6 +76,19 @@ export interface Camera {
 }
 
 /**
+ * Where a player looks, for another window with another look: the middle of the picture, the direction, and how
+ * far away he is. What does not fit there, such as a zoom between two views, comes as near as it can.
+ */
+export interface Look extends Pick<Camera, 'x' | 'y' | 'angle'> {
+  /** -1 near, 0 the normal view, 1 the high one, 2 the whole world, and all between them. */
+  zoom: number
+  /** So many degrees more than usual he looks down. Only the free zoom has it. */
+  tilt: number
+  /** The view that he has, or that he is on his way to: 0 near, 1 normal, 2 high, 3 the world view. */
+  view: number
+}
+
+/**
  * The window. One unit is a pixel of the original at 640 x 480; everything is laid out in
  * units and multiplied by `scale` once.
  */
@@ -98,6 +111,8 @@ export interface Screen {
    * there is no way, or no need.
    */
   full?: 'button' | 'lit' | 'advice' | undefined
+  /** A match runs, and he can write to the others. */
+  talks?: boolean | undefined
   /**
    * So much larger than the world is what a mission shows over it: `seen`, and more if the player uses
    * his fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
@@ -164,11 +179,13 @@ export interface Picture extends Part {
   change(looks: Partial<Looks>): void
   /** Over when all that was asked for so far is seen, or has failed. */
   readonly settled: Promise<void>
+  /** Whether it is over. Until then a mission would wait too. */
+  readonly isSettled: boolean
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
-  /** What it would come to, whatever is chosen. */
+  /** What it would come to with all else that is chosen, also before the picture has it. */
   readonly automatic: Exclude<Smooth, 'automatic'>
-  /** What `sharpness` would come to in this window, if it is left to us. */
+  /** The same for `sharpness` in this window. */
   readonly autoSharpness: number
   /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
   isEased: boolean
@@ -190,6 +207,8 @@ export interface Picture extends Part {
   readonly works: boolean
   /** Shaders of 2D-HD are being built, and nothing new is drawn. The game waits for it too. */
   readonly dresses: boolean
+  /** The player has chosen another look, and it takes a while. Something should cover the picture. */
+  readonly changes: boolean
   renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
@@ -517,6 +536,10 @@ export interface Bound {
   key: string
   /** Also in the menus, and while the game takes no input. */
   always?: boolean
+  /** It also works while Shift is held, unless something else is on the key with Shift. */
+  withShift?: boolean
+  /** Its heading on the page Controls. Without one it stands with the other keys. */
+  group?: string
 }
 
 export interface Sound extends Part {
@@ -617,10 +640,15 @@ export type ArtName =
 
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
-  /** What can have another key, with the name of its key now. Those of mods have a name for `action`. */
-  list(): readonly { action: number | string; name: string; key: string }[]
+  /**
+   * What can have another key, with the name of its key now, or nothing. What the original has no key for has a name
+   * for `action`, and maybe a heading.
+   */
+  list(): readonly { action: number | string; name: string; key: string; group?: string }[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
   change(action: number | string, event: KeyboardEvent): boolean
+  /** It has no key any more. */
+  clear(action: number | string): void
   reset(): void
 }
 
@@ -971,17 +999,22 @@ export interface Room extends Part {
   readonly notice: string | undefined
   /** Way to the server and back in ms. */
   readonly trip: number | undefined
-  /** The files of the chosen map are here. */
+  /** The files of the chosen map are here, and the picture stands. */
   readonly loaded: boolean
+  /** He has come to a match that is over, and `again` leads to where its players go on. */
+  readonly goesOn: boolean
   readonly result: 'won' | 'lost' | undefined
   /** This page has no part in the match, and only watches it. Not in the room before it. */
   readonly watches: boolean
   /** In place of `result` for somebody who watches: these seats have won, or nobody because all have left. */
   readonly winners: readonly number[] | undefined
-  /** Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one. */
+  /**
+   * Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one, or without a seat
+   * nobody's eyes: then he has no panel.
+   */
   readonly living: readonly number[]
   readonly eyes: number | undefined
-  watch(seat: number): void
+  watch(seat?: number): void
   /** What the match waits for, in a sentence. Nothing: the host can start. */
   readonly missing: string | undefined
   /** Others here have an older game than this page. */

@@ -208,11 +208,14 @@ const STUCK = 200
 const [BESIDE, SOUNDS_BESIDE, LATE] = [36, 12, 6]
 
 /**
- * Work, steps, what a Preacher says and the like: a random number of each screen decides about them. The last one is the
- * rumble of a stone, which only each second one has, and the page counts them in guesses too. And a prayer at a stone
- * head sounds in each turn until the picture of the person has reached its last frame, and only a screen has pictures.
+ * Work, steps, what a Preacher says, who does not find his way just after a click, and the like: the screen of a player
+ * or a random number of it decides about them. The last one is the rumble of a stone, which only each second one has,
+ * and the page counts them in guesses too. And a prayer at a stone head sounds in each turn until the picture of the
+ * person has reached its last frame, and only a screen has pictures.
  */
-const BY_CHANCE = new Set([3, 4, 0x16, 0x33, 0x34, 0x52, 0xbd, 0xbe, 0xbf, 0xc1, 0x9f])
+const BY_SCREEN = new Set([
+  3, 4, 0x16, 0x33, 0x34, 0x52, 0x62, 0xbd, 0xbe, 0xbf, 0xc1, 0xe1, 0xe2, 0x9f,
+])
 
 /** When each Shaman is there and lives: her tribe, and her number or 0. */
 type Life = [turn: number, seat: number, id: number]
@@ -563,8 +566,8 @@ async function plainly({ plan, orders }: WarFile, seat: number, turns: number) {
     match['isNew'] = () => true
     const play = match['playCertain'].bind(match)
     match['playCertain'] = () => {
-      // It is silent about what is long over
-      match.closed = match.certainTurn + 1
+      // It is silent about what is long over, and about what nobody sees yet
+      match['shown'].turn = match.closed = match.certainTurn + 1
       play()
       ends = [match.result, match.out, match.winners].join()
     }
@@ -596,7 +599,7 @@ function compareSounds(heard: Heard[], shown: Set<number>, real: Heard[]): Sound
     counts[what]++
     wrong.push([turn, what, sound, id])
   }
-  const isSure = ({ sound }: Heard) => !BY_CHANCE.has(sound)
+  const isSure = ({ sound }: Heard) => !BY_SCREEN.has(sound)
   const mine = Map.groupBy(heard.filter(isSure), nameOfSound)
   const sure = real.filter(isSure)
   const calm = sure.filter(({ turn }) => isCalm(turn))

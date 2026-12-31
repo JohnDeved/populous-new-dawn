@@ -18,6 +18,8 @@ const [CROSSED, FOOTPRINT, FOLLOWED, BLOCKED, MARKED] = [1, 0x200, 0x20000, 0x80
 /** Bytes of a terrain category; bits of its first, and of its last byte. */
 const CATEGORY_SIZE = 14
 const [ALL_LAND, ALL_SEA, COAST, CORNER_IS_LAND] = [1, 2, 0x3c, 0x80]
+/** `object.model` of a Vault. */
+export const VAULT = 18
 /** Bit of `level_flags`: cells nobody has seen are dark. */
 const FOG = 4
 
@@ -53,17 +55,18 @@ export class Ground {
     this.files = files
   }
 
-  mission(wholeFeet = false): void {
+  mission(wholeFeet = false, sinks = false): void {
     this.waves = needed(this.files, 'data/watdisp.dat')
-    this.turn(wholeFeet)
-    this.turn(wholeFeet)
+    this.turn(wholeFeet, sinks)
+    this.turn(wholeFeet, sinks)
   }
 
   /**
    * The memory holds a new turn: what was now is before. `wholeFeet`: the ground under a building or a
-   * Stone Head never covers its foot. In the original it does from some sides.
+   * Stone Head never covers its foot. In the original it does from some sides. `sinks`: nor that of a Vault that
+   * sinks, because what is under the ground is cut away.
    */
-  turn(wholeFeet = false): void {
+  turn(wholeFeet = false, sinks = false): void {
     const { game, waves } = this
     const { bytes, data } = game.engine
     const start = game.state.cells
@@ -86,7 +89,10 @@ export class Ground {
       const bits =
         (flags & CROSSED ? BIT.crossed : 0) |
         (hasFootprint(flags) ? BIT.footprint : 0) |
-        (wholeFeet && (flags & BLOCKED || hasFootprint(flags)) ? BIT.under : 0) |
+        (wholeFeet &&
+        (flags & BLOCKED || hasFootprint(flags) || (sinks && this.isVault(flags, cell)))
+          ? BIT.under
+          : 0) |
         (flags & FOLLOWED ? BIT.followed : 0) |
         (kind & ALL_SEA && !fog ? BIT.sea : 0)
       const shade = bytes[cell + SHADE]! & 15
@@ -112,6 +118,15 @@ export class Ground {
     this.corners.needsUpdate = true
   }
 
+  /** A Vault that sinks is on this cell. The engine marks what an island lifts in the same way. */
+  private isVault(flags: number, cell: number): boolean {
+    if (!(flags & FOOTPRINT && flags & MARKED)) return false
+    const { engine, globals } = this.game
+    const id = engine.data.getUint16(cell + BUILDING, true) & 0x3ff
+    const address = id && engine.data.getUint32(globals.object_by_id + 4 * id, true)
+    return address !== 0 && this.game.view('object', address).model === VAULT
+  }
+
   /** For the processor: height of a corner as shown, waves included. */
   cornerAt(column: number, row: number): number {
     const corners = this.corners.image.data as Float32Array
@@ -129,15 +144,20 @@ export class Ground {
    * Height of the ground as shown at a place of the map, without waves (0044e940). The original
    * counts in steps of two units, and rounds the way along each side down.
    */
-  heightAt(x: number, y: number, round: (value: number) => number = Math.floor): number {
+  heightAt(
+    x: number,
+    y: number,
+    round: (value: number) => number = Math.floor,
+    part = this.part.value
+  ): number {
     const column = Math.floor(x / 512)
     const row = Math.floor(y / 512)
     const u = round(x / 2) / 256 - column
     const v = round(y / 2) / 256 - row
-    const here = this.level(column, row)
-    const across = this.level(column + 1, row + 1)
-    const right = this.level(column + 1, row)
-    const below = this.level(column, row + 1)
+    const here = this.level(column, row, part)
+    const across = this.level(column + 1, row + 1, part)
+    const right = this.level(column + 1, row, part)
+    const below = this.level(column, row + 1, part)
     if (this.bitsAt(column, row) & BIT.crossed) {
       return u + v < 1
         ? here + round((right - here) * u) + round((below - here) * v)
@@ -153,11 +173,11 @@ export class Ground {
     return (this.cells.image.data as Float32Array)[placeOf(column, row)]!
   }
 
-  /** Height of a corner as shown, without waves. */
-  level(column: number, row: number): number {
+  /** Height of a corner as shown, without waves, or in another `part` of the turn: 1 is its end. */
+  level(column: number, row: number, part = this.part.value): number {
     const cells = this.cells.image.data as Float32Array
     const at = placeOf(column, row)
-    return cells[at + 2]! + (cells[at + 1]! - cells[at + 2]!) * this.part.value
+    return cells[at + 2]! + (cells[at + 1]! - cells[at + 2]!) * part
   }
 
   /** x: height, y: light of a corner as shown, given its column and row, any time around the map. */

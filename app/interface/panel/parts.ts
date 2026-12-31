@@ -63,11 +63,4 @@ export const rowOf = <Name extends RecordName>(
   row: number
 ) => game.view(record, table + row * game.sizeOf(record))
 
-/** An entry of a table of counters in a tribe's record. */
-export const counter = ({ engine }: Game, table: number, index: number) =>
-  engine.data.getInt16(table + 2 * index, true)
-
-/** Models of people who count, Braves to Firewarriors. */
-export const FOLLOWERS = [2, 3, 4, 5, 6]
-
 export const meter = (game: Game, box: Box) => frame(frameRow(game, METER), box)

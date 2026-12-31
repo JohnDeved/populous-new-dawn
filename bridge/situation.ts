@@ -75,6 +75,8 @@ export const [AUTOCAST, SCROLLS, FLIPPED, LETS_GO, ROTATES] = [
 export const GAME_OPTIONS = AUTOCAST | SCROLLS | FLIPPED | LETS_GO | ROTATES
 /** One more: the good quality of the sound. */
 export const GOOD_SOUND = 0x4000000
+/** Flag of a sound, ours: a match tells it when its object can be gone already. Then it is heard where that was. */
+export const OUTLIVES = 0x1000
 /** Bits of `level_flags_2`, chosen by the player too: sky, no footsteps, fine land. */
 export const [SKY, NO_FOOTSTEPS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
 /** Bits of `star_map_flags`: the camera closes in on a level, and a menu is open over the map. */
@@ -108,3 +110,15 @@ export const isCovered = (game: Game): boolean =>
   !inMission(game) ||
   (game.globals.level_flags_1 & (MENU_OPEN | STATISTICS_OPEN)) !== 0 ||
   isBookOpen(game)
+
+/** An entry of a table of counters in a tribe's record. */
+export const counter = ({ engine }: Game, table: number, index: number) =>
+  engine.data.getInt16(table + 2 * index, true)
+
+/** Models of people who count, Braves to Firewarriors. */
+export const FOLLOWERS = [2, 3, 4, 5, 6]
+/** How many of them a tribe has. `nearby`: only near the camera. */
+export function followersOf(game: Game, tribe: Game['player'], nearby = false): number {
+  const table = nearby ? tribe.people_near_camera_by_model : tribe.people_by_model
+  return FOLLOWERS.reduce((sum, model) => sum + counter(game, table, model), 0)
+}

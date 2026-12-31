@@ -16,10 +16,24 @@ const own: Hues = {
   clouds: [new Color('#fff'), new Color('#ccd'), new Color('#99a')],
   isClosed: false,
 }
+/** A sky as the original paints it, from below to above. */
+const skyOf = (low: string, middle: string, high: string) => {
+  const [one, two, three] = [low, middle, high].map(colour => new Color(colour)) as [
+    Color,
+    Color,
+    Color,
+  ]
+  const rows = Array.from({ length: ROWS * 2 }, (_, i) => {
+    const up = Math.floor(i / 2) / (ROWS - 1)
+    const now = new Color()
+    return up < 0.5 ? now.lerpColors(one, two, 2 * up) : now.lerpColors(two, three, 2 * up - 1)
+  })
+  return { ...own, rows: Float32Array.from(rows.flatMap(colour => colour.toArray())) }
+}
 const day = (): Sky => ({ hour: 0, runs: false, minutes: 10, wind: 1 })
 const running = (): Sky => ({ ...day(), runs: true })
 /** Shows a sky, and what the heaven has got. */
-function begin(sky = day(), hues = own, turn = 0) {
+function begin(sky = day(), hues = own, turn = 0, goesOn = false) {
   const got: Hues[] = []
   const [air, time] = [new Air(), new Daytime()]
   const dye = (given: Hues) => {
@@ -27,11 +41,11 @@ function begin(sky = day(), hues = own, turn = 0) {
     air.cover.value.fromArray(PLAIN.cover)
   }
   air.show(PLAIN)
-  time.mission(hues, turn, sky)
+  time.mission(hues, turn, sky, goesOn)
   // A turn each time, unless one is given
   let turns = turn
-  const look = (seconds: number, next = ++turns) =>
-    time.look(seconds, next, sky, air, { dye } as unknown as Heaven)
+  const look = (seconds: number, next = ++turns, match?: number) =>
+    time.look(seconds, next, sky, air, { dye } as unknown as Heaven, match)
   return { air, got, sky, look }
 }
 const bright = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
@@ -99,33 +113,20 @@ test('while the time runs the sun moves in every picture, always as far', () => 
 })
 
 test('a mission begins at the hour that its sky is painted for, in our own light', () => {
-  const sky = (low: string, middle: string, high: string) => {
-    const [one, two, three] = [low, middle, high].map(colour => new Color(colour)) as [
-      Color,
-      Color,
-      Color,
-    ]
-    const rows = Array.from({ length: ROWS * 2 }, (_, i) => {
-      const up = Math.floor(i / 2) / (ROWS - 1)
-      const now = new Color()
-      return up < 0.5 ? now.lerpColors(one, two, 2 * up) : now.lerpColors(two, three, 2 * up - 1)
-    })
-    return { ...own, rows: Float32Array.from(rows.flatMap(colour => colour.toArray())) }
-  }
   const seenAt = new Map<number, number[]>()
   // As the original paints them: missions 5, 7 and 25, then 2, 3, 22 and 23, then 1, 4, 14 and 18
   for (const [hues, hour] of [
-    [sky('#7a14b4', '#4c1a86', '#3c2860'), BEGINS.night],
-    [sky('#404c64', '#22364c', '#1a3040'), BEGINS.night],
-    [sky('#6a1c54', '#501a50', '#401c48'), BEGINS.night],
-    [sky('#cc3c74', '#8c3470', '#703c68'), BEGINS.evening],
-    [sky('#d8806e', '#c4709c', '#b0609c'), BEGINS.evening],
-    [sky('#f4a84c', '#d07050', '#904c40'), BEGINS.evening],
-    [sky('#c43000', '#a81800', '#8c0c00'), BEGINS.evening],
-    [sky('#b0c090', '#92a0ac', '#a09ca0'), BEGINS.day],
-    [sky('#44686a', '#406474', '#446070'), BEGINS.day],
-    [sky('#3484c0', '#346ca4', '#40608c'), BEGINS.day],
-    [sky('#ac98a8', '#ac98a8', '#ac98a8'), BEGINS.day],
+    [skyOf('#7a14b4', '#4c1a86', '#3c2860'), BEGINS.night],
+    [skyOf('#404c64', '#22364c', '#1a3040'), BEGINS.night],
+    [skyOf('#6a1c54', '#501a50', '#401c48'), BEGINS.night],
+    [skyOf('#cc3c74', '#8c3470', '#703c68'), BEGINS.evening],
+    [skyOf('#d8806e', '#c4709c', '#b0609c'), BEGINS.evening],
+    [skyOf('#f4a84c', '#d07050', '#904c40'), BEGINS.evening],
+    [skyOf('#c43000', '#a81800', '#8c0c00'), BEGINS.evening],
+    [skyOf('#b0c090', '#92a0ac', '#a09ca0'), BEGINS.day],
+    [skyOf('#44686a', '#406474', '#446070'), BEGINS.day],
+    [skyOf('#3484c0', '#346ca4', '#40608c'), BEGINS.day],
+    [skyOf('#ac98a8', '#ac98a8', '#ac98a8'), BEGINS.day],
   ] as const) {
     const begun = begin(day(), hues)
     begun.look(0)
@@ -154,6 +155,21 @@ test('the time stands still with the game, and a saved game has its hour again',
   look(11, 7)
   assert.equal(sky.hour, hour)
   assert.equal(begin(running(), own, 3000).sky.hour, later(USUAL, 249, 10))
+})
+
+test('all players of a match have the same hour, whatever pictures each of them has seen', () => {
+  const [stays, late, was] = [begin(running()), begin(running()), begin(running())]
+  for (let i = 1; i <= 3000; i++) stays.look(i / 10, undefined, i / 10)
+  // One comes in the middle, and one is away for a minute
+  late.look(0.1, 1, 0)
+  late.look(9, 3600, 300)
+  for (let i = 1; i <= 3000; i++) if (i < 1000 || i > 1600) was.look(i / 10, undefined, i / 10)
+  assert.ok(stays.sky.hour > USUAL + 5)
+  assert.deepEqual([late.sky.hour, was.sky.hour], [stays.sky.hour, stays.sky.hour])
+  // Nobody has to have it: then the hour stands still for him
+  const still = begin()
+  still.look(9, 3600, 300)
+  assert.equal(still.sky.hour, USUAL)
 })
 
 test('an hour that the player picks is there at once, and the time goes on from it', () => {
@@ -187,4 +203,9 @@ test('another level keeps the hour, also one that stands still', () => {
   const sky = { ...day(), hour: 22 }
   new Daytime().mission(own, 500, sky, true)
   assert.equal(sky.hour, 22)
+  // But a match counts from the hour at which its map begins
+  const night = skyOf('#7a14b4', '#4c1a86', '#3c2860')
+  const [stays, another] = [begin(running(), night), begin(running(), night, 0, true)]
+  for (const { look } of [stays, another]) look(9, 720, 60)
+  assert.equal(another.sky.hour, stays.sky.hour)
 })

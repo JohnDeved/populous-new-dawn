@@ -119,7 +119,7 @@ export async function createHand() {
   /** How often it has gone back while a button or a key was down, for each time. */
   let whileDown: number[] = []
   const replace = match['replace'].bind(match)
-  match['replace'] = () => (back++, replace())
+  match['replace'] = isBare => (back++, replace(isBare))
 
   /** The server closes a turn, and tells orders as late as it can. Nobody has foreseen that of the busy enemy. */
   function news() {
@@ -285,6 +285,7 @@ export async function createHand() {
       wrong: false,
       struck: 0,
       held: new Set(),
+      tells: [],
     }
     match['redone'] = undefined
     match['given'] = []
@@ -474,6 +475,11 @@ export async function createHand() {
         )
       if (keys.length) holding(keys.join('+'), pressIt)
       else pressIt()
+    },
+    /** What has no key of its own gets J, and he presses that. */
+    ownKey(action: string) {
+      controls.ownKeys!.change(action, { code: 'KeyJ', key: 'j' } as KeyboardEvent)
+      this.key('J')
     },
     /** A button of the control panel, by the function that a click on it calls. */
     button(call: string, key?: number, button = LEFT) {

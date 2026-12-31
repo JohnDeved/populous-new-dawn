@@ -39,8 +39,8 @@ export function createNotes(
   let since = 0
   /** The page tries it by itself then. */
   let timer: ReturnType<typeof setTimeout> | undefined
-  /** Nothing of the game has been seen yet, so the loader covers the page. */
-  let fresh = true
+  /** The loader covers the page: nothing of the game has been seen yet, or it gets another look. */
+  let covers = true
   /** When the player began to wait. */
   let start: number | undefined
 
@@ -50,6 +50,8 @@ export function createNotes(
   }
   /** Says what does not work, and what a key does then. Without an error all is well again. */
   function fail(error?: unknown, does?: Key) {
+    // Nothing goes on without what the page waits for, so its words stay
+    if (error !== undefined && key && !does) return complain(error, 'page')
     clearTimeout(timer)
     timer = undefined
     key = does
@@ -94,14 +96,14 @@ export function createNotes(
   })
 
   setInterval(() => {
-    const waits = Boolean(timer) || (!key && (fresh || notes.waits()))
+    const waits = Boolean(timer) || (!key && (covers || notes.waits()))
     if (waits) start ??= performance.now()
     else start = undefined
-    if (fresh) loader.classList.toggle('still', !waits)
+    if (covers) loader.classList.toggle('still', !waits)
     const arrives = absent.size > 0 && waits && performance.now() - start! > LATE
     update.arrives = arrives
     // The card has a line of its own
-    if (!fresh) loader.hidden = !waits || arrives || performance.now() - start! < LATE
+    if (!covers) loader.hidden = !waits || arrives || performance.now() - start! < LATE
     if (told) return
     const text = waits && line.broken ? NO_LINE : ''
     if (message.textContent !== text) message.textContent = text
@@ -131,10 +133,17 @@ export function createNotes(
         }
       }
     },
+    /** The loading picture lies over everything until the game shows something again. */
+    cover() {
+      if (covers) return
+      covers = true
+      loader.className = ''
+      loader.hidden = false
+    },
     /** The game shows something by itself. */
     begun() {
-      if (!fresh) return
-      fresh = false
+      if (!covers) return
+      covers = false
       loader.className = 'late'
       loader.hidden = true
     },

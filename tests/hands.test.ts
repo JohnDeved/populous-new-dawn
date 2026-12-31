@@ -579,6 +579,30 @@ test('a recording holds that an order was carried out at once', { skip }, async 
   assert.equal(checksum(again), checksum(game))
 })
 
+test('a click on the map of the panel counts, however long it is', { skip }, async () => {
+  const game = await begin()
+  const start = game.engine.bytes.slice()
+  /** For which lengths of a click, in ticks, the camera stays where it was. */
+  const lost = (improved: boolean) =>
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(ticks => {
+      const copy = new Game(readProgram())
+      copy.restore([{ address: 0, content: start }])
+      const { page, tick } = clicks(copy, improved)
+      page.fire('pointermove', { clientX: 30, clientY: 60 })
+      tick()
+      const before = where(copy)
+      page.fire('mousedown', { button: 0 })
+      for (let i = 0; i < ticks; i++) tick()
+      page.fire('mouseup', { button: 0 })
+      for (let i = 0; i < 40; i++) tick()
+      const { x, y } = where(copy)
+      return x === before.x && y === before.y
+    })
+  assert.deepEqual(lost(true), [])
+  // The original is like that. The engine sees the button down for one tick more
+  assert.deepEqual(lost(false), [5])
+})
+
 test('Z, Y and the camera places go by the letter on a German keyboard', { skip }, async () => {
   const game = await begin()
   const { page, controls } = connect(game)

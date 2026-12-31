@@ -175,13 +175,16 @@ export function lightAt(hour: number): Shown {
   return now
 }
 
+/** The sun is in the sky, and not the moon. */
+const isSunny = (hour: number): boolean => hour >= MORNING && hour < EVENING
+
 /**
  * Where sun or moon stand, in degrees: around as in `Mood`, and above the horizon. They rise on the right
  * of the map and sink on its left. One goes down on one side as the other comes up on the other.
  */
 export function placeAt(hour: number): [around: number, high: number] {
   const noon = DAY / 2
-  const isDay = hour >= MORNING && hour < EVENING
+  const isDay = isSunny(hour)
   /** Hours from noon to where both rise, and where they set. The afternoon is longer than the morning. */
   const half = noon - MORNING
   const night = (hour - EVENING + DAY) % DAY
@@ -199,7 +202,7 @@ export function later(hour: number, seconds: number, minutes: number): number {
   let [at, left] = [hour, seconds / (60 * minutes)]
   // The night goes faster. A change between them may lie on the way
   while (left > 0) {
-    const isDay = at >= MORNING && at < EVENING
+    const isDay = isSunny(at)
     const pace = isDay ? (EVENING - MORNING) / SUNNY : (DAY - EVENING + MORNING) / (1 - SUNNY)
     const until = isDay ? EVENING - at : (MORNING - at + DAY) % DAY
     const step = Math.min(left * pace, until)
@@ -218,29 +221,32 @@ export class Daytime {
   private time = NaN
   private turn = NaN
   private played = NaN
+  /** The hour at which this mission has begun. */
+  private first: number = USUAL
 
   /** Another mission begins, after so many turns if it was saved. If it goes on the hour stays. */
   mission(hues: Hues, turn: number, sky: Sky, goesOn = false): void {
     this.isClosed = hues.isClosed
     this.shown = NaN
     this.time = NaN
+    this.first = BEGINS[paintedFor(hues)]
     if (goesOn) return
-    const first = BEGINS[paintedFor(hues)]
-    sky.hour = sky.runs ? later(first, (turn * TURN) / 1000, sky.minutes) : first
+    sky.hour = sky.runs ? later(this.first, (turn * TURN) / 1000, sky.minutes) : this.first
   }
 
   /**
-   * A new picture at this time of the game, in seconds. Says whether all of the light was written anew.
+   * A new picture at this time of the game, in seconds. Says whether all of the light was written anew. `match`: the
+   * seconds of a match until now. All players have the same hour, also who has come late or was away.
    */
-  look(time: number, turn: number, sky: Sky, air: Air, heaven: Heaven): boolean {
+  look(time: number, turn: number, sky: Sky, air: Air, heaven: Heaven, match?: number): boolean {
     // After loading a game the time may be another one
     const step = time - this.time
     this.time = time
     if (turn !== this.turn) this.played = time
     this.turn = turn
-    if (sky.runs && step > 0 && step < 1 && time - this.played < STANDS) {
+    if (sky.runs && match !== undefined) sky.hour = later(this.first, match, sky.minutes)
+    else if (sky.runs && step > 0 && step < 1 && time - this.played < STANDS)
       sky.hour = later(sky.hour, step, sky.minutes)
-    }
     if (sky.hour === this.shown) return false
     this.shown = sky.hour
     shine(sky.hour % DAY, this.isClosed, air, heaven)
@@ -264,6 +270,7 @@ function shine(hour: number, isClosed: boolean, air: Air, heaven: Heaven): void 
   air.rise = (high * Math.PI) / 180
   heaven.dye(huesAt(now, isClosed))
   air.night.value = now.night
+  air.isMoon.value = Number(!isSunny(hour))
   // They turn from the sun to the moon while neither has light
   air.cover.value.y *= Math.min(now.flat / CASTS, 1)
 }

@@ -73,6 +73,7 @@ function Viewer({ onClose, onMatch }: { onClose(): void; onMatch(state: string):
                   setKey(event.key)
                   return true
                 }}
+                onClear={() => setKey('')}
               />
             </Row>
             <Row label="Field">
@@ -138,6 +139,7 @@ export function showParts(windows: Windows): void {
       game,
       room,
       people: createPeople(room),
+      isWrong: false,
       hasMods: () => name === 'Enter',
       settings: { get: () => 'Ann' },
       onBack() {

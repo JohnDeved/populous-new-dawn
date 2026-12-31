@@ -16,12 +16,17 @@ const BUILDINGS = [1.25, 1.6] as const
 const EDGE = 52
 /** A mark is seen until the ball hides so much of its place, in camera units. */
 const BEHIND = 30
+/**
+ * Icons fade on this way to the edge of the ball, in parts of its size. There the land is so narrow that they would
+ * all lie on each other.
+ */
+const RIM = [0.004, 0.022] as const
 /** Roofs are about so high, in camera units, and half an icon in units of the screen. */
 const [ROOF, HALF] = [330, 8]
 
-/** Nobody is large enough to be seen without his mark. */
-export const areMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): boolean =>
-  hd !== undefined && ramp(PEOPLE, view.out) === 1
+/** So much of people and effects themselves shows: they go while their marks come. */
+export const beforeMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): number =>
+  hd ? 1 - ramp(PEOPLE, view.out) : 1
 
 export function planet(stage: Stage): Layer {
   const { scene, banks, exact, view } = stage
@@ -94,6 +99,10 @@ class OnBall implements OnScreen {
     this.find(x, y, ROOF)
     this.found.y -= HALF
     return this.found
+  }
+  near(): number {
+    const { inner } = this.stage.view
+    return Math.min(Math.max((inner - RIM[0]) / (RIM[1] - RIM[0]), 0), 1)
   }
   clamped = (x: number, y: number): { x: number; y: number } => this.locate(x, y)
 
