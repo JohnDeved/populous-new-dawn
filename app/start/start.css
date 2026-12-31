@@ -46,7 +46,7 @@ body > canvas {
 }
 
 /*
- * What shows until the game draws something: the original's loading picture, which the build puts in here,
+ * What shows until the game draws something, and while it gets another look: the original's loading picture, which the build puts in here,
  * and a line that moves. When the player has to wait again it is only the line, under the picture of the game.
  */
 #loader {

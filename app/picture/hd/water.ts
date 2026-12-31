@@ -38,6 +38,7 @@ import { type Materials, seenAlone } from './ground.ts'
 import { mirrors } from './mirror.ts'
 import type { Air } from './moods.ts'
 import { Shore } from './shore.ts'
+import { chancePicture } from './smoke.ts'
 
 /** What each level leaves out: what lies on the floor of the sea and its colour by depth, the second layer of small waves, glints of the sun, and waves that roll in. */
 const LEVELS = {
@@ -61,6 +62,11 @@ const DETAIL = { grows: 3, less: 64, least: 320, most: 1024 }
  */
 const FLOOR = { shelf: 1.8, falls: 6.2, most: 0.2 }
 const BROAD = 32
+/**
+ * How often the pictures of what lies on the floor cover the map: ripples, stones and weed, and the net of light.
+ * Whole numbers, because places on the map begin again at its edge.
+ */
+const ON_FLOOR = { ripples: 67, weed: 7, light: 58 } as const
 /** With less of its light left the floor is not seen. */
 const UNSEEN = 0.001
 /** A sea as bright as this is clear. */
@@ -104,6 +110,27 @@ export const GLITTER = {
   beat: 7,
   grains: 0.6,
 } as const
+/**
+ * The sea from high above, where one sees no wave by itself. How much brighter it is where wind makes it rough, and
+ * how much more of its own hue calm water has. The sun in it: a wide glow and its bright middle, each with how narrow
+ * and how strong it is, and how narrow the place is where it glitters.
+ */
+const ABOVE = {
+  rough: 0.9,
+  hue: 0.45,
+  glow: [40, 0.02],
+  middle: [260, 0.12],
+  glitters: 110,
+} as const
+/**
+ * Soft chance lies on the map in these ways: so often, and turned, or its squares would show. Whole numbers, so
+ * that it goes on at the edges of the map. And how much each counts.
+ */
+const PATCHES = [
+  [1, 1, 0.55],
+  [-2, 5, 0.3],
+  [17, 9, 0.15],
+] as const
 /** Rows of the ground that are sea and sand, and the darkness of flat ground. */
 const [SEA, SAND, EVEN] = [[68, 82], [150, 170], 128] as const
 /** A sea with so much more red than green is lava. The colour of its hottest part, and how it shines. */
@@ -156,6 +183,7 @@ export class Water {
   private readonly air: Air
   private readonly level
   readonly waves = withCopies(new DataTexture(paintWaves(), WAVES, WAVES))
+  private readonly chance = withCopies(chancePicture(256, 5))
   private readonly toward: (point: Node<'vec3'>) => Node<'vec3'>
   private readonly horizon: Node<'float'>
   /** Counts the waves that have come, with the part of the next one. */
@@ -204,6 +232,7 @@ export class Water {
 
   dispose(): void {
     this.waves.dispose()
+    this.chance.dispose()
     this.shore.map.dispose()
   }
 
@@ -231,6 +260,9 @@ export class Water {
 
   /** So much is mirrored: from high above less and less, or it would only be blocks. */
   readonly mirrors = uniform(1)
+
+  /** So high is the eye: 0 where one sees each wave, 1 where the sea is one surface. */
+  readonly high = uniform(0)
 
   /** A new picture. `turns`: of the game, with the part of the next one. `close`: 0 in the normal view, up to 1. */
   look(turns: number, right: { x: number; z: number }, close: number): void {
@@ -513,15 +545,26 @@ export class Water {
   private surface(place: Place, picture: Node<'vec3'>): Node<'vec3'> {
     const { air, horizon, level, hue, shallow, molten } = this
     const { light, at, away, far, deep, first, second, look: seen } = place
+    const above = this.fromAbove(place).toVar()
+    const painted = mix(picture, this.sea, this.high).toVar()
     const darker = far.sub(90).div(140).clamp(0, 1).mul(-0.14).add(1)
+    const near = this.high.oneMinus()
     // Three steps of light on the small waves
-    const slope = first.x.add(second.x).sub(1).toVar()
-    const steps = floor(slope.mul(4.4).add(0.5)).clamp(-2, 2).toVar()
-    const water = mix(shallow, picture.mul(darker), deep.mul(0.75).add(0.25)).toVar()
+    const waves = first.x.add(second.x).sub(1).toVar()
+    const slope = waves.mul(near).toVar()
+    const steps = floor(slope.mul(4.4).add(0.5)).clamp(-2, 2).mul(near).toVar()
+    const water = mix(shallow, painted.mul(darker), deep.mul(0.75).add(0.25)).toVar()
     if (level.floor) {
-      water.assign(picture.mul(darker))
+      water.assign(painted.mul(darker))
       If(deep.lessThan(0.97), () => void water.assign(this.through(place, slope, water)))
     }
+    // Calm water is dark and deep in its hue
+    const calm = mix(
+      vec3(1),
+      hue.mul(1.3),
+      above.x.mul(-1.6).add(0.5).clamp(0, 1).mul(this.high).mul(ABOVE.hue)
+    )
+    water.mulAssign(calm.mul(above.x.mul(ABOVE.rough).add(1)))
     const lit = water.mul(light).mul(steps.mul(0.075).add(0.92))
     const glows = picture.mul(steps.mul(0.14).add(1)).mul(SHINES)
     // The sky in it: a hint far away and on the crests, bright more than coloured
@@ -531,30 +574,78 @@ export class Water {
     const mirrored = mix(hue.mul(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, HUE)
     const share = flat.mul(flat).mul(0.14).add(0.02).add(steps.max(0).mul(0.03))
     const shown = mix(mix(lit, mirrored, share), glows, molten).toVar()
+    shown.addAssign(air.light.mul(above.y.mul(this.sunIn(light)).mul(molten.oneMinus())))
     if (level.glints) {
       const toward = dot(seen.xz.normalize(), this.sunward).max(0)
       // None at the horizon, where they would join into a white band
-      const path = toward
+      const along = toward
         .pow(90)
         .mul(distance)
         .mul(distance)
         .mul(away.sub(10).div(50).clamp(0, 1))
         .mul(smoothstep(0.45, 0.95, flat).oneMinus())
-        .toVar()
+      const path = mix(along, above.z.mul(this.sunIn(light)), this.high).toVar()
       if (this.materials) {
         // Loose groups, where the small waves look toward the sun
         const tilt = vec3(first.y.add(second.x).sub(1), 0, first.x.add(second.y).sub(1))
         const half = air.toSun.sub(seen.normalize()).normalize()
         const many = seenAlone(place.slope).mul(away.sub(4).div(30).clamp(0, 1)).mul(GLITTER.grains)
         const up = vec3(0, 1, 0).sub(tilt.mul(0.5))
-        const grain = this.materials.glitter(at, up, half, many.mul(molten.oneMinus()), this.turn)
+        const grain = this.materials.glitter(
+          at,
+          up,
+          half,
+          many.mul(molten.oneMinus()).mul(mix(1, above.z, this.high)),
+          this.turn
+        )
         shown.addAssign(air.light.mul(vec3(1, 0.85, 0.6)).mul(grain))
       }
       If(path.mul(molten.oneMinus()).greaterThan(0.01), () => {
-        shown.addAssign(this.dashes(at, path.mul(slope.mul(1.4).add(0.8))).mul(air.light))
+        shown.addAssign(this.dashes(at, path.mul(waves.mul(1.4).add(0.8))).mul(air.light))
       })
     }
     return shown
+  }
+
+  /** The sea from high above: how rough it is there, -0.5 to 0.5, how much sun lies in it, and how much it glitters. */
+  private fromAbove({ at, slope, look }: Place): Node<'vec3'> {
+    return Fn(() => {
+      const found = vec3(0).toVar()
+      If(this.high.greaterThan(0), () => {
+        const rough = PATCHES.map(([x, y, share], i) => {
+          const way = (place: Node<'vec2'>) =>
+            vec2(place.x.mul(x).sub(place.y.mul(y)), place.x.mul(y).add(place.y.mul(x))).div(MAP)
+          const moved = at.add(this.drift[i % 2]!)
+          return texture(this.chance, way(moved))
+            .grad(way(slope.across), way(slope.down))
+            .x.mul(share)
+        })
+          .reduce((one, two) => one.add(two))
+          .sub(0.5)
+          .toVar()
+        // Where the water throws the sun into the eye. Where it is rough more of it looks there
+        const half = this.air.toSun.sub(look.normalize()).normalize()
+        const faces = half.y.max(0).toVar()
+        const { glow, middle } = ABOVE
+        const sun = faces
+          .pow(glow[0])
+          .mul(glow[1])
+          .add(faces.pow(middle[0]).mul(middle[1]))
+          .mul(rough.mul(2).add(1).max(0))
+        found.assign(vec3(rough.mul(this.high), sun.mul(this.high), faces.pow(ABOVE.glitters)))
+      })
+      return found
+    })()
+  }
+
+  /** How much of the sun is in this light, 0 to 1. */
+  private sunIn(light: Node<'vec3'>): Node<'float'> {
+    const { air } = this
+    return light.b
+      .sub(air.above.b)
+      .div(air.light.b.mul(air.toSun.y).max(0.0001))
+      .sub(0.4)
+      .clamp(0, 1)
   }
 
   /**
@@ -597,13 +688,14 @@ export class Water {
 
   /** What lies on the floor of the sea makes its sand so much brighter and darker. */
   private floorAt({ at, light, look, deep, first, slope }: Place, wave: Node<'float'>) {
-    const { air } = this
     // Where the look meets the floor, in whole texels. The small waves shake it a little
     const bends = look.xz.normalize().mul(deep).mul(1.1).add(wave.mul(deep).mul(0.12))
     const place = at.add(bends).mul(TEXELS).floor().add(0.5).div(TEXELS).toVar()
     const near = seenAlone(slope).toVar()
-    const grain = texture(this.waves, place.div(1.9)).level(float(0)).toVar()
-    const broad = texture(this.waves, place.div(BROAD * 0.6))
+    const grain = texture(this.waves, place.mul(ON_FLOOR.ripples / MAP))
+      .level(float(0))
+      .toVar()
+    const broad = texture(this.waves, place.mul(ON_FLOOR.weed / MAP))
       .level(float(0))
       .toVar()
     const ripples = grain.x
@@ -621,14 +713,13 @@ export class Water {
     const weed = vec3(0.3, 0.42, 0.24).mul(grain.w.add(0.4))
     all.mulAssign(mix(vec3(1), weed, patch.mul(12).clamp(0, 0.85)))
     // A slow net of light, where the sun reaches the floor
-    const sun = light.b.sub(air.above.b).div(air.light.b.mul(air.toSun.y)).sub(0.4).clamp(0, 1)
-    const bright = sun
+    const bright = this.sunIn(light)
       .mul(near.mul(0.8).add(0.2))
       .mul(smoothstep(0.01, 0.06, deep))
       .mul(smoothstep(0.12, 0.5, deep).oneMinus())
       .toVar()
     If(bright.greaterThan(0), () => {
-      const lines = texture(this.waves, place.div(WAVE_CELLS * 0.55).add(this.drift[1]!)).level(
+      const lines = texture(this.waves, place.mul(ON_FLOOR.light / MAP).add(this.drift[1]!)).level(
         float(0)
       )
       const net = lines.z

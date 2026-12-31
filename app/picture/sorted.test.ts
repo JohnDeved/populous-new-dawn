@@ -26,6 +26,22 @@ test('things are painted from back to front, whatever the order in which they co
   assert.deepEqual(names, [3, 2, 1, 5, 4, 6, 7])
 })
 
+test('a thing that fades takes all of its entries with it, and not the next thing', () => {
+  const list = new Sorted({} as Banks)
+  list.begin(1900, 0, STEP.sprite)
+  list.share = 0.5
+  list.triangle(1, 0, 1)
+  list.dark(0, 0, 1, 1, 0.5)
+  list.begin(1800, 0, STEP.sprite)
+  list.triangle(2, 0, 1)
+  list.finish()
+  const { data, count } = list.buffer
+  assert.deepEqual(
+    Array.from({ length: count }, (_, i) => data[16 * i + 13]),
+    [0.5, 0.25, 1]
+  )
+})
+
 test('every place has its own depth for the card', () => {
   const last = cellOf(45, 45)
   assert.ok(paintOf(1280, last, STEP.land) < paintOf(1281, 0, 0))

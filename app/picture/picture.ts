@@ -101,8 +101,8 @@ const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON
 /** The file of 2D-HD, once it was needed. */
 const hdFile = late(() => import('./hd/hd.ts'))
 
-/** So long WebGPU has to begin, in milliseconds. */
-const BEGINS = 10_000
+/** So long WebGPU has to begin, and a page to draw, in milliseconds. */
+const [BEGINS, UNSEEN] = [10_000, 250]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -171,6 +171,11 @@ export async function createPicture(
   let wait = AGAIN
   /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
   let halfDressed = false
+  /** So many choices of the player are not done yet that take a while. And when the page covers that. */
+  let changes = 0
+  /** A mission comes in. What the player chooses now is done after it. */
+  let enters = false
+  let covered = Promise.resolve()
 
   function make(forceWebGL: boolean) {
     const renderer = new WebGPURenderer({
@@ -253,6 +258,7 @@ export async function createPicture(
    * never comes back.
    */
   async function rebuild() {
+    await covered
     if (!stale) return
     clearTimeout(again)
     // It may refuse, being gone already
@@ -288,32 +294,34 @@ export async function createPicture(
     return done
   }
 
-  function renew() {
+  function renew(): Promise<void> {
     stale = true
-    next(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+    return next(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
   }
 
   async function mission() {
     if (!stage) return
     const { colours, ground } = stage
     halfDressed = !exact && looks.hd !== 'off'
+    enters = true
     try {
       // First, so that the land is painted once
-      await dressHd(stage)
+      await dressHd(stage, true)
       colours.mission()
       if (stage.hd) await stage.hd.mission()
-      ground.mission(picture.wholeFeet && !exact)
+      ground.mission(picture.wholeFeet && !exact, Boolean(stage.hd))
       await Promise.all(layers.map(layer => layer.mission?.()))
       await final!.restyle(smooth)
       await dress(stage)
       await prepare([ON_GROUND, ON_GLOBE], WITH_PANEL)
     } finally {
-      halfDressed = false
+      halfDressed = enters = false
     }
   }
 
   /** The player has changed the picture. `edges`: also how they are smoothed. */
   async function redress(edges: boolean) {
+    await covered
     const isOther = stage && prepared.has(ON_GROUND) && styleNow() !== style
     if (!isOther && !edges) return
     // 2D-HD has many shaders. The last picture stays until they are there
@@ -343,22 +351,42 @@ export async function createPicture(
 
   /** Every layer draws as the player wants it now. */
   async function dress(on: Stage) {
-    await dressHd(on)
+    // The player can choose again meanwhile. What is made here is this, and then comes the next one
+    const [look, edition, before] = [styleOf(looks), mods.edition, style]
+    // After an error it is no look at all, so the next choice or mission makes all of it anew. The files can go in the
+    // middle, when another mission loads
+    style = ''
+    const isThere = await dressHd(on)
+    const errors: unknown[] = []
+    /** All else is done after an error too, because it may still hold what the last look has taken away. */
+    const attempt = async <T>(step: () => T | Promise<T>): Promise<T | undefined> => {
+      try {
+        return await step()
+      } catch (error) {
+        errors.push(error)
+        return undefined
+      }
+    }
     on.hd?.hides(on.ground.fog)
-    const newTiles = await on.banks.restyle(looks)
+    const newTiles = (await attempt(() => on.banks.restyle(looks))) ?? true
     await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
-    const now = styleNow()
-    if (!newTiles && now === style) return
-    style = now
-    // One after the other: the globe takes what the land has made
-    for (const layer of layers) await layer.restyle?.()
-    if (newTiles) over?.restyle()
+    const now = `${look} ${edition} ${hidesNow()}`
+    if (newTiles || now !== before) {
+      // One after the other: the globe takes what the land has made
+      for (const layer of layers) await attempt(() => layer.restyle?.())
+      if (newTiles) over?.restyle()
+    }
+    if (errors.length) throw errors[0]
+    if (isThere) style = now
   }
 
-  /** The look 2D-HD comes with a file of its own, and goes without a trace. */
-  async function dressHd(on: Stage) {
+  /**
+   * The look 2D-HD comes with a file of its own, and goes without a trace. `isEntering`: a mission comes in, which tells
+   * it all by itself. False: it could not be made.
+   */
+  async function dressHd(on: Stage, isEntering = false): Promise<boolean> {
     const level = exact ? 'off' : looks.hd
-    if (level === (on.hd?.level ?? 'off')) return
+    if (level === (on.hd?.level ?? 'off')) return true
     const before = on.hd
     if (before) on.scene.remove(before.sky)
     on.hd = undefined
@@ -368,16 +396,22 @@ export async function createPicture(
         const { Hd } = await hdFile()
         on.view.isRound = true
         on.hd = new Hd(on, level)
-        if (on.colours.bank) await on.hd.mission(Boolean(before))
+        if (on.colours.bank && !isEntering) {
+          await on.hd.mission(Boolean(before))
+          if (before) on.hd.digs.goOn(before.digs)
+        }
         on.hd.sky.name = 'sky'
         on.scene.add(on.hd.sky)
       } catch (error) {
         on.view.isRound = false
+        on.hd?.dispose()
+        on.hd = undefined
         game.complain(error, '2D-HD')
       }
     }
     final!.hd = on.hd
     before?.dispose()
+    return level === (on.hd?.level ?? 'off')
   }
 
   const onScreen = () => {
@@ -469,8 +503,8 @@ export async function createPicture(
     on.mapAt = picture.mapAt ?? MAP_AT
     on.boxEnd = exact ? undefined : picture.boxEnd
     view.look(moment, exact ? matrixOf(game) : undefined)
-    on.hd?.look(moment, looks)
     ground.part.value = moment.turnPart
+    on.hd?.look(moment, looks)
     const onGlobe = moment.camera.globe > 0
     each(layers, layer => {
       const kind = LAYERS[layers.indexOf(layer)]
@@ -505,7 +539,7 @@ export async function createPicture(
       each(all, layer => layer.tick?.(tick))
     },
     turn() {
-      stage?.ground.turn(picture.wholeFeet && !exact)
+      stage?.ground.turn(picture.wholeFeet && !exact, Boolean(stage.hd))
       each(layers, layer => layer.turn?.())
       // The engine can begin to hide things in the middle of a mission
       if (stage?.hd && hidesNow() !== Boolean(stage.hd.mist)) mods.changed?.(false)
@@ -549,10 +583,18 @@ export async function createPicture(
       smooth = smoothNow()
       // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
       // that it does not need
-      if ((isPlain() || looks.hd !== 'off') && built !== wanted()) return renew()
-      next(() => redress(smooth !== before)).catch((error: unknown) =>
-        game.complain(error, 'picture')
-      )
+      const isAnew = (isPlain() || looks.hd !== 'off') && built !== wanted()
+      const edges = smooth !== before
+      const isOther = prepared.has(ON_GROUND) && (edges || styleNow() !== style)
+      const done = isAnew
+        ? renew()
+        : next(() => redress(edges)).catch((error: unknown) => game.complain(error, 'picture'))
+      // The shaders of 2D-HD and a new canvas take a while, and the page stands still for a part of it
+      const isLong = isAnew || ((isOther || enters) && (looks.hd !== 'off' || stage?.hd))
+      // While another one is still being done nobody knows yet what is left to do for this one
+      if (!isLong && !changes) return
+      if (!changes++) covered = painted()
+      void done.then(() => changes--)
     },
     own: mods,
     through(x, y, width, height) {
@@ -566,6 +608,9 @@ export async function createPicture(
     },
     get dresses() {
       return halfDressed
+    },
+    get changes() {
+      return changes > 0
     },
     renew: () => void (stale && renew()),
     draw(moment) {
@@ -591,6 +636,13 @@ export async function createPicture(
   }
   return picture
 }
+
+/** What the page shows now is on the screen. A page that nobody sees draws nothing, so not for ever. */
+const painted = () =>
+  new Promise<void>(done => {
+    setTimeout(done, UNSEEN)
+    requestAnimationFrame(() => requestAnimationFrame(() => done()))
+  })
 
 /** The camera's rotation starts the record of the tribe. */
 const matrixOf = (game: Game) => new Int32Array(game.engine.memory.buffer, game.player.address, 9)
