@@ -15,8 +15,8 @@
  * and `fetch`.
  *
  * A page that hears of a turn answers once a second, with `here` if it has nothing else to say. It does so
- * even while it is hidden or catches up. Who says nothing for five minutes is out, or for one minute once the
- * match is decided. Pings do not count.
+ * even while it is hidden or catches up. Who says nothing for five minutes is out. Once the match is decided he
+ * has one more minute. Pings do not count.
  *
  * Who does not play is a spectator, from the room on or from when he comes. He gets all that the players get.
  * In a match only his sums are read of what he says, and the answer is for him alone.
@@ -37,7 +37,10 @@ const [ORDER, RECORD, SUM, CAMERA] = [15, 20, 8, 76] // bytes
 const GONE = Uint8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0x1c, 0, 0)
 /** How many turns ahead a player may order, and orders of one player in a turn. */
 const [AHEAD, MOST] = [2 * SECOND, 8]
-/** Turns without a word until a player is out, and once the match is decided. Milliseconds that an empty room stays. */
+/**
+ * Turns without a word until a player is out, and those he has once the match is decided. Milliseconds that an
+ * empty room stays.
+ */
 const [PATIENCE, DECIDED, KEEP] = [5 * 60 * SECOND, 60 * SECOND, 60 * 60_000]
 /** The sum of a turn that is longer ago is not compared any more. */
 const COMPARED = 60 * SECOND
@@ -192,6 +195,8 @@ export class Match extends DurableObject<unknown> {
   /** Closed turns, and those that the players know of. */
   private turn = this.room?.playing ? this.resumed() : 0
   private told = this.turn
+  /** Since then only one team is left. 0 before. */
+  private decided = 0
   /** All orders as they go to the players, in the order in which they came. */
   private readonly log = Array.from(this.store.list<Uint8Array>({ prefix: 'log' }), one => one[1])
   /** The turn of each player's last order, and how many he has in it. */
@@ -771,6 +776,7 @@ export class Match extends DurableObject<unknown> {
     const late = Date.now() - this.began - (this.turn + 1) * LENGTH
     if (late > 1000) this.began += late
     const turn = ++this.turn
+    if (isDecided) this.decided ||= turn
     if (turn % MARK === 0) this.mark()
     // A turn counts for the players, so its orders have to be safe from a sudden end of this object
     void this.ctx.storage.sync().then(() => {
@@ -779,7 +785,8 @@ export class Match extends DurableObject<unknown> {
     })
     seats.forEach((player, seat) => {
       const quiet = player ? turn - player.heard : 0
-      if (quiet > (isDecided ? DECIDED : PATIENCE)) this.leave(seat)
+      if (this.decided ? Math.min(quiet, turn - this.decided) > DECIDED : quiet > PATIENCE)
+        this.leave(seat)
       else if (quiet === QUIET + 1) this.show()
     })
     this.wait()

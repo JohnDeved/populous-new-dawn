@@ -135,6 +135,22 @@ test('who is out does not keep the clock running, but once one team is left the 
   assert.deepEqual(place.join('dan').socket.got, [{ refused: 'over' }])
 })
 
+test('who is away when the others give up has a minute to come back as the winner', () => {
+  const { place, a, b } = playing()
+  b.gone()
+  answer(200, a)
+  a.say({ leave: true })
+  answer(50, a)
+  assert.equal(a.room().seats[1]!.out, false)
+  const bob = place.join('bob', { have: '1' })
+  bob.say('here')
+  answer(300, bob)
+  assert.deepEqual(
+    bob.room().seats.flatMap(one => one?.out ?? []),
+    [true, false]
+  )
+})
+
 test('after four hours all read once that the match is over, and nobody comes in again', () => {
   const { place, a, b } = playing()
   const cat = place.join('cat')
@@ -1155,6 +1171,15 @@ test('one difference is told once, until all have begun anew', () => {
   a.sum(200, 1)
   b.sum(200, 2)
   assert.equal(a.said.filter(news => news.differs !== undefined).length, 2)
+})
+
+test('the sum of a turn that is more than a minute ago is not compared', () => {
+  const { a, b } = playing()
+  pass(1000)
+  a.sum(5, 1)
+  answer(70, a, b)
+  b.sum(5, 2)
+  assert.ok(!a.said.some(news => news.differs !== undefined))
 })
 
 test('a page with wrong sums does not keep the others busy', () => {

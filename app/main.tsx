@@ -358,7 +358,7 @@ async function start() {
     },
     rescue(error) {
       if (room.match) {
-        // The seat is his for a minute
+        // The seat is his for five minutes
         reports.stop(error, [['Join again', reload], menu])
         return reload
       }
