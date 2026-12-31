@@ -1,85 +1,33 @@
 /**
- * Why a match was won: the file of a match on the table, and a page about many of them. A file has only the orders
- * and a few counts. All else comes from playing it again and looking on, so a new sign also works for old files.
- *
- *   node tests/war/why.ts A B FILE...
+ * Why matches were won: a page about many of them. A file has only the orders and a few counts. All else comes from
+ * playing it again and looking on, so a new sign also works for old files.
  */
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { Game } from '../../bridge/game.ts'
-import type { MatchFile } from '../../bridge/match-file.ts'
-import { again, booted } from '../match-play.ts'
+import type { Did } from './hand.ts'
+import {
+  type Count,
+  housesOf,
+  isFighter,
+  type Known,
+  MINUTE,
+  peopleOf,
+  type Player,
+  replay,
+  SECOND,
+  strengthOf,
+  type WarFile,
+} from './file.ts'
 import { apart, CELL, type Place } from './mind.ts'
-import { seatVillages, type Village } from './village.ts'
 
-/** One match. With `seatVillages` before it, `again` plays it. */
-export interface WarFile extends Pick<MatchFile, 'plan' | 'turns' | 'orders'> {
-  /** By seat. */
-  players: Player[]
-  /** Seat of the winner, also when the judge has stopped the match. -1: open. */
-  winner: number
-  /** Every `COUNTS` turns: the turn, and `countOf`. */
-  counts: [turn: number, seats: Count[]][]
-  /** Each time that a mind says something else. */
-  says: [turn: number, seat: number, what: string][]
-  /** `sumOf` after the last turn. */
-  sum: number
-}
-export interface Player {
-  /** The name of the mind, or `old`, `village`, `idle`. */
-  name: string
-  /** What his hands are like. Village, bot and idle have none. */
-  body?: 'top' | 'middling'
-  /** The computer tribe thinks beside the orders, so who plays the match again needs its numbers. */
-  village?: Village
-}
-export type Count = [people: number, fighters: number, houses: number]
-
-/** Turns in a second and in a minute, and from one count to the next. */
-const [SECOND, MINUTE] = [12, 720]
-export const COUNTS = 10 * SECOND
 /** Classes of objects, models of people, and a Tower. */
-const [PERSON, BUILDING, SPELL] = [1, 2, 11]
-const [BRAVE, SHAMAN, TOWER] = [2, 7, 4]
-const isFighter = ({ model }: { model: number }) => model > BRAVE && model < SHAMAN
-/** States: a building that is whole, somebody inside of one, one who finds no way, and Braves without work. */
-const [WHOLE, INSIDE, STUCK, IDLE] = [2, 21, 33, new Set([17, 19])]
+const [SPELL, BRAVE, SHAMAN, TOWER] = [11, 2, 7, 4]
+/** States: somebody inside of a building, one who finds no way, and Braves without work. */
+const [INSIDE, STUCK, IDLE] = [21, 33, new Set([17, 19])]
 /** The home is so far around the houses and the start. An attack has so many people there, and ends so long after that. */
 const [HOME, ATTACKERS, ENDS] = [9 * CELL, 3, 10 * SECOND]
 const [BLAST, EARTHQUAKE, CONVERT] = [2, 14, 17]
-
-interface Known extends Place {
-  id: number
-  tribe: number
-  model: number
-  state: number
-  address: number
-}
-function list(game: Game, kind: number, isOne: (one: Known) => boolean): Known[] {
-  const all: Known[] = []
-  game.each(one => {
-    const { id, tribe, model, state, x, y, address } = one
-    if (tribe >= 0 && isOne(one)) all.push({ id, tribe, model, state, x, y, address })
-  }, kind)
-  return all
-}
-/** Without Wildmen and Angels, and without plans. */
-const peopleOf = (game: Game) => list(game, PERSON, ({ model }) => model <= SHAMAN)
-const housesOf = (game: Game) => list(game, BUILDING, ({ state }) => state === WHOLE)
-
-export function countOf(game: Game, seats: number): Count[] {
-  const [people, houses] = [peopleOf(game), housesOf(game)]
-  return Array.from({ length: seats }, (_, seat) => {
-    const own = people.filter(({ tribe }) => tribe === seat)
-    return [
-      own.length,
-      own.filter(isFighter).length,
-      houses.filter(one => one.tribe === seat).length,
-    ]
-  })
-}
-/** Who is ahead: people, fighters twice, and 3. */
-export const strengthOf = ([people, fighters]: Count): number => people + fighters + 3
 
 /** What one side did in the home of another one. */
 export interface Attack {
@@ -244,21 +192,10 @@ function gone(before: Known[], now: Known[]): Known[] {
 }
 
 export async function signsOf(file: WarFile): Promise<Signs> {
-  const { players, plan } = file
-  const game = await booted(plan.map)
-  seatVillages(
-    game,
-    players.map(({ village }) => village)
-  )
-  const watcher = new Watcher(game, players)
-  // `again` asks for a file of the page, but reads no more than this
-  const asked = { ...file, version: '', result: undefined, out: [] }
-  const sum = again(game, asked, match => {
-    const play = match['playCertain'].bind(match)
-    match['playCertain'] = () => {
-      play()
-      if (match.certainTurn % SECOND === 0) watcher.look(match.certainTurn)
-    }
+  let watcher!: Watcher
+  const sum = await replay(file, game => {
+    watcher = new Watcher(game, file.players)
+    return turn => void (turn % SECOND === 0 && watcher.look(turn))
   })
   const { attacks, deaths, casts, work } = watcher
   const idle = work.map(one => (100 * one.idle) / (one.braves || 1))
@@ -289,6 +226,14 @@ const counted =
   (minute: number, what: 0 | 2): Sign =>
   ({ file }, seat) =>
     countAt(file, minute * MINUTE)?.[seat]![what]
+/** Of the hands. The village and the old bot have none. */
+const hands =
+  (what: (did: Did, minutes: number) => number): Sign =>
+  ({ file }, seat) => {
+    const did = file.hands?.[seat]
+    return did ? what(did, file.turns / MINUTE) : undefined
+  }
+const sum = (all: Record<string, number>) => Object.values(all).reduce((a, b) => a + b, 0)
 const firstOn =
   (what: (attack: Attack) => number | undefined): Sign =>
   ({ attacks }, seat) => {
@@ -372,6 +317,19 @@ const SIGNS: [name: string, goal: string, value: Sign, write: (value: number) =>
     },
     time,
   ],
+  [
+    'hands: clicks and keys a minute',
+    '',
+    hands(({ clicks, keys }, minutes) => (clicks + keys) / minutes),
+    round,
+  ],
+  ['hands: new places a minute', '', hands(({ places }, minutes) => places / minutes), round],
+  [
+    'hands: surprises of 1000 deeds',
+    '60',
+    hands(({ surprises, deeds }) => (1000 * sum(surprises)) / (deeds || 1)),
+    round,
+  ],
 ]
 
 const KINDS = ['', '', 'Braves', 'Warriors', 'Preachers', 'Spies', 'Firewarriors', 'Shaman']
@@ -408,7 +366,9 @@ function said({ says }: WarFile, seat: number, from: number, to: number): string
   const all = [...often].toSorted((a, b) => b[1] - a[1]).slice(0, 5)
   return all.map(([what, many]) => (many > 1 ? `${what} (${many})` : what)).join(', ')
 }
-const written = (seats: Count[]) => seats.map(one => one.join('/')).join(' ')
+/** This seat first. */
+const written = (seats: Count[], seat: number) =>
+  [seats[seat]!, ...seats.filter((_, i) => i !== seat)].map(one => one.join('/')).join(' - ')
 
 interface Read {
   name: string
@@ -423,6 +383,8 @@ const result = ({ signs: { file }, a }: Read) =>
 const lateness = ({ signs: { file }, a, b }: Read) =>
   turnedAt(file, file.winner === a ? b : a) / file.turns
 
+/** So many lost matches of each map are told in full. */
+const SHOWN = 2
 /** One page about the matches of A and B. */
 export function page(a: string, b: string, all: Read[]): string {
   const lines: string[] = []
@@ -453,20 +415,32 @@ export function page(a: string, b: string, all: Read[]): string {
   }
 
   const lost = all.filter(read => result(read) === 'lost')
-  if (lost.length) lines.push('', `Lost by ${a}, with people/fighters/houses`)
-  for (const { name, signs, ...sides } of lost) {
+  const shown = [...Map.groupBy(lost, ({ signs }) => signs.file.plan.map).values()].flatMap(some =>
+    some.slice(0, SHOWN)
+  )
+  if (lost.length)
+    lines.push(
+      '',
+      `${shown.length} of ${lost.length} lost by ${a}. People/fighters/houses, those of ${a} first`
+    )
+  for (const { name, signs, ...sides } of shown) {
     const { file, attacks, stuck } = signs
     const [turn, names] = [
       turnedAt(file, sides.a),
-      file.players.map((one, i) => `${one.name}:${i}`),
+      // Two of the same name have their seats behind it
+      file.players.map((one, i, { length }) =>
+        new Set(file.players.map(player => player.name)).size < length
+          ? `${one.name}:${i}`
+          : one.name
+      ),
     ]
     const rows = [2, 4, 6, 8, 10, 15, 20].flatMap(minute => {
       const seats = countAt(file, minute * MINUTE)
-      return seats ? `${minute}: ${written(seats)}` : []
+      return seats ? `${minute}: ${written(seats, sides.a)}` : []
     })
     lines.push(
       `${name}: seat ${sides.a}, over at ${time(file.turns)}. ${rows.join(' | ')}`,
-      `  turned at ${time(turn)} with ${written(countAt(file, turn) ?? file.counts[0]![1])}`,
+      `  turned at ${time(turn)} with ${written(countAt(file, turn) ?? file.counts[0]![1], sides.a)}`,
       ...(stuck[sides.a]! > 5 ? [`  ${round(stuck[sides.a]!)} of 100 fighters without a way`] : []),
       ...[sides.a, sides.b].flatMap(seat => {
         const what = said(file, seat, turn - MINUTE, turn)
@@ -498,9 +472,4 @@ export async function why(a: string, b: string, paths: string[]): Promise<string
     all.push({ name: basename(path), signs: await signsOf(file), a: seat, b: other })
   }
   return page(a, b, all)
-}
-
-if (import.meta.main) {
-  const [a = '', b = '', ...paths] = process.argv.slice(2)
-  console.log(await why(a, b, paths))
 }

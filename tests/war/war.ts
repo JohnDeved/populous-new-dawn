@@ -2,7 +2,7 @@
  * The arena of whole matches.
  *
  *     node tests/war/war.ts match A B     until it is clear who is better, or `--pairs N`
- *     node tests/war/war.ts why A B       one page about the last matches of the two
+ *     node tests/war/war.ts why A B       one page about the last matches of the two, or about files: `why A B FILE...`
  *     node tests/war/war.ts again FILE    plays a match again and looks whether it goes the same way
  *
  * A and B are files of minds, `champion` for the last one, `1` for the first, `old`, `idle`, or a village: `weak`,
@@ -11,8 +11,9 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { MINUTE, replay, type WarFile } from './file.ts'
+import type { BodyName } from './hand.ts'
 import {
-  type BodyName,
   BOOK,
   find,
   Judge,
@@ -24,9 +25,8 @@ import {
   rules,
   tell,
 } from './judge.ts'
-import { MINUTE, replay } from './table.ts'
 import { load } from './wall.ts'
-import { why, type WarFile } from './why.ts'
+import { why } from './why.ts'
 
 /** What `match` asks: whether A is at least about so much better, and not only as good. */
 const CLAIMS = { worse: 0, better: 100 }
@@ -129,7 +129,8 @@ async function match([first = '', second = '']: string[]): Promise<void> {
   }
 }
 
-async function explain([a = '', b = '']: string[]): Promise<void> {
+async function explain([a = '', b = '', ...asked]: string[]): Promise<void> {
+  if (asked.length) return say(await why(a, b, asked))
   const names = [nameOf(find(a)), nameOf(find(b))] as const
   const files = readdirSync(MATCHES)
     .filter(name => name.startsWith(`${names[0]}-${names[1]}-`))
@@ -137,13 +138,25 @@ async function explain([a = '', b = '']: string[]): Promise<void> {
     .map(path => ({ path, at: statSync(path).mtimeMs }))
     .toSorted((x, y) => y.at - x.at)
     .slice(0, RECENT)
-  say(await why(...names, files.map(({ path }) => path).toSorted()))
+    .map(({ path }) => {
+      const { players } = JSON.parse(readFileSync(path, 'utf8')) as WarFile
+      return {
+        path,
+        codes: players
+          .flatMap(({ code }) => code ?? [])
+          .toSorted()
+          .join(),
+      }
+    })
+  // Only those of the last code, or the page is about two players at once
+  const same = files.filter(({ codes }) => codes === files[0]!.codes)
+  say(await why(...names, same.map(({ path }) => path).toSorted()))
 }
 
 async function playAgain([path = '']: string[]): Promise<void> {
   const file = JSON.parse(readFileSync(path, 'utf8')) as WarFile
   for (const seat of file.players.keys()) {
-    const isSame = (await replay(file, seat)) === file.sum
+    const isSame = (await replay(file, undefined, seat)) === file.sum
     say(`Seen from seat ${seat}: ${file.turns} turns, ${isSame ? 'the same' : 'ANOTHER MATCH'}`)
     if (!isSame) process.exitCode = 1
   }
@@ -157,4 +170,4 @@ const COMMANDS: Record<string, (rest: string[]) => Promise<void>> = {
 const [name = '', ...rest] = positionals
 const command = COMMANDS[name]
 if (command) await command(rest)
-else say('node tests/war/war.ts match A B | why A B | again FILE')
+else say('node tests/war/war.ts match A B | why A B [FILE...] | again FILE')

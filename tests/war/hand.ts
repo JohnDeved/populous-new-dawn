@@ -31,6 +31,20 @@ export const BODIES = {
   top: { reacts: 215, travel: [100, 50], gap: 130, slip: 0.02, settle: 1.7, look: 200 },
   middling: { reacts: 270, travel: [120, 110], gap: 200, slip: 0.05, settle: 2.3, look: 250 },
 } as const satisfies Record<string, Body>
+export type BodyName = keyof typeof BODIES
+
+/** What he has done, for each minute and for `why`. A deed that he did not see work is a surprise. */
+export interface Did {
+  clicks: number
+  keys: number
+  /** Places that the camera has gone to. */
+  places: number
+  deeds: number
+  did: Record<string, number>
+  surprises: Record<string, number>
+  /** Milliseconds from each alarm to the first order after it. */
+  answers: number[]
+}
 
 const PERSON = 1
 /** `person.model`, in the order of the buttons of the panel. */
@@ -83,7 +97,7 @@ export interface Seat {
   chance: () => number
 }
 /** This mind with these hands. */
-export function sit(champion: Champion, seat: Seat, body: keyof typeof BODIES = 'top'): Hand {
+export function sit(champion: Champion, seat: Seat, body: BodyName = 'top'): Hand {
   const hand = new Hand(seat, BODIES[body])
   hand.play(champion)
   return hand
@@ -92,17 +106,14 @@ export function sit(champion: Champion, seat: Seat, body: keyof typeof BODIES = 
 export class Hand implements Me {
   says = ''
   readonly eyes: Eyes
-  /** What he has done, for each minute and for `why`. A deed that he did not see work is a surprise. */
-  readonly count = {
+  readonly count: Did = {
     clicks: 0,
     keys: 0,
-    /** Places that the camera has gone to. */
     places: 0,
     deeds: 0,
-    did: {} as Record<string, number>,
-    surprises: {} as Record<string, number>,
-    /** Milliseconds from each alarm to the first order after it. */
-    answers: [] as number[],
+    did: {},
+    surprises: {},
+    answers: [],
   }
   private readonly game: Game
   private readonly eye: Eye

@@ -14,14 +14,13 @@ import { Match } from '../../bridge/match.ts'
 import { BUILDING_IN_HAND, IMPROVED } from '../../bridge/situation.ts'
 import { connect } from '../connect.ts'
 import { Bot, dice } from '../match-bot.ts'
-import { again, booted } from '../match-play.ts'
+import { booted } from '../match-play.ts'
 import { Eye, openFiles } from '../player/eye.ts'
-import type { Seat } from './hand.ts'
+import { COUNTS, countOf, MINUTE, type Player, type WarFile } from './file.ts'
+import type { Did, Seat } from './hand.ts'
 import { seatVillages } from './village.ts'
-import { COUNTS, countOf, type Player, type WarFile } from './why.ts'
 
-/** Turns of a minute, ticks of a turn, and turns from one look at who still lives to the next. */
-export const MINUTE = 720
+/** Ticks of a turn, and turns from one look at who still lives to the next. */
 const [TICKS, LOOKS] = [3, 16]
 /** The old bot gives no orders in the first turns. */
 const BOT_WAITS = 30
@@ -36,18 +35,16 @@ const OBJECTS = 2000
 /** Bytes of all cells of the map. */
 const CELLS = 16 * 128 * 128
 /**
- * What the page's `Screen` leaves out, because the page tells it anew before each tick: the pointer. Here the next tick
- * is that of another player. The place on the ground under it has no name.
+ * From, to: what the page's `Screen` leaves out, because only one player is at the page and it tells the pointer anew
+ * before each tick. Here the next tick is that of another player.
  */
-const GROUND_POINT = [0x8926c7, 6] as const
-const POINTER = {
-  keys_up: 256,
-  hud_left_down: 1,
-  hud_button_under_pointer: 4,
-  let_go_x: 4,
-  let_go_y: 4,
-  click_y: 4,
-} as const
+const POINTER = [
+  [0x59cd80, 0x59cd88], // buttons of the mouse on the control panel
+  [0x8926c7, 0x8926cd], // the place on the ground under it
+  [0x984560, 0x984590], // clicks, and where
+  [0x984691, 0x984791], // keys that were let go
+  [0x98e908, 0x98e91d], // Shift, Ctrl and Alt, and the mouse that turns the camera
+] as const
 
 /** Somebody who plays through the page, on the table and over a line. */
 export interface Hands {
@@ -59,7 +56,7 @@ export interface Hands {
   /** What he is about, in a few words. */
   readonly says?: string
   /** How often he has done what, and what has failed. */
-  readonly count?: object
+  readonly count?: Did
 }
 /** Somebody on a seat. Without hands, and if he is no `old` bot and has no village, he does nothing. */
 export interface Side extends Player {
@@ -78,13 +75,8 @@ export interface TablePlan extends Pick<MatchPlan, 'map' | 'teams'> {
   /** Gets the sum of each tenth turn. */
   check?: (turn: number, sum: number) => void
 }
-export interface Played {
-  file: WarFile
-  /** That of the hands, by seat. */
-  hands: (object | undefined)[]
-}
 
-export async function playTable(plan: TablePlan): Promise<Played> {
+export async function playTable(plan: TablePlan): Promise<WarFile> {
   const { map, seed, sides, teams = [1, 1, 1, 1], decides, check } = plan
   const game = await booted(map)
   const { engine, globals } = game
@@ -107,14 +99,16 @@ export async function playTable(plan: TablePlan): Promise<Played> {
     plan: matchPlan,
     turns: 0,
     orders: [],
-    players: sides.map(({ name, body, village }) => ({
+    players: sides.map(({ name, code, body, village }) => ({
       name,
+      ...(code && { code }),
       ...(body && { body }),
       ...(village && { village }),
     })),
     winner: -1,
     counts: [],
     says: [],
+    hands: [],
     sum: 0,
   }
 
@@ -166,11 +160,9 @@ export async function playTable(plan: TablePlan): Promise<Played> {
       hands.push({ seat, page, player })
     }
     const screen = new Screen(game)
-    const pointer = Object.entries(POINTER).map(
-      ([global, size]) => [engine.address(global as keyof typeof POINTER), size] as const
-    )
-    for (const [at, size] of [GROUND_POINT, ...pointer])
-      screen['parts'].push({ at, content: new Uint8Array(size) })
+    const button = engine.address('hud_button_under_pointer')
+    for (const [from, to] of [...POINTER, [button, button + 4] as const])
+      screen['parts'].push({ at: from, content: new Uint8Array(to - from) })
     screen.take()
     screens.push(screen)
   }
@@ -248,32 +240,8 @@ export async function playTable(plan: TablePlan): Promise<Played> {
       }
   }
   file.sum = sumOf(engine)
-  const counts = sides.map((_, seat) => hands.find(hand => hand.seat === seat)?.player.count)
-  return { file, hands: counts }
-}
-
-/**
- * A match from its file once more, in an engine of its own and through the eyes of this seat. `check` gets the sum of
- * each tenth turn. Gives that of the last one, which must be the one in the file.
- */
-export async function replay(
-  file: WarFile,
-  seat = file.plan.seat,
-  check: TablePlan['check'] = undefined
-): Promise<number> {
-  const game = await booted(file.plan.map)
-  seatVillages(
-    game,
-    file.players.map(({ village }) => village)
-  )
-  return again(game, { ...file, plan: { ...file.plan, seat } }, match => {
-    const play = match['playCertain'].bind(match)
-    match['playCertain'] = () => {
-      play()
-      const { certainTurn: turn } = match
-      if (turn % 10 === 0) check?.(turn, sumOf(game.engine))
-    }
-  })
+  file.hands = sides.map((_, seat) => hands.find(hand => hand.seat === seat)?.player.count ?? null)
+  return file
 }
 
 /**

@@ -12,11 +12,11 @@ import { fileURLToPath } from 'node:url'
 import { readProgram } from '../../bridge/built.ts'
 import { dice } from '../match-bot.ts'
 import { createPool, serve } from '../pool.ts'
-import { sit } from './hand.ts'
-import { MINUTE, playTable, replay, type Side } from './table.ts'
+import { COUNTS, MINUTE, replay, strengthOf, type WarFile } from './file.ts'
+import { type BodyName, sit } from './hand.ts'
+import { playTable, type Side } from './table.ts'
 import { VILLAGES } from './village.ts'
 import { load } from './wall.ts'
-import { COUNTS, type Player, strengthOf, type WarFile } from './why.ts'
 
 /** Each with enough wood and ground, and with a way on foot. Those of the exam nobody trains on. */
 export const MAPS = { training: [80, 84, 94, 131, 133], exam: [100, 111, 112, 128] }
@@ -33,7 +33,6 @@ const CHECKED = 10
 const [STEP, FEWEST] = [2, 10]
 const SURE = Math.log(0.95 / 0.05)
 
-export type BodyName = NonNullable<Player['body']>
 export interface Contest {
   /** What `find` gives. */
   sides: readonly [a: string, b: string]
@@ -76,10 +75,8 @@ export const MATCHES = join(BOOK, 'matches')
 /** Results with another one are not compared. */
 export function rules(): string {
   const hash = createHash('sha256')
-  for (const name of ['hand', 'eyes', 'table', 'judge', 'village']) {
-    const file = fileURLToPath(new URL(`${name}.ts`, import.meta.url))
-    if (existsSync(file)) hash.update(readFileSync(file))
-  }
+  for (const name of ['mind', 'hand', 'eyes', 'table', 'file', 'judge', 'village'])
+    hash.update(readFileSync(new URL(`${name}.ts`, import.meta.url)))
   return hash.digest('hex').slice(0, 10)
 }
 
@@ -98,7 +95,7 @@ async function sideOf(side: string, body: BodyName, luck: number): Promise<Side>
   if (side === 'old' || side === 'idle') return { name, luck }
   if (side in VILLAGES) return { name, village: VILLAGES[side as keyof typeof VILLAGES] }
   const mind = await load(side, luck)
-  return { name, body, luck, sit: seat => sit(mind, seat, body) }
+  return { name, code: `${mind.hash} ${rules()}`, body, luck, sit: seat => sit(mind, seat, body) }
 }
 
 /** The seat that is so many times as strong as the other after this count. */
@@ -125,7 +122,7 @@ async function play(task: Task): Promise<Result> {
   // The village comes back when all others would be beaten
   const goesOn = playsOut || isChecked || players.some(({ village }) => village)
   let said: number | undefined
-  const { file, hands } = await playTable({
+  const file = await playTable({
     map,
     seed,
     minutes: MINUTES,
@@ -139,7 +136,7 @@ async function play(task: Task): Promise<Result> {
   mkdirSync(MATCHES, { recursive: true })
   const names = [...sides.map(nameOf), body, map, seed, isTurned ? 'b' : 'a']
   const path = join(MATCHES, `${names.join('-')}.json`)
-  writeFileSync(path, JSON.stringify({ ...file, hands }))
+  writeFileSync(path, JSON.stringify(file))
   return {
     map,
     seed,
@@ -150,7 +147,7 @@ async function play(task: Task): Promise<Result> {
       said !== undefined && {
         rule: said === file.winner ? ('right' as const) : ('wrong' as const),
       }),
-    ...(isChecked && { isSame: (await replay(file, 1)) === file.sum }),
+    ...(isChecked && { isSame: (await replay(file, undefined, 1)) === file.sum }),
     sum: file.sum,
     file: path,
   }
