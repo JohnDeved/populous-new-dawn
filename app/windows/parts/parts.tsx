@@ -15,7 +15,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isForWords } from '../../controls/typing.ts'
 import { toggleFull } from '../../full-screen.ts'
 import { wear } from './art.ts'
 import css from './parts.css?inline'
@@ -682,6 +681,10 @@ export function KeyField({
   )
 }
 
+/** The keys choose among the words of a Japanese, Chinese or Korean keyboard. Safari only says it with the number. */
+export const isForWords = ({ nativeEvent }: KeyboardEvent): boolean =>
+  nativeEvent.isComposing || nativeEvent.keyCode === 229
+
 /** A line to type into. Enter takes it. */
 export function Field({
   value,
@@ -695,7 +698,7 @@ export function Field({
   placeholder?: string
 }) {
   function onKeyDown(event: KeyboardEvent) {
-    if (isForWords(event.nativeEvent)) return event.stopPropagation()
+    if (isForWords(event)) return event.stopPropagation()
     if (event.key === 'Enter') onEnter?.()
     // The others are letters, and not for the window
     if (['Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) return

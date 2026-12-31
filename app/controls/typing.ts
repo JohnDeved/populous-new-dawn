@@ -3,10 +3,6 @@
  * so there is an unseen one, and what appears in it goes to the game as keys.
  */
 
-/** The key is for the words that a keyboard offers, such as a Japanese one. Safari only says it with the number. */
-export const isForWords = ({ isComposing, keyCode }: KeyboardEvent): boolean =>
-  isComposing || keyCode === 229
-
 /** Something to delete, because a field that is empty tells nothing of a backspace. */
 const FILLED = '.'.repeat(64)
 
@@ -47,8 +43,10 @@ export class Typing {
     field.style.cssText = `position: fixed; inset: 0 auto auto 0; opacity: 0; font-size: 16px;
       pointer-events: none`
     field.addEventListener('input', () => this.hear(field.value))
-    field.addEventListener('keydown', event => {
-      if (!isForWords(event) && ['Enter', 'Escape'].includes(event.key)) press(event.key)
+    field.addEventListener('keydown', ({ key, isComposing, keyCode }) => {
+      // Then they are for the words that the keyboard offers
+      if (isComposing || keyCode === 229) return
+      if (key === 'Enter' || key === 'Escape') press(key)
     })
     document.body.append(field)
     field.value = this.known = FILLED

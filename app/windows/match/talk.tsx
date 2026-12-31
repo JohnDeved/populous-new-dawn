@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { followersOf } from '../../../bridge/situation.ts'
-import { isForWords } from '../../controls/typing.ts'
-import { Button, Field } from '../parts/parts.tsx'
+import { Button, Field, isForWords } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
@@ -143,7 +142,7 @@ export function TalkLayer({ game, room, people }: Given) {
         onBlur={() => setTypes(false)}
         onKeyDownCapture={event => {
           // Among the words of a Japanese keyboard it only closes their list
-          if (event.key === 'Escape' && !isForWords(event.nativeEvent)) setTypes(false)
+          if (event.key === 'Escape' && !isForWords(event)) setTypes(false)
           // The key that has opened it is still held
           else if (event.repeat && !text) event.preventDefault()
         }}
