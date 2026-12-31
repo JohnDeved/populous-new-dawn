@@ -3,8 +3,8 @@ import { PARTS } from './save.ts'
 
 /**
  * Besides what a save keeps: keys that are down, flags of the level such as the tutorial, options and that
- * people do not fight by themselves in an Armageddon, the speed of the game, and which cells wait for a change
- * of the land.
+ * people do not fight by themselves in an Armageddon, the speed of the game, which cells wait for a change
+ * of the land, and which stone of a Reincarnation rumbles: every second one does.
  */
 const MORE = [
   'keys_held',
@@ -13,6 +13,7 @@ const MORE = [
   'level_flags_2',
   'extra_turns',
   'is_cell_marked',
+  'moved_stone_count',
 ] as const
 const SIZES: Record<string, number> = { 'u8[256]': 256, u32: 4, i8: 1, 'u8[16384]': 16384 }
 

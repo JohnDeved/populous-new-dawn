@@ -136,6 +136,8 @@ function plainly(game: Game, plan: MatchPlan) {
   return (turn: number, orders: Match['orders']) => {
     match['orders'].set(turn, orders.get(turn) ?? [])
     match.closed = turn
+    // As if each turn were on a screen, or nobody would hear it
+    match['shown'].turn = turn
     match['playCertain']()
     const state = stateOf(game)
     for (let i = 0; i < TICKS; i++) game.engine.call('announce_combat_marches')

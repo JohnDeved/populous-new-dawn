@@ -86,8 +86,8 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
     })
     if (match['seat']) return
     // Another guess can count more people in an attack group. It is the same one
-    const march = (cue: number) => match['nameOf']('play_sound', [head.address, cue, 0])
-    assert.equal(march(ONE_MARCHES), march(MANY_MARCH))
+    const march = (cue: number) => match['signOf']('play_sound', [head.address, cue, 0])
+    assert.deepEqual(march(ONE_MARCHES), march(MANY_MARCH))
     const seen = () => {
       const all: string[] = []
       game.each(({ id, model, x, y, frame_time }) => {
@@ -164,6 +164,7 @@ test('an attack group is the same, whatever was ordered before it', { skip }, as
   const { globals, engine } = match['game']
   // Every game tells the groups, and as often as the others, also if the turn had fewer ticks on this screen
   match['ticks'].set(0, { frame: 0, random: 0, count: 1 })
+  match['redone'] = match['shown']
   for (const which of ['certain', 'redone', 'again'] as const) {
     // Four groups at their goal. One tick tells every other one
     engine.bytes.fill(0, globals.combat_marches, globals.combat_marches + 88)
