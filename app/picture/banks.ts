@@ -158,7 +158,7 @@ export class Banks {
   /** The picture of an insect, in the store with the effects. Only its opacity counts. */
   readonly insect = { left: STORE - 15, top: STORE - 15, size: 14 }
   animations!: Animations
-  /** Where the animations in 16 directions are, once `readTurns` has added them. */
+  /** Where the animations in more directions are, once `readTurns` has added them. */
   turns: Turns | undefined
   /** The digits as lines: x, y and length of each. They have one colour. */
   digits: number[][] = []
@@ -276,7 +276,7 @@ export class Banks {
     this.withInsect = true
   }
 
-  /** Adds people in 16 directions, after `load`. True if they are new: then the numbers of pictures are too. */
+  /** Adds people in more directions, after `load`. True if they are new: then the numbers of pictures are too. */
   async readTurns(): Promise<boolean> {
     if (this.turns) return false
     addTurns((await turnsFile()).default, this)

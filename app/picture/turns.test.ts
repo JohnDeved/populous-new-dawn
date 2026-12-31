@@ -32,34 +32,40 @@ function banks() {
   return { pictures: [pictures], animations, store, turns: undefined } as unknown as Banks
 }
 
-/** Half `h` has the pictures 10 * h + step, which one tells by their place. */
+/** Half `h` has the pictures 10 * h + step, which one tells by their place. `b` and `B` are one blue. */
 const file = (late: number): TurnsFile => ({
-  colours: { a: 216, b: 222, c: 140 },
+  colours: { a: 216, b: 220, B: 220, c: 140 },
+  cloth: { a: [241, 168, 225], b: [244, 236, 228], B: [245, 238, 229] },
   animations: {
-    0: {
-      late,
-      halves: [0, 1, 2, 3].map(half => ({
-        steps: [0, 1, 2, 3],
-        frames: [0, 1, 2, 3].map(step => ({
-          x: 10 * half + step,
-          y: -3,
-          shadow: half ? [-9, 1] : null,
-          rows: ['.a', 'cb.'],
-        })),
-      })),
-    },
+    0: { late, between: [0, 1, 2, 3].map(half => [0, 1, 2, 3].map(step => 4 * half + step)) },
   },
+  frames: Array.from({ length: 16 }, (_, i) => ({
+    x: 10 * (i >> 2) + (i & 3),
+    y: -3,
+    shadow: i < 4 ? null : [-9, 1],
+    rows: ['ba', 'cB'],
+  })),
 })
 
-test('the 16 directions lie around those of the original', () => {
-  for (let heading = -3000; heading < 3000; heading++) {
-    const turn = turnOf(heading)
-    const original = ((heading - 0x380) & 0x700) >> 8
-    // An even one is within one of the original, an odd one half in one and half in the next
-    const near = turn % 2 ? [turn >> 1, ((turn + 1) >> 1) & 7] : [turn >> 1]
-    assert.ok(near.includes(original), `${heading}: ${turn} and ${original}`)
+/** Just before and behind each end of the first direction, which is so wide to each side. */
+const beside = (directions: number, half: number) =>
+  [0x400 - half - 1, 0x400 - half, 0x400 + half - 1, 0x400 + half].map(heading =>
+    turnOf(heading, directions)
+  )
+
+test('new directions lie around those of the original', () => {
+  for (const directions of [8, 16, 32]) {
+    const each = directions / 8
+    for (let heading = -3000; heading < 3000; heading++) {
+      const turn = turnOf(heading, directions)
+      const original = ((heading - 0x380) & 0x700) >> 8
+      // One of the original's is within it, a new one can also be in the next
+      const near = [Math.trunc(turn / each), Math.trunc((turn + each - 1) / each) & 7]
+      assert.ok(near.includes(original), `${heading}: ${turn} of ${directions} and ${original}`)
+    }
   }
-  assert.deepEqual([0x400 - 65, 0x400 - 64, 0x400 + 63, 0x400 + 64].map(turnOf), [15, 0, 0, 1])
+  assert.deepEqual(beside(16, 64), [15, 0, 0, 1])
+  assert.deepEqual(beside(32, 32), [31, 0, 0, 1])
 })
 
 test('drawn directions stand between those of the original, and walk in step with them', () => {
@@ -105,6 +111,31 @@ test('drawn directions stand between those of the original, and walk in step wit
   )
 })
 
+test('with 12 new directions there are 32', () => {
+  const made = banks()
+  const { animations, ...rest } = file(2)
+  const between = Array.from({ length: 12 }, (_, i) =>
+    [0, 1, 2, 3].map(step => (4 * i + step) % 16)
+  )
+  addTurns({ ...rest, animations: { 0: { ...animations[0]!, between } } }, made)
+  const { start, frames, mirrored, element, following, x, picture } = made.animations
+  const first = made.turns!.first[0]!
+  assert.equal(made.turns!.directions[0], 32)
+  const step0 = (turn: number) => {
+    const frame = frames[start[first + turn]!]!
+    if (frame < 44) return frame
+    const body = element[frame]!
+    return 100 + x[picture[body] === 22 ? following[body]! : body]!
+  }
+  // To the right two steps later, and the other side is the same from behind
+  assert.deepEqual([0, 1, 2, 3, 4, 8, 12, 16].map(step0), [0, 102, 112, 122, 12, 22, 32, 40])
+  assert.deepEqual([31, 30, 29, 28, 24].map(step0), [100, 110, 120, 10, 20])
+  assert.deepEqual(
+    [...mirrored.subarray(first, first + 32)],
+    Array.from({ length: 32 }, (_, turn) => Number(turn > 16))
+  )
+})
+
 test('a frame has a shadow, a body and the cloth of the other tribes', () => {
   const made = banks()
   addTurns(file(0), made)
@@ -133,39 +164,47 @@ test('a frame has a shadow, a body and the cloth of the other tribes', () => {
     chain.slice(1).map(one => rows(picture[one]!)),
     [
       [
-        [0, 216],
-        [140, 222],
+        [220, 216],
+        [140, 220],
       ],
       [
-        [0, 241],
-        [0, 246],
+        [244, 241],
+        [0, 245],
       ],
       [
-        [0, 168],
+        [236, 168],
         [0, 238],
       ],
       [
-        [0, 225],
-        [0, 230],
+        [228, 225],
+        [0, 229],
       ],
     ]
   )
 })
 
 test('the drawings of the Brave are whole', () => {
-  for (const [name, { late, halves }] of Object.entries(brave.animations)) {
-    assert.equal(halves.length, 4, name)
-    for (const { steps, frames } of halves) {
-      assert.equal(steps.length, halves[0]!.steps.length, name)
+  const { animations, frames, colours, cloth } = brave
+  const used = new Set<number>()
+  for (const [name, { late, between }] of Object.entries(animations)) {
+    assert.ok([4, 12].includes(between.length), name)
+    for (const steps of between) {
+      assert.equal(steps.length, between[0]!.length, name)
       assert.ok(late >= 0 && late < steps.length, name)
-      // Every step has a frame, and every frame a step
-      assert.deepEqual(
-        [...new Set(steps)].toSorted((a, b) => a - b),
-        [...frames.keys()],
-        name
-      )
-      const letters = new Set(frames.flatMap(({ rows }) => [...rows.join('')]))
-      for (const letter of letters) assert.ok(letter === '.' || letter in brave.colours, letter)
+      for (const number of steps) used.add(number)
     }
+  }
+  // Every step has a drawing, and every drawing a step
+  assert.deepEqual(
+    [...used].toSorted((a, b) => a - b),
+    [...frames.keys()]
+  )
+  const blue = (letter: string) => {
+    const colour = colours[letter as keyof typeof colours]
+    return colour >= 216 && colour <= 222
+  }
+  for (const letter of new Set(frames.flatMap(({ rows }) => [...rows.join('')]))) {
+    assert.ok(letter === '.' || letter in colours, letter)
+    assert.equal(letter in cloth, blue(letter), letter)
   }
 })

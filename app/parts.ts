@@ -257,8 +257,8 @@ export interface Looks {
   skyPixels: boolean
   /** People and effects get smaller with the distance, as all else does. */
   byDistance: boolean
-  /** So many directions Braves have. 16 has drawn ones between those of the original. */
-  directions: 8 | 16
+  /** Braves have drawn directions between the 8 of the original. 'auto': in 2D-HD. */
+  directions: 'auto' | 'original' | 'more'
   smooth: Smooth
   /** The world has so many pixels for one of the window, along each side. 'auto': see `sharpnessFor`. */
   sharpness: 'auto' | number

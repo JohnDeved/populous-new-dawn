@@ -512,12 +512,12 @@ In the original people and effects are as large far away as near. **By distance*
 
 ### Directions of Braves
 
-The original has 8 directions, 5 of them drawn and 3 mirrored. With **16** Braves also have drawn ones between them (`turns.ts`). It is for the eye only, and every look leaves it at 8. `?set=brave directions:16` tries it.
+The original has 8 directions, 5 of them drawn and 3 mirrored. With **More** Braves also have drawn ones between them (`turns.ts`): 32 in all while they stay in one place, where one sees each step of a turn, and 16 while they move. It is for the eye only. **Auto**, the standard, has them in 2D-HD, and the other looks keep the original's 8. `?set=brave directions:more` tries it.
 
-- **The drawings** are in `turns/brave.json`, by the first sprite of an animation. Another animation needs no change in the code. Those that are missing there keep 8 directions, and so does everybody with clothes, weapons or a staff.
-- **How:** with the first wish for them the pictures go below the others in the store, and the animations behind those of the original, 16 rows for each. A row also has its steps in the right order, so `Sprites` only takes another row. Without the wish the file is not loaded.
-- **Strides:** when walking, the original's directions 1 to 3 are two steps apart from all others, so the legs change when somebody turns past the front or the back. `late` in the file says by how much, and the rows for 16 directions make up for it. The engine's step stays as it is.
-- **Cloth:** the drawings have the blue one. The colours of the other tribes come from a table, measured in the original's pictures. Its blue 220 stands for two shades there, and the table has the more frequent one.
+- **The drawings** are in `turns/brave.json`, by the first sprite of an animation. Another animation needs no change in the code. An animation with 4 new directions has 16 in all, one with 12 has 32. Those that are missing there keep 8 directions, and so does everybody with clothes, weapons or a staff.
+- **How:** with the first wish for them the pictures go below the others in the store, and the animations behind those of the original, 16 or 32 rows for each. A row also has its steps in the right order, so `Sprites` only takes another row. Without the wish the file is not loaded.
+- **Strides:** when walking, the original's directions 1 to 3 are two steps apart from all others, so the legs change when somebody turns past the front or the back. `late` in the file says by how much, and the new rows make up for it. The engine's step stays as it is.
+- **Cloth:** the drawings have the blue one. The colours of the other tribes come from `cloth` in the file, measured in the original's pictures. Its blue 220 stands for two shades there, so it has two letters.
 
 ### Edges
 

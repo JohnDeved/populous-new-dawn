@@ -1,4 +1,5 @@
 import type { Looks, Smooth } from '../parts.ts'
+import { hasTurns } from './turns.ts'
 
 /** The original's look, with smoothed edges. */
 export const STANDARD: Looks = {
@@ -11,7 +12,7 @@ export const STANDARD: Looks = {
   spritePixels: true,
   skyPixels: false,
   byDistance: false,
-  directions: 8,
+  directions: 'auto',
   smooth: 'automatic',
   sharpness: 'auto',
   seen: 1,
@@ -73,7 +74,7 @@ export function describe(
     `resolution ${looks.sharpness === 'auto' ? 'auto, ' : ''}${percent(sharpness)}`,
     `view ${percent(seen)}`,
     `people ${looks.byDistance ? 'by distance' : 'of one size'}`,
-    ...(looks.directions === 8 ? [] : [`Braves in ${looks.directions} directions`]),
+    ...(hasTurns(looks) ? ['Braves in more directions'] : []),
     `pixels: ${pixels.join(' ') || 'none'}`,
     ...(looks.hd === 'off'
       ? []

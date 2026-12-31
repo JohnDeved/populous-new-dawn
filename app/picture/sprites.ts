@@ -9,7 +9,7 @@ import { Size } from './size.ts'
 import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { areMarks } from './planet.ts'
-import { type Turns, turnOf } from './turns.ts'
+import { hasTurns, type Turns, turnOf } from './turns.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
@@ -80,7 +80,7 @@ export class Sprites {
   private camera!: Camera
   /** The number of the thing in `Things`. */
   private number = 0
-  /** If the player wants Braves in 16 directions. */
+  /** If Braves have more directions than in the original. */
   private turns: Turns | undefined
   /** The numbers are writing, so they do not get smaller with the world. */
   private written = 1
@@ -105,7 +105,7 @@ export class Sprites {
     const { data } = game.engine
     this.camera = camera
     this.written = screen.seen
-    this.turns = this.stage.looks.directions === 16 ? this.banks.turns : undefined
+    this.turns = !this.exact && hasTurns(this.stage.looks) ? this.banks.turns : undefined
     size.look(moment)
     if (areMarks(this.stage)) return
     for (let i = 0; i < things.count; i++) {
@@ -215,7 +215,7 @@ export class Sprites {
     }
     const heading = Math.floor(this.camera.angle) - data.getUint16(address + at.angle, true)
     const more = turns ? turns.first[animation]! : 0
-    const steps = turns ? turns.steps[animation]! : 0
+    const first = animation
     animation += ((heading - ANGLE_OF_VIEW) & 0x700) >> 8
 
     const own = data.getInt8(address + at.tribe)
@@ -239,8 +239,8 @@ export class Sprites {
     }
     if (!coloured) animation += tribe * 8
     else if (more && tribe >= 0 && this.isBare(type)) {
-      animation = more + turnOf(heading)
-      step %= steps
+      animation = more + turnOf(heading, turns!.directions[first]!)
+      step %= turns!.steps[first]!
     }
 
     const frame = animations.frames[animations.start[animation]! + step]!

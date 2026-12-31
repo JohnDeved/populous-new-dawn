@@ -22,6 +22,7 @@ import { Ground } from './ground.ts'
 import { Look } from './heard.ts'
 import { land } from './land.ts'
 import { describe, sharpnessFor, STANDARD, styleOf } from './looks.ts'
+import { hasTurns } from './turns.ts'
 import { map } from './map.ts'
 import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
@@ -357,9 +358,9 @@ export async function createPicture(
     if (newTiles) over?.restyle()
   }
 
-  /** Braves get their 16 directions with the first wish for them. Until then, or without the file, they have 8. */
+  /** Braves get more directions with the first wish for them. Until then, or without the file, they have 8. */
   async function turn(on: Stage) {
-    if (looks.directions === 8) return
+    if (!hasTurns(looks)) return
     try {
       // The numbers of its pictures are other ones
       if (await on.banks.readTurns()) on.sorted.finished?.forget()
@@ -551,7 +552,7 @@ export async function createPicture(
           ...looks,
           land: looks.land === 'ultra' && !stage?.relief.ready ? 'high' : looks.land,
           models: stage && stage.banks.tiles.scale > 1 ? 'ultra' : 'high',
-          directions: stage?.banks.turns ? looks.directions : 8,
+          directions: stage?.banks.turns ? looks.directions : 'original',
         },
         final?.smooth ?? smooth,
         sharpnessNow()

@@ -1,54 +1,59 @@
 /**
- * People in 16 directions: the original has 8, and `turns/brave.json` has drawn ones between them. They
- * become pictures and animations behind those of the original, so all that draws a person draws them too.
+ * People in 16 or 32 directions: the original has 8, and `turns/brave.json` has drawn ones between them.
+ * They become pictures and animations behind those of the original, so all that draws a person draws them
+ * too.
  */
+import type { Looks } from '../parts.ts'
 import { type Animations, type Banks, PEOPLE, type Pictures, STORE } from './banks.ts'
 
 /** What `turns/brave.json` has. */
 export interface TurnsFile {
   /** Letters in `rows` and their numbers in the palette. A dot is a hole. */
   colours: Record<string, number>
+  /** Letters of the cloth, and their numbers for the tribes 1 to 3. */
+  cloth: Record<string, number[]>
   /** By the first sprite of an animation. */
   animations: Record<
     string,
     {
       /** So many steps the original's directions 1 to 3 are behind all others in their stride. */
       late: number
-      /** Between the directions 0 and 1, 1 and 2, 2 and 3, 3 and 4. The others are these, mirrored. */
-      halves: {
-        /** For each step which of the frames, counted as in the directions 1 to 3. */
-        steps: number[]
-        /** Left top corner from the foot, and the place of the standing shadow. */
-        frames: { x: number; y: number; shadow: number[] | null; rows: string[] }[]
-      }[]
+      /**
+       * The new directions in order, from 0 to 4 of the original: 4 of them make 16 directions, 12 make 32.
+       * The other side is these, mirrored. For each step which of `frames`, counted as in the directions 1
+       * to 3.
+       */
+      between: number[][]
     }
   >
+  /** Left top corner from the foot, and the place of the standing shadow. */
+  frames: { x: number; y: number; shadow: number[] | null; rows: string[] }[]
 }
 
-/** By the first sprite of an animation: its first of 16 rows in `Animations.start`, or 0, and its steps. */
+/** By the first sprite of an animation: its first row in `Animations.start`, or 0, its steps and directions. */
 export interface Turns {
   first: Uint16Array
   steps: Uint8Array
+  directions: Uint8Array
 }
 
-export const DIRECTIONS = 16
 /** The standing shadow, and its bits as an element. */
 const [SHADOW, SHADOW_BITS] = [22, 0x204]
-/** The blue cloth from this colour on, and the same for the tribes 1 to 3. */
-const BLUE = 216
-const CLOTH = [
-  [241, 241, 242, 243, 244, 245, 246],
-  [168, 168, 234, 171, 236, 237, 238],
-  [225, 225, 226, 226, 228, 229, 230],
-]
+/** Tribes with cloth of their own over the blue one. */
+const DYED = [1, 2, 3]
 const TRIBE_BITS = (tribe: number) => (tribe << 9) | (1 << 4)
 
-/** Which of 16 directions, from the camera's angle less that of the person. The even ones are the original's. */
-export const turnOf = (heading: number): number => ((heading - 0x400 + 64) & 0x7ff) >> 7
+/** If Braves have more directions than in the original. */
+export const hasTurns = ({ directions, hd }: Pick<Looks, 'directions' | 'hd'>): boolean =>
+  directions === 'auto' ? hd !== 'off' : directions === 'more'
+
+/** Which of so many directions, from the camera's angle less that of the person. The first is the original's. */
+export const turnOf = (heading: number, directions: number): number =>
+  Math.trunc((((heading - 0x400 + 0x400 / directions) & 0x7ff) * directions) / 0x800)
 
 /** Adds the pictures and animations of the file to those of the original. */
 export function addTurns(
-  { colours, animations: given }: TurnsFile,
+  { colours, cloth, animations: given, frames: drawings }: TurnsFile,
   banks: Pick<Banks, 'pictures' | 'animations' | 'store' | 'turns'>
 ): void {
   const { animations, store } = banks
@@ -59,7 +64,10 @@ export function addTurns(
   const turns = {
     first: new Uint16Array(animations.start.length),
     steps: new Uint8Array(animations.start.length),
+    directions: new Uint8Array(animations.start.length),
   }
+  /** The frame of each drawing that has one. */
+  const known: number[] = []
   /** The next free place in the store, below all others. */
   let [x, y, shelf] = [1, 0, 0]
   people.top.forEach((top, i) => (y = Math.max(y, top + people.storeHeight[i]! + 1)))
@@ -85,15 +93,17 @@ export function addTurns(
     return people.width.length + pictures.width.length - 1
   }
 
-  /** Adds a frame with the box of another one, and answers with its number. */
-  function frame(one: TurnsFile['animations'][string]['halves'][0]['frames'][0], like: number) {
-    const body = one.rows.map(row => [...row].map(letter => colours[letter] ?? 0))
-    const layers = [[paint(body), one.x, one.y, 0]]
-    if (one.shadow) layers.unshift([SHADOW, one.shadow[0]!, one.shadow[1]!, SHADOW_BITS])
-    CLOTH.forEach((cloth, i) => {
-      const dyed = body.map(line => line.map(colour => cloth[colour - BLUE] ?? 0))
-      layers.push([paint(dyed), one.x, one.y, TRIBE_BITS(i + 1)])
-    })
+  /** Adds a drawing as a frame with the box of another one, and answers with its number. */
+  function frame(number: number, like: number): number {
+    if (known[number]) return known[number]
+    const { x: across, y: down, shadow, rows } = drawings[number]!
+    const drawn = (colour: (letter: string) => number | undefined) =>
+      paint(rows.map(row => Array.from(row, letter => colour(letter) ?? 0)))
+    const layers = [[drawn(letter => colours[letter]), across, down, 0]]
+    if (shadow) layers.unshift([SHADOW, shadow[0]!, shadow[1]!, SHADOW_BITS])
+    for (const tribe of DYED) {
+      layers.push([drawn(letter => cloth[letter]?.[tribe - 1]), across, down, TRIBE_BITS(tribe)])
+    }
     const first = animations.picture.length + more.picture.length
     layers.forEach(([picture, left, top, bits], i) => {
       more.picture.push(picture!)
@@ -105,30 +115,36 @@ export function addTurns(
     more.element.push(first)
     more.width.push(animations.width[like]!)
     more.height.push(animations.height[like]!)
-    return animations.element.length + more.element.length - 1
+    return (known[number] = animations.element.length + more.element.length - 1)
   }
 
-  for (const [name, { late, halves }] of Object.entries(given)) {
+  for (const [name, { late, between }] of Object.entries(given)) {
     const sprite = Number(name)
-    const count = halves[0]!.steps.length
+    const count = between[0]!.length
+    // So many of them for each of the original, and the original's before a turn
+    const each = between.length / 4 + 1
+    const directions = 8 * each
+    const before = (turn: number) => Math.trunc(turn / each)
     const original = (direction: number, step: number) =>
       animations.frames[animations.start[sprite + direction]! + step]!
     // One of the directions 1 to 3 is always beside it
-    const drawn = halves.map(({ steps, frames }, half) =>
-      frames.map((one, i) => frame(one, original(Math.min(half + 1, 3), steps.indexOf(i))))
-    )
+    const drawn = between.map((numbers, i) => {
+      const beside = Math.min(Math.trunc(i / (each - 1)) + 1, 3)
+      return numbers.map((number, step) => frame(number, original(beside, step)))
+    })
     turns.first[sprite] = animations.start.length + more.start.length
     turns.steps[sprite] = count
-    for (let turn = 0; turn < DIRECTIONS; turn++) {
-      const [direction, isHalf] = [turn >> 1, turn % 2 === 1]
-      const half = turn < 8 ? direction : 7 - direction
+    turns.directions[sprite] = directions
+    for (let turn = 0; turn < directions; turn++) {
+      const direction = before(turn)
+      const isNew = turn % each > 0
+      const side = Math.min(turn, directions - turn)
+      const isRight = turn > 0 && turn < directions / 2
       more.start.push(animations.frames.length + more.frames.length)
-      more.mirrored.push(isHalf ? Number(turn > 8) : animations.mirrored[sprite + direction]!)
+      more.mirrored.push(isNew ? Number(!isRight) : animations.mirrored[sprite + direction]!)
       for (let i = 0; i < count; i++) {
-        const step = turn > 0 && turn < 8 ? (i + late) % count : i
-        more.frames.push(
-          isHalf ? drawn[half]![halves[half]!.steps[step]!]! : original(direction, step)
-        )
+        const step = isRight ? (i + late) % count : i
+        more.frames.push(isNew ? drawn[side - before(side) - 1]![step]! : original(direction, step))
       }
     }
   }
