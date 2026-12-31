@@ -18,3 +18,10 @@ inline ObjectId next_in_queue(const Object &person) {
 inline Object *first_in_queue(const Object &building) { return find_living(building.as_building.queue_head); }
 /** Who stands behind somebody, or none. */
 inline Object *behind(const Object &person) { return find_living(next_in_queue(person)); }
+
+/**
+ * A new object in the place of a deleted trainee can also have the number of somebody before it, or its own. The
+ * queue then goes in a circle, and who goes along it never stops, as in the original. With improved gameplay this
+ * takes out the way back. Everybody calls it who begins something with a queue, before the first look at it.
+ */
+void end_queue(Object &building);
