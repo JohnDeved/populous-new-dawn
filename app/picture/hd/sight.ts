@@ -436,9 +436,11 @@ export class Sight {
       .add(up.mul(0.5).min(0.3))
       .mul(smoothstep(0, 0.28, up).mul(0.65).add(0.35))
       .mul(faces.mul(0.45).add(0.9))
+    // Right before the sun it shines through all that is thin
     const rim = exp(away.mul(-3))
-      .mul(exp(depth.mul(-3)))
       .mul(0.35)
+      .add(exp(away.mul(-14)).mul(1.1))
+      .mul(exp(depth.mul(-3)))
     return vec2(smoothstep(0.08, 0.95, tone), rim)
   }
 }
