@@ -33,7 +33,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
   - The colour of a player opens the four colours. So do the starts on the map, which show who begins where. For a taken one the page asks its owner: he reads "Swap colours?" at the name of the other. The host needs no answer.
   - "Change" opens a page with all maps, only for the host. A click takes one and leads back, Esc and "Back" only lead back. Those too small for the players are dim, but he can take them. Then the last ones watch.
   - The address of the room does not show. "Copy invite link" copies it, and on a phone "Invite" opens the list of its apps. If the browser refuses, the address stands there, to copy by hand.
-- **The files of the map** load as soon as it is chosen, and Ready and the Start of a host who plays only work once they are there. So nobody waits after Start. If one is missing the page says so: a new version of the page takes the old files off the server.
+- **The files of the map** load as soon as it is chosen, and Ready and the Start of a host who plays only work once they are there. So nobody waits after Start. If one does not come the page says so.
 - **The next room** is known to all from the beginning (`next`). "Play again" needs no message: everybody goes there and asks for his old place, seat and team, or among those who watch. The host is the host again, also if he watches or comes later. Until he or a player is there, nobody has a map.
 - **The pictures of the maps** come with the first call of `picture`, all from the small pack `maps`, and are drawn once.
 - **A reload** in the room leads back to the same place, which the tab keeps in `sessionStorage`. Who leaves comes anew.

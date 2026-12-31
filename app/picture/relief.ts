@@ -36,6 +36,7 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu'
+import { arrived } from '../late.ts'
 import {
   BESIDE,
   BY_SEA,
@@ -373,10 +374,12 @@ export class Relief {
   }
 }
 
+const WORKER = new URL('./finer-worker.ts', import.meta.url)
 /** Tables of a landscape, or its tiles, from a thread of its own. */
 export async function finer(order: Order): Promise<Answer> {
   const { promise, resolve, reject } = Promise.withResolvers<Answer>()
-  const worker = new Worker(new URL('./finer-worker.ts', import.meta.url), { type: 'module' })
+  await arrived(WORKER.href)
+  const worker = new Worker(WORKER, { type: 'module' })
   worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => resolve(data))
   // There is no message if the file could not be loaded
   worker.addEventListener('error', ({ message }) =>

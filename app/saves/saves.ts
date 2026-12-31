@@ -31,7 +31,7 @@ import {
   TUTORIAL,
   WON,
 } from '../../bridge/situation.ts'
-import type { Files, Save, Saves } from '../parts.ts'
+import type { Files, KeptGame, Save, Saves } from '../parts.ts'
 import { type Content, OUTDATED, same, type Store } from './store.ts'
 
 /** The folder with the original's saves. */
@@ -478,12 +478,12 @@ export function createSaves(needs: Needs): Saves {
     return Boolean(place)
   }
 
-  function go(place: Place) {
+  function go(place: Place): unknown {
     const { slot } = place
     latest = place
     const { interface_state: screen, interface_state_3: phase, session_flags } = globals
     const before = ready()
-    change(async () => {
+    return change(async () => {
       const saved = readSave(await unpack(await place.content))
       const { state, record } = filesOf(saved)
       const { level } = describe(record)
@@ -625,6 +625,23 @@ export function createSaves(needs: Needs): Saves {
       }
     },
     auto: now => automatic(now).catch(warn),
+    async keep(): Promise<KeptGame | undefined> {
+      await opened
+      const before = latest
+      await automatic()
+      await writes
+      const place = latest
+      if (!place || place === before || kept.get(place.slot) !== (await place.content))
+        return undefined
+      return { slot: place.slot, campaign: place.campaign }
+    },
+    async goOn({ slot, campaign }) {
+      await opened
+      const place = places.get(slot)
+      if (place?.campaign !== campaign) return false
+      await go(place)
+      return true
+    },
     async file(slot) {
       const content = await places.get(slot)?.content
       return content && new Blob([content[0] === OPEN ? await pack(content) : content])

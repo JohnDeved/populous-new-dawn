@@ -9,9 +9,11 @@ import {
   GLOBE,
   inMission,
   LEVELS,
+  MAIN_MENU,
   MISSIONS,
   MULTIPLAYER,
   PLAYING,
+  showsOptions,
   STAR_MAP,
 } from '../bridge/situation.ts'
 import { careful, complainer } from './careful.ts'
@@ -34,10 +36,10 @@ import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
+import { absent } from './late.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
-import { reach } from './late.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
@@ -59,6 +61,7 @@ import { createCheats } from './windows/cheats/cheats.ts'
 import { tellBrowser } from './windows/browser/browser.ts'
 import { createMatchWindow } from './windows/match/match.ts'
 import { createWindows } from './windows/place.tsx'
+import { createUpdate } from './windows/update/update.ts'
 
 /** Cue of a button. */
 const CLICK = 0x6a
@@ -83,8 +86,16 @@ const lines = listen()
 const complain = complainer()
 /** Set while a film loads, which needs the line more than what comes later. */
 let films: Films | undefined
-const line = createLine(import.meta.env.BASE_URL, () => films?.loads ?? false)
-const notes = createNotes(line, complain)
+const line = createLine(
+  import.meta.env.BASE_URL,
+  () => films?.loads ?? false,
+  import.meta.env.VITE_NAMES
+)
+const update = createUpdate({
+  name: import.meta.env.VITE_VERSION,
+  time: Number(import.meta.env.VITE_TIME),
+})
+const notes = createNotes(line, update, complain)
 
 async function loadProgram(): Promise<Program> {
   const [module, description] = await Promise.all([
@@ -108,7 +119,7 @@ async function start() {
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first = recording?.mission ?? Number(address.get('mission'))
+  const first = recording?.mission ?? (update.comesBack ? 0 : Number(address.get('mission')))
   /** The campaign goes on from there: the star map comes, and not the mission. */
   const onMap =
     address.has('campaign') &&
@@ -126,7 +137,7 @@ async function start() {
     complain,
   })
   // For comparing with the original, see app/docs/picture.md
-  const look = { exact: address.has('exact'), webgl: address.has('webgl') }
+  const look = { exact: address.has('exact'), webgl: address.has('webgl'), tell: notes.fail }
   const picture = await createPicture(game, files, document.querySelector('canvas')!, look).catch(
     (error: unknown) => {
       if (document.createElement('canvas').getContext('webgl2')) throw error
@@ -241,7 +252,10 @@ async function start() {
       controls,
       sound,
       measure,
-      size: of => void (finger = of),
+      size(of) {
+        finger = of
+        document.documentElement.style.setProperty('--finger', String(of))
+      },
       steady: Boolean(test ?? player),
     })
   )
@@ -286,7 +300,7 @@ async function start() {
     play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
     menu: () => void flow.title(MULTIPLAYER),
     rest: () => mods.rest(true),
-    reach,
+    reach: update.reach,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
@@ -365,6 +379,18 @@ async function start() {
     mods,
   })
   if (isGame) add('automatic save', saveByItself(game, saves))
+  // Only a build has a release.json
+  const watches = Boolean(import.meta.env.VITE_NAMES) && isGame && !look.exact
+  update.join(
+    {
+      game,
+      saves,
+      art: interfaces.art,
+      isCalm: () => flow.ready && !show.playing && room.state === 'none',
+      menu: () => flow.title(MAIN_MENU),
+    },
+    watches
+  )
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
@@ -483,7 +509,13 @@ async function start() {
     }
     work = performance.now() - begun
   }
-  notes.waits = () => (show.playing ? show.waits : flow.loads)
+  notes.waits = () =>
+    show.playing
+      ? show.waits
+      : flow.loads ||
+        picture.dresses ||
+        // The page of the settings, and what the player chooses there
+        (absent.size > 0 && showsOptions(game))
 
   /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
   async function welcome() {
@@ -527,6 +559,7 @@ async function start() {
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
   if (scene) await showScene(scene)
   else if (test) await test.run()
+  else if (update.comesBack) await update.comeBack()
   else if (link) {
     // Now he wants to play. The questions come at the next visit
     if (asks) settings.set('welcomed', false)

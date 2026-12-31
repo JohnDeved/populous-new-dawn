@@ -194,11 +194,8 @@ function* pictures(): Generator<number> {
 const GROWTH = 20
 /** What the page has asked for. */
 const asked = new Set<string>()
-/**
- * Packs that it lets go of when another mission begins, see `Files.keep`. The browser takes the icon when
- * it likes, and the manifest shows that the line works, see `late`.
- */
-const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-|icon\.ico|manifest/
+/** Packs that it lets go of when another mission begins, see `Files.keep`. The browser takes the icon when it likes. */
+const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-|icon\.ico/
 
 const files = packedFiles()
 const game = new Game(readProgram(), { readFile: files.read })

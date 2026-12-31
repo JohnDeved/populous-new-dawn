@@ -47,6 +47,7 @@ import {
   STEPS,
   WATERY,
 } from '../bake.ts'
+import { arrived, late } from '../../late.ts'
 import { CellTexture } from '../cells.ts'
 import type { Colours } from '../colours.ts'
 import { crisp, type Slope } from '../crisp.ts'
@@ -1013,23 +1014,20 @@ const whiteOf = (colour: Node<'vec3'>) => {
 /** A read of bytes around 128, as -1 to 1. */
 const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)
 
+const WORKER = new URL('./details-worker.ts', import.meta.url)
 /** The pictures of `details.ts`, painted once for all missions. */
-let details: Promise<Uint8Array<ArrayBuffer>> | undefined
-function pictures(): Promise<Uint8Array<ArrayBuffer>> {
-  details ??= new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./details-worker.ts', import.meta.url), { type: 'module' })
-    worker.addEventListener('message', ({ data }: MessageEvent<Uint8Array<ArrayBuffer>>) => {
-      resolve(data)
-      worker.terminate()
+const pictures = late(async () => {
+  await arrived(WORKER.href)
+  const worker = new Worker(WORKER, { type: 'module' })
+  try {
+    return await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
+      worker.addEventListener('message', ({ data }) => resolve(data))
+      worker.addEventListener('error', ({ message }) => reject(new Error(message)))
     })
-    worker.addEventListener('error', ({ message }) => {
-      // The next time it tries again
-      details = undefined
-      reject(new Error(message))
-    })
-  })
-  return details
-}
+  } finally {
+    worker.terminate()
+  }
+})
 
 /**
  * The relief of a landscape from its detail (`disp0`), as bytes around 128: the slope to the right and

@@ -5,12 +5,11 @@
  */
 import type { Game } from '../../../bridge/game.ts'
 import { inMission, isMenuOpen, MENUS, showsOptions } from '../../../bridge/situation.ts'
-import { late } from '../../late.ts'
+import { late, NotLoaded } from '../../late.ts'
 import type { Controls, Mods, Part, Settings, Windows } from '../../parts.ts'
 import type { Presets } from './presets.ts'
 
-const NO_PAGE =
-  'The settings do not come. There may be a new version, so please load the page again, or look at the connection'
+const NO_PAGE = 'The settings do not come. Please look at the connection'
 
 interface Needs {
   game: Game
@@ -20,7 +19,7 @@ interface Needs {
   controls: Pick<Controls, 'ownKeys'>
   mods: Mods
   /** Shows the player an error. */
-  tell(error: Error): void
+  tell(error: unknown): void
   /** Opens the window for a report. */
   onReport(): void
 }
@@ -42,7 +41,8 @@ export function createSettingsWindow(needs: Needs): Part {
       if (gone) return
       // At once, or options that are opened again before the next tick would have no window
       close = undefined
-      tell(new Error(NO_PAGE, { cause: error }))
+      const noLine = error instanceof NotLoaded && !error.missing
+      tell(noLine ? new Error(NO_PAGE, { cause: error }) : error)
       back()
     })
     if (gone || !loaded) return

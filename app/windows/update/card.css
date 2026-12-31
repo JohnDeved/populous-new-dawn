@@ -1,0 +1,186 @@
+/* The card at the lower right, see card.ts. A unit is a pixel of the original at 640 x 480. The letters and
+   pictures of the game come from parts/art.ts. Until its files are there, `plain` does without. */
+
+@font-palette-values --card-gold {
+  font-family: Populous;
+  base-palette: 1;
+}
+
+#card {
+  --unit: var(--u, max(1px, min(100vw / 640, 100vh / 480)));
+  --right: calc(10 * var(--unit) + env(safe-area-inset-right, 0px));
+  --bottom: calc(10 * var(--unit) + env(safe-area-inset-bottom, 0px));
+  /* Of a button for fingers, see app/interface/touch/touch.ts */
+  --side: calc(4 * var(--unit) + max(32 * var(--unit), 44px * var(--finger, 1)));
+  position: fixed;
+  /* Below a film. */
+  z-index: 99;
+  right: var(--right);
+  bottom: var(--bottom);
+  box-sizing: border-box;
+  /* In a narrow window the rows of the menus end just before it, as long as its buttons have room */
+  width: max(180 * var(--unit), min(268 * var(--unit), 50vw - 110 * var(--unit)));
+  padding: calc(5 * var(--unit)) calc(8 * var(--unit));
+  border: calc(8 * var(--unit)) solid transparent;
+  border-image: var(--glass-options) 18.75% fill / calc(12 * var(--unit)) / 0 round;
+  filter: drop-shadow(0 calc(2 * var(--unit)) calc(6 * var(--unit)) rgb(0 0 0 / 0.7));
+  font:
+    calc(16 * var(--unit)) / 1.2 Populous,
+    Georgia,
+    serif;
+  color: #f0e4c0;
+  cursor: default;
+
+  h2 {
+    margin: 0;
+    font: inherit;
+    font-palette: --card-gold;
+  }
+  p {
+    margin: calc(5 * var(--unit)) 0 0;
+    font:
+      calc(16 * var(--unit)) / 0.8 'Populous Small',
+      sans-serif;
+    text-wrap: balance;
+    opacity: 0.9;
+  }
+  footer {
+    display: flex;
+    gap: calc(6 * var(--unit));
+    justify-content: flex-end;
+    margin-top: calc(9 * var(--unit));
+    white-space: nowrap;
+  }
+  button {
+    min-height: calc(22 * var(--unit));
+    padding: 0 calc(5 * var(--unit));
+    border: calc(3 * var(--unit)) solid transparent;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: inherit;
+    opacity: 0.75;
+    outline: none;
+  }
+  button:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+  button:focus-visible {
+    text-decoration: underline;
+  }
+  footer button:last-child {
+    min-width: calc(84 * var(--unit));
+    border-width: calc(3 * var(--unit)) calc(8 * var(--unit));
+    border-image: var(--button) 33.333% fill / calc(8 * var(--unit));
+    opacity: 1;
+  }
+  footer button:last-child:is(:hover, :focus-visible) {
+    border-image-source: var(--button-lit);
+  }
+  footer button:last-child:active {
+    border-image-source: var(--button-held);
+  }
+
+  /* Something is on its way */
+  i {
+    display: block;
+    height: calc(2 * var(--unit));
+    margin-top: calc(10 * var(--unit));
+    overflow: hidden;
+    background: #2a2412;
+  }
+  i::after {
+    content: '';
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, #e8b84a, transparent);
+    /* From start.css */
+    animation: run 1.6s ease-in-out infinite alternate;
+  }
+
+  /* Somebody waits, so it lies over everything */
+  &.over {
+    z-index: 102;
+  }
+  /* "Paused" and "Flyby mode" stand below it */
+  &.above {
+    --bottom: calc(26 * var(--unit) + env(safe-area-inset-bottom, 0px));
+  }
+  /* The star map has its planets at the bottom, and buttons for fingers at the upper right */
+  &.top {
+    top: calc(10 * var(--unit) + env(safe-area-inset-top, 0px));
+    left: calc(10 * var(--unit) + env(safe-area-inset-left, 0px));
+    right: auto;
+    bottom: auto;
+  }
+  &.tag {
+    width: auto;
+    padding: 0;
+    border: 0;
+    filter: none;
+    background: rgb(0 0 0 / 0.45);
+
+    button {
+      padding: calc(4 * var(--unit)) calc(7 * var(--unit)) calc(6 * var(--unit));
+      font:
+        calc(16 * var(--unit)) / 1 'Populous Small',
+        sans-serif;
+      opacity: 0.9;
+    }
+  }
+  &.plain {
+    border-image: none;
+    border-color: #6b4a1c;
+    border-width: 1px;
+    padding: calc(10 * var(--unit)) calc(14 * var(--unit));
+    background: #36200d;
+
+    p {
+      font:
+        calc(13 * var(--unit)) / 1.35 Georgia,
+        serif;
+    }
+    button {
+      background: #8a5a1c;
+    }
+  }
+}
+
+/* An upright phone has room below its menus */
+@media (max-aspect-ratio: 3/4) {
+  #card:not(.tag) {
+    left: calc(8 * var(--unit) + env(safe-area-inset-left, 0px));
+    right: calc(8 * var(--unit) + env(safe-area-inset-right, 0px));
+    width: auto;
+  }
+  #card.top:not(.tag) {
+    top: calc(10 * var(--unit) + var(--side) + env(safe-area-inset-top, 0px));
+  }
+}
+/* Below 0.7 pixels for a unit a menu is larger than the window. For fingers it has arrows at the lower right then */
+@media (max-height: 335px) {
+  #card {
+    --right: calc(4 * var(--unit) + var(--side) + env(safe-area-inset-right, 0px));
+  }
+}
+@media (pointer: coarse) {
+  #card button {
+    min-height: max(22 * var(--unit), 42px);
+  }
+}
+
+/* The upper part is free over a window, and for a message of the page */
+body:has(.pop-over:not(.pop-left)) #card {
+  top: calc(36 * var(--unit));
+  bottom: auto;
+}
+body:has(#card:not(.tag, .top)) #message {
+  inset: 14% 0 auto;
+}
+@media (max-aspect-ratio: 1) {
+  body:has(.pop-over) #card {
+    top: calc(36 * var(--unit));
+    bottom: auto;
+  }
+}

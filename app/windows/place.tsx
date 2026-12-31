@@ -7,11 +7,8 @@ import { type Root, createRoot } from 'react-dom/client'
 import type { Game } from '../../bridge/game.ts'
 import type { Art, Complain, Windows } from '../parts.ts'
 import { type Dress, dress } from './parts/art.ts'
+import { keepInput } from './parts/own.ts'
 import * as parts from './parts/parts.tsx'
-
-/** In a window these are not for the game. It may hear that a key comes up, which it saw go down. */
-const OWN =
-  'pointerdown pointerup pointermove mousedown mouseup click contextmenu wheel keydown'.split(' ')
 
 /** Text fields keep the keys, and a list while it is open. All else gives them back to the game. */
 const CHOICE = 'select, [type=checkbox], [type=radio], [type=range]'
@@ -30,9 +27,6 @@ interface Shown {
 }
 const shown = new Map<string, Shown>()
 
-/** For the game the pointer is outside of the page now. */
-const leave = () => document.documentElement.dispatchEvent(new PointerEvent('pointerleave'))
-
 /**
  * Puts the place for all windows over the canvas. Beside them every click is the game's. `click`: the
  * sound of a button.
@@ -41,8 +35,7 @@ export function createWindows(given: Game, art: Art, click: () => void): Windows
   game = given
   const place = document.createElement('div')
   place.id = 'windows'
-  for (const event of OWN) place.addEventListener(event, one => one.stopPropagation())
-  place.addEventListener('pointerenter', leave)
+  keepInput(place)
   // A button that was pressed would keep the keys. Its press may end beside the window
   const release = () => {
     const at = document.activeElement
@@ -59,7 +52,7 @@ export function createWindows(given: Game, art: Art, click: () => void): Windows
     if (target instanceof Element && target.closest(PRESSED)) click()
   })
   document.body.append(place)
-  look = dress(place, art)
+  look = dress(art)
   game.events.on('mission', () => shown.size && look.renew())
   root = createRoot(place)
   return {

@@ -9,7 +9,7 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../bridge/game.ts'
 import { PLAYING, STAR_MAP } from '../../bridge/situation.ts'
-import { late } from '../late.ts'
+import { late, NotLoaded } from '../late.ts'
 import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
@@ -104,12 +104,12 @@ const hdFile = late(() => import('./hd/hd.ts'))
 /** So long WebGPU has to begin, in milliseconds. */
 const BEGINS = 10_000
 
-/** Everything drawn with Three.js. */
+/** Everything drawn with Three.js. `tell` hears that the file of a look is not on the server. */
 export async function createPicture(
   game: Game,
   files: Files,
   canvas: HTMLCanvasElement,
-  { exact = false, webgl = false } = {}
+  { exact = false, webgl = false, tell = (_error: NotLoaded) => {} } = {}
 ): Promise<Picture> {
   /** Only its layers count, see `ON_GLOBE`. The shaders place everything themselves. */
   const camera = new OrthographicCamera()
@@ -373,7 +373,8 @@ export async function createPicture(
         on.scene.add(on.hd.sky)
       } catch (error) {
         on.view.isRound = false
-        game.complain(error, '2D-HD')
+        if (error instanceof NotLoaded && error.missing) tell(error)
+        else game.complain(error, '2D-HD')
       }
     }
     final!.hd = on.hd
@@ -547,12 +548,17 @@ export async function createPicture(
       Object.assign(looks, given)
       const before = smooth
       smooth = smoothNow()
-      // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
-      // that it does not need
-      if ((isPlain() || looks.hd !== 'off') && built !== wanted()) return renew()
-      next(() => redress(smooth !== before)).catch((error: unknown) =>
-        game.complain(error, 'picture')
-      )
+      next(async () => {
+        // Until it comes the game goes on as it was
+        if (looks.hd !== 'off') await hdFile().catch(() => {})
+        // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
+        // that it does not need
+        if ((isPlain() || looks.hd !== 'off') && built !== wanted()) {
+          stale = true
+          return rebuild()
+        }
+        return redress(smooth !== before)
+      }).catch((error: unknown) => game.complain(error, 'picture'))
     },
     own: mods,
     through(x, y, width, height) {

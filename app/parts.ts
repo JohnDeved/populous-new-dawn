@@ -671,6 +671,13 @@ export interface Save {
   date: number
 }
 
+/** A game that the automatic save has kept for the page that comes after this one. */
+export interface KeptGame {
+  slot: number
+  /** Which game it is, see `Origin` in app/saves/saves.ts. */
+  campaign: string
+}
+
 export interface Saves {
   /** Over when the browser has given back what it keeps. Until then the lists are empty. */
   readonly opened: Promise<void>
@@ -692,6 +699,10 @@ export interface Saves {
    * has come further. `now`: the page may close at any moment. Over when the save is in the list.
    */
   auto(now?: boolean): Promise<void>
+  /** The same, over when the browser has it. Nothing if it has no room for it, or cannot keep it. */
+  keep(): Promise<KeptGame | undefined>
+  /** Goes on with such a game. Over when it is there. False: it is not here any more. */
+  goOn(kept: KeptGame): Promise<boolean>
   /** A save as a file to keep. */
   file(slot: number): Promise<Blob | undefined>
   /** Puts such a file into the first empty place. Without an answer it is no save or all are full. */

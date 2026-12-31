@@ -52,11 +52,18 @@ function enlarged({ width, height, pixels }: Drawn, times: number): string {
 }
 
 export interface Dress {
-  /** The colours or pictures may be others: when a window opens, or a mission begins. */
-  renew(): void
+  /**
+   * The colours or pictures may be others: when a window opens, or a mission begins. False: the files of the game
+   * are not here yet.
+   */
+  renew(): boolean
 }
 
-export function dress(place: HTMLElement, art: Art): Dress {
+let made: Dress | undefined
+/** One for the whole page. */
+export const dress = (art: Art): Dress => (made ??= make(document.documentElement, art))
+
+function make(place: HTMLElement, art: Art): Dress {
   let edition = ''
   let times = 0
   let fonts: FontFace[] = []
@@ -86,13 +93,13 @@ export function dress(place: HTMLElement, art: Art): Dress {
 
   return {
     renew() {
-      if (art.edition === edition) return
+      if (art.edition === edition) return true
       const pictures = art.pictures()
-      // The files of the game are not here yet
-      if (!pictures.knob.width) return
+      if (!pictures.knob.width) return false
       ;({ edition } = art)
       letters()
       fit(pictures)
+      return true
     },
   }
 }

@@ -48,7 +48,7 @@ for (const name of names) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
   page.on('pageerror', error => console.log('error', error.message))
   page.on('console', message => message.type() === 'error' && console.log(message.text()))
-  await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}favicon.ico`)
+  await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}mods/index.json`)
   const found = await page.evaluate(
     async ([wanted, parts, code]) => {
       const markOf = new Function(`return ${code}`)() as (pixels: Uint8ClampedArray) => number
@@ -128,7 +128,7 @@ for (const name of names) {
 
 // A mouse button ends a film, also while another one is held from before
 const page = await browser.newPage()
-await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}favicon.ico`)
+await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}mods/index.json`)
 await page.mouse.down()
 const played = page.evaluate(async file => {
   const path = '/app/interface/film/films.ts'

@@ -23,7 +23,7 @@
 | `bridge/` | the connection to the engine. No browser, no React, no Three.js | nothing outside |
 | `app/parts.ts` | types: what the parts offer each other | types only |
 | `app/screen.ts` | size of the window, the one scale | `parts.ts` |
-| `app/late.ts` | gives program files that are only needed later | |
+| `app/late.ts` | gets program files that are only needed later, and waits for those that are not there yet | |
 | `app/zip.ts` | reads and writes zip files, for mods and reports | |
 | `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
@@ -32,7 +32,7 @@
 | `app/full-screen.ts` | the one way into the full screen and out | |
 | `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
-| `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts` |
+| `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts`, `late.ts` |
 | `app/picture/` | land, models, people, effects, sky, globe, map, star map | also `three` |
 | `app/interface/` | panel, messages, menus, star map, encyclopaedia, result, credits, films | |
 | `app/controls/` | mouse, keyboard, touch, the camera under the player's hands, own keys | |
@@ -40,10 +40,10 @@
 | `app/match/` | the room of a match of several players, and the line to it. See `match.md` | |
 | `app/saves/` | saved games, the automatic one | |
 | `app/mods/` | finds, loads, orders and removes mods, and makes the `Api` that each gets. See `mods.md` | |
-| `app/windows/` | new windows, made with React, such as the settings | also `react` |
+| `app/windows/` | new windows, made with React, such as the settings. The card for a new version in `update/` does without it | also `react` |
 | `mods/` | a folder for each mod that comes with the page | [types](../../mods/types.ts) only |
 | `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
-| `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports) | |
+| `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `looks.ts` (the film for new players), `speed.ts` (the speed test without a window), `speed-compare.ts` (two of its reports), `keep.ts` (old files in a new release) | |
 
 A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
@@ -150,7 +150,7 @@ view   = everything right of the panel (100 units)
 | `tests/original/paint.ts`, `tests/original/look.ts`, `tests/page/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
 | `tests/original/turning.ts` | the camera turns around every kind of model | yes |
 | `tests/original/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
-| `tests/page/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `report.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
+| `tests/page/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `report.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `release.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
 
 - **Same memory.** `tests/original/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `tests/original/scenes.txt` lists the scenes.
 - The judge runs without mods and extras. [tests/README.md](../../tests/README.md) has all commands.
