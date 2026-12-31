@@ -8,7 +8,7 @@ import type { Game, Mod, Pointed } from '../../bridge/game.ts'
 import { RESULT, Screen } from '../../bridge/match-memory.ts'
 import { ALLOWED } from '../../bridge/match-orders.ts'
 import type { MatchPlan } from '../../bridge/match-start.ts'
-import { sumOf } from '../../bridge/match-sum.ts'
+import { SHOWS, sumOf } from '../../bridge/match-sum.ts'
 import { openAtHome } from '../../bridge/match-watch.ts'
 import { Match } from '../../bridge/match.ts'
 import { BUILDING_IN_HAND, IMPROVED } from '../../bridge/situation.ts'
@@ -27,6 +27,12 @@ const [TICKS, LOOKS] = [3, 16]
 const BOT_WAITS = 30
 /** Bytes of an order, and the one with the command. */
 const [ORDER, COMMAND] = [15, 12]
+/**
+ * Class and model of what only one player has in his world: the figure in an info panel, and the light where he has
+ * clicked. They are among the last objects.
+ */
+const OWN = new Set([0x030a, 0x3d07])
+const OBJECTS = 2000
 /** Bytes of all cells of the map. */
 const CELLS = 16 * 128 * 128
 /**
@@ -184,6 +190,8 @@ export async function playTable(plan: TablePlan): Promise<Played> {
     before: call => void (call.skip ||= current !== hands[0]?.seat),
   })
 
+  hideOwn(game)
+
   const isOut = (seat: number) =>
     !!engine.call('is_tribe_out', seat) || !game.tribe(seat).people_count
   const areTogether = (a: number, b: number) => a === b || (teams[a] !== 1 && teams[a] === teams[b])
@@ -266,6 +274,20 @@ export async function replay(
       if (turn % 10 === 0) check?.(turn, sumOf(game.engine))
     }
   })
+}
+
+/**
+ * Who waits beside a fight looks for a place where nothing stands, and the figure in an info panel stands right on the
+ * one whom it is about. On the page it is only in the game on the screen. Here there is no other one.
+ */
+function hideOwn(game: Game): void {
+  const move = () => {
+    for (let id = SHOWS; id < OBJECTS; id++) {
+      const one = game.object(id)
+      if (one && OWN.has(one.class | (one.model << 8))) one.y ^= 0x8000
+    }
+  }
+  game.hooks.add('fight_waiting_position', { before: move, after: move })
 }
 
 /** The eye copies the whole land at each look. It mostly is as it was, and that is quickly seen. */

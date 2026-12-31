@@ -20,6 +20,7 @@ import {
   MATCHES,
   nameOf,
   type Pair,
+  type Result,
   rules,
   tell,
 } from './judge.ts'
@@ -97,14 +98,22 @@ async function match([first = '', second = '']: string[]): Promise<void> {
     const hours = (performance.now() - began) / 3_600_000
     say(table(pairs))
     if (answer) say(`Better by about ${CLAIMS.better} Elo: ${ANSWERS[answer]}`)
-    const checked = results.filter(({ rule }) => rule)
-    if (checked.length) {
-      const wrong = checked.filter(({ rule }) => rule === 'wrong')
-      const which = wrong.map(({ file }) => `\n  ${file}`).join('')
-      say(
-        `The rule for the end was wrong in ${wrong.length} of ${checked.length} played out${which}`
-      )
+    const told = (what: string, all: Result[], wrong: Result[]) => {
+      const files = wrong.map(({ file }) => `\n  ${file}`).join('')
+      if (all.length) say(`${what}: ${wrong.length} of ${all.length}${files}`)
     }
+    const spoke = results.filter(({ rule }) => rule)
+    told(
+      'The rule for the end was wrong',
+      spoke,
+      spoke.filter(({ rule }) => rule === 'wrong')
+    )
+    const again = results.filter(({ isSame }) => isSame !== undefined)
+    told(
+      'Another match when played again',
+      again,
+      again.filter(({ isSame }) => !isSame)
+    )
     const turns = results.reduce((sum, one) => sum + one.turns, 0)
     const middle = (turns / results.length / MINUTE).toFixed(1)
     say(`${middle} minutes each, ${Math.round(results.length / hours)} matches an hour`)
@@ -131,7 +140,7 @@ async function explain([a = '', b = '']: string[]): Promise<void> {
   say(await why(...names, files.map(({ path }) => path).toSorted()))
 }
 
-async function again([path = '']: string[]): Promise<void> {
+async function playAgain([path = '']: string[]): Promise<void> {
   const file = JSON.parse(readFileSync(path, 'utf8')) as WarFile
   for (const seat of file.players.keys()) {
     const isSame = (await replay(file, seat)) === file.sum
@@ -140,7 +149,11 @@ async function again([path = '']: string[]): Promise<void> {
   }
 }
 
-const COMMANDS: Record<string, (rest: string[]) => Promise<void>> = { match, why: explain, again }
+const COMMANDS: Record<string, (rest: string[]) => Promise<void>> = {
+  match,
+  why: explain,
+  again: playAgain,
+}
 const [name = '', ...rest] = positionals
 const command = COMMANDS[name]
 if (command) await command(rest)

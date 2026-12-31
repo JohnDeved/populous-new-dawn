@@ -13,7 +13,7 @@ import { readProgram } from '../../bridge/built.ts'
 import { dice } from '../match-bot.ts'
 import { createPool, serve } from '../pool.ts'
 import { sit } from './hand.ts'
-import { MINUTE, playTable, type Side } from './table.ts'
+import { MINUTE, playTable, replay, type Side } from './table.ts'
 import { VILLAGES } from './village.ts'
 import { load } from './wall.ts'
 import { COUNTS, type Player, strengthOf, type WarFile } from './why.ts'
@@ -27,8 +27,8 @@ const MINUTES = 25
 const [CLEAR_FROM, CLEAR] = [6, 3]
 /** At the last minute so much is enough. */
 const AHEAD = 2
-/** One of ten matches goes on to its end, and shows whether the rule was right. */
-const PLAYED_OUT = 10
+/** One of ten matches goes on to its end, and shows whether the rule was right. It is also played again. */
+const CHECKED = 10
 /** Pairs of each map from one look at the result to the next. Without the first ones a lucky start would decide. */
 const [STEP, FEWEST] = [2, 10]
 const SURE = Math.log(0.95 / 0.05)
@@ -55,6 +55,8 @@ export interface Result extends Pick<Task, 'map' | 'seed' | 'isTurned'> {
   turns: number
   /** What the rule has said in a match that went on, and whether the end was the same. */
   rule?: 'right' | 'wrong'
+  /** Only looked at in one of ten matches: whether its orders give the same match in an engine of its own. */
+  isSame?: boolean
   sum: number
   file: string
 }
@@ -119,11 +121,9 @@ async function play(task: Task): Promise<Result> {
   const { sides, body, map, seed, isTurned, playsOut } = task
   const players = await Promise.all(sides.map((side, i) => sideOf(side, body, i)))
   if (isTurned) players.reverse()
+  const isChecked = dice(2 * seed + Number(isTurned))(CHECKED) === 0
   // The village comes back when all others would be beaten
-  const goesOn =
-    playsOut ||
-    players.some(({ village }) => village) ||
-    dice(2 * seed + Number(isTurned))(PLAYED_OUT) === 0
+  const goesOn = playsOut || isChecked || players.some(({ village }) => village)
   let said: number | undefined
   const { file, hands } = await playTable({
     map,
@@ -150,6 +150,7 @@ async function play(task: Task): Promise<Result> {
       said !== undefined && {
         rule: said === file.winner ? ('right' as const) : ('wrong' as const),
       }),
+    ...(isChecked && { isSame: (await replay(file, 1)) === file.sum }),
     sum: file.sum,
     file: path,
   }
