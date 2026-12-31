@@ -8,8 +8,12 @@ import { LOST, PAUSED, WON } from './situation.ts'
 /** The state, and in it the tribes. */
 const [STATE, TRIBES, TRIBE] = [0x89d178, 0x89d178 + 80, 3173]
 const [OBJECTS, OBJECT, SHORT_LIVED, END] = [0x432b0, 179, 1840, 2000]
-/** Class and model of objects that stand in the world of one player only: the light where he has clicked, and a figure in an info panel. */
-const [LIGHT, FIGURE] = [0x3d07, 0x030a]
+/**
+ * Class and model of objects that stand in the world of one player only: the light where he has clicked, a figure
+ * in an info panel, and the dust and splashes that the engine makes while it draws.
+ */
+const [LIGHT, FIGURE, DUST, SPLASH] = [0x3d07, 0x030a, 0x3307, 0x4107]
+const OWN_KINDS = new Set([LIGHT, FIGURE, DUST, SPLASH])
 /** From, to in the record of an object: without its places in lists, and its number. */
 const LOOKS = [
   [0x10, 0x20],
@@ -134,7 +138,7 @@ export class Screen {
     for (let id = SHORT_LIVED; id < END; id++) {
       const at = OBJECTS + id * OBJECT
       const kind = before.getUint16(at + 0x2a, true)
-      if (kind !== LIGHT && kind !== FIGURE) continue
+      if (!OWN_KINDS.has(kind)) continue
       const made = engine.borrow(8, place => {
         engine.bytes.set(old.subarray(at + 0x3d, at + 0x43), place)
         const seat = globals.player_tribe
