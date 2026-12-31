@@ -10,6 +10,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 | --- | --- |
 | `app/match/address.ts` | The room in the address of the page |
 | `app/match/line.ts` | One line to one room: pings, breaks, comes back. It knows nothing of the game |
+| `app/match/cameras.ts` | Where the players look: what the page of a player says of it, and what the page of somebody who watches makes of that |
 | `app/match/plan.ts` | What the host has chosen: whether that can be, what is missing, and the plan of the match |
 | `app/match/maps.ts` | The maps of the original for several players, with their names, and a small picture of each with the start places |
 | `app/match/presses.ts` | What the player presses, for the log of the match, see [the reports](platform.md#reports-of-players). Nothing that he types |
@@ -66,7 +67,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 | Quit Game, or the end of the statistics | The page says `{leave}`, and shows the room with its chat. The engine only notes the second: bit 0x20 of `session_flags` |
 | Three minutes after nobody is left to fight, 15 seconds for somebody who watches | The same by itself |
 | Ten minutes without anybody looking | The same |
-| A reload, a crash, a closed tab | No word to the server. The seat stays for a minute, and the address leads back |
+| A reload, a crash, a closed tab | No word to the server. The seat stays for five minutes, or for one more once only one team is left, and the address leads back |
 | An error of the engine | "Join again" loads the page once more, "Menu" leads to the room |
 
 A player who is beaten before the end may watch the others.
@@ -81,7 +82,13 @@ Who opens the link of a match that runs, and has no seat in it or has lost his, 
 
 - **First all turns until now** are played, with "Catching up... 43%". Each picture gives 40 ms to that, because there is nothing else to see. From the link into a match of half an hour with 180 people it took 2.3 seconds on an M5, and 10 seconds when the browser made that six times as slow.
 - **At the top, in the sky,** stands "Free" and the name of each player who is not out, with the number of his followers, as on his panel. A click takes his eyes. Tab goes to the next one, Shift+Tab back. At first he has the eyes of a player. The panel, messages, chat, "Paused" and the time that is left are at the edges, so nothing is hidden. On a phone it is below the buttons.
-- **Free** is with nobody's eyes: without a panel and without messages. The camera is the same as always, and stays where it is.
+- **With the eyes of a player he sees what that player sees,** live: the place, the direction, the zoom, the tilt and the world view. A click on a name goes there at once. His own hands do not move that camera, or the edge of the window would tear it away under the names. All other keys work.
+  - **Together with the match:** the page of the player notes where the camera is, twice in a turn, with the time of the match. Who watches is 6 turns behind the server, so he has the next places before he needs them. A smooth curve goes through them, and each comes at the same time of the match as with the player. So a click is where he looks.
+  - **Messages** have 6 of these each, 4 in a second, and only if the camera has moved. The page says them only while the server says that somebody watches. An older server never does.
+  - **Another window or look** has the same middle, the same direction and about the same distance. The whole world fills each window. With the three views of the original the picture takes the nearest one, on the way that the original has.
+  - **Without news** the camera stays where it was last. If a message is late the picture stands, and then goes on up to 3 times as fast. A far jump is a cut. While nothing at all is known of a player the camera is that of who watches, as with "Free".
+  - **At the beginning** each page has its own flight to the land, at its own time: with 2D-HD the first picture can come seconds later. So the page of a player says nothing before he has landed, and who watches from the first turn on sees his own flight to the end. Both end at the same place. Who comes later is with the player at once.
+- **Free** is with nobody's eyes: without a panel and without messages. The camera is his own again, and begins where it is.
 - He reads the chat and the news. M opens no field for him.
 - **The players** read "Anna is watching", and "Anna has stopped watching" 15 seconds after her line is gone. A reload or a short break is no news. The chat with M has the names of all who watch.
 - **The end:** he reads who has won, and 15 seconds later comes the room with "Play again". In the next room he watches again, until he takes a place himself. When all players have left before anybody has won, no turn comes any more, and he reads that.
@@ -89,9 +96,9 @@ Who opens the link of a match that runs, and has no seat in it or has lost his, 
 
 ## Tests
 
-`tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `node tests/page/match.ts` plays whole matches in real pages, from the main menu and back to it, with a long way, a cut line, a reload or a hidden page. `tests/match-teams.test.ts` plays teams of one to three to the end, as each of them and as somebody who watches.
+`tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `tests/match-camera.test.ts` has two real pages that play and two that watch them, with 2D-HD and with the views of the original, and compares where they look at the same time of the match. `node tests/page/match.ts` plays whole matches in real pages, from the main menu and back to it, with a long way, a cut line, a reload or a hidden page. `tests/match-teams.test.ts` plays teams of one to three to the end, as each of them and as somebody who watches.
 
-In `tests/page/match.ts` somebody watches from the room on. The match ends when the first team gives up, and all go to the next one in the same teams. `--teams 1,3` is for other teams. With `--watch 1` somebody without a seat comes in the middle and clicks and presses everything. `?scene=m1&parts` has a page "Match" with every state of the room, without a server.
+In `tests/page/match.ts` somebody watches from the room on. The match ends when the first team gives up, and all go to the next one in the same teams. `--teams 1,3` is for other teams. With `--watch 1` somebody without a seat comes in the middle and clicks and presses everything. Then he follows the camera of a player, with three pairs of looks. Of each there are two pictures of the same turn in `work/match/`, `eyes-` and so on. `?scene=m1&parts` has a page "Match" with every state of the room, without a server.
 
 `node tests/page/room.ts` is for the room and the chat with a mouse and on phones: wrong and old links, double clicks, keyboards that put letters together, a look whose file is late, and the button of the chat.
 

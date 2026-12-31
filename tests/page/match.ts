@@ -21,7 +21,7 @@ import { createServer } from 'vite'
 import type { Reports } from '../../app/developer/report.ts'
 import type { Flow } from '../../app/flow.ts'
 import type { OwnMenuRow } from '../../app/interface/game-menu/own-row.ts'
-import type { Picture, Room, RoomPlace, Settings } from '../../app/parts.ts'
+import type { Look, Moment, Picture, Room, RoomPlace, Settings } from '../../app/parts.ts'
 import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Match } from '../../bridge/match.ts'
@@ -38,12 +38,14 @@ import {
   RUNS,
 } from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
+import { apart, jerk, type Seen } from '../match-looks.ts'
 import { tellMatch } from '../original/match-report.ts'
 import { shows } from './screens.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
 declare const picture: Picture
+declare const camera: { readonly look: Look }
 declare const settings: Settings
 declare const flow: Flow
 declare const interfaces: { readonly ownRow: OwnMenuRow }
@@ -58,6 +60,9 @@ interface Probe {
   /** Milliseconds and pictures from the button of the mouse until its order is carried out. */
   answers: [milliseconds: number, pictures: number][]
   hide(on: boolean): void
+  /** Notes from now on where the camera is in each picture. */
+  look(): void
+  looks: Seen[]
   /** Forgets the answers until now. */
   listen(): void
   play(seed: number): Promise<void>
@@ -204,7 +209,7 @@ function prepare() {
   /** The picture that is made now. */
   let [number, time] = [0, 0]
   let pressed: { at: number; picture: number } | undefined
-  let listens = false
+  let [listens, notes] = [false, false]
   const held: FrameRequestCallback[] = []
   const [ask, later] = [requestAnimationFrame, setTimeout]
   // As in a hidden page: no pictures, and timers once a second at most
@@ -225,6 +230,24 @@ function prepare() {
   const own: Probe = {
     gaps: [],
     answers: [],
+    looks: [],
+    look() {
+      own.looks = []
+      if (notes) return
+      notes = true
+      const { turn, draw } = room
+      let shown = 0
+      Object.assign(room, {
+        turn() {
+          shown = room.match?.turn ?? 0
+          turn!()
+        },
+        draw(moment: Moment) {
+          draw!(moment)
+          if (shown) own.looks.push({ ...camera.look, time: shown - 1 + moment.turnPart })
+        },
+      })
+    },
     hide(on) {
       hidden = on
       document.dispatchEvent(new Event('visibilitychange'))
@@ -651,11 +674,59 @@ async function meddle({ net, page }: Seat) {
   }
   report(!(await page.locator('.pop-talk input').count()), '  he has no field for the chat')
 }
+/** With the eyes of the first player he sees what that one sees, at the same time of the match, whatever look both have. */
+async function follow({ net, page }: Seat) {
+  await press(page, /^player 0/i)
+  const [small, large] = [host.viewportSize()!, { width: 1000, height: 600 }]
+  for (const [name, his, own, size] of [
+    ['same', 'off', 'off', small],
+    ['large', 'off', 'high', large],
+    ['far', 'high', 'off', small],
+  ] as const) {
+    await page.setViewportSize(size)
+    for (const [one, look] of [
+      [host, his],
+      [page, own],
+    ] as const)
+      await one.evaluate(hd => settings.set('2d-hd', hd), look)
+    // The old look stays until the new one is made
+    await wait(500)
+    for (const one of [host, page]) await one.evaluate('picture.settled')
+    await wait(2000)
+    for (const one of [host, page]) await one.evaluate(() => probe.look())
+    // He ends where he was, but looks another way
+    for (const key of ['q', 'ArrowUp', 'ArrowDown']) {
+      await host.keyboard.down(key)
+      await wait(700)
+      await host.keyboard.up(key)
+      await host.mouse.wheel(0, key === 'ArrowUp' ? -200 : 100)
+      await wait(400)
+    }
+    // Then the world stands in the same turn for both
+    await host.keyboard.press('p')
+    for (const one of [host, page])
+      await one.waitForFunction(bit => game.globals.session_flags & bit, PAUSED, { timeout: 5000 })
+    await wait(1500)
+    const looks = [host, page].map(one => one.evaluate(() => probe.looks))
+    const [player, watcher] = (await Promise.all(looks)) as [Seen[], Seen[]]
+    await host.screenshot({ path: `${FOLDER}/eyes-${name}-player.png` })
+    await page.screenshot({ path: `${FOLDER}/eyes-${name}-watcher.png` })
+    await host.keyboard.press('p')
+    const { most: far, many } = apart(player, watcher)
+    report(
+      many > 100 && far.place < 1 && far.angle < 5 && far.zoom < (name === 'far' ? 1 : 0.2),
+      `${net.name} sees what player 0 sees, ${name}. Cells, degrees and zoom between them:`,
+      { ...far, many, jerks: [player, watcher].map(jerk) }
+    )
+  }
+  for (const one of [host, page]) await one.evaluate(() => settings.set('2d-hd', 'off'))
+}
 const watchers: Seat[] = []
 if (watching) {
   if (!trouble) await wait((end - Date.now()) / 2)
   while (watchers.length < watching) watchers.push(await open(watchers.length, link, 'watcher'))
   for (const one of watchers) await meddle(one)
+  for (const one of watchers) await follow(one)
   await until(host, () => room.talk.some(({ text }) => text.endsWith('is watching')), 5000)
   report(true, 'the players read of it')
 }

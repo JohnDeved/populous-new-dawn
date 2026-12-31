@@ -306,6 +306,8 @@ async function start() {
     reach: update.reach,
     updateFor: update.inRoom,
     stands: () => flow.ready && picture.isSettled,
+    look: () => camera.look,
+    opens: () => camera.opens,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
@@ -356,7 +358,7 @@ async function start() {
     },
     rescue(error) {
       if (room.match) {
-        // The seat is his for a minute
+        // The seat is his for five minutes
         reports.stop(error, [['Join again', reload], menu])
         return reload
       }
@@ -485,6 +487,8 @@ async function start() {
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock
+    const guide = room.guide(turnPart)
+    camera.follow(guide?.look, guide?.seat)
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
     camera.isFree = hd !== 'off' && !look.exact

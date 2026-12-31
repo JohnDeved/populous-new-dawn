@@ -50,6 +50,8 @@ export function createNotes(
   }
   /** Says what does not work, and what a key does then. Without an error all is well again. */
   function fail(error?: unknown, does?: Key) {
+    // Nothing goes on without what the page waits for, so its words stay
+    if (error !== undefined && key && !does) return complain(error, 'page')
     clearTimeout(timer)
     timer = undefined
     key = does

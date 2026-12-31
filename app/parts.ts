@@ -76,6 +76,19 @@ export interface Camera {
 }
 
 /**
+ * Where a player looks, for another window with another look: the middle of the picture, the direction, and how
+ * far away he is. What does not fit there, such as a zoom between two views, comes as near as it can.
+ */
+export interface Look extends Pick<Camera, 'x' | 'y' | 'angle'> {
+  /** -1 near, 0 the normal view, 1 the high one, 2 the whole world, and all between them. */
+  zoom: number
+  /** So many degrees more than usual he looks down. Only the free zoom has it. */
+  tilt: number
+  /** The view that he has, or that he is on his way to: 0 near, 1 normal, 2 high, 3 the world view. */
+  view: number
+}
+
+/**
  * The window. One unit is a pixel of the original at 640 x 480; everything is laid out in
  * units and multiplied by `scale` once.
  */
@@ -170,9 +183,9 @@ export interface Picture extends Part {
   readonly isSettled: boolean
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
-  /** What it would come to, whatever is chosen. */
+  /** What it would come to with all else that is chosen, also before the picture has it. */
   readonly automatic: Exclude<Smooth, 'automatic'>
-  /** What `sharpness` would come to in this window, if it is left to us. */
+  /** The same for `sharpness` in this window. */
   readonly autoSharpness: number
   /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
   isEased: boolean

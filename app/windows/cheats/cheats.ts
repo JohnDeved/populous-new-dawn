@@ -19,7 +19,7 @@ export interface Needs {
   game: Game
   windows: Windows
   settings: Settings
-  picture: Pick<Picture, 'looks' | 'sky'>
+  picture: Pick<Picture, 'sky'>
 }
 
 const send = (type: 'keydown' | 'keyup', code: string) =>

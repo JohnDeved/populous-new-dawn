@@ -10,11 +10,13 @@
  * Bytes from a player:   15 = an order. Its first u32 is the turn in which his own screen has shown it, 0 is as
  *                        soon as possible. It comes back as it was, so he knows it again.
  *                        8 = u32 turn and u32 sum of his game after it, each 5 seconds.
+ *                        76 = where he looks, see `app/match/cameras.ts`. Only the spectators get it, as text.
  * The text `ping` is answered with `pong` by the platform, without us. Every other text is JSON, see `say`
  * and `fetch`.
  *
  * A page that hears of a turn answers once a second, with `here` if it has nothing else to say. It does so
- * even while it is hidden or catches up. Who says nothing for a minute is out, and pings do not count.
+ * even while it is hidden or catches up. Who says nothing for five minutes is out. Once the match is decided he
+ * has one more minute. Pings do not count.
  *
  * Who does not play is a spectator, from the room on or from when he comes. He gets all that the players get.
  * In a match only his sums are read of what he says, and the answer is for him alone.
@@ -30,13 +32,18 @@ import { ALLOWED } from '../bridge/match-orders.ts'
 
 const SECOND = 12 // turns
 const LENGTH = 1000 / SECOND // milliseconds of a turn
-const [ORDER, RECORD, SUM] = [15, 20, 8] // bytes
+const [ORDER, RECORD, SUM, CAMERA] = [15, 20, 8, 76] // bytes
 /** What the original sends for a player who is gone. His people die. */
 const GONE = Uint8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0x1c, 0, 0)
 /** How many turns ahead a player may order, and orders of one player in a turn. */
 const [AHEAD, MOST] = [2 * SECOND, 8]
-/** Turns without a word until a player is out. Milliseconds that an empty room stays. */
-const [PATIENCE, KEEP] = [60 * SECOND, 60 * 60_000]
+/**
+ * Turns without a word until a player is out, and those he has once the match is decided. Milliseconds that an
+ * empty room stays.
+ */
+const [PATIENCE, DECIDED, KEEP] = [5 * 60 * SECOND, 60 * SECOND, 60 * 60_000]
+/** The sum of a turn that is longer ago is not compared any more. */
+const COMPARED = 60 * SECOND
 /** Turns without a word until the others read that a player is not here, and until the clock stands if that is so of all. */
 const [QUIET, ALONE] = [5 * SECOND, 15 * SECOND]
 /** A line without a ping for so long is dead, in milliseconds. A hidden page can ping once a minute. */
@@ -53,10 +60,12 @@ const PAUSE = 10 * SECOND
 /**
  * Messages of a player in a second, and at once. A hand that clicks 20 times
  * in a second sends about 18 orders, a sum and a word in it. Only a program that clicks reaches the limit.
- * After a hole in his line all of them come together, and after a minute he is out. A longer one, such as a
- * line of chat, counts as one for each `PIECE` bytes.
+ * After a hole in his line all of them come together. A longer one, such as a line of chat, counts as one for
+ * each `PIECE` bytes.
  */
 const [RATE, BURST, PIECE] = [30, 1000, 20]
+/** Where he looks has a limit of its own, so it never costs him an order. What comes over it counts like all else. */
+const [CAMERAS, CAMERAS_BURST] = [6, 300]
 /** Moves of a guest in the waiting room in a second, and at once. Each of them takes Ready from everybody. */
 const [MOVES, MOVES_BURST] = [1 / 3, 4]
 /** Milliseconds in which new ways of several players come together, so that they make one message. */
@@ -146,6 +155,8 @@ export interface Told {
   playing: boolean
   options: unknown
   choice: number
+  /** Somebody watches the match, so the pages of the players say where they look. */
+  cameras?: true | undefined
   watching: ({ who: number; name: string; trip?: number } & Page)[]
   /** Their names alone, for pages that do not know `watching`. */
   watchers: string[]
@@ -184,6 +195,8 @@ export class Match extends DurableObject<unknown> {
   /** Closed turns, and those that the players know of. */
   private turn = this.room?.playing ? this.resumed() : 0
   private told = this.turn
+  /** Since then only one team is left. 0 before. */
+  private decided = 0
   /** All orders as they go to the players, in the order in which they came. */
   private readonly log = Array.from(this.store.list<Uint8Array>({ prefix: 'log' }), one => one[1])
   /** The turn of each player's last order, and how many he has in it. */
@@ -220,7 +233,7 @@ export class Match extends DurableObject<unknown> {
     for (const [seat, player] of this.room.seats.entries()) {
       if (!player) continue
       const hasLine = this.lines(player.id).length > 0
-      // A restart breaks all lines, and everybody has his whole minute to come back. A match with lines only sleeps
+      // A restart breaks all lines, and everybody has his whole time to come back. A match with lines only sleeps
       // when no player is heard, and the pages know that. After its end all may still read the result
       const wasQuiet = this.room.playing && !player.out && hasLine
       player.heard = this.turn - (wasQuiet ? QUIET + 1 : 0)
@@ -350,7 +363,9 @@ export class Match extends DurableObject<unknown> {
     const { id, watches } = whose
     const onlyWatches = watches && this.room?.playing
     const size = typeof message === 'string' ? message.length : message.byteLength
-    if (size > LARGEST || !this.may(id, Math.ceil((size + 1) / PIECE))) {
+    const isCamera = typeof message !== 'string' && size === CAMERA
+    const isFree = isCamera && this.may(`camera of ${id}`, 1, CAMERAS, CAMERAS_BURST)
+    if (size > LARGEST || !(isFree || this.may(id, Math.ceil((size + 1) / PIECE)))) {
       this.refuse(line, 'flood')
       return onlyWatches ? this.show() : this.lost(id, whose)
     }
@@ -375,7 +390,7 @@ export class Match extends DurableObject<unknown> {
     } else if (size === SUM) {
       // The world of somebody who is out goes its own way
       if (!player.out) this.compare(message)
-    }
+    } else if (isFree && !player.out) this.showCamera(seat, message)
   }
 
   /** A word of him, whatever it is. The clock may have stood because nobody was heard. */
@@ -387,10 +402,21 @@ export class Match extends DurableObject<unknown> {
     if (!player.out) this.run()
   }
 
+  /**
+   * To the spectators alone, or a player would see where another one looks. It is no part of the match, and nothing
+   * is kept. As text, because an older page takes bytes for orders.
+   */
+  private showCamera(seat: number, message: ArrayBuffer) {
+    if (!this.room!.playing) return
+    const camera = btoa(String.fromCharCode(...new Uint8Array(message)))
+    const text = JSON.stringify({ camera, from: seat })
+    for (const line of this.lines()) if (whoseIs(line)!.watches) line.send(text)
+  }
+
   /** The first player says what the sum of a turn is. If a spectator has another one, only he hears of it. */
   private compare(message: ArrayBuffer, watcher?: Line, id = '') {
     const [turn, sum] = new Uint32Array(message) as unknown as [number, number]
-    if (turn > this.turn || turn < this.turn - PATIENCE || turn <= this.heals.until) return
+    if (turn > this.turn || turn < this.turn - COMPARED || turn <= this.heals.until) return
     const first = this.sums.get(turn) ?? sum
     const heals = watcher ? (this.healing.get(id) ?? { until: 0, pause: PAUSE }) : this.heals
     if (!watcher) this.sums.set(turn, first)
@@ -750,6 +776,7 @@ export class Match extends DurableObject<unknown> {
     const late = Date.now() - this.began - (this.turn + 1) * LENGTH
     if (late > 1000) this.began += late
     const turn = ++this.turn
+    if (isDecided) this.decided ||= turn
     if (turn % MARK === 0) this.mark()
     // A turn counts for the players, so its orders have to be safe from a sudden end of this object
     void this.ctx.storage.sync().then(() => {
@@ -758,7 +785,8 @@ export class Match extends DurableObject<unknown> {
     })
     seats.forEach((player, seat) => {
       const quiet = player ? turn - player.heard : 0
-      if (quiet > PATIENCE) this.leave(seat)
+      if (this.decided ? Math.min(quiet, turn - this.decided) > DECIDED : quiet > PATIENCE)
+        this.leave(seat)
       else if (quiet === QUIET + 1) this.show()
     })
     this.wait()
@@ -821,6 +849,7 @@ export class Match extends DurableObject<unknown> {
       playing,
       options,
       choice,
+      cameras: (playing && watching.length > 0) || undefined,
       watching,
       watchers: watching.map(({ name }) => name),
     }

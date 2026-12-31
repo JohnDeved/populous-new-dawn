@@ -2,7 +2,7 @@
  * The free zoom of 2D-HD as one number: how many octaves farther away the eye is than in the normal view. So -1
  * is twice as near, and all is twice as large. The lens stays the same. No browser and no game in here.
  */
-import type { Camera } from '../parts.ts'
+import type { Camera, Look } from '../parts.ts'
 import type { View } from './views.ts'
 
 /** The places at which the engine has its three views. The whole world is at about 2.9, see `Zoom.most`. */
@@ -139,6 +139,21 @@ export class Zoom {
     this.pace = pace
     this.rested = 0
     if (!pace) this.z = this.target
+  }
+
+  /** A place as in `Look.zoom`. The whole world is at another one in each window. */
+  shared(place = this.z): number {
+    return place > HIGH ? HIGH + (place - HIGH) / (this.most - HIGH) : place
+  }
+  /** Where somebody else is, at once. */
+  follow({ zoom, tilt }: Pick<Look, 'zoom' | 'tilt'>): void {
+    const place = zoom > HIGH ? HIGH + (zoom - HIGH) * (this.most - HIGH) : zoom
+    // A rest counts, see `due`
+    if (place !== this.target) this.go(place, 0)
+    this.z = this.target
+    this.tilted = tilt
+    this.levels = false
+    this.held = 0
   }
 
   /** One picture. */

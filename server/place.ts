@@ -5,7 +5,13 @@ import type { Line, Namespace, State } from 'cloudflare:workers'
 import type { Told } from './server.ts'
 
 /** What a line has brought to a page. */
-type News = Partial<Told> & { refused?: string; differs?: number; chat?: string; from?: number }
+type News = Partial<Told> & {
+  refused?: string
+  differs?: number
+  chat?: string
+  from?: number
+  camera?: string
+}
 
 export class Socket implements Line {
   readyState: number = WebSocket.OPEN

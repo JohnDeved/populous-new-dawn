@@ -20,13 +20,13 @@ const [LOOK, SOON, SELDOM] = [1000, 900, 9500]
 const [QUIET, QUIET_ROOM] = [3000, 7000]
 /**
  * Milliseconds before each new try, the last one again and again, and how much they differ by chance. After a
- * minute the seat in a match is lost anyway, so then there is more time.
+ * minute it is a longer hole, so then there is more time.
  */
 const [WAITS, CHANCE, MINUTE, LONG] = [[0, 500, 1000, 2000], 0.25, 60_000, 5000]
 /** A line that has worked so long is a good one, and the tries begin anew. */
 const LASTS = 6000
-/** Then it gives up: in a match, and in a room. */
-const [PATIENCE, PATIENCE_ROOM] = [5 * 60_000, 2 * 60_000]
+/** Then it gives up: in a match, where the seat stays for five minutes, and in a room. */
+const [PATIENCE, PATIENCE_ROOM] = [10 * 60_000, 2 * 60_000]
 /** The server wants a pause after too many messages. */
 const FLOOD = 5000
 /** Between two words about how long the way is, and how much it must have changed: a part, and milliseconds. */
@@ -49,6 +49,8 @@ export interface Told {
   options: unknown
   choice: number
   watching: Watcher[]
+  /** The match runs and somebody watches it, so the pages of the players say where they look. */
+  cameras?: true
 }
 /**
  * The same from a server that knows no teams, and of the spectators only the names. And a page that was loaded before
@@ -81,6 +83,8 @@ export interface LineTells {
   told(room: Told): void
   chat(from: number, text: string): void
   bytes(message: Uint8Array): void
+  /** Where a player has looked, for those who watch. */
+  camera(from: number, message: Uint8Array): void
   /** The games of the players are not equal after this turn. */
   differs(turn: number): void
   /** The last way there and back in milliseconds, and what it usually is. */
@@ -292,6 +296,11 @@ export function openLine(
     if (said.refused === 'flood') broke(FLOOD)
     else if (said.refused) end(said.refused, said.next)
     else if (said.differs !== undefined) tells.differs(said.differs)
+    else if (said.camera !== undefined)
+      tells.camera(
+        said.from,
+        Uint8Array.from(atob(said.camera), letter => letter.charCodeAt(0))
+      )
     else if (said.chat !== undefined) tells.chat(said.from, said.chat)
     else if (said.seats) {
       const room = read(said)

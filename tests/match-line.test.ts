@@ -27,6 +27,7 @@ function page(
       told: room => void (heard.room = room),
       chat: (from, text) => void heard.chat.push(`${from} ${text}`),
       bytes: bytes => void (heard.turn = new DataView(bytes.buffer).getUint32(0, true)),
+      camera() {},
       differs() {},
       trip: (_, usual) => void (heard.trip = usual),
       broken: () => void heard.broken++,
@@ -43,7 +44,7 @@ afterEach(() => lines.splice(0).forEach(line => line.close()))
 const askedBy = (name: string) => net.asked.findLast(about => about.get('name') === name)!
 /** Two in a room that is new. Each has a browser of his own, or they would have one secret id. */
 function together(play = false) {
-  Object.assign(net, { isCut: false, asked: [], said: [] })
+  Object.assign(net, { isCut: false, cutFor: '', asked: [], said: [] })
   const code = newCode()
   const ann = page(code, 'ann', true)
   pass(100)
@@ -261,11 +262,32 @@ test('all lose the net together, and nobody says so: the match waits for them', 
   net.isCut = true
   pass(200_000)
   net.isCut = false
-  pass(10_000)
+  // The last try into nothing takes 5 s, and the longest pause after it 6.25 s
+  pass(13_000)
   for (const { heard } of [ann, bob]) {
-    assert.ok(heard.turn > turn && heard.turn < turn + 26 * 12, `${heard.turn - turn}`)
+    // It went on for the 15 s after which the server stops it, and again since they are back
+    assert.ok(heard.turn > turn && heard.turn < turn + (15 + 13 + 1) * 12, `${heard.turn - turn}`)
     assert.ok(heard.room!.seats.every(one => !one?.out))
   }
+})
+
+test('one is gone for almost five minutes: the other plays on, and he has all turns when he is back', () => {
+  const { code, ann, bob } = together(true)
+  const { turn } = ann.heard
+  net.cutFor = 'bob'
+  pass(280_000)
+  assert.ok(ann.heard.turn > turn + 279 * 12)
+  assert.deepEqual([bob.heard.over, ann.heard.room!.seats[1]!.out], ['', false])
+  net.cutFor = ''
+  pass(13_000)
+  assert.ok(Math.abs(bob.heard.turn - placeOf(code).match['turn']) < 3)
+  const { out, here } = ann.heard.room!.seats[1]!
+  assert.deepEqual([out, here], [false, true])
+  // After that long he is out
+  net.cutFor = 'bob'
+  pass(310_000)
+  assert.equal(ann.heard.room!.seats[1]!.out, true)
+  net.cutFor = ''
 })
 
 test('the server closes a line that has been silent for too long, and the page comes back by itself', () => {
