@@ -44,7 +44,10 @@ const village: Village = {
   defends: 3,
   magic: 1,
 }
-/** From weak to strong. */
+/**
+ * From weak to strong. More than this the numbers do not give: more buildings at once, larger or more frequent attacks
+ * and an earlier first one make it no stronger. Weak lost all of 8 matches to the first hands.
+ */
 export const VILLAGES = {
   weak: {
     ...village,
@@ -57,15 +60,7 @@ export const VILLAGES = {
     magic: 0,
   },
   village,
-  strong: {
-    ...village,
-    reach: 40,
-    builds: 6,
-    warriors: 40,
-    preachers: 8,
-    first: 5000,
-    every: 1200,
-  },
+  strong: { ...village, warriors: 45, preachers: 20 },
 }
 
 /** Attributes that are the same for all, by their number in docs/original/computer.md. */

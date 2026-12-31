@@ -406,7 +406,7 @@ function said({ says }: WarFile, seat: number, from: number, to: number): string
   for (const [turn, who, what] of says)
     if (who === seat && turn >= from && turn <= to) often.set(what, (often.get(what) ?? 0) + 1)
   const all = [...often].toSorted((a, b) => b[1] - a[1]).slice(0, 5)
-  return all.map(([what, many]) => (many > 1 ? `${what} (${many})` : what)).join(', ') || 'nothing'
+  return all.map(([what, many]) => (many > 1 ? `${what} (${many})` : what)).join(', ')
 }
 const written = (seats: Count[]) => seats.map(one => one.join('/')).join(' ')
 
@@ -468,9 +468,10 @@ export function page(a: string, b: string, all: Read[]): string {
       `${name}: seat ${sides.a}, over at ${time(file.turns)}. ${rows.join(' | ')}`,
       `  turned at ${time(turn)} with ${written(countAt(file, turn) ?? file.counts[0]![1])}`,
       ...(stuck[sides.a]! > 5 ? [`  ${round(stuck[sides.a]!)} of 100 fighters without a way`] : []),
-      ...[sides.a, sides.b].map(
-        seat => `  ${names[seat]} in the minute before: ${said(file, seat, turn - MINUTE, turn)}`
-      ),
+      ...[sides.a, sides.b].flatMap(seat => {
+        const what = said(file, seat, turn - MINUTE, turn)
+        return what ? `  ${names[seat]} in the minute before: ${what}` : []
+      }),
       ...attacks
         .filter(({ from, to }) => to >= turn - MINUTE && from <= turn + MINUTE)
         .slice(0, 5)
