@@ -84,6 +84,8 @@ export function Teams({ room, people }: Seen) {
   const draft = useState<Draft>()
   const hasRoom = playing(room) < placesOf(room)
   const isPair = teams.length < 3
+  /** On a full map he can still go to another team. With two players nobody would be left to play against. */
+  const canChange = playing(room) > 2
   /** Those whom he can move. */
   const movable = you === host ? [...teams.flat(), ...watchers.map(({ who }) => who)] : [you]
   const leads = movable.some(who => canGo(room, who, NEW))
@@ -110,7 +112,7 @@ export function Teams({ room, people }: Seen) {
                       one={seats[seat]!}
                     />
                   ))}
-                  {waits && (hasRoom || !team) && (
+                  {waits && (hasRoom || !team || (canChange && canGo(room, you, place))) && (
                     <Free {...{ room, place }} label={`Play here ${name}`} />
                   )}
                 </section>
@@ -240,12 +242,6 @@ function Player({
   const waits = state === 'waits'
   const { wants } = one
   const page = pageOf(room, one, seat)
-  // No box has a free place then, so an arrow says that the name leads on
-  const leadsOn =
-    waits &&
-    playing(room) > 2 &&
-    playing(room) >= placesOf(room) &&
-    (you === host || canGo(room, you, { team: one.team }))
   const tribe = tribeOf(seat)
   return (
     <div className="pop-card" data-who={seat} data-own={seat === you}>
@@ -261,11 +257,6 @@ function Player({
       ) : (
         <Deeds given={{ room, people }} who={seat}>
           <b className={tribe}>{name}</b>
-          {leadsOn && (
-            <svg className="pop-arrow" viewBox="0 0 7 4" shapeRendering="crispEdges">
-              <path fill="currentColor" d="M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" />
-            </svg>
-          )}
           {muted && <Note words="Muted" />}
         </Deeds>
       )}
