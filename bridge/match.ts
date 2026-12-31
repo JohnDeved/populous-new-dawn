@@ -787,7 +787,10 @@ export class Match {
     this.shown = this.redone!
     this.redone = undefined
     this.vain = 0
+    // Splashes that come along are made anew, but have been heard
+    this.away = true
     this.screen.bringAlong(old)
+    this.away = false
     if (this.watches) showOwn(this.game)
     this.glide.correct(old)
     this.choice.replaced()
