@@ -42,8 +42,8 @@ export const COUNTS = 10 * SECOND
 const [PERSON, BUILDING, SPELL] = [1, 2, 11]
 const [BRAVE, SHAMAN, TOWER] = [2, 7, 4]
 const isFighter = ({ model }: { model: number }) => model > BRAVE && model < SHAMAN
-/** States: a building that is whole, and Braves without work. */
-const [WHOLE, IDLE] = [2, new Set([17, 19])]
+/** States: a building that is whole, somebody inside of one, one who finds no way, and Braves without work. */
+const [WHOLE, INSIDE, STUCK, IDLE] = [2, 21, 33, new Set([17, 19])]
 /** The home is so far around the houses and the start. An attack has so many people there, and ends so long after that. */
 const [HOME, ATTACKERS, ENDS] = [9 * CELL, 3, 10 * SECOND]
 const [BLAST, EARTHQUAKE, CONVERT] = [2, 14, 17]
@@ -90,9 +90,10 @@ export interface Attack {
   /** The most people at once, and how many of each model they were then. */
   size: number
   kinds: Record<number, number>
-  /** Of both sides: who died there or was converted. And houses that fell. */
+  /** Of both sides: who died there or was converted. How many of the home were converted, and houses that fell. */
   lost: number
   killed: number
+  converted: number
   houses: number
   /** The home when it began: Towers with somebody in, fighters there, and cells from its start to its Shaman. */
   towers: number
@@ -107,10 +108,16 @@ export interface Signs {
   /** Whether it went the same way again. If not, the rest is worth nothing. */
   isSame: boolean
   attacks: Attack[]
-  /** Turns in which the Shaman died, the first cast of each spell, and how many of 100 Braves had no work. */
+  /** Turns in which the Shaman died, and the first cast of each spell. */
   deaths: number[][]
   casts: Map<number, number>[]
+  /**
+   * Of 100 Braves in the first ten minutes: who had no work, and who was inside. A hut with somebody in has more
+   * children. Of 100 fighters: who found no way to his goal.
+   */
   idle: number[]
+  inside: number[]
+  stuck: number[]
 }
 
 /** Looks at a match once in a second. */
@@ -118,19 +125,22 @@ class Watcher {
   readonly attacks: Attack[] = []
   readonly deaths: number[][]
   readonly casts: Map<number, number>[]
-  readonly work: { braves: number; idle: number }[]
+  readonly work: Record<'braves' | 'idle' | 'inside' | 'fighters' | 'stuck', number>[]
   private readonly game: Game
   private readonly seats: number[]
   private people: Known[] = []
   private houses: Known[] = []
+  /** Of each tribe, from the start on. */
+  private readonly converted: number[]
   private turn = 0
 
   constructor(game: Game, players: Player[]) {
     this.game = game
     this.seats = players.map((_, seat) => seat)
+    this.converted = this.seats.map(() => 0)
     this.deaths = this.seats.map(() => [])
     this.casts = this.seats.map(() => new Map())
-    this.work = this.seats.map(() => ({ braves: 0, idle: 0 }))
+    this.work = this.seats.map(() => ({ braves: 0, idle: 0, inside: 0, fighters: 0, stuck: 0 }))
     game.hooks.add('create_object', {
       before: ({ args: [kind, model, seat] }) => {
         const casts = this.casts[seat!]
@@ -151,14 +161,24 @@ class Watcher {
         if (one.tribe === attack.on) attack.killed++
       }
     }
+    for (const on of this.seats) {
+      const { people_lost_to_conversion: converted } = this.game.tribe(on)
+      for (const attack of this.open())
+        if (attack.on === on) attack.converted += converted - this.converted[on]!
+      this.converted[on] = converted
+    }
     for (const { tribe } of gone(houses, this.houses))
       for (const attack of this.open()) if (tribe === attack.on) attack.houses++
-    if (turn > 10 * MINUTE) return
-    for (const { tribe, model, state } of this.people) {
-      const work = this.work[tribe]
-      if (model !== BRAVE || !work) continue
+    for (const one of this.people) {
+      const work = this.work[one.tribe]
+      if (work && isFighter(one)) {
+        work.fighters++
+        if (one.state === STUCK) work.stuck++
+      }
+      if (!work || one.model !== BRAVE || turn > 10 * MINUTE) continue
       work.braves++
-      if (IDLE.has(state)) work.idle++
+      if (IDLE.has(one.state)) work.idle++
+      if (one.state === INSIDE) work.inside++
     }
   }
   private open(): Attack[] {
@@ -195,6 +215,7 @@ class Watcher {
       kinds: {},
       lost: 0,
       killed: 0,
+      converted: 0,
       houses: 0,
       towers: this.houses.filter(isManned).length,
       fighters: own.filter(one => isFighter(one) && this.isIn(one, on)).length,
@@ -216,10 +237,10 @@ class Watcher {
     return way < HOME && (one.tribe === seat || way < this.way(one, one.tribe))
   }
 }
-/** Dead, converted, or broken. */
+/** Dead, converted, or broken. Who learns in a school is somebody new too, but nobody dies inside. */
 function gone(before: Known[], now: Known[]): Known[] {
   const left = new Map(now.map(({ id, tribe }) => [id, tribe]))
-  return before.filter(({ id, tribe }) => left.get(id) !== tribe)
+  return before.filter(({ id, tribe, state }) => left.get(id) !== tribe && state !== INSIDE)
 }
 
 export async function signsOf(file: WarFile): Promise<Signs> {
@@ -241,7 +262,9 @@ export async function signsOf(file: WarFile): Promise<Signs> {
   })
   const { attacks, deaths, casts, work } = watcher
   const idle = work.map(one => (100 * one.idle) / (one.braves || 1))
-  return { file, isSame: sum === file.sum, attacks, deaths, casts, idle }
+  const inside = work.map(one => (100 * one.inside) / (one.braves || 1))
+  const stuck = work.map(one => (100 * one.stuck) / (one.fighters || 1))
+  return { file, isSame: sum === file.sum, attacks, deaths, casts, idle, inside, stuck }
 }
 
 /** The part of a side in the strength of all. */
@@ -267,7 +290,7 @@ const counted =
   ({ file }, seat) =>
     countAt(file, minute * MINUTE)?.[seat]![what]
 const firstOn =
-  (what: (attack: Attack) => number): Sign =>
+  (what: (attack: Attack) => number | undefined): Sign =>
   ({ attacks }, seat) => {
     const attack = attacks.find(({ on }) => on === seat)
     return attack && what(attack)
@@ -284,10 +307,13 @@ const SIGNS: [name: string, goal: string, value: Sign, write: (value: number) =>
   ['grow: houses at 4:00', '', counted(4, 2), round],
   ['grow: people at 10:00', '100', counted(10, 0), round],
   ['grow: idle of 100 Braves, to 10:00', '', ({ idle }, seat) => idle[seat], round],
+  ['grow: inside of 100 Braves, to 10:00', '', ({ inside }, seat) => inside[seat], round],
   ['hold: the first attack on the home', '', firstOn(one => one.from), time],
   ['hold: fighters at home then', '', firstOn(one => one.fighters), round],
   ['hold: Towers with somebody in then', '', firstOn(one => one.towers), round],
+  ['hold: cells to the own Shaman then', '', firstOn(one => one.shaman), round],
   ['hold: own people lost in it', '', firstOn(one => one.killed), round],
+  ['hold: of them converted', '', firstOn(one => one.converted), round],
   ['hold: attackers lost in it', '', firstOn(one => one.lost), round],
   [
     'strike: attacks',
@@ -299,6 +325,7 @@ const SIGNS: [name: string, goal: string, value: Sign, write: (value: number) =>
   ['strike: houses for each', '', eachBy(one => one.houses), round],
   ['strike: killed for each', '', eachBy(one => one.killed), round],
   ['strike: own people lost for each', '', eachBy(one => one.lost), round],
+  ['strike: of 100 fighters without a way', '', ({ stuck }, seat) => stuck[seat], round],
   [
     'charge: a spell beside Convert and Blast',
     '',
@@ -350,12 +377,26 @@ const SIGNS: [name: string, goal: string, value: Sign, write: (value: number) =>
 const KINDS = ['', '', 'Braves', 'Warriors', 'Preachers', 'Spies', 'Firewarriors', 'Shaman']
 /** One attack in a line. */
 export function tell(attack: Attack, names: string[]): string {
-  const { by, on, from, to, size, kinds, lost, killed, houses, towers, fighters, shaman } = attack
+  const {
+    by,
+    on,
+    from,
+    to,
+    size,
+    kinds,
+    lost,
+    killed,
+    converted,
+    houses,
+    towers,
+    fighters,
+    shaman,
+  } = attack
   const who = Object.entries(kinds).map(([model, many]) => `${many} ${KINDS[Number(model)]}`)
   const she = shaman === undefined ? 'no Shaman' : `the Shaman ${shaman} cells away`
   return (
     `${time(from)} to ${time(to)} ${names[by]} on ${names[on]}: ${size} people (${who.join(', ')}). ` +
-    `Lost ${lost}, killed ${killed}, ${houses} houses fell. ` +
+    `Lost ${lost}, killed ${killed} (${converted} converted), ${houses} houses fell. ` +
     `At home ${fighters} fighters, ${towers} Towers with somebody in, ${she}`
   )
 }
@@ -414,7 +455,7 @@ export function page(a: string, b: string, all: Read[]): string {
   const lost = all.filter(read => result(read) === 'lost')
   if (lost.length) lines.push('', `Lost by ${a}, with people/fighters/houses`)
   for (const { name, signs, ...sides } of lost) {
-    const { file, attacks } = signs
+    const { file, attacks, stuck } = signs
     const [turn, names] = [
       turnedAt(file, sides.a),
       file.players.map((one, i) => `${one.name}:${i}`),
@@ -426,6 +467,7 @@ export function page(a: string, b: string, all: Read[]): string {
     lines.push(
       `${name}: seat ${sides.a}, over at ${time(file.turns)}. ${rows.join(' | ')}`,
       `  turned at ${time(turn)} with ${written(countAt(file, turn) ?? file.counts[0]![1])}`,
+      ...(stuck[sides.a]! > 5 ? [`  ${round(stuck[sides.a]!)} of 100 fighters without a way`] : []),
       ...[sides.a, sides.b].map(
         seat => `  ${names[seat]} in the minute before: ${said(file, seat, turn - MINUTE, turn)}`
       ),
