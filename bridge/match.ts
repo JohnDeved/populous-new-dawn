@@ -133,9 +133,12 @@ const [REMEMBERED, TICKS] = [48, 3]
 
 /**
  * A sound that is so many turns from the picture or from the last closed turn is not to be heard. After a hole in the
- * line, or while the page is hidden, many of them would come at once.
+ * line, or while the page is hidden, many of them would come at once. Who watches is behind the last closed turn, and
+ * after a hole much more: he hears what he sees.
  */
 export const TOO_FAR = 12
+/** Without a tick for so many milliseconds nobody sees the picture. */
+const NOBODY_LOOKS = 250
 /** On a slow line the orders of the others come later than that. So many turns more than their way takes are not too far. */
 const LATER_THAN_LINE = 5
 const PAUSE_SOUNDS = ['pause_sounds', 'resume_sounds']
@@ -279,6 +282,8 @@ export class Match {
   private readonly starts: number[] = []
   /** When the last closed turn has come. */
   private heardAt = Infinity
+  /** When the last tick was over. */
+  private tickedAt = -Infinity
   /** Since when all of them come far too late. */
   private lateSince = Infinity
   private readonly trips: number[] = []
@@ -663,6 +668,7 @@ export class Match {
       },
     })
     mod.on('tick', turn => {
+      this.tickedAt = this.now()
       const ticks = this.ticks.get(this.turn)
       if (ticks) ticks.count++
       this.log.tick()
@@ -672,7 +678,8 @@ export class Match {
     events.tell = (name, ...given) => {
       if (this.isFree && name === 'play_sound' && !(given[1] = forAll(given[1]!))) return
       if (!this.plays) {
-        // It comes from a tick. A better guess may have told of this march already
+        // It comes from a tick. A better guess may have told of this march already. A splash belongs to the picture:
+        // it is made while the water is drawn, and what he never saw makes none
         const isOld = () => isMarch(name, given) && !this.isNew(...this.signOf(name, given))
         if (!this.away && !isOld()) tell.call(events, name, ...given)
         return
@@ -687,9 +694,7 @@ export class Match {
       const { turnNow: turn } = this
       const sign = this.signOf(name, given)
       const says = () => {
-        const far = this.isEarly ? 0 : Math.max(Math.abs(this.turn - turn), this.closed - turn)
-        const most = Math.max(TOO_FAR, this.trip / TURN + LATER_THAN_LINE)
-        if (name !== 'play_sound' || far <= most) tell.call(events, name, ...given)
+        if (name !== 'play_sound' || !this.isTooFar(turn)) tell.call(events, name, ...given)
       }
       const maker = given[MAKER.get(name) ?? -1]
       if (!maker) return this.once(sign, says)
@@ -707,6 +712,16 @@ export class Match {
       events.tell = tell
       Object.assign(this.game, { announceCast, hurryOrder, waitingCast: 0 })
     }
+  }
+
+  private isTooFar(turn: number): boolean {
+    if (this.isEarly) return false
+    const now = this.now()
+    // The picture stands still until the certain game is there, and jumps then
+    const jumps = now - this.tickedAt < NOBODY_LOOKS && this.jumps(now)
+    const far = Math.abs((jumps ? this.goal(now) : this.turn) - turn)
+    const late = this.watches ? 0 : this.closed - turn
+    return Math.max(far, late) > Math.max(TOO_FAR, this.trip / TURN + LATER_THAN_LINE)
   }
 
   private tellSounds(): void {

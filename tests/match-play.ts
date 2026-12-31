@@ -103,7 +103,9 @@ export function stage(game: Game, { people = 30, storm = false, armageddon, bare
   })
 }
 
-/** What somebody hears of people and things: how often each sound, and the attack groups by themselves. */
+/** One number for a turn and the sound in it. */
+const IN_TURN = 0x1000
+/** What somebody hears of people and things: how often each sound in each turn, and the attack groups by themselves. */
 class Ears {
   readonly sounds = new Map<number, number>()
   readonly marches: March[] = []
@@ -113,8 +115,18 @@ class Ears {
       if (!object) return
       if (sound >= MARCHES && sound <= LARGE_MARCH)
         this.marches.push({ turn: turn(), leader: game.view('object', object).id, size: sound })
-      else this.sounds.set(sound, (this.sounds.get(sound) ?? 0) + 1)
+      else {
+        const key = turn() * IN_TURN + sound
+        this.sounds.set(key, (this.sounds.get(key) ?? 0) + 1)
+      }
     })
+  }
+  /** How many there were of these, without some turns. */
+  count(some: ReadonlySet<number>, silent: ReadonlySet<number>): number {
+    let count = 0
+    for (const [key, times] of this.sounds)
+      if (some.has(key % IN_TURN) && !silent.has(Math.floor(key / IN_TURN))) count += times
+    return count
   }
 }
 interface March {
@@ -228,7 +240,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   const plain = spare.pop()!
   const truth = plainly(plain, { ...matchPlan, seat: 0 })
   stage(plain, plan)
-  const { sounds, marches } = new Ears(plain, () => states.size + 1)
+  const heard = new Ears(plain, () => states.size + 1)
+  const { marches } = heard
   const equal: boolean[] = []
   function compare(match: Match, state: string, who: number) {
     const { certainTurn: turn } = match
@@ -338,9 +351,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
         // It tells the attack groups of the turn before first
-        const { certainTurn: turn } = match
-        const far = Math.max(match.closed - turn, Math.abs(match.turn - turn))
-        if (far > TOO_FAR) this.silent.add(turn)
+        if (match.closed - match.certainTurn > TOO_FAR) this.silent.add(match.certainTurn)
         play()
         compare(match, stateOf(game), seat)
       }
@@ -435,10 +446,10 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ends: pages.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
-    sounds: there.map(({ ears }) => {
+    sounds: there.map(({ ears, silent }) => {
       // Some belong to the ticks. The plain game has none
-      const both = [...sounds.keys()]
-      return sum(both.map(sound => ears!.sounds.get(sound) ?? 0)) / sum([...sounds.values()])
+      const both = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
+      return ears!.count(both, silent) / heard.count(both, silent)
     }),
     marches: {
       all: marches.length,
@@ -493,7 +504,6 @@ function differences(all: March[], heard: March[], counts: (turn: number) => boo
   return result
 }
 
-const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
 const add = (a: Bot['did'], b: Bot['did']): Bot['did'] => ({
   boxes: a.boxes + b.boxes,
   clicks: a.clicks + b.clicks,

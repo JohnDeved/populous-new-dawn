@@ -5,10 +5,10 @@ import { test } from 'node:test'
 import { type Output, Voices } from '../app/sound/voices.ts'
 import type { Game } from '../bridge/game.ts'
 import { Heard } from '../bridge/match-heard.ts'
-import type { Match } from '../bridge/match.ts'
+import { Match } from '../bridge/match.ts'
 import { NEAR_GROUND } from '../bridge/situation.ts'
 import { again, booted, type Plan, playMatch, skip, stage } from './match-play.ts'
-import { play, record, table, type Table } from './match-table.ts'
+import { play, record, table, type Table, TURN } from './match-table.ts'
 
 /** Commands: choose only this one, stop and go on. */
 const [CHOOSE, PAUSE] = [0x2a, 0x1d]
@@ -195,27 +195,63 @@ test(
   'after a hole only the last second is heard, and nothing from a hidden page',
   { skip },
   async t => {
-    const it = await table(t)
-    const { game, match, server, turn } = it
-    play(it, 20)
-    const before = match.certainTurn
-    for (let i = 0; i < 17; i++) turn()
-    const cues = hears(game)
-    const mod = inTurns(it, plays => plays === 'certain' && tell(it, ONE))
-    server(match.turn)
-    match.work(1000)
-    assert.equal(match.certainTurn, match.turn)
-    assert.ok(match.certainTurn - before > 16)
-    assert.equal(cues.filter(cue => cue === ONE).length, 13)
-    // The page is hidden: the certain game goes on, and the picture stands still
-    cues.length = 0
-    server(match.turn + 40)
-    match.work(1000)
-    assert.equal(match.certainTurn, match.turn + 40)
-    assert.ok(!cues.includes(ONE))
-    mod.remove()
+    // After the longer one the picture has to jump, and stands still until the certain game is there
+    for (const hole of [17, 44]) {
+      const it = await table(t)
+      const { game, match, server, turn, wait } = it
+      play(it, 20)
+      const before = match.certainTurn
+      for (let i = 0; i < hole; i++) turn()
+      const cues = hears(game)
+      const mod = inTurns(it, plays => plays === 'certain' && tell(it, ONE))
+      const from = match.turn
+      const closed = Math.max(from, before + hole)
+      server(closed)
+      while (match.certainTurn < closed) match.work(0)
+      assert.equal(match.turn, from)
+      const heard = cues.filter(cue => cue === ONE).length
+      assert.ok(heard > 8 && heard < 14, `${heard} after ${hole} turns`)
+      turn()
+      // The page is hidden: the certain game goes on, and the picture stands still
+      cues.length = 0
+      wait(3000)
+      server(match.turn + 36)
+      match.work(1000)
+      assert.equal(match.certainTurn, match.turn + 36)
+      assert.ok(!cues.includes(ONE))
+      mod.remove()
+      match.end()
+    }
   }
 )
+
+test('who watches hears each turn that he sees, also far behind the server', { skip }, async t => {
+  const it = await table(t)
+  const { game } = it
+  it.match.end()
+  let now = 1000
+  const match = new Match(game, { map: 80, seat: -1 }, { send() {}, now: () => now })
+  t.after(() => match.end())
+  match.slice = Infinity
+  const mod = inTurns({ ...it, match }, plays => plays === 'shown' && tell(it, ONE))
+  const cues = hears(game)
+  let closed = 0
+  const behind: number[] = []
+  // The line has a hole of a second and a half
+  for (let i = 0; i < 80; i++) {
+    now += TURN
+    closed++
+    if (i < 40 || i >= 58) match.hear(new Uint8Array(Uint32Array.of(closed).buffer))
+    cues.length = 0
+    const { turn } = match
+    game.tick({ turn: true })
+    const heard = cues.filter(cue => cue === ONE).length
+    assert.equal(heard, match.turn - turn, `turn ${match.turn}`)
+    behind.push(match.behind)
+  }
+  assert.ok(match.turn > 40 && Math.max(...behind) > 16)
+  mod.remove()
+})
 
 test(
   'on a slow line the orders of the others are heard, though they come late',
