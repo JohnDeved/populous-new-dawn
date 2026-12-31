@@ -25,7 +25,7 @@ import { Choice, choiceOf, countChosen } from './match-choice.ts'
 import { holdDeaths } from './match-deaths.ts'
 import { drawing } from './match-drawn.ts'
 import { Glide } from './match-glide.ts'
-import { Heard } from './match-heard.ts'
+import { Heard, type Teller } from './match-heard.ts'
 import { MatchLog } from './match-log.ts'
 import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
@@ -40,6 +40,7 @@ import {
   NETWORK,
   NO_PANEL,
   NO_PLACE,
+  OUTLIVES,
   PAUSED,
   WON,
   isMenuOpen,
@@ -130,6 +131,26 @@ const forAll = (cue: number): number =>
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
 const [REMEMBERED, TICKS] = [48, 3]
 
+/**
+ * A sound that is so many turns from the picture or from the last closed turn is not to be heard. After a hole in the
+ * line, or while the page is hidden, many of them would come at once. Who watches is behind the last closed turn, and
+ * after a hole much more: he hears what he sees.
+ */
+export const TOO_FAR = 12
+/** Without a tick for so many milliseconds nobody sees the picture. */
+const NOBODY_LOOKS = 250
+/** On a slow line the orders of the others come later than that. So many turns more than their way takes are not too far. */
+const LATER_THAN_LINE = 5
+const PAUSE_SOUNDS = ['pause_sounds', 'resume_sounds']
+/** Which argument is the object that makes a sound, and the bytes of an object. */
+const MAKER = new Map([
+  ['play_sound', 0],
+  ['stop_object_sound', 1],
+])
+const OBJECT = 179
+/** Place of class and model in one, and the bit of `flags2` of what is gone. */
+const [CLASS, IS_GONE] = [0x2a, 1]
+
 /** What a turn does to the screen of the player. It happens when the turn is certain. */
 const TO_SCREEN = [
   'start_death_mana_flight',
@@ -149,12 +170,16 @@ interface Given extends Order {
   /** Sent over a line that is gone. */
   old?: boolean
 }
+/** What is told, and who or what tells it. */
+type Sign = [what: string, teller?: Teller | undefined]
 /** A game that is not certain: how far it is, and of its turns what was done in them and what came out. */
 class Guess {
   turn = 0
   done = new Map<number, Order[]>()
   sums = new Map<number, number>()
   wrong = false
+  /** What it tells is heard when it is on the screen, and never if it does not get there. */
+  readonly tells: (() => void)[] = []
   /** Shamans who should have died in it, and the turn in which Lightning has struck one. The picture does not show it. */
   readonly held = new Set<number>()
   struck = 0
@@ -240,12 +265,15 @@ export class Match {
   /** Of each turn on the screen: its first tick, and how many it had. */
   private readonly ticks = new Map<number, { frame: number; random: number; count: number }>()
   private readonly heard = new Heard()
+  /** Sounds of things and people in the turn that is played now. They are told at its end. */
+  private sounds: (() => void)[] = []
   /** What is told now belongs to an order that waits, see `early`. */
   private isEarly = false
   /** For the screen, once the shown game is back in memory. */
   private later: (() => void)[] = []
   /** Bits of `session_flags` as the shown turns have left them, and as the certain ones. */
   private paused = 0
+  private isSilent = false
   private over = 0
   /** Milliseconds until the player had won or lost. */
   private took: number | undefined
@@ -254,6 +282,8 @@ export class Match {
   private readonly starts: number[] = []
   /** When the last closed turn has come. */
   private heardAt = Infinity
+  /** When the last tick was over. */
+  private tickedAt = -Infinity
   /** Since when all of them come far too late. */
   private lateSince = Infinity
   private readonly trips: number[] = []
@@ -446,6 +476,8 @@ export class Match {
     this.game.asides = undefined
     this.mod.remove()
     this.undo()
+    // Nobody can end a pause any more
+    if (this.isSilent) this.game.events.tell('resume_sounds')
   }
 
   /**
@@ -520,6 +552,7 @@ export class Match {
     this.turnNow = turn
     this.isEarly = true
     shows()
+    this.tellSounds()
     this.isEarly = false
     this.plays = undefined
   }
@@ -597,8 +630,10 @@ export class Match {
     mod.hook('start_reward_flight', { before: call => void (call.skip ||= this.isFree) })
     mod.hook('defeat_tribe', {
       after: ({ args: [tribe] }) => {
-        if (this.isNew(`beaten ${tribe}`) && this.plays !== 'shown')
-          this.later.push(() => (this.game.globals.sky_flash_counter = FLASHES))
+        const isShown = this.plays === 'shown'
+        this.once([`beaten ${tribe}`], () => {
+          if (!isShown) this.later.push(() => (this.game.globals.sky_flash_counter = FLASHES))
+        })
       },
     })
     mod.hook('enter_dying_state', {
@@ -633,6 +668,7 @@ export class Match {
       },
     })
     mod.on('tick', turn => {
+      this.tickedAt = this.now()
       const ticks = this.ticks.get(this.turn)
       if (ticks) ticks.count++
       this.log.tick()
@@ -642,15 +678,32 @@ export class Match {
     events.tell = (name, ...given) => {
       if (this.isFree && name === 'play_sound' && !(given[1] = forAll(given[1]!))) return
       if (!this.plays) {
-        // It comes from a tick. A better guess may have told of this march already
-        const isOld = () => isMarch(name, given) && !this.isNew(this.nameOf(name, given))
+        // It comes from a tick. A better guess may have told of this march already. A splash belongs to the picture:
+        // it is made while the water is drawn, and what he never saw makes none
+        const isOld = () => isMarch(name, given) && !this.isNew(...this.signOf(name, given))
         if (!this.away && !isOld()) tell.call(events, name, ...given)
         return
       }
       if (UNHEARD.has(name)) return
-      if (name === 'update_fight_sounds') {
+      if (isOfScreen(name, given)) {
         if (this.plays === 'shown') tell.call(events, name, ...given)
-      } else if (this.isNew(this.nameOf(name, given))) tell.call(events, name, ...given)
+        return
+      }
+      // The game on the screen says it, see `hearPause`
+      if (PAUSE_SOUNDS.includes(name)) return
+      const { turnNow: turn } = this
+      const sign = this.signOf(name, given)
+      const says = () => {
+        if (name !== 'play_sound' || !this.isTooFar(turn)) tell.call(events, name, ...given)
+      }
+      const maker = given[MAKER.get(name) ?? -1]
+      if (!maker) return this.once(sign, says)
+      const was = engine.bytes.slice(maker, maker + OBJECT)
+      this.sounds.push(() => {
+        // What is gone with its turn makes no sound, also in a game on one computer
+        if (name === 'play_sound' && this.isStill(maker, was)) given[2] = given[2]! | OUTLIVES
+        this.once(sign, () => this.asItWas(maker, was, says))
+      })
     }
     const { announceCast, hurryOrder } = this.game
     this.game.hurryOrder = () => this.give()
@@ -661,33 +714,82 @@ export class Match {
     }
   }
 
+  private isTooFar(turn: number): boolean {
+    if (this.isEarly) return false
+    const now = this.now()
+    // The picture stands still until the certain game is there, and jumps then
+    const jumps = now - this.tickedAt < NOBODY_LOOKS && this.jumps(now)
+    const far = Math.abs((jumps ? this.goal(now) : this.turn) - turn)
+    const late = this.watches ? 0 : this.closed - turn
+    return Math.max(far, late) > Math.max(TOO_FAR, this.trip / TURN + LATER_THAN_LINE)
+  }
+
+  private tellSounds(): void {
+    for (const tell of this.sounds.splice(0)) tell()
+  }
+  /** Whether the same thing, or person, is still there. One that is gone has no class. */
+  private isStill(object: number, was: Uint8Array): boolean {
+    const { class: kind, model, flags2 } = this.game.view('object', object)
+    return kind !== 0 && kind === was[CLASS] && model === was[CLASS + 1] && !(flags2 & IS_GONE)
+  }
+  /** What makes a sound can be gone when it is told, or its place belongs to something else. */
+  private asItWas(object: number, was: Uint8Array, does: () => void): void {
+    const { bytes } = this.game.engine
+    const now = bytes.slice(object, object + OBJECT)
+    bytes.set(was, object)
+    does()
+    bytes.set(now, object)
+  }
+
+  /** The sound rests as long as the game on the screen, also if the match goes back and that pause never was. */
+  private hearPause(): void {
+    if (this.isSilent === this.paused > 0) return
+    this.isSilent = this.paused > 0
+    this.game.events.tell(PAUSE_SOUNDS[Number(!this.isSilent)]!)
+  }
+
   /** The game that plays a turn now, if it is not certain. */
   private get guess(): Guess | undefined {
     if (this.watches) return
     return this.plays === 'shown' ? this.shown : this.plays === 'redone' ? this.redone : undefined
   }
   /** The same sound of the same object is the same, even if it comes a turn later. */
-  private nameOf(name: string, given: number[]): string {
+  private signOf(name: string, given: number[]): Sign {
+    const [first, second] = given as [number, number]
+    // Another guess can count more or fewer people. Two groups can march side by side, so no place tells them apart
+    if (isMarch(name, given)) return [`march ${this.teller(first)?.id}`]
+    if (name === 'play_sound') return [`${name} ${second}`, this.teller(first)]
+    if (name === 'stop_object_sound') return [`${name} ${first}`, this.teller(second)]
+    // A place would not do: each has his own way
+    if (name === 'add_footprints') return [`${name} ${this.teller(first)?.id}`]
+    return [`${name} ${given.join()}`]
+  }
+  private teller(object: number): Teller | undefined {
+    if (!object) return
     const { data } = this.game.engine
-    const id = (object: number) => (object ? data.getUint16(object + 0x24, true) : 0)
-    // Another guess can count more or fewer people
-    if (isMarch(name, given)) return `march ${id(given[0]!)}`
-    if (name === 'play_sound') return `${name} ${given[1]} ${id(given[0]!)}`
-    if (name === 'stop_object_sound') return `${name} ${given[0]} ${id(given[1]!)}`
-    if (name === 'add_footprints') return `${name} ${id(given[0]!)}`
-    return `${name} ${given.join()}`
+    const [id, x, y] = [0x24, 0x3d, 0x3f].map(at => data.getUint16(object + at, true))
+    return { id: id!, x: x!, y: y! }
   }
   /** It is certain, new, and no part of a long gap: nobody wants to hear all of that at once. */
   private get isRecent(): boolean {
     if (this.plays !== 'certain') return false
     return this.watches ? this.turnNow <= this.turn : this.closed - this.turnNow <= GAP
   }
-  private isNew(what: string): boolean {
-    if (this.isEarly) return this.heard.early(what, this.turnNow)
+  /** Does this if it was not heard yet. What a better guess tells has to wait until it is on the screen. */
+  private once(sign: Sign, does: () => void): void {
+    const { redone, turnNow: turn } = this
+    if (this.plays !== 'redone') return void (this.isNew(...sign) && does())
+    redone!.tells.push(() => {
+      this.turnNow = turn
+      // Or the certain game has told it meanwhile
+      if (turn > this.certainTurn && this.isNew(...sign)) does()
+    })
+  }
+  private isNew(what: string, teller?: Teller): boolean {
+    if (this.isEarly) return this.heard.early(what, this.turnNow, teller)
     if (this.plays === 'again' || (this.plays === 'certain' && !this.isRecent)) return false
-    if (this.plays === 'certain') return this.heard.isNew(what, this.turnNow)
-    const guess = this.plays === 'redone' ? this.redone! : this.shown
-    return this.heard.isNew(what, this.plays ? this.turnNow : guess.turn, guess)
+    if (this.plays === 'certain') return this.heard.isNew(what, this.turnNow, undefined, teller)
+    return this.heard.isNew(what, this.plays ? this.turnNow : this.turn, this.shown, teller)
   }
 
   /** In place of the turn of a game on one computer. */
@@ -870,6 +972,7 @@ export class Match {
     if (holds) engine.call('update_placement_preview')
     this.lockInput(replaced && !wasOn)
     globals.status_flags = (globals.status_flags & ~PAUSED) | this.paused
+    this.hearPause()
     for (const one of this.later.splice(0)) one()
   }
 
@@ -913,6 +1016,9 @@ export class Match {
     if (this.watches) showOwn(this.game)
     this.glide.correct(old)
     this.log.corrected(old, before)
+    this.plays = 'shown'
+    for (const tell of this.shown.tells.splice(0)) tell()
+    this.plays = undefined
     this.choice.replaced(old, this.lastOwn > this.turn)
     this.giveOwn()
     this.fillHand(isBare)
@@ -1038,6 +1144,7 @@ export class Match {
       this.choice.before()
     }
     work()
+    this.tellSounds()
     if (which === 'shown') {
       if (this.choice.after(this.lastOwn > turn)) this.fillHand(isBare)
       this.paused = globals.session_flags & PAUSED
@@ -1046,6 +1153,7 @@ export class Match {
     if (which === 'shown' || which === 'redone' || this.watches)
       globals.session_flags = (globals.session_flags & ~RESULT) | this.over
     this.plays = undefined
+    if (which === 'shown') this.hearPause()
   }
 
   private carryOut(order: Order): void {
@@ -1129,12 +1237,23 @@ export class Match {
     this.plays = which
     this.turnNow = turn
     this.game.engine.call('announce_combat_marches')
+    this.tellSounds()
     this.plays = undefined
   }
 }
 
 /** Nobody listens to the first, and it comes for thousands of cells. A match is not saved. */
 const UNHEARD = new Set(['rebuild_globe_tile', 'autosave'])
+
+/**
+ * Sounds that the screen of a player decides about, and no turn does: he takes people into his hand, somebody does not
+ * find his way just after a click, and what a random number of the screen lets wild people and Preachers say. Another
+ * guess, and the certain game, would decide about them again. So they come from the turns that he sees.
+ */
+const OF_SCREEN = new Set([0x62, 0xe1, 0xe2, 3, 4, 0x16, 0xbe, 0xbf, 0x33, 0xbd])
+/** The noise of battle is counted anew in each turn. */
+const isOfScreen = (name: string, [, cue]: number[]) =>
+  name === 'update_fight_sounds' || (name === 'play_sound' && OF_SCREEN.has(cue!))
 
 /** The voice for an attack group near its goal. A tribe that has won cheers with the last of them, at no place. */
 const isMarch = (name: string, [object, cue]: number[]) =>

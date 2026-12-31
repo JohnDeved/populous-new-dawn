@@ -61,7 +61,6 @@ const STAYS: Record<string, string[]> = {
     'load_level_flags',
   ],
   'nothing reads it': ['all_people'],
-  'every second one makes a sound': ['moved_stone_count'],
 }
 const stays = new Set(Object.values(STAYS).flat())
 /** Below the program's data lies the stack of the engine. */

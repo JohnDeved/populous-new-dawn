@@ -285,6 +285,7 @@ export async function createHand() {
       wrong: false,
       struck: 0,
       held: new Set(),
+      tells: [],
     }
     match['redone'] = undefined
     match['given'] = []

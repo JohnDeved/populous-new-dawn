@@ -179,6 +179,8 @@ async function watch(t: TestContext, line: Line, busy = true) {
   match['carryOut'] = order => {
     caster = order.seat
     carryOut(order)
+    // Else they are told at the end of the turn
+    match['tellSounds']()
     caster = -1
   }
   t.after(

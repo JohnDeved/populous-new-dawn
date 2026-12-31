@@ -6,6 +6,8 @@ import { GOOD_SOUND, PAUSED } from '../../bridge/situation.ts'
 import { FLAG, type Output, type Voice, Voices } from './voices.ts'
 
 const [NEAR, FAR, BURNS] = [0x10, 0x11, 0x51]
+/** `object.class` of a person, and of something else. */
+const [PERSON, OTHER] = [1, 7]
 
 /** A world with a listener in the corner and objects east of him, 1000 units from one to the next. */
 function world() {
@@ -81,4 +83,30 @@ test('one lasting sound for each object, and it fades with it', { skip: !isBuilt
   voices.update()
   voices.update()
   assert.deepEqual(told, ['fade 81'])
+})
+
+test('what a match tells is heard, also when its object is gone', { skip: !isBuilt() }, () => {
+  const begins = (flags: number, kind: number, after = 80) => {
+    const { objects, output, voices } = world()
+    const voice = voices.play(NEAR, objects[1]!.address, flags)!
+    const { side, near } = voice
+    objects[1]!.class = kind
+    objects[1]!.x += 8000
+    output.now += after
+    voices.update()
+    voices.update()
+    assert.ok(!voices.all.length || kind === PERSON || (voice.side === side && voice.near === near))
+    return voices.all.length === 1 && !voice.waiting
+  }
+  // As in the original
+  assert.ok(begins(0, PERSON))
+  assert.ok(!begins(0, 0))
+  // At the place where it was, also if the number belongs to something else now
+  assert.ok(begins(FLAG.outlives, 0))
+  assert.ok(begins(FLAG.outlives, OTHER))
+  // The page was hidden
+  assert.ok(!begins(FLAG.outlives, 0, 2000))
+  // Nothing would end it
+  for (const bound of [FLAG.loop, FLAG.chain, FLAG.sprite])
+    assert.ok(!begins(FLAG.outlives | bound, 0))
 })

@@ -18,7 +18,7 @@ const event = <const Given extends string[]>(does: string, ...given: Given): Eve
 export const shown = {
   // Sound and music
   play_sound: event(
-    'A sound cue. Object 0: no place in the world. Flag 1: not a place, 4: ambient',
+    'A sound cue. Object 0: no place in the world. Flag 1: not a place, 4: ambient, 0x1000: see OUTLIVES',
     'object',
     'cue',
     'flags'
