@@ -23,6 +23,7 @@ import { gzip, IN_REPORT, pack } from './recording.ts'
 const DISCORD = '124948849893703680'
 const KINDS = [
   ['picture', 'The picture'],
+  ['match', 'Multiplayer'],
   ['sound', 'Sound or music'],
   ['controls', 'The controls'],
   ['people', 'Wrong behaviour'],
@@ -33,6 +34,9 @@ const KINDS = [
   ['stopped', 'It has stopped'],
   ['else', 'Something else'],
 ] as const
+const ASKS = 'What is wrong, and what did you do before?'
+/** The orders say what has happened, but not which moment he means. */
+const ASKS_WHEN = 'What is wrong, and about when?'
 /**
  * In bytes: the whole file, because Discord takes 10 MB; room for report.json; and what a picture needs at
  * least, or an earlier recording stays out.
@@ -99,7 +103,8 @@ export function createReports(needs: Needs): Reports {
   let good: Copy | undefined
   /** The last match, until a mission begins. */
   let match: Match | undefined
-  let complaint: Complaint = { kind: KINDS[0][0], visible: false, words: '' }
+  const usual = () => (match ? 'match' : KINDS[0][0])
+  let complaint: Complaint = { kind: usual(), visible: false, words: '' }
   /** What the player saw before the menu, or the window, or an error. */
   let seen: Promise<ImageBitmap> | undefined
   let close: (() => void) | undefined
@@ -221,7 +226,8 @@ export function createReports(needs: Needs): Reports {
     return [
       'In the file:',
       recorder?.result && `${which} as a recording,`,
-      match && 'all orders of the match with the names of its players,',
+      match &&
+        'all orders of the match with the names of its players, how your line was, what jumped on your screen, your last clicks and keys but not the chat,',
       (stopped ? kept : canSave(game)) && 'a save,',
       seen && 'a picture,',
       'your settings, what your computer is, and the last lines of the console.',
@@ -239,6 +245,7 @@ export function createReports(needs: Needs): Reports {
     show(
       {
         kinds: KINDS,
+        asks: match ? ASKS_WHEN : ASKS,
         get complaint() {
           return complaint
         },
@@ -335,15 +342,17 @@ export function createReports(needs: Needs): Reports {
     goOn() {
       if (!stopped) return
       stopped = kept = undefined
-      complaint = { ...complaint, kind: KINDS[0][0] }
+      complaint = { ...complaint, kind: usual() }
       shut()
       forget()
     },
     mission() {
       if (!recorder || showsDemo(game)) return
-      match = undefined
-      if (game.globals.session_flags & NETWORK) {
-        match = needs.match?.()
+      const isMatch = (game.globals.session_flags & NETWORK) !== 0
+      match = isMatch ? needs.match?.() : undefined
+      // What he has typed already is about the game before
+      if (!complaint.words) complaint = { ...complaint, kind: usual() }
+      if (isMatch) {
         good = undefined
         return recorder.rest()
       }
@@ -369,6 +378,7 @@ export function reportStart(given: unknown, lines: readonly string[]): void {
   const error = wordsOf(String(given))
   showPlain({
     kinds: KINDS,
+    asks: ASKS,
     complaint,
     stopped: { error, ways: [['Load the page again', () => location.reload()]] },
     content: 'In the file: the error, what your browser is, and the last lines of the console.',

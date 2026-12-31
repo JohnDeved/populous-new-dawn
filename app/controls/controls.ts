@@ -299,11 +299,10 @@ export function createControls(
     told = now.screen
     return at && !at.covered && isAtOnce(game) ? { ...now, onWorld: true } : now
   }
+  const isHeld = () => [HOLDS_ORDER, HOLDS_PERSON].includes(globals.pointer_tool)
   /** It went down for an order, or on a person, and is no box yet. */
   function isClick(from: Press, { x, y }: { x: number; y: number }): boolean {
-    if (from.ticks > CLICK_LASTS || !isAtOnce(game)) return false
-    const { pointer_tool: tool } = globals
-    if (tool !== HOLDS_ORDER && tool !== HOLDS_PERSON) return false
+    if (from.ticks > CLICK_LASTS || !isAtOnce(game) || !isHeld()) return false
     return Math.hypot(x - from.x, y - from.y) <= DRAG_STARTS * size.seen
   }
 
@@ -319,9 +318,20 @@ export function createControls(
       return false
     return globals.draw_mode !== GLOBE && !isCovered(game)
   }
+  /**
+   * Only a tick finds out that the pointer has left the place of a press, and that this is a box. On a slow page the
+   * button can come up before one has. So the engine looks here too, or the selected people get an order for the place
+   * where the box ends.
+   */
+  function noticeBox() {
+    if (asPressed || !isAtOnce(game) || !isHeld()) return
+    engine.call('step_pointer_input')
+    carryOut(game)
+  }
   function pass(event: Event) {
-    const { at, code, down } = event
+    const { at, from, code, down } = event
     waiting.shift()
+    if (from) noticeBox()
     if (down) fresh.add(code!)
     if (at) betweenNames = Boolean(down) && keys.types
     if (down && at?.covered) unseen = true

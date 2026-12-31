@@ -42,7 +42,7 @@ export function showPlain(report: Report): () => void {
   visible.type = 'checkbox'
   visible.checked = complaint.visible
   visible.style.display = 'inline'
-  add('div', 'What is wrong, and what did you do before?')
+  add('div', report.asks)
   const words = add('textarea')
   words.rows = 5
   words.style.width = '100%'

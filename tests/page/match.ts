@@ -20,6 +20,7 @@ import type { BrowserContext, Page, WebSocketRoute } from 'playwright-core'
 import { createServer } from 'vite'
 import type { Reports } from '../../app/developer/report.ts'
 import type { Flow } from '../../app/flow.ts'
+import type { OwnMenuRow } from '../../app/interface/game-menu/own-row.ts'
 import type { Picture, Room, RoomPlace, Settings } from '../../app/parts.ts'
 import { unzip } from '../../app/zip.ts'
 import type { Game } from '../../bridge/game.ts'
@@ -28,6 +29,7 @@ import type { MatchFile } from '../../bridge/match-file.ts'
 import {
   IMPROVED,
   MAIN_MENU,
+  MENU_OPEN,
   MENUS,
   NETWORK,
   NO_PLACE,
@@ -36,7 +38,7 @@ import {
   RUNS,
 } from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
-import { again, booted } from '../match-play.ts'
+import { tellMatch } from '../original/match-report.ts'
 import { shows } from './screens.ts'
 
 /** What main.tsx puts into the page. */
@@ -44,6 +46,7 @@ declare const game: Game
 declare const picture: Picture
 declare const settings: Settings
 declare const flow: Flow
+declare const interfaces: { readonly ownRow: OwnMenuRow }
 declare const reports: Reports
 declare const room: Room & { readonly match: Match | undefined }
 /** What `prepare` puts there. */
@@ -341,6 +344,15 @@ async function took(page: Page, what: () => boolean) {
   return Math.round(performance.now() - at)
 }
 const wait = (milliseconds: number) => new Promise(done => setTimeout(done, milliseconds))
+/** The page stands still for so long, and gets all that is done meanwhile at once. */
+async function whileItStands(page: Page, milliseconds: number, act: () => Promise<unknown>) {
+  const stands = page.evaluate(length => {
+    for (const at = performance.now(); performance.now() < at + length;);
+  }, milliseconds)
+  await wait(100)
+  await act()
+  await stands
+}
 /** Of a hundred numbers the one that only one is above. */
 const most = (all: number[]) =>
   Math.round(all.toSorted((a, b) => a - b)[~~(all.length * 0.99)] ?? 0)
@@ -473,12 +485,18 @@ async function start(name: string) {
   await until(page, () => !room.missing)
   await page.screenshot({ path: `${FOLDER}/${name}.png` })
   await lobby[0]?.page.screenshot({ path: `${FOLDER}/${name}-guest.png` })
+  // The last one is still writing when the match begins. None of these keys does anything there, and the report must
+  // not have them
+  const { page: writer } = seats.at(-1)!
+  await writer.click('.pop-chat input')
+  const writes = writer.keyboard.type('kookkookkookkook', { delay: 150 })
   await press(page, /^start/i)
   const starts = await Promise.all([
     ...seats.map(({ page: one }) => took(one, plays)),
     ...lobby.map(({ page: one }) => took(one, watchesNow)),
   ])
   report(true, 'milliseconds from Start to the match', starts)
+  await writes
 }
 await start('room')
 spoken.length = 0
@@ -528,6 +546,13 @@ for (const { net, page } of seats) {
   for (let i = 0; i < CLICKS; i++) {
     given.select!.push(await click(await shaman()))
     given.send!.push(await click([300 + 40 * i, 400]))
+  }
+  // Two clicks before the page gets round to them, and his people stay selected
+  if (await page.evaluate(() => settings.get('stay selected'))) {
+    await click(await shaman())
+    const { mouse } = page
+    const hand = () => [300, 420].flatMap(x => [mouse.move(x, 400), mouse.down(), mouse.up()])
+    await whileItStands(page, 700, () => Promise.all(hand()))
   }
   await click(HUTS)
   await click(HUT)
@@ -658,23 +683,116 @@ report(!seen.differs && !seen.refused.length, `${seen.orders} orders`, seen)
 
 if (watching + fromLobby) report(!spoken.length, 'those who watch have only sent sums', spoken)
 
-// The report of a player has the whole match in it
-{
-  const { page } = seats.at(-1)!
-  await page.evaluate(() => reports.open())
+/** With the mouse, on our row in the menu over the game. */
+async function openByMouse(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(bit => (game.globals.level_flags_1 & bit) !== 0, MENU_OPEN)
+  const place = await page.waitForFunction(() => {
+    for (let y = 0; y < 480; y++) if (interfaces.ownRow.holds(320, y)) return y + 5
+    return undefined
+  })
+  await page.mouse.move(320, (await place.jsonValue())!)
+  await wait(150)
+  await page.mouse.down()
+  await page.mouse.up()
+}
+/** As from a quick hand, before the page has done anything. */
+async function typeAhead(page: Page, letters: string) {
+  const line = await page.context().newCDPSession(page)
+  const keys = () =>
+    [...letters].flatMap(key =>
+      (['keyDown', 'keyUp'] as const).map(type =>
+        line.send('Input.dispatchKeyEvent', {
+          type,
+          key,
+          code: `Key${key.toUpperCase()}`,
+          windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+        })
+      )
+    )
+  await whileItStands(page, 2700, () => Promise.all(keys()))
+}
+
+/** Opens the window for a report and takes the file. */
+async function reportOf({ net, page }: Seat, words = '') {
+  const isOn = await page.evaluate(() => room.state === 'plays')
+  if (isOn) await openByMouse(page)
+  else await page.evaluate(() => reports.open())
+  await page.waitForSelector('.pop-window textarea')
+  await page.click('.pop-window textarea')
+  await page.keyboard.type(words)
+  const name = `${FOLDER}/${net.name.replace(' ', '-')}-report`
+  await page.screenshot({ path: `${name}.png` })
   const download = page.waitForEvent('download')
   await press(page, /^save the report/i)
-  const files = await unzip(new Uint8Array(readFileSync(await (await download).path())))
-  const packed = files.get('match.json.gz')
-  report(Boolean(packed) && !files.has('recording.gz'), 'the report has', [...files.keys()])
-  if (packed) {
-    const file = JSON.parse(gunzipSync(packed).toString()) as MatchFile
-    const turns = Math.max(...[...sums.keys()].filter(turn => turn <= file.turns))
-    const sum = again(await booted(map), { ...file, turns })
-    const same = [...sums.get(turns)!.values()].includes(sum)
-    report(same, `the match plays the same in Node until turn ${turns}`)
-  }
+  await (await download).saveAs(`${name}.zip`)
   await page.keyboard.press('Escape')
+  // The menu over the game goes too
+  if (isOn) await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('.pop-window textarea'))
+  const files = await unzip(new Uint8Array(readFileSync(`${name}.zip`)))
+  const packed = files.get('match.json.gz')
+  const text = packed ? gunzipSync(packed).toString() : ''
+  return { files, text, file: packed && (JSON.parse(text) as MatchFile) }
+}
+
+// The report of a player has the whole match in it, and what he saw of it
+{
+  const seat = seats.at(-1)!
+  const { net, page } = seat
+  await typeAhead(page, 'mzebra')
+  await page.locator('.pop-talk input:focus').waitFor({ timeout: 2000 })
+  await page.keyboard.type('zebra')
+  await page.keyboard.press('Enter')
+  await page.locator('.pop-talk input').waitFor({ state: 'detached' })
+  const { files, text, file } = await reportOf(seat, 'quiz')
+  report(Boolean(file) && !files.has('recording.gz'), 'the report has', [...files.keys()])
+  const { from, ways, corrections, presses, sums: sent, troubles } = file!.seen!
+  const told = JSON.parse(Buffer.from(files.get('report.json')!).toString())
+  report(told.kind === 'match' && told.words === 'quiz', 'it is about multiplayer')
+  const { lines, different } = await tellMatch(file!, told)
+  report(!different && sent.length > 0, 'the match plays the same in Node', lines)
+  report(
+    sent.every(([turn, sum]) => sums.get(turn)?.get(net.name) === sum),
+    `${corrections.length} corrections, and the sums that he has sent: ${sent.length}`
+  )
+  const waits = { cut: 'line', hide: 'hidden' }[trouble!]
+  const broke = troubles.find(({ what }) => what === waits)
+  if (waits)
+    report(
+      Boolean(broke) && Math.abs(broke!.ms! / 1000 - seconds) < 8,
+      `the log has the ${trouble}, milliseconds`,
+      broke
+    )
+  if (trouble === 'reload')
+    report(from > 0, 'after the reload it knows what he saw from turn', from)
+  else {
+    const clicks = presses.filter(
+      ({ place, onPage, onWorld, heard, hand }) => place && !onPage && hand && (onWorld || !heard)
+    )
+    const answered = clicks.filter(({ orders }) => orders)
+    report(clicks.length > CLICKS && answered.length === clicks.length, 'clicks with an order', [
+      answered.length,
+      clicks.length,
+    ])
+    report(ways.length > 30, 'seconds with the way to the server', ways.length)
+  }
+  report(
+    presses.findLast(({ what }) => what === 'left')?.onPage === true,
+    'the click on our row is none in the match'
+  )
+  // What he has typed and what is secret stays with him
+  const secret = await page.evaluate(() => [
+    room.options.next,
+    ...Object.entries(JSON.parse(localStorage.getItem('match')!) as Record<string, string>).flat(),
+  ])
+  const all = [text, ...[...files].map(([, content]) => Buffer.from(content).toString('latin1'))]
+  const leaked = presses.filter(({ what }) => /^(Key[^M]|Enter)/.test(what))
+  report(
+    !leaked.length && !all.some(part => [...secret, 'zebra'].some(one => part.includes(one))),
+    'nothing secret is in it, and no key of the chat',
+    leaked
+  )
 }
 
 // One team gives up. All read who has won, and play again in the same teams, or watch again
@@ -697,6 +815,8 @@ if (watching + fromLobby) report(!spoken.length, 'those who watch have only sent
     report(names.every(name => text!.includes(name)) && text!.endsWith(words), net.name, text)
     await page.screenshot({ path: `${FOLDER}/${net.name.replace(' ', '-')}-end.png` })
   }
+  const { file } = await reportOf(seats.at(-1)!)
+  report(Boolean(file?.seen?.sums.length), 'back in the room the report still has the match')
   // Whoever has come in the middle goes, and the others are as before
   for (const { context } of watchers) await context.close()
   for (const { page } of [...seats, ...lobby]) {

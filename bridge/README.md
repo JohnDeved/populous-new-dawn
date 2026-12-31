@@ -48,6 +48,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
 | `match-sum.ts` | The number that must be the same for all players after a turn |
 | `match-file.ts` | What it takes to play a match again: its plan and its orders, for reports |
+| `match-log.ts` | What one player saw of a match and did: breaks, corrections, lost orders, presses, sums. For the same reports |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
 
 ## How it works
@@ -88,7 +89,7 @@ The original draws at most 40 pictures and plays 12 turns per second, in the Rol
 
 What a player can rely on, above all in a duel of Shamans:
 
-- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same. With a cast that waits the Shaman calls out at the click, and there is a shot less on the button (`announceCast`).
+- **His orders count in the turn in which he sees them,** as long as his line is steady. An order that would reach the server too late is shown, and counts, a turn later. Whom he has chosen shows at once all the same, also when the server gives the order a later turn. When its turn comes, it leaves his hand alone: the press, the box, the tool and the people that he has now. With a cast that waits the Shaman calls out at the click, and there is a shot less on the button (`announceCast`).
 - **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
 - **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain: 85 ms later at a ping of 30, 165 at 60, 250 at 150 and 335 at 250.
 - **Nobody jumps after a correction.** They are drawn where they were seen, and glide to their place in a few turns. A click takes whoever is seen there. Only somebody who is about five cells off or more, as after a wrong flight on a very bad line, is put there at once.
@@ -111,7 +112,7 @@ The packs `core` and those of the map must be there before. Of a name count 15 l
 | In `controls` of `tick`, after each thing that can give an order | `match.give()`. During a match `hurryOrder()` is the same. Two orders in one turn need two calls. It ends a box around people too, see `stepBox` |
 | Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
 | `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
-| `{differs}` | `match.again()`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
+| `{differs}` | `match.again(differs)`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
 | The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed` |
 | The page was loaded again | A new `Match` and `have=0`. The server tells everything from the start |
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
@@ -128,6 +129,7 @@ To read: `trip` is the way to the server and back in milliseconds, time for a si
 - A tribe without a player is gone for good. In the original its Shaman comes back after half a minute and stands there until the end (`endReturn`).
 - A tick changes nothing that counts, but the interface may keep numbers of objects. Whatever a page keeps itself, such as the person whom the camera follows, can be gone after a tick.
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
+- `log` writes down for a report what was different on this screen, see "Reports of players" in `app/docs/platform.md`. It only reads. `log.corrected` compares the picture, with people where they were drawn, with the better guess that takes its place: 0.02 ms with 400 people and spells everywhere.
 - A mod that changes the engine must be the same for all, or the games differ.
 - `tests/match-memory.test.ts` finds by itself what a match leaves behind when it goes back. What a page adds to the memory of the engine belongs to `SCREEN` in `match-memory.ts`, or to the match for all.
 

@@ -22,6 +22,8 @@ import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
 const [PERSON, BRAVE] = [1, 2]
+/** The order of a box around people. */
+const BOX = 0x6d
 /** Milliseconds: while a key is held or the mouse moves, and until the camera has come to rest. */
 const [HELD, REST] = [500, 700]
 /** The mouse rests before its button comes up: the original forgets the last way of a drag. */
@@ -191,6 +193,11 @@ function clicks(game: Game, improved: boolean) {
     controls,
     person,
     tick,
+    /** The pointer goes there, and this is under it. */
+    point(on: Omit<Pointed, 'screen'>, clientX: number) {
+      under = on
+      page.fire('pointermove', { clientX, clientY: 200 })
+    },
     select: () => click(0, { person: id, ground: { x, y } }),
     /** Down and up, and no tick yet. */
     tap(on: Omit<Pointed, 'screen'>, more = {}) {
@@ -379,6 +386,47 @@ test('a box takes the people as its button comes up', { skip }, async () => {
     else assert.ok(game.player.selected_count > 0)
   }
 })
+
+test(
+  'a box that begins and ends in one picture is no order for the selected people',
+  { skip },
+  async () => {
+    const image = [{ address: 0, content: (await begin()).engine.bytes.slice() }]
+    /** The orders of the engine, and how many are selected in the end. */
+    function played(onPerson: boolean, next: 'tick' | 'none', last: 'tick' | 'hear') {
+      const game = new Game(readProgram())
+      game.restore(image)
+      const { page, controls, tick, select, onHim, beside, point } = clicks(game, true)
+      const sent: string[] = []
+      select()
+      game.mod().hook('process_tribe_cmd', {
+        before({ args: [, packet] }) {
+          const command = game.view('order_packet', packet!)
+          sent.push([command.command, command.arg1, command.arg2].join())
+        },
+      })
+      const step = () => void (next === 'tick' && tick())
+      point(onPerson ? onHim : beside(-1500), 200)
+      page.fire('mousedown', { button: 0 })
+      step()
+      point(beside(1500), 400)
+      step()
+      page.fire('mouseup', { button: 0 })
+      if (last === 'tick') tick()
+      else controls.hear!()
+      return { sent, selected: game.player.selected_count }
+    }
+    for (const onPerson of [false, true]) {
+      const wanted = played(onPerson, 'tick', 'tick')
+      assert.deepEqual(
+        wanted.sent.map(one => one.split(',')[0]),
+        [String(BOX)]
+      )
+      assert.deepEqual(played(onPerson, 'none', 'tick'), wanted)
+      assert.deepEqual(played(onPerson, 'none', 'hear'), wanted)
+    }
+  }
+)
 
 test('orders are the same in both, also planned ones', { skip }, async () => {
   const found = []
