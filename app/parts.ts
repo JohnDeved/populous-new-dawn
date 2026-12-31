@@ -166,6 +166,8 @@ export interface Picture extends Part {
   change(looks: Partial<Looks>): void
   /** Over when all that was asked for so far is seen, or has failed. */
   readonly settled: Promise<void>
+  /** Whether it is over. Until then a mission would wait too. */
+  readonly isSettled: boolean
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
   /** What it would come to, whatever is chosen. */

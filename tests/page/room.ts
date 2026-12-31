@@ -1,6 +1,7 @@
 /**
  * The room of a match and its chat, with a mouse and on phones: links that are wrong or old, the questions before
- * somebody leaves or is thrown out, letters that a keyboard puts together, and the button of the chat in a match.
+ * somebody leaves or is thrown out, letters that a keyboard puts together, a look whose file is late, and the button of
+ * the chat in a match.
  *
  *     node tests/page/room.ts [--pictures FOLDER]
  *
@@ -12,7 +13,7 @@ import { parseArgs } from 'node:util'
 import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import type { Flow } from '../../app/flow.ts'
-import type { Interface, Room } from '../../app/parts.ts'
+import type { Interface, Room, Settings } from '../../app/parts.ts'
 import type { Game } from '../../bridge/game.ts'
 import { PAUSED } from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
@@ -20,6 +21,7 @@ import { matchServer } from './match-server.ts'
 
 /** What main.tsx puts into the page. */
 declare const game: Game
+declare const settings: Settings
 declare const flow: Flow
 declare const interfaces: Interface
 declare const room: Room
@@ -166,6 +168,39 @@ const [bob, cat, dan] = [
   await dan.getByText('The host has taken you out of the game.').waitFor()
   report(!(await deeds.count()), '  a click later does it')
   await dan.context().close()
+}
+
+// While the file of a look has not come, a match would begin without him. Who takes the old look back waits no more
+for (const [what, value, before, file] of [
+  ['2d-hd', 'high', 'off', /\/hd\/hd\.ts/],
+  ['smooth edges', 'smaa', 'off', /SMAANode/],
+] as const) {
+  const page = await open('Eve', `?match=${code}`)
+  await waits(page)
+  const [asked, comes] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  await page.route(file, async route => {
+    asked.resolve()
+    await comes.promise
+    await route.continue()
+  })
+  const choose = (one: string) =>
+    page.evaluate(([name, to]) => settings.set(name!, to!), [what, one])
+  const ready = page.locator('.pop-match footer button', { hasText: 'Ready' })
+  await choose(value)
+  await asked.promise
+  await page.waitForTimeout(LATER)
+  report(await ready.isDisabled(), `${what}: no Ready before its file is here`)
+  await choose(before)
+  await waits(page)
+  await page.waitForTimeout(LATER)
+  report(await ready.isEnabled(), '  the old look back, and he can be ready at once')
+  await choose(value)
+  await page.waitForFunction(() => !room.loaded)
+  comes.resolve()
+  await waits(page)
+  await page.waitForTimeout(LATER)
+  report(await ready.isEnabled(), '  and once it has come')
+  await page.context().close()
 }
 
 // The old link of a match leads on. The server is not asked here, only the page
