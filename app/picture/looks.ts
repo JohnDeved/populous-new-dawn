@@ -11,6 +11,7 @@ export const STANDARD: Looks = {
   spritePixels: true,
   skyPixels: false,
   byDistance: false,
+  directions: 8,
   smooth: 'automatic',
   sharpness: 'auto',
   seen: 1,
@@ -72,6 +73,7 @@ export function describe(
     `resolution ${looks.sharpness === 'auto' ? 'auto, ' : ''}${percent(sharpness)}`,
     `view ${percent(seen)}`,
     `people ${looks.byDistance ? 'by distance' : 'of one size'}`,
+    ...(looks.directions === 8 ? [] : [`Braves in ${looks.directions} directions`]),
     `pixels: ${pixels.join(' ') || 'none'}`,
     ...(looks.hd === 'off'
       ? []

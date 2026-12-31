@@ -9,6 +9,7 @@ import { Size } from './size.ts'
 import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { areMarks } from './planet.ts'
+import { type Turns, turnOf } from './turns.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
@@ -79,6 +80,8 @@ export class Sprites {
   private camera!: Camera
   /** The number of the thing in `Things`. */
   private number = 0
+  /** If the player wants Braves in 16 directions. */
+  private turns: Turns | undefined
   /** The numbers are writing, so they do not get smaller with the world. */
   private written = 1
 
@@ -102,6 +105,7 @@ export class Sprites {
     const { data } = game.engine
     this.camera = camera
     this.written = screen.seen
+    this.turns = this.stage.looks.directions === 16 ? this.banks.turns : undefined
     size.look(moment)
     if (areMarks(this.stage)) return
     for (let i = 0; i < things.count; i++) {
@@ -197,7 +201,7 @@ export class Sprites {
   }
 
   private person(address: number, type: number): void {
-    const { at, banks, game, size } = this
+    const { at, banks, game, size, turns } = this
     const { data, bytes } = game.engine
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
@@ -210,6 +214,8 @@ export class Sprites {
       step = 0
     }
     const heading = Math.floor(this.camera.angle) - data.getUint16(address + at.angle, true)
+    const more = turns ? turns.first[animation]! : 0
+    const steps = turns ? turns.steps[animation]! : 0
     animation += ((heading - ANGLE_OF_VIEW) & 0x700) >> 8
 
     const own = data.getInt8(address + at.tribe)
@@ -232,6 +238,10 @@ export class Sprites {
       coloured = bytes[address + at.cargo] !== 0
     }
     if (!coloured) animation += tribe * 8
+    else if (more && tribe >= 0 && this.isBare(type)) {
+      animation = more + turnOf(heading)
+      step %= steps
+    }
 
     const frame = animations.frames[animations.start[animation]! + step]!
     const height = size.of(animations.height[frame]!)
@@ -268,6 +278,12 @@ export class Sprites {
     if (tribe === me && group === 1) {
       this.groups(bytes[address + at.selection_flags]!, x, y, height, tribe)
     }
+  }
+
+  /** Has neither clothes nor weapons over his body, as a Brave. */
+  private isBare(type: number): boolean {
+    const { bytes } = this.game.engine
+    return !(bytes[type + this.type.person_type_1]! | bytes[type + this.type.person_type_2]!)
   }
 
   /** In 2D-HD a soft dark spot under the feet, so that he stands on the ground. */

@@ -192,6 +192,19 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       standard: STANDARD.byDistance,
       set: byDistance => picture.change({ byDistance }),
     },
+    {
+      name: 'brave directions',
+      page: PAGE,
+      group: WORLD,
+      label: 'Directions of Braves',
+      hint: 'With 16 they turn more smoothly. Some of their movements still have 8.',
+      choices: [
+        [8, '8, as in the original'],
+        [16, '16'],
+      ],
+      standard: STANDARD.directions,
+      set: directions => picture.change({ directions }),
+    },
     style('sky style', 'skyPixels', 'Sky style'),
     {
       name: 'whole feet',

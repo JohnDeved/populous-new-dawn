@@ -70,6 +70,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `records.ts` | what the shaders know of each model; places of its triangles and light for the processor |
 | `models.ts` | shader and draw call of the closed faces, models for the interface |
 | `sprites.ts` | people, effects, tornadoes and smoke |
+| `turns.ts`, `turns/brave.json` | drawn directions of Braves between the original's 8 |
 | `size.ts` | how large sprites are, and whether they stand on whole pixels |
 | `sorted.ts` | the sorted list and its shaders |
 | `finished.ts` | whole people and effects in their own colours, for 2D-HD |
@@ -508,6 +509,15 @@ In the original people and effects are as large far away as near. **By distance*
 - **Bars, numbers and arrows** over people get no smaller than 0.7 of their size, and a line of them is at least one pixel.
 - **Drawing:** places are not whole pixels, or people far away would walk in jumps. A pixel shows the mean of all texels that it covers. That is the sharp picture where texels are large, and loses no arm or weapon where they are small. **Smooth** keeps its round outlines as long as a texel is not smaller than a pixel.
 - **Pointer:** whoever is drawn smaller than his own size is still found in all the room that he has in the original. If nobody is right under the pointer, the nearest one counts.
+
+### Directions of Braves
+
+The original has 8 directions, 5 of them drawn and 3 mirrored. With **16** Braves also have drawn ones between them (`turns.ts`). It is for the eye only, and every look leaves it at 8. `?set=brave directions:16` tries it.
+
+- **The drawings** are in `turns/brave.json`, by the first sprite of an animation. Another animation needs no change in the code. Those that are missing there keep 8 directions, and so does everybody with clothes, weapons or a staff.
+- **How:** with the first wish for them the pictures go below the others in the store, and the animations behind those of the original, 16 rows for each. A row also has its steps in the right order, so `Sprites` only takes another row. Without the wish the file is not loaded.
+- **Strides:** when walking, the original's directions 1 to 3 are two steps apart from all others, so the legs change when somebody turns past the front or the back. `late` in the file says by how much, and the rows for 16 directions make up for it. The engine's step stays as it is.
+- **Cloth:** the drawings have the blue one. The colours of the other tribes come from a table, measured in the original's pictures. Its blue 220 stands for two shades there, and the table has the more frequent one.
 
 ### Edges
 

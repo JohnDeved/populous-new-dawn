@@ -314,6 +314,7 @@ export async function createPicture(
 
   /** The player has changed the picture. `edges`: also how they are smoothed. */
   async function redress(edges: boolean) {
+    if (stage && prepared.has(ON_GROUND)) await turn(stage)
     const isOther = stage && prepared.has(ON_GROUND) && styleNow() !== style
     if (!isOther && !edges) return
     // 2D-HD has many shaders. The last picture stays until they are there
@@ -345,6 +346,7 @@ export async function createPicture(
   async function dress(on: Stage) {
     await dressHd(on)
     on.hd?.hides(on.ground.fog)
+    await turn(on)
     const newTiles = await on.banks.restyle(looks)
     await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
     const now = styleNow()
@@ -353,6 +355,17 @@ export async function createPicture(
     // One after the other: the globe takes what the land has made
     for (const layer of layers) await layer.restyle?.()
     if (newTiles) over?.restyle()
+  }
+
+  /** Braves get their 16 directions with the first wish for them. Until then, or without the file, they have 8. */
+  async function turn(on: Stage) {
+    if (looks.directions === 8) return
+    try {
+      // The numbers of its pictures are other ones
+      if (await on.banks.readTurns()) on.sorted.finished?.forget()
+    } catch (error) {
+      game.complain(error, 'directions of Braves')
+    }
   }
 
   /** The look 2D-HD comes with a file of its own, and goes without a trace. */
@@ -538,6 +551,7 @@ export async function createPicture(
           ...looks,
           land: looks.land === 'ultra' && !stage?.relief.ready ? 'high' : looks.land,
           models: stage && stage.banks.tiles.scale > 1 ? 'ultra' : 'high',
+          directions: stage?.banks.turns ? looks.directions : 8,
         },
         final?.smooth ?? smooth,
         sharpnessNow()

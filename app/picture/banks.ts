@@ -13,11 +13,13 @@ import {
 import type { Game } from '../../bridge/game.ts'
 import type { RecordName, Records } from '../../bridge/names.ts'
 import { eachRun, WHOLE } from '../../bridge/shared.ts'
+import { late } from '../late.ts'
 import type { Files, Looks } from '../parts.ts'
 import { type Colours, needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
 import { finer } from './relief.ts'
 import { readPng } from './png.ts'
+import { addTurns, type Turns } from './turns.ts'
 import { STEP } from './view.ts'
 
 /** Files with pictures. The number is also the layer of `Banks.store`. */
@@ -71,6 +73,9 @@ export const MODES: Record<number, number> = {
   22: SOFT | GLASS,
   32: BRIGHT | SOFT,
 }
+
+/** Drawn directions between those of the original, once somebody wants them. */
+const turnsFile = late(() => import('./turns/brave.json'))
 
 /** Size of each picture of a file, and the place in the store of the part that is not empty. */
 export interface Pictures {
@@ -153,6 +158,8 @@ export class Banks {
   /** The picture of an insect, in the store with the effects. Only its opacity counts. */
   readonly insect = { left: STORE - 15, top: STORE - 15, size: 14 }
   animations!: Animations
+  /** Where the animations in 16 directions are, once `readTurns` has added them. */
+  turns: Turns | undefined
   /** The digits as lines: x, y and length of each. They have one colour. */
   digits: number[][] = []
   models!: Models
@@ -216,6 +223,7 @@ export class Banks {
       const texels = this.store.image.data as Uint8Array
       texels.fill(0)
       this.withInsect = false
+      this.turns = undefined
       PICTURES.forEach((path, layer) => {
         const place = texels.subarray(layer * STORE * STORE * 2, (layer + 1) * STORE * STORE * 2)
         pictures[layer] = unpackPictures(needed(this.files, path), place, this.exact)
@@ -224,6 +232,7 @@ export class Banks {
     if (this.changed(2, ...ANIMATIONS)) {
       const [starts, frames, elements] = ANIMATIONS.map(path => needed(this.files, path))
       this.animations = readAnimations(starts!, frames!, elements!)
+      this.turns = undefined
     }
     this.digits = Array.from({ length: 10 }, (_, i) => readLines(needed(this.files, DIGITS), i))
     this.mixed = this.landscape.file('al0')
@@ -265,6 +274,13 @@ export class Banks {
     }
     store.needsUpdate = true
     this.withInsect = true
+  }
+
+  /** Adds people in 16 directions, after `load`. True if they are new: then the numbers of pictures are too. */
+  async readTurns(): Promise<boolean> {
+    if (this.turns) return false
+    addTurns((await turnsFile()).default, this)
+    return true
   }
 
   /** Flames and the like: the engine counts, once per tick. */
