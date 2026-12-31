@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game } from '../bridge/game.ts'
 import { Heard } from '../bridge/match-heard.ts'
-import type { Match } from '../bridge/match.ts'
+import { Match } from '../bridge/match.ts'
 import type { Records } from '../bridge/names.ts'
-import { playMatch, skip } from './match-play.ts'
+import { booted, playMatch, skip, stateOf } from './match-play.ts'
 
 /** Class of scenery, a model of it, the first model that is no tree, and a class and models of effects. */
 const [SCENERY, STONE_HEAD, NO_TREE, EFFECT, DUST, SPLASH] = [5, 9, 7, 7, 0x33, 0x41]
@@ -21,6 +21,10 @@ const LAST_SHAPE = 49
 /** The turn in which it all begins, and the one in which the dust ends. */
 const [BEGIN, END] = [60, 240]
 const SHORT_LIVED = 1840
+/** Order to a person: attack this object. The one of a player that sends the chosen ones, and the bit of those. */
+const [ATTACK, SEND, CHOSEN] = [0x1c, 0x57, 0x80]
+/** Place in an order: next to the number of its target. */
+const SECOND_HALF = 8
 
 type Thing = Records['object']
 const apart = (a: number, b: number) => Math.abs(((a - b) << 16) >> 16)
@@ -82,11 +86,6 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
     // Another guess can count more people in an attack group. It is the same one
     const march = (cue: number) => match['nameOf']('play_sound', [head.address, cue, 0])
     assert.equal(march(ONE_MARCHES), march(MANY_MARCH))
-    // Four groups at their goal. One tick tells every other one
-    game.engine.bytes.fill(0, game.globals.combat_marches, game.globals.combat_marches + 88)
-    game.globals.combat_march_count = 4
-    match['playTicks']('again', 0)
-    assert.equal(game.globals.combat_march_count, 0)
     const seen = () => {
       const all: string[] = []
       game.each(({ id, model, x, y, frame_time }) => {
@@ -111,19 +110,62 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
       match['copies'].redone.put()
       replace()
       assert.deepEqual(seen(), before)
-      for (const [model, times] of effects)
-        if (before.some(one => String(one).startsWith(`${model},`))) effects.set(model, times + 1)
-      // Nobody looks there
-      if (match.turn > BEGIN + 12) assert.equal(unseen.recovery_counter, 1)
       back++
+      if (match.turn <= BEGIN + 12) return
+      // Nobody looks there
+      assert.equal(unseen.recovery_counter, 1)
+      // The tree on the water does not stand for long
+      for (const [thing, flag, model] of [
+        [dusty, RAISES_DUST, DUST],
+        [wet, SPLASHES, SPLASH],
+      ] as const) {
+        if (thing.class !== SCENERY || !(thing.flags3 & flag)) continue
+        const isThere = before.some(one => String(one).startsWith(`${model},`))
+        assert.ok(isThere, `no effect ${model} in turn ${match.turn}`)
+        effects.set(model, effects.get(model)! + 1)
+      }
     }
   }
   const plan = { name: 'ticks', map: 83, players: 2, seconds: 34, delay: [60, 25], jitter: 15 }
   await playMatch(plan, watch)
   assert.ok(back > 50, `only ${back} times back`)
-  for (const [model, times] of effects) assert.ok(times > 20, `effect ${model} only ${times} times`)
+  for (const [model, times] of effects) assert.ok(times, `never effect ${model}`)
   assert.equal(shakes.length, 1, `it shakes in the turns ${shakes}`)
   assert.equal(stops.length, 1, `it stops in the turns ${stops}`)
+})
+
+/** The attack groups after all people of a player were sent to an enemy. `left` is from the order before that. */
+async function attack(left: number): Promise<[match: Match, marches: string]> {
+  const game = await booted(80)
+  const match = new Match(game, { map: 80, seat: 0 }, { send() {}, now: () => 0 })
+  const { staged_orders, people } = game.tribe(0)
+  game.engine.data.setUint16(staged_orders + SECOND_HALF, left, true)
+  for (let at = people; at; at = game.view('object', at).next_in_list)
+    game.view('person', at).selection_flags |= CHOSEN
+  const target = game.view('object', game.tribe(1).shaman).id
+  const packet = new Uint8Array(15)
+  new DataView(packet.buffer).setUint32(4, ATTACK | (target << 16), true)
+  packet[12] = SEND
+  match['orders'].set(1, [{ seat: 0, packet }])
+  match.closed = 8
+  while (match.certainTurn < match.closed) match['playCertain']()
+  assert.equal(game.globals.combat_march_count, 1)
+  return [match, stateOf(game)]
+}
+
+test('an attack group is the same, whatever was ordered before it', { skip }, async () => {
+  const [[match, marches], [, others]] = [await attack(0), await attack(0x0404)]
+  assert.equal(marches, others)
+  const { globals, engine } = match['game']
+  // Every game tells the groups, and as often as the others, also if the turn had fewer ticks on this screen
+  match['ticks'].set(0, { frame: 0, random: 0, count: 1 })
+  for (const which of ['certain', 'redone', 'again'] as const) {
+    // Four groups at their goal. One tick tells every other one
+    engine.bytes.fill(0, globals.combat_marches, globals.combat_marches + 88)
+    globals.combat_march_count = 4
+    match['playTicks'](which, 0)
+    assert.equal(globals.combat_march_count, 0, which)
+  }
 })
 
 test('what two guesses tell side by side is heard once', () => {

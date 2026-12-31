@@ -502,8 +502,9 @@ export class Match {
       () => this.guess !== undefined,
       () => (this.guess!.struck ||= this.turnNow)
     )
-    // The engine writes the number of the target, and leaves by chance what is next to it. By both together it
-    // tells the attack groups apart, so one group would be two for some of the players
+    // This order has only the number of its target. What is next to it is left from an older order, as
+    // `write_staged_order` lets it be, and the engine tells attack groups apart by both together. The orders that
+    // are being given belong to the screen of their player, so on his computer it can be something else
     mod.hook('fill_order', {
       before: ({ command, target }) => {
         if (command === ATTACK) this.game.engine.data.setUint16(target + 2, 0, true)

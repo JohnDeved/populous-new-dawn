@@ -21,8 +21,6 @@ const [PERSON, SPELL] = [1, 11]
 const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
 /** Ticks after a turn. Sometimes it is one more. */
 const TICKS = 3
-/** So many bytes that a function of the engine finds on its stack are filled in the plain game. */
-const LEFT_OVER = 256
 /** Bytes of one attack group in the list of those that are on their way. */
 const MARCH = 11
 /** Not among the spells of the bot: it ends a match. */
@@ -121,7 +119,7 @@ interface March {
 }
 
 /** What must be the same in every game after a turn: what the engine has decided, and the attack groups on their way. */
-function stateOf({ engine, globals }: Game): string {
+export function stateOf({ engine, globals }: Game): string {
   const { combat_march_count: count, combat_marches: list } = globals
   return `${sumOf(engine)} ${engine.bytes.subarray(list, list + count * MARCH).join()}`
 }
@@ -130,17 +128,12 @@ function stateOf({ engine, globals }: Game): string {
 function plainly(game: Game, plan: MatchPlan) {
   const match = new Match(game, plan, { send() {}, now: () => 0 })
   match['playTicks'] = () => {}
-  // This reads a little that it has not written. Here that is something else than in the other games
-  const { engine } = game
-  game.mod('left over').hook('order_attack_object', {
-    before: () => void engine.borrow(LEFT_OVER, at => engine.bytes.fill(0xaa, at, at + LEFT_OVER)),
-  })
   return (turn: number, orders: Match['orders']) => {
     match['orders'].set(turn, orders.get(turn) ?? [])
     match.closed = turn
     match['playCertain']()
     const state = stateOf(game)
-    for (let i = 0; i < TICKS; i++) engine.call('announce_combat_marches')
+    for (let i = 0; i < TICKS; i++) game.engine.call('announce_combat_marches')
     return state
   }
 }
