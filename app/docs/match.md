@@ -89,6 +89,6 @@ Who opens the link of a match that runs, and has no seat in it or has lost his, 
 
 `tests/match-line.test.ts` and `tests/match-room.test.ts` run the real server with `tests/match-net.ts` as the network. The second one has the real game and the flow of the page, too. `node tests/page/match.ts` plays whole matches in real pages, from the main menu and back to it, with a long way, a cut line, a reload or a hidden page. `tests/match-teams.test.ts` plays teams of one to three to the end, as each of them and as somebody who watches.
 
-In `tests/page/match.ts` somebody watches from the room on. The match ends when the first team gives up, and all go to the next one in the same teams. `--teams 1,3` is for other teams. With `--watch 1` somebody without a seat comes in the middle, and clicks and presses everything. `?scene=m1&parts` has a page "Match" with every state of the room, without a server.
+In `tests/page/match.ts` somebody watches from the room on. The match ends when the first team gives up, and all go to the next one in the same teams. `--teams 1,3` is for other teams. With `--watch 1` somebody without a seat comes in the middle and clicks and presses everything. `?scene=m1&parts` has a page "Match" with every state of the room, without a server.
 
 `node tests/page/update.ts lobby` has four people in a room and two builds whose games differ. They update one after the other, one of them from a site that lags behind.

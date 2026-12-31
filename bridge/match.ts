@@ -42,6 +42,7 @@ import {
   NO_PLACE,
   PAUSED,
   WON,
+  isMenuOpen,
 } from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
@@ -109,17 +110,23 @@ const [HELPER, GUARD_POST] = [10, 16]
 const HAS_CELEBRATED = 1
 /**
  * Cues that only its own player hears, or hears in place of another one: the Shaman dies, a Tornado takes her, a sermon,
- * a new Brave, a new Shaman, and somebody who does not find his way. With nobody's eyes the other one is heard, or none.
+ * the alarm of a tower, a new Brave, a new Shaman, and somebody who does not find his way. With nobody's eyes the other
+ * one is heard, or none.
  */
 const OWN_CUES = new Map([
   [0x0f, 0x88],
   [0x1a, 0x89],
   [0x33, 0xbd],
+  [0x23, 0],
   [0x28, 0],
   [0x6b, 0],
   [0xe1, 0],
   [0xe2, 0],
 ])
+/** The first and the last cue of his own Shaman as she casts, and how far behind them those of the others are. */
+const [VOICE, LAST_VOICE, TO_OTHERS] = [0x76, 0x87, 0x16]
+const forAll = (cue: number): number =>
+  cue >= VOICE && cue <= LAST_VOICE ? cue + TO_OTHERS : (OWN_CUES.get(cue) ?? cue)
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
 const [REMEMBERED, TICKS] = [48, 3]
 
@@ -193,7 +200,7 @@ export class Match {
   private readonly seat: number
   /** The tribe that he wants to watch, and whether he sees with nobody's eyes: then it only lends its colours. */
   private wanted: number
-  isFree = false
+  private isFree = false
   private wasFree = false
   private readonly undo: () => void
   /** The certain game before its first turn. */
@@ -313,9 +320,12 @@ export class Match {
     const { plan, game, out } = this
     return seat < game.state.tribe_count && !plan.empty?.includes(seat) && out[seat] === false
   }
-  /** Not in the middle of something that the engine does. A tribe that is out gives him to the next one. */
+  /**
+   * Not in the middle of something that the engine does, and not behind the menu, which has hidden the panel. A tribe
+   * that is out gives him to the next one.
+   */
   private look(): void {
-    if (!this.watches) return
+    if (!this.watches || isMenuOpen(this.game)) return
     const { player_tribe: now, session_flags } = this.game.globals
     if (!this.lives(this.wanted)) {
       const next = [1, 2, 3].map(way => (now + way) % 4).find(seat => this.lives(seat))
@@ -329,7 +339,7 @@ export class Match {
     }
     this.wasFree = isFree
     changeEyes(this.game, this.screen, this.wanted)
-    this.showPanel(!isFree)
+    if (isFree !== wasFree) this.showPanel(!isFree)
     // He has seen nothing yet
     if (!this.turn && this.wanted !== now) openAtHome(this.game)
   }
@@ -429,8 +439,7 @@ export class Match {
   /** The match is over for this page. What starts next is no network game, and has the engine of the player. */
   end(): void {
     const { globals } = this.game
-    const own = NETWORK | NO_PLACE | (this.isFree ? NO_PANEL : 0)
-    globals.session_flags = (globals.session_flags & ~own) | this.cheats
+    globals.session_flags = (globals.session_flags & ~(NETWORK | NO_PLACE)) | this.cheats
     // Esc in the main menu would lead back into it
     globals.load_level_flags |= HAS_QUIT
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
@@ -584,6 +593,8 @@ export class Match {
       replace: (original, kind) =>
         this.isFree || (this.plays && !this.isRecent) ? -1 : original(kind),
     })
+    // The spell or building of a Stone Head flies into the panel of its player
+    mod.hook('start_reward_flight', { before: call => void (call.skip ||= this.isFree) })
     mod.hook('defeat_tribe', {
       after: ({ args: [tribe] }) => {
         if (this.isNew(`beaten ${tribe}`) && this.plays !== 'shown')
@@ -629,9 +640,7 @@ export class Match {
     })
     const tell = events.tell
     events.tell = (name, ...given) => {
-      const other = this.isFree && name === 'play_sound' ? OWN_CUES.get(given[1]!) : undefined
-      if (other === 0) return
-      if (other) given[1] = other
+      if (this.isFree && name === 'play_sound' && !(given[1] = forAll(given[1]!))) return
       if (!this.plays) {
         // It comes from a tick. A better guess may have told of this march already
         const isOld = () => isMarch(name, given) && !this.isNew(this.nameOf(name, given))

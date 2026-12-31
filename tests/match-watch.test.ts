@@ -19,10 +19,10 @@ const PERSON = 1
 const [GONE, PAUSE] = [0x1c, 0x1d]
 /** Bits of `render_flags`, and of `tribe.flags2`. The action of the first key for a place of the camera. */
 const [SEEN_THROUGH, HIDDEN, CAMERA_PLACES, STORES_PLACE] = [0x4000, 0x10, 0x3c, 0x1e]
-/** Cues of the Shaman as she casts: the first that is not her voice for her own player, and the last of all. */
-const [VOICE, FOR_ENEMIES, LAST_VOICE] = [0x76, 0x8a, 0x9f]
-/** Cues for one player only: his Shaman dies, a new Brave, a new Shaman, somebody who does not find his way. */
-const FOR_ONE = [0x0f, 0x28, 0x6b, 0xe1, 0xe2]
+/** Cues of the Shaman as she casts: the first, the end of those for her own player, the first for others, the last. */
+const [VOICE, OTHERS_DIE, FOR_ENEMIES, LAST_VOICE] = [0x76, 0x88, 0x8a, 0x9f]
+/** Cues for one player only: his Shaman dies, his tower's alarm, a new Brave or Shaman, somebody who is lost. */
+const FOR_ONE = [0x0f, 0x23, 0x28, 0x6b, 0xe1, 0xe2]
 /** Bit of `game_flags`: an Armageddon is on. Of `input_lock_owners`: it has locked the input. */
 const [ARMAGEDDON, ITS_LOCK] = [2, 0x20]
 /** Half of the world, and a cell. */
@@ -183,7 +183,9 @@ async function watch(t: TestContext, line: Line, busy = true) {
   }
   t.after(
     game.events.on('play_sound', (_, cue) => {
-      assert.ok(!match.isFree || !FOR_ONE.includes(cue), `${cue} for one player`)
+      const isOwnVoice = cue >= VOICE && cue < OTHERS_DIE
+      if (match.eyes === undefined)
+        assert.ok(!isOwnVoice && !FOR_ONE.includes(cue), `${cue} for one player`)
       if (caster < 0 || cue < VOICE || cue > LAST_VOICE) return
       const isOwn = caster === match.eyes
       assert.equal(cue < FOR_ENEMIES, isOwn, `voice of ${caster}`)
