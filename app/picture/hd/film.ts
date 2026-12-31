@@ -56,7 +56,7 @@ import {
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { BESIDE, both, compile, covering, lightFormat } from './light.ts'
+import { BESIDE, both, compile, covering, lightFormat, STARLESS } from './light.ts'
 import { type Found, isThing, type Mirror, MIRRORS } from './mirror.ts'
 import type { Air } from './moods.ts'
 import type { Flock } from './flock.ts'
@@ -836,38 +836,43 @@ export class Film {
         part.assign(own)
         // A star is too small for a disc: it would be lost. So it stays a point, as on photos, behind the clouds
         const stars = () =>
-          If(skyOf(second).greaterThan(0.98), () => {
-            const beside = vec2(this.aspect, 1)
-              .mul(max(WIDE, this.pixel.mul(STAR)))
-              .toVar()
-            colour.assign(this.colour(at).rgb)
-            const star = colour.toVar()
-            const sides = [
-              [1, 0],
-              [0, 1],
-            ].map(([x, y]) => {
-              const way = beside.mul(vec2(x!, y!))
-              return [at.add(way).toVar(), at.sub(way).toVar()] as const
-            })
-            const brighter = ([one, two]: readonly [Node<'vec2'>, Node<'vec2'>]) =>
-              void star.assign(
-                star.min(colour.sub(max(this.colour(one).rgb, this.colour(two).rgb)))
-              )
-            // Mostly the sky at two of its sides already says that there is none
-            brighter(sides[0]!)
-            If(peakOf(star).greaterThan(0), () => {
-              brighter(sides[1]!)
-              If(peakOf(star).greaterThan(0), () => {
-                // The sky between two leaves is brighter than these, but no star
-                const isOpen = sides
-                  .flat()
-                  .map(one => skyOf(this.second(one)))
-                  .reduce((one, two) => min(one, two))
-                star.mulAssign(clouds.a.mul(isOpen.greaterThan(0.98).select(1, 0)))
-                soft.addAssign(star.max(0))
+          If(
+            skyOf(second)
+              .greaterThan(0.98)
+              .and(second.y.greaterThan(-(1 + STARLESS) / 2)),
+            () => {
+              const beside = vec2(this.aspect, 1)
+                .mul(max(WIDE, this.pixel.mul(STAR)))
+                .toVar()
+              colour.assign(this.colour(at).rgb)
+              const star = colour.toVar()
+              const sides = [
+                [1, 0],
+                [0, 1],
+              ].map(([x, y]) => {
+                const way = beside.mul(vec2(x!, y!))
+                return [at.add(way).toVar(), at.sub(way).toVar()] as const
               })
-            })
-          })
+              const brighter = ([one, two]: readonly [Node<'vec2'>, Node<'vec2'>]) =>
+                void star.assign(
+                  star.min(colour.sub(max(this.colour(one).rgb, this.colour(two).rgb)))
+                )
+              // Mostly the sky at two of its sides already says that there is none
+              brighter(sides[0]!)
+              If(peakOf(star).greaterThan(0), () => {
+                brighter(sides[1]!)
+                If(peakOf(star).greaterThan(0), () => {
+                  // The sky between two leaves is brighter than these, but no star
+                  const isOpen = sides
+                    .flat()
+                    .map(one => skyOf(this.second(one)))
+                    .reduce((one, two) => min(one, two))
+                  star.mulAssign(clouds.a.mul(isOpen.greaterThan(0.98).select(1, 0)))
+                  soft.addAssign(star.max(0))
+                })
+              })
+            }
+          )
         if (wild) stars()
       })
     }

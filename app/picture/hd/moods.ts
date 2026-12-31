@@ -65,6 +65,8 @@ export class Air {
   readonly strike = uniform(new Vector2())
   /** How much of the night is in the sky, 0 to 1. The disc in it is the moon if this is 1. */
   readonly night = uniform(0)
+  /** 1 while the moon is in the sky and not the sun. */
+  readonly isMoon = uniform(0)
   readonly lamps = uniform(1)
   readonly exposure = uniform(1)
   /** Direction of the sun around, in radians. */

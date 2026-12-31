@@ -15,7 +15,9 @@ import {
   max,
   mix,
   positionGeometry,
+  property,
   screenCoordinate,
+  select,
   smoothstep,
   texture,
   uniform,
@@ -48,8 +50,9 @@ import type { Camera, HdLevel } from '../../parts.ts'
 import { ramp, type View } from '../view.ts'
 import { standing } from './disc.ts'
 import { brightness, type Hues, ROWS } from './hues.ts'
-import { compile, covering } from './light.ts'
+import { compile, covering, STARLESS } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
+import { FACE, faceOfMoon } from './moon.ts'
 import type { Region } from './region.ts'
 import { Stars } from './stars.ts'
 
@@ -91,8 +94,34 @@ const CLOSED = [0, 0.15]
 const DARK = [0.06, 0.15] as const
 /** At this height, in radians, the disc is all there. */
 const RISES = 0.05
-/** Radius of the sun and of the moon, in radians. */
-const [SUN, MOON] = [0.009, 0.008]
+/** Radius of the sun and of the moon, in radians, and so much larger they are when they are low. */
+const [SUN, MOON, LARGER] = [0.0105, 0.0125, [0.75, 0.45]] as const
+/** The light around the sun, and around the moon: how strong it is, and how fast it falls with each radian. */
+const [AROUND_SUN, AROUND_MOON] = [
+  [
+    [0.1, 7],
+    [0.34, 26],
+    [0.9, 95],
+  ],
+  [
+    [0.03, 8],
+    [0.1, 28],
+    [0.24, 90],
+  ],
+] as const
+/** Colours of the moon: high in the sky, low over the land, and of its side in the shade, beside the sky there. */
+const [HIGH_MOON, LOW_MOON, SHADED] = [
+  vec3(0.86, 0.93, 1),
+  vec3(1, 0.77, 0.5),
+  vec3(0.012, 0.016, 0.03),
+]
+/** The sun in its middle and at its edge, high in the sky and low over the land. Its glow has the colour of the edge. */
+const [HIGH_SUN, LOW_SUN] = [
+  [vec3(1, 0.97, 0.88), vec3(1, 0.86, 0.58)],
+  [vec3(1, 0.66, 0.22), vec3(1, 0.3, 0.06)],
+] as const
+/** The shade of the moon never goes farther around it than this, in radians: more than two thirds are always lit. */
+const PHASE = 1.15
 
 /** Two sizes that differ by less than a hundredth of a pixel anywhere in the picture. */
 const alike = (one: number, two: number) => Math.abs(one - two) <= 2e-6 * Math.abs(two)
@@ -121,6 +150,11 @@ export class Heaven {
   readonly disc = uniform(new Vector3(0, 1, 0))
   private readonly around = uniform(0)
   private readonly low = uniform(0)
+  /** Right and up on the disc, as directions in the world, and where the light on the moon comes from. */
+  private readonly right = uniform(new Vector3(1, 0, 0))
+  private readonly top = uniform(new Vector3(0, 1, 0))
+  private readonly lights = uniform(new Vector3(0, 0, 1))
+  private readonly face = faceOfMoon()
   /** 0 while neither sun nor moon has light, or the one would jump into the place of the other. */
   private readonly risen = uniform(0)
   /** On the way out to the whole world, 0 to 1. There is no sky then, but space. */
@@ -137,7 +171,7 @@ export class Heaven {
     view: View,
     region: Region,
     level: HdLevel,
-    output: (colour: Node<'vec3'>) => Node<'vec4'>
+    output: (colour: Node<'vec3'>, sky: Node<'float'>) => Node<'vec4'>
   ) {
     this.renderer = renderer
     this.air = air
@@ -161,6 +195,8 @@ export class Heaven {
     material.depthWrite = false
     material.vertexNode = vec4(positionGeometry.xy, 1, 1)
     const slope = varying(positionGeometry.xy.sub(view.middle).div(view.zoom))
+    /** Written by the same shader: 1 where a star can be, and STARLESS on the disc of sun and moon. */
+    const sky = property('float')
     const seen = Fn(() => {
       // Less than a step of the screen, so that no edges show in a calm sky
       const grain = hash(floor(screenCoordinate.xy).dot(vec2(1, 4001))).sub(0.5)
@@ -170,6 +206,7 @@ export class Heaven {
       const above = this.region.heightOf(slope).toVar()
       If(out.lessThan(1), () => void colour.assign(this.colour(slope)))
       If(out.greaterThan(0), () => void colour.assign(mix(colour, this.space(slope, above), out)))
+      const behind = colour.toVar()
       // Stars are where it is dark, and fade in the bright air low down
       const dark = smoothstep(...DARK, colour.dot(vec3(0.3, 0.6, 0.1)))
         .oneMinus()
@@ -180,10 +217,11 @@ export class Heaven {
         const low = above.div(0.3).oneMinus().clamp(0, 1)
         colour.addAssign(this.stars.points(this.direction(slope), low, pixel).mul(dark))
       })
-      this.shine(colour, slope, above)
+      const isDisc = this.shine(colour, behind, slope, above, pixel)
+      sky.assign(mix(1, STARLESS, isDisc))
       return colour.mul(grain.mul(0.012).add(1))
     })()
-    material.fragmentNode = output(seen)
+    material.fragmentNode = output(seen, sky)
     this.mesh = new Mesh(new PlaneGeometry(2, 2), material)
     this.mesh.frustumCulled = false
   }
@@ -207,36 +245,94 @@ export class Heaven {
     return this.direction(slope).sub(this.disc).length()
   }
 
-  /** Sun or moon, and the calm glow around them. */
+  /**
+   * Sun or moon, and the calm glow around them. `behind`: the sky without stars, `pixel`: how large one is, in
+   * radians. Answers 1 where the disc is.
+   */
   private shine(
     colour: VarNode<'vec3', Node<'vec3'>>,
+    behind: Node<'vec3'>,
     slope: Node<'vec2'>,
-    above: Node<'float'>
-  ): void {
+    above: Node<'float'>,
+    pixel: Node<'float'>
+  ): Node<'float'> {
     const { air, low } = this
-    const { night } = air
-    const away = this.toSun(slope).toVar()
+    const covers = float(0).toVar()
+    const { isMoon } = air
+    const from = this.direction(slope).sub(this.disc).toVar()
+    const away = from.length().toVar()
     If(away.lessThan(0.7), () => {
       const free = air.dull.x.oneMinus().mul(this.risen).toVar()
-      const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001)).toVar()
-      const glow = exp(away.mul(-9))
-        .mul(0.07)
-        .add(exp(away.mul(-34)).mul(0.35))
-      colour.addAssign(
-        light
-          .mul(air.glow())
-          .mul(glow)
-          .mul(mix(1, 0.35, night))
-          .mul(free)
+      const light = air.light.div(max(air.light.r, air.light.g, air.light.b, 0.001))
+      const edge = mix(HIGH_SUN[1], LOW_SUN[1], low)
+      const around = (rings: typeof AROUND_SUN | typeof AROUND_MOON) =>
+        rings
+          .map(([strong, falls]) => exp(away.mul(-falls)).mul(strong))
+          .reduce((one, two) => one.add(two))
+      const glow = select(
+        isMoon.greaterThan(0.5),
+        light.mul(around(AROUND_MOON)),
+        mix(light, edge, 0.75).mul(around(AROUND_SUN)).mul(low.mul(0.9).add(1))
       )
-      // Low it is large, warm and dull, high small and white
-      const size = mix(SUN, MOON, night).mul(low.mul(0.9).add(1)).toVar()
-      const disc = smoothstep(size.mul(0.8), size.mul(1.12), away).oneMinus()
-      const own = mix(light, vec3(1), low.mul(-0.6).add(0.6)).mul(mix(mix(5, 1.5, low), 1.6, night))
-      // In the haze over the edge of the land
-      const veiled = mix(own, air.haze, exp(above.max(0).div(-0.02)).mul(0.35))
-      colour.assign(mix(colour, veiled, disc.mul(free)))
+      colour.addAssign(air.glow().mul(glow).mul(free))
+      const size = mix(
+        low.mul(LARGER[0]).add(1).mul(SUN),
+        low.mul(LARGER[1]).add(1).mul(MOON),
+        isMoon
+      ).toVar()
+      If(away.lessThan(size.add(pixel.mul(2))), () => {
+        const border = pixel.max(size.mul(0.03))
+        const disc = smoothstep(size.sub(border), size.add(border), away).oneMinus()
+        // It sinks into the sea by itself. Only in space it has to fade where sun and moon change places
+        const isThere = air.dull.x.oneMinus().mul(mix(1, this.risen, this.out))
+        // The middle of the disc is 0, its edge 1
+        const place = vec2(dot(from, this.right), dot(from, this.top)).div(size).toVar()
+        const front = place.dot(place).oneMinus().max(0).sqrt().toVar()
+        const own = select(
+          isMoon.greaterThan(0.5),
+          this.moon(behind, place, front, pixel.div(size)),
+          this.sun(edge, front)
+        )
+        // In the haze over the edge of the land
+        const veiled = mix(own, air.haze, exp(above.max(0).div(-0.012)).mul(0.4))
+        covers.assign(disc.mul(isThere))
+        colour.assign(mix(colour, veiled, covers))
+      })
     })
+    return covers.greaterThan(0.01).select(1, 0)
+  }
+
+  /** Bright in the middle, and in a deeper colour at the edge. High it is nearly white, low it is gold and red. */
+  private sun(edge: Node<'vec3'>, front: Node<'float'>): Node<'vec3'> {
+    const { low } = this
+    const core = mix(HIGH_SUN[0], LOW_SUN[0], low)
+    return mix(edge, core, front.smoothstep(0, 0.8)).mul(mix(6, 1.75, low))
+  }
+
+  /** Its face in whole texels, lit from one side. `place`: from its middle to its edge, `pixel`: how large one is there. */
+  private moon(
+    sky: Node<'vec3'>,
+    place: Node<'vec2'>,
+    front: Node<'float'>,
+    pixel: Node<'float'>
+  ): Node<'vec3'> {
+    const at = place.mul(0.5).add(0.5).mul(FACE).toVar()
+    const seam = floor(at.add(0.5))
+    // Blends only within a pixel at the edge of each texel
+    const sharp = seam.add(
+      at
+        .sub(seam)
+        .div(pixel.mul(FACE / 2).max(0.0001))
+        .clamp(-0.5, 0.5)
+    )
+    const seen = texture(this.face, sharp.div(FACE)).level(float(0)).r
+    const whole = floor(at)
+      .add(0.5)
+      .div(FACE / 2)
+      .sub(1)
+    const lit = dot(vec3(whole, front), this.lights).mul(6).add(1).clamp(0, 1).mul(4).round().div(4)
+    const own = mix(HIGH_MOON, LOW_MOON, this.low).mul(seen.mul(seen)).mul(1.9)
+    return mix(sky.add(SHADED), own.mul(front.mul(0.22).add(0.78)), lit)
   }
 
   /** Light of far lightning, around in radians. */
@@ -315,6 +411,7 @@ export class Heaven {
   dispose(): void {
     this.target.dispose()
     this.rows.dispose()
+    this.face.dispose()
     ;(this.painting.material as NodeMaterial).dispose()
     ;(this.mesh.material as NodeMaterial).dispose()
     this.mesh.geometry.dispose()
@@ -328,6 +425,10 @@ export class Heaven {
     this.stars.look(around, view.camera.value, view.radius.value, dt)
     standing(this.disc.value, around, high, this.out.value, view, region)
     this.around.value = around
+    const { x, y, z } = this.disc.value
+    const flat = Math.max(Math.hypot(x, z), 0.001)
+    this.right.value.set(z / flat, 0, -x / flat)
+    this.top.value.set((-x * y) / flat, flat, (-z * y) / flat)
     this.risen.value = Math.min(Math.max(high / RISES, 0), 1)
     this.low.value = 1 - Math.min(Math.max((high - 0.05) / 0.3, 0), 1)
     const { middle, zoom } = view
@@ -367,9 +468,11 @@ export class Heaven {
   stands = false
   private turned = 0
 
-  /** The sky of the last one is not shown. */
-  mission(): void {
+  /** The sky of the last one is not shown. Each mission has a moon of its own. */
+  mission(number: number): void {
     this.age = Infinity
+    const phase = ((number * 0.382) % 1) * 2 * PHASE - PHASE
+    this.lights.value.set(Math.sin(phase), 0.25 * Math.sin(phase), Math.cos(phase)).normalize()
   }
 
   prepare(camera: OrthographicCamera): Promise<void> {

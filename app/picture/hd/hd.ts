@@ -253,9 +253,9 @@ export class Hd {
     )
     this.clouds = new Clouds(this.air)
     this.sight = new Sight(this.air, view, this.region, this.clouds)
-    this.heaven = new Heaven(renderer, this.air, view, this.region, level, colour =>
+    this.heaven = new Heaven(renderer, this.air, view, this.region, level, (colour, sky) =>
       // As sharp as what the camera looks at, and see `isSky`
-      both(vec4(colour, 1), vec4(1, -1, 0, 1))
+      both(vec4(colour, 1), vec4(1, sky.negate(), 0, 1))
     )
     this.heaven.mesh.renderOrder = PASS.behind
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
@@ -284,7 +284,7 @@ export class Hd {
    */
   async mission(goesOn = false): Promise<void> {
     this.still = 0
-    this.heaven.mission()
+    this.heaven.mission(this.stage.game.globals.level_number)
     this.digs.mission()
     this.trails?.mission()
     this.forces?.mission()
