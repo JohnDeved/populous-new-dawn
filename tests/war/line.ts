@@ -611,14 +611,14 @@ function compareSounds(heard: Heard[], shown: Set<number>, real: Heard[]): Sound
   const own = new Map<Heard, Heard>()
   const left = new Set(heard.filter(isSure))
   const pair = (
-    nameOf: (one: Heard) => string | number,
+    keyOf: (one: Heard) => string | number,
     far: number,
     isSame = (_one: Heard, _other: Heard) => true
   ) => {
-    const names = Map.groupBy(left, nameOf)
+    const names = Map.groupBy(left, keyOf)
     for (const one of sure) {
       if (own.has(one)) continue
-      const all = names.get(nameOf(one)) ?? []
+      const all = names.get(keyOf(one)) ?? []
       const found = nearest(
         all.filter(other => left.has(other) && isSame(one, other)),
         one.turn
@@ -730,7 +730,7 @@ const FELT: readonly (readonly [string, (one: Felt) => number | string])[] = [
  * So many of 1,000 are too many. In all matches of `LINES` it is less than two thirds of that. `FEW` do not count, or a
  * short match would fail by one of them.
  */
-const [MISSING, WRONG, SURPRISES, CORRECTED, FEW] = [3, 25, 130, 62, 3]
+const [MISSING, WRONG, SURPRISES, CORRECTED, FEW] = [3, 12, 130, 62, 3]
 /** Where to look, though nobody can say that it must be 0. The table has the screen of the page too, so it has a limit. */
 function tooOften({ seat, sounds, hands, onTable, corrections }: Felt, turns: number): string[] {
   const surprises = (did: Did | null) =>

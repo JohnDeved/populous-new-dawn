@@ -15,7 +15,7 @@ A and B are a file of a mind, `champion`, `old` (the bot of the other tests), `i
 | --- | --- |
 | `champions/` | the minds: what to do. A mind imports `mind.ts` and nothing else, and `wall.ts` looks |
 | `mind.ts` | what a mind sees and can ask for |
-| `eyes.ts` | what a player knows: what was in the picture, the small map and the panel |
+| `eyes.ts`, `way.ts` | what a player knows: what was in the picture, the small map and the panel, and from where one finds the way home |
 | `hand.ts` | how he does it: one pointer, the keys and the camera of the page, at human speed and with misses |
 | `table.ts` | **the table:** one engine for all players. Fast, for training |
 | `line.ts` and `../match-play.ts` | **the line:** a page and an engine for each, the real server, delays and troubles |

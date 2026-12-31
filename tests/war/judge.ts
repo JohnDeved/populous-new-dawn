@@ -76,6 +76,7 @@ const RULES = [
   'mind',
   'hand',
   'eyes',
+  'way',
   'table',
   'file',
   'judge',
