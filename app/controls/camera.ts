@@ -37,6 +37,10 @@ const WORLD_VIEW = 1.7
 const [TOGGLE, SWITCH] = [0x15, 0xc5]
 /** Those and all others that choose a view, or look north. */
 const TURNS_AWAY = new Set([TOGGLE, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x58, 0xae, SWITCH])
+/** What takes the engine from one view to another on the ground, step by step. */
+const CHANGES_VIEW = ['step_world_view', 'step_view_transition', 'step_camera_turn']
+/** Nobody sees so small a part of a step of the zoom. */
+const RESTS = 0.02
 /** What a button of the mouse does on the map and on the globe. */
 const BY_MOUSE = ['go_to_map_point', 'right_click_map', 'begin_globe_drag'] as const
 /** Degrees that the view tilts for a unit of the mouse. */
@@ -160,6 +164,8 @@ export class CameraMan {
   private isOurs = false
   /** The last view of the engine near the ground, as `Look.view`. */
   private ground = 1
+  /** The flight to the land at the beginning of a mission is not over yet. */
+  opens = false
 
   constructor(game: Game) {
     this.game = game
@@ -225,6 +231,7 @@ export class CameraMan {
 
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
+    this.opens = true
     this.hands.stop()
     this.views.forget()
     this.zoom.hold(0)
@@ -405,6 +412,7 @@ export class CameraMan {
   /** The camera of this picture. The result is only good until the next call. */
   at(tickPart: number, turnPart: number): Camera {
     const { now, step, hands, shown, person, apart, fades, follows } = this
+    this.opens &&= this.isOpening
     if (!this.ticked) this.read(now, this.view.curvature)
     const back = this.ticked ? tickPart - 1 : 0
     for (const field of FIELDS) shown[field] = now[field] + step[field] * back
@@ -483,7 +491,7 @@ export class CameraMan {
    * waits for that. But they always have to come back from it.
    */
   get due(): (() => void) | undefined {
-    const change = this.changes ? undefined : this.isFree ? this.nearest : this.guided
+    const change = this.isFree ? this.nearest : this.guided()
     return (
       change &&
       (() => {
@@ -496,10 +504,19 @@ export class CameraMan {
       })
     )
   }
-  /** For the views of the original: the one of the guide, on the same way as he has it. */
-  private get guided(): (() => void) | undefined {
+  /** For the views of the original: the one of the guide, on the same way as he has it, or at once. */
+  private guided(): (() => void) | undefined {
     const { guide, game, cuts } = this
     if (!guide) return undefined
+    if (this.changes) {
+      // The flight of the opening would only begin again
+      if (!cuts || game.globals.opening_camera_kind) return undefined
+      return () => {
+        this.endChange()
+        // Into the world view or out of it, and there the right one
+        for (let i = 0; i < 2; i++) this.guided()?.()
+      }
+    }
     const onGlobe = game.globals.draw_mode === GLOBE
     if (onGlobe !== (guide.view === PRESETS.length))
       return () => game.action(cuts ? SWITCH : TOGGLE)
@@ -512,6 +529,7 @@ export class CameraMan {
   /** For the free zoom. */
   private get nearest(): (() => void) | undefined {
     const { zoom, game } = this
+    if (this.changes) return undefined
     const onGlobe = game.globals.draw_mode === GLOBE
     const isTold = onGlobe || (game.globals.load_level_flags & TUTORIAL) !== 0
     const wantsGlobe = isTold && zoom.target > WORLD_VIEW
@@ -543,6 +561,21 @@ export class CameraMan {
     const { globals } = this.game
     const { view_change_left, world_view_step, globe_rolls, globe_recentre_left } = globals
     return Boolean(view_change_left || world_view_step || globe_rolls || globe_recentre_left)
+  }
+  /** All of that way in this moment. */
+  private endChange(): void {
+    const { engine, globals } = this.game
+    globals.globe_recentre_left = 0
+    while (this.changes)
+      if (globals.globe_rolls) engine.call('step_globe_morph')
+      else for (const step of CHANGES_VIEW) engine.call(step)
+  }
+  /** Also the last bit, in which the free zoom comes to rest. */
+  private get isOpening(): boolean {
+    const { zoom, isFree, game } = this
+    const { opening_camera_kind, draw_mode } = game.globals
+    const moves = isFree && Math.abs(zoom.target - zoom.z) > RESTS
+    return Boolean(opening_camera_kind || draw_mode === GLOBE || this.changes || moves)
   }
   /** They are in their world view, or on the way there and not back. */
   private get isOut(): boolean {

@@ -22,7 +22,7 @@ const KEPT = 120
 const [HURRIES, LONG] = [3, 24]
 /**
  * Somebody who moves is not shown until a message is so many steps ahead: then the next one comes in time. At the
- * beginning of a match those who watch are not behind yet, and there each page has its own flight to the land.
+ * beginning of a match those who watch are not behind yet.
  */
 const AHEAD = MANY + 1
 

@@ -307,6 +307,7 @@ async function start() {
     updateFor: update.inRoom,
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
+    opens: () => camera.opens,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))

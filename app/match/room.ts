@@ -53,6 +53,10 @@ const WORK_WATCHING = 40
 const [FORGOTTEN, DECIDED] = [10 * 60_000, 3 * 60_000]
 /** So long somebody who watches looks on after the end. And the line of one can be gone before it is news. */
 const [LOOKS_ON, BREAKS] = [15_000, 15_000]
+/** The flight to the land is over so many milliseconds after the first tick. */
+const FLIGHT = 4000
+/** Turns in which somebody who watches is one of those who have been here from the beginning. */
+const BEGINNING = 96
 /** So long a line may be gone before the player hears of it, and until a file is wanted once more. */
 const [SHORT, AGAIN] = [1500, 5000]
 
@@ -124,8 +128,9 @@ interface Needs {
   updateFor(isOld: boolean): RoomUpdate | undefined
   /** False: the picture waits for a file, so a match would begin without this player. */
   stands(): boolean
-  /** Where the player looks now. */
+  /** Where the player looks now, and whether that is still the flight to the land at the beginning. */
   look(): Look
+  opens(): boolean
 }
 /** The page remembers who has said something also when he has another seat by then. */
 interface Said extends Talk {
@@ -186,6 +191,9 @@ export function createRoom(needs: Needs): MatchRoom {
   /** Where the players look, and what this page tells of its own one. */
   let cameras = new Cameras()
   let teller = new CameraTeller()
+  /** When the first tick of the match was, and whether somebody who watches sees his own flight to the land. */
+  let begun: number | undefined
+  let flies = false
   /** The turn on the screen, and the one before it. The same while the match stands. */
   let [shown, previous] = [0, 0]
   /** Who else watches, as the player has read it, and since when the line of one is gone. */
@@ -518,6 +526,9 @@ export function createRoom(needs: Needs): MatchRoom {
     }
     state = 'loads'
     early = []
+    // Those of players who rest come only once, and maybe before the match is there
+    cameras = new Cameras()
+    teller = new CameraTeller()
     keepBegun(code)
     if (!watches) wake('Your match begins', BEGINS)
     const you = watches ? -1 : told!.you
@@ -561,6 +572,8 @@ export function createRoom(needs: Needs): MatchRoom {
   function look() {
     if (!watches || eyes === match?.eyes) return
     eyes = match?.eyes
+    // Before the first turn the flight begins anew, to the home of that one
+    if (match?.turn) flies = false
     change()
   }
 
@@ -583,6 +596,8 @@ export function createRoom(needs: Needs): MatchRoom {
     return end !== undefined && teamsOf(left).length < 2
   }
   const timeAt = (turnPart: number) => previous + (shown - previous) * turnPart
+  /** Each page has its own flight to the land, at its own time. So nobody hears of it, or he would see two. */
+  const isOpening = () => needs.opens() && (begun === undefined || now() - begun < FLIGHT)
   const living = () =>
     (told?.seats ?? NOBODY).flatMap((one, seat) => (one && !match?.out[seat] ? [seat] : []))
 
@@ -699,6 +714,8 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     guide(turnPart) {
       if (state !== 'plays' || !match || eyes === undefined || match.out[eyes]) return undefined
+      flies &&= match.turn < BEGINNING && isOpening()
+      if (flies) return undefined
       const his = cameras.of(eyes, timeAt(turnPart))
       return his && { look: his, seat: eyes }
     },
@@ -799,8 +816,8 @@ export function createRoom(needs: Needs): MatchRoom {
       state = 'plays'
       ticked = now()
       eyes = watches ? match.eyes : undefined
-      cameras = new Cameras()
-      teller = new CameraTeller()
+      begun = undefined
+      flies = watches
       shown = previous = 0
       change()
     },
@@ -811,6 +828,7 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     tick() {
       ticked = now()
+      begun ??= ticked
       if (returns && globals.interface_state === MENUS && globals.interface_state_3 === RUNS) {
         returns = false
         if (globals.menu === MAIN_MENU) game.engine.call('open_menu', MULTIPLAYER)
@@ -837,7 +855,7 @@ export function createRoom(needs: Needs): MatchRoom {
       // The picture stands still until it has caught up
       if (match.behind > GAP) return work()
       const { seat } = match.plan
-      if (told?.cameras && !watches && !match.out[seat])
+      if (told?.cameras && !watches && !match.out[seat] && !isOpening())
         teller.look(timeAt(turnPart), needs.look(), bytes => line?.send(bytes))
     },
   }
