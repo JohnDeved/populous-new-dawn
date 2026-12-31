@@ -44,6 +44,9 @@ const SOLDIERS: readonly string[] = ['warrior', 'preacher', 'spy', 'firewarrior'
 const [SQUARE, AGAIN] = [8, 60_000]
 const squareOf = ({ x, y }: Place) => [x, y].map(at => Math.floor(at / CELL / SQUARE)).join()
 
+/** What a Blast on him is worth. It ends the sermon of a Preacher. */
+const worth = ({ model }: Someone) => (model === 'preacher' || model === 'shaman' ? 6 : 1)
+
 export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   const { seen, world } = me
   const { home } = world
@@ -98,9 +101,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     if (!here.length) return dot
     return dot.tribe < 0 ? nearest(here, dot)[0]! : crowd(here)
   }
-  /** Where a Blast reaches most of them. It ends a sermon, and kills the Shaman, so these two count more. */
+  /** Where a Blast reaches most of them. */
   function crowd(foes: Someone[]): Someone {
-    const worth = ({ model }: Someone) => (model === 'preacher' || model === 'shaman' ? 6 : 1)
     const reached = (at: Someone) =>
       worth(at) +
       foes.reduce((sum, one) => sum + (apart(one, at) < TOGETHER / 2 ? worth(one) : 0), 0)
@@ -131,8 +133,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     for (const one of wild) {
       const way = apart(one, her)
       if (way > 40 * CELL || !isNew(one)) continue
-      const worth = wild.filter(other => apart(other, one) < TOGETHER).length / (way / CELL + 10)
-      if (worth > most) [best, most] = [one, worth]
+      const value = wild.filter(other => apart(other, one) < TOGETHER).length / (way / CELL + 10)
+      if (value > most) [best, most] = [one, value]
     }
     if (!best || panel.people >= set.enough || now > 1000 * set.convertsFor) converts = false
     if (!best || !converts || !panel.shots.convert) return false
