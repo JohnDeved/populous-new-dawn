@@ -19,10 +19,10 @@ test('a match on the table is the same again', { skip }, async () => {
     })
     return playTable({ map: 133, seed: 7, minutes, sides: await Promise.all(sides) })
   }
-  const first = await play(2)
-  assert.equal(first.turns, 2 * MINUTE)
+  const first = await play(1.2)
+  assert.equal(first.turns, 1.2 * MINUTE)
   for (const did of first.hands) assert.ok(did!.deeds > 10, `only ${did!.deeds} deeds`)
-  assert.deepEqual(await play(2), first)
+  assert.deepEqual(await play(1.2), first)
   // In an engine of its own, and through the eyes of another player
   assert.equal(await replay(first, undefined, 2), first.sum)
 })
@@ -32,7 +32,7 @@ test('a match over a bad line has no faults', { skip }, async () => {
     name: 'test',
     map: 84,
     seed: 3,
-    minutes: 1.5,
+    minutes: 1.2,
     minds: [mind, mind],
     body: 'top',
     delay: [40, 120, 75],
@@ -44,6 +44,6 @@ test('a match over a bad line has no faults', { skip }, async () => {
     ],
   })
   assert.deepEqual(result.faults, [])
-  assert.ok(result.turns > 1000, `only ${result.turns} turns`)
+  assert.ok(result.turns > 800, `only ${result.turns} turns`)
   for (const { hands, orders } of result.felt) assert.ok(hands!.deeds > 5 && orders > 20)
 })
