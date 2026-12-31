@@ -7,7 +7,7 @@ A bot plays complete matches with the eyes, the camera and the hands of a person
     node tests/war/war.ts line          a list of matches over bad lines, --only NAME for one of them
     node tests/war/war.ts again FILE    plays a match again from its file
 
-A and B are a file of a mind, `champion`, `1`, `old` (the bot of the other tests), `idle`, or a computer tribe: `weak`, `village`, `strong`. All of them take `--seed`, `--cores` and `--body top` or `middling`.
+A and B are a file of a mind, `champion`, `old` (the bot of the other tests), `idle`, or a computer tribe: `weak`, `village`, `strong`. All of them take `--seed`, `--cores` and `--body top` or `middling`.
 
 ## One brain, two grounds
 
@@ -24,7 +24,7 @@ A and B are a file of a mind, `champion`, `1`, `old` (the bot of the other tests
 
 Nothing in a mind or a hand knows on which ground it plays. Nobody makes the hand better to win.
 
-Results, match files and faults go to `work/multiplayer/fullmatch/`, which Git does not see. Two results count as comparable only with the same `rules` in `ledger.jsonl`: that is a hash of the hand, the eyes, the table and the judge.
+Results, match files, faults and the champions before the last one go to `work/multiplayer/fullmatch/`, which Git does not see. To play such an old one, copy it into `tests/war/challengers/`: a mind finds `mind.ts` only from there. Two results count as comparable only with the same `rules` in `ledger.jsonl`: that is a hash of the hand, the eyes, the table and the judge.
 
 ## The table of `line`
 

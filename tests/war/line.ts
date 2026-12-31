@@ -206,10 +206,10 @@ const STUCK = 200
 const [BESIDE, SOUNDS_BESIDE, LATE] = [36, 12, 6]
 
 /**
- * Work, steps and the like: a random number of each screen decides about them. The last one is the rumble of a stone,
- * which only each second one has, and the page counts them in guesses too.
+ * Work, steps, what a Preacher says and the like: a random number of each screen decides about them. The last one is the
+ * rumble of a stone, which only each second one has, and the page counts them in guesses too.
  */
-const BY_CHANCE = new Set([3, 4, 0x16, 0x34, 0xbe, 0xbf, 0xc1, 0x9f])
+const BY_CHANCE = new Set([3, 4, 0x16, 0x33, 0x34, 0xbd, 0xbe, 0xbf, 0xc1, 0x9f])
 
 /** When each Shaman is there and lives: her tribe, and her number or 0. */
 type Life = [turn: number, seat: number, id: number]

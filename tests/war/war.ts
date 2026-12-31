@@ -7,8 +7,7 @@
  *                                         `--only race` for a slow line against a fast one
  *     node tests/war/war.ts again FILE    plays a match again and looks whether it goes the same way
  *
- * A and B are files of minds, `champion` for the last one, `1` for the first, `old`, `idle`, or a village: `weak`,
- * `village`, `strong`.
+ * A and B are files of minds, `champion` for the last one, `old`, `idle`, or a village: `weak`, `village`, `strong`.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
