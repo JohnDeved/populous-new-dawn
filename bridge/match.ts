@@ -35,8 +35,6 @@ import { changeEyes, openAtHome, showOwn, tieHands } from './match-watch.ts'
 import {
   BUILDING_IN_HAND,
   CHEATS_ON,
-  GLOBE,
-  GOES_OUT,
   HAS_QUIT,
   IMPROVED,
   NETWORK,
@@ -807,6 +805,7 @@ export class Match {
     const began = performance.now()
     const inTime = (times = 1) => performance.now() - began < time * times
     // The one in hand stands in the cells of the shown game and among its objects
+    const isBare = this.isBare()
     const holds = globals.pointer_tool === BUILDING_IN_HAND
     if (holds) this.dropPreview()
     this.screen.take()
@@ -865,7 +864,7 @@ export class Match {
     if (replaced) {
       // The own orders after it need the pause that this guess has left
       this.paused = globals.session_flags & PAUSED
-      this.replace()
+      this.replace(isBare)
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
@@ -900,7 +899,7 @@ export class Match {
   }
 
   /** The better guess is in memory, and takes the place of the shown game. */
-  private replace(): void {
+  private replace(isBare: boolean): void {
     const old = this.copies.shown.image[0]!.content
     const { turn, held } = this.shown
     const before = { turn, held, asides: new Map(this.game.asides) }
@@ -916,16 +915,20 @@ export class Match {
     this.log.corrected(old, before)
     this.choice.replaced(old, this.lastOwn > this.turn)
     this.giveOwn()
-    this.fillHand()
+    this.fillHand(isBare)
+  }
+  /** Somebody is selected and the hand is empty, as the engine leaves it after some ways through the world view. */
+  private isBare(): boolean {
+    const { engine, globals, player } = this.game
+    return !globals.pointer_tool && engine.call('count_selected_people', player.address) > 0
   }
   /**
    * Those whom he has let go are selected again when that order was lost. The engine then fills his hand by itself.
-   * In the world view, and on the way there, it keeps the hand empty.
+   * `wasBare`: the hand was empty beside them before, so it stays empty.
    */
-  private fillHand(): void {
+  private fillHand(wasBare: boolean): void {
     const { engine, globals, player } = this.game
-    const isOut = globals.draw_mode === GLOBE || GOES_OUT.includes(globals.world_view_step)
-    if (!globals.pointer_tool && !isOut) engine.call('set_pointer_tool', 0, player.address)
+    if (!globals.pointer_tool && !wasBare) engine.call('set_pointer_tool', 0, player.address)
   }
 
   /** The next closed turn, in the game that is certain. */
@@ -1024,6 +1027,7 @@ export class Match {
   private run(which: keyof Match['copies'], turn: number, work: () => void): void {
     const { game } = this
     const { globals } = game
+    const isBare = this.isBare()
     this.plays = which
     this.turnNow = turn
     game.milliseconds = (turn - 1) * COUNTED
@@ -1035,7 +1039,7 @@ export class Match {
     }
     work()
     if (which === 'shown') {
-      if (this.choice.after(this.lastOwn > turn)) this.fillHand()
+      if (this.choice.after(this.lastOwn > turn)) this.fillHand(isBare)
       this.paused = globals.session_flags & PAUSED
     }
     // A guess may see a victory that never comes, and it is never that of somebody who watches

@@ -5,7 +5,6 @@ import { type TestContext, test } from 'node:test'
 import type { Game } from '../bridge/game.ts'
 import { Match } from '../bridge/match.ts'
 import type { Records } from '../bridge/names.ts'
-import { GOES_OUT } from '../bridge/situation.ts'
 import { booted, skip } from './match-play.ts'
 
 const TURN = 1000 / 12
@@ -254,27 +253,30 @@ test('who was let go by a lost order can be sent with the next click', { skip },
     }
 })
 
-test('nothing comes into the hand on the way to the world view', { skip }, async t => {
-  const { chosen, game, lose, match, order, people, turn } = await table(t, 250)
-  const [first] = people
-  turn(() => order(PICK, 0, first.id))
-  for (let i = 0; i < 12; i++) turn()
-  turn(() => {
-    order(LET_GO, 0, 0)
-    game.engine.call('set_pointer_tool', 0, game.player.address)
-  })
-  lose()
-  match.reconnected()
-  const { globals } = game
-  const before = globals.world_view_step
-  t.after(() => void (globals.world_view_step = before))
-  globals.world_view_step = GOES_OUT[1]!
-  for (let i = 0; i < 24; i++) {
-    turn()
-    assert.equal(globals.pointer_tool, 0)
+test(
+  'a hand that was empty beside chosen people stays empty when a better guess comes',
+  { skip },
+  async t => {
+    const { chosen, game, lose, match, order, people, turn } = await table(t, 250)
+    const [first, second] = people
+    turn(() => order(PICK, 0, first.id))
+    for (let i = 0; i < 12; i++) turn()
+    const replace = match['replace'].bind(match)
+    let back = 0
+    match['replace'] = isBare => (back++, replace(isBare))
+    turn(() => order(PICK_MORE, 0, second.id))
+    lose()
+    // The engine leaves it so after a right click on the map with a building in the hand
+    game.globals.pointer_tool = 0
+    match.reconnected()
+    for (let i = 0; i < 24; i++) {
+      turn()
+      assert.equal(game.globals.pointer_tool, 0)
+    }
+    assert.deepEqual(chosen(), [first.id])
+    assert.ok(back)
   }
-  assert.deepEqual(chosen(), [first.id])
-})
+)
 
 test('no order overtakes an older one', { skip }, async t => {
   const { asked, got, match, order, people, slower, turn } = await table(t, 250)

@@ -119,7 +119,7 @@ export async function createHand() {
   /** How often it has gone back while a button or a key was down, for each time. */
   let whileDown: number[] = []
   const replace = match['replace'].bind(match)
-  match['replace'] = () => (back++, replace())
+  match['replace'] = isBare => (back++, replace(isBare))
 
   /** The server closes a turn, and tells orders as late as it can. Nobody has foreseen that of the busy enemy. */
   function news() {

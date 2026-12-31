@@ -224,9 +224,9 @@ async function watch(t: TestContext, line: Line, busy = true) {
   /** Cells from his camera to the start of tribe 0, where the Armageddon is, as he sees the first turn. */
   let begins: number | undefined
   const replace = match['replace'].bind(match)
-  match['replace'] = () => {
+  match['replace'] = isBare => {
     replaced++
-    replace()
+    replace(isBare)
   }
   const end = now + (last - from) * TURN + 3000
   for (; now < end; now += TICK) {

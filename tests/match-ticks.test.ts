@@ -106,13 +106,13 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
     const replace = match['replace'].bind(match)
     let heard = 0
     game.events.on('play_sound', (_, cue) => void (cue === SPLASHES_LOUD && heard++))
-    match['replace'] = () => {
+    match['replace'] = isBare => {
       // The state with what the player has seen
       match['copies'].redone.take()
       match['copies'].shown.put()
       const [before, heardBefore] = [seen(), heard]
       match['copies'].redone.put()
-      replace()
+      replace(isBare)
       assert.deepEqual(seen(), before)
       assert.equal(heard, heardBefore, 'a splash is heard again')
       back++

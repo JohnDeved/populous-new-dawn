@@ -1,6 +1,6 @@
 import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
-import { GLOBE, GOES_OUT, TUTORIAL } from '../../bridge/situation.ts'
+import { GLOBE, TUTORIAL } from '../../bridge/situation.ts'
 import type { Camera, Picture, Screen } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
 import { type Changing, Views } from './views.ts'
@@ -37,6 +37,8 @@ const WORLD_VIEW = 1.7
 const SWITCH = 0xc5
 /** Degrees that the view tilts for a unit of the mouse. */
 const TILTS = 0.16
+/** `world_view_step` on the way out. */
+const GOES_OUT = [0xb, 0xc]
 /** Units from a place that is reached. */
 const NEAR = 16
 /** Units of the map ahead and aside in which the land counts for how high the camera stands. */
