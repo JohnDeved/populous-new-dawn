@@ -74,3 +74,30 @@ test('without improved gameplay such a number is looked up too', { skip: !isBuil
   globals.session_flags_2 |= IMPROVED
   assert.equal(at(2), 0)
 })
+
+// The original never comes to an end here, so no judge can compare it
+for (const [name, link] of [
+  ['to itself', 3],
+  ['to the one before it', 2],
+] as const)
+  test(`a row that leads back ${name} comes to an end`, { skip: !isBuilt() }, () => {
+    const { engine, school, person, formation, late, at, append } = row(link)
+    assert.deepEqual([at(0), at(1), at(2)], [person.address, formation.address, 0])
+    assert.equal(at(-1), formation.address)
+    append()
+    assert.deepEqual([at(2), at(3)], [late.address, 0])
+    engine.call('prune_building_queue', school.address)
+    assert.equal(school.queue_head, 0)
+  })
+
+test(
+  'a row that leads back past others comes to an end behind all of them',
+  { skip: !isBuilt() },
+  () => {
+    const { school, formation, stranger, at } = row(4)
+    stranger.reservation_next = formation.id
+    assert.deepEqual([at(1), at(2), at(3)], [formation.address, stranger.address, 0])
+    stranger.reservation_next = school.queue_head
+    assert.deepEqual([at(1), at(2), at(3)], [formation.address, stranger.address, 0])
+  }
+)

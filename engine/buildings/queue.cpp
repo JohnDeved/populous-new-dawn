@@ -4,6 +4,32 @@
 #include "buildings/buildings.h"
 #include "orders/orders.h"
 
+/** The last one before a queue comes back to where it has been, or none when it ends. */
+static Object *closes_circle(Object *first) {
+  // One goes two steps while the other goes one. They only meet in a circle
+  Object *slow = first, *fast = first;
+  do {
+    for (int i = 0; i < 2; i++) {
+      if (fast) fast = behind(*fast);
+    }
+    if (!fast) return nullptr;
+    slow = behind(*slow);
+  } while (slow != fast);
+  // From there it is as far to the beginning of the circle as from the first one
+  Object *begin = first;
+  for (; begin != slow; begin = behind(*begin)) slow = behind(*slow);
+  Object *last = begin;
+  while (behind(*last) != begin) last = behind(*last);
+  return last;
+}
+
+Object *first_in_queue(const Object &building) {
+  Object *const first = find_living(building.as_building.queue_head);
+  if (first && has(SessionFlag2::improved))
+    if (Object *const last = closes_circle(first)) last->as_person.reservation_next = 0;
+  return first;
+}
+
 /** Whether a person still wants to go in here, and has come to his place in the queue. */
 static bool waits_at(const Object &building, const Object &person) {
   if (person.kind != Kind::person) return false;
