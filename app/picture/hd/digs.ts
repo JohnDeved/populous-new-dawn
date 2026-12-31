@@ -457,11 +457,8 @@ export class Digs {
 
   /** The original's dust at this place of the map is not drawn, because here is better one. */
   hides(x: number, y: number): boolean {
-    for (const mover of [...this.movers.values(), ...this.settling]) {
-      const far = mover.wide + 512
-      if (Math.abs(shortest(x - mover.x)) < far && Math.abs(shortest(y - mover.y)) < far)
-        return true
-    }
+    for (const mover of this.movers.values()) if (isBeside(mover, x, y)) return true
+    for (const mover of this.settling) if (isBeside(mover, x, y)) return true
     return false
   }
 
@@ -658,6 +655,12 @@ export class Digs {
     }
     return best
   }
+}
+
+/** Is this place of the map at the foot of it? */
+const isBeside = (mover: Mover, x: number, y: number): boolean => {
+  const far = mover.wide + 512
+  return Math.abs(shortest(x - mover.x)) < far && Math.abs(shortest(y - mover.y)) < far
 }
 
 /** The line between two ends reaches so far in each direction that it crosses. */

@@ -175,10 +175,6 @@ export async function createPicture(
   let changes = 0
   /** A mission comes in. What the player chooses now is done after it. */
   let enters = false
-  /** Files of the next screen come, and those of this one may be gone. So nothing is made anew until it is there. */
-  let leaves = false
-  /** What the last picture said about that. */
-  let loads = false
   let covered = Promise.resolve()
 
   function make(forceWebGL: boolean) {
@@ -326,8 +322,6 @@ export async function createPicture(
   /** The player has changed the picture. `edges`: also how they are smoothed. */
   async function redress(edges: boolean) {
     await covered
-    // The mission that comes is dressed in this look anyway
-    if (leaves) return
     const isOther = stage && prepared.has(ON_GROUND) && styleNow() !== style
     if (!isOther && !edges) return
     // 2D-HD has many shaders. The last picture stays until they are there
@@ -359,7 +353,8 @@ export async function createPicture(
   async function dress(on: Stage) {
     // The player can choose again meanwhile. What is made here is this, and then comes the next one
     const [look, edition, before] = [styleOf(looks), mods.edition, style]
-    // After an error it is no look at all, so the next choice or mission makes all of it anew
+    // After an error it is no look at all, so the next choice or mission makes all of it anew. The files can go in the
+    // middle, when another mission loads
     style = ''
     const isThere = await dressHd(on)
     const errors: unknown[] = []
@@ -440,7 +435,6 @@ export async function createPicture(
 
   /** A mission or another screen begins. */
   async function bring(step: () => Promise<void>) {
-    leaves = false
     const { interface_state } = game.globals
     begin = async () => {
       // On the way to another screen its files can still be missing. That one comes in a moment
@@ -620,7 +614,6 @@ export async function createPicture(
     },
     renew: () => void (stale && renew()),
     draw(moment) {
-      if (Boolean(moment.loads) !== loads) leaves = loads = Boolean(moment.loads)
       if (!stage || !final || stale || (halfDressed && !moment.loads)) return
       try {
         show(moment, stage, final)
