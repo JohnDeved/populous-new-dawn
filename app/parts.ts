@@ -257,6 +257,8 @@ export interface Looks {
   skyPixels: boolean
   /** People and effects get smaller with the distance, as all else does. */
   byDistance: boolean
+  /** Braves have drawn directions between the 8 of the original. 'auto': in 2D-HD. */
+  directions: 'auto' | 'original' | 'more'
   smooth: Smooth
   /** The world has so many pixels for one of the window, along each side. 'auto': see `sharpnessFor`. */
   sharpness: 'auto' | number
@@ -551,6 +553,8 @@ export interface Files {
   /** A file in memory, mods first. Lower case, such as `data/hfx0-0.dat`. */
   read(path: string): Uint8Array | undefined
   set(path: string, content: Uint8Array | FileChange): () => void
+  /** If a mod has changed this file. Tests that know no mods leave it out. */
+  isChanged?(path: string): boolean
 }
 /** Gets what a file has, or nothing if there is none, and gives what it shall have. It must not write into it. */
 export type FileChange = (before: Uint8Array | undefined) => Uint8Array | undefined

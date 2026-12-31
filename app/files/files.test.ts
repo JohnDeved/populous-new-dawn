@@ -82,8 +82,11 @@ test('who waits for packs finds them, and they go the next time', async () => {
 test('the file of a mod comes first, also if its pack loads later', async () => {
   const files = createFiles(async name => new Response(folder[name]!))
   const undo = files.set('data/a.dat', bytes('mod'))
+  assert.ok(files.isChanged!('data/a.dat'))
+  assert.ok(!files.isChanged!('data/b.dat'))
   await files.load('core')
   assert.equal(text(files.read('data/a.dat')), 'mod')
   undo()
+  assert.ok(!files.isChanged!('data/a.dat'))
   assert.equal(text(files.read('data/a.dat')), 'aa')
 })

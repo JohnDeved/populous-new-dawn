@@ -33,6 +33,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'high',
     'model detail': 'high',
+    'brave directions': 'auto',
     '2d-hd': 'off',
   },
   Ultra: {
@@ -41,6 +42,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'ultra',
     'model detail': 'ultra',
+    'brave directions': 'auto',
     '2d-hd': 'off',
   },
   'Pixel art': {
@@ -48,6 +50,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'high',
     'model detail': 'high',
+    'brave directions': 'auto',
     '2d-hd': 'off',
   },
   '2D-HD': {
@@ -55,6 +58,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': true,
     'land detail': 'high',
     'model detail': 'high',
+    'brave directions': 'auto',
     '2d-hd': 'high',
   },
 }
@@ -191,6 +195,20 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       ],
       standard: STANDARD.byDistance,
       set: byDistance => picture.change({ byDistance }),
+    },
+    {
+      name: 'brave directions',
+      page: PAGE,
+      group: WORLD,
+      label: 'Directions of Braves',
+      hint: 'With more they turn smoothly: 32 while they stay in one place, 16 while they move. Some movements still have 8. Auto has more in 2D-HD.',
+      choices: [
+        ['auto', 'Auto'],
+        ['original', '8, as in the original'],
+        ['more', 'More'],
+      ],
+      standard: STANDARD.directions,
+      set: directions => picture.change({ directions }),
     },
     style('sky style', 'skyPixels', 'Sky style'),
     {
