@@ -16,6 +16,7 @@ import { connect } from '../connect.ts'
 import { Bot, dice } from '../match-bot.ts'
 import { again, booted } from '../match-play.ts'
 import { Eye, openFiles } from '../player/eye.ts'
+import type { Seat } from './hand.ts'
 import { seatVillages } from './village.ts'
 import { COUNTS, countOf, type Player, type WarFile } from './why.ts'
 
@@ -42,17 +43,7 @@ const POINTER = {
   click_y: 4,
 } as const
 
-/** What the hands of a player get, on the table and over a line. */
-export interface Seat {
-  game: Game
-  seat: number
-  /** All at a table look through the same one, so who asks it something calls `look` first. */
-  eye: Eye
-  /** The mouse, the keys and the camera of the page. */
-  page: ReturnType<typeof connect>
-  /** From 0 to 1, the same numbers again for the same match. */
-  chance: () => number
-}
+/** Somebody who plays through the page, on the table and over a line. */
 export interface Hands {
   /** Before each tick: what he sees and does until `now`, in ms since the match began. */
   step(now: number): void

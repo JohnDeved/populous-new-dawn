@@ -6,14 +6,16 @@
  * stops as soon as one is about 19 times as likely as the other.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readProgram } from '../../bridge/built.ts'
 import { dice } from '../match-bot.ts'
 import { createPool, serve } from '../pool.ts'
-import { MINUTE, playTable, type Seat, type Side } from './table.ts'
+import { sit } from './hand.ts'
+import { MINUTE, playTable, type Side } from './table.ts'
 import { VILLAGES } from './village.ts'
+import { load } from './wall.ts'
 import { COUNTS, type Player, strengthOf, type WarFile } from './why.ts'
 
 /** Each with enough wood and ground, and with a way on foot. Those of the exam nobody trains on. */
@@ -33,7 +35,7 @@ const SURE = Math.log(0.95 / 0.05)
 
 export type BodyName = NonNullable<Player['body']>
 export interface Contest {
-  /** A file of a mind, or `old`, `idle` and the names in VILLAGES. */
+  /** What `find` gives. */
   sides: readonly [a: string, b: string]
   body: BodyName
   maps: readonly number[]
@@ -79,15 +81,22 @@ export function rules(): string {
   return hash.digest('hex').slice(0, 10)
 }
 
-export const nameOf = (side: string) => basename(side).replace(/\.\w+$/, '')
+/** A file of a mind, `champion` for the last one, the number of one, or a name that needs no file. */
+export function find(side: string): string {
+  if (side === 'old' || side === 'idle' || side in VILLAGES || existsSync(side)) return side
+  const folder = fileURLToPath(new URL('champions', import.meta.url))
+  const all = readdirSync(folder).toSorted((a, b) => Number.parseInt(a) - Number.parseInt(b))
+  const file = side === 'champion' ? all.at(-1) : all.find(one => one === `${side}.ts`)
+  if (!file) throw new Error(`Nobody is called ${side}`)
+  return join(folder, file)
+}
+export const nameOf = (side: string) => basename(side, '.ts')
 async function sideOf(side: string, body: BodyName, luck: number): Promise<Side> {
   const name = nameOf(side)
   if (side === 'old' || side === 'idle') return { name, luck }
   if (side in VILLAGES) return { name, village: VILLAGES[side as keyof typeof VILLAGES] }
-  const { sit } = (await import(pathToFileURL(resolve(side)).href)) as {
-    sit: (seat: Seat, body: BodyName) => ReturnType<NonNullable<Side['sit']>>
-  }
-  return { name, body, luck, sit: seat => sit(seat, body) }
+  const mind = await load(side, luck)
+  return { name, body, luck, sit: seat => sit(mind, seat, body) }
 }
 
 /** The seat that is so many times as strong as the other after this count. */

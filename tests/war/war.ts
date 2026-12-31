@@ -5,14 +5,16 @@
  *     node tests/war/war.ts why A B       one page about the last matches of the two
  *     node tests/war/war.ts again FILE    plays a match again and looks whether it goes the same way
  *
- * A and B are files of minds, `old`, `idle`, or a village: `weak`, `village`, `strong`.
+ * A and B are files of minds, `champion` for the last one, `1` for the first, `old`, `idle`, or a village: `weak`,
+ * `village`, `strong`.
  */
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   type BodyName,
   BOOK,
+  find,
   Judge,
   MAPS,
   MATCHES,
@@ -22,6 +24,7 @@ import {
   tell,
 } from './judge.ts'
 import { MINUTE, replay } from './table.ts'
+import { load } from './wall.ts'
 import { why, type WarFile } from './why.ts'
 
 /** What `match` asks: whether A is at least about so much better, and not only as good. */
@@ -45,21 +48,24 @@ const { values: given, positionals } = parseArgs({
 const say = (line: string) => void process.stdout.write(`${line}\n`)
 
 function row(name: string, pairs: readonly Pair[]): string {
-  const { matches, score, elo, margin } = tell(pairs)
+  const { matches, score } = tell(pairs)
   const all = pairs.flatMap(pair => pair.matches.map(one => one.score))
   const [won, open] = [1, 0.5].map(wanted => all.filter(one => one === wanted).length)
-  return (
-    `${name.padEnd(9)}${String(matches).padStart(4)} matches  ${won} won, ${open} open  ` +
-    `${(100 * score).toFixed(1)} %  ${elo > 0 ? '+' : ''}${elo} Elo (+-${margin})`
-  )
+  return `${name.padEnd(9)}${String(matches).padStart(4)} matches  ${won} won, ${open} open  ${(100 * score).toFixed(1)} %`
 }
 function table(pairs: readonly Pair[]): string {
   const maps = Map.groupBy(pairs, ({ matches: [{ map }] }) => map)
-  return [...[...maps].map(([map, some]) => row(`map ${map}`, some)), row('all', pairs)].join('\n')
+  const { elo, margin } = tell(pairs)
+  const all = `${row('all', pairs)}  ${elo > 0 ? '+' : ''}${elo} Elo (± ${margin})`
+  return [...[...maps].map(([map, some]) => row(`map ${map}`, some)), all].join('\n')
 }
 
-async function match([a = '', b = '']: string[]): Promise<void> {
-  if (!b) throw new Error('match needs two names')
+/** The name of a mind, and the hash of its code. */
+const whoIs = async (side: string) =>
+  existsSync(side) ? `${nameOf(side)} ${(await load(side)).hash}` : side
+
+async function match([first = '', second = '']: string[]): Promise<void> {
+  const [a, b] = [find(first), find(second)]
   if (given.body !== 'top' && given.body !== 'middling') throw new Error(`No body ${given.body}`)
   const body: BodyName = given.body
   const maps =
@@ -73,6 +79,8 @@ async function match([a = '', b = '']: string[]): Promise<void> {
     seed: Number(given.seed),
     playsOut: given.out,
   }
+  // A mind that the wall stops, stops here
+  const who = await Promise.all([a, b].map(whoIs))
   const judge = new Judge(Number(given.cores))
   const began = performance.now()
   try {
@@ -100,7 +108,8 @@ async function match([a = '', b = '']: string[]): Promise<void> {
     const turns = results.reduce((sum, one) => sum + one.turns, 0)
     const middle = (turns / results.length / MINUTE).toFixed(1)
     say(`${middle} minutes each, ${Math.round(results.length / hours)} matches an hour`)
-    const [entry, when] = [{ a, b, body, maps, seed: contest.seed }, new Date().toISOString()]
+    const when = new Date().toISOString()
+    const entry = { a: who[0], b: who[1], body, maps, seed: contest.seed }
     mkdirSync(BOOK, { recursive: true })
     appendFileSync(
       join(BOOK, 'ledger.jsonl'),
@@ -112,7 +121,7 @@ async function match([a = '', b = '']: string[]): Promise<void> {
 }
 
 async function explain([a = '', b = '']: string[]): Promise<void> {
-  const names = [nameOf(a), nameOf(b)] as const
+  const names = [nameOf(find(a)), nameOf(find(b))] as const
   const files = readdirSync(MATCHES)
     .filter(name => name.startsWith(`${names[0]}-${names[1]}-`))
     .map(name => join(MATCHES, name))
