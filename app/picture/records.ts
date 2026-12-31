@@ -30,7 +30,7 @@ import type { Digs } from './hd/digs.ts'
 import { LAMP } from './hd/effects.ts'
 import type { Lamps } from './hd/lamps.ts'
 import { HANGING, isLeaf, PALM, type Wind } from './hd/wind.ts'
-import { FACE, faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
+import { DIRTY, FACE, faceOf, SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { bucketOf, meanOf, STEP, type View } from './view.ts'
@@ -605,6 +605,8 @@ export class Triangles {
   step = 0
   /** Shows the cut through an unfinished building. */
   cut = false
+  /** For 2D-HD: where `Digs` keeps the dirt that clings to the chosen model, counted from 1, or 0 for none. */
+  dirt = 0
   /** For 2D-HD: it moves leaves. */
   wind: Wind | undefined
   /** Faces share points. Keep their projections only for the chosen pose and view. */
@@ -769,7 +771,7 @@ export class Triangles {
       const deep = deepOf(data[at + 27]!)
       const count = deep ? this.cutOff(data[at + 2]! + deep) : 3
       for (let last = 2; last < count; last++) {
-        const entry = list.triangle(this.tile(bits), light, opacity)
+        const entry = list.triangle(this.tile(bits), light, opacity + DIRTY * this.dirt)
         ;[0, last - 1, last].forEach((from, i) => {
           const one = 4 * from
           list.corner(entry, i, shape[one]!, shape[one + 1]!, shape[one + 2]!, shape[one + 3]!)

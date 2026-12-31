@@ -50,7 +50,7 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
-import { Slope } from './crisp.ts'
+import { Dirt } from './hd/dirt.ts'
 import { toLight } from './hd/light.ts'
 import { BARK, CROWN, HANGING, PALM } from './hd/wind.ts'
 import {
@@ -112,13 +112,6 @@ const followedNode = (
   return height
 }
 
-/** For 2D-HD: units of a texel of the land, and how high dirt clings to a large model that comes out of the ground. */
-const [TEXEL, DIRTY] = [8, 330]
-/** Half the width of a large model, in camera units. */
-const AROUND = 350
-/** Its crumbs are so many times finer than the clods on the ground. */
-const CRUMBS = 2.5
-
 const field = (name: (typeof FIELDS)[number]) => attribute<'vec4'>(name, 'vec4')
 const fetch = (table: DataTexture, i: Node<'int'>) =>
   textureLoad(table, ivec2(i.mod(ROW), i.div(ROW)), int(0))
@@ -157,8 +150,8 @@ function createMaterial(
   const [place, side] = hd && !casts ? [varying(vec4(0)), varying(vec4(0))] : []
   /** For 2D-HD, see `Digs.groundOf`: so deep it is in the ground, its dirt, 0 to 1, its size, and its own height. */
   const deep = hd && !casts ? varying(vec4(0)) : undefined
-  /** Its flat place from the camera, so that dirt stays where it is on it. */
-  const home = hd && !casts ? varying(vec2(0)) : undefined
+  /** Its place from the camera, on the ground, so that dirt stays where it is on it. */
+  const home = hd && !casts ? varying(vec3(0)) : undefined
   /** Of what casts: its height, for the map of the sun. */
   const high = varying(vec4(0))
 
@@ -346,7 +339,11 @@ function createMaterial(
             const code = sway.w.negate().max(0).toVar()
             const under = mod(floor(code), DEEPEST).toVar()
             deep.assign(vec4(under, floor(code.div(DEEPEST)).div(CLINGING), code.fract(), now.z))
-            home!.assign(near.xz)
+            If(code.greaterThan(0), () => {
+              home!.assign(
+                vec3(near.x, followedNode(ground, now.xy, float(0), exact, true), near.z)
+              )
+            })
             If(under.greaterThan(0), () => {
               const stood = (p: Node<'vec3'>) => view.bend(p.add(vec3(0, under, 0))).z
               depths.assign(vec3(stood(corners[0]), stood(corners[1]), stood(corners[2])))
@@ -371,54 +368,14 @@ function createMaterial(
     return material
   }
   if (hd && place && side) {
-    /**
-     * Dirt on what comes out of the ground: all of the wall is covered right above it, and higher up there are only
-     * patches, because more has fallen off. It moves with the wall. Its light, and how much of it is there. `along`:
-     * the place on the wall, in cells, and `out` where the wall looks.
-     */
-    const dirty = (
-      point: Node<'vec3'>,
-      above: Node<'float'>,
-      along: Node<'vec2'>,
-      slope: Slope,
-      out: Node<'vec3'>
-    ): Node<'vec4'> => {
-      const { x: dirt, y: size } = deep!.yz
-      const map = view.camera.add(point.xz.mul(2)).div(512)
-      const { colour, slopes, rough } = hd.materials.heap(map, along.mul(CRUMBS), slope)
-      // Patches of two sizes and single crumbs. Small things have small ones, and each thing has its own
-      const cell = view.camera.add(home!.mul(2)).div(512).floor()
-      const large = hd.materials.wander(along.mul(1.5).div(size.sqrt()).add(cell.mul(0.37))).toVar()
-      const small = hd.materials.wander(along.mul(5.9).add(cell.mul(0.61))).toVar()
-      const uneven = large.x
-        .mul(1.1)
-        .add(small.x.mul(0.7))
-        .add(small.y.mul(0.55))
-        .add(rough.mul(0.3))
-      const up = above.div(size.sqrt().mul(DIRTY)).toVar()
-      const clings = dirt.mul(1.5).sub(0.55).sub(up.min(1).mul(0.62)).sub(up.mul(0.12)).add(uneven)
-      // Around them dust, through which one sees the wall
-      const dust = dirt.mul(0.4).mul(up.mul(-0.5).add(1).max(0.25)).mul(uneven.add(1)).clamp(0, 0.6)
-      const normal = out.add(vec3(slopes.x, slopes.y, slopes.x).mul(0.8)).normalize()
-      const lit = colour.mul(1.55).mul(small.y.mul(0.7).add(1)).mul(hd.light(point, normal))
-      return vec4(lit, max(clings.smoothstep(0.42, 0.52).mul(0.94), dust))
-    }
     const seen = Fn(() => {
       const tile = uv.xy.div(uv.z).toVar()
       const at = place.div(uv.z).toVar()
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
       const painted = litTile(banks, paint.x, tile, float(32))
       const colour = toLight(mods.colour('models', painted.rgb)).toVar()
-      // Around the model and up, in the texels of the land. So it goes on from one wall to the next, and moves with them
-      const local = vec3(at.x.sub(home!.x), at.y.sub(deep!.w), at.z.sub(home!.y)).toVar()
-      const onWall = vec2(atan(local.z, local.x).mul(deep!.z.mul(AROUND)), local.y).toVar()
-      const along = onWall
-        .div(TEXEL)
-        .floor()
-        .add(0.5)
-        .mul(TEXEL / 256)
-        .toVar()
-      const slope = new Slope(onWall.div(256))
+      const { y: dirt, z: size, w: height } = deep!
+      const clings = new Dirt(hd, at.xyz, home!, height, dirt, size)
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const lit = hd.onModel(colour, at.xyz, middle.xyz.normalize(), middle.w, skin)
       const all = lit.add(colour.mul(side.w.abs())).toVar()
@@ -428,7 +385,9 @@ function createMaterial(
         // Nothing is seen of what is under the ground
         above.lessThan(0).and(deep!.x.greaterThan(0.5)).discard()
         If(deep!.y.greaterThan(0.001), () => {
-          const earth = dirty(at.xyz, above, along, slope, side.xyz.normalize()).toVar()
+          // Where the land falls away its foot does not reach down to it
+          const overFoot = above.min(at.y.sub(home!.y).max(0))
+          const earth = clings.on(side.xyz.normalize(), overFoot).toVar()
           all.assign(mix(all, earth.rgb, earth.a))
         })
       })
@@ -514,6 +473,7 @@ export function models(stage: Stage): Layer {
           faces.of(records.data, at, turnPart)
           visible = faces.inPicture(screen)
         }
+        faces.dirt = stage.hd?.digs.dirtOf(things.id[records.thing[i]!]!) ?? 0
         if (visible) faces.addTo(sorted, false, stage.hd?.lamps, at, screen)
       }
       stage.hd?.digs.draw(moment)

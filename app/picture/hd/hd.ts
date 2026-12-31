@@ -46,6 +46,7 @@ import { Falls } from './falls.ts'
 import { Forces } from './forces.ts'
 import { Trails } from './trails.ts'
 import { Digs } from './digs.ts'
+import { Dirt } from './dirt.ts'
 import { type Ground, Materials } from './ground.ts'
 import { Clouds } from './clouds.ts'
 import { Flock } from './flock.ts'
@@ -166,6 +167,8 @@ interface Entry {
   pointed: Node<'float'>
   /** Its flat place. */
   point: Node<'vec3'>
+  /** A face of a model: its place in `Digs.dirt`, counted from 1, or 0 if it is clean. */
+  dirt: Node<'float'>
   /** For people and effects: `Hd.onCard`, and how much sun there is, 0 to 1. */
   light: Node<'vec4'>
   sun: Node<'float'>
@@ -209,6 +212,7 @@ export class Hd {
   /** What the ground is made of, and what grows on it. */
   readonly materials: Materials
   readonly digs: Digs
+  readonly view: Stage['view']
   private readonly grass: Grass | undefined
   /** Where people have been. */
   private readonly trails: Trails | undefined
@@ -258,6 +262,7 @@ export class Hd {
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air)
     this.water.materials = this.materials
+    this.view = stage.view
     this.digs = this.materials.digs = new Digs(stage, this.air, this.materials, this.smoke)
     this.water.light = this.light
     this.materials.weather = this.weather
@@ -408,7 +413,7 @@ export class Hd {
     const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
     if (isNew) weather.takes(air)
     weather.strength = stage.sky.wind
-    this.digs.look()
+    this.digs.look(turnPart)
     region.look(view)
     const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
@@ -675,6 +680,8 @@ export class Hd {
       const skin = entry.skin()
       const turned = skin.once(entry.turned).toVar()
       const plain = entry.side.toVar()
+      const { home, height, much, size } = this.digs.dirtAt(entry.dirt)
+      const clings = new Dirt(this, point, home, height, much, size)
       const shown = vec3(0).toVar()
       // The rest of its picture is empty
       If(plain.a.greaterThan(0), () => {
@@ -690,7 +697,12 @@ export class Hd {
           free.assign(turned.w)
         })
         const lit = this.onModel(colour, point, side, free, skin).add(colour.mul(pointed))
-        shown.assign(this.hazed(lit, distance, this.solid))
+        const all = lit.toVar()
+        If(entry.dirt.greaterThan(0.5), () => {
+          const earth = clings.on(side, point.y.sub(home.y).max(0)).toVar()
+          all.assign(mix(all, earth.rgb, earth.a))
+        })
+        shown.assign(this.hazed(all, distance, this.solid))
       })
       return vec4(shown, 1).mul(plain.a)
     })()

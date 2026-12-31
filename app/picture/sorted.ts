@@ -90,6 +90,8 @@ const WHITE = -1
 export const FACE = 32
 /** There so much of its own colour is added to it at the most, over all light. */
 export const GLOWS = 1.6
+/** This is added to the opacity of a face with dirt on it, times the place where `Digs` keeps that. */
+export const DIRTY = 2
 /** Lights of a tile. From here on it is a colour of the palette, and `RED` is for marks. */
 export const COLOUR = 64
 export const RED = COLOUR + 256
@@ -900,7 +902,8 @@ function createMaterial(
       lit.rgb.mul(vec3(1, 32 / 255, 32 / 255))
     )
     const colour = isFace ? lit.rgb : select(isLit, lit.rgb, marked)
-    return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
+    const opacity = isFace ? look.y.mod(DIRTY) : look.y
+    return vec4(colour, 1).mul(select(opacity.greaterThan(0), lit.a.mul(opacity), 1))
   }
   const strip = Fn(() => {
     const across = uv.x.mul(32).sub(0.5)
@@ -961,6 +964,7 @@ function createMaterial(
         return all
       })(),
       point,
+      dirt: look.y.div(DIRTY).floor(),
       light: card,
       sun: upright.x,
       high: upright.y,

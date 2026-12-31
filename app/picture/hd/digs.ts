@@ -4,7 +4,8 @@
  * foot, clods fly, and a patch of fresh earth stays that grows over again. Only for the eye, the engine knows
  * nothing of it.
  */
-import { uniform } from 'three/tsl'
+import { int, uniform, uniformArray, vec4 } from 'three/tsl'
+import { type Node, Vector4 } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import { offsets } from '../banks.ts'
 import { MAP } from '../ground.ts'
@@ -61,6 +62,9 @@ const BROWN = [
   [0.09, 0.052, 0.03],
 ] as const
 
+/** So many models can have dirt on their half transparent faces. Four tribes have 32 stones. */
+const MOST = 40
+
 /** Something that is in the ground now. */
 interface Mover {
   x: number
@@ -106,6 +110,10 @@ export class Digs {
   private settling: Mover[] = []
   /** 1 while there is any broken ground. */
   readonly any = uniform(0)
+  /** The models with dirt on them, by id, and two numbers of four for each: see `takeDirt`. */
+  private readonly dirty: number[] = []
+  private readonly numbers = Array.from({ length: 2 * MOST }, () => new Vector4())
+  private readonly dirt = uniformArray(this.numbers, 'vec4')
   private readonly stage: Stage
   private readonly at
   private readonly size: Size
@@ -133,7 +141,12 @@ export class Digs {
   }
 
   /** Once per picture. Finds who is in the ground after each turn. */
-  look(): void {
+  look(turnPart: number): void {
+    this.find()
+    this.takeDirt(turnPart)
+  }
+
+  private find(): void {
     const { game, things } = this.stage
     // Not that of the engine, which is ahead for a moment. Or all would jump there and back
     const turn = things.shownTurn
@@ -182,6 +195,8 @@ export class Digs {
     const ground = stage.ground.heightAt(x, y)
     const deep = ground - height
     if (deep < LEAST || ground <= 0) return this.leave(id)
+    // It moves again before the earth of the last time has settled
+    if (!known) this.settling = this.settling.filter(one => one.id !== id)
     const now: Mover = known ?? {
       x,
       y,
@@ -356,6 +371,45 @@ export class Digs {
     return deep || dirt ? deep + dirt * DEEPEST + Math.min(mover.wide / WIDE, 0.95) : 0
   }
 
+  /** Where the dirt of a model is in `dirt`, counted from 1, or 0 if it has none or there is no room. */
+  dirtOf(id: number): number {
+    return this.dirty.indexOf(id) + 1
+  }
+
+  /** For the faces of the sorted list, which have no numbers of their own for it. */
+  private takeDirt(turnPart: number): void {
+    const { stage, dirty, numbers } = this
+    const { things, ground, view } = stage
+    dirty.length = 0
+    for (const { id } of [...this.movers.values(), ...this.settling]) {
+      const code = this.groundOf(id)
+      if (code < DEEPEST || dirty.length === MOST || dirty.includes(id)) continue
+      const back = turnPart - 1
+      const now = this.trembles(id, things.shownTurn)
+      const before = this.trembles(id, things.shownTurn - 1)
+      const x = things.x[id]! + now + (things.dx[id]! + now - before) * back
+      const y = things.y[id]! + things.dy[id]! * back
+      const { value: camera } = view.camera
+      const at = 2 * dirty.length
+      numbers[at]!.set(
+        shortest(x - camera.x) / 2,
+        ground.heightAt(x, y),
+        shortest(y - camera.y) / 2,
+        things.height[id]! + things.dheight[id]! * back
+      )
+      numbers[at + 1]!.set(Math.floor(code / DEEPEST) / CLINGING, code % 1, 0, 0)
+      dirty.push(id)
+    }
+  }
+
+  /** What `Dirt` has to know of a model. `place`: `dirtOf`. */
+  dirtAt(place: Node<'float'>) {
+    const at = int(place.sub(1).max(0).add(0.5)).mul(2)
+    const read = (i: Node<'int'>) => vec4(this.dirt.element(i) as unknown as Node<'vec4'>).toVar()
+    const [one, two] = [read(at), read(at.add(1))]
+    return { home: one.xyz, height: one.w, much: two.x, size: two.y.max(0.01) }
+  }
+
   /** The original's dust at this place of the map is not drawn, because here is better one. */
   hides(x: number, y: number): boolean {
     for (const mover of this.movers.values()) {
@@ -425,7 +479,9 @@ export class Digs {
     const cell = ((mover.y >> 9) & (MAP - 1)) * MAP + ((mover.x >> 9) & (MAP - 1))
     const [red, green, blue] = [0, 1, 2].map(k => {
       const own = materials.mean[3 * cell + k]!
-      return ((mover.isStone ? own : own * OWN + FRESH[k]! * (1 - OWN)) / 255) * DARKER
+      return (
+        ((mover.isStone && !mover.rises ? own : own * OWN + FRESH[k]! * (1 - OWN)) / 255) * DARKER
+      )
     })
     smoke.earth.value.setRGB(red!, green!, blue!)
     // One row against the wall, and loose clumps before it
