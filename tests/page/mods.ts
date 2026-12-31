@@ -74,8 +74,7 @@ const row = (name: string) => page.locator('.pop-row', { hasText: name }).first(
 
 await load('?mission=1')
 const extra = asked.filter(
-  url =>
-    /\/mods\/|react|kit\.ts/.test(url) && !/refresh|jsx-dev|mods\.ts|order\.ts|ask\.ts/.test(url)
+  url => /\/mods\/|kit\.ts/.test(url) && !/mods\.ts|order\.ts|ask\.ts/.test(url)
 )
 report(extra.length === 0, 'without mods nothing of them is loaded', extra)
 const plain = await there()

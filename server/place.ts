@@ -5,14 +5,23 @@ import type { Line, Namespace, State } from 'cloudflare:workers'
 import type { Told } from './server.ts'
 
 /** What a line has brought to a page. */
-type News = Partial<Told> & { refused?: string; differs?: number; chat?: string; from?: number }
+type News = Partial<Told> & {
+  refused?: string
+  differs?: number
+  chat?: string
+  from?: number
+  camera?: string
+}
 
 export class Socket implements Line {
   readyState: number = WebSocket.OPEN
+  accept() {}
   got: (News | Uint8Array)[] = []
   /** The page at the other end. Without one everything stays in `got`. */
   heard?: (data: string | Uint8Array) => void
   closed?: () => void
+  /** When its page has pinged. Without a word about that it does so all the time. */
+  pinged?: Date | null
   /** Holds back what is sent while a write is not safe, as the platform does. */
   gate = (send: () => void) => send()
   private note: unknown = null
@@ -41,16 +50,19 @@ export class Socket implements Line {
 export const answers = new Map<string, string>()
 Object.assign(globalThis, {
   WebSocketPair: class {
+    // Both ends in one
     0 = new Socket()
-    1 = new Socket()
+    1 = this[0]
   },
   WebSocketRequestResponsePair: function (request: string, response: string) {
     answers.set(request, response)
   },
   Response: class extends Response {
-    constructor(body?: BodyInit | null, how: ResponseInit = {}) {
+    readonly webSocket: Socket | undefined
+    constructor(body?: BodyInit | null, how: ResponseInit & { webSocket?: Socket } = {}) {
       // Node knows no 101
       super(body, how.status === 101 ? {} : how)
+      this.webSocket = how.webSocket
     }
   },
 })
@@ -62,13 +74,26 @@ registerHooks({
 })
 const { default: worker, Match } = await import('./server.ts')
 
-/** Asks the Worker for a line, and gives its status and where the object should be. */
-export async function ask(path: string, headers: Record<string, string> = {}, success = true) {
+/**
+ * Asks the Worker for a line, and gives its status, where the object should be, and what the line says if it
+ * ends in the Worker. `error`: why the object does not start.
+ */
+export async function ask(
+  path: string,
+  headers: Record<string, string> = {},
+  success = true,
+  error?: string
+) {
   let near: string | undefined
   const matches: Namespace = {
     getByName(_, { locationHint }) {
       near = locationHint
-      return { fetch: async () => new Response('in') }
+      return {
+        async fetch() {
+          if (error) throw new Error(error)
+          return new Response('in')
+        },
+      }
     },
   }
   const request = {
@@ -77,8 +102,9 @@ export async function ask(path: string, headers: Record<string, string> = {}, su
     headers: new Headers({ Upgrade: 'websocket', ...headers }),
   }
   const env = { JOINS: { limit: async () => ({ success }) } }
-  const { status } = await worker.fetch(request as Request, env, { exports: { Match: matches } })
-  return { status, near }
+  const answer = await worker.fetch(request as Request, env, { exports: { Match: matches } })
+  const { status, webSocket } = answer as Response & { webSocket?: Socket }
+  return { status, near, said: webSocket?.got }
 }
 
 /** One place in the cloud. `restart` ends the object and its lines, and keeps what is safe. */
@@ -90,6 +116,8 @@ export class Place {
   alarm = 0
   /** Milliseconds until a write is safe. */
   slow = 0
+  /** The free day is used up: no write works any more. */
+  full = false
   match = new Match(this.state(), {})
 
   restart() {
@@ -121,6 +149,7 @@ export class Place {
       writes++
       this.writes++
       gates += gate
+      if (this.full) return
       last = Math.max(last, Date.now() + this.slow)
       if (last > Date.now()) setTimeout(safe, last - Date.now())
       else safe()
@@ -135,6 +164,10 @@ export class Place {
     }
     return {
       setWebSocketAutoResponse() {},
+      getWebSocketAutoResponseTimestamp: line => {
+        const { pinged = new Date() } = line as Socket
+        return pinged
+      },
       acceptWebSocket(line) {
         guard(line as Socket)
         sockets.push(line as Socket)
@@ -153,7 +186,7 @@ export class Place {
           // At once if nothing waits, so that a test needs no turns of the event loop
           // oxlint-disable-next-line unicorn/no-thenable
           then: (done: () => void) =>
-            writes ? setTimeout(() => lives() && done(), last - Date.now()) : done(),
+            this.full || (writes ? setTimeout(() => lives() && done(), last - Date.now()) : done()),
         }),
         setAlarm: async time => {
           this.alarm = time
@@ -185,6 +218,10 @@ export class Page {
   say(what: object | string) {
     const text = typeof what === 'string' ? what : JSON.stringify(what)
     this.place.match.webSocketMessage(this.socket, text)
+  }
+  /** Of the room as he has seen it. */
+  ready() {
+    this.say({ ready: this.room().choice })
   }
   order(command: number, wanted = 0) {
     const packet = new DataView(new ArrayBuffer(15))
@@ -230,8 +267,7 @@ export class Page {
 export function playing() {
   const place = new Place()
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
-  a.say({ ready: 1 })
-  b.say({ ready: 1 })
+  for (const one of [a, b]) one.ready()
   a.say({ start: true })
   return { place, a, b }
 }

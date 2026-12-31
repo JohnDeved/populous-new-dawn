@@ -14,7 +14,7 @@ type Kept = Record<string, unknown>
 export function isNewPlayer(): boolean {
   try {
     const kept = JSON.parse(localStorage.getItem(PLACE) ?? '{}') as Kept
-    // Who came by the link of a match may have set something before anybody asked him
+    // Who once came by the link of a match may have set something before anybody asked him
     return kept.welcomed === false || !Object.keys(kept).length
   } catch {
     return false

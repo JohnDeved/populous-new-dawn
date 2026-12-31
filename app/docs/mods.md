@@ -229,6 +229,6 @@ Good places to begin: `step_person`, `init_person`, `add_mana`, `step_hut_birth`
 | `app/controls/actions.ts` | actions and their keys |
 | `app/windows/mods/` | the list, and the question before a new mod |
 
-Without a mod that is on, the page reads one entry of the browser's storage and loads nothing. The judges, scenes, recordings and the speed test never have mods, unless the address names them.
+Without a mod that is on, the page reads one entry of the browser's storage and loads nothing. The judges, scenes, recordings and the speed test never have mods, unless the address names them. A match has none at all: they rest until the player is back in the main menu (`match.md`).
 
 `node tests/page/mods.ts` tries all of this in Chromium, and `tests/mods.test.ts` in Node.

@@ -17,6 +17,10 @@ export function placeOf(code: string): Place {
 export const net = {
   /** Nothing comes through, and no line says so. */
   isCut: false,
+  /** The server is one that knows of no teams, and does not name who watches. */
+  isOld: false,
+  /** What the next pages say of their version, `version` and `time`. */
+  release: {} as Record<string, string>,
   /** Milliseconds one way. */
   delay: 10,
   /** The addresses that the pages have asked for. */
@@ -24,6 +28,13 @@ export const net = {
   /** What the pages have sent as text. */
   said: [] as string[],
 }
+/** Its words, without what is new. */
+const older = (text: string) =>
+  JSON.stringify(JSON.parse(text), (name, value) =>
+    ['team', 'number', 'wants', 'watching', 'watchers', 'cameras'].includes(name)
+      ? undefined
+      : value
+  )
 const later = (what: () => void) => void setTimeout(() => net.isCut || what(), net.delay)
 
 class PageSocket extends EventTarget {
@@ -33,21 +44,30 @@ class PageSocket extends EventTarget {
   private end: Socket | undefined
   constructor(url: string) {
     super()
-    const { pathname, search, searchParams } = new URL(url)
+    const { pathname, searchParams } = new URL(url)
+    for (const [name, value] of Object.entries(net.release)) searchParams.set(name, value)
     this.place = placeOf(pathname.split('/').at(-1)!)
     net.asked.push(searchParams)
     later(() => {
       if (this.readyState) return
       const { place } = this
-      const { status } = place.match.fetch(new Request(`http://x/${search}`))
+      const bring = (data: unknown) =>
+        later(() =>
+          this.tell('message', net.isOld && typeof data === 'string' ? older(data) : data)
+        )
+      const { status } = place.full
+        ? { status: 101 }
+        : place.match.fetch(new Request(`http://x/?${searchParams}`))
       if (status === 503) return this.close(true)
-      const end = (this.end = place.sockets.at(-1)!)
-      const isRefused = end.readyState !== WebSocket.OPEN
-      const bring = (data: unknown) => later(() => this.tell('message', data))
       later(() => {
         this.readyState = 1
         this.tell('open')
       })
+      // Then no object starts, and the Worker says so
+      if (place.full) return bring(JSON.stringify({ refused: 'limit' }))
+      const end = (this.end = place.sockets.at(-1)!)
+      end.pinged = null
+      const isRefused = end.readyState !== WebSocket.OPEN
       // What came before anybody listened
       for (const news of end.got.splice(0))
         bring(news instanceof Uint8Array ? news.buffer : JSON.stringify(news))
@@ -65,8 +85,10 @@ class PageSocket extends EventTarget {
       const { end } = this
       if (!end || end.readyState !== WebSocket.OPEN) return
       const answer = typeof data === 'string' && answers.get(data)
-      if (answer) later(() => this.tell('message', answer))
-      else
+      if (answer) {
+        end.pinged = new Date()
+        later(() => this.tell('message', answer))
+      } else
         this.place.match.webSocketMessage(
           end,
           typeof data === 'string' ? data : (data.slice().buffer as ArrayBuffer)

@@ -4,6 +4,7 @@
  *
  * One picture is: the shadow of the sun, the map of lamps, the sky, the world, soft distance and glow.
  */
+import { NETWORK } from '../../../bridge/situation.ts'
 import {
   cross,
   dFdx,
@@ -67,6 +68,8 @@ import { Water } from './water.ts'
 import { Weather } from './weather.ts'
 import { weatheredRoof } from './wet.ts'
 import { Wind } from './wind.ts'
+
+export { detailsFile } from './ground.ts'
 
 /** What each level leaves out. */
 const LEVELS = {
@@ -410,12 +413,15 @@ export class Hd {
     const { weather } = this
     // A map of shadows that rests must meet the same sun as before
     const rests = this.still > 2 && this.hasShadows
-    const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
+    const { shownTurn, stands } = stage.things
+    // The clock runs on in a pause
+    const turns = shownTurn + (stands ? 1 : turnPart)
+    const match = game.globals.session_flags & NETWORK ? turns / 12 : undefined
+    const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven, match)
     if (isNew) weather.takes(air)
     weather.strength = stage.sky.wind
     this.digs.look(turnPart)
     region.look(view)
-    const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
     const { x, y } = view.camera.value
     shadow.look(region, x / 2, y / 2, view.right.value)

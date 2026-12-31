@@ -50,8 +50,11 @@ export const NETWORK = 8
 export const NO_PLACE = 0x200000
 /** Bits of `tribe.flags`: a script says that the tribe has won or lost. */
 export const [HAS_WON, HAS_LOST] = [0x40000, 0x20000]
-/** Bits of `load_level_flags`: the tutorial, and the player leaves the result of a mission. */
-export const [TUTORIAL, LEAVES_RESULT] = [0x4000000, 0x8000000]
+/**
+ * Bits of `load_level_flags`: the tutorial, the player leaves the result of a mission, and he has quit, so Esc in
+ * the main menu does not lead back into it.
+ */
+export const [TUTORIAL, LEAVES_RESULT, HAS_QUIT] = [0x4000000, 0x8000000, 0x80000]
 /** Bit of `session_flags_2`: the player wants no hints and alarms. */
 export const NO_HINTS = 8
 /** Bit of `session_flags_2`, ours: bugs of the original are repaired. The original never reads it. */
@@ -105,3 +108,15 @@ export const isCovered = (game: Game): boolean =>
   !inMission(game) ||
   (game.globals.level_flags_1 & (MENU_OPEN | STATISTICS_OPEN)) !== 0 ||
   isBookOpen(game)
+
+/** An entry of a table of counters in a tribe's record. */
+export const counter = ({ engine }: Game, table: number, index: number) =>
+  engine.data.getInt16(table + 2 * index, true)
+
+/** Models of people who count, Braves to Firewarriors. */
+export const FOLLOWERS = [2, 3, 4, 5, 6]
+/** How many of them a tribe has. `nearby`: only near the camera. */
+export function followersOf(game: Game, tribe: Game['player'], nearby = false): number {
+  const table = nearby ? tribe.people_near_camera_by_model : tribe.people_by_model
+  return FOLLOWERS.reduce((sum, model) => sum + counter(game, table, model), 0)
+}

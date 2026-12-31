@@ -9,9 +9,11 @@ import {
   GLOBE,
   inMission,
   LEVELS,
+  MAIN_MENU,
   MISSIONS,
   MULTIPLAYER,
   PLAYING,
+  showsOptions,
   STAR_MAP,
 } from '../bridge/situation.ts'
 import { careful, complainer } from './careful.ts'
@@ -34,9 +36,12 @@ import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
+import { absent } from './late.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
+import { knows } from './match/line.ts'
+import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
 import { Strain } from './picture/strain.ts'
@@ -55,7 +60,9 @@ import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
 import { tellBrowser } from './windows/browser/browser.ts'
-import { createWindows } from './windows/windows.ts'
+import { createMatchWindow } from './windows/match/match.ts'
+import { createWindows } from './windows/place.tsx'
+import { createUpdate } from './windows/update/update.ts'
 
 /** Cue of a button. */
 const CLICK = 0x6a
@@ -80,8 +87,17 @@ const lines = listen()
 const complain = complainer()
 /** Set while a film loads, which needs the line more than what comes later. */
 let films: Films | undefined
-const line = createLine(import.meta.env.BASE_URL, () => films?.loads ?? false)
-const notes = createNotes(line, complain)
+const line = createLine(
+  import.meta.env.BASE_URL,
+  () => films?.loads ?? false,
+  import.meta.env.VITE_NAMES
+)
+const update = createUpdate({
+  name: import.meta.env.VITE_VERSION,
+  time: Number(import.meta.env.VITE_TIME),
+  game: import.meta.env.VITE_MATCH,
+})
+const notes = createNotes(line, update, complain)
 
 async function loadProgram(): Promise<Program> {
   const [module, description] = await Promise.all([
@@ -105,7 +121,7 @@ async function start() {
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first = recording?.mission ?? Number(address.get('mission'))
+  const first = recording?.mission ?? (update.comesBack ? 0 : Number(address.get('mission')))
   /** The campaign goes on from there: the star map comes, and not the mission. */
   const onMap =
     address.has('campaign') &&
@@ -123,7 +139,7 @@ async function start() {
     complain,
   })
   // For comparing with the original, see app/docs/picture.md
-  const look = { exact: address.has('exact'), webgl: address.has('webgl') }
+  const look = { exact: address.has('exact'), webgl: address.has('webgl'), tell: notes.fail }
   const picture = await createPicture(game, files, document.querySelector('canvas')!, look).catch(
     (error: unknown) => {
       if (document.createElement('canvas').getContext('webgl2')) throw error
@@ -186,8 +202,9 @@ async function start() {
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
-  // A program that drives the page wants the menu. ?welcome asks once more
-  const asks = address.has('welcome') || (isNewPlayer() && !navigator.webdriver)
+  /** It wants to play or test at once. */
+  const isProgram = navigator.webdriver || address.has('nowelcome')
+  const isNew = isNewPlayer()
   const pace = test ? undefined : new Pace()
   const strain = new Strain()
   for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
@@ -206,7 +223,7 @@ async function start() {
   const forMods = address.get('mods')
   const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
   /** Code of the room for a match, or `new` for a new one. */
-  const wantsMatch = address.get('match')
+  const link = address.get('match') ?? ''
   const mods = createMods({
     game,
     files,
@@ -217,9 +234,9 @@ async function start() {
     windows,
     settings,
     fetched: async path => readAll(await line.fetched(path)),
-    // What is compared or measured has none, unless the address asks for them. A match never has them: all
-    // players need the same game
-    only: wantsMatch !== null || (plain && forMods === null) ? [] : forMods?.split(','),
+    // What is compared or measured has none, unless the address asks for them
+    only: plain && forMods === null ? [] : forMods?.split(','),
+    rests: link !== '',
     play: mission => void flow.play(mission),
     ask: (...given) => askForMod(windows, ...given),
     tell: notes.fail,
@@ -238,7 +255,10 @@ async function start() {
       controls,
       sound,
       measure,
-      size: of => void (finger = of),
+      size(of) {
+        finger = of
+        document.documentElement.style.setProperty('--finger', String(of))
+      },
       steady: Boolean(test ?? player),
     })
   )
@@ -257,7 +277,7 @@ async function start() {
       return picture.inside()?.renderer.domElement
     },
     machine: () => watch.machine,
-    match: () => room?.match,
+    match: () => room.match,
     lines,
     mods,
     show: (...given) => showReport(windows, ...given),
@@ -269,43 +289,28 @@ async function start() {
     settings,
     presets: PRESETS,
     controls,
-    mods: wantsMatch === null ? mods : undefined,
+    mods,
     tell: notes.fail,
     onReport: reports.open,
   })
   add('settings window', page)
   if (address.has('performance')) measure(true)
-  const room = wantsMatch === null ? undefined : await openRoom()
-  /** Only who comes for a match needs its files. */
-  async function openRoom() {
-    const [{ createRoom }, { createMatchWindow }] = await Promise.all([
-      import('./match/room.ts'),
-      import('./windows/match/match.ts'),
-    ])
-    const made = createRoom({
-      game,
-      files,
-      settings,
-      sound,
-      play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
-      menu: () => void flow.title(MULTIPLAYER),
-    })
-    add('room', made)
-    add(
-      'match window',
-      createMatchWindow({
-        game,
-        windows,
-        room: made,
-        settings,
-        ownMenus: interfaces.ownMenus,
-        tell: notes.fail,
-      })
-    )
-    // A new version of the page takes the old files off the server, and a match is long
-    void import('./windows/report/page.tsx').catch(() => {})
-    return made
-  }
+  const room = createRoom({
+    game,
+    files,
+    settings,
+    sound,
+    play: setUp => void flow.change(async () => (await flow.boot(), await setUp())),
+    menu: () => void flow.title(MULTIPLAYER),
+    rest: () => mods.rest(true),
+    reach: update.reach,
+    updateFor: update.inRoom,
+    stands: () => flow.ready && picture.isSettled,
+    look: () => camera.look,
+    opens: () => camera.opens,
+  })
+  add('room', room)
+  add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))
@@ -315,10 +320,17 @@ async function start() {
     test?.open()
     player?.begin()
   }
-  const menu = ['Menu', () => void flow.title()] as const
+  /** Out of a match it leads to the room, as every way does. */
+  const menu = [
+    'Menu',
+    () => {
+      const isOn = room.state === 'loads' || room.state === 'plays'
+      void flow.title(isOn ? MULTIPLAYER : undefined)
+    },
+  ] as const
   // A program that drives the page only sees it with ?browser
   const tells =
-    address.has('browser') || !(plain || navigator.webdriver)
+    address.has('browser') || !(plain || isProgram)
       ? tellBrowser(windows, address.has('browser'), complain)
       : undefined
   const flow = createFlow({
@@ -327,7 +339,7 @@ async function start() {
     parts,
     controls,
     camera,
-    leaves: room?.stop,
+    leaves: room.stop,
     prepare,
     around: {
       files: mods.around.files,
@@ -345,7 +357,7 @@ async function start() {
       reports.stop(error, [['Try again', flow.retry], menu])
     },
     rescue(error) {
-      if (room?.match) {
+      if (room.match) {
         // The seat is his for a minute
         reports.stop(error, [['Join again', reload], menu])
         return reload
@@ -374,6 +386,20 @@ async function start() {
     mods,
   })
   if (isGame) add('automatic save', saveByItself(game, saves))
+  // Only a build has a release.json
+  const watches = Boolean(import.meta.env.VITE_NAMES) && isGame && !look.exact
+  update.join(
+    {
+      game,
+      saves,
+      art: interfaces.art,
+      isCalm: () => flow.ready && !show.playing && room.state === 'none',
+      waits: () => room.state === 'waits',
+      updates: room.updates,
+      menu: () => flow.title(MAIN_MENU),
+    },
+    watches
+  )
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
@@ -446,7 +472,7 @@ async function start() {
     time += dt * 1000
     if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
-      flow.run(room?.time(time) ?? time)
+      flow.run(room.time(time))
     }
     if (!flow.ready && !flow.loads) return
     const window = {
@@ -457,9 +483,12 @@ async function start() {
       fingers: controls.fingers,
       finger,
       full: offer(),
+      talks: room.state === 'plays' && !room.watches,
     }
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock
+    const guide = room.guide(turnPart)
+    camera.follow(guide?.look, guide?.seat)
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
     camera.isFree = hd !== 'off' && !look.exact
@@ -496,9 +525,15 @@ async function start() {
     }
     work = performance.now() - begun
   }
-  notes.waits = () => (show.playing ? show.waits : flow.loads)
+  notes.waits = () =>
+    show.playing
+      ? show.waits
+      : flow.loads ||
+        picture.dresses ||
+        // The page of the settings, and what the player chooses there
+        (absent.size > 0 && showsOptions(game))
 
-  /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
+  /** The questions for a new player. Whatever fails here, the game comes and says what is wrong. */
   async function welcome() {
     try {
       // The letters, and the wall of the menus
@@ -525,35 +560,32 @@ async function start() {
     windows,
     films: show,
     settings,
+    room,
     flow,
     play,
     restart,
     saves,
     mods,
     reports,
-    room,
   }
   Object.assign(globalThis, forConsole)
-  dropMods(wantsMatch === null ? mods : undefined, notes.fail)
+  dropMods(mods, notes.fail)
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
+  // Before whatever he came to play, such as a mission or the match of a friend, but not when he comes back into a
+  // match. ?welcome asks once more
+  const asks = address.has('welcome') || (isNew && !plain && !isProgram && !knows(link))
+  if (asks && !update.comesBack) await welcome()
   if (scene) await showScene(scene)
   else if (test) await test.run()
+  else if (update.comesBack) await update.comeBack()
+  else if (link) await flow.title(MULTIPLAYER)
   else if (onMap) await flow.campaign(first)
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()
-  else if (room) {
-    // Now he wants to play. The questions come at the next visit
-    if (asks) settings.set('welcomed', false)
-    await flow.title(MULTIPLAYER)
-    if (wantsMatch === 'new') room.create()
-    else room.enter(wantsMatch!)
-  } else {
-    if (asks && !address.has('levels')) await welcome()
-    await flow.title(address.has('levels') ? LEVELS : undefined)
-  }
+  else await flow.title(address.has('levels') ? LEVELS : undefined)
 }
 
 if (address.has('viewer')) {

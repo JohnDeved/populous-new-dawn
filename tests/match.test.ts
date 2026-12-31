@@ -76,7 +76,8 @@ const SHORT: Plan[] = [
     players: 2,
     seconds: 60,
     delay: [40, 120],
-    jitter: 15,
+    // With some other numbers a player has lost before the game breaks, and says nothing any more
+    jitter: 16,
     armageddon: 400,
     troubles: [{ at: 45, who: 1, what: 'break' }],
   },

@@ -1,0 +1,7 @@
+# For Cloudflare. The page fetches a file before import() asks for it, and then no server is asked again. Their
+# names hold their content. Only an hour, because the answer that a file is missing gets this too
+/assets/*
+  Cache-Control: public, max-age=3600
+# It says which release the server has
+/release.json
+  Cache-Control: no-store

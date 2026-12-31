@@ -2,7 +2,7 @@
  * Plays recorded games with the engine in WebAssembly, and compares the state with what was recorded.
  *
  *     node tests/original/replay.ts [FILE ...]      without files: all of tests/player/recordings/
- *     node tests/original/replay.ts stonehead-report-...zip   the report of a player, as it is
+ *     node tests/original/replay.ts stonehead-report-...zip   the report of a player, as it is, also of a match
  *     node tests/original/replay.ts --wins [--activity] [FILE ...]   check the clock and time the first victory
  *     --at-once 4    so many at the same time, as a rule one for each core
  *     --whole        every game in one go. As a rule long ones are played in pieces, see pieces.ts
@@ -20,6 +20,7 @@ import { parseArgs } from 'node:util'
 import { SUM_EVERY } from '../../app/developer/record.ts'
 import {
   checksum,
+  gunzip,
   IN_REPORT,
   leaveLandOut,
   Playback,
@@ -33,9 +34,11 @@ import {
 import { readProgram } from '../../bridge/built.ts'
 import { Clock, SHOW_TURN, TURN } from '../../bridge/clock.ts'
 import { Game } from '../../bridge/game.ts'
+import type { MatchFile } from '../../bridge/match-file.ts'
 import { LOST, WON } from '../../bridge/situation.ts'
 import { Activity } from '../player/activity.ts'
 import { packedFiles } from '../packs.ts'
+import { tellMatch } from './match-report.ts'
 import { canCut, countPieces, Cutter, goOn, meets, nameOf, readPiece, Start } from './pieces.ts'
 import { createPool, serve, sharedProgram } from '../pool.ts'
 
@@ -321,9 +324,17 @@ async function work({ file, wins, count, piece }: Task): Promise<Answer> {
     const content = read(file)
     const contents = await readReport(content)
     const report = contents.get('report.json')
-    if (report) {
-      const { kind, words, version, picture } = JSON.parse(Buffer.from(report).toString())
+    const told = report && JSON.parse(Buffer.from(report).toString())
+    if (told) {
+      const { kind, words, version, picture } = told
       lines.push(`${kind}: ${words || 'no words'}\n(version ${version}. ${picture})`)
+    }
+    const match = contents.get('match.json.gz')
+    if (match) {
+      const orders = JSON.parse(new TextDecoder().decode(await gunzip(match))) as MatchFile
+      const { lines: about, different } = await tellMatch(orders, told ?? {})
+      const seconds = (performance.now() - before) / 1000
+      return { different, lines: [...lines, ...about], turns: orders.turns, seconds }
     }
     if (!contents.has(IN_REPORT)) {
       lines.push(`    ${short}: no recorded game`)

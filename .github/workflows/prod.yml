@@ -3,6 +3,8 @@ name: Prod
 # Moves all visitors to a version that "Preview publish" has uploaded. Nothing is built here.
 # "Preview publish" starts it for each commit on main. By hand it is the way back: start it with the
 # version that the last run has shown. The next commit on main then goes to prod again.
+# Pages that are open do not hear of a way back: they stay on the newer version until they are loaded
+# again. A repair as a new commit reaches them.
 on:
   workflow_call:
     inputs:

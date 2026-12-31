@@ -20,7 +20,6 @@ import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { carryOut } from '../../app/controls/at-once.ts'
 import { CameraMan } from '../../app/controls/camera.ts'
-import { greyOut } from '../../app/flow.ts'
 import { placeButtons } from '../../app/interface/messages/box.ts'
 import { stepFade } from '../../app/interface/game-menu/game-menu.ts'
 import { runTooltip } from '../../app/interface/messages/tooltip.ts'
@@ -195,11 +194,8 @@ function* pictures(): Generator<number> {
 const GROWTH = 20
 /** What the page has asked for. */
 const asked = new Set<string>()
-/**
- * Packs that it lets go of when another mission begins, see `Files.keep`. The browser takes the icon when
- * it likes, and the manifest shows that the line works, see `late`.
- */
-const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-|icon\.ico|manifest/
+/** Packs that it lets go of when another mission begins, see `Files.keep`. The browser takes the icon when it likes. */
+const COMES_AGAIN = /packs\/(land|models|ambience|drums|drone)-|icon\.ico/
 
 const files = packedFiles()
 const game = new Game(readProgram(), { readFile: files.read })
@@ -222,10 +218,7 @@ async function replay(
 ) {
   await files.load('core', `mission ${mission}`)
   if (booted) game.engine.call('open_pause_menu')
-  else {
-    game.boot()
-    greyOut(game)
-  }
+  else game.boot()
   booted = true
   if (how === 'again') game.restart()
   else game.start(mission, how)

@@ -3,7 +3,7 @@
  * the keys, before a game and in a mission. Every setting must change what it is for, at once and after
  * the page was loaded again.
  *
- *     node tests/page/settings.ts [sizes | values | keys | slow | front ...]      without words: all of it
+ *     node tests/page/settings.ts [sizes | values | keys | front ...]      without words: all of it
  *     node tests/page/settings.ts sizes phone                                     only this size
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/settings-*.png.
@@ -418,6 +418,35 @@ if (runs('values')) {
   say((await standards()).length > 0, 'Reset all asks')
   await press(page, '.pop-buttons button', 'Sure?', false)
   say(!(await standards()).length, 'Reset all', await standards())
+
+  // What Auto comes to stands there at once, also while the picture is still made. This window has more pixels than
+  // 2D-HD draws
+  await page.setViewportSize({ width: 2600, height: 1500 })
+  await press(page, '.pop-tabs button', 'Graphics', false)
+  for (const [label, choice, share, edges] of [
+    ['Look', '2D-HD', '97', 'MSAA 4x'],
+    ['Modern light', 'Low', '97', 'Off'],
+    ['Look', 'Original', '100', 'MSAA 4x'],
+  ] as const) {
+    await page.waitForFunction('document.querySelector("canvas").width === 2600')
+    const list = page
+      .locator('.pop-row', { has: page.getByText(label, { exact: true }) })
+      .locator('.pop-dropdown')
+    await list.locator('> button').click()
+    await list.locator('.pop-options button', { hasText: choice }).click()
+    const words = await Promise.all(
+      [
+        ['Speed and sharpness', 'World resolution'] as const,
+        ['Edges', 'Smooth edges'] as const,
+      ].map(([where, name]) => partOf(page, where, name).textContent())
+    )
+    const wants = [`Auto (${share}\u00a0%)`, `Auto (${edges})`]
+    say(String(words) === String(wants), `${label} ${choice}: ${words}`)
+    await page.evaluate('picture.settled')
+    // The resolution can be a bit less than that while the card has too much to do
+    const about = String(await page.evaluate('picture.about()'))
+    say(about.includes(`edges ${edges}, resolution auto`), 'and so it is', about)
+  }
   await page.context().close()
 }
 
@@ -633,45 +662,6 @@ if (runs('keys')) {
   say((await field('Call to arms').textContent()) === 'B', 'and what had none')
   await close()
   say((await pauses('p')) && !(await pauses('u')), 'Pause is on P')
-  await page.context().close()
-}
-
-// Slowly loaded -------------------------------------------------------------------------------
-
-if (runs('slow')) {
-  const page = await open([1280, 720], false)
-  // There is no line at first, and then a slow one. The browser would never ask again for a program file
-  // that did not come
-  let [works, asked, early] = [false, 0, 0]
-  await page.route(/(?:page|place)\.tsx|manifest/, async route => {
-    const isProgram = route.request().url().includes('.tsx')
-    if (isProgram && !works) early++
-    if (!works) return route.abort()
-    if (isProgram) asked++
-    await new Promise(done => setTimeout(done, 1500))
-    return route.continue()
-  })
-  page.removeAllListeners('console')
-  await load(page, 1)
-  await pause(page)
-  const askForThem = () =>
-    page.evaluate(number => void game.engine.call('open_menu', number), OPTIONS)
-  await askForThem()
-  await page.getByText('The settings do not come').first().waitFor({ timeout: 3000 })
-  say(!early, 'without a line the page says so, and asks for no program file', early)
-  works = true
-  await askForThem()
-  await until(page, OPTIONS)
-  const flags = () => page.evaluate(() => [game.globals.level_flags, game.globals.level_flags_2])
-  const before = String(await flags())
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press('ArrowDown', { delay: 40 })
-    await page.keyboard.press('Enter', { delay: 40 })
-  }
-  const shown = await page.locator('.pop-window').count()
-  say(!shown && String(await flags()) === before, 'until the page is there the keys change nothing')
-  await page.waitForSelector('.pop-window', { timeout: 30_000 })
-  say(asked >= 2, 'and with the line it comes', asked)
   await page.context().close()
 }
 

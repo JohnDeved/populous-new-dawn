@@ -5,11 +5,13 @@
  * What has to happen while the page is hidden hangs on what the server sends, and not on timers: browsers
  * let those of a hidden page run once a minute.
  */
-import type { RoomSeat } from '../parts.ts'
+import type { RoomPlace, RoomSeat, Watcher } from '../parts.ts'
 
 const SERVER = 'wss://match.stonehead.app/match/'
 /** Where the browser keeps the secret ids: with it a player gets his seat back. So many rooms, the newest. */
 const [PLACE, ROOMS] = ['match', 4]
+/** Where a tab keeps its place in the waiting room, so that a reload leads back there. */
+const SEAT = 'match place'
 /** The letters of a code: none that look like another one. */
 const [LETTERS, LENGTH] = ['abcdefghjkmnpqrstuvwxyz23456789', 12]
 /** Milliseconds from one look at the line to the next, and between pings in a match and in a room. */
@@ -32,34 +34,65 @@ const [TELLS, CHANGED, LEAST] = [10_000, 0.1, 5]
 /** So many of the last ways are looked at. A new line measures them at once, because a page that loads is late. */
 const WAYS = 5
 
+/** The numbers of the spectators begin after the seats. */
+export const SEATS = 4
+
 const EVENTS = ['online', 'visibilitychange'] as const
 
 /** What the server says of a room. */
 export interface Told {
   seats: (RoomSeat | null)[]
-  /** -1 without a seat: a spectator. One whose seat is out can be a spectator too. */
+  /** From 4 on he is a spectator. One whose seat is out can be a spectator too. */
   you: number
   host: number
   playing: boolean
   options: unknown
   choice: number
-  /** The names of the spectators. */
-  watchers: string[]
+  watching: Watcher[]
+  /** The match runs and somebody watches it, so the pages of the players say where they look. */
+  cameras?: true
 }
-export type Refused = 'version' | 'over' | 'full' | 'again' | 'kicked' | 'gone' | 'id' | 'flood'
+/**
+ * The same from a server that knows no teams, and of the spectators only the names. And a page that was loaded before
+ * there were teams in the seats has them in the options of its room: 2 to 4 are teams, 1 is alone. A host can say
+ * anything there.
+ */
+function read({ seats, watching, watchers = [], ...rest }: Told & { watchers?: string[] }): Told {
+  const { teams } = (rest.options ?? {}) as { teams?: unknown[] }
+  return {
+    ...rest,
+    seats: seats.map((one, seat) => {
+      const team = [2, 3, 4].find(number => number === teams?.[seat])
+      return one && { ...one, team: team ? SEATS + team : teams ? seat : (one.team ?? seat) }
+    }),
+    watching: watching ?? watchers.map((name, i) => ({ who: SEATS + i, name })),
+  }
+}
+export type Refused =
+  | 'version'
+  | 'over'
+  | 'full'
+  | 'again'
+  | 'kicked'
+  | 'gone'
+  | 'limit'
+  | 'id'
+  | 'flood'
 
 export interface LineTells {
   told(room: Told): void
   chat(from: number, text: string): void
   bytes(message: Uint8Array): void
-  /** The games of the players are not equal. */
-  differs(): void
+  /** Where a player has looked, for those who watch. */
+  camera(from: number, message: Uint8Array): void
+  /** The games of the players are not equal after this turn. */
+  differs(turn: number): void
   /** The last way there and back in milliseconds, and what it usually is. */
   trip(last: number, usual: number): void
   /** The line is gone. Before each new try. */
   broken(): void
-  /** There are no more tries. */
-  over(why: Refused | 'silent'): void
+  /** There are no more tries. `next`: the code of the room where the players of a match that is over go on. */
+  over(why: Refused | 'silent', next?: string): void
 }
 
 export interface Line {
@@ -82,14 +115,18 @@ export function newCode(): string {
 
 /** If the browser keeps nothing they last as long as the page. */
 let ids: Record<string, string> = {}
-function idOf(code: string): string {
+/** This browser has been in the room, and may have a place there. */
+export function knows(code: string): boolean {
   try {
-    ids = JSON.parse(localStorage.getItem(PLACE) ?? '{}')
+    ids = Object(JSON.parse(localStorage.getItem(PLACE) ?? '{}'))
   } catch {
     // Broken, or the browser refuses
   }
+  return code in ids
+}
+function idOf(code: string): string {
   const id =
-    ids[code] ??
+    (knows(code) && ids[code]) ||
     Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
       byte.toString(16).padStart(2, '0')
     ).join('')
@@ -101,18 +138,59 @@ function idOf(code: string): string {
   return id
 }
 
+/** The place of this tab in this room, or none. */
+function placeIn(code: string): RoomPlace {
+  try {
+    const [room, place] = JSON.parse(sessionStorage.getItem(SEAT) ?? '[]')
+    if (room === code) return place
+  } catch {}
+  return {}
+}
+/** What was said in the room, and what he was typing, for the page that an update loads. */
+const TALK = 'match talk'
+export function keepTalk(code: string, lines: readonly object[], draft: string) {
+  try {
+    sessionStorage.setItem(TALK, JSON.stringify([code, lines, draft]))
+  } catch {}
+}
+/** Only once. */
+export function takeTalk<T>(code: string): { lines: T[]; draft: string } {
+  try {
+    const [room, lines, draft] = JSON.parse(sessionStorage.getItem(TALK) ?? '[]')
+    sessionStorage.removeItem(TALK)
+    if (room === code) return { lines, draft }
+  } catch {}
+  return { lines: [], draft: '' }
+}
+function keepPlace(code: string, place?: RoomPlace) {
+  try {
+    if (place) sessionStorage.setItem(SEAT, JSON.stringify([code, place]))
+    else sessionStorage.removeItem(SEAT)
+  } catch {}
+}
+
 /**
- * `fresh`: the room is made if there is none. `have` is asked before each try: the last closed turn that the
- * page has. `own` is for tests.
+ * `fresh`: the room is made if there is none, and with `host` he would like to be its host. `have` and `name` are
+ * asked before each try: the last closed turn that the page has, and what he is called by then. `place`: where he
+ * would like to be in the room. `own` is for tests.
  */
 export function openLine(
-  where: { code: string; name: string; fresh: boolean; have(): number },
+  where: {
+    code: string
+    name(): string
+    fresh: boolean
+    host?: boolean
+    have(): number
+    place?: RoomPlace
+  },
   tells: LineTells,
   { Socket = WebSocket, now = () => performance.now() } = {}
 ): Line {
-  const { code, name, have } = where
+  const { code, name, host, have } = where
   const id = idOf(code)
   let { fresh } = where
+  /** Before the match a seat is lost with the line. So a new line asks for the last place, also after a reload. */
+  let place = where.place ?? placeIn(code)
   let socket: WebSocket | undefined
   let again: ReturnType<typeof setTimeout> | undefined
   let over = false
@@ -120,6 +198,8 @@ export function openLine(
   let plays = false
   /** The server wants no word from a spectator. */
   let watches = false
+  /** The match is over. Then a word would only wake the server, and cost it all orders of the match once more. */
+  let ended = false
   /** This page has had a seat in the room. If its player is out later, the page goes on as it was. */
   let played = false
   let tries = 0
@@ -136,10 +216,17 @@ export function openLine(
 
   function open() {
     clearTimeout(again)
-    const about = new URLSearchParams({ id, name, version: import.meta.env?.VITE_MATCH ?? '' })
+    const about = new URLSearchParams({
+      id,
+      name: name(),
+      version: import.meta.env?.VITE_MATCH ?? '',
+      time: import.meta.env?.VITE_TIME ?? '',
+    })
     if (fresh) about.set('new', '1')
+    if (fresh && host) about.set('host', '1')
     if (have()) about.set('have', String(have()))
     if (played) about.set('played', '1')
+    for (const [what, value] of Object.entries(place)) about.set(what, String(Number(value)))
     const own = (socket = new Socket(`${SERVER}${code}?${about}`))
     own.binaryType = 'arraybuffer'
     // What an old one still brings is nothing to us
@@ -171,14 +258,16 @@ export function openLine(
   }
   function close() {
     over = true
+    // Who leaves comes anew
+    keepPlace(code)
     drop()
     clearTimeout(again)
     clearInterval(looks)
     for (const event of EVENTS) removeEventListener(event, retry)
   }
-  function end(why: Refused | 'silent') {
+  function end(why: Refused | 'silent', next?: string) {
     close()
-    tells.over(why)
+    tells.over(why, next)
   }
   /** The network is back, or somebody looks at the page again. */
   function retry() {
@@ -187,28 +276,45 @@ export function openLine(
     open()
   }
 
-  function hear(data: string | ArrayBuffer) {
+  function works() {
     heard = now()
     doubts = 0
     if (heard - began > LASTS) [tries, lost] = [0, undefined]
+  }
+  function hear(data: string | ArrayBuffer) {
+    if (data === 'pong') {
+      measured(now() - pinged)
+      // The platform gives it also for a match that stands still. For a spectator it may: without a player it does
+      return plays && !watches ? undefined : works()
+    }
+    works()
     if (typeof data !== 'string') {
       if (heard - spoke >= 1000 && !watches) give('here')
       return tells.bytes(new Uint8Array(data))
     }
-    if (data === 'pong') return measured(heard - pinged)
     const said = JSON.parse(data)
     if (said.refused === 'flood') broke(FLOOD)
-    else if (said.refused) end(said.refused)
-    else if (said.differs !== undefined) tells.differs()
+    else if (said.refused) end(said.refused, said.next)
+    else if (said.differs !== undefined) tells.differs(said.differs)
+    else if (said.camera !== undefined)
+      tells.camera(
+        said.from,
+        Uint8Array.from(atob(said.camera), letter => letter.charCodeAt(0))
+      )
     else if (said.chat !== undefined) tells.chat(said.from, said.chat)
     else if (said.seats) {
-      const room: Told = said
+      const room = read(said)
       fresh = false
       const me = room.seats[room.you]
+      if (!room.playing) {
+        place = me ? { seat: room.you, team: me.team } : { watch: true }
+        keepPlace(code, place)
+      }
       const isIn = Boolean(me && !me.out)
       played ||= isIn
       const runs = room.playing && room.seats.some(one => one && !one.out)
       watches = runs && !isIn && !(me && played)
+      ended = room.playing && !runs
       plays = runs && (isIn || watches)
       tells.told(room)
     }
@@ -225,8 +331,8 @@ export function openLine(
     const isNew = told
       ? Math.abs(usual - told.trip) > LEAST + CHANGED * told.trip
       : ways.length > WAYS / 2
-    if (isNew && !watches && heard - (told?.at ?? -TELLS) >= TELLS) {
-      told = { trip: usual, at: heard }
+    if (isNew && !watches && !ended && now() - (told?.at ?? -TELLS) >= TELLS) {
+      told = { trip: usual, at: now() }
       line.say({ trip: Math.round(usual) })
     }
     tells.trip(trip, usual)

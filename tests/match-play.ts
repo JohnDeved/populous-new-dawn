@@ -30,27 +30,31 @@ export const skip = !isBuilt() || !isPacked()
 
 export const files = packedFiles()
 let program = sharedProgram
+type Complain = (error: unknown) => void
+const fails: Complain = error => {
+  throw error
+}
 /** A game before its main menu, with the files of a map. */
-export async function booted(map: number): Promise<Game> {
+export async function booted(map: number, complain: Complain = fails): Promise<Game> {
   await files.load('core', `mission ${map}`)
-  const game = new Game((program ??= readProgram()), {
-    readFile: files.read,
-    complain(error) {
-      throw error
-    },
-  })
+  const game = new Game((program ??= readProgram()), { readFile: files.read, complain })
   game.boot()
   return game
 }
 
-/** A match once more from its file, all at once. Gives the sum of its last turn. */
-export function again(game: Game, { plan, turns, orders }: MatchFile): number {
+/** A match once more from its file, all at once. Gives the sum of its last turn. `watch` gets it before that. */
+export function again(
+  game: Game,
+  { plan, turns, orders }: MatchFile,
+  watch = (_match: Match) => {}
+): number {
   const match = new Match(game, plan, { send() {}, now: () => 0 })
   const records = orders.flatMap(([turn, ...rest]) => [
     ...new Uint8Array(Uint32Array.of(turn!).buffer),
     ...rest,
   ])
-  match.hear(Uint8Array.of(...new Uint8Array(Uint32Array.of(turns).buffer), ...records))
+  match.hear(Uint8Array.from([...new Uint8Array(Uint32Array.of(turns).buffer), ...records]))
+  watch(match)
   while (match.certainTurn < turns) match['playCertain']()
   const sum = sumOf(game.engine)
   match.end()
@@ -61,7 +65,8 @@ export function again(game: Game, { plan, turns, orders }: MatchFile): number {
  * In turn 40 everybody gets an army, and spells again and again, so that something happens. `storm`: spells fall
  * from the sky too, every kind of them, and burnt ground cools in seconds and not in minutes.
  */
-export function stage(game: Game, { people = 30, storm = false, armageddon }: Plan): void {
+export function stage(game: Game, { people = 30, storm = false, armageddon, bare }: Plan): void {
+  if (bare) return
   const { engine, state } = game
   const create = (kind: number, model: number, seat: number, x: number, y: number) =>
     engine.borrow(8, at => {
@@ -155,6 +160,8 @@ export interface Plan {
   /** The turn in which an Armageddon begins. */
   armageddon?: number
   troubles?: Trouble[]
+  /** Nothing but what the players do, so that it plays again from its file. */
+  bare?: boolean
 }
 export interface Result {
   turns: number
@@ -260,7 +267,6 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     }
     join(fresh = false) {
       const { match, seat } = this
-      match?.reconnected()
       const [up, down] = [this.line(), this.line()]
       const have = String(match?.closed ?? 0)
       const page = place.join(`player${seat}`, { have, ...(fresh && { new: '1' }) })
@@ -274,8 +280,11 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       this.link = link
       socket.heard = data => down(() => this.link === link && this.hear(data))
       socket.closed = () => {
-        if (this.link === link)
-          setTimeout(() => this.gone || this.link !== link || this.join(), REJOINS)
+        if (this.link !== link) return
+        // What is still on its way is lost
+        this.link = undefined
+        this.match?.reconnected()
+        setTimeout(() => this.gone || this.link || this.join(), REJOINS)
       }
       for (const news of socket.got.splice(0))
         socket.heard(news instanceof Uint8Array ? news : JSON.stringify(news))
@@ -287,7 +296,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         assert.ok(!said.refused, `refused: ${said.refused}`)
         if (said.differs !== undefined) {
           result.told++
-          match?.again()
+          match?.again(said.differs)
         }
         if (!said.seats) return
         const ready = said.seats.filter((one: { ready: boolean } | null) => one?.ready).length

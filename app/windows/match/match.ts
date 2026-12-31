@@ -2,46 +2,59 @@
  * The windows of a match: the room in place of the original's menu Multiplayer, and the chat over the
  * world. The room itself is in app/match. Here is only decided what shows.
  */
-import type { ComponentType } from 'react'
+import { createElement } from 'react'
 import type { Game } from '../../../bridge/game.ts'
 import { inMission, MENUS, MULTIPLAYER } from '../../../bridge/situation.ts'
-import { late } from '../../late.ts'
-import type { Part, Room, Settings, Windows } from '../../parts.ts'
+import type { Mods, Part, Room, Settings, Windows } from '../../parts.ts'
 import { createPeople, type People } from './people.ts'
-
-const NO_PAGE =
-  'The page for matches could not be loaded. There may be a new version, so please load the page again, or look at the connection'
+import { RoomPage } from './room.tsx'
+import { TalkLayer } from './talk.tsx'
 
 export interface Needs {
   game: Game
   windows: Windows
   room: Room
+  /** Code of the room that the address leads to, or `new` for a new one. */
+  link: string
   /** For the name of the player. */
   settings: Pick<Settings, 'get'>
-  /** Menus that nobody draws, see `createInterface`. */
-  ownMenus: Set<number>
-  /** Shows the player an error. */
-  tell(error: Error): void
+  mods: Pick<Mods, 'all'> & { rest(on: boolean): boolean }
 }
 /** What the components get. */
 export interface Given extends Pick<Needs, 'game' | 'room' | 'settings'> {
   people: People
+  /** The address of the page had a code that is none. */
+  isWrong: boolean
+  /** Mods run. Before a match the page is loaded again without them. */
+  hasMods(): boolean
   /** Back to the main menu. */
   onBack(): void
 }
 
-/** From here on the menu Multiplayer is ours. */
+/** The menu Multiplayer is ours. */
 export function createMatchWindow(needs: Needs): Part {
-  const { game, windows, room, settings, ownMenus, tell } = needs
-  ownMenus.add(MULTIPLAYER)
-  const people = createPeople(room)
+  const { game, windows, room, settings, mods } = needs
+  let { link } = needs
   let shown: 'room' | 'talk' | undefined
   let close: (() => void) | undefined
-  /** Both at once: during a match the server may get a new version, and has the old files no more. */
-  const pages = late(() => Promise.all([import('./room.tsx'), import('./talk.tsx')]))
-  const load = () => Promise.all([windows.react(), pages()])
-  const onBack = () => void game.engine.call('menu_back_to_root')
-  const given: Given = { game, room, settings, people, onBack }
+  let left = ''
+  const given: Given = {
+    game,
+    room,
+    settings,
+    people: createPeople(room),
+    isWrong: false,
+    hasMods: () => mods.all.some(({ on }) => on),
+    onBack() {
+      leave()
+      game.engine.call('menu_back_to_root')
+    },
+  }
+  /** Out of the room and out of its address. The mods start again. */
+  function leave() {
+    room.leave()
+    mods.rest(false)
+  }
 
   function wanted(): typeof shown {
     const { state } = room
@@ -51,39 +64,31 @@ export function createMatchWindow(needs: Needs): Part {
     // The game has a picture of its own while it loads
     return isHere && state !== 'loads' && state !== 'plays' ? 'room' : undefined
   }
-  async function open(what: 'room' | 'talk') {
-    let gone = false
-    close = () => void (gone = true)
-    const loaded = await load().catch((error: unknown) => {
-      if (gone) return
-      tell(new Error(NO_PAGE, { cause: error }))
-      if (what === 'talk') return
-      room.leave()
-      onBack()
-    })
-    if (gone || !loaded) return
-    const [{ createElement }, [{ RoomPage }, { TalkLayer }]] = loaded
-    const page: ComponentType<Given> = what === 'room' ? RoomPage : TalkLayer
-    close = windows.add(`match ${what}`, () => createElement(page, given))
-  }
   function look() {
     const now = wanted()
     if (now === shown) return
     close?.()
     close = undefined
     shown = now
-    if (now) void open(now)
+    if (!now) return
+    const code = link
+    link = ''
+    if (code === 'new') room.create()
+    given.isWrong = Boolean(code) && code !== 'new' && !room.enter(code)
+    const Page = now === 'room' ? RoomPage : TalkLayer
+    close = windows.add(`match ${now}`, () => createElement(Page, given))
   }
   // Not only with the next tick: when a match begins, the next one comes after its files
   room.on(look)
-  // So that nobody waits for it. If it does not come now, it is asked for once more
-  load().catch(() => {})
-  let left = ''
+
   return {
     mission: look,
     screen: look,
     tick() {
+      const last = shown
       look()
+      // With Esc
+      if (last === 'room' && !shown && room.state !== 'loads' && room.state !== 'plays') leave()
       // The engine does not see what the player does here, and would begin the Rolling Demo
       if (shown === 'room') game.globals.menu_idle_since = game.milliseconds
     },

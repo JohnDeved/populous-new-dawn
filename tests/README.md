@@ -66,10 +66,20 @@ With the real mouse, keys and fingers in Chromium: `node tests/page/FILE`.
 | `settings.ts`, `welcome.ts`, `windows.ts`, `mods.ts` | our settings; the questions for a new player; windows made with React; mods |
 | `full-screen.ts`, `rolling.ts`, `lost.ts` | the full screen; the Rolling Demo; a lost graphics card |
 | `../saves.ts --page`, `tabs.ts` | saved games; the same in several tabs |
-| `line.ts`, `errors.ts` | a slow or broken line; errors of each part |
+| `line.ts`, `release.ts`, `update.ts`, `errors.ts` | a slow or broken line; a new release while pages are open, and the card for it, both also in Firefox and WebKit; errors of each part |
 | `price.ts` | what each pass of a picture costs a real card: ten frozen scenes, old and new code in turn |
+| `room.ts` | the room of a match and its chat, with a mouse and on phones |
 | `report.ts` | reports of players: the window, the file, and the replay of it |
-| `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page |
+| `match.ts` | a match of two to four pages with the real server: the room, clicks, equal games, a long way, a cut line, a reload, a hidden page, and what the report of a player says of it |
+
+## Does an order of the enemy disturb the player?
+
+When an order of the enemy arrives, the match goes back and plays the last turns again. `match-clicks.test.ts` asks whether the player notices: a hand does every kind of click and key, and the most common gestures with fingers, once with an enemy who stands still, and once with one who orders all the time. Orders, screen and memory have to be the same, and the engine has to get each order.
+
+- `match-acts.ts` is the table of what the hand does. A line is `name: [what he does, orders, what changes on the screen]`. The words come from the test, so write a new line with empty ones and it tells them. Then compare them with what the original does.
+- `match-hand.ts` is the hand, and the scene with everything one can click.
+- `match-waits.test.ts` does the same acts while his own orders wait two turns and more, or while the server lets them count later. He goes on at once: a quick click on somebody else and one on the ground, and after some acts also a box, a spell, a hut or a row of orders. The right people have to go, no click may be lost, and none may become a box. A building or a guard post in his hand has to stay under the pointer.
+- The last part of `match-clicks.test.ts` fails when a kind of order, tool, spell, key or button of the panel has no line. What cannot have one stands in a short list with the reason. It does not ask for W, A, S, D, Q and E, nor for the gestures of fingers. And no line tries the free zoom of 2D-HD.
 
 ## The report of a player
 
@@ -78,6 +88,8 @@ The page makes a zip file with a recording of the game, see "Reports of players"
     node tests/original/replay.ts stonehead-report-...zip                         says what the player wrote, and plays the game: the same, or between which turns it differs. After a crash it must stop in the last tick
     python tests/original/replay.py .tools/game stonehead-report-...zip           the same game in the original, every tick compared: where the engine is wrong. --every 100 is faster
     http://localhost:5173/?watch=/work/stonehead-report-...zip           shows the game in the page, from a folder of the project
+
+From a match, `replay.ts` says in this order what the player wrote, whether the match plays again to the sums that his page has sent and between which times it went another way, and what he saw: breaks of the line, the largest corrections, orders that counted late, had to wait or were lost, and clicks that gave no order though something was in his hand. All times are minutes and seconds of the match. If the file is of another version of the game it says so first, and then a difference means nothing: play it with the commit that it names. An older file has only the orders.
 
 A game that was played with mods goes another way without them; `node tests/original/replay.ts` names them. `save.gz` in the file is the game at the end of the recording. The page opens it with `?saves` in the address, "Open a file". `node tests/page/report.ts` tries all of this, from the window in the page to the replay.
 

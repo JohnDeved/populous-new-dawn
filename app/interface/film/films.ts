@@ -1,6 +1,7 @@
 /** Films over the whole window, as the original's player (0057a9a0) shows them. */
 import type { Game } from '../../../bridge/game.ts'
 import { isHeard, onFront } from '../../front.ts'
+import { arrived } from '../../late.ts'
 import type { FilmPicture } from './tqi.ts'
 import type { Answer, Order } from './worker.ts'
 
@@ -27,6 +28,8 @@ export interface Films {
 
 /** How it goes with the film that runs. */
 type News = { -readonly [Name in 'loads' | 'waits']: Films[Name] }
+
+const WORKER = new URL('./worker.ts', import.meta.url)
 
 /** Of the pictures and of the sound, for a second. */
 const [PICTURES, RATE] = [25, 22050]
@@ -129,7 +132,10 @@ async function show(files: Promise<string[]>, news: News): Promise<void> {
   const forgetFront = onFront(settle)
   try {
     context = new AudioContext({ sampleRate: RATE })
-    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    files.catch(ended.reject)
+    // A key ends also that
+    if (await Promise.race([arrived(WORKER.href), ended.promise.then(() => true)])) return
+    worker = new Worker(WORKER, { type: 'module' })
     worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
     run = new Run(film, context, worker, ended, news)
     settle()

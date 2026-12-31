@@ -4,7 +4,7 @@ import type { Art, ArtName, Drawn, Letters } from '../parts.ts'
 import { screenOf } from '../screen.ts'
 import { frame, glass, HFX, type Item, sprite } from './items.ts'
 import { BUTTON, frameRow, TAB } from './looks.ts'
-import { paint } from './paint.ts'
+import { paint, windowPalette } from './paint.ts'
 import { frontFont, prepareWalls, shadowOf, wallOf } from './menus/menus.ts'
 import { contentOf, edition, HOLE, pictureOf } from './pictures.ts'
 
@@ -19,8 +19,6 @@ const BROWN = '#ff9850'
 /** Letters of a file, from the space on, and the files. */
 const LETTERS = 224
 const FONTS = { small: 'f00t4-0', plain: 'f00t3-0', large: 'f00t9-0' }
-/** Bytes of a palette. */
-const PALETTE = 1024
 
 /** Size 2 of the letters of the menus. */
 const LARGE = 2
@@ -66,9 +64,7 @@ export function artOf(game: Game): Art {
   }
   return {
     get edition() {
-      const { engine, globals } = game
-      const palette = engine.bytes.subarray(globals.pal0_mem, globals.pal0_mem + PALETTE)
-      return `${edition} ${palette.reduce((sum, byte) => (sum * 31 + byte) | 0, 0)}`
+      return `${edition} ${windowPalette(game).reduce((sum, byte) => (sum * 31 + byte) | 0, 0)}`
     },
     pictures(): Record<ArtName, Drawn> {
       const side = 16 * GLASS

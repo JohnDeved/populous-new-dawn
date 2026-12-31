@@ -139,6 +139,8 @@ export function showParts(windows: Windows): void {
       game,
       room,
       people: createPeople(room),
+      isWrong: false,
+      hasMods: () => name === 'Enter',
       settings: { get: () => 'Ann' },
       onBack() {
         close()

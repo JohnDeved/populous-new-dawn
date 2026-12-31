@@ -1,6 +1,6 @@
 /**
  * The questions for a new player, in the running page: with the mouse, the keys and fingers, on a second
- * visit, and when a file of theirs does not come. The menu has to come each time.
+ * visit, before a mission or a match, and when a file of theirs does not come. What he came for has to come each time.
  *
  *     node tests/page/welcome.ts [--card]        with the graphics card, which is faster
  *
@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs'
 import type { BrowserContextOptions, Page } from 'playwright-core'
 import type { Settings } from '../../app/parts.ts'
 import type { Game } from '../../bridge/game.ts'
-import { IMPROVED, MENUS } from '../../bridge/situation.ts'
+import { IMPROVED, MENUS, MULTIPLAYER, PLAYING } from '../../bridge/situation.ts'
 import { openBrowser } from '../../tools/browser.ts'
 import { shows } from './screens.ts'
 
@@ -29,14 +29,18 @@ function say(good: boolean, text: string, more: unknown = '') {
 }
 
 /** Nobody is asked while a program drives the page, so it must not look like one. */
-async function visitor(size: BrowserContextOptions = {}): Promise<Page> {
+async function visitor(size: BrowserContextOptions = {}, search = ''): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...size })
   await context.addInitScript(() =>
     Object.defineProperty(navigator, 'webdriver', { get: () => false })
   )
   const page = await context.newPage()
   page.on('pageerror', ({ message }) => say(false, 'an error of the page', message))
-  await page.goto(PAGE)
+  // A room that never answers
+  await page.routeWebSocket(/./, line => {
+    if (new URL(line.url()).host === new URL(PAGE).host) line.connectToServer()
+  })
+  await page.goto(PAGE + search)
   return page
 }
 const asked = (page: Page, title: string) =>
@@ -148,6 +152,51 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   await reachesMenu(page, 'fingers')
   await page.reload()
   await reachesMenu(page, 'both as they are for everybody, second visit')
+  await page.context().close()
+}
+for (const [search, screen, menu] of [
+  ['?mission=1', PLAYING],
+  ['?match=new', MENUS, MULTIPLAYER],
+] as const) {
+  const page = await visitor({}, search)
+  await asked(page, 'Graphics')
+  await page.click('.first button:has-text("Classic")')
+  await asked(page, 'Gameplay')
+  await page.waitForTimeout(1200)
+  await page.click('.first button:has-text("Original")')
+  await shows(page, screen, menu)
+  const now = await chosen(page)
+  // A match has its own rule for the engine, once it begins
+  say(same(now, { look: 'off', improved: false, engine: false }), `${search}: asked before`, now)
+  await page.screenshot({ path: `work/welcome-${screen}.png` })
+  await page.reload()
+  await shows(page, screen, menu)
+  say((await page.locator('.first').count()) === 0, `${search}: once`)
+  await page.context().close()
+}
+{
+  // Before there were questions for him he came into a match, and loads the page again in the middle of it
+  const code = 'abcdefghijklmn'
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  await context.addInitScript(room => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false })
+    localStorage.settings ??= '{"welcomed":false}'
+    localStorage.match ??= JSON.stringify({ [room]: '0123456789abcdef0123456789abcdef' })
+  }, code)
+  const page = await context.newPage()
+  await page.routeWebSocket(/match\.stonehead\.app/, () => {})
+  await page.goto(`${PAGE}?match=${code}`)
+  await shows(page, MENUS, MULTIPLAYER)
+  say((await page.locator('.first').count()) === 0, 'back into a match: nobody is asked')
+  await page.goto(PAGE)
+  await asked(page, 'Graphics')
+  say(true, 'and the next time he is')
+  await context.close()
+}
+for (const search of ['?nowelcome', '?nowelcome&mission=1', '?watch=speedrun-3']) {
+  const page = await visitor({}, search)
+  await shows(page, search === '?nowelcome' ? MENUS : PLAYING)
+  say((await page.locator('.first').count()) === 0, `${search}: nobody is asked`)
   await page.context().close()
 }
 {

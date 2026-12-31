@@ -14,6 +14,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/windows/first/` | the questions before a new player's first menu |
 | `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
 | `app/windows/match/` | the room and the chat of a match, see 6 |
+| `app/windows/update/` | the card for a new version, made without React, see "A new release while pages are open" in `platform.md` |
 | `app/windows/parts/` | the parts that windows are made of |
 
 **A setting is one record.** It says where it stands, what there is to choose, what a new player gets, and how it is carried out. The page needs no change for a new one. `choices` gives a choice, `range` a slider, neither of them a switch. `missing` makes it grey and says why. `shown` hides it while it is of no use.
@@ -56,7 +57,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 **Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
-**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. Who comes by the link of a match is asked at his next visit, and `welcomed` is `false` until then. Nobody is asked with a mission or a scene in the address, or while a program drives the page (`navigator.webdriver`). `?welcome` asks again. If a file of it does not come, the menu comes without it.
+**A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. He is asked before whatever he came for: the title page, a mission in the address, the link of a match. Nobody is asked before a scene, a recorded game or a speed test, when he comes back into a room or a match where he has been, or while a program drives the page (`navigator.webdriver`, or `?nowelcome` in the address). `?welcome` asks again. If a file of it does not come, the game comes without it.
 
 **Who plays in Firefox or Safari** gets a window over the main menu (`app/windows/browser/`): it recommends a Chromium browser such as Chrome, Edge or Opera. The menu waits for the button "Play anyway". Neither Esc nor Enter closes it, so that nobody misses it who hurries through the film. Then it never comes again, `localStorage` keeps that. On an iPhone or iPad it recommends a computer, because every browser there is Safari inside. `?browser` shows it everywhere.
 
@@ -68,7 +69,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 ## 3. Parts for windows
 
-New windows are made with React, which is loaded with the first one. The parts look like the original and work with the mouse, the wheel, fingers and the keys. `&parts` in the address shows all of them, for example `?scene=m1&parts`.
+New windows are made with React. The parts look like the original and work with the mouse, the wheel, fingers and the keys. `&parts` in the address shows all of them, for example `?scene=m1&parts`.
 
 | Part | Is |
 | --- | --- |
@@ -77,7 +78,7 @@ New windows are made with React, which is loaded with the first one. The parts l
 | `List` | everything in it scrolls, with the bar of the encyclopaedia: its handle can be drawn, the arrows on it scroll while they are held, and a click beside it or Page Up and Page Down go a page |
 | `Heading`, `Text` | words. `<Text small>` for hints |
 | `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
-| `Dropdown` | a choice from a list in the glass frame of the window. It opens above the value if there is too little room below and scrolls like a `List` |
+| `Dropdown` | a choice from a list in the glass frame of the window. It opens above the value if there is too little room below and scrolls like a `List`. With `children` they are the button, for a small choice of what can be done with them, and `label` is its name if they have no words |
 | `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `Sure` | a button that asks once more |
@@ -139,7 +140,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 
 ## 6. The windows of a match
 
-`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. From then on the menu Multiplayer, number 4, belongs to it.
+`createMatchWindow` shows the room (`app/parts.ts`) and knows nothing of the server. The menu Multiplayer, number 4, belongs to it, as 13 does to the settings.
 
 | When | Shows |
 | --- | --- |

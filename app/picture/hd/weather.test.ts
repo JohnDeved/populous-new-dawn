@@ -45,6 +45,8 @@ test('missions begin with the weather that fits them, and a fair time follows a 
     [18, 'g', 'snow'],
     [23, 'u', 'ash'],
     [40, 'c', 'clear'],
+    [82, 'j', 'storm'],
+    [131, 'h', 'snow'],
   ] as const) {
     const { weather, air } = begin('changing', mission, bank)
     assert.equal(weather.kind, kind)

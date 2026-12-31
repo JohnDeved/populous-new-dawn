@@ -29,28 +29,6 @@
   }
 }
 
-@font-palette-values --gold {
-  font-family: Populous, 'Populous Large';
-  base-palette: 1;
-}
-/* The tribes */
-@font-palette-values --blue {
-  font-family: Populous, 'Populous Small', 'Populous Large';
-  base-palette: 2;
-}
-@font-palette-values --red {
-  font-family: Populous, 'Populous Small', 'Populous Large';
-  base-palette: 3;
-}
-@font-palette-values --yellow {
-  font-family: Populous, 'Populous Small', 'Populous Large';
-  base-palette: 4;
-}
-@font-palette-values --green {
-  font-family: Populous, 'Populous Small', 'Populous Large';
-  base-palette: 5;
-}
-
 .pop-over {
   --width: calc(480 * var(--u));
   --frame: var(--glass-window);

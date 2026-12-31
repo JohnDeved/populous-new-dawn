@@ -1,6 +1,6 @@
 /**
- * Tries new windows (app/windows) in the running page: React comes with the first one, a window is
- * drawn anew only when its value changes, its keys and clicks stay in it, and its errors too.
+ * Tries new windows (app/windows) in the running page: a window is drawn anew only when its value
+ * changes, its keys and clicks stay in it, and its errors too.
  *
  *     node tests/page/windows.ts
  *
@@ -22,15 +22,11 @@ function report(good: boolean, what: string, value: unknown = '') {
   if (!good) bad++
   console.log(`${good ? '     ' : 'WRONG'} ${what} ${JSON.stringify(value)}`)
 }
-const asked: string[] = []
-page.on('request', request => asked.push(request.url()))
 const complaints: string[] = []
 page.on('console', message => message.type() === 'error' && complaints.push(message.text()))
 
 await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?scene=m10&run&webgl`)
 await page.waitForFunction('globalThis.drawn')
-const react = () => asked.filter(url => /react/.test(url) && !/refresh|jsx-dev/.test(url)).length
-report(react() === 0, 'files of React before the first window:', react())
 
 await page.evaluate(async () => {
   const { createElement, useGame } = await windows.react()
@@ -52,7 +48,6 @@ await page.evaluate(async () => {
   })
 })
 await page.waitForSelector('#mine')
-report(react() > 0, 'files of React with it:', react())
 
 const start = await page.evaluate(() => [seen.drawn, seen.ticks, game.state.turn >> 4] as const)
 await page.waitForFunction(from => seen.ticks > from + 100, start[1], { timeout: 60_000 })

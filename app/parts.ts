@@ -76,6 +76,19 @@ export interface Camera {
 }
 
 /**
+ * Where a player looks, for another window with another look: the middle of the picture, the direction, and how
+ * far away he is. What does not fit there, such as a zoom between two views, comes as near as it can.
+ */
+export interface Look extends Pick<Camera, 'x' | 'y' | 'angle'> {
+  /** -1 near, 0 the normal view, 1 the high one, 2 the whole world, and all between them. */
+  zoom: number
+  /** So many degrees more than usual he looks down. Only the free zoom has it. */
+  tilt: number
+  /** The view that he has, or that he is on his way to: 0 near, 1 normal, 2 high, 3 the world view. */
+  view: number
+}
+
+/**
  * The window. One unit is a pixel of the original at 640 x 480; everything is laid out in
  * units and multiplied by `scale` once.
  */
@@ -98,6 +111,8 @@ export interface Screen {
    * there is no way, or no need.
    */
   full?: 'button' | 'lit' | 'advice' | undefined
+  /** A match runs, and he can write to the others. */
+  talks?: boolean | undefined
   /**
    * So much larger than the world is what a mission shows over it: `seen`, and more if the player uses
    * his fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
@@ -164,11 +179,13 @@ export interface Picture extends Part {
   change(looks: Partial<Looks>): void
   /** Over when all that was asked for so far is seen, or has failed. */
   readonly settled: Promise<void>
+  /** Whether it is over. Until then a mission would wait too. */
+  readonly isSettled: boolean
   /** What `smooth` comes to here, if it is left to us. */
   readonly smooth: Exclude<Smooth, 'automatic'>
-  /** What it would come to, whatever is chosen. */
+  /** What it would come to with all else that is chosen, also before the picture has it. */
   readonly automatic: Exclude<Smooth, 'automatic'>
-  /** What `sharpness` would come to in this window, if it is left to us. */
+  /** The same for `sharpness` in this window. */
   readonly autoSharpness: number
   /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
   isEased: boolean
@@ -646,6 +663,8 @@ export interface Complaint {
 export interface Report {
   /** What kinds there are, with their words. */
   readonly kinds: readonly (readonly [kind: string, label: string])[]
+  /** What the player is asked. */
+  readonly asks: string
   /** What was chosen and typed so far. It stays when the window closes, until it is saved. */
   readonly complaint: Complaint
   /** The game has stopped with this error, and there are these ways to go on. */
@@ -680,6 +699,13 @@ export interface Save {
   date: number
 }
 
+/** A game that the automatic save has kept for the page that comes after this one. */
+export interface KeptGame {
+  slot: number
+  /** Which game it is, see `Origin` in app/saves/saves.ts. */
+  campaign: string
+}
+
 export interface Saves {
   /** Over when the browser has given back what it keeps. Until then the lists are empty. */
   readonly opened: Promise<void>
@@ -701,6 +727,10 @@ export interface Saves {
    * has come further. `now`: the page may close at any moment. Over when the save is in the list.
    */
   auto(now?: boolean): Promise<void>
+  /** The same, over when the browser has it. Nothing if it has no room for it, or cannot keep it. */
+  keep(): Promise<KeptGame | undefined>
+  /** Goes on with such a game. Over when it is there. False: it is not here any more. */
+  goOn(kept: KeptGame): Promise<boolean>
   /** A save as a file to keep. */
   file(slot: number): Promise<Blob | undefined>
   /** Puts such a file into the first empty place. Without an answer it is no save or all are full. */
@@ -744,6 +774,8 @@ export interface ModInfo {
 /** The list of mods, for the page of the settings. */
 export interface Mods {
   readonly all: readonly ModState[]
+  /** The player is in a room or a match, or the page was opened for one: none runs, and none can be added. */
+  readonly rests: boolean
   on(change: () => void): () => void
   /** Fetches the list. It is empty before, because without mods nobody needs it. */
   look(): Promise<void>
@@ -881,30 +913,63 @@ export interface Level {
 /** What the host of a match has chosen. The server only passes it on, so every page checks it. */
 export interface RoomOptions {
   map: number
-  /** Team of each seat, 1 to 4: 1 is alone, two with the same other number are allies. */
-  teams: readonly number[]
   seed: number
   /** Code of the room for the next match. */
   next: string
 }
 export interface RoomSeat {
+  /** From 4 on. The seat can go to another one, and this stays with him. */
+  number?: number
   name: string
   ready: boolean
   /** Has left, or was away for too long. */
   out: boolean
   /** Has a line now. */
   here: boolean
+  /** Those with the same number are allies. */
+  team: number
+  /** The seat of another player with whom he would like to change. */
+  wants?: number
   /** Way to the server and back in ms, as his page has measured it. */
   trip?: number
+  /** Somebody else in the waiting room has a newer game. */
+  old?: true
+  /** His page loads a new version, and his place waits for him. */
+  updates?: true
+}
+/** Somebody who only watches. `who` is his number, from 4 on. That of a player is his seat. */
+export interface Watcher {
+  who: number
+  name: string
+  trip?: number
+  old?: true
+  updates?: true
+}
+/** What stands in the waiting room for somebody whose game is old. */
+export interface RoomUpdate {
+  title: string
+  text: string
+  /** In place of Start and Ready. Nothing: it is on its way. */
+  button?: readonly [name: string, act: () => void]
+}
+/** Another place in a room. A team without anybody, such as -1, is a new one. */
+export interface RoomPlace {
+  seat?: number
+  team?: number
+  watch?: true
 }
 export interface NetworkMap {
   map: number
   name: string
   players: 2 | 3 | 4
 }
+/** A map from above. `starts`: where each seat begins, in pixels from the top left corner. */
+export interface MapPicture extends Drawn {
+  starts: readonly { x: number; y: number }[]
+}
 export interface Talk {
   text: string
-  /** Seat of who has said it. Nobody: news of ours. */
+  /** Number of who has said it. Nobody: news of ours. */
   from?: number
   /** `performance.now()` */
   at: number
@@ -914,46 +979,69 @@ export interface Talk {
 export interface Room extends Part {
   /** `enters`: no answer yet. `loads`: the match comes. `ended`: the room page after a match. */
   readonly state: 'none' | 'enters' | 'waits' | 'loads' | 'plays' | 'ended'
+  /** The seat is the tribe, and its start on the map. */
   readonly seats: readonly (RoomSeat | null)[]
+  /** The teams that have somebody, each as a list of its seats. */
+  readonly teams: readonly (readonly number[])[]
+  /** Who watches. In a match a short break of a line is none here. */
+  readonly watchers: readonly Watcher[]
+  /** Your number: a seat, or from 4 on you watch. The host can watch too. -1: none. */
   readonly you: number
   readonly host: number
   readonly options: RoomOptions
   readonly maps: readonly NetworkMap[]
   readonly link: string
   readonly talk: readonly Talk[]
+  /** What stands in the field of the chat. An update of the page keeps it. */
+  readonly draft: string
+  types(text: string): void
   /** Stands until it is over: a bad line, catching up, why a room cannot be entered. */
   readonly notice: string | undefined
   /** Way to the server and back in ms. */
   readonly trip: number | undefined
-  /** The files of the chosen map are here. */
+  /** The files of the chosen map are here, and the picture stands. */
   readonly loaded: boolean
+  /** He has come to a match that is over, and `again` leads to where its players go on. */
+  readonly goesOn: boolean
   readonly result: 'won' | 'lost' | undefined
-  /** This page has no seat in the match and only watches it. Then `you` is -1. */
+  /** This page has no part in the match, and only watches it. Not in the room before it. */
   readonly watches: boolean
   /** In place of `result` for somebody who watches: these seats have won, or nobody because all have left. */
   readonly winners: readonly number[] | undefined
-  /** Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one. */
+  /**
+   * Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one, or without a seat
+   * nobody's eyes: then he has no panel.
+   */
   readonly living: readonly number[]
   readonly eyes: number | undefined
-  watch(seat: number): void
-  /** The names of all who watch. */
-  readonly watchers: readonly string[]
-  /** Why Start does nothing, or after a match why somebody who has watched cannot play the next one yet. */
+  watch(seat?: number): void
+  /** What the match waits for, in a sentence. Nothing: the host can start. */
   readonly missing: string | undefined
-  picture(map: number): Drawn | undefined
+  /** Others here have an older game than this page. */
+  readonly isNewest: boolean
+  /** Before the match: this page has an old game. */
+  readonly update: RoomUpdate | undefined
+  /** It is made once. The first question brings its file, and `on` tells when it is there. */
+  picture(map: number): MapPicture | undefined
 
   create(): void
   /** A code, or a link with one. False: that is none. */
   enter(link: string): boolean
   leave(): void
-  /** The next room, with the same map and teams. Who has stopped watching before the end watches again. */
+  /** The next room, with the same map and places. Who has stopped watching before the end watches again. */
   again(): void
   name(name: string): void
-  sit(seat: number): void
+  /**
+   * Before the match, for you, or of the host for `who`. A seat that is taken: the two change when the other one
+   * wants yours too, or at once if you are the host. Your own seat takes the wish back. What does not work, such as
+   * a place where none is free, does nothing.
+   */
+  move(to: RoomPlace, who?: number): void
+  /** Of a player. The host is ready when he starts. */
   ready(on: boolean): void
   choose(options: Partial<RoomOptions>): void
   /** Of the host, before the match. */
-  kick(seat: number): void
+  kick(who: number): void
   start(): void
   /** False: there is no line now, and nobody has got it. */
   say(text: string): boolean

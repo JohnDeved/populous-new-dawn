@@ -4,7 +4,7 @@
  */
 import type { Art, Drawn } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
-import { fontOf } from './font.ts'
+import { fontOf, palettesOf } from './font.ts'
 
 /** Name of each font in CSS. */
 const FONTS = { small: 'Populous Small', plain: 'Populous', large: 'Populous Large' } as const
@@ -29,6 +29,10 @@ function backed(glass: Drawn, strength: number): Drawn {
   return { ...glass, pixels }
 }
 
+/** The program brings the style of these windows. A file of its own would hold back the first picture. */
+export const wear = (style: string): void =>
+  document.head.append(Object.assign(document.createElement('style'), { textContent: style }))
+
 const unitNow = () => {
   const unit = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
   return unit < LOW ? READABLE : unit
@@ -48,14 +52,22 @@ function enlarged({ width, height, pixels }: Drawn, times: number): string {
 }
 
 export interface Dress {
-  /** The colours or pictures may be others: when a window opens, or a mission begins. */
-  renew(): void
+  /**
+   * The colours or pictures may be others: when a window opens, or a mission begins. False: the files of the game
+   * are not here yet.
+   */
+  renew(): boolean
 }
 
-export function dress(place: HTMLElement, art: Art): Dress {
+let made: Dress | undefined
+/** One for the whole page. */
+export const dress = (art: Art): Dress => (made ??= make(document.documentElement, art))
+
+function make(place: HTMLElement, art: Art): Dress {
   let edition = ''
   let times = 0
   let fonts: FontFace[] = []
+  wear(palettesOf(Object.values(FONTS)))
 
   function letters() {
     for (const font of fonts) document.fonts.delete(font)
@@ -82,13 +94,13 @@ export function dress(place: HTMLElement, art: Art): Dress {
 
   return {
     renew() {
-      if (art.edition === edition) return
+      if (art.edition === edition) return true
       const pictures = art.pictures()
-      // The files of the game are not here yet
-      if (!pictures.knob.width) return
+      if (!pictures.knob.width) return false
       ;({ edition } = art)
       letters()
       fit(pictures)
+      return true
     },
   }
 }

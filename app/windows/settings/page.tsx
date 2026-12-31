@@ -29,8 +29,7 @@ interface Given {
   /** The looks of the page Graphics. */
   presets: Presets
   ownKeys: OwnKeys
-  /** Nothing: no page for them. */
-  mods: Mods | undefined
+  mods: Mods
   /** A mission runs: the window leaves the world free. */
   beside: boolean
   onClose(): void
@@ -59,7 +58,7 @@ export function SettingsPage(given: Given) {
     () => settings.all
   )
   const shown = all.filter(({ shown: isShown }) => !isShown || isShown(settings.get))
-  const ours = PAGES.filter(name => mods || name !== MODS)
+  const ours = PAGES.filter(name => !mods.rests || name !== MODS)
   const pages = [...new Set([...ours, ...shown.map(({ page }) => page)])]
   const page = pages.includes(chosen) ? chosen : pages[0]!
   const groups = Map.groupBy(
@@ -81,7 +80,7 @@ export function SettingsPage(given: Given) {
       <Tabs pages={pages} open={page} onOpen={open} />
       <List key={page}>
         {page === GRAPHICS && <Look {...{ settings, presets }} />}
-        {page === MODS && mods && <ModList {...{ mods }} />}
+        {page === MODS && <ModList {...{ mods }} />}
         {[...groups].map(([group, members]) => (
           <section key={group ?? ''}>
             {group && <Heading>{group}</Heading>}

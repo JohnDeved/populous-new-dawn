@@ -26,12 +26,24 @@ import { holdDeaths } from './match-deaths.ts'
 import { drawing } from './match-drawn.ts'
 import { Glide } from './match-glide.ts'
 import { Heard } from './match-heard.ts'
+import { MatchLog } from './match-log.ts'
 import { RESULT, Screen } from './match-memory.ts'
 import { ALLOWED, mayGive } from './match-orders.ts'
 import { endReturn, type MatchPlan, startMap } from './match-start.ts'
 import { sumOf } from './match-sum.ts'
 import { changeEyes, openAtHome, showOwn, tieHands } from './match-watch.ts'
-import { IMPROVED, NETWORK, NO_PLACE, PAUSED, WON } from './situation.ts'
+import {
+  BUILDING_IN_HAND,
+  CHEATS_ON,
+  HAS_QUIT,
+  IMPROVED,
+  NETWORK,
+  NO_PANEL,
+  NO_PLACE,
+  PAUSED,
+  WON,
+  isMenuOpen,
+} from './situation.ts'
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
@@ -96,6 +108,25 @@ const [PAUSES, PANEL] = [5, 8]
 const [HELPER, GUARD_POST] = [10, 16]
 /** Bit of `tribe.flags2`: it has won, alone or with its allies. */
 const HAS_CELEBRATED = 1
+/**
+ * Cues that only its own player hears, or hears in place of another one: the Shaman dies, a Tornado takes her, a sermon,
+ * the alarm of a tower, a new Brave, a new Shaman, and somebody who does not find his way. With nobody's eyes the other
+ * one is heard, or none.
+ */
+const OWN_CUES = new Map([
+  [0x0f, 0x88],
+  [0x1a, 0x89],
+  [0x33, 0xbd],
+  [0x23, 0],
+  [0x28, 0],
+  [0x6b, 0],
+  [0xe1, 0],
+  [0xe2, 0],
+])
+/** The first and the last cue of his own Shaman as she casts, and how far behind them those of the others are. */
+const [VOICE, LAST_VOICE, TO_OTHERS] = [0x76, 0x87, 0x16]
+const forAll = (cue: number): number =>
+  cue >= VOICE && cue <= LAST_VOICE ? cue + TO_OTHERS : (OWN_CUES.get(cue) ?? cue)
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
 const [REMEMBERED, TICKS] = [48, 3]
 
@@ -124,7 +155,8 @@ class Guess {
   done = new Map<number, Order[]>()
   sums = new Map<number, number>()
   wrong = false
-  /** The turn in which Lightning has struck a Shaman and the picture does not show it. */
+  /** Shamans who should have died in it, and the turn in which Lightning has struck one. The picture does not show it. */
+  readonly held = new Set<number>()
   struck = 0
 }
 
@@ -159,16 +191,22 @@ export class Match {
   trip = 100
 
   readonly plan: MatchPlan
+  /** What the player saw, for reports. */
+  readonly log: MatchLog
   private readonly game: Game
   private readonly mod: Mod
   private readonly tells: MatchTells
   private readonly now: () => number
   private readonly seat: number
-  /** The tribe that he wants to watch. */
+  /** The tribe that he wants to watch, and whether he sees with nobody's eyes: then it only lends its colours. */
   private wanted: number
+  private isFree = false
+  private wasFree = false
   private readonly undo: () => void
   /** The certain game before its first turn. */
   private readonly start: Copy
+  /** Whether the player had switched the cheats on. */
+  private readonly cheats: number
   /** The bit IMPROVED as the player had chosen it. */
   private readonly improved: number
 
@@ -176,6 +214,8 @@ export class Match {
   readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
+  /** The one that he has just given, if it happens now. */
+  private fresh: Order | undefined
   /** The turn that the server has given to the last one that it has announced. */
   private lastTurn = 0
   private readonly choice: Choice
@@ -230,6 +270,8 @@ export class Match {
     this.glide = new Glide(game)
     this.choice = new Choice(game, plan.seat)
     this.now = tells.now ?? (() => performance.now())
+    this.cheats = game.globals.session_flags & CHEATS_ON
+    this.log = new MatchLog(game, this, this.now)
     this.improved = game.globals.session_flags_2 & IMPROVED
     startMap(game, plan)
     this.wanted = game.globals.player_tribe
@@ -262,29 +304,48 @@ export class Match {
     return this.closed && this.certainTurn / this.closed
   }
 
-  /** The tribe whose panel, colours and messages he sees. Who watches can take another one that is not out. */
-  get eyes(): number {
-    return this.wanted
+  /**
+   * The tribe whose panel, colours and messages he sees. Who watches can take another one that is not out, or none:
+   * then he has no panel, and hears and reads nothing that is for one player.
+   */
+  get eyes(): number | undefined {
+    return this.isFree ? undefined : this.wanted
   }
-  set eyes(seat: number) {
-    if (this.watches && this.lives(seat)) this.wanted = seat
+  set eyes(seat: number | undefined) {
+    if (!this.watches || (seat !== undefined && !this.lives(seat))) return
+    this.isFree = seat === undefined
+    this.wanted = seat ?? this.wanted
   }
   private lives(seat: number): boolean {
     const { plan, game, out } = this
     return seat < game.state.tribe_count && !plan.empty?.includes(seat) && out[seat] === false
   }
-  /** Not in the middle of something that the engine does. A tribe that is out gives him to the next one. */
+  /**
+   * Not in the middle of something that the engine does, and not behind the menu, which has hidden the panel. A tribe
+   * that is out gives him to the next one.
+   */
   private look(): void {
-    if (!this.watches) return
-    const { player_tribe: now } = this.game.globals
+    if (!this.watches || isMenuOpen(this.game)) return
+    const { player_tribe: now, session_flags } = this.game.globals
     if (!this.lives(this.wanted)) {
       const next = [1, 2, 3].map(way => (now + way) % 4).find(seat => this.lives(seat))
       this.wanted = next ?? now
     }
-    if (this.wanted === now) return
+    const { isFree, wasFree } = this
+    if (this.wanted === now && isFree === wasFree) {
+      // An Armageddon that ends brings it back
+      if (isFree && !(session_flags & NO_PANEL)) this.showPanel(false)
+      return
+    }
+    this.wasFree = isFree
     changeEyes(this.game, this.screen, this.wanted)
+    if (isFree !== wasFree) this.showPanel(!isFree)
     // He has seen nothing yet
-    if (!this.turn) openAtHome(this.game)
+    if (!this.turn && this.wanted !== now) openAtHome(this.game)
+  }
+  /** In an Armageddon the engine does not show it. */
+  private showPanel(on: boolean): void {
+    this.game.engine.call('change_display_setting', PANEL, 0, on ? -1 : 1)
   }
 
   /** Bytes of the server: the number of closed turns, then orders. */
@@ -313,7 +374,17 @@ export class Match {
       this.heardAt = now
     }
     // A new line begins with all that the server knows. What is not in it never came there
-    this.given = this.given.filter(({ old }) => !old)
+    this.forget(({ old }) => old)
+    this.log.hears()
+  }
+
+  /** These orders do not come back any more. */
+  private forget(isGone: (one: Given) => boolean | undefined): void {
+    this.given = this.given.filter(one => {
+      if (!isGone(one)) return true
+      this.log.lost(one.turn, one.packet)
+      return false
+    })
   }
 
   /** An order has come back. Those that were given before it never will. */
@@ -321,15 +392,18 @@ export class Match {
     const at = this.given.findIndex(one => isSame(one.packet, packet))
     if (at < 0) return
     this.measured(now - this.given[at]!.at)
-    this.given.splice(0, at + 1)
+    const { log, given } = this
+    for (const { turn, packet: lost } of given.splice(0, at + 1).slice(0, -1)) log.lost(turn, lost)
   }
 
   /** The page has measured the way to the server and back. */
   measured(trip: number): void {
     const now = this.now()
     // After a hole in the line all that has waited comes at once. Only the last one says how long the way is
-    if (now - this.measuredAt < TOGETHER) trip = Math.min(trip, this.trips.pop()!)
+    const isSame = now - this.measuredAt < TOGETHER
+    if (isSame) trip = Math.min(trip, this.trips.pop()!)
     else this.measuredAt = now
+    this.log.way(trip, isSame)
     this.trips.push(trip)
     if (this.trips.length > MEASURED) this.trips.shift()
     // Now and then one takes very long. That is no reason to be far ahead all the time
@@ -340,13 +414,15 @@ export class Match {
   reconnected(): void {
     for (const turn of this.orders.keys()) if (turn > this.closed) this.orders.delete(turn)
     for (const one of this.given) one.old = true
+    this.log.breaks()
   }
 
   /**
-   * The server says that the games differ: play everything again from the start, behind the picture. Until that
-   * is done the match goes on as it is. If it is on its way already, that is enough.
+   * The server says that the games differ after this turn: play everything again from the start, behind the
+   * picture. Until that is done the match goes on as it is. If it is on its way already, that is enough.
    */
-  again(): void {
+  again(turn = this.certainTurn): void {
+    this.log.differs(turn)
     if (this.replayed !== undefined) return
     this.start.image.forEach(({ content }, i) => this.copies.again.image[i]!.content.set(content))
     this.replayed = 0
@@ -363,7 +439,9 @@ export class Match {
   /** The match is over for this page. What starts next is no network game, and has the engine of the player. */
   end(): void {
     const { globals } = this.game
-    globals.session_flags &= ~(NETWORK | NO_PLACE)
+    globals.session_flags = (globals.session_flags & ~(NETWORK | NO_PLACE)) | this.cheats
+    // Esc in the main menu would lead back into it
+    globals.load_level_flags |= HAS_QUIT
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
     this.game.asides = undefined
     this.mod.remove()
@@ -384,20 +462,34 @@ export class Match {
     if (!command) return
     const packet = game.engine.bytes.slice(address, address + ORDER)
     game.engine.bytes.fill(0, address, address + ORDER)
-    if (!ALLOWED.has(command) || this.behind > GAP || this.watches) return
+    if (this.watches) return
+    const next = shown.turn + 1
+    if (!ALLOWED.has(command) || this.behind > GAP) return this.log.lost(next, packet, false)
     const at = this.now()
     const inTime = this.starts.length ? Math.ceil((at - this.latest) / TURN) : 0
-    // No order comes before an older one. Without news nobody knows how far the server is
-    const last = Math.max(this.lastTurn, this.given.at(-1)?.turn ?? 0)
+    // Without news nobody knows how far the server is. And no order comes before an older one
     const most = this.closed + MOST_AHEAD + 1
-    const turn = Math.max(shown.turn + 1, this.closed + 1, Math.min(inTime, most), last)
+    const turn = Math.max(next, this.closed + 1, Math.min(inTime, most), this.lastOwn)
     new DataView(packet.buffer).setUint32(0, turn, true)
     this.tells.send(packet)
-    const waits = turn > shown.turn + 1
-    this.given.push({ seat, packet, turn, at })
+    this.log.given(turn, command, turn - next)
+    const waits = turn > next
+    const order = { seat, packet, turn, at }
+    this.given.push(order)
     if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
     if (waits || this.choice.isEarly) this.showChoice(turn, packet)
+    else this.fresh = order
     this.giveOwn()
+    this.fresh = undefined
+  }
+  /** The turn of the last own order, as far as anybody knows. */
+  private get lastOwn(): number {
+    const last = this.given.at(-1)
+    return last ? this.turnOf(last) : this.lastTurn
+  }
+  /** Never closed already, and never before an older one, to which the server may have given a later turn. */
+  private turnOf({ turn }: Given): number {
+    return Math.max(turn, this.closed + 1, this.lastTurn)
   }
 
   /**
@@ -419,8 +511,8 @@ export class Match {
     const { choice, game, seat } = this
     const chooses = choiceOf(packet)
     if (chooses === 'stays') game.engine.call('clear_staged_orders', game.tribe(seat).address)
-    else if (chooses)
-      this.early(turn, () => choice.early(turn, () => this.carryOut({ seat, packet: chooses })))
+    else if (chooses && chooses !== 'goes on')
+      this.early(turn, () => choice.early(() => this.carryOut({ seat, packet: chooses })))
   }
   /** What the picture shows before its turn. */
   private early(turn: number, shows: () => void): void {
@@ -432,12 +524,23 @@ export class Match {
     this.plays = undefined
   }
 
+  /**
+   * The orders of the next turn that the shown game has not carried out. The server may have moved one here from a turn
+   * in which that is done already.
+   */
+  private undone(turn: number): Order[] {
+    const done = [...this.shown.done].flatMap(([at, all]) =>
+      at === turn ? all : without(all, this.due(at))
+    )
+    return without(this.due(turn), done)
+  }
+
   /** Own orders for the next turn that the shown game has not carried out. */
   private giveOwn(): void {
     const { choice, seat, shown } = this
     const turn = shown.turn + 1
     const done = shown.done.get(turn) ?? []
-    const rest = without(this.due(turn), done).filter(one => one.seat === seat)
+    const rest = this.undone(turn).filter(one => one.seat === seat)
     if (!rest.length && !choice.isEarly) return
     shown.done.set(turn, [...done, ...rest])
     this.run('shown', turn, () => rest.forEach(one => this.carryOut(one)))
@@ -461,7 +564,11 @@ export class Match {
         before: call => {
           if (!this.plays) return
           call.skip = true
-          if (this.watches && name === 'begin_result_camera') return
+          // With nobody's eyes there is no panel for the mana to fly to
+          if (
+            this.isFree ? name !== 'unlock_input' : this.watches && name === 'begin_result_camera'
+          )
+            return
           const given = [...call.args]
           if (this.isRecent) this.later.push(() => engine.call(name, ...given))
         },
@@ -483,8 +590,11 @@ export class Match {
       })
     // Without a place for it, the engine lets a message be
     mod.hook('add_message', {
-      replace: (original, kind) => (this.plays && !this.isRecent ? -1 : original(kind)),
+      replace: (original, kind) =>
+        this.isFree || (this.plays && !this.isRecent) ? -1 : original(kind),
     })
+    // The spell or building of a Stone Head flies into the panel of its player
+    mod.hook('start_reward_flight', { before: call => void (call.skip ||= this.isFree) })
     mod.hook('defeat_tribe', {
       after: ({ args: [tribe] }) => {
         if (this.isNew(`beaten ${tribe}`) && this.plays !== 'shown')
@@ -500,7 +610,11 @@ export class Match {
       this.game,
       mod,
       () => this.guess !== undefined,
-      () => (this.guess!.struck ||= this.turnNow)
+      (id, byLightning) => {
+        const guess = this.guess!
+        guess.held.add(id)
+        if (byLightning) guess.struck ||= this.turnNow
+      }
     )
     // This order has only the number of its target. What is next to it is left from an older order, as
     // `write_staged_order` lets it be, and the engine tells attack groups apart by both together. The orders that
@@ -521,10 +635,12 @@ export class Match {
     mod.on('tick', turn => {
       const ticks = this.ticks.get(this.turn)
       if (ticks) ticks.count++
+      this.log.tick()
       if (!turn) this.work()
     })
     const tell = events.tell
     events.tell = (name, ...given) => {
+      if (this.isFree && name === 'play_sound' && !(given[1] = forAll(given[1]!))) return
       if (!this.plays) {
         // It comes from a tick. A better guess may have told of this march already
         const isOld = () => isMarch(name, given) && !this.isNew(this.nameOf(name, given))
@@ -599,7 +715,7 @@ export class Match {
     })
     this.ticks.delete(turn - REMEMBERED)
     const done = shown.done.get(turn) ?? []
-    const rest = without(this.due(turn), done)
+    const rest = this.undone(turn)
     shown.done.set(turn, [...done, ...rest])
     this.play('shown', turn, rest)
     shown.sums.set(turn, sumOf(this.game.engine))
@@ -648,7 +764,7 @@ export class Match {
   private due(turn: number): Order[] {
     const orders = this.orders.get(turn) ?? []
     if (turn <= this.closed || !this.given.length) return orders
-    const own = this.given.filter(one => Math.max(one.turn, this.closed + 1) === turn)
+    const own = this.given.filter(one => this.turnOf(one) === turn)
     return own.length ? [...orders, ...own] : orders
   }
 
@@ -677,7 +793,7 @@ export class Match {
     const { globals, engine } = game
     const real = this.now()
     this.look()
-    this.given = this.given.filter(({ at }) => real - at < LOST_AFTER)
+    this.forget(({ at }) => real - at >= LOST_AFTER)
     // For the statistics. In a game on one computer a pause stops the clock of the engine at the end
     if (this.took !== undefined) game.state.level_clock = this.took
     const [jumps, last] = [this.jumps(real), this.last(real)]
@@ -689,7 +805,8 @@ export class Match {
     const began = performance.now()
     const inTime = (times = 1) => performance.now() - began < time * times
     // The one in hand stands in the cells of the shown game and among its objects
-    const holds = globals.pointer_tool === 7
+    const isBare = this.isBare()
+    const holds = globals.pointer_tool === BUILDING_IN_HAND
     if (holds) this.dropPreview()
     this.screen.take()
     copies.shown.take()
@@ -747,7 +864,7 @@ export class Match {
     if (replaced) {
       // The own orders after it need the pause that this guess has left
       this.paused = globals.session_flags & PAUSED
-      this.replace()
+      this.replace(isBare)
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
@@ -768,7 +885,7 @@ export class Match {
     const locks = on && !this.over && !this.watches
     if (locks === ((globals.input_lock_owners & ITS_LOCK) !== 0)) return
     if (locks) return void engine.call('restore_armageddon_view')
-    if (!on) engine.call('change_display_setting', PANEL, 0, -1)
+    if (!on) this.showPanel(!this.isFree)
     engine.call('unlock_input', ITS_LOCK)
   }
 
@@ -782,8 +899,10 @@ export class Match {
   }
 
   /** The better guess is in memory, and takes the place of the shown game. */
-  private replace(): void {
+  private replace(isBare: boolean): void {
     const old = this.copies.shown.image[0]!.content
+    const { turn, held } = this.shown
+    const before = { turn, held, asides: new Map(this.game.asides) }
     this.shown = this.redone!
     this.redone = undefined
     this.vain = 0
@@ -793,11 +912,23 @@ export class Match {
     this.away = false
     if (this.watches) showOwn(this.game)
     this.glide.correct(old)
-    this.choice.replaced()
-    // His screen has them already, and he may have pressed a button since
-    this.screen.take()
+    this.log.corrected(old, before)
+    this.choice.replaced(old, this.lastOwn > this.turn)
     this.giveOwn()
-    this.screen.put()
+    this.fillHand(isBare)
+  }
+  /** Somebody is selected and the hand is empty, as the engine leaves it after some ways through the world view. */
+  private isBare(): boolean {
+    const { engine, globals, player } = this.game
+    return !globals.pointer_tool && engine.call('count_selected_people', player.address) > 0
+  }
+  /**
+   * Those whom he has let go are selected again when that order was lost. The engine then fills his hand by itself.
+   * `wasBare`: the hand was empty beside them before, so it stays empty.
+   */
+  private fillHand(wasBare: boolean): void {
+    const { engine, globals, player } = this.game
+    if (!globals.pointer_tool && !wasBare) engine.call('set_pointer_tool', 0, player.address)
   }
 
   /** The next closed turn, in the game that is certain. */
@@ -812,15 +943,17 @@ export class Match {
       if (!guess || guess.turn < turn) continue
       const isSameTurn = guess.sums.get(turn) === sum && guess.struck !== turn
       if (!isSameTurn || !isSameList(guess.done.get(turn), this.due(turn))) guess.wrong = true
+      // What a wrong one has done stays, see `undone`
+      else guess.done.delete(turn)
       guess.sums.delete(turn)
-      guess.done.delete(turn)
     }
     this.settle(turn)
     if (turn % SUMS) return
     this.heard.clean(turn)
     // A game that is about to be replaced says nothing
-    if (this.closed - turn < SUMS && !this.out[this.seat] && this.replayed === undefined)
-      this.tells.send(new Uint8Array(Uint32Array.of(turn, sum).buffer))
+    if (this.closed - turn >= SUMS || this.out[this.seat] || this.replayed !== undefined) return
+    this.tells.send(new Uint8Array(Uint32Array.of(turn, sum).buffer))
+    this.log.summed(turn, sum)
   }
 
   /** The next turn of the game from the start. When it is there, it is the certain one. */
@@ -894,6 +1027,7 @@ export class Match {
   private run(which: keyof Match['copies'], turn: number, work: () => void): void {
     const { game } = this
     const { globals } = game
+    const isBare = this.isBare()
     this.plays = which
     this.turnNow = turn
     game.milliseconds = (turn - 1) * COUNTED
@@ -905,7 +1039,7 @@ export class Match {
     }
     work()
     if (which === 'shown') {
-      this.choice.after(turn)
+      if (this.choice.after(this.lastOwn > turn)) this.fillHand(isBare)
       this.paused = globals.session_flags & PAUSED
     }
     // A guess may see a victory that never comes, and it is never that of somebody who watches
@@ -914,21 +1048,26 @@ export class Match {
     this.plays = undefined
   }
 
-  private carryOut({ seat, packet }: Order): void {
-    const { choice, game, screen } = this
+  private carryOut(order: Order): void {
+    const { seat, packet } = order
+    const { game, screen } = this
     const { engine } = game
     const tribe = game.tribe(seat)
     if (this.plays === 'shown' && seat === this.seat && packet[COMMAND] === CAST)
       game.waitingCast = 0
     if (!tribe.active || !mayGive(game, seat, packet)) return
     if (packet[COMMAND] === GONE) endReturn(game, seat)
-    // Who watches has given none of them, also when he sees the match as this player does. But a spell has the
-    // voice of the Shaman, and the others get a message
+    // Who watches has given none of them, also when he sees the match as this player does. But with his eyes a spell
+    // has the voice of the Shaman, and the others get a message
     const { player_tribe } = game.globals
-    if (this.watches && packet[COMMAND] !== CAST) game.globals.player_tribe = seat ^ 1
-    // What it does to the interface was there before, see `showChoice`, and the player has gone on since
-    const isShown = this.plays === 'shown' && seat === this.seat && choice.isEarly && !this.isEarly
-    const keeps = isShown && choiceOf(packet) !== undefined
+    if (this.watches && (this.isFree || packet[COMMAND] !== CAST))
+      game.globals.player_tribe = seat ^ 1
+    // What it does to the interface was there when the player gave it, see `showChoice`, and he has gone on since
+    const isOld = seat === this.seat && order !== this.fresh && !this.isEarly
+    const keeps = this.plays === 'shown' && isOld && choiceOf(packet) !== undefined
+    // The engine takes the building or guard post in his hand from the ground as it changes the tool
+    const holds = keeps && game.globals.pointer_tool === BUILDING_IN_HAND
+    if (holds) this.dropPreview()
     if (keeps) screen.take()
     const at = engine.address('temp_tribe_command_buffer') + seat * ORDER
     // An order of the player may wait there
@@ -944,6 +1083,7 @@ export class Match {
     game.globals.player_tribe = player_tribe
     engine.bytes.set(waits, at)
     if (keeps) screen.put()
+    if (holds) engine.call('update_placement_preview')
     countChosen(game, seat)
     if (seat !== this.seat || packet[COMMAND] !== PLACE_POST) return
     // It counts later than the player saw it, and he may have taken the guard post away in between

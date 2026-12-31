@@ -6,6 +6,8 @@ declare module 'cloudflare:workers' {
   /** One end of a line to a page. */
   interface Line {
     readonly readyState: number
+    /** Of a line that ends in the Worker, and not in an object. */
+    accept(): void
     send(data: string | Uint8Array): void
     close(code?: number, reason?: string): void
     serializeAttachment(note: unknown): void
@@ -26,6 +28,8 @@ declare module 'cloudflare:workers' {
     acceptWebSocket(line: Line): void
     getWebSockets(): Line[]
     setWebSocketAutoResponse(pair: object): void
+    /** When a line was last answered so. */
+    getWebSocketAutoResponseTimestamp(line: Line): Date | null
   }
   interface RateLimit {
     limit(options: { key: string }): Promise<{ success: boolean }>
