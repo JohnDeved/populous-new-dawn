@@ -602,10 +602,13 @@ const runs: Record<string, () => Promise<void>> = {
       await one.pause()
       await one.card(NEW)
       before.push(await place(one.page))
+      await one.page.evaluate(() => void (document.body.dataset.old = 'yes'))
     }
     await Promise.all(all.map(one => one.press('Update')))
     for (const [i, one] of all.entries()) {
-      await one.page.waitForFunction('performance.now() < 9000 && globalThis.drawn && flow.ready')
+      await one.page.waitForFunction(
+        '!document.body?.dataset.old && globalThis.drawn && flow.ready'
+      )
       const after = await place(one.page)
       one.check(before[i] === after && (await isSecond(one.page)), after)
     }

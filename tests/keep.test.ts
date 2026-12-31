@@ -29,6 +29,8 @@ test('a release keeps the files of the last ones for two days', async context =>
   let [broken, times] = ['', 0]
   /** It takes requests for these and never answers, but for one file only once. */
   let hangs: string[] = []
+  /** It gives a page in place of what is there. */
+  let pages = ''
   const server = createServer(({ url }, response) => {
     const [, place, name] = url!.match(/^\/(last|prod)\/(.*)$/)!
     const file = join(place === 'last' ? site : prod, name!)
@@ -36,6 +38,8 @@ test('a release keeps the files of the last ones for two days', async context =>
     if (hangs.includes(name!)) return void hangs.splice(hangs.indexOf(name!), 1)
     if (name === broken && times-- > 0) return response.writeHead(500).end()
     if (name === 'assets/lost-1.js' || !existsSync(file)) return response.writeHead(404).end()
+    if (pages === place && name !== 'release.json')
+      return response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>Log in</h1>')
     response.end(readFileSync(file))
   }).listen(0)
   context.after(() => {
@@ -110,4 +114,17 @@ test('a release keeps the files of the last ones for two days', async context =>
   hangs = ['prod', 'assets/index-3.js']
   assert.match(await follow(six), /5 of 5 old files stay/)
   assert.deepEqual(hangs, ['prod'])
+
+  // The list of what is kept never comes, but the files of the last release do
+  hangs = Array.from({ length: 20 }, () => 'kept.json')
+  const seven = build('seven', ['assets/index-7.js'])
+  await follow(seven, false)
+  assert.deepEqual(list(seven), ['assets/index-6.js'])
+
+  // A page is no file of ours, also if the server says that all is well
+  ;[hangs, pages] = [[], 'prod']
+  prod = build('other', ['assets/index-8.js'])
+  const nine = build('nine', ['assets/index-9.js'])
+  assert.match(await follow(nine, false), /index-8\.js.* 200 with a page/)
+  assert.deepEqual(list(nine).toSorted(), ['assets/index-6.js', 'assets/index-7.js'])
 })
