@@ -67,11 +67,14 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
         }
         if (name === 'forget_input') heard.push('forget')
         if (name === 'click_spell_button') heard.push('spell')
-        // There is a button, and a shot
-        return { spell_button: 1, spell_button_state: 3 }[name] ?? 0
+        // It has a place, and a shot
+        return { spell_order: 8, spell_button_state: 3 }[name] ?? 0
       },
+      borrow: (_: number, work: (at: number) => unknown) => work(0),
     },
     list: () => [...LETTERS].map(row),
+    sizeOf: () => 0,
+    view: () => ({}),
     player: { people: 0 },
     point(pointed: Pointed) {
       last = pointed

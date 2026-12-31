@@ -6,7 +6,7 @@ import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import type { OwnKeys } from '../parts.ts'
 import type { OwnActions } from './actions.ts'
-import { hears, type Keys } from './keys.ts'
+import { hears, type Keys, NO_KEY } from './keys.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'own keys'
@@ -29,7 +29,7 @@ const settingOf = ({ key, events, modifiers }: Setting): Setting => ({ key, even
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
-/** `actions` are those of mods, which come behind the original's. */
+/** `actions` are those that the original has no key for: ours and those of mods. They come behind its own. */
 export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): OwnKeys {
   const { engine } = game
   const table = game.list('default_key_bindings', 'key_binding')
@@ -71,6 +71,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       if (!keys.reaches(keys.codeOf(row)) && !others(row, first).length) Object.assign(row, first)
     }
     keep()
+    actions?.putBack()
   }
 
   // The table is fresh after the start of the program
@@ -106,7 +107,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
 
   function keyOf(row: Row): string {
     const code = keys.codeOf(row)
-    if (!keys.reaches(code)) return ''
+    if (code === NO_KEY || !keys.reaches(code)) return ''
     const names = engine.address('key_names')
     const name = engine.data.getInt16(names + 2 * keys.pressed(code), true)
     const needed = MODIFIERS.filter((_, i) => (row.modifiers >> i) & 1)
@@ -176,6 +177,13 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       }
       const row = rows().find(one => one.action === action)
       return row !== undefined && !actions?.find(event) && change(row, code, needed)
+    },
+    clear(action) {
+      if (typeof action === 'string') return actions?.clear(action)
+      const row = rows().find(one => one.action === action)
+      if (!row) return
+      Object.assign(row, { key: NO_KEY, events: (row.events & ~BY_LETTER) | BY_CODE })
+      keep()
     },
     reset() {
       for (const row of rows()) Object.assign(row, defaults.get(row.action))
