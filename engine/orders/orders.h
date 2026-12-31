@@ -4,7 +4,7 @@
 #include "records/state.h"
 
 extern "C" {
-  /** An order nobody uses, 0 if there is none. */
+  /** An order nobody uses, 0 if there is none. With a crowd some are kept from people who ask for themselves. */
   i16 allocate_person_order();
   /** `target` is what the command needs: a point, a cell with extents, or an object. */
   void fill_order(i16 order, OrderCommand command, u32 *target, u8 flags);

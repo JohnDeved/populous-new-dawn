@@ -128,7 +128,7 @@ export class Sorted {
   private spots = new Float32Array()
   private readonly spot = new Float64Array(SPOTS)
   private isLit = false
-  /** Only for 2D-HD: what is found there is one picture in its own colours. */
+  /** What is found there is one picture in its own colours. Not for exact pictures and round outlines. */
   finished: Finished | undefined
 
   /** `room`: for so many entries at first. */
@@ -493,10 +493,13 @@ export function sorted(stage: Stage): Layer {
   const restyle = () => {
     const { hd } = stage
     const { sorted: list } = stage
-    if (list.lit !== Boolean(hd)) list.lit = Boolean(hd)
-    // Round outlines and people of one size are drawn from the bytes of the original
-    const isFinished = hd && looks.spritePixels && looks.byDistance
-    if (!isFinished) {
+    // With light people have no painted shadow, so all of them become other pictures
+    if (list.lit !== Boolean(hd)) {
+      list.lit = Boolean(hd)
+      list.finished?.forget()
+    }
+    // Exact pictures and round outlines are drawn from the bytes of the original
+    if (stage.exact || !looks.spritePixels) {
       list.finished?.dispose()
       list.finished = undefined
     } else list.finished ??= new Finished(stage.renderer, stage.banks)
@@ -865,7 +868,16 @@ function createMaterial(
    * `resized` of a finished picture. Where a pixel covers two texels one read is between them, so that the
    * card blends as much of each as the pixel covers.
    */
-  const ready = (from: Finished) =>
+  const ready = (from: Finished) => (bounds ? readyInAnySize(from) : readyInOneSize(from))
+  /** The same as `picture`: the card blends the texels on both sides of a seam. */
+  const readyInOneSize = (from: Finished) =>
+    Fn(() => {
+      const seam = floor(uv.add(0.5))
+      const place = seam.add(uv.sub(seam).div(fwidth(uv).max(0.0001)).clamp(-0.5, 0.5))
+      const seen = texture(from.texture, place.div(STORE)).level(float(0))
+      return tinted(seen, look.z).mul(look.y)
+    })()
+  const readyInAnySize = (from: Finished) =>
     Fn(() => {
       const size = fwidth(uv).max(0.0001).toVar()
       const low = max(uv.sub(size.div(2)), bounds!.xy).toVar()
@@ -929,9 +941,14 @@ function createMaterial(
     const kind = floor(look.w.add(0.5)).toVar()
     // Branches, because `select` would work out all of them. The whole entry is of one kind
     const all = vec4(0).toVar()
-    If(kind.lessThan(TILE_KIND), () => {
-      all.assign((margin ? resized : picture)(kind, look.z).mul(look.y))
-    })
+    const stored = () => void all.assign((margin ? resized : picture)(kind, look.z).mul(look.y))
+    const first = finished
+      ? If(kind.lessThan(0), () => void all.assign(ready(finished))).ElseIf(
+          kind.lessThan(TILE_KIND),
+          stored
+        )
+      : If(kind.lessThan(TILE_KIND), stored)
+    first
       .ElseIf(kind.lessThan(STRIP), () => void all.assign(tile()))
       .ElseIf(kind.equal(STRIP), () => void all.assign(strip()))
       .Else(() => void all.assign(insect()))
@@ -962,8 +979,6 @@ function createMaterial(
         }).ElseIf(which.equal(PLUME), () => {
           all.assign(world.hd.smoke.seen(uv, look.z, falls.z).mul(look.y))
         })
-        if (finished)
-          others.ElseIf(which.lessThan(0), () => void all.assign(shaded(ready(finished))))
         others.Else(() => void all.assign(seen()))
         return all
       })(),

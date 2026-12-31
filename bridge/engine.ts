@@ -31,8 +31,8 @@ export type Answer = (...given: number[]) => number | void
 export type GameFunction = (...given: number[]) => number
 
 const PAGE = 65536
-/** The first byte behind the original program. Memory the game asks for starts here. */
-export const HEAP = 0xd10000
+/** Memory the game asks for starts here, behind the original program and the objects of a crowd (MOVED in engine/wasm.py). */
+export const HEAP = 0xe30000
 
 export class Engine {
   readonly description: Description

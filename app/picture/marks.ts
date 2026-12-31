@@ -1,4 +1,4 @@
-import type { Game } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS as IDS } from '../../bridge/game.ts'
 import type { GameFunction } from '../../bridge/engine.ts'
 import type { Records } from '../../bridge/names.ts'
 import { SPELL_IN_HAND } from '../../bridge/situation.ts'
@@ -41,7 +41,7 @@ const KINDS = 8
 /** Numbers of colours in `global_palette_indexes`. */
 const [DARK, GREEN, GREY, DARK_GREY] = [1, 3, 9, 10]
 /** `cell.first_object`, `cell.building`; colour and size of a blast ring; ids are smaller. */
-const [FIRST_OBJECT, CELL_BUILDING, BLAST_COLOUR, BLAST_SIZE, IDS] = [6, 8, 0x68, 0x6c, 2000]
+const [FIRST_OBJECT, CELL_BUILDING, BLAST_COLOUR, BLAST_SIZE] = [6, 8, 0x68, 0x6c]
 /** Bytes of a `draw_type`. Values of `palette`: up to here the normal one, then tints up to here. */
 const [DRAW_TYPE, PLAIN_PALETTE, MOST_TINTS] = [11, -16, 15]
 /** Buildings by model. Huts have one for each number of people inside. */

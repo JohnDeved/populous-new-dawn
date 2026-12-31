@@ -1,7 +1,7 @@
 import type { Game } from '../../bridge/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
-import { LAYER } from './finished.ts'
+import { GHOST, LAYER } from './finished.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
 import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
@@ -15,8 +15,6 @@ import { bucketOf, STEP, type View } from './view.ts'
 const BIAS = -300
 /** The same for the sprites of columns. */
 const TORNADO_BIAS = -128
-/** Opacity of shadows and ghosts. */
-export const GHOST = 85 / 255
 /** In 2D-HD a soul that rises is seen better: its picture has more light and air around it. */
 const CLEARER = 0.62
 /** `sprite` that means: nothing. */
@@ -336,8 +334,8 @@ export class Sprites {
   private wears = 0
 
   /**
-   * The pictures of a person: body, clothes, tribe's colours. The first is painted first. In 2D-HD they
-   * are one picture, but not if one sees through him.
+   * The pictures of a person: shadow, body, clothes, tribe's colours. The first is painted first. Mostly they are
+   * one picture, but not if one sees through him.
    */
   private layers(
     frame: number,

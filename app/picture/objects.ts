@@ -1,4 +1,4 @@
-import type { Game } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS as IDS } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
 import { offsets } from './banks.ts'
 import type { Stage } from './stage.ts'
@@ -8,8 +8,6 @@ import { cellOf, REACH } from './view.ts'
 const CELLS = 128
 /** Numbers of a frame. */
 export const FRAME = 6
-/** Ids of objects are smaller than this. */
-const IDS = 2000
 /** Farther than this in a turn is a jump: three cells. The shots of spells fly 1400. */
 const JUMP = 1536
 
@@ -121,7 +119,7 @@ export class Things {
     this.ahead = 0
     const { data } = this.game.engine
     const table = this.game.globals.object_by_id
-    for (let id = 1; id < IDS; id++) {
+    for (let id = 1, end = this.game.objects; id < end; id++) {
       const address = data.getUint32(table + 4 * id, true)
       if (address) this.take(id, address, several)
       else this.known[id] = 0

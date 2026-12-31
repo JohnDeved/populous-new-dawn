@@ -55,6 +55,7 @@ export function startMap(game: Game, plan: MatchPlan): void {
   const { map, seat, empty = [], teams = [1, 1, 1, 1], seed = 0, names = [] } = plan
   const { globals, engine, state } = game
   const run = (name: string, ...given: number[]) => engine.call(name, ...given)
+  game.crowd = false
   game['load'](`Map ${map}`, () => {
     game.endDemo()
     game['input'].start()

@@ -21,7 +21,7 @@ import {
   type Still,
   untimed,
 } from './speedreport.ts'
-import type { Hand, Station } from './stations.ts'
+import { crowd, type Hand, type Station } from './stations.ts'
 
 /** Ticks: a scene settles down, then it is measured. 40 are a second. */
 const [SETTLES, HOLDS] = [60, 160]
@@ -217,6 +217,7 @@ export class SpeedTest implements Controls, Hand {
     // Blue still counts as attacked, and the same battle goes another way
     this.before.put()
     setUp(needs.game, { frames: 0, milliseconds: 0 })
+    needs.game.crowd = Boolean(station.crowd)
     await needs.play(station.mission)
     const loaded = performance.now()
     // `deliver` counts its ticks
@@ -278,6 +279,7 @@ export class SpeedTest implements Controls, Hand {
       const cell = (place: number) => (place & 0xffff) / CELL
       const [x, y] = at ?? [cell(player.camera_x), cell(player.camera_y)]
       station.begin?.(this, x, y)
+      if (station.crowd) crowd(this, station.crowd, x, y)
     }
     if (station.look === '2D-HD') this.lead(tick)
     station.move?.(game)

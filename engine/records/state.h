@@ -176,7 +176,9 @@ enum class SessionFlag : u32 {
 enum class SessionFlag2 : u32 {
   wastes_mana = 0x1,
   quiet = 0x8,
-  improved = 0x40000000,  // ours: bugs of the original are repaired. The original neither has nor reads it
+  // Ours. The original neither has nor reads them
+  crowd = 0x20000000,     // room for more objects, see `most_in_crowd`. It changes only when a mission starts
+  improved = 0x40000000,  // bugs of the original are repaired
 };
 enum class LoadFlag : u32 { front_end = 0x200, tutorial = 0x4000000, leaves_result = 0x8000000 };
 enum class LevelFlag : u32 { fog = 0x4, no_footprints = 0x8, mana_hint_shown = 0x1000000 };

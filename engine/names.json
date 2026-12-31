@@ -6219,7 +6219,7 @@
   "004f79d0": {"name": "count_wild_people_near", "group": "ai", "confidence": "confirmed", "size": 194, "purpose": "Count wild people near"},
   "004f7aa0": {"name": "search_building_site", "group": "ai", "confidence": "confirmed", "size": 789, "params": ["tribe * tribe", "u16 * param_2", "u32 param_3"], "purpose": "Next spiral cells for a building task: place the plan at the first valid reachable one"},
   "004f7dc0": {"name": "select_computer_person", "group": "ai", "confidence": "confirmed", "size": 1476, "purpose": "Pick the nearest free person"},
-  "004f8390": {"name": "insert_by_distance", "group": "ai", "confidence": "confirmed", "size": 250, "params": ["object * object", "u16 param_2", "u16 * param_3", "i32 param_4", "i32 param_5"], "purpose": "Insert by distance"},
+  "004f8390": {"name": "insert_by_distance", "group": "ai", "confidence": "confirmed", "size": 250, "params": ["object * object", "u16 place", "u16 * list", "i32 wanted", "i32 count"], "purpose": "Insert by distance"},
   "004f8490": {"name": "select_computer_people", "group": "ai", "confidence": "confirmed", "size": 851, "purpose": "Pick a number of free people"},
   "004f87f0": {"name": "find_convert_area", "group": "ai", "confidence": "confirmed", "size": 477, "purpose": "Map square with most wild people, then the average cell of its people"},
   "004f89d0": {"name": "search_wood", "group": "ai", "confidence": "confirmed", "size": 351, "params": ["tribe * tribe", "u16 * param_2"], "purpose": "Next spiral cells: a tree, or an idle person carrying wood"},

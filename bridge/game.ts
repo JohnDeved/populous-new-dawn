@@ -16,6 +16,7 @@ import {
   BOX_CLOSES,
   BOX_OPENS,
   CREDITS,
+  CROWD,
   CHEATS_ON,
   GLOBE,
   isBookOpen,
@@ -89,7 +90,10 @@ const SHAKES = 0x20
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
-const OBJECTS = 2000
+/** Numbers of objects lie below this, in the original and with a crowd: `most_objects`, `most_in_crowd`. */
+const [OBJECTS, IN_CROWD] = [2000, 8192]
+/** For tables with a place for each object. */
+export const MOST_OBJECTS = IN_CROWD
 /** No `landscape_bank` has this number. */
 const NO_LAND = 0xff
 /** `change_display_setting`: one of the five views of the land. */
@@ -141,6 +145,11 @@ export class Game {
   private readonly readFile: ReadFile
   /** The records of the tribes before the first level. Each level leaves something in them. */
   unusedTribes = new Uint8Array()
+  /**
+   * The next mission has room for thousands of people. The original has room for 1,999 objects, trees and houses
+   * too. Such a mission cannot be saved, and there are none in matches.
+   */
+  crowd = false
   /** What is being loaded now, such as a mission. */
   private starting: string | undefined
   private readonly input: Input
@@ -219,6 +228,8 @@ export class Game {
   restore(image: Image): void {
     this.engine.reserve(Math.max(...image.map(part => part.address + part.content.length)))
     for (const { address, content } of image) this.engine.bytes.set(content, address)
+    // A memory of the original has this table in another place, see MOVED in engine/wasm.py. It never changes
+    if (!this.object(1)) this.engine.call('init_object_table')
   }
 
   /** Set the memory up as the original does when it starts, from its files. */
@@ -340,6 +351,8 @@ export class Game {
     this.starting = what
     this.shake = undefined
     this.withoutPanel = false
+    this.globals.session_flags_2 &= ~CROWD
+    if (this.crowd) this.globals.session_flags_2 |= CROWD
     try {
       this.engine.guarded(setUp)
     } catch (error) {
@@ -640,9 +653,14 @@ export class Game {
     return address ? this.view(record, address) : undefined
   }
 
+  /** All numbers of objects are smaller. */
+  get objects(): number {
+    return this.globals.session_flags_2 & CROWD ? IN_CROWD : OBJECTS
+  }
+
   /** Visit all objects of a class, or all. */
   each(visit: (object: Records['object']) => void, kind?: number): void {
-    for (let id = 1; id < OBJECTS; id++) {
+    for (let id = 1, end = this.objects; id < end; id++) {
       const object = this.object(id)
       if (object?.class && (!kind || object.class === kind)) visit(object)
     }

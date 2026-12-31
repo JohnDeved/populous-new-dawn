@@ -8,6 +8,7 @@ import { showsDemo } from './demo.ts'
 import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
 import {
+  CROWD,
   MISSIONS,
   NETWORK,
   PAUSED,
@@ -228,10 +229,11 @@ export function saveApart(game: Game, files: Map<string, Uint8Array>): SavedGame
   return saved!
 }
 
-/** Whether there is something to save: a mission or the star map, but no tutorial, no demo and no match. */
+/** Whether there is something to save: a mission or the star map, but no tutorial, no demo, no match and no crowd. */
 export function canSave(game: Game): boolean {
   const { interface_state: screen, interface_state_3: phase } = game.globals
-  const { load_level_flags, session_flags } = game.globals
+  const { load_level_flags, session_flags, session_flags_2 } = game.globals
+  if (session_flags_2 & CROWD) return false
   if (load_level_flags & TUTORIAL || session_flags & NETWORK || showsDemo(game)) return false
   return (screen === PLAYING && phase === RUNS) || screen === STAR_MAP
 }
@@ -259,6 +261,9 @@ export function resume(game: Game, slot: number, { image, milliseconds }: SavedG
   const { globals, engine } = game
   engine.guarded(() => {
     game.endDemo()
+    // A save has no place for it
+    game.crowd = false
+    globals.session_flags_2 &= ~CROWD
     const screen = engine.call('load_game', slot) === 2 ? STAR_MAP : PLAYING
     globals.load_level_flags &= ~TUTORIAL
     engine.call('clear_outcome')

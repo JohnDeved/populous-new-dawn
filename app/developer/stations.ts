@@ -23,13 +23,15 @@ export interface Station {
   /** Only for 2D-HD: the time of the day, and the place of the free zoom, see app/controls/zoom.ts. */
   hour?: number
   zoom?: number | ((tick: number) => number)
+  /** So many more people in one large battle, more than the original has room for. */
+  crowd?: number
   begin?(hand: Hand, x: number, y: number): void
   /** With every tick. */
   move?(game: Game): void
 }
 
 /** Models of people. */
-const [WARRIOR, FIREWARRIOR] = [3, 6]
+const [BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [2, 3, 4, 6]
 /** Spells by the numbers of the engine. */
 const [LIGHTNING, TORNADO, FIRESTORM, EARTHQUAKE, VOLCANO] = [3, 4, 8, 14, 16]
 /** Action of the original's key for a higher view. */
@@ -56,6 +58,20 @@ function flight({ player }: Game): void {
   player.camera_y += Math.round(120 * Math.cos((player.camera_angle * Math.PI) / 1024))
 }
 
+/** The side of the field for a crowd, in cells, and how much of it lies before the camera. */
+const [WIDE, AHEAD] = [26, 0.8]
+
+/** Many people of two tribes among each other. Nobody stands where there is no land. */
+export function crowd(hand: Hand, many: number, atX: number, atY: number): void {
+  const side = Math.ceil(Math.sqrt(many))
+  for (let i = 0; i < many; i++) {
+    const [column, row] = [i % side, Math.floor(i / side)]
+    const x = atX + (column / side - 0.5) * WIDE
+    const y = atY + (row / side - 1 + AHEAD) * WIDE
+    hand.create([BRAVE, WARRIOR, PREACHER, FIREWARRIOR][(column + row) % 4]!, column % 2, x, y)
+  }
+}
+
 /** 320 Warriors and Firewarriors of two tribes. */
 function battle(hand: Hand, atX: number, atY: number): void {
   for (let i = 0; i < 80; i++) {
@@ -79,6 +95,8 @@ function fire(hand: Hand, x: number, y: number): void {
 const HD = { look: '2D-HD', hour: 9, zoom: 0 } as const
 const CLEAR = { '2d-hd weather': 'clear' }
 const DAY = { ...HD, mission: 10, set: CLEAR } as const
+
+const FULL = { mission: LARGEST, look: 'Original', at: FIELD } as const
 
 const TESTED: Station[] = [
   {
@@ -111,6 +129,9 @@ const TESTED: Station[] = [
     at: FIELD,
     begin: battle,
   },
+  { ...FULL, name: 'Crowd 1000', about: '1,000 more people', crowd: 1000 },
+  { ...FULL, name: 'Crowd 2000', about: '2,000 more people', crowd: 2000 },
+  { ...FULL, name: 'Crowd 4000', about: '4,000 more people', crowd: 4000 },
   {
     name: 'Fire',
     about: 'nine large spells on the town',
@@ -206,6 +227,16 @@ const TESTED: Station[] = [
     hour: 18.6,
     set: CLEAR,
     begin: battle,
+  },
+  {
+    ...HD,
+    name: 'HD crowd 4000',
+    about: '4,000 more people',
+    mission: LARGEST,
+    at: FIELD,
+    hour: 16,
+    set: CLEAR,
+    crowd: 4000,
   },
   {
     ...HD,
