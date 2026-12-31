@@ -905,11 +905,17 @@ export class Match {
     this.shown = this.redone!
     this.redone = undefined
     this.vain = 0
+    // Splashes that come along are made anew, but have been heard
+    this.away = true
     this.screen.bringAlong(old)
+    this.away = false
     if (this.watches) showOwn(this.game)
     this.glide.correct(old)
     this.log.corrected(old, before)
     this.choice.replaced(old, this.lastOwn > this.turn)
+    // Those whom he had let go are selected again when that order was lost. The engine then gives him the hand for it
+    const { engine, globals, player } = this.game
+    if (!globals.pointer_tool) engine.call('set_pointer_tool', 0, player.address)
     this.giveOwn()
   }
 

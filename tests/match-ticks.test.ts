@@ -12,6 +12,8 @@ import { booted, playMatch, skip, stateOf } from './match-play.ts'
 const [SCENERY, STONE_HEAD, NO_TREE, EFFECT, DUST, SPLASH] = [5, 9, 7, 7, 0x33, 0x41]
 /** Bits of `render_flags`: its shape stands still, or goes on to a certain one. Of `flags3`: dust, or splashes. */
 const [HELD, RUNS_ON, RAISES_DUST, SPLASHES] = [0x400, 0x800, 0x400000, 0x200000]
+/** The sound of a splash. */
+const SPLASHES_LOUD = 0x2c
 /** Voices for an attack group of one, and of more than three. */
 const [ONE_MARCHES, MANY_MARCH] = [0x2d, 0x30]
 /** Length of a cell. */
@@ -102,14 +104,17 @@ test('the picture begins nothing anew when a match goes back', { skip }, async (
       if (ran && !(head.render_flags & RUNS_ON)) stops.push(match.turn)
     }
     const replace = match['replace'].bind(match)
+    let heard = 0
+    game.events.on('play_sound', (_, cue) => void (cue === SPLASHES_LOUD && heard++))
     match['replace'] = () => {
       // The state with what the player has seen
       match['copies'].redone.take()
       match['copies'].shown.put()
-      const before = seen()
+      const [before, heardBefore] = [seen(), heard]
       match['copies'].redone.put()
       replace()
       assert.deepEqual(seen(), before)
+      assert.equal(heard, heardBefore, 'a splash is heard again')
       back++
       if (match.turn <= BEGIN + 12) return
       // Nobody looks there

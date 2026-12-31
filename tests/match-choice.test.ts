@@ -11,8 +11,8 @@ const TURN = 1000 / 12
 const [PERSON, BRAVE, CHOSEN] = [1, 2, 0x80]
 /** In a person: his first order. */
 const ORDERS = 0x8b
-/** Commands: choose only this one, one more, send, cast, keep as a group. */
-const [PICK, PICK_MORE, SEND, CAST, KEEP] = [0x7b, 0x2a, 0x57, 0x51, 0x46]
+/** Commands: choose only this one, one more, let go, send, cast, keep as a group. */
+const [PICK, PICK_MORE, LET_GO, SEND, CAST, KEEP] = [0x7b, 0x2a, 0x1e, 0x57, 0x51, 0x46]
 /** Spells, and what the own Shaman calls when she casts: her word for each spell comes from here on. */
 const [BLAST, LIGHTNING, OWN_CASTS] = [2, 3, 0x74]
 /** Goes to a place on the ground. */
@@ -223,6 +223,25 @@ test('who was chosen by a lost order is not chosen any more', { skip }, async t 
   turn(() => order(PICK_MORE, 0, second.id))
   for (let i = 0; i < 8; i++) turn()
   assert.deepEqual(chosen(), [second.id])
+})
+
+test('who was let go by a lost order can be sent with the next click', { skip }, async t => {
+  const { chosen, game, lose, match, order, people, turn } = await table(t, 100)
+  const [first] = people
+  turn(() => order(PICK, 0, first.id))
+  for (let i = 0; i < 8; i++) turn()
+  const { address } = game.player
+  // The right button
+  turn(() => {
+    order(LET_GO, 0, 0)
+    game.engine.call('set_pointer_tool', 0, address)
+  })
+  lose()
+  for (let i = 0; i < 4; i++) turn()
+  assert.deepEqual([chosen(), game.globals.pointer_tool], [[], 0])
+  match.reconnected()
+  for (let i = 0; i < 8; i++) turn()
+  assert.deepEqual([chosen(), game.globals.pointer_tool], [[first.id], SENDS])
 })
 
 test('no order overtakes an older one', { skip }, async t => {
