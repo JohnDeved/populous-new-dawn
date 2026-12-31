@@ -555,7 +555,7 @@ export class Hand implements Me {
   /** On free ground, at most `off` from there. A spell may go onto people too. */
   private *onGround(to: Place, off: number, onPeople = false): Deed {
     if (!(yield* this.go(to, NEAR))) return false
-    let at = this.free(to, off, onPeople)
+    let at = this.free(to, Math.min(off, ON_CAST), onPeople)
     if (!at) {
       // From farther ahead he looks down more steeply, over what stands in front of it
       const angle = (this.game.player.camera_angle * Math.PI) / 1024
