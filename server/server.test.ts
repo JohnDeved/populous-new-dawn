@@ -77,6 +77,20 @@ test('when no player is heard the clock stands, and nobody is out', () => {
   assert.equal(a.room().seats[1]!.out, true)
 })
 
+test('after a sleep with the clock standing all read who is back, and nobody else is', () => {
+  const { place, a, b } = playing()
+  const cat = place.join('cat')
+  answer(25, cat)
+  place.wake()
+  const here = () => [a, cat].map(page => page.room().seats.map(one => one?.here))
+  a.say('here')
+  assert.deepEqual(here(), Array(2).fill([true, false, undefined, undefined]))
+  pass(500)
+  b.say('here')
+  answer(30, a, b)
+  assert.deepEqual(here(), Array(2).fill([true, true, undefined, undefined]))
+})
+
 test('who is out does not keep the clock running, but once one team is left the match comes to its end', () => {
   const place = new Place()
   const [a, b, c] = ['ann', 'bob', 'cat'].map(name => place.join(name, { new: '1' })) as [
@@ -583,6 +597,23 @@ test('people without a name can be told apart, until they type one', () => {
   assert.deepEqual(boxes(a).at(-1), 'Kim')
 })
 
+test('after a sleep nobody gets the number of somebody who is away', () => {
+  const place = new Place()
+  const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
+  let cat = place.join('cat', { watch: '1' })
+  place.wake()
+  cat.gone()
+  pass(1000)
+  cat = place.join('cat', { watch: '1' })
+  cat.gone()
+  pass(11_000)
+  const dan = place.join('dan', { watch: '1' })
+  cat = place.join('cat', { watch: '1' })
+  assert.deepEqual([dan.room().you, cat.room().you], [7, 6])
+  a.say({ kick: 6 })
+  assert.deepEqual(boxes(b), ['ann', 'bob', 'dan'])
+})
+
 test('a line that breaks frees the seat in the waiting room after a moment', () => {
   const place = new Place()
   const [a, b] = [place.join('ann', { new: '1' }), place.join('bob')]
@@ -713,13 +744,19 @@ test('a line without a ping for more than a minute holds up nobody in the waitin
   b.socket.pinged = new Date()
   pass(91_000)
   const { choice } = back.room()
-  assert.equal(place.join('bob').room().you, 1)
+  const bob = place.join('bob')
+  assert.equal(bob.room().you, 1)
   assert.equal(back.room().choice, choice)
+  // Both sleep, and who opens the link then has the room without a word
+  back.socket.pinged = bob.socket.pinged = new Date()
+  pass(91_000)
+  const kim = place.join('kim')
+  assert.deepEqual([kim.room().host, boxes(kim)], [kim.room().you, ['kim', '']])
   // The room is looked at each hour in any case. One who only sleeps still has it for another hour
-  back.socket.pinged = new Date()
+  kim.socket.pinged = new Date()
   mock.timers.setTime(place.alarm)
   await place.match.alarm()
-  assert.equal(back.socket.readyState, WebSocket.CLOSED)
+  assert.equal(kim.socket.readyState, WebSocket.CLOSED)
   assert.equal(place.alarm, Date.now() + 3_600_000)
 })
 

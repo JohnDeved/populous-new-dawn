@@ -219,13 +219,14 @@ export class Match extends DurableObject<unknown> {
     this.room.teams ??= SEATS - 1
     for (const [seat, player] of this.room.seats.entries()) {
       if (!player) continue
-      // After a restart everybody has his whole minute to come back
-      player.heard = this.turn
+      const hasLine = this.lines(player.id).length > 0
+      // A restart breaks all lines, and everybody has his whole minute to come back. A match with lines only sleeps
+      // when no player is heard, and the pages know that
+      player.heard = this.turn - (this.room.playing && hasLine ? QUIET + 1 : 0)
       player.team ??= seat
       player.number ??= this.newNumber()
       player.version ??= this.room.version
-      // A restart breaks all lines
-      if (!this.room.playing && !this.lines(player.id).length) this.waitFor(player.id, BREAKS)
+      if (!this.room.playing && !hasLine) this.waitFor(player.id, BREAKS)
     }
     this.watchAway()
   }
@@ -314,6 +315,8 @@ export class Match extends DurableObject<unknown> {
     if (seats.filter(Boolean).length + others.length >= PEOPLE) return 'full'
     const number = away?.number ?? this.numbers.get(id) ?? this.newNumber()
     this.numbers.set(id, number)
+    // After a sleep he can be the only one who knows it, and nobody else may get it
+    this.number = Math.max(this.number, number)
     const who = { id, number, ...release }
     // Several can come without a name, and the others have to tell them apart
     const called = name || `Guest ${number}`

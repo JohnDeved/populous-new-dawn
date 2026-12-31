@@ -97,7 +97,7 @@ Who has watched in the waiting room does so from the first turn on. Who opens th
 - A spectator gets the same room, orders, turns and chat as the players. `watching` in the room has the number, name and way of all who watch now, and `watchers` only the names, for pages that were loaded before there was more. If a player who is out watches, his seat has `here: false`.
 - During a match only the sums are read of what he says, so he cannot help anybody. One that is not that of the players gets him `differs`, him alone, as rarely as the players get theirs. One that comes before the players have said theirs is not looked at.
 - He keeps nothing running. Without a line of a player the clock stands. He still hears `pong`, and the match goes on when a player is back. An hour later the room is deleted, and he hears `gone`.
-- He costs no write, when he comes, says something or goes.
+- In a match he costs no write, when he comes, says something or goes.
 - When the match ends his line stays open, but nobody can come to watch any more.
 
 ## Limits
