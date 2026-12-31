@@ -119,6 +119,8 @@ const SHADY = 0.72
 const OPENS = [0.4, 1.3] as const
 /** On this way the water stops to mirror. */
 const MIRRORS = [0.1, 0.7] as const
+/** On this way the sea becomes one surface, without waves that one sees one by one. */
+const SMOOTH = [0.3, 1.4] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
 const HAZE = [6, 13.5] as const
 /** The light of a soul that rises. */
@@ -420,6 +422,7 @@ export class Hd {
     const close = Math.min(Math.max(size - 1, 0), 1)
     this.water.look(turns, view.right.value, close)
     this.water.mirrors.value = 1 - ramp(MIRRORS, view.out)
+    this.water.high.value = ramp(SMOOTH, view.out)
     this.clouds.look(view.camera.value, dt)
     heaven.look(camera, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.still = heaven.stands ? this.still + 1 : 0

@@ -104,6 +104,21 @@ export const GLITTER = {
   beat: 7,
   grains: 0.6,
 } as const
+/**
+ * The sea from high above, where waves are too small to see one by one. So much is left of the steps of light on
+ * the small waves, and of the painted picture. Wind makes patches rough, and they are brighter by so much; the
+ * grain of the water in them; how wide the sun lies in it, and how strong.
+ */
+const ABOVE = {
+  steps: 0.1,
+  painted: 0.25,
+  patches: 0.95,
+  grain: 0.12,
+  wide: 70,
+  sun: 0.08,
+} as const
+/** The two pictures of its grain lie on the map so often. With one alone one would see how it repeats. */
+const GRAINS = [48, 37] as const
 /** Rows of the ground that are sea and sand, and the darkness of flat ground. */
 const [SEA, SAND, EVEN] = [[68, 82], [150, 170], 128] as const
 /** A sea with so much more red than green is lava. The colour of its hottest part, and how it shines. */
@@ -231,6 +246,9 @@ export class Water {
 
   /** So much is mirrored: from high above less and less, or it would only be blocks. */
   readonly mirrors = uniform(1)
+
+  /** So high is the eye: 0 where one sees each wave, 1 where the sea is one surface. */
+  readonly high = uniform(0)
 
   /** A new picture. `turns`: of the game, with the part of the next one. `close`: 0 in the normal view, up to 1. */
   look(turns: number, right: { x: number; z: number }, close: number): void {
@@ -513,16 +531,21 @@ export class Water {
   private surface(place: Place, picture: Node<'vec3'>): Node<'vec3'> {
     const { air, horizon, level, hue, shallow, molten } = this
     const { light, at, away, far, deep, first, second, look: seen } = place
+    const above = this.fromAbove(place).toVar()
+    const painted = mix(picture, this.sea, this.high.mul(1 - ABOVE.painted)).toVar()
     const darker = far.sub(90).div(140).clamp(0, 1).mul(-0.14).add(1)
     // Three steps of light on the small waves
     const slope = first.x.add(second.x).sub(1).toVar()
-    const steps = floor(slope.mul(4.4).add(0.5)).clamp(-2, 2).toVar()
-    const water = mix(shallow, picture.mul(darker), deep.mul(0.75).add(0.25)).toVar()
+    const steps = floor(slope.mul(4.4).add(0.5))
+      .clamp(-2, 2)
+      .mul(mix(1, ABOVE.steps, this.high))
+      .toVar()
+    const water = mix(shallow, painted.mul(darker), deep.mul(0.75).add(0.25)).toVar()
     if (level.floor) {
-      water.assign(picture.mul(darker))
+      water.assign(painted.mul(darker))
       If(deep.lessThan(0.97), () => void water.assign(this.through(place, slope, water)))
     }
-    const lit = water.mul(light).mul(steps.mul(0.075).add(0.92))
+    const lit = water.mul(light).mul(steps.mul(0.075).add(0.92)).mul(above.x)
     const glows = picture.mul(steps.mul(0.14).add(1)).mul(SHINES)
     // The sky in it: a hint far away and on the crests, bright more than coloured
     const distance = seen.length().div(horizon).toVar()
@@ -531,6 +554,7 @@ export class Water {
     const mirrored = mix(hue.mul(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, HUE)
     const share = flat.mul(flat).mul(0.14).add(0.02).add(steps.max(0).mul(0.03))
     const shown = mix(mix(lit, mirrored, share), glows, molten).toVar()
+    shown.addAssign(light.mul(above.y).mul(molten.oneMinus()))
     if (level.glints) {
       const toward = dot(seen.xz.normalize(), this.sunward).max(0)
       // None at the horizon, where they would join into a white band
@@ -555,6 +579,41 @@ export class Water {
       })
     }
     return shown
+  }
+
+  /** The sea from high above: how bright it is there, and how much of the sun lies in it. */
+  private fromAbove({ at, slope, look }: Place): Node<'vec2'> {
+    return Fn(() => {
+      const found = vec2(1, 0).toVar()
+      If(this.high.greaterThan(0), () => {
+        const read = (times: number, moved: Node<'vec2'>, isTurned = false) => {
+          const way = (place: Node<'vec2'>) =>
+            (isTurned ? vec2(place.y, place.x.negate()) : place).mul(times / MAP)
+          return texture(this.waves, way(at.add(moved))).grad(way(slope.across), way(slope.down)).w
+        }
+        const [one, two] = [this.drift[0]!, this.drift[1]!]
+        // Waves of all pictures run one way, so patches are the sum of two that cross each other
+        const wind = read(1, one)
+          .add(read(2, two, true))
+          .mul(0.5)
+          .toVar()
+        const rough = wind.smoothstep(0.3, 0.7).toVar()
+        const grain = read(GRAINS[0], one)
+          .add(read(GRAINS[1], two, true))
+          .sub(1)
+        const ripples = grain.mul(rough.mul(0.75).add(0.25)).toVar()
+        const bright = wind.sub(0.5).mul(ABOVE.patches).add(ripples.mul(ABOVE.grain)).add(1)
+        // Where the small waves throw the sun into the eye: a wide soft spot
+        const half = this.air.toSun.sub(look.normalize()).normalize()
+        const sun = half.y
+          .max(0)
+          .pow(ABOVE.wide)
+          .mul(rough.mul(0.7).add(ripples.mul(0.5)).add(0.4).max(0))
+          .mul(ABOVE.sun)
+        found.assign(mix(found, vec2(bright, sun), this.high))
+      })
+      return found
+    })()
   }
 
   /**
