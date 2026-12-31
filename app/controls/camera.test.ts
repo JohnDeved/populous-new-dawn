@@ -542,14 +542,17 @@ test('it flies along the land as it usually looks, down where one looks down, an
     picture(0)
     const { high, x: from } = flies(0.001, 0)
     const level = flies(1, FORWARD)
-    assert.ok(Math.abs(level.high - high) < 1 && level.x - from > 3000, `${level.high} ${high} ${level.x - from}`)
+    assert.ok(
+      Math.abs(level.high - high) < 1 && level.x - from > 3000,
+      `${level.high} ${high} ${level.x - from}`
+    )
     camera.move(0.001, 0, TURNS, 0, 200)
     const low = flies(2, FORWARD)
-    assert.ok(low.high < 0.4 * high && low.high > 140, `${low.high}`)
+    assert.ok(low.high < 0.4 * high && low.high > 180, `${low.high}`)
     const { x } = low
     land.height = at => Math.max(0, 900 - Math.abs(near(at - x - 2500)) / 2)
     const over = flies(2.2, FORWARD)
-    assert.ok(over.high > 850, `${over.high}`)
+    assert.ok(over.high > 800, `${over.high}`)
     camera.holdKey(1)
     const up = flies(1, 0)
     camera.holdKey(0)

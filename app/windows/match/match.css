@@ -735,7 +735,7 @@
         color: var(--cream);
       }
       &:not([aria-pressed='true'], :hover, :focus-visible) {
-        opacity: 0.6;
+        opacity: 0.8;
       }
       &[aria-pressed='true'] {
         box-shadow: 0 calc(-1 * var(--u)) var(--cream) inset;

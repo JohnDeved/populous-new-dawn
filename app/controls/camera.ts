@@ -4,7 +4,7 @@ import { GLOBE, TUTORIAL } from '../../bridge/situation.ts'
 import type { Camera, Picture, Screen } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
 import { type Changing, type View, Views } from './views.ts'
-import { EYE, FINGERS, LED, Zoom } from './zoom.ts'
+import { EYE, FINGERS, LED, NORMAL, Zoom } from './zoom.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -53,10 +53,10 @@ const STANDS = 0.4
 /** Seconds to 1/e in which keys turn the whole world and let it rest, and those of a free flight. */
 const [TURNS, FLIES] = [0.04, 0.2]
 /**
- * A free flight goes no lower than this over the land around, in its units, up to so many seconds ahead. The first is
- * reached softly in so many seconds to 1/e, and the last one always holds.
+ * A free flight goes no lower than `Zoom.over` above the land around and so many seconds ahead. That is reached softly in
+ * so many seconds to 1/e, and this part of it always holds.
  */
-const [OVER, SOON, LIFTS, LEAST] = [150, [0, 0.15, 0.3], 0.1, 70]
+const [SOON, LIFTS, LEAST] = [[0, 0.15, 0.3], 0.1, 0.6]
 /** Units of the map around the eye in which that counts. */
 const BESIDE = [-160, 160]
 
@@ -433,7 +433,8 @@ export class CameraMan {
     this.held = undefined
     this.lifts = false
     this.goal = { x: place.x, y: place.y }
-    zoom.go(zoom.ground, LED)
+    // Who has flown lower wants to see the place first
+    zoom.go(zoom.flies ? Math.max(zoom.ground, NORMAL) : zoom.ground, LED)
   }
 
   /**
@@ -580,11 +581,11 @@ export class CameraMan {
         ...BESIDE.flatMap(a => BESIDE.map(b => this.heightOf(place[0] + a, place[1] + b)))
       )
     }
-    const { high } = zoom
+    const { high, over } = zoom
     const under = heightAt(0)
-    const missing = Math.max(under, ...SOON.map(heightAt)) + OVER - high
+    const missing = Math.max(under, ...SOON.map(heightAt)) + over - high
     if (missing > 0)
-      zoom.rise(Math.max(missing * (1 - Math.exp(-dt / LIFTS)), under + LEAST - high))
+      zoom.rise(Math.max(missing * (1 - Math.exp(-dt / LIFTS)), under + LEAST * over - high))
     this.pace = 2 ** zoom.placeAt(zoom.high - under)
     this.show(normal)
     const [toX, toY] = this.along(zoom.ahead)

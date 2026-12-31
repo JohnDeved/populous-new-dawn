@@ -47,6 +47,11 @@ const [LOW, WIDE] = [
 ]
 /** So many degrees it can look up from the edge of the land, and down from level. */
 const [SKY, DOWN] = [40, 88]
+/**
+ * A triangle of the land with a corner behind the eye is not drawn, and it is so long in units of the camera. So low
+ * down the eye keeps a way from the land by which that is out of the picture.
+ */
+const TRIANGLE = 300
 /** What it looks at is no farther away than so many times the usual way. Beyond that it is in the air. */
 const REACH = 1.6
 /** Seconds to 1/e in which keys change its height, and in which the lens gets wider. */
@@ -135,6 +140,8 @@ export class Zoom {
   /** Seconds since the target has moved. */
   private rested = 0
   private lines = 0
+  /** How far down the picture shows with the usual lens, as the tangent of an angle from its middle. */
+  private below = 0
   private pitches = new Curve(PLACES, TILTS.calm, 0)
   private readonly radius = new Curve(PLACES, SIZES, 0)
   private readonly lower = new Curve(PLACES, LOWER, 0)
@@ -146,6 +153,7 @@ export class Zoom {
   /** The size of the picture in units of the screen, without the control panel, and `Camera.scale`. */
   fit(width: number, height: number, scale: number): void {
     const lines = Math.min(width, height)
+    this.below = ((height / 2 - LOWER[0]!) * 32) / scale
     if (lines === this.lines) return
     const wasOut = this.lines > 0 && this.target === this.most
     this.lines = lines
@@ -262,6 +270,15 @@ export class Zoom {
   get high(): number {
     return this.usual().high
   }
+  /** So many times as wide is the lens. */
+  private get wider(): number {
+    return 1 + (this.lens.of(Math.min(this.z, 0)) - 1) * this.wide
+  }
+  /** So high over the land the picture has no holes, wherever it looks. */
+  get over(): number {
+    const down = this.below * this.wider
+    return (TRIANGLE * (down + Math.hypot(down, 1))) / 2
+  }
   /** The place at which it is so high. */
   placeAt(high: number): number {
     return this.search(z => this.usual(z).high, high)
@@ -305,7 +322,10 @@ export class Zoom {
     this.flies = true
     if (!back) return
     const eye = eyeOf(back, ((2048 - pitch!) / 1024) * Math.PI, radius, raise)
+    const left = this.target - this.z
     this.go(this.placeAt(eye.high), 0)
+    // It may be on its way
+    this.go(this.z + left, LED)
     this.tilted = (eye.look - this.usual().look) / DEGREE
     this.ahead = 2 * radius * eye.ahead
   }
@@ -326,9 +346,9 @@ export class Zoom {
    * how high the land is in the middle.
    */
   show(camera: Camera, normal: View, steeper = 0, raise = 0): void {
-    const { z, wide } = this
+    const { z } = this
     const pitch = Math.max(this.pitch, steeper)
-    camera.scale = normal.scale / (1 + (this.lens.of(Math.min(z, 0)) - 1) * wide)
+    camera.scale = normal.scale / this.wider
     camera.pitch = 2048 - (pitch * 1024) / 180
     camera.curvature = normal.curvature
     camera.centreX = 0
