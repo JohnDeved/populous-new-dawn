@@ -210,9 +210,9 @@ const FAIR: Record<Climate, Kind[]> = {
   lava: ['clear', 'ash'],
 }
 /**
- * With what the missions of the campaign begin, by their sky in the original, their land and their name: grey
- * skies bring clouds and rain, snow falls in cold lands and ash over lava, and the last mission begins in a storm. All
- * others begin on a clear day.
+ * With what the missions of the campaign and the maps of matches begin, by their sky in the original, their land and
+ * their name: grey skies bring clouds and rain, snow falls in cold lands and ash over lava, and the last mission begins
+ * in a storm. All others begin on a clear day.
  */
 const OPENS: Partial<Record<number, Kind>> = {
   4: 'rain',
@@ -232,6 +232,13 @@ const OPENS: Partial<Record<number, Kind>> = {
   22: 'dust',
   23: 'ash',
   25: 'storm',
+  // Maps for several players: Eye of the Storm, Linked Isles, Two On Two, Craters, Dead Sea and Face Off
+  82: 'storm',
+  100: 'overcast',
+  120: 'sun',
+  127: 'ash',
+  128: 'mist',
+  131: 'snow',
 }
 /** What the player has chosen, if that depends on the landscape. */
 const wished = (wish: Weathers, climate: Climate): Kind => {

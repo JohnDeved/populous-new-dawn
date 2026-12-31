@@ -30,8 +30,8 @@ function begin(sky = day(), hues = own, turn = 0) {
   time.mission(hues, turn, sky)
   // A turn each time, unless one is given
   let turns = turn
-  const look = (seconds: number, next = ++turns) =>
-    time.look(seconds, next, sky, air, { dye } as unknown as Heaven)
+  const look = (seconds: number, next = ++turns, match?: number) =>
+    time.look(seconds, next, sky, air, { dye } as unknown as Heaven, match)
   return { air, got, sky, look }
 }
 const bright = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
@@ -154,6 +154,21 @@ test('the time stands still with the game, and a saved game has its hour again',
   look(11, 7)
   assert.equal(sky.hour, hour)
   assert.equal(begin(running(), own, 3000).sky.hour, later(USUAL, 249, 10))
+})
+
+test('all players of a match have the same hour, whatever pictures each of them has seen', () => {
+  const [stays, late, was] = [begin(running()), begin(running()), begin(running())]
+  for (let i = 1; i <= 3000; i++) stays.look(i / 10, undefined, i / 10)
+  // One comes in the middle, and one is away for a minute
+  late.look(0.1, 1, 0)
+  late.look(9, 3600, 300)
+  for (let i = 1; i <= 3000; i++) if (i < 1000 || i > 1600) was.look(i / 10, undefined, i / 10)
+  assert.ok(stays.sky.hour > USUAL + 5)
+  assert.deepEqual([late.sky.hour, was.sky.hour], [stays.sky.hour, stays.sky.hour])
+  // Nobody has to have it: then the hour stands still for him
+  const still = begin()
+  still.look(9, 3600, 300)
+  assert.equal(still.sky.hour, USUAL)
 })
 
 test('an hour that the player picks is there at once, and the time goes on from it', () => {

@@ -218,6 +218,8 @@ export class Daytime {
   private time = NaN
   private turn = NaN
   private played = NaN
+  /** The hour at which this mission has begun. */
+  private first: number = USUAL
 
   /** Another mission begins, after so many turns if it was saved. If it goes on the hour stays. */
   mission(hues: Hues, turn: number, sky: Sky, goesOn = false): void {
@@ -225,22 +227,23 @@ export class Daytime {
     this.shown = NaN
     this.time = NaN
     if (goesOn) return
-    const first = BEGINS[paintedFor(hues)]
-    sky.hour = sky.runs ? later(first, (turn * TURN) / 1000, sky.minutes) : first
+    this.first = BEGINS[paintedFor(hues)]
+    sky.hour = sky.runs ? later(this.first, (turn * TURN) / 1000, sky.minutes) : this.first
   }
 
   /**
-   * A new picture at this time of the game, in seconds. Says whether all of the light was written anew.
+   * A new picture at this time of the game, in seconds. Says whether all of the light was written anew. `match`: the
+   * seconds of a match until now. All players have the same hour, also who has come late or was away.
    */
-  look(time: number, turn: number, sky: Sky, air: Air, heaven: Heaven): boolean {
+  look(time: number, turn: number, sky: Sky, air: Air, heaven: Heaven, match?: number): boolean {
     // After loading a game the time may be another one
     const step = time - this.time
     this.time = time
     if (turn !== this.turn) this.played = time
     this.turn = turn
-    if (sky.runs && step > 0 && step < 1 && time - this.played < STANDS) {
+    if (sky.runs && match !== undefined) sky.hour = later(this.first, match, sky.minutes)
+    else if (sky.runs && step > 0 && step < 1 && time - this.played < STANDS)
       sky.hour = later(sky.hour, step, sky.minutes)
-    }
     if (sky.hour === this.shown) return false
     this.shown = sky.hour
     shine(sky.hour % DAY, this.isClosed, air, heaven)
