@@ -4,7 +4,7 @@
 
 enum class PanelPhase : i32 { free, opens, open, closes };
 
-/** `repeats`: again and again while it is down. `works_while_down`: in each frame. */
+/** `repeats`: again and again while it is down. `works_while_down`: in each frame. press_button also knows 4 and 7. */
 enum class ButtonKind : i32 { click = 1, repeats = 2, toggle = 3, tab = 5, works_while_down = 8 };
 
 #pragma pack(push, 1)
@@ -17,7 +17,7 @@ struct Button {
   i32 pointer_over;
   i32 visible;
   i32 click_sound;
-  i32 left_held, right_held;  // 0 when it is not down, else counted up to 6 for one that repeats
+  i32 left_held, right_held;  // 0 when it is not down. One that repeats counts here
   i16 index;
   ButtonKind kind;
   i32 closes_panel;

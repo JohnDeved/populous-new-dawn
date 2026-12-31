@@ -1,5 +1,7 @@
 """Situations for invented.py: the control panel with panels that overlap, open, close or are hidden, and all kinds of
 buttons that are held for any time."""
+import struct
+
 from invented_objects import begin, put_fields, put_global
 from names import FUNCTION, address, size
 
@@ -21,7 +23,7 @@ def place(s, pointer):
     """Mostly a large part of the screen, so that much lies on top of each other. Often the pointer is at its edge."""
     ways = []
     for at in pointer:
-        begin_of = s.one((at, s.below(WHOLE // 2), s.below(WHOLE // 2), s.below(WHOLE // 2)))
+        begin_of = s.one((min(at, WHOLE - 1), s.below(WHOLE // 2), s.below(WHOLE // 2), s.below(WHOLE // 2)))
         length = at - begin_of if at > begin_of and s.chance(4) else s.below(WHOLE - begin_of)
         ways.append((begin_of, length))
     (x, width), (y, height) = ways
@@ -39,7 +41,7 @@ def mix_buttons(s, panel, first, pointer):
                    visible=1, click_sound=s.below(2), left_held=s.one((0, 0, 1, 4, 5, 6, 7)),
                    right_held=s.one((0, 0, 1, 5, 6)), index=first + i,
                    kind=s.one((CLICK, REPEATS, REPEATS, REPEATS, TOGGLE, TAB, WORKS_WHILE_DOWN, 4, 7)),
-                   closes_panel=s.one((0, 0, 0, 1)), toggled=s.below(2),
+                   closes_panel=s.one((0, 0, 0, 1)), opens_panel=s.one((0, 0, 0, 2, 3)), toggled=s.below(2),
                    on_left=s.one((0, *SEEN)), on_right=s.one((0, *SEEN)),
                    on_pointer=s.one((0, 0, *SEEN)), draw=s.one((1, 1, 1, 0)), refresh=s.one((0, 0, *SEEN)),
                    key=s.below(17), panel=panel, next=first + i + 1 if i + 1 < count else 0)
@@ -66,7 +68,7 @@ def hold_one(s, number):
                visible=1, draw=1)
     kind = s.one((REPEATS, REPEATS, WORKS_WHILE_DOWN, TAB, TOGGLE, CLICK))
     put_fields(s, 'button', at, enabled=1, refresh=0, kind=kind)
-    put_fields(s, 'button', at, **{f'{side}_held': s.below(8)})
+    put_fields(s, 'button', at, **{f'{side}_held': s.one((0, 1, 4, 5, 5, 5, 6, 7))})
     for n in range(2):
         s.set('button', 'click_place', at, 0, n)
         s.set('button', 'size', at, WHOLE, n)
@@ -83,11 +85,16 @@ def mix_panels(s):
     begin(s)
     numbers = s.random.sample(range(1, PANELS), 1 + s.below(5))
     first = 1
-    pixels = s.below(640), s.below(480)
-    pointer = (pixels[0] << 16) // 640, (pixels[1] << 16) // 480
+    width, height = s.one(((640, 480), (640, 480), (800, 600), (1280, 480)))
+    for name, pixels in (('screen_width', width), ('screen_height', height)):
+        s.o.write(address(name), struct.pack('<h', pixels))
+    # Sometimes beside the screen
+    pixels = s.below(width + 40) - 20, s.below(height + 40) - 20
+    pointer = max(0, (pixels[0] << 16) // width), max(0, (pixels[1] << 16) // height)
     for i, number in enumerate(numbers):
-        x, y, width, height = place(s, pointer)
-        put_fields(s, 'panel', panel_at(number), x=x, y=y, width=width, height=height, index=number, refresh=0,
+        x, y, wide, high = place(s, pointer)
+        put_fields(s, 'panel', panel_at(number), x=x, y=y, width=wide, height=high, index=number,
+                   refresh=s.one((0, FUNCTION['clear_pointed_buttons'])),
                    phase=s.one((OPEN, OPEN, OPEN, OPENS, CLOSES)), visible=s.one((1, 1, 1, 0)),
                    draw=s.one((1, 1, 1, 0)))
         put_fields(s, 'open_panel', address('open_panels') + (i + 1) * size('open_panel'), panel=number)

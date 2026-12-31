@@ -1364,7 +1364,7 @@ class Order:
             if name in ('refresh_scenery_flags', 'wrapped_coordinate_difference'):  # chance in the upper halves
                 masks = [0xFFFF] * len(masks)
             if f'thiscall)) {name}(' in header:  # the first one comes in a register, and is not on the stack
-                masks.pop()
+                masks.pop(0)
             self.watch(name, masks)
         self.mission.o.cpu.ctl_flush_tb()
 
