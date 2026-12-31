@@ -5,7 +5,6 @@
 enum { PANEL_FREE, PANEL_OPENS, PANEL_OPEN, PANEL_CLOSES };
 enum { BUTTON_CLICK = 1, BUTTON_REPEAT, BUTTON_TOGGLE, BUTTON_TAB = 5, BUTTON_HOLD = 8, BUTTON_END };
 enum { HUD_HIDDEN = 4, NETWORK_GAME = 8 };  // bits of session_flags
-enum { IMPROVED = 0x40000000 };             // bit of session_flags_2, ours: improved gameplay
 
 #define EACH_BUTTON(b, panel) \
   for (T_button *b = &buttons[(panel)->first_button]; b != buttons; b = &buttons[b->next])
