@@ -271,6 +271,7 @@ HOOKABLE u8 step_enter_building_order(Object *person) {
   Object *const building = find_living(is_new ? wanted_building(*person) : part.work_target);
   if (!building || !building->as_building.has(BuildingFlag::finished)) return true;
 
+  end_queue(*building);
   bool queue_moves = false;
   if (building->as_building.has(BuildingFlag::queue_must_close_up)) {
     queue_moves = true;

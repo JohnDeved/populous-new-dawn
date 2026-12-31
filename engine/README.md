@@ -29,6 +29,7 @@ In these places the original uses memory it never set, so its result is chance, 
 | `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
 | `step_shaman_guards` | When the last guard loses his order in the same turn, it divides by 0 and stops. With improved gameplay ours goes on |
 | `step_building` and all that go along the queue of a school | What has taken the record of a deleted trainee can have a number of 2000 or more where people keep the next one. The original reads behind the end of `object_by_id` and stops. With improved gameplay the queue ends there, see `next_in_queue` |
+| The same functions | What has taken that record can also have the number of somebody before it in the queue, or its own. The original then goes in a circle and never stops. With improved gameplay the queue ends before it comes back, see `end_queue` |
 | `deliver_reward` | A lasting reward that is no building, mana or spell is counted under a number left by chance. Ours does not count it. No level has one |
 | `step_hud` | A repeating button, such as the map of the control panel, does nothing when it is down for exactly 6 ticks: too long for one press, and too short to repeat. With improved gameplay it repeats one tick earlier |
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
