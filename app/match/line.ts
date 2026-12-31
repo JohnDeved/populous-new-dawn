@@ -20,13 +20,13 @@ const [LOOK, SOON, SELDOM] = [1000, 900, 9500]
 const [QUIET, QUIET_ROOM] = [3000, 7000]
 /**
  * Milliseconds before each new try, the last one again and again, and how much they differ by chance. After a
- * minute the seat in a match is lost anyway, so then there is more time.
+ * minute it is a longer hole, so then there is more time.
  */
 const [WAITS, CHANCE, MINUTE, LONG] = [[0, 500, 1000, 2000], 0.25, 60_000, 5000]
 /** A line that has worked so long is a good one, and the tries begin anew. */
 const LASTS = 6000
-/** Then it gives up: in a match, and in a room. */
-const [PATIENCE, PATIENCE_ROOM] = [5 * 60_000, 2 * 60_000]
+/** Then it gives up: in a match, where the seat stays for five minutes, and in a room. */
+const [PATIENCE, PATIENCE_ROOM] = [10 * 60_000, 2 * 60_000]
 /** The server wants a pause after too many messages. */
 const FLOOD = 5000
 /** Between two words about how long the way is, and how much it must have changed: a part, and milliseconds. */
