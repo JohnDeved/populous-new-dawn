@@ -14,12 +14,14 @@ inline ObjectId next_in_queue(const Object &person) {
   return next >= most_objects && has(SessionFlag2::improved) ? ObjectId::none : ObjectId(next);
 }
 
+/** The first one who waits, or none. */
+inline Object *first_in_queue(const Object &building) { return find_living(building.as_building.queue_head); }
 /** Who stands behind somebody, or none. */
 inline Object *behind(const Object &person) { return find_living(next_in_queue(person)); }
 
 /**
- * The first one who waits, or none. With improved gameplay the queue comes to an end from here: a new object in the
- * place of a deleted trainee can also have the number of somebody before it, or its own. Whoever goes along the queue
- * would then never stop, as in the original.
+ * A new object in the place of a deleted trainee can also have the number of somebody before it, or its own. The
+ * queue then goes in a circle, and who goes along it never stops, as in the original. With improved gameplay this
+ * takes out the way back. Everybody calls it who begins something with a queue, before the first look at it.
  */
-Object *first_in_queue(const Object &building);
+void end_queue(Object &building);

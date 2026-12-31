@@ -23,11 +23,10 @@ static Object *closes_circle(Object *first) {
   return last;
 }
 
-Object *first_in_queue(const Object &building) {
-  Object *const first = find_living(building.as_building.queue_head);
-  if (first && has(SessionFlag2::improved))
-    if (Object *const last = closes_circle(first)) last->as_person.reservation_next = 0;
-  return first;
+void end_queue(Object &building) {
+  Object *const first = has(SessionFlag2::improved) ? first_in_queue(building) : nullptr;
+  Object *const last = first ? closes_circle(first) : nullptr;
+  if (last) last->as_person.reservation_next = 0;
 }
 
 /** Whether a person still wants to go in here, and has come to his place in the queue. */
@@ -56,6 +55,7 @@ static void forget_place(Object &person) {
 
 // 00409580
 HOOKABLE void prune_building_queue(Object *building) {
+  end_queue(*building);
   BuildingPart &part = building->as_building;
   if (!first_in_queue(*building)) part.queue_head = ObjectId::none;
   i32 place = 0, first_gap = -1;
@@ -95,6 +95,7 @@ static bool leads_nowhere(const Object &building) {
 
 // 00409b10
 HOOKABLE void append_building_queue(Object *person, Object *building) {
+  end_queue(*building);
   if (leads_nowhere(*building)) prune_building_queue(building);
   BuildingPart &part = building->as_building;
   if (part.queue_head == ObjectId::none) part.queue_head = person->id;

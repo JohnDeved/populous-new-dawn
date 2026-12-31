@@ -81,23 +81,35 @@ for (const [name, link] of [
   ['to the one before it', 2],
 ] as const)
   test(`a row that leads back ${name} comes to an end`, { skip: !isBuilt() }, () => {
-    const { engine, school, person, formation, late, at, append } = row(link)
-    assert.deepEqual([at(0), at(1), at(2)], [person.address, formation.address, 0])
-    assert.equal(at(-1), formation.address)
+    const { person, formation, late, at, append } = row(link)
     append()
-    assert.deepEqual([at(2), at(3)], [late.address, 0])
+    assert.deepEqual(
+      [at(0), at(1), at(2), at(3)],
+      [person.address, formation.address, late.address, 0]
+    )
+    const { engine, school } = row(link)
     engine.call('prune_building_queue', school.address)
     assert.equal(school.queue_head, 0)
   })
 
-test(
-  'a row that leads back past others comes to an end behind all of them',
-  { skip: !isBuilt() },
-  () => {
-    const { school, formation, stranger, at } = row(4)
-    stranger.reservation_next = formation.id
-    assert.deepEqual([at(1), at(2), at(3)], [formation.address, stranger.address, 0])
-    stranger.reservation_next = school.queue_head
-    assert.deepEqual([at(1), at(2), at(3)], [formation.address, stranger.address, 0])
+test('a row that leads back past others ends behind all of them', { skip: !isBuilt() }, () => {
+  for (const id of [2, 3]) {
+    const { formation, stranger, late, at, append } = row(4)
+    stranger.reservation_next = id
+    append()
+    assert.deepEqual(
+      [at(1), at(2), at(3), at(4)],
+      [formation.address, stranger.address, late.address, 0]
+    )
   }
-)
+})
+
+test('without improved gameplay such a row stays as it is', { skip: !isBuilt() }, () => {
+  const { engine, school, person, formation, at } = row(3, false)
+  // Nobody before him in the row, so this ends in the original too
+  engine.call('prune_building_queue', school.address)
+  const kept = row(3, false)
+  assert.deepEqual([kept.at(1), kept.at(2), kept.at(9)], Array(3).fill(kept.formation.address))
+  assert.equal(kept.formation.reservation_next, kept.formation.id)
+  assert.deepEqual([at(0), person.reservation_next, formation.reservation_next], [0, 0, 0])
+})
