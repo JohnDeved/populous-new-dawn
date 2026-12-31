@@ -36,6 +36,7 @@ import {
   BUILDING_IN_HAND,
   CHEATS_ON,
   GLOBE,
+  GOES_OUT,
   HAS_QUIT,
   IMPROVED,
   NETWORK,
@@ -923,8 +924,8 @@ export class Match {
    */
   private fillHand(): void {
     const { engine, globals, player } = this.game
-    if (!globals.pointer_tool && globals.draw_mode !== GLOBE && !globals.world_view_step)
-      engine.call('set_pointer_tool', 0, player.address)
+    const isOut = globals.draw_mode === GLOBE || GOES_OUT.includes(globals.world_view_step)
+    if (!globals.pointer_tool && !isOut) engine.call('set_pointer_tool', 0, player.address)
   }
 
   /** The next closed turn, in the game that is certain. */

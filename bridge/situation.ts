@@ -30,6 +30,8 @@ export const MOUSE_MODE = 0x20
 export const MISSIONS = 25
 /** `draw_mode`: on the ground, and the world view. */
 export const [NEAR_GROUND, GLOBE] = [0, 2]
+/** `world_view_step` on the way out to the world view. */
+export const GOES_OUT = [0xb, 0xc]
 /** `pointer_tool`: a building in hand, a box is dragged around people, some are selected, a spell in hand. */
 export const [BUILDING_IN_HAND, DRAGS_BOX, SELECTED, SPELL_IN_HAND] = [7, 9, 0xc, 0xd]
 /** `pointer_tool` while the button is down: on an own person, or on what the selected people get as an order. */
