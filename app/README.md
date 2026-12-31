@@ -9,7 +9,7 @@ They help on modern machines and leave the engine alone.
 | Extra key | Does | In the original |
 | --- | --- | --- |
 | W, A, S, D | forward, left, back, right. A switch brings back the original keys | S shows statistics, now on I. D scatters, now on R. A is a cheat tool |
-| Q, E | turn | Q stops the arrow keys, E is free |
+| Q, E | turn. Down and up in free flight, see [controls](docs/controls.md#27-free-flight) | Q stops the arrow keys, E is free |
 | Mouse wheel, keypad + and - | nearer or higher view | the wheel is ignored, + and - are in the row of the digits |
 | F | the full screen, in and out, on every page, during films and the Rolling Demo | free |
 | T | go to the first selected person, or home if there is none | a cheat tool |

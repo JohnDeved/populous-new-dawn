@@ -69,5 +69,10 @@ export const counter = ({ engine }: Game, table: number, index: number) =>
 
 /** Models of people who count, Braves to Firewarriors. */
 export const FOLLOWERS = [2, 3, 4, 5, 6]
+/** How many of them a tribe has. `nearby`: only near the camera. */
+export function followersOf(game: Game, tribe: Game['player'], nearby = false): number {
+  const table = nearby ? tribe.people_near_camera_by_model : tribe.people_by_model
+  return FOLLOWERS.reduce((sum, model) => sum + counter(game, table, model), 0)
+}
 
 export const meter = (game: Game, box: Box) => frame(frameRow(game, METER), box)

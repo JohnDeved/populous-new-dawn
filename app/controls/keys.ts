@@ -183,6 +183,12 @@ export class Keys {
     return action === NEARER ? 'nearer' : action === HIGHER ? 'higher' : 'leap'
   }
 
+  /** What it does in free flight: up and down. */
+  liftOf(place: string): 'nearer' | 'higher' | undefined {
+    if (this.originalKeys) return undefined
+    return place === 'KeyE' ? 'higher' : place === 'KeyQ' ? 'nearer' : undefined
+  }
+
   /** Scan code of a row of the table. */
   codeOf({ events, key }: Pick<Records['key_binding'], 'events' | 'key'>): number {
     return events & BY_LETTER ? this.game.engine.call('key_layout_scan_code', 0, key) : key

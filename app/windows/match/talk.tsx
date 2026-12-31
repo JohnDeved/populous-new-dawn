@@ -1,5 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { followersOf } from '../../interface/panel/parts.ts'
 import { Button, Field } from '../parts/parts.tsx'
+import { useGame } from '../place.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
 import { usePeople, wonBy } from './room.tsx'
@@ -19,17 +21,20 @@ const Said = ({ line: { text, who } }: { line: Line }) => (
   </p>
 )
 
-/** Whom somebody without a seat watches, and the others whom he can watch. */
+/**
+ * With whose eyes somebody without a seat watches, and all others that he can take: first nobody's, with which he flies
+ * freely, then those of each player who is not out, with the number of his followers.
+ */
 function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
   const { living, eyes, watch } = room
+  const followers = useGame(game => living.map(seat => followersOf(game, game.tribe(seat))))
   useEffect(() => {
     function next(event: KeyboardEvent) {
       // In a window it goes from field to field
       if (event.key !== 'Tab' || (event.target as Element).closest?.('#windows')) return
-      const all = room.living
+      const all = [undefined, ...room.living]
       const way = event.shiftKey ? all.length - 1 : 1
-      const to = all[(all.indexOf(room.eyes!) + way) % all.length]
-      if (to !== undefined) watch(to)
+      watch(all[(all.indexOf(room.eyes) + way) % all.length])
     }
     addEventListener('keydown', next)
     return () => removeEventListener('keydown', next)
@@ -37,8 +42,10 @@ function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
   return (
     // The keys stay with the game
     <nav title="Tab: the next one" onMouseDown={event => event.preventDefault()}>
-      <span>You watch</span>
-      {living.map(seat => (
+      <button type="button" aria-pressed={eyes === undefined} onClick={() => watch()}>
+        Free
+      </button>
+      {living.map((seat, i) => (
         <button
           key={seat}
           type="button"
@@ -46,7 +53,8 @@ function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
           aria-pressed={seat === eyes}
           onClick={() => watch(seat)}
         >
-          {people.at(seat)!.name}
+          <span>{people.at(seat)!.name}</span>
+          <span>{followers[i]}</span>
         </button>
       ))}
     </nav>

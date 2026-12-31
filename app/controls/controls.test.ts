@@ -12,6 +12,7 @@ import {
 } from '../../bridge/situation.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
+import { TURNS_VIEW } from './hands.ts'
 import { createControls } from './controls.ts'
 import { Field, pretendFull, pretendPage } from './pretend.ts'
 
@@ -90,8 +91,12 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     pick: (x: number, y: number) => ({ person: x, ground: { x, y } }),
     through: (x: number, y: number) => ({ x, y }),
   } as unknown as Picture
+  const zoomed: number[] = []
   const camera = {
     isFar: false,
+    isFree: false,
+    inFlight: false,
+    holdKey: (way: number) => void zoomed.push(way),
     mission: () => {},
     move: (...given: number[]) => void moves.push(given.slice(1)),
   }
@@ -118,6 +123,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     page,
     book,
     camera,
+    zoomed,
     globals,
     picture,
     controls,
@@ -604,4 +610,30 @@ test('the menu over the game leaves the world as the pointer found it', () => {
   globals.level_flags_1 = 0
   tick()
   assert.equal(pointed().person, 300)
+})
+
+test('in free flight Q and E change the height, and the right button looks around unless it only clicks', () => {
+  const { key, fire, at, tick, moves, camera, zoomed, globals } = pretend()
+  key('KeyQ', 'q')
+  assert.deepEqual(zoomed, [])
+  tick()
+  camera.isFree = camera.inFlight = true
+  key('KeyQ', 'q')
+  key('KeyE', 'e')
+  assert.deepEqual(zoomed, [-1, 0, 1, 0])
+  at(300, 200)
+  tick()
+  fire('mousedown', { button: RIGHT })
+  at(302, 201)
+  fire('mouseup', { button: RIGHT })
+  assert.ok(tick().includes('f1 down'))
+  tick()
+  fire('mousedown', { button: RIGHT })
+  at(342, 221)
+  // The engine has heard that the view is dragged
+  globals.camera_drag = TURNS_VIEW
+  const heard = tick()
+  assert.deepEqual(moves().slice(1), [TURNS_VIEW, 40, 20])
+  fire('mouseup', { button: RIGHT })
+  assert.ok(![...heard, ...tick()].some(one => /^f1/.test(String(one))))
 })

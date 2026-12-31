@@ -144,8 +144,10 @@ export function createControls(
   let asPressed = false
   /** The middle button is down. */
   let drags = false
-  /** It drags the view around, wherever it went down: with the free zoom. */
-  let turns = false
+  /** This button drags the view around, wherever it went down: with the free zoom. */
+  let turns: number | undefined
+  /** Where the second one began that, in free flight. Without a movement it is a click. */
+  let looks: { x: number; y: number } | undefined
   /**
    * The way of the wheel, the time of its last event, whether it has made its step, and its way since
    * a list has moved.
@@ -340,8 +342,9 @@ export function createControls(
   }
 
   /** With the free zoom the middle button turns the view, and tilts it. */
-  function startTurning() {
-    drags = turns = true
+  function startTurning(button: number) {
+    drags = true
+    turns = button
     pointer.wayX = pointer.wayY = 0
     pushExtra(() => game.action(DRAG_START, NOWHERE.x, NOWHERE.y))
   }
@@ -422,7 +425,8 @@ export function createControls(
     buttons.clear()
     pressed = undefined
     globe = undefined
-    drags = turns = false
+    drags = false
+    turns = looks = undefined
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
     waiting.push({
@@ -517,7 +521,9 @@ export function createControls(
       // The statistics close with Enter
       const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
       const zoom =
-        code !== undefined && zooms && isCalm ? keys.zoomOf(code, heldWith(event)) : undefined
+        code !== undefined && zooms && isCalm
+          ? (camera.inFlight && keys.liftOf(place)) || keys.zoomOf(code, heldWith(event))
+          : undefined
       const spell = SPELL_KEYS[place]
       const isOwn = !ctrlKey && !altKey && !keys.types && !keys.cheats && (spell || code === FIND)
       if (zoom) {
@@ -596,9 +602,11 @@ export function createControls(
       return
     }
     buttons.add(button)
-    if (button === MIDDLE && camera.isFree && playing()) {
-      if (!locked()) startTurning()
-      return
+    const isLook = button === SECOND && camera.inFlight && !interfaces.at(pointer.x, pointer.y)
+    if ((button === MIDDLE || isLook) && camera.isFree && playing()) {
+      if (locked()) return
+      looks = isLook ? { x: pointer.x, y: pointer.y } : undefined
+      return startTurning(button)
     }
     click(button, true)
     if (button === MIDDLE && playing()) {
@@ -616,10 +624,15 @@ export function createControls(
     }
     // The window may have lost it since. Alone it would be an order
     if (!buttons.delete(button)) return
-    if (button === MIDDLE && turns) {
-      drags = turns = false
+    if (button === turns) {
+      drags = false
+      turns = undefined
       waiting.push({ act: () => game.action(DRAG_END) })
-      return
+      const from = looks
+      looks = undefined
+      if (!from || Math.hypot(pointer.x - from.x, pointer.y - from.y) > DRAG_STARTS * size.seen)
+        return
+      click(button, true)
     }
     click(button, false)
     if (button === MIDDLE) {
@@ -696,7 +709,8 @@ export function createControls(
     buttons.clear()
     pressed = undefined
     globe = undefined
-    drags = turns = false
+    drags = false
+    turns = looks = undefined
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
   }

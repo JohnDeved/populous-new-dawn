@@ -38,6 +38,7 @@ import {
   HAS_QUIT,
   IMPROVED,
   NETWORK,
+  NO_PANEL,
   NO_PLACE,
   PAUSED,
   WON,
@@ -106,6 +107,19 @@ const [PAUSES, PANEL] = [5, 8]
 const [HELPER, GUARD_POST] = [10, 16]
 /** Bit of `tribe.flags2`: it has won, alone or with its allies. */
 const HAS_CELEBRATED = 1
+/**
+ * Cues that only its own player hears, or hears in place of another one: the Shaman dies, a Tornado takes her, a sermon,
+ * a new Brave, a new Shaman, and somebody who does not find his way. With nobody's eyes the other one is heard, or none.
+ */
+const OWN_CUES = new Map([
+  [0x0f, 0x88],
+  [0x1a, 0x89],
+  [0x33, 0xbd],
+  [0x28, 0],
+  [0x6b, 0],
+  [0xe1, 0],
+  [0xe2, 0],
+])
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
 const [REMEMBERED, TICKS] = [48, 3]
 
@@ -177,8 +191,10 @@ export class Match {
   private readonly tells: MatchTells
   private readonly now: () => number
   private readonly seat: number
-  /** The tribe that he wants to watch. */
+  /** The tribe that he wants to watch, and whether he sees with nobody's eyes: then it only lends its colours. */
   private wanted: number
+  isFree = false
+  private wasFree = false
   private readonly undo: () => void
   /** The certain game before its first turn. */
   private readonly start: Copy
@@ -281,12 +297,17 @@ export class Match {
     return this.closed && this.certainTurn / this.closed
   }
 
-  /** The tribe whose panel, colours and messages he sees. Who watches can take another one that is not out. */
-  get eyes(): number {
-    return this.wanted
+  /**
+   * The tribe whose panel, colours and messages he sees. Who watches can take another one that is not out, or none:
+   * then he has no panel, and hears and reads nothing that is for one player.
+   */
+  get eyes(): number | undefined {
+    return this.isFree ? undefined : this.wanted
   }
-  set eyes(seat: number) {
-    if (this.watches && this.lives(seat)) this.wanted = seat
+  set eyes(seat: number | undefined) {
+    if (!this.watches || (seat !== undefined && !this.lives(seat))) return
+    this.isFree = seat === undefined
+    this.wanted = seat ?? this.wanted
   }
   private lives(seat: number): boolean {
     const { plan, game, out } = this
@@ -295,15 +316,26 @@ export class Match {
   /** Not in the middle of something that the engine does. A tribe that is out gives him to the next one. */
   private look(): void {
     if (!this.watches) return
-    const { player_tribe: now } = this.game.globals
+    const { player_tribe: now, session_flags } = this.game.globals
     if (!this.lives(this.wanted)) {
       const next = [1, 2, 3].map(way => (now + way) % 4).find(seat => this.lives(seat))
       this.wanted = next ?? now
     }
-    if (this.wanted === now) return
+    const { isFree, wasFree } = this
+    if (this.wanted === now && isFree === wasFree) {
+      // An Armageddon that ends brings it back
+      if (isFree && !(session_flags & NO_PANEL)) this.showPanel(false)
+      return
+    }
+    this.wasFree = isFree
     changeEyes(this.game, this.screen, this.wanted)
+    this.showPanel(!isFree)
     // He has seen nothing yet
-    if (!this.turn) openAtHome(this.game)
+    if (!this.turn && this.wanted !== now) openAtHome(this.game)
+  }
+  /** In an Armageddon the engine does not show it. */
+  private showPanel(on: boolean): void {
+    this.game.engine.call('change_display_setting', PANEL, 0, on ? -1 : 1)
   }
 
   /** Bytes of the server: the number of closed turns, then orders. */
@@ -397,7 +429,8 @@ export class Match {
   /** The match is over for this page. What starts next is no network game, and has the engine of the player. */
   end(): void {
     const { globals } = this.game
-    globals.session_flags = (globals.session_flags & ~(NETWORK | NO_PLACE)) | this.cheats
+    const own = NETWORK | NO_PLACE | (this.isFree ? NO_PANEL : 0)
+    globals.session_flags = (globals.session_flags & ~own) | this.cheats
     // Esc in the main menu would lead back into it
     globals.load_level_flags |= HAS_QUIT
     globals.session_flags_2 = (globals.session_flags_2 & ~IMPROVED) | this.improved
@@ -522,7 +555,11 @@ export class Match {
         before: call => {
           if (!this.plays) return
           call.skip = true
-          if (this.watches && name === 'begin_result_camera') return
+          // With nobody's eyes there is no panel for the mana to fly to
+          if (
+            this.isFree ? name !== 'unlock_input' : this.watches && name === 'begin_result_camera'
+          )
+            return
           const given = [...call.args]
           if (this.isRecent) this.later.push(() => engine.call(name, ...given))
         },
@@ -544,7 +581,8 @@ export class Match {
       })
     // Without a place for it, the engine lets a message be
     mod.hook('add_message', {
-      replace: (original, kind) => (this.plays && !this.isRecent ? -1 : original(kind)),
+      replace: (original, kind) =>
+        this.isFree || (this.plays && !this.isRecent) ? -1 : original(kind),
     })
     mod.hook('defeat_tribe', {
       after: ({ args: [tribe] }) => {
@@ -591,6 +629,9 @@ export class Match {
     })
     const tell = events.tell
     events.tell = (name, ...given) => {
+      const other = this.isFree && name === 'play_sound' ? OWN_CUES.get(given[1]!) : undefined
+      if (other === 0) return
+      if (other) given[1] = other
       if (!this.plays) {
         // It comes from a tick. A better guess may have told of this march already
         const isOld = () => isMarch(name, given) && !this.isNew(this.nameOf(name, given))
@@ -834,7 +875,7 @@ export class Match {
     const locks = on && !this.over && !this.watches
     if (locks === ((globals.input_lock_owners & ITS_LOCK) !== 0)) return
     if (locks) return void engine.call('restore_armageddon_view')
-    if (!on) engine.call('change_display_setting', PANEL, 0, -1)
+    if (!on) this.showPanel(!this.isFree)
     engine.call('unlock_input', ITS_LOCK)
   }
 
@@ -988,10 +1029,11 @@ export class Match {
       game.waitingCast = 0
     if (!tribe.active || !mayGive(game, seat, packet)) return
     if (packet[COMMAND] === GONE) endReturn(game, seat)
-    // Who watches has given none of them, also when he sees the match as this player does. But a spell has the
-    // voice of the Shaman, and the others get a message
+    // Who watches has given none of them, also when he sees the match as this player does. But with his eyes a spell
+    // has the voice of the Shaman, and the others get a message
     const { player_tribe } = game.globals
-    if (this.watches && packet[COMMAND] !== CAST) game.globals.player_tribe = seat ^ 1
+    if (this.watches && (this.isFree || packet[COMMAND] !== CAST))
+      game.globals.player_tribe = seat ^ 1
     // What it does to the interface was there when the player gave it, see `showChoice`, and he has gone on since
     const isOld = seat === this.seat && order !== this.fresh && !this.isEarly
     const keeps = this.plays === 'shown' && isOld && choiceOf(packet) !== undefined

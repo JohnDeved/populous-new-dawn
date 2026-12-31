@@ -978,10 +978,13 @@ export interface Room extends Part {
   readonly watches: boolean
   /** In place of `result` for somebody who watches: these seats have won, or nobody because all have left. */
   readonly winners: readonly number[] | undefined
-  /** Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one. */
+  /**
+   * Seats that are not out, and the one whose panel and colours he sees. `watch` takes another one, or without a seat
+   * nobody's eyes: then he flies freely.
+   */
   readonly living: readonly number[]
   readonly eyes: number | undefined
-  watch(seat: number): void
+  watch(seat?: number): void
   /** What the match waits for, in a sentence. Nothing: the host can start. */
   readonly missing: string | undefined
   /** Others here have an older game than this page. */

@@ -30,6 +30,7 @@ import {
   countsNearby,
   FOLLOWERS,
   followers,
+  followersOf,
   iconOf,
   isHeld,
   meter,
@@ -178,8 +179,7 @@ const manaBar = kept(
 const everybody: ButtonLayout = (button, game) => {
   const { player } = game
   const box = boxOf(game, button)
-  const table = countsNearby(game) ? player.people_near_camera_by_model : player.people_by_model
-  const count = FOLLOWERS.reduce((sum, model) => sum + counter(game, table, model), 0)
+  const count = followersOf(game, player, countsNearby(game))
   const bar = { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 14 }
   const inside = inset(bar, 2)
   const items = [

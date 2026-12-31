@@ -14,8 +14,8 @@ const PAN = 12
 
 /** Up to so many times as far away as in the normal view keys keep their speed on the screen. */
 const WIDE = 2
-/** Seconds to 1/e in which a key turns the whole world and lets it rest, and units per second that are nothing. */
-const [SOFT, STILL] = [0.04, 2]
+/** Units per second that are nothing. */
+const STILL = 2
 
 /** The original's bits for a movement (merge_camera_input). */
 export const [FORWARD, BACK, LEFT, RIGHT, TURN_LEFT, TURN_RIGHT, FAST] = [1, 2, 4, 8, 16, 32, 64]
@@ -106,8 +106,11 @@ export class Hands {
   keep = 0.59375
   /** So much farther away than in the normal view is the eye. */
   far = 1
-  /** Over the whole world keys start and stop softly. Else they act at once and glide on, as in the original. */
-  isSoft = false
+  /**
+   * Over the whole world and in free flight keys start and stop softly, with so many seconds to 1/e. With 0 they act
+   * at once and glide on, as in the original.
+   */
+  soft = 0
   /** How fast keys move now: forward, to the left, and turning, per second. */
   private readonly speeds = new Float64Array(3)
   private readonly forward = new Glide()
@@ -147,18 +150,18 @@ export class Hands {
 
   /** The way of a key that asks for this speed. What glides on after a drag is added. */
   private held(axis: number, glide: Glide, dt: number, wanted: number): number {
-    const { keep, speeds, isSoft } = this
-    if (!isSoft) {
+    const { keep, speeds, soft } = this
+    if (!soft) {
       speeds[axis] = wanted
       return glide.step(dt, wanted, keep)
     }
     glide.give()
     // The mean speed of this picture on its way to the wanted one
-    const stays = Math.exp(-dt / SOFT)
+    const stays = Math.exp(-dt / soft)
     const before = speeds[axis]! - wanted
     speeds[axis] = wanted + before * stays
     if (!wanted && Math.abs(speeds[axis]!) < STILL) speeds[axis] = 0
-    return wanted * dt + before * SOFT * (1 - stays) + glide.step(dt, 0, keep)
+    return wanted * dt + before * soft * (1 - stays) + glide.step(dt, 0, keep)
   }
 
   /**

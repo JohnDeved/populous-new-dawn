@@ -158,6 +158,7 @@ After each step: pictures, the price, and the owner looks.
 - **Around it** is space with the same stars, and a thin light of the air over its edge. The ball has a side toward the sun and one in the shade.
 - **The levels of the clouds** come down to a sixth of their height while the eye goes far out, so that they lie flat on the ball. From above one does not see that: each cloud keeps its size, its outline and its billows all the way. It got smaller once, and the owner saw other clouds at each zoom. In place of that two fifths of the land shine through far out (`SHEER`), and nearly all of it in the middle of the world, where one looks (`CENTRE`). That goes on for more than half of the way to its edge (`DENSER`). Only their finest billows go, because they would be crumbs there, and their picture gets finer.
 - **Sounds** of the land fade between z = 1 and 1.7.
+- **Free flight** of who watches a match is the same camera with other limits, see [controls.md](controls.md#27-free-flight).
 
 | Number | Where | What it does |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ import { MOUSE } from '../bridge/input.ts'
 import { GAP, Match } from '../bridge/match.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
-import { BUILDING_IN_HAND, LOST, SPELL_IN_HAND, WON } from '../bridge/situation.ts'
+import { BUILDING_IN_HAND, LOST, NO_PANEL, SPELL_IN_HAND, WON } from '../bridge/situation.ts'
 import { Bot, dice } from './match-bot.ts'
 import { booted, type Plan, skip, stage } from './match-play.ts'
 
@@ -21,6 +21,8 @@ const [GONE, PAUSE] = [0x1c, 0x1d]
 const [SEEN_THROUGH, HIDDEN, CAMERA_PLACES, STORES_PLACE] = [0x4000, 0x10, 0x3c, 0x1e]
 /** Cues of the Shaman as she casts: the first that is not her voice for her own player, and the last of all. */
 const [VOICE, FOR_ENEMIES, LAST_VOICE] = [0x76, 0x8a, 0x9f]
+/** Cues for one player only: his Shaman dies, a new Brave, a new Shaman, somebody who does not find his way. */
+const FOR_ONE = [0x0f, 0x28, 0x6b, 0xe1, 0xe2]
 /** Bit of `game_flags`: an Armageddon is on. Of `input_lock_owners`: it has locked the input. */
 const [ARMAGEDDON, ITS_LOCK] = [2, 0x20]
 /** Half of the world, and a cell. */
@@ -101,7 +103,7 @@ interface Line {
   gone?: [number, number][]
 }
 
-/** He clicks, gives orders, presses keys and buttons, and looks at another player again and again. */
+/** He clicks, gives orders, presses keys and buttons, and looks at another player or with nobody's eyes again and again. */
 class Hands {
   private readonly bot: Bot
   private readonly random = dice(77)
@@ -128,7 +130,8 @@ class Hands {
     if (!random(6)) game.pressButton(1 + random(60))
     if (random(9)) return
     const { eyes } = match
-    match.eyes = random(5) - 1
+    const seat = random(6) - 1
+    match.eyes = seat > 3 ? undefined : seat
     if (match.eyes !== eyes) this.changes++
   }
 }
@@ -180,6 +183,7 @@ async function watch(t: TestContext, line: Line, busy = true) {
   }
   t.after(
     game.events.on('play_sound', (_, cue) => {
+      assert.ok(!match.isFree || !FOR_ONE.includes(cue), `${cue} for one player`)
       if (caster < 0 || cue < VOICE || cue > LAST_VOICE) return
       const isOwn = caster === match.eyes
       assert.equal(cue < FOR_ENEMIES, isOwn, `voice of ${caster}`)
@@ -255,6 +259,10 @@ async function watch(t: TestContext, line: Line, busy = true) {
       assert.equal(sumOf(game.engine), sums[match.turn], `shown turn ${match.turn}`)
       assert.ok(match.turn >= before && match.turn <= match.closed)
       if (game.globals.input_lock_owners & ITS_LOCK) locked++
+      if (match['wasFree']) {
+        assert.ok(game.globals.session_flags & NO_PANEL)
+        assert.equal(game.globals.message_count, 0)
+      }
       // The camera and the water run with the clock
       if (match.turn === match.closed) assert.ok(match['pace'] <= 1)
       if (match.turn) begins ??= fromHome(game, 0)
@@ -272,7 +280,8 @@ async function watch(t: TestContext, line: Line, busy = true) {
   assert.equal(replaced, jumps)
   const heard = told.filter(what => what !== 'sum')
   assert.deepEqual(heard, ['out 0', 'out 1', 'out 2', 'won 3'])
-  assert.deepEqual([match.result, match.winners, match.eyes], [undefined, [3], 3])
+  assert.deepEqual([match.result, match.winners], [undefined, [3]])
+  assert.equal(game.globals.player_tribe, 3)
   if (busy) assert.ok(hands.changes > 5)
   return {
     sums: told.length - heard.length,
@@ -389,6 +398,20 @@ test('with other eyes he sees what that player sees, from the same place', { ski
   assert.ok(match.turn > 170)
   assert.deepEqual(camera(), before)
   assert.deepEqual(look(), [HIDDEN, SEEN_THROUGH])
+
+  // With nobody's eyes the panel is gone, and no message comes. Then all is as before
+  const showsPanel = () => !(globals.session_flags & NO_PANEL)
+  assert.ok(showsPanel())
+  match.eyes = undefined
+  ticks(3)
+  engine.call('add_message', 1)
+  assert.deepEqual([match.eyes, globals.player_tribe, showsPanel()], [undefined, 2, false])
+  assert.equal(globals.message_count, 0)
+  assert.deepEqual(camera(), before)
+  match.eyes = 2
+  ticks(3)
+  engine.call('add_message', 1)
+  assert.deepEqual([globals.message_count, showsPanel()], [1, true])
 
   // Nothing of the panel or the world gets into his hand, and a click leaves nothing behind
   const { id, x, y } = people[1]!

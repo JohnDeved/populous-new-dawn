@@ -3,7 +3,7 @@ import type { Records } from '../../bridge/names.ts'
 import { GLOBE, TUTORIAL } from '../../bridge/situation.ts'
 import type { Camera, Picture, Screen } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG, TURNS_VIEW } from './hands.ts'
-import { type Changing, Views } from './views.ts'
+import { type Changing, type View, Views } from './views.ts'
 import { EYE, FINGERS, LED, Zoom } from './zoom.ts'
 
 /** Around the world, and around the compass. */
@@ -50,6 +50,15 @@ const [CLEAR, STEEPEST] = [260, 50]
 const ROUND = 11_392
 /** Seconds to 1/e in which it stands up and tilts. */
 const STANDS = 0.4
+/** Seconds to 1/e in which keys turn the whole world and let it rest, and those of a free flight. */
+const [TURNS, FLIES] = [0.04, 0.2]
+/**
+ * A free flight goes no lower than this over the land around, in its units, up to so many seconds ahead. The first is
+ * reached softly in so many seconds to 1/e, and the last one always holds.
+ */
+const [OVER, SOON, LIFTS, LEAST] = [150, [0, 0.15, 0.3], 0.1, 70]
+/** Units of the map around the eye in which that counts. */
+const BESIDE = [-160, 160]
 
 /** A place of the map and where it is on the screen, in units. */
 export interface Held {
@@ -130,7 +139,17 @@ export class CameraMan {
   private readonly shown: Changing = { ...nowhere(), preset: 0 }
   /** The player zooms without steps, as in 2D-HD, and not from view to view. */
   isFree = false
+  /** Somebody who watches flies freely, if the zoom is free too. */
+  flies = false
   readonly zoom = new Zoom()
+  /** What keys and mouse have moved and turned since the last picture, for a flight. */
+  private readonly flown = { x: 0, y: 0, angle: 0 }
+  /** Its height changes by keys, so the eye goes straight up. Else the zoom goes to what it looks at. */
+  private lifts = false
+  /** How fast it flies there, 1 as in the normal view. */
+  private pace = 1
+  /** The view of the last picture, from which a flight begins and ends. */
+  private readonly former: Partial<Camera> = {}
   /** The land that stays at its place of the screen while the zoom changes. */
   private held: Held | undefined
   /** The player has moved the camera since the last picture, by keys or by a drag. */
@@ -168,6 +187,8 @@ export class CameraMan {
     })
     // The key that looks north, also from above as usual
     mod.hook('start_camera_turn', { before: () => void (this.zoom.levels = true) })
+    // It is taken to a place, so in a flight too it looks there
+    mod.hook('request_camera_focus', { before: () => void (this.zoom.levels ||= this.zoom.flies) })
     mod.hook('step_camera_input', {
       before: () => {
         const { player } = game
@@ -200,6 +221,8 @@ export class CameraMan {
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
     this.hands.stop()
+    this.flown.x = this.flown.y = this.flown.angle = 0
+    this.flies = this.zoom.flies = this.lifts = false
     this.views.forget()
     this.zoom.hold(0)
     this.led = this.eased[0] = NaN
@@ -216,21 +239,25 @@ export class CameraMan {
    */
   move(dt: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
     const onGlobe = this.onGlobe()
-    const { hands, isFree, shown } = this
-    hands.far = isFree ? (shown.back ?? EYE) / EYE : 1
-    hands.isSoft = this.isFar
+    const { hands, isFree, shown, flown, inFlight } = this
+    hands.far = inFlight ? this.pace : isFree ? (shown.back ?? EYE) / EYE : 1
+    hands.soft = inFlight ? FLIES : this.isFar ? TURNS : 0
     const { x, y, angle } = hands
     if (bits || drag) this.goal = undefined
     if (isFree && drag === TURNS_VIEW) this.zoom.tilt(dy * TILTS)
     if (onGlobe) this.hands.move(dt, 0, bits)
     else this.hands.move(dt, this.shown.angle, bits, drag, dx, dy)
     this.strays ||= hands.x !== x || hands.y !== y || hands.angle !== angle || drag !== NO_DRAG
+    flown.x += hands.x - x
+    flown.y += hands.y - y
+    flown.angle += hands.angle - angle
     this.fade(dt)
   }
 
-  /** The same for fingers that hold the land: it moves by this, in units of the map. */
-  pull(dt: number, x: number, y: number, turn: number): void {
+  /** The same for fingers that hold the land: it moves by this, in units of the map. `down`: as `dy` above. */
+  pull(dt: number, x: number, y: number, turn: number, down = 0): void {
     this.goal = undefined
+    if (down) this.zoom.tilt(down * TILTS)
     if (!this.onGlobe()) this.hands.pull(dt, this.shown.angle, x, y, turn)
     this.fade(dt)
   }
@@ -369,16 +396,19 @@ export class CameraMan {
   /** The wheel turns, over this land if there is some. `pinch`: two fingers on a trackpad. */
   turnWheel(way: number, pinch: boolean, over?: Held): void {
     this.held = over
+    this.lifts = false
     this.zoom.wheel(way, pinch)
   }
   /** Fingers want this place of the zoom. The land sticks to them already. */
   pinch(place: number): void {
     this.held = undefined
+    this.lifts = false
     this.zoom.go(place, FINGERS)
   }
   /** A key for the zoom goes down, 1 to go out and -1 to go in, or comes up. */
   holdKey(way: number): void {
     this.held = undefined
+    this.lifts ||= way !== 0
     this.zoom.hold(way)
   }
 
@@ -386,16 +416,22 @@ export class CameraMan {
   get isFar(): boolean {
     return this.isFree && this.zoom.z > WORLD_VIEW
   }
+  /** He flies freely now: other keys and buttons move the camera. */
+  get inFlight(): boolean {
+    return this.isFree && this.zoom.flies
+  }
   /** Out to the whole world, or back to the ground, as the key for the world view does. */
   leap(): void {
     const { zoom } = this
     this.held = undefined
+    this.lifts = false
     zoom.go(zoom.target > WORLD_VIEW ? zoom.ground : zoom.most, LED)
   }
   /** Down to this place of the map. */
   visit(place: { x: number; y: number }): void {
     const { zoom } = this
     this.held = undefined
+    this.lifts = false
     this.goal = { x: place.x, y: place.y }
     zoom.go(zoom.ground, LED)
   }
@@ -467,33 +503,92 @@ export class CameraMan {
       return
     }
     this.held = this.goal = undefined
+    this.lifts = false
   }
 
   /** After `at`: the free zoom in place of the views of the engine. */
   free(dt: number, screen: Screen): void {
-    const { zoom, shown, state, game, views, goal } = this
+    const { zoom, shown, state, game, views, goal, former } = this
     const normal = views.normal(screen.seen)
     zoom.fit(screen.width - screen.panel, screen.height, normal.scale)
+    if (this.flies && !zoom.flies) zoom.takeOff(former)
+    else if (zoom.flies && !this.flies) {
+      zoom.land(former)
+      // It may have looked up
+      this.eased.set([former.raise ?? NaN, Math.min(zoom.pitch, 0)])
+    }
     this.lead(dt)
     // The world is always there. The engine would show another picture of it
     shown.globe = 0
     shown.angle = wrap(shown.angle + this.turned, CIRCLE)
     if (goal && this.approach(goal, 1 - Math.exp(-dt / LED)) < NEAR) this.goal = undefined
     this.stand(dt)
-    const { z } = zoom
+    if (zoom.flies) this.fly(dt, normal)
+    const { z, ahead } = zoom
     const { held, found } = this
     // Keys move the camera on, also while the wheel turns. So from here on another place is under the pointer
     if (held && this.strays) {
-      zoom.show(shown, normal, this.steeper)
+      this.show(normal)
       if (this.landAt?.(shown, screen, held.x, held.y, held.height, found)) {
         this.held = { ...held, mapX: found.x, mapY: found.y }
       } else this.held = undefined
     }
     this.strays = false
     zoom.step(dt)
-    zoom.show(shown, normal, this.steeper)
+    this.show(normal)
+    if (zoom.flies && this.lifts) this.go(...this.along(zoom.ahead - ahead))
     const isBusy = state.camera_follows || game.globals.camera_glides
     if (zoom.z !== z && !isBusy && (zoom.z < z || z < FOLLOWS)) this.hold(screen)
+    former.back = shown.back
+    former.pitch = shown.pitch
+    former.radius = shown.radius
+    former.raise = shown.raise
+  }
+  private show(normal: View): void {
+    this.zoom.show(this.shown, normal, this.eased[1], this.eased[0])
+  }
+  /** Moves the camera, in units of the map. */
+  private go(x: number, y: number): void {
+    const { hands, shown } = this
+    hands.x += x
+    hands.y += y
+    shown.x = wrap(shown.x + x, WORLD)
+    shown.y = wrap(shown.y + y, WORLD)
+  }
+  /** So far ahead, on the map. Without `angle` where it looks now. */
+  private along(way: number, angle = this.shown.angle): [x: number, y: number] {
+    const turn = (angle * Math.PI) / 1024
+    return [way * Math.sin(turn), way * Math.cos(turn)]
+  }
+
+  /**
+   * Free flight: the camera is at the point that the eye looks at, as always. Here the eye keeps its place while the
+   * mouse looks around, goes up and down where it flies, and stays over land and water.
+   */
+  private fly(dt: number, normal: View): void {
+    const { zoom, shown, flown } = this
+    const { x, y, angle } = flown
+    flown.x = flown.y = flown.angle = 0
+    const [fromX, fromY] = this.along(zoom.ahead, shown.angle - angle)
+    const [aheadX, aheadY] = this.along(1)
+    zoom.rise(((x * aheadX + y * aheadY) / 2) * zoom.climbs)
+    /** Of the land around a place on the way, `after` so many seconds. */
+    const heightAt = (after: number) => {
+      const way = dt && after / dt
+      const place = [shown.x - fromX + x * way, shown.y - fromY + y * way] as const
+      return Math.max(
+        ...BESIDE.flatMap(a => BESIDE.map(b => this.heightOf(place[0] + a, place[1] + b)))
+      )
+    }
+    const { high } = zoom
+    const under = heightAt(0)
+    const missing = Math.max(under, ...SOON.map(heightAt)) + OVER - high
+    if (missing > 0)
+      zoom.rise(Math.max(missing * (1 - Math.exp(-dt / LIFTS)), under + LEAST - high))
+    this.pace = 2 ** zoom.placeAt(zoom.high - under)
+    this.show(normal)
+    const [toX, toY] = this.along(zoom.ahead)
+    this.go(toX - fromX, toY - fromY)
   }
 
   /**
@@ -502,21 +597,18 @@ export class CameraMan {
    */
   private stand(dt: number): void {
     const { shown, zoom, eased } = this
-    const { engine } = this.game
     const angle = (shown.angle * Math.PI) / 1024
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
     /** `ahead` and `aside` in units of the map. */
     const heightAt = (ahead: number, aside: number) => {
-      const x = shown.x + ahead * sin + aside * cos
-      const y = shown.y + ahead * cos - aside * sin
-      return Math.max(engine.call('calc_point_height', x & 0xffff, y & 0xffff), 0)
+      return this.heightOf(shown.x + ahead * sin + aside * cos, shown.y + ahead * cos - aside * sin)
     }
     let all = 0
     for (const ahead of AROUND) for (const aside of AROUND) all += heightAt(ahead, aside)
     const raise = all / AROUND.length ** 2
     const way = 2 * EYE * 2 ** zoom.z
     let steeper = 0
-    if (zoom.z < 1)
+    if (zoom.z < 1 && !zoom.flies)
       for (const part of BEFORE) {
         const far = (way * part) / 2
         const over = heightAt(-way * part, 0) + CLEAR - raise - far ** 2 / (2 * ROUND)
@@ -526,15 +618,15 @@ export class CameraMan {
     if (share === 1) eased.fill(0)
     eased[0]! += (raise - eased[0]!) * share
     eased[1]! += (Math.min(steeper, STEEPEST) - eased[1]!) * share
-    shown.raise = eased[0]!
   }
-  private get steeper(): number {
-    return this.eased[1]!
+  /** Of land or water. */
+  private heightOf(x: number, y: number): number {
+    return Math.max(this.game.engine.call('calc_point_height', x & 0xffff, y & 0xffff), 0)
   }
 
   /** Moves the camera so that the held land is at its place of the screen again. */
   private hold(screen: Screen): void {
-    const { held, shown, hands, found } = this
+    const { held, shown, found } = this
     if (!held) return
     let left = LONGEST * Math.max(shown.back! / EYE, 1)
     for (let i = 0; i < 3; i++) {
@@ -543,21 +635,15 @@ export class CameraMan {
       const wayY = near(held.mapY - found.y, WORLD)
       const part = Math.min(left / Math.hypot(wayX, wayY), 1)
       left -= Math.hypot(wayX, wayY) * part
-      hands.x += wayX * part
-      hands.y += wayY * part
-      shown.x = wrap(shown.x + wayX * part, WORLD)
-      shown.y = wrap(shown.y + wayY * part, WORLD)
+      this.go(wayX * part, wayY * part)
     }
   }
 
   /** Moves the camera by this part of the way to a place. Gives the way that was left. */
   private approach({ x: toX, y: toY }: { x: number; y: number }, share: number): number {
-    const { hands, shown } = this
+    const { shown } = this
     const [wayX, wayY] = [near(toX - shown.x, WORLD), near(toY - shown.y, WORLD)]
-    hands.x += wayX * share
-    hands.y += wayY * share
-    shown.x = wrap(shown.x + wayX * share, WORLD)
-    shown.y = wrap(shown.y + wayY * share, WORLD)
+    this.go(wayX * share, wayY * share)
     return Math.hypot(wayX, wayY)
   }
 
