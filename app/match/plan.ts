@@ -5,10 +5,11 @@ import type { Told } from './line.ts'
 
 const CODE = /^[a-z0-9]{10,20}$/
 
-/** The code in what somebody has typed or pasted: a whole link, or the code alone. */
+/** The code in what somebody has typed or pasted: a whole link, or the code alone. Signs around it do not count. */
 export function codeOf(link: string): string | undefined {
-  const words = link.trim().toLowerCase()
-  const code = words.match(/[?&]match=([^&#\s]*)/)?.[1] ?? words
+  const words = link.toLowerCase()
+  const inLink = words.match(/[?&]match=([a-z0-9]*)/)?.[1]
+  const code = inLink ?? words.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
   return CODE.test(code) ? code : undefined
 }
 

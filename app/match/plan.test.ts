@@ -29,7 +29,20 @@ test('a code comes alone or in a link, and nothing else is one', () => {
   assert.equal(codeOf('abcdefghjkmn'), 'abcdefghjkmn')
   assert.equal(codeOf(' https://stonehead.app/?x=1&match=abcdefghjkmn#a '), 'abcdefghjkmn')
   assert.equal(codeOf('ABCDEFGHJKMN'), 'abcdefghjkmn')
-  for (const no of ['', 'new', 'hello world', 'https://stonehead.app/', '../../etc/passwd'])
+  const link = 'https://stonehead.app/?match=abcdefghjkmn'
+  for (const one of [link, 'abcdefghjkmn'])
+    for (const [before, after] of ['<>', '""', '()', ' .', ' ,', '“”'])
+      assert.equal(codeOf(`${before}${one}${after}`), 'abcdefghjkmn')
+  assert.equal(codeOf(`${link}abcdefghjkmn`), undefined)
+  for (const no of [
+    '',
+    'new',
+    '?match=abc',
+    '?match=',
+    'hello world',
+    'https://stonehead.app/',
+    '../../etc/passwd',
+  ])
     assert.equal(codeOf(no), undefined)
 })
 

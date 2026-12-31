@@ -971,8 +971,10 @@ export interface Room extends Part {
   readonly notice: string | undefined
   /** Way to the server and back in ms. */
   readonly trip: number | undefined
-  /** The files of the chosen map are here. */
+  /** The files of the chosen map are here, and the picture stands. */
   readonly loaded: boolean
+  /** He has come to a match that is over, and `again` leads to where its players go on. */
+  readonly goesOn: boolean
   readonly result: 'won' | 'lost' | undefined
   /** This page has no part in the match, and only watches it. Not in the room before it. */
   readonly watches: boolean

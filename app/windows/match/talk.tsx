@@ -134,7 +134,8 @@ export function TalkLayer({ game, room, people }: Given) {
         ref={box}
         onBlur={() => setTypes(false)}
         onKeyDownCapture={event => {
-          if (event.key === 'Escape') setTypes(false)
+          // Among the words of a Japanese keyboard it only closes their list
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) setTypes(false)
           // The key that has opened it is still held
           else if (event.repeat && !text) event.preventDefault()
         }}

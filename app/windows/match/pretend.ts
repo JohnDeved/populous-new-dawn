@@ -99,6 +99,7 @@ const four = { map: 133, seed: 1, next: '' }
 export const STATES: Record<string, Shown> = {
   Enter: { state: 'none' },
   'Not found': { state: 'none', notice: 'This game does not exist any more.', link: '' },
+  'Over, and goes on': { state: 'none', notice: 'This game is over.', link: '', goesOn: true },
   'Another version': {
     state: 'none',
     notice:
@@ -329,6 +330,7 @@ export function pretendRoom(shown: Shown): Room {
     notice: undefined,
     trip: 38,
     loaded: true,
+    goesOn: false,
     result: undefined,
     watches: false,
     winners: undefined,

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { carryOut } from '../app/controls/at-once.ts'
 import { createFlow } from '../app/flow.ts'
-import { type Line, openLine, type Told } from '../app/match/line.ts'
+import { type Line, type LineTells, openLine, type Told } from '../app/match/line.ts'
 import { createRoom } from '../app/match/room.ts'
 import { onFront } from '../app/front.ts'
 import type { Controls, Files, Sound } from '../app/parts.ts'
@@ -91,12 +91,16 @@ async function page() {
   const played: unknown[] = []
   /** Whether mods have run, and whether the page can be loaded again. */
   const again = { needed: false, works: true }
+  /** The picture waits for no file. */
+  const picture = { stands: true }
+  let hears: LineTells | undefined
   const room = createRoom({
     game,
     files,
     settings: createSettings(),
     sound: { play: cue => void played.push(cue), draw() {} } as Partial<Sound> as Sound,
     line(where, tells) {
+      hears = tells
       const line = openLine(where, tells, own)
       lines.push(line)
       return line
@@ -106,6 +110,7 @@ async function page() {
     menu: () => void flow.title(MULTIPLAYER),
     rest: () => !again.needed,
     updateFor: isOld => (isOld ? UPDATE : undefined),
+    stands: () => flow.ready && picture.stands,
     reach: () => (again.works ? Promise.resolve() : Promise.reject(new Error('no line'))),
   })
   const flow = createFlow({
@@ -123,7 +128,8 @@ async function page() {
   let time = 0
   /** The files take real time. */
   async function settled() {
-    while (flow.loads || (room.state === 'waits' && room.options.map && !room.loaded))
+    const waits = () => picture.stands && room.state === 'waits' && room.options.map
+    while (flow.loads || (waits() && !room.loaded))
       await new Promise(resolve => setImmediate(resolve))
   }
   /** A picture every 25 ms for so long. */
@@ -136,7 +142,12 @@ async function page() {
     }
   }
   const give = (command: number) => void (order = command)
-  return { game, room, flow, errors, maps, play, give, played, again }
+  /** The server refuses the line. */
+  function refused(why: string, next?: string) {
+    lines.at(-1)!.close()
+    ;(hears as { over(why: string, next?: string): void }).over(why, next)
+  }
+  return { game, room, flow, errors, maps, play, give, played, again, picture, refused }
 }
 /** Bob has only a line, and a browser of his own. Without that he is Ann in another tab. */
 function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}) {
@@ -277,6 +288,105 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   assert.deepEqual(errors, [])
 })
 
+test('what is said into a dead line is said again, once and in its order', { skip }, async () => {
+  const { room, flow, play } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const said = () => room.talk.map(({ text }) => text)
+  room.say('one')
+  await play(100)
+  net.isCut = true
+  assert.ok(room.say('two') && room.say('three'))
+  await play(20_000)
+  assert.match(room.notice!, /Connection lost/)
+  assert.equal(room.say('four'), false)
+  assert.deepEqual(said(), ['one'])
+  net.isCut = false
+  while (room.notice) {
+    // Until the room is told what is written stays in its field, or it would come first
+    assert.equal(room.say('four'), false)
+    await play(25)
+  }
+  assert.ok(room.say('four'))
+  await play(200)
+  const all = ['one', 'two', 'three', 'four']
+  assert.deepEqual(said(), all)
+  // After the next break nothing is left to say
+  net.isCut = true
+  await play(20_000)
+  net.isCut = false
+  await play(10_000)
+  assert.equal(room.notice, undefined)
+  assert.deepEqual(said(), all)
+})
+
+test('nobody pushes out of the chat what the others have said', { skip }, async () => {
+  const { room, flow, play } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const [bob, cat] = ['bob', 'cat'].map(name => guest(codeNow(), name))
+  await play(200)
+  room.say('hi')
+  bob!.line.say({ chat: 'I go left' })
+  await play(100)
+  for (let i = 0; i < 100; i++) cat!.line.say({ chat: `spam ${i}` })
+  await play(100)
+  const said = room.talk.map(({ text }) => text)
+  assert.equal(said.length, 50)
+  assert.deepEqual(said.slice(0, 5), ['bob joined', 'cat joined', 'hi', 'I go left', 'spam 54'])
+  assert.equal(said.at(-1), 'spam 99')
+})
+
+test('an old link leads on to the room where its players are', { skip }, async () => {
+  const { room, flow, play, refused } = await page()
+  await flow.title(MULTIPLAYER)
+  const [old, next] = ['abcdefghjkmn', 'nmkjhgfedcba']
+  for (const known of [undefined, next]) {
+    room.enter(old)
+    refused('over', known)
+    assert.deepEqual([room.state, room.notice, room.link], ['none', 'This game is over.', ''])
+    assert.equal(room.goesOn, known !== undefined)
+    room.again()
+    await play(200)
+    assert.equal(room.state, known ? 'waits' : 'none')
+  }
+  assert.equal(codeNow(), next)
+  assert.deepEqual([room.goesOn, room.notice], [false, undefined])
+  room.leave()
+})
+
+test('Ready and Start wait for the picture too', { skip }, async () => {
+  const { room, flow, play, picture } = await page()
+  await flow.title(MULTIPLAYER)
+  room.create()
+  await play(200)
+  const bob = guest(codeNow())
+  await play(200)
+  bob.line.say({ ready: bob.heard.room!.choice })
+  await play(100)
+  assert.deepEqual([room.loaded, room.missing], [true, undefined])
+  // 2D-HD is on, and its file is still on its way
+  picture.stands = false
+  await play(100)
+  assert.deepEqual([room.loaded, room.missing], [false, 'Loading the map'])
+  room.start()
+  await play(200)
+  assert.equal(room.state, 'waits')
+  let isTold = false
+  room.on(() => (isTold = true))
+  picture.stands = true
+  await play(100)
+  assert.ok(isTold && room.loaded)
+  bob.line.say({ ready: bob.heard.room!.choice })
+  await play(100)
+  room.start()
+  await play(1000)
+  assert.equal(room.state, 'plays')
+  room.leave()
+})
+
 /** Two releases whose games differ. */
 const [BEFORE, AFTER] = [
   { version: 'a', time: '100' },
@@ -354,6 +464,41 @@ test('an update in the room: the place, the host and the chat stay', { skip }, a
   assert.equal(session.has('match talk'), false)
   Reflect.deleteProperty(globalThis, 'sessionStorage')
 })
+
+test(
+  'a reload after a release does not lead back into the match, and says why',
+  { skip },
+  async () => {
+    const old = await page()
+    await old.flow.title(MULTIPLAYER)
+    net.release = BEFORE
+    old.room.create()
+    await old.play(200)
+    const code = codeNow()
+    const bob = guest(code)
+    await old.play(200)
+    bob.line.say({ ready: bob.heard.room!.choice })
+    await old.play(100)
+    old.room.start()
+    await old.play(1000)
+    assert.equal(old.room.state, 'plays')
+
+    net.release = AFTER
+    const anew = await page()
+    await anew.flow.title(MULTIPLAYER)
+    anew.room.enter(code)
+    await anew.play(200)
+    assert.match(anew.room.notice!, /^A new version of the game has come since this match began/)
+    // Another try would end the same way
+    assert.deepEqual([anew.room.state, anew.room.link], ['none', ''])
+    // Whoever has not been in it can also have the older one
+    kept.delete('match began')
+    anew.room.enter(code)
+    await anew.play(200)
+    assert.match(anew.room.notice!, /^Not all have the same version/)
+    assert.ok(anew.room.link)
+  }
+)
 
 test('a map that only the new version has throws nobody out', { skip }, async () => {
   const { room, flow, play } = await page()

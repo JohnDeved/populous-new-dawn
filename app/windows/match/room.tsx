@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Room } from '../../parts.ts'
 import { wear } from '../parts/art.ts'
-import { Button, Field, List, Row, Text, Window } from '../parts/parts.tsx'
+import { Button, Field, List, Row, SURE, Text, useSure, Window } from '../parts/parts.tsx'
 import { Calm } from './calm.tsx'
 import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
@@ -49,17 +49,25 @@ export function RoomPage(given: Given) {
   return <InRoom {...given} />
 }
 
-function Enter({ game, room, settings, hasMods, onBack }: Given) {
+function Enter({ game, room, settings, isWrong, hasMods, onBack }: Given) {
   const [name, setName] = useState(String(settings.get('player name') ?? ''))
   const [link, setLink] = useState('')
-  const [wrong, setWrong] = useState(false)
+  const [wrong, setWrong] = useState(isWrong)
   function join() {
     if (link.trim()) setWrong(!room.enter(link.trim()))
   }
   return (
     <Window title={game.text(MULTIPLAYER)} onClose={onBack}>
       <List>
-        {room.notice && !room.link && <Text>{room.notice}</Text>}
+        {room.notice &&
+          !room.link &&
+          (room.goesOn ? (
+            <Row label={room.notice}>
+              <Button onClick={room.again}>Go to the next one</Button>
+            </Row>
+          ) : (
+            <Text>{room.notice}</Text>
+          ))}
         {room.notice && room.link && (
           <Row label={room.notice}>
             {/* The address still leads into the room. It can also need the newest page */}
@@ -122,7 +130,7 @@ const Waits = ({ game, room }: Given) => (
 function InRoom({ game, room, people }: Given) {
   /** The host chooses a map, in place of the room. */
   const [picks, setPicks] = useState(false)
-  const [asks, setAsks] = useBriefly(ASKS)
+  const { asks, press } = useSure(room.leave, ASKS)
   /** The line of the chat. It waits while the maps are there. */
   const text = useState(room.draft)
   const [draft] = text
@@ -141,7 +149,7 @@ function InRoom({ game, room, people }: Given) {
     setNew(isHost)
   }
   const me = seats[you]
-  const leave = () => (asks || ended ? room.leave() : setAsks(true))
+  const leave = () => (ended ? room.leave() : press())
   // Another one is the host now
   if (picks && (!isHost || ended)) setPicks(false)
   if (picks) {
@@ -175,7 +183,7 @@ function InRoom({ game, room, people }: Given) {
           </aside>
         </Calm>
         <footer>
-          <Button onClick={leave}>{asks ? 'Sure?' : 'Leave'}</Button>
+          <Button onClick={leave}>{asks() ? SURE : 'Leave'}</Button>
           <p>
             {notice ??
               (ended ? (

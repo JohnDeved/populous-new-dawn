@@ -304,6 +304,7 @@ async function start() {
     rest: () => mods.rest(true),
     reach: update.reach,
     updateFor: update.inRoom,
+    stands: () => flow.ready && !absent.size,
   })
   add('room', room)
   add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
