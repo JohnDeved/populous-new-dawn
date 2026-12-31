@@ -54,7 +54,8 @@ export interface Known extends Place {
 }
 export interface Someone extends Known {
   model: Model
-  does: 'stands' | 'walks' | 'works' | 'fights' | 'prays' | 'casts' | 'flies' | 'dies'
+  /** Who listens to a Preacher takes no orders. */
+  does: 'stands' | 'walks' | 'works' | 'fights' | 'listens' | 'casts' | 'flies' | 'dies'
 }
 export interface Thing extends Known {
   what: 'house' | 'plan' | 'tree' | 'wood' | 'head' | 'gift' | 'shot' | 'fire' | 'swamp'
@@ -84,8 +85,6 @@ export interface Seen {
   things: ReadonlyMap<number, Thing>
   dots: readonly Dot[]
   panel: Panel
-  /** Spells, horns and fights that he has heard in the last seconds. */
-  heard: readonly { at: number; what: string; side: number; loud: number }[]
 }
 /** What a player knows who has looked at the map before the match. */
 export interface World {
@@ -115,15 +114,15 @@ export interface Me {
   /** What he is about, in a few words, for `why`. */
   says: string
   wait(ms: number): Deed<void>
+  /** Brings the camera there, or opens the tab with the Braves who have no work. */
   look(at: Place | 'idle'): Deed
-  send(who: Who, to: Place | Known, how?: 'guard' | 'patrol'): Deed
+  /** Onto a person or a house if he knows one there, else onto the ground. Those of a kind come from near the goal. */
+  send(who: Who, to: Place | Known, how?: 'guard'): Deed
   store(who: Who, group: number): Deed
   cast(spell: Spell, to: Place | Known): Deed
   /** On the nearest free ground. He tries places and quarter turns with the plan in his hand. */
   build(house: House, near: Place): Deed
   pause(spell: Spell, isPaused: boolean): Deed
-  /** The duel head has the Shaman, the camera and both hands until one of the two is dead or away. */
-  duel(her: Known): Deed
 }
 export interface Mind {
   /** Asked at each picture. A text cuts what the hand is doing: keys go up, the hand gets empty, `live` starts again. */
@@ -143,4 +142,4 @@ export const CELL = 512
 const short = (way: number) => (way << 16) >> 16
 export const apart = (a: Place, b: Place) => Math.hypot(short(a.x - b.x), short(a.y - b.y))
 export const nearest = <Any extends Place>(all: Iterable<Any>, to: Place): Any[] =>
-  [...all].sort((a, b) => apart(a, to) - apart(b, to))
+  [...all].toSorted((a, b) => apart(a, to) - apart(b, to))
