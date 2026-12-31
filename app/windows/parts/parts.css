@@ -184,8 +184,21 @@
 .pop-choice,
 .pop-dropdown,
 .pop-slider,
-.pop-row > :is(.pop-key, .pop-button) {
+.pop-row > .pop-button,
+.pop-keys {
   width: calc(150 * var(--u));
+}
+.pop-keys {
+  display: flex;
+  gap: calc(4 * var(--u));
+
+  /* In one line, or the row would grow while it waits, and what lies below would move away from the next click */
+  > :is(.pop-waits, .pop-button) {
+    white-space: nowrap;
+  }
+  > .pop-key {
+    flex: 1;
+  }
 }
 
 /* Leave room for "World resolution" before widening the controls on a wider page. */

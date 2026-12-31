@@ -552,9 +552,9 @@ if (runs('keys')) {
 
   // Own keys: Pause gets U, and keeps it
   const field = (name: string) =>
-    page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('button')
+    page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('.pop-key')
   await field('Pause').click()
-  say((await field('Pause').textContent()) === 'Press a key', 'a key field waits')
+  say((await field('Pause').textContent()) === 'Key or', 'a key field waits')
   await page.keyboard.press('ArrowUp')
   say((await field('Pause').textContent()) === 'Taken', 'the camera keeps its keys')
   await page.keyboard.press('u')
@@ -563,6 +563,34 @@ if (runs('keys')) {
   await field('Pause').click()
   await page.keyboard.press('Escape')
   say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
+  // B goes from Call To Arms to the hut. The first time with the mouse, then with the keys
+  await field('Hut').click()
+  await page.keyboard.press('b')
+  say((await field('Hut').textContent()) === 'Taken', 'B is not free')
+  const height = async () =>
+    (await page
+      .locator('.pop-row', { has: page.getByText('Call to arms', { exact: true }) })
+      .boundingBox())!.height
+  const before = await height()
+  await field('Call to arms').click()
+  await page.screenshot({ path: 'work/settings-no-key.png' })
+  say((await height()) === before, 'the row stays as high while its field waits')
+  await field('Command tracking').click()
+  say((await field('Command tracking').textContent()) === 'Key or', 'the next field waits at once')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  say((await field('Command tracking').textContent()) === '#', 'Esc on None gives up too')
+  await field('Call to arms').click()
+  await press(page, '.pop-keys .pop-button', 'None', false)
+  say((await field('Call to arms').textContent()) === '', 'None takes the key away')
+  await field('Hut').click()
+  await page.keyboard.press('b')
+  say((await field('Hut').textContent()) === 'B', 'B is free then')
+  await page.screenshot({ path: 'work/settings-panel-keys.png' })
+  await field('Hut').click()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  say((await field('Hut').textContent()) === '', 'Tab and Enter do the same')
   /** Does the key begin and end the pause? A busy machine needs a while to hear it. */
   const pauses = async (key: string) => {
     const becomes = (now: boolean) =>
@@ -602,6 +630,7 @@ if (runs('keys')) {
   await press(page, '.pop-tabs button', 'Controls', false)
   await press(page, '.pop-buttons button', 'Reset page', false)
   say((await field('Pause').textContent()) === 'P', 'Reset gives it back')
+  say((await field('Call to arms').textContent()) === 'B', 'and what had none')
   await close()
   say((await pauses('p')) && !(await pauses('u')), 'Pause is on P')
   await page.context().close()
