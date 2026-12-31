@@ -7,14 +7,13 @@ const NEAR = 12
  */
 export class Heard {
   /** Each time that something was heard: the turn, and the guesses in which it has come. */
-  private readonly all = new Map<string, { turn: number; guesses: number[] }[]>()
+  private readonly all = new Map<string, { turn: number; guesses: object[] }[]>()
 
   /**
-   * Whether this was not heard yet. Then it is now. `guess` is the number of the guess that tells it. Two of them
-   * can go on side by side, and what one tells twice is to be heard twice. A certain turn has none, and never
-   * comes again.
+   * Whether this was not heard yet. Then it is now. `guess` is the one that tells it. Two of them can go on side
+   * by side, and what one tells twice is to be heard twice. A certain turn has none, and never comes again.
    */
-  isNew(what: string, turn: number, guess?: number): boolean {
+  isNew(what: string, turn: number, guess?: object): boolean {
     let times = this.all.get(what)
     if (!times) this.all.set(what, (times = []))
     const at = times.findIndex(

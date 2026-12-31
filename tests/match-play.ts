@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { Match } from '../bridge/match.ts'
+import { GAP, Match } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -19,8 +19,12 @@ const [TICK, REJOINS] = [25, 700]
 const [PERSON, SPELL] = [1, 11]
 /** Voices for an attack group near its goal, by its size, and so many turns a guess may be wrong about it. */
 const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
-/** Ticks after a turn, at least. */
+/** Ticks after a turn. Sometimes it is one more. */
 const TICKS = 3
+/** So many bytes that a function of the engine finds on its stack are filled in the plain game. */
+const LEFT_OVER = 256
+/** Bytes of one attack group in the list of those that are on their way. */
+const MARCH = 11
 /** Not among the spells of the bot: it ends a match. */
 const ARMAGEDDON = 18
 
@@ -116,16 +120,28 @@ interface March {
   size: number
 }
 
+/** What must be the same in every game after a turn: what the engine has decided, and the attack groups on their way. */
+function stateOf({ engine, globals }: Game): string {
+  const { combat_march_count: count, combat_marches: list } = globals
+  return `${sumOf(engine)} ${engine.bytes.subarray(list, list + count * MARCH).join()}`
+}
+
 /** A game that never goes back: it gets closed turns, one after the other. Of the ticks it has the marches. */
 function plainly(game: Game, plan: MatchPlan) {
   const match = new Match(game, plan, { send() {}, now: () => 0 })
+  match['playTicks'] = () => {}
+  // This reads a little that it has not written. Here that is something else than in the other games
+  const { engine } = game
+  game.mod('left over').hook('order_attack_object', {
+    before: () => void engine.borrow(LEFT_OVER, at => engine.bytes.fill(0xaa, at, at + LEFT_OVER)),
+  })
   return (turn: number, orders: Match['orders']) => {
     match['orders'].set(turn, orders.get(turn) ?? [])
     match.closed = turn
     match['playCertain']()
-    const sum = sumOf(game.engine)
-    for (let i = 0; i < TICKS; i++) game.engine.call('announce_combat_marches')
-    return sum
+    const state = stateOf(game)
+    for (let i = 0; i < TICKS; i++) engine.call('announce_combat_marches')
+    return state
   }
 }
 
@@ -188,7 +204,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   // Last: it puts stand-ins in place of what the files need, also of the time
   const { pass, Place } = await import('../server/place.ts')
   const place = new Place()
-  const sums = new Map<number, number>()
+  const states = new Map<number, string>()
   const result = {
     same: 0,
     differs: '',
@@ -210,13 +226,13 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   const plain = spare.pop()!
   const truth = plainly(plain, { ...matchPlan, seat: 0 })
   stage(plain, plan)
-  const { sounds, marches } = new Ears(plain, () => sums.size + 1)
+  const { sounds, marches } = new Ears(plain, () => states.size + 1)
   const equal: boolean[] = []
-  function compare(match: Match, sum: number, who: number) {
+  function compare(match: Match, state: string, who: number) {
     const { certainTurn: turn } = match
-    for (let next = sums.size + 1; next <= turn; next++)
-      sums.set(next, truth(next, match['orders']))
-    equal[who] = sums.get(turn) === sum
+    for (let next = states.size + 1; next <= turn; next++)
+      states.set(next, truth(next, match['orders']))
+    equal[who] = states.get(turn) === state
     if (equal[who]) result.same++
     else result.differs ||= `player ${who} in turn ${turn}`
   }
@@ -233,6 +249,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     asleep = 0
     deaf = 0
     ears: Ears | undefined
+    /** Turns of a long gap, for example after a restart of the server. */
+    readonly silent = new Set<number>()
     private spoke = 0
 
     constructor(seat: number) {
@@ -315,8 +333,10 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       watch(match)
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
+        // It tells the attack groups of the turn before first
+        if (match.closed - match.certainTurn > GAP) this.silent.add(match.certainTurn)
         play()
-        compare(match, sumOf(game.engine), seat)
+        compare(match, stateOf(game), seat)
       }
       const [bot, clock] = [new Bot(game, 5 + 17 * seat + map), new Clock()]
       const tick = () => {
@@ -416,7 +436,10 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     }),
     marches: {
       all: marches.length,
-      players: there.map(({ ears }) => differences(marches, ears!.marches, Math.min(...turns))),
+      players: there.map(({ ears, silent }) => {
+        const counts = (turn: number) => turn <= Math.min(...turns) && !silent.has(turn)
+        return differences(marches, ears!.marches, counts)
+      }),
     },
     ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
     did,
@@ -445,16 +468,16 @@ function checkObjects(game: Game) {
   }
 }
 
-/** Until this turn. The same group is one with the same leader at about the same time. */
-function differences(all: March[], heard: March[], until: number) {
+/** In the turns that count. The same group is one with the same leader at about the same time. */
+function differences(all: March[], heard: March[], counts: (turn: number) => boolean) {
   const left = [...all]
   const result = { lost: 0, extra: 0, otherSize: 0 }
   for (const { turn, leader, size } of heard) {
     const at = left.findIndex(one => one.leader === leader && Math.abs(one.turn - turn) <= NEAR)
-    if (at < 0) result.extra += Number(turn <= until)
+    if (at < 0) result.extra += Number(counts(turn))
     else if (left.splice(at, 1)[0]!.size !== size) result.otherSize++
   }
-  result.lost = left.filter(({ turn }) => turn <= until).length
+  result.lost = left.filter(({ turn }) => counts(turn)).length
   return result
 }
 

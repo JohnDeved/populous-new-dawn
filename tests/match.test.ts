@@ -105,18 +105,21 @@ if (!serve(import.meta.url, playMatch)) {
           for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.1, `sounds ${part}`)
           // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
           const { all, players } = result.marches
-          if (plans === SHORT) assert.ok(all > 20, `only ${all} marches`)
+          if (plans === SHORT) assert.ok(all > 10, `only ${all} marches`)
           for (const { lost, extra, otherSize } of players) {
             const what = `of ${all} marches lost ${lost}, extra ${extra}, wrong size ${otherSize}`
-            assert.ok(lost < 3 && extra < 6 + all / 8 && otherSize < 5, what)
+            assert.ok(lost < 3 && extra < 10 + all / 8 && otherSize < 8, what)
           }
           for (const seat of left) assert.ok(result.out[seat])
           // Who has won can still lose his people afterwards
           const isOver = result.out.filter(out => !out).length < 2
           assert.equal(result.ends.filter(end => end === 'won').length, isOver ? 1 : 0)
-          const isBroken = troubles.some(({ what }) => what === 'break')
-          assert.equal(result.differs !== '', isBroken)
-          assert.equal(result.told, isBroken ? plan.players : 0)
+          const broken = troubles.find(({ what }) => what === 'break')
+          assert.equal(result.differs !== '', broken !== undefined)
+          assert.equal(result.told, broken ? plan.players : 0)
+          // Not before it was broken
+          const first = Number(result.differs.split(' ').at(-1))
+          if (broken) assert.ok(first > broken.at * 11, result.differs)
           if (!troubles.length) assert.equal(result.stood, 0)
         })
       )

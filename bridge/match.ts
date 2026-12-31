@@ -78,6 +78,8 @@ const [ORDER, RECORD] = [15, 20]
 const [COMMAND, SPELL] = [12, 7]
 /** The order that takes a player out of the match, which only the server gives, a spell, and a guard post. */
 const [GONE, CAST, PLACE_POST] = [0x1c, 0x51, 0x62]
+/** Order to a person: attack this object. */
+const ATTACK = 0x1c
 /** What the own Shaman calls when she casts: her word for each spell comes from here on. */
 const OWN_CASTS = 0x74
 /** Voices for an attack group near its goal: of one, two, three, and more people. */
@@ -94,8 +96,8 @@ const [PAUSES, PANEL] = [5, 8]
 const [HELPER, GUARD_POST] = [10, 16]
 /** Bit of `tribe.flags2`: it has won, alone or with its allies. */
 const HAS_CELEBRATED = 1
-/** Turns whose ticks are remembered. */
-const REMEMBERED = 48
+/** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
+const [REMEMBERED, TICKS] = [48, 3]
 
 /** What a turn does to the screen of the player. It happens when the turn is certain. */
 const TO_SCREEN = [
@@ -118,18 +120,12 @@ interface Given extends Order {
 }
 /** A game that is not certain: how far it is, and of its turns what was done in them and what came out. */
 class Guess {
-  /** Each one has another. */
-  readonly number: number
   turn = 0
   done = new Map<number, Order[]>()
   sums = new Map<number, number>()
   wrong = false
   /** The turn in which Lightning has struck a Shaman and the picture does not show it. */
   struck = 0
-
-  constructor(number: number) {
-    this.number = number
-  }
 }
 
 export interface MatchTells {
@@ -189,10 +185,8 @@ export class Match {
   /** Guard posts that the player has taken away, and the turn for that. */
   private readonly freed: { turn: number; x: number; y: number }[] = []
 
-  private shown = new Guess(0)
+  private shown = new Guess()
   private redone: Guess | undefined
-  /** How many guesses there were. */
-  private guesses = 1
   /** How often in a row that had to begin anew before it was done. */
   private vain = 0
   /** How far the game from the start is, if there is one. */
@@ -508,6 +502,13 @@ export class Match {
       () => this.guess !== undefined,
       () => (this.guess!.struck ||= this.turnNow)
     )
+    // The engine writes the number of the target, and leaves by chance what is next to it. By both together it
+    // tells the attack groups apart, so one group would be two for some of the players
+    mod.hook('fill_order', {
+      before: ({ command, target }) => {
+        if (command === ATTACK) this.game.engine.data.setUint16(target + 2, 0, true)
+      },
+    })
     // Only the computer of the owner has them, so a click takes one away without an order
     mod.hook('free_guard_post', {
       before: ({ post: { address, x, y } }) => {
@@ -569,7 +570,7 @@ export class Match {
     if (this.plays === 'again' || (this.plays === 'certain' && !this.isRecent)) return false
     if (this.plays === 'certain') return this.heard.isNew(what, this.turnNow)
     const guess = this.plays === 'redone' ? this.redone! : this.shown
-    return this.heard.isNew(what, this.plays ? this.turnNow : guess.turn, guess.number)
+    return this.heard.isNew(what, this.plays ? this.turnNow : guess.turn, guess)
   }
 
   /** In place of the turn of a game on one computer. */
@@ -717,7 +718,7 @@ export class Match {
           else copies.certain.put()
           inMemory = 'redone'
           if (redone) this.vain++
-          this.redone = redone = new Guess(this.guesses++)
+          this.redone = redone = new Guess()
           redone.turn = this.certainTurn
         } else change('redone')
         const goal = jumps ? this.goal(real) : shown.turn
@@ -960,8 +961,8 @@ export class Match {
   private playTicks(which: keyof Match['copies'], turn: number): void {
     const { globals, engine } = this.game
     const ticks = this.ticks.get(turn)
-    // Not all turns were on the screen. But a march that nobody tells would keep its place in the list
-    for (let i = Math.max(ticks?.count ?? 0, 1); i > 0; i--) this.tellMarches(which, turn)
+    // Always as often, also if the turn was never on the screen. Or the lists of two players go different ways
+    for (let i = 0; i < TICKS; i++) this.tellMarches(which, turn)
     if (!ticks) return
     globals.frame_counter = ticks.frame
     const draw = drawing(this.game, this.copies.shown.image[0]!.content)
