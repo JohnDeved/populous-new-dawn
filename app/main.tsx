@@ -201,8 +201,9 @@ async function start() {
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
-  // A program that drives the page wants the menu. ?welcome asks once more
-  const asks = address.has('welcome') || (isNewPlayer() && !navigator.webdriver)
+  /** It wants to play or test at once. */
+  const isProgram = navigator.webdriver || address.has('nowelcome')
+  const isNew = isNewPlayer()
   const pace = test ? undefined : new Pace()
   const strain = new Strain()
   for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
@@ -325,7 +326,7 @@ async function start() {
   ] as const
   // A program that drives the page only sees it with ?browser
   const tells =
-    address.has('browser') || !(plain || navigator.webdriver)
+    address.has('browser') || !(plain || isProgram)
       ? tellBrowser(windows, address.has('browser'), complain)
       : undefined
   const flow = createFlow({
@@ -521,7 +522,7 @@ async function start() {
         // The page of the settings, and what the player chooses there
         (absent.size > 0 && showsOptions(game))
 
-  /** The questions for a new player. Whatever fails here, the title page comes and says what is wrong. */
+  /** The questions for a new player. Whatever fails here, the game comes and says what is wrong. */
   async function welcome() {
     try {
       // The letters, and the wall of the menus
@@ -561,21 +562,18 @@ async function start() {
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
+  // Before whatever he came to play, such as a mission or the match of a friend. ?welcome asks once more
+  const asks = address.has('welcome') || (isNew && !plain && !isProgram)
+  if (asks && !update.comesBack) await welcome()
   if (scene) await showScene(scene)
   else if (test) await test.run()
   else if (update.comesBack) await update.comeBack()
-  else if (link) {
-    // Now he wants to play. The questions come at the next visit
-    if (asks) settings.set('welcomed', false)
-    await flow.title(MULTIPLAYER)
-  } else if (onMap) await flow.campaign(first)
+  else if (link) await flow.title(MULTIPLAYER)
+  else if (onMap) await flow.campaign(first)
   else if (first) await play(first, recording && startOf(recording))
   // With the row of missions the first click there starts something
   else if (address.has('missions')) notes.begun()
-  else {
-    if (asks && !address.has('levels')) await welcome()
-    await flow.title(address.has('levels') ? LEVELS : undefined)
-  }
+  else await flow.title(address.has('levels') ? LEVELS : undefined)
 }
 
 if (address.has('viewer')) {

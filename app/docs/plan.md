@@ -51,7 +51,8 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 
 | Address | Shows |
 | --- | --- |
-| nothing | the title page, as in the original. Before it a new player chooses graphics and gameplay, with `?welcome` everybody |
+| nothing | the title page, as in the original |
+| `&welcome`, `&nowelcome` | a new player chooses graphics and gameplay before all else, also with a mission or a match in the address. The first asks everybody, the second nobody, for programs that test |
 | `?mission=5` | a mission |
 | `?mission=5&campaign` | the star map of a campaign in which all missions before this one count as won. The campaign goes on from there |
 | `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
