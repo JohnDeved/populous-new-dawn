@@ -1,14 +1,6 @@
 /** The scenes of the speed test. Each plays the same game, whatever was before it. */
 import type { Game } from '../../bridge/game.ts'
-
-/** What a scene can do with the world. */
-export interface Hand {
-  readonly game: Game
-  /** Makes a person. Cells of the map, as everywhere here. */
-  create(model: number, tribe: number, x: number, y: number): void
-  /** The effects of a spell, without a Shaman. */
-  cast(spell: number, x: number, y: number): void
-}
+import type { Hand } from './crowd.ts'
 
 export interface Station {
   name: string
@@ -23,7 +15,7 @@ export interface Station {
   /** Only for 2D-HD: the time of the day, and the place of the free zoom, see app/controls/zoom.ts. */
   hour?: number
   zoom?: number | ((tick: number) => number)
-  /** So many more people in one large battle, more than the original has room for. */
+  /** So many more people in one large battle, more than the original has room for: see crowd.ts. */
   crowd?: number
   begin?(hand: Hand, x: number, y: number): void
   /** With every tick. */
@@ -31,7 +23,7 @@ export interface Station {
 }
 
 /** Models of people. */
-const [BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [2, 3, 4, 6]
+const [WARRIOR, FIREWARRIOR] = [3, 6]
 /** Spells by the numbers of the engine. */
 const [LIGHTNING, TORNADO, FIRESTORM, EARTHQUAKE, VOLCANO] = [3, 4, 8, 14, 16]
 /** Action of the original's key for a higher view. */
@@ -56,20 +48,6 @@ function flight({ player }: Game): void {
   player.camera_angle = (player.camera_angle + 10) % CIRCLE
   player.camera_x += Math.round(120 * Math.sin((player.camera_angle * Math.PI) / 1024))
   player.camera_y += Math.round(120 * Math.cos((player.camera_angle * Math.PI) / 1024))
-}
-
-/** The side of the field for a crowd, in cells, and how much of it lies before the camera. */
-const [WIDE, AHEAD] = [26, 0.8]
-
-/** Many people of two tribes among each other. Nobody stands where there is no land. */
-export function crowd(hand: Hand, many: number, atX: number, atY: number): void {
-  const side = Math.ceil(Math.sqrt(many))
-  for (let i = 0; i < many; i++) {
-    const [column, row] = [i % side, Math.floor(i / side)]
-    const x = atX + (column / side - 0.5) * WIDE
-    const y = atY + (row / side - 1 + AHEAD) * WIDE
-    hand.create([BRAVE, WARRIOR, PREACHER, FIREWARRIOR][(column + row) % 4]!, column % 2, x, y)
-  }
 }
 
 /** 320 Warriors and Firewarriors of two tribes. */
