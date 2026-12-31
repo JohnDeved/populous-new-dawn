@@ -155,6 +155,8 @@ export class Hand implements Me {
   private mind?: Mind
   private playing?: Deed<void> | undefined
   private isReady = false
+  /** A deed of the mind goes on. */
+  private isBusy = false
   private until = 0
   private alarmed: number | undefined
   private x = WIDTH / 2
@@ -242,10 +244,9 @@ export class Hand implements Me {
     if (typeof at === 'object') return yield* 'group' in at ? this.visit(at.group) : this.go(at)
     if (at === 'spells') yield* this.open(at)
     else yield* this.key('PageUp')
-    yield this.body.look
     if (at === 'spells') this.eyes.readShots()
     else this.eyes.countIdle()
-    this.eyes.show()
+    yield* this.study()
     return true
   }
 
@@ -276,6 +277,33 @@ export class Hand implements Me {
   }
   pause(spell: Spell, isPaused: boolean): Deed {
     return this.does('pause', this.pauses(spell, isPaused))
+  }
+
+  /** What he sees now he knows after a look at it. */
+  private *study(): Deed<void> {
+    this.eyes.look()
+    const picture = this.eyes.picture()
+    yield this.body.look
+    this.eyes.tell(picture)
+  }
+
+  /** For a mind: he has one hand, and it takes its time also if the mind steps through the deed by itself. */
+  *alone(deed: Deed): Deed {
+    if (this.isBusy) throw new Error('A mind has begun a deed in the middle of another one')
+    this.isBusy = true
+    try {
+      for (;;) {
+        const { value, done } = deed.next()
+        if (done) return value
+        const { now } = this.seen
+        yield value
+        if (this.seen.now === now || this.seen.now < now + value)
+          throw new Error('A mind has gone on with a deed too early')
+      }
+    } finally {
+      deed.return(false)
+      this.isBusy = false
+    }
   }
 
   private *does(what: string, deed: Deed): Deed {
@@ -359,8 +387,7 @@ export class Hand implements Me {
   /** The camera jumps to them, and he has them chosen. */
   private *visit(group: number): Deed {
     yield* this.with('Alt', () => this.key(`Digit${group}`, `${group}`))
-    yield* this.arrive()
-    this.eyes.readGroup(group)
+    yield* this.arrive(group)
     return this.chosen
   }
 
@@ -450,7 +477,7 @@ export class Hand implements Me {
       this.eyes.look()
       for (const one of this.seen.things.values())
         if (one.what === 'plan' && apart(one, place) < 2 * CELL) {
-          this.eyes.show()
+          yield* this.study()
           return true
         }
     }
@@ -665,8 +692,8 @@ export class Hand implements Me {
     }
     return apart(eyes.camera, to) < near * 1.6
   }
-  /** Until the camera rests, and he has looked. */
-  private *arrive(): Deed<void> {
+  /** Until the camera rests, and he has looked. With a group its people are chosen then, so he sees who is in it. */
+  private *arrive(group?: number): Deed<void> {
     let { camera } = this.eyes
     for (let i = 0; i < 60; i++) {
       yield MOVE
@@ -674,8 +701,8 @@ export class Hand implements Me {
       if (i > 3 && apart(next, camera) < 4) break
       camera = next
     }
-    yield this.body.look
-    this.eyes.show()
+    if (group) this.eyes.readGroup(group)
+    yield* this.study()
   }
 
   // Mouse and keys
@@ -721,9 +748,14 @@ export class Hand implements Me {
     } finally {
       this.page.fire('mouseup', { button })
     }
-    const hasMark = globals.pointer_mark_timer > 0
-    yield Math.max(MOVE, gap - held)
-    return hasMark || globals.pointer_mark_timer > 0
+    // It is gone after five ticks, and that can be sooner than he goes on
+    const goesOn = this.seen.now + Math.max(MOVE, gap - held)
+    let hasMark = globals.pointer_mark_timer > 0
+    while (this.seen.now < goesOn) {
+      yield 0
+      hasMark ||= globals.pointer_mark_timer > 0
+    }
+    return hasMark
   }
   private *hold<What>(code: string, key: string, act: () => Deed<What>): Deed<What> {
     this.count.keys++
@@ -793,13 +825,13 @@ const onlyMe = (hand: Hand): Me => ({
     hand.says = what
   },
   wait: ms => hand.wait(ms),
-  look: at => hand.look(at),
-  send: (who, to, how) => hand.send(who, to, how),
-  leave: house => hand.leave(house),
-  store: (who, group) => hand.store(who, group),
-  cast: (spell, to) => hand.cast(spell, to),
-  build: (house, near, crew) => hand.build(house, near, crew),
-  pause: (spell, isPaused) => hand.pause(spell, isPaused),
+  look: at => hand.alone(hand.look(at)),
+  send: (who, to, how) => hand.alone(hand.send(who, to, how)),
+  leave: house => hand.alone(hand.leave(house)),
+  store: (who, group) => hand.alone(hand.store(who, group)),
+  cast: (spell, to) => hand.alone(hand.cast(spell, to)),
+  build: (house, near, crew) => hand.alone(hand.build(house, near, crew)),
+  pause: (spell, isPaused) => hand.alone(hand.pause(spell, isPaused)),
 })
 
 /** The middle of the cell so many cells away. */

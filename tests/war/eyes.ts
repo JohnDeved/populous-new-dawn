@@ -110,14 +110,17 @@ const [HIDES_PEOPLE, HIDES_HOUSES] = [0x100, 0x200]
 
 const nameOf = <Name extends string>(all: Record<Name, number>, model: number) =>
   (Object.keys(all) as Name[]).find(name => all[name] === model)
-const homeOf = ({ start_x: x, start_y: y }: Records['tribe']): Place => ({ x, y })
+const homeOf = ({ start_x: x, start_y: y }: Records['tribe']): Place => Object.freeze({ x, y })
 const houseOf = (model: number) => (model <= LARGE_HUT ? 'hut' : nameOf(HOUSES, model))
 /** Names whose bit is set. */
 const inMask = <Name extends string>(all: Record<Name, number>, mask: number) =>
   (Object.keys(all) as Name[]).filter(name => mask & (1 << all[name]))
 
 /** What changes in `Seen` from one picture to the next. */
-type Picture = Omit<Seen, 'now' | 'camera'>
+interface Picture {
+  at: number
+  what: Omit<Seen, 'now' | 'camera'>
+}
 
 export class Eyes {
   readonly world: World
@@ -126,7 +129,7 @@ export class Eyes {
   /** For the mind, later by the time in which he reacts. */
   readonly told: Seen & { now: number }
   /** Pictures that he has not thought about yet. */
-  private readonly coming: { at: number; picture: Picture }[] = []
+  private coming: Picture[] = []
   private readonly reacts: number
   private readonly game: Game
   private readonly eye: Eye
@@ -153,16 +156,21 @@ export class Eyes {
     const allies = game.engine.bytes[state.alliances + seat]!
     const cell = game.sizeOf('cell')
     const { buildings, spells } = this.profile(seat)
-    this.world = {
+    // The eyes use it too, so nobody else may change it
+    this.world = Object.freeze({
       me: seat,
       home: homeOf(game.tribe(seat)),
-      others: [0, 1, 2, 3]
-        .filter(tribe => tribe !== seat && game.tribe(tribe).people_count)
-        .map(tribe => ({
-          tribe,
-          friend: (allies & (1 << tribe)) !== 0,
-          home: homeOf(game.tribe(tribe)),
-        })),
+      others: Object.freeze(
+        [0, 1, 2, 3]
+          .filter(tribe => tribe !== seat && game.tribe(tribe).people_count)
+          .map(tribe =>
+            Object.freeze({
+              tribe,
+              friend: (allies & (1 << tribe)) !== 0,
+              home: homeOf(game.tribe(tribe)),
+            })
+          )
+      ),
       heights: Int16Array.from(
         { length: CORNERS * CORNERS },
         (_, i) => game.view('cell', state.cells + i * cell).height
@@ -171,7 +179,7 @@ export class Eyes {
       houses: inMask(HOUSES, buildings),
       spells: inMask(SPELLS, spells),
       chance,
-    }
+    })
     const panel: Panel = {
       people: 0,
       room: 0,
@@ -190,7 +198,7 @@ export class Eyes {
       },
     })
     this.seen = Object.assign(now(), { people, things, dots, panel, deaths })
-    this.told = Object.assign(now(), this.picture())
+    this.told = Object.assign(now(), this.picture().what)
   }
 
   get camera(): Place {
@@ -209,27 +217,27 @@ export class Eyes {
       this.readMap()
       this.readPanel()
       this.look()
-      coming.push({ at: now, picture: this.picture() })
+      coming.push(this.picture())
     }
     if (!coming[0] || now < coming[0].at + reacts) return false
-    Object.assign(this.told, coming.shift()!.picture)
+    Object.assign(this.told, coming.shift()!.what)
     return true
   }
-  /** The hand has looked at this for as long as it takes, so the mind knows it now. */
-  show(): void {
-    this.look()
-    this.coming.length = 0
-    Object.assign(this.told, this.picture())
+  /** The hand has looked at this picture for as long as it takes, so the mind knows it now, and no older one. */
+  tell({ at, what }: Picture): void {
+    this.coming = this.coming.filter(one => one.at > at)
+    Object.assign(this.told, what)
   }
-  private picture(): Picture {
-    const { people, things, dots, panel, deaths } = this
-    return {
+  picture(): Picture {
+    const { people, things, dots, panel, deaths, seen } = this
+    const what = {
       people: new Map(people),
       things: new Map(things),
       dots: [...dots],
       panel: structuredClone(panel),
       deaths: new Map(deaths),
     }
+    return { at: seen.now, what }
   }
 
   /** A button of the panel, if he sees it now. */

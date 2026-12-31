@@ -22,7 +22,7 @@ A and B are a file of a mind, `champion`, `old` (the bot of the other tests), `i
 | `judge.ts`, `why.ts`, `file.ts` | who is better, why, and the file of a match |
 | `village.ts` | the computer player of the original in a seat |
 
-A mind gets its pictures late, by the time in which the body reacts, and nothing but what `Me` in `mind.ts` has. Nothing in a mind or a hand knows on which ground it plays. Nobody makes the hand better to win.
+A mind gets its pictures late, by the time in which the body reacts, and nothing but what `Me` in `mind.ts` has. It does one deed after the other, and each takes the time that the hand needs. Nothing in a mind or a hand knows on which ground it plays. Nobody makes the hand better to win.
 
 Results, match files, faults and the champions before the last one go to `work/multiplayer/fullmatch/`, which Git does not see. To play such an old one, copy it into `tests/war/challengers/`: a mind finds `mind.ts` only from there. Two results count as comparable only with the same `rules` in `ledger.jsonl`: that is a hash of the hand, the eyes, the table, the judge and the committed engine.
 

@@ -279,16 +279,18 @@ test('He learns of the death of a Shaman as the page tells it, and sees who find
   assert.ok(isDone)
 })
 
-test('A mind gets no way into the game, and no picture before he can react to it', async () => {
+test('A mind gets no way into the game, no picture before he can react to it, and no quicker hand', async () => {
+  const { reacts, look } = BODIES.top
   let looks = 0
   const mind = (me: Me): Mind => {
     for (const name of ['game', 'eye', 'eyes', 'page']) assert.ok(!(name in me), name)
+    assert.throws(() => Object.assign(me.world, { me: 1 }))
     return {
       *live() {
         const last = () => Math.max(...[...me.seen.people.values()].map(({ at }) => at))
         for (; looks < 300; looks++) {
           yield* me.wait(1)
-          assert.ok(me.seen.now - last() >= BODIES.top.reacts)
+          assert.ok(me.seen.now - last() >= reacts)
         }
         // The shots show in their tab, and the last look at them stays
         yield* me.look('idle')
@@ -296,7 +298,16 @@ test('A mind gets no way into the game, and no picture before he can react to it
         yield* me.wait(2000)
         assert.equal(me.seen.panel.shotsAt, shotsAt)
         yield* me.look('spells')
-        assert.equal(me.seen.panel.shotsAt, me.seen.now)
+        assert.ok(me.seen.panel.shotsAt > shotsAt && me.seen.now - me.seen.panel.shotsAt >= look)
+        assert.ok(me.seen.now - last() >= look)
+        // Neither without its waits, nor two at once
+        const steps = () => [...me.look('idle')]
+        assert.throws(steps, /too early/)
+        const first = me.look('idle')
+        first.next()
+        assert.throws(steps, /in the middle/)
+        first.return(false)
+        assert.ok(yield* me.look('idle'))
         looks++
       },
     }

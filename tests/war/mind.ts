@@ -89,7 +89,7 @@ export interface Panel {
 }
 /**
  * Everything that he knows now. The eyes keep it. A new picture comes 6 times a second, and he knows of it after his
- * time to react. Only what the hand has looked at for him he knows at once.
+ * time to react. After a `look` he knows what was there when he began to look.
  */
 export interface Seen {
   now: number
@@ -106,20 +106,24 @@ export interface Seen {
 }
 /** What a player knows who has looked at the map before the match. */
 export interface World {
-  me: number
-  home: Place
-  others: readonly { tribe: number; friend: boolean; home: Place }[]
+  readonly me: number
+  readonly home: Readonly<Place>
+  readonly others: readonly {
+    readonly tribe: number
+    readonly friend: boolean
+    readonly home: Readonly<Place>
+  }[]
   /** 128 x 128 corners of cells, 0 is water. */
-  heights: Int16Array
+  readonly heights: Int16Array
   /**
    * Whether his people find the way home from there. They walk around cliffs and water, but not around all of them: who
    * is converted on a wrong strip of a shore gets stuck. It is about the land as it was at first.
    */
   leadsHome(from: Place): boolean
-  houses: readonly House[]
-  spells: readonly Spell[]
+  readonly houses: readonly House[]
+  readonly spells: readonly Spell[]
   /** The same numbers again for the same match. */
-  chance: () => number
+  readonly chance: () => number
 }
 
 /** Something that takes time. Each `yield` waits so many ms. What it gives back: did he see it work? */
@@ -134,7 +138,10 @@ export type Who =
   | { kind: Model; count: 1 | 2 | 5 | 'all'; from?: 'idle' | 'housed' }
 /** They stay there and fight who comes near, or go to and fro between there and the other place. */
 export type How = 'guard' | { patrol: Place }
-/** His eyes and his hands. The hand finds the quickest way itself. */
+/**
+ * His eyes and his hands. The hand finds the quickest way itself. It does one deed after the other, with `yield*`: who
+ * steps through a deed in another way gets an error.
+ */
 export interface Me {
   readonly world: World
   readonly seen: Seen
