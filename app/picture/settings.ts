@@ -33,6 +33,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'high',
     'model detail': 'high',
+    'brave directions': 'auto',
     '2d-hd': 'off',
   },
   Ultra: {
@@ -41,6 +42,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'ultra',
     'model detail': 'ultra',
+    'brave directions': 'auto',
     '2d-hd': 'off',
   },
   'Pixel art': {
@@ -48,6 +50,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'high',
     'model detail': 'high',
+    'brave directions': 'auto',
     '2d-hd': 'off',
   },
   '2D-HD': {
@@ -55,6 +58,7 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': true,
     'land detail': 'high',
     'model detail': 'high',
+    'brave directions': 'auto',
     '2d-hd': 'high',
   },
 }

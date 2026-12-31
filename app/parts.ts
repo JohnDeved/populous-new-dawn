@@ -553,6 +553,8 @@ export interface Files {
   /** A file in memory, mods first. Lower case, such as `data/hfx0-0.dat`. */
   read(path: string): Uint8Array | undefined
   set(path: string, content: Uint8Array | FileChange): () => void
+  /** If a mod has changed this file. Tests that know no mods leave it out. */
+  isChanged?(path: string): boolean
 }
 /** Gets what a file has, or nothing if there is none, and gives what it shall have. It must not write into it. */
 export type FileChange = (before: Uint8Array | undefined) => Uint8Array | undefined

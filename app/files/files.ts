@@ -161,5 +161,6 @@ export function createFiles(
         else own.delete(path)
       }
     },
+    isChanged: path => own.has(path),
   }
 }

@@ -219,7 +219,8 @@ export class Banks {
   /** Read what the mission in memory needs. The textures stay the same, so the shaders do too. */
   load(): void {
     const { pictures, game } = this
-    if (this.changed(0, ...PICTURES)) {
+    // Both together: `addTurns` puts something behind each
+    if (this.changed(0, ...PICTURES, ...ANIMATIONS)) {
       const texels = this.store.image.data as Uint8Array
       texels.fill(0)
       this.withInsect = false
@@ -228,11 +229,8 @@ export class Banks {
         const place = texels.subarray(layer * STORE * STORE * 2, (layer + 1) * STORE * STORE * 2)
         pictures[layer] = unpackPictures(needed(this.files, path), place, this.exact)
       })
-    }
-    if (this.changed(2, ...ANIMATIONS)) {
       const [starts, frames, elements] = ANIMATIONS.map(path => needed(this.files, path))
       this.animations = readAnimations(starts!, frames!, elements!)
-      this.turns = undefined
     }
     this.digits = Array.from({ length: 10 }, (_, i) => readLines(needed(this.files, DIGITS), i))
     this.mixed = this.landscape.file('al0')
@@ -276,9 +274,13 @@ export class Banks {
     this.withInsect = true
   }
 
-  /** Adds people in more directions, after `load`. True if they are new: then the numbers of pictures are too. */
+  /**
+   * Adds people in more directions, after `load`. True if they are new: then the numbers of pictures are
+   * too. People of a mod look different, so they keep their 8.
+   */
   async readTurns(): Promise<boolean> {
-    if (this.turns) return false
+    const isOfMod = [PICTURES[PEOPLE]!, ...ANIMATIONS].some(path => this.files.isChanged?.(path))
+    if (this.turns || isOfMod) return false
     addTurns((await turnsFile()).default, this)
     return true
   }
