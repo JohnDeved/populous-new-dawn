@@ -72,7 +72,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sprites.ts` | people, effects, tornadoes and smoke |
 | `size.ts` | how large sprites are, and whether they stand on whole pixels |
 | `sorted.ts` | the sorted list and its shaders |
-| `finished.ts` | whole people and effects in their own colours, for 2D-HD |
+| `finished.ts` | whole people and effects in their own colours, for all looks but round outlines |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach |
 | `spells.ts` | lightning, insects, debris |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
@@ -222,7 +222,7 @@ Changed cells are written into the big texture one by one (`tiles.ts`), those be
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
 - The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. For each cell it counts how many lie on each pixel, so that painting does not walk through a long list. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
-- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. The original paints at most 150 in a picture. A version in C is not needed.
+- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. In 2D-HD, where a cell takes much longer, a picture paints 64 at the most, and no longer than about 3 ms: on a slow processor each late picture would else have more to paint, and be later still. The original paints at most 150 in a picture. A version in C is not needed.
 - `tests/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
 
 The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe has them, see chapter 8.
@@ -615,7 +615,15 @@ CPU per picture for people, measured in Node while other work ran [T]: 500 peopl
 
 The pixel work is small: two texture reads for land, one for models, five for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
 
-**For thousands of people later:** no table assumes 2,000 objects. The object record has a 32-bit number. Animation lookups are per turn. Only the sort is per picture, and it grows in a straight line.
+**Thousands of people.** `?mission=5&crowd=4000` shows them, and the speed test has scenes with 1,000, 2,000 and 4,000 more. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
+
+| | Processor, still picture | Card | Sent to the card | One turn |
+| --- | ---: | ---: | ---: | ---: |
+| Original, 4,286 people, layers | 1.89 | 1.36 | 1,270 KB | 1.1 to 1.9 |
+| Original, 4,286 people, one picture each | 1.33 | 0.93 | 830 KB | the same |
+| 2D-HD, the same people | 2.4 | 2.7 | 1,320 KB | the same |
+
+With a processor that is slowed down five times (the developer tools of Chromium) the original's look has 59 of 60 pictures a second there, and 2D-HD 32. The time grows in a straight line with the people in view.
 
 ### The performance display
 
@@ -635,9 +643,9 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 
 | Look | Scenes |
 | --- | --- |
-| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view |
+| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view, and crowds of 1,000, 2,000 and 4,000 more people |
 | Ultra | the town once more |
-| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset, a crowd of 4,000 more people and the spells at night |
 
 - **Each scene begins with a fresh mission,** and with the state of the engine as it was before the first scene. So it is the same whatever was played before it: the engine takes something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
 - **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.

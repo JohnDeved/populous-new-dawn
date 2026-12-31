@@ -39,6 +39,7 @@ import {
   StreamDrawUsage,
   Vector2,
 } from 'three/webgpu'
+import { MOST_OBJECTS } from '../../../bridge/game.ts'
 import { MAP } from '../ground.ts'
 import { PERSON } from '../objects.ts'
 import type { Stage } from '../stage.ts'
@@ -50,7 +51,7 @@ const TEXELS = 8
 /** Grass stands again after so many turns, and has forgotten who was near after so many. A second has twelve. */
 const [RISES, FORGETS] = [20, 60]
 /** People in a picture, and numbers of each: where he comes from, where he is, and how wide. */
-const [ROOM, STRIDE] = [2048, 5]
+const [ROOM, STRIDE] = [MOST_OBJECTS, 5]
 /** Half the way that a person clears, in cells. */
 const WIDE = 0.3
 /** The same for boulders and vehicles. */
@@ -173,7 +174,9 @@ export class Trails {
       const [wayX, wayY] = [dx[one]!, dy[one]!]
       const back = part - 1
       // Who is fast parts more of it
-      const wide = isPerson ? WIDE + Math.min(Math.hypot(wayX, wayY) / 1024, 0.1) : LARGE
+      const wide = isPerson
+        ? WIDE + Math.min(Math.sqrt(wayX * wayX + wayY * wayY) / 1024, 0.1)
+        : LARGE
       this.add(x[one]! + wayX * back, y[one]! + wayY * back, wayX * past, wayY * past, wide)
     }
     geometry.instanceCount = this.count

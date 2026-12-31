@@ -54,9 +54,10 @@ The page records every mission while it is played. A recording holds what reache
 
 ## How it works
 
-- **Same addresses.** Every global sits where the original has it. So names, addresses and record layouts all come from `engine/names.json`, a save is a copy of the memory, and the judge compares byte by byte.
+- **Same addresses.** Every global sits where the original has it, except `object_by_id`, which is longer here and lies behind the original's memory. So names, addresses and record layouts all come from `engine/names.json`, a save is a copy of the memory, and the judge compares byte by byte.
 - **Slots.** Every call from one game function to another goes through a variable that holds the function to call. A mod replaces its content. Functions without a hook stay as fast as before.
 - **Pointers to functions.** Tables in the program hold addresses of the original's functions, for example what computer tribes can plan, the tracks of a flyby or the settings. The memory keeps these addresses. A call through a pointer goes to `call_address`, which finds the function that belongs to the address, and its slot. So nothing is translated when a mission loads.
+- **A crowd.** `game.crowd = true` before a mission starts gives it room for 8,191 objects. Whoever goes through all objects asks `game.objects` for the end, and tables by number have `MOST_OBJECTS` places. Such a mission cannot be saved or recorded, because its objects do not fit into the state of the original, and a match never is one.
 - **Outside.** What only shows something is not converted. The engine calls it, and the call becomes an event. A few functions must give an answer, such as the time. They are in `Game.answers`. Tables name such functions too, for example what a row of a menu does; these calls become events the same way.
 
 ## One second

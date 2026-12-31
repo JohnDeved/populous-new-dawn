@@ -161,7 +161,7 @@ Runs on the side, like the clean C++. Single player and original gameplay stay a
 
 Wishes of the owner for after the game matches the original. None of them belongs in classic mode.
 
-- **Many thousands of followers.** The original has room for 1,999 objects and 800 orders, and our records sit at its addresses. This needs its own mode with larger tables, so no code may assume those limits outside the record headers.
+- **Many thousands of followers.** The original has room for 1,999 objects and 800 orders, and our records sit at its addresses. This needs its own mode with larger tables, so no code may assume those limits outside the record headers. The room for 8,191 objects and the picture of it are there (`&crowd=4000` in the address). Missing are more people than 200 by birth and conversion, more orders, saves, and matches.
 - **Two new computer opponents:** a varied one that is fun, and a very hard one that does not cheat.
 - **An endless campaign** of generated maps.
 - **Better path finding** as an option.

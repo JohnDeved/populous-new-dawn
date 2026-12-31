@@ -64,10 +64,13 @@ const FOOTPRINT = 0x100
  */
 const [PAINTED, FASTER] = [2400, 8]
 /**
- * But in 2D-HD never so many in one picture, unless it lasts very long: a slow picture would have more to paint in the
- * next one, and that would be slower still.
+ * But in 2D-HD never so many in one picture, and no longer than so many milliseconds: a slow picture would have more to
+ * paint in the next one, and that would be slower still. With thousands of people there is always something to paint.
+ * Some are painted however long it takes.
  */
-const MOST_PAINTED = 64
+const [MOST_PAINTED, LONGEST, LEAST_PAINTED] = [64, 3, 8]
+/** How fast the known cost of a cell follows the measured one. */
+const FOLLOWS = 0.2
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
 const [POOL, FULL] = [4, 5]
 /** For 2D-HD: the shade of the original that is all of it, and how much light this takes at the most. */
@@ -432,6 +435,8 @@ export function land(stage: Stage): Layer {
     geometry.instanceCount = count
   }
   let begun = false
+  /** Milliseconds that a cell takes here. */
+  let cost = LONGEST / MOST_PAINTED
   const pools = new Pools(game)
   return {
     async mission() {
@@ -463,14 +468,19 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
-      const faster = Math.min(dt * FASTER * painter.count, stage.hd ? MOST_PAINTED : Infinity)
-      const most = Math.ceil(Math.max(dt * PAINTED, faster)) || 1
+      const wanted = dt * Math.max(PAINTED, FASTER * painter.count)
+      const allowed = stage.hd ? Math.min(MOST_PAINTED, LONGEST / cost) : Infinity
+      const most = Math.ceil(Math.min(wanted, Math.max(allowed, LEAST_PAINTED))) || 1
+      const waiting = painter.count
+      const before = performance.now()
       if (finest) relief.update(painter, most, tiles?.paint)
       else tiles!.update(most)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
       const { hd } = stage
       hd?.materials.update(painter, finest)
+      const painted = waiting - painter.count
+      if (painted) cost += ((performance.now() - before) / painted - cost) * FOLLOWS
       if (hd) painter.prepare()
       if (!hd || !mesh.visible) return
       pools.shine(hd.lamps)

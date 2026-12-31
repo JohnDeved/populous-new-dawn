@@ -24,7 +24,12 @@ test('a Shaman who comes down pushes the grass away from her, once, and it swing
     things,
     renderer: { setRenderTarget() {}, render() {} },
     ground: { part: { value: 0 }, heightAt: () => 0 },
-    game: { list: () => [], engine: { bytes, data: memory }, globals: { object_by_id: 0 } },
+    game: {
+      list: () => [],
+      engine: { bytes, data: memory },
+      globals: { object_by_id: 0 },
+      objects: 2000,
+    },
     view: { cell: { value: { x: 48, y: 40 } } },
   }
   const forces = new Forces(stage as unknown as Stage)
@@ -68,6 +73,7 @@ test('a balloon has one force, however long it stands there', () => {
       list: () => [{ flags: FLIES }],
       engine: { bytes, data: memory },
       globals: { object_by_id: 0 },
+      objects: 2000,
     },
     view: { cell: { value: { x: 48, y: 40 } } },
   }

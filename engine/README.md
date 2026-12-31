@@ -24,6 +24,8 @@ In these places the original uses memory it never set, so its result is chance, 
 
 **Improved gameplay** is a choice of the player (`SessionFlag2::improved`, a bit that the original never reads). What repairs a bug that a game can reach asks for it, so without it ours does the same as the original, also where that stops. The judge plays without it. It also makes orders happen at once, but that is no change here: `app/controls/at-once.ts` calls the same functions earlier.
 
+**A crowd** (`SessionFlag2::crowd`, another bit that the original never reads) is room for thousands of people: 8,191 objects in place of 1,999. `game.crowd` in the bridge sets it before a mission starts, and the judge plays without it. The objects from number 2000 on lie behind the memory of the original, and so does `object_by_id`, which is longer: `MOVED` in `wasm.py`. Everything that looks a number up there finds them. The 160 short-lived objects, the 800 orders and the 400 routes stay as many as they are.
+
 | Function | The original |
 | --- | --- |
 | `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
@@ -43,6 +45,9 @@ Here ours does something else on purpose:
 
 | Function | Ours |
 | --- | --- |
+| `rebuild_object_lists`, `clear_objects_and_cells`, `create_object` | With a crowd they also give out the objects behind those of the original |
+| `allocate_person_order` | With a crowd people get no more orders that they give themselves once 700 are in use. Else none would be left for those of the player |
+| `insert_by_distance` | With a crowd it ends at the 100th place of the list. The original writes behind it from the 102nd person on whom it puts in. Up to 200 people that is a small piece of memory, with thousands a large one |
 | `list_saves`, `delete_picked_game` | The list to load also has the automatic saves and the quick saves of other tabs. If there are some, empty places are left out, so a row is not the number of a place |
 | `step_star_map` | A click counts where the pointer has only just come. The original finds the button under it after the click |
 | `menu_key` | A button can be grey, too, and the cursor keys go past it. The original knows only grey choices |
