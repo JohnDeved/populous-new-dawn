@@ -67,7 +67,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 | Quit Game, or the end of the statistics | The page says `{leave}`, and shows the room with its chat. The engine only notes the second: bit 0x20 of `session_flags` |
 | Three minutes after nobody is left to fight, 15 seconds for somebody who watches | The same by itself |
 | Ten minutes without anybody looking | The same |
-| A reload, a crash, a closed tab | No word to the server. The seat stays for a minute, and the address leads back |
+| A reload, a crash, a closed tab | No word to the server. The seat stays for five minutes, or for one more once only one team is left, and the address leads back |
 | An error of the engine | "Join again" loads the page once more, "Menu" leads to the room |
 
 A player who is beaten before the end may watch the others.

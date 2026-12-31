@@ -32,7 +32,7 @@ Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room, also while he watches. While he is not there before the match, it is the first player who is. When he comes back he has it again. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
 
-The text `here` says that the page still listens, once a second. A player who has said nothing for 5 seconds has `here: false` for the others, and after a minute he is out. The text `ping` comes back as `pong`, so a page can measure its way.
+The text `here` says that the page still listens, once a second. A player who has said nothing for 5 seconds has `here: false` for the others, and after five minutes he is out. Once only one team is left, who is away has one more minute. The match goes on without waiting for him. A crash looks the same, so somebody who fights alone against him wins only then, or by beating him. The text `ping` comes back as `pong`, so a page can measure its way.
 
 Bytes, all numbers little-endian:
 

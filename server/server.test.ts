@@ -21,12 +21,11 @@ test('12 turns in a second, whatever the timer does', () => {
   assert.equal(a.turn(), 600)
 })
 
-test('silence for a minute and he is out, the other plays on', () => {
+test('silence for five minutes and he is out, the other plays on', () => {
   const { a, b } = playing()
-  for (let i = 0; i < 70; i++) {
-    pass(1000)
-    a.sum(1, 1)
-  }
+  answer(295, a)
+  assert.deepEqual([a.orders(), a.room().seats[1]!.out], [[], false])
+  answer(15, a)
   assert.deepEqual(
     a.orders().map(order => order.slice(1)),
     [[1, 0x1c]]
@@ -35,7 +34,7 @@ test('silence for a minute and he is out, the other plays on', () => {
   b.order(0x55)
   pass(1000)
   assert.equal(a.orders().length, 1)
-  assert.ok(Math.abs(a.turn() - 71 * 12) < 3)
+  assert.ok(Math.abs(a.turn() - 311 * 12) < 3)
 })
 
 test('who says nothing for five seconds is not here for the others, until he is heard again', () => {
@@ -72,8 +71,8 @@ test('when no player is heard the clock stands, and nobody is out', () => {
   a.say('here')
   answer(1, a)
   const turn = a.turn()
-  answer(50, a)
-  assert.equal(a.turn(), turn + 50 * 12)
+  answer(290, a)
+  assert.equal(a.turn(), turn + 290 * 12)
   assert.equal(a.room().seats[1]!.out, false)
   answer(12, a)
   assert.equal(a.room().seats[1]!.out, true)
@@ -129,9 +128,27 @@ test('who is out does not keep the clock running, but once one team is left the 
   b.say('here')
   c.say({ leave: true })
   b.gone()
-  answer(70, a, c)
+  answer(50, a, c)
+  assert.equal(a.room().seats[1]!.out, false)
+  answer(20, a, c)
   assert.equal(a.room().seats[1]!.out, true)
   assert.deepEqual(place.join('dan').socket.got, [{ refused: 'over' }])
+})
+
+test('who is away when the others give up has a minute to come back as the winner', () => {
+  const { place, a, b } = playing()
+  b.gone()
+  answer(200, a)
+  a.say({ leave: true })
+  answer(50, a)
+  assert.equal(a.room().seats[1]!.out, false)
+  const bob = place.join('bob', { have: '1' })
+  bob.say('here')
+  answer(300, bob)
+  assert.deepEqual(
+    bob.room().seats.flatMap(one => one?.out ?? []),
+    [true, false]
+  )
 })
 
 test('after four hours all read once that the match is over, and nobody comes in again', () => {
@@ -337,7 +354,7 @@ test('after a restart no turn comes again, whenever it was and however late the 
   }
 })
 
-test('a restart late in a match: everybody has a minute to come back', () => {
+test('a restart late in a match: everybody has five minutes to come back', () => {
   const { place, a, b } = playing()
   for (let i = 0; i < 90; i++) {
     pass(1000)
@@ -349,7 +366,7 @@ test('a restart late in a match: everybody has a minute to come back', () => {
   const ann = place.join('ann')
   pass(700)
   assert.equal(place.join('bob', { have }).room().seats[1]!.out, false)
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 310; i++) {
     pass(1000)
     ann.say('here')
   }
@@ -1156,6 +1173,15 @@ test('one difference is told once, until all have begun anew', () => {
   assert.equal(a.said.filter(news => news.differs !== undefined).length, 2)
 })
 
+test('the sum of a turn that is more than a minute ago is not compared', () => {
+  const { a, b } = playing()
+  pass(1000)
+  a.sum(5, 1)
+  answer(70, a, b)
+  b.sum(5, 2)
+  assert.ok(!a.said.some(news => news.differs !== undefined))
+})
+
 test('a page with wrong sums does not keep the others busy', () => {
   const { a, b } = playing()
   for (let i = 1; i <= 3600; i++) {
@@ -1455,7 +1481,7 @@ test('nothing that spectators do or say changes the match of the players', () =>
     const { place, a, b } = playing()
     pass(1000)
     const cat = isWatched && place.join('cat')
-    for (let i = 1; i < 90; i++) {
+    for (let i = 1; i < 330; i++) {
       if (cat) {
         // First of all, so that a wrong sum would be the one that counts
         cat.sum(12 * i, 5)
@@ -1808,9 +1834,6 @@ test('pings are answered by the platform, and do not keep a player in the match'
   const { a, b } = playing()
   assert.deepEqual([...answers], [['ping', 'pong']])
   // The platform keeps them from us. If one gets here, it is a text that is not ours
-  for (let i = 0; i < 70; i++) {
-    pass(1000)
-    a.say('here')
-  }
+  answer(310, a)
   assert.equal(b.room().seats[1]!.out, true)
 })
