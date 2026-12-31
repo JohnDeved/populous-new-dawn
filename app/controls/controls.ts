@@ -29,6 +29,7 @@ import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.t
 import { Hold } from './hold.ts'
 import { FIND, HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
 import { createOwnKeys } from './own-keys.ts'
+import { panelKeys } from './panel-keys.ts'
 import { isOnPage } from './page.ts'
 import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 
@@ -60,10 +61,6 @@ const FLIES = 0x16
 const ESC = 1
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
-/** Spells that the original has no key for: Firestorm, Earthquake, Tornado, Magical Shield. */
-const SPELL_KEYS: Record<string, number> = { Digit7: 8, Digit8: 14, Digit9: 4, Digit0: 19 }
-/** `spell_button_state`: there is a shot. */
-const READY = 3
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
@@ -464,17 +461,11 @@ export function createControls(
     game.action(HOME)
   }
 
-  /** Take a spell in hand, as its button does. A held mouse button would cast it when it comes up. */
-  function take(spell: number) {
-    if (engine.bytes[states[0]! + MOUSE.left]) return
-    const button = engine.call('spell_button', spell)
-    if (button && engine.call('spell_button_state', spell) === READY) {
-      engine.call('click_spell_button', button)
-    }
-  }
-
   actions.add('find', find)
-  for (const spell of Object.values(SPELL_KEYS)) actions.add(`spell ${spell}`, () => take(spell))
+  for (const { name, run, bound } of panelKeys(game)) {
+    actions.add(name, run)
+    actions.bind(name, bound)
+  }
 
   // Before all others, because a film ends with any key. The engine does not hear of it
   addEventListener(
@@ -492,8 +483,11 @@ export function createControls(
     // On a Mac no key comes up again while Command is held
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
     if (isOnPage(event)) return
-    const action = keys.types || showsDemo(game) ? undefined : actions.find(event)
-    if (action && (actions.isAlways(action) || !locked())) {
+    // The statistics close with any key
+    const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
+    const isCheat = keys.cheats && place.startsWith('Digit')
+    const action = keys.types || showsDemo(game) || isCheat ? undefined : actions.press(event)
+    if (action && (actions.isAlways(action) || (isCalm && !locked()))) {
       event.preventDefault()
       if (!repeat && !acting.has(place)) {
         acting.set(place, action)
@@ -504,22 +498,19 @@ export function createControls(
     if (!repeat) {
       const code = keys.press(place, typed)
       const zooms = camera.isFree && !keys.types && !locked()
-      // The statistics close with Enter
-      const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
       const zoom =
         code !== undefined && zooms && isCalm ? keys.zoomOf(code, heldWith(event)) : undefined
-      const spell = SPELL_KEYS[place]
-      const isOwn = !ctrlKey && !altKey && !keys.types && !keys.cheats && (spell || code === FIND)
+      const finds = !ctrlKey && !altKey && !keys.types && !keys.cheats && code === FIND
       if (zoom) {
         zooming = place
         if (zoom === 'leap') camera.leap()
         else camera.holdKey(zoom === 'higher' ? 1 : -1)
-        // The original has cheats on some of our own keys. They need the key for cheats. But any key closes the
-        // statistics and ends the Rolling Demo
-      } else if (isOwn && globals.session_flags & CHEATS_ON && isCalm && !showsDemo(game)) {
+        // The original has a cheat on it, which needs the key for cheats. But any key closes the statistics and ends
+        // the Rolling Demo
+      } else if (finds && globals.session_flags & CHEATS_ON && isCalm && !showsDemo(game)) {
         unheard.add(place)
       } else if (code !== undefined) pushKey(code, true, typed)
-      if (isOwn) pushAction(spell ? `spell ${spell}` : 'find')
+      if (finds) pushAction('find')
     }
     if (keys.takes(event)) event.preventDefault()
   })
