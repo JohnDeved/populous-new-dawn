@@ -357,6 +357,7 @@ export class Zoom {
     camera.far = EYE * 2 ** z
     camera.radius = this.radius.of(z) * CELL
     camera.raise = raise
+    camera.sharp = this.wide
     if (this.flies) this.aim(camera, raise)
   }
   /** The eye stays where it is, and looks at a point on the land, or in the air as far away as the land usually is. */

@@ -154,6 +154,7 @@ Only for somebody who watches a match, with "Free" and the free zoom of 2D-HD (`
 - **Never below the land:** the eye stays about 230 units over land and water around it and on the next 0.3 seconds of its way, a cell is 256 (`Zoom.over`, `SOON`). A hill lifts it softly. Lower down there would be holes in the picture: triangles with a corner behind the eye are not drawn. An upright phone shows more below, so there it stays higher.
 - **Look:** 40 degrees over the edge of the land to nearly straight down (`SKY`, `DOWN`). From z = 1.5 on it levels out, so that the planet is in the middle.
 - **Lens:** the one of the original is narrow. Low down it gets up to 2.3 times as wide, or one would see a few steps of ground (`WIDE`).
+- **Soft distance** begins no nearer than in the normal view (`Camera.sharp`), so people far ahead stay sharp from low down.
 - When the engine takes the camera to a place, as in an Armageddon, it levels out too and looks there.
 - With the original keys Q and E stay what they are.
 

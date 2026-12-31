@@ -73,6 +73,8 @@ export interface Camera {
   radius?: number
   /** It looks at a point so high over the map. */
   raise?: number
+  /** 0 to 1: all that is no farther away than in the normal view is sharp, also from close up. For a free flight. */
+  sharp?: number
 }
 
 /**

@@ -69,7 +69,10 @@ export interface Held {
   height: number
 }
 
-type Field = Exclude<keyof Changing, 'preset' | 'shake' | 'back' | 'far' | 'radius' | 'raise'>
+type Field = Exclude<
+  keyof Changing,
+  'preset' | 'shake' | 'back' | 'far' | 'radius' | 'raise' | 'sharp'
+>
 const VIEW = [
   'curvature',
   'scale',
@@ -365,7 +368,7 @@ export class CameraMan {
     const back = this.ticked ? tickPart - 1 : 0
     for (const field of FIELDS) shown[field] = now[field] + step[field] * back
     // Only the free zoom has these, and it may have been switched off
-    shown.back = shown.far = shown.radius = shown.raise = undefined
+    shown.back = shown.far = shown.radius = shown.raise = shown.sharp = undefined
     // The original counts pictures since the last turn, 3 or 4 of them, so its way behind a
     // person is uneven. On the person himself the camera is as smooth as he is.
     const x = follows ? near(person.x + person.wayX * (turnPart - 1) - shown.x, WORLD) : 0

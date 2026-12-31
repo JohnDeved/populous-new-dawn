@@ -437,8 +437,10 @@ export class Hd {
     this.horizon.value = horizon
     this.whole.value = ramp(WHOLE, view.out)
     if (!film) return
-    const from = SHARP[0] + (SHARP[1] - SHARP[0]) * close
-    film.sharp.value.set(0.3 * close, 0.8 * close, from, Math.max(horizon, from + 0.1))
+    const { sharp = 0 } = camera
+    const from = Math.max(SHARP[0] + (SHARP[1] - SHARP[0]) * close, (sharp * EYE) / back)
+    const before = close * (1 - sharp)
+    film.sharp.value.set(0.3 * before, 0.8 * before, from, Math.max(horizon, from + 0.1))
     // Nothing above this row of the picture is so far away
     film.top = close ? 1 : region.rowOf(view, from * back)
     film.left = screen.panel / screen.width

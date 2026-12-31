@@ -633,6 +633,9 @@ async function fly(page: Page) {
     timeout: 5000,
   })
   if (await page.evaluate(() => camera.inFlight)) {
+    // The match has opened
+    await page.waitForFunction('!camera.zoom.moves', undefined, { timeout: 10_000 })
+    await wait(1000)
     const start = await at()
     await page.keyboard.down('q')
     await wait(1500)
