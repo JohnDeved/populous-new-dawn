@@ -30,6 +30,8 @@ export const both = (one: Node<'vec4'>, two: Node<'vec4'>): Node<'vec4'> =>
 /** Is a pixel of the world sky, by the second number of its second picture? That is -1 there, and less is wet: see mirror.ts. */
 export const isSky = (shine: Node<'float'>): Node<'bool'> =>
   shine.lessThan(-0.5).and(shine.greaterThan(-1.02))
+/** The disc of sun and moon has this number, below 0. It is sky for all but the last step, which would find stars in the face of the moon. */
+export const STARLESS = 1.01
 
 /**
  * Lies over a whole target. Draw it with `render` of the renderer: its own would take another shader than

@@ -41,6 +41,8 @@ for (const [place, code] of Object.entries({
 for (const place of ['Tab', 'F5']) codes.delete(place)
 
 const codeOf = (place: string) => codes.get(place)!
+/** Scan code of no key, for an action whose key was taken away. 0 would end the table. */
+export const NO_KEY = 0xff
 /** In the menus before a game it goes to a list. */
 const TAB = 0x0f
 /** The browser reloads the page, or fills the screen as F does. Nobody else hears of them. */
@@ -79,8 +81,8 @@ const LETTERS = new Map([
   ['i', 's'],
   ['r', 'd'],
 ])
-/** Keys that do something that the original has no key for: full screen, find, and spells. */
-const EXTRA = new Set(['KeyF', 'KeyT', 'Digit7', 'Digit8', 'Digit9', 'Digit0'])
+/** Keys that do something that the original has no key for, and stay: full screen, and find. */
+const EXTRA = new Set(['KeyF', 'KeyT'])
 const LETTER = /^Key(.)$/
 /** What the key of + types with Shift, by its place, where that is not + or =. */
 const SHIFTED_PLUS = new Set(['BracketRight*', 'BracketLeft*', 'Minus?'])

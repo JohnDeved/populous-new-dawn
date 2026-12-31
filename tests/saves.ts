@@ -54,6 +54,8 @@ const NOT_KEPT = {
     temp_pnts_related_array object_cache_start frames_last_second`,
   // Every second moving stone makes a sound. The original does not save this number either
   sound: 'moved_stone_count',
+  // Loading sets it, and nobody reads it
+  picked: 'game_was_picked',
   scratch: 'global_string_buffer error_str',
 }
 const notKept = new Set(Object.values(NOT_KEPT).join(' ').split(/\s+/))

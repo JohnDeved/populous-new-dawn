@@ -82,7 +82,7 @@ New windows are made with React. The parts look like the original and work with 
 | `Select`, `Words` | one of many, with the list of the browser; room for some lines. The keys are theirs, but for Esc and Tab |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `Sure` | a button that asks once more |
-| `KeyField` | waits for a key after a click |
+| `KeyField` | waits for a key after a click, or for None |
 | `Field` | a line to type into |
 
 **Sizes.** `--u` in CSS is a unit of the interface: a pixel of the original at 640 x 480. Write lengths as `calc(8 * var(--u))`. Where a unit would be smaller than 0.7 CSS pixels it is 1, as on the pages of the menus.

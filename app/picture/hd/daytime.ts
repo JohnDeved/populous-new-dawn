@@ -175,13 +175,16 @@ export function lightAt(hour: number): Shown {
   return now
 }
 
+/** The sun is in the sky, and not the moon. */
+const isSunny = (hour: number): boolean => hour >= MORNING && hour < EVENING
+
 /**
  * Where sun or moon stand, in degrees: around as in `Mood`, and above the horizon. They rise on the right
  * of the map and sink on its left. One goes down on one side as the other comes up on the other.
  */
 export function placeAt(hour: number): [around: number, high: number] {
   const noon = DAY / 2
-  const isDay = hour >= MORNING && hour < EVENING
+  const isDay = isSunny(hour)
   /** Hours from noon to where both rise, and where they set. The afternoon is longer than the morning. */
   const half = noon - MORNING
   const night = (hour - EVENING + DAY) % DAY
@@ -199,7 +202,7 @@ export function later(hour: number, seconds: number, minutes: number): number {
   let [at, left] = [hour, seconds / (60 * minutes)]
   // The night goes faster. A change between them may lie on the way
   while (left > 0) {
-    const isDay = at >= MORNING && at < EVENING
+    const isDay = isSunny(at)
     const pace = isDay ? (EVENING - MORNING) / SUNNY : (DAY - EVENING + MORNING) / (1 - SUNNY)
     const until = isDay ? EVENING - at : (MORNING - at + DAY) % DAY
     const step = Math.min(left * pace, until)
@@ -267,6 +270,7 @@ function shine(hour: number, isClosed: boolean, air: Air, heaven: Heaven): void 
   air.rise = (high * Math.PI) / 180
   heaven.dye(huesAt(now, isClosed))
   air.night.value = now.night
+  air.isMoon.value = Number(!isSunny(hour))
   // They turn from the sun to the moon while neither has light
   air.cover.value.y *= Math.min(now.flat / CASTS, 1)
 }

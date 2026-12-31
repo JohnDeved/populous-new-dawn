@@ -5,6 +5,7 @@
  */
 import {
   Children,
+  type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -640,19 +641,23 @@ export function List({ children }: { children?: ReactNode }) {
   )
 }
 
-/** A key that the player can change: after a click it waits for another. */
+/** A key that the player can change: after a click it waits for another, or for a click on None. */
 export function KeyField({
   value,
   onKey,
+  onClear,
 }: {
   value: string
   /** False: it cannot be had, and the field goes on waiting. */
   onKey(event: globalThis.KeyboardEvent): boolean
+  /** It is to have no key any more. */
+  onClear(): void
 }) {
   const [waits, setWaits] = useState(false)
   const [refused, setRefused] = useState(false)
   function onKeyDown(event: KeyboardEvent) {
-    if (!waits) return
+    // Tab is never a key of the game, and leads on to None
+    if (!waits || event.key === 'Tab') return
     event.preventDefault()
     // Not for the window either
     event.stopPropagation()
@@ -662,22 +667,47 @@ export function KeyField({
     setRefused(taken)
     setWaits(taken)
   }
-  function wait() {
+  function wait({ currentTarget }: MouseEvent<HTMLElement>) {
+    // Safari does not do it
+    currentTarget.focus()
     setRefused(false)
     setWaits(!waits)
   }
+  function onBlur({ currentTarget, relatedTarget }: FocusEvent) {
+    // None beside it needs its click
+    if (!currentTarget.contains(relatedTarget)) setWaits(false)
+  }
+  function giveUp(event: KeyboardEvent) {
+    // On None too it is not the window that closes
+    if (!waits || event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    event.stopPropagation()
+    setWaits(false)
+  }
+  function clear() {
+    setWaits(false)
+    onClear()
+  }
   return (
-    <button
-      type="button"
-      className={waits ? 'pop-key pop-waits' : 'pop-key'}
-      onClick={wait}
-      onBlur={() => setWaits(false)}
-      // Space and Enter would press it again as they come up
-      onKeyUp={event => waits && event.preventDefault()}
-      {...{ onKeyDown }}
+    // The field keeps the keys until the click, also where the browser gives them to the window
+    <div
+      className="pop-keys"
+      onMouseDown={event => waits && event.preventDefault()}
+      onKeyDown={giveUp}
+      {...{ onBlur }}
     >
-      {waits ? (refused ? 'Taken' : 'Press a key') : value}
-    </button>
+      <button
+        type="button"
+        className={waits ? 'pop-key pop-waits' : 'pop-key'}
+        onClick={wait}
+        // Space and Enter would press it again as they come up
+        onKeyUp={event => waits && event.preventDefault()}
+        {...{ onKeyDown }}
+      >
+        {waits ? (refused ? 'Taken' : value ? 'Key or' : 'Press a key') : value}
+      </button>
+      {waits && value && <Button onClick={clear}>None</Button>}
+    </div>
   )
 }
 
