@@ -10,6 +10,7 @@ import { Box, FULL, LAST_CELL } from './box.ts'
 import { Facet, isInPicture } from './facet.ts'
 import { MAP } from './ground.ts'
 import { FRAME, type Things } from './objects.ts'
+import { beforeMarks } from './planet.ts'
 import { isPointing } from './records.ts'
 import { RED, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
@@ -84,10 +85,11 @@ const LONG = 6
 
 export type Marked = Pick<
   Stage,
-  'game' | 'banks' | 'view' | 'ground' | 'things' | 'sorted' | 'exact'
+  'game' | 'banks' | 'view' | 'ground' | 'things' | 'sorted' | 'exact' | 'hd'
 >
 
 export class Marks {
+  private readonly stage: Marked
   private readonly game: Game
   private readonly banks: Banks
   private readonly view: View
@@ -106,6 +108,7 @@ export class Marks {
   private turn = 0
 
   constructor(stage: Marked) {
+    this.stage = stage
     this.game = stage.game
     this.banks = stage.banks
     this.view = stage.view
@@ -302,6 +305,8 @@ export class Marks {
     const y = data.getUint16(address + at.y, true) + (aside?.y ?? 0)
     if (!view.locate(x, y, height)) return
     sorted.begin(bucketOf(view.found.depth, BEFORE_PERSON), LAST_CELL, STEP.sprite)
+    // Only who is drawn has a frame, so this is above 0
+    sorted.share = beforeMarks(this.stage)
     const clock = globals.frame_counter
     // A click makes them thick in every other picture
     const thick = globals.pointer_mark_object === id && !(clock & 1)
