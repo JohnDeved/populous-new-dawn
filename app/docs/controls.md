@@ -504,6 +504,7 @@ Everything ends in the clicks, keys and movements of chapters 2 to 6, so the eng
 | Button | Is | Shows |
 | --- | --- | --- |
 | Menu | Esc. A finger that rests on it: the statistics | in a mission and on the star map |
+| Chat | M | in a match, but not for who watches |
 | Full screen | see 7.1 | if the browser can and does not yet, before a game too |
 | Put away | right click | something is in hand, also the question mark, people are selected, or the world view is open |
 | Turn | Space | a building is in hand |
