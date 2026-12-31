@@ -413,6 +413,24 @@ export class View {
     )
     return true
   }
+  /**
+   * After `locate`: how far a place on the ball or over it is from the edge, as the eye sees it: 1 in the middle, 0
+   * where the look only touches the world there, and behind that.
+   */
+  get inner(): number {
+    if (!this.isRound) return 1
+    const { across, above, depth } = this.found
+    const { x: under, y: before } = this.core.value
+    const far = depth + this.back.value
+    const way = across * across + above * above + far * far
+    const share = (far * before - above * under) / way
+    if (share < 1) return 0
+    // How near the look passes the middle of the world
+    const past = Math.max(under * under + before * before - share * share * way, 0)
+    const out = across * across + (above + under) ** 2 + (far - before) ** 2
+    return Math.max(1 - Math.sqrt(past / out), 0)
+  }
+
   /** After `locate`: whether the ball hides the place, though it may stand so high over the ground. */
   isHidden(high: number): boolean {
     if (!this.isRound) return false

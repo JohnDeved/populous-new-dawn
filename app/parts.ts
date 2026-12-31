@@ -194,6 +194,8 @@ export interface Picture extends Part {
   readonly works: boolean
   /** Shaders of 2D-HD are being built, and nothing new is drawn. The game waits for it too. */
   readonly dresses: boolean
+  /** The player has chosen another look, and it takes a while. Something should cover the picture. */
+  readonly changes: boolean
   renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
