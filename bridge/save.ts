@@ -91,6 +91,8 @@ const VERSION = 1
 const [SINGLE, ON_MAP] = [0x100, 0x2000000]
 /** Places in the campaign record. */
 const [NAME, FLAGS] = [0x38, 0x1390]
+/** Cells along one side of the map. */
+const MAP = 128
 /** Most letters of a name. */
 const LETTERS = 31
 
@@ -235,6 +237,20 @@ export function canSave(game: Game): boolean {
 }
 
 /**
+ * A save keeps the cells that wait for a change of the land, but not the array that says who waits. Without it a
+ * cell can wait twice, and the land gets other heights.
+ */
+function markWaitingCells({ engine, globals }: Game): void {
+  const marks = engine.address('is_cell_marked')
+  const cells = engine.address('marked_cells')
+  engine.bytes.fill(0, marks, marks + MAP * MAP)
+  for (let i = 0; i < globals.marked_cell_count; i++) {
+    const [x, y] = [engine.bytes[cells + 2 * i]!, engine.bytes[cells + 2 * i + 1]!]
+    engine.bytes[marks + (y >> 1) * MAP + (x >> 1)] = 1
+  }
+}
+
+/**
  * Go on with a saved game, in place of what stands in memory. The engine must be able to read its
  * files in place `slot`, and those of its mission. Afterwards `interface_state` says which screen
  * goes on. The star map still has to be set up.
@@ -258,6 +274,7 @@ export function resume(game: Game, slot: number, { image, milliseconds }: SavedG
     game.milliseconds = milliseconds
     game.restore([...rest, state!])
     engine.call('convert_state_for_file', 0)
+    markWaitingCells(game)
     // F9 saves while its question is still open
     globals.session_flags &= ~QUESTION
     globals.status_flags = (globals.status_flags & ~PAUSED) | (globals.session_flags & PAUSED)
