@@ -437,6 +437,10 @@ async function start() {
     if (test?.stands || watch.begin(now)) return
     // The original stands still while it shows one
     if (show.playing) return show.waits ? undefined : notes.begun()
+    if (picture.changes && !flow.loads) {
+      last = now
+      return notes.cover()
+    }
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000

@@ -101,8 +101,8 @@ const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON
 /** The file of 2D-HD, once it was needed. */
 const hdFile = late(() => import('./hd/hd.ts'))
 
-/** So long WebGPU has to begin, in milliseconds. */
-const BEGINS = 10_000
+/** So long WebGPU has to begin, and a page to draw, in milliseconds. */
+const [BEGINS, UNSEEN] = [10_000, 250]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -171,6 +171,9 @@ export async function createPicture(
   let wait = AGAIN
   /** Some layers have light already and others not, or shaders are missing. The last picture stays. */
   let halfDressed = false
+  /** So many choices of the player are not done yet that take a while. And when the page covers that. */
+  let changes = 0
+  let covered = Promise.resolve()
 
   function make(forceWebGL: boolean) {
     const renderer = new WebGPURenderer({
@@ -253,6 +256,7 @@ export async function createPicture(
    * never comes back.
    */
   async function rebuild() {
+    await covered
     if (!stale) return
     clearTimeout(again)
     // It may refuse, being gone already
@@ -288,9 +292,9 @@ export async function createPicture(
     return done
   }
 
-  function renew() {
+  function renew(): Promise<void> {
     stale = true
-    next(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+    return next(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
   }
 
   async function mission() {
@@ -314,6 +318,7 @@ export async function createPicture(
 
   /** The player has changed the picture. `edges`: also how they are smoothed. */
   async function redress(edges: boolean) {
+    await covered
     const isOther = stage && prepared.has(ON_GROUND) && styleNow() !== style
     if (!isOther && !edges) return
     // 2D-HD has many shaders. The last picture stays until they are there
@@ -549,10 +554,16 @@ export async function createPicture(
       smooth = smoothNow()
       // What the window itself does can only be chosen when it is made. 2D-HD would pay for samples there
       // that it does not need
-      if ((isPlain() || looks.hd !== 'off') && built !== wanted()) return renew()
-      next(() => redress(smooth !== before)).catch((error: unknown) =>
-        game.complain(error, 'picture')
-      )
+      const isAnew = (isPlain() || looks.hd !== 'off') && built !== wanted()
+      const edges = smooth !== before
+      const isOther = prepared.has(ON_GROUND) && (edges || styleNow() !== style)
+      const done = isAnew
+        ? renew()
+        : next(() => redress(edges)).catch((error: unknown) => game.complain(error, 'picture'))
+      // The shaders of 2D-HD and a new canvas take a while, and the page stands still for a part of it
+      if (!isAnew && !(isOther && (looks.hd !== 'off' || stage?.hd))) return
+      if (!changes++) covered = painted()
+      void done.then(() => changes--)
     },
     own: mods,
     through(x, y, width, height) {
@@ -566,6 +577,9 @@ export async function createPicture(
     },
     get dresses() {
       return halfDressed
+    },
+    get changes() {
+      return changes > 0
     },
     renew: () => void (stale && renew()),
     draw(moment) {
@@ -591,6 +605,13 @@ export async function createPicture(
   }
   return picture
 }
+
+/** What the page shows now is on the screen. A page that nobody sees draws nothing, so not for ever. */
+const painted = () =>
+  new Promise<void>(done => {
+    setTimeout(done, UNSEEN)
+    requestAnimationFrame(() => requestAnimationFrame(() => done()))
+  })
 
 /** The camera's rotation starts the record of the tribe. */
 const matrixOf = (game: Game) => new Int32Array(game.engine.memory.buffer, game.player.address, 9)

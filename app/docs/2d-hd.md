@@ -137,7 +137,7 @@ After each step: pictures, the price, and the owner looks.
 - **Discs of light:** what shines is far too bright and small for that. The picture is cut into small tiles. Each adds up its light, moves toward the light of the tiles beside it, so that one flame becomes one disc, and draws one disc there with the size of its softness and its light divided by its area. The middle is the mean of the light, so a disc moves as its flame does. The glow then comes from the discs. Stars are too small for a disc and stay points, as on photos.
 - **Hot air** moves the place that the last step reads by one or two pixels: far away in blazing sun, and over fire and lava, which the glow below a pixel tells.
 - **Bright colours keep their hue** in the last step: the curve runs over the brightest of the three, and the others follow it. Else all fire would be white.
-- **Shaders** are built before the first picture. If the player chooses 2D-HD or another level in the middle of a mission, the last picture stays until they are there.
+- **Shaders** are built before the first picture. If the player chooses 2D-HD, another level or the way back, the loading picture of the page covers everything until they are there (`Picture.changes`, `notes.cover`). The work begins only once that is on the screen, because the page stands still for a part of it, and the canvas can be a new one. The game waits meanwhile.
 - **The star map and the menus** are drawn as in the other looks.
 
 ## Free zoom and planet
