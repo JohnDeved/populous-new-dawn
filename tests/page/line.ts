@@ -39,6 +39,11 @@ let isForeign = false
 const FOREIGN = 'https://foreign.invalid/script.js'
 /** The host does not have the program. */
 let isGone = false
+/** What it answers then, also in place of the page itself. */
+let gives: 'nothing' | 'a page of others' = 'nothing'
+const OTHERS = '<!doctype html>We will be back'
+/** So often it was asked for the page. The first time it has it. */
+let pages = 0
 /** The program has another name now, as after a release. */
 let isNewer = false
 const PROGRAM = readFileSync(`${DIST}/index.html`, 'utf8').match(/assets\/(index-[^"]+\.js)/)![1]!
@@ -52,7 +57,13 @@ const server = createServer((request, response) => {
   const path = decodeURIComponent(request.url!.split('?')[0]!)
   const file = `${DIST}${path === '/' ? '/index.html' : path.replace(NEWER, PROGRAM)}`
   const isMissing = isGone && path.endsWith(`/${PROGRAM}`)
-  if (isMissing || !existsSync(file)) return response.writeHead(404).end()
+  // As our host says it. The browser may keep it
+  if (isMissing && gives === 'nothing')
+    return response.writeHead(404, { 'Cache-Control': 'public, max-age=3600' }).end()
+  const isSecond = path === '/' && ++pages > 1
+  if (isMissing || (isSecond && isGone && gives === 'a page of others'))
+    return response.writeHead(200, { 'Content-Type': 'text/html' }).end(OTHERS)
+  if (!existsSync(file)) return response.writeHead(404).end()
   // As hosts do it
   const isPacked = /\.(js|css|json|wasm)$/.test(file)
   const isText = /\.(html|js)$/.test(file)
@@ -195,14 +206,17 @@ await Promise.all(
 isForeign = false
 /** The page asks for the program several times in this time. */
 const ASKS = 14_000
-for (const [how, repair] of [
-  ['is there again', () => (isGone = false)],
-  ['has another name', () => (isNewer = true)],
+for (const [answer, how, repair] of [
+  ['nothing', 'it is there again', () => (isGone = false)],
+  ['a page of others', 'it is there again', () => (isGone = false)],
+  ['nothing', 'it has another name', () => (isNewer = true)],
 ] as const) {
-  isGone = true
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
   let loads = 0
   page.on('framenavigated', () => loads++)
+  isGone = true
+  gives = answer
+  pages = 0
   await page.goto(root, { waitUntil: 'commit' })
   await page.waitForTimeout(ASKS)
   const without = loads
@@ -211,7 +225,7 @@ for (const [how, repair] of [
   const { ready, drawn } = await say(page)
   check(
     without === 1 && loads === 2 && ready && drawn,
-    `the program is missing, then ${how}: ${without} loads, then ${loads}, the game ${ready && drawn ? 'runs' : 'does not run'}`
+    `${answer} comes for the program, then ${how}: ${without} loads, then ${loads}, the game ${ready && drawn ? 'runs' : 'does not run'}`
   )
   await page.close()
 }

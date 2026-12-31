@@ -56,13 +56,16 @@
     }
   }
 
-  /** The host no longer has this program, and its page names a newer one. */
+  /** The host no longer has this program, and the page of the game names a newer one. */
   async function isOther(src: string): Promise<boolean> {
     const page = await textOf(location.href)
-    return Boolean(page) && !page!.includes(new URL(src).pathname.split('/').at(-1)!)
+    const names = (name: string) => page?.includes(name) ?? false
+    // Without it, this is a page of somebody else, such as the login of a hotel
+    return names('assets/index-') && !names(new URL(src).pathname.split('/').at(-1)!)
   }
 
-  const comes = async (url: string) => (await textOf(url)) !== undefined
+  /** Some hosts give a page in place of a file that they do not have. */
+  const comes = async (url: string) => /^(?!\s*<)/.test((await textOf(url)) ?? '<')
 
   /** All of a file, past the browser's store. Nothing if the host does not have it, or nothing more comes. */
   async function textOf(url: string): Promise<string | undefined> {
