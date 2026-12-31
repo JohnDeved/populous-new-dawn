@@ -39,6 +39,8 @@ const PHONES = [
 const LATER = 700
 /** Side of a button for fingers in CSS pixels, without its last pixels. */
 const SIDE = 40
+/** What the key of the chat does. */
+const CHAT = 0x5f
 
 let bad = 0
 function report(good: boolean, what: string, value: unknown = '') {
@@ -200,6 +202,8 @@ for (const [what, value, before, file] of [
   await waits(page)
   await page.waitForTimeout(LATER)
   report(await ready.isEnabled(), '  and once it has come')
+  // Or the server keeps the place of her for a while
+  await page.evaluate(() => room.leave())
   await page.context().close()
 }
 
@@ -296,6 +300,55 @@ for (const [width, height] of PHONES) {
   }
   await ann.keyboard.press('p')
   await bob.waitForFunction(bit => !(game.globals.session_flags & bit), PAUSED)
+}
+
+// Four players and long lines: the names, their "Mute" and the field stay in the window, below the buttons
+for (const [width, height] of PHONES) {
+  const page = await open('Long lines', '?scene=m1&parts', [width, height])
+  await button(page, 'Match').tap()
+  await page.locator('.pop-row', { hasText: 'In a match, long lines' }).getByRole('button').tap()
+  await page.locator('.pop-chat').waitFor()
+  await page.evaluate(chat => game.action(chat), CHAT)
+  await page.locator('.pop-types input:focus').waitFor()
+  const { found } = await buttons(page)
+  const lowest = Math.max(...Object.values(found).map(([, , , bottom]) => bottom!))
+  const seen = await page.evaluate(top => {
+    const box = document.querySelector('.pop-types')!.getBoundingClientRect()
+    const all = [...document.querySelectorAll('.pop-types :is(td, .pop-watchers, input)')]
+    const isIn = all.map(one => {
+      const { top, bottom } = one.getBoundingClientRect()
+      return top >= box.top && bottom <= box.bottom
+    })
+    const lines = document.querySelector('.pop-types > div')!
+    const last = lines.querySelector('p:last-child')!.getBoundingClientRect()
+    return {
+      top: box.top >= top && box.bottom <= innerHeight,
+      all: isIn.length === 14 && isIn.every(Boolean),
+      last: last.bottom <= lines.getBoundingClientRect().bottom + 1,
+      height: lines.clientHeight,
+    }
+  }, lowest)
+  const good =
+    Object.keys(found).length > 1 && seen.top && seen.all && seen.last && seen.height > 15
+  report(good, `${width}x${height}: long lines push out no name and no Mute`, seen)
+  // Safari says only with this number that the Esc is for the words of a keyboard
+  const escapes = (keyCode: number) =>
+    page
+      .locator('.pop-types input')
+      .evaluate(
+        (field, code) =>
+          void field.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', keyCode: code, bubbles: true })
+          ),
+        keyCode
+      )
+  await photo(page, `phone-long-${width}x${height}`)
+  await escapes(229)
+  await page.waitForTimeout(100)
+  report((await page.locator('.pop-types').count()) === 1, '  Esc for the words shuts nothing')
+  await escapes(27)
+  await page.locator('.pop-types').waitFor({ state: 'detached' })
+  await page.context().close()
 }
 await browser.close()
 await vite.close()

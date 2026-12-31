@@ -791,16 +791,41 @@
     left: calc(38 * var(--u));
     bottom: calc(26 * var(--u));
     width: min(260 * var(--u), 100% - 42 * var(--u));
+    box-sizing: border-box;
+    /* Below the buttons for fingers. Only the lines give way, so the names and the field are always there */
+    --top: calc(24 * var(--u));
+    max-height: calc(100% - 26 * var(--u) - var(--top));
+    @media (pointer: coarse) {
+      --top: calc(56px + env(safe-area-inset-top));
+    }
+    > * {
+      flex: none;
+    }
+    > div {
+      flex: 0 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column-reverse;
+      overflow: hidden auto;
+      scrollbar-width: none;
+      touch-action: pan-y;
+      > div {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: calc(6 * var(--u));
+      }
+    }
   }
   .pop-types {
     pointer-events: auto;
-    box-sizing: border-box;
     border: calc(8 * var(--u)) solid transparent;
     border-image: var(--glass-cheats) 18.75% fill / calc(8 * var(--u)) / 0 round;
     /* Over the keyboard on the glass, with the last four lines */
     @media (pointer: coarse) and (max-aspect-ratio: 1) {
       bottom: 42%;
-      > p:nth-last-child(n + 6):not(.pop-watchers) {
+      max-height: calc(58% - var(--top));
+      p:nth-last-child(n + 5):not(.pop-watchers) {
         display: none;
       }
     }

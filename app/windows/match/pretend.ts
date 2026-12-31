@@ -272,6 +272,13 @@ export const STATES: Record<string, Shown> = {
   },
   Lost: { state: 'ended', result: 'lost', seats: [ANN, { ...BOB, out: true }, null, null] },
   'In a match': { state: 'plays', seats: LONG, options: four, talk: words(9) },
+  'In a match, long lines': {
+    state: 'plays',
+    seats: LONG,
+    options: four,
+    watchers: MANY,
+    talk: words(9).map((one, i) => ({ ...one, from: i % 4, text: 'So long a line. '.repeat(13) })),
+  },
   'Match, trouble': {
     state: 'plays',
     seats: [ANN, { ...BOB, here: false }, seat('Cat', { out: true, team: 2 }), null],
