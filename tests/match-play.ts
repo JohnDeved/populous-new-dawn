@@ -20,8 +20,6 @@ const [TICK, REJOINS] = [25, 700]
 const [PERSON, SPELL] = [1, 11]
 /** Voices for an attack group near its goal, by its size, and so many turns a guess may be wrong about it. */
 const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
-/** Who prays asks for it in every turn. A match lets some of that fall away, see #1935. */
-const CHANT = 0x52
 /** Ticks after a turn. Sometimes it is one more. */
 const TICKS = 3
 /** Bytes of one attack group in the list of those that are on their way. */
@@ -159,7 +157,12 @@ function plainly(game: Game, plan: MatchPlan) {
     match['shown'].turn = turn
     match['playCertain']()
     const state = stateOf(game)
-    for (let i = 0; i < TICKS; i++) game.engine.call('announce_combat_marches')
+    for (let i = 0; i < TICKS; i++) {
+      game.engine.call('announce_combat_marches')
+      // Who prays is quiet for a while when his picture is over, as in every game
+      game.engine.call('step_animations')
+      game.globals.frame_counter++
+    }
     return state
   }
 }
@@ -479,7 +482,6 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     sounds: there.map(({ ears, silent }) => {
       // Some belong to the ticks. The plain game has none
       const both = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
-      both.delete(CHANT)
       return ears!.count(both, silent) / heard.count(both, silent)
     }),
     marches: {
