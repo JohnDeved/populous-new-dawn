@@ -38,7 +38,7 @@ const MODIFIERS = [
   ['Alt', 4],
   ['Shift', 1],
 ] as const
-const ANY_FLAG = 0x40
+const [ANY_FLAG, SHIFT] = [0x40, 1]
 /** For a file the buttons that click are keys too. Here they only click. */
 const CLICKS: Record<number, string> = {
   256: 'left click',
@@ -248,12 +248,11 @@ const isClash = (a: FileKey, b: FileKey) =>
 /** World view at once is also on Ctrl+Enter, in the original too, and that one stays. */
 const isTwin = (values: readonly number[], { key, flags }: FileKey) =>
   values[0] === 191 && key === 13 && flags === 2
-/** Of the camera: alone and with Shift is as good as whatever is held, see `holdOf`. */
+/** Of the camera: the one with Shift goes, if the same is there without, see `holdOf`. */
 const merged = (keys: readonly FileKey[]): FileKey[] =>
-  keys.flatMap(one => {
-    const has = (flags: number) => keys.some(other => isLike(other, { key: one.key, flags }))
-    if (one.flags > 1 || !has(0) || !has(1)) return [one]
-    return one.flags ? [] : [{ key: one.key, flags: ANY_FLAG }]
+  keys.filter(({ key, flags }) => {
+    const slower = { key, flags: flags & ~SHIFT }
+    return flags & ANY_FLAG || !(flags & SHIFT) || !keys.some(one => isLike(one, slower))
   })
 /** Of the camera: the page shows both alike. */
 const isSameHold = (a: FileKey, b: FileKey) => a.key === b.key && (a.flags & 7) === (b.flags & 7)
@@ -351,6 +350,8 @@ export function createKeySets(
   keepChange(name: string, stays?: FileKey): void
   hiddenKey(name: string, shown?: string): FileKey | undefined
   wouldWork(name: string, key: FileKey, from?: string, isSecond?: boolean): boolean
+  /** Something else than the camera has this key in the file. */
+  isUsed(key: FileKey): boolean
   restFile(): void
 } {
   /** What the keys are, to see whether the player has changed one since. */
@@ -364,16 +365,16 @@ export function createKeySets(
 
   /**
    * A key of the camera in the words of the file. It counts whatever is held. But if the camera has it with Ctrl too,
-   * 1.5 would do both then. So it is there alone and with Shift, which makes it faster.
+   * 1.5 would do both then. So each is there just as it is and with Shift, which makes it faster.
    */
   function holdOf(place: string): FileKey[] {
     const { own, held } = apart(place)
     const key = keyOf(letterAt(own) ?? own.replace(/^Digit/, ''))
     if (key === undefined) return []
-    if (held) return [{ key, flags: held }]
     const isOn = (flags: number) => moves.isOn(own, flags)
-    if (![1, 2, 3, 4, 5, 6, 7].some(isOn)) return [{ key, flags: ANY_FLAG }]
-    return [0, 1].filter(flags => !flags || !isOn(flags)).map(flags => ({ key, flags }))
+    if (!held && ![1, 2, 3, 4, 5, 6, 7].some(isOn)) return [{ key, flags: ANY_FLAG }]
+    const faster = held | SHIFT
+    return [held, ...(isOn(faster) ? [] : [faster])].map(flags => ({ key, flags }))
   }
   /** All actions that the file knows: our name, its numbers, and their keys. */
   function entries(): [name: string, values: number[], keys: FileKey[]][] {
@@ -531,6 +532,14 @@ export function createKeySets(
     const old = row !== undefined && !second ? rows.keyOf(row) : inFile(actions.keyOf(slot))
     // And who had it has to have something from the one that is free then
     return hasIt(name, key, from) && (!from || !old || hasIt(from, old, name))
+  }
+  function isUsed(key: FileKey): boolean {
+    if (!lists()) return false
+    return entries().some(
+      ([name, , keys]) =>
+        !(name in WAYS) &&
+        [...keys, ...(known?.hidden.get(name) ?? [])].some(one => isClash(one, key))
+    )
   }
   function hasIt(name: string, key: FileKey, from?: string): boolean {
     const file = structuredClone(current())
@@ -803,6 +812,7 @@ export function createKeySets(
     keepChange,
     hiddenKey,
     wouldWork,
+    isUsed,
     restFile,
   }
 }

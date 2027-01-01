@@ -249,10 +249,11 @@ export class Keys {
       )
     }
     const now = this.steered
+    const fresh = (down !== undefined && this.steering.get(down)) || []
     // The arrows and the keypad say the same by themselves
     const isHeld = (code: number) => [...this.down.values()].includes(code)
     return {
-      down: now.filter(code => !before.includes(code) && !isHeld(code)),
+      down: now.filter(code => fresh.includes(code) || !before.includes(code)),
       up: before.filter(code => !now.includes(code) && !isHeld(code)),
     }
   }
@@ -338,7 +339,9 @@ export class Keys {
    */
   press(place: string, typed: string, held = 0): number | undefined {
     const ends = showsDemo(this.game) && !BROWSERS.has(place)
-    const moves = !this.types && this.moves.at(place, held) !== undefined
+    // What is the camera's alone is for nobody else with Ctrl either
+    const way = this.moves.at(place, held) ?? this.moves.at(place)
+    const moves = !this.types && way !== undefined
     const known = this.cheat(place) ?? (moves ? undefined : this.find(place, typed.toLowerCase()))
     const code = known ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)

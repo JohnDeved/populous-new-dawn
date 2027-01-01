@@ -63,6 +63,9 @@ export function apart(place: string): { own: string; held: number } {
   }
 }
 const placeWith = (event: KeyPress) => withHeld(event.code, heldWith(event))
+/** With Shift or Alt a key can type another sign. */
+const nameWith = (event: KeyPress) =>
+  nameOf(event.code, heldWith(event) && !/^[a-z]$/i.test(event.key) ? '' : event.key)
 
 /** As the player's keyboard has it. */
 const shown = ([place, name]: Key) => {
@@ -158,7 +161,7 @@ export class MoveKeys {
     const other = names.find(one => this.keyOf(one)[0] === place)
     const before = this.keyOf(name)
     if (other) this.own[other] = before
-    this.own[name] = [place, nameOf(event.code, event.key)]
+    this.own[name] = [place, nameWith(event)]
     this.keep()
   }
   clear(name: string): void {
@@ -173,7 +176,7 @@ export class MoveKeys {
     for (const name of names) {
       delete this.own[name]
       const key = keys.get(name)
-      const wanted: Key = key ? [placeWith(key), nameOf(key.code, key.key)] : NONE
+      const wanted: Key = key ? [placeWith(key), nameWith(key)] : NONE
       if (this.keyOf(name)[0] !== wanted[0]) this.own[name] = wanted
     }
     this.keep()

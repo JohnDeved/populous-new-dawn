@@ -613,7 +613,9 @@ export function createControls(
         if (!MODIFIERS.has(code) && !keys.types && !locked())
           tapGroup(held ? undefined : keys.groupOf(keys.actionOf(code, held)), event.timeStamp)
       }
-      steer(event, { down: place })
+      // It comes between two taps of a group, as any key does
+      if (steer(event, { down: place }) && code === undefined && !locked())
+        tapGroup(undefined, event.timeStamp)
     }
     if (keys.takes(event)) event.preventDefault()
   }

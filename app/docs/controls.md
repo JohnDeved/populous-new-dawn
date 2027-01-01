@@ -477,7 +477,7 @@ Set of keys on the page Controls changes all keys at once (`app/controls/key-set
 - Without a file the page keeps one key for one action, but for what has its moment. Saved, that stands before what always fits.
 - **+ and -** have the numbers 187 and 189 wherever a keyboard has them, as Windows gives them. Those of the number pad are 107 and 109, and do the same as these here while the file has nothing on them.
 - **Letters for the camera** are those on the keys. The camera goes by places, and a file by letters, so `layout.ts` asks the browser for the player's keyboard. Only Chromium tells it. Elsewhere a French or German keyboard gets Z, Q, W, A and Y of an American one.
-- **A key of the camera with Ctrl** counts only with just that held, as in 1.5. Saved, the key alone stands there without anything and with Shift, and not as "any": else 1.5 would move and turn at once.
+- **A key of the camera with Ctrl** counts only with just that held, as in 1.5. Saved, each of the two keys stands there as it is and with Shift, which makes it faster, and the one alone not as "any": else 1.5 would move and turn at once. Ctrl swaps moving and turning for the actions 5 and 6, so a key with Ctrl gets 195 or 196.
 - **Dismantle** is Alt and a click in the first file of 1.5, which works here anyway. A key that somebody has given it is ours for it too.
 - **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.
 

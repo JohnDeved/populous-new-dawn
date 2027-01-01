@@ -569,6 +569,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         const wanted = { key, flags: heldWith(event) }
         if (!sets.wouldWork(name, wanted, conflict(event, action), isSecond)) return false
       }
+      // Alone the camera can have a key that does something with Ctrl. That does not go without a word
+      const held = heldWith(event)
+      if (
+        keys.moves.has(action) &&
+        held &&
+        numbersOf(event).some(one => sets.isUsed({ key: one, flags: held }))
+      )
+        return false
       const stays = otherKey(action, isSecond)
       const done = own.change(action, event, isSecond)
       if (done) sets.keepChange(name, stays)

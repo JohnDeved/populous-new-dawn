@@ -10,12 +10,24 @@ import { begin } from './first.ts'
 const skip = !isBuilt() || !isPacked()
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const CTRL = { ctrlKey: true }
-const [D, MOVES, TURNS, ANY] = [68, 194, 196, 0x40]
+const [D, E, Y] = [68, 69, 89]
+const [MOVES, TURNS, ANY] = [194, 196, 0x40]
+/** Turning with the key that moves while Ctrl is held. */
+const SWAPPED = 5
+/** So many random files. */
+const ROUNDS = Number(process.env.ROUNDS ?? 12)
+const HUT = 248
 const event = (code: string, more = {}) => ({
   code,
   key: code.at(-1)!.toLowerCase(),
   ...NONE,
   ...more,
+})
+
+const moreOf = (held: number) => ({
+  shiftKey: Boolean(held & 1),
+  ctrlKey: Boolean(held & 2),
+  altKey: Boolean(held & 4),
 })
 
 async function mission(kept?: ReadonlyMap<string, string | null>) {
@@ -200,7 +212,10 @@ test('what the page has with Ctrl goes into a file for 1.5, and comes back', { s
     { key: D, flags: 0 },
     { key: D, flags: 1 },
   ])
-  assert.deepEqual(keysOf(file, [TURNS]), [{ key: D, flags: 2 }])
+  assert.deepEqual(keysOf(file, [TURNS]), [
+    { key: D, flags: 2 },
+    { key: D, flags: 3 },
+  ])
   controls.ownKeys.reset()
   assert.deepEqual(sets.open(text)!.left, [])
   assert.deepEqual(
@@ -225,4 +240,149 @@ test('what the page has with Ctrl goes into a file for 1.5, and comes back', { s
   fire('keyup', 'KeyA')
   fire('keydown', 'KeyA')
   assert.equal(does(), 'moves')
+})
+
+test(
+  'a file counts for what is held, in whatever order, as 1.5 asks for it',
+  { skip },
+  async () => {
+    const { sets, fire, controls, game } = await mission()
+    const settle = () => {
+      for (let i = 0; i < 4; i++) {
+        controls.aim()
+        game.tick({ turn: false, controls: () => controls.deliver() })
+      }
+    }
+    let seed = 7
+    const random = (most: number) => (seed = (seed * 16807) % 2147483647) % most
+    const HELD = [
+      ['ShiftLeft', 1],
+      [ctrl, 2],
+      ['AltLeft', 4],
+    ] as const
+    const codes = new Map([
+      [1, 72],
+      [2, 80],
+      [193, 75],
+      [194, 77],
+      [195, 71],
+      [196, 73],
+    ])
+    const states = game.engine.address('keys_held')
+    for (let round = 0; round < ROUNDS; round++) {
+      const file = firstFile()
+      const wanted: [value: number, key: number, flags: number][] = []
+      for (const value of codes.keys()) {
+        const keys = Array.from({ length: random(3) }, () => ({
+          key: [D, E, Y][random(3)]!,
+          flags: [0, 1, 2, 3, 4, ANY][random(6)]!,
+        }))
+        setKeys(file, [value], keys)
+        for (const { key, flags } of keys) wanted.push([value, key, flags])
+      }
+      sets.open(writeFile(file))
+      const down = new Set<string>()
+      let held = 0
+      for (let step = 0; step < 12; step++) {
+        const [place, bit] = [...HELD, ['KeyD', 0], ['KeyE', 0], ['KeyY', 0]][random(6)] as [
+          string,
+          number,
+        ]
+        const isUp = down.delete(place)
+        if (!isUp) down.add(place)
+        held = isUp ? held & ~bit : held | bit
+        fire(isUp ? 'keyup' : 'keydown', place, moreOf(held))
+        // A press lasts a tick at least, so what comes up after it can be later
+        settle()
+        for (const [value, code] of codes) {
+          const isDown = wanted.some(
+            ([one, key, flags]) =>
+              one === value &&
+              down.has(`Key${String.fromCharCode(key)}`) &&
+              (flags === ANY || flags === held)
+          )
+          assert.equal(
+            game.engine.bytes[states + code]! > 0,
+            isDown,
+            `${round} ${step} ${value}: ${[...down]} ${JSON.stringify(wanted)}`
+          )
+        }
+      }
+      for (const place of down) fire('keyup', place)
+      settle()
+      for (const code of codes.values()) assert.equal(game.engine.bytes[states + code], 0)
+    }
+  }
+)
+
+test(
+  'in a file Ctrl does not swap what the page has given, and nobody loses a key',
+  { skip },
+  async () => {
+    const { sets, give, fire, does, shown, ownKeys } = await mission()
+    const file = firstFile()
+    setKeys(file, [195], [])
+    setKeys(file, [SWAPPED], [{ key: 81, flags: ANY }])
+    setKeys(file, [MOVES], [{ key: D, flags: ANY }])
+    setKeys(file, [HUT], [{ key: D, flags: 2 }])
+    sets.open(writeFile(file))
+    assert.ok(give('Turn left', 'KeyP', { ...CTRL, shiftKey: true }))
+    fire('keydown', 'KeyP', { ...CTRL, shiftKey: true })
+    assert.match(does(), /^turns/)
+    fire('keyup', 'KeyP')
+    // The Hut has it
+    assert.ok(!give('Turn right', 'KeyD', CTRL))
+    assert.match(ownKeys.userOf(event('KeyD', CTRL), 'turn right')!, /hut/i)
+    assert.equal(shown('Turn right')[0], '')
+  }
+)
+
+test('the first keys: one of the keypad stays down', { skip }, async () => {
+  const { fire, does, game, tick } = await mission()
+  fire('keydown', 'Numpad2', { key: '2' })
+  tick()
+  // As the menu leaves it: the engine has forgotten all keys
+  game.engine.call('forget_input')
+  fire('keydown', 'KeyS')
+  assert.equal(does(), 'moves')
+  fire('keyup', 'KeyS')
+  assert.equal(does(), 'moves', 'the keypad is still held')
+  fire('keyup', 'Numpad2', { key: '2' })
+  assert.equal(does(), '')
+})
+
+test('the page names a key with Shift or Alt by its place', { skip }, async () => {
+  const { give, shown } = await mission()
+  assert.ok(give('Turn left', 'KeyP', { altKey: true, key: '¡' }))
+  assert.deepEqual(shown('Turn left'), ['Alt+P', ''])
+  assert.ok(give('Turn left', 'Comma', { ...CTRL, shiftKey: true, key: '<' }))
+  assert.deepEqual(shown('Turn left'), ['Ctrl+Shift+Comma', ''])
+})
+
+test('a key of the camera between two taps of a group ends them', { skip }, async () => {
+  for (const between of [undefined, 'KeyW']) {
+    const { fire, game, tick } = await mission()
+    const { player } = game
+    for (let at = player.people; at;) {
+      const one = game.view('person', at)
+      // Group 1
+      one.selection_flags |= 2
+      at = one.next_in_list
+    }
+    const tap = (code: string, timeStamp: number, more = {}) => {
+      fire('keydown', code, { timeStamp, ...more })
+      tick()
+      fire('keyup', code, more)
+      tick(3)
+    }
+    // Far from all of them
+    const home = player.camera_x
+    player.camera_x = (home + 0x6000) & 0xffff
+    tap('Digit1', 2000)
+    if (between) tap(between, 2100)
+    tap('Digit1', 2200)
+    tick(200)
+    const far = Math.abs(((player.camera_x - home) << 16) >> 16)
+    assert.equal(far < 0x2000, !between, `${between}: ${far}`)
+  }
 })
