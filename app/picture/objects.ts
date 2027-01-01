@@ -98,10 +98,10 @@ export class Things {
 
   /**
    * Counts up three times in a turn. What a crowd makes dear, and what nobody sees move from picture to picture, is
-   * only done then. That is never in the picture after a turn, which has most to do, unless there are few pictures.
+   * only done then. With 60 pictures a second or more that is never in the one after a turn, which has most to do.
    */
   beat(turnPart: number): number {
-    const thirds = Number(turnPart >= 0.25) + Number(turnPart >= 0.55) + Number(turnPart >= 0.85)
+    const thirds = Number(turnPart >= 0.2) + Number(turnPart >= 0.5) + Number(turnPart >= 0.8)
     return 3 * this.shownTurn + thirds
   }
 

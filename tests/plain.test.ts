@@ -6,11 +6,11 @@ import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { crowd, Hand } from '../app/developer/crowd.ts'
 import type { Moment } from '../app/parts.ts'
-import { Banks } from '../app/picture/banks.ts'
+import { Banks, offsets } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Finished } from '../app/picture/finished.ts'
 import { STANDARD } from '../app/picture/looks.ts'
-import { FRAME, Things } from '../app/picture/objects.ts'
+import { FRAME, PERSON, Things } from '../app/picture/objects.ts'
 import { Sorted } from '../app/picture/sorted.ts'
 import { type Painted, Sprites } from '../app/picture/sprites.ts'
 import type { Stage } from '../app/picture/stage.ts'
@@ -18,6 +18,8 @@ import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
 import { packedFiles } from './packs.ts'
 
+/** Bit of `selection_flags`. */
+const SELECTED = 0x80
 /** Without a graphics card. */
 const device = { createTexture: () => ({ destroy() {} }), queue: { writeTexture() {} } }
 
@@ -79,6 +81,20 @@ for (const isLit of [false, true])
           game.turn()
           things.turn()
         }
+        // Their animations go on between the turns too
+        if (picture % 5 === 1) {
+          game.engine.call('step_animations')
+          things.tick()
+        }
+        // The player's hand selects some between two ticks, and lets go of them
+        if (picture % 5 === 2)
+          for (let i = 0; i < things.count; i += 9) {
+            if (things.kind[i] !== PERSON) continue
+            const at = things.address[i]! + offsets(game, 'person').selection_flags
+            game.engine.bytes[at] = game.engine.bytes[at]! ^ SELECTED
+          }
+        // All pictures of people get other places
+        if (picture === 45) for (const { sorted } of [short, long]) sorted.finished!.forget()
         // It stands at first, and turns later
         if (picture > 30) player.camera_angle = (player.camera_angle + 23) % 2048
         const turnPart = (picture % 5) / 5

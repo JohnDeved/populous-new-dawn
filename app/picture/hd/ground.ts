@@ -203,8 +203,6 @@ export class Materials {
   private oldest = 0
   private count = 0
   private readonly waiting = new Uint8Array(CELLS)
-  /** Cells where people have only walked. A path wears slowly, so one of them is painted with each picture. */
-  private readonly walked = new Set<number>()
   /** The swamp cells of the last turn, and of this one. */
   private swamps = new Uint8Array(CELLS)
   private marked = new Uint8Array(CELLS)
@@ -251,8 +249,8 @@ export class Materials {
   /** The land has changed here. */
   readonly add = (cell: number, isTrodden = false): void => {
     if (this.waiting[cell]) return
-    if (isTrodden) return void this.walked.add(cell)
-    this.walked.delete(cell)
+    // For its footprints the painter takes a cell again and again. The path in it wears slowly
+    if (isTrodden && !this.stage.footprints.wears(cell)) return
     this.waiting[cell] = 1
     this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
   }
@@ -264,10 +262,6 @@ export class Materials {
     if (!isFinest) this.walls.update(painter)
 
     this.findSwamps()
-    for (const cell of this.walked) {
-      this.add(cell)
-      break
-    }
     const [colour, made] = this.bytes
     while (this.count) {
       const cell = this.take()

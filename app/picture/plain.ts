@@ -15,7 +15,7 @@ const CHANGES = DISGUISED | HYPNOTISED | UNSEEN
 /**
  * People who are only their picture: no light around them, no mark over them, and nobody sees through them. That are
  * nearly all of a crowd. They stay known, by their number in the game, as long as they wear the same. Then the next
- * step of their walk is only looked up. Between two ticks nothing changes, so nobody looks there.
+ * step of their walk is only looked up. Between two ticks only the player's hand changes something: whom he selects.
  */
 export class Plain {
   /** Of eight sides the one from which he was seen, or UNKNOWN. */
@@ -61,7 +61,8 @@ export class Plain {
   has(id: number, address: number, camera: number): boolean {
     if (this.heading[id]! < 0) return false
     const isSeen = this.seen[id] === this.version
-    if (isSeen && headingOf(camera, this.angle[id]!) === this.heading[id]) return true
+    if (isSeen && headingOf(camera, this.angle[id]!) === this.heading[id])
+      return !this.isMarked(address)
     if (this.kindOf(address) !== this.kind[id] || !this.isPlain(address)) return false
     return this.look(id, address, camera)
   }
@@ -105,15 +106,19 @@ export class Plain {
   }
 
   private isPlain(address: number): boolean {
-    const { bytes, data } = this.game.engine
+    const { data } = this.game.engine
     const { at } = this
     return !(
       data.getUint16(address + at.render_flags, true) & (SEE_THROUGH | IN_FLIGHT) ||
       data.getUint32(address + at.flags3, true) & AROUND ||
       data.getUint32(address + at.flags4, true) & CHANGES ||
-      // Selected, or in a group that may have its number over him
-      bytes[address + at.selection_flags]
+      this.isMarked(address)
     )
+  }
+
+  /** Selected, or in a group that may have its number over him. */
+  private isMarked(address: number): boolean {
+    return this.game.engine.bytes[address + this.at.selection_flags] !== 0
   }
 }
 

@@ -46,6 +46,13 @@ const DARK = 1
 /** While the camera moves, the dots move with it as they are, up to so many pixels: behind the edge there are more. */
 const SHIFTS = 5
 
+type Place = Pick<Camera, 'x' | 'y'>
+/** How far the middle of the map has moved over the dots since they were listed, in pixels of the map. */
+export const shiftOf = (listed: Place, { x, y }: Place) => ({
+  right: (short(x - listed.x) / 65536) * WIDTH,
+  down: (short(listed.y - y) / 65536) * HEIGHT,
+})
+
 /** The round map in the control panel. It turns with the camera, which stands in its middle. */
 export function map(stage: Stage): Part {
   const { game, scene, colours, banks, exact } = stage
@@ -60,10 +67,7 @@ export function map(stage: Stage): Part {
   /** When the dots were listed, and for which place of the camera. */
   let beat = NaN
   const listed = { x: 0, y: 0 }
-  const shift = new Vector2()
-  /** How far the camera is from there, in pixels of the map. */
-  const look = ({ x, y }: Camera) =>
-    shift.set((short(x - listed.x) / 65536) * WIDTH, (short(listed.y - y) / 65536) * HEIGHT)
+  let shift = { right: 0, down: 0 }
   return {
     mission() {
       beat = NaN
@@ -76,13 +80,14 @@ export function map(stage: Stage): Part {
       const seen = screen.panel > 0
       land.mesh.visible = seen
       const now = seen ? stage.things.beat(turnPart) : NaN
-      const isFar = Math.max(Math.abs(look(camera).x), Math.abs(shift.y)) > SHIFTS
+      shift = shiftOf(listed, camera)
+      const isFar = Math.max(Math.abs(shift.right), Math.abs(shift.down)) > SHIFTS
       if (!seen) flat.clear()
       else if (exact || now !== beat || isFar || stage.things.stands) {
         dots.draw(camera.x, camera.y, turnPart)
         listed.x = camera.x
         listed.y = camera.y
-        shift.set(0, 0)
+        shift = shiftOf(listed, camera)
       }
       beat = now
       if (exact) {
@@ -90,7 +95,7 @@ export function map(stage: Stage): Part {
         flat.clear()
       }
       const angle = ((2047 - camera.angle) * Math.PI) / 1024
-      flat.turn(place, SIZE, angle, ENLARGED, shift.x, shift.y)
+      flat.turn(place, SIZE, angle, ENLARGED, shift.right, shift.down)
       flat.show(width, height)
       land.look(place, angle, screen, camera)
     },

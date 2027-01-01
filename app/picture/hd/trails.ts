@@ -130,7 +130,7 @@ export class Trails {
 
   /** Another mission begins, or a save: nobody has been anywhere. */
   mission(): void {
-    this.time = -1
+    this.time = this.beat = -1
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -144,7 +144,8 @@ export class Trails {
     const part = ground.part.value
     const now = things.shownTurn - 1 + part
     if (now === time) return
-    if (things.count > CROWD) {
+    const isCrowd = things.count > CROWD
+    if (isCrowd) {
       const beat = things.beat(part)
       if (beat === this.beat && now > time) return
       this.beat = beat
@@ -156,7 +157,9 @@ export class Trails {
       isFirst ? 1 : (Math.floor((now * 255) / turns) - Math.floor((time * 255) / turns)) / 255
     faded.value.set(less(RISES), less(FORGETS))
     this.time = now
-    this.list(part, Math.min(isFirst ? 0 : now - time, part))
+    // Only the way of this turn is known. A crowd goes on with it into the last one, or there would be a gap
+    const past = isFirst ? 0 : now - time
+    this.list(part, isCrowd ? Math.min(past, 1) : Math.min(past, part))
     this.fade.visible = faded.value.x > 0 || faded.value.y > 0
     this.ways.visible = this.count > 0
     if (!this.fade.visible && !this.ways.visible) return

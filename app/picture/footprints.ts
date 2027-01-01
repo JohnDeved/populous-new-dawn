@@ -5,6 +5,8 @@ import { MAP } from './ground.ts'
 
 /** Marks on the whole map, and in a cell. More push out the oldest. */
 const [MARKS, MOST] = [0x10000, 1500]
+/** A path looks different with this part of its marks more or less, but not for so few. */
+const [WORN_BY, FEW] = [0.1, 8]
 /** `next` of a mark that is not used, and of the last one of its cell. */
 const [UNUSED, LAST] = [-1, -2]
 const CELLS = MAP * MAP
@@ -32,6 +34,8 @@ export class Footprints {
    */
   readonly onPixels: (Uint16Array | undefined)[] = Array.from({ length: CELLS }, () => undefined)
   private readonly count = new Uint16Array(CELLS)
+  /** So many have come or gone in each cell since `wears` said yes. */
+  private readonly other = new Uint32Array(CELLS)
   private cursor = 0
   private readonly game: Game
 
@@ -69,11 +73,19 @@ export class Footprints {
       for (let mark = first; mark >= 0; mark = this.next[mark]!) this.lay(this.place[mark]!, 1)
   }
 
+  /** Whether the path in a cell is clearly more or less worn than when this said yes the last time. */
+  wears(cell: number): boolean {
+    if (this.other[cell]! < Math.max(WORN_BY * this.count[cell]!, FEW)) return false
+    this.other[cell] = 0
+    return true
+  }
+
   clear(): void {
     this.first.fill(-1)
     this.last.fill(-1)
     this.next.fill(UNUSED)
     this.count.fill(0)
+    this.other.fill(0)
     this.onPixels.fill(undefined)
     this.cursor = 0
   }
@@ -108,6 +120,7 @@ export class Footprints {
   private lay(place: number, more: number): void {
     const x = Math.floor((place & (CELL_SIZE - 1)) / PIXEL)
     const y = Math.floor(((place >>> 16) & (CELL_SIZE - 1)) / PIXEL)
+    this.other[cellOf(place, place >> 16)]!++
     const pixels = (this.onPixels[cellOf(place, place >> 16)] ??= new Uint16Array(FINE * FINE))
     pixels[y * FINE + x]! += more
   }

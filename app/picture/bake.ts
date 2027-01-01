@@ -228,7 +228,9 @@ export class Painter {
     for (let i = 0, cell = cells; i < CELLS; i++, cell += CELL) {
       if (footprints && newest[i] !== footprints.last[i]) {
         newest[i] = footprints.last[i]!
-        if (!this.waiting[i]) this.trodden.add(i)
+        // Where all of them are gone nobody walks now, so that is a change as any other
+        if (newest[i]! < 0) this.add(i)
+        else if (!this.waiting[i]) this.trodden.add(i)
       }
       const height = data.getInt16(cell + HEIGHT, true)
       const cliff = bytes[cell + CLIFF]!

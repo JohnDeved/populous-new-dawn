@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
-import { FINE_LAND } from '../bridge/situation.ts'
+import { FINE_LAND, NO_FOOTSTEPS } from '../bridge/situation.ts'
 import { FINE, Painter } from '../app/picture/bake.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Footprints } from '../app/picture/footprints.ts'
@@ -125,17 +125,62 @@ test(
     const { game, footprints, ground, painter } = await start()
     painter.look(game, ground)
     while (painter.count) painter.take()
-    const walk = (cell: number) => void (footprints.last[cell]! += 1)
-    for (const cell of [900, 300, 600, 900]) walk(cell)
-    painter.look(game, ground)
+    const told: [cell: number, isTrodden: boolean][] = []
+    painter.painted = (cell, isTrodden) => void told.push([cell, isTrodden])
+    const walk = (...cells: number[]) => {
+      for (const cell of cells) footprints.last[cell]! += 1
+      painter.look(game, ground)
+    }
+    walk(900, 300, 600)
     assert.equal(painter.count, 0)
     painter.tread(2)
-    assert.deepEqual([painter.take(), painter.take(), painter.count], [300, 600, 0])
-    // The land itself changes there, so the cell waits no longer
+    while (painter.count) painter.take()
+    assert.deepEqual(told, [
+      [300, true],
+      [600, true],
+    ])
+
+    // The land itself changes there: one that waits for `tread` waits no longer, and one that has its turn is told so
+    walk(300)
+    painter.tread(1)
+    assert.equal(painter.count, 1)
     painter.refresh(900)
-    assert.equal(painter.count, 4)
+    painter.refresh(300)
+    told.length = 0
     while (painter.count) painter.take()
     painter.tread(CELLS)
     assert.equal(painter.count, 0)
+    assert.equal(told.length, 8)
+    assert.ok(told.every(([, isTrodden]) => !isTrodden))
+
+    // Without footsteps all of them go at once
+    walk(900, 300)
+    painter.tread(CELLS)
+    while (painter.count) painter.take()
+    game.globals.level_flags_2 |= NO_FOOTSTEPS
+    painter.look(game, ground)
+    assert.equal(painter.count, 3)
   }
 )
+
+test('a path in a cell is worn again when a tenth of its footprints is new', { skip }, async () => {
+  const { footprints } = await start()
+  const cell = 64 * 128 + 64
+  /** One person leaves four marks. */
+  const walk = (times: number) => {
+    for (let i = 0; i < times; i++)
+      for (const x of [0, 16])
+        for (const y of [0, 16]) footprints['add'](64 * 512 + 100 + x, 64 * 512 + 100 + y)
+  }
+  walk(1)
+  assert.equal(footprints.wears(cell), false)
+  walk(1)
+  assert.equal(footprints.wears(cell), true)
+  assert.equal(footprints.wears(cell), false)
+  walk(200)
+  assert.equal(footprints.wears(cell), true)
+  walk(20)
+  assert.equal(footprints.wears(cell), false)
+  walk(3)
+  assert.equal(footprints.wears(cell), true)
+})

@@ -19,6 +19,8 @@ export const AT_ONCE = 100
 /** Where whole people begin among the kinds: before them are the single pictures, 2 * file + alpha. */
 const WHOLE = 4
 
+let versions = 0
+
 /**
  * Pictures of people and effects in their finished colours, multiplied by their opacity. The card reads one
  * with a single blended read, and a person is one picture and not one for each of his layers.
@@ -32,7 +34,7 @@ export class Finished {
   /** For each kind the place of each of its pictures, from 1, or 0 for none yet. */
   private readonly known = new Map<number, Uint16Array>()
   private count = 0
-  /** Counts up whenever all are forgotten, and their places with them. */
+  /** Another number whenever all are forgotten, and their places with them. No two stores ever share one. */
   version = 0
   private isFull = false
   /** So many can still be painted for this list. */
@@ -66,7 +68,7 @@ export class Finished {
 
   /** The colours or pictures are other ones. Not while a list is being filled: it knows their places. */
   forget(): void {
-    this.version++
+    this.version = ++versions
     this.known.clear()
     this.count = this.bottom = 0
     this.isFull = false
