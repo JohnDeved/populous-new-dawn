@@ -391,3 +391,14 @@ test('keys that only version 1.5 changes can be changed', { skip }, async () => 
   controls.ownKeys.reset()
   assert.deepEqual(shown(controls, 'Guard the Shaman'), ['G', ''])
 })
+
+test('a group does not take the key that a spell has with Ctrl', { skip }, async () => {
+  const { controls } = await mission()
+  assert.ok(give(controls, 'Blast', 'KeyO', false, { ctrlKey: true }))
+  assert.ok(!give(controls, 'Select people in group 2', 'KeyO'))
+  assert.deepEqual(shown(controls, 'Select people in group 2'), ['2', ''])
+  assert.deepEqual(shown(controls, 'Blast'), ['Ctrl+O', ''])
+  // One that wants it without Ctrl is no harm
+  assert.ok(give(controls, 'Pause', 'KeyO'))
+  assert.deepEqual(shown(controls, 'Blast'), ['Ctrl+O', ''])
+})

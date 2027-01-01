@@ -179,8 +179,15 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     const [other, another] = others(row, wanted)
     if (another || isTaken(row.action, wanted) || (other && isTaken(other.action, before)))
       return false
+    const theirs = other && settingOf(other)
     Object.assign(row, wanted)
     if (other) Object.assign(other, before)
+    // Some do not look at Ctrl. So they hear the key of an own action with it, and that would be gone after a reload
+    if (actions?.hasTaken()) {
+      Object.assign(row, before)
+      if (other) Object.assign(other, theirs)
+      return false
+    }
     keep()
     return true
   }

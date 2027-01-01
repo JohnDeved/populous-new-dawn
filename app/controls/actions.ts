@@ -130,6 +130,9 @@ export class OwnActions extends Places<Action> implements Actions {
     const [name] = [...this.bound].find(([, one]) => one.key === wanted) ?? []
     return name && !this.moves(event.code) && !this.isTaken(key) ? firstOf(name) : undefined
   }
+  /** Whether the game listens to the key of one of them. */
+  hasTaken = (): boolean =>
+    [...this.bound.values()].some(({ key }) => key && this.isTaken(shown(key)))
   /** Whether one of them is on this key, whatever else has to be held. */
   uses = (wanted: string): boolean =>
     [...this.bound.values()].some(({ key }) => key.split('+').at(-1) === wanted.split('+').at(-1))
