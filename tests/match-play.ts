@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { Match, TOO_FAR } from '../bridge/match.ts'
+import { Match } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -190,7 +190,10 @@ export interface Result {
   /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
   sounds: number[]
   /** Voices for attack groups in the plain game, and for each of the same players how his were different. */
-  marches: { all: number; players: Record<'unheard' | 'fewer' | 'extra' | 'otherSize', number>[] }
+  marches: {
+    all: number
+    players: Record<'counted' | 'unheard' | 'fewer' | 'extra' | 'otherSize', number>[]
+  }
   /** Tribes that are out, and what each player was told at the end. */
   out: boolean[]
   ends: Match['result'][]
@@ -351,7 +354,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
         // It tells the attack groups of the turn before first
-        if (match.closed - match.certainTurn > TOO_FAR) this.silent.add(match.certainTurn)
+        // So far from the picture, or from the last closed turn, that the match leaves its sounds out
+        if (match['isTooFar'](match.certainTurn)) this.silent.add(match.certainTurn)
         play()
         compare(match, stateOf(game), seat)
       }
@@ -488,7 +492,8 @@ function checkObjects(game: Game) {
 /** In the turns that count. The same group is one with the same leader at about the same time. */
 function differences(all: March[], heard: March[], counts: (turn: number) => boolean) {
   const left = [...all]
-  const result = { unheard: 0, fewer: 0, extra: 0, otherSize: 0 }
+  const counted = all.filter(({ turn }) => counts(turn)).length
+  const result = { counted, unheard: 0, fewer: 0, extra: 0, otherSize: 0 }
   const isNear = (one: March, other: March) =>
     one.leader === other.leader && Math.abs(one.turn - other.turn) <= NEAR
   for (const one of heard) {

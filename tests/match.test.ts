@@ -107,7 +107,9 @@ if (!serve(import.meta.url, playMatch)) {
           // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
           const { all, players } = result.marches
           if (plans === SHORT) assert.ok(all > 10, `only ${all} marches`)
-          for (const { unheard, fewer, extra, otherSize } of players) {
+          for (const { counted, unheard, fewer, extra, otherSize } of players) {
+            // Those in a hole of the line do not count, but there must not be many
+            assert.ok(counted > all / 2, `only ${counted} of ${all} marches count`)
             const what = `of ${all} marches ${unheard} unheard, ${fewer} fewer, ${extra} extra, ${otherSize} of another size`
             assert.ok(
               !unheard && fewer < 3 + all / 20 && extra < 10 + all / 8 && otherSize < 8,
