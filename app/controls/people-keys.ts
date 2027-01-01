@@ -228,7 +228,8 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     for (;;) {
       send(turn)
       given = given.filter(one => !isDone(one) && turn >= one.turn && turn <= one.turn + ANSWERS)
-      const isEmptying = empties(turn)
+      // In a pause no turn comes, and then the engine does not do it either
+      const isEmptying = empties(turn) && ticks < WAITS
       if (waiting.length || given.length || isEmptying || !wishes.length) return
       fulfil(wishes.shift()!)
     }
@@ -350,6 +351,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
       lastIdle = 0
       waiting = []
       wishes = []
+      lessTurn = emptyTurn = undefined
       given = []
     },
   }

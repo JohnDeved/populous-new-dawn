@@ -218,6 +218,31 @@ for (const improved of [true, false])
     }
   )
 
+test('in a pause they do not wait for a turn, and undo no later choice', { skip }, async () => {
+  for (const shiftKey of [false, true]) {
+    const { controls, tap, tick, selected } = await mission()
+    assert.ok(give(controls, 'Select Shaman', 'F6'))
+    tap('KeyJ')
+    tick(12)
+    tap('KeyP')
+    tick(9)
+    tap('KeyU')
+    tap('KeyJ', { shiftKey })
+    tick(20)
+    assert.equal(selected().length, 1)
+    tap('F6')
+    tick(20)
+    const chosen = selected().map(({ id }) => id)
+    assert.ok(selected().some(({ model }) => model === SHAMAN))
+    tap('KeyP')
+    tick(45)
+    assert.deepEqual(
+      selected().map(({ id }) => id),
+      chosen
+    )
+  }
+})
+
 test('a double click takes all of his kind around him', { skip }, async () => {
   for (const near of [false, true]) {
     const { player, people, selected, click, pointAt, globals } = await mission()
