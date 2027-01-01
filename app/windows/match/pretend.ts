@@ -383,6 +383,9 @@ export function pretendRoom(shown: Shown): Room {
         watchers: room.watchers.filter(({ who }) => who !== whom),
       }),
     start: () => change({ state: 'plays' }),
+    allies: [],
+    beacons: [],
+    show() {},
     say(text) {
       if (text.trim())
         change({ talk: [...room.talk, { text, from: room.you, at: performance.now() }].slice(-50) })

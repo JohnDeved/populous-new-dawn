@@ -28,13 +28,32 @@ import {
   RedFormat,
   RepeatWrapping,
 } from 'three/webgpu'
-import { EARTH, EARTH_CARD, EARTHS, MOUND, HEAVY, HEAVY_CARD, LIGHT_CARD, PUFF } from './plumes.ts'
+import {
+  EARTH,
+  EARTH_CARD,
+  EARTHS,
+  MOUND,
+  HEAVY,
+  HEAVY_CARD,
+  LIGHT_CARD,
+  PUFF,
+  STEADY,
+} from './plumes.ts'
 import type { Wind } from './wind.ts'
 
 /** Texels along each side of the picture of chance, and dots in its coarsest layer. */
 const [SIDE, DOTS] = [64, 8]
 /** Puffs of a plume. */
 const PUFFS = 9
+/** Colours of smoke that somebody shows: blue, red, yellow and green. */
+const TRIBES = (
+  [
+    [0.36, 0.52, 0.95],
+    [0.88, 0.36, 0.28],
+    [0.93, 0.8, 0.3],
+    [0.4, 0.78, 0.34],
+  ] as const
+).map(colour => new Color().setRGB(colour[0], colour[1], colour[2]))
 /** Shades, and steps of its opacity. */
 const [SHADES, STEPS] = [5, 5]
 
@@ -47,6 +66,7 @@ export class Smoke {
   /** The colours of the ground that heaps are of. */
   readonly earths = Array.from({ length: EARTHS }, () => new Color())
   private readonly earth = uniformArray(this.earths, 'color')
+  private readonly tribes = uniformArray(TRIBES, 'color')
 
   constructor(wind: Wind, toSun: Node<'vec2'>) {
     this.wind = wind
@@ -111,6 +131,8 @@ export class Smoke {
     const isHeap = kind.greaterThanEqual(MOUND).toVar()
     const isHeavy = kind.equal(HEAVY).toVar()
     const isPuff = kind.equal(PUFF).or(isEarth).toVar()
+    const tribe = select(kind.equal(STEADY), age.mul(255).round(), 0).toVar()
+    const isShown = tribe.greaterThan(0.5).toVar()
     const size = select(
       isEarth,
       vec2(...EARTH_CARD),
@@ -192,9 +214,11 @@ export class Smoke {
         select(isHeavy, vec3(0.52, 0.48, 0.44), vec3(0.82, 0.8, 0.78)),
         shade
       )
-      const colour = select(isEarth, mix(vec3(0.27, 0.2, 0.14), vec3(0.6, 0.5, 0.37), shade), smoke)
+      const own = vec3(this.tribes.element(int(tribe.sub(0.5).max(0))) as unknown as Node<'vec3'>)
+      const plain = select(isEarth, mix(vec3(0.27, 0.2, 0.14), vec3(0.6, 0.5, 0.37), shade), smoke)
+      const colour = select(isShown, own.mul(mix(0.55, 1.25, shade)), plain)
       const dense = select(thick.lessThan(0.14), 0.45, select(thick.lessThan(0.3), 0.8, 1))
-        .mul(select(isHeavy, 0.95, select(isPuff, 0.5, 0.6)))
+        .mul(select(isHeavy.or(isShown), 0.95, select(isPuff, 0.5, 0.6)))
         .mul(high.smoothstep(0.45, 1).mul(0.6).oneMinus())
       const opacity = dense.mul(STEPS).ceil().div(STEPS).mul(y.add(2).div(6).min(1))
       shown.assign(vec4(colour, 1).mul(select(near.lessThan(0), 0, opacity)))

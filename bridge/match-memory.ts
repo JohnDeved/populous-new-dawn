@@ -2,6 +2,7 @@
  * What of the memory belongs to the player and his screen, and what to the match. A match goes back to a turn
  * that is certain, again and again. Then the screen stays as it is, and only the match goes back.
  */
+import { isBeacon } from './beacon.ts'
 import type { Game } from './game.ts'
 import { LOST, PAUSED, WON } from './situation.ts'
 
@@ -10,7 +11,7 @@ const [STATE, TRIBES, TRIBE] = [0x89d178, 0x89d178 + 80, 3173]
 const [OBJECTS, OBJECT, SHORT_LIVED, END] = [0x432b0, 179, 1840, 2000]
 /**
  * Class and model of objects that stand in the world of one player only: the light where he has clicked, a figure
- * in an info panel, and the dust and splashes that the engine makes while it draws.
+ * in an info panel, and the dust and splashes that the engine makes while it draws. And what his team shows him.
  */
 const [LIGHT, FIGURE, DUST, SPLASH] = [0x3d07, 0x030a, 0x3307, 0x4107]
 const OWN_KINDS = new Set([LIGHT, FIGURE, DUST, SPLASH])
@@ -138,11 +139,15 @@ export class Screen {
     for (let id = SHORT_LIVED; id < END; id++) {
       const at = OBJECTS + id * OBJECT
       const kind = before.getUint16(at + 0x2a, true)
-      if (!OWN_KINDS.has(kind)) continue
+      const shown = isBeacon(kind & 255, kind >> 8, old[at + 0x2d]!)
+      if (!OWN_KINDS.has(kind) && !shown) continue
       const made = engine.borrow(8, place => {
         engine.bytes.set(old.subarray(at + 0x3d, at + 0x43), place)
         const seat = globals.player_tribe
-        return engine.call('create_secondary_object', kind & 255, kind >> 8, seat, place)
+        const one = engine.call('create_secondary_object', kind & 255, kind >> 8, seat, place)
+        // Smoke goes to the roof of a building that has come there, and so into the list of another cell
+        if (one) engine.call('move_object', one, place)
+        return one
       })
       if (made)
         for (const [from, to] of LOOKS)

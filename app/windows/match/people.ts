@@ -25,6 +25,8 @@ export interface Line {
   at: number
   /** Nobody: news of ours. */
   who?: Person | undefined
+  /** Only the own team has heard it. */
+  team?: boolean
 }
 
 export type People = ReturnType<typeof createPeople>
@@ -100,8 +102,8 @@ export function createPeople(room: Pick<Room, 'link' | 'seats' | 'watchers' | 't
       from === undefined ? undefined : (here.get(from) ?? known.findLast(one => one.seat === from))
     lines = new Map(
       room.talk.map(one => {
-        const { text, at } = one
-        return [one, lines.get(one) ?? { id: ids++, text, at, who: whose(one) }]
+        const { text, at, team = false } = one
+        return [one, lines.get(one) ?? { id: ids++, text, at, team, who: whose(one) }]
       })
     )
     tell()

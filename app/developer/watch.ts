@@ -70,7 +70,18 @@ export class Watch implements Controls {
   readonly away = false
   readonly originalKeys = false
   edge = 'off' as const
-  readonly ownKeys = { list: () => [], change: () => false, clear() {}, reset() {} }
+  originalCamera = false
+  dragSpeed = 1
+  moveSpeed = 1
+  turnSpeed = 1
+  turnsFaster = false
+  readonly ownKeys = {
+    list: () => [],
+    change: () => false,
+    userOf: () => undefined,
+    clear() {},
+    reset() {},
+  }
   readonly fingers = false
   private readonly game: Game
   private readonly camera: Moves

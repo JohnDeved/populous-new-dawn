@@ -56,8 +56,41 @@ const BEFORE = [0.3, 0.5, 0.7, 0.85, 1]
 const [CLEAR, STEEPEST] = [260, 50]
 /** The size of the ball near the ground, as in zoom.ts. */
 const ROUND = 11_392
-/** Seconds to 1/e in which it stands up and tilts. */
-const STANDS = 0.4
+/**
+ * The ball that lies nearest to the curved land of the original in its views, for this curvature: places of the map are
+ * 2 to 3 of 480 lines beside those of the original. So little curvature is a flat land.
+ */
+const [BALL, CURVED, FLAT_LAND] = [12_200, 46_000, 1000]
+/**
+ * How softly it goes up and down with the land, and how softly it tilts over a hill, per second. Players get dizzy when
+ * it follows each hill, and the original never does. But after a flight, and while the player zooms, it has to be there
+ * soon, or the place that he wants would be off the screen. After a jump further than this, in units of the map, it is
+ * there at once.
+ */
+const [CALM, QUICK, TILTING, LEAPS] = [2, 8, 5, 4000]
+/** So near to the right height a flight is over for that, in units. */
+const ARRIVED = 40
+/** Seconds ahead in which it looks for hills that will come before the eye. */
+const SOON = [0, 0.15, 0.3]
+
+/** A number that goes to another one and begins and ends softly, the same at every frame rate. */
+class Eased {
+  value = NaN
+  private speed = 0
+  /** At once. */
+  be(value: number): void {
+    this.value = value
+    this.speed = 0
+  }
+  /** `pace`: per second. */
+  go(goal: number, pace: number, dt: number): void {
+    const away = this.value - goal
+    const push = (this.speed + pace * away) * dt
+    const stays = Math.exp(-pace * dt)
+    this.speed = (this.speed - pace * push) * stays
+    this.value = goal + (away + push) * stays
+  }
+}
 
 /** A place of the map and where it is on the screen, in units. */
 export interface Held {
@@ -138,6 +171,8 @@ export class CameraMan {
   private readonly shown: Changing = { ...nowhere(), preset: 0 }
   /** The player zooms without steps, as in 2D-HD, and not from view to view. */
   isFree = false
+  /** He wants the views of the original there too. */
+  isOriginal = false
   readonly zoom = new Zoom()
   /** The land that stays at its place of the screen while the zoom changes. */
   private held: Held | undefined
@@ -146,8 +181,11 @@ export class CameraMan {
   /** Finds what is under the pointer. The picture gives it. */
   landAt: Picture['landAt'] | undefined
   private readonly found = { x: 0, y: 0 }
-  /** How high the point is that the camera looks at, and how steeply it has to look down there, in degrees. */
-  private readonly eased = new Float64Array([NaN, 0])
+  /** Where the camera was for that in the last picture, and whether it has to catch up. */
+  private readonly stood = { x: 0, y: 0, hurries: false }
+  /** How high the point is that the camera looks at, and by how many degrees it looks down more steeply than usual. */
+  private readonly height = new Eased()
+  private readonly more = new Eased()
   /** How the view of the engine looks down, as the zoom knows it. It leads the zoom when that changes. */
   private led = NaN
   private wasOut = false
@@ -235,7 +273,7 @@ export class CameraMan {
     this.hands.stop()
     this.views.forget()
     this.zoom.hold(0)
-    this.led = this.eased[0] = NaN
+    this.led = this.height.value = NaN
     this.zoom.tilted = 0
     this.zoom.ground = this.turned = 0
     this.held = this.goal = this.guide = undefined
@@ -269,6 +307,16 @@ export class CameraMan {
     this.fade(dt)
   }
 
+  /** So much faster than in the original keys turn the view. */
+  set spin(wanted: number) {
+    this.hands.spin = wanted
+  }
+
+  /** So much faster than in the original keys and the edge of the screen move it. */
+  set pace(wanted: number) {
+    this.hands.pace = wanted
+  }
+
   /** The camera of the last picture. */
   get seen(): Readonly<Camera> {
     return this.shown
@@ -298,7 +346,7 @@ export class CameraMan {
     if (guide && (!this.guide || whose !== this.whose)) {
       this.hands.stop()
       this.held = this.goal = undefined
-      this.eased[0] = NaN
+      this.height.value = NaN
       this.cuts = true
     }
     this.guide = guide
@@ -444,6 +492,15 @@ export class CameraMan {
    */
   widen(wanted: number, tall: number): number {
     return this.views.widen(this.shown, wanted, tall)
+  }
+
+  /**
+   * After `widen`, where the picture draws the world as a ball, as 2D-HD does: the ball of this view. From above the land
+   * of the original is flat.
+   */
+  bend(): void {
+    const { shown } = this
+    shown.radius = (BALL * CURVED) / Math.max(shown.curvature, FLAT_LAND)
   }
 
   /** The wheel turns, over this land if there is some. `pinch`: two fingers on a trackpad. */
@@ -640,8 +697,8 @@ export class CameraMan {
    * while the view tilts. And it looks down more steeply where a hill would come before the eye.
    */
   private stand(dt: number): void {
-    const { shown, zoom, eased } = this
-    const { engine } = this.game
+    const { shown, zoom, stood, height, more, game } = this
+    const { engine, globals } = game
     const angle = (shown.angle * Math.PI) / 1024
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
     /** `ahead` and `aside` in units of the map. */
@@ -653,22 +710,37 @@ export class CameraMan {
     let all = 0
     for (const ahead of AROUND) for (const aside of AROUND) all += heightAt(ahead, aside)
     const raise = all / AROUND.length ** 2
+
+    const isNew = Number.isNaN(height.value)
+    const [wayX, wayY] = [near(shown.x - stood.x, WORLD), near(shown.y - stood.y, WORLD)]
+    Object.assign(stood, { x: shown.x, y: shown.y })
+    const leaps = isNew || Math.hypot(wayX, wayY) > LEAPS
+    if (leaps) height.be(raise)
+    if (isNew) more.be(0)
+    const flies = globals.camera_glides !== 0 || this.goal !== undefined
+    if (flies || zoom.moves) stood.hurries = true
+    else if (Math.abs(raise - height.value) < ARRIVED) stood.hurries = false
+    height.go(raise, stood.hurries ? QUICK : CALM, dt)
+    shown.raise = height.value
+
+    // Where it will be soon, if it goes on like this
+    const [aheadNow, asideNow] =
+      leaps || !dt ? [0, 0] : [(wayX * sin + wayY * cos) / dt, (wayX * cos - wayY * sin) / dt]
     const way = 2 * EYE * 2 ** zoom.z
     let steeper = 0
-    if (zoom.z < 1)
-      for (const part of BEFORE) {
-        const far = (way * part) / 2
-        const over = heightAt(-way * part, 0) + CLEAR - raise - far ** 2 / (2 * ROUND)
-        steeper = Math.max(steeper, (Math.atan2(over, far) * 180) / Math.PI)
-      }
-    const share = Number.isNaN(eased[0]!) ? 1 : 1 - Math.exp(-dt / STANDS)
-    if (share === 1) eased.fill(0)
-    eased[0]! += (raise - eased[0]!) * share
-    eased[1]! += (Math.min(steeper, STEEPEST) - eased[1]!) * share
-    shown.raise = eased[0]!
+    // It flies past hills that are gone before it has tilted
+    if (zoom.z < 1 && !flies)
+      for (const part of BEFORE)
+        for (const soon of SOON) {
+          const far = (way * part) / 2
+          const hill = heightAt(aheadNow * soon - way * part, asideNow * soon)
+          const over = hill + CLEAR - height.value - far ** 2 / (2 * ROUND)
+          steeper = Math.max(steeper, (Math.atan2(over, far) * 180) / Math.PI)
+        }
+    more.go(Math.max(Math.min(steeper, STEEPEST) - zoom.pitch, 0), TILTING, dt)
   }
   private get steeper(): number {
-    return this.eased[1]!
+    return this.more.value > 0.01 ? this.zoom.pitch + this.more.value : 0
   }
 
   /** Moves the camera so that the held land is at its place of the screen again. */

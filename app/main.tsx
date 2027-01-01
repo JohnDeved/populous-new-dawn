@@ -317,7 +317,10 @@ async function start() {
     opens: () => camera.opens,
   })
   add('room', room)
-  add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
+  add(
+    'match window',
+    createMatchWindow({ game, windows, room, link, settings, mods, controls, picture, sound })
+  )
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))
@@ -498,7 +501,7 @@ async function start() {
     camera.follow(guide?.look, guide?.seat)
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
-    camera.isFree = hd !== 'off' && !look.exact
+    camera.isFree = hd !== 'off' && !look.exact && !camera.isOriginal
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && {
@@ -507,6 +510,7 @@ async function start() {
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
     if (playing && camera.isFree) camera.free(dt, screen)
+    else if (playing && hd !== 'off' && !look.exact) camera.bend()
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: view, screen, loads }
     if (loads) return painter!.draw!(moment)

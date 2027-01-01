@@ -179,6 +179,46 @@ export function acts(hand: Hand): Record<string, Act> {
     'release guards': [() => key('N'), 'release guards', 'nothing'],
     'call to arms': [() => key('B'), 'to arms', 'nothing'],
 
+    // As in version 1.5
+    'let one go': [
+      () => (drag([-5, 10], [1, 13]), hand.ownKey('deselect one')),
+      'box; choose in panel warrior',
+      'chosen preacher+spy',
+    ],
+    'let five go': [
+      () => (drag([-5, 10], [1, 13]), hand.ownKey('deselect several')),
+      'box; choose in panel warrior; choose in panel preacher; choose in panel spy; let go',
+      'nothing',
+    ],
+    'take a building down with a key': [
+      () => (point('hut'), run(150), hand.ownKey('take down')),
+      'tear down hut',
+      'nothing',
+    ],
+    'and with Alt': [withKey('Alt', () => click('hut')), 'tear down hut', 'nothing'],
+    'and go on with it': [
+      () => holding('Alt', () => (click('hut'), click('hut'))),
+      'tear down hut; tear down hut',
+      'nothing',
+    ],
+
+    'the next idle Brave': [() => hand.ownKey('idle'), 'choose brave', 'chosen brave; camera'],
+    'and the next': [
+      () => (hand.ownKey('idle'), run(600), hand.ownKey('idle')),
+      'choose brave; choose brave',
+      'chosen brave; camera',
+    ],
+    'all of a kind around him': [
+      () => (click('brave'), hand.again()),
+      'choose brave; only near 1; choose all of kind 2 with task 2; choose all of kind 2 with task 4; only near 0',
+      'chosen brave+ghost+others',
+    ],
+    'all with keys': [
+      () => ['all idle', 'all 2', 'all 3', 'all 4', 'all 6', 'all 5', 'all'].forEach(hand.ownKey),
+      'choose all with task 2; choose all of kind 2; choose all of kind 3; choose all of kind 4; choose all of kind 6; choose all of kind 5; choose everybody',
+      'chosen brave+firewarrior+ghost+guard+inside+others+pilot+preacher+raider+sailor+spy+warrior+worshipper',
+    ],
+
     // People are chosen
     'one more': [
       () => (click('brave'), holding('Ctrl', () => click('warrior'))),

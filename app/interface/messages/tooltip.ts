@@ -1,4 +1,5 @@
 /** The tooltip: what is under the pointer, or for a while a note at a place of the map. */
+import { isBeaconTab } from '../../../bridge/beacon.ts'
 import type { Game } from '../../../bridge/game.ts'
 import { isBookOpen, SCROLLS, STATISTICS_OPEN } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
@@ -7,6 +8,7 @@ import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
 import { above, area, type Box, frame, type Item, type Spot, text } from '../items.ts'
 import { kept } from '../kept.ts'
 import { colour, frameRow, TOOLTIP } from '../looks.ts'
+import { messageAt } from './tabs.ts'
 
 const BACKGROUND = 0x98
 /** Letters that the original's buffer holds for a line. */
@@ -14,7 +16,13 @@ const ROOM = 128
 /** The frame lies around the text, with one unit less at the right and the bottom. */
 const EDGE = 4
 
+/** `tooltip_owner`: a message tab, and its number is the subject. */
+const TAB = 6
+
 const cut = Math.trunc
+
+/** Of the tab for a place that an ally shows. The original has none. */
+const SHOWS_PLACE = 'Your ally shows you a place. A click goes there.'
 
 /** The text in the game, if the tooltip shows now. */
 function shownText(game: Game): string {
@@ -22,6 +30,8 @@ function shownText(game: Game): string {
   if (!globals.tooltip_shown || !globals.tooltips_on) return ''
   if (globals.level_flags_1 & STATISTICS_OPEN) return ''
   if (isBookOpen(game)) return ''
+  const { tooltip_owner, tooltip_subject } = globals
+  if (tooltip_owner === TAB && isBeaconTab(messageAt(game, tooltip_subject))) return SHOWS_PLACE
   return game.words(globals.tooltip_text)
 }
 

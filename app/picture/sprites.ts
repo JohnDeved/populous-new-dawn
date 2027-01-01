@@ -1,3 +1,4 @@
+import { isBeacon } from '../../bridge/beacon.ts'
 import type { Game } from '../../bridge/game.ts'
 import type { Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
@@ -374,7 +375,7 @@ export class Sprites {
   private plume(address: number, sprite: number, column: boolean): boolean {
     const kind = plumeOf(sprite)
     if (kind < 0) return false
-    const { sorted, place, size } = this
+    const { sorted, place, size, at } = this
     const { data } = this.game.engine
     // Its last turns, and how large it is
     const left = data.getInt16(address + LEFT, true)
@@ -382,9 +383,16 @@ export class Sprites {
     const [wide, high] = kind === HEAVY ? HEAVY_CARD : LIGHT_CARD
     const width = size.of(wide) * full
     const height = size.of(high) * full
+    const object = this.game.engine.bytes
+    const isShown = isBeacon(
+      object[address + at.class]!,
+      object[address + at.model]!,
+      object[address + at.substate]!
+    )
+    const colour = isShown ? (object[address + at.tribe]! + 1) / 255 : 0
     const code = plumeCode(
       kind,
-      kind === PUFF ? 1 - left / PUFF_TURNS : 0,
+      kind === PUFF ? 1 - left / PUFF_TURNS : colour,
       this.things.id[this.number]!
     )
     sorted.plume(place[0]! - width / 2, place[1]! - height, width, height, wide, high, code)
