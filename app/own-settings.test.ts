@@ -231,3 +231,11 @@ test('original gameplay is without the repairs, and so is what has to be the sam
   steady.start()
   assert.equal(steady.globals.session_flags_2, 0)
 })
+
+test('the double click is on at first, and stays off once it is switched off', () => {
+  const { settings, controls } = open()
+  assert.equal(controls.doubleClick, true)
+  settings.set('double click', false)
+  assert.equal(controls.doubleClick, false)
+  assert.equal(open().controls.doubleClick, false)
+})
