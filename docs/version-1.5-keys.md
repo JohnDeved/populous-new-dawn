@@ -38,7 +38,7 @@ And this is Blast on Q, now in the list `value81`:
 2. Write the number of the new key into `KeyValue`. Q is 81.
 3. Write what has to be held with it into `ShiftFlags` **and** `KeyModifier`, from the table below.
 4. **Move the whole entry into the list of the new key.** `Actions` has one list for each key: `value81` is Q, and `value0` is for actions without a key. The game does not move it for you. Some lists have entries already, such as two for cheats in `value81`. Put yours behind the last one, and a comma between them.
-5. **Test it:** open the file in Stonehead. It says if a comma is wrong, and the page shows what is on which key.
+5. **Test it:** open the file in Stonehead. It says if a comma is wrong or an entry is in the wrong list, and the page shows what is on which key.
 
 The camera is easier: its entries are in `HoldActions`, and there only `KeyValue` changes.
 

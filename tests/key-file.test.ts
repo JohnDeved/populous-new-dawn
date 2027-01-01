@@ -55,9 +55,9 @@ function players(is16 = false) {
 }
 
 /** `bind`: a mod of a page that begins with the original keys wants this one. */
-async function mission(bind?: string) {
+async function mission(bind?: string, kept?: ReadonlyMap<string, string | null>) {
   const game = await begin()
-  const { page, controls } = connect(game)
+  const { page, controls } = connect(game, undefined, undefined, kept)
   if (bind) controls.originalKeys = true
   if (bind) controls.actions!.bind('mine', { label: 'Mine', key: bind })
   game.engine.call('set_up_menus')
@@ -139,14 +139,14 @@ test('what is no such file is refused', () => {
 test('a file of a player comes out as it came in', { skip }, async () => {
   const { sets, shown } = await mission()
   const first = writeFile(firstFile())
-  assert.deepEqual(sets.open(first), [])
+  assert.deepEqual(sets.open(first), { left: [], wrong: 0 })
   // There nothing is on U and on the spells at first
   assert.equal(sets.now, undefined)
   assert.ok(sets.isOriginal)
   assert.equal(sets.save(), first)
 
   const text = writeFile(players())
-  assert.deepEqual(sets.open(text), [])
+  assert.deepEqual(sets.open(text), { left: [], wrong: 0 })
   assert.equal(sets.save(), text)
   assert.equal(sets.now, undefined)
   assert.deepEqual(
@@ -163,7 +163,7 @@ test('a file of a player comes out as it came in', { skip }, async () => {
 test('an older file becomes one that 1.5 takes today', { skip }, async () => {
   const { sets, shown } = await mission()
   const text = writeFile(players(true))
-  assert.deepEqual(sets.open(text), [])
+  assert.deepEqual(sets.open(text), { left: [], wrong: 0 })
   assert.equal(shown('Blast'), 'Q')
   const now = readFile(sets.save())!
   assert.equal(now.ControlTable.VERSION, 17)
@@ -221,7 +221,7 @@ test('what cannot be had is told, and the rest is there', { skip }, async () => 
     [15],
     ['P', 'I', 'J'].map(key => ({ key: key.charCodeAt(0), flags: 0 }))
   )
-  const left = sets.open(writeFile(file))!
+  const left = sets.open(writeFile(file))!.left
   assert.deepEqual(left.toSorted(), [
     'Lightning: key 27',
     'Pause: J',
@@ -266,7 +266,7 @@ test('a file brings all keys of ours to somebody else', { skip }, async () => {
     assert.ok(one.ownKeys.change(15, { code: 'F6', key: 'F6', ...none }, true))
     assert.equal(one.sets.now, undefined)
     const other = await mission()
-    assert.deepEqual(other.sets.open(one.sets.save()), [], name)
+    assert.deepEqual(other.sets.open(one.sets.save())!.left, [], name)
     assert.deepEqual(keysNow(other), keysNow(one), name)
     assert.equal(other.sets.isOriginal, one.sets.isOriginal)
   }
@@ -311,7 +311,7 @@ test('what could not be taken is still there after saving', { skip }, async () =
   setKeys(file, [132], [key('1', 16), key('M', 16)])
   setKeys(file, [1], [key('W', 0)])
   const text = writeFile(file)
-  assert.ok(sets.open(text)!.length >= 3)
+  assert.ok(sets.open(text)!.left.length >= 3)
   assert.equal(sets.save(), text)
   // Another change does not touch them
   ownKeys.clear('spell 3')
@@ -327,7 +327,7 @@ test('the browser keeps its keys, and the camera has each only once', { skip }, 
   setKeys(file, [228], [{ key: 122, flags: 0 }])
   setKeys(file, [193], [{ key: 65, flags: ANY }])
   setKeys(file, [2], [{ key: 9, flags: ANY }])
-  const left = sets.open(writeFile(file))!
+  const left = sets.open(writeFile(file))!.left
   assert.deepEqual(left.toSorted(), ['Back: Tab', 'Blast: F5', 'Lightning: F11', 'Turn left: A'])
   assert.deepEqual(['Left', 'Turn left', 'Back', 'Blast'].map(shown), ['A', '', '', ''])
 })
@@ -366,7 +366,7 @@ test('a mod keeps its key when a file or a set comes', { skip }, async () => {
   assert.equal(shown('Zoom mod'), 'Slash')
   const file = firstFile()
   setKeys(file, [227], [{ key: 191, flags: 0 }])
-  assert.deepEqual(sets.open(writeFile(file)), ['Zoom mod: Slash'])
+  assert.deepEqual(sets.open(writeFile(file))!.left, ['Zoom mod: Slash'])
 })
 
 test('the chat of a team and the beacon have the keys of 1.5', { skip }, async () => {
@@ -418,7 +418,7 @@ test('own keys come back after a set, a file or Reset', { skip }, async () => {
   const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
   assert.equal(sets.kept, 0)
   sets.choose('Original and 1.5')
-  ownKeys.reset()
+  sets.keep(true)
   sets.choose('W A S D')
   assert.equal(sets.kept, 0, 'a set is nothing of his own')
   const action = (name: string) => ownKeys.list().find(row => row.name === name)!.action
@@ -441,7 +441,8 @@ test('own keys come back after a set, a file or Reset', { skip }, async () => {
   assert.notDeepEqual(keysNow(one), before)
   brings()
   assert.equal(sets.kept, 0, 'it is what he has now')
-  ownKeys.reset(true)
+  sets.keep(true)
+  ownKeys.reset()
   brings()
   sets.open(writeFile(firstFile()), true)
   // A change during the try is another one, and takes the place of nothing
@@ -477,7 +478,7 @@ test(
   async () => {
     const { sets, shown } = await mission()
     const file = firstFile()
-    assert.deepEqual(sets.open(writeFile(file)), [], 'the first file has nothing new')
+    assert.deepEqual(sets.open(writeFile(file)), { left: [], wrong: 0 }, 'nothing is new')
     assert.equal(shown('Dismantle building'), 'Shift+K', 'Alt and a click is no key')
     setKeys(file, [226], [{ key: 86, flags: 2 }])
     setKeys(file, [16], [{ key: 87, flags: 2 }])
@@ -492,13 +493,52 @@ test(
     // And moves with an arrow
     file.ControlTable.HoldActions.find(({ KeyValue }) => KeyValue === 37)!.Value = 3
     const text = writeFile(file)
-    assert.deepEqual(sets.open(text)!.toSorted(), [
+    assert.deepEqual(sets.open(text)!.left.toSorted(), [
       'Action 16: Ctrl+W',
       'Left: ArrowLeft',
       'Picture of the screen: Ctrl+V',
     ])
     assert.equal(shown('Dismantle building'), 'Ctrl+X')
     assert.equal(sets.save(), text, 'all of it stays in the file')
+  }
+)
+
+test('an entry in the wrong list goes into the right one', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const file = firstFile()
+  const blast = file.ControlTable.Actions.value0!.find(({ Value }) => Value === 227)!
+  // As somebody does it who reads only half of the guide
+  Object.assign(blast, { KeyValue: 81, ShiftFlags: 0, KeyModifier: 0 })
+  assert.deepEqual(sets.open(writeFile(file)), { left: [], wrong: 1 })
+  assert.equal(shown('Blast'), 'Q')
+  const { Actions } = readFile(sets.save())!.ControlTable
+  assert.ok(Actions.value81!.some(({ Value }) => Value === 227))
+  assert.ok(!Actions.value0!.some(({ Value }) => Value === 227))
+})
+
+/** Screenshot, which we do not have, with Ctrl, and Blast with Alt. */
+function fileWith(code: number) {
+  const file = firstFile()
+  setKeys(file, [226], [{ key: code, flags: 2 }])
+  setKeys(file, [227], [{ key: code, flags: 4 }])
+  return writeFile(file)
+}
+test(
+  'files that are tried push out no keys of the player, and each has its own file',
+  { skip },
+  async () => {
+    const one = await mission()
+    const { sets, ownKeys, shown } = one
+    const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+    sets.open(fileWith(74))
+    ownKeys.change('idle', { code: 'KeyX', key: 'x', ...none, ctrlKey: true })
+    const [mine, saved] = [keysNow(one), sets.save()]
+    for (const code of [75, 76, 77, 78, 79, 80]) sets.open(fileWith(code))
+    assert.equal(sets.kept, 3)
+    assert.equal(shown('Blast'), 'Alt+P')
+    sets.bringOwn(2)
+    assert.deepEqual(keysNow(one), mine)
+    assert.equal(sets.save(), saved, 'with what only its own file had')
   }
 )
 
@@ -540,6 +580,43 @@ test('on a French keyboard the camera has the letters that are on its keys', { s
       }),
       'Forward'
     )
+    // A and W are free there, though an American keyboard has them where the camera is
+    setKeys(file, [227], [{ key: 65, flags: 0 }])
+    setKeys(file, [229], [{ key: 87, flags: 0 }])
+    // Z was for the first marker, and W stands for it while the camera has Z
+    setKeys(file, [34, 30], [])
+    assert.deepEqual(sets.open(writeFile(file))!.left, [])
+    const spells = () =>
+      ['Blast', 'Tornado'].map(name => ownKeys.list().find(one => one.name === name)!.key)
+    assert.deepEqual(spells(), ['A', 'W'])
+    // The browser tells the keyboard a moment after the page has begun
+    const kept = new Map(
+      ['own keys', 'mod keys', 'camera keys', 'key file', 'key set'].map(
+        name => [name, localStorage.getItem(name)] as const
+      )
+    )
+    const isOriginal = controls.originalKeys
+    learnLayout([])
+    const later = await mission(undefined, kept)
+    later.controls.originalKeys = isOriginal
+    learnLayout(french)
+    assert.deepEqual(['Blast', 'Tornado'].map(later.shown), ['A', 'W'], 'after a reload')
+    // The letters of a set lie around the camera
+    later.sets.choose('Spells on letters')
+    const all = later.ownKeys.list().flatMap(row => [row.key, row.second].filter(Boolean))
+    assert.equal(new Set(all).size, all.length, `${all}`)
+    assert.deepEqual(
+      [later.shown('Forward'), later.shown('Left'), later.shown('Blast')],
+      ['Z', 'Q', 'A']
+    )
+    // After a reload it is still that set, also when the browser tells the keyboard late
+    const names = ['own keys', 'mod keys', 'camera keys', 'key set']
+    const now = new Map(names.map(name => [name, localStorage.getItem(name)] as const))
+    learnLayout([])
+    const again = await mission(undefined, now)
+    learnLayout(french)
+    assert.equal(again.sets.now, 'Spells on letters')
+    assert.equal(again.shown('Blast'), 'A')
   } finally {
     learnLayout([])
   }
@@ -585,11 +662,11 @@ test('a saved file has the keys that the player has', { skip }, async () => {
   setKeys(file, [229], [key('Q')])
   for (const given of [true, false]) {
     const { sets, ownKeys } = await mission()
-    assert.deepEqual(sets.open(writeFile(file)), ['Tornado: Q'])
+    assert.deepEqual(sets.open(writeFile(file))!.left, ['Tornado: Q'])
     ownKeys.clear('spell 2')
     if (given) assert.ok(ownKeys.change('spell 9', Q))
     const other = await mission()
-    assert.deepEqual(other.sets.open(sets.save()), [], `${given}`)
+    assert.deepEqual(other.sets.open(sets.save())!.left, [], `${given}`)
     assert.deepEqual(
       keysNow(other),
       ownKeys.list().map(one => `${one.name}: ${one.key} ${one.second}`)

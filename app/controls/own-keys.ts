@@ -10,6 +10,7 @@ import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
 import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
 import { groupOfRow, inGroups } from './groups.ts'
 import { createKeySets, isOfMod, pressOf } from './key-sets.ts'
+import { onLayout, placeOfLetter } from './layout.ts'
 import { rowOf, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
@@ -215,12 +216,15 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     actions.isTaken = key => {
       const words = key.split('+')
       const own = words.pop()!
-      const place = own.length > 1 ? own : `${/\d/.test(own) ? 'Digit' : 'Key'}${own}`
+      const place = own.length > 1 ? own : /\d/.test(own) ? `Digit${own}` : placeOfLetter(own)
       const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
       const code = keys.heard(place, own)
       return keys.isOurs(place) || (code !== undefined && isHeard(code, held))
     }
   }
+
+  // A letter that lay under the camera may be free now, and the player's choice counts again
+  onLayout(() => actions?.gameHasOtherKeys())
 
   /** The camera gets this key, unless something else is on it. */
   function moveWith(action: string, event: KeyPress): boolean {
@@ -380,12 +384,5 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     keys.moves,
     actions
   )
-  return {
-    ...own,
-    sets,
-    reset(camera = false) {
-      sets.keep(camera)
-      reset()
-    },
-  }
+  return { ...own, sets }
 }

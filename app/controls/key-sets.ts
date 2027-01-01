@@ -1,5 +1,5 @@
 /** Keys as a whole: the sets to choose from, and the file of version 1.5. */
-import type { KeyPress, KeySets } from '../parts.ts'
+import type { KeyPress, KeySets, Opened } from '../parts.ts'
 import { ANY, type OwnActions } from './actions.ts'
 import {
   changedKeys,
@@ -10,6 +10,7 @@ import {
   keysOf,
   type KeyFile,
   placeOf,
+  putRight,
   readFile,
   renewed,
   setKeys,
@@ -27,6 +28,8 @@ import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
 const [FILE, SET] = ['key file', 'key set']
 /** And the keys that the player had made himself before he chose others, as the game has them: see `Kept`. */
 const [KEPT, MOST_KEPT] = ['kept keys', 3]
+/** In place of the name of a set: a file was opened. */
+const OPENED = 'a file'
 
 /** `ShiftFlags` of a file: Shift, Ctrl, Alt, and any. */
 const MODIFIERS = [
@@ -223,6 +226,12 @@ export function pressOf(key: string): KeyPress {
   }
 }
 
+/** A key of a set, by its place: they lie around W, A, S and D, whatever letters a keyboard has there. */
+function besideCamera(key: string): KeyPress {
+  const press = pressOf(key)
+  return { ...press, key: letterAt(press.code)?.toLowerCase() ?? press.key }
+}
+
 /** A file does not know all keys, such as CapsLock, and nothing of mods and the camera. */
 interface Kept {
   original: boolean
@@ -230,6 +239,10 @@ interface Kept {
   moves: string
   rows: Record<string, Setting>
   actions: Record<string, string>
+  /** What the browser had of the last file then, see `FILE`. */
+  file: string | null
+  /** They came from a file and nobody has changed them, so the player has them there too. */
+  isFile: boolean
 }
 
 const isMap = (one: unknown, isGood: (value: unknown) => boolean) =>
@@ -270,7 +283,12 @@ interface Rows {
 export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions): KeySets {
   /** What the keys are, to see whether the player has changed one since. */
   const state = () =>
-    JSON.stringify([rows.original, ...entries().map(([, , keys]) => keys), extra()])
+    JSON.stringify([
+      rows.original,
+      // Those of the camera by their places: which letters these are is known only later
+      ...entries().map(([name, , keys]) => (name in WAYS ? moves.placesOf(name) : keys)),
+      extra(),
+    ])
 
   /** All actions that the file knows: our name, its numbers, and their keys. */
   function entries(): [name: string, values: number[], keys: FileKey[]][] {
@@ -313,6 +331,7 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     try {
       const { text, had } = JSON.parse(read(FILE) ?? '') as { text: string; had: object }
       const file = readFile(text)
+      if (file) putRight(file)
       return file && { file: renewed(file), had: { ...had } as Record<string, string> }
     } catch {
       return undefined
@@ -368,10 +387,11 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       })
   }
 
-  function open(text: string, hasCamera = false): string[] | undefined {
+  function open(text: string, hasCamera = false): Opened | undefined {
     const file = readFile(text)
     if (!file) return undefined
     keep(hasCamera)
+    const moved = putRight(file)
     const { modern = false, keys: ours = {} } = file.Stonehead ?? {}
     const left: string[] = []
     const fails = (name: string, key: FileKey | string) => {
@@ -439,28 +459,52 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       fails(firstOf(name), own.get(name) ?? before.get(name) ?? '')
     const had = Object.fromEntries(entries().map(([name, , keys]) => [name, JSON.stringify(keys)]))
     write(FILE, JSON.stringify({ text, had }))
-    write(SET, undefined)
+    write(SET, JSON.stringify([OPENED, state()]))
     const lines = [...new Set([...left, ...notHere(renewed(file))])]
     const more = lines.length - LINES
-    return more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines
+    return {
+      left: more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines,
+      wrong: moved.length,
+    }
   }
 
+  /** What the player has chosen last, and the keys right after that. */
+  function lastSet(): string[] {
+    try {
+      const last = JSON.parse(read(SET) ?? '[]') as unknown
+      return Array.isArray(last) ? last : []
+    } catch {
+      return []
+    }
+  }
   function nowOf(): string | undefined {
     if (rows.isFirst) return rows.original ? ORIGINAL : WASD
-    try {
-      const [name, was] = JSON.parse(read(SET) ?? '[]') as string[]
-      return name && name in SETS && was === state() ? name : undefined
-    } catch {
-      return undefined
-    }
+    const [name, was] = lastSet()
+    return name && name in SETS && was === state() ? name : undefined
   }
   /** The keys that the player has made himself, if he has. The last ones come first. */
   function keep(camera: boolean) {
     if (nowOf()) return
     const { original, kept: rowsNow } = rows
-    const now: Kept = { original, camera, moves: moves.kept, rows: rowsNow, actions: actions.all }
+    const [from, was] = lastSet()
+    const now: Kept = {
+      original,
+      camera,
+      moves: moves.kept,
+      rows: rowsNow,
+      actions: actions.all,
+      file: read(FILE),
+      isFile: from === OPENED && was === state(),
+    }
     const isNew = (one: Kept) => JSON.stringify(one) !== JSON.stringify(now)
-    write(KEPT, JSON.stringify([now, ...keptOnes().filter(isNew)].slice(0, MOST_KEPT)))
+    const all = [now, ...keptOnes().filter(isNew)]
+    // First those of files, which the player has anyway
+    while (all.length > MOST_KEPT)
+      all.splice(
+        all.findLastIndex(one => one.isFile),
+        1
+      )
+    write(KEPT, JSON.stringify(all))
   }
   function keptOnes(): Kept[] {
     try {
@@ -483,7 +527,8 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     const before = actions.all
     // A mod that has come since keeps its key, if that is free
     const gone = actions.set(keys, name => (isOfMod(name) ? 'stays' : 'none'))
-    write(SET, undefined)
+    write(FILE, kept.file ?? undefined)
+    write(SET, kept.isFile ? JSON.stringify([OPENED, state()]) : undefined)
     return {
       gone: gone.map(
         name => `${rows.labelOf(firstOf(name))}: ${keys.get(name) ?? before[name] ?? ''}`
@@ -499,7 +544,7 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     rows.original = set.original
     rows.reset()
     for (const one of set.without) rows.clear(one)
-    for (const [one, key] of Object.entries(set.keys)) rows.change(one, pressOf(key))
+    for (const [one, key] of Object.entries(set.keys)) rows.change(one, besideCamera(key))
     const gone = actions.giveBack(away)
     write(SET, JSON.stringify([name, state()]))
     return gone.map(one => `${rows.labelOf(firstOf(one))}: ${away.get(one)!.replace(ANY, '')}`)

@@ -681,9 +681,16 @@ export interface OwnKeys {
   userOf(event: KeyPress): string | undefined
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
-  /** As at first. The player's own ones are kept, as in `KeySets`. */
-  reset(camera?: boolean): void
+  /** As at first. `KeySets.keep` before that keeps those of the player. */
+  reset(): void
   readonly sets?: KeySets
+}
+/** What came of a key file. */
+export interface Opened {
+  /** Keys that could not be taken, in words. */
+  left: readonly string[]
+  /** So many stood in the wrong list, where version 1.5 does not find them. */
+  wrong: number
 }
 /** All keys at once. */
 export interface KeySets {
@@ -704,8 +711,8 @@ export interface KeySets {
   readonly isOriginal: boolean
   /** All keys as the file `key_def.json` of version 1.5. */
   save(): string
-  /** Takes the keys of such a file, and tells which ones it could not take. Nothing if it is none. */
-  open(text: string, camera?: boolean): readonly string[] | undefined
+  /** Takes the keys of such a file. Nothing if it is none. */
+  open(text: string, camera?: boolean): Opened | undefined
 }
 
 /** What a player says about something that is wrong. */

@@ -72,8 +72,10 @@ export function SettingsPage(given: Given) {
     setChosen(name)
   }
   function reset(which: readonly Setting[], keys: boolean) {
-    if (keys) ownKeys.reset(settings.get('original camera') === true)
+    if (keys) ownKeys.sets?.keep(hasOriginalCamera(settings))
     for (const { name, standard } of which) settings.set(name, standard)
+    // Behind "Move with": each of its two has camera keys of its own
+    if (keys) ownKeys.reset()
     setCount(count => count + 1)
   }
   return (
@@ -259,11 +261,17 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
   async function open(file: File) {
-    const left = sets.open(await file.text().catch(() => ''), hasOriginalCamera(settings))
-    if (!left) return setSaid(['This is no key file of version 1.5, or a comma in it is wrong.'])
+    const opened = sets.open(await file.text().catch(() => ''), hasOriginalCamera(settings))
+    if (!opened) return setSaid(['This is no key file of version 1.5, or a comma in it is wrong.'])
+    const { left, wrong } = opened
     done()
     setSaid([
       'Your keys are loaded.',
+      ...(wrong
+        ? [
+            `${wrong} stood in the wrong list, where version 1.5 does not find them. Save puts them right.`,
+          ]
+        : []),
       ...(left.length ? ['But not these. They stay in the file:', ...left] : []),
     ])
   }
@@ -340,8 +348,7 @@ function KeyRowOf({
     onKey(event: KeyPress) {
       const user = ownKeys.userOf(event)
       const done = ownKeys.change(action, event, isSecond)
-      if (!done)
-        setSaid(user ? `This key is for: ${user}` : 'This key always does the same in the game.')
+      if (!done) setSaid(user ? `This key is for: ${user}` : 'This key cannot be had.')
       else setSaid(user && user !== name ? `It was the key of: ${user}` : undefined)
       if (done) draw()
       return done

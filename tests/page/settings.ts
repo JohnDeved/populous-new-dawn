@@ -618,6 +618,13 @@ if (runs('keys')) {
   await choose('Own')
   say((await field('Pause').textContent()) === 'O', 'and Own brings it back')
   say((await hands()) === 'false,false', 'with the camera')
+  // Reset takes all of it, whatever was chosen last, and keeps it
+  await choose('Version 1.5')
+  await press(page, '.pop-window button', 'Reset page', false)
+  say((await hands()).endsWith('false'), 'Reset goes back to W A S D')
+  say((await habit.textContent())!.includes('Stonehead'), 'with all keys')
+  await choose('Own')
+  say((await field('Pause').textContent()) === 'O', 'and even then his own are there')
   await page.screenshot({ path: 'work/settings-own-keys.png' })
   await field('Pause').click()
   await page.keyboard.press('Escape')

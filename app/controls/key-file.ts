@@ -177,6 +177,19 @@ function readExtra(said: unknown): Extra | undefined {
   }
 }
 
+/** Puts each entry into the list of its key, and gives those that stood elsewhere: 1.5 looks for them only there. */
+export function putRight(file: KeyFile): Entry[] {
+  const { Actions } = file.ControlTable
+  const wrong: Entry[] = []
+  for (const [name, list] of Object.entries(Actions)) {
+    const isHere = (one: Entry) => name === `value${one.KeyValue}`
+    wrong.push(...list.filter(one => !isHere(one)))
+    remove(list, one => !isHere(one))
+  }
+  for (const entry of wrong) add(file, entry)
+  return wrong
+}
+
 /** With four spaces, as 1.5 does it: what nobody has changed comes out as it came in. */
 export const writeFile = (file: KeyFile): string => JSON.stringify(file, undefined, 4)
 
