@@ -114,7 +114,7 @@ if (!serve(import.meta.url, playMatch)) {
             assert.ok(counted >= all / 2, `only ${counted} of ${all} marches count`)
             const what = `of ${all} marches ${unheard} unheard, ${fewer} fewer, ${extra} extra, ${otherSize} of another size`
             assert.ok(
-              !unheard && fewer < 3 + all / 50 && extra < 10 + all / 10 && otherSize < 10,
+              !unheard && fewer < 3 + all / 50 && extra < 10 + all / 10 && otherSize < 8,
               what
             )
           }

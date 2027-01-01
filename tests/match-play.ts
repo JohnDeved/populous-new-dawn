@@ -369,8 +369,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       watch(match)
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
-        // First come the attack groups of the last certain turn. The match leaves them out now and then. It needs a reason that is seen here too, or nobody would find
-        // a mistake in its own rule: far from the picture or from the last closed turn, or the picture jumps
+        // It tells the attack groups of the last certain turn first. Now and then the match leaves the sounds of that
+        // turn out. It needs a reason that is seen here too, or nobody would find a mistake in its own rule: far from
+        // the picture or from the last closed turn, or the picture jumps
         const turn = match.certainTurn
         const far = Math.max(Math.abs(match.turn - turn), match.closed - turn)
         const mayBe = far > TOO_FAR || match['jumps'](Date.now())
