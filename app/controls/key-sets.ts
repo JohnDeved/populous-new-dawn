@@ -98,7 +98,7 @@ const OWN: Record<string, number> = {
 }
 for (let spell = 2; spell <= 21; spell++) OWN[`spell ${spell}`] = 225 + spell
 /** Ours that the file has no number for, or not at first. They stand behind it. */
-const ONLY_OURS = ['find', 'idle', 'take down', 'building 17']
+const ONLY_OURS = ['find', 'idle', 'add idle', 'take down', 'building 17']
 /** An action of a mod. Sets and files leave its key alone. */
 export const isOfMod = (name: string): boolean => {
   const first = firstOf(name)

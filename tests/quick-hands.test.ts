@@ -129,6 +129,48 @@ for (const improved of [true, false])
     }
   )
 
+for (const improved of [true, false])
+  test(
+    `with Shift one more idle Brave joins, ${improved ? 'improved' : 'original'} gameplay`,
+    { skip },
+    async () => {
+      const { tap, tick, people, selected, isIdle, camera } = await mission(improved)
+      const idle = people().filter(one => one.model === BRAVE && isIdle(one)).length
+      const more = () => tap('KeyJ', { shiftKey: true })
+      // The first one needs nobody before him
+      more()
+      tick(9)
+      assert.equal(selected().length, 1)
+      // At once one after the other, also right behind the one who is chosen alone
+      tap('KeyJ')
+      more()
+      more()
+      tick(45)
+      assert.equal(selected().length, 3)
+      const { x, y } = camera.seen
+      more()
+      tick(45)
+      assert.equal(selected().length, 4)
+      assert.deepEqual([camera.seen.x, camera.seen.y], [x, y])
+      // Nobody is let go when all are chosen
+      for (let i = 0; i < idle + 2; i++) more()
+      tick(45)
+      assert.equal(selected().length, idle)
+      assert.ok(selected().every(one => one.model === BRAVE))
+      // One who is let go can join again
+      tap('KeyU')
+      tick(9)
+      assert.equal(selected().length, idle - 1)
+      more()
+      tick(9)
+      assert.equal(selected().length, idle)
+      more()
+      tap('KeyJ')
+      tick(45)
+      assert.equal(selected().length, 1)
+    }
+  )
+
 test('a double click takes all of his kind around him', { skip }, async () => {
   for (const near of [false, true]) {
     const { player, people, selected, click, pointAt, globals } = await mission()
