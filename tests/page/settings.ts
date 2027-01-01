@@ -581,6 +581,21 @@ if (runs('keys')) {
   say(good && rests === (await top()), 'pages, and an arrow scrolls while it is held', tops)
   await page.keyboard.press('PageUp')
 
+  // All habits at once, and back
+  const habit = page.locator('.pop-row', { has: page.getByText('Play as in', { exact: true }) })
+  const hands = () =>
+    page.evaluate(() => [settings.get('original camera'), settings.get('original keys')].join())
+  const choose = async (name: string) => {
+    await habit.locator('.pop-dropdown button').first().click()
+    await page.getByRole('button', { name, exact: true }).last().click({ timeout: 4000 })
+  }
+  say((await habit.textContent())!.includes('Stonehead'), 'he plays as at first')
+  await choose('Version 1.5')
+  say((await hands()) === 'true,true', 'one choice brings the camera and the keys of 1.5')
+  say((await habit.textContent())!.includes('Version 1.5'), 'and the row says so')
+  await page.screenshot({ path: 'work/settings-habit.png' })
+  await choose('Stonehead')
+  say((await hands()) === 'false,false', 'and back')
   // Own keys: Pause gets U, and keeps it
   const field = (name: string) =>
     page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('.pop-key')
@@ -589,7 +604,13 @@ if (runs('keys')) {
   await page.keyboard.press('ArrowUp')
   say((await field('Pause').textContent()) === 'Taken', 'the camera keeps its keys')
   await page.keyboard.press('o')
-  say((await field('Pause').textContent()) === 'O', 'O can be had')
+  say((await field('Pause').textContent()) === 'Taken', 'O shows a place to the team')
+  say(await page.getByText('This key is for: Show your team a place').isVisible(), 'and it says so')
+  await field('Show your team a place').click()
+  await press(page, '.pop-keys .pop-button', 'None', false)
+  await field('Pause').click()
+  await page.keyboard.press('o')
+  say((await field('Pause').textContent()) === 'O', 'then O can be had')
   await page.screenshot({ path: 'work/settings-own-keys.png' })
   await field('Pause').click()
   await page.keyboard.press('Escape')

@@ -81,7 +81,10 @@ export type Refused =
 
 export interface LineTells {
   told(room: Told): void
-  chat(from: number, text: string): void
+  /** `isTeam`: only his own team hears it. */
+  chat(from: number, text: string, isTeam: boolean): void
+  /** A player of the own team shows a place of the map. */
+  beacon(from: number, x: number, y: number): void
   bytes(message: Uint8Array): void
   /** Where a player has looked, for those who watch. */
   camera(from: number, message: Uint8Array): void
@@ -301,7 +304,8 @@ export function openLine(
         said.from,
         Uint8Array.from(atob(said.camera), letter => letter.charCodeAt(0))
       )
-    else if (said.chat !== undefined) tells.chat(said.from, said.chat)
+    else if (said.chat !== undefined) tells.chat(said.from, said.chat, said.team === true)
+    else if (said.beacon !== undefined) tells.beacon(said.from, said.beacon[0], said.beacon[1])
     else if (said.seats) {
       const room = read(said)
       fresh = false

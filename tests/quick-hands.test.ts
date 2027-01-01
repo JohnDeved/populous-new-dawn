@@ -258,6 +258,27 @@ test('keys for all of a kind choose what the page of the followers chooses', { s
   assert.ok(selected().length >= braves)
 })
 
+test('keys and the edge move as fast as the player wants', { skip }, async () => {
+  const moved = async (speed: number, edge: boolean) => {
+    const { controls, page, camera, tick } = await mission()
+    controls.moveSpeed = speed
+    const { x, y } = camera.seen
+    if (edge) page.fire('pointermove', { clientX: 400, clientY: 0 })
+    else page.fire('keydown', press('KeyW'))
+    tick(10)
+    if (edge) page.fire('pointermove', { clientX: 400, clientY: 300 })
+    else page.fire('keyup', press('KeyW'))
+    tick(20)
+    return Math.hypot(camera.seen.x - x, camera.seen.y - y)
+  }
+  for (const edge of [false, true]) {
+    const usual = await moved(1, edge)
+    assert.ok(usual > 500, `${usual}`)
+    const ratio = (await moved(2, edge)) / usual
+    assert.ok(Math.abs(ratio - 2) < 0.1, `${ratio}`)
+  }
+})
+
 test('keys turn as fast as the player wants, and faster with Shift', { skip }, async () => {
   const turned = async (speed: number, faster: boolean, shiftKey: boolean) => {
     const { controls, page, camera, tick } = await mission()
@@ -380,6 +401,8 @@ test('keys that only version 1.5 changes can be changed', { skip }, async () => 
     `${names.map(n => rowOf(controls, n).key)}`
   )
   const tab = () => game.list('buttons', 'button').findIndex(one => one.toggled && one.on_left)
+  // It has the key O at first
+  controls.ownKeys.clear('beacon')
   assert.ok(give(controls, 'Page of the followers', 'KeyO'))
   assert.ok(give(controls, 'Page of the buildings', 'KeyO', false, { ctrlKey: true }))
   tap('KeyO')
@@ -394,6 +417,7 @@ test('keys that only version 1.5 changes can be changed', { skip }, async () => 
 
 test('a group does not take the key that a spell has with Ctrl', { skip }, async () => {
   const { controls } = await mission()
+  controls.ownKeys.clear('beacon')
   assert.ok(give(controls, 'Blast', 'KeyO', false, { ctrlKey: true }))
   assert.ok(!give(controls, 'Select group 2', 'KeyO'))
   assert.deepEqual(shown(controls, 'Select group 2'), ['2', ''])
@@ -414,6 +438,7 @@ test('after Reset a mod whose key the game has now stops nobody', { skip }, asyn
   ownKeys.reset()
   assert.deepEqual(shown(controls, 'Scatter people'), ['R', ''])
   assert.deepEqual(shown(controls, 'Mine'), ['', ''])
+  ownKeys.clear('beacon')
   assert.ok(give(controls, 'Pause', 'KeyO'))
   controls.originalKeys = true
   assert.deepEqual(shown(controls, 'Mine'), ['R', ''])

@@ -72,6 +72,7 @@ export class Watch implements Controls {
   edge = 'off' as const
   originalCamera = false
   dragSpeed = 1
+  moveSpeed = 1
   turnSpeed = 1
   turnsFaster = false
   readonly ownKeys = { list: () => [], change: () => false, clear() {}, reset() {} }

@@ -310,7 +310,10 @@ async function start() {
     opens: () => camera.opens,
   })
   add('room', room)
-  add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
+  add(
+    'match window',
+    createMatchWindow({ game, windows, room, link, settings, mods, controls, picture, sound })
+  )
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))

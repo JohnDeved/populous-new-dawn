@@ -7,6 +7,7 @@ import { GAP, Match } from '../../bridge/match.ts'
 import { MAIN_MENU, MENUS, MULTIPLAYER, RUNS } from '../../bridge/situation.ts'
 import { call } from '../front.ts'
 import type {
+  Beacon,
   Files,
   Look,
   MapPicture,
@@ -165,7 +166,8 @@ export function createRoom(needs: Needs): MatchRoom {
   let talk: readonly Said[] = []
   let draft = ''
   /** What he has said and the server has not told yet. After a break it is said again, but only once. */
-  let unheard: { text: string; again?: boolean }[] = []
+  let unheard: { text: string; toTeam: boolean; again?: boolean }[] = []
+  let beacons: readonly Beacon[] = []
   let maps: readonly NetworkMap[] | undefined
   /** The last map whose files were wanted, and whose are here. */
   let [wants, has] = [0, 0]
@@ -259,19 +261,20 @@ export function createRoom(needs: Needs): MatchRoom {
   const mapOf = () => allMaps().find(({ map }) => map === options.map)
   const isOn = () => state === 'loads' || state === 'plays'
 
-  function tell(text: string, from?: number) {
+  function tell(text: string, from?: number, isTeam = false) {
     const who = from !== undefined && { from, number: numberOf(from), name: personAt(from)?.name }
-    talk = shortened([...talk, { text, at: now(), ...who }])
+    talk = shortened([...talk, { text, at: now(), ...who, ...(isTeam && { team: true }) }])
   }
   /** What was said here before an update, so it is no news. Who has left has no number any more. */
   function readKept(room: Told) {
     const kept = takeTalk<Said>(code)
     ;({ draft } = kept)
     const at = -Infinity
-    const lines = kept.lines.map(({ text, number, name }): Said => {
+    const lines = kept.lines.map(({ text, number, name, team }): Said => {
       const seat = room.seats.findIndex(one => one && one.number === number)
       const from = seat < 0 ? room.watching.find(({ who }) => who === number)?.who : seat
-      if (number !== undefined && from !== undefined) return { text, at, from, number, name }
+      if (number !== undefined && from !== undefined)
+        return { text, at, from, number, name, ...(team && { team }) }
       return { text: name === undefined ? text : `${name}: ${text}`, at }
     })
     talk = shortened([...lines, ...talk])
@@ -294,6 +297,7 @@ export function createRoom(needs: Needs): MatchRoom {
     line = told = result = trip = lost = reason = after = undefined
     options = NOTHING
     unheard = []
+    beacons = []
     isOwn = watches = false
     winners = undefined
     state = 'enters'
@@ -407,15 +411,20 @@ export function createRoom(needs: Needs): MatchRoom {
         unheard = unheard.filter(({ again }) => !again)
         for (const one of unheard) {
           one.again = true
-          line!.say({ chat: one.text })
+          line!.say(one.toTeam ? { ally: one.text } : { chat: one.text })
         }
       }
       change()
     },
-    chat(from, text) {
+    chat(from, text, isTeam) {
       // They come back in their order
       if (from === told?.you) unheard.shift()
-      tell(text, from)
+      tell(text, from, isTeam)
+      change()
+    },
+    beacon(from, x, y) {
+      if (!isOn()) return
+      beacons = [...beacons.filter(one => one.from !== from), { from, x, y, at: now() }]
       change()
     },
     bytes(message) {
@@ -594,6 +603,12 @@ export function createRoom(needs: Needs): MatchRoom {
     if (watches) return winners !== undefined || (isEmpty(told!) && !behind)
     const left = told!.seats.map((one, seat) => (match!.out[seat] ? null : one))
     return end !== undefined && teamsOf(left).length < 2
+  }
+  const allies = () => {
+    const mine = told?.seats[told.you]
+    return (told?.seats ?? NOBODY).flatMap((one, seat) =>
+      one && mine && seat !== told!.you && one.team === mine.team && !one.out ? [seat] : []
+    )
   }
   const timeAt = (turnPart: number) => previous + (shown - previous) * turnPart
   /** Each page has its own flight to the land, at its own time. So nobody hears of it, or he would see two. */
@@ -780,13 +795,22 @@ export function createRoom(needs: Needs): MatchRoom {
     kick: who => line?.say({ kick: numberOf(who) }),
     // Not before: who is no host any more must not be ready without his word
     start: () => line?.say({ ready: seen(), start: true }),
-    say(text) {
+    say(text, toTeam = false) {
       if (!text.trim()) return true
       // A line can be dead for seconds before it is known
       if (!line?.open || lost !== undefined || notice === LOST) return false
-      unheard.push({ text })
-      line.say({ chat: text })
+      unheard.push({ text, toTeam })
+      line.say(toTeam ? { ally: text } : { chat: text })
       return true
+    },
+    get allies() {
+      return allies()
+    },
+    get beacons() {
+      return beacons
+    },
+    show(x, y) {
+      if (state === 'plays' && allies().length) line?.say({ beacon: [x & 0xffff, y & 0xffff] })
     },
 
     updates(on) {

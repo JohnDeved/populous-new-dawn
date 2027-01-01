@@ -1,14 +1,15 @@
 /** In which groups the page shows the keys, in this order. What a mod adds stands behind them. */
-export const [CAMERA, PEOPLE, BUILDINGS, SPELLS, TEAMS, MARKERS, GAME] = [
+export const [CAMERA, PEOPLE, BUILDINGS, SPELLS, TEAMS, MARKERS, ALLIES, GAME] = [
   'Keys for the camera',
   'Keys for people',
   'Keys for buildings',
   'Keys for spells',
   'Keys for groups',
   'Keys for markers',
+  'Keys for allies',
   'Keys for the game',
 ] as const
-const ORDER: readonly string[] = [CAMERA, PEOPLE, BUILDINGS, SPELLS, TEAMS, MARKERS, GAME]
+const ORDER: readonly string[] = [CAMERA, PEOPLE, BUILDINGS, SPELLS, TEAMS, MARKERS, ALLIES, GAME]
 
 /** By the numbers of the original. All others are for the game. */
 const ROWS: [group: string, actions: number[]][] = [

@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { followersOf } from '../../../bridge/situation.ts'
 import { Button, Field, isForWords } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
+import { Beacons } from './beacons.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
 import { usePeople, wonBy } from './room.tsx'
@@ -14,9 +15,14 @@ const [STAYS, NEWS] = [8000, 6000]
 /** So many lines at most, and while somebody types. */
 const [FEW, MORE] = [5, 8]
 
-const Said = ({ line: { text, who } }: { line: Line }) => (
+const Said = ({ line: { text, who, team } }: { line: Line }) => (
   <p className="pop-text pop-small">
-    {who && <b className={tribeOf(who.seat)}>{who.name}: </b>}
+    {who && (
+      <b className={tribeOf(who.seat)}>
+        {who.name}
+        {team && ' to the team'}:{' '}
+      </b>
+    )}
     {text}
   </p>
 )
@@ -62,7 +68,8 @@ function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
 }
 
 /** Over a running match: news, the chat, and who has lost his line. Every click goes through to the game. */
-export function TalkLayer({ game, room, people }: Given) {
+export function TalkLayer(given: Given) {
+  const { game, room, people, over } = given
   usePeople(people)
   /** When this was drawn, or an older time: a line that comes later is fresh in any case. */
   const [now, look] = useReducer(
@@ -71,6 +78,10 @@ export function TalkLayer({ game, room, people }: Given) {
     () => performance.now()
   )
   const [types, setTypes] = useState(false)
+  /** Only his team is to hear it. Without one all do. */
+  const [wantsTeam, setWantsTeam] = useState(false)
+  const hasTeam = room.allies.length > 0
+  const toTeam = wantsTeam && hasTeam
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const end = ({ at, who }: Line) => at + (who ? STAYS : NEWS)
@@ -89,10 +100,19 @@ export function TalkLayer({ game, room, people }: Given) {
     const mod = game.mod('chat')
     // Before the engine looks: while the game is paused it opens no line. Then there is most to say
     mod.hook('process_cmd', {
-      before: ({ args: [what] }) => void (what === CHAT && setTypes(true)),
+      before: ({ args: [what] }) => void (what === CHAT && open(false)),
     })
-    return () => mod.remove()
-  }, [game, room])
+    function open(forTeam: boolean) {
+      setWantsTeam(forTeam)
+      setTypes(true)
+    }
+    const askTeam = () => open(true)
+    over?.asks.add(askTeam)
+    return () => {
+      mod.remove()
+      over?.asks.delete(askTeam)
+    }
+  }, [game, room, over])
   useEffect(() => {
     if (!types) return
     box.current!.querySelector('input')!.focus()
@@ -106,14 +126,14 @@ export function TalkLayer({ game, room, people }: Given) {
 
   function send() {
     // The line may be back in a moment
-    if (!room.say(text)) return
+    if (!room.say(text, toTeam)) return
     setText('')
     setTypes(false)
   }
   const seats = room.seats.flatMap((one, seat) =>
     one ? [{ one, seat, who: people.at(seat)! }] : []
   )
-  return (
+  const talk = (
     <div className="pop-talk">
       <div className="pop-news">
         {room.watches && <Eyes {...{ room, people }} />}
@@ -189,14 +209,25 @@ export function TalkLayer({ game, room, people }: Given) {
           </div>
         </div>
         {types && (
-          <Field
-            value={text}
-            placeholder={game.text(486)}
-            onChange={value => setText(value.slice(0, WORDS))}
-            onEnter={send}
-          />
+          <div className="pop-line">
+            {hasTeam && (
+              <Button onClick={() => setWantsTeam(!toTeam)}>{toTeam ? 'Team' : 'All'}</Button>
+            )}
+            <Field
+              value={text}
+              placeholder={toTeam ? 'To your team' : game.text(486)}
+              onChange={value => setText(value.slice(0, WORDS))}
+              onEnter={send}
+            />
+          </div>
         )}
       </div>
     </div>
+  )
+  return (
+    <>
+      {talk}
+      {over && !room.watches && <Beacons {...given} over={over} />}
+    </>
   )
 }

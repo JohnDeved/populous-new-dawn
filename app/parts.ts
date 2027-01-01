@@ -507,6 +507,8 @@ export interface Controls extends Part {
   originalCamera: boolean
   /** How far the view goes while the middle button drags it, 1 as in the original. */
   dragSpeed: number
+  /** How fast keys and the edge of the screen move the view, 1 as in the original. */
+  moveSpeed: number
   /** How fast keys turn the view, 1 as in the original. With `turnsFaster` Shift doubles it. */
   turnSpeed: number
   turnsFaster: boolean
@@ -528,6 +530,8 @@ export interface Controls extends Part {
   readonly hurries?: boolean
   /** Once per picture in a mission, after its ticks: clicks on the world that still wait, and need no tick. */
   hear?(): void
+  /** The land under the pointer now. Nothing if something of the interface is there. */
+  land?(): Pointed['ground']
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }
@@ -1008,6 +1012,16 @@ export interface Talk {
   from?: number
   /** `performance.now()` */
   at: number
+  /** Only the own team has heard it. */
+  team?: boolean
+}
+/** A place of the map that somebody of the own team shows. */
+export interface Beacon {
+  from: number
+  x: number
+  y: number
+  /** `performance.now()` */
+  at: number
 }
 
 /** The room of a match: before it, during it and after it. */
@@ -1079,7 +1093,13 @@ export interface Room extends Part {
   kick(who: number): void
   start(): void
   /** False: there is no line now, and nobody has got it. */
-  say(text: string): boolean
+  say(text: string, toTeam?: boolean): boolean
+  /** Others who play in the own team. */
+  readonly allies: readonly number[]
+  /** The last one of each, the newest at the end. They stay here, and whoever draws them knows when they are old. */
+  readonly beacons: readonly Beacon[]
+  /** Shows the own team this place of the map. Without allies it does nothing. */
+  show(x: number, y: number): void
   /** Time for the clock of the page. Without a match it stays as it is. */
   time(milliseconds: number): number
   /** After each change of what stands above. The result ends that. */

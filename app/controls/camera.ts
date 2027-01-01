@@ -312,6 +312,11 @@ export class CameraMan {
     this.hands.spin = wanted
   }
 
+  /** So much faster than in the original keys and the edge of the screen move it. */
+  set pace(wanted: number) {
+    this.hands.pace = wanted
+  }
+
   /** The camera of the last picture. */
   get seen(): Readonly<Camera> {
     return this.shown

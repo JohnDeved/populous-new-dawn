@@ -26,7 +26,7 @@ import type { Controls, Interface, KeyPress, Moment, Picture } from '../parts.ts
 import { OwnActions } from './actions.ts'
 import { carryOut, dropCast, holdsCast, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
-import { CAMERA, GAME } from './groups.ts'
+import { ALLIES, CAMERA, GAME } from './groups.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
 import { HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
@@ -173,6 +173,7 @@ export function createControls(
   let zooming: string | undefined
   let scrolls: Controls['edge'] = 'on'
   let [dragSpeed, turnSpeed, turnsFaster] = [1, 1, false]
+  let moveSpeed = 1
   /** In order. */
   const waiting: Event[] = []
   /** Codes of what went down, and no tick has seen it down yet. */
@@ -522,6 +523,15 @@ export function createControls(
   const people = createPeopleKeys(game, fly)
   actions.add('find', (_, down) => void (down && find()))
   actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true, group: CAMERA })
+  // As in version 1.5, but beside W, A, S and D the I is for statistics. What they do comes from app/windows/match
+  actions.bind('team chat', { label: 'Chat with your team', key: 'K', group: ALLIES })
+  actions.bind('beacon', {
+    label: 'Show your team a place',
+    get key() {
+      return keys.originalKeys ? 'I' : 'O'
+    },
+    group: ALLIES,
+  })
   // It works everywhere, so it is no action: see `asksForFull`
   actions.bind(FULL, { label: 'Full screen', key: 'F', withShift: true, group: GAME })
   setFullKey(event => actions.press(event) === FULL)
@@ -805,6 +815,12 @@ export function createControls(
     set dragSpeed(wanted) {
       dragSpeed = wanted
     },
+    get moveSpeed() {
+      return moveSpeed
+    },
+    set moveSpeed(wanted) {
+      moveSpeed = wanted
+    },
     get turnSpeed() {
       return turnSpeed
     },
@@ -846,9 +862,17 @@ export function createControls(
       const drag = moves ? globals.camera_drag : NO_DRAG
       // The original counts pixels, and has more of them where more of the world is seen
       const far = dragSpeed * size.seen
+      camera.pace = moveSpeed
       camera.spin = turnSpeed * (turnsFaster && keys.shift ? 2 : 1)
       camera.move(dt, bits, drag as Drag, pointer.wayX * far, pointer.wayY * far)
       if (drag || !drags) pointer.wayX = pointer.wayY = 0
+    },
+
+    land() {
+      const { x, y } = pointer
+      return known && !none && playing() && !interfaces.at(x, y)
+        ? picture.pick(x, y).ground
+        : undefined
     },
 
     aim() {

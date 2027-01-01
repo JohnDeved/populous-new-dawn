@@ -512,7 +512,7 @@ async function start(name: string) {
   // not have them
   const { page: writer } = seats.at(-1)!
   await writer.click('.pop-chat input')
-  const writes = writer.keyboard.type('kookkookkookkook', { delay: 150 })
+  const writes = writer.keyboard.type('yyyyyyyyyyyyyyyy', { delay: 150 })
   await press(page, /^start/i)
   const starts = await Promise.all([
     ...seats.map(({ page: one }) => took(one, plays)),
@@ -610,6 +610,44 @@ for (const { net, page } of seats) {
   await page.getByText('back in a minute').waitFor({ timeout: 5000 })
   await host.keyboard.press('p')
   await host.waitForFunction(bit => !(game.globals.session_flags & bit), PAUSED, { timeout: 5000 })
+}
+
+// What a team says and shows among itself, and the others do not get
+const team = teams.findIndex(size => size > 1)
+if (team >= 0) {
+  const from = teams.slice(0, team).reduce((sum, size) => sum + size, 0)
+  const [one, two] = seats.slice(from, from + 2).map(({ page }) => page) as [Page, Page]
+  const others = seats.filter((_, i) => i < from || i >= from + teams[team]!)
+  await one.keyboard.press('k')
+  await one.locator('.pop-chat input').waitFor({ timeout: 2000 })
+  // The key that opens it is no letter of the text
+  await one.keyboard.type('come here')
+  await one.keyboard.press('Enter')
+  await two.getByText('come here').waitFor({ timeout: 5000 })
+  await one.mouse.move(420, 250)
+  await wait(150)
+  await one.keyboard.press('o')
+  const ring = '.pop-beacon > i'
+  await two.locator('.pop-spot').waitFor({ state: 'attached', timeout: 5000 })
+  await one.locator(ring).waitFor({ timeout: 5000 })
+  const at = (await one.locator(ring).boundingBox())!
+  const middle = [at.x + at.width / 2, at.y + at.height / 2] as const
+  report(Math.hypot(middle[0] - 420, middle[1] - 250) < 12, 'the ring is where he points', middle)
+  for (const [i, page] of [one, two].entries())
+    await page.screenshot({ path: `${FOLDER}/beacon-${i}.png` })
+  const heard = await Promise.all(
+    others.map(
+      async ({ page }) =>
+        (await page.getByText('come here').count()) + (await page.locator('.pop-spot').count())
+    )
+  )
+  report(
+    heard.every(many => many === 0),
+    'only his team reads and sees it',
+    heard
+  )
+  await wait(6500)
+  report((await two.locator('.pop-spot').count()) === 0, 'and it goes by itself')
 }
 
 for (const [who, { page }] of seats.entries())
@@ -864,7 +902,7 @@ async function reportOf({ net, page }: Seat, words = '') {
     ...Object.entries(JSON.parse(localStorage.getItem('match')!) as Record<string, string>).flat(),
   ])
   const all = [text, ...[...files].map(([, content]) => Buffer.from(content).toString('latin1'))]
-  const leaked = presses.filter(({ what }) => /^(Key[^M]|Enter)/.test(what))
+  const leaked = presses.filter(({ what }) => /^(Key[^KMO]|Enter)/.test(what))
   report(
     !leaked.length && !all.some(part => [...secret, 'zebra'].some(one => part.includes(one))),
     'nothing secret is in it, and no key of the chat',

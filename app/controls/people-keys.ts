@@ -217,7 +217,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     {
       name: 'take down',
       run: (_, down) => void (down && takeDown()),
-      bound: { label: 'Dismantle building', key: 'K', group: BUILDINGS },
+      bound: { label: 'Dismantle building', key: 'Shift+K', group: BUILDINGS },
     },
     {
       name: 'idle',

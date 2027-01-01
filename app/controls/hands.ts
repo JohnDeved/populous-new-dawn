@@ -106,6 +106,8 @@ export class Hands {
   keep = 0.59375
   /** So much faster than in the original keys turn. */
   spin = 1
+  /** So much faster than in the original keys and the edge move. */
+  pace = 1
   /** So much farther away than in the normal view is the eye. */
   far = 1
   /** Over the whole world keys start and stop softly. Else they act at once and glide on, as in the original. */
@@ -125,7 +127,7 @@ export class Hands {
     const { keep, far } = this
     // The same part of the picture in a second, and over the whole world a little less
     const wide = far > WIDE ? WIDE * (far / WIDE) ** 0.6 : far
-    const move = (bits & FAST ? MOVE * FASTER : MOVE) * wide
+    const move = (bits & FAST ? MOVE * FASTER : MOVE) * wide * this.pace
     let forward, left
     if (drag === PANS) {
       forward = this.forward.drag(dt, dy * PAN * far, keep)

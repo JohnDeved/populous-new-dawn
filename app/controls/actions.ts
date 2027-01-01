@@ -212,7 +212,15 @@ export class OwnActions extends Places<Action> implements Actions {
    */
   gameHasOtherKeys(): void {
     const all = [...this.bound]
-    for (const [, one] of all) if (one.key && this.isTaken(one.key)) one.key = ''
+    for (const [, one] of all) {
+      const first = inOrder(one.bound.key)
+      // Some have another first key beside W, A, S and D
+      if (one.first && one.first !== first) {
+        if (one.key === one.first) one.key = ''
+        one.first = first
+      }
+      if (one.key && this.isTaken(one.key)) one.key = ''
+    }
     for (const [name, one] of all) {
       const key = this.chosen(name)
       if (key) one.key = key

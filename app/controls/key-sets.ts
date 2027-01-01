@@ -74,6 +74,8 @@ const OWN: Record<string, number> = {
   'building 8': 253,
   'building 13': 254,
   'building 15': 255,
+  'team chat': 88,
+  beacon: 215,
   'deselect one': 256,
   'deselect several': 257,
   all: 258,

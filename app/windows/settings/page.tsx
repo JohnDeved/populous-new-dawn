@@ -81,6 +81,7 @@ export function SettingsPage(given: Given) {
       <Tabs pages={pages} open={page} onOpen={open} />
       <List key={page}>
         {page === GRAPHICS && <Look {...{ settings, presets }} />}
+        {page === CONTROLS && ownKeys.sets && <Habit {...{ settings }} sets={ownKeys.sets} />}
         {page === MODS && <ModList {...{ mods }} />}
         {[...groups].map(([group, members]) => (
           <section key={group ?? ''}>
@@ -157,6 +158,46 @@ function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
         onChange={name => name !== OWN && setPreset(settings, presets, name)}
       />
     </Row>
+  )
+}
+
+/** What the hands of a player know: the camera, the keys and the speeds at once. */
+const HABITS = { Stonehead: false, 'Version 1.5': true } as const
+const SPEEDS = { 'drag speed': 1, 'move speed': 1, 'turn speed': 1, 'turn faster': false }
+function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
+  const [gone, setGone] = useState<readonly string[]>([])
+  const [ours, theirs] = sets.names
+  const isSame = (isOld: boolean) =>
+    sets.now === (isOld ? theirs : ours) &&
+    // Only 2D-HD has another one
+    (settings.get('2d-hd') === 'off' || settings.get('original camera') === isOld) &&
+    Object.entries(SPEEDS).every(([name, value]) => settings.get(name) === value)
+  const now = Object.entries(HABITS).find(([, isOld]) => isSame(isOld))?.[0] ?? OWN
+  function choose(name: string) {
+    const isOld = HABITS[name as keyof typeof HABITS]
+    if (isOld === undefined) return
+    setGone(sets.choose((isOld ? theirs : ours)!))
+    settings.set('original camera', isOld)
+    for (const [speed, value] of Object.entries(SPEEDS)) settings.set(speed, value)
+    // The last one draws the page with the new keys
+    settings.set('original keys', isOld)
+  }
+  return (
+    <>
+      <Row
+        label="Play as in"
+        hint="Camera, keys and speeds at once. Version 1.5 is the one of the community, with the camera of 1998."
+      >
+        <Dropdown
+          value={now}
+          choices={[...Object.keys(HABITS), ...(now === OWN ? [OWN] : [])].map(
+            name => [name, name] as const
+          )}
+          onChange={choose}
+        />
+      </Row>
+      {gone.length > 0 && <Text small>These keys are gone: {gone.join(', ')}</Text>}
+    </>
   )
 }
 
@@ -255,6 +296,19 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
   )
 }
 
+/** The words of a key, always in the same order. */
+const inOrder = (words: unknown[]) => words.filter(Boolean).toSorted().join('+')
+/** In words, or nothing if it is no key of the list, such as Esc. */
+function userOf(ownKeys: OwnKeys, { code, key, ctrlKey, altKey, shiftKey, metaKey }: KeyPress) {
+  const own = /^[a-z]$/i.test(key) ? key.toUpperCase() : code.replace(/^(Key|Digit)/, '')
+  const held = [(ctrlKey || metaKey) && 'Ctrl', altKey && 'Alt', shiftKey && 'Shift']
+  const wanted = inOrder([...held, own])
+  const found = ownKeys
+    .list()
+    .find(row => [row.key, row.second].some(one => one && inOrder(one.split('+')) === wanted))
+  return found ? `This key is for: ${found.name}` : ''
+}
+
 /** The key of an action, and a second one below it. The small + asks for that. */
 function KeyRowOf({
   ownKeys,
@@ -266,11 +320,18 @@ function KeyRowOf({
   draw(): void
 }) {
   const [asks, setAsks] = useState(false)
+  /** Who has the key that he could not have. */
+  const [user, setUser] = useState('')
   const given = (isSecond: boolean) => ({
     onKey(event: KeyPress) {
       const done = ownKeys.change(action, event, isSecond)
+      setUser(done ? '' : userOf(ownKeys, event))
       if (done) draw()
       return done
+    },
+    onRest() {
+      setUser('')
+      if (isSecond) setAsks(false)
     },
     onClear() {
       ownKeys.clear(action, isSecond)
@@ -278,16 +339,11 @@ function KeyRowOf({
     },
   })
   return (
-    <Row label={name}>
+    <Row label={name} hint={user || undefined}>
       <div className="pop-both">
         <KeyField value={key} {...given(false)} />
         {second || asks ? (
-          <KeyField
-            value={second}
-            waitsAtOnce={asks}
-            onRest={() => setAsks(false)}
-            {...given(true)}
-          />
+          <KeyField value={second} waitsAtOnce={asks} {...given(true)} />
         ) : (
           key && <Button onClick={() => setAsks(true)}>+</Button>
         )}

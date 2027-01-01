@@ -40,7 +40,7 @@ function players(is16 = false) {
   give(256, 260)
   give(257, 260, 2)
   give(191, 9, 1)
-  // A chat for the team, which we do not have
+  // A chat for the team
   give(88, 'U')
   if (is16) {
     const table = file.ControlTable
@@ -218,7 +218,12 @@ test('what cannot be had is told, and the rest is there', { skip }, async () => 
     ['P', 'I', 'J'].map(key => ({ key: key.charCodeAt(0), flags: 0 }))
   )
   const left = sets.open(writeFile(file))!
-  assert.deepEqual(left.toSorted(), ['Lightning: key 27', 'Pause: J', 'Tornado: Q'])
+  assert.deepEqual(left.toSorted(), [
+    'Lightning: key 27',
+    'Pause: J',
+    'Show your team a place: I',
+    'Tornado: Q',
+  ])
   assert.deepEqual([shown('Pause'), shown('Blast'), shown('Lightning')], ['P or I', 'Q', ''])
   // They stay in the file
   const back = readFile(sets.save())!
@@ -228,14 +233,15 @@ test('what cannot be had is told, and the rest is there', { skip }, async () => 
 })
 
 test('a key that is changed after that goes into the file', { skip }, async () => {
-  const { sets, ownKeys } = await mission()
+  const { sets, ownKeys, shown } = await mission()
   sets.open(writeFile(players()))
   const blast = ownKeys.list().find(({ name }) => name === 'Blast')!
   const none = { shiftKey: false, ctrlKey: false, altKey: true, metaKey: false }
   assert.ok(ownKeys.change(blast.action, { code: 'KeyB', key: 'b', ...none }))
   const now = readFile(sets.save())!
   assert.deepEqual(keysOf(now, [227]), [{ key: 66, flags: 4 }])
-  assert.deepEqual(keysOf(now, [88]), [{ key: 85, flags: 0 }], 'what is not ours is still there')
+  assert.deepEqual(keysOf(now, [88]), [{ key: 85, flags: 0 }], 'the chat of a team')
+  assert.equal(shown('Chat with your team'), 'U')
   ownKeys.clear(blast.action)
   const then = readFile(sets.save())!
   assert.deepEqual(keysOf(then, [227]), [])
@@ -335,7 +341,7 @@ test('strange words behind a file bring no keys', { skip }, async () => {
   sets.open(writeFile({ ...firstFile(), Stonehead: { modern: true, keys } }))
   assert.equal(shown('Go to the selected'), 'Ctrl+Shift+B')
   // These have what they had at first
-  assert.deepEqual([shown('Next idle Brave'), shown('Dismantle building')], ['J', 'K'])
+  assert.deepEqual([shown('Next idle Brave'), shown('Dismantle building')], ['J', 'Shift+K'])
   const many = firstFile()
   for (let i = 0; i < 3000; i++)
     many.ControlTable.HoldActions.push(many.ControlTable.HoldActions[0]!)
@@ -346,17 +352,43 @@ test('a mod keeps its key when a file or a set comes', { skip }, async () => {
   const { sets, controls, ownKeys, shown } = await mission()
   controls.actions!.bind('zoom mod', { label: 'Zoom mod', key: 'F7' })
   const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
-  assert.ok(ownKeys.change('zoom mod', { code: 'KeyO', key: 'o', ...none }))
+  assert.ok(ownKeys.change('zoom mod', { code: 'Slash', key: '/', ...none }))
   for (const name of sets.names) {
     sets.choose(name)
-    assert.equal(shown('Zoom mod'), 'O')
+    assert.equal(shown('Zoom mod'), 'Slash')
     assert.equal(sets.now, name)
   }
   sets.open(writeFile(firstFile()))
-  assert.equal(shown('Zoom mod'), 'O')
+  assert.equal(shown('Zoom mod'), 'Slash')
   const file = firstFile()
-  setKeys(file, [227], [{ key: 79, flags: 0 }])
-  assert.deepEqual(sets.open(writeFile(file)), ['Zoom mod: O'])
+  setKeys(file, [227], [{ key: 191, flags: 0 }])
+  assert.deepEqual(sets.open(writeFile(file)), ['Zoom mod: Slash'])
+})
+
+test('the chat of a team and the beacon have the keys of 1.5', { skip }, async () => {
+  const one = await mission()
+  const keys = () =>
+    ['Chat with your team', 'Show your team a place', 'Toggle level statistics'].map(one.shown)
+  // I is for information beside W, A, S and D
+  assert.deepEqual(keys(), ['K', 'O', 'I'])
+  one.sets.choose('Original and 1.5')
+  assert.deepEqual(keys(), ['K', 'I', 'S'])
+  assert.equal(one.sets.now, 'Original and 1.5')
+  const file = readFile(one.sets.save())!
+  assert.deepEqual([keysOf(file, [88])[0]!.key, keysOf(file, [215])[0]!.key], [75, 73])
+  one.sets.choose('W A S D')
+  assert.deepEqual(keys(), ['K', 'O', 'I'])
+  // What the player has chosen stays
+  one.ownKeys.change('beacon', {
+    code: 'KeyX',
+    key: 'x',
+    ctrlKey: true,
+    shiftKey: false,
+    altKey: false,
+    metaKey: false,
+  })
+  one.controls.originalKeys = true
+  assert.equal(keys()[1], 'Ctrl+X')
 })
 
 test('a set comes before the key of a mod, and says so', { skip }, async () => {

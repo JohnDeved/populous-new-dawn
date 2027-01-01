@@ -221,7 +221,13 @@ export interface Wishes {
   settings: Settings
   controls: Pick<
     Controls,
-    'originalKeys' | 'originalCamera' | 'edge' | 'dragSpeed' | 'turnSpeed' | 'turnsFaster'
+    | 'originalKeys'
+    | 'originalCamera'
+    | 'edge'
+    | 'dragSpeed'
+    | 'moveSpeed'
+    | 'turnSpeed'
+    | 'turnsFaster'
   >
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
@@ -343,6 +349,16 @@ export function addSettings(wishes: Wishes): Part {
     range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
     standard: 1,
     set: value => void (controls.dragSpeed = value),
+  })
+  settings.add({
+    name: 'move speed',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Moving speed',
+    hint: 'For the keys, and for the edge of the screen.',
+    range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
+    standard: 1,
+    set: value => void (controls.moveSpeed = value),
   })
   settings.add({
     name: 'turn speed',

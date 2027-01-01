@@ -5,7 +5,17 @@
 import { createElement } from 'react'
 import type { Game } from '../../../bridge/game.ts'
 import { inMission, MENUS, MULTIPLAYER } from '../../../bridge/situation.ts'
-import type { Mods, Part, Room, Settings, Windows } from '../../parts.ts'
+import type {
+  Controls,
+  Mods,
+  Moment,
+  Part,
+  Picture,
+  Room,
+  Settings,
+  Sound,
+  Windows,
+} from '../../parts.ts'
 import { createPeople, type People } from './people.ts'
 import { RoomPage } from './room.tsx'
 import { TalkLayer } from './talk.tsx'
@@ -19,9 +29,21 @@ export interface Needs {
   /** For the name of the player. */
   settings: Pick<Settings, 'get'>
   mods: Pick<Mods, 'all'> & { rest(on: boolean): boolean }
+  controls: Pick<Controls, 'actions' | 'land'>
+  picture: Pick<Picture, 'project' | 'mapAt'>
+  sound: Pick<Sound, 'play'>
+}
+/** What lies over a match has to know. */
+export interface Over extends Pick<Needs, 'picture' | 'sound'> {
+  /** Called after each picture. */
+  readonly drawn: Set<(moment: Moment) => void>
+  /** Called by the key for the chat of the team. */
+  readonly asks: Set<() => void>
 }
 /** What the components get. */
 export interface Given extends Pick<Needs, 'game' | 'room' | 'settings'> {
+  /** Only over a match. */
+  over?: Over
   people: People
   /** The address of the page had a code that is none. */
   isWrong: boolean
@@ -33,7 +55,8 @@ export interface Given extends Pick<Needs, 'game' | 'room' | 'settings'> {
 
 /** The menu Multiplayer is ours. */
 export function createMatchWindow(needs: Needs): Part {
-  const { game, windows, room, settings, mods } = needs
+  const { game, windows, room, settings, mods, controls, picture, sound } = needs
+  const over: Over = { picture, sound, drawn: new Set(), asks: new Set() }
   let { link } = needs
   let shown: 'room' | 'talk' | undefined
   let close: (() => void) | undefined
@@ -43,6 +66,7 @@ export function createMatchWindow(needs: Needs): Part {
     room,
     settings,
     people: createPeople(room),
+    over,
     isWrong: false,
     hasMods: () => mods.all.some(({ on }) => on),
     onBack() {
@@ -78,6 +102,15 @@ export function createMatchWindow(needs: Needs): Part {
     const Page = now === 'room' ? RoomPage : TalkLayer
     close = windows.add(`match ${now}`, () => createElement(Page, given))
   }
+  // The controls have their keys. Without a team they do nothing, or open the chat for all
+  const { actions } = controls
+  actions?.add('team chat', (_, down) => {
+    if (down) for (const ask of over.asks) ask()
+  })
+  actions?.add('beacon', (_, down) => {
+    const land = down && shown === 'talk' ? controls.land?.() : undefined
+    if (land) room.show(land.x, land.y)
+  })
   // Not only with the next tick: when a match begins, the next one comes after its files
   room.on(look)
 
@@ -92,8 +125,10 @@ export function createMatchWindow(needs: Needs): Part {
       // The engine does not see what the player does here, and would begin the Rolling Demo
       if (shown === 'room') game.globals.menu_idle_since = game.milliseconds
     },
-    draw({ screen: { panel, scale, ratio } }) {
+    draw(moment) {
       if (shown !== 'talk') return
+      for (const tell of over.drawn) tell(moment)
+      const { panel, scale, ratio } = moment.screen
       const now = `${(panel * scale) / ratio}px`
       if (now === left) return
       left = now

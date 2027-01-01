@@ -64,7 +64,7 @@ export function notePresses(game: Game, log: MatchLog): () => void {
       return
     }
     // It opens the chat, but only after the next tick, and in a menu not at all. He types on all the same
-    if (code === 'KeyM' || letter === 'm') typed = now
+    if (['KeyM', 'KeyK'].includes(code) || letter === 'm' || letter === 'k') typed = now
     // The game has a line to type into, too
     if (globals.typed_text || globals.pointer_tool === TYPES || isMenuOpen(game)) return
     log.pressed(code, { ms: 0, ...situation() })

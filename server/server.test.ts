@@ -464,6 +464,63 @@ test('nobody fills the screens of the others with chat', () => {
   assert.ok(lines > 50 && lines < 100, `${lines}`)
 })
 
+test('only his own team reads and sees what a player shows it', () => {
+  const { a, b, place } = playing()
+  a.say({ ally: 'attack now' })
+  assert.deepEqual(
+    a.said.at(-1),
+    { chat: 'attack now', from: 0, team: true },
+    'he reads it himself'
+  )
+  a.say({ beacon: [5, 65535] })
+  assert.deepEqual(a.said.at(-1), { beacon: [5, 65535], from: 0 })
+  assert.ok(!b.said.some(news => news.team || news.beacon), 'and not the other one')
+  const many = () => a.said.filter(news => news.beacon).length
+  for (const beacon of [[1], [1, 2, 3], [-1, 0], [0, 0x10000], [0.5, 0], ['1', 2], 5, null, {}])
+    a.say({ beacon })
+  assert.equal(many(), 1)
+  // More than that would only be noise, and nobody is cut for it
+  for (let i = 0; i < 20; i++) a.say({ beacon: [i, 0] })
+  assert.equal(many(), 4)
+  pass(2000)
+  a.say({ beacon: [7, 7] })
+  assert.equal(many(), 5)
+  assert.equal(a.socket.readyState, 1)
+  const cat = place.join('cat', { watch: '1' })
+  a.say({ ally: 'secret' })
+  cat.say({ ally: 'I am not in a team' })
+  assert.ok(!cat.said.some(news => news.chat))
+})
+
+test('two against two: the ally reads it, also after a break, and the others do not', () => {
+  const place = new Place()
+  const all = ['ann', 'bob', 'cat', 'dan'].map((name, i) => place.join(name, i ? {} : { new: '1' }))
+  const [a, b, c, d] = all
+  const teamOf = (seat: number) => a!.room().seats[seat]!.team
+  b!.say({ team: teamOf(0) })
+  d!.say({ team: teamOf(2) })
+  for (const one of all) one.ready()
+  a!.say({ start: true })
+  assert.ok(a!.room().playing)
+  a!.say({ ally: 'left side' })
+  b!.say({ beacon: [100, 200] })
+  for (const one of [a!, b!]) {
+    assert.ok(one.said.some(news => news.chat === 'left side' && news.team))
+    assert.ok(one.said.some(news => news.beacon && news.from === b!.room().you))
+  }
+  for (const one of [c!, d!]) assert.ok(!one.said.some(news => news.chat || news.beacon))
+  b!.gone()
+  const back = place.join('bob')
+  a!.say({ ally: 'are you there?' })
+  assert.equal(back.said.at(-1)!.chat, 'are you there?')
+  // Who is out can still speak, but shows nothing
+  b!.say({ leave: true })
+  back.say({ leave: true })
+  const { length } = a!.said
+  back.say({ beacon: [1, 1] })
+  assert.ok(!a!.said.slice(length).some(news => news.beacon))
+})
+
 test('dead lines take no place from people, and a player with a seat always comes back', () => {
   const { place, a } = playing()
   // Refused lines whose pages do not hang up
