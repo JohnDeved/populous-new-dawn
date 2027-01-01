@@ -108,6 +108,8 @@ export function stage(game: Game, { people = 30, storm = false, armageddon, bare
   })
 }
 
+/** See `Result.lost`. */
+const OFTEN = 20
 /** One number for a turn and the sound in it. */
 const IN_TURN = 0x1000
 /** What somebody hears of people and things: how often each sound in each turn, and the attack groups by themselves. */
@@ -201,6 +203,8 @@ export interface Result {
   healed: boolean
   /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
   sounds: number[]
+  /** And the kinds that he has heard less than half as often, of those that come again and again. */
+  lost: number[][]
   /** Voices for attack groups in the plain game, and for each of the same players how his were different. */
   marches: {
     all: number
@@ -472,6 +476,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   )
   ticks.sort((a, b) => a - b)
   const at = (part: number) => ticks[Math.floor(ticks.length * part)] ?? 0
+  // Some others belong to the ticks. The plain game has none
+  const kinds = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
   return {
     ...result,
     turns: Math.min(...turns),
@@ -479,11 +485,16 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ends: pages.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
-    sounds: there.map(({ ears, silent }) => {
-      // Some belong to the ticks. The plain game has none
-      const both = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
-      return ears!.count(both, silent) / heard.count(both, silent)
-    }),
+    sounds: there.map(
+      ({ ears, silent }) => ears!.count(kinds, silent) / heard.count(kinds, silent)
+    ),
+    lost: there.map(({ ears, silent }) =>
+      [...kinds].filter(kind => {
+        const one = new Set([kind])
+        const all = heard.count(one, silent)
+        return all >= OFTEN && ears!.count(one, silent) < all / 2
+      })
+    ),
     marches: {
       all: marches.length,
       players: there.map(({ ears, silent }) => {
