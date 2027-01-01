@@ -424,7 +424,8 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 
 **From other games,** and for both gameplays unless it says more:
 
-- **J, the next idle Brave:** the nearest first, then all in the order of the tribe. He is chosen alone (0x7b), and the camera flies to him. Idle is what the page of the followers counts as idle.
+- **J, the next idle Brave:** the nearest first, then all in the order of the tribe. He is chosen alone (0x7b), and the camera flies to him. The order does nothing for somebody who is chosen already, so among others he is let go first (0x2a). Idle is what the page of the followers counts as idle.
+- **Shift+J, one more of them:** he joins those who are chosen (0x2a), and the camera stays. It is the one nearest to the last one, or to what the player sees if that one is no longer chosen. Fast presses of these keys and of U wait for each other, because each depends on who is chosen then (`people-keys.ts`).
 - **A double click on an own person** chooses all of his kind within 12 cells of him, in improved gameplay. Those in buildings and vehicles stay where they are, so no hut loses its people. It is order 0x55 for the idle and for the busy ones, with "only nearby" (0x5f) on meanwhile. Two clicks are what the browser calls a double click. The Shaman has nobody of her kind.
 - **Two taps of a group key** within 350 ms fly to its first member. The original does nothing more at the second tap.
 - **A second key** is an action of its own for `OwnActions`, with " (2)" behind its name (`second.ts`). So it is kept, refused and exchanged as all others. For an action of the original it asks the condition of its row and calls `process_cmd`, as the key does.

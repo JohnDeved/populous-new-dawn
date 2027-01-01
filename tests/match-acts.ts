@@ -230,6 +230,16 @@ export function acts(hand: Hand): Record<string, Act> {
       'choose brave; choose warrior; choose brave',
       'chosen warrior',
     ],
+    'an idle Brave joins': [
+      () => (click('warrior'), hand.ownKey('add idle')),
+      'choose warrior; choose in panel brave',
+      'chosen brave+warrior',
+    ],
+    'and the key for one leaves him alone': [
+      () => (click('warrior'), hand.ownKey('add idle'), run(600), hand.ownKey('idle')),
+      'choose warrior; choose in panel brave; choose in panel brave; choose brave',
+      'chosen brave; panel warrior; camera',
+    ],
     'a guard post, clicked': [() => click('post'), 'box', 'nothing'],
     'let go': [() => (click('brave'), click(away, RIGHT)), 'choose brave; let go', 'nothing'],
     'let go, key': [() => (click('brave'), key('Shift+Escape')), 'choose brave; let go', 'nothing'],

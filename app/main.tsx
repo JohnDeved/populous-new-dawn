@@ -122,7 +122,7 @@ async function start() {
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
   /** So many more people, see `createCrowd`. */
-  const crowd = Math.max(Number(address.get('crowd')), 0)
+  const crowd = Math.max(Math.floor(Number(address.get('crowd'))), 0)
   const isBattle = crowd > 0 && !address.has('levels') && !address.has('missions')
   /** The mission to begin with. Without a number the program starts with its title page. */
   const asked = Number(address.get('mission') ?? (isBattle ? WIDEST : 0))

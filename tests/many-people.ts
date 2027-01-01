@@ -1,8 +1,8 @@
 /** A picture with many people, without a graphics card. */
-import { Game } from '../bridge/game.ts'
+import { Game, offsets } from '../bridge/game.ts'
 import { readProgram } from '../bridge/built.ts'
 import { crowd, Hand } from '../app/developer/crowd.ts'
-import { Banks, offsets } from '../app/picture/banks.ts'
+import { Banks } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Finished } from '../app/picture/finished.ts'
 import { STANDARD } from '../app/picture/looks.ts'

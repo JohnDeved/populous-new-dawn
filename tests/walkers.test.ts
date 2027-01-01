@@ -1,11 +1,11 @@
 /** In a crowd the graphics card places the people who are only their picture. It has to put them where the list would. */
+import { offsets } from '../bridge/game.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Hand } from '../app/developer/crowd.ts'
 import type { Moment } from '../app/parts.ts'
-import { offsets } from '../app/picture/banks.ts'
 import { FRAME, PERSON } from '../app/picture/objects.ts'
 import { type Pointable, Pointer } from '../app/picture/pick.ts'
 import { FINISHED, type Sorted, WHITE } from '../app/picture/sorted.ts'

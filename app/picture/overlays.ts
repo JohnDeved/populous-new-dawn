@@ -2,10 +2,10 @@
  * Marks on the world: plans and places for buildings, the selection box, the brackets around a
  * person. All are entries of the sorted list.
  */
-import type { Game } from '../../bridge/game.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import { NEAR_GROUND, SELECTED, SPELL_IN_HAND } from '../../bridge/situation.ts'
 import type { Moment, Part } from '../parts.ts'
-import { type Banks, offsets } from './banks.ts'
+import type { Banks } from './banks.ts'
 import { Box, FULL, LAST_CELL } from './box.ts'
 import { Facet, isInPicture } from './facet.ts'
 import { MAP } from './ground.ts'

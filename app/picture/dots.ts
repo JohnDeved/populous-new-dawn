@@ -1,6 +1,5 @@
 import { beacons, MARK } from '../../bridge/beacon.ts'
-import type { Game } from '../../bridge/game.ts'
-import { offsets } from './banks.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import type { Colours } from './colours.ts'
 import { type Flat, rgb, SHAPE } from './flat.ts'
 import { Moving } from './moving.ts'
