@@ -18,8 +18,10 @@ import { disturb, manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
+/** `object.class` of who has fallen. */
+const FALLEN = 10
 /** Pictures of people reach less than so many texels below their feet. */
-const SOLE = 6
+const SOLE = 8
 /** `Camera.pitch`, 2048 around: straight down. */
 const STEEP = 1536
 /** Numbers of an entry, and of a walker. */
@@ -75,7 +77,7 @@ for (const isLit of [false, true])
       const camera = new CameraMan(game)
       const screen = screenOf({ width: 1280, height: 720, ratio: 1 }, { panel: 100 })
       const flags = offsets(game, 'person').selection_flags!
-      let [seen, lists, somebody] = [0, 0, 0]
+      let [seen, lists, somebody, fallen] = [0, 0, 0, 0]
       // Some stand on towers or in boats
       const raise = () => {
         const { support_height } = offsets(game, 'person')
@@ -177,11 +179,11 @@ for (const isLit of [false, true])
         }
         const placed = Array.from({ length: walkers.isSeen ? walkers.count : 0 }, (_, one) => {
           const entry = cardEntry(walkers, one, view, isLit, unitOf)
-          const id = things.id[walkers.thing[one]!]!
-          assert.ok(
-            !(game.engine.bytes[things.address[walkers.thing[one]!]! + flags]! & SELECTED),
-            `${id}`
-          )
+          // Who has fallen has no such flags: there the byte means something else
+          const who = game.object(things.id[walkers.thing[one]!]!)!
+          const isSelected = game.engine.bytes[who.address + flags]! & SELECTED
+          fallen += Number(who.class === FALLEN)
+          assert.ok(who.class === FALLEN || !isSelected, `${who.id}`)
           return entry
         })
         const both = groupsOf([...mine.entries, ...placed])
@@ -196,6 +198,7 @@ for (const isLit of [false, true])
           `${more.length} too many`
         )
       }
+      assert.ok(fallen > 500, `only ${fallen} times somebody who has fallen`)
       assert.ok(seen > 60, `only ${seen} pictures with the card`)
       // Not for each picture: only when somebody moved on, was selected, or the camera turned
       assert.ok(lists < 100, `${lists} lists`)

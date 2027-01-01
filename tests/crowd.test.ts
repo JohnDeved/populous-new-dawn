@@ -1,7 +1,7 @@
 // Thousands of people: more than the original has room for. Needs the built engine and the packs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createCrowd, crowd, Hand } from '../app/developer/crowd.ts'
+import { createCrowd, crowd, Hand, WIDEST } from '../app/developer/crowd.ts'
 import { checksum } from '../app/developer/recording.ts'
 import { comesSoon } from '../bridge/ahead.ts'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
@@ -30,9 +30,11 @@ const PLACE = 0x3d
 const AT_REST = 19
 /** `state` of who fights. */
 const FIGHTS = 25
+/** And of who meets an enemy, and who follows an order. */
+const [MEETS, FOLLOWS] = [29, 10]
 
-const newGame = async (saved = new Map<string, Uint8Array>()) => {
-  await files.load('core', `mission ${MISSION}`)
+const newGame = async (saved = new Map<string, Uint8Array>(), mission = MISSION) => {
+  await files.load('core', `mission ${mission}`)
   const game = new Game(readProgram(), {
     readFile: path => saved.get(path) ?? files.read(path),
     writeFile: (path, content) =>
@@ -80,7 +82,7 @@ test('a crowd has room, and the player can still send people', { skip }, async (
 
   play(game, 40)
   const { state, player } = game
-  assert.ok(state.order_count > 2000, `${state.order_count} orders`)
+  assert.ok(state.order_count > ORDERS, `${state.order_count} orders`)
   assert.ok(ordersOf(game, 0, ORDERS) < LEFT, 'the player has his 800 for himself')
   // Both tribes have about half of them, and some have fallen
   assert.ok(player.people_count > MANY / 4)
@@ -316,12 +318,55 @@ test(
     play(game, 60)
     fill(game, 4000)
     play(game, 50)
-    let fights = 0
-    game.each(({ state }) => void (fights += Number(state === FIGHTS)), PERSON)
+    let [fights, attacks] = [0, 0]
+    game.each(({ state, address }) => {
+      fights += Number(state === FIGHTS)
+      attacks += Number(game.view('person', address).immediate_order > FIRST_MORE)
+    }, PERSON)
     assert.ok(fights > 1200, `${fights} fight`)
     const [usual, more] = [ordersOf(game, 0, ORDERS), ordersOf(game, FIRST_MORE + 1, MORE - 1)]
-    assert.ok(more > 2000, `${more} more orders`)
+    assert.ok(more > ORDERS, `${more} more orders`)
     assert.equal(usual + more, game.state.order_count)
+    // Who sees enemies from the same cell has the same order
+    assert.ok(attacks > 1.5 * more, `${more} orders for ${attacks}`)
+  }
+)
+
+test(
+  'of 14,000 on the widest field nearly all fight, and the camera sees it',
+  { skip },
+  async () => {
+    const game = await newGame(undefined, WIDEST)
+    const part = createCrowd(game, 14_000)
+    game.start(WIDEST, 'single')
+    part.mission!()
+    // People who meet somebody are about to fight, and Firewarriors shoot while they follow their order
+    const busy = new Set([FIGHTS, MEETS, FOLLOWS])
+    const { player } = game
+    let [x, y] = [0, 0]
+    for (let i = 0; i < 30; i++) {
+      part.turn!()
+      // Without the page the engine moves the camera on later
+      if (i === 2) [x, y] = [player.camera_x, player.camera_y]
+      play(game, 1)
+    }
+    const states = new Map<number, number>()
+    let near = 0
+    game.each(({ state, x: atX, y: atY }) => {
+      states.set(state, (states.get(state) ?? 0) + 1)
+      const far = (way: number) => Math.abs((way << 16) >> 16)
+      near += Number(Math.max(far(atX - x), far(atY - y)) < 12 * CELL)
+    }, PERSON)
+    const all = people(game)
+    const inFights = states.get(FIGHTS)! + states.get(MEETS)!
+    const withThem = [...states].reduce(
+      (sum, [state, many]) => sum + (busy.has(state) ? many : 0),
+      0
+    )
+    assert.ok(all > 12_000, `${all} people`)
+    assert.ok(inFights > 0.65 * all, `${inFights} of ${all} fight`)
+    assert.ok(withThem > 0.9 * all, `${withThem} of ${all} fight or go there`)
+    assert.ok(near > 2000, `${near} around the camera`)
   }
 )
 
@@ -440,7 +485,7 @@ test('a crowd keeps its orders in the menu, and loses them with its level', { sk
   for (const begin of [() => game.restart(), () => game.start(MISSION, 'single')]) {
     fill(game, 2000)
     play(game, 60)
-    assert.ok(ordersOf(game, FIRST_MORE + 1, MORE - 1) > 1000)
+    assert.ok(ordersOf(game, FIRST_MORE + 1, MORE - 1) > 500)
     assert.ok(agree(game))
     // Back from the main menu into the mission that goes on
     game.open()

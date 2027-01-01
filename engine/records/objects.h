@@ -27,7 +27,7 @@ enum class Kind : u8 {
 
 constexpr int object_kinds = 12;
 constexpr int most_objects = 2000;       // with number 0, which is none
-constexpr int most_in_crowd = 16384;     // the same with SessionFlag2::crowd
+constexpr int most_in_crowd = 24576;     // the same with SessionFlag2::crowd
 constexpr int first_high_object = 640;   // below it lie buildings, plans and trees, whose numbers must be small
 constexpr int first_short_lived = 1840;  // smoke, splashes and the like
 
@@ -355,7 +355,7 @@ extern "C" {
  * Ours: the objects of a crowd from number `most_objects` on. They lie behind the memory of the original and behind the
  * table `object_by_id`, which has another place in the browser because it is longer there, see wasm.py.
  */
-inline Object *more_objects() { return reinterpret_cast<Object *>(0xd20000); }
+inline Object *more_objects() { return reinterpret_cast<Object *>(0xd28000); }
 
 /** The object with this number, or none. It may be dead already. */
 inline Object *find(ObjectId id) { return object_by_id[u16(id)]; }

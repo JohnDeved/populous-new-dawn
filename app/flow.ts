@@ -317,7 +317,7 @@ export function createFlow(needs: Needs): Flow {
   /** Plays the ticks that are due, and the next one if the controls cannot wait. */
   function step(time: number) {
     if (!ready) return
-    game.turnParts = Math.ceil(game.tickLength / Math.max(time - before, 1))
+    game.turnParts = partsOf(game.tickLength / Math.max(time - before, 1))
     before = time
     let hasTick = false
     const hurries = () => controls.hurries === true
@@ -382,3 +382,10 @@ export function createFlow(needs: Needs): Flow {
     },
   }
 }
+
+/**
+ * So many parts a turn of a crowd has, if so many pictures come in a tick. The last one is done before the next tick:
+ * there the list of all people is made, which takes as long as a part.
+ */
+export const partsOf = (pictures: number): number =>
+  pictures <= 1 ? 1 : Math.max(Math.floor(pictures + 0.1), 2)

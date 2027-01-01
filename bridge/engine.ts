@@ -32,7 +32,7 @@ export type GameFunction = (...given: number[]) => number
 
 const PAGE = 65536
 /** Memory the game asks for starts here, behind the original program and the objects of a crowd (MOVED in engine/wasm.py). */
-export const HEAP = 0xfa0000
+export const HEAP = 0x1110000
 
 export class Engine {
   readonly description: Description

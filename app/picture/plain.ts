@@ -7,18 +7,20 @@ import type { Sorted } from './sorted.ts'
 const UNKNOWN = -1
 /** `object.render_flags`, `flags3` and `flags4` of somebody who is more than his picture, or changes by himself. */
 const [SEE_THROUGH, IN_FLIGHT] = [0x4000, 0xa000]
-const [OWN_BIAS, SHIMMER, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
+const [OWN_BIAS, WEAK, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
 const [DISGUISED, HYPNOTISED, UNSEEN] = [0x20, 0x4000, 0x400000]
 /** In `kindOf`, over the model. */
 const FLIES = 0x8000
-const AROUND = OWN_BIAS | SHIMMER | SHIELD | BLOODLUST
+const AROUND = OWN_BIAS | SHIELD | BLOODLUST
 const CHANGES = DISGUISED | HYPNOTISED
+/** `object.class` of people. Who has died is a thing of its own, and nobody can select that. */
+const PEOPLE = 1
 /** The animation that somebody UNSEEN has. */
 const NOBODY = 0x60
 
 /**
  * People who are only their picture: no light around them, no mark over them, and nobody sees through them. That are
- * nearly all of a crowd. They stay known, by their number in the game, as long as they wear the same. Then the next
+ * nearly all of a crowd, also those who have fallen. The light around weak people is left out there. They stay known, by their number in the game, as long as they wear the same. Then the next
  * step of their walk is only looked up. Between two ticks only the player's hand changes something: whom he selects.
  */
 export class Plain {
@@ -43,6 +45,8 @@ export class Plain {
   private version = -1
   private finished = -1
   private lit = false
+  /** Flags of who has a light around him. */
+  private around = AROUND | WEAK
   private readonly game: Game
   private readonly banks: Banks
   private readonly at
@@ -54,10 +58,12 @@ export class Plain {
   }
 
   /** A new picture begins. All are forgotten if their pictures have other places now. */
-  begin({ version }: Things, { finished, lit }: Sorted): void {
+  begin({ version, crowd }: Things, { finished, lit }: Sorted): void {
     this.version = version
     const painted = finished ? finished.version : -1
-    if (painted === this.finished && lit === this.lit) return
+    const around = crowd === 1 ? AROUND : AROUND | WEAK
+    if (painted === this.finished && lit === this.lit && around === this.around) return
+    this.around = around
     this.finished = painted
     this.lit = lit
     this.heading.fill(UNKNOWN)
@@ -147,7 +153,7 @@ export class Plain {
     const { at } = this
     return !(
       data.getUint16(address + at.render_flags, true) & SEE_THROUGH ||
-      data.getUint32(address + at.flags3, true) & AROUND ||
+      data.getUint32(address + at.flags3, true) & this.around ||
       data.getUint32(address + at.flags4, true) & CHANGES ||
       this.isMarked(address)
     )
@@ -155,7 +161,10 @@ export class Plain {
 
   /** Selected, or in a group that may have its number over him. */
   private isMarked(address: number): boolean {
-    return this.game.engine.bytes[address + this.at.selection_flags] !== 0
+    const { bytes } = this.game.engine
+    return (
+      bytes[address + this.at.selection_flags] !== 0 && bytes[address + this.at.class] === PEOPLE
+    )
   }
 }
 

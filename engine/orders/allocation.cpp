@@ -27,10 +27,17 @@ static i16 allocate_more() {
   return 0;
 }
 
+/**
+ * With a crowd: the last order to attack around a cell, by what it says. All who see enemies from the same cell do the
+ * same, so one order is enough for them. Else thousands would need one each, and there are not so many.
+ */
+static u16 attack_orders[1 << 14];
+
 #ifdef __wasm__  // the judge has no address for it
 void begin_crowd() {
   forget_full_cells();
   for (int i = 0; i < more_orders; i++) game_state.orders[first_more_order + i] = {};
+  for (u16 &order : attack_orders) order = 0;
 }
 #endif
 
@@ -49,4 +56,28 @@ HOOKABLE i16 allocate_person_order() {
     return number;
   }
   return 0;
+}
+
+static u16 &last_attack_order(u32 target, u8 flags) {
+  const u32 mixed = (target ^ flags << 24) * 0x9e3779b1;
+  return attack_orders[mixed >> 18];
+}
+
+static bool says(const Order &order, u32 target, u8 flags) {
+  return order.references > 0 && order.is(OrderCommand::attack_area_by_itself) && order.flags == flags &&
+         order.a == u16(target) && order.b == target >> 16;
+}
+
+u16 order_to_attack_around(PackedCell centre, u8 reach, u8 flags) {
+  u32 target = reach << 24 | reach << 16 | u16(centre);
+  const bool is_crowd = orders_itself();
+  if (is_crowd) {
+    const u16 known = last_attack_order(target, flags);
+    if (known && says(game_state.orders[known], target, flags)) return known;
+  }
+  const i16 order = allocate_person_order();
+  if (order == 0) return 0;
+  fill_order(order, OrderCommand::attack_area_by_itself, &target, flags);
+  if (is_crowd) last_attack_order(target, flags) = order;
+  return order;
 }

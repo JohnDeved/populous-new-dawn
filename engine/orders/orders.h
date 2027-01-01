@@ -10,6 +10,8 @@ extern "C" {
   void fill_order(i16 order, OrderCommand command, u32 *target, u8 flags);
   /** Put it into a place of his queue. -1 makes it the immediate order. */
   void attach_person_order(Object *person, u16 order, i8 place);
+  /** People like him in his cell, who do the same, get this order too, as an immediate one. */
+  void share_combat_order(const Object *person, u32 order);
   void remove_current_order(Object *person);
   u32 order_walk_to(Object *person, MapPoint *goal);
   void order_build(Object *person, Object *plan);
@@ -46,6 +48,12 @@ inline const Order *current_order(const Object &person) {
   const u16 order = part.immediate_order ? part.immediate_order : part.orders[part.order_cursor];
   return order ? &game_state.orders[order] : nullptr;
 }
+
+/**
+ * The order of somebody who attacks the area around him by himself, so many half cells to each side. 0: none is left.
+ * With a crowd it can be one that others have.
+ */
+u16 order_to_attack_around(PackedCell centre, u8 reach, u8 flags);
 
 /** The record behind this one. With a crowd the others follow after the last one of the original. */
 inline Order *next_order(Order *order) {

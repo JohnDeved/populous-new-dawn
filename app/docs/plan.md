@@ -58,7 +58,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 | `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
-| `&crowd=4000` | each mission with so many more people of two tribes around the player's place, as far as there is land for them, and up to about 15,000. Without saves and reports |
+| `&crowd=4000` | each mission begins with a battle of so many more people of two tribes, on the widest field of its map, and the camera goes there. Up to about 20,000. Without `mission` it is mission 16, which has the widest. Without saves and reports |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
 | `&state`, `&performance`, `?speedtest`, `?speedtest=HD day,HD night` | numbers. The speed test can play some of its scenes only |
 | `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |

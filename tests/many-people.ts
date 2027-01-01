@@ -26,7 +26,12 @@ export async function manyPeople(isLit: boolean, many: number) {
   for (let i = 0; i < 20; i++) game.turn()
   const { player } = game
   crowd(new Hand(game), many, player.camera_x / 512, player.camera_y / 512)
-  for (let i = 0; i < 5; i++) game.turn()
+  // Some fall, and lie there from then on
+  const { life } = offsets(game, 'person')
+  game.each(({ id, address }) => {
+    if (id % 9 === 0) game.engine.data.setInt16(address + life!, 0, true)
+  }, 1)
+  for (let i = 0; i < 12; i++) game.turn()
 
   const colours = new Colours(game, files)
   colours.mission()
@@ -57,11 +62,11 @@ export async function manyPeople(isLit: boolean, many: number) {
   return { game, things, view, create }
 }
 
-/** `object.render_flags` of who flies through the air, and `flags4` of who is not seen himself. */
-const [IN_FLIGHT, UNSEEN] = [0x8000, 0x400000]
-/** Some fly after a turn, and some are only a shape for a while, as in a battle. */
+/** `object.render_flags` of who flies through the air, `flags3` of who is weak, and `flags4` of who is not seen himself. */
+const [IN_FLIGHT, WEAK, UNSEEN] = [0x8000, 0x1000, 0x400000]
+/** Some fly after a turn, some are weak, and some are only a shape for a while, as in a battle. */
 export function disturb(game: Game, things: Things): void {
-  const { render_flags, flags4 } = offsets(game, 'object')
+  const { render_flags, flags3, flags4 } = offsets(game, 'object')
   const { data } = game.engine
   for (let i = 0; i < things.count; i++) {
     if (things.kind[i] !== PERSON) continue
@@ -71,6 +76,7 @@ export function disturb(game: Game, things: Things): void {
       data.setUint32(at, is ? now | flag : now & ~flag, true)
     }
     set(address + render_flags!, IN_FLIGHT, (i + game.state.turn) % 7 === 0)
+    set(address + flags3!, WEAK, (i + game.state.turn) % 5 === 0)
     set(address + flags4!, UNSEEN, (i + game.state.turn) % 11 === 0)
   }
 }

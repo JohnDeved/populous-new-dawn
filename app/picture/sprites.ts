@@ -32,7 +32,7 @@ const SHAMAN = 7
 /** `object.render_flags` */
 const [TRAIL, SEE_THROUGH, IN_FLIGHT] = [0x40, 0x4000, 0xa000]
 /** `object.flags3` */
-const [OWN_BIAS, SHIMMER, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
+const [OWN_BIAS, WEAK, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
 /** `object.flags4` */
 const [DISGUISED, GONE, HYPNOTISED, UNSEEN] = [0x20, 0x800, 0x4000, 0x400000]
 /** `render_state_flags`: the key that shows how hurt people are. */
@@ -40,7 +40,7 @@ const LIVES = 8
 /** Element bits. */
 const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
-const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
+const [ARROW, BLOODLUST_LIGHT, WEAK_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
 /** `object.model` of the dust around what sinks into the ground. */
 const GROUND_DUST = 0x33
@@ -225,8 +225,7 @@ export class Sprites {
     const { bytes, data } = game.engine
     const address = things.address[i]!
     const id = things.id[i]!
-    if (!plain.isPlain(address) || bytes[address + at.class] !== 1) return false
-    if (bytes[address + at.model] === SHAMAN) return false
+    if (!plain.isPlain(address) || this.isLarge(address)) return false
     const type = things.type[i]!
     const clothes = bytes[type + this.type.person_type_1]!
     const variant = bytes[type + this.type.person_type_2]!
@@ -238,6 +237,13 @@ export class Sprites {
     this.dress(frame, flies, tribe, clothes, variant)
     if (sorted.finished!.person(known, frame, worn, this.wears) < 0) return false
     return plain.keep(id, address, facing, known)
+  }
+
+  /** A Shaman, or what is left of her. */
+  private isLarge(address: number): boolean {
+    const { at } = this
+    const { bytes } = this.game.engine
+    return bytes[address + (bytes[address + at.class] === 1 ? at.model : at.link)] === SHAMAN
   }
 
   private readonly supportOf = (address: number): number =>
@@ -441,7 +447,7 @@ export class Sprites {
     const frame = animations.frames[animations.start[animation]! + step]!
     const height = size.of(animations.height[frame]!)
     if (showsLives && group === 1 && own === me) {
-      if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
+      if (!(flags3 & WEAK || flags4 & GONE)) this.life(address, height)
     }
     this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
     if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
@@ -454,7 +460,9 @@ export class Sprites {
     this.painted(x - size.cut(width / 2), y - height, width, height)
     // From here on lights and marks
     this.sorted.kind = SHINES + 1.6
-    if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
+    // In a crowd there are too many of them
+    if (flags3 & WEAK && this.things.crowd < 1)
+      this.light(WEAK_LIGHT + (clock % 10), (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {
       this.shield(data.getUint16(address + at.id, true) + clock, height, tribe)
     }

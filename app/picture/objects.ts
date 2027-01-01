@@ -26,6 +26,8 @@ const [SCALE, TILT, ROLL] = [0x68, 0x6c, 0x6e]
 const [CROWD, FOLLOWS] = [[800, 1200], 1] as const
 /** `object.class` of sparks and the like. Their records are used again in the same turn. */
 const SPARK = 7
+/** `object.model` of the dust that fighting people raise, and of eight puffs so many are left out in a crowd. */
+const [DUST, TOO_MANY] = [3, 6]
 /** `object.flags3`: moves smoothly between two turns. */
 const SMOOTH = 0x100
 /** `level_flags`: only cells with the flag are seen. */
@@ -280,6 +282,7 @@ export class Things {
     const { data, bytes } = game.engine
     const cells = game.state.cells
     const table = game.globals.object_by_id
+    const missing = TOO_MANY * this.crowd
     const fog = bytes[game.engine.address('level_flags')]! & FOG
     for (let i = 0; i < around.length; i += 2) {
       const column = (cellX + around[i]! + CELLS) & (CELLS - 1)
@@ -295,7 +298,11 @@ export class Things {
         const next = data.getUint16(address + at.cell_next, true)
         let type = types + bytes[address + at.draw_type]! * DRAW_TYPE
         let kind = bytes[type]!
-        if (!(data.getUint16(address + at.render_flags, true) & HIDDEN)) {
+        const isOut =
+          id % 8 < missing &&
+          bytes[address + at.class] === SPARK &&
+          bytes[address + at.model] === DUST
+        if (!isOut && !(data.getUint16(address + at.render_flags, true) & HIDDEN)) {
           if (kind === LINKED) {
             // Shows the model of another object, for example of a vehicle that carries it
             id = data.getUint16(address + LINK, true)

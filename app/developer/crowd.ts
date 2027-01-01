@@ -6,12 +6,19 @@ import type { Part } from '../parts.ts'
 const [CELL, MAP] = [512, 128]
 /** `object.class` of people, and models of them. */
 const PERSON = 1
-const [BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [2, 3, 4, 6]
-const FIGHTERS = [BRAVE, WARRIOR, PREACHER, FIREWARRIOR]
+const [BRAVE, WARRIOR, FIREWARRIOR] = [2, 3, 6]
+/** No Preachers: whom they preach to sits down and does not fight. */
+const FIGHTERS = [BRAVE, WARRIOR, WARRIOR, FIREWARRIOR]
 /** So many stand on a cell, in a row and in rows. */
 const [ACROSS, DOWN] = [3, 2]
 /** Bytes of a cell and of a category of land, their places, and the bit of a category that is all land. */
 const [CELL_SIZE, CATEGORY, CATEGORY_SIZE, ALL_LAND] = [16, 12, 14, 1]
+/** The mission with the widest fields, for `&crowd` without a mission. */
+export const WIDEST = 16
+/** Turns until a mission has shown its people. */
+const OPENS = 6
+/** Units of height that the corners of level ground differ by at most. */
+const LEVEL = 60
 
 /** Puts things into the world. All places are cells of the map, with fractions. */
 export class Hand {
@@ -57,6 +64,39 @@ export class Hand {
 }
 
 /**
+ * The middle of the widest field of the map, where a square of so many cells has the most land, and the most of it
+ * level. A battle is best to see there.
+ */
+export function widestField(hand: Hand, across: number): readonly [number, number] {
+  const { engine } = hand.game
+  const all = Array.from({ length: MAP * MAP }, (_, at) => at)
+  const heights = all.map(at =>
+    engine.call('calc_point_height', (at % MAP) * CELL, Math.floor(at / MAP) * CELL)
+  )
+  /** The sum of `across` cells in a row, for each place, round the world. */
+  const sums = (values: readonly number[], step: number, size: number) =>
+    values.map((_, at) => {
+      let sum = 0
+      const line = Math.floor(at / step) % size
+      for (let i = 0; i < across; i++) {
+        const other = (line + i - (across >> 1) + size) % size
+        sum += values[at + (other - line) * step]!
+      }
+      return sum
+    })
+  const worth = all.map(at => {
+    const [x, y] = [at % MAP, Math.floor(at / MAP)]
+    if (!hand.isLand(x, y)) return 0
+    const [right, down] = [(x + 1) % MAP, ((y + 1) % MAP) * MAP]
+    const corners = [at, y * MAP + right, down + x, down + right].map(corner => heights[corner]!)
+    return Math.max(...corners) - Math.min(...corners) < LEVEL ? 2 : 1
+  })
+  const best = sums(sums(worth, 1, MAP), MAP, MAP)
+  const at = best.indexOf(Math.max(...best))
+  return [at % MAP, Math.floor(at / MAP)]
+}
+
+/**
  * So many people of all kinds that fight, of two tribes in turns, on the land around a place. Returns how many there
  * was room for.
  */
@@ -87,21 +127,32 @@ export function crowd(
   return made
 }
 
-/** `&crowd=4000` in the address: each mission begins with so many more people around the player's. */
+/** `&crowd=4000` in the address: each mission begins with a battle of so many more people, on its widest field. */
 export function createCrowd(game: Game, many: number): Part {
   const hand = new Hand(game)
   game.crowd = true
   let waits = false
+  let field: readonly [number, number] | undefined
   return {
     // Not in a match, a demo or a loaded game, nor again in a mission that goes on
-    mission: () => void (waits = game.objects === MOST_OBJECTS && game.state.turn === 0),
+    mission() {
+      waits = game.objects === MOST_OBJECTS && game.state.turn === 0
+      field = undefined
+    },
     turn() {
+      const { player, state, globals } = game
+      // The mission puts the camera to its people once more in its first turns
+      if (field && state.turn < OPENS) {
+        hand.point(...field)
+        game.engine.call('request_camera_focus', hand.place, player.camera_angle, 1)
+      }
       if (!waits) return
       waits = false
-      const { player, state, globals } = game
       const own = globals.player_tribe
       const other = (own + 1) % Math.max(state.tribe_count, 2)
-      crowd(hand, many, player.camera_x / CELL, player.camera_y / CELL, [own, other])
+      const [x, y] = widestField(hand, Math.min(Math.ceil(Math.sqrt(many / (ACROSS * DOWN))), MAP))
+      field = [x, y]
+      crowd(hand, many, x, y, [own, other])
     },
   }
 }

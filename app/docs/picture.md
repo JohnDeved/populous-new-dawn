@@ -618,7 +618,7 @@ CPU per picture for people, measured in Node while other work ran [T]: 500 peopl
 
 The pixel work is small: two texture reads for land, one for models, five for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
 
-**Thousands of people.** `?mission=5&crowd=4000` shows them, and the speed test has scenes with 1,000, 2,000 and 4,000 more, and in 2D-HD with 8,000 and 14,000. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
+**Thousands of people.** `?crowd=4000` shows them in a battle, and the speed test has scenes with 1,000, 2,000 and 4,000 more, and in 2D-HD with 8,000 and 14,000. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
 
 | | Processor, still picture | Card | Sent to the card | One turn |
 | --- | ---: | ---: | ---: | ---: |
@@ -652,12 +652,14 @@ None was missed. The Mac was busy with other work then.
 
 **Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there: with 6,800 more people that made a turn 1.9 ms long in place of 2.7. Most of the rest is people looking for enemies around them.
 
-**Thousands fight.** The original has 800 orders, and everybody needs one to fight, or shares one. So with 4,000 more people only about 450 fought at a time, and the others stood in circles. Now a crowd has 6,552 more for that: of 4,000 about 1,800 fight after four seconds, and of 14,000 about 2,500 after five, with as many on their way. A turn with 14,000 more people takes 3 ms then, and took 2.2 with most of them at rest; with 4,000 it takes 2 in place of 0.9 at the height of a battle. Whom somebody attacks is chosen without sorting all whom he sees (`select_combat_target`), which helps every game. Only in a crowd, full cells are remembered for a turn, and only some of those who go after an enemy by themselves get a new route in each turn. 2D-HD with 14,000 more needs 3.4 ms for a picture on an M5, and needed 3.2 to 3.3 before. On a slow computer, as above, the original's look keeps up with 2,000 more who fight, and not with 4,000.
+**Nearly all fight.** In the original 800 orders, 2,000 objects and the search for a place limit a battle. A crowd has 6,552 more orders, and who sees enemies from the same cell shares one. Each fight, shot and body is an object, so there is room for 24,575. Of 14,000 people on the field of mission 16 about 10,300 are in a fight or meet somebody after two seconds (77 %), and most others shoot or go there. Before the shared orders and the larger room it was 2,900. After ten seconds half of them have fallen, and after half a minute the battle is over. Whom somebody attacks is chosen without sorting all whom he sees (`select_combat_target`), and in a crowd he looks from the middle outward and stops after 20. There full cells are remembered for a turn too, and only some of those who go after an enemy by themselves get a new route in each turn. With 14,000 more a turn takes 5.5 ms at the height of the battle, and a picture in 2D-HD 4.9 to 5.2 ms on an M5, at most 10 to 12, with none missed at 120 a second. With most people standing it was 3.7. On a slow computer, as above, 2D-HD with 2,000 more needs 17 ms for a picture, and the original's look with 4,000 more 14 ms. There 75 of 239 pictures take longer than they may.
 
 **What people lose in a crowd** (`Things.crowd`: it begins with 800 people around the camera, is whole from 1,200 on, and comes and goes within a second):
 
 - The dark spot under the feet fades away. The shadows that the sun of 2D-HD throws stay.
 - Trails and the dots of the map come once in a turn.
+- Of the dust that fighting people raise three of four puffs are left out. They were most of the sorted list (`DUST` in `objects.ts`).
+- Weak people have no light around them, so the card places them too. Who has fallen always goes that way.
 - All 65,536 footprints would be used up in ten turns. So when they would last less than 60 turns, only some of the steps leave any (`Footprints.thin`). Up to about 270 steps in a turn nothing changes.
 
 ### The performance display

@@ -4,13 +4,16 @@
 #include "world/world.h"
 
 constexpr int most_targets = 64;
+/** In a crowd. There the nearest come first, so he does not have to look at all to find them. */
+constexpr int enough_targets = 20;
 
 /** What he has found around him, in the order of the cells. The search ends when the list is full. */
 struct Targets {
   Object *found[most_targets];
   int count = 0;
+  int most = ::has(SessionFlag2::crowd) ? enough_targets : most_targets;
 
-  bool is_full() const { return count == most_targets; }
+  bool is_full() const { return count >= most; }
   void add(Object &target) { found[count++] = &target; }
   bool has(const Object &target) const {
     for (int i = 0; i < count; i++)
@@ -55,16 +58,23 @@ static bool is_ignored(const Object &building, const Object &person) {
          tribe_of(person.tribe).player_type == PlayerType::computer;
 }
 
-/** The area of an order: so many half cells across and up, around its cell. */
+/**
+ * The area of an order, cell by cell: so many half cells across and up, around its cell. In a crowd it goes from the
+ * middle outward, so whoever has found enough has seen the nearest.
+ */
 template <class Visit>
 static void each_cell(const Order &order, const Targets &targets, Visit visit) {
+  const PackedCell middle = PackedCell(order.a);
   const u8 across = order.b & 0xff, up = order.b >> 8;
-  const HalfCell first = unpacked(PackedCell(order.a)).moved(-across, -up);
-  for (i32 row = 0; row <= up; row++)
-    for (i32 column = 0; column <= across; column++) {
-      if (targets.is_full()) return;
-      visit(cell_at(first.moved(2 * column, 2 * row)));
-    }
+  const HalfCell first = unpacked(middle).moved(-across, -up);
+  const bool goes_outward = has(SessionFlag2::crowd) && across == up && across % 2 == 0;
+  const i32 columns = across + 1, cells = columns * (up + 1);
+  for (i32 number = 0; number < cells && !targets.is_full(); number++) {
+    HalfCell place = first.moved(2 * (number % columns), 2 * (number / columns));
+    if (goes_outward)
+      place = unpacked(number == 0 ? middle : spiral_cell(middle, number - 1, SpiralStart::minus_x_plus_y));
+    visit(cell_at(place));
+  }
 }
 
 // Who fights with his hands

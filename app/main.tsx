@@ -22,7 +22,7 @@ import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
 import { listen } from './developer/console.ts'
 import { createSaveList } from './developer/saves.ts'
-import { createCrowd } from './developer/crowd.ts'
+import { createCrowd, WIDEST } from './developer/crowd.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { startOf, unpackMemory } from './developer/recording.ts'
@@ -122,7 +122,8 @@ async function start() {
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first = recording?.mission ?? (update.comesBack ? 0 : Number(address.get('mission')))
+  const asked = Number(address.get('mission') ?? (address.has('crowd') ? WIDEST : 0))
+  const first = recording?.mission ?? (update.comesBack ? 0 : asked)
   /** The campaign goes on from there: the star map comes, and not the mission. */
   const onMap =
     address.has('campaign') &&
