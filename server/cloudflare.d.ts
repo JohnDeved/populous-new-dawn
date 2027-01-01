@@ -40,7 +40,7 @@ declare module 'cloudflare:workers' {
     batch(statements: Statement[]): Promise<unknown>
   }
   interface Statement {
-    bind(...values: (string | number | null)[]): Statement
+    bind(...values: (string | number | null | ArrayBuffer)[]): Statement
   }
   interface RateLimit {
     limit(options: { key: string }): Promise<{ success: boolean }>

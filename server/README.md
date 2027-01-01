@@ -144,13 +144,16 @@ Who plays, and who has played? `records.ts` writes it into a D1 database, `stone
     node server/matches.ts              what goes on now, and the last matches
     node server/matches.ts days         how many matches, names and minutes on each day
     node server/matches.ts errors       which errors there were, and on what
+    node server/matches.ts replay ID    a match as a file, to play it again. Without ID: the last one
     node server/matches.ts "SELECT …"   any other question
 
 | Table | Has |
 | --- | --- |
 | `rooms` | When it was made, began, ended and was last seen, `state`, the map, closed turns, how often games were not the same, and the version |
 | `people` | The name, the country that Cloudflare tells, the team (none for who watches), whether he is here, the usual ping and the one that 95 of 100 are not above, how often his line broke, the turn in which he was out, and `how`: `won` or `lost` as his page says it, `gave up` or `gone`. Then how well the game ran there: browser and system, pictures in a usual and in a slow second, how often it fell behind, and errors with the words of the first one |
+| `replays` | All orders of a match, packed, with its map, seed, teams and names, and the sums that the pages have sent. It is written when the match is won or decided, when its clock stops, and when the room goes |
 
+- **A replay** is what the match was: each page plays the same game from the same orders. `node tests/original/replay.ts work/match-….json.gz` plays it and says whether it is the same game at each sum. It needs the version that the players had, and `replay` says when that was released. An hour of the two players above has 7,200 orders, 144 KB before they are packed. A match that is more than 1.9 MB when packed is not kept. After a restart of the server in the middle of a match all orders are there, but only the sums from before or from after it, whichever are more. If two pages had different games, the sum is that of the page that spoke first, so the replay can be right and the sum wrong.
 - **States:** `waits`, `plays`, `over` once one team is left or a page says that it has won, and `left` when all have gone before that, or nobody has started. The server does not know who has won, so it takes the word of the pages. A match that plays is seen once in a minute. If that is longer ago, or its clock stands, nobody plays there.
 - **`turns`** is the turn of the clock. After a restart that is a little further than what was played.
 - **`person`** is made of the number of the room and his `id` (`keyOf`). So he is the same one after a break, and another one in the next room. Nobody can find the `id` from it.
@@ -173,4 +176,4 @@ A page goes out with each merge, and the server only by hand. So each has to get
     npx wrangler@4.177.0 deploy --dry-run  only checks
     npx wrangler@4.177.0 deploy
 
-It needs `wrangler login` once. The first deploy makes the database and writes its number into `wrangler.json`, which belongs into the next commit. The first room makes its tables. What `probe.ts` and other tests play on the real server is in the records too. Matches that run should keep the old code until they end, for a day at most. That is best effort at Cloudflare: an object can start again earlier, with the new code. So the new code has to read what the old one has stored, or a deploy waits until an hour after the last match. After such a start the match jumps 3 to 13 seconds ahead. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.
+It needs `wrangler login` once. The first deploy has made the database. Later ones find it by its name. The first room makes the tables. What `probe.ts` and other tests play on the real server is in the records too. Matches that run should keep the old code until they end, for a day at most. That is best effort at Cloudflare: an object can start again earlier, with the new code. So the new code has to read what the old one has stored, or a deploy waits until an hour after the last match. After such a start the match jumps 3 to 13 seconds ahead. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.

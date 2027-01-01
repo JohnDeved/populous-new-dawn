@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import type { Database } from 'cloudflare:workers'
+import { gunzipSync } from 'node:zlib'
+import type { Database, Statement } from 'cloudflare:workers'
 import { pass, Place, type Page } from './place.ts'
 import { forget } from './records.ts'
 
@@ -11,9 +12,12 @@ function records() {
   let [batches, broken] = [0, false]
   const db: Database = {
     prepare: query => {
-      const made = (values: (string | number | null)[]) => ({
-        bind: (...all: (string | number | null)[]) => made(all),
-        run: () => sqlite.prepare(query).run(...values),
+      const made = (values: Parameters<Statement['bind']>) => ({
+        bind: (...all: Parameters<Statement['bind']>) => made(all),
+        run: () =>
+          sqlite
+            .prepare(query)
+            .run(...values.map(one => (one instanceof ArrayBuffer ? new Uint8Array(one) : one))),
       })
       return made([])
     },
@@ -32,12 +36,15 @@ function records() {
     db,
     rooms: () => all('SELECT * FROM rooms ORDER BY made'),
     people: () => all('SELECT * FROM people ORDER BY name'),
+    replays: () => all('SELECT * FROM replays'),
     get batches() {
       return batches
     },
     breaks: () => (broken = true),
   }
 }
+/** What is packed comes later, in real time. */
+const packs = (place: Place) => Promise.all(place.works.splice(0))
 function answer(seconds: number, ...pages: Page[]) {
   for (let i = 0; i < seconds; i++) {
     pass(1000)
@@ -253,6 +260,76 @@ test('who leaves before the end has given up, and who is silent is gone', () => 
   }
 })
 
+test('a match that everybody leaves open is kept whole, and a page cannot write it again and again', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  a.order(0x55)
+  for (let i = 1; i <= 30; i++) {
+    answer(5, a, b)
+    a.sum(60 * i - 12, i)
+  }
+  const { batches } = kept
+  for (let i = 0; i < 100; i++) b.say({ health: { on: 'x', result: 'won' } })
+  await packs(place)
+  assert.ok(kept.batches - batches <= 2, `${kept.batches - batches}`)
+  answer(10, a, b)
+  const turn = a.turn()
+  for (const page of [a, b]) page.gone()
+  pass(1000)
+  await packs(place)
+  const row = () => kept.replays()[0] as { turns: number; sums: Uint8Array }
+  const first = row()
+  assert.ok(first.turns >= turn && first.turns <= turn + 12, `${first.turns} ${turn}`)
+  assert.equal(gunzipSync(first.sums).length, 30 * 8)
+  place.restart()
+  pass(3_700_000)
+  await place.match.alarm()
+  await packs(place)
+  assert.deepEqual([row().turns, row().sums], [first.turns, first.sums])
+})
+
+test('a short break of the others does not excuse who gives up, and who comes back is not gone', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const a = place.join('ann', { new: '1' })
+  const [b, c] = [place.join('bob'), place.join('cat')]
+  for (const one of [a, b, c]) one.ready()
+  a.say({ start: true })
+  answer(5, a, b, c)
+  for (const one of [b, c]) one.gone()
+  answer(2, a)
+  a.say({ leave: true })
+  const [d, e] = ['bob', 'cat'].map(name => place.join(name, { played: '1' })) as [Page, Page]
+  answer(5, d, e)
+  const how = () => kept.people().map(one => one.how)
+  assert.deepEqual(how(), ['gave up', null, null])
+  // Long enough away, and then back
+  e.gone()
+  answer(40, d)
+  d.say({ leave: true })
+  pass(5000)
+  assert.deepEqual(how(), ['gave up', null, 'gone'])
+})
+
+test('who waits for somebody that has gone, and then leaves, has not given up', () => {
+  const kept = records()
+  const { a, b } = begin(new Place(kept.db))
+  answer(5, a, b)
+  b.gone()
+  answer(60, a)
+  a.say({ leave: true })
+  pass(5000)
+  assert.equal(kept.rooms()[0]!.state, 'over')
+  assert.deepEqual(
+    kept.people().map(({ name, how }) => [name, how]),
+    [
+      ['ann', null],
+      ['bob', 'gone'],
+    ]
+  )
+})
+
 test('whatever a page says of itself, only what is wanted is written down', () => {
   const kept = records()
   const { a, b } = begin(new Place(kept.db))
@@ -391,4 +468,58 @@ test('breaks are added up over a restart, and a sleep alone writes nothing', () 
     pass(60_000)
   }
   assert.equal(other.batches, batches)
+})
+
+test('a match is kept with all its orders, so that it can be played again', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  a.order(0x55)
+  pass(1000)
+  b.order(0x2a)
+  for (const page of [a, b]) page.sum(5, 77)
+  answer(5, a, b)
+  assert.equal(kept.replays().length, 0)
+  b.say({ leave: true })
+  answer(3, a)
+  await packs(place)
+  const [row] = kept.replays() as [{ plan: string; orders: Uint8Array; sums: Uint8Array }]
+  const plan = JSON.parse(row.plan)
+  assert.deepEqual(
+    [plan.map, plan.teams, plan.empty, plan.names.slice(0, 2)],
+    [109, [2, 3, 1, 1], [2], ['ann', 'bob']]
+  )
+  const orders = gunzipSync(row.orders)
+  const commands = Array.from({ length: orders.length / 20 }, (_, i) => [
+    orders[20 * i + 4],
+    orders[20 * i + 17],
+  ])
+  assert.deepEqual(commands, [
+    [0, 0x55],
+    [1, 0x2a],
+    [1, 0x1c],
+  ])
+  assert.deepEqual([...new Uint32Array(new Uint8Array(gunzipSync(row.sums)).buffer)], [5, 77])
+  assert.ok(!JSON.stringify(row.plan).includes('---'))
+  // Built again it has heard no sums, and those of before stay
+  for (const page of [a, b]) page.gone()
+  place.restart()
+  pass(3_700_000)
+  await place.match.alarm()
+  await packs(place)
+  const [later] = kept.replays() as [typeof row]
+  assert.deepEqual([later.sums, later.plan], [row.sums, row.plan])
+  assert.ok(gunzipSync(later.orders).length >= orders.length)
+})
+
+test('a match is kept, also when all leave in the turn of its end', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  a.order(0x55)
+  answer(5, a, b)
+  a.say({ health: { on: 'x', result: 'won' } })
+  for (const page of [a, b]) page.say({ leave: true })
+  await packs(place)
+  assert.equal(kept.replays().length, 1)
 })

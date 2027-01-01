@@ -14,8 +14,10 @@ export interface MatchFile {
   out: readonly boolean[]
   /** `[turn, seat, ...15 bytes]`, in the order in which they were carried out. */
   orders: number[][]
-  /** What this player saw and did. Older files have no word of it. */
+  /** What this player saw and did. Older files have no word of it, and those of the server neither. */
   seen?: Seen
+  /** Of the game after some turns, as the server has heard them. See server/records.ts. */
+  sums?: [turn: number, sum: number][]
 }
 
 export function fileOf(match: Match, version: string): MatchFile {

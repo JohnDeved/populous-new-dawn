@@ -4,11 +4,15 @@
  *   node server/matches.ts              what goes on now, and the last matches
  *   node server/matches.ts days         how many matches, players and minutes on each day, by the clock of Greenwich
  *   node server/matches.ts errors       which errors there were, and on what
+ *   node server/matches.ts replay ID    a match as a file, to play it again. Without ID: the last one
  *   node server/matches.ts "SELECT …"   any other question
  *
  * It needs `wrangler login` once. `LOCAL=1` asks the database of `wrangler dev`.
  */
 import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { gunzipSync, gzipSync } from 'node:zlib'
+import type { MatchFile } from '../bridge/match-file.ts'
 
 /** A match counts as one that runs as long as it was seen in these milliseconds. It writes once in a minute. */
 const LIVES = 150_000
@@ -36,7 +40,7 @@ const QUESTIONS: Record<string, [title: string, query: string][]> = {
     ],
     [
       'The last matches',
-      `SELECT began AS began, ${LENGTH}, ${FIELDS}, CASE WHEN state = 'over' THEN 'to the end'
+      `SELECT substr(id, 1, 8) AS id, began, ${LENGTH}, ${FIELDS}, CASE WHEN state = 'over' THEN 'to the end'
        WHEN state = 'left' OR seen < ${Date.now() - LIVES} THEN 'all left' ELSE 'plays' END AS how, differs
        FROM rooms WHERE began IS NOT NULL ORDER BY rooms.began DESC LIMIT 20`,
     ],
@@ -78,12 +82,17 @@ function ask(query: string): Record<string, unknown>[] {
         '--command',
         query,
       ],
-      { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      {
+        cwd: import.meta.dirname,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 2 ** 26,
+      }
     )
   } catch (error) {
     const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string }
     // The first room makes the tables
-    if (/no such table: (rooms|people)\b/.test(stdout + stderr)) return []
+    if (/no such table: (rooms|people|replays)\b/.test(stdout + stderr)) return []
     console.error(stderr || stdout)
     process.exit(1)
   }
@@ -96,21 +105,74 @@ const shown = (name: string, value: unknown) =>
     ? new Date(value).toLocaleString('sv').slice(5, 16)
     : value
 
-const [asked = 'now'] = process.argv.slice(2)
-for (const [title, query] of QUESTIONS[asked] ?? [['', asked]]) {
-  const rows = ask(query)
-  if (title) console.log(`\n${title}: ${rows.length || 'nobody'}`)
-  const named = rows.map(row =>
-    Object.fromEntries(Object.entries(row).map(([name, value]) => [name, shown(name, value)]))
-  )
-  for (const { players, watch, ...row } of named) {
-    console.log(
-      Object.entries(row)
-        .map(([name, value]) => `${name} ${value ?? '-'}`)
-        .join(' | ')
+function tell(asked: string) {
+  for (const [title, query] of QUESTIONS[asked] ?? [['', asked]]) {
+    const rows = ask(query)
+    if (title) console.log(`\n${title}: ${rows.length || 'nobody'}`)
+    const named = rows.map(row =>
+      Object.fromEntries(Object.entries(row).map(([name, value]) => [name, shown(name, value)]))
     )
-    for (const line of `${players ?? ''}`.split('\n').filter(Boolean)) console.log(`    ${line}`)
-    for (const line of `${watch ?? ''}`.split('\n').filter(Boolean))
-      console.log(`    watches: ${line}`)
+    for (const { players, watch, ...row } of named) {
+      console.log(
+        Object.entries(row)
+          .map(([name, value]) => `${name} ${value ?? '-'}`)
+          .join(' | ')
+      )
+      for (const line of `${players ?? ''}`.split('\n').filter(Boolean)) console.log(`    ${line}`)
+      for (const line of `${watch ?? ''}`.split('\n').filter(Boolean))
+        console.log(`    watches: ${line}`)
+    }
   }
 }
+
+interface Kept {
+  room: string
+  turns: number
+  time: number | null
+  plan: string
+  /** Bytes. */
+  orders: number
+  sums: number
+}
+/** So many bytes at once. Each is two letters, and a text of D1 can have 2 MB. */
+const PART = 900_000
+function bytesOf({ room, ...lengths }: Kept, what: 'orders' | 'sums') {
+  const parts = Array.from({ length: Math.ceil(lengths[what] / PART) }, (_, i) => {
+    const part = `hex(substr(${what}, ${1 + i * PART}, ${PART}))`
+    const [row] = ask(`SELECT ${part} AS part FROM replays WHERE room = '${room}'`)
+    return Buffer.from(row!.part as string, 'hex')
+  })
+  return gunzipSync(Buffer.concat(parts))
+}
+/** A match in the form of bridge/match-file.ts, in the folder work. */
+function saveReplay(id: string) {
+  if (/[^\da-f-]/.test(id)) return console.log('That is no ID')
+  const [row] = ask(
+    `SELECT room, replays.turns AS turns, time, plan, length(orders) AS orders, length(sums) AS sums FROM replays
+     JOIN rooms ON rooms.id = room WHERE room LIKE '${id}%' ORDER BY began DESC LIMIT 1`
+  ) as unknown as Kept[]
+  if (!row) return console.log('There is no such match')
+  const { version, out, ...plan } = JSON.parse(row.plan) as MatchFile['plan'] &
+    Pick<MatchFile, 'version' | 'out'>
+  const [given, heard] = [bytesOf(row, 'orders'), bytesOf(row, 'sums')]
+  const orders = Array.from({ length: given.length / 20 }, (_, i) => [
+    given.readUInt32LE(20 * i),
+    ...given.subarray(20 * i + 4, 20 * i + 20),
+  ]).toSorted(([a], [b]) => a! - b!)
+  const sums = Array.from({ length: heard.length / 8 }, (_, i): [number, number] => [
+    heard.readUInt32LE(8 * i),
+    heard.readUInt32LE(8 * i + 4),
+  ])
+  const file: MatchFile = { version, plan, turns: row.turns, result: undefined, out, orders, sums }
+  const folder = new URL('../work/', import.meta.url)
+  mkdirSync(folder, { recursive: true })
+  const name = `match-${row.room.slice(0, 8)}.json.gz`
+  writeFileSync(new URL(name, folder), gzipSync(JSON.stringify(file)))
+  const released = row.time ? new Date(row.time * 1000).toISOString() : 'an unknown time'
+  console.log(`${orders.length} orders in ${row.turns} turns, version ${version} of ${released}`)
+  console.log(`To play it again: node tests/original/replay.ts work/${name}`)
+}
+
+const [asked = 'now', id = ''] = process.argv.slice(2)
+if (asked === 'replay') saveReplay(id)
+else tell(asked)
