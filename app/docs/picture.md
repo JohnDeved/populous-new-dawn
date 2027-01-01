@@ -629,7 +629,7 @@ With a processor that is slowed down five times (the developer tools of Chromium
 **What a crowd must not do in each picture:**
 
 - **Most people are only their picture,** without lights, marks or a selection. `plain.ts` remembers the place of that in `Finished` for as long as they wear the same, and looks up each step of their walk. So between two ticks only their places are new. `tests/plain.test.ts` compares this with the long way, number by number.
-- **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, and in 2D-HD no more than a twentieth of the time. Other changes of the land never wait for them for long. In 2D-HD the materials of a cell are only made anew when a tenth of its footprints is new (`Footprints.wears`): a path wears slowly.
+- **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, and in 2D-HD no more than a twentieth of the time. Other changes of the land never wait for them for long. In 2D-HD the materials of a cell are only made anew when a quarter of its footprints is new (`Footprints.wears`): a path wears slowly.
 - **Three times in a turn** is enough for the dots of the small map, and with more than 1,000 things around the camera for the trails in the grass (`Things.beat`). With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
 
 ### The performance display

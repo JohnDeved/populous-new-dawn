@@ -6,7 +6,7 @@ import { MAP } from './ground.ts'
 /** Marks on the whole map, and in a cell. More push out the oldest. */
 const [MARKS, MOST] = [0x10000, 1500]
 /** A path looks different with this part of its marks more or less, but not for so few. */
-const [WORN_BY, FEW] = [0.1, 8]
+const [WORN_BY, FEW] = [0.25, 16]
 /** `next` of a mark that is not used, and of the last one of its cell. */
 const [UNUSED, LAST] = [-1, -2]
 const CELLS = MAP * MAP

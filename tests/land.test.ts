@@ -163,24 +163,28 @@ test(
   }
 )
 
-test('a path in a cell is worn again when a tenth of its footprints is new', { skip }, async () => {
-  const { footprints } = await start()
-  const cell = 64 * 128 + 64
-  /** One person leaves four marks. */
-  const walk = (times: number) => {
-    for (let i = 0; i < times; i++)
-      for (const x of [0, 16])
-        for (const y of [0, 16]) footprints['add'](64 * 512 + 100 + x, 64 * 512 + 100 + y)
+test(
+  'a path in a cell is worn again when a quarter of its footprints is new',
+  { skip },
+  async () => {
+    const { footprints } = await start()
+    const cell = 64 * 128 + 64
+    /** One person leaves four marks. */
+    const walk = (times: number) => {
+      for (let i = 0; i < times; i++)
+        for (const x of [0, 16])
+          for (const y of [0, 16]) footprints['add'](64 * 512 + 100 + x, 64 * 512 + 100 + y)
+    }
+    walk(3)
+    assert.equal(footprints.wears(cell), false)
+    walk(1)
+    assert.equal(footprints.wears(cell), true)
+    assert.equal(footprints.wears(cell), false)
+    walk(200)
+    assert.equal(footprints.wears(cell), true)
+    walk(60)
+    assert.equal(footprints.wears(cell), false)
+    walk(10)
+    assert.equal(footprints.wears(cell), true)
   }
-  walk(1)
-  assert.equal(footprints.wears(cell), false)
-  walk(1)
-  assert.equal(footprints.wears(cell), true)
-  assert.equal(footprints.wears(cell), false)
-  walk(200)
-  assert.equal(footprints.wears(cell), true)
-  walk(20)
-  assert.equal(footprints.wears(cell), false)
-  walk(3)
-  assert.equal(footprints.wears(cell), true)
-})
+)

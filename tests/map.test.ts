@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Game } from '../../bridge/game.ts'
-import { isBuilt, isPacked, readProgram } from '../../bridge/built.ts'
-import { packedFiles } from '../../tests/packs.ts'
-import { Colours } from './colours.ts'
-import { Dots } from './dots.ts'
-import type { Flat } from './flat.ts'
-import { shiftOf } from './map.ts'
-import { Things } from './objects.ts'
+import { Game } from '../bridge/game.ts'
+import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { packedFiles } from './packs.ts'
+import { Colours } from '../app/picture/colours.ts'
+import { Dots } from '../app/picture/dots.ts'
+import type { Flat } from '../app/picture/flat.ts'
+import { shiftOf } from '../app/picture/map.ts'
+import { Things } from '../app/picture/objects.ts'
+
+// Near the edge of the map a dot comes in again at the other side
+const inside = ([left, top]: [number, number]) => left > 10 && left < 90 && top > 10 && top < 86
 
 test(
   'dots that are moved with the camera are where new ones would be',
