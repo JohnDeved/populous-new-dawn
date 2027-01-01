@@ -671,6 +671,19 @@ export interface OwnKeys {
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
   reset(): void
+  readonly sets?: KeySets
+}
+/** All keys at once. */
+export interface KeySets {
+  /** To choose from, and which one it is now, if any. Each also chooses between W A S D and the original keys. */
+  readonly names: readonly string[]
+  readonly now: string | undefined
+  choose(name: string): void
+  readonly isOriginal: boolean
+  /** All keys as the file `key_def.json` of version 1.5. */
+  save(): string
+  /** Takes the keys of such a file, and tells which ones it could not take. Nothing if it is none. */
+  open(text: string): readonly string[] | undefined
 }
 
 /** What a player says about something that is wrong. */

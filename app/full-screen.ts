@@ -48,9 +48,9 @@ export async function setFull(wanted: boolean): Promise<void> {
     // The browser does not allow it here
     return
   }
-  // Else Esc leaves it and never opens the menu. Only Chromium can
+  // Else Esc leaves it and never opens the menu, and with Ctrl these close the page or open another. Only Chromium can
   more()
-    .keyboard?.lock?.(['Escape'])
+    .keyboard?.lock?.(['Escape', 'KeyW', 'KeyT', 'KeyN'])
     .catch(() => {})
   // The original's picture is wide, so a phone lies on its side where the browser can turn it
   const { orientation } = screen as { orientation?: { lock?(to: string): Promise<void> } }

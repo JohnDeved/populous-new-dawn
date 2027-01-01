@@ -1,5 +1,5 @@
-import { useCallback, useState, useSyncExternalStore } from 'react'
-import type { KeyPress, KeyRow, Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyPress, KeyRow, KeySets, Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
 import { ModList } from '../mods/page.tsx'
 import { presetOf, type Presets, setPreset } from './presets.ts'
 import {
@@ -13,6 +13,7 @@ import {
   Sure,
   Switch,
   Tabs,
+  Text,
   Window,
 } from '../parts/parts.tsx'
 
@@ -89,7 +90,7 @@ export function SettingsPage(given: Given) {
             ))}
           </section>
         ))}
-        {page === CONTROLS && <Keys {...{ ownKeys }} />}
+        {page === CONTROLS && <Keys {...{ ownKeys, settings }} />}
         {page === GAME && onReport && (
           <section>
             <Heading>Help</Heading>
@@ -140,6 +141,8 @@ function One({ settings, setting }: { settings: Settings; setting: Setting }) {
   )
 }
 
+/** The file of keys, as version 1.5 looks for it. */
+const FILE = 'key_def.json'
 /** What the player has made himself has no name among the looks. */
 const OWN = 'Own'
 function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
@@ -157,12 +160,13 @@ function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
   )
 }
 
-function Keys({ ownKeys }: { ownKeys: OwnKeys }) {
+function Keys({ ownKeys, settings }: Pick<Given, 'ownKeys' | 'settings'>) {
   const [, setCount] = useState(0)
   // Another one may have got the key that was free
   const draw = () => setCount(count => count + 1)
+  const { sets } = ownKeys
   const groups = Map.groupBy(ownKeys.list(), ({ group }) => group ?? 'Keys')
-  return [...groups].map(([group, members]) => (
+  const all = [...groups].map(([group, members]) => (
     <section key={group}>
       <Heading>{group}</Heading>
       {members.map(row => (
@@ -170,6 +174,79 @@ function Keys({ ownKeys }: { ownKeys: OwnKeys }) {
       ))}
     </section>
   ))
+  return (
+    <>
+      {sets && <Sets {...{ sets, settings, draw }} />}
+      {all}
+    </>
+  )
+}
+
+/** All keys at once: the sets to choose from, and the file that version 1.5 of the community has too. */
+function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; draw(): void }) {
+  const [said, setSaid] = useState<readonly string[]>([])
+  const input = useRef<HTMLInputElement>(null)
+  /** The row above says the same. */
+  function done() {
+    settings.set('original keys', sets.isOriginal)
+    draw()
+  }
+  function save() {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([sets.save()], { type: 'application/json' }))
+    link.download = FILE
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+  async function open(file: File) {
+    const left = sets.open(await file.text().catch(() => ''))
+    if (!left) return setSaid(['This is no key file of version 1.5.'])
+    done()
+    setSaid(left.length ? ['These keys could not be taken:', ...left] : ['All keys are taken.'])
+  }
+  const { now, names } = sets
+  return (
+    <section>
+      <Heading>All keys</Heading>
+      <Row label="Set of keys">
+        <Dropdown
+          value={now ?? OWN}
+          choices={[...names, ...(now ? [] : [OWN])].map(name => [name, name] as const)}
+          onChange={name => {
+            if (name === OWN) return
+            sets.choose(name)
+            setSaid([])
+            done()
+          }}
+        />
+      </Row>
+      <Row
+        label="Key file"
+        hint="The file key_def.json of version 1.5, where it lies in the folder SAVE. Give yours to others, or take theirs."
+      >
+        <div className="pop-pair">
+          <Button onClick={save}>Save</Button>
+          <Button onClick={() => input.current!.click()}>Open</Button>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            accept=".json"
+            onChange={({ target }) => {
+              if (target.files?.[0]) void open(target.files[0])
+              // The same one once more is a change too
+              target.value = ''
+            }}
+          />
+        </div>
+      </Row>
+      {said.map(line => (
+        <Text key={line} small>
+          {line}
+        </Text>
+      ))}
+    </section>
+  )
 }
 
 /** The key of an action, and a second one below it. The small + asks for that. */

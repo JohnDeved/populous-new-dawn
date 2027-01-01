@@ -73,6 +73,10 @@ export class MoveKeys {
       group: 'Keys for the camera',
     }))
 
+  /** The places of its keys. */
+  placesOf = (name: string): string[] =>
+    [name, secondOf(name)].map(one => this.keyOf(one)[0]).filter(Boolean)
+
   /** Who had this key gets the one that is free now. */
   change(name: string, { code, key }: KeyPress): void {
     const other = names.find(one => this.keyOf(one)[0] === code)
@@ -83,6 +87,19 @@ export class MoveKeys {
   }
   clear(name: string): void {
     this.own[name] = NONE
+    this.keep()
+  }
+  get isFirst(): boolean {
+    return Object.keys(this.own).length === 0
+  }
+  /** All of them at once, by name. What is not in there has none. */
+  give(keys: ReadonlyMap<string, KeyPress>): void {
+    for (const name of names) {
+      delete this.own[name]
+      const key = keys.get(name)
+      const wanted: Key = key ? [key.code, nameOf(key.code, key.key)] : NONE
+      if (this.keyOf(name)[0] !== wanted[0]) this.own[name] = wanted
+    }
     this.keep()
   }
   reset(): void {

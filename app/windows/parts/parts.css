@@ -190,6 +190,20 @@
     flex: 1 0 calc(120 * var(--u));
     width: auto;
   }
+  /* A field that waits needs the room for None */
+  &:has(> .pop-keys .pop-waits) > .pop-button {
+    display: none;
+  }
+}
+
+.pop-pair {
+  display: flex;
+  gap: calc(4 * var(--u));
+  width: calc(150 * var(--u));
+
+  > .pop-button {
+    flex: 1;
+  }
 }
 
 /* Leave room for "World resolution" before widening the controls on a wider page. */

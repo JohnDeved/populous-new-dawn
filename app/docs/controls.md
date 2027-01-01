@@ -412,10 +412,20 @@ The community plays with its own version 1.5 and the Matchmaker. Its camera, vie
 | Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **K** for the one under the pointer, always |
 | Any resolution | View, 100 % to 200 % (2.6) |
 | Mouse speed | Drag speed |
-| Two keys for one action | missing |
+| Two keys for one action | the small + on the page Controls |
+| Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
+| Turning speed, and faster with Shift | two settings |
+| Key files that players give each other | the same files, 5.3 |
 | A beacon for the ally (I), a chat for the team only (K) | missing |
 
-`app/controls/people-keys.ts` has the three actions. They are orders of the original: 0x2a lets somebody go who is selected, and 0x40 is what the button in the info panel gives. The Shaman goes last. The crew of a vehicle goes together. In the original gameplay there is room for one order in a turn, so five people take five turns. What the player does next waits that long, or his next order would still go to them. Nothing waits while no turn comes, as in a pause.
+**From other games,** and for both gameplays unless it says more:
+
+- **J, the next idle Brave:** the nearest first, then all in the order of the tribe. He is chosen alone (0x7b), and the camera flies to him. Idle is what the page of the followers counts as idle.
+- **A double click on an own person** chooses all of his kind within 12 cells of him, in improved gameplay. Those in buildings and vehicles stay where they are, so no hut loses its people. It is order 0x55 for the idle and for the busy ones, with "only nearby" (0x5f) on meanwhile. Two clicks are what the browser calls a double click. The Shaman has nobody of her kind.
+- **Two taps of a group key** within 350 ms fly to its first member. The original does nothing more at the second tap.
+- **A second key** is an action of its own for `OwnActions`, with " (2)" behind its name (`second.ts`). So it is kept, refused and exchanged as all others. For an action of the original it asks the condition of its row and calls `process_cmd`, as the key does.
+
+`app/controls/people-keys.ts` has all of them. Letting go and taking down are orders of the original: 0x2a lets somebody go who is selected, and 0x40 is what the button in the info panel gives. The Shaman goes last. The crew of a vehicle goes together. In the original gameplay there is room for one order in a turn, so five people take five turns. What the player does next waits that long, or his next order would still go to them. Nothing waits while no turn comes, as in a pause.
 
 ### 5.1 Keys that move the camera
 
@@ -443,6 +453,23 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | F, or another key | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
 | T, for "to them", or another key | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield. The player can change them, see "Keys for the panel" in 5 |
+
+### 5.3 Key sets and the key file of 1.5
+
+Set of keys on the page Controls changes all keys at once (`app/controls/key-sets.ts`): W A S D, the original, which 1.5 also begins with, and the letters beside W, A, S, D for spells, with or without the buttons at the side of a mouse. That last layout is the one of a 1.5 player whose file goes around.
+
+**Save and Open** use `key_def.json` of 1.5, which lies there in the folder SAVE (`app/controls/key-file.ts`). It is JSON with four spaces:
+
+- `ControlTable`: `VERSION`, `Actions` with one list for each key from `value0` to `value260`, `HoldActions` for what moves while it is held, and `keyCount`, the number of all entries.
+- An entry has the action as `Value`, the key as `KeyValue` in the numbers of Windows, with 256 to 260 for mouse buttons, and `ShiftFlags` as in byte 6 of the original's table. `KeyModifier` says the same as a choice: none, Ctrl, Alt, Shift, Ctrl+Alt, Ctrl+Shift, Alt+Shift, all three, any. An action without a key stands on key 0. An action can stand there more than once.
+- Actions have the numbers of the original up to 64, and then the same order with 6 to 8 less, because 1.5 has left some out. Its own follow from 215: 227 to 246 are the spells by our number + 225, 247 the Shaman, 248 to 255 the buildings, 256 and 257 letting go of one and five, 258 to 264 all followers, all idle, and each kind.
+- **Its version is 17** in build 4752, and 16 in older files that go around. Its makers say that another version wipes all keys. So we read both and write 17. Only flags of eight actions and a few new actions differ.
+
+`FIRST` has the keys that 1.5 begins with, read from build 4752. They are those of the original. What is in a file and not here, such as the chat of a team, stays in it: a file that nobody changes comes out byte by byte as it came in, and `tests/key-file.test.ts` checks that. What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 should not look. Nobody has opened such a file in 1.5 yet. The page says which keys it could not take: a third one for the same action, Esc, F5 and F11, and the buttons that click.
+
+**Any** (`ShiftFlags` 0x40): a key that works whatever is held. Only a file brings it. One that wants just what is held comes first.
+
+**Tab** can only come from a file too. In the original it is for cheats, and on the page it leads on.
 
 ## 6. Where C ends and TypeScript begins
 

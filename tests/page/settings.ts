@@ -549,12 +549,14 @@ if (runs('keys')) {
     force: true,
   })
   await page.keyboard.press('ArrowUp')
-  say((await row()) === 'Drag speed', 'from a grey one to the row before', await row())
+  say((await row()) === 'Turn faster with Shift', 'from a grey one to the row before', await row())
 
   // The scroll bar
   const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
   const handle = (await page.locator('.pop-list aside > div').boundingBox())!
   const middle = handle.x + handle.width / 2
+  // The row that has the keys now may lie further down
+  await page.keyboard.press('PageUp')
   const tops = [await top()]
   await page.keyboard.press('PageDown')
   tops.push(await top())

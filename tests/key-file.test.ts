@@ -1,0 +1,319 @@
+// The key file of version 1.5 and the sets of keys, with the real engine. Needs the built engine and the packs.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { OwnActions } from '../app/controls/actions.ts'
+import {
+  firstFile,
+  keysOf,
+  readFile,
+  renewed,
+  setKeys,
+  writeFile,
+} from '../app/controls/key-file.ts'
+import { isBuilt, isPacked } from '../bridge/built.ts'
+import { connect } from './connect.ts'
+import { begin } from './first.ts'
+
+const skip = !isBuilt() || !isPacked()
+const [SPELL_IN_HAND, ANY] = [13, 0x40]
+
+/** A file as players of 1.5 have them: some other keys, and W, A, S, D for the camera. `is16`: an older one. */
+function players(is16 = false) {
+  const file = firstFile()
+  const give = (value: number, key: string | number, flags = 0) =>
+    setKeys(file, [value], [{ key: typeof key === 'string' ? key.charCodeAt(0) : key, flags }])
+  give(1, 'W', ANY)
+  give(2, 'S', ANY)
+  give(195, 'A', ANY)
+  give(196, 'D', ANY)
+  // Blast, Lightning, Swarm whatever is held, scatter, the hut with Ctrl, statistics below Escape's right
+  give(227, 'Q')
+  give(228, 'E')
+  give(230, 'C', ANY)
+  give(186, 'F')
+  give(248, 'Q', 2)
+  give(92, 'O', 1)
+  // The places of the camera give way
+  for (const value of [30, 31, 32, 33, 34, 35, 36, 37]) setKeys(file, [value], [])
+  // Shaman and deselect on the side of the mouse, and world view at once with Tab
+  give(247, 259)
+  give(256, 260)
+  give(257, 260, 2)
+  give(191, 9, 1)
+  // A chat for the team, which we do not have
+  give(88, 'U')
+  if (is16) {
+    const table = file.ControlTable
+    table.VERSION = 16
+    for (const [name, list] of Object.entries(table.Actions))
+      table.Actions[name] = list.filter(({ Value }) => Value < 258)
+    for (const list of Object.values(table.Actions))
+      for (const one of list) if ([42, 43, 87].includes(one.Value)) one.Flags = 0
+  }
+  return file
+}
+
+async function mission() {
+  const game = await begin()
+  const { page, controls } = connect(game)
+  game.engine.call('set_up_menus')
+  const { ownKeys } = controls
+  let ticks = 0
+  const tick = (count = 1) => {
+    for (; count; count--) {
+      controls.move(0.025)
+      controls.aim()
+      game.tick({ turn: ticks++ % 3 === 0, controls: () => controls.deliver() })
+    }
+  }
+  const shown = (name: string) => {
+    const { key, second } = ownKeys.list().find(one => one.name === name)!
+    return second ? `${key} or ${second}` : key
+  }
+  return { game, page, controls, sets: ownKeys.sets!, ownKeys, tick, shown }
+}
+
+test('a file is written as 1.5 writes it', () => {
+  const file = firstFile()
+  const text = writeFile(file)
+  const { ControlTable: table } = file
+  assert.deepEqual(Object.keys(table), ['VERSION', 'Actions', 'HoldActions', 'keyCount'])
+  assert.deepEqual([table.VERSION, table.keyCount, table.HoldActions.length], [17, 261, 14])
+  assert.deepEqual(Object.keys(table.Actions).slice(0, 3), ['value0', 'value1', 'value2'])
+  assert.equal(Object.keys(table.Actions).at(-1), 'value260')
+  // Its lists lie with their key, and its words are in this order
+  assert.match(
+    text,
+    /^\{\n {4}"ControlTable": \{\n {8}"VERSION": 17,\n {8}"Actions": \{\n {12}"value0": \[\n/
+  )
+  assert.match(text, /"value1": \[\],\n/)
+  const P = table.Actions.value80!
+  assert.deepEqual(P, [
+    {
+      Value: 15,
+      ActionFlags: 9,
+      KeyValue: 80,
+      ShiftFlags: 0,
+      Function: 0,
+      Flags: 0,
+      KeyModifier: 0,
+    },
+  ])
+  for (const [name, list] of Object.entries(table.Actions))
+    for (const one of list) assert.equal(`value${one.KeyValue}`, name)
+  // Shift, Ctrl, Alt and all others
+  const choices = [126, 65, 138, 100, 223].map(
+    value =>
+      Object.values(table.Actions)
+        .flat()
+        .find(one => one.Value === value)!.KeyModifier
+  )
+  assert.deepEqual(choices, [3, 3, 2, 1, 8])
+  assert.deepEqual(readFile(text), file)
+})
+
+test('what is no such file is refused', () => {
+  const good = writeFile(firstFile())
+  const wrong = [
+    '',
+    'x',
+    'null',
+    '[]',
+    '{}',
+    '{"ControlTable":null}',
+    good.slice(0, -10),
+    good.replace('"HoldActions"', '"Hold"'),
+    good.replace('"KeyValue": 80', '"KeyValue": "80"'),
+    good.replace('"KeyValue": 80', '"KeyValue": -1'),
+    good.replace('"value3": []', '"value3": [null]'),
+    good.replace('"value3"', '"__proto__"'),
+    ' '.repeat(1_000_001),
+  ]
+  for (const [i, text] of wrong.entries()) assert.equal(readFile(text), undefined, `${i}`)
+})
+
+test('a file of a player comes out as it came in', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const first = writeFile(firstFile())
+  assert.deepEqual(sets.open(first), [])
+  // There nothing is on U and on the spells at first
+  assert.equal(sets.now, undefined)
+  assert.ok(sets.isOriginal)
+  assert.equal(sets.save(), first)
+
+  const text = writeFile(players())
+  assert.deepEqual(sets.open(text), [])
+  assert.equal(sets.save(), text)
+  assert.equal(sets.now, undefined)
+  assert.deepEqual(
+    ['Forward', 'Turn left', 'Blast', 'Scatter people', 'Hut', 'Swarm', 'Select Shaman'].map(shown),
+    ['W', 'A', 'Q', 'F', 'Ctrl+Q', 'C', 'Mouse4']
+  )
+  assert.deepEqual(['Deselect one', 'Deselect five', 'Goto map marker 1'].map(shown), [
+    'Mouse5',
+    'Ctrl+Mouse5',
+    '',
+  ])
+})
+
+test('an older file becomes one that 1.5 takes today', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const text = writeFile(players(true))
+  assert.deepEqual(sets.open(text), [])
+  assert.equal(shown('Blast'), 'Q')
+  const now = readFile(sets.save())!
+  assert.equal(now.ControlTable.VERSION, 17)
+  assert.deepEqual(now, renewed(readFile(text)!))
+  // Four more for the camera
+  assert.equal(now.ControlTable.keyCount, 265)
+  assert.deepEqual(keysOf(now, [227]), [{ key: 81, flags: 0 }])
+})
+
+test('the keys of a file do what they do in 1.5', { skip }, async () => {
+  const { game, page, sets, tick } = await mission()
+  const { globals, player } = game
+  for (const spell of [2, 5]) game.engine.call('set_spell_stock', globals.player_tribe, spell, 2)
+  sets.open(writeFile(players()))
+  const tap = (code: string, more = {}) => {
+    page.fire('keydown', { code, key: code.at(-1)!.toLowerCase(), ...more })
+    tick()
+    page.fire('keyup', { code, key: code.at(-1)!.toLowerCase() })
+    tick(6)
+  }
+  tap('KeyQ')
+  assert.deepEqual([globals.pointer_tool, globals.selected_spell], [SPELL_IN_HAND, 2])
+  // Whatever is held
+  tap('KeyC', { altKey: true })
+  assert.deepEqual([globals.pointer_tool, globals.selected_spell], [SPELL_IN_HAND, 5])
+  page.fire('mousedown', { button: 3 })
+  tick(3)
+  page.fire('mouseup', { button: 3 })
+  tick(6)
+  assert.equal(player.selected_count, 1)
+  page.fire('mousedown', { button: 4 })
+  tick(3)
+  page.fire('mouseup', { button: 4 })
+  tick(6)
+  assert.equal(player.selected_count, 0)
+  // Tab, with the Shift that the engine looks for itself
+  page.fire('keydown', { code: 'ShiftLeft', key: 'Shift', shiftKey: true })
+  tick()
+  page.fire('keydown', { code: 'Tab', key: 'Tab', shiftKey: true })
+  tick(3)
+  page.fire('keyup', { code: 'Tab', key: 'Tab' })
+  page.fire('keyup', { code: 'ShiftLeft', key: 'Shift' })
+  tick(3)
+  assert.equal(globals.draw_mode, 2)
+})
+
+test('what cannot be had is told, and the rest is there', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const file = players()
+  // Esc, one that two want, and a third key for the same
+  setKeys(file, [228], [{ key: 27, flags: 0 }])
+  setKeys(file, [229], [{ key: 81, flags: 0 }])
+  setKeys(
+    file,
+    [15],
+    ['P', 'I', 'J'].map(key => ({ key: key.charCodeAt(0), flags: 0 }))
+  )
+  const left = sets.open(writeFile(file))!
+  assert.deepEqual(left.toSorted(), ['Lightning: key 27', 'Pause: J', 'Tornado: Q'])
+  assert.deepEqual([shown('Pause'), shown('Blast'), shown('Lightning')], ['P or I', 'Q', ''])
+  // They stay in the file
+  const back = readFile(sets.save())!
+  assert.deepEqual(keysOf(back, [228]), [{ key: 27, flags: 0 }])
+  assert.equal(sets.open('no file'), undefined)
+  assert.equal(shown('Blast'), 'Q', 'and nothing has changed')
+})
+
+test('a key that is changed after that goes into the file', { skip }, async () => {
+  const { sets, ownKeys } = await mission()
+  sets.open(writeFile(players()))
+  const blast = ownKeys.list().find(({ name }) => name === 'Blast')!
+  const none = { shiftKey: false, ctrlKey: false, altKey: true, metaKey: false }
+  assert.ok(ownKeys.change(blast.action, { code: 'KeyB', key: 'b', ...none }))
+  const now = readFile(sets.save())!
+  assert.deepEqual(keysOf(now, [227]), [{ key: 66, flags: 4 }])
+  assert.deepEqual(keysOf(now, [88]), [{ key: 85, flags: 0 }], 'what is not ours is still there')
+  ownKeys.clear(blast.action)
+  const then = readFile(sets.save())!
+  assert.deepEqual(keysOf(then, [227]), [])
+  assert.equal(then.ControlTable.keyCount, 265)
+})
+
+const keysNow = ({ ownKeys }: Awaited<ReturnType<typeof mission>>) =>
+  ownKeys.list().map(({ name, key, second }) => `${name}: ${key} ${second}`)
+
+test('a file brings all keys of ours to somebody else', { skip }, async () => {
+  const one = await mission()
+  const usual = keysNow(one)
+  for (const name of one.sets.names) {
+    one.sets.choose(name)
+    assert.equal(one.sets.now, name)
+    const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+    assert.ok(one.ownKeys.change('idle', { code: 'KeyO', key: 'o', ...none }))
+    assert.ok(one.ownKeys.change(15, { code: 'F6', key: 'F6', ...none }, true))
+    assert.equal(one.sets.now, undefined)
+    const other = await mission()
+    assert.deepEqual(other.sets.open(one.sets.save()), [], name)
+    assert.deepEqual(keysNow(other), keysNow(one), name)
+    assert.equal(other.sets.isOriginal, one.sets.isOriginal)
+  }
+  one.sets.choose('W A S D')
+  assert.deepEqual(keysNow(one), usual)
+})
+
+test('a set is there after a reload, and a change makes it an own one', { skip }, async () => {
+  const { sets, controls, shown } = await mission()
+  sets.choose('Spells on letters and mouse buttons')
+  assert.deepEqual(
+    ['Forward', 'Turn left', 'Blast', 'Scatter people', 'Full screen', 'Hut', 'Deselect five'].map(
+      shown
+    ),
+    ['W', '', 'Q', 'F', '', 'Ctrl+Q', 'Ctrl+Mouse5']
+  )
+  const kept = new Map(
+    ['own keys', 'mod keys', 'camera keys', 'key set'].map(name => [
+      name,
+      localStorage.getItem(name),
+    ])
+  )
+  const before = controls.ownKeys.list()
+  const game2 = await begin()
+  const { controls: third } = connect(game2, undefined, undefined, kept)
+  game2.engine.call('set_up_menus')
+  assert.deepEqual(third.ownKeys.list(), before)
+  assert.equal(third.ownKeys.sets!.now, 'Spells on letters and mouse buttons')
+  third.ownKeys.clear('spell 2')
+  assert.equal(third.ownKeys.sets!.now, undefined)
+})
+
+test('a key that works whatever is held leaves the others theirs', () => {
+  const actions = new OwnActions()
+  for (const name of ['one', 'two', 'three']) actions.bind(name, { label: name, key: '' })
+  const keys = new Map([
+    ['one', 'Any+Q'],
+    ['two', 'Ctrl+Q'],
+    ['three', 'Q'],
+  ])
+  assert.deepEqual(
+    actions.set(keys, () => false),
+    ['three']
+  )
+  const press = (more = {}) =>
+    actions.press({
+      code: 'KeyQ',
+      key: 'q',
+      shiftKey: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      ...more,
+    })
+  assert.deepEqual(
+    [press(), press({ altKey: true }), press({ shiftKey: true }), press({ ctrlKey: true })],
+    ['one', 'one', 'one', 'two']
+  )
+  assert.equal(actions.keys()[0]!.key, 'Q')
+})

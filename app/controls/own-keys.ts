@@ -7,7 +7,9 @@ import type { Records } from '../../bridge/names.ts'
 import type { KeyPress, OwnKeys } from '../parts.ts'
 import { nameOf as keyName, type OwnActions } from './actions.ts'
 import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
-import { secondOf } from './second.ts'
+import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
+import { createKeySets, pressOf } from './key-sets.ts'
+import { rowOf, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'own keys'
@@ -40,6 +42,12 @@ type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
 const settingOf = ({ key, events, modifiers }: Setting): Setting => ({ key, events, modifiers })
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
+const isSame = (row: Row, { key, events, modifiers }: Setting) =>
+  row.key === key && row.events === events && row.modifiers === modifiers
+/** An action of the original has its number as its name here. */
+const rowNamed = (name: number | string) =>
+  typeof name === 'number' ? name : (rowOf(name) ?? name)
 
 /** `actions` are those that the original has no key for: ours and those of mods. They come behind its own. */
 export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): OwnKeys {
@@ -86,6 +94,18 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         keys.codeOf(one) === keys.codeOf(wanted) &&
         HELD.some(held => hears(one, held) && hears(wanted, held))
     )
+
+  /**
+   * Two want the same key. But one that is for any Shift, Ctrl and Alt can stand behind one that wants them: the first
+   * row that fits wins.
+   */
+  function clashes(row: Row, wanted: Setting): boolean {
+    const wide = (one: Setting) => HELD.filter(held => hears(one, held)).length
+    return others(row, wanted).some(one => {
+      const isBehind = table.indexOf(row) > table.indexOf(one)
+      return wide(wanted) === wide(one) || wide(wanted) > wide(one) !== isBehind
+    })
+  }
 
   /** Other keys move the camera now, so what was on them gets back what it had at first. */
   function putBack() {
@@ -144,12 +164,9 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
 
   /** False: the key is taken, or another action would get one that is. */
   function change(row: Row, code: number, needed: number): boolean {
-    const letter = engine.data.getInt16(engine.address('key_names') + 2 * code, true)
-    const isLetter = letter >= 97 && letter <= 122
     const before = settingOf(row)
     const wanted = {
-      key: isLetter ? letter : code,
-      events: (row.events & ~(BY_CODE | BY_LETTER)) | (isLetter ? BY_LETTER : BY_CODE),
+      ...keyAt(code, row.events),
       modifiers: (row.modifiers & IGNORED & ~(needed << 3)) | needed,
     }
     // Who had this key gets the one that is free now, or it would do two things
@@ -192,7 +209,15 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     return true
   }
 
-  return {
+  /** The letter or the key of this code, as the table has it. */
+  function keyAt(code: number, events: number): Pick<Setting, 'key' | 'events'> {
+    const letter = engine.data.getInt16(engine.address('key_names') + 2 * code, true)
+    const isLetter = letter >= 97 && letter <= 122
+    const kind = isLetter ? BY_LETTER : BY_CODE
+    return { key: isLetter ? letter : code, events: (events & ~(BY_CODE | BY_LETTER)) | kind }
+  }
+
+  const own: OwnKeys = {
     list: () => [
       ...keys.moves.list(),
       ...rows().map(row => ({
@@ -241,4 +266,66 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       actions?.reset()
     },
   }
+  if (!actions) return own
+
+  const byAction = (action: number) => rows().find(row => row.action === action)
+  const sets = createKeySets(
+    {
+      keyOf(action) {
+        const row = byAction(action)
+        const code = row && keys.codeOf(row)
+        const place = code === undefined || code === NO_KEY ? undefined : keys.placeOf(code)
+        const key = place === undefined ? undefined : fileKeyOf(place)
+        return key === undefined ? undefined : { key, flags: row!.modifiers }
+      },
+      set(wanted) {
+        const failed: number[] = []
+        for (const row of rows())
+          Object.assign(row, { key: NO_KEY, events: (row.events & ~BY_LETTER) | BY_CODE })
+        keys.learn()
+        for (const [action, { key, flags: modifiers }] of wanted) {
+          const row = byAction(action)
+          const { code: place, key: typed } = pressOf(placeOf(key)!)
+          const code = keys.heard(place, typed)
+          if (!row) continue
+          const first = defaults.get(action)!
+          const setting = code !== undefined && { ...keyAt(code, row.events), modifiers }
+          const isFirst =
+            code !== undefined && keys.codeOf(first) === code && first.modifiers === modifiers
+          // Some of the original share a key from the start
+          if (isFirst) Object.assign(row, first)
+          else if (!setting || isTaken(action, setting) || clashes(row, setting))
+            failed.push(action)
+          else Object.assign(row, setting)
+          keys.learn()
+        }
+        keep()
+        return failed
+      },
+      labelOf(name) {
+        const action = rowNamed(name)
+        return own.list().find(one => one.action === action)?.name ?? name
+      },
+      get isFirst() {
+        return (
+          rows().every(row => isSame(row, defaults.get(row.action) ?? row)) &&
+          keys.moves.isFirst &&
+          actions.keys().every(({ action }) => [action, secondOf(action)].every(actions.isFirst)) &&
+          rows().every(row => !actions.second(row.action))
+        )
+      },
+      get original() {
+        return keys.originalKeys
+      },
+      set original(wanted) {
+        keys.originalKeys = wanted
+      },
+      reset: () => own.reset(),
+      change: (name, key) => own.change(rowNamed(name), key),
+      clear: name => own.clear(rowNamed(name)),
+    },
+    keys.moves,
+    actions
+  )
+  return { ...own, sets }
 }

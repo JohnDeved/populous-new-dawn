@@ -15,8 +15,11 @@ const PLACES =
   Space CapsLock F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 NumLock ScrollLock Numpad7 Numpad8 Numpad9
   NumpadSubtract Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0`.split(/\s+/)
 
-/** The buttons at the side of a mouse, see app/mouse-keys.ts. The original knows neither, and has nothing there. */
-export const BUTTONS: Record<string, number> = { Mouse4: 0xf3, Mouse5: 0xf4 }
+/**
+ * The buttons at the side of a mouse, see app/mouse-keys.ts. The original knows neither, and has nothing there. And
+ * Tab, which only a key file brings: in the original it is for cheats.
+ */
+export const BUTTONS: Record<string, number> = { Mouse4: 0xf3, Mouse5: 0xf4, Tab: 0xf5 }
 
 const codes = new Map(PLACES.map((place, i) => [place, i + 1]))
 for (const [place, code] of Object.entries({
@@ -125,6 +128,8 @@ export class Keys {
   private noCheats = false
   /** Keys of the original for a step nearer or higher, and for the world view. */
   private zooms: { code: number; modifiers: number; action: number }[] = []
+  /** Something of the game is on Tab. */
+  private hasTab = false
   /** `originalKeys` has another value. */
   switched?: () => void
 
@@ -158,6 +163,7 @@ export class Keys {
     this.noCheats = rows.some(
       row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === codeOf('Backquote')
     )
+    this.hasTab = rows.some(row => row.key && this.codeOf(row) === BUTTONS.Tab)
     this.zooms = rows
       .filter(({ action, key }) => key && [NEARER, HIGHER, ...LEAPS].includes(action))
       .map(row => ({ code: this.codeOf(row), modifiers: row.modifiers, action: row.action }))
@@ -207,7 +213,7 @@ export class Keys {
    */
   heard(key: string, typed: string): number | undefined {
     if (this.moves.at(key)) return undefined
-    const code = this.find(key, typed.toLowerCase())
+    const code = key === 'Tab' ? BUTTONS.Tab : this.find(key, typed.toLowerCase())
     return code === codeOf('Escape') ? undefined : code
   }
 
@@ -246,6 +252,13 @@ export class Keys {
     const letter = LETTER.exec(PLACES[code - 1] ?? '')?.[1]!.toLowerCase()
     const own = [...LETTERS.keys()].find(one => one !== letter && this.meant(one) === letter)
     return own ? codeOfLetter(own) : code
+  }
+
+  /** The place of the key for this code, or the letter or digit alone. */
+  placeOf(code: number): string | undefined {
+    const all = [...codes, ...Object.entries(BUTTONS)]
+    const place = all.find(([, one]) => one === this.pressed(code))?.[0]
+    return place?.replace(/^(Key|Digit)/, '')
   }
 
   /** Whether the player has a key for this code. */
@@ -322,7 +335,8 @@ export class Keys {
    */
   private find(place: string, typed: string): number | undefined {
     const { types } = this
-    if (place === 'Tab') return inMission(this.game) ? undefined : TAB
+    if (place === 'Tab' && !inMission(this.game)) return TAB
+    if (place === 'Tab') return this.hasTab && !types ? BUTTONS.Tab : undefined
     const moves = types ? undefined : this.moves.at(place)
     if (moves) return codes.get(moves)
     if (place.startsWith('Digit')) return codes.get(place)
