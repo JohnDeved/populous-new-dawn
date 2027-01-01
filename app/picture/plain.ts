@@ -1,5 +1,5 @@
-import { type Game, MOST_OBJECTS } from '../../bridge/game.ts'
-import { type Banks, offsets } from './banks.ts'
+import { type Game, MOST_OBJECTS, offsets } from '../../bridge/game.ts'
+import type { Banks } from './banks.ts'
 import type { Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 

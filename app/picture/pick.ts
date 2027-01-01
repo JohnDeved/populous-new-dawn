@@ -3,9 +3,8 @@
  * replaces what it found before (004673b0). So we find everything that is painted under the
  * pointer, bring it into the order of painting, and go through it in the same way.
  */
-import type { Pointed } from '../../bridge/game.ts'
+import { type Pointed, offsets } from '../../bridge/game.ts'
 import type { Moment } from '../parts.ts'
-import { offsets } from './banks.ts'
 import { Facet, HALVES, side } from './facet.ts'
 import { MAP } from './ground.ts'
 import { FRAME, FROM_BELOW } from './objects.ts'

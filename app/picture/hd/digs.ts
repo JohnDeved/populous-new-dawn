@@ -4,10 +4,10 @@
  * foot, clods fly, and a patch of fresh earth stays that grows over again. Only for the eye, the engine knows
  * nothing of it.
  */
+import { offsets } from '../../../bridge/game.ts'
 import { int, uniform, uniformArray, vec4 } from 'three/tsl'
 import { type Node, Vector4 } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
-import { offsets } from '../banks.ts'
 import { MAP, VAULT } from '../ground.ts'
 import { shortest } from '../objects.ts'
 import { beforeMarks } from '../planet.ts'

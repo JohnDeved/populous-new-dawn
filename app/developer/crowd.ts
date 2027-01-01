@@ -1,7 +1,6 @@
 /** Thousands of people, to see how the game takes them. */
-import type { Game } from '../../bridge/game.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
-import { offsets } from '../picture/banks.ts'
 
 /** Units of a cell, and cells along each side of the map. */
 const [CELL, MAP] = [512, 128]

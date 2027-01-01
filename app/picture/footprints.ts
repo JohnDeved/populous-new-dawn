@@ -1,5 +1,4 @@
-import type { Game } from '../../bridge/game.ts'
-import { offsets } from './banks.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import { CELL_SIZE, FINE } from './bake.ts'
 import { MAP } from './ground.ts'
 

@@ -1,4 +1,4 @@
-import { offsets } from './banks.ts'
+import { offsets } from '../../bridge/game.ts'
 import type { Stage } from './stage.ts'
 import { way } from './view.ts'
 

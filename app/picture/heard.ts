@@ -4,9 +4,8 @@
  * original's numbers for 640 x 480 (0046cb90, 0046d070, 0046e930, 004673b0). So a wide window sounds
  * the same.
  */
-import { type Game, MOST_OBJECTS as IDS } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS as IDS, offsets } from '../../bridge/game.ts'
 import type { Files, Heard } from '../parts.ts'
-import { offsets } from './banks.ts'
 
 /** Cells along each side of the map. The original looks at 220 rows and columns around the camera. */
 const [MAP, SPAN] = [128, 220]
