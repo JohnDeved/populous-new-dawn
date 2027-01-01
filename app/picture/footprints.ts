@@ -36,6 +36,8 @@ export class Footprints {
   private readonly count = new Uint16Array(CELLS)
   /** So many have come or gone in each cell since `wears` said yes. */
   private readonly other = new Uint32Array(CELLS)
+  /** The rows of pixels in each cell where marks have come or gone, as bits. The painter clears them. */
+  readonly rows = new Uint32Array(CELLS)
   private cursor = 0
   private readonly game: Game
 
@@ -120,8 +122,10 @@ export class Footprints {
   private lay(place: number, more: number): void {
     const x = Math.floor((place & (CELL_SIZE - 1)) / PIXEL)
     const y = Math.floor(((place >>> 16) & (CELL_SIZE - 1)) / PIXEL)
-    this.other[cellOf(place, place >> 16)]!++
-    const pixels = (this.onPixels[cellOf(place, place >> 16)] ??= new Uint16Array(FINE * FINE))
+    const cell = cellOf(place, place >> 16)
+    this.other[cell]!++
+    this.rows[cell]! |= 1 << y
+    const pixels = (this.onPixels[cell] ??= new Uint16Array(FINE * FINE))
     pixels[y * FINE + x]! += more
   }
 }

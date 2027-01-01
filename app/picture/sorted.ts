@@ -510,6 +510,15 @@ export class Sorted {
     entries[entry + 6 + 2 * corner + 1] = v
   }
 
+  /** The same from an array: its place on the screen and in the picture, from `at` on. */
+  cornerOf(entry: number, corner: number, from: Float64Array, at: number): void {
+    const { entries } = this
+    entries[entry + 2 * corner] = from[at]!
+    entries[entry + 2 * corner + 1] = from[at + 1]!
+    entries[entry + 6 + 2 * corner] = from[at + 2]!
+    entries[entry + 6 + 2 * corner + 1] = from[at + 3]!
+  }
+
   /** Bring all into the order of painting. */
   finish(): void {
     const { buffer, entries, head, next, start, spots } = this
