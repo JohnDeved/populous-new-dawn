@@ -61,8 +61,8 @@ static bool may_enter_hut(const Object &person) {
 }
 
 static bool walks_home(Object &person) {
-  if (has(LoadFlag::tutorial) || !person.has(Flag4::walks_home)) return false;
-  person.clear(Flag4::walks_home);
+  if (has(LoadFlag::tutorial) || !person.has(Flag4::newly_converted)) return false;
+  person.clear(Flag4::newly_converted);
   MapPoint home;
   if (!find_home_for_convert(&person, &home)) return false;
   person.set(Flag3::may_be_taken_again);

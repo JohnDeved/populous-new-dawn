@@ -679,11 +679,11 @@ def idle(s):
         become(s, at, PLAN, 0, tribe=s.below(4))
         model = s.one((1, 2, 3, 4, 7, 13))
         put_fields(s, 'building_plan', at, building_model=model, worker_count=limit(s, model, 'builders_wanted'),
-                   building=s.one((0, 0, s.ident(building), 1999)))
+                   building=s.one((0, 1999, s.ident(building), s.ident(building))))
         move(s, at, s.any_cell())
     for at in s.objects[BUILDING]:
-        if s.chance(2):
-            put_fields(s, 'building', at, state=s.one((1, 2, 2, 2, 3)), inside=limit(s, s.get('building', 'model', at), 'slots'))
+        if not s.chance(3):
+            put_fields(s, 'building', at, state=s.one((1, 1, 2, 2, 2, 3)), inside=limit(s, s.get('building', 'model', at), 'slots'))
     for _ in range(25):
         s.set('game_state', 'game_flags', STATE, s.one((0, 0, 0, 4, 0x10, 0x14, 0x14, 0x14, 0x20)))
         put_global(s, 'load_level_flags', s.one((0, 0, 0, 0x4000000)))

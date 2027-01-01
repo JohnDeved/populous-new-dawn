@@ -167,3 +167,37 @@ test('only missions that begin get a crowd: no match, demo or loaded game', { sk
   assert.equal(game.objects, 2000)
   assert.ok(enter() < 500, `${people(game)} people`)
 })
+
+test(
+  'only in a crowd idle people do not all look for work in the same turn',
+  { skip },
+  async () => {
+    const [BRAVE, RESTS, AGAIN] = [2, 17, 128]
+    for (const isCrowd of [false, true]) {
+      const game = await newGame()
+      game.crowd = isCrowd
+      game.start(MISSION, 'single')
+      fill(game, 300)
+      /** Who of them looks for work after so many idle turns. */
+      const looking = (turns: number) => {
+        const found: number[] = []
+        game.each(({ address, id, model }) => {
+          if (model !== BRAVE) return
+          const person = game.view('person', address)
+          if (person.tribe !== game.globals.player_tribe) return
+          person.state = RESTS
+          person.idle_turns = turns
+          game.engine.call('find_idle_work', address)
+          if (person.idle_turns === AGAIN) found.push(id)
+        }, PERSON)
+        return found
+      }
+      const all = looking(1000)
+      assert.ok(all.length > 20, `${all.length} Braves`)
+      assert.deepEqual(looking(255), [])
+      const first = isCrowd ? all.filter(id => id % 64 === 0) : all
+      assert.deepEqual(looking(256), first)
+      assert.deepEqual(looking(319), all)
+    }
+  }
+)

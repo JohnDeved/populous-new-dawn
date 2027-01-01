@@ -111,7 +111,7 @@ enum class Flag4 : u32 {
   keeps_state_on_landing = 0x2000,
   hypnotised = 0x4000,
   unknown_20000 = 0x20000,      // smoke of a flame that still grows
-  walks_home = 0x40000,         // he has come to this tribe far away from it
+  newly_converted = 0x40000,    // to this tribe, and not sent home yet
   reserved = 0x100000,          // enough attackers or carriers
   unknown_400000 = 0x400000,    // what fire and storms leave behind
   may_wade_to_boat = 0x800000,  // people
