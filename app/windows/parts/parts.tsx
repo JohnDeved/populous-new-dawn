@@ -648,15 +648,29 @@ export function KeyField({
   value,
   onKey,
   onClear,
+  onRest,
+  waitsAtOnce = false,
 }: {
   value: string
+  /** It no longer waits. */
+  onRest?(): void
+  /** It waits from the start, without a click. */
+  waitsAtOnce?: boolean
   /** False: it cannot be had, and the field goes on waiting. */
   onKey(event: KeyPress): boolean
   /** It is to have no key any more. */
   onClear(): void
 }) {
-  const [waits, setWaits] = useState(false)
+  const [waits, setWaitsNow] = useState(waitsAtOnce)
   const [refused, setRefused] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (waitsAtOnce) button.current!.focus()
+  }, [waitsAtOnce])
+  function setWaits(now: boolean) {
+    setWaitsNow(now)
+    if (!now) onRest?.()
+  }
   function onKeyDown(event: KeyboardEvent) {
     // Tab is never a key of the game, and leads on to None
     if (!waits || event.key === 'Tab') return
@@ -710,6 +724,7 @@ export function KeyField({
     >
       <button
         type="button"
+        ref={button}
         className={waits ? 'pop-key pop-waits' : 'pop-key'}
         onClick={wait}
         // Space and Enter would press it again as they come up

@@ -85,8 +85,8 @@ test('own keys', { skip }, async t => {
   await t.test('keys of mods stand behind them, and belong to nobody else', () => {
     const both = ['a', 'b'].map(name => ({ name, undo: actions.bind(name, BOUND[name]!) }))
     assert.deepEqual(own.list().slice(-2), [
-      { action: 'a', name: 'First', key: 'F6' },
-      { action: 'b', name: 'Second', key: 'Ctrl+J' },
+      { action: 'a', name: 'First', key: 'F6', second: '' },
+      { action: 'b', name: 'Second', key: 'Ctrl+J', second: '' },
     ])
     // P is the pause of the game, and Ctrl J the second one's
     assert.ok(!give('First', 'KeyP'))

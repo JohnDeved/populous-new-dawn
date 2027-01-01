@@ -225,12 +225,12 @@ test('a key that moves the camera again leaves its spell', { skip }, async () =>
 
 test('a key with Shift works, also for a building', { skip }, async () => {
   const { controls, globals, page, tick, tap } = await mission()
-  assert.ok(give(controls, 'Hut', 'KeyJ', { shiftKey: true }))
-  tap('KeyJ')
+  assert.ok(give(controls, 'Hut', 'KeyO', { shiftKey: true }))
+  tap('KeyO')
   assert.equal(globals.pointer_tool, NOTHING)
   page.fire('keydown', { code: 'ShiftLeft', key: 'Shift', shiftKey: true })
   tick()
-  tap('KeyJ', { shiftKey: true })
+  tap('KeyO', { shiftKey: true })
   page.fire('keyup', { code: 'ShiftLeft', key: 'Shift' })
   assert.equal(globals.pointer_tool, BUILDING)
 })

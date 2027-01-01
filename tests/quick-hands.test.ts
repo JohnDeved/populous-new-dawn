@@ -1,0 +1,320 @@
+// Keys and clicks for players against others, with the real engine. Needs `python engine/build.py wasm` and the packs.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Controls } from '../app/parts.ts'
+import { MoveKeys } from '../app/controls/move-keys.ts'
+import { isBuilt, isPacked } from '../bridge/built.ts'
+import type { Pointed } from '../bridge/game.ts'
+import { IMPROVED, NO_HINTS, PAUSED } from '../bridge/situation.ts'
+import { connect } from './connect.ts'
+import { begin } from './first.ts'
+
+const skip = !isBuilt() || !isPacked()
+const [SELECTED, SHAMAN, BRAVE, WARRIOR, NEAR, IDLE] = [0x80, 7, 2, 3, 0x80, 2]
+const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+const LEFT = 0
+const MODIFIERS = { shiftKey: 'ShiftLeft', ctrlKey: 'ControlLeft', altKey: 'AltLeft' }
+/** The short way around the world. */
+const short = (way: number) => (way << 16) >> 16
+const press = (code: string, more = {}) => ({
+  code,
+  key: code.at(-1)!.toLowerCase(),
+  ...NONE,
+  ...more,
+})
+const rowOf = (controls: Controls, name: string) =>
+  controls.ownKeys.list().find(one => one.name === name)!
+const give = (controls: Controls, name: string, code: string, second = false, more = {}) =>
+  controls.ownKeys.change(rowOf(controls, name).action, press(code, more), second)
+const shown = (controls: Controls, name: string) => {
+  const { key, second } = rowOf(controls, name)
+  return [key, second]
+}
+
+async function mission(improved = true) {
+  const game = await begin()
+  const { globals, player } = game
+  if (improved) globals.session_flags_2 |= IMPROVED
+  else globals.session_flags_2 &= ~IMPROVED
+  globals.session_flags_2 |= NO_HINTS
+  let under: Omit<Pointed, 'screen'> = {}
+  const { page, controls, camera } = connect(game, () => under)
+  game.engine.call('set_up_menus')
+  let [ticks, time] = [0, 1000]
+  const tick = (count = 1) => {
+    for (; count; count--) {
+      time += 25
+      controls.move(0.025)
+      controls.aim()
+      game.tick({ turn: ticks++ % 3 === 0, controls: () => controls.deliver() })
+    }
+    camera.at(1, 1)
+  }
+  /** With the keys down that the engine looks for itself. */
+  const tap = (code: string, more: Partial<typeof NONE> = {}) => {
+    const held = Object.entries(MODIFIERS).filter(([name]) => more[name as keyof typeof NONE])
+    for (const [, place] of held) page.fire('keydown', { ...press(place), ...more, key: place })
+    if (held.length) tick()
+    page.fire('keydown', { ...press(code, more), timeStamp: time })
+    tick()
+    page.fire('keyup', press(code, more))
+    for (const [, place] of held) page.fire('keyup', { ...press(place), key: place })
+    tick(2)
+  }
+  const people = () => {
+    const all = []
+    for (let at = player.people; at; at = all.at(-1)!.next_in_list)
+      all.push(game.view('person', at))
+    return all
+  }
+  const selected = () => people().filter(one => one.selection_flags & SELECTED)
+  const click = (detail: number, more = {}) => {
+    page.fire('mousedown', { button: LEFT, detail, ...more })
+    tick()
+    page.fire('mouseup', { button: LEFT, detail, ...more })
+    tick(2)
+  }
+  const pointAt = (now: typeof under) => {
+    under = now
+    page.fire('pointermove', { clientX: 300, clientY: 200 })
+    tick()
+  }
+  const isIdle = (one: { address: number }) =>
+    game.engine.call('classify_follower_task', one.address) === IDLE
+  /** How far the camera is from him. */
+  const farFrom = ({ x, y }: { x: number; y: number }) => {
+    return Math.hypot(short(camera.seen.x - x), short(camera.seen.y - y))
+  }
+  return {
+    game,
+    globals,
+    player,
+    page,
+    controls,
+    camera,
+    tick,
+    tap,
+    people,
+    selected,
+    click,
+    pointAt,
+    isIdle,
+    farFrom,
+  }
+}
+
+for (const improved of [true, false])
+  test(
+    `each press takes the next idle Brave, ${improved ? 'improved' : 'original'} gameplay`,
+    { skip },
+    async () => {
+      const { tap, tick, people, selected, isIdle, farFrom } = await mission(improved)
+      const idle = people().filter(one => one.model === BRAVE && isIdle(one))
+      assert.ok(idle.length > 2, `${idle.length}`)
+      const seen: number[] = []
+      for (let i = 0; i <= idle.length; i++) {
+        tap('KeyJ')
+        tick(45)
+        const [one, ...more] = selected()
+        assert.equal(more.length, 0)
+        assert.equal(one!.model, BRAVE)
+        assert.ok(farFrom(one!) < 600, `${farFrom(one!)}`)
+        seen.push(one!.id)
+      }
+      // All of them, and then the first one again
+      assert.equal(new Set(seen).size, idle.length)
+      assert.equal(seen.at(-1), seen[0])
+    }
+  )
+
+test('a double click takes all of his kind around him', { skip }, async () => {
+  for (const near of [false, true]) {
+    const { player, people, selected, click, pointAt, globals } = await mission()
+    if (near) player.flags |= NEAR
+    const all = people().filter(({ model }) => model === BRAVE)
+    const one = all[0]!
+    // A Warrior beside him is none of them
+    all[1]!.model = WARRIOR
+    pointAt({ person: one.id, ground: { x: one.x, y: one.y } })
+    click(1)
+    assert.deepEqual(
+      selected().map(({ id }) => id),
+      [one.id]
+    )
+    click(2)
+    const now = selected()
+    assert.ok(now.length > 2, `${now.length}`)
+    assert.ok(now.every(({ model }) => model === BRAVE))
+    assert.equal((player.flags & NEAR) !== 0, near, 'his own choice is as it was')
+    assert.equal(globals.pointer_tool, 12)
+  }
+})
+
+test(
+  'a double click is two clicks for the Shaman, on land, and in the original gameplay',
+  { skip },
+  async () => {
+    const { people, selected, click, pointAt } = await mission()
+    const shaman = people().find(({ model }) => model === SHAMAN)!
+    pointAt({ person: shaman.id, ground: { x: shaman.x, y: shaman.y } })
+    click(1)
+    click(2)
+    assert.equal(selected().length, 1)
+    const old = await mission(false)
+    const one = old.people().find(({ model }) => model === BRAVE)!
+    old.pointAt({ person: one.id, ground: { x: one.x, y: one.y } })
+    old.click(1)
+    old.tick(6)
+    old.click(2)
+    old.tick(9)
+    assert.equal(old.selected().length, 1)
+  }
+)
+
+test('two quick taps of a group key fly there, slow ones do not', { skip }, async () => {
+  for (const second of [false, true]) {
+    const { game, controls, people, tap, tick, farFrom } = await mission()
+    if (second) assert.ok(give(controls, 'Select people in group 2', 'KeyO', true))
+    const code = second ? 'KeyO' : 'Digit2'
+    const one = people().find(({ model }) => model === BRAVE)!
+    game.order(0x7b, 0, one.id)
+    tick(9)
+    tap('Digit2', { shiftKey: true })
+    tick(9)
+    const away = () => {
+      game.player.camera_x = (one.x + 0x4000) & 0xffff
+      tick(3)
+      assert.ok(farFrom(one) > 8000)
+    }
+    away()
+    tap(code)
+    tick(20)
+    tap(code)
+    tick(45)
+    assert.ok(farFrom(one) > 8000, 'too slow')
+    tap(code)
+    tick(45)
+    assert.ok(farFrom(one) > 8000, 'one tap')
+    tap(code)
+    tap(code)
+    tick(45)
+    assert.ok(farFrom(one) < 600, `${farFrom(one)}`)
+  }
+})
+
+test('keys for all of a kind choose what the page of the followers chooses', { skip }, async () => {
+  const { controls, people, selected, tap, tick, isIdle } = await mission()
+  assert.ok(give(controls, 'All Braves', 'KeyO'))
+  assert.ok(give(controls, 'All idle', 'KeyO', false, { ctrlKey: true }))
+  assert.ok(give(controls, 'All followers', 'KeyO', false, { altKey: true }))
+  tap('KeyO')
+  tick(6)
+  const braves = people().filter(({ model }) => model === BRAVE).length
+  assert.equal(selected().length, braves)
+  tap('Escape', { shiftKey: true })
+  tick(9)
+  tap('KeyO', { ctrlKey: true })
+  tick(6)
+  assert.ok(selected().length > 0 && selected().length <= people().filter(isIdle).length + 1)
+  tap('KeyO', { altKey: true })
+  tick(6)
+  assert.ok(selected().length >= braves)
+})
+
+test('keys turn as fast as the player wants, and faster with Shift', { skip }, async () => {
+  const turned = async (speed: number, faster: boolean, shiftKey: boolean) => {
+    const { controls, page, camera, tick } = await mission()
+    controls.turnSpeed = speed
+    controls.turnsFaster = faster
+    const { angle } = camera.seen
+    if (shiftKey) page.fire('keydown', press('ShiftLeft', { key: 'Shift', shiftKey }))
+    page.fire('keydown', press('KeyE', { shiftKey }))
+    tick(10)
+    page.fire('keyup', press('KeyE'))
+    tick(20)
+    return ((camera.seen.angle - angle + 2048 + 1024) % 2048) - 1024
+  }
+  const usual = await turned(1, false, false)
+  assert.ok(usual > 100)
+  assert.ok(Math.abs((await turned(1, false, true)) - usual) < 3, 'as in the original')
+  assert.ok(Math.abs((await turned(2, false, false)) / usual - 2) < 0.1)
+  assert.ok(Math.abs((await turned(1, true, true)) / usual - 2) < 0.1)
+  assert.ok(Math.abs((await turned(1, true, false)) - usual) < 3)
+})
+
+test('a second key does what the first does', { skip }, async () => {
+  const { controls, globals, tap, tick, camera, page, selected } = await mission()
+  const isPaused = () => (globals.session_flags & PAUSED) !== 0
+  assert.ok(give(controls, 'Pause', 'KeyO', true))
+  assert.deepEqual(shown(controls, 'Pause'), ['P', 'O'])
+  tap('KeyO')
+  assert.ok(isPaused())
+  tap('KeyP')
+  assert.ok(!isPaused())
+  tap('KeyO')
+  tap('KeyO')
+  assert.ok(!isPaused())
+  // Of an own action, and of the camera
+  assert.ok(give(controls, 'Next idle Brave', 'Mouse4', true))
+  page.fire('mousedown', { button: 3 })
+  tick(3)
+  page.fire('mouseup', { button: 3 })
+  tick(3)
+  assert.equal(selected().length, 1)
+  assert.ok(give(controls, 'Forward', 'Comma', true, { key: ',' }))
+  assert.deepEqual(shown(controls, 'Forward'), ['W', ','])
+  const { x, y } = camera.seen
+  page.fire('keydown', press('Comma', { key: ',' }))
+  tick(20)
+  page.fire('keyup', press('Comma', { key: ',' }))
+  tick(20)
+  assert.ok(Math.hypot(camera.seen.x - x, camera.seen.y - y) > 500)
+  // What has it gives it away, and nothing has two
+  assert.ok(!give(controls, 'Chat message', 'KeyO', true) || shown(controls, 'Pause')[1] === '')
+  controls.ownKeys.clear(rowOf(controls, 'Forward').action, true)
+  assert.deepEqual(shown(controls, 'Forward'), ['W', ''])
+  controls.ownKeys.reset()
+  for (const { second, name } of controls.ownKeys.list()) assert.equal(second, '', name)
+})
+
+test('a second key stays after a reload, and turns with its building', { skip }, async () => {
+  const { controls, game, tap, tick, globals } = await mission()
+  assert.ok(give(controls, 'Rotate building marker', 'KeyO', true))
+  const turn = () =>
+    game.engine.data.getUint16(
+      game.engine.address('build_menu_models') + 18 * (globals.preview_menu_entry & 0xff) + 2,
+      true
+    )
+  // Nothing in hand: nothing to turn
+  const before = turn()
+  tap('KeyO')
+  assert.equal(turn(), before)
+  game.engine.call('choose_building_button', 1)
+  game.engine.call('enter_building_placement')
+  tick(3)
+  tap('KeyO')
+  assert.notEqual(turn(), before)
+  assert.ok(give(controls, 'Forward', 'Comma', true, { key: ',' }))
+  assert.equal(new MoveKeys().list()[0]!.second, ',')
+  assert.match(localStorage.getItem('mod keys')!, /row 123 \(2\)/)
+})
+
+test('keys that only version 1.5 changes can be changed', { skip }, async () => {
+  const { controls, game, tap, tick } = await mission()
+  const names = ['Guard the Shaman', 'Page of the buildings', 'World view at once', 'Game faster']
+  assert.ok(
+    names.every(name => rowOf(controls, name).key),
+    `${names.map(n => rowOf(controls, n).key)}`
+  )
+  const tab = () => game.list('buttons', 'button').findIndex(one => one.toggled && one.on_left)
+  assert.ok(give(controls, 'Page of the followers', 'KeyO'))
+  assert.ok(give(controls, 'Page of the buildings', 'KeyO', false, { ctrlKey: true }))
+  tap('KeyO')
+  tick(9)
+  const followers = tab()
+  tap('KeyO', { ctrlKey: true })
+  tick(9)
+  assert.notEqual(tab(), followers)
+  controls.ownKeys.reset()
+  assert.deepEqual(shown(controls, 'Guard the Shaman'), ['G', ''])
+})

@@ -507,6 +507,9 @@ export interface Controls extends Part {
   originalCamera: boolean
   /** How far the view goes while the middle button drags it, 1 as in the original. */
   dragSpeed: number
+  /** How fast keys turn the view, 1 as in the original. With `turnsFaster` Shift doubles it. */
+  turnSpeed: number
+  turnsFaster: boolean
   readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
@@ -648,17 +651,25 @@ export type KeyPress = Pick<
   'code' | 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'
 >
 
+export interface KeyRow {
+  action: number | string
+  name: string
+  key: string
+  /** Another one for the same. */
+  second: string
+  group?: string
+}
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
   /**
    * What can have another key, with the name of its key now, or nothing. What the original has no key for has a name
    * for `action`, and maybe a heading.
    */
-  list(): readonly { action: number | string; name: string; key: string; group?: string }[]
+  list(): readonly KeyRow[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
-  change(action: number | string, event: KeyPress): boolean
-  /** It has no key any more. */
-  clear(action: number | string): void
+  change(action: number | string, event: KeyPress, isSecond?: boolean): boolean
+  /** It has no key any more, or no second one. */
+  clear(action: number | string, isSecond?: boolean): void
   reset(): void
 }
 

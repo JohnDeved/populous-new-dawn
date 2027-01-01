@@ -32,6 +32,7 @@ import { createOwnKeys } from './own-keys.ts'
 import { panelKeys } from './panel-keys.ts'
 import { isOnPage } from './page.ts'
 import { createPeopleKeys } from './people-keys.ts'
+import { rowOf } from './second.ts'
 import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 
 /** The game's own screen. Its last pixels scroll. */
@@ -67,6 +68,8 @@ const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
 /** The name of the key for the full screen. */
 const FULL = 'full screen'
+/** Milliseconds between two taps of a key that belong together. */
+const TWICE = 350
 /** The shorter side of a phone is less than this, in CSS pixels. */
 const PHONE = 600
 
@@ -91,7 +94,8 @@ interface Press extends Spot {
 }
 
 /** A key of the browser that goes down, or a button that counts as one. */
-type PressedKey = KeyPress & Pick<KeyboardEvent, 'target' | 'repeat' | 'preventDefault'>
+type PressedKey = KeyPress &
+  Pick<KeyboardEvent, 'target' | 'repeat' | 'timeStamp' | 'preventDefault'>
 
 /** Something that the player did since the last tick. */
 interface Event {
@@ -143,8 +147,10 @@ export function createControls(
   const buttons = new Set<number>()
   /** The first one is down since then. */
   let pressed: Press | undefined
-  /** That press has taken a building down, and was nothing else. */
-  let tookDown = false
+  /** That press was something of ours, and the engine has not heard of it. */
+  let isOwnPress = false
+  /** Who was there when the first button came up last. */
+  let clicked: number | undefined
   /** In this tick the engine finds what was there when it went down. */
   let asPressed = false
   /** The middle button is down. */
@@ -164,7 +170,7 @@ export function createControls(
   /** The place of the key that zooms now. */
   let zooming: string | undefined
   let scrolls: Controls['edge'] = 'on'
-  let dragSpeed = 1
+  let [dragSpeed, turnSpeed, turnsFaster] = [1, 1, false]
   /** In order. */
   const waiting: Event[] = []
   /** Codes of what went down, and no tick has seen it down yet. */
@@ -281,18 +287,20 @@ export function createControls(
     pushExtra(() => actions.get(name)?.(game, down), !down || actions.isAlways(name))
 
   /** A click happens where the pointer was, on the picture that the player saw. */
-  function click(button: number, down: boolean, takesDown = false) {
+  function click(button: number, down: boolean, own?: 'takes down' | 'all around') {
     const { x, y } = pointer
     if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
     const at = { x, y, pointed: look(), covered: interfaces.at(x, y) !== undefined }
     const from = button === FIRST && !down ? pressed : undefined
     const act = () => {
-      if (button === FIRST && down)
-        tookDown = takesDown && !at.covered && isCalm() && !locked() && people.click()
-      // The engine has not heard of the press then
-      if (button !== FIRST || !tookDown) game.mouse(code, down)
+      if (button === FIRST && down) {
+        const mayBe = own !== undefined && !at.covered && isCalm() && !locked()
+        isOwnPress = mayBe && (own === 'takes down' ? people.click() : people.allAround(clicked!))
+      }
+      if (button !== FIRST || !isOwnPress) game.mouse(code, down)
     }
+    if (button === FIRST && !down) clicked = (from ? from.pointed : at.pointed).person
     waiting.push({ at, from, code, down, act })
     if (button === FIRST) pressed = down ? { ...at, ticks: 0 } : undefined
   }
@@ -469,23 +477,45 @@ export function createControls(
     }
   }
 
+  function fly({ x, y }: { x: number; y: number }) {
+    const cell = ((x >> 8) & 0xfe) | (y & 0xfe00)
+    engine.call('merge_camera_input', FLIES, cell, game.player.camera_angle)
+  }
   /** Fly to the first selected person, or home. */
   function find() {
-    const { player } = game
-    let at = player.people
-    while (at) {
+    for (let at = game.player.people; at;) {
       const person = game.view('person', at)
-      if (person.selection_flags & SELECTED) {
-        const cell = ((person.x >> 8) & 0xfe) | (person.y & 0xfe00)
-        engine.call('merge_camera_input', FLIES, cell, player.camera_angle)
-        return
-      }
+      if (person.selection_flags & SELECTED) return fly(person)
       at = person.next_in_list
     }
     game.action(HOME)
   }
 
-  const people = createPeopleKeys(game)
+  /** The numbered group whose key went down last, and when. */
+  let tapped: { group: number; time: number } | undefined
+  /** Two quick taps of its key fly to the group. The original does nothing more then. */
+  function tapGroup(group: number | undefined, time: number) {
+    const isAgain = group !== undefined && tapped?.group === group && time - tapped.time < TWICE
+    tapped = group === undefined || isAgain ? undefined : { group, time }
+    if (isAgain) pushExtra(() => people.visitGroup(group))
+  }
+
+  /** Conditions of the table of keys, by their address. */
+  const conditions = new Map(
+    Object.entries(engine.description?.functions ?? {}).map(([name, { address }]) => [
+      address,
+      name,
+    ])
+  )
+  /** What the engine does with the key of an action of its own, for a second key. */
+  function runRow(action: number) {
+    const rows = game.list('default_key_bindings', 'key_binding')
+    const row = rows.find(one => one.key && one.action === action)
+    const condition = conditions.get(row?.condition ?? 0)
+    if (row && (!condition || engine.call(condition))) game.action(action)
+  }
+
+  const people = createPeopleKeys(game, fly)
   actions.add('find', (_, down) => void (down && find()))
   actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true })
   // It works everywhere, so it is no action: see `asksForFull`
@@ -516,26 +546,37 @@ export function createControls(
     if (isOnPage(event)) return
     const isOurs = !keys.types && !showsDemo(game) && !keys.cheats
     const action = isOurs ? actions.press(event) : undefined
+    const mayZoom = camera.isFree && !keys.types && !locked() && isCalm()
     if (action && (actions.isAlways(action) || (isCalm() && !locked()))) {
       event.preventDefault()
-      if (!repeat && !acting.has(place)) {
+      if (repeat || acting.has(place)) return
+      const row = rowOf(action)
+      if (row === undefined) {
         acting.set(place, action)
-        pushAction(action)
+        return pushAction(action)
       }
-      return
+      const zoom = mayZoom ? keys.zoomBy(row) : undefined
+      if (zoom) return startZoom(place, zoom)
+      tapGroup(keys.groupOf(row), event.timeStamp)
+      return pushExtra(() => runRow(row))
     }
     if (!repeat) {
       const code = keys.press(place, typed)
-      const zooms = camera.isFree && !keys.types && !locked()
-      const zoom =
-        code !== undefined && zooms && isCalm() ? keys.zoomOf(code, heldWith(event)) : undefined
-      if (zoom) {
-        zooming = place
-        if (zoom === 'leap') camera.leap()
-        else camera.holdKey(zoom === 'higher' ? 1 : -1)
-      } else if (code !== undefined) pushKey(code, true, typed)
+      const held = heldWith(event)
+      const zoom = code !== undefined && mayZoom ? keys.zoomOf(code, held) : undefined
+      if (zoom) startZoom(place, zoom)
+      else if (code !== undefined) {
+        pushKey(code, true, typed)
+        if (!MODIFIERS.has(code) && !keys.types && !locked())
+          tapGroup(held ? undefined : keys.groupOf(keys.actionOf(code, held)), event.timeStamp)
+      }
     }
     if (keys.takes(event)) event.preventDefault()
+  }
+  function startZoom(place: string, zoom: 'nearer' | 'higher' | 'leap') {
+    zooming = place
+    if (zoom === 'leap') camera.leap()
+    else camera.holdKey(zoom === 'higher' ? 1 : -1)
   }
   function release(event: Pick<KeyboardEvent, 'code' | 'preventDefault'>) {
     const action = acting.get(event.code)
@@ -597,7 +638,8 @@ export function createControls(
       event.preventDefault()
       if (isOnPage(event) || keys.types) return
       if (asksForFull(key)) toggleFull()
-      else if (!isMenuOpen(game)) press({ ...key, target, repeat: false, preventDefault() {} })
+      else if (!isMenuOpen(game))
+        press({ ...key, target, timeStamp: event.timeStamp, repeat: false, preventDefault() {} })
       return
     }
     // A pen like a finger makes clicks too
@@ -614,8 +656,14 @@ export function createControls(
       if (!locked()) startTurning()
       return
     }
-    const { altKey, ctrlKey, shiftKey } = event
-    click(button, true, altKey && !ctrlKey && !shiftKey && isAtOnce(game))
+    const { altKey, ctrlKey, shiftKey, detail } = event
+    const isPlain = !ctrlKey && !shiftKey && isAtOnce(game)
+    const isDouble = detail === 2 && !altKey && clicked !== undefined
+    click(
+      button,
+      true,
+      isPlain ? (altKey ? 'takes down' : isDouble ? 'all around' : undefined) : undefined
+    )
     if (button === MIDDLE && playing()) {
       drags = true
       pointer.wayX = pointer.wayY = 0
@@ -717,7 +765,8 @@ export function createControls(
     camera.mission()
     dropCast(game)
     people.forget()
-    tookDown = false
+    isOwnPress = false
+    clicked = tapped = undefined
     buttons.clear()
     pressed = undefined
     globe = undefined
@@ -751,6 +800,18 @@ export function createControls(
     set dragSpeed(wanted) {
       dragSpeed = wanted
     },
+    get turnSpeed() {
+      return turnSpeed
+    },
+    set turnSpeed(wanted) {
+      turnSpeed = wanted
+    },
+    get turnsFaster() {
+      return turnsFaster
+    },
+    set turnsFaster(wanted) {
+      turnsFaster = wanted
+    },
     ownKeys,
     actions,
     get fingers() {
@@ -780,6 +841,7 @@ export function createControls(
       const drag = moves ? globals.camera_drag : NO_DRAG
       // The original counts pixels, and has more of them where more of the world is seen
       const far = dragSpeed * size.seen
+      camera.spin = turnSpeed * (turnsFaster && keys.shift ? 2 : 1)
       camera.move(dt, bits, drag as Drag, pointer.wayX * far, pointer.wayY * far)
       if (drag || !drags) pointer.wayX = pointer.wayY = 0
     },

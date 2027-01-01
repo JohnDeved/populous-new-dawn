@@ -219,7 +219,10 @@ const SAME_FOR_ALL = 'The same for all players in a match.'
 export interface Wishes {
   game: Game
   settings: Settings
-  controls: Pick<Controls, 'originalKeys' | 'originalCamera' | 'edge' | 'dragSpeed'>
+  controls: Pick<
+    Controls,
+    'originalKeys' | 'originalCamera' | 'edge' | 'dragSpeed' | 'turnSpeed' | 'turnsFaster'
+  >
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
   size(of: number): void
@@ -340,6 +343,24 @@ export function addSettings(wishes: Wishes): Part {
     range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
     standard: 1,
     set: value => void (controls.dragSpeed = value),
+  })
+  settings.add({
+    name: 'turn speed',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Turning speed',
+    hint: 'For the keys.',
+    range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
+    standard: 1,
+    set: value => void (controls.turnSpeed = value),
+  })
+  settings.add({
+    name: 'turn faster',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Turn faster with Shift',
+    standard: false,
+    set: (value: boolean) => void (controls.turnsFaster = value),
   })
   settings.add({
     name: 'touch size',

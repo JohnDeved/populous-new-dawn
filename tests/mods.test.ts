@@ -261,7 +261,7 @@ test('what a mod has added goes away with it', { skip }, async () => {
   for (const [i, value] of before.entries())
     if (i !== 6) assert.notEqual(during[i], value, `place ${i}`)
   assert.deepEqual((controls.actions as OwnActions).keys(), [
-    { action: 'mine', name: 'Mine', key: 'Ctrl+Shift+B' },
+    { action: 'mine', name: 'Mine', key: 'Ctrl+Shift+B', second: '' },
   ])
   game.start(1, 'single')
   game.tick()

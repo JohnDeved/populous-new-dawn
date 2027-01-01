@@ -7,6 +7,7 @@ import type { Records } from '../../bridge/names.ts'
 import type { KeyPress, OwnKeys } from '../parts.ts'
 import { nameOf as keyName, type OwnActions } from './actions.ts'
 import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
+import { secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'own keys'
@@ -16,8 +17,19 @@ const FIXED = 0x4c
 const CHEAT = 2
 /** `key_binding.events`: the key is a scan code, or a letter. */
 const [BY_CODE, BY_LETTER] = [8, 0x10]
-/** `key_binding.modifiers`: those that it does not look at. */
-const IGNORED = 0x78
+/** `key_binding.modifiers`: Shift, Ctrl and Alt, if it does not look at them. */
+const IGNORED = 0x38
+/** What the original does not change and has no name for, but version 1.5 does. */
+const MORE = new Map([
+  [193, 'Guard the Shaman'],
+  [205, 'Page of the buildings'],
+  [204, 'Page of the spells'],
+  [206, 'Page of the followers'],
+  [197, 'World view at once'],
+  [97, 'Follow an Angel'],
+  [62, 'Game slower'],
+  [63, 'Game faster'],
+])
 /** All ways to hold them. */
 const HELD = [0, 1, 2, 3, 4, 5, 6, 7]
 const MODIFIERS = ['Shift', 'Ctrl', 'Alt']
@@ -35,7 +47,17 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   const table = game.list('default_key_bindings', 'key_binding')
   const nameOf = ({ action }: Row) =>
     engine.data.getInt32(engine.address('key_action_texts') + 4 * action, true)
-  const rows = () => table.filter(row => row.key && nameOf(row) !== FIXED)
+  /** One of each. World view at once has another, which stays. */
+  const rows = () =>
+    table.filter(
+      (row, i) =>
+        row.key &&
+        (nameOf(row) !== FIXED || MORE.has(row.action)) &&
+        table.findIndex(({ action }) => action === row.action) === i
+    )
+  /** Most names are like TOGGLE_VIEW. */
+  const labelOf = (row: Row) =>
+    MORE.get(row.action) ?? capital(game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase())
 
   /** As the program has them, by action. */
   const defaults = new Map<number, Setting>()
@@ -45,10 +67,11 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     const code = keys.codeOf(wanted)
     const { modifiers, ...own } = defaults.get(action)!
     if (keys.codeOf(own) === code && modifiers === wanted.modifiers) return false
+    const free = rows()
     return table.some(
       row =>
         row.key &&
-        nameOf(row) === FIXED &&
+        !free.includes(row) &&
         !(row.gate & CHEAT) &&
         keys.codeOf(row) === code &&
         HELD.some(held => hears(row, held) && hears(wanted, held))
@@ -85,6 +108,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         defaults.set(row.action, settingOf(row))
         Object.assign(row, saved[row.action])
       }
+      for (const row of rows()) actions?.bindSecond(row.action, { label: labelOf(row), key: '' })
       keys.learn()
       keys.switched = putBack
       // The first time that the keys of the game are known
@@ -157,7 +181,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   }
 
   /** The camera gets this key, unless something else is on it. */
-  function moveWith(action: Parameters<typeof keys.moves.change>[0], event: KeyPress): boolean {
+  function moveWith(action: string, event: KeyPress): boolean {
     const uses = (key: string) => actions?.uses(key) ?? false
     // One of the other ways has it, and they change places
     const isSwap = keys.moves.at(event.code) !== undefined
@@ -173,13 +197,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       ...keys.moves.list(),
       ...rows().map(row => ({
         action: row.action,
-        // Most are like TOGGLE_VIEW
-        name: capital(game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase()),
+        name: labelOf(row),
         key: keyOf(row),
+        second: actions?.second(row.action) ?? '',
       })),
       ...(actions?.keys() ?? []),
     ],
-    change(action, event) {
+    change(first, event, isSecond) {
+      const action = isSecond ? secondOf(first) : first
       if (keys.moves.has(action)) return moveWith(action, event)
       const { code: place, key, shiftKey, ctrlKey, altKey, metaKey } = event
       const code = keys.heard(place, key)
@@ -197,7 +222,8 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const row = rows().find(one => one.action === action)
       return row !== undefined && !actions?.find(event) && change(row, code, needed)
     },
-    clear(action) {
+    clear(first, isSecond) {
+      const action = isSecond ? secondOf(first) : first
       if (keys.moves.has(action)) {
         keys.moves.clear(action)
         return putBack()

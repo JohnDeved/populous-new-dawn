@@ -1,5 +1,5 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
-import type { Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
+import type { KeyPress, KeyRow, Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
 import { ModList } from '../mods/page.tsx'
 import { presetOf, type Presets, setPreset } from './presets.ts'
 import {
@@ -165,22 +165,50 @@ function Keys({ ownKeys }: { ownKeys: OwnKeys }) {
   return [...groups].map(([group, members]) => (
     <section key={group}>
       <Heading>{group}</Heading>
-      {members.map(({ action, name, key }) => (
-        <Row key={action} label={name}>
-          <KeyField
-            value={key}
-            onKey={event => {
-              const done = ownKeys.change(action, event)
-              if (done) draw()
-              return done
-            }}
-            onClear={() => {
-              ownKeys.clear(action)
-              draw()
-            }}
-          />
-        </Row>
+      {members.map(row => (
+        <KeyRowOf key={row.action} {...{ ownKeys, row, draw }} />
       ))}
     </section>
   ))
+}
+
+/** The key of an action, and a second one below it. The small + asks for that. */
+function KeyRowOf({
+  ownKeys,
+  row: { action, name, key, second },
+  draw,
+}: {
+  ownKeys: OwnKeys
+  row: KeyRow
+  draw(): void
+}) {
+  const [asks, setAsks] = useState(false)
+  const given = (isSecond: boolean) => ({
+    onKey(event: KeyPress) {
+      const done = ownKeys.change(action, event, isSecond)
+      if (done) draw()
+      return done
+    },
+    onClear() {
+      ownKeys.clear(action, isSecond)
+      draw()
+    },
+  })
+  return (
+    <Row label={name}>
+      <div className="pop-both">
+        <KeyField value={key} {...given(false)} />
+        {second || asks ? (
+          <KeyField
+            value={second}
+            waitsAtOnce={asks}
+            onRest={() => setAsks(false)}
+            {...given(true)}
+          />
+        ) : (
+          key && <Button onClick={() => setAsks(true)}>+</Button>
+        )}
+      </div>
+    </Row>
+  )
 }

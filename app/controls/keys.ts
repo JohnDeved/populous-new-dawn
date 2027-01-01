@@ -100,6 +100,8 @@ const CTRL_OR_ALT = 6
 export const [NEARER, HIGHER] = [0x2a, 0x2b]
 /** Into the world view and back, with a change of the view and at once. */
 const LEAPS = [0x15, 0xc5]
+/** To pick the first and the last numbered group. */
+const GROUPS = [0x8a, 0x8f] as const
 /** `key_binding.modifiers`: the three that it needs, and no look at them at all. */
 const [NEEDED, ANY] = [7, 0x40]
 /** Whether an action hears its key while these are held (00489470). */
@@ -169,8 +171,29 @@ export class Keys {
   /** What this key does with the view: a step nearer or higher, or into the world view. `held` as in `modifiers`. */
   zoomOf(code: number, held: number): 'nearer' | 'higher' | 'leap' | undefined {
     const action = this.zooms.find(one => one.code === code && hears(one, held))?.action
-    if (action === undefined) return undefined
-    return action === NEARER ? 'nearer' : action === HIGHER ? 'higher' : 'leap'
+    return action === undefined ? undefined : this.zoomBy(action)
+  }
+  /** The same by the number of the action. */
+  zoomBy(action: number): 'nearer' | 'higher' | 'leap' | undefined {
+    if (action === NEARER) return 'nearer'
+    return action === HIGHER ? 'higher' : LEAPS.includes(action) ? 'leap' : undefined
+  }
+
+  /** The action of the original on this key. */
+  actionOf(code: number, held: number): number | undefined {
+    const rows = this.game.list('default_key_bindings', 'key_binding')
+    return rows.find(
+      row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === code && hears(row, held)
+    )?.action
+  }
+  /** The group that an action picks, 1 to 6. */
+  groupOf(action: number | undefined): number | undefined {
+    const [from, to] = GROUPS
+    return action !== undefined && action >= from && action <= to ? action - from + 1 : undefined
+  }
+
+  get shift(): boolean {
+    return this.down.has('ShiftLeft') || this.down.has('ShiftRight')
   }
 
   /** Scan code of a row of the table. */

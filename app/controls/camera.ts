@@ -271,6 +271,11 @@ export class CameraMan {
     this.fade(dt)
   }
 
+  /** So much faster than in the original keys turn the view. */
+  set spin(wanted: number) {
+    this.hands.spin = wanted
+  }
+
   /** The camera of the last picture. */
   get seen(): Readonly<Camera> {
     return this.shown

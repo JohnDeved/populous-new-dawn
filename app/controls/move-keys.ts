@@ -3,6 +3,7 @@
  * for the original keys.
  */
 import type { KeyPress } from '../parts.ts'
+import { firstOf, isSecond, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'camera keys'
@@ -18,10 +19,13 @@ const WAYS = {
 } as const
 type Way = keyof typeof WAYS
 const ways = Object.keys(WAYS) as Way[]
+/** All names of keys: the first ones, and behind them the second ones. */
+const names = [...ways, ...ways.map(secondOf)]
+const wayOf = (name: string) => WAYS[firstOf(name) as Way]
 
 /** The place of a key, and what it types. No place: the player wants none. */
 type Key = readonly [place: string, name: string]
-type Chosen = Partial<Record<Way, Key>>
+type Chosen = Partial<Record<string, Key>>
 const NONE: Key = ['', '']
 
 const nameOf = (place: string, typed = '') =>
@@ -56,7 +60,7 @@ export class MoveKeys {
     this.learn()
   }
 
-  has = (action: number | string): action is Way => ways.some(way => way === action)
+  has = (action: number | string): action is string => names.some(name => name === action)
   /** The key of the keypad that this place is for the engine. */
   at = (place: string): string | undefined => this.byPlace.get(place)
 
@@ -65,19 +69,20 @@ export class MoveKeys {
       action: way as string,
       name: WAYS[way][0] as string,
       key: this.keyOf(way)[1],
+      second: this.keyOf(secondOf(way))[1],
       group: 'Keys for the camera',
     }))
 
   /** Who had this key gets the one that is free now. */
-  change(way: Way, { code, key }: KeyPress): void {
-    const other = ways.find(one => this.keyOf(one)[0] === code)
-    const before = this.keyOf(way)
+  change(name: string, { code, key }: KeyPress): void {
+    const other = names.find(one => this.keyOf(one)[0] === code)
+    const before = this.keyOf(name)
     if (other) this.own[other] = before
-    this.own[way] = [code, nameOf(code, key)]
+    this.own[name] = [code, nameOf(code, key)]
     this.keep()
   }
-  clear(way: Way): void {
-    this.own[way] = NONE
+  clear(name: string): void {
+    this.own[name] = NONE
     this.keep()
   }
   reset(): void {
@@ -91,28 +96,27 @@ export class MoveKeys {
   private get own(): Chosen {
     return this.chosen[this.set]
   }
-  private keyOf(way: Way): Key {
-    const [, place] = WAYS[way]
-    const own = this.own[way]
-    return own ?? (this.originals ? NONE : [place, nameOf(place)])
+  private keyOf(name: string): Key {
+    const [, place] = wayOf(name)
+    return this.own[name] ?? (this.originals || isSecond(name) ? NONE : [place, nameOf(place)])
   }
   /** Somebody may have written anything there. What is no key goes, and what another way has too. */
   private repair(): void {
     const { own } = this
-    for (const way of ways) {
-      const [key, isKey] = [own[way], (one: unknown) => typeof one === 'string']
-      if (!Array.isArray(key) || key.length !== 2 || !key.every(isKey)) delete own[way]
+    for (const name of names) {
+      const [key, isKey] = [own[name], (one: unknown) => typeof one === 'string']
+      if (!Array.isArray(key) || key.length !== 2 || !key.every(isKey)) delete own[name]
     }
-    const isTwice = (way: Way) => {
-      const place = own[way]?.[0]
-      return place && ways.some(one => one !== way && this.keyOf(one)[0] === place)
+    const isTwice = (name: string) => {
+      const place = own[name]?.[0]
+      return place && names.some(one => one !== name && this.keyOf(one)[0] === place)
     }
     // Who gives one back has his first key again, and somebody may have that
-    for (let way; (way = ways.find(isTwice));) delete own[way]
+    for (let name; (name = names.find(isTwice));) delete own[name]
   }
   private learn(): void {
     this.byPlace = new Map(
-      ways.map(way => [this.keyOf(way)[0], WAYS[way][2]] as const).filter(([place]) => place)
+      names.map(name => [this.keyOf(name)[0], wayOf(name)[2]] as const).filter(([place]) => place)
     )
   }
   private keep(): void {

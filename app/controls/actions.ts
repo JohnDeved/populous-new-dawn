@@ -1,5 +1,6 @@
 import { Places } from '../../bridge/places.ts'
 import type { Action, Actions, Bound, KeyPress } from '../parts.ts'
+import { firstOf, isSecond, secondOf } from './second.ts'
 
 /** Where the browser keeps the keys that the player has chosen for these actions. */
 const PLACE = 'mod keys'
@@ -44,6 +45,14 @@ export class OwnActions extends Places<Action> implements Actions {
    * action only one of them would work. So it gets none.
    */
   bind(name: string, bound: Bound): () => void {
+    const undo = [this.bindOne(name, bound), this.bindSecond(name, bound)]
+    return () => undo.forEach(one => one())
+  }
+  /** At first it has none. `name`: a number for an action of the original, which has its first key elsewhere. */
+  bindSecond = (name: number | string, bound: Bound): (() => void) =>
+    // Not a copy: the label of ours can be read only later
+    this.bindOne(secondOf(name), Object.create(bound, { key: { value: '' } }) as Bound)
+  private bindOne(name: string, bound: Bound): () => void {
     this.bound.delete(name)
     const wanted = inOrder(bound.key)
     const isFirst = ![...this.bound.values()].some(({ first }) => first === wanted)
@@ -75,9 +84,10 @@ export class OwnActions extends Places<Action> implements Actions {
   private isFree = (first: string, name: string) =>
     !this.isUsed(first) && !this.isWished(first, name)
 
-  /** The action on this key. */
+  /** The action on this key. Those of the original have names too, see `rowOf`. */
   find(event: KeyPress): string | undefined {
-    return this.bound.size && !this.moves(event.code) ? this.on(nameOf(event))?.[0] : undefined
+    const [name] = (!this.moves(event.code) && this.on(nameOf(event))) || []
+    return name && firstOf(name)
   }
   /** The action that this key does now. */
   press(event: KeyPress): string | undefined {
@@ -85,7 +95,7 @@ export class OwnActions extends Places<Action> implements Actions {
     if (found || !event.shiftKey || this.moves(event.code)) return found
     const key = nameOf(event)
     const [name, own] = this.on(key.replace('Shift+', '')) ?? []
-    return own?.bound.withShift && !this.isTaken(key) ? name : undefined
+    return name && own?.bound.withShift && !this.isTaken(key) ? firstOf(name) : undefined
   }
   /** Whether one of them is on this key, whatever else has to be held. */
   uses = (wanted: string): boolean =>
@@ -95,14 +105,18 @@ export class OwnActions extends Places<Action> implements Actions {
   private isUsed = (key: string) => key !== '' && (this.isTaken(key) || this.on(key) !== undefined)
   isAlways = (name: string): boolean => this.bound.get(name)?.bound.always ?? false
 
-  keys(): { action: string; name: string; key: string; group?: string }[] {
-    return [...this.bound].map(([action, { bound, key }]) => ({
-      action,
-      name: bound.label,
-      key,
-      ...(bound.group && { group: bound.group }),
-    }))
+  keys(): { action: string; name: string; key: string; second: string; group?: string }[] {
+    return [...this.bound]
+      .filter(([action]) => !isSecond(action))
+      .map(([action, { bound, key }]) => ({
+        action,
+        name: bound.label,
+        key,
+        second: this.second(action),
+        ...(bound.group && { group: bound.group }),
+      }))
   }
+  second = (name: number | string): string => this.bound.get(secondOf(name))?.key ?? ''
 
   /** Who had this key gets the one that is free now. */
   change(name: string, event: KeyPress): void {
