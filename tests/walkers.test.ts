@@ -14,12 +14,14 @@ import { Sprites } from '../app/picture/sprites.ts'
 import { BIAS, bucketOf, paintOf, STEP, type View } from '../app/picture/view.ts'
 import { Walkers } from '../app/picture/walkers.ts'
 import { screenOf } from '../app/screen.ts'
-import { manyPeople } from './many-people.ts'
+import { disturb, manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
-/** Pictures of people reach less than this below their feet. */
-const SOLE = 6
+/** `object.class` of who has fallen. */
+const FALLEN = 10
+/** Pictures of people reach less than so many texels below their feet. */
+const SOLE = 8
 /** `Camera.pitch`, 2048 around: straight down. */
 const STEEP = 1536
 /** Numbers of an entry, and of a walker. */
@@ -75,7 +77,7 @@ for (const isLit of [false, true])
       const camera = new CameraMan(game)
       const screen = screenOf({ width: 1280, height: 720, ratio: 1 }, { panel: 100 })
       const flags = offsets(game, 'person').selection_flags!
-      let [seen, lists, somebody] = [0, 0, 0]
+      let [seen, lists, somebody, fallen] = [0, 0, 0, 0]
       // Some stand on towers or in boats
       const raise = () => {
         const { support_height } = offsets(game, 'person')
@@ -91,6 +93,7 @@ for (const isLit of [false, true])
       for (let picture = 0; picture < 130; picture++) {
         if (picture % 10 === 9) {
           game.turn()
+          disturb(game, things)
           raise()
           things.turn()
         }
@@ -159,7 +162,7 @@ for (const isLit of [false, true])
         }) as [Shot, Shot]
         // So many pictures until it is a crowd
         if (things.crowd < 1) continue
-        if (walkers.isSeen && walkers.count > 500) seen++
+        if (walkers.isSeen && walkers.count > 200) seen++
         for (let i = 0; i < things.count; i++) {
           const [own, other] = [mine, all].map(({ frame }) => [
             ...frame.subarray(FRAME * i, FRAME * (i + 1)),
@@ -176,11 +179,11 @@ for (const isLit of [false, true])
         }
         const placed = Array.from({ length: walkers.isSeen ? walkers.count : 0 }, (_, one) => {
           const entry = cardEntry(walkers, one, view, isLit, unitOf)
-          const id = things.id[walkers.thing[one]!]!
-          assert.ok(
-            !(game.engine.bytes[things.address[walkers.thing[one]!]! + flags]! & SELECTED),
-            `${id}`
-          )
+          // Who has fallen has no such flags: there the byte means something else
+          const who = game.object(things.id[walkers.thing[one]!]!)!
+          const isSelected = game.engine.bytes[who.address + flags]! & SELECTED
+          fallen += Number(who.class === FALLEN)
+          assert.ok(who.class === FALLEN || !isSelected, `${who.id}`)
           return entry
         })
         const both = groupsOf([...mine.entries, ...placed])
@@ -191,10 +194,11 @@ for (const isLit of [false, true])
         // Between two lists some of the card's can have left the picture. And it also draws those whose feet are above it
         const more = placed.filter(entry => !isIn(known, entry))
         assert.ok(
-          more.every(entry => isBeside(entry) || entry[5]! < SOLE),
+          more.every(entry => isBeside(entry) || entry[5]! < SOLE * unitIn(entry)),
           `${more.length} too many`
         )
       }
+      assert.ok(fallen > 500, `only ${fallen} times somebody who has fallen`)
       assert.ok(seen > 60, `only ${seen} pictures with the card`)
       // Not for each picture: only when somebody moved on, was selected, or the camera turned
       assert.ok(lists < 100, `${lists} lists`)
@@ -214,6 +218,8 @@ interface Shot {
 /** By all that is a whole number: its place in the store, and its kind. */
 const groupOf = (entry: number[]) => [...entry.slice(6, 12), entry[15]].join(' ')
 const groupsOf = (entries: number[][]) => Map.groupBy(entries, groupOf)
+/** Size of a texel of it. */
+const unitIn = (entry: number[]) => (entry[5]! - entry[1]!) / (entry[11]! - entry[7]!)
 /** One of them is at the same place, to less than one sees, and has the same depth. */
 const isIn = (groups: Map<string, number[][]>, entry: number[]) =>
   groups

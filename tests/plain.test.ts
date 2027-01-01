@@ -8,7 +8,7 @@ import { offsets } from '../app/picture/banks.ts'
 import { FRAME, PERSON } from '../app/picture/objects.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { screenOf } from '../app/screen.ts'
-import { manyPeople } from './many-people.ts'
+import { disturb, manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
@@ -37,6 +37,7 @@ for (const [isLit, many] of [
       for (let picture = 0; picture < 60; picture++) {
         if (picture % 5 === 4) {
           game.turn()
+          disturb(game, things)
           things.turn()
         }
         // Their animations go on between the turns too

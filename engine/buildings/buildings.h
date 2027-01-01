@@ -47,6 +47,8 @@ extern "C" {
   void shape_cells(u32 shape, PackedCell place, FoundCell *cells, i32 *count);
   void allow_building(u8 model, i32 tribe);
   void allow_building_once(u8 model, i32 tribe, i8 allowed);
+  /** Begin to take it apart, or stop that. People who have an order for it change over. */
+  void set_dismantling(Object *building, i8 on);
   void open_activity_panel(Object *object);
 
   // Steps of step_building
@@ -117,4 +119,11 @@ extern "C" {
    */
   i32 collapse_building_faces(Object *object, i8 gains_stage, i8 is_building, u8 stage, const Object *tornado,
                               i8 gently, i32 most, i32 after, i8 for_statue);
+}
+
+/** The point inside the door, where the original does not call building_inside_point. */
+inline MapPoint place_inside(const Object &building) {
+  const ShapeEntry &shape = shapes[model_of(building).shapes[i16(building.angle) / 512]];
+  return building.as_building.anchor.moved(shape.inside_x * 64 - shape.origin_x * 256,
+                                           shape.inside_y * 64 - shape.origin_y * 256);
 }

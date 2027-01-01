@@ -34,13 +34,35 @@ static bool can_rest_at(const Object &person, MapPoint point) {
   return terrain_supports_person(&point);
 }
 
+/**
+ * Ours, for a crowd: the turn in which each cell was last found full. Whoever looks for a place later in that turn goes
+ * past it. Else each of hundreds would look at the same people again.
+ */
+static u16 full_in_turn[map_cells * map_cells];
+
+/** The turn as it is noted there, never 0. */
+static u16 this_turn() { return u16(game_state.turn) | 1 << 15; }
+
+#ifdef __wasm__
+void forget_full_cells() {
+  for (u16 &turn : full_in_turn) turn = 0;
+}
+#endif
+
+static bool is_known_full(HalfCell cell) { return full_in_turn[cell_row(cell)] == this_turn(); }
+
 /** Takes the first free place in this cell. */
 static bool takes_place(Object &person, HalfCell cell) {
+  const bool is_crowd = has(SessionFlag2::crowd);
+  if (is_crowd && is_known_full(cell)) return false;
   const PackedCell packed = cell.packed();
   // The original looks at the ground first, and walks through all people of the cell again for each place. In a crowd
   // nearly all places are taken, and that is half of a turn
   const Resting resting = who_rests(cell_at(cell), packed, &person);
-  if ((resting.taken & all_taken) == all_taken || !resting_cell_available(&cell_at(cell))) return false;
+  if ((resting.taken & all_taken) == all_taken || !resting_cell_available(&cell_at(cell))) {
+    if (is_crowd) full_in_turn[cell_row(cell)] = this_turn();
+    return false;
+  }
   for (i32 place = 1; place <= places; place++) {
     if (resting.taken & 1 << place) continue;
     const i16 *const way = &resting_circles[6][2 * place];

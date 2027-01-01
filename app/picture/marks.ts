@@ -40,7 +40,7 @@ const [SITES, TREES, CREATURES, PEOPLE, DOTS, BLASTS, TRAILS, FIGHTS] = [0, 1, 2
 const KINDS = 8
 /** Numbers of colours in `global_palette_indexes`. */
 const [DARK, GREEN, GREY, DARK_GREY] = [1, 3, 9, 10]
-/** `cell.first_object`, `cell.building`; colour and size of a blast ring; ids are smaller. */
+/** `cell.first_object`, `cell.building`; colour and size of a blast ring. */
 const [FIRST_OBJECT, CELL_BUILDING, BLAST_COLOUR, BLAST_SIZE] = [6, 8, 0x68, 0x6c]
 /** Bytes of a `draw_type`. Values of `palette`: up to here the normal one, then tints up to here. */
 const [DRAW_TYPE, PLAIN_PALETTE, MOST_TINTS] = [11, -16, 15]

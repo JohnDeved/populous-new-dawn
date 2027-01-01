@@ -1,5 +1,5 @@
 import type { Game } from '../../bridge/game.ts'
-import type { Camera, Moment, Part } from '../parts.ts'
+import type { Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
 import { GHOST, LAYER } from './finished.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
@@ -32,7 +32,7 @@ const SHAMAN = 7
 /** `object.render_flags` */
 const [TRAIL, SEE_THROUGH, IN_FLIGHT] = [0x40, 0x4000, 0xa000]
 /** `object.flags3` */
-const [OWN_BIAS, SHIMMER, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
+const [OWN_BIAS, WEAK, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
 /** `object.flags4` */
 const [DISGUISED, GONE, HYPNOTISED, UNSEEN] = [0x20, 0x800, 0x4000, 0x400000]
 /** `render_state_flags`: the key that shows how hurt people are. */
@@ -40,7 +40,7 @@ const LIVES = 8
 /** Element bits. */
 const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
-const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
+const [ARROW, BLOODLUST_LIGHT, WEAK_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
 /** `object.model` of the dust around what sinks into the ground. */
 const GROUND_DUST = 0x33
@@ -77,7 +77,6 @@ export class Sprites {
   private bucket = 0
   /** Where it stands on the screen. In an array, because fractions in fields are garbage. */
   private readonly place = new Float64Array(2)
-  private camera!: Camera
   /** Of the game, for all of this picture: asking for each person takes longer than all else about him. */
   private me = 0
   private clock = 0
@@ -123,7 +122,6 @@ export class Sprites {
     const { things, size, plain, sorted, stage } = this
     const { walkers } = stage
     const { camera, screen } = moment
-    this.camera = camera
     this.moment = moment
     this.written = screen.seen
     size.look(moment)
@@ -144,7 +142,7 @@ export class Sprites {
       for (let i = 0; i < things.count; i++) this.one(i)
       return
     }
-    if (this.showsMore(moment) || !this.isListed(walkers, facing)) this.list(walkers, facing)
+    if (this.hasNewView(moment) || !this.keepsList(walkers, facing)) this.list(walkers, facing)
     const { width, height, scale } = screen
     const { texel, near, scaled } = size
     const { turnPart } = moment
@@ -153,8 +151,8 @@ export class Sprites {
     for (let i = 0; i < this.others; i++) this.one(this.other[i]!)
   }
 
-  /** The picture shows more or less of the world than the last one, for example with the zoom. Also in a pause. */
-  private showsMore({ camera, screen }: Moment): boolean {
+  /** Whether it shows more or less of the world than the last picture, for example with the zoom. Notes it for the next. */
+  private hasNewView({ camera, screen }: Moment): boolean {
     const { shown } = this
     const { scale, pitch, back = 0 } = camera
     const { width, height } = screen
@@ -173,10 +171,10 @@ export class Sprites {
   }
 
   /**
-   * The list of walkers is still right: nobody has moved on, and all are still only their pictures. The player may have
-   * selected one of them. If only the animations went on, they get their new pictures.
+   * Keeps the list of walkers if it is still right, and gives them their new pictures. False if it has to be made anew:
+   * somebody has moved on, or is more than his picture now, for example selected.
    */
-  private isListed(walkers: Walkers, facing: number): boolean {
+  private keepsList(walkers: Walkers, facing: number): boolean {
     const { things, plain, sorted } = this
     const { thing, count } = walkers
     if (things.moves !== this.listed || facing !== this.faced) return false
@@ -184,7 +182,10 @@ export class Sprites {
       const i = thing[one]!
       // For a moment he is still seen as he was
       if (things.kind[i] !== PERSON) continue
-      if (!plain.goesOn(things.id[i]!, things.address[i]!, facing, things.ahead > 0)) return false
+      const id = things.id[i]!
+      if (!plain.goesOn(id, things.address[i]!, facing)) return false
+      // Nobody has painted this step yet. If that has to wait too, he keeps the last one for a moment
+      if (!plain.isCurrent(id)) this.learn(i, facing)
     }
     if (things.version !== this.dressed) walkers.dress(things, plain, sorted)
     this.dressed = things.version
@@ -209,11 +210,38 @@ export class Sprites {
       things.locate(id, this.moment.turnPart, false)
       const height = things.shownHeight + this.supportOf(address)
       if (!view.locate(things.shownX, things.shownY, height) || !this.stands(BIAS, true)) continue
-      if (plain.has(id, address, facing)) walkers.add(i, this.bucket)
+      if (plain.has(id, address, facing) || this.learn(i, facing)) walkers.add(i, this.bucket)
       else this.other[this.others++] = i
     }
     walkers.finish(things, this.supportOf)
     walkers.dress(things, plain, sorted)
+  }
+
+  /** Makes somebody known who is only his picture, and paints that if nobody has yet. */
+  private learn(i: number, facing: number): boolean {
+    const { things, plain, at, game, sorted, worn } = this
+    const { bytes, data } = game.engine
+    const address = things.address[i]!
+    const id = things.id[i]!
+    if (!plain.isPlain(address) || this.isLarge(address)) return false
+    const type = things.type[i]!
+    const clothes = bytes[type + this.type.person_type_1]!
+    const variant = bytes[type + this.type.person_type_2]!
+    const tribe = data.getInt8(address + at.tribe)
+    const flies = Number(plain.flies(address))
+    const known = sorted.finished!.whole(outfitOf(clothes, variant, tribe, flies))
+    if (plain.keep(id, address, facing, known)) return true
+    const { frame } = plain
+    this.dress(frame, flies, tribe, clothes, variant)
+    if (sorted.finished!.person(known, frame, worn, this.wears) < 0) return false
+    return plain.keep(id, address, facing, known)
+  }
+
+  /** A Shaman, or what is left of her. */
+  private isLarge(address: number): boolean {
+    const { at } = this
+    const { bytes } = this.game.engine
+    return bytes[address + (bytes[address + at.class] === 1 ? at.model : at.link)] === SHAMAN
   }
 
   private readonly supportOf = (address: number): number =>
@@ -273,7 +301,7 @@ export class Sprites {
     if (kind === TORNADO) bias = TORNADO_BIAS
     if (!this.stands(bias)) return
     if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, this.facing))
-      return this.again(i, height, share)
+      return this.again(i, height)
     sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
     sorted.share = share
     sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
@@ -283,7 +311,7 @@ export class Sprites {
   }
 
   /** A person who is only his picture, as he was drawn before, at his new place. */
-  private again(i: number, height: number, share: number): void {
+  private again(i: number, height: number): void {
     const { plain, place, size, sorted, things } = this
     const { stood } = sorted
     const { x, y, width, height: high } = sorted.finished!
@@ -305,8 +333,8 @@ export class Sprites {
     stood[10] = across * FOOT.height
     stood[7] = foot - stood[9]! / 2
     stood[8] = ground - stood[10]! * FOOT.above
-    stood[11] = share
-    stood[12] = this.spotted
+    stood[11] = this.share
+    stood[12] = plain.flies(things.address[i]!) ? 0 : this.spotted
     sorted.person(this.bucket, things.cell[i]!, i, number, isMirrored)
     const up = size.of(plain.height[id]!)
     things.painted(i, foot - size.cut(across / 2), ground - up, across, up, this.bucket, size.share)
@@ -378,7 +406,7 @@ export class Sprites {
   }
 
   private person(address: number, type: number): void {
-    const { at, banks, game, size, me, clock, showsLives } = this
+    const { at, banks, game, size, me, clock, showsLives, facing } = this
     const { data, bytes } = game.engine
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
@@ -390,7 +418,6 @@ export class Sprites {
       animation = 0x60
       step = 0
     }
-    const facing = Math.floor(this.camera.angle)
     const angle = data.getUint16(address + at.angle, true)
     animation += headingOf(facing, angle)
 
@@ -417,7 +444,7 @@ export class Sprites {
     const frame = animations.frames[animations.start[animation]! + step]!
     const height = size.of(animations.height[frame]!)
     if (showsLives && group === 1 && own === me) {
-      if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
+      if (!(flags3 & WEAK || flags4 & GONE)) this.life(address, height)
     }
     this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
     if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
@@ -430,7 +457,9 @@ export class Sprites {
     this.painted(x - size.cut(width / 2), y - height, width, height)
     // From here on lights and marks
     this.sorted.kind = SHINES + 1.6
-    if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
+    // In a crowd there are too many of them
+    if (flags3 & WEAK && this.things.crowd < 1)
+      this.light(WEAK_LIGHT + (clock % 10), (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {
       this.shield(data.getUint16(address + at.id, true) + clock, height, tribe)
     }
@@ -528,9 +557,7 @@ export class Sprites {
     const variant = bytes[type + this.type.person_type_2]!
     const flies = flags & IN_FLIGHT ? 1 : 0
     const seeThrough = flags & SEE_THROUGH
-    // A number for all that decides which layers he has
-    const outfit = (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
-    const known = seeThrough ? undefined : finished?.whole(outfit)
+    const known = seeThrough ? undefined : finished?.whole(outfitOf(clothes, variant, tribe, flies))
     if (known?.[frame]) {
       this.outfit = known
       return this.whole(known[frame] - 1, mirrored)
@@ -688,6 +715,10 @@ export class Sprites {
     return bytes[address + time]! < 16 && (bytes[address + this.at.counter]! & 2) !== 0
   }
 }
+
+/** A number for all that decides which layers somebody has. `tribe`: -1 for none. */
+const outfitOf = (clothes: number, variant: number, tribe: number, flies: number): number =>
+  (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
 
 /** People, effects and everything half transparent, sorted. */
 export function sprites(stage: Stage): Part {

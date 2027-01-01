@@ -8,7 +8,7 @@ import { canSave } from '../bridge/save.ts'
 import { MAIN_MENU, MENUS, PLAYING, TITLE_PAGE } from '../bridge/situation.ts'
 import { checksum } from './developer/recording.ts'
 import { createFiles } from './files/files.ts'
-import { createFlow } from './flow.ts'
+import { createFlow, partsOf } from './flow.ts'
 import type { Controls, Part } from './parts.ts'
 
 const skip = !isBuilt() || !isPacked()
@@ -315,3 +315,13 @@ test(
     assert.deepEqual(played[1], played[0])
   }
 )
+
+test('the last part of a turn is done before the next tick', () => {
+  const rates = [30, 40, 60, 75, 120, 144, 240]
+  assert.deepEqual(
+    rates.map(rate => partsOf(25 / (1000 / rate))),
+    [1, 1, 2, 2, 3, 3, 6]
+  )
+  // The time between two pictures is never quite the same
+  assert.deepEqual([2.95, 3.05].map(partsOf), [3, 3])
+})

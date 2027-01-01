@@ -109,7 +109,7 @@ test('a shadow lies under the body, and a third of it shows', () => {
 })
 
 test('a full texture says so, and begins again with the next list', () => {
-  const finished = new Finished(renderer, banks(5000))
+  const finished = new Finished(renderer, banks(10_000))
   let number = 0
   const seen = new Set<string>()
   for (; ; number++) {
@@ -119,9 +119,9 @@ test('a full texture says so, and begins again with the next list', () => {
     seen.add(`${finished.left[place]} ${finished.top[place]}`)
   }
   assert.equal(seen.size, number)
-  assert.ok(number > 4000)
+  assert.ok(number > 8000)
   // What is in it stays until then
   assert.equal(finished.single(0, 0, false), 0)
   finished.begin()
-  assert.ok(finished.single(0, 4999, false) >= 0)
+  assert.ok(finished.single(0, 9999, false) >= 0)
 })

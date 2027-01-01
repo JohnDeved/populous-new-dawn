@@ -60,6 +60,11 @@ extern "C" {
   i8 boat_step_blocked(const Object *boat, const Position *place);
 }
 
+#ifdef __wasm__
+/** Ours: each mission counts its turns from 0 again. */
+void forget_full_cells();
+#endif
+
 /** enter_state for a person: he remembers the state he had. */
 inline void change_state(Object &person, PersonState state) {
   if (person.has(Flag2::state_is_locked)) return;

@@ -103,7 +103,7 @@ export const [ROWS, STEPS] = [1152, 64]
 const MARK = 3
 export const MOST_MARKS = 12
 /** More footprints than these on a texel look the same. */
-const mostSeen = MOST_MARKS / MARK
+const MOST_SEEN = MOST_MARKS / MARK
 /** So much larger they are in a picture of their own, or its smaller copies would lose them. */
 export const MARKED = 20
 /** The picture of the water is made from this row and darkness, and shows the detail so strong (004bdcb0). */
@@ -122,7 +122,7 @@ export const CELL_SIZE = 512
 /** A cell where people have walked, as it was painted last. */
 interface Kept {
   readonly texels: Uint32Array
-  /** Footprints on each texel, as far as they count: see `mostSeen`. */
+  /** Footprints on each texel, as far as they count: see `MOST_SEEN`. */
   readonly marks: Uint8Array
   /** All it was painted from but the marks. */
   readonly from: Float64Array
@@ -379,7 +379,7 @@ export class Painter {
       (values[b]! - values[a]!) * part +
       ((values[d]! - values[c]! - values[b]! + values[a]!) * part * y) / texels
     /** Whether a texel has other footprints than it was painted with. */
-    const isNew = (i: number) => kept!.marks[i] !== Math.min(marks![i]!, mostSeen)
+    const isNew = (i: number) => kept!.marks[i] !== Math.min(marks![i]!, MOST_SEEN)
     let isOther = false
     const walked = footprints?.rows[cell] ?? 0
     const [detailX, detailY] = [(cell & 7) * DETAIL, ((cell >> 7) & 7) * DETAIL]
@@ -486,7 +486,7 @@ export class Painter {
       const into = at + y * width
       for (let x = 0; x < texels; x++) out[into + x] = kept.texels[line + x]!
       if (isSame && !((walked >>> y) & 1)) continue
-      for (let i = line; i < line + texels; i++) kept.marks[i] = Math.min(marks![i]!, mostSeen)
+      for (let i = line; i < line + texels; i++) kept.marks[i] = Math.min(marks![i]!, MOST_SEEN)
     }
     return isOther
   }

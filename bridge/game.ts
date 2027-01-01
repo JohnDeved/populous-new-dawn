@@ -86,12 +86,16 @@ const TILED_LAND = 3
 const [BOX_BEGINS, BOX_ENDS] = [0x6a, 0x6c]
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
+/** Bit of `level_flags_1`: the objects take their step now, `early_visit`. */
+const STEPS = 0x40
+/** Bytes of `ghost0_mem`. */
+const TABLE = 0x10000
 /** Bytes of the table of moving tiles, `tile_animations`. */
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
 /** Numbers of objects lie below this, in the original and with a crowd: `most_objects`, `most_in_crowd`. */
-const [OBJECTS, IN_CROWD] = [2000, 16_384]
+const [OBJECTS, IN_CROWD] = [2000, 24_576]
 /** For tables with a place for each object. */
 export const MOST_OBJECTS = IN_CROWD
 /** No `landscape_bank` has this number. */
@@ -265,6 +269,7 @@ export class Game {
         this.engine.call('start_campaign_level', mission)
         this.engine.call('set_interface_state_2_3', PLAYING)
       }
+      this.beginCrowd()
       // The menu may still be open, over a mission that ends here
       this.run('leave_pause_menu')
       this.engine.call('release_frame_limit', 0xff)
@@ -310,7 +315,7 @@ export class Game {
   }
 
   private setUp(): void {
-    this.run('load_landscape_colors')
+    this.loadColours()
     this.openTiles()
     this.write('landscape_mode', TILED_LAND)
     this.engine.call('update_cell_shading', 0, WHOLE_MAP)
@@ -319,6 +324,28 @@ export class Game {
     this.engine.call('set_draw_mode', this.read('draw_mode'), 0)
     this.run('queue_order_packet', 'clear_staged_packets')
     if (this.read('sound_on')) this.run('turn_sound_on')
+  }
+
+  /** One of the tables lies where a crowd has its orders. Nobody needs that one, and the mission may go on already. */
+  private loadColours(): void {
+    const { engine, isCrowd } = this
+    const table = engine.address('ghost0_mem')
+    const orders = isCrowd && engine.bytes.slice(table, table + TABLE)
+    this.run('load_landscape_colors')
+    if (orders) engine.bytes.set(orders, table)
+  }
+
+  /**
+   * A level has just begun, and its land may have put the table there. Whoever starts a level in another way than `start`
+   * and `restart` has to do this too.
+   */
+  private beginCrowd(): void {
+    if (this.isCrowd) this.run('begin_crowd')
+  }
+
+  /** The mission that runs has room for a crowd. */
+  get isCrowd(): boolean {
+    return this.objects === MOST_OBJECTS
   }
 
   /**
@@ -345,6 +372,7 @@ export class Game {
       this.run('stop_sounds_at_once')
       const { flags } = this.view('level_header', globals.level_header)
       engine.call('start_level', globals.landscape_bank, globals.current_obj_num, flags)
+      this.beginCrowd()
       this.run('clear_pause_text')
       const text = engine.data.getUint32(globals.texts + 4 * GENERATING, true)
       engine.call('show_status_text', text, 16, -1, 0)
@@ -356,6 +384,8 @@ export class Game {
   private load(what: string, setUp: () => void): void {
     this.starting = what
     this.next = 0
+    // An error in the step of an object has left it
+    this.globals.level_flags_1 &= ~STEPS
     this.shake = undefined
     this.withoutPanel = false
     try {
@@ -762,7 +792,7 @@ export class Game {
   /** Not if a mod has taken over the turn. */
   private get inParts(): boolean {
     const { engine, turnParts } = this
-    if (turnParts < 2 || this.objects !== MOST_OBJECTS) return false
+    if (turnParts < 2 || !this.isCrowd) return false
     return engine.occupant('main_loop_inner') === engine.original('main_loop_inner')
   }
   private get partOfTurn(): number {

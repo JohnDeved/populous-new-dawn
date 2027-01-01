@@ -2,8 +2,8 @@
 #pragma once
 #include "records/state.h"
 
-/** What a Firewarrior has found to shoot at. */
-enum class Seen : u8 { nothing = 0, person = 2, building = 3 };
+/** What somebody has found to attack. A Firewarrior does not look for fights. */
+enum class Seen : u8 { nothing, fight, person, building };
 
 extern "C" {
   /** Count down how many attackers have chosen a person or building, and free it for others in the end. */
@@ -15,6 +15,25 @@ extern "C" {
   /** Look for a target around a cell, row by row. The distances are in half cells. Guard posts use it too. */
   Seen detect_firewarrior_target(const Object *shooter, PackedCell centre, i32 across, i32 up, i8 with_buildings,
                                  i8 only_preferred);
+  /** The same for all others, who go there. Fights in which nobody has a free place only count with `full_fights`. */
+  Seen detect_combat_threat(const Object *person, PackedCell centre, i32 across, i32 up, i8 with_buildings,
+                            i8 full_fights);
+  /** How far somebody looks for enemies now, in half cells. 0: not at all. */
+  u32 engagement_range(const Object *person);
+  /** Who sees an enemy gives himself the order to attack the area around him. The second is for Firewarriors. */
+  void start_combat_response(Object *person);
+  void start_firewarrior_response(Object *person);
+  /**
+   * Whom he attacks in the area of an order, by number, or 0. `kind` is 1 for a fight, 2 a person, 3 a building and 4 a
+   * plan. It counts him among those who are on their way there.
+   */
+  u16 select_combat_target(Object *person, const Order *order, u8 *kind);
+  /** The same for a Firewarrior and the Angel of Death. If `only_preferred` is odd: no one but Angels, Shamans and Firewarriors. */
+  u16 select_firewarrior_target(Object *shooter, const Order *order, u8 *kind, u8 only_preferred);
+  /** One more has chosen this target. With enough of them it is reserved, and others look elsewhere first. */
+  void reserve_combat_target(Object *target, const Object *attacker);
+  /** The place from 1 on that he can have in a fight, also that of a weaker one of his tribe. 0: none. */
+  i8 available_fight_slot(const Object *fight, const Object *person);
 }
 
 // The original repeats the following tests in about ten functions
