@@ -11,13 +11,15 @@ export const [CAMERA, PEOPLE, BUILDINGS, SPELLS, TEAMS, MARKERS, ALLIES, GAME] =
 ] as const
 const ORDER: readonly string[] = [CAMERA, PEOPLE, BUILDINGS, SPELLS, TEAMS, MARKERS, ALLIES, GAME]
 
+/** Action of the original: turn the building in hand. */
+export const TURN = 123
 /** By the numbers of the original. All others are for the game. */
 const ROWS: [group: string, actions: number[]][] = [
   // Nearer, farther, the world, north, the Shaman, home, and following somebody
   [CAMERA, [42, 43, 21, 197, 174, 93, 150, 96, 97]],
   // Scatter, guard, end guard, to arms, the last ones again, only nearby, stay selected
   [PEOPLE, [192, 193, 98, 191, 152, 151, 180]],
-  [BUILDINGS, [123]],
+  [BUILDINGS, [TURN]],
   [TEAMS, Array.from({ length: 18 }, (_, i) => 132 + i)],
   [MARKERS, [30, 31, 32, 33, 34, 35, 36, 37]],
 ]

@@ -416,6 +416,7 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | Mouse speed | Drag speed, and Moving speed for the keys and the edge |
 | All of it at once | "Play as in" at the top of the page Controls: camera and keys |
 | Two keys for one action | the small + on the page Controls |
+| The space bar turns the building in hand, and takes down the one under the pointer | the same, for these two on any key. The engine takes the first row of its table whose condition holds, so turning lets those behind it have the key when nothing is in hand. Taking down has the key only on an own building and with no building in hand (`Bound.shares`) |
 | Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
 | Turning speed, and faster with Shift | two settings |
 | Key files that players give each other | the same files, 5.3 |

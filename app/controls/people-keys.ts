@@ -8,7 +8,7 @@ import type { Records } from '../../bridge/names.ts'
 import { DRAGS_BOX, GLOBE, LOST, WON } from '../../bridge/situation.ts'
 import type { Action, Bound } from '../parts.ts'
 import { carryOut, isAtOnce } from './at-once.ts'
-import { BUILDINGS, PEOPLE as FOR_PEOPLE } from './groups.ts'
+import { BUILDINGS, PEOPLE as FOR_PEOPLE, TURN } from './groups.ts'
 
 /** Orders: choose somebody or let him go, and take a building down or stop that. */
 const [CHOOSE, TAKE_DOWN] = [0x2a, 0x40]
@@ -43,6 +43,13 @@ const KEPT = [0x12, 0x13]
 const KEEP_BUILDINGS = 0x4000000
 /** Bit of `pointer_target_flags`: there is something. `pointer_tool`: nothing in hand, and people are chosen. */
 const [HAS_TARGET, NOTHING, PEOPLE] = [1, 0, 12]
+/** `pointer_tool`: a building. */
+const BUILDS = 7
+/**
+ * Actions of the original that never want the key while the pointer is on an own building with no other in hand, or may
+ * wait then: turn the one in hand, go to an alarm or end the flight over the land, end that to a reward, and leave.
+ */
+const ELSEWHERE = [TURN, 89, 90, 91]
 /** The sound of a click that does something, and the ticks for which its target is marked. */
 const [CLICKS, MARKED] = [0x6a, 5]
 
@@ -217,7 +224,16 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     {
       name: 'take down',
       run: (_, down) => void (down && takeDown()),
-      bound: { label: 'Dismantle building', key: 'Shift+K', group: BUILDINGS },
+      bound: {
+        label: 'Dismantle building',
+        key: 'Shift+K',
+        group: BUILDINGS,
+        // Players of 1.5 have both on the space bar
+        shares: {
+          rows: ELSEWHERE,
+          now: () => globals.pointer_tool !== BUILDS && building() !== undefined,
+        },
+      },
     },
     {
       name: 'idle',

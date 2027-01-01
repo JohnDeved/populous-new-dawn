@@ -556,6 +556,8 @@ export interface Bound {
   withShift?: boolean
   /** Its heading on the page Controls. Without one it stands with the other keys. */
   group?: string
+  /** It can be on the key of these actions of the original. Only while `now` says so the key is for it, else for them. */
+  shares?: { rows: readonly number[]; now(): boolean }
 }
 
 export interface Sound extends Part {

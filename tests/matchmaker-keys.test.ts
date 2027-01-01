@@ -17,6 +17,8 @@ const skip = !isBuilt() || !isPacked()
 const [CHOOSE, GOES, SELECTED, SHAMAN, BUILDING] = [0x2a, 0x8000, 0x80, 7, 2]
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const [LEFT, MIDDLE, FOURTH, FIFTH] = [0, 1, 3, 4]
+/** `pointer_tool` with a building, and actions of the original: turn it, and go to an alarm. */
+const [BUILDS, TURNS, ALARM] = [7, 123, 89]
 
 const rowOf = (controls: Controls, name: string) =>
   controls.ownKeys.list().find(one => one.name === name)!
@@ -176,6 +178,54 @@ test('a click with Alt does it too, with nothing in hand', { skip }, async () =>
     assert.equal(goes(), improved)
     assert.equal(globals.pointer_tool, 0)
   }
+})
+
+test('the space bar turns a building and takes one down, as in 1.5', { skip }, async () => {
+  const { game, controls, tap, tick, globals, pointAtBuilding, pointAtNothing } = await mission()
+  const space = () => tap('Space', { key: ' ' })
+  assert.ok(give(controls, 'Dismantle building', 'Space', ' '))
+  assert.deepEqual(
+    [shown(controls, 'Dismantle building'), shown(controls, 'Rotate building marker')],
+    ['Space', 'Space bar']
+  )
+  const done: number[] = []
+  game.hooks.add('process_cmd', { before: ({ args }) => void done.push(args[0]!) })
+  const building = pointAtBuilding()
+  const goes = () => (building.building_flags & GOES) !== 0
+  space()
+  tick(6)
+  assert.ok(goes())
+  space()
+  tick(6)
+  assert.ok(!goes())
+  assert.deepEqual(done, [])
+  // With one in hand it turns, also over an own building
+  globals.pointer_tool = BUILDS
+  space()
+  tick(6)
+  assert.ok(!goes())
+  assert.deepEqual(done, [TURNS])
+  globals.pointer_tool = 0
+  // Elsewhere it is for what the original does, such as to go to an alarm
+  pointAtNothing()
+  space()
+  tick(6)
+  assert.ok(!goes())
+  assert.deepEqual(done, [TURNS, ALARM])
+  // Nobody else shares it, also not when the two change their keys
+  assert.ok(!give(controls, 'Deselect one', 'Space', ' '))
+  assert.ok(!give(controls, 'Dismantle building', 'KeyU'))
+  assert.deepEqual(
+    [shown(controls, 'Dismantle building'), shown(controls, 'Deselect one')],
+    ['Space', 'U']
+  )
+  // The building in hand can go to the key of the other too
+  assert.ok(give(controls, 'Dismantle building', 'F6', 'F6'))
+  assert.ok(give(controls, 'Rotate building marker', 'F6', 'F6'))
+  pointAtBuilding()
+  tap('F6', { key: 'F6' })
+  tick(6)
+  assert.ok(goes())
 })
 
 test('the camera has the keys that the player wants', { skip }, async () => {

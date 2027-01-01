@@ -706,6 +706,24 @@ test('a saved file has the keys that the player has', { skip }, async () => {
   }
 })
 
+test('a file can have turning and taking down on the space bar', { skip }, async () => {
+  const file = firstFile()
+  // So a player has them, whatever else is held
+  for (const value of [110, 117]) setKeys(file, [value], [{ key: 32, flags: ANY }])
+  const { sets, shown } = await mission()
+  assert.deepEqual(sets.open(writeFile(file)), { left: [], wrong: 0 })
+  const both = ['Space', 'Space bar']
+  assert.deepEqual([shown('Dismantle building'), shown('Rotate building marker')], both)
+  assert.deepEqual(readFile(sets.save()), file)
+  // After a reload too
+  const places = ['own keys', 'mod keys', 'camera keys', 'key set']
+  const again = await mission(
+    undefined,
+    new Map(places.map(one => [one, localStorage.getItem(one)]))
+  )
+  assert.deepEqual([again.shown('Dismantle building'), again.shown('Rotate building marker')], both)
+})
+
 test('a key that works whatever is held leaves the others theirs', () => {
   const actions = new OwnActions()
   for (const name of ['one', 'two', 'three']) actions.bind(name, { label: name, key: '' })

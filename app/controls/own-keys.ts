@@ -4,11 +4,11 @@
  */
 import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
-import type { KeyPress, OwnKeys } from '../parts.ts'
+import type { Bound, KeyPress, OwnKeys } from '../parts.ts'
 import { nameOf as keyName, type OwnActions } from './actions.ts'
 import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
 import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
-import { groupOfRow, inGroups } from './groups.ts'
+import { groupOfRow, inGroups, TURN } from './groups.ts'
 import { createKeySets, isOfMod, pressOf } from './key-sets.ts'
 import { onLayout, placeOfLetter } from './layout.ts'
 import { rowOf, secondOf } from './second.ts'
@@ -90,9 +90,12 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     const { modifiers, ...own } = defaults.get(action)!
     if (keys.codeOf(own) === code && modifiers === wanted.modifiers) return false
     const free = rows()
+    const at = table.findIndex(one => one.action === action)
     return table.some(
-      row =>
+      (row, i) =>
         row.key &&
+        // It counts only with a building in hand, and the engine goes on to those behind it else
+        !(action === TURN && i > at) &&
         !free.includes(row) &&
         !(row.gate & CHEAT) &&
         keys.codeOf(row) === code &&
@@ -205,21 +208,26 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     return true
   }
 
-  /** The game listens to this key. */
-  const isHeard = (code: number, held: number) =>
+  /** The game listens to this key, but for what shares it. */
+  const isHeard = (code: number, held: number, shares?: Bound['shares']) =>
     table.some(
-      row => row.key && !(row.gate & CHEAT) && keys.codeOf(row) === code && hears(row, held)
+      row =>
+        row.key &&
+        !(row.gate & CHEAT) &&
+        !shares?.rows.includes(row.action) &&
+        keys.codeOf(row) === code &&
+        hears(row, held)
     )
 
   if (actions) {
     actions.moves = place => keys.moves.at(place) !== undefined
-    actions.isTaken = key => {
+    actions.isTaken = (key, shares) => {
       const words = key.split('+')
       const own = words.pop()!
       const place = own.length > 1 ? own : /\d/.test(own) ? `Digit${own}` : placeOfLetter(own)
       const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
       const code = keys.heard(place, own)
-      return keys.isOurs(place) || (code !== undefined && isHeard(code, held))
+      return keys.isOurs(place) || (code !== undefined && isHeard(code, held, shares))
     }
   }
 
@@ -280,12 +288,13 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         0
       )
       if (typeof action === 'string') {
-        if (isHeard(code, needed)) return false
-        actions?.change(action, event)
-        return true
+        if (isHeard(code, needed, actions?.sharesOf(action))) return false
+        return actions?.change(action, event) ?? true
       }
       const row = rows().find(one => one.action === action)
-      return row !== undefined && !actions?.find(event) && change(row, code, needed)
+      const user = actions?.find(event)
+      const isFree = user === undefined || actions!.sharesOf(user)?.rows.includes(action)
+      return row !== undefined && isFree === true && change(row, code, needed)
     },
     userOf(event) {
       const { code: place, key, shiftKey, ctrlKey, altKey, metaKey } = event
