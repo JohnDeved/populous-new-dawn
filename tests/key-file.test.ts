@@ -359,6 +359,49 @@ test('a mod keeps its key when a file or a set comes', { skip }, async () => {
   assert.deepEqual(sets.open(writeFile(file)), ['Zoom mod: O'])
 })
 
+test('a set comes before the key of a mod, and says so', { skip }, async () => {
+  for (const [name, free, letter] of [
+    ['W A S D', 'Call to arms', 'B'],
+    ['Spells on letters', 'Go to the selected', 'T'],
+    ['Spells on letters', 'Full screen', 'F'],
+  ] as const) {
+    const { sets, controls, ownKeys, shown } = await mission()
+    controls.actions!.bind('zoom mod', { label: 'Zoom mod', key: 'F7' })
+    ownKeys.clear(ownKeys.list().find(one => one.name === free)!.action)
+    const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+    assert.ok(
+      ownKeys.change('zoom mod', { code: `Key${letter}`, key: letter.toLowerCase(), ...none })
+    )
+    assert.deepEqual(sets.choose(name), [`Zoom mod: ${letter}`], name)
+    assert.equal(shown('Zoom mod'), '')
+    assert.equal(sets.now, name)
+    const keys = ownKeys.list().flatMap(one => [one.key, one.second].filter(Boolean))
+    assert.equal(new Set(keys).size, keys.length, `${keys}`)
+  }
+  const { sets, shown } = await mission()
+  sets.choose('Spells on letters')
+  assert.deepEqual(['Scatter people', 'Earthquake', 'Tornado'].map(shown), ['F', 'R', 'T'])
+})
+
+test('a saved file has the keys that the player has', { skip }, async () => {
+  const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+  const Q = { code: 'KeyQ', key: 'q', ...none }
+  const file = players()
+  setKeys(file, [229], [key('Q')])
+  for (const given of [true, false]) {
+    const { sets, ownKeys } = await mission()
+    assert.deepEqual(sets.open(writeFile(file)), ['Tornado: Q'])
+    ownKeys.clear('spell 2')
+    if (given) assert.ok(ownKeys.change('spell 9', Q))
+    const other = await mission()
+    assert.deepEqual(other.sets.open(sets.save()), [], `${given}`)
+    assert.deepEqual(
+      keysNow(other),
+      ownKeys.list().map(one => `${one.name}: ${one.key} ${one.second}`)
+    )
+  }
+})
+
 test('a key that works whatever is held leaves the others theirs', () => {
   const actions = new OwnActions()
   for (const name of ['one', 'two', 'three']) actions.bind(name, { label: name, key: '' })

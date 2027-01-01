@@ -215,6 +215,25 @@ export class OwnActions extends Places<Action> implements Actions {
       else if (!one.key && key === undefined && this.isFree(one.first, name)) one.key = one.first
     }
   }
+  /** Takes the keys of these, until `giveBack`. */
+  putAway(which: (name: string) => boolean): Map<string, string> {
+    const away = [...this.bound].filter(([name, { key }]) => key && which(name))
+    const keys = new Map(away.map(([name, { key }]) => [name, key]))
+    for (const [, one] of away) one.key = ''
+    this.keep([...keys.keys()])
+    return keys
+  }
+  /** Those whose key is still free have it again. Gives the names of the others. */
+  giveBack(keys: ReadonlyMap<string, string>): string[] {
+    const failed: string[] = []
+    for (const [name, key] of keys) {
+      const one = this.bound.get(name)
+      if (one && this.isUsed(key)) failed.push(name)
+      else if (one) one.key = key
+    }
+    this.keep([...keys.keys()])
+    return failed
+  }
   /** `stays`: these keep what they have. */
   reset(stays: (name: string) => boolean = () => false): void {
     const all = [...this.bound].filter(([name]) => !stays(name)).map(([, one]) => one)

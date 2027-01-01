@@ -678,7 +678,8 @@ export interface KeySets {
   /** To choose from, and which one it is now, if any. Each also chooses between W A S D and the original keys. */
   readonly names: readonly string[]
   readonly now: string | undefined
-  choose(name: string): void
+  /** The set comes before the keys of mods. Gives those that are gone. */
+  choose(name: string): readonly string[]
   readonly isOriginal: boolean
   /** All keys as the file `key_def.json` of version 1.5. */
   save(): string

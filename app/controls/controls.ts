@@ -560,7 +560,7 @@ export function createControls(
       }
       const zoom = mayZoom ? keys.zoomBy(row) : undefined
       if (zoom) return startZoom(place, zoom)
-      tapGroup(keys.groupOf(row), event.timeStamp)
+      tapGroup(heldWith(event) ? undefined : keys.groupOf(row), event.timeStamp)
       return pushExtra(() => runRow(row))
     }
     if (!repeat) {

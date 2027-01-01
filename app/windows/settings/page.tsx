@@ -214,9 +214,9 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
           choices={[...names, ...(now ? [] : [OWN])].map(name => [name, name] as const)}
           onChange={name => {
             if (name === OWN) return
-            sets.choose(name)
-            setSaid([])
+            const gone = sets.choose(name)
             done()
+            setSaid(gone.length ? ['The set has taken these keys:', ...gone] : [])
           }}
         />
       </Row>

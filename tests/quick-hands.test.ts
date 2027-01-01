@@ -227,6 +227,11 @@ test('two quick taps of a group key fly there, slow ones do not', { skip }, asyn
     tap(code)
     tick(45)
     assert.ok(farFrom(one) > 8000, 'one tap')
+    // With Ctrl it adds the group, however often
+    tap(code, { ctrlKey: true })
+    tap(code, { ctrlKey: true })
+    tick(45)
+    assert.ok(farFrom(one) > 8000, 'with Ctrl')
     tap(code)
     tap(code)
     tick(45)

@@ -177,6 +177,9 @@ function inWords({ key, flags }: FileKey): string | undefined {
   return [...MODIFIERS.filter(([, bit]) => flags & bit).map(([name]) => name), place].join('+')
 }
 const isLike = (a: FileKey, b: FileKey) => a.key === b.key && a.flags === b.flags
+/** One press would be for both. */
+const isClash = (a: FileKey, b: FileKey) =>
+  a.key === b.key && ((a.flags | b.flags) & ANY_FLAG ? true : (a.flags & 7) === (b.flags & 7))
 /** World view at once is also on Ctrl+Enter, in the original too, and that one stays. */
 const isTwin = (values: readonly number[], { key, flags }: FileKey) =>
   values[0] === 191 && key === 13 && flags === 2
@@ -263,12 +266,39 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       return undefined
     }
   }
+  /**
+   * A key that could not be taken stays only while it belongs to whom it belonged to then. Else the file would give it
+   * to somebody else than the player has.
+   */
+  function dropLost(file: KeyFile, had: Record<string, string>) {
+    const now = entries()
+    const owners = (key: FileKey, but: string, keysNow: boolean) =>
+      now
+        .filter(([name, , keys]) => {
+          const all = keysNow ? keys : (JSON.parse(had[name] ?? '[]') as FileKey[])
+          return name !== but && all.some(one => isClash(one, key))
+        })
+        .map(([name]) => name)
+        .join()
+    for (const [name, values, keys] of now) {
+      if (had[name] !== JSON.stringify(keys)) continue
+      const before = keysOf(file, values)
+      const isLost = (key: FileKey) =>
+        placeOf(key.key) !== undefined &&
+        !isTwin(values, key) &&
+        !keys.some(one => isLike(one, key)) &&
+        owners(key, name, true) !== owners(key, name, false)
+      const stays = before.filter(key => !isLost(key))
+      if (stays.length < before.length) setKeys(file, values, stays, isLost)
+    }
+  }
   function save(): string {
     const { file, had } = lastFile() ?? { file: firstFile(), had: {} }
     // What nobody has changed since stays as it is, also what could not be taken
     for (const [name, values, keys] of entries())
       if (had[name] !== JSON.stringify(keys))
         setKeys(file, values, keys, key => placeOf(key.key) !== undefined && !isTwin(values, key))
+    dropLost(file, had)
     const more = extra()
     delete file.Stonehead
     return writeFile(more ? { ...file, Stonehead: more } : file)
@@ -344,14 +374,17 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     return more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines
   }
 
-  function choose(name: string) {
+  function choose(name: string): string[] {
     const set = SETS[name]
-    if (!set) return
+    if (!set) return []
+    const away = actions.putAway(isOfMod)
     rows.original = set.original
     rows.reset()
     for (const one of set.without) rows.clear(one)
     for (const [one, key] of Object.entries(set.keys)) rows.change(one, pressOf(key))
+    const gone = actions.giveBack(away)
     write(SET, JSON.stringify([name, state()]))
+    return gone.map(one => `${rows.labelOf(firstOf(one))}: ${away.get(one)!.replace(ANY, '')}`)
   }
 
   return {
