@@ -322,7 +322,7 @@ async function start() {
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
     opens: () => camera.opens,
-    ...(replay && { now: replay.now, line: replay.line(() => room.state === 'plays') }),
+    ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
   if (replay) showReplay(replay)
   add('room', room)

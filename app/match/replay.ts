@@ -3,14 +3,16 @@
  * us, see app/developer/replay.ts.
  */
 import type { MatchFile } from '../../bridge/match-file.ts'
+import { ALLOWED } from '../../bridge/match-orders.ts'
+import type { Room } from '../parts.ts'
 import { type Line, type LineTells, type openLine, SEATS, type Told } from './line.ts'
 
-/** Milliseconds of a turn, and between two looks at the clock. */
-const [TURN, LOOK] = [1000 / 12, 30]
+/** Milliseconds of a turn, between two looks at the clock, and that the page may stand still between them. */
+const [TURN, LOOK, LONGEST] = [1000 / 12, 30, 200]
 /** After the last turn the picture still goes on for so many, because who watches is a little behind. */
 const AFTER = 12
-/** Bytes of an order with its turn and seat. Place of its command, and the one that takes a player out. */
-const [RECORD, COMMAND, GONE] = [20, 12, 0x1c]
+/** Bytes of an order, and with its turn and seat. Place of its command, and the one that takes a player out. */
+const [ORDER, RECORD, COMMAND, GONE] = [15, 20, 12, 0x1c]
 /** The room and the next one. They only have to look like codes. */
 export const ROOM = 'replayreplay'
 
@@ -22,11 +24,12 @@ const clock = (turn: number) => {
 
 export class Replay {
   readonly file: MatchFile
-  private readonly from: number
+  private from: number
   private readonly sums: ReadonlyMap<number, number>
-  private isPaused = false
+  private room: (() => Pick<Room, 'state' | 'winners'>) | undefined
+  isPaused = false
   private chosen = 1
-  /** Time as the match has it: it stands in a pause and in a hidden page, and runs faster if that is wanted. */
+  /** Time as the match has it: it stands in a pause, in a hidden page and at the end, and can run faster. */
   private time = { real: performance.now(), shown: 0 }
   /** When turn 0 was, in that time. Before the match is there: none. */
   private began: number | undefined
@@ -38,13 +41,29 @@ export class Replay {
 
   /** `from`: the turn to begin with. */
   constructor(file: MatchFile, from = 0) {
-    this.file = file
+    // As the server takes them. Somebody else can have made the file
+    const orders = file.orders.filter(
+      ({ length, 1: seat, [2 + COMMAND]: command }) =>
+        length === 2 + ORDER && seat! < SEATS && (ALLOWED.has(command!) || command === GONE)
+    )
+    this.file = { ...file, orders }
     this.sums = new Map(file.sums ?? file.seen?.sums)
-    this.from = Math.min(Math.max(from, 0), file.turns)
+    this.from = Math.min(Math.max(from || 0, 0), file.turns)
   }
 
+  /**
+   * How fast the page runs. In a pause too, because its menus have to work: the match has `now`, and stands. Nobody
+   * wants to miss the end, so from a victory on it is as always.
+   */
   get speed(): number {
-    return this.isPaused || this.isOver || document.hidden ? 0 : this.chosen
+    return this.isPlaying && !this.stands && !this.room?.().winners ? this.chosen : 1
+  }
+  private get isPlaying(): boolean {
+    return this.room?.().state === 'plays'
+  }
+  /** After its last turn only a match that somebody has won goes on, to the page with the winner. */
+  private get stands(): boolean {
+    return this.isPaused || (this.isOver && !this.room?.().winners)
   }
   private get isOver(): boolean {
     return this.began !== undefined && this.turnAt(this.time.shown) >= this.file.turns + AFTER
@@ -52,20 +71,25 @@ export class Replay {
   private turnAt(time: number) {
     return Math.floor((time - this.began!) / TURN)
   }
+  /** The time of the room and of the match. */
   readonly now = (): number => {
     const real = performance.now()
-    this.time.shown += (real - this.time.real) * this.speed
+    // A hidden page is asked seldom, and nobody has seen what was in between
+    const past = document.hidden ? 0 : Math.min(real - this.time.real, LONGEST)
     this.time.real = real
+    this.time.shown += past * (this.isPlaying && this.stands ? 0 : this.speed)
     return this.time.shown
   }
 
-  /** In place of the line to the server. `plays`: the match is there. */
-  line(plays: () => boolean): typeof openLine {
+  /** In place of the line to the server. */
+  line(room: () => Pick<Room, 'state' | 'winners'>): typeof openLine {
+    this.room = room
     return (_, tells): Line => {
-      this.began = undefined
-      this.closed = 0
+      this.began = this.wrong = undefined
+      this.closed = this.same = 0
+      this.isPaused = false
       this.out.fill(false)
-      const looks = setInterval(() => this.look(tells, plays()), LOOK)
+      const looks = setInterval(() => this.look(tells), LOOK)
       setTimeout(() => tells.told(this.told()), 0)
       return {
         open: true,
@@ -76,10 +100,14 @@ export class Replay {
       }
     }
   }
-  private look(tells: LineTells, plays: boolean) {
+  private look(tells: LineTells) {
     const now = this.now()
-    if (!plays) return
-    this.began ??= now - this.from * TURN
+    if (!this.isPlaying) return
+    if (this.began === undefined) {
+      this.began = now - this.from * TURN
+      // "Play again" shows all of it
+      this.from = 0
+    }
     const closed = Math.min(this.turnAt(now), this.file.turns)
     if (closed <= this.closed) return
     const orders = this.file.orders.filter(([turn]) => turn! > this.closed && turn! <= closed)
@@ -122,9 +150,9 @@ export class Replay {
     else this.wrong ??= turn
   }
 
-  pause(): boolean {
+  pause(): void {
     this.now()
-    return (this.isPaused = !this.isPaused)
+    this.isPaused = !this.isPaused
   }
   /** So many times as fast. */
   run(speed: number): void {

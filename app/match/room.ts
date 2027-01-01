@@ -120,8 +120,10 @@ interface Needs {
   files: Files
   settings: Settings
   sound: Sound
-  /** Another one for tests. */
+  /** Another one for tests and for a replay. */
   line?: typeof openLine
+  /** A match of before. The browser keeps the room of the last real one. */
+  isReplay?: boolean
   now?(): number
   /** `setUp` puts something else into memory, in place of what is on, see `Flow.change`. */
   play(setUp: () => Promise<void>): void
@@ -549,7 +551,7 @@ export function createRoom(needs: Needs): MatchRoom {
     // Those of players who rest come only once, and maybe before the match is there
     cameras = new Cameras()
     teller = new CameraTeller()
-    keepBegun(code)
+    if (!needs.isReplay) keepBegun(code)
     if (!watches) wake('Your match begins', BEGINS)
     const you = watches ? -1 : told!.you
     const plan = planOf({ ...told!, you }, options, mapOf()!.players)

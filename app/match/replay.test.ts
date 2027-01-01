@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import type { MatchFile } from '../../bridge/match-file.ts'
+import { ALLOWED } from '../../bridge/match-orders.ts'
+import type { Room } from '../parts.ts'
 import type { LineTells, Told } from './line.ts'
 import { Replay } from './replay.ts'
 
@@ -44,9 +46,13 @@ const FILE: MatchFile = {
 function begin(from?: number) {
   const replay = new Replay(FILE, from)
   const [rooms, orders]: [Told[], number[][]] = [[], []]
-  let [closed, plays] = [0, false]
+  let closed = 0
+  const room: { state: Room['state']; winners: Room['winners'] } = {
+    state: 'loads',
+    winners: undefined,
+  }
   const tells = {
-    told: room => void rooms.push(room),
+    told: news => void rooms.push(news),
     bytes(message) {
       const view = new DataView(message.buffer)
       closed = view.getUint32(0, true)
@@ -55,18 +61,18 @@ function begin(from?: number) {
     },
   } as Partial<LineTells> as LineTells
   const where = { code: '', name: () => '', fresh: false, have: () => 0 }
-  const line = replay.line(() => plays)(where, tells)
+  const line = replay.line(() => room)(where, tells)
   pass(1000)
   assert.equal(closed, 0, 'it waits for the match')
-  plays = true
-  return { replay, rooms, orders, line, closed: () => closed }
+  room.state = 'plays'
+  return { replay, room, rooms, orders, line, closed: () => closed }
 }
 
 test('a match comes from its file as from the server, each order once and in its turn', () => {
   const { rooms, orders, closed } = begin()
-  const [room] = rooms as [Told]
+  const [first] = rooms as [Told]
   assert.deepEqual(
-    room.seats.map(one => one && [one.name, one.team]),
+    first.seats.map(one => one && [one.name, one.team]),
     [['a', 6], ['b', 7], null, ['c', 6]]
   )
   pass(10_000)
@@ -107,6 +113,44 @@ test('it stands in a pause and a hidden page, runs faster, and goes forward at o
   assert.ok(closed() >= 230)
   assert.equal(orders.length, 4)
   assert.ok(begin(200).replay)
+})
+
+test('a page that was hidden goes on where it was, and the menus always run', () => {
+  const { replay, room, closed } = begin()
+  pass(1000)
+  const turn = closed()
+  // No timer came while it was hidden
+  real += 60_000
+  pass(100)
+  assert.ok(closed() - turn < 5, `${closed() - turn}`)
+  replay.run(4)
+  assert.equal(replay.speed, 4)
+  replay.pause()
+  assert.equal(replay.speed, 1)
+  replay.pause()
+  replay.go(240)
+  pass(3000)
+  const over = replay.now()
+  pass(1000)
+  assert.deepEqual([replay.now(), replay.speed], [over, 1], 'the match stands at its end')
+  // With a winner it goes on to his page
+  room.winners = [0]
+  pass(1000)
+  assert.equal(replay.speed, 1)
+  assert.ok(replay.now() > over)
+  Object.assign(room, { state: 'ended', winners: undefined })
+  assert.equal(replay.speed, 1)
+  const ended = replay.now()
+  pass(1000)
+  assert.equal(replay.now(), ended + 1000)
+})
+
+test('orders that the server would not take are left out', () => {
+  const orders = Array.from({ length: 256 }, (_, command) => [5, 0, ...packet(command)])
+  const { file } = new Replay({ ...FILE, orders: [...orders, [5, 7, ...packet(0x55)], [5, 0, 1]] })
+  const taken = file.orders.map(order => order[14]!)
+  assert.ok(taken.includes(0x1c) && taken.includes(0x55) && !taken.includes(0x04))
+  assert.equal(taken.length, ALLOWED.size + 1)
 })
 
 test('it says whether it is the game that the players had', () => {

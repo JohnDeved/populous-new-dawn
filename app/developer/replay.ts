@@ -22,7 +22,11 @@ export async function readMatch(
   if (!packed) return undefined
   // Vite says of a .json.gz that it is packed JSON, and then the browser has unpacked it already
   const isPacked = packed[0] === 0x1f && packed[1] === 0x8b
-  return JSON.parse(new TextDecoder().decode(isPacked ? await gunzip(packed as BlobPart) : packed))
+  const text = new TextDecoder().decode(isPacked ? await gunzip(packed as BlobPart) : packed)
+  const file = JSON.parse(text) as MatchFile | undefined
+  if (!file?.plan || !Number.isInteger(file.turns) || !Array.isArray(file.orders))
+    throw new Error('This is no match')
+  return file
 }
 
 /** What plays it. */
@@ -30,8 +34,9 @@ interface Plays {
   readonly file: MatchFile
   /** The turn that it is at. */
   readonly closed: number
-  /** Or goes on. Says whether it stands. */
-  pause(): boolean
+  readonly isPaused: boolean
+  /** Or goes on. */
+  pause(): void
   run(speed: number): void
   go(turn: number): void
   words(turn?: number): string
@@ -39,9 +44,7 @@ interface Plays {
 
 export function showReplay(replay: Plays): void {
   const box = createBox()
-  const pause = addButton(box, 'Pause', () => {
-    pause.textContent = replay.pause() ? 'Go on' : 'Pause'
-  })
+  const pause = addButton(box, 'Pause', () => replay.pause())
   for (const speed of SPEEDS) addButton(box, `${speed}x`, () => replay.run(speed))
   const way = document.createElement('input')
   Object.assign(way, { type: 'range', max: String(replay.file.turns), value: '0' })
@@ -58,6 +61,7 @@ export function showReplay(replay: Plays): void {
   document.body.append(box)
   setInterval(() => {
     if (!holds) way.value = String(replay.closed)
+    pause.textContent = replay.isPaused ? 'Go on' : 'Pause'
     const words = replay.words(holds ? Number(way.value) : undefined)
     if (text.textContent !== words) text.textContent = words
   }, 200)
