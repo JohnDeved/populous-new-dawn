@@ -32,6 +32,8 @@ const AT_REST = 19
 const FIGHTS = 25
 /** `class` and `model` of who has fallen. */
 const [HELPER, BODY] = [10, 12]
+/** His `substate`: he lies there, then his soul rises, and then he is not seen any more. */
+const [LIES, GONE] = [1, 4]
 /** And of who meets an enemy, and who follows an order. */
 const [MEETS, FOLLOWS] = [29, 10]
 
@@ -381,10 +383,29 @@ test(
     const part = createCrowd(game, 4000)
     game.start(WIDEST, 'single')
     part.mission!()
+    // Two who come into the same cell do not stand in each other, and nobody vanishes before he has lain there
+    const places = new Set<number>()
+    const lay = new Set<number>()
+    let vanished = 0
     for (let i = 0; i < 800; i++) {
+      const before = new Set<number>()
+      if (i === 400) game.each(({ id }) => void before.add(id), PERSON)
       part.turn!()
+      if (i === 400)
+        game.each(({ id, x, y }) => {
+          if (!before.has(id)) places.add((x % CELL) * CELL + (y % CELL))
+        }, PERSON)
+      // After 20 turns nobody is left who was not seen from his beginning
+      if (i >= 400 && i < 430)
+        game.each(({ id, model, substate }) => {
+          if (model !== BODY) return
+          if (substate >= LIES && substate < GONE) lay.add(id)
+          else if (substate === GONE && i > 420 && !lay.has(id)) vanished++
+        }, HELPER)
       play(game, 1)
     }
+    assert.ok(places.size > 3, `${places.size} places in a cell`)
+    assert.equal(vanished, 0)
     let [all, fights, fallen] = [0, 0, 0]
     game.each(one => {
       if (one.class === PERSON) {

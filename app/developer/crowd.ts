@@ -176,8 +176,11 @@ export class Battle {
   private readonly tribes: Tribes
   /** Where it began. */
   private readonly field: Place[] = []
-  /** Counts the places that somebody who comes has looked at. */
+  /** So many each tribe had before, people of the mission. */
+  private readonly usual: Map<number, number>
+  /** Counts the places that those who come have looked at, and themselves. */
   private looked = 0
+  private came = 0
   /** The first object that is looked at in the next turn, see `clear`. */
   private from = 1
   private readonly object
@@ -189,6 +192,11 @@ export class Battle {
     this.tribes = tribes
     this.object = offsets(hand.game, 'object')
     this.body = offsets(hand.game, 'body')
+    this.usual = new Map(tribes.map(tribe => [tribe, 0]))
+    hand.game.each(({ tribe }) => {
+      const before = this.usual.get(tribe)
+      if (before !== undefined) this.usual.set(tribe, before + 1)
+    }, PERSON)
     crowd(hand, many, x, y, tribes)
     let left = Math.ceil(many / (ACROSS * DOWN))
     for (const cell of landAround(hand, x, y)) {
@@ -206,10 +214,10 @@ export class Battle {
     // The weaker one first, if there is no room for all
     for (const tribe of tribes.toSorted((a, b) => countOf(a) - countOf(b))) {
       const model = this.missing(tribe)
-      const left = many / 2 - countOf(tribe)
+      const left = this.usual.get(tribe)! + many / 2 - countOf(tribe)
       for (let i = Math.min(left, many / COMES); i > 0; i--) {
         if (game.globals.object_count > game.objects - FOR_FIGHTS) return
-        createFighter(hand, this.placeAmong(tribe), this.looked % (ACROSS * DOWN), model, tribe)
+        createFighter(hand, this.placeAmong(tribe), this.came++ % (ACROSS * DOWN), model, tribe)
       }
     }
   }
@@ -276,13 +284,15 @@ export class Battle {
         continue
       // A Shaman comes back from there
       if (bytes[address + body.new_model] === SHAMAN) continue
+      const flags = data.getUint32(address + object.flags2, true)
+      // It still has the turns of what it did before
+      if (flags & BEGINS) continue
       const state = bytes[address + object.substate]
       const left = data.getInt16(address + body.turns_left, true)
       const most = state === LIES ? LYING : state === GONE ? 1 : Infinity
       if (left > most) data.setInt16(address + body.turns_left, most, true)
       else if (state === LIES && left <= ROUND && id % every) {
         bytes[address + object.substate] = GONE
-        const flags = data.getUint32(address + object.flags2, true)
         data.setUint32(address + object.flags2, flags | BEGINS, true)
       }
     }
