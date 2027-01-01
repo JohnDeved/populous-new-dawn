@@ -20,9 +20,10 @@ import {
   type WarFile,
 } from './file.ts'
 import { apart, CELL, type Place } from './mind.ts'
+import { type Counts, KINDS, tally, type Tally } from './tally.ts'
 
-/** Classes of objects, models of people, and a Tower. */
-const [SPELL, BRAVE, SHAMAN, TOWER] = [11, 2, 7, 4]
+/** Classes of objects, models of people, and of buildings. */
+const [SPELL, BUILDING, BRAVE, SHAMAN, LARGEST_HUT, TOWER] = [11, 2, 2, 7, 3, 4]
 /** States: somebody inside of a building, one who finds no way, and Braves without work. */
 const [INSIDE, STUCK, IDLE] = [21, 33, new Set([17, 19])]
 /** The home is so far around the houses and the start. An attack has so many people there, and ends so long after that. */
@@ -66,6 +67,7 @@ export interface Signs {
   idle: number[]
   inside: number[]
   stuck: number[]
+  tallies: Tally[]
 }
 
 /** Looks at a match once in a second. */
@@ -81,6 +83,7 @@ class Watcher {
   /** Of each tribe, from the start on. */
   private readonly converted: number[]
   private turn = 0
+  readonly tally: ReturnType<typeof tally>
 
   constructor(game: Game, players: Player[]) {
     this.game = game
@@ -89,6 +92,7 @@ class Watcher {
     this.deaths = this.seats.map(() => [])
     this.casts = this.seats.map(() => new Map())
     this.work = this.seats.map(() => ({ braves: 0, idle: 0, inside: 0, fighters: 0, stuck: 0 }))
+    this.tally = tally(game, this.seats.length, (one, seat) => this.isIn(one, seat))
     game.hooks.add('create_object', {
       before: ({ args: [kind, model, seat] }) => {
         const casts = this.casts[seat!]
@@ -115,7 +119,10 @@ class Watcher {
         if (attack.on === on) attack.converted += converted - this.converted[on]!
       this.converted[on] = converted
     }
-    for (const { tribe } of gone(houses, this.houses))
+    const fallen = gone(houses, this.houses).filter(one => !this.grows(one))
+    this.tally.fell(fallen)
+    this.tally.look(this.people, this.houses)
+    for (const { tribe } of fallen)
       for (const attack of this.open()) if (tribe === attack.on) attack.houses++
     for (const one of this.people) {
       const work = this.work[one.tribe]
@@ -128,6 +135,14 @@ class Watcher {
       if (IDLE.has(one.state)) work.idle++
       if (one.state === INSIDE) work.inside++
     }
+  }
+  /** A hut becomes a larger one: another building, in the same place. */
+  private grows(hut: Known): boolean {
+    let isLarger = false
+    this.game.each(one => {
+      isLarger ||= one.model > hut.model && one.model <= LARGEST_HUT && apart(one, hut) < CELL
+    }, BUILDING)
+    return isLarger
   }
   private open(): Attack[] {
     return this.attacks.filter(({ to }) => this.turn - to < ENDS)
@@ -180,7 +195,7 @@ class Watcher {
     return Math.min(...homes.map(one => apart(one, to)))
   }
   /** Two homes can touch. Then he is in his own one. */
-  private isIn(one: Known, seat: number): boolean {
+  private isIn(one: Place & { tribe: number }, seat: number): boolean {
     const way = this.way(one, seat)
     return way < HOME && (one.tribe === seat || way < this.way(one, one.tribe))
   }
@@ -198,10 +213,12 @@ export async function signsOf(file: WarFile): Promise<Signs> {
     return turn => void (turn % SECOND === 0 && watcher.look(turn))
   })
   const { attacks, deaths, casts, work } = watcher
+  const { sides: tallies } = watcher.tally
   const idle = work.map(one => (100 * one.idle) / (one.braves || 1))
   const inside = work.map(one => (100 * one.inside) / (one.braves || 1))
   const stuck = work.map(one => (100 * one.stuck) / (one.fighters || 1))
-  return { file, isSame: sum === file.sum, attacks, deaths, casts, idle, inside, stuck }
+  const isSame = sum === file.sum
+  return { file, isSame, attacks, deaths, casts, idle, inside, stuck, tallies }
 }
 
 /** The part of a side in the strength of all. */
@@ -332,7 +349,37 @@ const SIGNS: [name: string, goal: string, value: Sign, write: (value: number) =>
   ],
 ]
 
-const KINDS = ['', '', 'Braves', 'Warriors', 'Preachers', 'Spies', 'Firewarriors', 'Shaman']
+/** For each match, on the average: most of them are 0 in many matches. */
+const TALLIES: [name: string, value: (one: Tally) => number | undefined][] = [
+  ['home: own people dead', one => one.dead],
+  ['home: own people converted', one => one.converted],
+  ['home: huts lost', one => one.huts],
+  ['home: schools lost', one => one.schools],
+  ['home: enemies dead there', one => one.killed],
+  ['Towers built', one => one.towers],
+  ['Towers: of 100 s with somebody in', one => part(one.manned, one.stood)],
+  ['Firewarriors trained', one => one.trained],
+  ['Firewarriors: killed', one => sum(one.shot)],
+  ['Firewarriors: of them out of a Tower', one => one.fromTowers],
+  ['Firewarriors lost', one => sum(one.diedOf)],
+  ['Firewarriors: of 100 s in a full cell', one => part(one.crowded, one.ground)],
+]
+const part = (some: number, all: number) => (all ? (100 * some) / all : undefined)
+const list = (all: Counts) =>
+  Object.entries(all)
+    .toSorted((a, b) => b[1] - a[1])
+    .map(([what, many]) => `${many} ${what}`)
+    .join(', ') || 'nobody'
+/** What a side did in one match. */
+function tellTally(name: string, one: Tally): string {
+  const shooters = `  ${one.trained} Firewarriors killed ${list(one.shot)}, and died of ${list(one.diedOf)}`
+  return (
+    `  ${name}, home: ${one.dead} dead, ${one.converted} converted, ${one.huts} huts and ${one.schools} schools lost, ` +
+    `${one.killed} enemies dead. ${one.towers} Towers` +
+    (one.towers ? `, ${round(part(one.manned, one.stood) ?? 0)} of 100 s with somebody in` : '') +
+    (one.trained || sum(one.diedOf) ? `\n  ${shooters}` : '')
+  )
+}
 /** One attack in a line. */
 export function tell(attack: Attack, names: string[]): string {
   const {
@@ -414,6 +461,16 @@ export function page(a: string, b: string, all: Read[]): string {
     )
   }
 
+  lines.push('', 'For each match')
+  for (const [name, value] of TALLIES) {
+    const [ours, theirs] = (['a', 'b'] as const).map(side =>
+      mean(all.flatMap(read => value(read.signs.tallies[read[side]]!) ?? []))
+    )
+    if (!ours && !theirs) continue
+    const [first, second] = [ours, theirs].map(many => (many === undefined ? '-' : round(many)))
+    lines.push(`${name.padEnd(44)}${first!.padStart(12)}${second!.padStart(12)}`)
+  }
+
   const lost = all.filter(read => result(read) === 'lost')
   const shown = [...Map.groupBy(lost, ({ signs }) => signs.file.plan.map).values()].flatMap(some =>
     some.slice(0, SHOWN)
@@ -424,7 +481,7 @@ export function page(a: string, b: string, all: Read[]): string {
       `${shown.length} of ${lost.length} lost by ${a}. People/fighters/houses, those of ${a} first`
     )
   for (const { name, signs, ...sides } of shown) {
-    const { file, attacks, stuck } = signs
+    const { file, attacks, stuck, tallies } = signs
     const [turn, names] = [
       turnedAt(file, sides.a),
       // Two of the same name have their seats behind it
@@ -442,6 +499,7 @@ export function page(a: string, b: string, all: Read[]): string {
       `${name}: seat ${sides.a}, over at ${time(file.turns)}. ${rows.join(' | ')}`,
       `  turned at ${time(turn)} with ${written(countAt(file, turn) ?? file.counts[0]![1], sides.a)}`,
       ...(stuck[sides.a]! > 5 ? [`  ${round(stuck[sides.a]!)} of 100 fighters without a way`] : []),
+      ...[sides.a, sides.b].map(seat => tellTally(names[seat]!, tallies[seat]!)),
       ...[sides.a, sides.b].flatMap(seat => {
         const what = said(file, seat, turn - MINUTE, turn)
         return what ? `  ${names[seat]} in the minute before: ${what}` : []

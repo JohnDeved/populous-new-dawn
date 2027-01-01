@@ -64,6 +64,8 @@ export interface Thing extends Known {
   what: 'house' | 'plan' | 'tree' | 'wood' | 'head' | 'gift' | 'shot' | 'fire' | 'swamp'
   house?: House
   state?: 'rises' | 'whole' | 'broken' | 'burns'
+  /** Who stood in this Tower when he last saw it. An enemy too. The small map has a dot for an own man in it. */
+  guard?: { id: number; model: Model }
 }
 /** The minimap: no names, enemies only where the game shows them, and one dot for all who stand on the same pixel. */
 export interface Dot extends Place {
@@ -119,14 +121,19 @@ export interface World {
 
 /** Something that takes time. Each `yield` waits so many ms. What it gives back: did he see it work? */
 export type Deed<What = boolean> = Generator<number, What, void>
-export type Who =
+export type Some =
   | 'shaman'
-  /** All fighters, and also those in Towers. So a guard is in a group, or a Brave. The same is so for `all` of a kind. */
+  /** All fighters, and also those in Towers: they come out. The same is so for `all` of a kind. */
   | 'army'
   | { group: number }
   | { ids: readonly number[] }
-  /** `from`: only those without work, or those who sit in houses. */
-  | { kind: Model; count: 1 | 2 | 5 | 'all'; from?: 'idle' | 'housed' }
+  /**
+   * `from`: only those without work, or who sit in houses, or the busy ones: who walks, fights, works or stands in a
+   * Tower. So whom he sends from `idle` leaves the Towers alone.
+   */
+  | { kind: Model; count: 1 | 2 | 5 | 'all'; from?: 'idle' | 'housed' | 'busy' }
+/** One kind after the other, all at once: a group and those who are new, and then `store` has them in it too. */
+export type Who = Some | readonly Some[]
 /** They stay there and fight who comes near, or go to and fro between there and the other place. */
 export type How = 'guard' | { patrol: Place }
 /**
@@ -153,10 +160,18 @@ export interface Me {
   send(who: Who, to: Place | Known | readonly (Place | Known)[], how?: How): Deed
   /** One comes out of this Tower or house. */
   leave(house: Known): Deed
+  /**
+   * They run apart, a cell or two in any direction. Who was sent to one place stands there with up to five others in a
+   * cell, and Firewarriors who share a cell shoot less. Who is in a Tower stays. It is for a camp, and no dodge.
+   */
+  scatter(who: Who): Deed
   /** Keeps them under a number from 1 to 6, for `{ group }`. */
   store(who: Who, group: number): Deed
   cast(spell: Spell, to: Place | Known): Deed
-  /** On the nearest free ground. He tries places and quarter turns with the plan in his hand. The crew comes at once. */
+  /**
+   * On the nearest free ground, and a Tower nowhere else than within 4 cells. He tries places and quarter turns with
+   * the plan in his hand. The crew comes at once. A new house keeps 3 cells away from `near`, for that is mostly home.
+   */
   build(house: House, near: Place, crew?: Who): Deed
   pause(spell: Spell, isPaused: boolean): Deed
 }
@@ -178,5 +193,8 @@ export const CELL = 512
 /** The short way around the map. */
 export const short = (way: number) => (way << 16) >> 16
 export const apart = (a: Place, b: Place) => Math.hypot(short(a.x - b.x), short(a.y - b.y))
+/** Of the land there, as it was at first: shots and spells reach farther from high land. Water is 0. */
+export const heightAt = ({ heights }: World, { x, y }: Place): number =>
+  heights[(y >> 9) * 128 + (x >> 9)]!
 export const nearest = <Any extends Place>(all: Iterable<Any>, to: Place): Any[] =>
   [...all].toSorted((a, b) => apart(a, to) - apart(b, to))

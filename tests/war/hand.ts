@@ -19,6 +19,7 @@ import type {
   Mind,
   Model,
   Place,
+  Some,
   Spell,
   Who,
 } from './mind.ts'
@@ -73,7 +74,9 @@ const KINDS: Partial<Record<Model, number>> = {
 }
 const ARMY = ['warrior', 'firewarrior', 'preacher'] as const
 /** Rows of the tab Followers, five for each kind. */
-const ROWS = { idle: 1, housed: 2 }
+const ROWS = { idle: 1, housed: 2, busy: 3 }
+/** `person.state`: he runs away from where many stand. */
+const RUNS = 43
 /** Bit of `person.selection_flags`, and of `tribe.flags`: why the engine refuses a building. */
 const [CHOSEN, HOUSE_IN_THE_WAY] = [0x80, 0x800000]
 /** Buttons of the mouse. */
@@ -109,8 +112,13 @@ const TRIES = 40
 const [ON_PLAN, ON_CAST, ON_WAY] = [420, 900, 2500]
 /** A house needs so much room, so one that he knows here explains why another one does not fit. */
 const ROOM = 5 * CELL
-/** Cells around the goal where he looks for ground, and how long he leaves out a place, or the search. */
-const [NEXT_TO, FAR_FROM, BAD, FULL] = [3, 22, 20_000, 15_000]
+/** Cells around the goal where he looks for ground, for a house and for a Tower, which guards just this place. */
+const [AROUND, RIGHT_THERE] = [
+  [3, 22],
+  [0, 5],
+] as const
+/** How long he leaves out a place, or the search. */
+const [BAD, FULL] = [20_000, 15_000]
 /** A new plan has to be there after this. */
 const SHOWS = 700
 
@@ -262,6 +270,9 @@ export class Hand implements Me {
   store(who: Who, group: number): Deed {
     return this.does('store', this.stores(who, group))
   }
+  scatter(who: Who): Deed {
+    return this.does('scatter', this.scatters(who))
+  }
   cast(spell: Spell, to: Goal): Deed {
     return this.does(`cast ${spell}`, this.casts(spell, to))
   }
@@ -270,7 +281,7 @@ export class Hand implements Me {
     if ((bad.get(house) ?? 0) > seen.now) return false
     // He knows the land, and does not try where there is no place
     if (!this.placeFor(house, near)) {
-      bad.set(house, seen.now + FULL)
+      this.isFull(house)
       return false
     }
     return yield* this.does(`build ${house}`, this.builds(house, near, crew))
@@ -398,6 +409,15 @@ export class Hand implements Me {
     return this.has(CHOSEN | (1 << group)) || this.fail('no group')
   }
 
+  /** Who wants them in one place sends them there first. */
+  private *scatters(who: Who): Deed {
+    yield* this.choose(who, this.eyes.camera)
+    if (!this.chosen) return this.fail('nobody chosen')
+    yield* this.key('KeyR', 'r')
+    yield 3 * MOVE
+    return this.has(CHOSEN, RUNS) || this.fail('nobody runs')
+  }
+
   private *casts(spell: Spell, to: Goal): Deed {
     const { eyes, game } = this
     if (!this.seen.panel.shaman) return this.fail('no Shaman')
@@ -456,9 +476,13 @@ export class Hand implements Me {
       bad.set(cellOf(place), seen.now + BAD)
       place = this.placeFor(house, near)
     }
-    if (!place) bad.set(house, seen.now + FULL)
+    if (!place) this.isFull(house)
     yield* this.putAway()
     return this.fail('no place for a house')
+  }
+  /** The search is long, so he rests from it. For a Tower it is short, and another place may have room. */
+  private isFull(house: House): void {
+    if (house !== 'tower') this.bad.set(house, this.seen.now + FULL)
   }
   /** A plan that does not fit is red. */
   private *turnUntilItFits(): Deed {
@@ -486,7 +510,8 @@ export class Hand implements Me {
   /** The nearest place where the building may go, in rings around, from anywhere on them. */
   private placeFor(house: House, near: Place): Place | undefined {
     const { bad, seen } = this
-    for (let far = NEXT_TO; far < FAR_FROM; far++) {
+    const [nearest, farthest] = house === 'tower' ? RIGHT_THERE : AROUND
+    for (let far = nearest; far < farthest; far++) {
       const ring: [number, number][] = []
       for (let i = -far; i <= far; i++) ring.push([i, -far], [i, far], [-far, i], [far, i])
       const first = Math.floor(this.chance() * ring.length)
@@ -524,12 +549,13 @@ export class Hand implements Me {
   private get chosen(): boolean {
     return this.has(CHOSEN)
   }
-  /** One of his people has all these bits of `person.selection_flags`. */
-  private has(bits: number): boolean {
+  /** One of his people has all these bits of `person.selection_flags`, and is in this state. */
+  private has(bits: number, wanted?: number): boolean {
     const { game, world } = this
     let any = false
-    game.each(({ tribe, address }) => {
-      any ||= tribe === world.me && (game.view('person', address).selection_flags & bits) === bits
+    game.each(({ tribe, state, address }) => {
+      if (tribe !== world.me || (wanted !== undefined && state !== wanted)) return
+      any ||= (game.view('person', address).selection_flags & bits) === bits
     }, PERSON)
     return any
   }
@@ -538,21 +564,28 @@ export class Hand implements Me {
   }
 
   private *choose(who: Who, near: Place): Deed<void> {
-    const { panel } = this.seen
     // The buttons only add
     yield* this.letGo()
+    const all: readonly Some[] = Array.isArray(who) ? who : [who]
+    for (const [i, some] of all.entries()) yield* this.add(some, near, i > 0)
+  }
+  /** `isMore`: to those who are chosen already. */
+  private *add(who: Some, near: Place, isMore: boolean): Deed<void> {
+    const { panel } = this.seen
     if (who === 'army') {
       for (const kind of ARMY) if (panel.kinds[kind]) yield* this.pick(kind, 'all')
     } else if (who === 'shaman') yield* this.pick('shaman', 1)
-    else if ('group' in who) yield* this.key(`Digit${who.group}`, `${who.group}`)
-    else if ('kind' in who) {
+    else if ('group' in who) {
+      const key = () => this.key(`Digit${who.group}`, `${who.group}`)
+      yield* isMore ? this.with('Control', key) : key()
+    } else if ('kind' in who) {
       // It takes those who are nearest to the camera
       if (apart(this.eyes.camera, near) > 2 * NEAR) yield* this.go(near)
       yield* this.pick(who.kind, who.count, who.from)
     } else
       for (const [i, id] of who.ids.entries()) {
         if (!(yield* this.onThing(id))) continue
-        if (i) yield* this.with('Control', () => this.click())
+        if (i || isMore) yield* this.with('Control', () => this.click())
         else yield* this.click()
       }
   }
@@ -824,6 +857,7 @@ const onlyMe = (hand: Hand): Me => ({
   look: at => hand.alone(hand.look(at)),
   send: (who, to, how) => hand.alone(hand.send(who, to, how)),
   leave: house => hand.alone(hand.leave(house)),
+  scatter: who => hand.alone(hand.scatter(who)),
   store: (who, group) => hand.alone(hand.store(who, group)),
   cast: (spell, to) => hand.alone(hand.cast(spell, to)),
   build: (house, near, crew) => hand.alone(hand.build(house, near, crew)),

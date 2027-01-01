@@ -9,12 +9,14 @@ import {
   isMenuOpen,
   SPELL_IN_HAND,
 } from '../../bridge/situation.ts'
+import { housesOf, peopleOf as everybody } from './file.ts'
 import { BODIES, type Hand, type Seat, sit } from './hand.ts'
-import { apart, CELL, nearest } from './mind.ts'
-import type { Deed, House, Known, Me, Mind, Place, Who } from './mind.ts'
+import { apart, CELL, heightAt, nearest } from './mind.ts'
+import type { Deed, House, Known, Me, Mind, Place, Who, World } from './mind.ts'
 import { playTable } from './table.ts'
+import { tally, type Tally } from './tally.ts'
 
-const [PERSON, BRAVE, WARRIOR] = [1, 2, 3]
+const [PERSON, BRAVE, WARRIOR, PREACHER, FIREWARRIOR] = [1, 2, 3, 4, 6]
 /** On map 133, for the first seat: a strip of the shore from where nobody finds the way home, and the sea beside it. */
 const [TRAP, SEA] = [
   { x: 114.5 * CELL, y: 35.5 * CELL },
@@ -22,8 +24,8 @@ const [TRAP, SEA] = [
 ]
 /** Bits of `person.selection_flags`: chosen, and in the first group. */
 const [CHOSEN, FIRST] = [0x80, 2]
-/** `person.order_state`: he builds. Commands of orders: he fetches wood, he builds. */
-const [BUILDS, WOOD, PLAN] = [6, 7, 6]
+/** `person.order_state`: he builds, and he attacks one target. Commands of orders: he fetches wood, he builds. */
+const [BUILDS, ATTACKS, WOOD, PLAN] = [6, 28, 7, 6]
 /** Bit of `person.flags2`: he is in a house. */
 const INSIDE = 0x800000
 /** Bits of `held_input_flags`: Shift and Alt. */
@@ -58,6 +60,15 @@ const aside = ({ x, y }: Place, right: number, down: number): Place => ({
   y: (y + down * CELL) & 0xffff,
 })
 
+/** Water for so many cells around. */
+function farOut(world: World, cells = 6): Place {
+  const steps = Array.from({ length: 2 * cells + 1 }, (_, i) => i - cells)
+  for (let i = 0; i < 128 * 128; i++) {
+    const place = { x: (i % 128) * CELL, y: (i >> 7) * CELL }
+    if (steps.every(x => steps.every(y => !heightAt(world, aside(place, x, y))))) return place
+  }
+  throw new Error('No sea')
+}
 /** People of the first seat, or of another one. */
 function peopleOf(game: Game, seat = 0) {
   const all: ReturnType<typeof game.view<'person'>>[] = []
@@ -65,6 +76,15 @@ function peopleOf(game: Game, seat = 0) {
     if (one.tribe === seat) all.push(game.view('person', one.address))
   }, PERSON)
   return all
+}
+const cells = (all: Place[]) => new Set(all.map(({ x, y }) => `${x >> 9} ${y >> 9}`)).size
+/** Somebody new, out of nothing. */
+function create({ engine }: Game, model: number, { x, y }: Place, seat = 0): void {
+  engine.borrow(8, at => {
+    for (const [i, value] of [x, y, engine.call('calc_point_height', x, y)].entries())
+      engine.data.setUint16(at + 2 * i, value, true)
+    engine.call('create_object', PERSON, model, seat, at)
+  })
 }
 const isInside = ({ flags2 }: { flags2: number }) => (flags2 & INSIDE) !== 0
 
@@ -125,6 +145,86 @@ test('Groups, guard, patrol, a crew, a Tower and a spell that does not charge', 
         yield* works('out', me.leave(tower))
         yield* me.wait(3000)
         assert.equal(inTower(), 0)
+        isDone = true
+      },
+    }
+  })
+  assert.ok(isDone, `He got no further than ${JSON.stringify(hand.count.did)}`)
+  assert.deepEqual(hand.count.surprises, {})
+})
+
+test('A Tower where he wants it and who is in it, Firewarriors apart from each other, and one target', async () => {
+  let isDone = false
+  const hand = await play(5, (me, game) => {
+    const { home } = me.world
+    const own = (model: number) => peopleOf(game).filter(one => one.model === model)
+    const { sides, look } = tally(game, 2, () => true)
+    const count = () => look(everybody(game), housesOf(game))
+    return {
+      *live() {
+        yield* me.wait(5000)
+        const there = aside(home, -6, -6)
+        // There is no place in the middle of the sea, and that says nothing about the next one
+        assert.equal(yield* me.build('tower', farOut(me.world)), false)
+        yield* works('build', me.build('tower', there, { kind: 'brave', count: 5 }))
+        const tower = () => [...me.seen.things.values()].find(one => one.house === 'tower')
+        while (tower()?.state !== 'whole') {
+          yield* me.look(there)
+          yield* me.wait(1000)
+        }
+        assert.ok(apart(tower()!, there) < 5 * CELL)
+        assert.equal(tower()!.guard, undefined)
+
+        for (let i = 0; i < 2; i++) create(game, PREACHER, home)
+        for (let i = 0; i < 6; i++) create(game, FIREWARRIOR, home)
+        yield* me.wait(1000)
+        const guard = { kind: 'preacher', count: 1 } as const
+        yield* works('into it', me.send(guard, tower()!))
+        count()
+        while (!tower()!.guard) {
+          yield* me.wait(1000)
+          yield* me.look(there)
+        }
+        count()
+        const { id, model } = tower()!.guard!
+        assert.equal(model, 'preacher')
+        assert.equal(me.seen.people.get(id)!.does, 'stands')
+
+        const camp = aside(home, -6, 2)
+        const shooters = { kind: 'firewarrior', count: 'all' } as const
+        yield* works('store', me.store([shooters, { ...guard, from: 'idle' }], 1))
+        assert.equal(peopleOf(game).filter(one => one.selection_flags & FIRST).length, 7)
+        yield* works('all to one place', me.send({ group: 1 }, camp))
+        yield* me.wait(12_000)
+        const before = cells(own(FIREWARRIOR))
+        count()
+        yield* works('scatter', me.scatter(shooters))
+        yield* me.wait(3000)
+        assert.ok(before < 4 && cells(own(FIREWARRIOR)) > before)
+        yield* me.look(there)
+        assert.equal(tower()!.guard?.id, id, 'the guard has left his Tower')
+
+        // Not the nearest one
+        for (const far of [3, 5]) create(game, WARRIOR, aside(camp, 0, far), 1)
+        yield* me.look(camp)
+        const enemies = () => [...me.seen.people.values()].filter(one => one.tribe === 1)
+        while (enemies().length < 2) yield* me.wait(100)
+        const target = nearest(enemies(), camp)[1]!
+        yield* works('at him', me.send({ group: 1 }, target))
+        yield* me.wait(500)
+        const aims = own(FIREWARRIOR).filter(one => one.order_state === ATTACKS)
+        // Who shoots already goes on with that first
+        assert.ok(aims.length > 3, `only ${aims.length} of 6`)
+        while (enemies().length) yield* me.wait(1000)
+
+        const [{ towers, stood, manned, trained, shot, ground, crowded }, theirs] = sides as [
+          Tally,
+          Tally,
+        ]
+        assert.deepEqual([towers, stood, manned, trained], [1, 3, 2, 6])
+        assert.deepEqual(shot, { Warriors: 2 })
+        assert.equal(theirs.dead, 2)
+        assert.ok(crowded > 2 && ground >= 6)
         isDone = true
       },
     }
@@ -206,14 +306,8 @@ test('He sees who finds no way', async () => {
     return {
       *live() {
         yield* me.wait(5000)
-        const { engine } = game
         assert.ok(leadsHome(home) && !leadsHome(TRAP) && !leadsHome(SEA))
-        engine.borrow(8, at => {
-          const { x, y } = TRAP
-          const place = [x, y, engine.call('calc_point_height', x, y)]
-          for (const [i, value] of place.entries()) engine.data.setUint16(at + 2 * i, value, true)
-          engine.call('create_object', PERSON, BRAVE, 0, at)
-        })
+        create(game, BRAVE, TRAP)
         yield* me.look(TRAP)
         const lost = () => nearest(me.seen.people.values(), TRAP)[0]!
         yield* works('send him home', me.send({ ids: [lost().id] }, home))
@@ -281,7 +375,8 @@ test('After a cut he holds nothing, and he goes on', async () => {
       all => all.cast('blast', place()),
       all => all.send(crew, place()),
       all => all.send('shaman', place(), { patrol: place() }),
-      all => all.store(crew, 1),
+      all => all.store([{ group: 1 }, crew], 1),
+      all => all.scatter(crew),
       all => all.look(place()),
       all => all.look({ group: 1 }),
       all => all.pause('convert', chance() < 0.5),

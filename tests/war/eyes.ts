@@ -88,6 +88,8 @@ const [EACH, FORGETS] = [166, 60_000]
 const SURE = 1000
 /** The world in the picture. A thing in the inner part cannot be missed. */
 const [LEFT, RIGHT, TOP, BOTTOM, EDGE] = [102, 638, 2, 478, 30]
+/** So high is a Tower with somebody in it, at most. */
+const ABOVE = 90
 /** Along the line of sight, in units of depth, and over the highest land. */
 const [STRIDE, SKY] = [128, 1500]
 /** Over the ground: a place on it or a person, and the walls and the roof of a house. */
@@ -267,6 +269,8 @@ export class Eyes {
     if (game.globals.draw_mode === GLOBE) return
     eye.look(1)
     const here = new Set<number>()
+    /** By the number of their Tower. */
+    const guards = new Map<number, NonNullable<Thing['guard']>>()
     const { count, id, frame } = eye.things
     for (let i = 0; i < count; i++) {
       const one = game.object(id[i]!)
@@ -277,17 +281,24 @@ export class Eyes {
         // Without a size he is in a house
         if (!width || !isIn({ x: x + width / 2, y: y + height / 2 })) continue
         if (!this.isOpen(one, [KNEE], [x, y, x + width, y + height])) continue
-        people.set(one.id, this.someone(one))
+        const tower = this.towerOf(one)
+        const someone = this.someone(one, tower > 0)
+        people.set(one.id, someone)
+        if (tower) guards.set(tower, { id: one.id, model: someone.model })
       } else {
         const thing = this.thing(one)
         const at = thing && eye.spot(one)
         if (!at || !isIn(at)) continue
         const isSure = one.tribe < 0 || one.tribe === world.me || this.sure.has(one.id)
         if (!this.isOpen(one, HOUSE, isSure ? undefined : eye.box(one))) continue
-        things.set(one.id, thing)
+        // Who stands on a Tower at the edge of the picture can be outside of it
+        const guard = isIn(at, ABOVE) ? undefined : things.get(one.id)?.guard
+        things.set(one.id, guard ? { ...thing, guard } : thing)
       }
       here.add(one.id)
     }
+    for (const [tower, guard] of guards)
+      if (here.has(tower)) things.set(tower, { ...things.get(tower)!, guard })
     // Plans are painted on the ground
     game.each(plan => {
       const at = eye.spot(plan)
@@ -313,14 +324,23 @@ export class Eyes {
     return { id, x, y, tribe, at: this.seen.now }
   }
 
-  private someone(one: Records['object']): Someone {
+  private someone(one: Records['object'], isInTower: boolean): Someone {
     const known = this.known(one)
-    const does = one.flags4 & FLIES ? 'flies' : (DOES[one.state] ?? 'walks')
+    const other = isInTower ? 'stands' : 'walks'
+    const does = one.flags4 & FLIES ? 'flies' : (DOES[one.state] ?? other)
     // The colour that he wears, and then he looks like a Brave
     if (one.model !== SPY || one.tribe === this.world.me)
       return { ...known, model: MODELS[one.model - 1]!, does }
     const tribe = this.game.engine.call('shown_tribe', one.address)
     return { ...known, tribe, model: 'brave', does }
+  }
+
+  /** The number of the Tower in which he stands, or 0. */
+  private towerOf({ class: kind, address, x, y }: Records['object']): number {
+    const { game } = this
+    if (kind !== PERSON || !game.engine.call('person_in_completed_tower', address)) return 0
+    const cell = game.state.cells + ((y >> 9) * CORNERS + (x >> 9)) * game.sizeOf('cell')
+    return game.view('cell', cell).building & 0x3ff
   }
 
   private thing(one: Records['object']): Thing | undefined {
@@ -344,14 +364,14 @@ export class Eyes {
    * people and Wildmen always count, for the small map shows all of them.
    */
   private isOpen(one: Records['object'], heights: number[], box: Box | undefined): boolean {
-    const { world, sure, seen, eye, game } = this
+    const { world, sure, seen, eye } = this
     if (one.tribe < 0 || one.tribe === world.me) return true
     if (one.flags4 & INVISIBLE) return false
     if (heights.every(more => this.isBehindLand(one, one.height + more))) return false
     if (sure.has(one.id)) return true
     // It finds a tower and not who stands on it
     const isFound =
-      (one.class === PERSON && game.engine.call('person_in_completed_tower', one.address) !== 0) ||
+      this.towerOf(one) > 0 ||
       PARTS.some(([across, down]) => {
         if (!box) return false
         const x = Math.round(box[0] + (box[2] - box[0]) * across)
