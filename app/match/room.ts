@@ -35,6 +35,7 @@ import {
   takeTalk,
   type Told,
 } from './line.ts'
+import { machineOf, Watched } from './health.ts'
 import { drawMap, listMaps } from './maps.ts'
 import { codeOf, faultOf, missingOf, optionsOf, planOf, teamsOf, updatesOf } from './plan.ts'
 import { notePresses } from './presses.ts'
@@ -79,6 +80,8 @@ const NEWER =
 const BEGAN = 'match began'
 /** What a player says as he goes to the next room. */
 const ONCE_MORE = 'Play again!'
+/** So often the server hears how well the match runs here. */
+const HEALTH = 60_000
 const UNEVEN = 'This match cannot begin. It needs two teams, and a place for each player.'
 const [NO_FILE, NO_LINE] = [
   'A file of this map is missing. Load the page again.',
@@ -150,6 +153,8 @@ export interface MatchRoom extends Room {
   updates(on: boolean): void
   /** Something else takes the place of the match. */
   stop(): void
+  /** An error somewhere on the page. */
+  failed(words: string): void
 }
 
 export function createRoom(needs: Needs): MatchRoom {
@@ -183,6 +188,9 @@ export function createRoom(needs: Needs): MatchRoom {
   let trip: number | undefined
   let match: Match | undefined
   let endPresses: (() => void) | undefined
+  /** How well the match runs here, and when the server has heard of it. */
+  let watched: Watched | undefined
+  let toldHealth = 0
   /** What the server has said of a match before that was there. */
   let early: Uint8Array[] = []
   /** We start the match now, so nobody leaves it. */
@@ -552,11 +560,15 @@ export function createRoom(needs: Needs): MatchRoom {
       // He has left meanwhile, or was away for too long
       if (state !== 'loads') return
       ticked = now()
+      watched = new Watched(machineOf(navigator.userAgent, navigator.maxTouchPoints))
+      toldHealth = ticked
       match = new Match(game, plan, {
         now,
         send: bytes => line?.send(bytes),
         ended(end) {
           result = end
+          if (watched) watched.result = end === 'won' ? 'won' : 'lost'
+          tellHealth()
           change()
         },
         over(seats) {
@@ -620,8 +632,17 @@ export function createRoom(needs: Needs): MatchRoom {
   const living = () =>
     (told?.seats ?? NOBODY).flatMap((one, seat) => (one && !match?.out[seat] ? [seat] : []))
 
+  /** For the records of the server. Who watches says nothing. */
+  function tellHealth() {
+    if (!watched || watches) return
+    toldHealth = now()
+    line?.say({ health: watched.health })
+  }
+
   /** The page has left the match. The line stays for the chat, but not if the others are still playing. */
   function part() {
+    tellHealth()
+    watched = undefined
     line?.say({ leave: true })
     if (!watches || decided) return
     line?.close()
@@ -827,6 +848,7 @@ export function createRoom(needs: Needs): MatchRoom {
       return () => void listeners.delete(one)
     },
 
+    failed: words => watched?.failed(words, code),
     stop() {
       match?.end()
       match = undefined
@@ -880,6 +902,8 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     draw({ turnPart }) {
       if (!match) return
+      watched?.picture(now(), match.behind > GAP)
+      if (now() - toldHealth > HEALTH) tellHealth()
       // The picture stands still until it has caught up
       if (match.behind > GAP) return work()
       const { seat } = match.plan

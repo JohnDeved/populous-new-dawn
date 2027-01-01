@@ -12,9 +12,9 @@ import {
   useState,
 } from 'react'
 import type { Room, RoomPlace, RoomSeat, Watcher } from '../../parts.ts'
-import { Dropdown, Field, List } from '../parts/parts.tsx'
+import { Dropdown, Field, List, Text } from '../parts/parts.tsx'
 import type { Given } from './match.ts'
-import { NAME, type Person } from './people.ts'
+import { KEPT, NAME, type Person } from './people.ts'
 
 /** By seat, as in the original. */
 export const TRIBES = ['Blue', 'Red', 'Yellow', 'Green']
@@ -158,6 +158,7 @@ export function Teams({ room, people }: Seen) {
             </div>
           </section>
         )}
+        {waits && <Text small>{KEPT}</Text>}
       </List>
     </div>
   )

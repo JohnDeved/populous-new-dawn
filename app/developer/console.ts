@@ -27,8 +27,8 @@ export const wordsOf = (given: unknown): string => {
   return words.replaceAll(ADDRESS, nameOf).slice(0, LETTERS)
 }
 
-/** Listens to errors and warnings from now on. */
-export function listen(): readonly string[] {
+/** Listens to errors and warnings from now on. `failed` hears of each error. */
+export function listen(failed?: (words: string) => void): readonly string[] {
   const lines: string[] = []
   let [last, times] = ['', 0]
   function add(kind: string, given: readonly unknown[]) {
@@ -43,6 +43,7 @@ export function listen(): readonly string[] {
   function hear(kind: string, given: readonly unknown[]) {
     try {
       add(kind, given)
+      if (kind !== 'warn') failed?.(given.map(wordsOf).join(' '))
     } catch {}
   }
   for (const kind of ['error', 'warn'] as const) {

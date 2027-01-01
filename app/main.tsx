@@ -83,8 +83,10 @@ const [PATIENCE, NO_CARD] = [2000, 30_000]
 /** A film of 7.5 seconds that needs this line: bytes per second. On a slower one it would only stand. */
 const [LOGO, LOGO_NEEDS] = ['blogo', 480_000]
 
+/** The match that runs hears of errors. */
+let failed: ((words: string) => void) | undefined
 /** The last lines of the console. */
-const lines = listen()
+const lines = listen(words => failed?.(words))
 const complain = complainer()
 /** Set while a film loads, which needs the line more than what comes later. */
 let films: Films | undefined
@@ -317,6 +319,7 @@ async function start() {
     opens: () => camera.opens,
   })
   add('room', room)
+  failed = room.failed
   add(
     'match window',
     createMatchWindow({ game, windows, room, link, settings, mods, controls, picture, sound })
