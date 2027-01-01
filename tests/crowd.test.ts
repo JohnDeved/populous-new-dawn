@@ -46,6 +46,8 @@ const newGame = async (saved = new Map<string, Uint8Array>(), mission = MISSION)
   game.boot()
   return game
 }
+/** Units on one axis, the shorter way round the world. */
+const far = (way: number) => Math.abs((way << 16) >> 16)
 const fill = (game: Game, many: number) => {
   const { player } = game
   return crowd(new Hand(game), many, player.camera_x / CELL, player.camera_y / CELL)
@@ -354,7 +356,6 @@ test(
     let near = 0
     game.each(({ state, x: atX, y: atY }) => {
       states.set(state, (states.get(state) ?? 0) + 1)
-      const far = (way: number) => Math.abs((way << 16) >> 16)
       near += Number(Math.max(far(atX - x), far(atY - y)) < 12 * CELL)
     }, PERSON)
     const all = people(game)

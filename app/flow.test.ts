@@ -317,8 +317,11 @@ test(
 )
 
 test('the last part of a turn is done before the next tick', () => {
-  const at = (rate: number) => partsOf(25 / (1000 / rate))
-  assert.deepEqual([30, 40, 60, 75, 120, 144, 240].map(at), [1, 1, 2, 2, 3, 3, 6])
+  const rates = [30, 40, 60, 75, 120, 144, 240]
+  assert.deepEqual(
+    rates.map(rate => partsOf(25 / (1000 / rate))),
+    [1, 1, 2, 2, 3, 3, 6]
+  )
   // The time between two pictures is never quite the same
   assert.deepEqual([2.95, 3.05].map(partsOf), [3, 3])
 })
