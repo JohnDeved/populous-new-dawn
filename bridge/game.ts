@@ -335,7 +335,10 @@ export class Game {
     if (orders) engine.bytes.set(orders, table)
   }
 
-  /** A level has just begun, and its land may have put the table there. */
+  /**
+   * A level has just begun, and its land may have put the table there. Whoever starts a level in another way than `start`
+   * and `restart` has to do this too.
+   */
   private emptyOrders(): void {
     if (this.isCrowd) this.run('clear_more_orders')
   }

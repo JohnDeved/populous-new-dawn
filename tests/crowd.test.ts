@@ -360,8 +360,7 @@ test(
     engine.call('set_dismantling', game.object(house)!.address, 1)
     assert.deepEqual([order(game, last).command, order(game, last).a], [10, house])
     // Once in a turn a guard order moves its helper
-    const helper = game.object(house)!
-    const made = engine.call('create_object', 10, 10, 0, helper.address + PLACE)
+    const made = engine.call('create_object', 10, 10, 0, game.object(house)!.address + PLACE)
     assert.ok(made)
     const guards = game.view('guard_helper', made)
     guards.last_turn = state.turn - 1
