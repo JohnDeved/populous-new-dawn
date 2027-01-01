@@ -8,7 +8,7 @@ import type { Records } from '../../bridge/names.ts'
 import { DRAGS_BOX, GLOBE, LOST, WON } from '../../bridge/situation.ts'
 import type { Action, Bound } from '../parts.ts'
 import { carryOut, isAtOnce } from './at-once.ts'
-import { BUILDINGS, PEOPLE as FOR_PEOPLE, TURN } from './groups.ts'
+import { BUILDINGS, PEOPLE as FOR_PEOPLE } from './groups.ts'
 
 /** Orders: choose somebody or let him go, and take a building down or stop that. */
 const [CHOOSE, TAKE_DOWN] = [0x2a, 0x40]
@@ -43,13 +43,8 @@ const KEPT = [0x12, 0x13]
 const KEEP_BUILDINGS = 0x4000000
 /** Bit of `pointer_target_flags`: there is something. `pointer_tool`: nothing in hand, and people are chosen. */
 const [HAS_TARGET, NOTHING, PEOPLE] = [1, 0, 12]
-/** `pointer_tool`: a building. */
-const BUILDS = 7
-/**
- * Actions of the original that do not want the key while it is for a building under the pointer: turn the one in hand,
- * go to an alarm or end the flight over the land, end the flight to a reward, and leave.
- */
-const ELSEWHERE = [TURN, 89, 90, 91]
+/** `pointer_tool`: people are chosen, or their order is being given. */
+const COMMANDS = [PEOPLE, 16]
 /** The sound of a click that does something, and the ticks for which its target is marked. */
 const [CLICKS, MARKED] = [0x6a, 5]
 
@@ -210,16 +205,21 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     return true
   }
 
+  // As in version 1.5, so that other things can be on their keys (`Bound.when`)
+  const hasPeople = () => COMMANDS.includes(globals.pointer_tool)
+  const isOverOwn = () =>
+    globals.pointer_tool === NOTHING && !engine.call('reward_flying') && building() !== undefined
+
   const keys: { name: string; run: Action; bound: Bound }[] = [
     {
       name: 'deselect one',
       run: (_, down) => void (down && letGo(1)),
-      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE },
+      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE, when: hasPeople },
     },
     {
       name: 'deselect several',
       run: (_, down) => void (down && letGo(SEVERAL)),
-      bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE },
+      bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE, when: hasPeople },
     },
     {
       name: 'take down',
@@ -228,14 +228,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
         label: 'Dismantle building',
         key: 'Shift+K',
         group: BUILDINGS,
-        // Players of 1.5 have both on the space bar
-        shares: {
-          rows: ELSEWHERE,
-          now: () =>
-            globals.pointer_tool !== BUILDS &&
-            !engine.call('reward_flying') &&
-            building() !== undefined,
-        },
+        when: isOverOwn,
       },
     },
     {

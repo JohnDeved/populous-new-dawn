@@ -220,20 +220,53 @@ test('the space bar turns a building and takes one down, as in 1.5', { skip }, a
   tick(6)
   assert.ok(!goes())
   assert.deepEqual(done, [TURNS, ALARM])
-  // Nobody else shares it, also not when the two change their keys
-  assert.ok(!give(controls, 'Deselect one', 'Space', ' '))
-  assert.ok(!give(controls, 'Dismantle building', 'KeyU'))
-  assert.deepEqual(
-    [shown(controls, 'Dismantle building'), shown(controls, 'Deselect one')],
-    ['Space', 'U']
-  )
-  // The building in hand can go to the key of the other too
-  assert.ok(give(controls, 'Dismantle building', 'F6', 'F6'))
-  assert.ok(give(controls, 'Rotate building marker', 'F6', 'F6'))
-  pointAtBuilding()
-  tap('F6', { key: 'F6' })
-  tick(6)
-  assert.ok(goes())
+  // What has no moment of its own would take it from the alarm
+  assert.ok(!give(controls, 'Select Shaman', 'Space', ' '))
+})
+
+test('what has its moment shares a key with anything, as in 1.5', { skip }, async () => {
+  const all = ['Rotate building marker', 'Dismantle building', 'Deselect one']
+  // One of ours, and one of the original
+  for (const [plain, code, key] of [
+    ['Select Shaman', 'F6', 'F6'],
+    ['Pause', 'KeyP', 'p'],
+  ] as const) {
+    const { game, controls, tap, tick, globals, choose, selected, pointAtBuilding } =
+      await mission()
+    for (const name of [...all, plain]) assert.ok(give(controls, name, code, key), name)
+    const event = { code, key, ...NONE }
+    const { action } = rowOf(controls, plain)
+    assert.deepEqual(controls.ownKeys.othersOn(event, action).toSorted(), all.toSorted())
+    // Two with the same moment do not share it
+    assert.equal(controls.ownKeys.userOf(event, 'deselect several'), 'Deselect one')
+    const done: number[] = []
+    game.hooks.add('process_cmd', { before: ({ args }) => void done.push(args[0]!) })
+    const press = () => (tap(code, { key }), tick(9))
+    const building = pointAtBuilding()
+    const goes = () => (building.building_flags & GOES) !== 0
+    press()
+    assert.deepEqual([goes(), selected().length, done], [true, 0, []], 'on the building')
+    press()
+    assert.ok(!goes())
+    choose(3)
+    press()
+    assert.deepEqual([goes(), selected().length, done], [false, 3, []], 'people are chosen')
+    for (let i = 0; i < 3; i++) press()
+    assert.equal(selected().length, 0)
+    globals.pointer_tool = BUILDS
+    press()
+    assert.deepEqual([goes(), selected().length, done], [false, 0, [TURNS]], 'one in hand')
+    globals.pointer_tool = 0
+    building.tribe ^= 1
+    press()
+    building.tribe ^= 1
+    if (plain === 'Pause') assert.ok(globals.session_flags & PAUSED)
+    else
+      assert.deepEqual(
+        selected().map(({ model }) => model),
+        [SHAMAN]
+      )
+  }
 })
 
 test('the camera has the keys that the player wants', { skip }, async () => {

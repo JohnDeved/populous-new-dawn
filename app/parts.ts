@@ -556,8 +556,11 @@ export interface Bound {
   withShift?: boolean
   /** Its heading on the page Controls. Without one it stands with the other keys. */
   group?: string
-  /** It can be on the key of these actions of the original. Only while `now` says so the key is for it, else for them. */
-  shares?: { rows: readonly number[]; now(): boolean }
+  /**
+   * Its moment. Anything else can be on its key, and has it at all other times. Only what has the same moment cannot.
+   * While nothing else is there the key is for it alone.
+   */
+  when?: () => boolean
 }
 
 export interface Sound extends Part {
@@ -679,8 +682,10 @@ export interface OwnKeys {
   list(): readonly KeyRow[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
   change(action: number | string, event: KeyPress, isSecond?: boolean): boolean
-  /** The name of what this key is for now. */
-  userOf(event: KeyPress): string | undefined
+  /** The name of what has this key now, and cannot share it with this action. */
+  userOf(event: KeyPress, action: number | string): string | undefined
+  /** The names of all others on this key. They share it with this action. */
+  othersOn(event: KeyPress, action: number | string): readonly string[]
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
   /** As at first. `KeySets.keep` before that keeps those of the player. */

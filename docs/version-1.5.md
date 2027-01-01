@@ -23,7 +23,7 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - **Deselect single and multiple:** one and five people [M] [S]. Whom it takes first we do not know.
 - **Alt + click on an own building** is the action DISMANTLE BLDG, a row of its own beside Shift + click for PERSON LEAVE BLDG [P]. Its makers called it a way to try things at first [M].
 - **I** shows the ally a place, **K** writes to the own team only [P] [M].
-- A key for two actions: each can have several rows [P], and the page warns of it [M].
+- **A key for two actions:** each key has a list, and the page warns when there are several [M]. A press goes to the first one in the list whose condition holds, as in the original, and to no other [P]. Most actions have no condition and hold always, so what stands behind one of them on the same key never works. Turning a building wants one in hand, taking down wants nothing in hand, nobody chosen and an own building under the pointer, and letting go of one or five wants chosen people [P]. Players use that: turning and taking down both on the space bar [S].
 
 **The beacon,** from the code of build 4752 [P]. It is for network games only, and there is room for one in 18 turns. It is an order of its own (0x94), so all games know it, but only the player and his allies get something to see:
 

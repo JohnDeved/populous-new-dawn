@@ -351,22 +351,22 @@ test(
       tick(9)
     }
     assert.ok(give(controls, 'Select group 1', 'KeyO', true))
-    assert.ok(give(controls, 'Pause', 'KeyU', true))
+    assert.ok(give(controls, 'Pause', 'F6', true))
     assert.equal(selected().length, 1)
     tap('KeyO', { ctrlKey: true })
     tick(6)
     assert.equal(selected().length, 2)
     const actions: number[] = []
     game.hooks.add('process_cmd', { before: ({ args }) => void actions.push(args[0]!) })
-    tap('KeyU')
+    tap('F6')
     assert.deepEqual(
       actions.splice(0).filter(action => action === PAUSES),
       [PAUSES]
     )
-    tap('KeyU')
+    tap('F6')
     actions.length = 0
     globals.message_box_state = BOX_OPEN
-    tap('KeyU')
+    tap('F6')
     assert.ok(!actions.includes(PAUSES))
   }
 )
@@ -447,9 +447,10 @@ test('after Reset a mod whose key the game has now stops nobody', { skip }, asyn
 test('a key that is taken has the name of who has it', { skip }, async () => {
   const { controls } = await mission()
   const user = (code: string, more: Partial<typeof NONE> = {}, key?: string) =>
-    controls.ownKeys.userOf({ ...press(code, more), ...(key !== undefined && { key }) })
+    controls.ownKeys.userOf({ ...press(code, more), ...(key !== undefined && { key }) }, 'shaman')
   assert.equal(user('KeyK'), 'Chat with your team')
-  assert.equal(user('KeyK', { shiftKey: true }), 'Dismantle building')
+  // That one shares it
+  assert.equal(user('KeyK', { shiftKey: true }), undefined)
   assert.equal(user('KeyW'), 'Forward')
   assert.equal(user('KeyP'), 'Pause')
   assert.equal(user('KeyN'), 'Release guarding people')

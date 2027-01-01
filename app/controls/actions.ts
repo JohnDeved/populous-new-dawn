@@ -1,6 +1,6 @@
 import { Places } from '../../bridge/places.ts'
 import type { Action, Actions, Bound, KeyPress } from '../parts.ts'
-import { firstOf, isSecond, secondOf } from './second.ts'
+import { firstOf, isSecond, rowName, secondOf } from './second.ts'
 
 const without = (key: string, loose: Loose) =>
   key
@@ -47,10 +47,12 @@ interface Held {
 /** Actions by name, and the keys of those that the original has none for: ours and those of mods. */
 export class OwnActions extends Places<Action> implements Actions {
   private readonly bound = new Map<string, Held>()
-  /** Whether the game does something on this key already, but for what may share it. own-keys.ts knows it. */
-  isTaken = (_key: string, _shares?: Bound['shares']): boolean => false
+  /** Whether the game does something on this key that an action with this moment cannot share. own-keys.ts knows it. */
+  isTaken = (_key: string, _when?: Bound['when']): boolean => false
   /** Whether the key at this place moves the camera. Then it does nothing else, whatever letter it types. */
   moves = (_place: string): boolean => false
+  /** The row of the original that has this key right now, before all others on it. */
+  rowNow = (_event: KeyPress): number | undefined => undefined
 
   /**
    * On a key of the game an action would take an order away from the player, and on that of another
@@ -74,7 +76,7 @@ export class OwnActions extends Places<Action> implements Actions {
     this.renewFirst()
     const wanted = inOrder(bound.key)
     const isFirst = ![...this.bound.values()].some(({ first }) => first === wanted)
-    const first = isFirst && !this.isTaken(wanted, bound.shares) ? wanted : ''
+    const first = isFirst && !this.isTaken(wanted, bound.when) ? wanted : ''
     const own = {
       loose,
       bound,
@@ -82,9 +84,9 @@ export class OwnActions extends Places<Action> implements Actions {
       key: this.chosen(name, bound) ?? (this.isFree(first, name, bound) ? first : ''),
     }
     if (wanted && !own.key) {
-      const user = this.isTaken(wanted, bound.shares)
+      const user = this.isTaken(wanted, bound.when)
         ? 'the game'
-        : this.on(wanted)?.[1].bound.label
+        : this.on(wanted, bound.when)?.[1].bound.label
       if (user)
         console.warn(
           `${bound.label}: ${user} uses ${wanted}. Choose another key on the page Controls`
@@ -103,54 +105,64 @@ export class OwnActions extends Places<Action> implements Actions {
   }
 
   /** The player has given this key to another one, which may only come after this. */
-  private isWished = (wanted: string, name: string): boolean =>
-    Object.entries(read()).some(([other, key]) => other !== name && key === wanted)
+  private isWished = (wanted: string, name: string, { when }: Bound): boolean =>
+    Object.entries(read()).some(
+      ([other, key]) => other !== name && key === wanted && this.whenOf(other) === when
+    )
   /** This one can have its first key. */
   private isFree = (first: string, name: string, bound: Bound) =>
-    !this.isUsed(first, bound) && !this.isWished(first, name)
+    !this.isUsed(first, bound) && !this.isWished(first, name, bound)
 
-  /** The action on this key. Those of the original have names too, see `rowOf`. */
-  find(event: KeyPress): string | undefined {
-    const [name] = (!this.moves(event.code) && this.on(nameOf(event))) || []
+  /** All on this key, those who want just what is held first. Those of the original have names too, see `rowOf`. */
+  heard(event: KeyPress): string[] {
+    if (this.moves(event.code)) return []
+    const key = nameOf(event)
+    const all = [...this.bound].filter(([, one]) => one.key !== '')
+    const exact = all.filter(([, one]) => shown(one.key) === key)
+    const wanted = ANY + key.split('+').at(-1)
+    // Something else is on the key with Shift, or what else may be held
+    const isFree = ({ bound }: Held) => !this.isTaken(key, bound.when)
+    const loose = all.filter(
+      ([, one]) => one.loose.length > 0 && without(key, one.loose) === one.key && isFree(one)
+    )
+    const any = all.filter(([, one]) => one.key === wanted && isFree(one))
+    return [...new Set([...exact, ...loose, ...any].map(([name]) => name))]
+  }
+  whenOf = (name: string): Bound['when'] => this.bound.get(name)?.bound.when
+  /** The action on this key that an action with this moment cannot share it with. */
+  find(event: KeyPress, when?: Bound['when']): string | undefined {
+    const [name] = (!this.moves(event.code) && this.on(nameOf(event), when)) || []
     return name && firstOf(name)
   }
-  /** The action that this key does now. */
+  /** The action that this key does now: first whose moment it is, then who has none, and then the game. */
   press(event: KeyPress): string | undefined {
-    const name = this.pressOne(event) ?? this.pressAny(event)
-    const shares = name === undefined ? undefined : this.sharesOf(name)
-    return shares && !shares.now() && this.isTaken(nameOf(event)) ? undefined : name
-  }
-  sharesOf = (name: string): Bound['shares'] => this.bound.get(name)?.bound.shares
-  private pressOne(event: KeyPress): string | undefined {
-    const found = this.find(event)
-    if (found || this.moves(event.code)) return found
-    const key = nameOf(event)
-    const [name] =
-      [...this.bound].find(
-        ([, one]) => one.key !== '' && one.loose.length > 0 && without(key, one.loose) === one.key
-      ) ?? []
-    return name && !this.isTaken(key) ? firstOf(name) : undefined
-  }
-  private pressAny(event: KeyPress): string | undefined {
-    const key = nameOf(event)
-    const wanted = ANY + key.split('+').at(-1)
-    const [name, one] = [...this.bound].find(([, { key: own }]) => own === wanted) ?? []
-    const isFree = !this.moves(event.code) && !this.isTaken(key, one?.bound.shares)
-    return name && isFree ? firstOf(name) : undefined
+    const all = this.heard(event)
+    const row = this.rowNow(event)
+    if (row !== undefined) return rowName(row)
+    const name =
+      all.find(one => this.whenOf(one)?.()) ??
+      all.find(one => !this.whenOf(one)) ??
+      (this.isTaken(nameOf(event)) ? undefined : all[0])
+    return name && firstOf(name)
   }
   /** How many of their keys the game listens to. */
   get taken(): number {
     return [...this.bound.values()].filter(
-      ({ key, bound }) => key && this.isTaken(shown(key), bound.shares)
+      ({ key, bound }) => key && this.isTaken(shown(key), bound.when)
     ).length
   }
   /** Whether one of them is on this key, whatever else has to be held. */
   uses = (wanted: string): boolean =>
     [...this.bound.values()].some(({ key }) => key.split('+').at(-1) === wanted.split('+').at(-1))
-  private on = (wanted: string) =>
-    wanted ? [...this.bound].find(([, { key }]) => shown(key) === shown(wanted)) : undefined
-  private isUsed = (key: string, { shares }: Bound) =>
-    key !== '' && (this.isTaken(key, shares) || this.on(key) !== undefined)
+  /** Who has this key, and cannot share it with an action with this moment. */
+  private on = (wanted: string, when?: Bound['when']) =>
+    wanted
+      ? [...this.bound].find(
+          ([, { key, bound }]) => shown(key) === shown(wanted) && bound.when === when
+        )
+      : undefined
+  private isUsed = (key: string, { when }: Bound) =>
+    key !== '' && (this.isTaken(key, when) || this.on(key, when) !== undefined)
   isAtOnce = (name: string): boolean => this.bound.get(name)?.bound.atOnce ?? false
   isAlways = (name: string): boolean => this.bound.get(name)?.bound.always ?? false
 
@@ -171,8 +183,8 @@ export class OwnActions extends Places<Action> implements Actions {
   change(name: string, event: KeyPress): boolean {
     const one = this.bound.get(name)
     if (!one) return true
-    const other = this.on(nameOf(event))
-    if (other && one.key && this.isTaken(shown(one.key), other[1].bound.shares)) return false
+    const other = this.on(nameOf(event), one.bound.when)
+    if (other && one.key && this.isTaken(shown(one.key), other[1].bound.when)) return false
     if (other) other[1].key = one.key
     one.key = nameOf(event)
     this.keep(other ? [name, other[0]] : [name])
@@ -205,8 +217,7 @@ export class OwnActions extends Places<Action> implements Actions {
     const failed: string[] = []
     const give = (name: string, key: string) => {
       const one = this.bound.get(name)
-      if (one && key && (this.isTaken(shown(key), one.bound.shares) || this.on(key)))
-        failed.push(name)
+      if (one && key && this.isUsed(shown(key), one.bound)) failed.push(name)
       else if (one) one.key = key
     }
     for (const [name, key] of keys) give(name, key)
@@ -232,7 +243,7 @@ export class OwnActions extends Places<Action> implements Actions {
   gameHasOtherKeys(): void {
     const all = [...this.bound]
     this.renewFirst()
-    for (const [, one] of all) if (one.key && this.isTaken(one.key, one.bound.shares)) one.key = ''
+    for (const [, one] of all) if (one.key && this.isTaken(one.key, one.bound.when)) one.key = ''
     for (const [name, one] of all) {
       const key = this.chosen(name, one.bound)
       if (key) one.key = key

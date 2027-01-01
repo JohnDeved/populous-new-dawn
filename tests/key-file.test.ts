@@ -570,14 +570,17 @@ test('on a French keyboard the camera has the letters that are on its keys', { s
     tick(10)
     page.fire('keyup', { code: 'KeyW', key: 'z' })
     assert.equal(
-      ownKeys.userOf({
-        code: 'KeyW',
-        key: 'z',
-        shiftKey: false,
-        ctrlKey: false,
-        altKey: false,
-        metaKey: false,
-      }),
+      ownKeys.userOf(
+        {
+          code: 'KeyW',
+          key: 'z',
+          shiftKey: false,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+        },
+        'shaman'
+      ),
       'Forward'
     )
     // A and W are free there, though an American keyboard has them where the camera is
@@ -641,7 +644,10 @@ test('on a German keyboard Z is a key of its own', { skip }, async () => {
     assert.ok(give())
     assert.equal(shown('Blast'), 'Z')
     // And a letter that stands for another one still does
-    assert.equal(ownKeys.userOf({ code: 'KeyI', key: 'i', ...none }), 'Toggle level statistics')
+    assert.equal(
+      ownKeys.userOf({ code: 'KeyI', key: 'i', ...none }, 'shaman'),
+      'Toggle level statistics'
+    )
     const file = firstFile()
     setKeys(file, [34, 30], [])
     setKeys(file, [227], [{ key: 90, flags: 0 }])
@@ -722,6 +728,23 @@ test('a file can have turning and taking down on the space bar', { skip }, async
     new Map(places.map(one => [one, localStorage.getItem(one)]))
   )
   assert.deepEqual([again.shown('Dismantle building'), again.shown('Rotate building marker')], both)
+})
+
+test('a file can have an action with its moment on the key of anything', { skip }, async () => {
+  const file = firstFile()
+  // Pause, turning, and letting go of one on P. Blast and taking down on T
+  const on = (letter: string, ...values: number[]) =>
+    values.forEach(value => setKeys(file, [value], [{ key: letter.charCodeAt(0), flags: 0 }]))
+  on('P', 15, 117, 256)
+  on('T', 227, 110)
+  const { sets, shown } = await mission()
+  assert.deepEqual(sets.open(writeFile(file)), { left: [], wrong: 0 })
+  const names = ['Pause', 'Rotate building marker', 'Deselect one', 'Blast', 'Dismantle building']
+  assert.deepEqual(names.map(shown), ['P', 'P', 'P', 'T', 'T'])
+  assert.deepEqual(readFile(sets.save()), file)
+  // Of two without one only the first would ever work, in 1.5 too
+  on('T', 228)
+  assert.deepEqual(sets.open(writeFile(file))!.left, ['Lightning: T'])
 })
 
 test('a key that works whatever is held leaves the others theirs', () => {

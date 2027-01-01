@@ -416,7 +416,7 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | Mouse speed | Drag speed, and Moving speed for the keys and the edge |
 | All of it at once | "Play as in" at the top of the page Controls: camera and keys |
 | Two keys for one action | the small + on the page Controls |
-| The space bar turns the building in hand, and takes down the one under the pointer | the same, for these two on any key, if it is the first key of turning. The engine takes the first row of its table whose condition holds, so turning lets those behind it have the key when nothing is in hand. Taking down has the key only on an own building, with no building in hand and no flight to a reward (`Bound.shares`) |
+| One key for several actions: the first one whose condition holds gets it | the same for what has its moment (`Bound.when`): turning with a building in hand, taking down with nothing in hand over an own building, letting go of one or five while people are chosen. Each can share a key with anything, and then comes first. Two without a moment cannot: in 1.5 only the first of them would ever work |
 | Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
 | Turning speed, and faster with Shift | two settings |
 | Key files that players give each other | the same files, 5.3 |

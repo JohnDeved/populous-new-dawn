@@ -58,6 +58,7 @@ The camera is easier: its entries are in `HoldActions`, and there only `KeyValue
 
 - **Leave `VERSION` at 17.** With an older number the game throws all your keys away. Stonehead makes such a file new: Open, then Save.
 - **Keep all seven lines of an entry.** If one is missing, the game does not take the file.
+- **One key for two actions** works if one of them has its moment: 117 (turn) with a building in hand, 110 (dismantle) over your own building, 256 and 257 (let go) while people are selected. Put that one first in the list of the key.
 - Leave `ActionFlags`, `Function` and `Flags` as they are.
 - **One key, one action.** Most letters have one already, for example S (92) and D (186). Give those another key first, or put them into `value0` with `KeyValue` 0. What has 2 or 4 in `Flags` is for cheats or for the makers and does no harm.
 - For a second key, copy the entry. `keyCount` need not be right.

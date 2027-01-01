@@ -346,9 +346,12 @@ function KeyRowOf({
   const [said, setSaid] = useState<string>()
   const given = (isSecond: boolean) => ({
     onKey(event: KeyPress) {
-      const user = ownKeys.userOf(event)
+      const user = ownKeys.userOf(event, action)
       const done = ownKeys.change(action, event, isSecond)
+      const others = done ? ownKeys.othersOn(event, action) : []
       if (!done) setSaid(user ? `This key is for: ${user}` : 'This key cannot be had.')
+      else if (others.length)
+        setSaid(`Also on this key: ${others.join(', ')}. It does what fits at the moment.`)
       else setSaid(user && user !== name ? `It was the key of: ${user}` : undefined)
       if (done) draw()
       return done
