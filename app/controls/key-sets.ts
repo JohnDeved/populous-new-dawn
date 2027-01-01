@@ -503,15 +503,15 @@ export function createKeySets(
    * Whether this action would get this key from the player, when what he takes it from has gone. Nothing may stand
    * before it that always has the key.
    */
-  function wouldWork(name: string, key: FileKey, from?: string, isSecond = false): boolean {
+  function wouldWork(name: string, key: FileKey, from?: string, second = false): boolean {
     if (!lists()) return true
     const row = rowOf(name)
-    const slot = isSecond ? secondOf(row ?? name) : name
-    const old = row !== undefined && !isSecond ? rows.keyOf(row) : inFile(actions.keyOf(slot))
+    const slot = second ? secondOf(row ?? name) : name
+    const old = row !== undefined && !second ? rows.keyOf(row) : inFile(actions.keyOf(slot))
     // And who had it has to have something from the one that is free then
-    return works(name, key, from) && (!from || !old || works(from, old, name))
+    return hasIt(name, key, from) && (!from || !old || hasIt(from, old, name))
   }
-  function works(name: string, key: FileKey, from?: string): boolean {
+  function hasIt(name: string, key: FileKey, from?: string): boolean {
     const file = structuredClone(current())
     const valuesOf = (one: string) => entries().find(([other]) => other === one)?.[1] ?? []
     const isIt = (one: FileKey) => one.key === key.key && sensible(one.flags) === key.flags

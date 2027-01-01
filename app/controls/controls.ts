@@ -309,7 +309,7 @@ export function createControls(
       if (other === undefined) game.mouse(code, down)
       // It went down for the engine, and would stay down there
       else if (!down)
-        for (const held of HELD_BY_ENGINE) engine.bytes[engine.address(held) + code] = 0
+        for (const list of HELD_BY_ENGINE) engine.bytes[engine.address(list) + code] = 0
     }
     if (button === FIRST && !down) clicked = (from ? from.pointed : at.pointed).person
     waiting.push({ at, from, code, down, act })
