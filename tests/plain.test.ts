@@ -111,6 +111,7 @@ for (const [isLit, many] of [
         }
         view.look(moment)
         things.gather(view.cell.value.x, view.cell.value.y)
+        things.follow(0.1)
         const frames = [short, long].map(stage => {
           things.clear()
           stage.sorted.clear()

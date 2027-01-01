@@ -211,3 +211,25 @@ test(
     assert.equal(footprints['thinned'], 1)
   }
 )
+
+test('without footsteps nothing of the old ones comes back', { skip }, async () => {
+  const { game, colours, footprints, ground, painter } = await start()
+  const cell = 64 * 128 + 64
+  const walk = (row: number) => footprints['add'](64 * 512 + 200, 64 * 512 + row * 16)
+  const look = (from: Painter) => {
+    const out = new Uint32Array(SIZE)
+    from.look(game, ground)
+    from.paint(cell, out, 0, FINE)
+    return out
+  }
+  for (const row of [5, 15, 25]) walk(row)
+  look(painter)
+  game.globals.level_flags_2 |= NO_FOOTSTEPS
+  look(painter)
+  game.globals.level_flags_2 &= ~NO_FOOTSTEPS
+  walk(10)
+  const shown = look(painter)
+  const fresh = new Painter(footprints)
+  fresh.load(colours)
+  assert.deepEqual(shown, look(fresh))
+})

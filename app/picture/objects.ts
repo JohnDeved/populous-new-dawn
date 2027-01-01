@@ -22,8 +22,8 @@ const AT_PLACE = (1 << DEBRIS) | (1 << INSECTS) | (1 << FROM_BELOW) | (1 << TORN
 const [HIDDEN, UPRIGHT, OWN_SCALE] = [0x10, 0x20, 0x200]
 /** Fields of a model without a name in the record `object`. */
 const [SCALE, TILT, ROLL] = [0x68, 0x6c, 0x6e]
-/** See `Things.crowd`. */
-const CROWD = [800, 1200] as const
+/** See `Things.crowd`, and the seconds in which it comes or goes. */
+const [CROWD, FOLLOWS] = [[800, 1200], 1] as const
 /** `object.class` of sparks and the like. Their records are used again in the same turn. */
 const SPARK = 7
 /** `object.flags3`: moves smoothly between two turns. */
@@ -39,6 +39,10 @@ const SEEN = 8
  */
 export class Things {
   count = 0
+  /** So many of them are people. */
+  private people = 0
+  /** In an array, because a fraction in a field is garbage. */
+  private readonly much = new Float64Array(1)
   /** Address of the object, its id, how it is drawn, its draw type's address, and `cellOf`. */
   address = new Int32Array(512)
   id = new Uint16Array(512)
@@ -99,11 +103,19 @@ export class Things {
   }
 
   /**
-   * How much of a crowd is around the camera: 0 up to 800 things, 1 from 1200 on. There people lose little things that
+   * How much of a crowd is around the camera: 0 up to 800 people, 1 from 1200 on. There people lose little things that
    * nobody misses among so many, and they fade, so that nobody sees them go.
    */
   get crowd(): number {
-    return Math.min(Math.max((this.count - CROWD[0]) / (CROWD[1] - CROWD[0]), 0), 1)
+    return this.much[0]!
+  }
+
+  /** A picture comes so many seconds after the last one. The crowd follows slowly, or things would jump with the camera. */
+  follow(dt: number): void {
+    const { much, people } = this
+    const wanted = Math.min(Math.max((people - CROWD[0]) / (CROWD[1] - CROWD[0]), 0), 1)
+    const most = dt / FOLLOWS
+    much[0] = Math.min(Math.max(wanted, much[0]! - most), much[0]! + most)
   }
 
   /**
@@ -212,7 +224,7 @@ export class Things {
     this.cellX = cellX
     this.cellY = cellY
     this.version++
-    this.count = 0
+    this.count = this.people = 0
     const { game, at, around, types, isDrawn } = this
     const { data, bytes } = game.engine
     const cells = game.state.cells
@@ -253,6 +265,7 @@ export class Things {
     }
     if (this.count === this.id.length) this.grow()
     const i = this.count++
+    if (kind === PERSON) this.people++
     this.id[i] = id
     this.address[i] = address
     this.kind[i] = kind
@@ -390,8 +403,9 @@ export function objects({ banks, sorted, things, view }: Stage): Part {
       things.tick()
     },
     turn: () => things.turn(),
-    draw() {
+    draw({ dt }) {
       things.gather(view.cell.value.x, view.cell.value.y)
+      things.follow(dt)
       things.clear()
       sorted.clear()
     },

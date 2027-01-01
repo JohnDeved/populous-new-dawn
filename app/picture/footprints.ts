@@ -100,6 +100,8 @@ export class Footprints {
     this.next.fill(UNUSED)
     this.count.fill(0)
     this.other.fill(0)
+    // All rows, or a cell that was painted before would keep old marks in those where nobody walks again
+    this.rows.fill(0xffffffff)
     this.onPixels.fill(undefined)
     this.cursor = this.steps = 0
     this.thinned = 1

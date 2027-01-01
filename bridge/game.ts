@@ -666,12 +666,14 @@ export class Game {
 
   /** Visit all objects of a class, or all. */
   each(visit: (object: Records['object']) => void, kind?: number): void {
-    const { bytes, data, description } = this.engine
-    const [at] = description.records.object!.fields.find(([, , name]) => name === 'class')!
-    const { object_by_id } = this.globals
+    const [at] = this.engine.description.records.object!.fields.find(
+      ([, , name]) => name === 'class'
+    )!
     for (let id = 1, end = this.objects; id < end; id++) {
       // First its class: to make the record of each of thousands takes long
-      const address = data.getUint32(object_by_id + 4 * id, true)
+      // And each time anew where the memory is: `visit` may ask for more of it
+      const { bytes, data } = this.engine
+      const address = data.getUint32(this.globals.object_by_id + 4 * id, true)
       const own = address && bytes[address + at]!
       if (own && (!kind || own === kind)) visit(this.view('object', address))
     }
