@@ -5,12 +5,13 @@
  *   node server/matches.ts days         how many matches, players and minutes on each day, by the clock of Greenwich
  *   node server/matches.ts errors       which errors there were, and on what
  *   node server/matches.ts replay ID    a match as a file, to play it again. Without ID: the last one
+ *   node server/matches.ts watch ID     the same, and shows it on the live page, or on PAGE=http://localhost:5173/
  *   node server/matches.ts "SELECT …"   any other question
  *
  * It needs `wrangler login` once. `LOCAL=1` asks the database of `wrangler dev`.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { MatchFile } from '../bridge/match-file.ts'
 
@@ -145,13 +146,13 @@ function bytesOf({ room, ...lengths }: Kept, what: 'orders' | 'sums') {
   return gunzipSync(Buffer.concat(parts))
 }
 /** A match in the form of bridge/match-file.ts, in the folder work. */
-function saveReplay(id: string) {
-  if (/[^\da-f-]/.test(id)) return console.log('That is no ID')
+function saveReplay(id: string): string | undefined {
+  if (/[^\da-f-]/.test(id)) return void console.log('That is no ID')
   const [row] = ask(
     `SELECT room, replays.turns AS turns, time, plan, length(orders) AS orders, length(sums) AS sums FROM replays
      JOIN rooms ON rooms.id = room WHERE room LIKE '${id}%' ORDER BY began DESC LIMIT 1`
   ) as unknown as Kept[]
-  if (!row) return console.log('There is no such match')
+  if (!row) return void console.log('There is no such match')
   const { version, out, ...plan } = JSON.parse(row.plan) as MatchFile['plan'] &
     Pick<MatchFile, 'version' | 'out'>
   const [given, heard] = [bytesOf(row, 'orders'), bytesOf(row, 'sums')]
@@ -167,12 +168,24 @@ function saveReplay(id: string) {
   const folder = new URL('../work/', import.meta.url)
   mkdirSync(folder, { recursive: true })
   const name = `match-${row.room.slice(0, 8)}.json.gz`
-  writeFileSync(new URL(name, folder), gzipSync(JSON.stringify(file)))
+  writeFileSync(new URL(name, folder), gzipSync(JSON.stringify(file), { level: 9 }))
   const released = row.time ? new Date(row.time * 1000).toISOString() : 'an unknown time'
   console.log(`${orders.length} orders in ${row.turns} turns, version ${version} of ${released}`)
   console.log(`To play it again: node tests/original/replay.ts work/${name}`)
+  return name
 }
 
 const [asked = 'now', id = ''] = process.argv.slice(2)
 if (asked === 'replay') saveReplay(id)
-else tell(asked)
+else if (asked === 'watch') {
+  const name = saveReplay(id)
+  const { PAGE = 'https://stonehead.app/' } = process.env
+  if (name) {
+    const file = readFileSync(new URL(`../work/${name}`, import.meta.url)).toString('base64')
+    const opens = process.platform === 'darwin' ? 'open' : 'xdg-open'
+    // A program does not get a longer word
+    if (file.length > 800_000)
+      console.log('Too long for an address. Start the page here, see README.md, Records')
+    else execFileSync(opens, [`${PAGE}?watch=match#${file}`])
+  }
+} else tell(asked)

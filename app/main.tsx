@@ -25,12 +25,13 @@ import { createSaveList } from './developer/saves.ts'
 import { createCrowd, WIDEST } from './developer/crowd.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
-import { startOf, unpackMemory } from './developer/recording.ts'
+import { startOf, unpack, unpackMemory } from './developer/recording.ts'
+import { readMatch, showReplay } from './developer/replay.ts'
 import { createReports, reportStart } from './developer/report.ts'
 import { SpeedTest } from './developer/speedtest.ts'
 import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
-import { loadRecording, Watch } from './developer/watch.ts'
+import { loadWatched, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
 import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
 import { createFlow } from './flow.ts'
@@ -43,6 +44,7 @@ import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import { knows } from './match/line.ts'
+import { Replay, ROOM } from './match/replay.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
@@ -123,7 +125,10 @@ async function start() {
   const files = createFiles((name, wish) => line.fetched(`packs/${name}`, wish))
   const scene = address.get('scene')
   const watched = address.get('watch')
-  const recording = watched ? await loadRecording(watched) : undefined
+  const content = watched ? await loadWatched(watched) : undefined
+  const match = content && (await readMatch(watched!, content))
+  const replay = match && new Replay(match, Number(address.get('from')))
+  const recording = content && !match ? await unpack(content) : undefined
   /** So many more people, see `createCrowd`. */
   const crowd = Math.max(Math.floor(Number(address.get('crowd'))), 0)
   const isBattle = crowd > 0 && !address.has('levels') && !address.has('missions')
@@ -232,7 +237,7 @@ async function start() {
   const forMods = address.get('mods')
   const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
   /** Code of the room for a match, or `new` for a new one. */
-  const link = address.get('match') ?? ''
+  const link = replay ? ROOM : (address.get('match') ?? '')
   const mods = createMods({
     game,
     files,
@@ -325,7 +330,9 @@ async function start() {
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
     opens: () => camera.opens,
+    ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
+  if (replay) showReplay(replay)
   add('room', room)
   failed = room.failed
   add(
@@ -490,7 +497,7 @@ async function start() {
     }
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
-    time += dt * 1000
+    time += dt * 1000 * (replay?.speed ?? 1)
     if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
       flow.run(room.time(time))
