@@ -402,3 +402,19 @@ test('a group does not take the key that a spell has with Ctrl', { skip }, async
   assert.ok(give(controls, 'Pause', 'KeyO'))
   assert.deepEqual(shown(controls, 'Blast'), ['Ctrl+O', ''])
 })
+
+test('after Reset a mod whose key the game has now stops nobody', { skip }, async () => {
+  const { controls } = await mission()
+  const { ownKeys } = controls
+  controls.originalKeys = true
+  controls.actions!.bind('mine', { label: 'Mine', key: 'R' })
+  assert.deepEqual(shown(controls, 'Mine'), ['R', ''])
+  // Scatter goes there
+  controls.originalKeys = false
+  ownKeys.reset()
+  assert.deepEqual(shown(controls, 'Scatter people'), ['R', ''])
+  assert.deepEqual(shown(controls, 'Mine'), ['', ''])
+  assert.ok(give(controls, 'Pause', 'KeyO'))
+  controls.originalKeys = true
+  assert.deepEqual(shown(controls, 'Mine'), ['R', ''])
+})

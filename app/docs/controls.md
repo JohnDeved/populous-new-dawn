@@ -462,7 +462,7 @@ Set of keys on the page Controls changes all keys at once (`app/controls/key-set
 
 - `FIRST` has the keys that 1.5 begins with. Without a file our keys go into these.
 - We read versions 16 and 17 and write 17, the only one that 1.5 takes today. So a file that goes around comes out as one that works again.
-- **What is in a file and not here stays in it,** such as the chat of a team. So does a key that could not be taken, until another action gets it or loses it. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
+- **What is in a file and not here stays in it,** such as the chat of a team. So does a key that could not be taken, until the player changes that action, or another one gets or loses the key. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
 - What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
 - The page says which keys it could not take: a third one for the same action, one that two want, Esc, F5 and F11, and the buttons that click.
 - **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.

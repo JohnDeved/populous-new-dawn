@@ -24,7 +24,7 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - **I** shows the ally a place, **K** writes to the own team only [P] [M].
 - A key for two actions: each can have several rows [P], and the page warns of it [M].
 
-**Actions.** Up to 64 they have the numbers of the original. Then the order is the same, but some are gone: those with 93 and 95 in the original are 8 less here, 96 to 99 are 7 less, and 123 to 206 are 6 less. Its own ones [P]:
+**Actions.** Up to 67 they have the numbers of the original. Then the order is the same, but some are gone: those with 93 and 95 in the original are 8 less here, 96 to 99 are 7 less, and 123 to 206 are 6 less. Its own ones [P]:
 
 | Number | Action |
 | --- | --- |

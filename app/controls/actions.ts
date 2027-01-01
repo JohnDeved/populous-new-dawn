@@ -130,9 +130,10 @@ export class OwnActions extends Places<Action> implements Actions {
     const [name] = [...this.bound].find(([, one]) => one.key === wanted) ?? []
     return name && !this.moves(event.code) && !this.isTaken(key) ? firstOf(name) : undefined
   }
-  /** Whether the game listens to the key of one of them. */
-  hasTaken = (): boolean =>
-    [...this.bound.values()].some(({ key }) => key && this.isTaken(shown(key)))
+  /** How many of their keys the game listens to. */
+  get taken(): number {
+    return [...this.bound.values()].filter(({ key }) => key && this.isTaken(shown(key))).length
+  }
   /** Whether one of them is on this key, whatever else has to be held. */
   uses = (wanted: string): boolean =>
     [...this.bound.values()].some(({ key }) => key.split('+').at(-1) === wanted.split('+').at(-1))
@@ -239,11 +240,14 @@ export class OwnActions extends Places<Action> implements Actions {
   }
   /** `stays`: these keep what they have. */
   reset(stays: (name: string) => boolean = () => false): void {
-    const all = [...this.bound].filter(([name]) => !stays(name)).map(([, one]) => one)
-    for (const one of all) one.key = ''
-    // Two can have wanted the same one
-    for (const one of all) one.key = this.on(one.first) ? '' : one.first
-    this.keep([...this.bound.keys()])
+    const all = [...this.bound].filter(([name]) => !stays(name))
+    for (const [, one] of all) one.key = ''
+    // Two can have wanted the same one, and the game can have it
+    for (const [, one] of all) one.key = this.isUsed(one.first) ? '' : one.first
+    this.keep(all.map(([name]) => name))
+    // Who has none for that reason gets it once it is free
+    const waiting = all.filter(([, { key, first }]) => first && !key).map(([name]) => name)
+    write(Object.fromEntries(Object.entries(read()).filter(([name]) => !waiting.includes(name))))
   }
 
   /** Those of mods that are off stay, and those whose key belongs to the game for now. */
@@ -256,12 +260,7 @@ export class OwnActions extends Places<Action> implements Actions {
       if (key === first && !(key && isWished)) delete all[name]
       else all[name] = key
     }
-    try {
-      if (Object.keys(all).length) localStorage.setItem(PLACE, JSON.stringify(all))
-      else localStorage.removeItem(PLACE)
-    } catch {
-      // The browser refuses: they last until the page closes
-    }
+    write(all)
   }
 }
 
@@ -270,5 +269,13 @@ function read(): Record<string, string> {
     return { ...JSON.parse(localStorage.getItem(PLACE) ?? '{}') }
   } catch {
     return {}
+  }
+}
+function write(all: Record<string, string>): void {
+  try {
+    if (Object.keys(all).length) localStorage.setItem(PLACE, JSON.stringify(all))
+    else localStorage.removeItem(PLACE)
+  } catch {
+    // The browser refuses: they last until the page closes
   }
 }
