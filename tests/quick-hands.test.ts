@@ -332,12 +332,16 @@ test(
     assert.equal(selected().length, 2)
     const actions: number[] = []
     game.hooks.add('process_cmd', { before: ({ args }) => void actions.push(args[0]!) })
+    tap('KeyU')
+    assert.deepEqual(
+      actions.splice(0).filter(action => action === PAUSES),
+      [PAUSES]
+    )
+    tap('KeyU')
+    actions.length = 0
     globals.message_box_state = BOX_OPEN
     tap('KeyU')
     assert.ok(!actions.includes(PAUSES))
-    globals.message_box_state = 0
-    tap('KeyU')
-    assert.ok(actions.includes(PAUSES))
   }
 )
 
