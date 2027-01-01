@@ -231,7 +231,10 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
         // Players of 1.5 have both on the space bar
         shares: {
           rows: ELSEWHERE,
-          now: () => globals.pointer_tool !== BUILDS && building() !== undefined,
+          now: () =>
+            globals.pointer_tool !== BUILDS &&
+            !engine.call('reward_flying') &&
+            building() !== undefined,
         },
       },
     },

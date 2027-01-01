@@ -17,8 +17,8 @@ const skip = !isBuilt() || !isPacked()
 const [CHOOSE, GOES, SELECTED, SHAMAN, BUILDING] = [0x2a, 0x8000, 0x80, 7, 2]
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const [LEFT, MIDDLE, FOURTH, FIFTH] = [0, 1, 3, 4]
-/** `pointer_tool` with a building, and actions of the original: turn it, and go to an alarm. */
-const [BUILDS, TURNS, ALARM] = [7, 123, 89]
+/** `pointer_tool` with a building, and actions: turn it, go to an alarm, and end the flight to a reward. */
+const [BUILDS, TURNS, ALARM, REWARD] = [7, 123, 89, 90]
 
 const rowOf = (controls: Controls, name: string) =>
   controls.ownKeys.list().find(one => one.name === name)!
@@ -206,6 +206,14 @@ test('the space bar turns a building and takes one down, as in 1.5', { skip }, a
   assert.ok(!goes())
   assert.deepEqual(done, [TURNS])
   globals.pointer_tool = 0
+  // And it ends a flight to a reward
+  const flight = game.engine.address('reward_sparkles') + 14
+  game.engine.bytes[flight] = 1
+  space()
+  tick(6)
+  game.engine.bytes[flight] = 0
+  assert.ok(!goes())
+  assert.deepEqual(done.splice(1), [REWARD])
   // Elsewhere it is for what the original does, such as to go to an alarm
   pointAtNothing()
   space()
