@@ -130,9 +130,9 @@ export class Things {
   }
 
   /**
-   * Counts up three times in a turn, and once in a whole crowd (`crowd` 1). What many people make dear, and what nobody sees move from
-   * picture to picture, is only done then. With 60 pictures a second or more that is never in the one after a turn, which
-   * has most to do.
+   * Counts up three times in a turn, and once in a whole crowd (`crowd` 1). What many people make dear, and what nobody
+   * sees move from picture to picture, is only done then. With 60 pictures a second or more that is never in the one
+   * after a turn, which has most to do.
    */
   beat(turnPart: number): number {
     const early = Number(turnPart >= 0.2)
