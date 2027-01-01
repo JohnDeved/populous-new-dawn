@@ -234,6 +234,7 @@ export interface Wishes {
     | 'moveSpeed'
     | 'turnSpeed'
     | 'turnsFaster'
+    | 'doubleClick'
   >
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
@@ -380,6 +381,15 @@ export function addSettings(wishes: Wishes): Part {
     label: 'Turn faster with Shift',
     standard: false,
     set: (value: boolean) => void (controls.turnsFaster = value),
+  })
+  settings.add({
+    name: 'double click',
+    page: 'Controls',
+    group: 'Mouse',
+    label: 'Double click',
+    hint: 'On one of your people it selects all of his kind around him.',
+    standard: true,
+    set: (value: boolean) => void (controls.doubleClick = value),
   })
   settings.add({
     name: 'touch size',

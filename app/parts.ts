@@ -512,6 +512,8 @@ export interface Controls extends Part {
   /** How fast keys turn the view, 1 as in the original. With `turnsFaster` Shift doubles it. */
   turnSpeed: number
   turnsFaster: boolean
+  /** A double click on an own person chooses all of his kind around him. */
+  doubleClick: boolean
   readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
